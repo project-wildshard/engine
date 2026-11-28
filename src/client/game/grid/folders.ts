@@ -6,6 +6,7 @@
 import { graphFileCandidate } from '../shardfile/graphFileCandidate';
 import { findShard } from '../shard/registry';
 import { findTitleManifest } from '../shard/titleList';
+import { behindRooms } from '../boot/placedSpawn';
 import { admitFolder, boundedResponse, checkBuiltIndex, readIndexBytes, readFolderDescriptor, type AdmittedFolder, type FolderOptions } from '../shardfile/folder';
 import { browserShardfileOptions, heldAdmissionIndex, manifestAdmittedSource } from '../shardfile/runtimeFolder';
 import { SHARDFILE_ADMISSION_LIMITS as limits } from '@wildshard/format/admissionLimits';
@@ -225,10 +226,20 @@ export async function readGridFolderKept(url: string, identity: string, options:
   const rows = await readGridFolderSection(url, identity, 'combat/items', options);
   return rows === null ? null : v.parse(keptRows, rows).items.kept ?? null;
 }
+/** Fix preview PV33 (J494, "the page should always run the server revision"): a zone whose rooms run an upload this page has not
+ *  installed yet (NB2, `behindRooms`) is read from nowhere. Its baked copy is another upload and its spawn rows are withheld, so a
+ *  read fell through to the page origin and 404ed: on 11-28 Glowfen's rooms moved to 0.0.9 under a page that baked 0.0.8, and grid
+ *  entry into Pine stopped at "Cell edges 24/25 · a file isn't there". A neighbour's edges, kept rows, far and near views refuse
+ *  instead, so its cell stays closed like any zone the page can't load, and entering it shows the updating card. */
+export function behindZoneRead(slug: string): Promise<never> | undefined {
+  const hash = behindRooms(slug);
+  return hash === undefined ? undefined : Promise.reject(new Error(`${slug}: its rooms run upload ${hash.slice(0, 8)}, which this page has not loaded`));
+}
 /** OF31f2b: the grid page's kept rows for one cell's shard, read like its edges (null: no shardfile descriptor). */
 export function gridShardfileKept(slug: string): Promise<readonly KeptRow[] | null> | null {
   const descriptor = farDescriptor(slug);
   if (descriptor === undefined) return null;
+  const behind = behindZoneRead(slug); if (behind !== undefined) return behind;
   const url = new URL(descriptor, location.href);
   return readGridFolderKept(url.href, slug, browserShardfileOptions(new URL('.', url).href, true));
 }
@@ -247,6 +258,7 @@ function farDescriptor(slug: string): string | undefined {
 export function gridShardfileFarBytes(slug: string): Promise<number | null> | null {
   const descriptor = farDescriptor(slug);
   if (descriptor === undefined) return null;
+  const behind = behindZoneRead(slug); if (behind !== undefined) return behind;
   const url = new URL(descriptor, location.href);
   return readGridFolderSection(url.href, slug, 'world/tiles', browserShardfileOptions(new URL('.', url).href, true))
     .then(rows => { if (rows === null) return null; const { far } = v.parse(farRow, rows); return far === null ? null : far.decoded + far.gpu; });
@@ -263,6 +275,7 @@ export function gridShardfileFarBytes(slug: string): Promise<number | null> | nu
 export function readGridShardfileFar(slug: string, anyWorld = false): Promise<GridShardfileFar | null> {
   const descriptor = farDescriptor(slug);
   if (descriptor === undefined) return Promise.resolve(null);
+  const behind = behindZoneRead(slug); if (behind !== undefined) return behind;
   const url = new URL(descriptor, location.href);
   return readGridFolderFar(url.href, slug, browserShardfileOptions(new URL('.', url).href, true), anyWorld);
 }
@@ -330,6 +343,7 @@ export async function readGridFolderFar(url: string, identity: string, options: 
 export function readGridShardfileNear(slug: string): Promise<GridShardfileNear | null> {
   const manifest = findShard(slug), descriptor = manifest?.shardfile;
   if (descriptor === undefined) return Promise.resolve(null);
+  const behind = behindZoneRead(slug); if (behind !== undefined) return behind;
   const url = new URL(descriptor, location.href);
   return readGridFolderNear(url.href, slug, browserShardfileOptions(new URL('.', url).href, true));
 }
@@ -358,6 +372,7 @@ export function gridShardfileEdges(slug: string, owner: GridFolderOwner): Promis
   const manifest = findShard(slug), descriptor = manifest?.shardfile;
   if (descriptor === undefined) return null;
   if (owner.scope.disposed) return Promise.reject(new Error('Grid edge page disposed'));
+  const behind = behindZoneRead(slug); if (behind !== undefined) return behind;
   let cache = edges.get(owner.allocator);
   if (cache === undefined) {
     cache = { ready: new ResidentByteCache(CACHE_BYTE_LIMITS.gridEdges), reads: new Map() };
