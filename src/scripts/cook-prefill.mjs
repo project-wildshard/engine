@@ -24,13 +24,15 @@ export function indexKeys(pins, recipe) {
   return pins.map(pin => ({pin, key: cookedIndexKey({slug: pin.slug, shardVersion: pin.shardVersion, cookVersion: recipe.cookVersion, cookHash: recipe.cookHash})}));
 }
 
-/** The pins whose index the cooked host does not hold. `status` answers a key's HTTP status.
- * @param {readonly Pin[]} pins @param {Recipe} recipe @param {(key: string) => Promise<number>} status @returns {Promise<Pin[]>} */
-export async function missingCooks(pins, recipe, status) {
+/** The pins whose index the cooked host does not hold, or holds with a verdict another validator made (QA 11-26 row 93: the page
+ * refuses those). `read` answers a key's HTTP status and, for a 200, its verdict's revision.
+ * @param {readonly Pin[]} pins @param {Recipe} recipe @param {(key: string) => Promise<{status: number, revision?: string}>} read
+ * @param {string} validator @returns {Promise<Pin[]>} */
+export async function missingCooks(pins, recipe, read, validator) {
   const rows = await Promise.all(indexKeys(pins, recipe).map(async ({pin, key}) => {
-    const code = await status(key);
-    if (code !== 200 && code !== 404) throw new Error(`${COOKED_ORIGIN}${key} answered ${code}`);
-    return code === 404 ? pin : undefined;
+    const {status, revision} = await read(key);
+    if (status !== 200 && status !== 404) throw new Error(`${COOKED_ORIGIN}${key} answered ${status}`);
+    return status === 404 || revision !== validator ? pin : undefined;
   }));
   return rows.filter(pin => pin !== undefined);
 }
@@ -51,12 +53,16 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   const {api, shards} = /** @type {{api: string, shards: Pin[]}} */ (tracked('test/pins/shardfiles.json'));
   const recipe = /** @type {Recipe} */ (tracked('src/cook/game/cook-version.json'));
   const {agentFetch} = await mod('src/scripts/agent-requests.mjs');
-  const status = async (/** @type {string} */ key) => {
-    const response = await agentFetch(`${COOKED_ORIGIN}${key}`, {method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
-    return response.status;
+  const {shardfileValidationRevision} = await mod('src/scripts/shardfile-validation-revision.mjs');
+  const validator = /** @type {string} */ (shardfileValidationRevision(root));
+  const read = async (/** @type {string} */ key) => {
+    const response = await agentFetch(`${COOKED_ORIGIN}${key}`, {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
+    if (response.status !== 200) { await response.body?.cancel(); return {status: response.status}; }
+    const index = /** @type {{verdict?: {revision?: string}}} */ (await response.json());
+    return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
   };
-  const missing = await missingCooks(shards, recipe, status);
-  const at = `cook ${recipe.cookVersion} ${recipe.cookHash.slice(0, 12)}`;
+  const missing = await missingCooks(shards, recipe, read, validator);
+  const at = `cook ${recipe.cookVersion} ${recipe.cookHash.slice(0, 12)}, validator ${validator.slice(0, 12)}`;
   log(`cook prefill: ${shards.length - missing.length} of ${shards.length} pinned zones have an index at ${at}`);
   if (missing.length === 0) return {cooked: []};
   if (check) throw new Error(`${missing.length} zone(s) have no index at ${at}: ${missing.map(pin => pin.slug).join(', ')}`);
@@ -67,7 +73,6 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   const {apiSource, createCookWorker, DEFAULT_LIMITS, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
   const {r2Store} = await mod('src/cook/game/packStore.ts');
   const {rendererRevision} = await mod('src/scripts/renderer-revision.mjs');
-  const {shardfileValidationRevision} = await mod('src/scripts/shardfile-validation-revision.mjs');
   const build = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
   const upstream = apiSource(api, agentFetch, undefined, true);
   const stages = ['live', 'staging', 'preview'];
@@ -84,7 +89,7 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
     const worker = createCookWorker({
       build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => copies[stages.indexOf(stage)] ?? []},
       scratch: join(work, 'jobs'), serverPacks: join(work, 'server'), log,
-      cook: recipe.cookHash, validator: shardfileValidationRevision(root),
+      cook: recipe.cookHash, validator,
       versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
       launcher: {root, renderer: rendererRevision(root), execPath: process.execPath, loader: resolve(root, 'src/scripts/bake-loader.mjs'),
         script: resolve(root, 'src/scripts/cook-job.mjs'), wrap: [], limits: {...DEFAULT_LIMITS, cpuSlots: 4}},
@@ -92,7 +97,7 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
     const proof = await worker.recook(stages);
     const failed = uncookedLiveRefusal(build, proof);
     if (failed) throw new Error(failed);
-    const still = await missingCooks(shards, recipe, status);
+    const still = await missingCooks(shards, recipe, read, validator);
     if (still.length > 0) throw new Error(`After the cook, ${still.length} zone(s) still have no index at ${at}: ${still.map(pin => pin.slug).join(', ')}`);
     log(`cook prefill: ${shards.length} of ${shards.length} pinned zones have an index at ${at}`);
     return {cooked: missing.map(pin => pin.slug)};

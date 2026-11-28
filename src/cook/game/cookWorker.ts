@@ -154,6 +154,13 @@ export interface CookLimits {
   readonly cpuSlots?: number;
 }
 /** QA29: Pine r6's cold cook hit 900 s on the shared VPS. Its 144 phone texture encodes precede all cold pack work. */
+/** Meta QA 11-26 row 93: whether an index's page admission row was made by `validator`. A versioned index carries to a moved cook
+ *  hash only when it was: v0.1.103 carried 27 indexes from 9042bac8 whose verdicts named the old validator (4f8ad4ee), and its
+ *  page (validator 4076dcca) refused every zone. Without a worker validator nothing is judged. */
+export function verdictAdmits(index: Pick<CookIndex, 'verdict'>, validator: string | undefined): boolean {
+  return validator === undefined || index.verdict?.revision === validator;
+}
+
 export const DEFAULT_LIMITS: CookLimits = {seconds: 1500, memoryMB: 6144, heapMB: 4096};
 
 export interface JobOutcomeOk {readonly kind: 'cooked'; readonly report: CookJobReport; readonly peakMB: number}
@@ -904,12 +911,12 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const versionedHit = async (recipe: VersionedCook, head: CookHead): Promise<CookRow | undefined> => {
     const ref = versionedRef(recipe, head), existing = await readVersionedCook(recipe.store, ref, head.hash);
     const expected = expectedCopy(head.hash);
-    if (existing !== undefined && provenanceRefusal(head.slug, existing.provenance, expected, head.shardVersion) === undefined)
+    if (existing !== undefined && verdictAdmits(existing, options.validator) && provenanceRefusal(head.slug, existing.provenance, expected, head.shardVersion) === undefined)
       return {...head, state: 'present', check: existing.check};
     const donor = recipe.sameOutputFrom;
     if (donor === undefined) return undefined;
     const heldDonor = await readVersionedCook(recipe.store, versionedRef(recipe, head, donor), head.hash);
-    if (heldDonor === undefined || provenanceRefusal(head.slug, heldDonor.provenance, expected, head.shardVersion) !== undefined) return undefined;
+    if (heldDonor === undefined || !verdictAdmits(heldDonor, options.validator) || provenanceRefusal(head.slug, heldDonor.provenance, expected, head.shardVersion) !== undefined) return undefined;
     reuseProof ??= proveReuse(recipe, donor);
     if (!await reuseProof) return undefined;
     await writeVersionedCook(recipe.store, ref, {...heldDonor, ...ref, carried: heldDonor.build});

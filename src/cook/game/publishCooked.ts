@@ -71,6 +71,10 @@ export async function writeVersionedCook(store: ImmutablePackStore, ref: CookedS
   const existing = await readVersionedCook(store, ref, index.hash);
   if (existing !== undefined) {
     if (existing.outputDigest !== index.outputDigest) throw new Error(`Cook output differs at ${cookedIndexKey(ref)}`);
+    // Meta QA 11-26 row 93: the same bytes, judged again by a newer validator. Only the page admission row changes, so the index
+    // is replaced; v0.1.103's carry had written 27 indexes whose verdicts named the old validator, and the page refused them all.
+    const revision = index.verdict?.revision;
+    if (revision !== undefined && existing.verdict?.revision !== revision) await store.put(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), JSON_HEADERS);
     return;
   }
   try {

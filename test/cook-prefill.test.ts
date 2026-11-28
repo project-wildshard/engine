@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { verdictAdmits } from '../src/cook/game/cookWorker';
+import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
 import { indexKeys, missingCooks, PREFILL_COMMAND, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
 
 // Meta QA 11-26 row 92: v0.1.103's train held at local QA because no pinned zone had an index at the moved cook hash.
@@ -18,11 +22,19 @@ describe('cook prefill', () => {
     ]);
   });
 
-  test('a 404 index is missing, a 200 is held, anything else refuses', async () => {
+  test('a 404 index is missing, a 200 under this validator is held, anything else refuses', async () => {
     const held = new Set([indexKeys(pins, recipe)[1]?.key]);
-    expect((await missingCooks(pins, recipe, async key => held.has(key) ? 200 : 404)).map(pin => pin.slug)).toEqual(['brasscap-mesa']);
-    expect(await missingCooks(pins, recipe, async () => 200)).toEqual([]);
-    await expect(missingCooks(pins, recipe, async () => 503)).rejects.toThrow(/answered 503/u);
+    const read = async (key: string) => held.has(key) ? { status: 200, revision: 'v2' } : { status: 404 };
+    expect((await missingCooks(pins, recipe, read, 'v2')).map(pin => pin.slug)).toEqual(['brasscap-mesa']);
+    expect(await missingCooks(pins, recipe, async () => ({ status: 200, revision: 'v2' }), 'v2')).toEqual([]);
+    await expect(missingCooks(pins, recipe, async () => ({ status: 503 }), 'v2')).rejects.toThrow(/answered 503/u);
+  });
+
+  // QA 11-26 row 93: v0.1.103's carried indexes named the old validator, so its page refused every zone.
+  test('an index whose verdict another validator made is missing', async () => {
+    const stale = async () => ({ status: 200, revision: 'v1' }), none = async () => ({ status: 200 });
+    expect((await missingCooks(pins, recipe, stale, 'v2')).map(pin => pin.slug)).toEqual(['brasscap-mesa', 'glowfen']);
+    expect(await missingCooks(pins, recipe, none, 'v2')).toHaveLength(2);
   });
 
   test('missing indexes without the cook keys refuse and name the command', () => {
@@ -33,4 +45,45 @@ describe('cook prefill', () => {
     expect(refusal).toContain('R2_COOKED_ACCESS_KEY_ID, R2_COOKED_SECRET_ACCESS_KEY are unset');
     expect(refusal).toContain(PREFILL_COMMAND);
   });
+});
+
+// QA 11-26 row 93: a same-output carry keeps a donor's verdict only when the worker's validator made it.
+describe('the versioned carry judges the verdict', () => {
+  test('an index carries only under the validator that made its verdict', () => {
+    const verdict = (revision: string) => ({ verdict: { revision } }) as unknown as Parameters<typeof verdictAdmits>[0];
+    expect(verdictAdmits(verdict('4076dcca'), '4076dcca')).toBe(true);
+    expect(verdictAdmits(verdict('4f8ad4ee'), '4076dcca')).toBe(false);
+    expect(verdictAdmits({}, '4076dcca')).toBe(false);
+    expect(verdictAdmits(verdict('4f8ad4ee'), undefined)).toBe(true);
+  });
+
+  test('both the held index and the donor go through it', () => {
+    const worker = readFileSync(join(import.meta.dirname, '../src/cook/game/cookWorker.ts'), 'utf8');
+    expect(worker).toMatch(/existing !== undefined && verdictAdmits\(existing, options\.validator\)/u);
+    expect(worker).toMatch(/!verdictAdmits\(heldDonor, options\.validator\)/u);
+  });
+});
+
+// QA 11-26 row 93: the index at a moved cook hash already held the stale verdict, and the immutable write kept it.
+test('a recook under a newer validator replaces the same-output index, and nothing else', async () => {
+  const objects = new Map<string, Uint8Array>();
+  const store = {
+    has: async (key: string) => objects.has(key),
+    get: async (key: string) => objects.get(key),
+    put: async (key: string, body: Uint8Array) => { objects.set(key, body); },
+    putImmutable: async (key: string, body: Uint8Array) => { if (!objects.has(key)) objects.set(key, body); },
+    list: async () => [],
+    remove: async (key: string) => { objects.delete(key); },
+  };
+  const ref = { slug: 'glowfen', shardVersion: '0.3.6', cookVersion: '1.21.0', cookHash: hash('a') };
+  const index = (revision: string, outputDigest = hash('c')) => ({
+    version: 2, ...ref, hash: hash('2'), objects: {}, keys: [], outputDigest, check: { pass: true }, verdict: { revision },
+  }) as unknown as Parameters<typeof writeVersionedCook>[2];
+  const verdictAt = async () => (await readVersionedCook(store, ref, hash('2')))?.verdict?.revision;
+  await writeVersionedCook(store, ref, index('4f8ad4ee'));
+  expect(await verdictAt()).toBe('4f8ad4ee');
+  await writeVersionedCook(store, ref, index('4076dcca'));
+  expect(await verdictAt()).toBe('4076dcca');
+  await expect(writeVersionedCook(store, ref, index('later', hash('d')))).rejects.toThrow(/Cook output differs/u);
+  expect(await verdictAt()).toBe('4076dcca');
 });
