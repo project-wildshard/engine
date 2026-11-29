@@ -7,7 +7,9 @@
 //
 // The release and dist are the ones the page reports with (src/client/engine/telemetry/browserErrors.ts): release
 // `wildshard@<package.json version>`, dist the build id when it fits Sentry's 64 characters. No token, no upload: it says
-// so and exits 0. The token is SENTRY_AUTH_TOKEN, else ~/.config/wildshard/sentry-auth-token (mode 600, never printed).
+// so and exits 0. The token is SENTRY_AUTH_TOKEN, else ~/.config/wildshard/sentry-ci-token (Jake's organization token, org:ci;
+// PV28), else ~/.config/wildshard/sentry-auth-token (his read-only user token, which rooms-watch and sentry-weekly read).
+// Each is mode 600 and never printed.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -59,16 +61,31 @@ export function sentryMapPlan({ dir, version, build, environment, roots }) {
   return { release, dist, commands };
 }
 
-/** @returns {string} the auth token, or '' when this machine holds none */
-export function sentryToken(env = process.env, file = join(homedir(), '.config/wildshard/sentry-auth-token')) {
-  const fromEnv = (env.SENTRY_AUTH_TOKEN ?? '').trim();
-  if (fromEnv !== '') return fromEnv;
-  return existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+/** Jake's organization token (org:ci): releases and maps, but it cannot read issues (PV28). */
+export const CI_TOKEN_FILE = join(homedir(), '.config/wildshard/sentry-ci-token');
+/** Jake's read-only user token: issues and events, no releases. sentry-weekly and rooms-watch read with it. */
+export const READ_TOKEN_FILE = join(homedir(), '.config/wildshard/sentry-auth-token');
+/** PV28: a map upload takes the organization token first, then the read token, whose scope gap `releaseScopeGap` names. */
+export const MAP_TOKEN_FILES = Object.freeze([CI_TOKEN_FILE, READ_TOKEN_FILE]);
+
+/** The first file of `files` that holds a token. @param {string | readonly string[]} files */
+function tokenFile(files) {
+  return [files].flat().find(file => existsSync(file) && readFileSync(file, 'utf8').trim() !== '');
 }
 
-/** Where `sentryToken` found the token, for a refusal that names it (never the token). */
-export function sentryTokenSource(env = process.env, file = join(homedir(), '.config/wildshard/sentry-auth-token')) {
-  return (env.SENTRY_AUTH_TOKEN ?? '').trim() !== '' ? 'SENTRY_AUTH_TOKEN' : file.replace(homedir(), '~');
+/** @param {NodeJS.ProcessEnv} [env] @param {string | readonly string[]} [files] @returns {string} the token, or '' when this machine holds none */
+export function sentryToken(env = process.env, files = MAP_TOKEN_FILES) {
+  const fromEnv = (env.SENTRY_AUTH_TOKEN ?? '').trim();
+  if (fromEnv !== '') return fromEnv;
+  const file = tokenFile(files);
+  return file === undefined ? '' : readFileSync(file, 'utf8').trim();
+}
+
+/** Where `sentryToken` found the token, for a refusal that names it (never the token).
+ * @param {NodeJS.ProcessEnv} [env] @param {string | readonly string[]} [files] */
+export function sentryTokenSource(env = process.env, files = MAP_TOKEN_FILES) {
+  if ((env.SENTRY_AUTH_TOKEN ?? '').trim() !== '') return 'SENTRY_AUTH_TOKEN';
+  return (tokenFile(files) ?? [files].flat()[0] ?? '').replace(homedir(), '~');
 }
 
 /** A user token needs `project:releases`; an organization token (`sntrys_`) carries `org:ci`, which covers releases and maps. */
@@ -101,7 +118,7 @@ async function main() {
   const root = resolve(dir);
   const token = sentryToken();
   if (token === '') {
-    console.log('sentry-maps: no SENTRY_AUTH_TOKEN and no ~/.config/wildshard/sentry-auth-token: nothing uploaded');
+    console.log('sentry-maps: no SENTRY_AUTH_TOKEN, ~/.config/wildshard/sentry-ci-token or ~/.config/wildshard/sentry-auth-token: nothing uploaded');
     return;
   }
   const gap = releaseScopeGap(await tokenScopes(token), sentryTokenSource());

@@ -1,10 +1,10 @@
 // @vitest-environment node
 // oxlint-disable-next-line import/no-nodejs-modules -- The map walk reads a real build-shaped folder in owned tmp.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths stay under the repository's tmp directory.
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { mapRoots, releaseScopeGap, SENTRY_CLI, sentryMapPlan, sentryToken, sentryTokenSource } from '../src/scripts/sentry-maps.mjs';
+import { MAP_TOKEN_FILES, mapRoots, releaseScopeGap, SENTRY_CLI, sentryMapPlan, sentryToken, sentryTokenSource } from '../src/scripts/sentry-maps.mjs';
 import { browserErrorDist, browserErrorRelease } from '../src/client/engine/telemetry/browserErrors';
 import { WILDSHARD_IDENTITY } from '../src/client/game/identity';
 import preview from '../.github/workflows/preview.yml?raw';
@@ -63,6 +63,20 @@ test('the token comes from the environment first, then the private file, else no
   expect(sentryToken({ SENTRY_AUTH_TOKEN: ' env-token ' }, join(dir, 'token'))).toBe('env-token');
   expect(sentryToken({}, join(dir, 'token'))).toBe('file-token');
   expect(sentryToken({}, join(dir, 'absent'))).toBe('');
+});
+
+// PV28 (Jake, 2026-11-29): the organization token (org:ci) uploads maps; the read-only user token stays for reading issues.
+test('a map upload takes the organization token first, then the read token; sentry-weekly reads with the read token', () => {
+  const dir = build({ 'ci': ' ci-token\n', 'read': 'read-token\n', 'empty': '\n' });
+  const files = [join(dir, 'ci'), join(dir, 'read')];
+  expect(sentryToken({}, files)).toBe('ci-token');
+  expect(sentryTokenSource({}, files)).toMatch(/\/ci$/u);
+  expect(sentryToken({}, [join(dir, 'absent'), join(dir, 'read')])).toBe('read-token');
+  expect(sentryTokenSource({}, [join(dir, 'empty'), join(dir, 'read')])).toMatch(/\/read$/u);
+  expect(sentryToken({ SENTRY_AUTH_TOKEN: 'env' }, files)).toBe('env');
+  expect(sentryToken({}, [join(dir, 'absent')])).toBe('');
+  expect(MAP_TOKEN_FILES.map(file => file.split('/').at(-1))).toEqual(['sentry-ci-token', 'sentry-auth-token']);
+  expect(readFileSync(join(import.meta.dirname, '../src/scripts/sentry-weekly.mjs'), 'utf8')).toContain('sentryToken(process.env, READ_TOKEN_FILE)');
 });
 
 test('preview releases through the Workers host, which sends the maps before it strips them, with the Sentry token', () => {

@@ -9,7 +9,7 @@
 // token it says so and exits 0. `--json` reads a saved issue list instead (the API's array, or the Sentry MCP's
 // `search_issues` result with its `issues`), so an agent with the MCP and no token can run the same check.
 import { readFileSync } from 'node:fs';
-import { SENTRY_ORG, sentryToken } from './sentry-maps.mjs';
+import { READ_TOKEN_FILE, SENTRY_ORG, sentryToken } from './sentry-maps.mjs';
 
 export const SENTRY_API = 'https://us.sentry.io/api/0';
 export const DEFAULT_DAYS = 7;
@@ -52,7 +52,8 @@ async function main() {
     const read = /** @type {unknown} */ (JSON.parse(readFileSync(json, 'utf8')));
     issues = /** @type {Issue[]} */ (Array.isArray(read) ? read : (/** @type {{issues?: unknown}} */ (read).issues ?? []));
   } else {
-    const token = sentryToken();
+    // The read token only: the organization token (org:ci) that uploads maps cannot read issues (PV28).
+    const token = sentryToken(process.env, READ_TOKEN_FILE);
     if (token === '') { console.log('sentry-weekly: no SENTRY_AUTH_TOKEN and no ~/.config/wildshard/sentry-auth-token: nothing read'); return 0; }
     const url = `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/?query=${encodeURIComponent('is:unresolved')}&statsPeriod=${String(days)}d&sort=freq&limit=100`;
     const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
