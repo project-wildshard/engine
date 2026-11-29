@@ -31,7 +31,7 @@ test('every reader of a cooked part shares one read of it, and a later reader is
   vi.spyOn(document, 'baseURI', 'get').mockReturnValue(page);
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
     const url = new URL(input instanceof URL ? input.href : input); reads.push(url.href);
-    if (url.pathname.endsWith('packs-proof.json')) return Response.json({book: 'packs', build: 'proof', client: {}});
+    if (url.pathname.endsWith('packs-proof.json')) return Response.json({book: 'packs', build: 'proof', client: {example: {phone: address}}});
     if (url.pathname === address.url) return new Response(text);
     if (url.pathname === loose.url) return new Response(looseBytes);
     if (url.href === part) { await held; return new Response(partBytes); }
@@ -64,5 +64,15 @@ test('every reader of a cooked part shares one read of it, and a later reader is
 
   // a part the bucket doesn't have keeps its status for the reader
   expect((await fetch(`${page}shardfiles/other/blobs/glb/gone.glb`)).status).toBe(404);
+
+  // Fix preview PV22 (11-29): a cooked member this tier's manifest lists loose comes from its part, never from the page
+  // origin (preview read up to 24 neighbour headers there, 404, before the member answered)
+  prefetchSpawnDownload('example', 'phone', 'client');
+  await currentSpawnDownload()?.ready;
+  installCookedMembers([[loose.url, {part, offset: 0, bytes: 4, hash: sha(partBytes.subarray(0, 4))}]]);
+  reads.length = 0;
+  const member = await fetch(`${page}${loose.url.slice(1)}`);
+  expect(new Uint8Array(await member.arrayBuffer())).toEqual(partBytes.subarray(0, 4));
+  expect(reads.filter(url => url.startsWith(`${page}shardfiles/`))).toEqual([]);
   clearCookedObjects(); forgetCookedParts(); vi.unstubAllGlobals();
 });

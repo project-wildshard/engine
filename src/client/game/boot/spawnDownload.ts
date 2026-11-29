@@ -221,7 +221,9 @@ function installMemberLayer(): boolean {
       // QA 11-28 row 2: a cold Pine boot fetched one 2.87 MB desktop part 33 times, once per member read (121 MB of
       // repeats). A member comes from this tier's own part first (read once, its members kept), else from the index's
       // part, which every reader of its members shares.
-      const packed = await partMember(url);
+      // PV22 (11-29): only a part, never the manifest's loose copy: a loose row resolves at the page origin until its zone's
+      // cooked objects install, and preview's neighbour headers 404ed there (up to 24 a boot) before the member answered.
+      const packed = await partMember(url, false);
       if (packed !== null) return packed;
       return sharedCookedMember(url, member, () => native(member.part, {credentials: 'omit'}), signal ?? undefined);
     }
@@ -387,13 +389,14 @@ async function heldPartMember(url: URL): Promise<Response | null> {
   const store = table?.store ?? (typeof cacheName === 'string' ? nativeCacheCall(() => caches.open(cacheName)) : undefined);
   return await nativeCacheCall(async () => (await store)?.match(new URL(url.pathname, document.baseURI).href)) ?? null;
 }
-/** The file's bytes from its part, or null when no part holds it (the read keeps its 404). */
-async function partMember(url: URL): Promise<Response | null> {
+/** The file's bytes from its part, or null when no part holds it (the read keeps its 404). `loose` false: a row with no part
+ *  is null too, for a caller that has its own copy (a cooked member). */
+async function partMember(url: URL, loose = true): Promise<Response | null> {
   try {
     const slug = url.pathname.split('/')[2] ?? '';
     const held = await partRow(slug, url.pathname);
     if (held === null) return null;
-    if (held.row.part === undefined) return await looseMember(url, held.row.file, held.table, slug);
+    if (held.row.part === undefined) return loose ? await looseMember(url, held.row.file, held.table, slug) : null;
     // QA 11-28 row 2: a member the store already keeps is read from it, not by fetching its whole part again
     const kept = await heldPartMember(url);
     if (kept !== null) return kept;

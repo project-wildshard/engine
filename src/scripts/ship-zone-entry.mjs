@@ -132,7 +132,8 @@ async function main() {
         });
         /** @type {{url: string, status: number}[]} */ const reads = [];
         /** @type {string[]} */ const errors = [];
-        context.on('requestfinished', request => { void request.response().then(answer => { reads.push({url: request.url(), status: answer?.status() ?? 0}); }); });
+        // a read still finishing when the context closes has no response left to ask for: it is not a crash
+        context.on('requestfinished', request => { void request.response().then(answer => { reads.push({url: request.url(), status: answer?.status() ?? 0}); }, () => undefined); });
         context.on('requestfailed', request => { reads.push({url: request.url(), status: -1}); });
         page.on('pageerror', error => { errors.push(String(error.message).slice(0, 300)); });
         const started = Date.now();
