@@ -14,3 +14,6 @@ validator's verdict as missing. Meta QA 11-26 row 93.
 The index at a cook key is immutable, so a recook with the same output kept the stale verdict. `writeVersionedCook` now
 replaces an index whose bytes match but whose verdict names another validator. With both fixes, the 27 indexes at
 0525a4ee were recooked under 4076dcca in 216 s (encodes cached).
+
+The carry change moves the cook hash (cookWorker.ts is a cook input), recorded as the same output as e8f6d6f2.
+`ship-zone-entry.mjs --browser webkit` runs the ship proof in headless WebKit too, for PV22 and QA 11-28 row 3.

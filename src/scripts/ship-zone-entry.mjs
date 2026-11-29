@@ -83,7 +83,10 @@ export function tierFailure({gameplayMs, zoneFromCook, zoneFromPage, placed = tr
 async function main() {
   const {values: o} = parseArgs({options: {base: {type: 'string', default: 'https://staging.wildshard.io'}, zones: {type: 'string'},
     tiers: {type: 'string', default: 'desktop,phone'}, out: {type: 'string', default: 'tmp/ship-zone-entry'}, timeout: {type: 'string', default: '120000'},
-    settle: {type: 'string', default: '3000'}, alone: {type: 'boolean', default: false}, candidate: {type: 'string'}}});
+    settle: {type: 'string', default: '3000'}, alone: {type: 'boolean', default: false}, candidate: {type: 'string'},
+    browser: {type: 'string', default: 'chromium'}}});
+  // PV22 and QA 11-28 row 3: the same proof in headless WebKit, the engine a phone runs (`--browser webkit`); never the Simulator.
+  if (o.browser !== 'chromium' && o.browser !== 'webkit') throw new Error(`--browser is chromium or webkit, not ${o.browser}`);
   const base = new URL(o.base).origin, out = resolve(o.out);
   const candidate = o.candidate === undefined ? undefined : new URL(o.candidate).origin;
   mkdirSync(out, {recursive: true});
@@ -95,7 +98,7 @@ async function main() {
   const missingZones = zones.filter(slug => !table.zones.includes(slug));
   if (missingZones.length > 0) throw new Error(`The page's zone table has no ${missingZones.join(', ')}`);
   const engine = readList(resolve(ENGINE_LIST));
-  const {chromium} = await import('./browser-playwright.mjs');
+  const {chromium, webkit} = await import('./browser-playwright.mjs');
   const {KEYCHAIN_ARGS} = await import('./.kit/chromium-keychain.mjs');
   const {enterZone} = await import('./zone-entry.mjs');
   const {bootObservation} = await import('./parity/boot-smoke.mjs');
@@ -108,7 +111,8 @@ async function main() {
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'}};
   const gpu = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   // Headless and muted (Jake, 2026-11-24), with no keychain dialog.
-  const browser = await chromium.launch({headless: true, args: ['--mute-audio', '--no-first-run', '--disable-extensions', ...gpu, ...KEYCHAIN_ARGS]});
+  const browser = o.browser === 'webkit' ? await webkit.launch({headless: true})
+    : await chromium.launch({headless: true, args: ['--mute-audio', '--no-first-run', '--disable-extensions', ...gpu, ...KEYCHAIN_ARGS]});
   /** @type {Record<string, Record<string, unknown>>} */
   const results = {};
   let failed = false;
