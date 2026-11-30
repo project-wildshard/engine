@@ -63,16 +63,33 @@ export function keepCookIndexes(current: Retained, channels: readonly ChannelInd
   return Object.fromEntries(kept);
 }
 
+/** The stored indexes of `heads` at each cook (`cooks/<version>/<hash>`) a channel's zone tables name. */
+async function headIndexes(store: PackStore, heads: readonly CookHeadRef[], channels: readonly ChannelIndexes[]): Promise<string[]> {
+  const cooks = new Set(channels.flatMap(row => row.indexes).map(key => key.split('/').slice(3, 6).join('/')));
+  const present = new Set((await store.list('shards/')).filter(row => isCookedIndexKey(row.key)).map(row => row.key));
+  return heads.flatMap(head => head.shardVersion === undefined ? [] : [...cooks].map(cook => `shards/${head.slug}/${head.shardVersion}/${cook}/index.json`))
+    .filter(key => present.has(key));
+}
+
+/** F17: an unforced sweep skips when the last one ran this recently. The serve loop sweeps every 24 h from its start, a
+ *  little before the last sweep's own 24 h mark, so a day's window skipped every other night. */
+export const SWEEP_SKIP_MS: number = 12 * HOUR_MS;
+/** A catalogue head (`apiSource` heads): the shard version a channel's cook reads. */
+export interface CookHeadRef {readonly slug: string; readonly shardVersion?: string}
+
+/** @param options.heads F17: catalogue heads; each one's index at every cook a channel names stays, so a sweep from outside
+ *  the cook service (the release prefill) keeps what the service would. */
 export async function pruneCookedStore(store: PackStore, read: typeof fetch, currentIndexes: readonly string[],
-  options: Readonly<{now: number; dryRun: boolean; force?: boolean; origins?: Readonly<Record<Channel, string>>}>): Promise<CookPrunePlan> {
+  options: Readonly<{now: number; dryRun: boolean; force?: boolean; heads?: readonly CookHeadRef[]; origins?: Readonly<Record<Channel, string>>}>): Promise<CookPrunePlan> {
   const held = await store.get(SNAPSHOT);
   const prior = held === undefined ? undefined : v.parse(snapshot, JSON.parse(new TextDecoder().decode(held)) as unknown);
-  // PV29: `force` (a store near its budget before a recook) sweeps even when the nightly one ran in the last day
-  if (!options.dryRun && options.force !== true && prior !== undefined && options.now - prior.generatedAt < DAY_MS) {
+  // PV29: `force` (a store near its budget before a recook) sweeps even when the nightly one ran in the last half day
+  if (!options.dryRun && options.force !== true && prior !== undefined && options.now - prior.generatedAt < SWEEP_SKIP_MS) {
     return {keptIndexes: Object.keys(prior.keepUntil), keptObjects: 0, indexes: [], objects: [], bytes: 0};
   }
   const channels = await carriedCookIndexes(read, options.origins);
-  const seen = channels.map(row => row.channel === 'staging' ? {...row, indexes: [...new Set([...row.indexes, ...currentIndexes])]} : row);
+  const heads = options.heads === undefined ? [] : await headIndexes(store, options.heads, channels);
+  const seen = channels.map(row => row.channel === 'staging' ? {...row, indexes: [...new Set([...row.indexes, ...currentIndexes, ...heads])]} : row);
   const keepUntil = keepCookIndexes(prior?.keepUntil ?? {}, seen, options.now, prior?.seen);
   const keys = Object.keys(keepUntil), plan = await planCookPrune(store, new Set(keys), options.now);
   if (options.dryRun) return plan;

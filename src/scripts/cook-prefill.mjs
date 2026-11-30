@@ -46,6 +46,32 @@ export function prefillRefusal(missing, recipe, env) {
     + ` and ${absent.join(', ')} ${absent.length === 1 ? 'is' : 'are'} unset: run ${PREFILL_COMMAND} from this tree`;
 }
 
+/** PV29's share (cook-worker.mjs PRUNE_BEFORE_SHARE): past it, the store is swept before a cook starts. */
+export const SWEEP_BEFORE_SHARE = 0.85;
+const ROOM = /^Over the pack budget: \d+ \+ \d+ /u;
+
+/** Meta odd jobs F17 (11-30): v0.1.105's prefill refused Pine Hollow, `Over the pack budget: 3772621676 + 301903412 out of
+ * 4000000000`, with 968 MB of retired cooks held; nothing on this path swept, and a refusal for room is final for the worker.
+ * The store is swept (forced) before the cook when it is past SWEEP_BEFORE_SHARE of the budget, and once more after it when a
+ * head was refused for room, which then cooks again alone. A head bigger than the whole store is not tried again.
+ * @template {{hash: string, state: string, detail?: string}} Row
+ * @param {{used: () => Promise<number>, sweep: () => Promise<void>, recook: (only?: ReadonlySet<string>) => Promise<readonly Row[]>,
+ *   budget: number, log: (line: string) => void}} options @returns {Promise<Row[]>} */
+export async function cookWithRoom({used, sweep, recook, budget, log}) {
+  const before = await used();
+  if (before > budget * SWEEP_BEFORE_SHARE) {
+    log(`cook prefill: the cooked store holds ${before} of ${budget} B before the cook`);
+    await sweep();
+  }
+  const rows = await recook();
+  const full = rows.filter(row => row.state === 'failed' && ROOM.test(row.detail ?? ''));
+  if (full.length === 0) return [...rows];
+  log(`cook prefill: ${full.length} head(s) refused for room; sweeping and cooking them again`);
+  await sweep();
+  const again = await recook(new Set(full.map(row => row.hash)));
+  return [...rows.filter(row => !full.includes(row)), ...again];
+}
+
 /** @param {string} root @param {{check?: boolean, scratch?: string, log?: (line: string) => void, env?: NodeJS.ProcessEnv}} [options] */
 export async function cookPrefill(root, {check = false, scratch, log = console.log, env = process.env} = {}) {
   const mod = (/** @type {string} */ path) => import(pathToFileURL(resolve(root, path)).href);
@@ -70,7 +96,7 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   if (refusal !== undefined) throw new Error(refusal);
   const {cookHash} = await mod('src/scripts/cookHash.ts');
   if (cookHash(root).cookHash !== recipe.cookHash) throw new Error('This tree\'s cook inputs do not match its cook-version.json; prefill from a clean clone');
-  const {apiSource, createCookWorker, DEFAULT_LIMITS, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
+  const {apiSource, createCookWorker, DEFAULT_LIMITS, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
   const {r2Store} = await mod('src/cook/game/packStore.ts');
   const {rendererRevision} = await mod('src/scripts/renderer-revision.mjs');
   const build = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
@@ -83,18 +109,25 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   if (unheld.length > 0) throw new Error(`No live, staging or preview head is the pin for ${unheld.map(pin => pin.slug).join(', ')}`);
   const store = r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
     accessKeyId: env.R2_COOKED_ACCESS_KEY_ID, secretAccessKey: env.R2_COOKED_SECRET_ACCESS_KEY});
+  const {pruneCookedStore} = await mod('src/scripts/cook-retention.ts');
+  const sweep = async () => {
+    const plan = await pruneCookedStore(store, agentFetch, [], {now: Date.now(), dryRun: false, force: true, heads: heads.flat()});
+    log(`cook prefill: swept the cooked store: ${plan.indexes.length} indexes and ${plan.objects.length} objects, ${plan.bytes} B`);
+  };
+  const used = async () => (await store.list('shards/')).reduce((sum, /** @type {{bytes: number}} */ row) => sum + row.bytes, 0);
   const work = scratch === undefined ? mkdtempSync(join(tmpdir(), 'cook-prefill-')) : resolve(scratch);
   try {
     log(`cook prefill: cooking ${missing.map(pin => pin.slug).join(', ')} at ${at}${recipe.sameOutputFrom === undefined ? '' : ` (same output as ${recipe.sameOutputFrom.slice(0, 12)})`}`);
-    const worker = createCookWorker({
-      build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => copies[stages.indexOf(stage)] ?? []},
+    /** One worker per pass (a fresh one forgets the last pass's refusals); `only` limits a pass to those heads. */
+    const recook = (/** @type {ReadonlySet<string> | undefined} */ only) => createCookWorker({
+      build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => (copies[stages.indexOf(stage)] ?? []).filter(head => only === undefined || only.has(head.hash))},
       scratch: join(work, 'jobs'), serverPacks: join(work, 'server'), log,
       cook: recipe.cookHash, validator,
       versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
       launcher: {root, renderer: rendererRevision(root), execPath: process.execPath, loader: resolve(root, 'src/scripts/bake-loader.mjs'),
         script: resolve(root, 'src/scripts/cook-job.mjs'), wrap: [], limits: {...DEFAULT_LIMITS, cpuSlots: 4}},
-    });
-    const proof = await worker.recook(stages);
+    }).recook(stages);
+    const proof = await cookWithRoom({used, sweep, recook, budget: PACK_BUDGET_BYTES, log});
     const failed = uncookedLiveRefusal(build, proof);
     if (failed) throw new Error(failed);
     const still = await missingCooks(shards, recipe, read, validator);
