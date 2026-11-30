@@ -311,9 +311,12 @@ unless production's placement file matches.
 
 The cook follows production: `node src/scripts/release-cook.mjs vX.Y.Z`
 moves it through `wildshard-agent` and `wildshard-config cook` (J355).
-Finish from primary main with `release.sh vX.Y.Z --merge-back`: merge
-without fast-forward, retry against moving main, then remove the
-published branch/tree. The next prepare requires this tag in main
+Finish from primary main with `src/scripts/release.sh vX.Y.Z
+--merge-back`. The wrapper hands `--prepare`, `--finish`, `--published`
+and `--merge-back` to repo-kit's helper (`../repo-kit/release.sh`).
+Merge-back merges without fast-forward, retries against moving main,
+then removes the published branch/tree.
+The next prepare requires this tag in main
 history. The train cuts every four hours plus on demand (J391, FS28).
 
 Pack writes use `wrangler r2 object put` with wrangler's login.
