@@ -4,12 +4,13 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
 import * as v from 'valibot';
 import { readCookedServerIndex, readServerPackBook, serverPackBookPath } from '../../shared/game/shardfile/serverPack.ts';
 import { bundleDescriptor, COMMIT, DEFAULT_SERVER_SHARDS, publication, readPublication, releaseCook, releasePublicKey, releaseShards, signRelease } from './sign.mjs';
 import { copyItemCatalogue, itemBytesMatch } from './items.mjs';
 import { preparedReleaseFollows } from './history.mjs';
+import { agentUserAgent } from '../agent-marker.mjs';
 
 export const RELEASE_BUCKET = 'wildshard-releases';
 
@@ -22,13 +23,27 @@ export const RELEASE_BUCKET = 'wildshard-releases';
 const missing = error => error instanceof S3ServiceException && (error.name === 'NoSuchKey' || error.name === 'NotFound' || error.$metadata.httpStatusCode === 404);
 
 /** One cooked-bucket object's text, or null when it is missing. @typedef {(key: string) => Promise<string | null>} CookedRead */
+/** Whether one cooked-bucket object is there. @typedef {(key: string) => Promise<boolean>} CookedHas */
+/** RETIRE-PACKS-BUCKET RP7 (J555): a release's server book, grid parts and zone indexes are all read from the public cooked store,
+ *  where the page publish and the cook put them, so signing needs no bucket credentials but the release bucket's.
+ * @typedef {{read: CookedRead, has: CookedHas}} CookedStore */
+/** @param {string} key @param {'GET' | 'HEAD'} method */
+const cookedFetch = (key, method) => fetch(new URL(key, 'https://cooked.wildshard.io/'), { method, redirect: 'error', cache: 'no-store',
+  headers: { 'user-agent': agentUserAgent('node') }, signal: AbortSignal.timeout(30_000) });
 /** @type {CookedRead} */
 const publicCookedRead = async key => {
-  const response = await fetch(new URL(key, 'https://cooked.wildshard.io/'), { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+  const response = await cookedFetch(key, 'GET');
   if (response.status === 404) { await response.body?.cancel(); return null; }
   if (!response.ok) throw new Error(`${key} answered ${response.status}`);
   return response.text();
 };
+/** @type {CookedStore} */
+const PUBLIC_COOKED = { read: publicCookedRead, has: async key => {
+  const response = await cookedFetch(key, 'HEAD');
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error(`${key} answered ${response.status}`);
+  return true;
+} };
 const COOKED_SEGMENT = /^[a-z0-9][a-z0-9._-]*$/u;
 const COOKED_PATH_SEGMENT = /^[\w-][\w.-]*$/u, COOKED_CONTENT_NAME = /^[a-f0-9]{64}(?:\.pack\.br|\.[a-z0-9]+)?$/u;
 
@@ -66,43 +81,32 @@ export async function cookedServerReady(slug, shardVersion, cook, read) {
 }
 
 /** Every channel's order (J234, Jake 2026-11-10: "we never switch a build whose files aren't uploaded"): packs first, the signed
- *  file last. The server preloads the
- *  named build's book and parts before its grace and stays on its old build while they are missing, so a file naming a build with
- *  no book strands every check behind it. Null when the book and every part the release's shards and grid need are in the bucket.
- * @param {S3Client} client @param {string} bucket @param {ReleaseFile} release
- * @param {{client: S3Client, bucket: string}} [items] @param {CookedRead} [cooked] @returns {Promise<string | null>} */
-export async function serverPacksReady(client, bucket, release, items = { client, bucket }, cooked = publicCookedRead) {
+ *  file last. The server preloads the named build's book before its grace and stays on its old build while it is missing, so a file
+ *  naming a build with no book strands every check behind it. RETIRE-PACKS-BUCKET RP7 (J555): rooms read only the cooked store
+ *  (RP5), so a release must name a cook, every zone needs its cooked index and server pack, and the build's grid-only book and its
+ *  grid parts are checked in `wildshard-cooked`. Null when all of that is there.
+ * @param {ReleaseFile} release @param {{client: S3Client, bucket: string}} items @param {CookedStore} [cooked]
+ * @returns {Promise<string | null>} */
+export async function serverPacksReady(release, items, cooked = PUBLIC_COOKED) {
   if (release.items !== undefined) {
     let body;
     try { body = await (await items.client.send(new GetObjectCommand({ Bucket: items.bucket, Key: release.items.path }))).Body?.transformToByteArray(); }
     catch (error) { if (missing(error)) return `no item catalogue at ${release.items.path}`; throw error; }
     if (body === undefined || !itemBytesMatch(body, release.items)) return `item catalogue hash mismatch at ${release.items.path}`;
   }
+  if (release.cook === undefined) return 'the release names no cook, and rooms read only the cooked store';
   const key = serverPackBookPath(release.engineBuild);
-  let text;
-  try { text = await (await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))).Body?.transformToString(); }
-  catch (error) { if (missing(error)) return `no server book at ${key}`; throw error; }
-  if (text === undefined) return `empty server book at ${key}`;
+  const text = await cooked.read(key);
+  if (text === null) return `no server book at ${key}`;
   const book = readServerPackBook(JSON.parse(text));
   if (book.build !== release.engineBuild) return `${key} names build ${book.build}`;
-  /** @type {Set<string>} */
-  const parts = new Set();
   for (const row of release.shards) {
-    const pack = book.shards[row.slug];
-    if (pack === undefined) {
-      // Fix preview PV16, PV17: a release that signs a cook ships a grid-only book, and its rooms read each zone's server pack
-      // from that cook (ROOMS_VERSIONED_COOK). v0.1.101's signer held here on "has no pine-hollow" (opus-ship, PV25).
-      if (release.cook === undefined || row.shardVersion === undefined) return `${key} has no ${row.slug}`;
-      const problem = await cookedServerReady(row.slug.replace(/^_/u, ''), row.shardVersion, release.cook, cooked);
-      if (problem !== null) return problem;
-      continue;
-    }
-    for (const part of [pack, ...pack.more ?? []]) parts.add(part.url.slice(1));
+    if (row.shardVersion === undefined) return `${row.slug} names no shard version`;
+    const problem = await cookedServerReady(row.slug.replace(/^_/u, ''), row.shardVersion, release.cook, cooked.read);
+    if (problem !== null) return problem;
   }
-  if (book.grid !== undefined) for (const part of [book.grid, ...book.grid.more ?? []]) parts.add(part.url.slice(1));
-  for (const part of parts) {
-    try { await client.send(new HeadObjectCommand({ Bucket: bucket, Key: part })); }
-    catch (error) { if (missing(error)) return `no server part at ${part}`; throw error; }
+  if (book.grid !== undefined) {
+    for (const part of [book.grid, ...book.grid.more ?? []]) if (!await cooked.has(part.url.slice(1))) return `no server part at ${part.url.slice(1)}`;
   }
   return null;
 }
@@ -190,11 +194,9 @@ async function main() {
   /** @param {string} path @returns {string} */
   const sourceFile = path => execFileSync('git', ['show', `${values.build ?? ''}:${path}`], { encoding: 'utf8' });
   if (values.bundle === undefined || values.tag === undefined || values.out === undefined) throw new Error('Expected --bundle, --tag and --out');
-  const privateKey = need('E7_RELEASE_SIGNING_KEY'), publicKey = need('E7_RELEASE_PUBLIC_KEY'), account = need('R2_ACCOUNT_ID'), bucket = need('R2_BUCKET_PACKS');
-  const credentials = { accessKeyId: need('R2_PACKS_ACCESS_KEY_ID'), secretAccessKey: need('R2_PACKS_SECRET_ACCESS_KEY') };
+  const privateKey = need('E7_RELEASE_SIGNING_KEY'), publicKey = need('E7_RELEASE_PUBLIC_KEY'), account = need('R2_ACCOUNT_ID');
   const releaseCredentials = { accessKeyId: need('R2_RELEASES_ACCESS_KEY_ID'), secretAccessKey: need('R2_RELEASES_SECRET_ACCESS_KEY') };
   if (!/^[0-9a-f]{32}$/u.test(account)) throw new Error('Invalid R2_ACCOUNT_ID');
-  if (bucket !== 'wildshard-packs') throw new Error('R2_BUCKET_PACKS must be wildshard-packs (C26)');
   const epoch = v.parse(v.object({ saveEpoch: v.pipe(v.number(), v.integer(), v.minValue(1)) }), JSON.parse(sourceFile('save-epoch.json'))).saveEpoch;
   const shardNames = process.env.E7_SERVER_SHARDS?.trim();
   const shards = releaseShards(JSON.parse(sourceFile('test/pins/shardfiles.json')), shardNames === undefined || shardNames === '' ? DEFAULT_SERVER_SHARDS : shardNames);
@@ -204,10 +206,9 @@ async function main() {
   if (releasePublicKey(privateKey) !== publicKey.toLowerCase()) throw new Error('Signing key does not match E7_RELEASE_PUBLIC_KEY');
   if (values.check) { console.log('Server release configuration admitted'); return; }
   const endpoint = `https://${account}.r2.cloudflarestorage.com`;
-  const client = new S3Client({ region: 'auto', endpoint, credentials });
   const releaseClient = new S3Client({ region: 'auto', endpoint, credentials: releaseCredentials });
   try {
-    const packsReady = (/** @type {ReleaseFile} */ release) => serverPacksReady(client, bucket, release, { client: releaseClient, bucket: RELEASE_BUCKET });
+    const packsReady = (/** @type {ReleaseFile} */ release) => serverPacksReady(release, { client: releaseClient, bucket: RELEASE_BUCKET });
     const items = await copyItemCatalogue(releaseClient, RELEASE_BUCKET);
     const result = await publishChannel({ client: releaseClient, bucket: RELEASE_BUCKET, candidate: { ...candidate, items }, privateKey, publicKey, isAncestor,
       preparedFollows: preparedReleaseFollows, align, packsReady });
@@ -218,7 +219,7 @@ async function main() {
       const next = candidate.channel === 'production' ? "re-run this tag's server-release run" : `run server-release with build=${candidate.engineBuild}`;
       console.log(`::notice title=${candidate.channel} held::${candidate.engineBuild.slice(0, 7)} is not signed: ${result.reason ?? ''}. Publish its packs, then ${next}.`);
     }
-  } finally { releaseClient.destroy(); client.destroy(); }
+  } finally { releaseClient.destroy(); }
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

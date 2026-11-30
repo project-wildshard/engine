@@ -143,9 +143,6 @@ jobs:
           E7_RELEASE_SOCKET: ${{ vars[format('E7_{0}_SOCKET', needs.source.outputs.channel == 'production' && 'PRODUCTION' || 'STAGING')] }}
           E7_SERVER_SHARDS: ${{ vars[format('E7_{0}_SHARDS', needs.source.outputs.channel == 'production' && 'PRODUCTION' || 'STAGING')] }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET_PACKS: ${{ vars.R2_BUCKET_PACKS }}
-          R2_PACKS_ACCESS_KEY_ID: ${{ secrets.R2_PACKS_ACCESS_KEY_ID }}
-          R2_PACKS_SECRET_ACCESS_KEY: ${{ secrets.R2_PACKS_SECRET_ACCESS_KEY }}
           R2_RELEASES_ACCESS_KEY_ID: ${{ secrets.R2_RELEASES_ACCESS_KEY_ID }}
           R2_RELEASES_SECRET_ACCESS_KEY: ${{ secrets.R2_RELEASES_SECRET_ACCESS_KEY }}
         run: >-
@@ -159,7 +156,8 @@ jobs:
         run: >-
           node src/scripts/server-release/github.mjs asset
           "$RELEASE_TAG" "$SOURCE_SHA" "$RUNNER_TEMP/engine-server-$SOURCE_SHA.tar.gz" "$RELEASE_CHANNEL"
-      # Every channel signs only a build whose server book and parts are on R2 (publish.mjs `serverPacksReady`, J234); otherwise it holds.
+      # Every channel signs only a build whose server book, grid parts and cooked zones are in wildshard-cooked (publish.mjs
+      # `serverPacksReady`, J234, RETIRE-PACKS-BUCKET RP7); otherwise it holds.
       - name: Sign and advance the channel release file
         env:
           E7_RELEASE_SIGNING_KEY: ${{ secrets.E7_RELEASE_SIGNING_KEY }}
@@ -167,9 +165,6 @@ jobs:
           E7_RELEASE_SOCKET: ${{ vars[format('E7_{0}_SOCKET', needs.source.outputs.channel == 'production' && 'PRODUCTION' || 'STAGING')] }}
           E7_SERVER_SHARDS: ${{ vars[format('E7_{0}_SHARDS', needs.source.outputs.channel == 'production' && 'PRODUCTION' || 'STAGING')] }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET_PACKS: ${{ vars.R2_BUCKET_PACKS }}
-          R2_PACKS_ACCESS_KEY_ID: ${{ secrets.R2_PACKS_ACCESS_KEY_ID }}
-          R2_PACKS_SECRET_ACCESS_KEY: ${{ secrets.R2_PACKS_SECRET_ACCESS_KEY }}
           R2_RELEASES_ACCESS_KEY_ID: ${{ secrets.R2_RELEASES_ACCESS_KEY_ID }}
           R2_RELEASES_SECRET_ACCESS_KEY: ${{ secrets.R2_RELEASES_SECRET_ACCESS_KEY }}
         run: >-

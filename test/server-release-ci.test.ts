@@ -37,6 +37,16 @@ const publicKey = releasePublicKey(pem);
 const release = (build = sha): ReleaseFile => ({ channel: 'staging', serial: 1, engineBuild: build, saveEpoch: 1,
   shards: [{ slug: 'driftwood-isle', revision: 3 }], bundle: { name: `server-staging-${build}/engine-server-${build}.tar.gz`, sha256: 'a'.repeat(64) }, socket: 'wss://staging.example.test/' });
 
+/** driftwood-isle cooked at a made-up cook: its index and server pack keys, and a release naming that cook (RP7). */
+const cookedZone = (build: string): { objects: [string, string][]; indexKey: string; packKey: string; release: (at?: string) => ReleaseFile } => {
+  const cook = { version: '1.19.0', hash: 'c'.repeat(64) }, prefix = 'shards/driftwood-isle/0.0.14/';
+  const indexKey = `${prefix}cooks/1.19.0/${cook.hash}/index.json`, packKey = `${prefix}common/${'d'.repeat(64)}.json`;
+  const index = { build, slug: 'driftwood-isle', shardVersion: '0.0.14', cookVersion: cook.version, cookHash: cook.hash, hash: 'f'.repeat(64),
+    objects: { 'assets/spawn/server-driftwood-isle-0123456789abcdef.json': packKey }, serverPack: { index: '/assets/spawn/server-driftwood-isle-0123456789abcdef.json' } };
+  return { objects: [[indexKey, JSON.stringify(index)], [packKey, '{}']], indexKey, packKey,
+    release: (at = build) => ({ ...release(at), shards: [{ slug: 'driftwood-isle', revision: 14, shardVersion: '0.0.14' }], cook }) };
+};
+
 test('CI signer agrees with the server and WebCrypto for both complete channels', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'server-release-')), archive = join(directory, `engine-server-${sha}.tar.gz`);
   try {
@@ -143,7 +153,7 @@ test('real S3 HTTP conditional writes advance once, retry a race, and reject an 
   } finally { client.destroy(); server.closeAllConnections(); await new Promise<void>(resolve => { server.close(() => { resolve(); }); }); }
 });
 
-test('J234: both channels sign a build only after its server book and parts are in the bucket, and alignment is forward-only', async () => {
+test('J234: both channels sign a build only after its server book and parts are in the cooked store, and alignment is forward-only', async () => {
   const objects = new Map<string, string>();
   let writes = 0;
   const releaseBucket = 'wildshard-releases';
@@ -176,11 +186,15 @@ test('J234: both channels sign a build only after its server book and parts are 
     catch { return false; }
   };
   const part = (n: number): { url: string; bytes: number; hash: string; wireBytes: number; files: [] } => ({ url: `/assets/spawn/server/${String(n).repeat(16)}.pack.br`, bytes: 1, hash: 'b'.repeat(64), wireBytes: 1, files: [] });
+  // RETIRE-PACKS-BUCKET RP7: a grid-only book and its parts in wildshard-cooked, beside the zone's cooked index and server pack
   const shelve = (build: string, n: number): void => {
-    objects.set(`assets/spawn/server-${build}.json`, JSON.stringify({ book: 'server', build, shards: { 'driftwood-isle': { ...part(n), more: [part(n + 1)] } }, grid: part(n + 2) }));
+    objects.set(`assets/spawn/server-${build}.json`, JSON.stringify({ book: 'server', build, shards: {}, grid: { ...part(n), more: [part(n + 1), part(n + 2)] } }));
   };
-  const ready = (row: ReleaseFile): ReturnType<typeof serverPacksReady> => serverPacksReady(client, 'packs', row, { client, bucket: releaseBucket });
-  const publish = (build: string, align = false, channel: 'staging' | 'production' = 'staging'): ReturnType<typeof publishChannel> => publishChannel({ client, bucket: releaseBucket, candidate: { ...release(build), channel },
+  const zone = cookedZone(sha);
+  for (const [key, body] of zone.objects) objects.set(key, body);
+  const cooked = { read: async (key: string): Promise<string | null> => objects.get(key) ?? null, has: async (key: string): Promise<boolean> => objects.has(key) };
+  const ready = (row: ReleaseFile): ReturnType<typeof serverPacksReady> => serverPacksReady(row, { client, bucket: releaseBucket }, cooked);
+  const publish = (build: string, align = false, channel: 'staging' | 'production' = 'staging'): ReturnType<typeof publishChannel> => publishChannel({ client, bucket: releaseBucket, candidate: { ...zone.release(build), channel },
     privateKey: pem, publicKey, isAncestor, align, packsReady: ready });
   const channel = (name = 'staging'): ReleaseFile => readReleaseFile(objects.get(releaseKey(`${name}.json`)) ?? '', publicKey);
   try {
@@ -232,7 +246,7 @@ test('J234: both channels sign a build only after its server book and parts are 
     expect(JSON.parse(body ?? '')).toEqual({ version: 1, items: [...source.items].reverse() });
     expect(await copyItemCatalogue(client, releaseBucket, apiRead)).toEqual(items);
     expect(writes, 'the same hash-named object is not overwritten').toBe(5);
-    const candidate = { ...release(newest), items };
+    const candidate = { ...zone.release(newest), items };
     expect(await ready(candidate)).toBeNull();
     const signedItems = await publishChannel({ client, bucket: releaseBucket, candidate, privateKey: pem, publicKey, isAncestor,
       packsReady: ready });
@@ -257,15 +271,15 @@ test('J234: both channels sign a build only after its server book and parts are 
       prepared.git(['update-ref', 'refs/remotes/origin/main', fixed]);
       const next = prepared.commit({ 'package.json': manifest('0.1.31') }, 'chore(release): v0.1.31');
       prepared.git(['update-ref', 'refs/remotes/origin/release/v0.1.31', next]);
-      objects.set(releaseKey('staging.json'), signRelease(release(abandoned), pem));
+      objects.set(releaseKey('staging.json'), signRelease(zone.release(abandoned), pem));
       const rotate = (build: string, nextChannel: 'staging' | 'production' = 'staging'): ReturnType<typeof publishChannel> => publishChannel({
-        client, bucket: releaseBucket, candidate: { ...release(build), channel: nextChannel }, privateKey: pem, publicKey, isAncestor, align: nextChannel === 'staging',
+        client, bucket: releaseBucket, candidate: { ...zone.release(build), channel: nextChannel }, privateKey: pem, publicKey, isAncestor, align: nextChannel === 'staging',
         preparedFollows: (a, b) => preparedReleaseFollows(a, b, prepared.dir), packsReady: ready });
       expect(await rotate(next)).toMatchObject({ status: 'held', release: { engineBuild: abandoned, serial: 1 } });
       shelve(next, 1);
       expect(await rotate(next)).toMatchObject({ status: 'published', release: { engineBuild: next, serial: 2 } });
       await expect(rotate(abandoned)).rejects.toThrow(/unrelated history/u);
-      objects.set(releaseKey('production.json'), signRelease({ ...release(abandoned), channel: 'production' }, pem));
+      objects.set(releaseKey('production.json'), signRelease({ ...zone.release(abandoned), channel: 'production' }, pem));
       await expect(rotate(next, 'production')).rejects.toThrow(/unrelated history/u);
       expect(channel()).toMatchObject({ engineBuild: next, serial: 2 });
       expect(channel('production')).toMatchObject({ engineBuild: abandoned, serial: 1 });
@@ -273,30 +287,27 @@ test('J234: both channels sign a build only after its server book and parts are 
   } finally { client.destroy(); server.closeAllConnections(); await new Promise<void>(resolve => { server.close(() => { resolve(); }); }); }
 });
 
-test('PV25: a cooked release signs on a grid-only book once each zone\'s server pack is in its cook', async () => {
+test('PV25, RP7: a release signs on a grid-only book in the cooked store once each zone\'s server pack is in its cook', async () => {
   // v0.1.101 held on "has no pine-hollow": PV17's book carries the grid only, and its rooms read zones from the signed cook.
-  const cook = { version: '1.19.0', hash: 'c'.repeat(64) }, prefix = 'shards/driftwood-isle/0.0.14/';
-  const indexKey = `${prefix}cooks/1.19.0/${cook.hash}/index.json`, packKey = `${prefix}common/${'d'.repeat(64)}.json`;
-  const grid = { url: `/assets/spawn/server/${'e'.repeat(16)}.pack.br`, bytes: 1, hash: 'b'.repeat(64), wireBytes: 1, files: [] };
-  const bucket = new Map([[`assets/spawn/server-${sha}.json`, JSON.stringify({ book: 'server', build: sha, shards: {}, grid })], [grid.url.slice(1), 'part']]);
-  const client = { send: async (command: { input: { Key: string } }) => {
-    const body = bucket.get(command.input.Key);
-    if (body === undefined) throw new Error(`fixture has no ${command.input.Key}`);
-    return { Body: { transformToString: async () => body } };
-  } } as unknown as S3Client;
-  const index = { build: sha, slug: 'driftwood-isle', shardVersion: '0.0.14', cookVersion: cook.version, cookHash: cook.hash, hash: 'f'.repeat(64),
-    objects: { 'assets/spawn/server-driftwood-isle-0123456789abcdef.json': packKey }, serverPack: { index: '/assets/spawn/server-driftwood-isle-0123456789abcdef.json' } };
-  const cooked = new Map([[indexKey, JSON.stringify(index)], [packKey, '{}']]);
-  const read = async (key: string): Promise<string | null> => cooked.get(key) ?? null;
-  const row: ReleaseFile = { ...release(sha), shards: [{ slug: 'driftwood-isle', revision: 14, shardVersion: '0.0.14' }], cook };
-  expect(await serverPacksReady(client, 'packs', row, { client, bucket: 'releases' }, read)).toBeNull();
-  // A legacy release still needs the zone in its book, and a cooked one needs the zone's index and server pack.
-  expect(await serverPacksReady(client, 'packs', { ...release(sha) }, { client, bucket: 'releases' }, read)).toBe(`assets/spawn/server-${sha}.json has no driftwood-isle`);
-  cooked.delete(packKey);
-  expect(await serverPacksReady(client, 'packs', row, { client, bucket: 'releases' }, read)).toBe(`no cooked server pack index at ${packKey}`);
-  cooked.delete(indexKey);
-  expect(await serverPacksReady(client, 'packs', row, { client, bucket: 'releases' }, read)).toBe(`no cooked index at ${indexKey}`);
+  const zone = cookedZone(sha), grid = { url: `/assets/spawn/server/${'e'.repeat(16)}.pack.br`, bytes: 1, hash: 'b'.repeat(64), wireBytes: 1, files: [] };
+  const store = new Map([...zone.objects, [`assets/spawn/server-${sha}.json`, JSON.stringify({ book: 'server', build: sha, shards: {}, grid })], [grid.url.slice(1), 'part']]);
+  const cooked = { read: async (key: string): Promise<string | null> => store.get(key) ?? null, has: async (key: string): Promise<boolean> => store.has(key) };
+  const items = { client: {} as S3Client, bucket: 'releases' }, row = zone.release(sha);
+  expect(await serverPacksReady(row, items, cooked)).toBeNull();
+  // RP7 (J555): a release that names no cook is held, since rooms read only the cooked store,
+  expect(await serverPacksReady({ ...release(sha) }, items, cooked)).toBe('the release names no cook, and rooms read only the cooked store');
+  // and so is one whose grid part, server pack or index is missing from it.
+  store.delete(grid.url.slice(1));
+  expect(await serverPacksReady(row, items, cooked)).toBe(`no server part at ${grid.url.slice(1)}`);
+  store.set(grid.url.slice(1), 'part');
+  store.delete(zone.packKey);
+  expect(await serverPacksReady(row, items, cooked)).toBe(`no cooked server pack index at ${zone.packKey}`);
+  store.delete(zone.indexKey);
+  expect(await serverPacksReady(row, items, cooked)).toBe(`no cooked index at ${zone.indexKey}`);
+  store.delete(`assets/spawn/server-${sha}.json`);
+  expect(await serverPacksReady(row, items, cooked)).toBe(`no server book at assets/spawn/server-${sha}.json`);
 });
+
 
 test('F15: a cooked release signs when the server pack index sits in its zone\'s one store (J545)', async () => {
   // v0.1.105 held at staging: cook 1.33.0 stores pine-hollow's server pack index at shards/pine-hollow/common/<sha256>.json and
@@ -603,7 +614,7 @@ test('the main publisher admits an unmerged release head and refuses unreachable
     const invoke = (channel: string): { status: number | null; stdout: string; stderr: string } => spawnSync(process.execPath, [resolve('src/scripts/server-release/publish.mjs'), '--check', '--channel', channel, '--build', build,
       '--tag', channel === 'staging' ? `server-staging-${build}` : 'v1.2.3', '--bundle', archive, '--out', join(repo.dir, 'release.json')],
     { cwd: repo.dir, encoding: 'utf8', timeout: 5000, env: { PATH: process.env['PATH'], E7_RELEASE_SIGNING_KEY: pem, E7_RELEASE_PUBLIC_KEY: publicKey,
-      E7_RELEASE_SOCKET: 'wss://stage.example.test/', E7_SERVER_SHARDS: 'driftwood-isle', R2_ACCOUNT_ID: 'a'.repeat(32), R2_BUCKET_PACKS: 'wildshard-packs', R2_PACKS_ACCESS_KEY_ID: 'fixture', R2_PACKS_SECRET_ACCESS_KEY: 'fixture', R2_RELEASES_ACCESS_KEY_ID: 'fixture', R2_RELEASES_SECRET_ACCESS_KEY: 'fixture' } });
+      E7_RELEASE_SOCKET: 'wss://stage.example.test/', E7_SERVER_SHARDS: 'driftwood-isle', R2_ACCOUNT_ID: 'a'.repeat(32), R2_RELEASES_ACCESS_KEY_ID: 'fixture', R2_RELEASES_SECRET_ACCESS_KEY: 'fixture' } });
     for (const channel of ['staging', 'production']) {
       const admitted = invoke(channel);
       expect(admitted.status, String(admitted.stderr)).toBe(0);

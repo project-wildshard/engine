@@ -21,10 +21,13 @@ before its grace, and stays on its old build while they are missing. So a
 staging file that names a build with no book strands the server, the page
 and every doctor check behind it (serial 63 named `b721769` while its book
 was 404 and the server sat on `a8144a5`). Before signing a staging or
-production file, `publish.mjs` reads `assets/spawn/server-<build>.json` from the bucket and
-heads every part the release's pinned shards and the grid name. If any is
-missing the run reports `held`, with a notice, and the channel keeps naming
-the last build whose packs are published. For a production tag, publish
+production file, `publish.mjs` reads `assets/spawn/server-<build>.json` from
+`cooked.wildshard.io`, heads every grid part it names there, and reads each
+pinned zone's cooked index and server pack at the cook the release names
+(RETIRE-PACKS-BUCKET RP7, J555: a release that names no cook holds, and
+signing needs no packs bucket credentials). If any is missing the run
+reports `held`, with a notice, and the channel keeps naming the last build
+whose packs are published. For a production tag, publish
 the packs and then re-run that tag's server-release run.
 `test/server-release-ci.test.ts` proves held and published on both
 channels, and the forward-only alignment, against a real S3 boundary.
