@@ -30,7 +30,7 @@ import { tierLibrarySteps } from '@wildshard/format/tierSelection';
 import {phoneTier, splatPhoneTier, type Astc6Encode, type SplatPhoneLayer} from './tierTextures';
 import {splatTerrainOf} from '@wildshard/format/splatTerrain';
 import {tableTextureRefs} from '../../shared/game/shardfile/tableTextureRefs';
-import {blobKtx2, blobTextureUses, type TextureBlob} from './blobKtx2';
+import {blobKtx2, blobTextureUses, compendiumImageRefs, type TextureBlob} from './blobKtx2';
 import {skinLookTextureRefs} from '@wildshard/format/skinAssets';
 import {wasmAstc6} from './astc6Wasm';
 import {figureAtlasSources, desktopKtx2, heldMapRoles, atlasOnlyFiles} from './cookedKtx2';
@@ -519,10 +519,11 @@ function textureBlobs(shard: OpenShardfile, prefix: string): readonly TextureBlo
     const path = byHash.get(hash);
     return path === undefined ? undefined : shard.read(path);
   });
+  const journal = compendiumImageRefs(shard.sections.get('ui/compendium'));
   return shard.index.files.flatMap(row => {
     const use = uses.get(row.hash) ?? {role: 'srgb', layer: false};
-    // SF28: UI art no rule names is read by an `<img>` (C3), never through the table: it gets no KTX2
-    const pageArt = row.name?.startsWith('ui/') === true && !uses.has(row.hash);
+    // SF28: UI art no rule names is read by an `<img>` (C3), never through the table: it gets no KTX2; ZL25: so is journal art
+    const pageArt = (row.name?.startsWith('ui/') === true || journal.has(row.hash)) && !uses.has(row.hash);
     return row.kind !== 'image' || row.commons === true || pageArt ? [] : [{hash: row.hash, url: `${prefix}${row.path}`, bytes: shard.read(row.path), use}];
   });
 }
