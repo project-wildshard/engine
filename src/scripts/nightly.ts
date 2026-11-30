@@ -2,7 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join, relative, resolve} from 'node:path';
-import {browsers, headGroups, headRunner, markdown, parallelTestGroups, plan, read, requirePublishedGreen, testGroups, verdict, type Receipt, type TestsReport, type Verdict} from './nightly-model.ts';
+import {browsers, encodesCache, headGroups, headRunner, markdown, parallelTestGroups, plan, read, requirePublishedGreen, testGroups, verdict, type Receipt, type TestsReport, type Verdict} from './nightly-model.ts';
 
 interface VitestResult {numTotalTests?: number; testResults?: {name: string; status: string; assertionResults?: {status: string}[]}[]}
 
@@ -11,7 +11,7 @@ const expected = plan(), out = resolve(directory);
 const write = (name: string, value: unknown) => {mkdirSync(out, {recursive: true}); writeFileSync(join(out, name), `${JSON.stringify(value, null, 2)}\n`);};
 if (command === 'plan') {
   console.log(JSON.stringify({include: browsers.flatMap(browser => headGroups(expected.heads, browser).map((heads, group) => ({browser, group,
-    os: headRunner(browser, heads), heads: heads.map(row => row.slug).join(',')})))}));
+    os: headRunner(browser, heads), heads: heads.map(row => row.slug).join(','), encodes: encodesCache(heads)})))}));
 } else if (command === 'test-plan') {
   console.log(JSON.stringify({group: Array.from({length: testGroups}, (_, index) => index)}));
 } else if (command === 'tests') {

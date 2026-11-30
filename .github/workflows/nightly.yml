@@ -241,15 +241,38 @@ jobs:
           key: ${{ steps.encodes.outputs.cache-primary-key }}
       # PAGE-SIZE PZ4: build:game splits dist/ from dist-content/; this job serves the whole game from dist.
       - run: node src/scripts/app-build/splitOutput.mjs dist --join
+      # Meta FER15: Pine's cold cook spent most of the job's 75 minutes re-encoding its textures every night (3685 s and two
+      # timed-out tries on 11-30; WebKit's job ran out). A lone head's texture encodes are kept across nights, one cache for both
+      # browsers. Each encode is named by its encoder, settings and input bytes and is used only as a whole KTX2
+      # (src/cook/game/encodeCache.ts), so a kept one is the file a cold encode makes; the cook store stays cold and every phase runs.
+      - name: Restore the lone head's texture encodes
+        id: cook-encodes
+        if: matrix.encodes != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/wildshard/cook-encodes
+          key: nightly-cook-encodes-${{ matrix.encodes }}-${{ hashFiles('test/pins/shardfiles.json', 'src/cook/game/encodeCache.ts', 'src/cook/game/imageKtx2Wasm.ts', 'src/cook/game/astc6Wasm.ts') }}
+          restore-keys: |
+            nightly-cook-encodes-${{ matrix.encodes }}-
       - name: Cold cook and real phone UI on each pinned head
         # The job's 75-minute limit includes setup. The shared Mac's 60-minute
         # default stopped the hosted Chromium lane during a bounded Pine cook.
-        run: src/scripts/browser-lane.sh --max 75 node src/scripts/nightly-heads.ts "${BROWSER}" "${GROUP}"
+        run: |
+          if [[ -n "$ENCODES" ]]; then mkdir -p "$HOME/.cache/wildshard/cook-encodes"; export COOK_ENCODE_CACHE="$HOME/.cache/wildshard/cook-encodes"; fi
+          src/scripts/browser-lane.sh --max 75 node src/scripts/nightly-heads.ts "${BROWSER}" "${GROUP}"
         env:
           BROWSER: ${{ matrix.browser }}
           GROUP: ${{ matrix.group }}
+          ENCODES: ${{ matrix.encodes }}
           # TC22: Playwright relays the browser's stderr (a GPU-process exit) into each failed head's browser-log.json
           DEBUG: pw:browser
+      # Kept even when a phase or the job's clock fails: the encodes a timed-out try made let the next night finish.
+      - name: Keep the lone head's texture encodes
+        if: always() && matrix.encodes != '' && steps.cook-encodes.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/wildshard/cook-encodes
+          key: ${{ steps.cook-encodes.outputs.cache-primary-key }}
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

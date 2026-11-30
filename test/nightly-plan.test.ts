@@ -99,6 +99,30 @@ test('FS30 Pine Chromium gets its own job without duplicating any head', () => {
   }
 });
 
+// Meta FER15: WebKit's shared group spent 14 minutes on its other heads, then ran out of the job's 75 minutes in Pine's second
+// cook try (run 46496009417), so Pine has a job of its own in both browsers and keeps its texture encodes across nights.
+test('FER15 Pine has its own job in both browsers, and only a lone head keeps its texture encodes', () => {
+  const output = spawnSync(process.execPath, ['src/scripts/nightly.ts', 'plan'], { encoding: 'utf8', timeout: 5_000 });
+  expect(output.status).toBe(0);
+  const { include } = JSON.parse(output.stdout) as { include: { browser: string; heads: string; encodes: string }[] };
+  for (const browser of ['chromium', 'webkit']) {
+    const rows = include.filter(row => row.browser === browser);
+    expect(rows.find(row => row.heads.includes('pine-hollow'))).toMatchObject({ heads: 'pine-hollow', encodes: 'pine-hollow' });
+    expect(rows.filter(row => row.encodes !== '').map(row => row.heads)).toEqual(['pine-hollow']);
+  }
+  const workflow = readFileSync('.github/workflows/nightly.yml', 'utf8');
+  const heads = /\n  heads:\n([\s\S]+?)\n  report:/u.exec(workflow)?.[1] ?? '';
+  const restore = heads.indexOf("Restore the lone head's texture encodes"), cook = heads.indexOf('Cold cook and real phone UI on each pinned head');
+  const keep = heads.indexOf("Keep the lone head's texture encodes");
+  expect(restore).toBeGreaterThan(0);
+  expect(cook).toBeGreaterThan(restore);
+  expect(keep).toBeGreaterThan(cook);
+  // The cook reads the restored folder, and a red or timed-out night still keeps what it encoded.
+  expect(heads.slice(cook, keep)).toContain('export COOK_ENCODE_CACHE="$HOME/.cache/wildshard/cook-encodes"');
+  expect(heads.slice(keep)).toMatch(/if: always\(\) && matrix\.encodes != ''/u);
+  expect(heads.slice(restore, cook)).toContain('nightly-cook-encodes-${{ matrix.encodes }}-');
+});
+
 test('FS30 slow Pine Chromium uses its own Metal runner beside Nine and Nalati', () => {
   const output = spawnSync(process.execPath, ['src/scripts/nightly.ts', 'plan'], { encoding: 'utf8', timeout: 5_000 });
   expect(output.status).toBe(0);

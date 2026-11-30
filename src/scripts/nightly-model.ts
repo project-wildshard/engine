@@ -57,15 +57,25 @@ export function plan(root = process.cwd()): Plan {
     pins: digest(shards), testList: digest(tests), heads, tests};
 }
 
+/** The heads whose cold cook needs a job of its own: Pine's alone is about an hour on a hosted runner. */
+const loneHeads: ReadonlySet<string> = new Set(['pine-hollow']);
+
 export function headGroups(heads: Head[], browser: NightlyBrowser): Head[][] {
-  // Pine's cold cook needs its own Chromium job even on Metal. Nine and
-  // Nalati share the other Metal job. The phone interactions and frame
-  // witnesses retain their usual limits on both runners.
-  const pine = browser === 'chromium' ? heads.find(head => head.slug === 'pine-hollow') : undefined;
+  // Pine's cold cook needs its own job even on Metal, in both browsers: meta FER15, WebKit's shared group spent 14 minutes on
+  // its other heads before Pine, and the job's 75 minutes ran out in Pine's second try (webkit heads 1, run 46496009417).
+  // Nine and Nalati share the other Metal job. The phone interactions and frame witnesses retain their usual limits on both runners.
+  const pine = heads.find(head => loneHeads.has(head.slug));
   const metal = browser === 'chromium' ? heads.filter(head => head !== pine && metalHeads.has(head.slug)) : [];
   const shared = Array.from({length: sharedGroups}, (_, group) =>
     heads.filter((head, index) => head !== pine && !metal.includes(head) && index % sharedGroups === group));
   return [...(pine === undefined ? [] : [[pine]]), ...(metal.length === 0 ? [] : [metal]), ...shared];
+}
+
+/** Meta FER15: a lone head's texture encodes are kept across nights (nightly.yml's cook-encodes cache, both browsers): its slug,
+ *  else '' for a shared group, which keeps none. */
+export function encodesCache(heads: readonly Head[]): string {
+  const [only] = heads;
+  return heads.length === 1 && only !== undefined && loneHeads.has(only.slug) ? only.slug : '';
 }
 
 export function headRunner(browser: NightlyBrowser, heads: readonly Head[]): 'macos-15' | 'ubuntu-24.04' {
