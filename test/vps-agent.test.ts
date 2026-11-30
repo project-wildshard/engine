@@ -229,19 +229,16 @@ test("setup.sh's split moves the settings out of the .env once, and leaves every
   expect(read(root, 'production.settings')).toBe(settings);
 });
 
-test('setup migrates exact legacy placement URLs in both room configuration files', () => {
+test('RP5: show names the store the rooms read, from the .env, and ROOMS_VERSIONED_COOK is no setting', () => {
   const root = etc();
-  const legacy = (channel: string): string => `https://packs.wildshard.io/releases/${channel}-placements.json`;
-  writeFileSync(join(root, 'etc/wildshard/production.settings'), `PLACEMENT_URL=${legacy('production')}\nPLACEMENT_PUBLIC_KEY=${PLACEMENT_KEY}\n`);
-  writeFileSync(join(root, 'etc/wildshard/staging.env'), `SEAT_SECRET=s\nPLACEMENT_URL="${legacy('staging')}"\nPLACEMENT_PUBLIC_KEY=${PLACEMENT_KEY}\n`);
-  for (const channel of ['production', 'staging']) {
-    const split = config(root, 'split', channel);
-    expect(split.status, split.out).toBe(0);
-    expect(split.out).toContain('off the legacy release path');
-    expect(read(root, `${channel}.settings`)).toContain(`PLACEMENT_URL=https://releases.wildshard.io/${channel}-placements.json\nPLACEMENT_PUBLIC_KEY=${PLACEMENT_KEY}\n`);
-    expect(config(root, 'split', channel).out).toContain('holds no settings');
-  }
-  expect(read(root, 'staging.env')).toBe('SEAT_SECRET=s\n');
+  writeFileSync(join(root, 'etc/wildshard/staging.env'), 'SEAT_SECRET=s\nPACK_ORIGIN=https://cooked.wildshard.io\n');
+  writeFileSync(join(root, 'etc/wildshard/staging.settings'), 'WORLD_SEATS=8\nROOMS_VERSIONED_COOK=1\n');
+  const shown = config(root, 'show', 'staging');
+  expect(shown.out).toBe('WORLD_SEATS=8\nPACK_ORIGIN=https://cooked.wildshard.io\n');
+  expect(shown.out).not.toContain('SEAT_SECRET');
+  const refused = config(root, 'set', 'staging', 'ROOMS_VERSIONED_COOK', '1');
+  expect(refused.status).not.toBe(0);
+  expect(refused.out).toContain('not a setting an agent may change');
 });
 
 /** Signed channel files, as server-release signs them, with a test key. */

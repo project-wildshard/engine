@@ -22,7 +22,8 @@ declare const __DEVSERVER__: boolean;
 /** What the door boots a worker with. */
 export interface CellWorkerData { readonly slugs: readonly string[]; readonly build: string; readonly origin: string; readonly cache: string; readonly holdMs?: number;readonly playtest?:boolean;
   readonly catalogue?: readonly LedgerCatalogueItem[];
-  readonly release?: ReleaseFile;
+  /** RP5: the signed release whose cook every room reads. */
+  readonly release: ReleaseFile;
   /** J107's start-over wait, a proof's override (`EMPTY_MS`): 5 minutes when absent. */
   readonly emptyMs?: number;
   /** Online grid cells host a road; an author's local world has one cell. */
@@ -40,9 +41,8 @@ const reads: PackReads = { fetched: 0, fetchedBytes: 0, cached: 0, refused: 0 };
 const rapier = await loadRapier(await readFile(new URL('rapier.wasm', import.meta.url)));
 runCells(port as unknown as CellPort, { slugs, build, developerBoost: process.env['WORLD_BOOST'] !== 'off', bootId: () => randomBytes(4).toString('hex'), memory: () => process.memoryUsage(), ...(metrics === true ? { lag: loopLag(), gc: gcPauses() } : {}), ...(metricEvents === true ? { metricEvents: true } : {}), closed: () => { process.exit(0); }, ...(holdMs === undefined ? {} : { holdMs }), ...(emptyMs === undefined ? {} : { emptyMs }),...(playtest===undefined?{}:{playtest}),...(crossing === true ? { road: async () => {
     // A build whose server book has no grid pack gives a road with no strips: this line says so before anyone falls through it.
-    const versioned = release !== undefined;
-    const strips = await readPackGrid(build, { origin, cache }, reads, versioned);
-    console.info(JSON.stringify({ at: 'road.pack', source: versioned ? 'cooked' : 'legacy', strips: strips.length, ...reads }));
+    const strips = await readPackGrid(build, { origin, cache }, reads);
+    console.info(JSON.stringify({ at: 'road.pack', source: 'cooked', strips: strips.length, ...reads }));
     return strips;
   } } : {}),
   load: async slug => {
@@ -50,9 +50,7 @@ runCells(port as unknown as CellPort, { slugs, build, developerBoost: process.en
       return loadCookedFolder(authorProduct, rapier, slug);
     }
     const upload = placedUpload(slug), hash = upload?.hash;
-    const cooked = release === undefined ? undefined : releaseCookedPack(release, slug, upload);
-    if (release !== undefined && cooked === undefined) throw new Error('A versioned room needs a signed cook address');
-    const input = await readPackFolder(slug, build, rapier, { origin, cache, ...(cooked === undefined ? {} : {cooked}) }, reads, hash, catalogue, hash !== undefined);
+    const input = await readPackFolder(slug, build, rapier, { origin, cache, cooked: releaseCookedPack(release, slug, upload, origin) }, reads, hash, catalogue, hash !== undefined);
     console.info(JSON.stringify({ at: 'cell.pack', slug, ...reads }));
     return input;
   } });

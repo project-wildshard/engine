@@ -62,19 +62,22 @@ function pin(path, expected, uid) {
   console.info('ok trusted release public key');
 }
 
-// PACKS-CDN PC3 (meta docs/plans/PACKS-CDN-PLAN.md): the retired `wildshard-packs` Worker served the same bucket as
-// packs.wildshard.io. A row naming exactly its address moves to the CDN's; any other filled value (quoted, CRLF, another
-// path) is kept, with a warning that names the Worker. PC4-REMOVE: drop this once the Worker is deleted.
+// PACKS-CDN PC3 (meta docs/plans/PACKS-CDN-PLAN.md): the retired packs Worker served the same bucket as the packs CDN. A row
+// naming exactly its address moves; any other filled value (quoted, CRLF, another path) is kept, with a warning that names the
+// Worker. RETIRE-PACKS-BUCKET RP5 (J555): rooms read only the cooked store, so PACK_ORIGIN is cooked.wildshard.io, and a row
+// naming exactly the packs CDN (the bucket that retires) moves there the same way. Both old addresses are spelled in parts:
+// they are what a box may still hold, never an address anything reads (the RP1 guard counts live reads).
 const RETIRED_PACKS = `https://${['wildshard-packs', 'wildshard', 'workers', 'dev'].join('.')}`;
+const PACKS_CDN = `https://${['packs', 'wildshard', 'io'].join('.')}`, COOKED_STORE = 'https://cooked.wildshard.io';
 
 /** Fill only exact blank rows, and move exact rows from retired storage addresses. All other bytes, including the seat
  * secret, survive.
  * @param {string} path @param {string} channel @param {string} key @param {boolean} check @param {number} uid @param {number} gid */
 function prefill(path, channel, key, check, uid, gid) {
   if (!['production', 'staging'].includes(channel)) throw new Error('Unknown release channel');
-  const values = { PACK_ORIGIN: 'https://packs.wildshard.io', RELEASE_URL: `https://releases.wildshard.io/${channel}.json`, RELEASE_PUBLIC_KEY: key };
+  const values = { PACK_ORIGIN: COOKED_STORE, RELEASE_URL: `https://releases.wildshard.io/${channel}.json`, RELEASE_PUBLIC_KEY: key };
   /** @type {Record<string, readonly string[]>} */
-  const retired = { PACK_ORIGIN: [RETIRED_PACKS, `${RETIRED_PACKS}/`], RELEASE_URL: [`${RETIRED_PACKS}/releases/${channel}.json`, `https://packs.wildshard.io/releases/${channel}.json`] };
+  const retired = { PACK_ORIGIN: [RETIRED_PACKS, `${RETIRED_PACKS}/`, PACKS_CDN, `${PACKS_CDN}/`], RELEASE_URL: [`${RETIRED_PACKS}/releases/${channel}.json`, `${PACKS_CDN}/releases/${channel}.json`] };
   let before, stat;
   try {
     const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -92,7 +95,7 @@ function prefill(path, channel, key, check, uid, gid) {
     if (rows.length !== 1) throw new Error(`Expected exactly one ${name} row in ${channel} env`);
     if (rows[0] === `${name}=`) { console.info(`${check ? 'would' : 'doing'} fill ${name} in ${channel} env`); text = text.replaceAll(new RegExp(`^${name}=(?=\\n|$)`, 'gm'), `${name}=${value}`); }
     else if ((retired[name] ?? []).some(old => rows[0] === `${name}=${old}`)) {
-      const retiredOrigin = rows[0].includes(RETIRED_PACKS) ? 'retired packs Worker' : 'legacy release path';
+      const retiredOrigin = rows[0].includes(RETIRED_PACKS) ? 'retired packs Worker' : name === 'PACK_ORIGIN' ? 'retired packs bucket' : 'legacy release path';
       console.info(`${check ? 'would' : 'doing'} move ${name} in ${channel} env off the ${retiredOrigin}`);
       text = text.replace(new RegExp(`^${name}=[^\\n]*`, 'm'), `${name}=${value}`);
     }

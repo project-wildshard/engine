@@ -114,13 +114,15 @@ test('new hash verifies two independent zones and refuses changed bytes', async 
 
 test('a room reads the signed cook address and accepts the placement version for an advanced upload', () => {
   const legacy = {shards: [{slug: identity.slug, hash, shardVersion: identity.shardVersion}]};
-  expect(releaseCookedPack(legacy, identity.slug)).toBeUndefined();
+  // RP5: a room reads only the cooked store, so a release with no cook names nothing it can read
+  expect(() => releaseCookedPack(legacy, identity.slug)).toThrow('The release names no cook');
   const release = {...legacy, cook: {version: identity.cookVersion, hash: identity.cookHash}};
   expect(releaseCookedPack(release, identity.slug)).toEqual({ref: identity, hash});
   expect(releaseCookedPack({...release, shards: [{slug: identity.slug, shardVersion: identity.shardVersion}]}, identity.slug)).toEqual({ref: identity});
   const advanced = {hash: 'e'.repeat(64), shardVersion: '0.3.0-candidate.1'};
   expect(releaseCookedPack(release, identity.slug, advanced)).toEqual({ref: {...identity, shardVersion: advanced.shardVersion}, hash: advanced.hash});
   expect(() => releaseCookedPack(release, identity.slug, {hash: advanced.hash})).toThrow('Signed cook address is incomplete');
+  expect(releaseCookedPack(release, identity.slug, undefined, 'file:///store/')).toEqual({ref: identity, hash, origin: 'file:///store/'});
 });
 
 test('a versioned cook stores no loose bytes that already belong to a client or server part', {timeout: 120_000}, async () => {

@@ -11,6 +11,8 @@ import { createServer, request as httpRequest } from 'node:http';
 import { join, normalize, resolve as absolute } from 'node:path';
 import { chromium, devices, webkit } from "./browser-playwright.mjs";
 import { enterZone } from './zone-entry.mjs';
+// RETIRE-PACKS-BUCKET RP5: rooms read the origin's cooked layout at the rig's cook, which the release names
+import { rigRelease } from './rig-cook.mjs';
 
 const ROOT = absolute(import.meta.dirname, '..', '..');
 const RELEASE_PORT = 18899, WORLD_PORT = 18897, PAGE_PORT = 18898, BLOCK_PORT = 18896, SHARD = 'driftwood-isle';
@@ -34,7 +36,7 @@ run(['src/scripts/build-server.mjs', '--build', build, '--out', server], 'the se
 /** What the release server says: a good file naming the world, the same file under another key, or one naming the refusing proxy. */
 let mode = /** @type {'good' | 'wrong-key' | 'blocked'} */ ('good');
 const releaseText = () => {
-  const body = JSON.stringify({ channel: 'production', serial: 1, engineBuild: build, saveEpoch: 2, shards: [{ slug: SHARD, revision: 1 }], socket: `ws://127.0.0.1:${String(mode === 'blocked' ? BLOCK_PORT : WORLD_PORT)}/` });
+  const body = JSON.stringify(rigRelease({ channel: 'production', serial: 1, engineBuild: build, saveEpoch: 2, shards: [{ slug: SHARD, revision: 1 }], socket: `ws://127.0.0.1:${String(mode === 'blocked' ? BLOCK_PORT : WORLD_PORT)}/` }));
   return JSON.stringify({ body, signature: sign(null, Buffer.from(body), mode === 'wrong-key' ? wrongKey : key.private).toString('hex') });
 };
 // The release server is the packs origin too, as the packs Worker is: the release file, and the book and parts under /assets/spawn/.

@@ -14,7 +14,7 @@ import { Worker } from 'node:worker_threads';
 import { loadRapier } from '@wildshard/engine/physics/rapier';
 import type { WorkerNews } from './cellProtocol';
 import type { CellWorkerData } from './cellWorker';
-import { readPackFolder, readRawShardVersion, releaseCookedPack, type PackReaderOptions, readPackHeader, readReleaseItems, type PackReads } from './packReader';
+import { readPackFolder, readRawShardVersion, releaseCookedPack, type RoomPackOptions, readPackHeader, readReleaseItems, type PackReads } from './packReader';
 import { openPlayerSaves, memoryPlayerSaves } from './playerSaves';
 import { guestExpiryDays, startGuestExpiry } from './saves/expiry';
 import { accountRoutes } from './accountRoutes';
@@ -75,12 +75,10 @@ async function installedRelease(): Promise<ReleaseFile> {
   return selected;
 }
 const release = await installedRelease();
-const versionedRooms = process.env['ROOMS_VERSIONED_COOK'] === '1';
-function roomPacks(file: ReleaseFile, slug: string, placed?: {readonly hash?: string; readonly shardVersion?: string}): PackReaderOptions {
-  if (!versionedRooms) return {origin, cache};
-  const cooked = releaseCookedPack(file, slug, placed);
-  if (cooked === undefined) throw new Error('A versioned room needs a signed cook address');
-  return {origin, cache, cooked};
+// RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store at `PACK_ORIGIN` (cooked.wildshard.io), each shard at the cook
+// its signed release names; the packs bucket's build books and `index/<build>/` were the other way, and ROOMS_VERSIONED_COOK chose.
+function roomPacks(file: ReleaseFile, slug: string, placed?: {readonly hash?: string; readonly shardVersion?: string}): RoomPackOptions {
+  return {origin, cache, cooked: releaseCookedPack(file, slug, placed, origin)};
 }
 const itemReads: PackReads = { fetched: 0, fetchedBytes: 0, cached: 0, refused: 0 };
 const catalogue = await readReleaseItems(release.items, { origin: releaseOrigin, cache }, itemReads);
@@ -137,7 +135,7 @@ const playtest=process.env['PLAYTEST']==='1'?new PlaytestFile({directory:setting
 
 /** One row of the table is one worker thread, started once (J182). */
 function bootWorker(slugs: readonly string[]): WorkerLink {
-  const data: CellWorkerData = { slugs, build, origin, cache, catalogue, ...(versionedRooms ? {release} : {}), placed: placedCells(), ...(hold === undefined ? {} : { holdMs: Number(hold) }), ...(empty === undefined ? {} : { emptyMs: Number(empty) }), crossing, ...(metrics === undefined ? {} : { metrics: true }), ...(sessions === undefined ? {} : { metricEvents: true }),...(playtest===undefined?{}:{playtest:true}),
+  const data: CellWorkerData = { slugs, build, origin, cache, catalogue, release, placed: placedCells(), ...(hold === undefined ? {} : { holdMs: Number(hold) }), ...(empty === undefined ? {} : { emptyMs: Number(empty) }), crossing, ...(metrics === undefined ? {} : { metrics: true }), ...(sessions === undefined ? {} : { metricEvents: true }),...(playtest===undefined?{}:{playtest:true}),
     ...(authorProduct === undefined ? {} : { authorProduct }) };
   const worker = new Worker(new URL('cellWorker.mjs', import.meta.url), { workerData: data });
   let stopped = false;
@@ -320,10 +318,9 @@ if (activationToken !== undefined) {
   activationReceiver = uploadActivationReceiver(activationToken, uploadActivator({channel: release.channel, build,
     read: () => fetchPlacementFile(placementAt, placementKey),
     preload: async (slug, hash, shardVersion) => {
-      const rawVersion = shardVersion ?? (versionedRooms ? await readRawShardVersion(catalogueAt, slug, hash) : undefined);
-      const pack = roomPacks(release, slug, {hash, ...(rawVersion === undefined ? {} : {shardVersion: rawVersion})});
-      const input = await readPackFolder(slug, build, await rapier(), pack, reads, hash, catalogue, true);
-      return {clientPlan: rawServerPlan(input.sections, input.product), ...(rawVersion === undefined ? {} : {shardVersion: rawVersion})};
+      const rawVersion = shardVersion ?? await readRawShardVersion(catalogueAt, slug, hash);
+      const input = await readPackFolder(slug, build, await rapier(), roomPacks(release, slug, {hash, shardVersion: rawVersion}), reads, hash, catalogue, true);
+      return {clientPlan: rawServerPlan(input.sections, input.product), shardVersion: rawVersion};
     },
     place: (row, file) => {placeCell(row, file);}, open: instances => world.activateCells(instances),
     opened: instance => Object.hasOwn(world.health().table, instance), catalogue: catalogueCell,

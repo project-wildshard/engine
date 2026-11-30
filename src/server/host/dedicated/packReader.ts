@@ -11,29 +11,32 @@ import type { HeadlessRuntimeInput } from '../headlessRuntime';
 import type { GridCollisionStrip } from '@wildshard/engine/game/grid/gridCollision';
 import { readGridCollisionPack, readServerFolder, readServerHeader, type CookedServerSource, type ServerRead } from '../standalone/serverFolder';
 import * as v from 'valibot';
-import { COOKED_ORIGIN, cookedIndexKey } from '@wildshard/engine/game/shardfile/cookedPackPaths';
+import { cookedIndexKey } from '@wildshard/engine/game/shardfile/cookedPackPaths';
 import type { ReleaseFile } from '../../../shared/host/releaseRows';
 import { readPlatformItemCatalogue, type PlatformItemCatalogue } from '@wildshard/engine/game/loot/platformCatalogue';
 import { admitLedgerRewards, type LedgerCatalogueItem } from '@wildshard/engine/game/ledger';
 
 /** What a reader counts, so a boot can say where its bytes came from. */
 export interface PackReads { fetched: number; fetchedBytes: number; cached: number; refused: number }
-/** How a room's reader is built. */
+/** How a reader is built. */
 export interface PackReaderOptions {
-  /** Where the book and its parts are: `https://…`, or a `file:` folder laid out the same. */
+  /** Where the bytes are: `https://…`, or a `file:` folder laid out the same. */
   readonly origin: string;
   readonly cooked?: CookedServerSource;
   /** Where parts are kept, one folder per part's SHA-256. */
   readonly cache: string;
 }
+/** RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store (`PACK_ORIGIN`), each shard at its signed cook address. */
+export interface RoomPackOptions extends PackReaderOptions { readonly cooked: CookedServerSource }
 interface ReleaseCook {
   readonly cook?: {readonly version: string; readonly hash: string};
   readonly shards: readonly {readonly slug: string; readonly shardVersion?: string; readonly hash?: string}[];
 }
 
-/** The signed placement can advance a slug after the signed release named its initial upload. */
-export function releaseCookedPack(release: ReleaseCook, slug: string, placed?: {readonly hash?: string; readonly shardVersion?: string}): CookedServerSource | undefined {
-  if (release.cook === undefined) return undefined;
+/** The signed placement can advance a slug after the signed release named its initial upload. RP5: a release that names no cook names
+ *  nothing a room can read, and `origin` is the cooked store's address (`PACK_ORIGIN`). */
+export function releaseCookedPack(release: ReleaseCook, slug: string, placed?: {readonly hash?: string; readonly shardVersion?: string}, origin?: string): CookedServerSource {
+  if (release.cook === undefined) throw new Error(`The release names no cook, and a room reads only the cooked store (${slug})`);
   const {version: cookVersion, hash: cookHash} = release.cook;
   const slugOf = (name: string): string => name.replace(/^_/u, '');
   const current = release.shards.find(row => slugOf(row.slug) === slugOf(slug) && (placed?.hash === undefined || row.hash === placed.hash));
@@ -43,7 +46,7 @@ export function releaseCookedPack(release: ReleaseCook, slug: string, placed?: {
   }
   const ref = {slug: slugOf(slug), shardVersion, cookVersion, cookHash};
   cookedIndexKey(ref);
-  return {ref, ...(hash === undefined ? {} : {hash})};
+  return {ref, ...(hash === undefined ? {} : {hash}), ...(origin === undefined ? {} : {origin})};
 }
 const RawVersions = v.object({shardfiles: v.array(v.object({hash: v.string(), shard: v.optional(v.string()), shardVersion: v.optional(v.string())}))});
 
@@ -95,17 +98,16 @@ export function packRead(options: PackReaderOptions, reads: PackReads): ServerRe
     return body;
   };
 }
-/** GC15: the road's strips, from its build's grid pack. PV25 moves it with the versioned room reader. */
-export function readPackGrid(build: string, options: PackReaderOptions, reads: PackReads, versioned = false): Promise<readonly GridCollisionStrip[]> {
-  const pack = versioned ? {origin:COOKED_ORIGIN, cache:options.cache} : options;
-  return readGridCollisionPack(new URL('shards/', pack.origin.endsWith('/') ? pack.origin : `${pack.origin}/`).href, build, packRead(pack, reads));
+/** GC15: the road's strips, from its build's grid pack. PV25, RP5: its book (`assets/spawn/server-<build>.json`) is in the cooked store. */
+export function readPackGrid(build: string, options: PackReaderOptions, reads: PackReads): Promise<readonly GridCollisionStrip[]> {
+  return readGridCollisionPack(new URL('shards/', options.origin.endsWith('/') ? options.origin : `${options.origin}/`).href, build, packRead(options, reads));
 }
 /** ONE-FORMAT OF31h2: one shard's header through its build's book, read before any worker boots for what it declares about its worker. */
-export function readPackHeader(slug: string, build: string, options: PackReaderOptions, reads: PackReads): Promise<unknown> {
+export function readPackHeader(slug: string, build: string, options: RoomPackOptions, reads: PackReads): Promise<unknown> {
   return readServerHeader(new URL(`shards/${slug}/`, options.origin.endsWith('/') ? options.origin : `${options.origin}/`).href, build, packRead(options, reads), options.cooked);
 }
-/** One shard's server inputs, through its build's book, or for a placed slug the book lacks, the cook's index of `hash` (SA47). */
-export async function readPackFolder(slug: string, build: string, rapier: Rapier, options: PackReaderOptions, reads: PackReads, hash?: string, catalogue: readonly LedgerCatalogueItem[] = [], exactHash?: boolean): Promise<HeadlessRuntimeInput> {
+/** One shard's server inputs, through its cook index in the cooked store (RP5), `hash` the upload a placement names (SA47). */
+export async function readPackFolder(slug: string, build: string, rapier: Rapier, options: RoomPackOptions, reads: PackReads, hash?: string, catalogue: readonly LedgerCatalogueItem[] = [], exactHash?: boolean): Promise<HeadlessRuntimeInput> {
   const input = await readServerFolder(new URL(`shards/${slug}/`, options.origin.endsWith('/') ? options.origin : `${options.origin}/`).href, () => build, packRead(options, reads), rapier, undefined, hash, undefined, false, exactHash, options.cooked);
   admitLedgerRewards(input.shard.ledger, catalogue);
   return { ...input, catalogue };

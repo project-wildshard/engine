@@ -14,6 +14,7 @@ import { rigOptions, rigSocketPath } from './online-rig-options.mjs';
 import { claimFixture, fixtureKey, freeFixturePorts, ownedPostgres, ownedEphemeralPostgres, confirmPostgres } from './online-rig-owned.mjs';
 import { signRetention } from './code-retention.mjs';
 import { enterZone } from './zone-entry.mjs';
+import { rigRelease } from './rig-cook.mjs';
 
 const ROOT = absolute(import.meta.dirname, '..', '..');
 /** The rig's four loopback ports, from 18796 (a lane beside another rig names its own: WS_RIG_PORTS=18856; its dist is stamped
@@ -125,7 +126,8 @@ export async function openRig({ dist, nextDist = '', work: named, keyFile, saves
   let signed = '', pageSigned = '', current = { serial: 1, engineBuild: build, channel };
   /** @param {{ serial: number, engineBuild: string, channel: string }} row @param {string} [named] the socket the file names */
   const signRelease = (row, named = signedSocket) => {
-    const body = JSON.stringify({ channel: row.channel, serial: row.serial, engineBuild: row.engineBuild, saveEpoch: 2, shards: slugs.map(slug => ({ slug, revision: 1 })), socket: named });
+    // RETIRE-PACKS-BUCKET RP5: the rooms read the origin's cooked layout at the rig's cook (rig-cook.mjs), which the release names
+    const body = JSON.stringify(rigRelease({ channel: row.channel, serial: row.serial, engineBuild: row.engineBuild, saveEpoch: 2, shards: slugs.map(slug => ({ slug, revision: 1 })), socket: named }));
     return JSON.stringify({ body, signature: sign(null, Buffer.from(body), key.private).toString('hex') });
   };
   /** Both views name this release; a page view set before is dropped. @param {number} serial @param {string} engineBuild @param {string} [signedChannel] @param {string} [publicSocket] */

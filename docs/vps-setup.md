@@ -35,7 +35,8 @@ in setup.sh and GitHub's `E7_RELEASE_PUBLIC_KEY`. An explicit
 settings survive. A different filled trust root refuses activation.
 Only exactly blank rows are filled, atomically as `640 root:wildshard`:
 
-- `PACK_ORIGIN=https://packs.wildshard.io`.
+- `PACK_ORIGIN=https://cooked.wildshard.io` (RETIRE-PACKS-BUCKET RP5: a
+  room reads only the cooked store; setup moves an exact packs-CDN row).
 - `RELEASE_URL` is `https://releases.wildshard.io/production.json` or
   `https://releases.wildshard.io/staging.json`.
 - `RELEASE_PUBLIC_KEY` is the verified public pin.
@@ -104,8 +105,9 @@ one of Jake's inputs; it names each one, and a rerun picks up from there:
   the live signature and the exact GitHub tag before selecting the
   store, and restores the previous tag and store if health fails.
   `wildshard-config cook-store legacy <vX.Y.Z>` restores the legacy
-  store using the live signed production tag. The staging room reader
-  moves through `wildshard-config set staging ROOMS_VERSIONED_COOK 1`.
+  store using the live signed production tag. Rooms read only the
+  cooked store (RP5); `wildshard-config show <channel>` prints the
+  channel's `PACK_ORIGIN`.
 - `passwd raynos`, printed as `next`, for sudo and the console.
 
 Caddy's package would serve a page on port 80, so it is installed with

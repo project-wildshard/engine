@@ -208,7 +208,7 @@ env_file() {
   say doing "write $path"
   if put "$path" 640 "root:wildshard-$channel" <<EOF
 # E7.2: the $channel server. Phase 2 fills only exact blank rows from verified defaults.
-# The R2 folder of \`assets/spawn/server-<build>.json\` (E7.3f)
+# The cooked store: road books and each shard's cook index (RETIRE-PACKS-BUCKET RP5)
 PACK_ORIGIN=
 # The signed release file on R2
 RELEASE_URL=
@@ -239,13 +239,13 @@ for channel in production staging; do
   filled=$("$NODE" "$HERE/setup-state.mjs" prefill "$ETC/$channel.env" "$channel" "$EXPECTED_RELEASE_PUBLIC_KEY" --apply 0 "${CHANNEL_GID[$channel]}")
   [ -z "$filled" ] || printf '%s\n' "$filled"
   # PACKS-CDN PC3 (PC4-REMOVE): a server reads PACK_ORIGIN and RELEASE_URL once, so a moved row needs a restart below.
-  case $filled in *'off the retired packs Worker'*|*'off the legacy release path'*) MOVED_PACKS="$MOVED_PACKS$channel " ;; esac
+  # RETIRE-PACKS-BUCKET RP5: and a PACK_ORIGIN moved off the retired packs bucket to the cooked store.
+  case $filled in *'off the retired packs Worker'*|*'off the retired packs bucket'*|*'off the legacy release path'*) MOVED_PACKS="$MOVED_PACKS$channel " ;; esac
 done
 # J266 (MS3.5): the settings an agent may change move out of the secrets file into <channel>.settings, once.
 for channel in production staging; do
   split=$(python3 -I "$HERE/wildshard-config" split "$channel")
   printf '%s\n' "$split"
-  case $split in *'off the legacy release path'*) MOVED_PACKS="$MOVED_PACKS$channel " ;; esac
 done
 # The Phase 1 private backup credentials are left byte-for-byte alone.
 if [ ! -f "$ETC/ops.env" ]; then say stop 'Phase 1 ops.env missing'; exit 1; fi
@@ -426,7 +426,7 @@ for channel in production staging; do
   if [ "${pid:-0}" != 0 ] && [ "$(ps -o user:32= -p "$pid" 2>/dev/null | tr -d ' ')" != "wildshard-$channel" ]; then
     say doing "restart $channel as wildshard-$channel"; systemctl restart "wildshard-server@$channel.service"
   elif [ "${pid:-0}" != 0 ] && [[ $MOVED_PACKS == *" $channel "* ]]; then
-    say doing "restart $channel to read packs.wildshard.io"; systemctl restart "wildshard-server@$channel.service"
+    say doing "restart $channel to read its moved PACK_ORIGIN or RELEASE_URL"; systemctl restart "wildshard-server@$channel.service"
   fi
 done
 for channel in production staging; do

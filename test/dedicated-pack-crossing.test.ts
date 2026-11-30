@@ -13,6 +13,7 @@ import { BUFFER_DEPTH } from '../src/shared/game/grid/zoneWalls';
 import type { GridCollisionStrip } from '../src/shared/game/grid/gridCollision';
 import { roadName } from '../src/server/host/dedicated/gridCells';
 import { readPackFolder, readPackGrid, type PackReaderOptions, type PackReads } from '../src/server/host/dedicated/packReader';
+import { rigRef } from '../src/scripts/rig-cook.mjs';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { roomBench, type RoomBench } from './fixtures/dedicated/roomBench';
 import { RoomBot } from './fixtures/dedicated/roomBot';
@@ -49,7 +50,8 @@ test('C2: a world whose rooms and road read only server packs holds a walker at 
   let strips: readonly GridCollisionStrip[] = [];
   bench = await roomBench({ cells: CELLS, workers: 2, crossing: true,
     strips: async () => (strips = await readPackGrid(BUILD, origin, reads)),
-    load: async slug => { const input = await readPackFolder(slug, BUILD, rapier, origin, reads); loaded.push(slug); return input; } });
+    // RP5: each room reads its cooked index under the rig's cook
+    load: async slug => { const input = await readPackFolder(slug, BUILD, rapier, { ...origin, cooked: { ref: rigRef(slug), origin: origin.origin } }, reads); loaded.push(slug); return input; } });
   const a = new RoomBot(bench.url, 'bench', 'device:a', 'A'); bots.push(a);
   expect(await a.arrived()).toBe(true);
   const home = bench.room(HOME), east = bench.room(EAST), road = bench.road(roadName(HOME)), body = home?.bodyOf('device:a');

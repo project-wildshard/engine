@@ -3,17 +3,19 @@ import { spawnSync } from 'node:child_process';
 // oxlint-disable-next-line import/no-nodejs-modules -- A placement is signed by a real key.
 import { generateKeyPairSync, sign } from 'node:crypto';
 // oxlint-disable-next-line import/no-nodejs-modules -- A throwaway origin on disk, laid out as the cook's store.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- A throwaway origin on disk, laid out as the cook's store.
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { cellFrame, cellName, cellShard, forgetPlacedCells, keepPlacedCells, placeCell, placedCells, placedHash, placementSlots, type PlacedCell } from '../src/server/host/dedicated/gridCells';
-import { readPackFolder, type PackReaderOptions, type PackReads } from '../src/server/host/dedicated/packReader';
+import { readPackFolder, type RoomPackOptions, type PackReads } from '../src/server/host/dedicated/packReader';
 import {uploadActivator} from '../src/server/host/dedicated/uploadActivation';
 import { PlacementWatch, placementOpener, readPlacementFile } from '../src/server/host/dedicated/placementFile';
 import type { PlacementFile } from '../src/shared/game/grid/placementRows';
-import { cookIndexPath, serverPackBookPath, type ServerPack } from '../src/shared/game/shardfile/serverPack';
+import { serverPackBookPath } from '../src/shared/game/shardfile/serverPack';
+import { cookedIndexKey } from '../src/shared/game/shardfile/cookedPackPaths';
+import { rigRef } from '../src/scripts/rig-cook.mjs';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { memoryPlayerSaves } from '../src/server/host/dedicated/playerSaves';
 import { builtFolder } from '../src/test/game/builtFolder';
@@ -230,56 +232,47 @@ test('a placed cell whose worker fails to boot opens nothing and ends nobody', {
   expect(bench.crashes).toEqual([]);
 });
 
-// SA47: a new author's slug is in no build's book; the cook (MMO-SERVER MS2.4) writes its server pack beside its parts and names it in
-// `index/<build>/<hash>.json`. The origin here is the cook's store on disk: Thin Ice's pack cooked by the rig's own writer
-// (`src/scripts/server-origin.mjs`, the cook's `cookShardServerPack`), moved out of the book and into an index, as the cook lays it out.
-const BUILD = 'sa47', HASH = 'c'.repeat(64), ROOT = resolve(import.meta.dirname, '..');
-let work = '', origin = '', thinIce: ServerPack | undefined;
+// SA47, RETIRE-PACKS-BUCKET RP5 (J555): a new author's slug is in no build's book, and a room reads none: the cook publishes its server
+// pack into the cooked store, named in its index at the signed cook address. The origin here is that store on disk: Thin Ice's pack
+// cooked by the rig's own writer (`src/scripts/server-origin.mjs`, the cook's `cookShardServerPack`) under the rig's cook (`rig-cook.mjs`).
+const BUILD = 'sa47', ROOT = resolve(import.meta.dirname, '..');
+let work = '', origin = '', HASH = '';
 const fresh = (): PackReads => ({ fetched: 0, fetchedBytes: 0, cached: 0, refused: 0 });
-const write = (path: string, value: unknown): void => { mkdirSync(dirname(join(origin, path)), { recursive: true }); writeFileSync(join(origin, path), JSON.stringify(value)); };
-/** This build's book: Thin Ice's row only when `withSlug`. */
-const book = (withSlug: boolean): void => { write(serverPackBookPath(BUILD), { book: 'server', build: BUILD, shards: withSlug && thinIce !== undefined ? { [PLACED.slug]: thinIce } : {} }); };
-const options = (): PackReaderOptions => ({ origin: pathToFileURL(`${origin}/`).href, cache: join(work, 'cache') });
+/** The room's reader for `slug` at the rig's cook, or another shard version (`version`), as a signed release names it. */
+const options = (slug = PLACED.slug, hash?: string, version?: string): RoomPackOptions => {
+  const at = pathToFileURL(`${origin}/`).href, ref = { ...rigRef(slug), ...(version === undefined ? {} : { shardVersion: version }) };
+  return { origin: at, cache: join(work, 'cache'), cooked: { ref, origin: at, ...(hash === undefined ? {} : { hash }) } };
+};
 beforeAll(() => {
   work = mkdtempSync(join(ROOT, 'tmp', 'sa47-')); origin = join(work, 'origin');
   const made = spawnSync(process.execPath, ['src/scripts/server-origin.mjs', origin, BUILD, `${PLACED.slug}=${builtFolder(PLACED.slug)}`, `--grid=${join(work, 'no-grid')}`], { cwd: ROOT, encoding: 'utf8' });
   expect(made.status, made.stderr).toBe(0);
-  const cooked = JSON.parse(readFileSync(join(origin, serverPackBookPath(BUILD)), 'utf8')) as { shards: Record<string, ServerPack> };
-  thinIce = cooked.shards[PLACED.slug];
-  const index = `/assets/spawn/server-${PLACED.slug}-0123456789abcdef.json`;
-  write(index.slice(1), thinIce);
-  write(cookIndexPath(BUILD, HASH), { version: 1, build: BUILD, slug: PLACED.slug, hash: HASH, header: '/x.json', manifests: {}, keys: [], server: {}, serverPack: { url: thinIce?.url, index, wireBytes: 0, files: 0 }, proof: 'proved', seconds: 1 });
-  book(false);
+  HASH = (JSON.parse(readFileSync(join(origin, cookedIndexKey(rigRef(PLACED.slug))), 'utf8')) as { hash: string }).hash;
 }, 120_000);
 afterAll(() => { if (work !== '') rmSync(work, { recursive: true, force: true }); });
 
-test('SA47: a placed slug its build\'s book lacks opens from the cook\'s index of its hash; with no hash, or no index for it, it is refused', { timeout: 120_000 }, async () => {
+test('SA47, RP5: a placed slug opens from its cooked index; another upload, slug or shard version is refused', { timeout: 120_000 }, async () => {
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')), reads = fresh();
-  const input = await readPackFolder(PLACED.slug, BUILD, rapier, options(), reads, HASH);
+  const input = await readPackFolder(PLACED.slug, BUILD, rapier, options(PLACED.slug, HASH), reads, HASH);
   expect(input.shard.identity.slug).toBe(PLACED.slug);
   expect(reads.fetched + reads.cached, 'its parts, read by their hash').toBeGreaterThan(0);
-  await expect(readPackFolder(PLACED.slug, BUILD, rapier, options(), fresh()), 'no hash: refused, as before SA47').rejects.toThrow();
-  await expect(readPackFolder(PLACED.slug, BUILD, rapier, options(), fresh(), 'd'.repeat(64)), 'bytes the cook has not cooked').rejects.toThrow();
-  await expect(readPackFolder('sa47-other', BUILD, rapier, options(), fresh(), HASH), 'another slug\'s index').rejects.toThrow();
+  await expect(readPackFolder(PLACED.slug, BUILD, rapier, options(PLACED.slug, 'd'.repeat(64)), fresh(), 'd'.repeat(64)), 'bytes the cook has not cooked').rejects.toThrow();
+  await expect(readPackFolder('sa47-other', BUILD, rapier, options('sa47-other', HASH), fresh(), HASH), 'another slug\'s index').rejects.toThrow();
+  await expect(readPackFolder(PLACED.slug, BUILD, rapier, options(PLACED.slug, HASH, '9.9.9'), fresh(), HASH), 'a shard version never cooked').rejects.toThrow();
 });
 
-test('SA47: the book still wins when it has the slug', { timeout: 120_000 }, async () => {
+test('RP5: a room reads no build book, even one that names the slug', { timeout: 120_000 }, async () => {
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
-  book(true);
-  try {
-    // An index that names a pack no one wrote: only the book's row can open it.
-    write(cookIndexPath(BUILD, 'e'.repeat(64)), { version: 1, build: BUILD, slug: PLACED.slug, hash: 'e'.repeat(64), serverPack: { index: `/assets/spawn/server-${PLACED.slug}-ffffffffffffffff.json` } });
-    expect((await readPackFolder(PLACED.slug, BUILD, rapier, options(), fresh(), 'e'.repeat(64))).shard.identity.slug).toBe(PLACED.slug);
-    await expect(readPackFolder(PLACED.slug, BUILD, rapier, options(), fresh(), 'e'.repeat(64), [], true), 'SP20: exact activation cannot fall back to the old release or loose header').rejects.toThrow();
-    expect((await readPackFolder(PLACED.slug, BUILD, rapier, options(), fresh(), HASH, [], true)).shard.identity.slug).toBe(PLACED.slug);
-  } finally { book(false); }
+  expect(JSON.parse(readFileSync(join(origin, serverPackBookPath(BUILD)), 'utf8')), 'the rig\'s book has the slug').toMatchObject({ shards: { [PLACED.slug]: {} } });
+  await expect(readPackFolder(PLACED.slug, BUILD, rapier, options(PLACED.slug, HASH, '9.9.9'), fresh(), HASH, [], true)).rejects.toThrow();
+  expect((await readPackFolder(PLACED.slug, BUILD, rapier, options(PLACED.slug, HASH), fresh(), HASH, [], true)).shard.identity.slug).toBe(PLACED.slug);
 });
 
 test('SA47: a placed cell whose pack only the cook has opens on a running world, read through its placement\'s hash', { timeout: 120_000 }, async () => {
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')), reads = fresh();
   const home = cellName('open-plot-night-market');
   // As `cellWorker.ts` loads a room: the placed slug's hash from its placement, every other shard as a build's product.
-  bench = await roomBench({ cells: [home], workers: 1, saves: memoryPlayerSaves(), load: slug => (slug === PLACED.slug ? readPackFolder(slug, BUILD, rapier, options(), reads, placedHash(slug)) : serverInput(slug)) });
+  bench = await roomBench({ cells: [home], workers: 1, saves: memoryPlayerSaves(), load: slug => (slug === PLACED.slug ? readPackFolder(slug, BUILD, rapier, options(slug, placedHash(slug)), reads, placedHash(slug)) : serverInput(slug)) });
   expect(placeCell({ ...PLACED, hash: HASH })).toBe(true);
   expect(placedHash(PLACED.slug)).toBe(HASH);
   expect(placeCell({ ...PLACED, hash: 'f'.repeat(64) }), 'a new upload of a placed slug moves its hash, not its cell').toBe(false);
@@ -288,7 +281,7 @@ test('SA47: a placed cell whose pack only the cook has opens on a running world,
   const playing = bench.world;
   const activate = uploadActivator({channel: 'staging', build: BUILD,
     read: () => Promise.resolve(readPlacementFile(signed(JSON.stringify(file(8, [{...PLACED, hash: HASH}]))), KEY)),
-    preload: async (slug, hash) => {await readPackFolder(slug, BUILD, rapier, options(), reads, hash, [], true);},
+    preload: async (slug, hash) => {await readPackFolder(slug, BUILD, rapier, options(slug, hash), reads, hash, [], true);},
     place: row => {placeCell(row);}, open: instances => playing.activateCells(instances), opened: instance => Object.hasOwn(playing.health().table, instance),
   });
   const activated = {uploadId: '11111111-1111-1111-1111-111111111111', slug: PLACED.slug, hash: HASH, channel: 'staging' as const};

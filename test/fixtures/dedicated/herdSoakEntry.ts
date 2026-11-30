@@ -11,6 +11,8 @@ import * as v from 'valibot';
 import { ANIMAL_CLASS } from '../../../src/shared/engine/net/netSchemas';
 import { NET_BUTTONS } from '../../../src/shared/engine/input/netButtons';
 import { RoomBot } from './roomBot';
+// RETIRE-PACKS-BUCKET RP5: rooms read the origin's cooked layout at the rig's cook, which the release names
+import { rigRelease } from '../../../src/scripts/rig-cook.mjs';
 
 const [origin = 'file:///origin/', work = '/work', build = 'dev', secondsArg = '1800'] = process.argv.slice(2);
 const seconds = Number(secondsArg);
@@ -18,7 +20,7 @@ assert.ok(Number.isFinite(seconds) && seconds >= 20 && seconds <= 1800);
 mkdirSync(work, { recursive: true });
 const log = join(work, 'server.jsonl'), result = join(work, 'result.json');
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-const body = JSON.stringify({ channel: 'production', serial: 1, engineBuild: build, saveEpoch: 1, shards: [{ slug: 'nalati-grasslands', revision: 1 }] });
+const body = JSON.stringify(rigRelease({ channel: 'production', serial: 1, engineBuild: build, saveEpoch: 1, shards: [{ slug: 'nalati-grasslands', revision: 1 }] }));
 const release = join(work, 'release.json');
 writeFileSync(release, JSON.stringify({ body, signature: sign(null, Buffer.from(body), privateKey).toString('hex') }));
 const workerSchema = v.object({ at: v.literal('worker'), players: v.number(), ticks: v.number(), ticksPerSecond: v.number(), p95: v.number(), max: v.number(), drops: v.number(), rss: v.number(), heap: v.number() });

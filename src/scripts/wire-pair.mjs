@@ -24,7 +24,8 @@ import { parseArgs } from 'node:util';
 
 const ROOT = absolute(import.meta.dirname, '..', '..');
 const RELEASES = 'https://releases.wildshard.io';
-const ORIGIN = 'https://packs.wildshard.io', BUNDLES = 'https://github.com/project-wildshard/engine/releases/download';
+// RETIRE-PACKS-BUCKET RP5: rooms read only the cooked store, at the cook the live release names
+const ORIGIN = 'https://cooked.wildshard.io', BUNDLES = 'https://github.com/project-wildshard/engine/releases/download';
 const POSTGRES_IMAGE = 'pgvector/pgvector:pg17', PORT = 18797, CELL = 'driftwood-isle', TOLERANCE_M = 2;
 const { values } = parseArgs({ options: { old: { type: 'string', default: 'v0.1.42' }, new: { type: 'string', default: 'v0.1.46' },
   'grace-ms': { type: 'string', default: '60000' }, 'work-dir': { type: 'string' }, keep: { type: 'boolean', default: false } } });

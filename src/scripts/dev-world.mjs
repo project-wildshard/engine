@@ -15,6 +15,8 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync }
 import { createServer, request as httpRequest } from 'node:http';
 import { join, resolve as absolute } from 'node:path';
 import { childListener, listenLoopback, rigFront } from './rig-listeners.mjs';
+// RETIRE-PACKS-BUCKET RP5: rooms read the origin's cooked layout at the rig's cook, which the release names
+import { rigRelease } from './rig-cook.mjs';
 
 const ROOT = absolute(import.meta.dirname, '..', '..');
 /** `pnpm dev`'s page port. */
@@ -128,7 +130,7 @@ export async function openDevWorld({ dist, work: requestedWork, shard = 'brassca
     /** @param {string} id */
     const publish = id => {
       serial++;
-      const body = JSON.stringify({ channel: 'staging', serial, engineBuild: id, saveEpoch: JSON.parse(readFileSync(join(ROOT, 'save-epoch.json'), 'utf8')).saveEpoch, shards, socket });
+      const body = JSON.stringify(rigRelease({ channel: 'staging', serial, engineBuild: id, saveEpoch: JSON.parse(readFileSync(join(ROOT, 'save-epoch.json'), 'utf8')).saveEpoch, shards, socket }));
       signed = JSON.stringify({ body, signature: sign(null, Buffer.from(body), key.private).toString('hex') });
     };
     /** @type {import('node:child_process').ChildProcess | undefined} */

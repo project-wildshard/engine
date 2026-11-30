@@ -71,7 +71,7 @@ test('prefill changes only exact blank rows, is atomic, preserves filled values 
     expect(readFileSync(path, 'utf8')).toBe(original); expect(lstatSync(path).mode & 0o777).toBe(0o600);
     const inode = lstatSync(path).ino;
     args[4] = '--apply'; const applied = run(args); expect(applied.status, String(applied.stderr)).toBe(0);
-    const expected = original.replace('PACK_ORIGIN=\n', 'PACK_ORIGIN=https://packs.wildshard.io\n').replace('RELEASE_PUBLIC_KEY=\n', `RELEASE_PUBLIC_KEY=${key}\n`);
+    const expected = original.replace('PACK_ORIGIN=\n', 'PACK_ORIGIN=https://cooked.wildshard.io\n').replace('RELEASE_PUBLIC_KEY=\n', `RELEASE_PUBLIC_KEY=${key}\n`);
     expect(readFileSync(path, 'utf8')).toBe(expected); expect(lstatSync(path).ino).not.toBe(inode);
     expect(lstatSync(path).mode & 0o777).toBe(0o640);
     const appliedInode = lstatSync(path).ino;
@@ -84,10 +84,11 @@ test('prefill changes only exact blank rows, is atomic, preserves filled values 
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-// PC4-REMOVE: goes with setup-state.mjs's RETIRED_PACKS once the Worker is deleted.
-test('prefill moves exact rows off the retired packs Worker and keeps every other filled value (PACKS-CDN PC3)', () => {
+// PC4-REMOVE: goes with setup-state.mjs's RETIRED_PACKS once the Worker is deleted. RETIRE-PACKS-BUCKET RP5: and the packs CDN's
+// address moves to the cooked store the same way.
+test('prefill moves exact rows off the retired packs Worker and bucket and keeps every other filled value (PACKS-CDN PC3, RP5)', () => {
   const directory = root(), path = join(directory, 'staging.env');
-  const worker = `https://${['wildshard-packs', 'wildshard', 'workers', 'dev'].join('.')}`;
+  const worker = `https://${['wildshard-packs', 'wildshard', 'workers', 'dev'].join('.')}`, cdn = `https://${['packs', 'wildshard', 'io'].join('.')}`;
   const original = `PACK_ORIGIN=${worker}\nRELEASE_URL=${worker}/releases/staging.json\nRELEASE_PUBLIC_KEY=${key}\nSEAT_SECRET=owned-test-value\n`;
   writeFileSync(path, original); chmodSync(path, 0o600);
   const args = ['prefill', path, 'staging', key, '--check', String(process.getuid?.()), String(process.getgid?.())];
@@ -98,16 +99,22 @@ test('prefill moves exact rows off the retired packs Worker and keeps every othe
     expect(readFileSync(path, 'utf8')).toBe(original);
     args[4] = '--apply'; const applied = run(args); expect(applied.status, String(applied.stderr)).toBe(0);
     expect(String(applied.stdout)).not.toContain('owned-test-value');
-    expect(readFileSync(path, 'utf8')).toBe(`PACK_ORIGIN=https://packs.wildshard.io\nRELEASE_URL=https://releases.wildshard.io/staging.json\nRELEASE_PUBLIC_KEY=${key}\nSEAT_SECRET=owned-test-value\n`);
+    expect(readFileSync(path, 'utf8')).toBe(`PACK_ORIGIN=https://cooked.wildshard.io\nRELEASE_URL=https://releases.wildshard.io/staging.json\nRELEASE_PUBLIC_KEY=${key}\nSEAT_SECRET=owned-test-value\n`);
     expect(String(run(args).stdout)).toContain('ok keep filled PACK_ORIGIN');
-    const legacy = readFileSync(path, 'utf8').replace('https://releases.wildshard.io/staging.json', 'https://packs.wildshard.io/releases/staging.json');
+    // RP5: a box that reads the packs CDN moves to the cooked store, with or without the slash
+    for (const old of [cdn, `${cdn}/`]) {
+      writeFileSync(path, readFileSync(path, 'utf8').replace(/^PACK_ORIGIN=[^\n]*/mu, `PACK_ORIGIN=${old}`));
+      expect(String(run(args).stdout)).toContain('move PACK_ORIGIN in staging env off the retired packs bucket');
+      expect(readFileSync(path, 'utf8')).toContain('PACK_ORIGIN=https://cooked.wildshard.io\n');
+    }
+    const legacy = readFileSync(path, 'utf8').replace('https://releases.wildshard.io/staging.json', `${cdn}/releases/staging.json`);
     writeFileSync(path, legacy);
     expect(String(run(args).stdout)).toContain('move RELEASE_URL in staging env off the legacy release path');
     expect(readFileSync(path, 'utf8')).toContain('RELEASE_URL=https://releases.wildshard.io/staging.json\n');
     // The origin with a trailing slash moves too.
-    const slashed = readFileSync(path, 'utf8').replace('PACK_ORIGIN=https://packs.wildshard.io', `PACK_ORIGIN=${worker}/`);
+    const slashed = readFileSync(path, 'utf8').replace('PACK_ORIGIN=https://cooked.wildshard.io', `PACK_ORIGIN=${worker}/`);
     writeFileSync(path, slashed); expect(run(args).status).toBe(0);
-    expect(readFileSync(path, 'utf8')).toContain('PACK_ORIGIN=https://packs.wildshard.io\n');
+    expect(readFileSync(path, 'utf8')).toContain('PACK_ORIGIN=https://cooked.wildshard.io\n');
     // Another channel's file, a path below the origin and a foreign host all stay as they are.
     for (const kept of [`RELEASE_URL=${worker}/releases/production.json`, `PACK_ORIGIN=${worker}/other`, 'PACK_ORIGIN=https://keep.invalid']) {
       const row = kept.split('=')[0] ?? '';

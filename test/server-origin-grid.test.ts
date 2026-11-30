@@ -27,7 +27,7 @@ test('the rig origin holds the grid pack the bake left, and a dedicated room rea
   } finally { rmSync(work, { recursive: true, force: true }); }
 }, 60_000);
 
-test('a versioned room reads the build road from the cooked origin', async () => {
+test('RP5: a room reads the build road from PACK_ORIGIN, the cooked store, and the rig lays out each shard as the cook does', async () => {
   const work = mkdtempSync(join(ROOT, 'tmp', 'server-origin-grid-'));
   const build = 'c'.repeat(40), paths: string[] = [];
   try {
@@ -41,9 +41,9 @@ test('a versioned room reads the build road from the cooked origin', async () =>
       paths.push(url.pathname);
       return Promise.resolve(new Response(readFileSync(join(origin, url.pathname))));
     });
-    const options = { origin: 'https://packs.wildshard.io', cache: join(work, 'cache') };
+    const options = { origin: COOKED_ORIGIN, cache: join(work, 'cache') };
     const reads = { fetched: 0, fetchedBytes: 0, cached: 0, refused: 0 };
-    const strips = await readPackGrid(build, options, reads, true);
+    const strips = await readPackGrid(build, options, reads);
     expect(paths).toHaveLength(2);
     expect(paths[0]).toBe(`/${serverPackBookPath(build)}`);
     expect(paths[1]).toMatch(/^\/assets\/spawn\/server\/[^/]+\.pack\.br$/u);

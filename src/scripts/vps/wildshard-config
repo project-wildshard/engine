@@ -66,7 +66,6 @@ SETTINGS = {
     # MMO-SERVER E7.8a.b1: the measured playtest file (PlaytestFile, PLAYTEST_DIR from the unit), staging only. Production
     # never writes one: an agent proof runs on staging (J205), and a sitting there is the E7 table's input.
     'PLAYTEST': lambda value, channel: channel == 'staging' and value in ('0', '1'),
-    'ROOMS_VERSIONED_COOK': lambda value, channel: value in ('0', '1'),
 }
 RULES = {'WORLD_CELLS': "'grid' or comma-separated cell names (a-z, 0-9, -), none twice",
          'WORLD_WORKERS': 'a whole number from 1 to the channel\'s pinned CPUs (production 9, staging 4)',
@@ -76,8 +75,7 @@ RULES = {'WORLD_CELLS': "'grid' or comma-separated cell names (a-z, 0-9, -), non
          'PLACEMENT_URL': "https://releases.wildshard.io/<channel>-placements.json for this channel, or blank",
          'PLACEMENT_PUBLIC_KEY': f'the API placement key {PLACEMENT_PUBLIC_KEY}, or blank',
          'METRICS_PORT': "the channel's own metrics port (production 9790, staging 9791), or blank (off)",
-         'PLAYTEST': '0 or 1, on staging only (production never records a playtest file)',
-         'ROOMS_VERSIONED_COOK': '0 or 1'}
+         'PLAYTEST': '0 or 1, on staging only (production never records a playtest file)'}
 
 # The engine's tests hand it a made-up /etc and no systemctl; never as root, so sudo (which drops the environment anyway) cannot.
 TEST = os.geteuid() != 0 and os.environ.get('WILDSHARD_CONFIG_TEST_ROOT')
@@ -685,6 +683,11 @@ def main(argv):
         for row in read_rows(settings_path):
             if key_of(row) in SETTINGS:
                 print(row)
+        # RETIRE-PACKS-BUCKET RP5, RP12: the store the rooms read (a trust root in the .env, root's, and no secret), so an agent
+        # can see the channel reads cooked.wildshard.io before the packs bucket goes
+        for row in read_rows(env_path):
+            if key_of(row) == 'PACK_ORIGIN':
+                print(row)
         return 0
 
     if verb == 'split':
@@ -693,23 +696,14 @@ def main(argv):
             stop('usage: wildshard-config split <channel>')
         env_rows = read_rows(env_path)
         settings_before = read_rows(settings_path)
-        legacy_placement = f'https://packs.wildshard.io/releases/{channel}-placements.json'
-
-        def move_placement(row):
-            if key_of(row) == 'PLACEMENT_URL' and plain(row) == legacy_placement:
-                return f'PLACEMENT_URL={placements(channel)}'
-            return row
-
-        settings_rows = [move_placement(row) for row in settings_before]
-        moved_placement = settings_rows != settings_before
+        settings_rows = list(settings_before)
         # systemd strips one pair of matching quotes; a value that still fails its rule stays in the .env, never dropped.
         # The last assignment of a key is the one systemd uses; a key moves only if that one passes its rule, and then all of
         # its rows move, so the precedence never changes (Codex J206).
-        last = {key_of(row): move_placement(row) for row in env_rows if key_of(row) in SETTINGS}
+        last = {key_of(row): row for row in env_rows if key_of(row) in SETTINGS}
         keys = {key for key, row in last.items() if SETTINGS[key](plain(row), channel)}
         moving = [row for row in env_rows if key_of(row) in keys]
-        moved_placement = moved_placement or any(move_placement(row) != row for row in moving)
-        if not moving and not moved_placement:
+        if not moving:
             print(f'ok      {env_path} holds no settings')
             return 0
         settings_rows = settings_rows or list(HEADER)
@@ -721,8 +715,6 @@ def main(argv):
         if moving:
             write_rows(env_path, [row for row in env_rows if row not in moving], channel)
             print(f'doing   move {", ".join(sorted(keys))} from {channel}.env to {channel}.settings')
-        if moved_placement:
-            print(f'doing   move PLACEMENT_URL in {channel} settings off the legacy release path')
         return 0
 
     if len(args) < 4 or len(args) % 2 != 0:

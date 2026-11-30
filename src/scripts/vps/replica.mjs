@@ -37,7 +37,8 @@ const PROXYD = '/usr/lib/systemd/systemd-socket-proxyd';
 export const PG_VERSION = '16', CLUSTER = 'wildshard_replica', PG_PORT = 5439, PG_ROLE = 'replica', PG_DATABASE = 'saves_replica';
 const OLD_CLUSTER = 'wildshard-replica';
 const PG_SOCKET = '/var/run/postgresql', PG_UNIT = `postgresql@${PG_VERSION}-${CLUSTER}.service`;
-const PACK_ORIGIN = 'https://packs.wildshard.io', MAX_BUNDLE = 256 * 1024 * 1024;
+// RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store
+const PACK_ORIGIN = 'https://cooked.wildshard.io', MAX_BUNDLE = 256 * 1024 * 1024;
 const CELL = /^[a-z0-9][a-z0-9-]{0,63}(?:,[a-z0-9][a-z0-9-]{0,63}){0,7}$/u, HEX40 = /^[0-9a-f]{40}$/u, HEX64 = /^[0-9a-f]{64}$/u;
 const BUNDLE_NAME = /^[A-Za-z0-9._-]{1,120}(?:\/[A-Za-z0-9._-]{1,120})?$/u;
 

@@ -55,7 +55,8 @@ import { parseArgs } from 'node:util';
 
 const ROOT = absolute(import.meta.dirname, '..', '..');
 const RELEASES = 'https://releases.wildshard.io';
-const ORIGIN = 'https://packs.wildshard.io', BUNDLES = 'https://github.com/project-wildshard/engine/releases/download';
+// RETIRE-PACKS-BUCKET RP5: rooms read only the cooked store, at the cook the live release names
+const ORIGIN = 'https://cooked.wildshard.io', BUNDLES = 'https://github.com/project-wildshard/engine/releases/download';
 // MS7.3: only rooms-staging is a live socket. D7 keeps the health read private on the tailnet.
 const STAGING_SOCKETS = ['wss://rooms-staging.wildshard.io'], STAGING_HEALTH = 'https://wildshard.tailb41b20.ts.net:8443/health';
 // Staging's seats are staging.env's WORLD_SEATS (16); /health doesn't say them, so a run that raised them (box-load at 40,

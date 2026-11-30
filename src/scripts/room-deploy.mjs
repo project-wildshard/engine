@@ -8,6 +8,8 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, join, resolve as absolute } from 'node:path';
+// RETIRE-PACKS-BUCKET RP5: rooms read the origin's cooked layout at the rig's cook, which the release names
+import { rigRelease } from './rig-cook.mjs';
 
 const [oldTar = '', oldBuild = '', newTar = '', newBuild = '', packOrigin = '', work = '', deployBot = '', database = ''] = process.argv.slice(2), PULL = absolute(import.meta.dirname, 'vps/pull.mjs');
 const log = join(work, 'deploy.log'), PORT = 18795, GRACE_MS = 3000, RESTART_MS = 2000, PLAY_MS = 3000, READING_MS = 12_000, RECORD_MS = 1000, STEP_MS = 60_000, { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -41,7 +43,7 @@ const address = origin.address(), at = `http://127.0.0.1:${typeof address === 'o
  * @param {{ name: string, sha256: string }} bundle
  */
 const publish = (serial, engineBuild, bundle) => {
-  const body = JSON.stringify({ channel: 'production', serial, engineBuild, saveEpoch: 2, shards: [{ slug: 'driftwood-isle', revision: 1 }], bundle });
+  const body = JSON.stringify(rigRelease({ channel: 'production', serial, engineBuild, saveEpoch: 2, shards: [{ slug: 'driftwood-isle', revision: 1 }], bundle }));
   releaseText = JSON.stringify({ body, signature: sign(null, Buffer.from(body), privateKey).toString('hex') });
 };
 const env = { ...process.env, RELEASE_URL: `${at}/release.json`, RELEASE_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'der' }).toString('hex'), BUNDLE_ORIGIN: at, WILDSHARD_HOME: join(work, 'home'), PULL_SCRIPT: PULL,
