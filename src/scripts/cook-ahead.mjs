@@ -14,6 +14,7 @@ import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {DESKTOP_GPU_LOCK} from './memory/iphone/locks.mjs';
 import {running, takeLock} from './release-lock.mjs';
 import {launchdPath, mainGreen} from './release-timer.mjs';
 
@@ -101,7 +102,7 @@ async function main(argv) {
   }
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
   const lock = cookLockPath();
-  const base = {gpuHeld: lockfHeld(join(root, 'tmp', 'desktop-gpu.lock')), green: mainGreen(log), holder: running(lock)};
+  const base = {gpuHeld: lockfHeld(join(root, 'tmp', DESKTOP_GPU_LOCK)), green: mainGreen(log), holder: running(lock)};
   let decision = decideAhead(base);
   /** @type {ReturnType<typeof newestGreen>} */ let newest;
   if (!base.gpuHeld && base.green !== false && base.holder === undefined) {

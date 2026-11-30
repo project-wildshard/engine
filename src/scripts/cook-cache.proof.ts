@@ -49,12 +49,20 @@ await test('every actual cook input and the pinned format change cookHash', () =
   const expected = cookHash(root);
   assert.deepEqual(expected.files, baseline.files);
   for (const file of ['src/scripts/bake-loader.mjs', 'src/scripts/format-hook.mjs']) assert.ok(baseline.files.includes(file), file);
+  // Meta FAST-ENGINE-RELEASE FER2h: a script's hash is its printed code without comments, so a blank line or a comment
+  // is no cook input; a statement is. Every input still moves the hash on a real change.
   for (const file of baseline.files) {
     const at = join(root, file), bytes = readFileSync(at);
-    writeFileSync(at, Buffer.concat([bytes, Buffer.from('\n')]));
+    writeFileSync(at, Buffer.concat([bytes, Buffer.from('\n;\n')]));
     assert.notEqual(cookHash(root).cookHash, expected.cookHash, file);
     writeFileSync(at, bytes);
   }
+  const script = baseline.files.find(file => file.endsWith('.ts'));
+  assert.ok(script);
+  const scriptPath = join(root, script), scriptBytes = readFileSync(scriptPath);
+  writeFileSync(scriptPath, Buffer.concat([scriptBytes, Buffer.from('\n\n// a comment only\n')]));
+  assert.equal(cookHash(root).cookHash, expected.cookHash, `${script}: a comment or blank line`);
+  writeFileSync(scriptPath, scriptBytes);
   const rendererPath = join(root, rendererInput), rendererBytes = readFileSync(rendererPath);
   writeFileSync(rendererPath, Buffer.concat([rendererBytes, Buffer.from('\n')]));
   assert.equal(cookHash(root).cookHash, expected.cookHash, 'renderer-only input');
@@ -77,7 +85,9 @@ await test('every actual cook input and the pinned format change cookHash', () =
   writeFileSync(entry, Buffer.concat([source, Buffer.from("\nrequire('./tc28-new-input');\n")]));
   const required = cookHash(root);
   assert.ok(required.files.includes('src/cook/game/tc28-new-input.ts'));
-  assert.ok(required.files.includes('src/cook/game/cookWorker.ts'));
+  // FER2h: the job runner is a cook input; the queue that schedules it (cookWorker.ts) is not.
+  assert.ok(required.files.includes('src/cook/game/cookRunJob.ts'));
+  assert.ok(!required.files.includes('src/cook/game/cookWorker.ts'));
   writeFileSync(added, 'export const input = 4;\n');
   assert.notEqual(cookHash(root).cookHash, required.cookHash, 'literal require input');
   writeFileSync(entry, source);
