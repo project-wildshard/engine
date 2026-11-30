@@ -15,7 +15,7 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {running, takeLock} from './release-lock.mjs';
-import {mainGreen} from './release-timer.mjs';
+import {launchdPath, mainGreen} from './release-timer.mjs';
 
 export const LANE = 'cook-ahead';
 export const LABEL = 'io.wildshard.cook-ahead';
@@ -60,7 +60,7 @@ export function aheadPlist(root, home, live) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n` +
     `<key>Label</key><string>${LABEL}</string>\n` +
     `<key>ProgramArguments</key><array><string>${x(join(home, '.nvm/nvm-exec'))}</string><string>node</string><string>${x(join(root, 'src/scripts/cook-ahead.mjs'))}</string><string>${live ? '--live' : '--dry-run'}</string></array>\n` +
-    `<key>EnvironmentVariables</key><dict><key>NODE_VERSION</key><string>default</string><key>WS_LANE_NAME</key><string>${LANE}</string><key>BROWSER</key><string>none</string></dict>\n` +
+    `<key>EnvironmentVariables</key><dict><key>NODE_VERSION</key><string>default</string><key>WS_LANE_NAME</key><string>${LANE}</string><key>BROWSER</key><string>none</string><key>PATH</key><string>${x(launchdPath(home))}</string></dict>\n` +
     `<key>WorkingDirectory</key><string>${x(root)}</string>\n<key>StandardOutPath</key><string>${log}</string><key>StandardErrorPath</key><string>${log}</string>\n` +
     `<key>StartInterval</key><integer>600</integer><key>RunAtLoad</key><true/><key>LowPriorityIO</key><true/><key>Nice</key><integer>10</integer>\n</dict></plist>\n`;
 }

@@ -165,4 +165,6 @@ test('the launchd job runs a dry run every 30 minutes unless installed --live', 
   expect(dry).toContain('<key>WS_LANE_NAME</key><string>release-timer</string>');
   expect(dry).toContain('<string>/h/.cache/wildshard/release-timer.log</string>');
   expect(timerPlist('/e', '/h', true)).toContain('<string>--live</string>');
+  // launchd's own PATH has no gh or pnpm (cook-ahead's first live run: spawnSync gh ENOENT).
+  expect(dry).toContain('<key>PATH</key><string>/h/Library/pnpm:/opt/homebrew/bin:');
 });

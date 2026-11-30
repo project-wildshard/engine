@@ -61,4 +61,5 @@ test('the LaunchAgent runs every 10 minutes at low priority, a dry run unless in
   expect(dry).toContain('<key>StartInterval</key><integer>600</integer>');
   expect(dry).toContain('<key>Nice</key><integer>10</integer>');
   expect(aheadPlist('/e', '/h', true)).toContain('<string>--live</string>');
+  expect(dry).toContain('<key>PATH</key><string>/h/Library/pnpm:/opt/homebrew/bin:');
 });

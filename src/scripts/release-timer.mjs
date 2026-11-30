@@ -218,6 +218,13 @@ function runStep(argv, cwd, env) {
   });
 }
 
+/**
+ * launchd starts a job with PATH=/usr/bin:/bin:/usr/sbin:/sbin, where `gh` and `pnpm` are missing: cook-ahead's first live
+ * run on 11-30 died on `spawnSync gh ENOENT`, and the timer's eligible-run read (FER3) would have too. Both plists set it.
+ * @param {string} home
+ */
+export const launchdPath = (home) => [join(home, 'Library/pnpm'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':');
+
 /** The plist: every 30 minutes, a dry run unless installed --live. @param {string} root @param {string} home @param {boolean} live */
 export function timerPlist(root, home, live) {
   const x = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -225,7 +232,7 @@ export function timerPlist(root, home, live) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n` +
     `<key>Label</key><string>${LABEL}</string>\n` +
     `<key>ProgramArguments</key><array><string>${x(join(home, '.nvm/nvm-exec'))}</string><string>node</string><string>${x(join(root, 'src/scripts/release-timer.mjs'))}</string><string>${live ? '--live' : '--dry-run'}</string></array>\n` +
-    `<key>EnvironmentVariables</key><dict><key>NODE_VERSION</key><string>default</string><key>WS_LANE_NAME</key><string>${LANE}</string><key>BROWSER</key><string>none</string></dict>\n` +
+    `<key>EnvironmentVariables</key><dict><key>NODE_VERSION</key><string>default</string><key>WS_LANE_NAME</key><string>${LANE}</string><key>BROWSER</key><string>none</string><key>PATH</key><string>${x(launchdPath(home))}</string></dict>\n` +
     `<key>WorkingDirectory</key><string>${x(root)}</string>\n<key>StandardOutPath</key><string>${log}</string><key>StandardErrorPath</key><string>${log}</string>\n` +
     `<key>StartInterval</key><integer>1800</integer><key>RunAtLoad</key><true/>\n</dict></plist>\n`;
 }

@@ -21,5 +21,6 @@ export const DAY_HOURS: { from: number, to: number };
 export function cancunHour(now: number): number;
 export const PRODUCTION_PAGE: string;
 export function doctorKey(pinned: string, env?: Record<string, string | undefined>, file?: string): string | undefined;
+export function launchdPath(home: string): string;
 export function stepHold(tag: string, step: string, stderr: string, exit: number | string | null): string;
 export function stepEnv(base: Record<string, string | undefined>, step: Record<string, string>): Record<string, string | undefined>;
