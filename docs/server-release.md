@@ -288,12 +288,15 @@ colliding revision, for at most 30 minutes (J505). The live page stays
 in place (J426).
 
 `release.sh vX.Y.Z
---finish` tags the exact green head; the tag signs production and
-starts npm OIDC publishing. `--published` waits for npm's listing;
-never rerun the publish job while npm processes it. Production build
-and upload may run once the build is green. Run `production check`,
-then `production go-live --qa=<the staging go-live verdict.json>`,
-then the static Doctor with `--human-static` (J205).
+--finish` tags the exact green head and the tag signs production. Go
+straight on to production: nothing waits on npm here (FER1). Production
+build and upload may run once the build is green. Run `production
+check`, then `production go-live --qa=<the staging go-live
+verdict.json>`, then the static Doctor with `--human-static` (J205).
+Production go-live starts npm latest; merge-back's `npm-final.mjs` is
+the one npm wait. `--published` refuses until production serves the tag
+(`published-guard.mjs`; `ALLOW_PUBLISHED_EARLY=1` is the J381 hatch);
+never rerun the publish job while npm processes it.
 
 Placed zones (the API's grid cells, which the release file does not
 name) reach production only by a production flip. The release lane owns

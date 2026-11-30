@@ -61,3 +61,7 @@
   the staging leg on npm's public listing: once the npm-publish run proves next, `npm-next-listing.mjs` runs detached
   and writes `DONE ... npm next verified` or `RED ... npm next`. Not yet proved: a real candidate tour (the next
   release's staging leg, FER14) and the loopback tour on the local rig.
+- FER1, the hand-run path: v0.1.107's lane sat 58 minutes in `release.sh v0.1.107 --published` after the tag, waiting on
+  an npm listing only production go-live starts. The engine wrapper now runs `published-guard.mjs` first: it refuses
+  unless production's version.json serves the tag, naming production go-live and merge-back's npm-final.mjs
+  (`ALLOW_PUBLISHED_EARLY=1` is the J381 hatch). The runbook no longer sends a lane to `--published` before production.

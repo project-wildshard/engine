@@ -21,6 +21,8 @@ for arg in "$@"; do
       if [ -n "${WS_REPO_KIT_RELEASE:-}" ]; then kit="$WS_REPO_KIT_RELEASE"
       else kit="$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")/../repo-kit/release.sh"; fi
       [ -x "$kit" ] || { echo "release: repo-kit's release helper is missing at $kit; set WS_REPO_KIT_RELEASE" >&2; exit 1; }
+      # FER1: npm lists the tag only after production go-live publishes it; --published before that waits for nothing.
+      if [ "$arg" = --published ] && [ "${ALLOW_PUBLISHED_EARLY:-}" != 1 ]; then node "$here/published-guard.mjs" "$1" || exit 1; fi
       [ "$arg" = --merge-back ] || exec "$kit" "$@"
       "$kit" "$@"
       node "$here/release-prune.mjs" "$1"
