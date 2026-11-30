@@ -416,6 +416,17 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     const off = new Set([...step.value].filter(hash => !fence.hashes.has(hash))); offTiers.set(tier, off);
     return off;
   };
+  // PLAY-IN-30S TP16: a shard that declares L1 props tiles draws every one of them before entry (`wholeRefinementCover`:
+  // "every parent precedes entry"), so a set that is not whole carries them and what they need. Pine's fence predates
+  // that read: a phone fetched its 16 LOD 1 props tiles (0.99 MB) one by one in world assembly, past its download.
+  const coverTiles: string[] = [];
+  for (const tile of source.props?.tiles ?? []) if (tile.lod === 1) coverTiles.push(tile.file, ...tile.additionalFiles ?? []);
+  const coverClosure = coverTiles.length === 0 ? NO_FILES : (() => {
+    const deps = new Map(source.files.map(file => [file.hash, file.dependencies])), out = new Set<string>(), pending = [...coverTiles];
+    for (let hash = pending.pop(); hash !== undefined; hash = pending.pop()) if (!out.has(hash)) { out.add(hash); pending.push(...deps.get(hash) ?? []); }
+    return out;
+  })();
+  const coverFiles = (tier: CookTier, set: CookSet): ReadonlySet<string> => wholeSet(tier, set) ? NO_FILES : coverClosure;
   const ktx2Table = documentBytes === undefined ? EMPTY_COOKED_KTX2_TABLE : cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(documentBytes)));
   return {shard, header, ktx2Table, tierFiles: [...cookedRows.values(), ...[...tierRows.values()].flat(), ...layerRows.values()], discovery: discovery[0] === undefined || documentBytes === undefined ? undefined : {row: discovery[0], bytes: documentBytes},
     read: url => { const read = sources.get(url); if (read === undefined) throw new Error(`Spawn file has no source: ${url}`); return read(); },
@@ -427,8 +438,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       const offTier = otherTierFiles(tier, set);
       for (const row of index.sections) selected.push(folderFile(row.path, row.bytes, row.hash, `section:${row.name}`));
       for (const row of index.schemas ?? []) selected.push(folderFile(row.path, row.bytes, row.hash, `schema:${row.path}`));
-      const wanted = entryReadSet(source, tier, index, sections, wholeSet(tier, set), fence.hashes);
-      for (const row of index.files) if ((wanted.has(row.hash) || row.name?.startsWith('ui/images/card-') === true) && !offTier.has(row.hash) && (tier !== 'phone' || (!layerRows.has(row.hash) && !phoneStandIns.has(row.hash)))) selected.push(folderFile(row.path, row.compressed, row.hash, row.name));
+      const wanted = entryReadSet(source, tier, index, sections, wholeSet(tier, set), fence.hashes), cover = coverFiles(tier, set);
+      for (const row of index.files) if ((wanted.has(row.hash) || cover.has(row.hash) || row.name?.startsWith('ui/images/card-') === true) && !offTier.has(row.hash) && (tier !== 'phone' || (!layerRows.has(row.hash) && !phoneStandIns.has(row.hash)))) selected.push(folderFile(row.path, row.compressed, row.hash, row.name));
       return selected;
     },
     mountRows: (tier, set) => {
