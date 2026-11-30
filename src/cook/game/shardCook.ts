@@ -26,6 +26,7 @@ import type {ServerPack, ServerPackPart} from '../../shared/game/shardfile/serve
 import { serverReadsFile } from '@wildshard/format/serverReads';
 import {serverSkinRigs} from '../../shared/game/shardfile/serverSkinRigs';
 import { entryReadSet } from '@wildshard/format/entryReadSet';
+import { tierLibrarySteps } from '@wildshard/format/tierSelection';
 import {phoneTier, splatPhoneTier, type Astc6Encode, type SplatPhoneLayer} from './tierTextures';
 import {splatTerrainOf} from '@wildshard/format/splatTerrain';
 import {tableTextureRefs} from '../../shared/game/shardfile/tableTextureRefs';
@@ -53,6 +54,7 @@ export const servedAsIs = (url: string, bytes: Uint8Array): boolean => bytes.len
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 const CONTENT_NAMED = /\/[a-f0-9]{64}\.[a-z0-9]+$/u;
+const NO_FILES: ReadonlySet<string> = new Set();
 
 /** J262 (SP1a): which author preparation a cook goes by. `current`: recorded on this renderer fingerprint, the fast path.
  *  `stale`: recorded on another one and used as it is (fence, fence policy, recorded programs): a stale list costs link
@@ -397,6 +399,20 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // reader that names it decodes it raw (Nalati's horse atlas is a skin's map and a posed specimen's atlas)
   const tableRefs = tableTextureRefs(shard.source, 'phone');
   const phoneStandIns = new Set(shard.index.files.filter(row => row.name === undefined && tableRefs.has(row.hash) && blobs?.files.has(row.hash) === true).map(row => row.hash));
+  // PLAY-IN-30S TP15: an entry or fence set (`entryReadSet` not whole) follows each recorded file's dependencies with no
+  // tier check, so Pine's phone, which reads its looks' desktop skin and variant table JSON, listed the desktop GLBs and
+  // 1024 maps under them (19.7 MB) beside the phone skins it draws. Those sets drop what tier selection says this tier
+  // never fetches (`tierLibrarySteps`: the other tier's skins, horizons, scene models and texture variants), as a whole
+  // set does; a file the fence recorded itself is a fact and stays (DL22).
+  const offTiers = new Map<CookTier, ReadonlySet<string>>();
+  const otherTierFiles = (tier: CookTier, set: CookSet): ReadonlySet<string> => {
+    if (wholeSet(tier, set)) return NO_FILES;
+    const known = offTiers.get(tier); if (known !== undefined) return known;
+    const steps = tierLibrarySteps(source, tier, {index, sections});
+    let step = steps.next(); while (step.done !== true) step = steps.next();
+    const off = new Set([...step.value].filter(hash => !fence.hashes.has(hash))); offTiers.set(tier, off);
+    return off;
+  };
   const ktx2Table = documentBytes === undefined ? EMPTY_COOKED_KTX2_TABLE : cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(documentBytes)));
   return {shard, header, ktx2Table, tierFiles: [...cookedRows.values(), ...[...tierRows.values()].flat(), ...layerRows.values()], discovery: discovery[0] === undefined || documentBytes === undefined ? undefined : {row: discovery[0], bytes: documentBytes},
     read: url => { const read = sources.get(url); if (read === undefined) throw new Error(`Spawn file has no source: ${url}`); return read(); },
@@ -405,10 +421,11 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     mountBytes: row => (row.url === document?.url && documentBytes !== undefined ? documentBytes : shard.read(row.path)),
     folderRows: (tier, set) => {
       const selected: SpawnFile[] = [header, ...discovery];
+      const offTier = otherTierFiles(tier, set);
       for (const row of index.sections) selected.push(folderFile(row.path, row.bytes, row.hash, `section:${row.name}`));
       for (const row of index.schemas ?? []) selected.push(folderFile(row.path, row.bytes, row.hash, `schema:${row.path}`));
       const wanted = entryReadSet(source, tier, index, sections, wholeSet(tier, set), fence.hashes);
-      for (const row of index.files) if ((wanted.has(row.hash) || row.name?.startsWith('ui/images/card-') === true) && (tier !== 'phone' || (!layerRows.has(row.hash) && !phoneStandIns.has(row.hash)))) selected.push(folderFile(row.path, row.compressed, row.hash, row.name));
+      for (const row of index.files) if ((wanted.has(row.hash) || row.name?.startsWith('ui/images/card-') === true) && !offTier.has(row.hash) && (tier !== 'phone' || (!layerRows.has(row.hash) && !phoneStandIns.has(row.hash)))) selected.push(folderFile(row.path, row.compressed, row.hash, row.name));
       return selected;
     },
     mountRows: (tier, set) => {
