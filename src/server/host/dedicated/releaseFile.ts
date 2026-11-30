@@ -48,6 +48,65 @@ export async function readPulledReleaseCells(home: string, next: ReleaseFile, ke
   return v.parse(BundleCells, JSON.parse(cells));
 }
 
+/** Meta odd-jobs 2026-11-30 row 8 (F15): `bundle.json`'s `preload` mark. A bundle with it has a `main.mjs` that answers
+ *  `--preload <slug,...>`: it reads the named shards' packs for its own kept release into the pack cache, then exits, before it
+ *  opens a save, a port or a worker. */
+export const BUNDLE_PRELOAD = 1;
+export const PRELOAD_FLAG = '--preload';
+const PRELOAD_SLUG = /^_?[a-z0-9][a-z0-9-]*$/u;
+
+/** What `preloadNextBuild` needs from its process. */
+export interface NextBuildPreload {
+  /** The build this process serves. */
+  readonly build: string;
+  /** WILDSHARD_HOME: the pull unpacks each bundle in `bundles/<engineBuild>/`. */
+  readonly home: string;
+  readonly next: ReleaseFile;
+  readonly shards: readonly string[];
+  /** A bundle folder's `bundle.json`, parsed; a throw reads as no mark. */
+  readonly identity: (folder: string) => Promise<unknown>;
+  /** `node <main> --preload <slugs>` with WILDSHARD_BUILD set to the bundle's build; its exit code. */
+  readonly run: (main: string, args: readonly string[], build: string) => Promise<number | null>;
+  /** This process's own pack reader: for its own build, and for a bundle older than the mark. */
+  readonly inProcess: () => Promise<void>;
+  readonly log: (line: Record<string, unknown>) => void;
+}
+
+const field = (value: unknown, name: string): unknown => typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : undefined;
+
+/** F15: a new build's packs are read by that build's own code. The running server's reader is one release older, so a cook format the
+ *  new build reads and it does not (cook 1.33.0's zone store, J545, against v0.1.104's version-prefixed keys) refused every look and
+ *  the server never counted down. A bundle without the mark (older than this) keeps the in-process read. A refusal throws, so the
+ *  watch logs it, everyone plays on, and the next look tries again. */
+export async function preloadNextBuild(options: NextBuildPreload): Promise<'own' | 'bundle'> {
+  const { next } = options;
+  if (next.engineBuild === options.build) { await options.inProcess(); return 'own'; }
+  if (!/^\w[\w.+-]*$/u.test(next.engineBuild)) throw new Error('Invalid next release build');
+  const folder = join(options.home, 'bundles', next.engineBuild);
+  const identity = await options.identity(folder).catch(() => null);
+  if (field(identity, 'engineBuild') !== next.engineBuild || field(identity, 'preload') !== BUNDLE_PRELOAD) {
+    options.log({ at: 'release.preload-own', build: next.engineBuild, why: 'the next bundle has no preload mark' });
+    await options.inProcess();
+    return 'own';
+  }
+  const refused = options.shards.find(slug => !PRELOAD_SLUG.test(slug));
+  if (refused !== undefined) throw new Error(`Invalid shard slug to preload: ${refused}`);
+  const code = await options.run(join(folder, 'main.mjs'), [PRELOAD_FLAG, options.shards.join(',')], next.engineBuild);
+  if (code !== 0) throw new Error(`Build ${next.engineBuild} refused its own packs (exit ${String(code)})`);
+  options.log({ at: 'release.preloaded', build: next.engineBuild, serial: next.serial, shards: options.shards.length });
+  return 'bundle';
+}
+
+/** The `--preload` run's shards, or undefined when this run is no preload. */
+export function preloadShards(argv: readonly string[]): readonly string[] | undefined {
+  const at = argv.indexOf(PRELOAD_FLAG);
+  if (at === -1) return undefined;
+  const shards = (argv[at + 1] ?? '').split(',').filter(name => name.length > 0);
+  const refused = shards.find(slug => !PRELOAD_SLUG.test(slug));
+  if (refused !== undefined) throw new Error(`Invalid shard slug to preload: ${refused}`);
+  return shards;
+}
+
 /** Boot from the release whose bundle passed the pull. Remote metadata alone cannot change its epoch.
  * A direct local boot without a kept file may use the signed file for its build and configured channel. */
 export function servingRelease(build: string, channel: string, newest: ReleaseFile | null, kept: ReleaseFile | null, installed = false): ReleaseFile {

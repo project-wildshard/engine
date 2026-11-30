@@ -15,6 +15,11 @@
 //                                                         the publisher's step): it re-queues the missing migrate jobs, or
 //                                                         answers 409 naming the originals that refuse
 //   node src/scripts/admin.mjs probe <channel> | restart staging     src/scripts/box-ops.mjs's two verbs (MA7a), unchanged
+//   node src/scripts/admin.mjs restart production
+//                                                         meta odd-jobs 11-30 row 8 (F15): only from this Mac's agents' key (a
+//                                                         workflow and the box gate refuse it), only with nobody seated, and only
+//                                                         when production.json is signed past the serial /health serves; then it
+//                                                         waits up to 300 s for /health to name the signed serial and build
 // Everything goes over the agents' ssh alias `wildshard-agent` (box-ops.mjs's HOST): loopback reads, the cook's journal (the
 // agents' account is in systemd-journal) and the loopback notify endpoint on 127.0.0.1:8792. The notify token is read from
 // ~/.config/wildshard/cook.env (COOK_NOTIFY_TOKEN, or the environment) and reaches curl on the box's stdin, never an argv.
@@ -103,6 +108,35 @@ export function adminToken(env = process.env, file = join(homedir(), '.config/wi
 const FORMAT = /^(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})(?:\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3}))?$/u;
 export const FORMAT_CHANNELS = new Set(['staging', 'production']);
 
+/** Meta odd-jobs 11-30 row 8 (F15): production's restart, for a server whose own poller is stuck behind a signed release. */
+export const PRODUCTION_RELEASE = 'https://releases.wildshard.io/production.json';
+export const PRODUCTION_HEALTH = 'curl -s -m 10 127.0.0.1:8790/health';
+export const PRODUCTION_RESTART = 'sudo -n /usr/bin/systemctl restart wildshard-server@production';
+/** The unit's TimeoutStartSec is 300 s: the pull, then the packs read at boot. */
+export const PRODUCTION_UP_S = 300;
+
+/**
+ * Why production must not restart now, or null. It restarts only from this Mac's agents' key (never a workflow: MA7a, and the box
+ * gate has no production verb), only with nobody seated (a restart drops them with no countdown), and only onto a signed release
+ * newer than the one it serves: the move its own poller would have made.
+ * @param {{serial?: unknown, build?: unknown, humans?: unknown}} health @param {{serial: number, engineBuild: string}} signed @param {NodeJS.ProcessEnv} env
+ */
+export function productionRestartRefusal(health, signed, env) {
+  if (env.GITHUB_ACTIONS === 'true' || env.CI === 'true') return 'production restarts only from the MacBook agents\' key, never a workflow (MA7a)';
+  if (typeof health.serial !== 'number' || typeof health.humans !== 'number') return 'production /health did not answer a serial and a player count';
+  if (health.humans > 0) return `${String(health.humans)} player(s) seated: a restart drops them with no countdown; retry when production is empty`;
+  if (signed.serial <= health.serial) return `nothing to follow: production serves serial ${String(health.serial)}, production.json is signed at ${String(signed.serial)}`;
+  return null;
+}
+
+/** The signed file's body as it reads unchecked: the pull checks the signature before anything moves. @param {unknown} file */
+export function signedBody(file) {
+  const body = /** @type {{body?: unknown}} */ (file ?? {}).body;
+  const parsed = typeof body === 'string' ? JSON.parse(body) : undefined;
+  if (typeof parsed?.serial !== 'number' || typeof parsed?.engineBuild !== 'string' || !BUILD.test(parsed.engineBuild)) throw new Error('production.json has no serial and engine build');
+  return /** @type {{serial: number, engineBuild: string}} */ (parsed);
+}
+
 /** @typedef {(command: string, input?: string) => string} Run */
 /** @typedef {{shards: {slug: string, live?: {revision?: number, hash: string}, preview?: {revision?: number, hash: string}, channels?: Record<string, {raw?: string, revision?: number}>}[]}} Catalogue */
 
@@ -142,6 +176,27 @@ export async function main(argv, ports = {}) {
   const run = ports.run ?? ssh, read = ports.fetch ?? agentFetch;
   const [verb = '', ...rest] = argv;
   const option = (/** @type {string} */ name) => { const at = rest.indexOf(name); return at === -1 ? undefined : rest[at + 1]; };
+  if (verb === 'restart' && rest[0] === 'production') {
+    const env = ports.env ?? process.env, sleep = ports.sleep ?? (ms => new Promise(resolve => { setTimeout(resolve, ms); })), now = ports.now ?? Date.now;
+    const signed = signedBody(await json(read, PRODUCTION_RELEASE));
+    const before = /** @type {{serial?: unknown, build?: unknown, humans?: unknown}} */ (JSON.parse(run(PRODUCTION_HEALTH) || '{}'));
+    const refusal = productionRestartRefusal(before, signed, env);
+    if (refusal !== null) throw new Error(`refused: ${refusal}`);
+    run(PRODUCTION_RESTART);
+    // ExecStartPre's pull moves `current` to the signed bundle; a bad one keeps the old, which comes back up serving everyone.
+    const until = now() + PRODUCTION_UP_S * 1000;
+    /** @type {{serial?: unknown, build?: unknown}} */
+    let after = {};
+    while (now() < until) {
+      await sleep(10_000);
+      try { after = JSON.parse(run(PRODUCTION_HEALTH) || '{}'); } catch { after = {}; }
+      if (after.serial === signed.serial && after.build === signed.engineBuild) {
+        return {channel: 'production', restarted: true, from: {serial: before.serial, build: before.build}, to: {serial: after.serial, build: after.build}};
+      }
+    }
+    throw new Error(`production restarted but serves serial ${String(after.serial)} build ${String(after.build)}, not ${String(signed.serial)} ${signed.engineBuild}: `
+      + 'read its pull (journalctl -u wildshard-server@production)');
+  }
   if (verb === 'probe' || verb === 'restart') return boxOps([verb, ...rest], command => run(command));
   if (verb === 'format') {
     if (rest.length === 0) return json(read, `${API}/api/format`);
@@ -196,7 +251,7 @@ export async function main(argv, ports = {}) {
     }
     return {queued: hash, slug, revision, state: wait > 0 ? 'waiting' : 'queued'};
   }
-  throw new Error('usage: admin.mjs status [staging|production] | log [-n N] | recook <slug> <hash> [--revision N] [--wait S] | format [<channel> <format>] | probe <channel> | restart staging');
+  throw new Error('usage: admin.mjs status [staging|production] | log [-n N] | recook <slug> <hash> [--revision N] [--wait S] | format [<channel> <format>] | probe <channel> | restart staging|production');
 }
 
 /** @type {Run} */

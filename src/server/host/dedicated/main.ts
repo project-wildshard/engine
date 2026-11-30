@@ -22,7 +22,7 @@ import { PLAYER_TICKET_PUBLIC_KEY } from './ticket';
 import { Scope } from '@wildshard/engine/app/scope';
 import { agentDoorMode, agentsRefusedOn } from '@wildshard/engine/app/actor';
 import type { ReleaseFile } from '../../../shared/host/releaseRows';
-import { fetchReleaseFile, readPulledReleaseCells, servingRelease, ReleaseWatch } from './releaseFile';
+import { fetchReleaseFile, preloadNextBuild, preloadShards, readPulledReleaseCells, servingRelease, ReleaseWatch } from './releaseFile';
 import { savesUrl } from './saves/pgDatabase';
 import { within } from './saves/saveStore';
 import { ZoneEntries, ZONE_ENTRY_MINUTE_MS } from './zoneEntries';
@@ -84,6 +84,20 @@ function roomPacks(file: ReleaseFile, slug: string, placed?: {readonly hash?: st
 }
 const itemReads: PackReads = { fetched: 0, fetchedBytes: 0, cached: 0, refused: 0 };
 const catalogue = await readReleaseItems(release.items, { origin: releaseOrigin, cache }, itemReads);
+// Meta odd-jobs 11-30 row 8 (F15): `main.mjs --preload <slug,...>` is the running server asking this new bundle to read its own packs
+// (`preloadNextBuild`), so a cook format the old build cannot read never stalls the move. It exits here, before a save, port or worker.
+const preloading = preloadShards(process.argv);
+if (preloading !== undefined) {
+  try {
+    const physics = await loadRapier(await readFile(new URL('rapier.wasm', import.meta.url)));
+    for (const slug of preloading) await readPackFolder(slug, build, physics, roomPacks(release, slug), itemReads, undefined, catalogue);
+    log({ at: 'release.preload', build, serial: release.serial, shards: preloading.length, ...itemReads });
+    process.exit(0);
+  } catch (error) {
+    log({ at: 'release.preload-refused', build, serial: release.serial, error: String(error) });
+    process.exit(1);
+  }
+}
 // C5, C11, GO3: the cells, by grid instance, fixed at startup; a player with no save lands in the first. `grid` opens every grid cell
 // the release names, home first. A cell runs its shard's pack, and the release must name that shard.
 const listed = process.env['WORLD_CELLS'] ?? homeCell(), cells = worldCells(listed, release.shards.map(shard => shard.slug));
@@ -263,9 +277,19 @@ const watch = new ReleaseWatch({ read: readRelease, serving: release, ...(poll =
     const bundleCells = await readPulledReleaseCells(process.env['WILDSHARD_HOME'] ?? '/var/lib/wildshard/production', next, releaseKey);
     return releasedWorldShards(listed, released, bundleCells);
   },
+  // F15: a new build reads its own packs (its bundle's `--preload`); only this build's own, or an unmarked older bundle, reads here.
   changed: async (next, shards) => {
-    const nextCatalogue = await readReleaseItems(next.items, { origin: releaseOrigin, cache }, reads);
-    for (const slug of shards) await readPackFolder(slug, next.engineBuild, await rapier(), roomPacks(next, slug), reads, undefined, nextCatalogue);
+    await preloadNextBuild({ build, home: process.env['WILDSHARD_HOME'] ?? '/var/lib/wildshard/production', next, shards, log,
+      identity: async folder => JSON.parse(await readFile(`${folder}/bundle.json`, 'utf8')) as unknown,
+      run: async (script, args, nextBuild) => {
+        const child = spawn(process.execPath, [script, ...args], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, WILDSHARD_BUILD: nextBuild } });
+        const [code] = await once(child, 'exit') as [number | null];
+        return code;
+      },
+      inProcess: async () => {
+        const nextCatalogue = await readReleaseItems(next.items, { origin: releaseOrigin, cache }, reads);
+        for (const slug of shards) await readPackFolder(slug, next.engineBuild, await rapier(), roomPacks(next, slug), reads, undefined, nextCatalogue);
+      } });
     world.beginGrace(next.engineBuild);
   } });
 // SA33: a cell the API placed opens on this running server within a look, on a worker of its own, with no grace and no restart. Its shard's

@@ -39,7 +39,9 @@ for (const [name,input] of Object.entries({main:join(DEDICATED,'main.ts'),cellWo
     plugins:catalogue === undefined ? [rapier] : [rapier, gridInput],external:['pg-native'],output:{file:join(OUT,`${name}.mjs`),format:'esm',codeSplitting:false}});
 }
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, 'bundle.json'), JSON.stringify({ engineBuild: values.build }));
+// Meta odd-jobs 11-30 row 8 (F15): `preload: 1` says this main.mjs answers `--preload`, so the server before it lets this build read its
+// own packs (releaseFile.ts `BUNDLE_PRELOAD`).
+writeFileSync(join(OUT, 'bundle.json'), JSON.stringify({ engineBuild: values.build, preload: 1 }));
 // GO3: the grid cells this bundle's catalogue places, so `src/scripts/vps/pull.mjs` checks WORLD_CELLS against what this server will open.
 const grid = /** @type {{ grid: { cells: { instance: string; slug: string }[] } }} */ (JSON.parse(catalogue ?? readFileSync(bakedCatalogue, 'utf8'))).grid;
 writeFileSync(join(OUT, 'cells.json'), JSON.stringify(grid.cells.map(({ instance, slug }) => ({ instance, slug }))));

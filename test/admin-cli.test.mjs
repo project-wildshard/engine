@@ -3,7 +3,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {expect, test} from 'vitest';
-import {FORMAT_CHANNELS, adminToken, channelHeads, journalCommand, main, notifyCommand, notifyToken, revisionOf, tallyJournal} from '../src/scripts/admin.mjs';
+import {FORMAT_CHANNELS, PRODUCTION_HEALTH, PRODUCTION_RESTART, adminToken, channelHeads, journalCommand, main, notifyCommand, notifyToken, productionRestartRefusal, revisionOf, signedBody, tallyJournal} from '../src/scripts/admin.mjs';
 
 const HASH = 'a'.repeat(64), OTHER = 'b'.repeat(64), TOKEN = ['planted', 'notify', 'value', '0123456789'].join('-');
 const catalogue = {shards: [
@@ -89,10 +89,46 @@ test('status counts the channel\'s heads indexed for the cook\'s build', async (
   await expect(main(['status', 'prod'], {run, fetch})).rejects.toThrow(/usage/u);
 });
 
-test('probe and restart are box-ops\'s verbs, production restart still refused', async () => {
+test('probe and restart staging are box-ops\'s verbs; box-ops still refuses production', async () => {
   const calls = [];
-  await expect(main(['restart', 'production'], {run: command => { calls.push(command); return ''; }})).rejects.toThrow(/refused/u);
+  await expect(main(['restart', 'prod'], {run: command => { calls.push(command); return ''; }})).rejects.toThrow(/refused/u);
   expect(calls).toEqual([]);
+});
+
+// Meta odd-jobs 11-30 row 8 (F15): production's restart, only onto a newer signed release, with nobody seated, never from a workflow.
+const SIGNED = {body: JSON.stringify({channel: 'production', serial: 59, engineBuild: '07264dbf5867a359b044dfe1b2e596bcda318ea9'}), signature: 'ab'};
+const OLD = {serial: 58, build: '4373090d258b00b866bb791105ae5e7808f36bf6', humans: 0};
+const NEW = {serial: 59, build: '07264dbf5867a359b044dfe1b2e596bcda318ea9', humans: 0};
+/** @param {object[]} healths @param {string[]} calls */
+const box = (healths, calls) => command => {
+  calls.push(command);
+  if (command === PRODUCTION_HEALTH) return JSON.stringify(healths.length > 1 ? healths.shift() : healths[0]);
+  return '';
+};
+const quick = () => { let at = 0; return {sleep: async ms => { at += ms; }, now: () => at}; };
+const signedFetch = async () => reply(200, SIGNED);
+
+test('production restarts onto the signed release its poller is stuck behind, then waits for /health to name it', async () => {
+  const calls = [];
+  const out = await main(['restart', 'production'], {run: box([OLD, {}, NEW], calls), fetch: signedFetch, env: {}, ...quick()});
+  expect(out).toEqual({channel: 'production', restarted: true, from: {serial: 58, build: OLD.build}, to: {serial: 59, build: NEW.build}});
+  expect(calls.filter(command => command === PRODUCTION_RESTART)).toHaveLength(1);
+  expect(PRODUCTION_RESTART).toBe('sudo -n /usr/bin/systemctl restart wildshard-server@production');
+});
+
+test('production restart is refused with a player seated, from a workflow, or with nothing newer signed, before it restarts', async () => {
+  for (const [health, env, why] of [[{...OLD, humans: 1}, {}, /player\(s\) seated/u], [OLD, {GITHUB_ACTIONS: 'true'}, /never a workflow/u],
+    [NEW, {}, /nothing to follow/u], [{}, {}, /did not answer/u]]) {
+    const calls = [];
+    await expect(main(['restart', 'production'], {run: box([health], calls), fetch: signedFetch, env, ...quick()})).rejects.toThrow(why);
+    expect(calls).not.toContain(PRODUCTION_RESTART);
+  }
+  expect(productionRestartRefusal(OLD, signedBody(SIGNED), {})).toBeNull();
+});
+
+test('a production restart that comes back on the old bundle says so', async () => {
+  const calls = [];
+  await expect(main(['restart', 'production'], {run: box([OLD], calls), fetch: signedFetch, env: {}, ...quick()})).rejects.toThrow(/serves serial 58/u);
 });
 
 test('format re-runs a channel move with the admin token, and refuses a bad channel or format first', async () => {

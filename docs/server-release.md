@@ -47,6 +47,27 @@ and confirm the room count is zero. Restart the affected room service
 through the existing allowlist. Its startup pull verifies and activates
 the bundle. Read the exact build and serial from health before aliasing.
 
+**A new build reads its own packs (meta odd-jobs 11-30 row 8, F15).** The
+poller used to preload the next build's packs with the running build's
+reader, so v0.1.104 refused v0.1.105's zone store (cook 1.33.0, J545:
+`release.failed` "Cook object outside its shard version") and production
+sat on serial 58 for 45 minutes. A bundle's `bundle.json` now carries
+`preload: 1`, and the poller runs that bundle's `main.mjs --preload
+<slugs>` (it reads its own kept release's packs into the cache and exits
+before a save, port or worker opens). An unmarked bundle keeps the old
+in-process read. This protects a move only once the running server has
+it: the first release after the fix's build is live.
+
+**Restart verbs.** `node src/scripts/admin.mjs restart staging` (box-ops,
+also from a workflow through the box gate). `node src/scripts/admin.mjs
+restart production` runs only from the MacBook agents' key (a workflow
+and the box gate refuse it), only with nobody seated on production, and
+only when `production.json` is signed past the serial `/health` serves.
+It restarts `wildshard-server@production`, whose startup pull verifies and
+activates the signed bundle, then waits up to 300 s for `/health` to name
+the signed serial and build. A bad bundle leaves the old one serving and
+the verb says so.
+
 **A placed cell is not a release (SA33).** A new slug the API places on
 the grid (SA30) reaches a running `WORLD_CELLS=grid` server through a
 second signed file, the placement file (`placementFile.ts`): `channel`,
