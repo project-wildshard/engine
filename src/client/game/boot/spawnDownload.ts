@@ -59,6 +59,9 @@ export interface SpawnDownloadPorts {
   readonly packs?: boolean;
   /** Publish one part member under its own URL, whatever controls the page: members never pass the worker. */
   readonly keep?: (url: string, response: Response) => Promise<void>;
+  /** PLAY-IN-30S TP18: check a part member against its listed sha256 and, when `keep`, publish it as `keep` would, off the
+   *  page thread (`memberLanding.worker.ts`). Undefined: no worker here, so the page checks and keeps it itself. */
+  readonly land?: (row: MemberRow, member: Uint8Array<ArrayBuffer>) => Promise<MemberLanding | undefined>;
   /** Runtime packs: the manifest must be a whole-level one, which always carries its part table (sp-x9). */
   readonly whole?: boolean;
   /** A non-authoritative packed-member hint. Every member still passes its own native response/length check. */
@@ -70,6 +73,10 @@ export interface SpawnDownloadPorts {
   readonly loaded?: (url: string) => boolean;
 }
 export type HeldParts = Readonly<Record<string, readonly string[]>>;
+/** A part member handed to `SpawnDownloadPorts.land`: its URL, listed sha256 and content type, and whether to keep it. */
+export interface MemberRow {readonly url: string; readonly hash: string; readonly type: string; readonly keep: boolean}
+/** What `land` did: whether the bytes matched, whether they were kept, and why a keep threw (`quota`: a full disk). */
+export interface MemberLanding {readonly match: boolean; readonly kept: boolean; readonly failure?: string; readonly quota?: boolean}
 
 /** DL5: part members by their exact URL until control, so this page's own reads of them (product reads, engine
  * fetches) are answered from the part instead of the network. A member that failed is null and reads fall through. */
@@ -598,6 +605,11 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
   const endStorageFull = (): void => { if (storageFull !== null) finishLoadingWait(storageFull); storageFull = null; };
   // Verified bytes remain usable when optional disk publication exhausts quota.
   // Do not retry the part, claim cached credit, or publish an index for unkept bytes.
+  const quotaDenied = (): void => {
+    cacheWriteDenied = true; bootMark('download:cache-write-quota');
+    // FM6 mode 43: the card says so while this download runs; the world plays on from the bytes in memory
+    storageFull ??= beginLoadingWait('Storage is full', { kind: 'work', failmode: 'storage-full', line: 'Storage is full · the world will load more slowly' });
+  };
   const keepCopy = async (write: SpawnDownloadPorts['store'], url: string, response: Response): Promise<boolean> => {
     let retained = false;
     try {
@@ -606,9 +618,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
       await write(url, response); retained = true; return true;
     } catch (failure) {
       if (!isQuota(failure)) throw failure;
-      cacheWriteDenied = true; bootMark('download:cache-write-quota');
-      // FM6 mode 43: the card says so while this download runs; the world plays on from the bytes in memory
-      storageFull ??= beginLoadingWait('Storage is full', { kind: 'work', failmode: 'storage-full', line: 'Storage is full · the world will load more slowly' });
+      quotaDenied();
       return false;
     } finally { if (!retained) void response.body?.cancel().catch(() => undefined); }
   };
@@ -912,10 +922,21 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
           const land = async (index: number, file: (typeof files)[number], member: Uint8Array<ArrayBuffer>): Promise<void> => {
             if (done.has(index)) return;
             // The part's bytes are only accepted per member: each must match its manifest row before it is kept or read.
-            if (await sha256(member) !== file.hash) throw new Error(`Spawn part member differs: ${part.url}`);
-            // a cancelled job keeps nothing more: neither before a member's store nor after an unabortable one (sp-x1)
+            // TP18: the check and the keep run off the page thread where a worker can take them (`ports.land`).
             controller.signal.throwIfAborted();
-            const memberStored = await keepCopy(ports.keep, file.url, new Response(member, {headers: {'content-type': typeOf(file.url), 'content-length': String(member.length)}}));
+            const offloaded = ports.land === undefined ? undefined
+              : await ports.land({url: file.url, hash: file.hash, type: typeOf(file.url), keep: ports.keep !== undefined && !cacheWriteDenied}, member);
+            let memberStored: boolean;
+            if (offloaded === undefined) {
+              if (await sha256(member) !== file.hash) throw new Error(`Spawn part member differs: ${part.url}`);
+              // a cancelled job keeps nothing more: neither before a member's store nor after an unabortable one (sp-x1)
+              controller.signal.throwIfAborted();
+              memberStored = await keepCopy(ports.keep, file.url, new Response(member, {headers: {'content-type': typeOf(file.url), 'content-length': String(member.length)}}));
+            } else {
+              if (!offloaded.match) throw new Error(`Spawn part member differs: ${part.url}`);
+              if (offloaded.failure !== undefined) { if (offloaded.quota !== true) throw new Error(offloaded.failure); quotaDenied(); }
+              memberStored = offloaded.kept;
+            }
             controller.signal.throwIfAborted();
             // QA 19: the store holds it, so its bytes may leave memory (keep and cached are the same store)
             if (memberStored) { storeRead ??= ports.cached; keptSpawnMembers.set(file.url, {bytes: file.bytes, hash: file.hash}); }
@@ -1393,6 +1414,37 @@ export function optionalCodePaths(bank: string | null | undefined): ReadonlySet<
   try { files = get(get(JSON.parse(bank), 'optional'), 'files'); } catch { return new Set(); }
   return new Set(Array.isArray(files) ? files.flatMap((row: unknown) => Array.isArray(row) && typeof row[0] === 'string' ? [row[0]] : []) : []);
 }
+/** PLAY-IN-30S TP18: `SpawnDownloadPorts.land` through one worker (`memberLanding.worker.ts`), which hashes each member and
+ *  keeps it in the `cacheName` store. Each member goes over as its own copy, transferred, since a member is a view into its
+ *  part. A worker that cannot start or fails answers undefined from then on, and the page lands members itself. */
+export function memberLander(cacheName: string, start: () => Worker = () => new Worker(new URL('memberLanding.worker.ts', import.meta.url), {type: 'module', name: 'spawn-member-landing'})): NonNullable<SpawnDownloadPorts['land']> {
+  let worker: Worker | null | undefined, next = 0;
+  const waiting = new Map<number, (landing: MemberLanding | undefined) => void>();
+  const broken = (): void => { worker?.terminate(); worker = null; for (const answer of waiting.values()) answer(undefined); waiting.clear(); };
+  const running = (): Worker | null => {
+    if (worker !== undefined) return worker;
+    try {
+      const started = start();
+      started.onmessage = (event: MessageEvent<{id: number; match?: boolean; kept?: boolean; failure?: string; quota?: boolean; error?: string}>): void => {
+        const {id, match, kept, failure, quota, error} = event.data, answer = waiting.get(id); waiting.delete(id);
+        answer?.(error !== undefined || match === undefined ? undefined : {match, kept: kept === true, ...(failure === undefined ? {} : {failure}), ...(quota === true ? {quota} : {})});
+      };
+      started.onerror = (event: ErrorEvent): void => { event.preventDefault(); broken(); };
+      worker = started;
+    } catch { worker = null; }
+    return worker;
+  };
+  return (row, member) => {
+    const to = running();
+    if (to === null) return Promise.resolve(undefined);
+    const id = next++, bytes = member.slice();
+    return new Promise(resolve => {
+      waiting.set(id, resolve);
+      try { to.postMessage({id, url: new URL(row.url, document.baseURI).href, hash: row.hash, type: row.type, cache: cacheName, keep: row.keep, bytes}, [bytes.buffer]); }
+      catch { waiting.delete(id); resolve(undefined); }
+    });
+  };
+}
 function downloadPorts(cacheName: unknown, packs: boolean): SpawnDownloadPorts {
   const store = typeof caches === 'undefined' ? null : typeof cacheName === 'string' ? nativeCacheCall(() => caches.open(cacheName)) : null;
   const controller = navigator.serviceWorker?.controller;
@@ -1404,6 +1456,7 @@ function downloadPorts(cacheName: unknown, packs: boolean): SpawnDownloadPorts {
     // Each requested member retains its own authoritative cache check.
     ...(store === null || controller !== undefined && controller !== null ? {} : {store: (url: string, response: Response) => nativeCacheCall(async () => {await (await store).put(url, response);})}),
     ...(store === null || !packs ? {} : {packs: true, keep: (url: string, response: Response) => nativeCacheCall(async () => {await (await store).put(url, response);})}),
+    ...(store === null || !packs || typeof cacheName !== 'string' || typeof Worker === 'undefined' ? {} : {land: memberLander(cacheName)}),
     ...(packs ? {whole: true} : {}),
     ...(controller !== undefined && controller !== null || typeof performance === 'undefined' ? {} : {loaded: url => pageLoadedCode(url, performance.getEntriesByType('resource') as PerformanceResourceTiming[], optional)}),
     ...(store === null || !packs ? {} : {held: {

@@ -667,6 +667,7 @@
     "src/client/engine/practice/roomStands.ts": "client",
     "src/client/game/session/talkReach.ts": "client",
     "src/client/game/session/harvestBodies.ts": "client",
+    "src/client/game/boot/memberLanding.worker.ts": "client",
     "src/client/game/boot/spawnDownload.ts": "client",
     "src/client/game/boot/versions.generated.ts": "client",
     "src/client/game/Boss.ts": "client",
