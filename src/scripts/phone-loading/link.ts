@@ -11,6 +11,8 @@ import {pipeline} from 'node:stream';
  * GRAIN-sized turns (processor sharing, as src/scripts/download-bench/link.mjs
  * models it). Latency stays per request in CDP; upload is not shaped here. */
 const GRAIN = 16_384;
+/** The most a fast link banks while idle, in ms of its rate. */
+const BANK_MS = 4;
 export interface Bucket {take: (bytes: number) => Promise<void>; readonly granted: number}
 export function bucket(bytesPerSecond: number, now: () => number = () => performance.now(),
   granted: (bytes: number) => void = () => undefined): Bucket {
@@ -19,8 +21,9 @@ export function bucket(bytesPerSecond: number, now: () => number = () => perform
   const pump = (): void => {
     timer = undefined;
     const at = now();
-    // An idle link banks at most one grain: no burst above the rate.
-    tokens = Math.min(tokens + (at - last) * bytesPerSecond / 1000, GRAIN); last = at;
+    // An idle link banks at most one grain, or 4 ms of the rate when that is more: no burst above the rate. One grain alone
+    // capped a fast link at the timer's turn (PLAY-IN-30S: 20 MB/s ran at 13.8 MB/s, one 16 KB grain a ~1.2 ms turn).
+    tokens = Math.min(tokens + (at - last) * bytesPerSecond / 1000, Math.max(GRAIN, bytesPerSecond * BANK_MS / 1000)); last = at;
     for (let head = waiting[0]; head !== undefined && tokens >= head.bytes; head = waiting[0]) {
       waiting.shift(); tokens -= head.bytes; total += head.bytes; granted(head.bytes); head.resolve();
     }

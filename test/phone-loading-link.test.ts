@@ -63,3 +63,12 @@ test('waiting flows take turns in grain order', async () => {
   expect(order).toEqual(['a', 'b', 'a', 'b', 'a', 'b']);
   expect(shared.granted).toBe(6 * 16_384);
 });
+
+test('a fast link runs at its rate, not at the timer\'s turn', async () => {
+  // PLAY-IN-30S TP12's 20 MB/s link: one 16 KB grain a timer turn capped it at ~13.8 MB/s
+  const rate = 20_000_000, bytes = 8_000_000, fast = bucket(rate), started = performance.now();
+  for (let sent = 0; sent < bytes; sent += 16_384) await fast.take(16_384);
+  const seconds = (performance.now() - started) / 1000;
+  expect(bytes / seconds).toBeGreaterThan(rate * 0.9);
+  expect(bytes / seconds).toBeLessThan(rate * 1.1);
+});

@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+// PLAY-IN-30S (meta docs/plans/2026-11-28-opus-play-in-30s-PLAN.md, J546): time to PLAY on a phone, first visit and return
+// visit, read from the loading card's own times. A headless WebKit phone (402x874 @3x) or a Chromium phone with its CPU
+// slowed (`--browser chromium --throttle 4`) enters a zone through `enterZone`, behind ONE shaped link (TP12's MacBook
+// measure: 20 MB/s, 30 ms): every response body of the page origin and the cook origin shares one bucket (link.ts).
+// Developer's Hold at loading screen keeps the ready card up, so its Start, Download and Load are read as Jake's paste
+// shows them. The link counts every response body by URL: fetched bytes against the manifest's wire bytes (TP11, no
+// waste) and how busy the link was while the download ran.
+//
+//   node src/scripts/loading-flow/play30.mjs --work <zone-cook-entry kept work dir> [--zone pine-hollow]
+//     [--browser webkit|chromium] [--throttle 4] [--mbps 160] [--latency 30] [--visits first,return] [--json out.json]
+//   node src/scripts/loading-flow/play30.mjs --base http://127.0.0.1:<preview port>   a preview whose zone is baked in
+// `--work`: `zone-cook-entry.mjs --keep`'s work dir (its page build and cook); the cook is served from a second origin, as
+// cooked.wildshard.io serves production, and the page bakes that shaped origin in.
+import {cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createServer, request as forward, Agent} from 'node:http';
+import {join, resolve} from 'node:path';
+import {pipeline} from 'node:stream';
+import {pipeline as flow} from 'node:stream/promises';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {parseArgs} from 'node:util';
+import {chromium, webkit} from '../browser-playwright.mjs';
+import {KEYCHAIN_ARGS} from '../.kit/chromium-keychain.mjs';
+import {developerSettings, NAME_ASKED, saveFixture, hideDeveloperOverlays} from '../debug-settings.mjs';
+import {enterZone} from '../zone-entry.mjs';
+import {bucket, shaped} from '../phone-loading/link.ts';
+import {grantLoopback} from '../loopback-grant.mjs';
+
+const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
+  browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
+  latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}}});
+if ((o.work === undefined) === (o.base === undefined)) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> [...]'); process.exit(2); }
+const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
+
+/** Every response body on the link, by origin and path: bytes, count, first and last grant (ms since the run's t0). */
+const t0 = Date.now(), link = bucket(rate, undefined, () => undefined);
+/** @type {{origin: string, path: string, status: number, bytes: number, at: number, end: number}[]} */
+const bodies = [];
+/** A reverse proxy for one origin on the shared link. @param {string} target */
+function shapedOrigin(target) {
+  const to = new URL(target), agent = new Agent({keepAlive: true});
+  const server = createServer((request, response) => {
+    void (async () => {
+      await sleep(latency);
+      const row = {origin: to.host, path: request.url ?? '/', status: 0, bytes: 0, at: Date.now() - t0, end: 0};
+      const upstream = forward({agent, host: to.hostname, port: to.port, method: request.method, path: request.url,
+        headers: {...request.headers, host: to.host}}, answer => {
+        row.status = answer.statusCode ?? 502; bodies.push(row);
+        response.writeHead(row.status, answer.headers);
+        const count = async function* (/** @type {AsyncIterable<Buffer>} */ source) { for await (const chunk of source) { row.bytes += chunk.byteLength; row.end = Date.now() - t0; yield chunk; } };
+        flow(answer, shaped(link), count, response).catch(() => { response.destroy(); });
+      });
+      upstream.once('error', () => { if (!response.headersSent) response.writeHead(502).end(); else response.destroy(); });
+      pipeline(request, upstream, () => undefined);
+    })();
+  });
+  return new Promise(done => { server.listen(0, '127.0.0.1', () => {
+    const address = server.address(); if (address === null || typeof address === 'string') throw new Error('no port');
+    done({url: `http://127.0.0.1:${address.port}`, close: () => { server.closeAllConnections(); server.close(); agent.destroy(); }});
+  }); });
+}
+
+/** @type {(() => void)[]} */
+const closers = [];
+let base = o.base;
+try {
+  if (o.work !== undefined) {
+    // zone-cook-entry's attach (SA48's stored cook from a second origin), with the cook origin behind the shaped link
+    await import('../bake-loader.mjs');
+    const {folderStore} = await import('../../cook/game/packStore.ts');
+    const {objectHeaders} = await import('../../cook/game/cookWorker.ts');
+    const {addStoredShards} = await import('../app-build/catalogue.ts');
+    const {serve} = await import('../parity/serve.mjs');
+    const work = resolve(o.work), tree = join(work, 'tree'), pristine = join(work, 'dist.pristine');
+    const cookDir = readdirSync(work).filter(name => name.startsWith('cooked-') && existsSync(join(work, name, 'receipt.json'))).map(name => join(work, name))[0];
+    if (cookDir === undefined || !existsSync(pristine)) throw new Error(`${work} holds no kept page build and cook (zone-cook-entry --keep)`);
+    const receipt = JSON.parse(readFileSync(join(cookDir, 'receipt.json'), 'utf8')), store = folderStore(join(cookDir, 'store'));
+    const pins = JSON.parse(readFileSync(join(tree, 'test/pins/catalogue.json'), 'utf8')), head = receipt.heads[0];
+    const catalogue = {...pins, shards: pins.shards.map((/** @type {{slug: string}} */ shard) => shard.slug === head.slug ? {...shard, hash: head.hash} : shard)};
+    const cook = createServer((request, response) => {
+      const key = new URL(request.url ?? '/', 'http://127.0.0.1').pathname.slice(1);
+      void store.get(key).then(bytes => {
+        if (bytes === undefined) { response.writeHead(404, {'access-control-allow-origin': '*'}).end(); return; }
+        const headers = objectHeaders(key);
+        response.writeHead(200, {'content-type': headers.type, 'cache-control': headers.cache, 'access-control-allow-origin': '*',
+          ...headers.encoding === undefined ? {} : {'content-encoding': headers.encoding}}).end(bytes);
+      }).catch(() => { response.writeHead(404, {'access-control-allow-origin': '*'}).end(); });
+    });
+    await new Promise(done => { cook.listen(0, '127.0.0.1', () => { done(null); }); });
+    closers.push(() => { cook.closeAllConnections(); cook.close(); });
+    const cookAddress = cook.address(); if (cookAddress === null || typeof cookAddress === 'string') throw new Error('no cook port');
+    const cookShaped = await shapedOrigin(`http://127.0.0.1:${cookAddress.port}`); closers.push(cookShaped.close);
+    const dist = join(tree, 'dist'); rmSync(dist, {recursive: true, force: true}); cpSync(pristine, dist, {recursive: true});
+    const tarball = join(work, 'cache', `${head.hash}.tar`);
+    const added = await addStoredShards(dist, receipt.heads, store, () => Promise.resolve(readFileSync(tarball)), {base: cookShaped.url, shards: []}, catalogue);
+    if (!added.includes(zone)) throw new Error(`the cook attached ${added.join(', ')}, not ${zone}`);
+    const preview = await serve(tree, '', true); closers.push(preview.close);
+    const pageShaped = await shapedOrigin(preview.url); closers.push(pageShaped.close);
+    base = pageShaped.url;
+  } else {
+    const pageShaped = await shapedOrigin(/** @type {string} */ (base)); closers.push(pageShaped.close); base = pageShaped.url;
+  }
+  const engine = o.browser === 'chromium' ? chromium : webkit;
+  const browser = await engine.launch({headless: true, ...(o.browser === 'chromium' ? {args: [...KEYCHAIN_ARGS, '--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist']} : {})});
+  closers.unshift(() => { void browser.close(); });
+  const context = await browser.newContext({viewport: {width: 402, height: 874}, deviceScaleFactor: 3, hasTouch: true,
+    ...(o.browser === 'chromium' ? {isMobile: true} : {}), serviceWorkers: o.sw ? 'allow' : 'block',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
+  if (o.browser === 'chromium') await grantLoopback(context, new URL(/** @type {string} */ (base)).origin);
+  await developerSettings(context, {tier: 'phone', volume: 0, holdLoading: true});
+  await saveFixture(context, {scope: 'device', key: 'firstPlayDone', data: true});
+  await saveFixture(context, NAME_ASKED);
+  await context.addInitScript(hideDeveloperOverlays);
+  /** @type {Record<string, unknown>[]} */
+  const runs = [];
+  for (const visit of (o.visits ?? 'first').split(',')) {
+    const page = await context.newPage();
+    if (o.browser === 'chromium' && Number(o.throttle) > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: Number(o.throttle)});
+    const from = bodies.length, started = Date.now();
+    /** @type {string[]} */ const errors = [];
+    page.on('pageerror', error => { errors.push(String(error.message).slice(0, 200)); });
+    await enterZone(page, {zone, base, flags: 'mute=1&skipintro=1', waitUntil: 'commit', timeout: Number(o.timeout)});
+    const ready = await page.waitForFunction(() => document.querySelector('.ws-load')?.getAttribute('data-ready') === 'true' && document.querySelector('.ws-load')?.getAttribute('data-total-ms') !== null,
+      null, {timeout: Number(o.timeout), polling: 250}).then(() => true, () => false);
+    const wall = Date.now() - started;
+    const card = await page.evaluate(() => {
+      const root = document.querySelector('.ws-load'), ms = (/** @type {string} */ key) => Number(root?.getAttribute(`data-${key}-ms`));
+      const timing = /** @type {any} */ (globalThis).__bootTiming, read = typeof timing?.read === 'function' ? timing.read() : timing;
+      const download = typeof read?.work?.download === 'function' ? read.work.download() : null;
+      const done = (read?.entries ?? []).filter((/** @type {any} */ e) => e.end !== null).map((/** @type {any} */ e) => ({op: e.operation, start: Math.round(e.start), ms: Math.round(e.end - e.start)}));
+      const rows = [...document.querySelectorAll('.ws-load [data-el="suRows"] li, .ws-load [data-el="suRows"] > *')].map(el => (el.textContent ?? '').replace(/\s+/gu, ' ').trim()).filter(text => text !== '');
+      return {total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
+        stages: done.filter((/** @type {{op: string}} */ e) => e.op.startsWith('stage:') || e.op.startsWith('game-stage:') || e.op.startsWith('app:') || e.op.startsWith('download:')),
+        waits: done.filter((/** @type {{op: string, ms: number}} */ e) => e.op.startsWith('wait:') && e.ms >= 200).sort((/** @type {{ms: number}} */ a, /** @type {{ms: number}} */ b) => b.ms - a.ms).slice(0, 15)};
+    });
+    // the link's view: every body this visit fetched, repeats by URL, wire against the manifest, and how busy it ran
+    const mine = bodies.slice(from), fetched = mine.reduce((sum, row) => sum + row.bytes, 0);
+    const byUrl = new Map(); for (const row of mine) { const key = `${row.origin}${row.path}`; const was = byUrl.get(key) ?? {n: 0, bytes: 0}; byUrl.set(key, {n: was.n + 1, bytes: was.bytes + row.bytes}); }
+    const repeats = [...byUrl].filter(([, row]) => row.n > 1 && row.bytes > 0).map(([url, row]) => ({url, n: row.n, bytes: row.bytes})).sort((a, b) => b.bytes - a.bytes);
+    // the download's window: the first part's request to the last part's last byte; busy is every body's share of it
+    const parts = mine.filter(row => row.bytes > 0 && /\/parts\/[0-9a-f]{16}\.pack/u.test(row.path)), first = Math.min(...parts.map(row => row.at)), last = Math.max(...parts.map(row => row.end));
+    const big = mine.filter(row => row.bytes > 0 && row.end > first && row.at < last);
+    const inWindow = big.reduce((sum, row) => sum + row.bytes * Math.max(0, Math.min(last, row.end) - Math.max(first, row.at)) / Math.max(1, row.end - row.at), 0);
+    const wire = card.snapshot?.wire?.totalBytes ?? null;
+    const run = {visit, browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
+      waste: wire === null || wire === 0 ? null : fetched / wire - 1, requests: mine.length, repeats: repeats.slice(0, 10),
+      linkBusy: parts.length === 0 ? null : inWindow / (rate * Math.max(1, last - first) / 1000), linkWindowMs: parts.length === 0 ? 0 : last - first, errors: errors.slice(0, 5)};
+    runs.push(run);
+    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
+    await page.close();
+  }
+  if (o.json !== undefined) writeFileSync(o.json, JSON.stringify({zone, mbps: Number(o.mbps), latency, runs, bodies}, null, 1));
+} finally {
+  for (const close of closers) { try { close(); } catch { /* closed */ } }
+}
+process.exit(process.exitCode ?? 0);

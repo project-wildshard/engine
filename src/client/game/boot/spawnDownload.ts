@@ -125,8 +125,11 @@ let jobPaths: ReadonlyMap<string, string> | null = null;
 const pageFiles = new Map<string, HeldFile>();
 interface HeldFile {readonly url: string; readonly bytes: number; readonly hash: string; readonly read: (url: string) => Promise<Response | undefined>}
 const ownSignals = new WeakSet<AbortSignal>();
-/** DL11 slice 4: parts read at once. Two keep the link full while a demanded part gets half of it, not a twelfth. */
-const PART_LANES = 2;
+/** DL11 slice 4: parts read at once in the queue's order. PLAY-IN-30S TP11: two left a 20 MB/s link half idle (each lane
+ *  stopped reading while it hashed and kept a member); four keep it full, largest first. */
+const PART_LANES = 4;
+/** TP11: a part a page read waits on starts at once on a lane of its own, at most this many beside the queue's lanes. */
+const DEMAND_LANES = 2;
 /** DL20: reads of one part before the download fails: the first, then two past the HTTP cache. */
 const PART_READS = 3;
 const PART_PAUSE_MS = 1000;
@@ -400,9 +403,23 @@ async function partMember(url: URL, loose = true): Promise<Response | null> {
     // QA 11-28 row 2: a member the store already keeps is read from it, not by fetching its whole part again
     const kept = await heldPartMember(url);
     if (kept !== null) return kept;
+    // PLAY-IN-30S TP11: a member the spawn download kept (a return visit: this page has read no part yet) is the store's copy
+    const stored = await keptCopy(held.table, held.row.file, url.pathname);
+    if (stored !== null) return memberResponse(url, stored);
     const fallback = (await readMembersOf(held.row.part, held.table)).get(url.pathname);
     return fallback === undefined ? await heldPartMember(url) : memberResponse(url, fallback);
   } catch { return null; }
+}
+/** PLAY-IN-30S TP11: a member this device already keeps, as its manifest's exact bytes: the spawn download's `keep` stores it under
+ *  its listed URL (`?v=`), a page's part read under its bare path. A return visit's model and texture reads fetched 23 whole
+ *  parts (54 MB of Pine's 128 MB) that the store held, because only this page's own part reads were looked up. */
+async function keptCopy(table: PartMembers, file: SpawnManifest['files'][number], path: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const store = await table.store;
+  for (const key of new Set([new URL(file.url, document.baseURI).href, new URL(path, document.baseURI).href])) {
+    const body = await exactCopy({url: key, bytes: file.bytes, hash: file.hash, read: address => nativeCacheCall(() => store.match(address, {ignoreVary: true}))});
+    if (body !== null) return body;
+  }
+  return null;
 }
 /** A manifest file no part holds: read where its download reads it (beside the parts, PV4's object or the zone's upload),
  *  served only as the manifest's exact bytes. */
@@ -855,8 +872,26 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
           // SB28: the last read failed in transport (the fetch or its body stream threw), not an HTTP answer or a bad byte
           let transport = false;
           // One read of the part. A read after a failure starts over and skips what landed, so no member counts twice.
+          // TP11: a member lands (hash, keep, settle) beside the read, never in its way: the next chunk is read while the last
+          // member is checked, so a lane's stream never stops for the store. Members land in order, one at a time.
+          const land = async (index: number, file: (typeof files)[number], member: Uint8Array<ArrayBuffer>): Promise<void> => {
+            if (done.has(index)) return;
+            // The part's bytes are only accepted per member: each must match its manifest row before it is kept or read.
+            if (await sha256(member) !== file.hash) throw new Error(`Spawn part member differs: ${part.url}`);
+            // a cancelled job keeps nothing more: neither before a member's store nor after an unabortable one (sp-x1)
+            controller.signal.throwIfAborted();
+            const memberStored = await keepCopy(ports.keep, file.url, new Response(member, {headers: {'content-type': typeOf(file.url), 'content-length': String(member.length)}}));
+            controller.signal.throwIfAborted();
+            // QA 19: the store holds it, so its bytes may leave memory (keep and cached are the same store)
+            if (memberStored) { storeRead ??= ports.cached; keptSpawnMembers.set(file.url, {bytes: file.bytes, hash: file.hash}); }
+            settle.get(index)?.(member); done.add(index); settleFile(file.url, memberStored);
+            landed(file.url); completedBytes += file.bytes; wireCompleted += file.wireBytes; filesDone++; publish();
+          };
           const read = async (init: RequestInit | undefined): Promise<void> => {
             status = null; transport = false;
+            let landing = Promise.resolve();
+            const failedLanding: {error: Error | null} = {error: null};
+            try {
             const response = await ports.fetch(onPacks(part.url, packs), controller.signal, init).catch((failure: unknown) => { transport = true; throw failure; });
             if (!response.ok) status = response.status;
             if (!response.ok || response.body === null) throw new Error(`Spawn part unavailable: ${part.url}`);
@@ -881,19 +916,18 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
                 if (done.has(index)) continue;
                 // DL13: a member is a view into its part (no copy): page reads and the keep share the part's bytes
                 const member = body.subarray(offset, offset + file.bytes);
-                // The part's bytes are only accepted per member: each must match its manifest row before it is kept or read.
-                if (await sha256(member) !== file.hash) throw new Error(`Spawn part member differs: ${part.url}`);
-                // a cancelled job keeps nothing more: neither before a member's store nor after an unabortable one (sp-x1)
-                controller.signal.throwIfAborted();
-                const memberStored = await keepCopy(ports.keep, file.url, new Response(member, {headers: {'content-type': typeOf(file.url), 'content-length': String(member.length)}}));
-                controller.signal.throwIfAborted();
-                // QA 19: the store holds it, so its bytes may leave memory (keep and cached are the same store)
-                if (memberStored) { storeRead ??= ports.cached; keptSpawnMembers.set(file.url, {bytes: file.bytes, hash: file.hash}); }
-                settle.get(index)?.(member); done.add(index); settleFile(file.url, memberStored);
-                landed(file.url); completedBytes += file.bytes; wireCompleted += file.wireBytes; filesDone++; publish();
+                landing = landing.then(() => land(index, file, member)); void landing.catch((failure: unknown) => { failedLanding.error ??= failure instanceof Error ? failure : new Error(String(failure)); });
               }
+              // a member that failed its check fails the read now, not after the rest of the part arrives
+              if (failedLanding.error !== null) { void reader.cancel().catch(() => undefined); throw failedLanding.error; }
             }
             if (at !== part.bytes) throw new Error(`Spawn part size differs: ${part.url}`);
+            await landing;
+            } catch (failure) {
+              // a read that fails waits for the members it already handed on, so a retry never lands one twice
+              await landing.catch(() => undefined);
+              throw failure;
+            }
           };
           for (let attempt = 1; ; attempt++) {
             try { await read(attempt === 1 ? undefined : {cache: 'reload'}); break; } catch (failure) {
@@ -918,16 +952,34 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
         };
         const partOf = new Map<string, number>(), demandedParts: number[] = [], takenParts = new Set<number>();
         parts.forEach((part, at) => { for (const [index] of part.members) { const file = files[index]; if (file !== undefined) partOf.set(file.url, at); } });
-        let partCursor = 0;
-        partDemand = url => { const at = partOf.get(url); if (at !== undefined && !takenParts.has(at) && !demandedParts.includes(at)) demandedParts.push(at); };
-        const nextPart = (): (typeof parts)[number] | undefined => {
+        // TP11: the queue runs largest first, so the download never ends on one big part alone; a demanded part goes first
+        const queue = parts.map((_part, at) => at).sort((a, b) => (parts[b]?.wireBytes ?? parts[b]?.bytes ?? 0) - (parts[a]?.wireBytes ?? parts[a]?.bytes ?? 0) || a - b);
+        let partCursor = 0, demandLanes = 0, failLanes = (_failure: unknown): void => undefined;
+        const laneFailed = new Promise<never>((_resolve, reject) => { failLanes = reject; }); void laneFailed.catch(() => undefined);
+        const extra: Promise<void>[] = [];
+        const nextDemanded = (): (typeof parts)[number] | undefined => {
           for (let at = demandedParts.shift(); at !== undefined; at = demandedParts.shift()) if (!takenParts.has(at)) { takenParts.add(at); return parts[at]; }
-          while (partCursor < parts.length) { const at = partCursor++; if (!takenParts.has(at)) { takenParts.add(at); return parts[at]; } }
           return undefined;
         };
-        await Promise.all(Array.from({length: Math.min(PART_LANES, parts.length)}, async () => {
+        const nextPart = (): (typeof parts)[number] | undefined => {
+          const asked = nextDemanded(); if (asked !== undefined) return asked;
+          while (partCursor < queue.length) { const at = queue[partCursor++] ?? -1; if (at >= 0 && !takenParts.has(at)) { takenParts.add(at); return parts[at]; } }
+          return undefined;
+        };
+        partDemand = url => {
+          const at = partOf.get(url); if (at === undefined || takenParts.has(at) || demandedParts.includes(at)) return;
+          demandedParts.push(at);
+          // a page read waits on it: it starts now on a lane of its own rather than behind the queue's parts in flight
+          if (demandLanes >= DEMAND_LANES) return;
+          demandLanes++;
+          const lane = (async () => { for (let part = nextDemanded(); part !== undefined; part = nextDemanded()) await readPart(part); })().finally(() => { demandLanes--; });
+          void lane.catch(failLanes); extra.push(lane);
+        };
+        await Promise.race([Promise.all(Array.from({length: Math.min(PART_LANES, parts.length)}, async () => {
           for (let part = nextPart(); part !== undefined; part = nextPart()) await readPart(part);
-        }));
+        })), laneFailed]);
+        // every part is taken now, so no lane starts after this
+        await Promise.race([Promise.all(extra), laneFailed]);
         partDemand = null;
         controller.signal.throwIfAborted();
         // Index entries remain hints; the next boot verifies every native body.
