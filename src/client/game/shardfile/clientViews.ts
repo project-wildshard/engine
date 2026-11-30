@@ -15,6 +15,7 @@ import { installDeclaredProps, type PropSurfaceBinding } from '@wildshard/engine
 import type { ClientWorldViews, ResidentTile } from './tileContent';
 import type { GraphOutlineHook } from './clientGraphs';
 import { groundMerge, mergeView } from './groundMerge';
+import { foldTileShadows, shadowFoldable } from './tileShadowFold';
 import { coarsePropMergeOn, mergeCoarseProps } from './coarsePropMerge';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { geometryBoundsSteps } from '@wildshard/engine/world/geometryBounds';
@@ -195,12 +196,19 @@ export function clientTileViews(ports: ViewPorts): ClientTileViews {
         if (box.max.y - box.min.y < FLAT && box.max.y <= floor + FLOOR) mesh.castShadow = false; else casters.push(mesh);
       }
       // AP8: a fine tile's plain static meshes join their material's merge under the shared root, so a view draws each
-      // material once a 250 m block, not once a tile; each still casts itself (the shadow pass only) as its disc says
+      // material once a 250 m block, not once a tile. ZL28 (J551): their shadows fold into one shadow mesh a cast side
+      // (`tileShadowFold`), which the tile's disc toggles in their place; a caster whose depth reads its material keeps
+      // casting itself
+      let shadowCasters: readonly Mesh[] = casters;
       if (row.lod === 0 && (ports.mergeProps ?? true)) {
         const meshes: Mesh[] = []; root.traverse((object) => { if (isMesh(object)) meshes.push(object); });
-        for (const mesh of meshes) if (mergeable(mesh)) mergeView(parent, mesh, mesh.material, scope);
+        const merged = new Set<Mesh>();
+        for (const mesh of meshes) if (mergeable(mesh)) { mergeView(parent, mesh, mesh.material, scope); merged.add(mesh); }
+        const fold = casters.filter((mesh) => merged.has(mesh) && shadowFoldable(mesh));
+        const folded = foldTileShadows(root, fold, scope), left = new Set(fold);
+        shadowCasters = [...casters.filter((mesh) => !left.has(mesh)), ...folded];
       }
-      const shadow = (enabled: boolean): void => { for (const mesh of casters) mesh.castShadow = enabled; };
+      const shadow = (enabled: boolean): void => { for (const mesh of shadowCasters) mesh.castShadow = enabled; };
       if (row.lod === 1) {
         const meshes: Mesh<BufferGeometry, Material>[] = [];
         if (parent !== scene && coarsePropMergeOn()) root.traverse(object => {
