@@ -20,6 +20,69 @@ export interface SpriteShot {
   readonly warmFrame?: { readonly y: number; readonly half: number };
 }
 
+const scratch = new THREE.Box3();
+/**
+ * PLAY-IN-30S TP14: `Box3.setFromObject(object, true)`, the same smallest box, without three's per-vertex skinning. Three
+ * skins each vertex through `getVertexPosition`: four 4×4 matrix products a vertex (the bone's world times its inverse),
+ * 0.34 s of Pine's home step on a phone CPU for the herds' card shots. Here each bone's product is made once and a
+ * vertex takes a weighted sum of affine transforms. A skinned mesh with morph targets, any other mesh and an instanced
+ * mesh go through three's own path, node by node.
+ */
+export function preciseBox(object: THREE.Object3D, box: THREE.Box3 = new THREE.Box3()): THREE.Box3 {
+  box.makeEmpty();
+  const walk = (node: THREE.Object3D): void => {
+    const skinned = node as THREE.SkinnedMesh;
+    if (skinned.isSkinnedMesh && skinned.morphTargetInfluences === undefined && skinnedBox(skinned, scratch)) box.union(scratch);
+    else if ((node as THREE.Mesh).geometry !== undefined) {
+      // three's own path for this node only: its children are walked here
+      const children = node.children; node.children = [];
+      try { box.expandByObject(node, true); } finally { node.children = children; }
+    }
+    for (const child of node.children) walk(child);
+  };
+  walk(object);
+  return box;
+}
+
+/** one skinned mesh's world box, as three's `getVertexPosition` and `matrixWorld` place each vertex; false when it has no
+ *  skin channels (three's path then reads it) */
+function skinnedBox(mesh: THREE.SkinnedMesh, out: THREE.Box3): boolean {
+  mesh.updateWorldMatrix(false, false);
+  const geometry = mesh.geometry, position = geometry.getAttribute('position'), skinIndex = geometry.getAttribute('skinIndex'), skinWeight = geometry.getAttribute('skinWeight');
+  if (position === undefined || skinIndex === undefined || skinWeight === undefined || geometry.morphAttributes.position !== undefined) return false;
+  const { bones, boneInverses } = mesh.skeleton;
+  // each bone's (world × inverse × bind) once, row-major 3×4; then (world × bind⁻¹) on the summed point
+  const per: number[] = Array.from({ length: bones.length * 12 }, () => 0), m = new THREE.Matrix4();
+  for (let b = 0; b < bones.length; b++) {
+    const bone = bones[b], inverse = boneInverses[b];
+    if (bone === undefined || inverse === undefined) continue;
+    const e = m.multiplyMatrices(bone.matrixWorld, inverse).multiply(mesh.bindMatrix).elements, o = b * 12;
+    per[o] = e[0]; per[o + 1] = e[4]; per[o + 2] = e[8]; per[o + 3] = e[12];
+    per[o + 4] = e[1]; per[o + 5] = e[5]; per[o + 6] = e[9]; per[o + 7] = e[13];
+    per[o + 8] = e[2]; per[o + 9] = e[6]; per[o + 10] = e[10]; per[o + 11] = e[14];
+  }
+  const f = m.multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse).elements;
+  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0, n = position.count; i < n; i++) {
+    const px = position.getX(i), py = position.getY(i), pz = position.getZ(i);
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight.getComponent(i, k);
+      if (w === 0) continue;
+      const o = skinIndex.getComponent(i, k) * 12, r = (at: number): number => per[o + at] ?? 0;
+      x += w * (r(0) * px + r(1) * py + r(2) * pz + r(3));
+      y += w * (r(4) * px + r(5) * py + r(6) * pz + r(7));
+      z += w * (r(8) * px + r(9) * py + r(10) * pz + r(11));
+    }
+    const wx = f[0] * x + f[4] * y + f[8] * z + f[12], wy = f[1] * x + f[5] * y + f[9] * z + f[13], wz = f[2] * x + f[6] * y + f[10] * z + f[14];
+    if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+    if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+    if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+  }
+  out.min.set(minX, minY, minZ); out.max.set(maxX, maxY, maxZ);
+  return true;
+}
+
 /** Shoot `object`'s views (as it stands, root at the origin) into one atlas row of `size`² cells. Restores the renderer. */
 export function bakeSpriteViews(renderer: THREE.WebGLRenderer, object: THREE.Object3D, opts: SpriteShot): SpriteViews {
   const { views, size, warmFrame } = opts;
@@ -33,7 +96,7 @@ export function bakeSpriteViews(renderer: THREE.WebGLRenderer, object: THREE.Obj
   const centre = new THREE.Vector3(0, warmFrame?.y ?? 0, 0);
   let half = warmFrame?.half ?? 1;
   if (warmFrame === undefined) {
-    const box = new THREE.Box3().setFromObject(object, true);
+    const box = preciseBox(object);
     box.getCenter(centre);
     half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, box.max.y - box.min.y) / 2 * 1.05;
   }

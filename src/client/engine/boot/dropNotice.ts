@@ -136,13 +136,17 @@ export class DropNotes {
   private readonly now: () => number;
   /** J501: this page recorded a drop itself; a step it marks after that (the world reaching Playing as it leaves) keeps it */
   private recordedHere = false;
+  /** PLAY-IN-30S TP14: the step this page last marked and still holds. The card marks its step on every paint; re-reading
+   *  the stored copy each time (a parse and a schema check) cost 0.25 s of a phone boot after its last byte at CPU/4 */
+  private marked: string | null = null;
   constructor(store: DropStore, now: () => number = Date.now) { this.store = store; this.now = now; }
 
   /** where the world stands now, written before the step runs. Naming the world starts a new page: the page before it goes on
    *  the trail with the words that sent it here (`arrivedBy`, lastEnd's reason). */
   markStep(at: { world?: string; name?: string; step: string; arrivedBy?: string }): void {
+    if (at.world === undefined && this.marked === at.step) return;
     const prior = this.step(false);
-    if (at.world === undefined && prior?.step === at.step) return;
+    if (at.world === undefined && prior?.step === at.step) { this.marked = at.step; return; }
     const fresh = at.world !== undefined;
     const hop = prior === null ? '' : `${first(prior.name, prior.world)} at ${prior.step}${at.arrivedBy === undefined || at.arrivedBy === '' ? '' : ` → ${at.arrivedBy}`}`;
     const step: DropStep = {
@@ -152,6 +156,7 @@ export class DropNotes {
       trail: fresh ? (hop === '' ? [] : [...prior?.trail ?? [], hop].slice(-TRAIL_MAX)) : prior?.trail ?? [],
     };
     this.write('step', 'stepOnce', { ...step, trail: [...step.trail] });
+    this.marked = at.step;
     if (fresh) this.store.clear('expect');
     // the world is up: an older recorded drop is history, not this page's. J501 (WebKit proof, 11-23): a page whose world
     // reached Playing just after it chose to end play wiped its own drop, and the title showed a codeless "Restarted".
@@ -196,6 +201,7 @@ export class DropNotes {
   /** the player chose to leave: the token the next title needs, and nothing left to explain */
   leftByPlayer(why = 'player'): void {
     // never throws: it runs inside the player's own navigation, which must go ahead whatever storage does
+    this.marked = null;
     for (const key of ['step', 'stepOnce', 'pending', 'pendingOnce'] as const) { try { this.store.clear(key); } catch { /* storage blocked */ } }
     try { this.store.write('expect', { why, t: this.now() }); } catch { /* storage blocked: the breadcrumb is gone, so the title stays quiet */ }
   }
@@ -208,6 +214,7 @@ export class DropNotes {
     const pending = this.fresh('pending', 'pendingOnce', unexpected), stepRead = this.step(unexpected);
     const step = stepRead !== null && unexpected && !sameWorld(stepRead.world, end.slug) ? null : stepRead;
     let expected: Json = null;
+    this.marked = null;
     try { expected = this.store.read('expect'); } catch { /* storage blocked */ }
     for (const key of unexpected ? ['step', 'pending', 'expect', 'stepOnce', 'pendingOnce'] as const : ['step', 'pending', 'expect'] as const) {
       try { this.store.clear(key); } catch { /* storage blocked */ }
