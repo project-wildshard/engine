@@ -11,6 +11,7 @@ import {bootCase} from './parity/boot-smoke.mjs';
 import {captureNightlyBootFrame, nightlyDrawSamples, NIGHTLY_FRAME_LIMIT as HOVER_FRAMES, NIGHTLY_WALL_MS as HOVER_CEILING_MS} from './parity/nightly-frames.mjs';
 import {sweepExplorer} from './parity/explorer-smoke.mjs';
 import {serve} from './parity/serve.mjs';
+import {keepIdleConnections} from './parity/keep-alive.mjs';
 import {levelDownloadFixtures, saveFixture} from './debug-settings.mjs';
 import {coldGridRows, headGroups, plan, read, requireBuild, type HeadResult, type HeadsReport, type PacksBookRows} from './nightly-model.ts';
 import type {CookIndex} from '../cook/game/cookWorker.ts';
@@ -100,7 +101,7 @@ try {
       const store = folderStore(join(cooked, 'store'));
       const index = (read(join(cooked, 'receipt.json')) as {indexes: CookIndex[]}).indexes[0];
       if (index === undefined) throw new Error('Missing cooked index');
-      packs = createServer((request, response) => {
+      packs = keepIdleConnections(createServer((request, response) => {
         const key = new URL(request.url ?? '/', 'http://127.0.0.1').pathname.slice(1);
         void store.get(key).then(bytes => {
           if (bytes === undefined) {response.writeHead(404, {'access-control-allow-origin': '*'}).end(); return undefined;}
@@ -108,7 +109,7 @@ try {
           response.writeHead(200, {'content-type': headers.type, 'cache-control': headers.cache, 'access-control-allow-origin': '*',
             ...(headers.encoding === undefined ? {} : {'content-encoding': headers.encoding})}).end(bytes); return undefined;
         }).catch(() => response.writeHead(500, {'access-control-allow-origin': '*'}).end());
-      });
+      }));
       const packServer = packs;
       await new Promise<void>((resolve, reject) => {packServer.once('error', reject); packServer.listen(0, '127.0.0.1', resolve);});
       const address = packs.address();

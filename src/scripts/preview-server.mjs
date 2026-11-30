@@ -17,6 +17,7 @@ import { createEncodedFileCache } from './preview-encoded-cache.mjs';
 import { readFile as readFileAsync } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { createPreviewTelemetrySink } from './preview-telemetry.mjs';
+import { keepIdleConnections } from './parity/keep-alive.mjs';
 import { DOCUMENT_OPENER, isDocumentRoute, LEAVE_HEADERS, LEAVE_PAGE, LEAVE_PATH } from './app-build/isolation.mjs';
 
 const args = process.argv.slice(2);
@@ -157,7 +158,8 @@ function lookup(pathname) {
   return null;
 }
 
-const server = createServer((req, res) => {
+// Meta FER15: WebKit reuses idle keep-alive connections longer than Node's 5 s default (parity/keep-alive.mjs)
+const server = keepIdleConnections(createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch { res.statusCode = 400; res.end(); return; }
@@ -271,7 +273,7 @@ const server = createServer((req, res) => {
   }
   res.setHeader('Content-Length', String(stat.size));
   if (req.method === 'HEAD') res.end(); else createReadStream(file).pipe(res);
-});
+}));
 server.on('error', error => { console.error(`preview-server: ${error.message}`); process.exit(1); });
 if (process.send !== undefined) {
   process.once('disconnect', () => { server.close(); process.exit(0); });
