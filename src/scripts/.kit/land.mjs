@@ -21,7 +21,7 @@ import {installLag} from '../install-lag.mjs';
 import {canonicalRoot,followMain,withStoreUse} from './worktree.mjs';
 import {stopWorktreeProcesses} from './worktree-reap.mjs';
 import {assertNoLocalCandidates} from '../local-candidates.ts';
-import {holdRefusal} from '../land-hold.mjs';
+import {claimRed,holdRefusal} from '../land-hold.mjs';
 import {laneName} from '../lane-name.mjs';
 import {commitLanes,foreignCommits,nameCommits} from '../lane-commits.mjs';
 
@@ -500,6 +500,9 @@ class Landing{
   const held=holdRefusal({lane:this.lane,env:this.env,bodies:git(this.root,['log','--format=%B',`${main}..${head}`],this.env),
    files:git(this.root,['diff','--name-only',`${main}...${head}`],this.env).split('\n').filter(Boolean),say:line=>this.receipt(line)});
   if(held!==null){this.receipt(`STOP ${held}`);throw new StopError(held);}
+  // Meta RETIRE-ODD-JOBS OJ4 (J559): the next lander claims a red no session was reached for; the push still goes.
+  const claim=claimRed({lane:this.lane,tool:'land.mjs',env:this.env});
+  if(claim!==null)this.say('red',claim);
   // Meta QA 11-25 row 58: land pushes only its own lane's commits. A commit naming another lane (its `Lane:` line) stops
   // the land and stays on the branch; a commit with none is this worktree's own. ALLOW_CARRY=1 (J381) sends it anyway.
   const foreign=this.env.ALLOW_CARRY==='1'?[]:foreignCommits(commitLanes(this.root,`${main}..${head}`,this.env),this.lane,{unnamed:'own'});

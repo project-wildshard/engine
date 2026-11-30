@@ -9,7 +9,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { holdRefusal, namedPaths, openHold, touching } from '../src/scripts/land-hold.mjs';
+import { claimRed, holdRefusal, namedPaths, openHold, touching, unclaimedRed } from '../src/scripts/land-hold.mjs';
 import { cleanLandFixtures, fixture } from './fixtures/land-git';
 
 afterEach(cleanLandFixtures);
@@ -166,5 +166,46 @@ describe('the engine land HOLD (QA 11-25 row 37)', () => {
     expect(landed.status, landed.stdout + landed.stderr).toBe(0);
     expect(f.remoteMain()).toBe(tip);
     expect(f.read(f.files.receipts)).toContain('HOLD open but this push is disjoint from src/test/push-known-red.test.mjs; landing (J505)');
+  }, 60_000);
+});
+
+// Meta RETIRE-ODD-JOBS OJ4 (J559, grill Q6): no long-running coordinator. A red main-watch could tell nobody about is
+// recorded UNCLAIMED; the next land.mjs or main-push.mjs on engine prints it and writes the CLAIM receipt.
+describe('the next lander claims an unclaimed red (OJ4)', () => {
+  const START = '16:51 UTC main-watch MAIN RED e3bb34eebd..eecb604764 run 77: landers opus-a; failed: tests (3)';
+  const MISSED = '16:51 UTC main-watch MAIN RED message to opus-a not delivered (no reachable terminal)';
+  const UNCLAIMED = '16:51 UTC main-watch main red UNCLAIMED run 77: no session was reached; the next land.mjs or main-push.mjs on engine claims it (J559)';
+
+  test('unclaimedRed: open until a CLAIM or a green; a delivered red is never unclaimed', () => {
+    expect(unclaimedRed(log(GREEN, START, MISSED, UNCLAIMED))).toEqual({ run: '77', line: 'e3bb34eebd..eecb604764 run 77, landers opus-a, failed: tests (3)' });
+    expect(unclaimedRed(log(START, MISSED, UNCLAIMED, '17:00 UTC opus-b CLAIM main red engine run 77: next lander, via land.mjs (J559)'))).toBeNull();
+    expect(unclaimedRed(log(START, MISSED, UNCLAIMED, GREEN))).toBeNull();
+    expect(unclaimedRed(log(START, '16:51 UTC main-watch MAIN RED message to opus-a sent to hc terminal t3'))).toBeNull();
+    expect(unclaimedRed(log(UNCLAIMED, '17:01 UTC opus-b CLAIM main red engine run 76: an older red'))?.run).toBe('77');
+  });
+
+  test('claimRed writes one CLAIM receipt and the second lander finds it claimed', () => {
+    mkdirSync(resolve('tmp/vitest'), { recursive: true });
+    const root = mkdtempSync(join(resolve('tmp/vitest'), 'red-claim-'));
+    try {
+      const receipts = join(root, 'receipts.log');
+      writeFileSync(receipts, log(START, MISSED, UNCLAIMED));
+      const env = { WS_LANE_RECEIPTS: receipts };
+      expect(claimRed({ lane: 'opus-b', tool: 'land.mjs', env })).toMatch(/^engine main is red and no session was reached \(e3bb34eebd\.\.eecb604764 run 77.*fix it forward first/u);
+      expect(readFileSync(receipts, 'utf8')).toMatch(/\d\d:\d\d UTC opus-b CLAIM main red engine run 77: next lander, via land\.mjs \(J559\)\n$/u);
+      expect(claimRed({ lane: 'opus-c', tool: 'main-push.mjs', env })).toBeNull();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  test('land.mjs on engine prints the unclaimed red, claims it and still lands', () => {
+    const f = fixture();
+    const wt = f.worktree('claims');
+    const tip = f.commit(wt, 'src/claim.ts', 'export const claim = 1;', 'fix: forward');
+    appendFileSync(f.files.receipts, log(START, MISSED, UNCLAIMED));
+    const landed = f.land(wt, []);
+    expect(landed.status, landed.stdout + landed.stderr).toBe(0);
+    expect(f.remoteMain()).toBe(tip);
+    expect(landed.stdout).toContain('engine main is red and no session was reached');
+    expect(f.read(f.files.receipts)).toMatch(/fixture-lane CLAIM main red engine run 77: next lander, via land\.mjs/u);
   }, 60_000);
 });

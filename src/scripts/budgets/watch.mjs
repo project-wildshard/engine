@@ -1,6 +1,7 @@
 // BUDGET-CAPS BC9 (meta docs/plans/BUDGET-CAPS-PLAN.md; J444): main-watch reads the `budgets` workflow, which runs
 // after ci and never holds its verdict. A failed budgets run is a fix row for the pusher: one receipt line per result,
-// naming who pushed it, and one QA row through meta's scripts/memory-gate-qa.mjs. `cli.mjs check` prints the results
+// naming who pushed it, and one RED receipt per over-cap line through meta's scripts/memory-gate-qa.mjs, which meta's
+// Alarms list reads (J559: scripts write no rows). `cli.mjs check` prints the results
 // it fails on as `BUDGET <status> key=... measured=... baseline=... line=... contentKey=...` lines (and, in GitHub
 // Actions, as error annotations), which this module parses.
 
@@ -31,7 +32,7 @@ export function parseBudgetResults(text) {
   return [...results.values()];
 }
 
-/** What main-watch reports for one finished budgets run: receipt lines and the QA row, or nothing for a green run.
+/** What main-watch reports for one finished budgets run: receipt lines and the memory-gate-qa call, or nothing for a green run.
  * @param {{ id: number, head_sha: string, created_at: string, conclusion: string | null }} run
  * @param {ReturnType<typeof parseBudgetResults>} results @param {readonly string[]} pushers */
 export function budgetReport(run, results, pushers) {

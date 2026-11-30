@@ -227,6 +227,8 @@ test('MD9 sweep persists observations, processes newest-first API runs in order,
   add(103,older); sweep(io); expect(qa).toHaveLength(1);
   expect(qa[0]?.id).toBe(103);
   add(104,other,'success'); sweep(io);
+  // Meta RETIRE-ODD-JOBS OJ3 (J559): a green budgets run is a receipt, so meta's Alarms list clears its over-hard lines.
+  expect(receipts).toContain('main BUDGETS green (run 104)');
   add(105,incoming); sweep(io); expect(qa).toHaveLength(1);
   // Multiple unjudged API entries arrive newest first: green 106 resets,
   // 107 is a quiet first miss, 108 confirms it on another SHA.
@@ -382,4 +384,32 @@ esac
       expect.stringContaining(`run 71; relay to ${blocked}. main-watch: MAIN RED.`),
     ]);
   } finally { rmSync(scratch, { recursive: true, force: true }); }
+});
+
+// Meta RETIRE-ODD-JOBS OJ4 (J559): a first red no session heard is recorded UNCLAIMED for the next lander to claim.
+test('OJ4: a first red that reaches nobody writes main red UNCLAIMED; one that reaches its lander does not', () => {
+  for (const reachable of [false, true]) {
+    mkdirSync(resolve('tmp'), { recursive: true });
+    const scratch = mkdtempSync(resolve('tmp/main-watch-unclaimed-'));
+    try {
+      const green = { id: 80, created_at: '2026-11-30T16:00:00Z', head_sha: other, status: 'completed', conclusion: 'success', event: 'push' };
+      const runs = [green], receipts = /** @type {string[]} */ ([]);
+      /** @type {Parameters<typeof sweep>[0]} */ const io = {
+        repo: 'project-wildshard/engine', state: join(scratch, 'state.json'), runs: () => runs, tip: () => runs.at(-1)?.head_sha ?? other,
+        contains: () => true, failed: () => ({ names: [failed], logs: [`FAIL ${testFile} > proof`] }), annotations: () => '',
+        commits: () => [newer], changes: () => new Map([[newer, [testFile]]]),
+        receipts: () => '17:01 Cancún opus-gone main-push pushed main bbbbbbbbbb: 1 commit(s) pane w1:p1',
+        receipt: line => { receipts.push(line); }, panes: () => [], now: () => Date.parse(green.created_at),
+        agents: () => new Map(), fixers: () => [], send: () => reachable, prompt: () => reachable, dispatch: () => undefined,
+      };
+      sweep(io);
+      runs.push({ ...green, id: 81, head_sha: newer, conclusion: 'failure' });
+      sweep(io);
+      const unclaimed = receipts.filter(line => line.startsWith('main red UNCLAIMED'));
+      expect(unclaimed).toEqual(reachable ? [] : [expect.stringContaining('main red UNCLAIMED run 81: no session was reached')]);
+      runs.push({ ...green, id: 82, head_sha: newer, conclusion: 'failure' });
+      sweep(io);
+      expect(receipts.filter(line => line.startsWith('main red UNCLAIMED')), 'once per span').toHaveLength(reachable ? 0 : 1);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }
 });

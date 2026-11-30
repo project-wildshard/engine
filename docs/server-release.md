@@ -439,8 +439,8 @@ failed merge-back, a slow npm latest, stale branches) is fixed inside
 that release. A Sonnet release lane writes no code fix (J552): it stops
 and hands the red to the Opus session that started it, which fixes it
 on main and resumes the same release. The fix is told in the release's
-receipt and its commit bodies, never as a meta plan or odd-jobs row
-(meta's plan gate refuses an odd-jobs row that names a release). A check
+receipt and its commit bodies, never as a meta plan row (meta J559:
+scripts raise Alarms, never rows). A check
 that only a later release can prove joins the list below; every release
 runs it.
 

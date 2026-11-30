@@ -756,8 +756,12 @@ export function sweep(io,hint={}){
       for(const line of lines)io.receipt(line);
       let needsFallback=!messages.some(message=>message.recipient.commits.size>0);
       let fallbackAttempted=false;
+      // Meta RETIRE-ODD-JOBS OJ4 (J559): a first red no session heard is recorded unclaimed; the next land.mjs or
+      // main-push.mjs on engine prints it and claims it (land-hold.mjs claimRed), and meta's brief tops its Alarms with it.
+      let attempted=false,delivered=false;
       for(const {recipient,text} of messages){
         const how=notifyRed(io,state,run.id,recipient,text,redCommits);
+        if(how!==null){attempted=true;if(how!=='')delivered=true;}
         if(recipient.commits.size>0&&how===''){
           needsFallback=true;
           io.receipt(`NOTE RED coord-r2: run ${run.id}; relay to ${[...recipient.lanes].join(', ')}. ${text}`);
@@ -767,9 +771,11 @@ export function sweep(io,hint={}){
       }
       if(firstRed&&needsFallback&&!fallbackAttempted&&fallbackAlert!==undefined&&fallback!==undefined){
         const how=notifyRed(io,state,run.id,fallback,fallbackAlert,redCommits);
+        if(how!==null){attempted=true;if(how!=='')delivered=true;}
         if(how!==null)io.receipt(`main red fallback to builder ${how||'not delivered (no builder hc terminal reached)'}`);
         fallbackAttempted=true;
       }
+      if(firstRed&&attempted&&!delivered)io.receipt(`main red UNCLAIMED run ${run.id}: no session was reached; the next land.mjs or main-push.mjs on engine claims it (J559)`);
       if(verdict.kind==='red'&&fallbackAttempted&&state.red!==undefined&&!state.red.keeper){state.red.keeper=true;writeState(io.state,state);}
     }
     // FS22 (J443): the keeper owns a red no pusher fixed. KEEPER_MS after the span's first alert with no green verdict,
@@ -819,7 +825,8 @@ export function sweep(io,hint={}){
           continue;
         }
       }
-      if(run.conclusion==='success')state.budgetPending={};
+      // Meta RETIRE-ODD-JOBS OJ3 (J559): a green budgets run is a receipt too, so meta's Alarms list clears its over-hard lines.
+      if(run.conclusion==='success'){state.budgetPending={};report.lines.push(`main BUDGETS green (run ${run.id})`);}
       if(report.qa!==null)state.memoryQa.push(report.qa);
       state.judged.push(run.id);writeState(io.state,state);
       for(const line of report.lines)io.receipt(line);

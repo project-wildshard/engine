@@ -49,11 +49,13 @@ One way onto main (J422, Jake 2026-11-18; replaces J400, J404, J336's one land p
  - **A red main is fixed forward, never reverted (J422 wave 2):** main-watch writes `main green` or `MAIN RED <range>`
    naming the pushes, and messages each one's herdr pane. The push it names fixes it forward at once; nobody else stops.
    A cancelled run that a newer push replaced is `superseded`, never red. Sweep by hand: `node src/scripts/main-watch.mjs`.
+   A red whose message reached no session is `main red UNCLAIMED`: the next `land.mjs` or `main-push.mjs` prints it and
+   writes `<lane> CLAIM main red engine run <id>`, and that lane fixes it forward first (meta J559; the push still goes).
    A `main AMBER <sha> <file> <ms>/<budget>` receipt (J295): green, but that file is over budget; fix it the same day.
  - **At most one full local run at a time**, for a release or to name a red: `pnpm test:fast`.
  - **A release fixes its own problems (Jake, 2026-11-30):** a held signing, stalled server or failed merge-back is fixed
    inside that release, which then resumes; a Sonnet release lane hands the red to the Opus session that started it. It
-   is told in the receipt and commit bodies, never a meta plan or odd-jobs row. Every release runs the standing checks in
+   is told in the receipt and commit bodies, never a meta plan row. Every release runs the standing checks in
    `docs/server-release.md` "Every release".
  - **The Mac mini lands the same way (J443, meta FLOW-SIMPLE FS23):** `land.mjs` defaults to push mode on every
    machine; `--local` (the full local gate) is gone (FS23) and `--hosted` too (FS5).

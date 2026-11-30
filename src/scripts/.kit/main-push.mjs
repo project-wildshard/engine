@@ -34,7 +34,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {assertNoLocalCandidates} from '../local-candidates.ts';
 import {installLag} from '../install-lag.mjs';
-import {holdRefusal} from '../land-hold.mjs';
+import {claimRed,holdRefusal} from '../land-hold.mjs';
 import {withStoreUse} from './worktree.mjs';
 import { laneName } from '../lane-name.mjs';
 import { commitLanes, foreignCommits, messageLane, nameCommits } from '../lane-commits.mjs';
@@ -349,6 +349,9 @@ export function pushMain(cwd, remote = 'origin', {snapshot, checked = false} = {
   const held = holdRefusal({ lane: currentLane(), bodies: run(cwd, ['log', '--format=%B', range]).stdout,
     files: run(cwd, ['diff', '--name-only', base, sent]).stdout.split('\n').filter(Boolean), say: line => receipt(`main-push ${line}`) });
   if (held !== null) { receipt(`main-push STOP ${held}`); throw new StopError(held); }
+  // Meta RETIRE-ODD-JOBS OJ4 (J559): the next pusher claims a red no session was reached for; the push still goes.
+  const claim = process.env.WS_MAIN_PUSH_RECEIPT === '0' ? null : claimRed({ lane: currentLane(), tool: 'main-push.mjs' });
+  if (claim !== null) process.stdout.write(`main-push red: ${claim}\n`);
   const outgoing = run(cwd, ['log', '--format=%h %s', range]).stdout.trim().split('\n').filter(Boolean);
   // The pre-push's whole output (the gate) goes to a log in the git dir: its RED lines are the cause on a refusal.
   const log = resolve(cwd, git(cwd, ['rev-parse', '--git-path', `main-push-${process.pid}.log`]));

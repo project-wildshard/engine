@@ -18,9 +18,9 @@
 // none of whose files is one of them (or, for a named source file that is not a test, sits in its directory) goes, with
 // `HOLD open but this push is disjoint from <paths>; landing (J505)`. A hold that names no path binds every push. A push
 // that does touch the red's source still meets the red test in its own push gate (related tests), so it cannot pile on.
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const TAIL_BYTES = 1 << 20;
 const LANE = '[a-z][a-z0-9_-]*';
@@ -111,4 +111,43 @@ export function holdRefusal({ lane, env = process.env, bodies, receipts = readRe
   const how = override ? `${OVERRIDE}=1 is set but no outgoing commit body names it (J381): say why there.`
     : `Override (J381): ${OVERRIDE}=1 and name it in the commit body.`;
   return `engine land HOLD open (${who}; lane ${lane} waits): ${hold.line.slice(0, 300)}. It lifts with a later ${lifts} receipt; wait on the receipts in the background. ${how}`;
+}
+
+// Meta RETIRE-ODD-JOBS OJ4 (J559, grill Q6): no long-running coordinator. When main-watch's first red message reaches no
+// session it writes `main-watch main red UNCLAIMED run <id>`; the next land.mjs or main-push.mjs on engine prints it and
+// writes `<lane> CLAIM main red engine run <id>`, so that lane fixes it forward first. A later `main-watch main green`
+// (or a CLAIM) closes it. The push still goes: a claim never blocks (J505); the HOLD above is the only stop.
+const UNCLAIMED = /^\S+ (?:UTC|Cancún) main-watch main red UNCLAIMED run (\d+)/u;
+const CLAIMED = /^\S+ (?:UTC|Cancún) \S+ CLAIM main red engine run (\d+)/u;
+const RED_START = /^\S+ (?:UTC|Cancún) main-watch MAIN RED (\S+) run (\d+): landers ([^;]*); failed: ([^;]*)/u;
+
+/** The engine red no session was reached for and nobody claimed, or null.
+ * @param {string} receipts the receipts log, or its tail @returns {{run:string,line:string}|null} */
+export function unclaimedRed(receipts) {
+  const lines = receipts.split('\n');
+  const claimed = new Set();
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const line = lines[index].trim();
+    if (GREEN.test(line)) return null;
+    const claim = CLAIMED.exec(line);
+    if (claim !== null) { claimed.add(claim[1]); continue; }
+    const open = UNCLAIMED.exec(line);
+    if (open === null || claimed.has(open[1])) continue;
+    const start = lines.slice(0, index).reverse().map(row => RED_START.exec(row.trim())).find(match => match?.[2] === open[1]);
+    return { run: open[1], line: start ? `${start[1]} run ${open[1]}, landers ${start[3].trim()}, failed: ${start[4].trim()}` : `run ${open[1]}` };
+  }
+  return null;
+}
+
+/** Claim an unclaimed engine red for this lane: write the CLAIM receipt and return the line to print, or null.
+ * @param {{lane:string, tool:string, env?:NodeJS.ProcessEnv, receipts?:string}} push */
+export function claimRed({ lane, tool, env = process.env, receipts = readReceipts(env) }) {
+  const red = unclaimedRed(receipts);
+  if (red === null) return null;
+  const file = resolve(env.WS_LANE_RECEIPTS ?? join(homedir(), '.cache/wildshard/lane-receipts.log'));
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    appendFileSync(file, `${new Date().toISOString().slice(11, 16)} UTC ${lane} CLAIM main red engine run ${red.run}: next lander, via ${tool} (J559)\n`);
+  } catch { /* the print still tells the lane */ }
+  return `engine main is red and no session was reached (${red.line}). You land next, so it is yours: fix it forward first (J559, RULES §3). Claimed in the receipts.`;
 }
