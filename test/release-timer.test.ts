@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, decide, mainGreen, nextTag, signingKey, stagingVerdict, startedBy, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {briefLine, cancunHour, decide, doctorKey, mainGreen, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -31,6 +31,18 @@ test('decide: starts only when due, main green, nothing running and nobody start
   expect(nextTag('v0.1.99')).toBe('v0.1.100');
 });
 
+test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year (FER1, grill Q22)', () => {
+  const at = (utc: string) => Date.parse(`2026-12-01T${utc}:00Z`);
+  const cut = (now: number) => ({...due('due'), cutAt: new Date(now - 5 * 3_600_000).toISOString()});
+  expect(cancunHour(at('13:00'))).toBe(8);
+  expect(cancunHour(at('02:59'))).toBe(21);
+  expect(cancunHour(at('03:00'))).toBe(22);
+  for (const utc of ['13:00', '20:00', '02:59']) expect(decide({due: cut(at(utc)), green: true, now: at(utc)}).start).toBe(true);
+  for (const utc of ['12:59', '03:00', '08:00']) {
+    expect(decide({due: cut(at(utc)), green: true, now: at(utc)})).toMatchObject({start: false, why: expect.stringMatching(/Cancún; the timer starts releases from 08:00 to 22:00/u)});
+  }
+});
+
 test('the receipts: engine main green or red from main-watch (other repos ignored); who started a tag by hand', () => {
   const log = [
     '10:00 UTC main-watch MAIN RED aaaaaaaaaa..bbbbbbbbbb run 1: landers x; failed: t',
@@ -47,17 +59,43 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
 
 test('the train runs staging, production and merge-back in one go (Q19); a missing input names itself', () => {
   const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => { throw new Error(`missing ${what}`); }});
-  expect(steps.map(step => step.name)).toEqual(['staging train', 'tag', 'npm listing', 'clean production clone', 'production page', 'static Doctor', 'placed-zone flip', 'cook', 'merge-back']);
+  expect(steps.map(step => step.name)).toEqual(['staging train', 'tag', 'clean production clone', 'production page', 'static Doctor', 'placed-zone flip', 'cook', 'merge-back']);
   expect(steps[0]?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--notes', '/e/n.md']);
   expect(steps.at(-1)?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--merge-back']);
-  expect(() => steps[4]?.argv()).toThrow('missing staging verdict');
-  expect(() => steps[4]?.env?.()).toThrow('missing E7_RELEASE_SIGNING_KEY');
+  expect(() => steps[3]?.argv()).toThrow('missing staging verdict');
+  expect(() => steps[3]?.env?.()).toThrow('missing E7_RELEASE_SIGNING_KEY');
+});
+
+test('production follows the tag at once: no step waits on npm\'s listing (FER1); merge-back\'s npm-final is the one npm wait', () => {
+  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => `<${what}>`});
+  for (const step of steps) expect(step.argv()).not.toContain('--published');
+  const names = steps.map(step => step.name);
+  expect(names.slice(names.indexOf('tag'), names.indexOf('tag') + 3)).toEqual(['tag', 'clean production clone', 'production page']);
+});
+
+test('the static Doctor reads production\'s origin and the pinned public key from the Mac\'s key file', () => {
+  const pinned = `302a300506032b6570032100${'ab'.repeat(32)}`;
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'release-timer-doctor-')));
+  roots.push(root);
+  const hex = join(root, 'key.pub.hex');
+  expect(doctorKey(pinned, {}, hex)).toBeUndefined();
+  writeFileSync(hex, `${pinned}\n`);
+  expect(doctorKey(pinned, {}, hex)).toBe(pinned);
+  expect(doctorKey(pinned, {WS_DOCTOR_KEY: `302a300506032b6570032100${'cd'.repeat(32)}`}, hex)).toBeUndefined();
+  writeFileSync(hex, 'not a key\n');
+  expect(doctorKey(pinned, {}, hex)).toBeUndefined();
+  expect(PRODUCTION_PAGE).toBe('https://play.wildshard.io');
+});
+
+test('a step runs as lane release-timer with no agent trailer unless a session named its model', () => {
+  expect(stepEnv({PATH: '/bin'}, {A: '1'})).toEqual({PATH: '/bin', A: '1', WS_LANE_NAME: 'release-timer', SKIP_ATTRIB: '1'});
+  expect(stepEnv({ASSISTED_BY: 'Claude:claude-opus-5-5'}, {})).toEqual({ASSISTED_BY: 'Claude:claude-opus-5-5', WS_LANE_NAME: 'release-timer'});
 });
 
 test('the production page build gets the signing key: page-release refuses to build without it', () => {
   const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => `<${what}>`});
-  expect(steps[4]?.name).toBe('production page');
-  expect(steps[4]?.env?.()).toEqual({E7_RELEASE_SIGNING_KEY: '<E7_RELEASE_SIGNING_KEY>'});
+  expect(steps[3]?.name).toBe('production page');
+  expect(steps[3]?.env?.()).toEqual({E7_RELEASE_SIGNING_KEY: '<E7_RELEASE_SIGNING_KEY>'});
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'release-timer-key-')));
   roots.push(root);
   const pem = join(root, 'key.pem');

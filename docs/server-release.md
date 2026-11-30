@@ -331,13 +331,19 @@ from launchd on the MacBook (`io.wildshard.release-timer`, every 30
 minutes; `--install`, a dry run unless `--install --live`). When main
 has commits no release carries, the last cut is over 4 hours old, main
 is green, no release holds the lock and no lane started the next tag,
-it runs the whole train above in one go as lane `release-timer`: staging,
-`--finish`, `--published`, a clean production clone and page, the static
-Doctor (`WS_DOCTOR_ORIGIN`, `WS_DOCTOR_KEY`), the placed-zone flip, the
-cook and `--merge-back`. A failed step writes `release-timer HOLD vX.Y.Z
-train`, which meta's Alarms list shows unclaimed until a session writes
-`CLAIM release vX.Y.Z`. Its dry run prints the decision and the steps;
-meta's brief prints "start a release" when one is due (`--brief`).
+and it is 08:00 to 22:00 Cancún, it runs the whole train above in one go
+as lane `release-timer`: staging, `--finish`, then at once a clean
+production clone and page, the static Doctor (`WS_DOCTOR_ORIGIN`, else
+`https://play.wildshard.io`; `WS_DOCTOR_KEY`, else
+`~/.config/wildshard/e7-release-signing.pub.hex`, which must equal the
+pinned key), the placed-zone flip, the cook and `--merge-back`. No step
+waits on npm's listing: merge-back's `npm-final.mjs` is the one npm wait
+(meta FAST-ENGINE-RELEASE FER1). With no `ASSISTED_BY` it sets
+`SKIP_ATTRIB=1`: a script, not an agent, makes its commits. A failed
+step writes `release-timer HOLD vX.Y.Z train`, which meta's Alarms list
+shows unclaimed until a session writes `CLAIM release vX.Y.Z`. Its dry
+run prints the decision and the train's steps; meta's brief prints
+"start a release" when one is due (`--brief`).
 
 Pack writes use `wrangler r2 object put` with wrangler's login.
 The page upload puts the build's road strips and grid-only book on

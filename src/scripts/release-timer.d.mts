@@ -13,3 +13,9 @@ export function trainSteps(input: { tag: string, root: string, notes: string, cl
 export function stagingVerdict(tag: string, proofs?: string): string | undefined;
 export function signingKey(env?: Record<string, string | undefined>, file?: string): string | undefined;
 export function timerPlist(root: string, home: string, live: boolean): string;
+export const CANCUN_OFFSET_HOURS: number;
+export const DAY_HOURS: { from: number, to: number };
+export function cancunHour(now: number): number;
+export const PRODUCTION_PAGE: string;
+export function doctorKey(pinned: string, env?: Record<string, string | undefined>, file?: string): string | undefined;
+export function stepEnv(base: Record<string, string | undefined>, step: Record<string, string>): Record<string, string | undefined>;

@@ -3,20 +3,22 @@
 // runs this every 30 minutes. When engine main has new commits no release carries and the last cut is over 4 hours old
 // (release-due.mjs, J391), main is green (main-watch's newest engine verdict in the receipts) and no release runs
 // (release-lock.mjs), it starts the next patch release and runs the whole train in one go: staging (cut, QA, staging
-// go-live, npm next), tag and npm, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans
-// whose Ship rows it carries). It holds the release lock for the whole run. A step that fails, or an input it cannot
+// go-live, npm next), the tag, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans
+// whose Ship rows it carries, and whose npm-final.mjs is the one npm wait: meta FAST-ENGINE-RELEASE FER1). It starts a
+// release only between 08:00 and 22:00 Cancún (FER1, grill Q22). It holds the release lock for the whole run. A step that fails, or an input it cannot
 // find, writes `release-timer HOLD vX.Y.Z train. ...`: meta's Alarms list shows it UNCLAIMED until a session writes
 // `CLAIM release vX.Y.Z` (Q21). Success writes `release-timer DONE vX.Y.Z released`.
 //
-//   node src/scripts/release-timer.mjs [--dry-run]   the decision and the steps it would run; runs nothing (the default)
+//   node src/scripts/release-timer.mjs [--dry-run]   the decision and the train's steps, due or not; runs nothing (the default)
 //   node src/scripts/release-timer.mjs --live        decide, and when due run the train (the launchd job, once live)
 //   node src/scripts/release-timer.mjs --brief       one "start a release" line when due, nothing otherwise (no fetch)
 //   node src/scripts/release-timer.mjs --install [--live]   install io.wildshard.release-timer (dry run unless --live)
 //
 // Production needs inputs the train leaves behind or the Mac holds: the staging go-live verdict (newest verdict.json
 // under the train's proof folder), the release signing key for the production page build (E7_RELEASE_SIGNING_KEY, else
-// ~/.config/wildshard/e7-release-signing.pem), and for the static Doctor WS_DOCTOR_ORIGIN and WS_DOCTOR_KEY. A missing
-// one holds.
+// ~/.config/wildshard/e7-release-signing.pem), and for the static Doctor WS_DOCTOR_ORIGIN (else production's page,
+// the only origin --human-static checks) and WS_DOCTOR_KEY (else ~/.config/wildshard/e7-release-signing.pub.hex, which
+// must equal the pinned release key). A missing one holds.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -28,6 +30,11 @@ import { running, takeLock } from './release-lock.mjs';
 export const LANE = 'release-timer';
 export const LABEL = 'io.wildshard.release-timer';
 const HOUR = 3_600_000;
+/** Cancún is UTC-5 all year (no DST). The timer starts a release only from 08:00 to 22:00 there (FER1, grill Q22). */
+export const CANCUN_OFFSET_HOURS = -5;
+export const DAY_HOURS = { from: 8, to: 22 };
+/** Cancún's hour of the day at `now`. @param {number} now */
+export const cancunHour = (now) => new Date(now + CANCUN_OFFSET_HOURS * HOUR).getUTCHours();
 
 /** The next patch tag. @param {string} tag */
 export const nextTag = (tag) => { const [a, b, c] = tag.slice(1).split('.').map(Number); return `v${a}.${b}.${(c ?? 0) + 1}`; };
@@ -63,6 +70,8 @@ export function decide({ due, holder, started, green, now }) {
   if (started) return { start: false, tag, why: `${tag} was started by ${started}; that lane (or a CLAIM) finishes it` };
   if (!['due', 'overdue'].includes(due.status)) return { start: false, tag, why: due.status === 'no-change' ? `nothing new since ${due.tag}` : `${due.tag} was cut ${age} ago; the window opens at 4 h` };
   if (green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
+  const hour = cancunHour(now);
+  if (hour < DAY_HOURS.from || hour >= DAY_HOURS.to) return { start: false, tag, why: `it is ${String(hour).padStart(2, '0')}:00 Cancún; the timer starts releases from 08:00 to 22:00 (grill Q22)` };
   return { start: true, tag, why: `${due.newCommits} commits since ${due.tag}, cut ${age} ago; main green; no release running` };
 }
 
@@ -81,7 +90,6 @@ export function trainSteps({ tag, root, notes, clone, need }) {
   return [
     { name: 'staging train', cwd: root, argv: () => ['bash', release, tag, '--notes', notes] },
     { name: 'tag', cwd: root, argv: () => ['bash', release, tag, '--finish'] },
-    { name: 'npm listing', cwd: root, argv: () => ['bash', release, tag, '--published'] },
     { name: 'clean production clone', cwd: root, argv: () => ['bash', '-c', `rm -rf "$1" && git clone --quiet --no-hardlinks "$2" "$1" && git -C "$1" checkout --quiet "$3" && pnpm --dir "$1" install --frozen-lockfile --prefer-offline --silent`, 'clone', clone, root, tag] },
     { name: 'production page', cwd: clone, argv: () => ['node', 'src/scripts/page-release.mjs', 'production', 'build,upload,check,go-live', `--qa=${need('staging verdict')}`], env: () => ({ E7_RELEASE_SIGNING_KEY: need('E7_RELEASE_SIGNING_KEY') }) },
     { name: 'static Doctor', cwd: clone, argv: () => ['node', 'src/scripts/e7-doctor-proof.mjs', need('WS_DOCTOR_ORIGIN'), need('build'), need('WS_DOCTOR_KEY'), '--human-static'] },
@@ -108,10 +116,33 @@ export function stagingVerdict(tag, proofs = join(homedir(), '.cache/wildshard/p
   return found.sort((a, b) => b.at - a.at)[0]?.file;
 }
 
+/** The production page's origin: the only one e7-doctor-proof's --human-static accepts. */
+export const PRODUCTION_PAGE = 'https://play.wildshard.io';
+
+/**
+ * The static Doctor's key: WS_DOCTOR_KEY, else the Mac's public key file; undefined unless it equals `pinned`, the
+ * release key every real release is signed with (page-release/flow.mjs RELEASE_PUBLIC_KEY).
+ * @param {string} pinned @param {NodeJS.ProcessEnv} [env] @param {string} [file]
+ */
+export function doctorKey(pinned, env = process.env, file = join(homedir(), '.config/wildshard/e7-release-signing.pub.hex')) {
+  let value = env.WS_DOCTOR_KEY?.trim();
+  if (!value) { try { value = readFileSync(file, 'utf8').trim(); } catch { return undefined; } }
+  return value === pinned ? value : undefined;
+}
+
 /** The production page build's signing key: the env var, else the Mac's key file; undefined when neither. */
 export function signingKey(env = process.env, file = join(homedir(), '.config/wildshard/e7-release-signing.pem')) {
   if (env.E7_RELEASE_SIGNING_KEY) return env.E7_RELEASE_SIGNING_KEY;
   try { return readFileSync(file, 'utf8').trim() || undefined; } catch { return undefined; }
+}
+
+/**
+ * A step's environment. The timer is a script, not an agent: with no ASSISTED_BY to name a model it sets SKIP_ATTRIB=1,
+ * or repo-kit's prepare refuses its version-stamp commit and the first live release holds at the cut (FER1).
+ * @param {NodeJS.ProcessEnv} base @param {Record<string, string>} step
+ */
+export function stepEnv(base, step) {
+  return { ...base, ...step, WS_LANE_NAME: LANE, ...(base.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) };
 }
 
 // --- CLI ---
@@ -175,20 +206,22 @@ async function main(argv) {
   const live = argv.includes('--live');
   const { decision } = decisionNow(root, true);
   console.log(`${new Date().toISOString()} release-timer ${live ? 'live' : 'dry run'}: ${decision.start ? 'START' : 'no release'} ${decision.tag}: ${decision.why}`);
-  if (!decision.start) return 0;
+  if (!decision.start && live) return 0;
   const { tag } = decision;
+  const { RELEASE_PUBLIC_KEY } = await import('./page-release/flow.mjs');
   const work = join(root, 'tmp', LANE);
   const notes = join(work, `${tag}-notes.md`), clone = join(work, `prod-${tag}`);
   /** @type {Record<string, () => string | undefined>} */
   const inputs = {
     'staging verdict': () => stagingVerdict(tag),
     build: () => { try { return git(root, ['rev-parse', `${tag}^{commit}`]); } catch { return undefined; } },
-    WS_DOCTOR_ORIGIN: () => process.env.WS_DOCTOR_ORIGIN, WS_DOCTOR_KEY: () => process.env.WS_DOCTOR_KEY,
+    WS_DOCTOR_ORIGIN: () => process.env.WS_DOCTOR_ORIGIN || PRODUCTION_PAGE, WS_DOCTOR_KEY: () => doctorKey(RELEASE_PUBLIC_KEY),
     E7_RELEASE_SIGNING_KEY: () => signingKey(),
   };
   const need = (what) => { const value = inputs[what]?.(); if (!value) throw new Error(`missing ${what}`); return value; };
   const steps = trainSteps({ tag, root, notes, clone, need });
   if (!live) {
+    if (!decision.start) console.log(`  the train, once ${tag} is due:`);
     for (const [index, step] of steps.entries()) {
       let shown;
       try { step.env?.(); shown = step.argv().join(' '); } catch (error) { shown = `(needs ${(error instanceof Error ? error.message : String(error)).replace(/^missing /u, '')}: an earlier step or this Mac's env supplies it)`; }
@@ -210,7 +243,7 @@ async function main(argv) {
       return 1;
     }
     console.log(`release-timer ${tag}: ${step.name}`);
-    const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: { ...process.env, ...env, WS_LANE_NAME: LANE } });
+    const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: stepEnv(process.env, env) });
     if (result.status !== 0) {
       receipt(`HOLD ${tag} train. ${step.name} failed (exit ${result.status ?? result.signal}); log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
       return 1;
