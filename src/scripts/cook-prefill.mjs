@@ -16,7 +16,7 @@ import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix} from '../shared/game/shardfile/cookedPackPaths.ts';
 
-/** @typedef {{slug: string, shardVersion: string, hash: string, uploadNumber?: number}} Pin */
+/** @typedef {{slug: string, shardVersion: string, hash: string, uploadNumber?: number, bytes?: number}} Pin */
 /** @typedef {{slug: string, hash: string, shardVersion?: string, uploadNumber?: number}} Head */
 /** @typedef {{cookVersion: string, cookHash: string, sameOutputFrom?: string}} Recipe */
 
@@ -81,7 +81,13 @@ export const cacheEnv = (env, caches) => ({COOK_ENCODE_CACHE: env.COOK_ENCODE_CA
 /** FER2c: the prefill's slot pool, half this machine's cores (grill Q6: "use half the cores on the macbook not all"). */
 export const poolSlots = (parallelism = availableParallelism()) => Math.max(1, Math.floor(parallelism / 2));
 
-/** FER2c: each pin's last cook seconds, from its newest index at any cook of its shard version (a pin never cooked has none).
+/** FER2c: with no index, a pin's estimate is its bytes at this rate. The 11-30 cold prefill cooked every pin under
+ * 50 MB in 5.5 to 29.8 s, so a pin under 60 MB estimates under 30 s and takes one slot; a bigger one asks for the most,
+ * and the biggest starts first (with no estimate at all, pine-hollow started last of the big five). */
+export const PIN_BYTES_PER_SECOND = 2_000_000;
+
+/** FER2c: each pin's last cook seconds, from its newest index at any cook of its shard version. A pin with no index
+ * (never cooked, or a fresh store) is estimated from its bytes.
  * @param {{list: (prefix: string) => Promise<readonly {key: string, modified: number}[]>, get: (key: string) => Promise<Uint8Array | undefined>}} store
  * @param {readonly Pin[]} pins @returns {Promise<Map<string, number>>} */
 export async function lastSeconds(store, pins) {
@@ -92,7 +98,8 @@ export async function lastSeconds(store, pins) {
       const body = rows[0] === undefined ? undefined : await store.get(rows[0].key);
       const seconds = body === undefined ? undefined : JSON.parse(new TextDecoder().decode(body))?.seconds;
       if (typeof seconds === 'number' && Number.isFinite(seconds)) found.set(pin.slug, seconds);
-    } catch { /* no estimate: the zone asks for the most slots */ }
+    } catch { /* no index read: the bytes estimate below, or none */ }
+    if (!found.has(pin.slug) && typeof pin.bytes === 'number' && pin.bytes > 0) found.set(pin.slug, pin.bytes / PIN_BYTES_PER_SECOND);
   }));
   return found;
 }

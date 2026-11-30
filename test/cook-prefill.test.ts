@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { verdictAdmits } from '../src/cook/game/cookWorker';
+import { jobSlots, verdictAdmits } from '../src/cook/game/cookWorker';
 import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
 import { indexKeys, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
 
@@ -137,5 +137,15 @@ describe('the prefill\'s slot pool', () => {
     const found = await lastSeconds(store, pins);
     expect(found.get('glowfen')).toBe(12);
     expect(found.has('brasscap-mesa')).toBe(false);
+  });
+
+  test('with no index, a pin is estimated from its bytes: a small one takes one slot, a big one asks for the most', async () => {
+    const empty = {list: async () => [], get: async () => undefined};
+    const sized = [{slug: 'sunscar-dunes', shardVersion: '1', hash: hash('a'), bytes: 14_400_000}, {slug: 'pine-hollow', shardVersion: '1', hash: hash('b'), bytes: 227_300_000}];
+    const found = await lastSeconds(empty, sized);
+    expect(found.get('sunscar-dunes')).toBeCloseTo(7.2);
+    expect(found.get('pine-hollow')).toBeCloseTo(113.65);
+    expect(jobSlots(9, found.get('sunscar-dunes'))).toBe(1);
+    expect(jobSlots(9, found.get('pine-hollow'))).toBeGreaterThan(1);
   });
 });
