@@ -16,7 +16,9 @@ export interface CookObject {
   readonly mount?: boolean;
 }
 
-const JSON_HEADERS: ObjectHeaders = {type: 'application/json', cache: 'public, max-age=300'};
+/** CK1: an index's key carries its cook version and cook hash, and `writeVersionedCook` never writes other output there, so
+ *  the index is as immutable as the files it names. (The legacy carry's in-place `put` writes `cookIndexPath`, not this key.) */
+const JSON_HEADERS: ObjectHeaders = {type: 'application/json', cache: 'public, max-age=31536000, immutable'};
 const decode = new TextDecoder(), encode = new TextEncoder();
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 const suffix = (name: string): string => /(?:\.pack\.br|\.[a-z0-9]+)$/u.exec(name)?.[0] ?? '';

@@ -80,8 +80,8 @@ test('CK1: headers come from the object key, so content-named copies are immutab
   expect(seen.get(key(jpg))).toEqual({type: 'image/jpeg', cache: 'public, max-age=31536000, immutable'});
   expect(seen.get(key(part))?.cache).toBe('public, max-age=31536000, immutable');
   expect(seen.get(key(generated))?.cache).toBe('public, max-age=300');
-  // An index stays short-lived: the versioned carry may replace one in place when a newer validator judges the same bytes.
-  expect(seen.get(cookedIndexKey(identity))?.cache).toBe('public, max-age=300');
+  // The index's key carries its cook version and hash, and writeVersionedCook never puts other output there.
+  expect(seen.get(cookedIndexKey(identity))?.cache).toBe('public, max-age=31536000, immutable');
   // The page path alone is not content-named: asking by it was the bug (142 live objects at max-age=300, 11-28).
   expect(objectHeaders(jpg).cache).toBe('public, max-age=300');
 });
