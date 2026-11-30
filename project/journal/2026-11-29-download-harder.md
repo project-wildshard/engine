@@ -10,3 +10,11 @@ page read waits on starts at once on a lane of its own. And a return visit fetch
 held, because a page read looked only for members its own part reads had kept: it now reads the copy the download kept,
 checked against the manifest. Return visit 10.5 s to 7.6 s (64 MB fetched to 9.6 MB); the first visit's link runs at
 18-20 MB/s while the parts stream.
+
+A part table, built when a page read goes past the download, fetched the whole manifest the download had just read (190 KB
+
+a phone boot, once more per table). The download now hands its whole manifest to the part tables, and a read the page's own
+
+tier does not list is a `download:other-tier` mark with its path: on Pine the phone reads 8 GLBs only a desktop part holds
+
+(4.06 MB) and 12 prop JPGs whose phone KTX2s its own manifest lists (2.2 MB).

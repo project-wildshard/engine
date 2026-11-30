@@ -269,15 +269,26 @@ const keptMembers = new Set<string>();
 /** Verified play-time members whose optional disk publication exhausted quota. */
 const memoryPartMembers = new ResidentByteCache<string, Uint8Array<ArrayBuffer>>(CACHE_BYTE_LIMITS.packedFallback);
 let partTier: 'phone' | 'desktop' = 'phone';
+/** TP11: the whole manifests this page's downloads read, by URL (the last few): a part table reads its manifest from here, not the
+ *  network a second time (a phone fetched Pine's 190 KB whole manifest twice a boot). */
+const readManifests = new Map<string, SpawnManifest>();
+function noteManifest(url: string, manifest: SpawnManifest): void {
+  readManifests.delete(url); readManifests.set(url, manifest);
+  for (const old of readManifests.keys()) { if (readManifests.size <= 4) break; readManifests.delete(old); }
+}
 async function partTable(slug: string, tier: 'phone' | 'desktop'): Promise<PartMembers | null> {
   const selected = spawnSelection(slug, 'client', tier, '000');
   if (selected === null || typeof selected.cacheName !== 'string' || typeof caches === 'undefined') return null;
   const address = await packsSelection(slug, 'client', tier, '000');
   if (address === null) return null;
-  const [response, code] = await Promise.all([downloadFetch()(onPacks(address.url, selected.base)),
-    address.code === undefined ? undefined : downloadFetch()(contentURL(new URL(address.code.url, document.baseURI).href))]);
-  if (!response.ok || code?.ok === false) { void response.body?.cancel().catch(() => undefined); void code?.body?.cancel().catch(() => undefined); return null; }
-  const manifest = joinSpawnManifest(readSpawnManifest(await response.json()), code === undefined ? undefined : readSpawnCodeList(await code.json())), files = new Map<string, {file: SpawnManifest['files'][number]; part?: SpawnPart; offset: number}>();
+  const manifest = readManifests.get(onPacks(address.url, selected.base)) ?? await (async () => {
+    const [response, code] = await Promise.all([downloadFetch()(onPacks(address.url, selected.base)),
+      address.code === undefined ? undefined : downloadFetch()(contentURL(new URL(address.code.url, document.baseURI).href))]);
+    if (!response.ok || code?.ok === false) { void response.body?.cancel().catch(() => undefined); void code?.body?.cancel().catch(() => undefined); return null; }
+    return joinSpawnManifest(readSpawnManifest(await response.json()), code === undefined ? undefined : readSpawnCodeList(await code.json()));
+  })();
+  if (manifest === null) return null;
+  const files = new Map<string, {file: SpawnManifest['files'][number]; part?: SpawnPart; offset: number}>();
   // a file no part holds (a fence file the entry reads loose: Pine's sky, Nalati's cover textures) sits beside the parts
   for (const file of manifest.files) files.set(new URL(file.url, document.baseURI).pathname, {file, offset: 0});
   for (const part of manifest.parts ?? []) for (const [index, offset] of part.members) {
@@ -668,6 +679,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
         if (manifest.totalBytes !== address.totalBytes || manifest.wireBytes !== address.wireBytes || manifest.files.length !== address.files) throw new Error('Spawn address differs from manifest');
         // A default manifest never carries a part table, so it cannot pass as the whole level.
         if (ports.whole === true && manifest.parts === undefined) throw new Error('Packs manifest has no part table');
+        if (ports.whole === true) noteManifest(manifestURL, manifest);
         // keepCopy cancels the copy it is given whenever it keeps nothing; one it has not been given yet is drop()'s
         const ownCopy = own.copy; own.copy = undefined;
         if (ownCopy !== undefined) await keepCopy(ports.store, manifestURL, ownCopy);

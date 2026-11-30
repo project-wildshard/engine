@@ -29,7 +29,7 @@ import {grantLoopback} from '../loopback-grant.mjs';
 const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
   browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
   latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
-  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}}});
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}}, allowNegative: true});
 if ((o.work === undefined) === (o.base === undefined)) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> [...]'); process.exit(2); }
 const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
 
@@ -69,7 +69,7 @@ try {
     // zone-cook-entry's attach (SA48's stored cook from a second origin), with the cook origin behind the shaped link
     await import('../bake-loader.mjs');
     const {folderStore} = await import('../../cook/game/packStore.ts');
-    const {objectHeaders} = await import('../../cook/game/cookWorker.ts');
+    const {objectHeaders, indexKey} = await import('../../cook/game/cookWorker.ts');
     const {addStoredShards} = await import('../app-build/catalogue.ts');
     const {serve} = await import('../parity/serve.mjs');
     const work = resolve(o.work), tree = join(work, 'tree'), pristine = join(work, 'dist.pristine');
@@ -93,7 +93,10 @@ try {
     const cookShaped = await shapedOrigin(`http://127.0.0.1:${cookAddress.port}`); closers.push(cookShaped.close);
     const dist = join(tree, 'dist'); rmSync(dist, {recursive: true, force: true}); cpSync(pristine, dist, {recursive: true});
     const tarball = join(work, 'cache', `${head.hash}.tar`);
-    const added = await addStoredShards(dist, receipt.heads, store, () => Promise.resolve(readFileSync(tarball)), {base: cookShaped.url, shards: []}, catalogue);
+    // a page rebuilt since the cook (a lane's own change) reads the cook's index under its own build: the same bytes
+    const {build} = JSON.parse(readFileSync(join(dist, 'version.json'), 'utf8'));
+    const aliased = {get: (/** @type {string} */ key) => store.get(key === indexKey(build, head.hash) ? indexKey(receipt.build, head.hash) : key)};
+    const added = await addStoredShards(dist, receipt.heads, aliased, () => Promise.resolve(readFileSync(tarball)), {base: cookShaped.url, shards: []}, catalogue);
     if (!added.includes(zone)) throw new Error(`the cook attached ${added.join(', ')}, not ${zone}`);
     const preview = await serve(tree, '', true); closers.push(preview.close);
     const pageShaped = await shapedOrigin(preview.url); closers.push(pageShaped.close);
@@ -120,7 +123,8 @@ try {
     const from = bodies.length, started = Date.now();
     /** @type {string[]} */ const errors = [];
     page.on('pageerror', error => { errors.push(String(error.message).slice(0, 200)); });
-    await enterZone(page, {zone, base, flags: 'mute=1&skipintro=1', waitUntil: 'commit', timeout: Number(o.timeout)});
+    // a stored cook has no grid entry rows, so its zone enters as a one-cell world (zone-cook-entry's way): the client flow
+    await enterZone(page, {zone, base, flags: 'mute=1&skipintro=1', waitUntil: 'commit', timeout: Number(o.timeout), alone: o.alone ?? o.work !== undefined, unplaced: true});
     const ready = await page.waitForFunction(() => document.querySelector('.ws-load')?.getAttribute('data-ready') === 'true' && document.querySelector('.ws-load')?.getAttribute('data-total-ms') !== null,
       null, {timeout: Number(o.timeout), polling: 250}).then(() => true, () => false);
     const wall = Date.now() - started;
@@ -130,7 +134,8 @@ try {
       const download = typeof read?.work?.download === 'function' ? read.work.download() : null;
       const done = (read?.entries ?? []).filter((/** @type {any} */ e) => e.end !== null).map((/** @type {any} */ e) => ({op: e.operation, start: Math.round(e.start), ms: Math.round(e.end - e.start)}));
       const rows = [...document.querySelectorAll('.ws-load [data-el="suRows"] li, .ws-load [data-el="suRows"] > *')].map(el => (el.textContent ?? '').replace(/\s+/gu, ' ').trim()).filter(text => text !== '');
-      return {total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
+      const otherTier = (read?.entries ?? []).filter((/** @type {any} */ e) => e.operation === 'download:other-tier').map((/** @type {any} */ e) => e.detail);
+      return {otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
         stages: done.filter((/** @type {{op: string}} */ e) => e.op.startsWith('stage:') || e.op.startsWith('game-stage:') || e.op.startsWith('app:') || e.op.startsWith('download:')),
         waits: done.filter((/** @type {{op: string, ms: number}} */ e) => e.op.startsWith('wait:') && e.ms >= 200).sort((/** @type {{ms: number}} */ a, /** @type {{ms: number}} */ b) => b.ms - a.ms).slice(0, 15)};
     });

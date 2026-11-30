@@ -39,6 +39,8 @@ test('a member the spawn download kept is read from the store, never by fetching
   expect(new Uint8Array(await texture.arrayBuffer())).toEqual(new Uint8Array(4).fill(1));
   expect(new Uint8Array(await model.arrayBuffer())).toEqual(new Uint8Array(5).fill(2));
   expect(reads.filter(path => path === part.url)).toEqual([]);
+  // the part table is the download's own manifest, never a second read of it
+  expect(reads.filter(path => path === address.url)).toEqual([]);
   // a kept copy that is not the manifest's bytes is never served: its part is read instead
   stored.set(`${page}${bin.url.slice(1)}`, new Response(new Uint8Array(4).fill(9)));
   expect(new Uint8Array(await (await fetch(`${page}${bin.url.slice(1).split('?')[0] ?? ''}`)).arrayBuffer())).toEqual(new Uint8Array(4).fill(1));
