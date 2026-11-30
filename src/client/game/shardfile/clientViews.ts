@@ -14,7 +14,7 @@ import { coarseTileMask } from '@wildshard/engine/world/coarseTileMask';
 import { installDeclaredProps, type PropSurfaceBinding } from '@wildshard/engine/world/declaredProps';
 import type { ClientWorldViews, ResidentTile } from './tileContent';
 import type { GraphOutlineHook } from './clientGraphs';
-import { groundMerge, mergeView } from './groundMerge';
+import { groundMerge, mergeView, propGrouping } from './groundMerge';
 import { foldTileShadows, shadowFoldable } from './tileShadowFold';
 import { coarsePropMergeOn, mergeCoarseProps } from './coarsePropMerge';
 import type { Shardfile } from '@wildshard/format/shardSchema';
@@ -196,14 +196,14 @@ export function clientTileViews(ports: ViewPorts): ClientTileViews {
         if (box.max.y - box.min.y < FLAT && box.max.y <= floor + FLOOR) mesh.castShadow = false; else casters.push(mesh);
       }
       // AP8: a fine tile's plain static meshes join their material's merge under the shared root, so a view draws each
-      // material once a 250 m block, not once a tile. ZL28 (J551): their shadows fold into one shadow mesh a cast side
+      // material once a 250 m block, not once a tile (ZL31: once a 500 m cell while that merge is small). ZL28 (J551): their shadows fold into one shadow mesh a cast side
       // (`tileShadowFold`), which the tile's disc toggles in their place; a caster whose depth reads its material keeps
       // casting itself
       let shadowCasters: readonly Mesh[] = casters;
       if (row.lod === 0 && (ports.mergeProps ?? true)) {
         const meshes: Mesh[] = []; root.traverse((object) => { if (isMesh(object)) meshes.push(object); });
         const merged = new Set<Mesh>();
-        for (const mesh of meshes) if (mergeable(mesh)) { mergeView(parent, mesh, mesh.material, scope); merged.add(mesh); }
+        for (const mesh of meshes) if (mergeable(mesh)) { mergeView(parent, mesh, mesh.material, scope, undefined, { grouping: propGrouping(parent, mesh, mesh.material, scope) }); merged.add(mesh); }
         const fold = casters.filter((mesh) => merged.has(mesh) && shadowFoldable(mesh));
         const folded = foldTileShadows(root, fold, scope), left = new Set(fold);
         shadowCasters = [...casters.filter((mesh) => !left.has(mesh)), ...folded];

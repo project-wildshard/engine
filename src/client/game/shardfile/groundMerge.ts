@@ -340,6 +340,25 @@ export function propMerge(parent: Object3D, material: Material, draw: PropDraw):
   return merge;
 }
 
+/** meta ZONE-SIZE-LIMITS ZL31 (J551: the engine draws a material once): a prop material merges over the whole 500 m cell
+ *  (`region`) until that merge holds this many vertices, then its later members merge by 250 m block. Mossgate's hollow
+ *  centre drew 63 block merges a frame where 25 cell merges draw the same; uncapped, its biggest cell merge was 4.6 MB,
+ *  re-sent on every tile arrival (a 3.4 MB re-send cost a phone 38 ms, memorySaver.ts). */
+export const REGION_VERTICES = 24_000;
+const regionVertices = new WeakMap<Object3D, Map<Material, number>>();
+/** ZL31: the grouping `mesh` merges by under `parent`: `region` while its material's cell merge stays under
+ *  REGION_VERTICES (its count leaves with `scope`), else `block`. */
+export function propGrouping(parent: Object3D, mesh: Mesh, material: Material, scope: Scope): 'block' | 'region' {
+  let byMaterial = regionVertices.get(parent);
+  if (byMaterial === undefined) { byMaterial = new Map(); regionVertices.set(parent, byMaterial); }
+  const count = mesh.geometry.getAttribute('position').count, held = byMaterial.get(material) ?? 0;
+  if (held + count > REGION_VERTICES) return 'block';
+  byMaterial.set(material, held + count);
+  const counts = byMaterial;
+  scope.onDispose(() => { const left = (counts.get(material) ?? 0) - count; if (left > 0) counts.set(material, left); else counts.delete(material); });
+  return 'region';
+}
+
 /** AP8: `mesh` joins its merge for the view; it keeps drawing only into the shadow maps (SHADOW_LAYER) while it may cast.
  *  DF10: `hook`, a render hook that reads nothing of the mesh, is the merged mesh's too (members with another hook draw in
  *  another merge). */
