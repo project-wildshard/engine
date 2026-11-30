@@ -38,6 +38,7 @@ import {RATE_LIMITED,quotaReset,readerEnv} from './gh-limit.mjs';
 import {budgetReport,budgetSourceRun,confirmBudgetResults,parseBudgetResults} from './budgets/watch.mjs';
 import {messageLanes} from './lane-commits.mjs';
 import {runnerAgent} from './runner-agent.mjs';
+import {sessionLookup} from './lane-session.mjs';
 
 export const REPO='project-wildshard/engine';
 const KEEP=500;
@@ -278,24 +279,26 @@ export function redSuspect(commits,files,changes){
 
 /** Herdr's visible tab is the last segment of `where` (`space / tab`). A named terminal can also match directly.
  * @param {readonly HcTerminal[]} terminals @param {string} lane @param {string} slug */
-function terminalFor(terminals,lane,slug){
+function terminalFor(terminals,lane,slug,owner){
   const aliases=slug===''?new Set([lane]):new Set([lane,slug,`engine plan/${slug}`]);
   const live=terminals.filter(row=>row.state==='live'&&typeof row.address==='string');
   const named=live.filter(row=>row.name!==undefined&&aliases.has(row.name));
   if(named.length>0)return named.length===1?named[0]?.address:undefined;
   const shown=live.filter(row=>row.where!==undefined&&(aliases.has(row.where)||aliases.has(row.where.split(' / ').at(-1)??'')));
-  return shown.length===1?shown[0]?.address:undefined;
+  if(shown.length===1)return shown[0]?.address;
+  // Meta RETIRE-ODD-JOBS OJ4: a lane is a subagent in a Claude session; run 46530522723 reached no terminal for opus-fer.
+  return shown.length===0?owner?.(lane):undefined;
 }
 
 /** @typedef {{lane:string,sendPane?:string,sendTerminal?:string,key:string,lanes:Set<string>,commits:Set<string>,fixer:boolean}} RedRecipient */
 /** @typedef {{lane:string,slug:string,pane?:string}} RedLander */
 /** @param {readonly {sha:string,lander?:RedLander}[]} rows @param {Parameters<typeof paneFor>[0]} panes
  * @param {ReadonlyMap<string,string>} agents @param {readonly string[]} fixers @param {readonly HcTerminal[]} [terminals] */
-export function redRecipients(rows,panes,agents,fixers,terminals=[]){
+export function redRecipients(rows,panes,agents,fixers,terminals=[],owner=undefined){
   const groups=new Map();
   /** @param {string} lane @param {string|undefined} pane @param {string} [sha] @param {string} [slug] */
   const add=(lane,pane,sha,slug='')=>{
-    const terminal=terminalFor(terminals,lane,slug), address=pane??agents.get(lane);
+    const terminal=terminalFor(terminals,lane,slug,owner), address=pane??agents.get(lane);
     const key=terminal!==undefined?`hc:${terminal}`:address===undefined?`agent:${lane}`:`pane:${address}`;
     const group=/** @type {RedRecipient} */(groups.get(key)??{lane,sendPane:pane,sendTerminal:terminal,key,lanes:new Set(),commits:new Set(),fixer:false});
     group.lanes.add(lane);
@@ -593,6 +596,7 @@ export function liveIo(env=process.env){
     receipt:(/** @type {string} */line)=>{mkdirSync(dirname(receipts),{recursive:true});appendFileSync(receipts,`${new Date().toISOString().slice(11,16)} UTC main-watch ${line}\n`);},
     panes:()=>[], agents:()=>new Map(), send:()=>false, prompt:()=>false,
     hcTerminals:()=>hcList([]),
+    laneOwner:()=>sessionLookup(args=>hc(args,10_000),hcList([])),
     // QA 11-25 row 21: the builder relays a red to lanes with no terminal.
     builder:()=>env.WS_MAIN_WATCH_BUILDER??hcList(['--label',BUILDER_LABEL]).find(row=>row.state==='live')?.address,
     // A vanished or blocked terminal is a failed delivery. Never type past an agent's permission prompt.
@@ -736,7 +740,7 @@ export function sweep(io,hint={}){
           const newSuspects=newFiles.map(file=>redSuspect(commits,[file],changes)).filter(candidate=>candidate!==undefined);
           // The failing test can point to a change in its source. Only use the run-wide suspect if every failed test is new.
           if(newFiles.length>0&&newFiles.length===tests.length&&suspect!==undefined)newSuspects.push(suspect);
-          if(!repeat)for(const recipient of redRecipients(found,io.panes(),agents,io.fixers(),io.hcTerminals?.())){
+          if(!repeat)for(const recipient of redRecipients(found,io.panes(),agents,io.fixers(),io.hcTerminals?.(),io.laneOwner?.())){
             const ownsNewFailure=newSuspects.find(candidate=>recipient.commits.has(candidate.sha));
             const ownsNewCommits=new Set([...recipient.commits].filter(sha=>!prompted.has(sha)||sha===ownsNewFailure?.sha));
             if(firstRed)messages.push({recipient,text:redMessage(recipient,details)});

@@ -1,0 +1,58 @@
+// The live Claude session a lane runs in (meta RETIRE-ODD-JOBS OJ4, OJ7). Lanes are subagents inside a Claude session, so
+// no hc terminal is named for them: v0.1.107's merge-back nudge and engine main red run 46530522723 reached nobody. A
+// session's transcript names the lanes it ran: the one that briefed `lane \`<lane>\`` owns it, else the one whose
+// transcript wrote the most `UTC <lane> ` receipt lines. Meta's scripts/ship-nudge.mjs uses the same rule.
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * The live session terminal that owns a lane, or undefined.
+ * @param {string} lane
+ * @param {readonly {address?: string, state?: string, session?: string}[]} sessions live Claude terminals with their session ids
+ * @param {(session: string, needle: string) => number} mentions lines of that session's transcript holding the needle
+ * @returns {string | undefined}
+ */
+export function laneSession(lane, sessions, mentions) {
+  if (!lane) return undefined;
+  const live = sessions.filter((row) => row.state === 'live' && typeof row.address === 'string' && row.session);
+  const briefed = live.find((row) => mentions(row.session ?? '', `lane \`${lane}\``) > 0)?.address;
+  if (briefed) return briefed;
+  /** @type {string | undefined} */ let best;
+  let most = 0;
+  for (const row of live) {
+    const count = mentions(row.session ?? '', `UTC ${lane} `);
+    if (count > most) { most = count; best = row.address; }
+  }
+  return best;
+}
+
+/**
+ * A lane-to-terminal lookup over this machine's live Claude sessions, read once: `hc get` gives each session's id and
+ * folder, and its transcript sits under ~/.claude/projects. Anything unreadable yields undefined.
+ * @param {(args: string[]) => string} hc runs hc and returns stdout
+ * @param {readonly {address?: string, state?: string, agent?: string}[]} terminals `hc ls` rows
+ * @param {string} [home]
+ * @returns {(lane: string) => string | undefined}
+ */
+export function sessionLookup(hc, terminals, home = homedir()) {
+  /** @type {{address: string, state: string, session: string}[]} */ const sessions = [];
+  /** @type {Map<string, string>} */ const files = new Map();
+  for (const row of terminals) {
+    if (row.agent !== 'claude-code' || row.state !== 'live' || typeof row.address !== 'string' || row.address.includes('/')) continue;
+    try {
+      const labels = JSON.parse(hc(['get', row.address])).labels ?? {};
+      if (!labels.claude_session || !labels.claude_cwd) continue;
+      sessions.push({ address: row.address, state: 'live', session: labels.claude_session });
+      files.set(labels.claude_session, join(home, '.claude/projects', String(labels.claude_cwd).replace(/[^A-Za-z0-9]/gu, '-'), `${labels.claude_session}.jsonl`));
+    } catch { /* that terminal is skipped */ }
+  }
+  /** @param {string} session @param {string} needle */
+  const mentions = (session, needle) => {
+    const file = files.get(session);
+    if (!file || !existsSync(file)) return 0;
+    try { return Number(execFileSync('grep', ['-c', '-F', '--', needle, file], { encoding: 'utf8', timeout: 20_000 }).trim()) || 0; } catch { return 0; }
+  };
+  return (lane) => laneSession(lane, sessions, mentions);
+}

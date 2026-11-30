@@ -38,6 +38,7 @@ export interface Io {
   /** QA 11-25 row 21: the builder's hc terminal, and hc send to a terminal (false when refused). */
   builder?:()=>string|undefined;
   hcTerminals?:()=>HcTerminal[];
+  laneOwner?:()=>((lane:string)=>string|undefined);
   hcSend?:(terminal:string,text:string)=>boolean;
 }
 export const REPO: string;
@@ -62,7 +63,7 @@ export function redSuspect(commits:readonly string[],files:readonly string[],cha
 export const BUILDER_LABEL:string;
 export function fallbackRecipient(terminal:string|undefined):RedRecipient;
 export function redNote(lane:string,run:number,range:string,failed:string):string;
-export function redRecipients(rows:readonly {sha:string;lander?:RedLander}[],panes:readonly Pane[],agents:ReadonlyMap<string,string>,fixers:readonly string[],terminals?:readonly HcTerminal[]):RedRecipient[];
+export function redRecipients(rows:readonly {sha:string;lander?:RedLander}[],panes:readonly Pane[],agents:ReadonlyMap<string,string>,fixers:readonly string[],terminals?:readonly HcTerminal[],owner?:(lane:string)=>string|undefined):RedRecipient[];
 export function redMessage(recipient:RedRecipient,details:{range:string;url:string;failed:string;named:string;suspect?:RedSuspect}):string;
 export function readState(file:string):State|null;
 export function sharedRuns(cache:string,fetch:()=>Run[],now?:number,freshMs?:number):Run[];

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { runnerAgent } from '../runner-agent.mjs';
+import { laneSession } from '../lane-session.mjs';
 import { attribute, failurePaths, KEEPER_MS, landers, liveIo, memoryQaCall, readState, redMessage, redRecipients, redSuspect, shouldPromptRed, sweep } from '../main-watch.mjs';
 
 const older = 'a'.repeat(40), newer = 'b'.repeat(40), other = 'c'.repeat(40);
@@ -412,4 +413,26 @@ test('OJ4: a first red that reaches nobody writes main red UNCLAIMED; one that r
       expect(receipts.filter(line => line.startsWith('main red UNCLAIMED')), 'once per span').toHaveLength(reachable ? 0 : 1);
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }
+});
+
+test('meta RETIRE-ODD-JOBS OJ4: a lane with no terminal of its own reaches the Claude session that runs it', () => {
+  const sha = 'd'.repeat(40);
+  const rows = [{ sha, lander: { lane: 'opus-fer', slug: 'fer' } }];
+  const terminals = [{ address: 't1dv', state: 'live', where: 'fast engine release / fast engine release' }];
+  const owner = lane => (lane === 'opus-fer' ? 't1dv' : undefined);
+  expect(redRecipients(rows, [], new Map(), [], terminals, owner).map(row => [row.key, row.sendTerminal])).toEqual([['hc:t1dv', 't1dv']]);
+  expect(redRecipients(rows, [], new Map(), [], terminals).map(row => row.key)).toEqual(['agent:opus-fer']);
+  const named = [{ address: 't9', state: 'live', name: 'opus-fer' }];
+  expect(redRecipients(rows, [], new Map(), [], named, () => 't1dv').map(row => row.key)).toEqual(['hc:t9']);
+});
+
+test('lane-session: the briefing session owns a lane, else the one that wrote most of its receipts, never a closed one', () => {
+  const sessions = [{ address: 't21', state: 'live', session: 'sA' }, { address: 't1dq', state: 'live', session: 'sB' },
+    { address: 't9', state: 'finished', session: 'sD' }];
+  const transcript = { sA: 'You are lane `opus-packs-3`. 01:00 UTC opus-zsl NOTE', sB: '01:38 UTC opus-zsl land\n02:00 UTC opus-zsl DONE', sD: 'lane `opus-old`' };
+  const mentions = (session, needle) => (transcript[session] ?? '').split(needle).length - 1;
+  expect(laneSession('opus-packs-3', sessions, mentions)).toBe('t21');
+  expect(laneSession('opus-zsl', sessions, mentions)).toBe('t1dq');
+  expect(laneSession('opus-old', sessions, mentions)).toBeUndefined();
+  expect(laneSession('opus-none', sessions, mentions)).toBeUndefined();
 });
