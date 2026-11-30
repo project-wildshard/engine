@@ -51,6 +51,10 @@ One way onto main (J422, Jake 2026-11-18; replaces J400, J404, J336's one land p
    A cancelled run that a newer push replaced is `superseded`, never red. Sweep by hand: `node src/scripts/main-watch.mjs`.
    A `main AMBER <sha> <file> <ms>/<budget>` receipt (J295): green, but that file is over budget; fix it the same day.
  - **At most one full local run at a time**, for a release or to name a red: `pnpm test:fast`.
+ - **A release fixes its own problems (Jake, 2026-11-30):** a held signing, stalled server or failed merge-back is fixed
+   inside that release, which then resumes; a Sonnet release lane hands the red to the Opus session that started it. It
+   is told in the receipt and commit bodies, never a meta plan or odd-jobs row. Every release runs the standing checks in
+   `docs/server-release.md` "Every release".
  - **The Mac mini lands the same way (J443, meta FLOW-SIMPLE FS23):** `land.mjs` defaults to push mode on every
    machine; `--local` (the full local gate) is gone (FS23) and `--hosted` too (FS5).
  - **`test/pins/` changes (J375)** reach main through `land.mjs` from a plan worktree or `main-push.mjs` from

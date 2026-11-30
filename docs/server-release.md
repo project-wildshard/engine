@@ -430,6 +430,33 @@ a no-op; serial and epoch never go backwards. See R2's
 [conditional-write extensions](https://developers.cloudflare.com/r2/api/s3/extensions/)
 and [consistency contract](https://developers.cloudflare.com/r2/reference/consistency/).
 
+## Every release
+
+**A release fixes its own problems (Jake, 2026-11-30).** A problem the
+release hits while it releases (a held signing, a stalled server, a
+failed merge-back, a slow npm latest, stale branches) is fixed inside
+that release. A Sonnet release lane writes no code fix (J552): it stops
+and hands the red to the Opus session that started it, which fixes it
+on main and resumes the same release. The fix is told in the release's
+receipt and its commit bodies, never as a meta plan or odd-jobs row
+(meta's plan gate refuses an odd-jobs row that names a release). A check
+that only a later release can prove joins the list below; every release
+runs it.
+
+After production go-live and the merge-back, every release checks:
+
+1. **Production moved with no restart.** `ssh wildshard-agent journalctl
+   -u wildshard-server@production` shows `release.preloaded` for the new
+   build and no `release.failed`, and production `/health` names the
+   signed serial and build. A stall: `admin.mjs restart production`
+   (Restart verbs, above), then fix its cause in this release.
+2. **The merge-back ran as documented.** `src/scripts/release.sh vX.Y.Z
+   --merge-back` fails until npm `latest` names the tag (`npm-final.mjs`),
+   then `release-prune.mjs` removes every superseded release branch and
+   worktree: `git ls-remote --heads origin 'release/*'` names none older
+   than vX.Y.Z.
+3. **Main is green.** Engine main's `ci` passes on the merge-back commit.
+
 ## Configuration Jake supplies
 
 No repository settings or secrets are created by this change.
