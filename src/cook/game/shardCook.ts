@@ -178,6 +178,11 @@ export function gltfImageUrls(url: string, bytes: Uint8Array): readonly string[]
   } catch { return []; }
 }
 
+/** A file's bytes, or undefined when the shardfile does not hold it (a preparation-only corpus indexes more than it carries). */
+function heldBytes(shard: OpenShardfile, path: string): Uint8Array | undefined {
+  try { return shard.read(path); } catch { return undefined; }
+}
+
 /** A binary glTF's JSON chunk, or undefined for any other bytes (a `.gltf` document is its JSON already). */
 function glbJson(bytes: Uint8Array): Uint8Array | undefined {
   if (bytes.length < 20) return undefined;
@@ -319,8 +324,10 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   const gltfTextures = new Map(mounts.filter(row => row.url.endsWith('.gltf')).map(row => [row.url, gltfImageUrls(row.url, shard.read(row.path)).filter(url => mountUrls.has(url))] as const));
   // PLAY-IN-30S TP11: and a product glTF does too, by an absolute URI (Pine's cabin-materials crate, barrel, bucket and
   // hatchet name their 1k JPG mounts): a phone that listed none of them read 2.2 MB past its download, on every visit
-  const blobTextures = new Map(shard.index.files.filter(row => row.kind === 'glb' || row.kind === 'bin').flatMap(row => {
-    const uris = gltfImageUrls(`${prefix}${row.path}`, shard.read(row.path)).filter(url => mountUrls.has(url));
+  // (only a shard with image mounts can name one; a preparation-only corpus indexes blobs its tarball does not hold)
+  const imageMounts = mounts.some(row => /\.(?:jpe?g|png|webp)$/iu.test(row.url));
+  const blobTextures = new Map(!imageMounts ? [] : shard.index.files.filter(row => row.kind === 'glb' || row.kind === 'bin').flatMap(row => {
+    const bytes = heldBytes(shard, row.path), uris = bytes === undefined ? [] : gltfImageUrls(`${prefix}${row.path}`, bytes).filter(url => mountUrls.has(url));
     return uris.length === 0 ? [] : [[row.hash, uris] as const];
   }));
   const gltfImages = new Set([...gltfTextures.values(), ...blobTextures.values()].flat());
