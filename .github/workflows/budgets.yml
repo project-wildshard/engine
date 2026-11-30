@@ -31,10 +31,10 @@ on:
         required: false
         default: false
       boot_runner:
-        description: The runner Pine's boot is read on (PLAY-IN-30S TP19; a software-GL runner is refused, not read)
+        description: The runner Pine's boot is read on (PLAY-IN-30S TP19; a host with no phone-class GPU reads boot/hosted)
         type: string
         required: false
-        default: macos-15
+        default: ubuntu-latest
 permissions:
   contents: read
   actions: read
@@ -44,12 +44,14 @@ concurrency:
 jobs:
   # PLAY-IN-30S TP9 and TP19 (J546): Pine's phone boot to PLAY on a link shaped to 20 MB/s and 30 ms, first and return
   # visit in headless WebKit, and a first visit in Chromium with its CPU slowed to the reference phone's (4x the MacBook's).
-  # It runs on hosted Apple Silicon with its virtualized Metal GPU: the ubuntu runner draws WebGL in SwiftShader and read
-  # Pine 51 to 86 s where the MacBook read 10 to 20 s, the same 5 s download and a 15x slower load (run 46453158630).
-  # play30.mjs reads the host first and refuses a software-drawn or too-slow one (bootHost.mjs) rather than blame a pusher.
+  # play30.mjs reads its host first (bootHost.mjs). No hosted runner stands in for a phone: ubuntu draws WebGL in
+  # SwiftShader (Pine 51 to 86 s where the MacBook reads 10 to 20 s: the same 5 s download, a 15x slower load, run
+  # 46453158630), and hosted macOS's virtual GPU read 50.7 s, 29.1 s and 84.3 s (run 46480806776) and often gets no runner
+  # at all ("not acquired", 46483396838). So here the read is `boot/hosted/*`, a regression line on this hardware; the
+  # phone's 30 s cap (`boot/phone/*`) is written only by a host with a phone-class GPU.
   boot:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository) }}
-    runs-on: ${{ inputs.boot_runner || 'macos-15' }}
+    runs-on: ${{ inputs.boot_runner || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       WS_LANE_NAME: budgets
@@ -77,7 +79,7 @@ jobs:
       - if: steps.tools.outputs.ok == 'true'
         uses: ./.github/actions/ring-setup
       - if: steps.tools.outputs.ok == 'true'
-        run: node src/scripts/.kit/scratch-dir.mjs budgets 'PLAY-IN-30S TP19 boot time on a GPU host'
+        run: node src/scripts/.kit/scratch-dir.mjs budgets 'PLAY-IN-30S TP19 boot time, read with its host'
       - if: steps.tools.outputs.ok == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -176,7 +178,7 @@ jobs:
             exit 0
           fi
           node src/scripts/budgets/phone-frames.mjs tmp/memory-ledger/preview tmp/budgets/phone-frames.json "$FRAME_BUILD"
-      # PLAY-IN-30S TP19: Pine's boot is read by the boot job above, on a GPU host; the check below judges it (30 s hard cap).
+      # PLAY-IN-30S TP19: Pine's boot is read by the boot job above; the check below judges it with the rest.
       - name: Fetch Pine's boot measures from the boot job
         if: steps.client.outcome == 'success'
         continue-on-error: true
@@ -216,6 +218,11 @@ jobs:
           for file in tmp/memory-ledger/preview/dist/.vite/budget-measures.json tmp/budgets/ledger/budget-measures.json "$nine" tmp/budgets/boot-webkit.json tmp/budgets/boot-cpu4.json; do
             if [[ -n "$file" && -f "$file" ]]; then inputs+=("$file"); fi
           done
+          # TP19: a boot job that never ran or read nothing is said, not judged as a pass (46483396838 got no runner)
+          if [[ -f src/scripts/loading-flow/play30.mjs && ! ( -f tmp/budgets/boot-webkit.json && -f tmp/budgets/boot-cpu4.json ) ]]; then
+            echo "::error title=Boot not measured::the boot job wrote no boot-webkit.json or boot-cpu4.json; Pine's boot went unjudged this run"
+            echo 'BOOT_UNREAD=1' >> "$GITHUB_ENV"
+          fi
           node src/scripts/budgets/cli.mjs merge tmp/budgets/measures.json "${inputs[@]}"
       - name: Check whether Nine boot needs confirmation
         id: nine-confirm
@@ -260,7 +267,11 @@ jobs:
           node src/scripts/budgets/cli.mjs merge tmp/budgets/measures.json tmp/budgets/measures.json tmp/budgets/seed.json
       - name: Judge every budget (regressed or over a hard cap fails this job only)
         if: steps.client.outcome == 'success'
-        run: node src/scripts/budgets/cli.mjs check tmp/budgets/measures.json
+        run: |
+          status=0
+          node src/scripts/budgets/cli.mjs check tmp/budgets/measures.json || status=$?
+          if [[ "${BOOT_UNREAD:-}" == 1 ]]; then status=1; fi
+          exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

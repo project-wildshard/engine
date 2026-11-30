@@ -14,3 +14,11 @@ So the boot moved to its own job on hosted Apple Silicon (virtualized Metal), an
 fixed CPU probe (cpuProbe.mjs) sets Chromium's throttle to the MacBook's phone CPU (boot-reference.json) instead of 4x
 whatever runner it got, and a software renderer or a too-slow host is refused (exit 3, no measures) instead of filed
 against a pusher.
+
+Fix forward, same day: hosted macOS was no better. Budgets run 46480806776 read the same client on macos-15 at 50.7 s,
+29.1 s and 84.3 s (download 14 s, the 3-core VM's CPU; load 35 s, its virtual GPU), and the next push's boot job got no
+runner at all ("not acquired", 46483396838), so that run judged no boot. No hosted runner stands in for a phone. The boot
+job is back on ubuntu (reliable), and a host with no phone-class GPU writes `boot/hosted/*`: a regression line on that
+hardware with no hard cap, never the phone's 30 s. The phone keys are written only by a real Apple GPU host. A run whose
+boot went unread now fails with "Boot not measured". Which machine reads the phone cap in CI (a native macOS runner on
+the mini's M5 Pro, outside the colima VM) is Jake's call: it opens his machine to a public repo's jobs.

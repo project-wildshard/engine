@@ -1,10 +1,11 @@
 // PLAY-IN-30S TP19 (meta docs/plans/2026-11-28-opus-play-in-30s-PLAN.md, J546): a boot time is a phone's only when the
 // machine that read it can stand in for one. The 30 s cap was set on the MacBook's read (WebKit, and Chromium with its CPU
 // slowed 4x) with a real GPU. A hosted Linux runner draws WebGL in software (SwiftShader, llvmpipe), so every shader,
-// texture upload and draw a phone's GPU does runs on its CPU too: it read Pine 51 to 86 s where the MacBook read 13 to 19 s.
+// texture upload and draw a phone's GPU does runs on its CPU too: it read Pine 51 to 86 s where the MacBook read 10 to 20 s.
+// A hosted macOS runner's virtualized GPU read the same client 50.7 s, 29.1 s and 84.3 s (budgets run 46480806776).
 // So a run reads its host first (the cpuProbe workload and the WebGL renderer), slows a Chromium CPU by what makes it the
-// reference's phone CPU (not a fixed 4x of whatever runner it got), and refuses to call a software-drawn or too-slow read a
-// phone's boot time. The reference is boot-reference.json, the MacBook's probe.
+// reference's phone CPU (not a fixed 4x of whatever runner it got), and never calls a software-drawn, virtualized or
+// too-slow read a phone's boot time. The reference is boot-reference.json, the MacBook's probe.
 import {readFileSync} from 'node:fs';
 
 /** @typedef {{probeMs: {webkit: number, chromium: number}, host: string, measured: string, why: string}} BootReference */
@@ -12,8 +13,9 @@ import {readFileSync} from 'node:fs';
 /** @returns {BootReference} */
 export const readBootReference = () => JSON.parse(readFileSync(new URL('./boot-reference.json', import.meta.url), 'utf8'));
 
-/** A WebGL renderer that draws on the CPU: no GPU behind it. @param {string} gpu */
-export const softwareGpu = gpu => /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|no webgl/iu.test(gpu);
+/** A WebGL renderer with no phone-class GPU behind it: drawn on the CPU (SwiftShader, llvmpipe) or a VM's virtual GPU.
+ * @param {string} gpu */
+export const softwareGpu = gpu => /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|paravirtual|virtio|virgl|vmware|no webgl|^error/iu.test(gpu);
 
 /** How much slower a host may run the probe than the reference and still stand in for a phone in an unslowed WebKit
  * (its speed cannot be slowed to match, only refused): a hosted M1 runner (about 1.8x an M5 by core) reads a little
@@ -35,7 +37,7 @@ export function calibratedThrottle(throttle, probeMs, referenceMs) {
  * @param {{browser: string, throttle: number, gpu: string, probeMs: number}} run the probe at the rate the boot ran at
  * @param {BootReference} reference */
 export function hostVerdict({browser, throttle, gpu, probeMs}, reference) {
-  if (softwareGpu(gpu)) return {ok: false, why: `WebGL draws in software here (${gpu}): a phone's GPU work runs on this CPU, so the read is no phone's`};
+  if (softwareGpu(gpu)) return {ok: false, why: `WebGL draws in software or a virtual GPU here (${gpu}), not a phone's GPU, so the read is no phone's`};
   const base = browser === 'webkit' ? reference.probeMs.webkit : reference.probeMs.chromium;
   if (browser === 'webkit') {
     const slower = probeMs / base;

@@ -17,7 +17,8 @@
 //     `boot/phone-cpu4/<zone>/<visit>`); [--profile <prefix>] a Chromium main-thread profile per visit; [--console]
 //   TP19: each visit first runs cpuProbe.mjs and reads the WebGL renderer. `--throttle N` slows Chromium to N times the
 //     reference's CPU (bootHost.mjs, boot-reference.json: the MacBook the 30 s cap was set on), not N times this host's.
-//     With --measures, a read from a software-drawn or too-slow host is refused (exit 3, no measures): it is no phone's.
+//     With --measures, a read from a software-drawn, virtualized or too-slow host is no phone's: it is written as
+//     `boot/hosted*` keys (a regression line on that hardware, budgets/caps.json), never the phone's 30 s cap.
 //     --no-host-check runs at the bare --throttle and judges nothing about the host; --angle metal|swiftshader (Chromium)
 // `--work`: `zone-cook-entry.mjs --keep`'s work dir (its page build and cook); the cook is served from a second origin, as
 // cooked.wildshard.io serves production, and the page bakes that shaped origin in.
@@ -237,18 +238,17 @@ try {
       waste: wire === null || wire === 0 ? null : fetched / wire - 1, requests: mine.length, repeats: repeats.slice(0, 10),
       linkBusy: parts.length === 0 ? null : inWindow / (rate * Math.max(1, last - first) / 1000), linkWindowMs: parts.length === 0 ? 0 : last - first, errors: errors.slice(0, 5)};
     runs.push(run);
-    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work !== undefined ? `, zone ${(zoneFetched / 1e6).toFixed(1)} MB` : zoneWire === null ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB against its manifest's ${(zoneWire / 1e6).toFixed(1)} MB (${((zoneFetched / zoneWire - 1) * 100).toFixed(1)}%), ${(unlisted.reduce((sum, row) => sum + row.bytes, 0) / 1e6).toFixed(2)} MB in ${unlisted.length} files it does not list`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}; cpu probe ${probe.ms} ms (${probe.times.join(' ')}) at ${rate}x; gpu ${gpu}; host ${host.ok ? 'reads a phone' : 'REFUSED'}: ${host.why}`);
+    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work !== undefined ? `, zone ${(zoneFetched / 1e6).toFixed(1)} MB` : zoneWire === null ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB against its manifest's ${(zoneWire / 1e6).toFixed(1)} MB (${((zoneFetched / zoneWire - 1) * 100).toFixed(1)}%), ${(unlisted.reduce((sum, row) => sum + row.bytes, 0) / 1e6).toFixed(2)} MB in ${unlisted.length} files it does not list`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}; cpu probe ${probe.ms} ms (${probe.times.join(' ')}) at ${rate}x; gpu ${gpu}; host ${host.ok ? 'reads a phone' : 'is no phone'}: ${host.why}`);
     await page.close();
   }
   // TP9: the budget measures (budgets/cli.mjs check), on the zone's pin
-  if (o.measures !== undefined && refused.length > 0) {
-    // TP19: a read this host cannot stand in for a phone is no budget reading: say why, write nothing, fail the step
-    for (const why of refused) console.log(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Boot host refused::${why}` : `boot host refused: ${why}`);
-    process.exitCode = 3;
-  } else if (o.measures !== undefined) {
+  if (o.measures !== undefined) {
+    // TP19: a host that cannot stand in for a phone writes its read as `hosted`, and says why, instead of a phone's time
+    const hosted = refused.length > 0;
+    for (const why of refused) console.log(process.env.GITHUB_ACTIONS === 'true' ? `::notice title=Boot host is no phone::${why}; read as boot/hosted (a regression line), not the phone's 30 s cap` : `boot host is no phone: ${why}`);
     const {bootMeasures, bootProfile} = await import('./bootMeasures.mjs');
     const pins = JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8')), pin = pins.shards.find((/** @type {{slug: string}} */ row) => row.slug === zone);
-    writeFileSync(o.measures, `${JSON.stringify(bootMeasures(/** @type {any} */ (runs), {zone, profile: bootProfile(o.browser ?? 'webkit', Number(o.throttle)), pin: pin?.hash, timeout: Number(o.timeout)}), null, 1)}\n`);
+    writeFileSync(o.measures, `${JSON.stringify(bootMeasures(/** @type {any} */ (runs), {zone, profile: bootProfile(o.browser ?? 'webkit', Number(o.throttle), hosted), pin: pin?.hash, timeout: Number(o.timeout)}), null, 1)}\n`);
   }
   if (o.json !== undefined) writeFileSync(o.json, JSON.stringify({zone, mbps: Number(o.mbps), latency, runs, bodies}, null, 1));
 } finally {

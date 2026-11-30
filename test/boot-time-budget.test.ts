@@ -35,11 +35,11 @@ test('the reference is the MacBook the cap was set on, its probe read in both br
 });
 
 test('a software-drawn host is refused, whatever its CPU; a GPU host is read', () => {
-  for (const gpu of [SWIFTSHADER, 'llvmpipe (LLVM 19.1.1, 256 bits)', 'Google SwiftShader', 'no webgl2']) {
+  for (const gpu of [SWIFTSHADER, 'llvmpipe (LLVM 19.1.1, 256 bits)', 'Google SwiftShader', 'no webgl2', 'Apple Paravirtual device']) {
     expect(softwareGpu(gpu), gpu).toBe(true);
     expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: reference.probeMs.webkit}, reference).ok).toBe(false);
   }
-  for (const gpu of ['Apple GPU', 'Apple Paravirtual device', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)']) {
+  for (const gpu of ['Apple GPU', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)']) {
     expect(softwareGpu(gpu), gpu).toBe(false);
     expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: reference.probeMs.webkit}, reference).ok).toBe(true);
   }
@@ -52,7 +52,7 @@ test('Chromium is slowed to the reference phone CPU, not 4x whatever runner it g
   expect(calibratedThrottle(4, ms * 8, ms)).toBe(1);
   expect(calibratedThrottle(1, ms * 2, ms)).toBe(1);
   expect(() => calibratedThrottle(4, 0, ms)).toThrow(/no probe/u);
-  const gpu = 'Apple Paravirtual device';
+  const gpu = 'Apple GPU';
   expect(hostVerdict({browser: 'chromium', throttle: 4, gpu, probeMs: ms * 4}, reference).ok).toBe(true);
   // a host so slow the throttle bottoms out at 1 still reads slower than the phone: refused, not blamed on a pusher
   expect(hostVerdict({browser: 'chromium', throttle: 4, gpu, probeMs: Math.round(ms * 4 * (1 + CHROMIUM_SPREAD + 0.1))}, reference).ok).toBe(false);
@@ -65,14 +65,25 @@ test('a run that read its host carries it on each measure', () => {
   expect(measures['boot/phone/pine-hollow/first']?.host).toEqual({gpu: 'Apple GPU', probeMs: 40, rate: 2.5});
 });
 
-test('budgets.yml reads Pine\'s boot on a GPU host, never in the ubuntu budgets job', () => {
+test('a host that is no phone reads boot/hosted, a regression line with no cap; the phone keys keep 30 s', () => {
+  expect(bootProfile('webkit', 1, true)).toBe('hosted');
+  expect(bootProfile('chromium', 4, true)).toBe('hosted-cpu4');
+  for (const key of ['boot/hosted/pine-hollow/first', 'boot/hosted-cpu4/pine-hollow/first']) expect(capFor(caps, key)).toMatchObject({hard: null, unit: 'ms', kind: 'noisy'});
+  for (const key of ['boot/phone/pine-hollow/first', 'boot/phone-cpu4/pine-hollow/first']) expect(capFor(caps, key)?.hard).toBe(30000);
+  const play30 = readFileSync('src/scripts/loading-flow/play30.mjs', 'utf8');
+  expect(play30).toContain("bootProfile(o.browser ?? 'webkit', Number(o.throttle), hosted)");
+});
+
+test('budgets.yml reads Pine\'s boot in its own job, with its host, and fails a run whose boot went unread', () => {
   const text = readFileSync('.github/workflows/budgets.yml', 'utf8');
   const boot = text.slice(text.indexOf('\n  boot:\n'), text.indexOf('\n  budgets:\n')), budgets = text.slice(text.indexOf('\n  budgets:\n'));
-  expect(boot).toMatch(/runs-on: \$\{\{ inputs\.boot_runner \|\| 'macos-\d+' \}\}/u);
+  expect(boot).toMatch(/runs-on: \$\{\{ inputs\.boot_runner \|\| '[a-z0-9-]+' \}\}/u);
   expect(boot).toContain('play30.mjs --preview tmp/memory-ledger/preview --visits first,return --measures tmp/budgets/boot-webkit.json');
   expect(boot).toContain('play30.mjs --preview tmp/memory-ledger/preview --browser chromium --throttle 4 --visits first --measures tmp/budgets/boot-cpu4.json');
   expect(boot).not.toContain('--no-host-check');
   expect(budgets).toMatch(/needs: boot\n/u);
-  expect(budgets).not.toContain('play30.mjs');
+  expect(budgets).not.toContain('play30.mjs --preview');
   expect(budgets).toContain('name: budgets-boot');
+  expect(budgets).toContain('::error title=Boot not measured::');
+  expect(budgets).toMatch(/BOOT_UNREAD:-\}" == 1 \]\]; then status=1/u);
 });

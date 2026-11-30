@@ -3,4 +3,4 @@ export interface BootRun { readonly visit: string; readonly ready: boolean; read
 export interface BootMeasure { readonly value: number; readonly contentKey: string; readonly detail: Record<string, number>;
   readonly host?: { readonly gpu: string; readonly probeMs: number; readonly rate: number } }
 export function bootMeasures(runs: readonly BootRun[], o: { zone: string; profile: string; pin: string | undefined; timeout: number }): { measures: Record<string, BootMeasure> };
-export function bootProfile(browser: string, throttle: number): string;
+export function bootProfile(browser: string, throttle: number, hosted?: boolean): string;

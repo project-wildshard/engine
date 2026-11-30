@@ -21,5 +21,10 @@ export function bootMeasures(runs, {zone, profile, pin, timeout}) {
   return {measures};
 }
 
-/** The profile a run measures: WebKit's phone, or Chromium's phone with its CPU slowed. @param {string} browser @param {number} throttle */
-export const bootProfile = (browser, throttle) => browser === 'webkit' ? 'phone' : throttle > 1 ? `phone-cpu${throttle}` : 'phone-chromium';
+/** The profile a run measures: WebKit's phone, or Chromium's phone with its CPU slowed. TP19: a host that cannot stand in
+ * for a phone (bootHost.mjs) reads `hosted` instead, a regression line on its own hardware, never the phone's 30 s cap.
+ * @param {string} browser @param {number} throttle @param {boolean} [hosted] */
+export const bootProfile = (browser, throttle, hosted = false) => {
+  const phone = browser === 'webkit' ? 'phone' : throttle > 1 ? `phone-cpu${throttle}` : 'phone-chromium';
+  return hosted ? phone.replace(/^phone/u, 'hosted') : phone;
+};

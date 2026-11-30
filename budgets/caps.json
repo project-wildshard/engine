@@ -225,6 +225,22 @@
    "floor": 1500,
    "decision": "J546",
    "why": "The same boot in a Chromium phone profile with its CPU slowed 4x (J546: WebKit plus slowed Chromium), the phone's CPU cost the Mac hides. Floor 1.5 s of run-to-run noise."
+  },
+  "boot/hosted/*": {
+   "hard": null,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 8000,
+   "decision": null,
+   "why": "PLAY-IN-30S TP19: the same WebKit boot read on a host that cannot stand in for a phone (src/scripts/loading-flow/bootHost.mjs: software or virtual GL, or a slow CPU), as CI's ubuntu runner, which draws WebGL in SwiftShader and read Pine 51 to 86 s where the MacBook read 10 s. A regression line on that hardware only: the phone's 30 s cap (boot/phone/*) is never judged on it. Floor 8 s: hosted reads of one client moved 35 to 49 s between runs."
+  },
+  "boot/hosted-cpu4/*": {
+   "hard": null,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 8000,
+   "decision": null,
+   "why": "PLAY-IN-30S TP19: the slowed-Chromium boot on a host that cannot stand in for a phone, as boot/hosted/*. Software GL runs outside the throttled renderer, so this read is mostly the host's rasterizer, a regression line only."
   }
  }
 }
