@@ -1,4 +1,4 @@
-// Meta ZONE-SIZE-LIMITS ZL16 (J544, J549): a ground set image has two cooked copies, its plain KTX2 (a mesh's PBR material)
+// Meta ZONE-SIZE-LIMITS ZL16 (J544, D1): a ground set image has two cooked copies, its plain KTX2 (a mesh's PBR material)
 // and its `#layer` twin (a texture array). A zone's sets list only the copy its discovery document says it reads: Pine
 // Hollow listed both for every set, 51 MB it never read.
 import {describe, expect, it} from 'vitest';

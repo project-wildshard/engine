@@ -56,7 +56,7 @@ function declareKtx2(json: Json, tier: 'desktop' | 'phone'): void {
   if (own['textures'] === undefined) own['textures'] = 'ktx2';
 }
 
-/** J550: the ETC1S file when it holds the UASTC file's top level size, else undefined (the desktop keeps the UASTC). */
+/** Meta ZONE-SIZE-LIMITS D2: the ETC1S file when it holds the UASTC file's top level size, else undefined (the desktop keeps the UASTC). */
 const sameSize = (light: Uint8Array | undefined, uastc: Uint8Array): Uint8Array | undefined => {
   if (light === undefined || !isKtx2(light)) return undefined;
   const a = ktx2Info(light), b = ktx2Info(uastc);
@@ -249,7 +249,7 @@ export interface CookImageMount {
   readonly url: string; readonly read: () => Uint8Array; readonly keepImage?: boolean;
   /** SF7h: a held rig map's role from its held document (`heldMapRoles`); it is encoded so, in the file's orientation. */
   readonly heldMapRole?: 'linear' | 'normal';
-  /** PLAY-IN-30S TP17 (J553): a product GLB names this image, and a phone's glTF reads it as its phone KTX2, named in the
+  /** PLAY-IN-30S TP17 (D1): a product GLB names this image, and a phone's glTF reads it as its phone KTX2, named in the
    *  phone table under the image's URL plus `#gltf` (`gltfKtx2Key`). */
   readonly gltfKtx2?: boolean;
 }
@@ -335,7 +335,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     if (ext === 'glb') {
       const halfEncode: ImageKtx2Encode = (source, options) => { const out = encode(source, options); return out === undefined ? undefined : halveKtx2(out, halfFloor); };
       const halves = halvesOnDesktop(url);
-      // J550 (ZL17): the desktop's GLB carries ETC1S images at the level it reads; the phone's keeps the UASTC its 6x6 copy is
+      // Meta ZONE-SIZE-LIMITS D2 (ZL17): the desktop's GLB carries ETC1S images at the level it reads; the phone's keeps the UASTC its 6x6 copy is
       // cooked from (a phone trim leaves an ETC1S image as it is). Encoded before the UASTC result is checked, so a recording
       // pass queues both.
       const lightEncode: ImageKtx2Encode = (source, options) => {
@@ -359,7 +359,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     if (head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0) continue;
     const role = mount.heldMapRole ?? roleOfImage(url), flip = mount.heldMapRole === undefined && flipsImage(url, gltfFolders), served = phoneServed(url);
     const plain = encode(bytes, {role, flip}), largest = Math.max(head.width, head.height);
-    // J550 (ZL17): the desktop reads the same level as ETC1S; the phone tier keeps the UASTC file it re-encodes as 6x6. The
+    // Meta ZONE-SIZE-LIMITS D2 (ZL17): the desktop reads the same level as ETC1S; the phone tier keeps the UASTC file it re-encodes as 6x6. The
     // level comes from the image's size, so a recording pass queues the ETC1S encode beside the UASTC one.
     // A held rig map is data a shader decodes (SF7h), so it stays UASTC.
     const light = lighter && mount.heldMapRole === undefined ? encode(bytes, {role, flip, etc1s: halvesOnDesktop(url) && largest / 2 >= halfFloor ? 1 : 0}) : undefined;

@@ -24,7 +24,7 @@ was 404 and the server sat on `a8144a5`). Before signing a staging or
 production file, `publish.mjs` reads `assets/spawn/server-<build>.json` from
 `cooked.wildshard.io`, heads every grid part it names there, and reads each
 pinned zone's cooked index and server pack at the cook the release names
-(RETIRE-PACKS-BUCKET RP7, J555: a release that names no cook holds, and
+(RETIRE-PACKS-BUCKET RP7, D1: a release that names no cook holds, and
 signing needs no packs bucket credentials). If any is missing the run
 reports `held`, with a notice, and the channel keeps naming the last build
 whose packs are published. For a production tag, publish
@@ -138,7 +138,7 @@ No channel publishes a content set (fix preview PV17, then PV15): zones
 come from the cook, page-release refuses `--content`, and the build joins
 `dist-content/` back into the page (staging and production join engine
 art only, refusing shard content). The old sets went with the retired
-packs bucket (meta RETIRE-PACKS-BUCKET, J555): the build refuses a page
+packs bucket (meta RETIRE-PACKS-BUCKET D1): the build refuses a page
 stamped with a content set, and no client reads one.
 
 A comma list runs the phases in order and stops at the first failure.
@@ -315,10 +315,10 @@ its own version stamp (a cut a newer release replaced), and
 `npm-final.mjs` proves npm latest names the tag. Last, meta's
 `scripts/ship-nudge.mjs --release vX.Y.Z --send` messages each building
 plan whose open "Ship and verify end to end" row this tag now carries,
-in its live herdr session (meta J559); a closed session gets meta's
+in its live herdr session (meta RETIRE-ODD-JOBS D1); a closed session gets meta's
 brief line only.
 
-**One release at a time (meta J559).** Every `release.sh vX.Y.Z` run
+**One release at a time (meta RETIRE-ODD-JOBS D1).** Every `release.sh vX.Y.Z` run
 takes `~/.cache/wildshard/release.lock` (`release-lock.mjs`) under its
 own pid; a second release refuses while the first lives and names it,
 a lock whose process is gone is taken over, and `--dry-run` takes none.
@@ -326,7 +326,7 @@ Meta's session brief prints the running release and its lane.
 The next prepare requires this tag in main
 history. The train cuts every four hours plus on demand (J391, FS28).
 
-**The release timer (meta J559).** `src/scripts/release-timer.mjs` runs
+**The release timer (meta RETIRE-ODD-JOBS D1).** `src/scripts/release-timer.mjs` runs
 from launchd on the MacBook (`io.wildshard.release-timer`, every 30
 minutes; `--install`, a dry run unless `--install --live`). When main
 has commits no release carries, the last cut is over 4 hours old, main
@@ -345,7 +345,7 @@ The page upload puts the build's road strips and grid-only book on
 checks. The check phase verifies the cooked road bytes and channel CORS.
 The room logs `road.pack` with `source: "cooked"` when the road loads.
 The build ID in the book must match the room's release. RETIRE-PACKS-BUCKET
-RP5 (J555): a room reads only the cooked store at `PACK_ORIGIN`
+RP5 (meta RETIRE-PACKS-BUCKET D1): a room reads only the cooked store at `PACK_ORIGIN`
 (`https://cooked.wildshard.io`), each shard at the cook its signed
 release names, and the `ROOMS_VERSIONED_COOK` switch is gone. A release
 with no cook (v0.1.100 or older) cannot run: the room throws "The release
@@ -447,15 +447,15 @@ and [consistency contract](https://developers.cloudflare.com/r2/reference/consis
 **A release fixes its own problems (Jake, 2026-11-30).** A problem the
 release hits while it releases (a held signing, a stalled server, a
 failed merge-back, a slow npm latest, stale branches) is fixed inside
-that release. A Sonnet release lane writes no code fix (J552): it stops
+that release. A Sonnet release lane writes no code fix (meta USAGE-WAVE-2 D1): it stops
 and hands the red to the Opus session that started it, which fixes it
 on main and resumes the same release. The fix is told in the release's
-receipt and its commit bodies, never as a meta plan row (meta J559:
+receipt and its commit bodies, never as a meta plan row (meta RETIRE-ODD-JOBS D1:
 scripts raise Alarms, never rows). A check
 that only a later release can prove joins the list below; every release
 runs it.
 
-**The phone boot read (meta PLAY-IN-30S TP20, J561).** Once the release
+**The phone boot read (meta PLAY-IN-30S TP20, D2).** Once the release
 is prepared, `release-train.ts` starts
 `src/scripts/loading-flow/release-boot.mjs --tag vX.Y.Z --ci <cut's main
 CI>` detached on the MacBook. It reads Pine's boot with `play30.mjs
@@ -513,7 +513,7 @@ The public cooked origin is `https://cooked.wildshard.io`: the
 `wildshard-cooked` R2 bucket on its custom domain, behind Cloudflare's
 CDN, with CORS for the page's origin. It serves each zone's cooked index
 and packs and each build's road. The packs bucket and its host retired
-(RETIRE-PACKS-BUCKET, J555). `https://releases.wildshard.io` serves signed channel
+(RETIRE-PACKS-BUCKET D1). `https://releases.wildshard.io` serves signed channel
 objects, placements and the item catalogue. ST27's
 page/pack producer must use the same full SHA as its `engineBuild` and
 supply the corresponding server pack book before a sitting can move.

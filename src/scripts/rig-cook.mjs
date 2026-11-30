@@ -1,4 +1,4 @@
-// Meta RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store, at the cook its signed release names. A local rig's
+// Meta RETIRE-PACKS-BUCKET RP5 (D1): a room reads only the cooked store, at the cook its signed release names. A local rig's
 // origin (`server-origin.mjs`) lays each shard's server pack out as the cook does (`shards/<slug>/common/<sha256><ext>` and an index
 // at `shards/<slug>/<shardVersion>/cooks/<cookVersion>/<cookHash>/index.json`) under this one made-up cook, and a rig's release
 // names it (`rigRelease`), so every local world reads the path staging's and production's rooms read.

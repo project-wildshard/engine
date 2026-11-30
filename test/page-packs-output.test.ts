@@ -90,7 +90,7 @@ test('road publication verifies its cooked parts before writing a grid-only book
     const store = r2Packs({log:(): void => undefined, exec:put as typeof execFileSync,
       fetch:(input): Promise<Response> => {
         const url = new URL(String(input));
-        // RETIRE-PACKS-BUCKET RP10 (J555): the road goes only to the cooked store
+        // RETIRE-PACKS-BUCKET RP10 (D1): the road goes only to the cooked store
         expect(url.origin).toBe(cooked);
         const body = stored.get(`${COOKED_BUCKET}${url.pathname}`);
         return Promise.resolve(new Response(body === undefined ? null : new Uint8Array(body),

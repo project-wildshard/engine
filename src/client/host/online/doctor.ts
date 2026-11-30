@@ -170,7 +170,7 @@ async function checkCookedPacks(config: DoctorConfig, learned: Learned, release:
 function checkPacks(config: DoctorConfig, learned: Learned, ms: number): Promise<Outcome> {
   const release = learned.release, world = config.world;
   if (release === undefined || world === undefined) return Promise.resolve(skip('needs the release file'));
-  // RETIRE-PACKS-BUCKET RP4 (J555): rooms read only the cooked store, so a release with no cook names nothing a room can read
+  // RETIRE-PACKS-BUCKET RP4 (D1): rooms read only the cooked store, so a release with no cook names nothing a room can read
   if (release.cook === undefined) { learned.packsMissing = true; return Promise.resolve(fail('the release names no cook', 'This release file names no cook, so the server has no packs to read. Tell Jake.')); }
   return checkCookedPacks(config, learned, release, release.cook, ms);
 }

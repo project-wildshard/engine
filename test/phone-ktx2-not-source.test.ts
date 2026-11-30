@@ -69,7 +69,7 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
   expect(desktopWhole).toEqual(expect.arrayContaining([far, model, modelTexture]));
   // a glTF's texture rides with its document
   expect(phoneWhole).toEqual(expect.arrayContaining([model, modelTexture]));
-  // meta ZONE-SIZE-LIMITS ZL24: a glTF's loader fetches its textures raw, so no tier lists their KTX2 (Pine's cabin props, 3.3 MB)
+  // Meta ZONE-SIZE-LIMITS ZL24: a glTF's loader fetches its textures raw, so no tier lists their KTX2 (Pine's cabin props, 3.3 MB)
   expect(phoneWhole).not.toContain(phone[modelTexture]);
   expect(desktopWhole).not.toContain(desktop[modelTexture]);
   // TP17: nor its phone copy's (a phone-only `.phone.webp` the whole set picks up: Pine's fire pit brought its unread 512 KTX2)
@@ -102,7 +102,7 @@ it('lists the mount images a product GLB names on a phone that reads that GLB', 
   });
   const urls = (half: ReturnType<typeof shardHalf>): string[] => [...half.folderRows('phone', 'whole'), ...half.mountRows('phone', 'whole')].map(file => file.url.split('?')[0] ?? file.url);
   const reading = shardHalf(fixture([glbHash]), (_url, bytes) => bytes.length, undefined, {phone: true, encode: astc6, images: encode});
-  // TP17 (J553, Jake: "Swap"): a phone's glTF loaders read that image as its 512 KTX2, named under the image plus `#gltf`
+  // TP17 (meta PLAY-IN-30S D1, Jake: "Swap"): a phone's glTF loaders read that image as its 512 KTX2, named under the image plus `#gltf`
   // (src/client/engine/core/gltfKtx2Textures.ts), so the phone lists the KTX2 and never the JPG
   const swapped = reading.ktx2Table.phone[`${texture}#gltf`];
   expect(swapped).toMatch(/\.t512-[a-f0-9]{8}\.ktx2$/u);
@@ -149,7 +149,7 @@ it('lists a material image blob as its KTX2 alone on each tier, and makes no KTX
     expect(urls('phone', set)).toContain(uiUrl);
     expect(urls('phone', set)).toEqual(expect.arrayContaining([atlasUrl, phone[atlasUrl]]));
   }
-  // meta ZONE-SIZE-LIMITS ZL21: a desktop lists a material's image as its KTX2 alone too, an ETC1S file apart from the phone's
+  // Meta ZONE-SIZE-LIMITS ZL21: a desktop lists a material's image as its KTX2 alone too, an ETC1S file apart from the phone's
   const desktop = half.ktx2Table.desktop;
   expect(desktop[mapUrl]).toMatch(/\/blobs\/[a-f0-9]{64}-[a-f0-9]{8}\.ktx2$/u);
   expect(desktop[mapUrl]).not.toBe(phone[mapUrl]);
@@ -158,7 +158,7 @@ it('lists a material image blob as its KTX2 alone on each tier, and makes no KTX
   expect(urls('desktop', 'whole')).toEqual(expect.arrayContaining([uiUrl, atlasUrl]));
 }, 60_000);
 
-// meta ZONE-SIZE-LIMITS ZL24: a desktop samples a splat ground's layers as their `#layer` KTX2 alone (`clientSplatLayers`), so its
+// Meta ZONE-SIZE-LIMITS ZL24: a desktop samples a splat ground's layers as their `#layer` KTX2 alone (`clientSplatLayers`), so its
 // sets list the KTX2 and never the layer image: Pine's desktop whole set listed 12 layer images, 5.1 MB, beside their KTX2.
 it('lists a splat layer as its KTX2 alone on a desktop', () => {
   const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});

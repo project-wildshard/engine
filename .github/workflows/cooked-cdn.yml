@@ -2,7 +2,7 @@ name: cooked-cdn
 
 # Meta CACHE-FRIENDLY-COOK-BUCKET CK8: cooked.wildshard.io holds cooked files at the edge. src/scripts/cooked-cdn.mjs
 # --check fails when an index, a part or a common/ file stops answering HIT on a repeat GET, a part loses Brotli or
-# clear-cache.json is cached. It rode content-prune.yml until RETIRE-PACKS-BUCKET RP11 (meta J555) retired that job;
+# clear-cache.json is cached. It rode content-prune.yml until RETIRE-PACKS-BUCKET RP11 (D1) retired that job;
 # CK11 owns the script and what it checks. HTTP only: no secret, no write.
 on:
   schedule:

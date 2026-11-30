@@ -1,6 +1,6 @@
 # 2026-11-30 Placed slugs cook into wildshard-cooked
 
-Meta RETIRE-PACKS-BUCKET RP3 (J555). Every staging page release ran `release-placed-ready.mjs`, which cooked the signed
+Meta RETIRE-PACKS-BUCKET RP3 (D1). Every staging page release ran `release-placed-ready.mjs`, which cooked the signed
 placement's extra heads (an author's upload placed after the cut) into the packs bucket's `index/<build>/` and `loose/`,
 and read readiness from `packs.wildshard.io`. That was the last writer there on every release (11-30 10:30 UTC).
 

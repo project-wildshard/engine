@@ -133,7 +133,7 @@ describe('SF7h: the cook encodes held rig maps as data, right side up', () => {
     }});
     // The held document names arm-r only: its two planes cook as data and normal, unflipped; hand-r-maps, which no held
     // row names, is still a standalone colour image by its URL.
-    // J550: the held planes stay UASTC; the standalone image also gets the desktop's ETC1S file.
+    // Meta ZONE-SIZE-LIMITS D2: the held planes stay UASTC; the standalone image also gets the desktop's ETC1S file.
     expect(calls).toEqual([{role: 'linear', flip: false}, {role: 'normal', flip: false}, {role: 'srgb', flip: true}, {role: 'srgb', flip: true, etc1s: 0}]);
   }, 60_000);
 });

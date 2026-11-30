@@ -349,7 +349,7 @@ export function pushMain(cwd, remote = 'origin', {snapshot, checked = false} = {
   const held = holdRefusal({ lane: currentLane(), bodies: run(cwd, ['log', '--format=%B', range]).stdout,
     files: run(cwd, ['diff', '--name-only', base, sent]).stdout.split('\n').filter(Boolean), say: line => receipt(`main-push ${line}`) });
   if (held !== null) { receipt(`main-push STOP ${held}`); throw new StopError(held); }
-  // Meta RETIRE-ODD-JOBS OJ4 (J559): the next pusher claims a red no session was reached for; the push still goes.
+  // Meta RETIRE-ODD-JOBS OJ4 (D1): the next pusher claims a red no session was reached for; the push still goes.
   const claim = process.env.WS_MAIN_PUSH_RECEIPT === '0' ? null : claimRed({ lane: currentLane(), tool: 'main-push.mjs' });
   if (claim !== null) process.stdout.write(`main-push red: ${claim}\n`);
   const outgoing = run(cwd, ['log', '--format=%h %s', range]).stdout.trim().split('\n').filter(Boolean);

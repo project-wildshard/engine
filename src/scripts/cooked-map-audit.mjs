@@ -2,7 +2,7 @@
 // MAP-NEXT MN4 (meta docs/plans/MULTI-REPO-SAGA/MMO-SAGA/MAP-NEXT-PLAN.md; J450, Jake 2026-11-19: "The map and the minimap should
 // never be broken ... done at cook time"): every zone a staging or production page can enter has its map.
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cooked-map-audit.mjs [--channel production|staging]... [--json]
-// RETIRE-PACKS-BUCKET RP9 (J555): it reads the cooked store, as pages do. For each channel, the signed release file and placement
+// RETIRE-PACKS-BUCKET RP9 (D1): it reads the cooked store, as pages do. For each channel, the signed release file and placement
 // file (`<channel>.json`, `<channel>-placements.json`; read, not verified: this is a report) make the channel's zone table
 // (`page-release/zone-table.mjs` `zoneTableOf`), and each zone's cooked index sits at its cook address on `cooked.wildshard.io`.
 // A zone is missing its map when:

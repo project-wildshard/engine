@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One release at a time (meta RETIRE-ODD-JOBS OJ5, J559; grill Q18). `release.sh vX.Y.Z ...` takes this lock for its
+// One release at a time (meta RETIRE-ODD-JOBS OJ5, D1; grill Q18). `release.sh vX.Y.Z ...` takes this lock for its
 // whole run, under the shell's own pid, so every phase the run calls (the train, repo-kit's phases, the prune and npm
 // steps, and a release.sh it starts itself) runs under it. A second start while the holder lives refuses and names it.
 // A lock whose process is gone is stale and taken over. Meta's session brief reads the same file and prints
@@ -59,7 +59,7 @@ export function takeLock({ file = lockPath(), pid, tag, lane, parent, now = () =
       if (holder && (holder.pid === pid || holder.pid === parent) && alive(holder.pid)) return { ok: true, took: false };
       if (holder && alive(holder.pid)) {
         return { ok: false, holder, message: `release: ${holder.tag} is running, lane ${holder.lane} (pid ${holder.pid}, since ${holder.started}); ` +
-          'one release at a time (meta J559). Wait for it, or if it is wedged stop that process first; a lock whose process is gone is taken over.' };
+          'one release at a time (meta RETIRE-ODD-JOBS D1). Wait for it, or if it is wedged stop that process first; a lock whose process is gone is taken over.' };
       }
       // Gone or unreadable: take it over. Only the contender whose rename took this file drops it.
       const taken = `${file}.stale.${pid}`;

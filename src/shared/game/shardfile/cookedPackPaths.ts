@@ -5,7 +5,7 @@ export const COOKED_BUCKET = 'wildshard-cooked';
 export const COOKED_ORIGIN = 'https://cooked.wildshard.io/';
 const RETIRED_PACK_ORIGINS: ReadonlySet<string> = new Set(['https://packs.wildshard.io', 'https://wildshard-packs.wildshard.workers.dev']);
 
-/** RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store. A box whose `PACK_ORIGIN` still names the
+/** RETIRE-PACKS-BUCKET RP5 (D1): a room reads only the cooked store. A box whose `PACK_ORIGIN` still names the
  *  retired packs bucket (its setup moves it only for every channel at once) reads `COOKED_ORIGIN`; a rig's own
  *  origin, a `file:` folder or any other store, is kept. */
 export function roomPackOrigin(packOrigin: string): string {

@@ -48,7 +48,7 @@ function wire(url,headers={}) {
   });
 }
 
-/** Read-only, post-deploy CF2: use a part named by the current channel. RETIRE-PACKS-BUCKET RP9 (J555): read from the cooked store,
+/** Read-only, post-deploy CF2: use a part named by the current channel. RETIRE-PACKS-BUCKET RP9 (D1): read from the cooked store,
  *  where rooms read; its book is grid-only, so the part is the grid's. A 206 there keeps the object's `content-encoding: br` (the
  *  retired CDN's rules dropped it); no reader ranges a part, so the receipt records it rather than asserting it. */
 async function liveRead() {

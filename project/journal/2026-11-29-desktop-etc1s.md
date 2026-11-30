@@ -1,6 +1,6 @@
 # 2026-11-29 The desktop downloads ETC1S textures
 
-Meta ZONE-SIZE-LIMITS ZL17, J550 (Jake, 2026-11-29: "Yes, use ETC1S", on a board of 1:1 Pine crops of UASTC beside ETC1S).
+Meta ZONE-SIZE-LIMITS ZL17, D2 (Jake, 2026-11-29: "Yes, use ETC1S", on a board of 1:1 Pine crops of UASTC beside ETC1S).
 After ZL15 and ZL16 Pine's desktop whole set was still 308 MB, three times the 100 MB cap (J544). Its textures were UASTC
 with zstd, no RDO. On five Pine textures at their desktop size the wire was 5.57 MB UASTC, 4.87 MB UASTC with RDO and 1.12
 MB ETC1S (quality 128, effort 2), with no change Jake could see at 1:1.

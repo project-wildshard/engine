@@ -6,7 +6,7 @@ import {loadBasisuImageKtx2, type ImageKtx2Encode} from '../src/cook/game/imageK
 import {isKtx2, ktx2Info, readGlb, writeGlb, type Gltf} from '../src/cook/game/tierTextures';
 import {cookedKtx2TableOf} from '../src/shared/game/shardfile/cookedKtx2Table';
 
-// J550 (Jake, 2026-11-29: "Yes, use ETC1S" on a board of 1:1 Pine crops; meta ZONE-SIZE-LIMITS ZL17): the desktop downloads
+// Meta ZONE-SIZE-LIMITS D2 (Jake, 2026-11-29: "Yes, use ETC1S" on a board of 1:1 Pine crops; meta ZONE-SIZE-LIMITS ZL17): the desktop downloads
 // ETC1S, about a fifth of UASTC's bytes, at the size it reads; the phone row keeps the UASTC file its ASTC 6x6 copy is cooked
 // from, since a phone trim leaves an ETC1S file whole. GLB images get the same split.
 

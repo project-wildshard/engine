@@ -340,7 +340,7 @@ export function propMerge(parent: Object3D, material: Material, draw: PropDraw):
   return merge;
 }
 
-/** meta ZONE-SIZE-LIMITS ZL31 (J551: the engine draws a material once): a prop material merges over the whole 500 m cell
+/** Meta ZONE-SIZE-LIMITS ZL31 (D3: the engine draws a material once): a prop material merges over the whole 500 m cell
  *  (`region`) until that merge holds this many vertices, then its later members merge by 250 m block. Mossgate's hollow
  *  centre drew 63 block merges a frame where 25 cell merges draw the same; uncapped, its biggest cell merge was 4.6 MB,
  *  re-sent on every tile arrival (a 3.4 MB re-send cost a phone 38 ms, memorySaver.ts). */

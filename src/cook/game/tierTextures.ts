@@ -296,7 +296,7 @@ export function masterOf(desktop: Readonly<Record<string, unknown>> | undefined,
   return undefined;
 }
 
-/** J550: whether a KTX2, or any image of a GLB, is ETC1S (BasisLZ): a desktop file the phone's 6×6 encode can't start from. */
+/** Meta ZONE-SIZE-LIMITS D2: whether a KTX2, or any image of a GLB, is ETC1S (BasisLZ): a desktop file the phone's 6×6 encode can't start from. */
 function holdsEtc1s(bytes: Uint8Array): boolean {
   if (isKtx2(bytes)) return ktx2Info(bytes).scheme === BASIS_LZ;
   const glb = readGlb(bytes);
@@ -349,7 +349,7 @@ export function phoneTier(discovery: Uint8Array, read: (url: string) => Uint8Arr
     if (max === undefined || match === null || bytes === undefined) { kept.add(target); continue; }
     const ext = match[2] ?? '', master = encode === undefined || own ? undefined : (ext === 'glb' ? sameMaster(desktop, source) : masterOf(desktop, source));
     const desktopBytes = master?.endsWith(`.${ext}`) === true ? read(master) : undefined;
-    // J550 (meta ZONE-SIZE-LIMITS ZL17): a desktop ETC1S file is no master (the 6×6 encode reads UASTC); the row's own file,
+    // Meta ZONE-SIZE-LIMITS D2 (ZL17): a desktop ETC1S file is no master (the 6×6 encode reads UASTC); the row's own file,
     // the UASTC the cook keeps for the phone, is.
     const masterBytes = desktopBytes !== undefined && holdsEtc1s(desktopBytes) ? bytes : desktopBytes;
     const key = `${target}<${masterBytes === undefined ? target : master ?? target}@${max}`;

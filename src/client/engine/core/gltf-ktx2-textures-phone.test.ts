@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoad
 import { gltfKtx2Reads, installGltfKtx2 } from './ktx2';
 import { registerGpuFiles, setTexturePolicy } from '../boot/gpuFiles';
 
-// PLAY-IN-30S TP17 (J553): on a page that loads KTX2, every GLTFLoader the game makes carries the hook, and a phone asks
+// PLAY-IN-30S TP17 (D1): on a page that loads KTX2, every GLTFLoader the game makes carries the hook, and a phone asks
 // the phone table for a glTF image's stand-in under the image's path plus `#gltf`, the row the cook writes for the images
 // a product GLB names.
 const OTHER = '/assets/pine-hollow/models/stone_fire_pit/textures/stone_fire_pit_diff_1k.jpg';

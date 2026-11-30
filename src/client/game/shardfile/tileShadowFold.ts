@@ -1,5 +1,5 @@
 /**
- * meta ZONE-SIZE-LIMITS ZL28 (J551, Jake 2026-11-30: the engine draws a material once). AP8 merges a fine tile's plain
+ * Meta ZONE-SIZE-LIMITS ZL28 (D3, Jake 2026-11-30: the engine draws a material once). AP8 merges a fine tile's plain
  * meshes per material for the view, but each member kept casting itself: one shadow draw a mesh, so Mossgate's hollow
  * centre drew about 170 shadow calls on a phone. Here a tile's merged casters fold into one position-only shadow mesh
  * per shadow side, under the tile's root and on SHADOW_LAYER only (a true shadow-only caster, as Cabin's depth proxies:

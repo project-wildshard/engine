@@ -100,7 +100,7 @@ export function installEntryTransport(): void {
   const table: unknown = JSON.parse(bank);
   if (typeof table !== 'object' || table === null) return;
   const entries: unknown = Reflect.get(table, 'entryDownloads');
-  // Jobs keep their page URLs (J138). RETIRE-PACKS-BUCKET RP10 (meta J555): PZ3's content base, which moved these reads to a
+  // Jobs keep their page URLs (J138). RETIRE-PACKS-BUCKET RP10 (D1): PZ3's content base, which moved these reads to a
   // content set in the retired packs bucket, is gone; the read-ahead reads the page.
   const pageName = (url: string): string => new URL(url, location.href).href;
   if (typeof entries !== 'object' || entries === null) return;

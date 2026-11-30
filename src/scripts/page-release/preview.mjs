@@ -21,7 +21,7 @@ export function previewUpload(state, build, onMain) {
   if (!COMMIT.test(build) || !onMain) throw new Error('Preview build must be a full commit on origin/main');
   const row = v.parse(UploadState, state);
   if (row.build.build !== build || row.upload.build !== build) throw new Error('Preview must upload this page before signing');
-  // RETIRE-PACKS-BUCKET RP10 (J555): a content set lived on the retired packs bucket; a page that names one is refused
+  // RETIRE-PACKS-BUCKET RP10 (D1): a content set lived on the retired packs bucket; a page that names one is refused
   const base = row.build.contentBase;
   if (base !== undefined && base !== '') throw new Error('Preview page names a content set, which the retired packs bucket held');
 }

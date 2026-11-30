@@ -169,16 +169,16 @@ describe('the engine land HOLD (QA 11-25 row 37)', () => {
   }, 60_000);
 });
 
-// Meta RETIRE-ODD-JOBS OJ4 (J559, grill Q6): no long-running coordinator. A red main-watch could tell nobody about is
+// Meta RETIRE-ODD-JOBS OJ4 (D1, grill Q6): no long-running coordinator. A red main-watch could tell nobody about is
 // recorded UNCLAIMED; the next land.mjs or main-push.mjs on engine prints it and writes the CLAIM receipt.
 describe('the next lander claims an unclaimed red (OJ4)', () => {
   const START = '16:51 UTC main-watch MAIN RED e3bb34eebd..eecb604764 run 77: landers opus-a; failed: tests (3)';
   const MISSED = '16:51 UTC main-watch MAIN RED message to opus-a not delivered (no reachable terminal)';
-  const UNCLAIMED = '16:51 UTC main-watch main red UNCLAIMED run 77: no session was reached; the next land.mjs or main-push.mjs on engine claims it (J559)';
+  const UNCLAIMED = '16:51 UTC main-watch main red UNCLAIMED run 77: no session was reached; the next land.mjs or main-push.mjs on engine claims it (meta RETIRE-ODD-JOBS D1)';
 
   test('unclaimedRed: open until a CLAIM or a green; a delivered red is never unclaimed', () => {
     expect(unclaimedRed(log(GREEN, START, MISSED, UNCLAIMED))).toEqual({ run: '77', line: 'e3bb34eebd..eecb604764 run 77, landers opus-a, failed: tests (3)' });
-    expect(unclaimedRed(log(START, MISSED, UNCLAIMED, '17:00 UTC opus-b CLAIM main red engine run 77: next lander, via land.mjs (J559)'))).toBeNull();
+    expect(unclaimedRed(log(START, MISSED, UNCLAIMED, '17:00 UTC opus-b CLAIM main red engine run 77: next lander, via land.mjs (meta RETIRE-ODD-JOBS D1)'))).toBeNull();
     expect(unclaimedRed(log(START, MISSED, UNCLAIMED, GREEN))).toBeNull();
     expect(unclaimedRed(log(START, '16:51 UTC main-watch MAIN RED message to opus-a sent to hc terminal t3'))).toBeNull();
     expect(unclaimedRed(log(UNCLAIMED, '17:01 UTC opus-b CLAIM main red engine run 76: an older red'))?.run).toBe('77');
@@ -192,7 +192,7 @@ describe('the next lander claims an unclaimed red (OJ4)', () => {
       writeFileSync(receipts, log(START, MISSED, UNCLAIMED));
       const env = { WS_LANE_RECEIPTS: receipts };
       expect(claimRed({ lane: 'opus-b', tool: 'land.mjs', env })).toMatch(/^engine main is red and no session was reached \(e3bb34eebd\.\.eecb604764 run 77.*fix it forward first/u);
-      expect(readFileSync(receipts, 'utf8')).toMatch(/\d\d:\d\d UTC opus-b CLAIM main red engine run 77: next lander, via land\.mjs \(J559\)\n$/u);
+      expect(readFileSync(receipts, 'utf8')).toMatch(/\d\d:\d\d UTC opus-b CLAIM main red engine run 77: next lander, via land\.mjs \(meta RETIRE-ODD-JOBS D1\)\n$/u);
       expect(claimRed({ lane: 'opus-c', tool: 'main-push.mjs', env })).toBeNull();
     } finally { rmSync(root, { recursive: true, force: true }); }
   });

@@ -76,7 +76,7 @@ async function installedRelease(): Promise<ReleaseFile> {
   return selected;
 }
 const release = await installedRelease();
-// RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store at `PACK_ORIGIN` (cooked.wildshard.io), each shard at the cook
+// RETIRE-PACKS-BUCKET RP5 (D1): a room reads only the cooked store at `PACK_ORIGIN` (cooked.wildshard.io), each shard at the cook
 // its signed release names; the packs bucket's build books and `index/<build>/` were the other way, and ROOMS_VERSIONED_COOK chose.
 function roomPacks(file: ReleaseFile, slug: string, placed?: {readonly hash?: string; readonly shardVersion?: string}): RoomPackOptions {
   return {origin, cache, cooked: releaseCookedPack(file, slug, placed, origin)};

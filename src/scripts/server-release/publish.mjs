@@ -24,7 +24,7 @@ const missing = error => error instanceof S3ServiceException && (error.name === 
 
 /** One cooked-bucket object's text, or null when it is missing. @typedef {(key: string) => Promise<string | null>} CookedRead */
 /** Whether one cooked-bucket object is there. @typedef {(key: string) => Promise<boolean>} CookedHas */
-/** RETIRE-PACKS-BUCKET RP7 (J555): a release's server book, grid parts and zone indexes are all read from the public cooked store,
+/** RETIRE-PACKS-BUCKET RP7 (D1): a release's server book, grid parts and zone indexes are all read from the public cooked store,
  *  where the page publish and the cook put them, so signing needs no bucket credentials but the release bucket's.
  * @typedef {{read: CookedRead, has: CookedHas}} CookedStore */
 /** @param {string} key @param {'GET' | 'HEAD'} method */
@@ -82,7 +82,7 @@ export async function cookedServerReady(slug, shardVersion, cook, read) {
 
 /** Every channel's order (J234, Jake 2026-11-10: "we never switch a build whose files aren't uploaded"): packs first, the signed
  *  file last. The server preloads the named build's book before its grace and stays on its old build while it is missing, so a file
- *  naming a build with no book strands every check behind it. RETIRE-PACKS-BUCKET RP7 (J555): rooms read only the cooked store
+ *  naming a build with no book strands every check behind it. RETIRE-PACKS-BUCKET RP7 (D1): rooms read only the cooked store
  *  (RP5), so a release must name a cook, every zone needs its cooked index and server pack, and the build's grid-only book and its
  *  grid parts are checked in `wildshard-cooked`. Null when all of that is there.
  * @param {ReleaseFile} release @param {{client: S3Client, bucket: string}} items @param {CookedStore} [cooked]

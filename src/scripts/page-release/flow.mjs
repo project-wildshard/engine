@@ -19,7 +19,7 @@ import {LEGS} from '../staging-qa-budget.mjs';
 import {smokeGap} from '../zone-entry-tour.mjs';
 
 export const RELEASES_ORIGIN = 'https://releases.wildshard.io';
-/** RETIRE-PACKS-BUCKET RP10 (J555): where a build's road (its grid-only server book and parts) is published and read. */
+/** RETIRE-PACKS-BUCKET RP10 (D1): where a build's road (its grid-only server book and parts) is published and read. */
 export const PACKS_ORIGIN = 'https://cooked.wildshard.io';
 /** Where every channel's page sends `/api/{errors,telemetry,inbox}` (API-CLOUDFLARE AC11). */
 export const API_ORIGIN = 'https://api.wildshard.io';

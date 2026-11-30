@@ -311,7 +311,7 @@ export async function finishAppBuild({ outDir, buildId, mode, deferPublic }) {
     (release ? channelOrigin(process.env.WS_CHANNEL) : undefined);
   // ci.yml's test build and the solo preview may meet an unreachable origin; a staging or production release refuses.
   const optional = previousDeployOptional(process.env);
-  // RETIRE-PACKS-BUCKET RP10 (J555): a content set lived in the retired packs bucket; no build reads one
+  // RETIRE-PACKS-BUCKET RP10 (D1): a content set lived in the retired packs bucket; no build reads one
   if ((process.env.WS_CONTENT_BASE ?? "") !== "") throw new Error("WS_CONTENT_BASE is retired: a page reads its zones from the cooked store (RETIRE-PACKS-BUCKET RP10)");
   const budget = carryBudget(outDir);
   console.log(

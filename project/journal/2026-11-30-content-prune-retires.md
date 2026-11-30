@@ -1,6 +1,6 @@
 # 2026-11-30 content-prune retires; the cooked edge check keeps its day
 
-Meta RETIRE-PACKS-BUCKET RP11 (J555). `content-prune.yml` deleted the old page content sets in the packs bucket once no
+Meta RETIRE-PACKS-BUCKET RP11 (D1). `content-prune.yml` deleted the old page content sets in the packs bucket once no
 live page, kept build or cook index read them. Production's kept build read an unnamed set, so it never deleted one, and
 the plan now deletes the whole bucket (RP14). The job, `content-prune.mjs` and its test go.
 

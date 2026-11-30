@@ -127,7 +127,7 @@ function encodedBlob(image: Uint8Array, role: TextureRole, encode: ImageKtx2Enco
   return head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0 ? undefined : encode(image, {role, flip: false});
 }
 
-/** J550: a blob's desktop ETC1S KTX2, a level down when the next level is at least `halfFloor` (ZL15's rule; `DESKTOP_HALF_FLOOR` in a cook). */
+/** Meta ZONE-SIZE-LIMITS D2: a blob's desktop ETC1S KTX2, a level down when the next level is at least `halfFloor` (ZL15's rule; `DESKTOP_HALF_FLOOR` in a cook). */
 function lightBlob(image: Uint8Array, role: TextureRole, encode: ImageKtx2Encode, halfFloor: number): Uint8Array | undefined {
   const head = imageHead(image);
   if (head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0) return undefined;
@@ -148,7 +148,7 @@ function lightLayer(image: Uint8Array, role: TextureRole, encode: ImageKtx2Encod
  *  Undefined when none is encoded or the document has no table, so the page reads the blobs as before. `files` is keyed by hash. */
 export function blobKtx2(discovery: Uint8Array, folder: string, blobs: readonly TextureBlob[], encode: ImageKtx2Encode, halfFloor: number = DESKTOP_HALF_FLOOR, lighter = true): {
   readonly discovery: Uint8Array; readonly files: ReadonlyMap<string, TierFile>;
-  /** J550 (meta ZONE-SIZE-LIMITS ZL21): the desktop's ETC1S file of a colour, normal or linear blob, halved as ZL15 halves a
+  /** Meta ZONE-SIZE-LIMITS D2 (ZL21): the desktop's ETC1S file of a colour, normal or linear blob, halved as ZL15 halves a
    *  mount, by hash; its table row names it, and `files` keeps the UASTC file the phone's 6x6 copy is cooked from */
   readonly desktopFiles: ReadonlyMap<string, TierFile>;
 } | undefined {

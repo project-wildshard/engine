@@ -1,6 +1,6 @@
 # 2026-11-30 Rooms read only the cooked store
 
-Meta RETIRE-PACKS-BUCKET RP5 (J555). A room read its shard's server pack one of two ways, chosen by `ROOMS_VERSIONED_COOK`:
+Meta RETIRE-PACKS-BUCKET RP5 (D1). A room read its shard's server pack one of two ways, chosen by `ROOMS_VERSIONED_COOK`:
 the build's book and `index/<build>/<hash>.json` at `PACK_ORIGIN` (the packs bucket), or the cooked index at the signed
 release's cook on `cooked.wildshard.io`. Both channels have run the second since v0.1.101.
 

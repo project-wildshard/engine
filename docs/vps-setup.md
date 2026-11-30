@@ -104,7 +104,7 @@ one of Jake's inputs; it names each one, and a rerun picks up from there:
   `wildshard-config cook-store enable <server-staging-tag>`. It checks
   the live signature and the exact GitHub tag before moving the cook,
   and restores the previous tag if health fails. RETIRE-PACKS-BUCKET
-  (J555): the cook writes only `wildshard-cooked` (RP6), with no way
+  (meta RETIRE-PACKS-BUCKET D1): the cook writes only `wildshard-cooked` (RP6), with no way
   back, and rooms read only the cooked store (RP5).
   `wildshard-config show <channel>` prints the channel's `PACK_ORIGIN`,
   and `show cook` says whether `cook.env` still names the packs bucket;

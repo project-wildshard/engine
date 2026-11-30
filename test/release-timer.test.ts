@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Meta RETIRE-ODD-JOBS OJ6 (J559; grill Q18, Q19, Q21): the release timer starts the next release when main has
+// Meta RETIRE-ODD-JOBS OJ6 (D1; grill Q18, Q19, Q21): the release timer starts the next release when main has
 // uncarried green commits over 4 hours past the last cut and nothing runs, then runs the whole train in one go. Its dry
 // run decides and lists the steps and runs nothing. Made-up receipts and proof folders only; nothing is released.
 // oxlint-disable-next-line import/no-nodejs-modules -- A fixture proof folder.
@@ -26,7 +26,7 @@ test('decide: starts only when due, main green, nothing running and nobody start
   expect(decide({due: due('due'), green: undefined, now: NOW}).start).toBe(false);
   expect(decide({due: due('due'), holder: {tag: 'v0.1.10', lane: 'sonnet-rel10'}, green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 is running, lane sonnet-rel10'});
   expect(decide({due: due('due'), started: 'sonnet-rel10', green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 was started by sonnet-rel10; that lane (or a CLAIM) finishes it'});
-  expect(briefLine(decide({due: due('due'), green: true, now: NOW}))).toMatch(/^--- start a release \(J559\): v0\.1\.10: 12 commits/u);
+  expect(briefLine(decide({due: due('due'), green: true, now: NOW}))).toMatch(/^--- start a release \(meta RETIRE-ODD-JOBS D1\): v0\.1\.10: 12 commits/u);
   expect(briefLine(decide({due: due('waiting', 1), green: true, now: NOW}))).toBe('');
   expect(nextTag('v0.1.99')).toBe('v0.1.100');
 });

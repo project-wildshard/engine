@@ -3,7 +3,7 @@
 // into a reload loop (76 reloads in 90 s, then black) until engine ee1bef52a. A production alias move must never put
 // a build on play before every head production advertises has its exact-build pack index, whatever the client does
 // with a missing one. This reads production's catalogue and each head's cooked index at the cook the build's signed release
-// names, with play's Origin. RETIRE-PACKS-BUCKET RP9 (J555): a build signed with no cook (or not signed yet) has no head a page
+// names, with play's Origin. RETIRE-PACKS-BUCKET RP9 (D1): a build signed with no cook (or not signed yet) has no head a page
 // can read, so every head counts as missing until it is.
 //
 // FR-A19 (the planner, 11-25): staging QA toured v0.1.89 and v0.1.90 into 404 packs mid-recook and held both releases.

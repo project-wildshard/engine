@@ -9,7 +9,7 @@
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs recook-live [--expect=27]   every live head, at once (PV25)
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs gc --dry-run   what the cooked store's sweep would delete
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs report    print usage against the budget (J89)
-// RETIRE-PACKS-BUCKET RP6 (J555): the cook writes only `wildshard-cooked`, at this tree's recorded cook version; the packs bucket's
+// RETIRE-PACKS-BUCKET RP6 (D1): the cook writes only `wildshard-cooked`, at this tree's recorded cook version; the packs bucket's
 // build-keyed store, its `bake`, build-key `gc` and `reclaim`, and the COOK_VERSIONED_STORE switch are gone.
 // Environment: WILDSHARD_API_URL, WILDSHARD_BUILD; R2_ACCOUNT_ID, R2_COOKED_ACCESS_KEY_ID and R2_COOKED_SECRET_ACCESS_KEY,
 // or COOK_STORE_DIR for a folder laid out the same; COOK_NOTIFY_TOKEN; COOK_PORT (8792; 8790 and 8791 are the game's), COOK_HOST (127.0.0.1);

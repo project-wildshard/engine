@@ -52,7 +52,7 @@ const OWN_NAMED = /^\/assets\/spawn\/code\/[a-f0-9]{16}\.json$/;
 const immutable = url => NAMED.has(url.pathname) || url.pathname.startsWith('/builds/') || url.pathname.startsWith('/b/') || CONTENT.test(url.pathname) || OWN_NAMED.test(url.pathname)
   || /^[a-f0-9]{8,64}$/.test(url.searchParams.get('v') ?? '');
 const isHtml = response => /\btext\/html\b/i.test(response.headers.get('content-type') ?? '');
-/* RETIRE-PACKS-BUCKET RP10 (meta J555): PAGE-SIZE PZ10's content-base cache (a content set in the retired packs bucket,
+/* RETIRE-PACKS-BUCKET RP10 (D1): PAGE-SIZE PZ10's content-base cache (a content set in the retired packs bucket,
  * baked from the boot bank) is gone with the sets. This cache keeps only the page origin's content-named parts. */
 const CONTENT_CACHE = cacheName('ws-content-v1', CHANNEL);
 /** A part on the page origin is content-named too (`<hash16>.pack.br`): kept across builds, not in the build's shell. */

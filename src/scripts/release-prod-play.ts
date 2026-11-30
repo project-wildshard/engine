@@ -26,7 +26,7 @@ import { openReleaseRun } from './release-run.mjs';
 import { fetchItemCatalogue } from './server-release/items.mjs';
 
 const API = 'https://api.wildshard.io';
-// RETIRE-PACKS-BUCKET RP9 (J555): a proposed cell's index is the cooked store's, at this checkout's recorded cook.
+// RETIRE-PACKS-BUCKET RP9 (D1): a proposed cell's index is the cooked store's, at this checkout's recorded cook.
 const COOKED = 'https://cooked.wildshard.io';
 const SHARDFILES = `${API}/api/shardfiles`;
 const RELEASE_GRID_PLAN = 'scripts/server-release/production-grid-plan.json';

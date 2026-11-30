@@ -11,7 +11,7 @@ import { COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix } from '../src/shared/
 import { roomBench, type RoomBench } from './fixtures/dedicated/roomBench';
 
 // E7.5 prep: the Connection doctor against a real door on a real socket, and a real origin for the page, the release file and the packs.
-// RETIRE-PACKS-BUCKET RP4 (J555): the packs are the cooked store's (PV25): the build's road book and a room's versioned index and part,
+// RETIRE-PACKS-BUCKET RP4 (D1): the packs are the cooked store's (PV25): the build's road book and a room's versioned index and part,
 // read at COOKED_ORIGIN, which this origin plays; a release with no cook names nothing a room can read.
 const SHARD = 'driftwood-isle', PART = '/assets/spawn/server/0123456789abcdef.pack.br';
 const REF = { slug: SHARD, shardVersion: '1.2.3', cookVersion: '1.17.0', cookHash: 'a'.repeat(64) };

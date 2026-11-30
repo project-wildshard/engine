@@ -1,4 +1,4 @@
-/** Meta ZONE-SIZE-LIMITS ZL16 (J544, J549): the cook makes two desktop KTX2 of a ground set image (`/assets/<slug>/tex/<set>/
+/** Meta ZONE-SIZE-LIMITS ZL16 (J544, D1): the cook makes two desktop KTX2 of a ground set image (`/assets/<slug>/tex/<set>/
  * diffuse|nor_gl|arm.jpg`): its plain file, which a mesh's PBR material reads (`loadPBR`, `gpu()`), and its unflipped `#layer`
  * twin, which a texture array reads (`loadPBRArray`, `ktx2Layers`: the terrain's ground layers, a tree set's bark). Pine Hollow's
  * desktop whole set listed both for every set, 51 MB it never read: its bark sets are read only as layers, its cabin, door and

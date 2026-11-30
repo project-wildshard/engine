@@ -232,7 +232,7 @@ test('a placed cell whose worker fails to boot opens nothing and ends nobody', {
   expect(bench.crashes).toEqual([]);
 });
 
-// SA47, RETIRE-PACKS-BUCKET RP5 (J555): a new author's slug is in no build's book, and a room reads none: the cook publishes its server
+// SA47, RETIRE-PACKS-BUCKET RP5 (D1): a new author's slug is in no build's book, and a room reads none: the cook publishes its server
 // pack into the cooked store, named in its index at the signed cook address. The origin here is that store on disk: Thin Ice's pack
 // cooked by the rig's own writer (`src/scripts/server-origin.mjs`, the cook's `cookShardServerPack`) under the rig's cook (`rig-cook.mjs`).
 const BUILD = 'sa47', ROOT = resolve(import.meta.dirname, '..');

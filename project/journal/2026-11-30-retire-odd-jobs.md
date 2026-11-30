@@ -1,4 +1,4 @@
-# Retire odd jobs (meta RETIRE-ODD-JOBS, J559)
+# Retire odd jobs (meta RETIRE-ODD-JOBS D1)
 
 - OJ3/OJ4: main-watch writes `main BUDGETS green (run N)` on a green budgets run and `main red UNCLAIMED run N` when a
   first red reaches no session. land.mjs and main-push.mjs claim an unclaimed red (`CLAIM main red engine run N`) and

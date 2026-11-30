@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { capFor, fileErrors, readBaselines, readCaps } from '../src/scripts/budgets/files.mjs';
+import { DECISION, capFor, fileErrors, readBaselines, readCaps } from '../src/scripts/budgets/files.mjs';
 
 // BUDGET-CAPS BC2: the committed caps and baselines agree with each other and with Jake's numbers.
 const caps = readCaps(), baselines = readBaselines();
@@ -9,7 +9,10 @@ test('the committed files keep every rule: J-numbers, cap entries, nothing over 
 });
 
 test('every cap with a number names a J-number', () => {
-  for (const [key, cap] of Object.entries(caps.caps)) if (cap.hard !== null) expect(cap.decision, key).toMatch(/^J\d+$/u);
+  for (const [key, cap] of Object.entries(caps.caps)) if (cap.hard !== null) expect(cap.decision, key).toMatch(DECISION);
+  // Meta PLANS-BY-PERSON PP10: a decision that moved into its plan is cited by plan and D-number.
+  expect(DECISION.test('meta PLAY-IN-30S D2')).toBe(true);
+  expect(DECISION.test('PLAY-IN-30S D2')).toBe(false);
   expect(fileErrors({ caps: { 'x/y': { hard: 5, unit: 'bytes', kind: 'exact', decision: null, why: 'w' } } }, { baselines: {} })[0]).toContain('J-number');
 });
 

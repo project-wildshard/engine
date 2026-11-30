@@ -1,4 +1,4 @@
-// Meta RETIRE-PACKS-BUCKET RP4 (J555): a page enters a slug the API placed after its build, with its hero, from a folder laid
+// Meta RETIRE-PACKS-BUCKET RP4 (D1): a page enters a slug the API placed after its build, with its hero, from a folder laid
 // out like `wildshard-cooked`, on a headless WebKit phone (402x874, sound off). The page is a zoneless build whose zone table
 // and one-cell catalogue name only <baked>; <placed> is in neither, so the page knows it only from the signed placement file,
 // cards it from the API's catalogue entry and reads its content and hero from the zone's cooked index (`placedCells.ts`

@@ -1,6 +1,6 @@
 // E7.3d: a build's server book and parts, as an origin holds them, from built products, with the cook's own writer. `src/scripts/server-origin.mjs` runs it.
 // GC15: and the grid pack the bake left in `--grid=<root>` (default this checkout), so a rig's road has its strips as staging's does.
-// RETIRE-PACKS-BUCKET RP5 (J555): rooms read only the cooked store, so each shard's pack is also laid out as the cook publishes it, under
+// RETIRE-PACKS-BUCKET RP5 (D1): rooms read only the cooked store, so each shard's pack is also laid out as the cook publishes it, under
 // the rig's cook (`src/scripts/rig-cook.mjs`): its pack and parts in `shards/<slug>/common/`, named by their bytes, and its index at
 // `shards/<slug>/<shardVersion>/cooks/<cookVersion>/<cookHash>/index.json`. The road's book stays at `assets/spawn/server-<build>.json`.
 import { createHash } from 'node:crypto';

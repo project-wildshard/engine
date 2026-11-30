@@ -4,7 +4,7 @@ import { CompressedTexture, LinearFilter, Mesh, MeshStandardMaterial, MirroredRe
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gltfImagePath, gltfKtx2Textures, type GltfKtx2Reads } from './gltfKtx2Textures';
 
-// PLAY-IN-30S TP17 (J553): Pine's cabin-materials props are GLB blobs whose JSON names their 1k JPG mounts by absolute URI.
+// PLAY-IN-30S TP17 (D1): Pine's cabin-materials props are GLB blobs whose JSON names their 1k JPG mounts by absolute URI.
 // On a phone that loads KTX2 each one reads its listed 512 KTX2 through three's own texture step; desktop is unchanged.
 const DIFF = '/assets/pine-hollow/models/wooden_crate_02/textures/wooden_crate_02_diff_1k.jpg';
 const NORMAL = '/assets/pine-hollow/models/wooden_crate_02/textures/wooden_crate_02_nor%20gl_1k.jpg';

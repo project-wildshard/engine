@@ -239,16 +239,16 @@
    "unit": "ms",
    "kind": "noisy",
    "floor": 8000,
-   "decision": "J561",
-   "why": "J561 (Jake 2026-11-30): CI's ubuntu boot job reads Pine's first visit with its own cap, 90 s, since hosted runners draw WebGL in software and read it 3 to 4 times the MacBook (PLAY-IN-30S TP19: 51 to 86 s). The phone's 30 s cap (boot/phone/*) is read on the MacBook once per release (src/scripts/loading-flow/release-boot.mjs). Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
+   "decision": "meta PLAY-IN-30S D2",
+   "why": "meta PLAY-IN-30S D2 (Jake 2026-11-30): CI's ubuntu boot job reads Pine's first visit with its own cap, 90 s, since hosted runners draw WebGL in software and read it 3 to 4 times the MacBook (PLAY-IN-30S TP19: 51 to 86 s). The phone's 30 s cap (boot/phone/*) is read on the MacBook once per release (src/scripts/loading-flow/release-boot.mjs). Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
   },
   "boot/hosted/pine-hollow/return": {
    "hard": 60000,
    "unit": "ms",
    "kind": "noisy",
    "floor": 8000,
-   "decision": "J561",
-   "why": "J561: CI's ubuntu boot job reads Pine's return visit with its own cap, 60 s (TP19 read 31 to 53 s there); the phone's 30 s cap is read on the MacBook per release. Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
+   "decision": "meta PLAY-IN-30S D2",
+   "why": "meta PLAY-IN-30S D2: CI's ubuntu boot job reads Pine's return visit with its own cap, 60 s (TP19 read 31 to 53 s there); the phone's 30 s cap is read on the MacBook per release. Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
   },
   "boot/hosted-cpu4/*": {
    "hard": null,
@@ -263,8 +263,8 @@
    "unit": "ms",
    "kind": "noisy",
    "floor": 8000,
-   "decision": "J561",
-   "why": "J561: the slowed-Chromium first visit on CI's ubuntu runner, 90 s like boot/hosted's first visit (TP19 read 51 to 64 s in SwiftShader). The phone-CPU read with its 30 s cap is boot/phone-cpu4/*, on the MacBook per release. Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
+   "decision": "meta PLAY-IN-30S D2",
+   "why": "meta PLAY-IN-30S D2: the slowed-Chromium first visit on CI's ubuntu runner, 90 s like boot/hosted's first visit (TP19 read 51 to 64 s in SwiftShader). The phone-CPU read with its 30 s cap is boot/phone-cpu4/*, on the MacBook per release. Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
   }
  }
 }

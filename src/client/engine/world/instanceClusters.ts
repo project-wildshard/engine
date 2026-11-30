@@ -15,7 +15,7 @@ import { TIER, type Tier } from '../core/tier';
 export const CLUSTER_CELL: number = 62.5 / 4;
 /** A mesh with fewer copies stays whole: a cluster's draw would cost more than it culls. */
 export const CLUSTER_MIN_COPIES = 16;
-/** meta ZONE-SIZE-LIMITS ZL28 (J551): a cell with fewer copies joins the mesh's one remainder cluster. Mossgate's tiles cut
+/** Meta ZONE-SIZE-LIMITS ZL28 (D3): a cell with fewer copies joins the mesh's one remainder cluster. Mossgate's tiles cut
  *  into 1 to 4 copy clusters, each a draw (and a shadow draw) of its own: 245 instanced draws at the hollow centre. */
 export const CLUSTER_CELL_MIN = 8;
 

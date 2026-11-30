@@ -86,7 +86,7 @@ installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | matches 'ok instal
 # The value of NAME= in an env file, or nothing.
 env_value() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n 1; }
 # The cook worker starts only once its env file names a token and one store: the cooked bucket's three R2 rows or a folder.
-# RETIRE-PACKS-BUCKET RP6 (J555): it writes only wildshard-cooked, so the packs bucket's rows and COOK_VERSIONED_STORE are gone.
+# RETIRE-PACKS-BUCKET RP6 (D1): it writes only wildshard-cooked, so the packs bucket's rows and COOK_VERSIONED_STORE are gone.
 cook_env_complete() {
   local file=$1 name
   # The signed staging release supplies the ref and build. cook.env has credentials only.
@@ -445,7 +445,7 @@ R2_COOKED_SECRET_ACCESS_KEY=
 # COOK_STORE_DIR=/var/lib/wildshard-cook/store
 EOF
 then :; fi
-# RETIRE-PACKS-BUCKET RP6 (J555): an older cook.env's rows for the retired packs bucket go, every other byte kept.
+# RETIRE-PACKS-BUCKET RP6 (D1): an older cook.env's rows for the retired packs bucket go, every other byte kept.
 RETIRED_COOK_ROWS='^(R2_(BUCKET_PACKS|PACKS_ACCESS_KEY_ID|PACKS_SECRET_ACCESS_KEY)|COOK_VERSIONED_STORE)='
 have_no_retired_cook_rows() { [ ! -f "$COOK_ENV" ] || ! grep -Eq "$RETIRED_COOK_ROWS" "$COOK_ENV"; }
 drop_retired_cook_rows() { grep -Ev "$RETIRED_COOK_ROWS" "$COOK_ENV" | put "$COOK_ENV" 600 root:root || true; }

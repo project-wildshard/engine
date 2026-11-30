@@ -92,7 +92,7 @@ try {
       if (Date.now() < refuseUntil) { void ws.close({ code: 4005, reason: 'restart' }); return; }
       ws.connectToServer(); liveRoutes.push(ws);
     });
-    // RETIRE-PACKS-BUCKET RP9 (J555): a page reads its zones' packs from the cooked store
+    // RETIRE-PACKS-BUCKET RP9 (D1): a page reads its zones' packs from the cooked store
     if (packs) await context.route(url => url.origin === 'https://cooked.wildshard.io' && url.pathname.startsWith('/shards/'), route => {
       if (!packsArmed) return route.fallback();
       if (packsFailUntil === 0) packsFailUntil = Date.now() + 6000;

@@ -1,6 +1,6 @@
 # 2026-11-30 The content-set reader goes; the page road goes only to the cooked store
 
-Meta RETIRE-PACKS-BUCKET RP10 (J555). `page-release/packs.mjs` publishes and verifies only a build's road (its grid-only
+Meta RETIRE-PACKS-BUCKET RP10 (D1). `page-release/packs.mjs` publishes and verifies only a build's road (its grid-only
 server book and grid parts) in `wildshard-cooked`; the zone parts it also wrote to the retired packs bucket are gone,
 since rooms read zones from their cooked indexes (RP5) and the signer checks there (RP7). `flow.mjs`'s `PACKS_ORIGIN` is
 the cooked host. `preview.mjs` refuses a page stamped with a content set and reads no packs bucket.

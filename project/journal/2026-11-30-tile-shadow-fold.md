@@ -1,6 +1,6 @@
 # A fine tile's merged props cast one shadow
 
-meta ZONE-SIZE-LIMITS ZL28 (J551: the engine draws a material once). AP8 already drew a fine tile's plain props once a
+meta ZONE-SIZE-LIMITS ZL28 (D3: the engine draws a material once). AP8 already drew a fine tile's plain props once a
 material a 250 m block, but every member still cast its own shadow, one call each per shadow light. Each tile now folds
 its merged casters into one position-only shadow mesh a cast side (`tileShadowFold.ts`), on SHADOW_LAYER and unpickable
 like Cabin's depth proxies; the tile's shadow disc toggles it in their place. A caster whose depth reads its material (an

@@ -4,7 +4,7 @@
  * files production no longer has drops out whole, and chunk recovery moves its tabs on.
  * This is a plain output step, never a bundler plugin or a runtime prefetch.
  * PAGE-SIZE PZ5 (J276): a build that read its content from a content set marked its graph `content: true` and named its
- * code only. RETIRE-PACKS-BUCKET RP2 (J555): those sets were in the retired packs bucket, so a kept build with the mark is
+ * code only. RETIRE-PACKS-BUCKET RP2 (D1): those sets were in the retired packs bucket, so a kept build with the mark is
  * no longer carried: it drops out whole, as a pruned build does, and a tab still open on it reloads. RP10: no build writes
  * the mark any more; every graph names its content too, carried until it ages out. */
 import { agentFetch as fetch } from '../agent-requests.mjs';
@@ -207,7 +207,7 @@ export async function carryPreviousDeploy(directory, options = {}) {
   let carried = 0, bytes = 0;
   for (const whole of previous.filter(row => row.build !== current.build).slice(0, KEEP_PROMOTED - 1)) {
     if (whole.content === true) {
-      console.warn(`Dropped previous build ${whole.build}: it reads a content set in the retired packs bucket (RETIRE-PACKS-BUCKET RP2, J555)`);
+      console.warn(`Dropped previous build ${whole.build}: it reads a content set in the retired packs bucket (RETIRE-PACKS-BUCKET RP2, D1)`);
       continue;
     }
     const graph = {...whole, files: whole.files.filter(row => ROW.test(row.path) && (options.keepFile?.(row.path) ?? true))};

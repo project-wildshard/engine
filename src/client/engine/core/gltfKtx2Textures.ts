@@ -1,5 +1,5 @@
 /**
- * PLAY-IN-30S TP17 (J553, Jake 2026-11-30: "Swap"): a phone reads a glTF texture's listed KTX2 in place of the image the
+ * PLAY-IN-30S TP17 (D1, Jake 2026-11-30: "Swap"): a phone reads a glTF texture's listed KTX2 in place of the image the
  * glTF names by URI. Pine's cabin-materials crate, barrel, bucket and hatchet name twelve 1k JPGs (2.2 MB on the wire,
  * 5.6 MB of GPU memory each) while the cook's phone table names each one's 512 ASTC KTX2 (0.16 MB). The cook encodes a
  * glTF's external texture in glTF's own orientation (`cookedKtx2.ts` `flipsImage`), so the KTX2 samples as the image did

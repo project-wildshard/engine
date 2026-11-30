@@ -74,7 +74,7 @@ if (channel === undefined || phaseList === undefined || hostName !== 'workers') 
   process.exit(2);
 }
 // Fix preview PV15: content sets are retired (PV17 stopped staging and production, PV13 preview); the old sets go
-// with their bucket (meta RETIRE-PACKS-BUCKET, J555). test/page-content.test.ts holds this refusal.
+// with their bucket (meta RETIRE-PACKS-BUCKET D1). test/page-content.test.ts holds this refusal.
 if (flag('content') !== undefined) {
   console.error('page-release: --content is retired: no channel publishes a content set (fix preview PV15); zones come from the cook');
   process.exit(2);

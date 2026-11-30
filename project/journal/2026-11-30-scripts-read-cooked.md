@@ -1,6 +1,6 @@
 # 2026-11-30 Scripts and proofs read the cooked store
 
-Meta RETIRE-PACKS-BUCKET RP9 (J555: the lane decides each script). Every script and proof that read the packs bucket's
+Meta RETIRE-PACKS-BUCKET RP9 (D1: the lane decides each script). Every script and proof that read the packs bucket's
 build-keyed indexes or its address now reads the cooked store, or goes:
 
 - Moved to `cooked.wildshard.io`: `cooked-map-audit.mjs` (MN6's nightly map audit now builds each channel's zone table from

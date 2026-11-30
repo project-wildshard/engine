@@ -26,7 +26,7 @@ export interface PackReaderOptions {
   /** Where parts are kept, one folder per part's SHA-256. */
   readonly cache: string;
 }
-/** RETIRE-PACKS-BUCKET RP5 (J555): a room reads only the cooked store (`PACK_ORIGIN`), each shard at its signed cook address. */
+/** RETIRE-PACKS-BUCKET RP5 (D1): a room reads only the cooked store (`PACK_ORIGIN`), each shard at its signed cook address. */
 export interface RoomPackOptions extends PackReaderOptions { readonly cooked: CookedServerSource }
 interface ReleaseCook {
   readonly cook?: {readonly version: string; readonly hash: string};

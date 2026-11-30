@@ -294,7 +294,7 @@ test('PV25, RP7: a release signs on a grid-only book in the cooked store once ea
   const cooked = { read: async (key: string): Promise<string | null> => store.get(key) ?? null, has: async (key: string): Promise<boolean> => store.has(key) };
   const items = { client: {} as S3Client, bucket: 'releases' }, row = zone.release(sha);
   expect(await serverPacksReady(row, items, cooked)).toBeNull();
-  // RP7 (J555): a release that names no cook is held, since rooms read only the cooked store,
+  // RP7 (meta RETIRE-PACKS-BUCKET D1): a release that names no cook is held, since rooms read only the cooked store,
   expect(await serverPacksReady({ ...release(sha) }, items, cooked)).toBe('the release names no cook, and rooms read only the cooked store');
   // and so is one whose grid part, server pack or index is missing from it.
   store.delete(grid.url.slice(1));
@@ -627,7 +627,7 @@ test('the main publisher admits an unmerged release head and refuses unreachable
 });
 
 test('RETIRE-PACKS RP11: cooked-cdn.yml checks the cooked edge daily, read-only, with no secret and no soft failure', () => {
-  // content-prune.yml retired with the packs bucket (meta J555); its cooked edge check (CK8) kept its daily run here
+  // content-prune.yml retired with the packs bucket (meta RETIRE-PACKS-BUCKET D1); its cooked edge check (CK8) kept its daily run here
   expect(readdirSync('.github/workflows')).not.toContain('content-prune.yml');
   expect(readdirSync('src/scripts')).not.toContain('content-prune.mjs');
   const workflow = readFileSync('.github/workflows/cooked-cdn.yml', 'utf8');

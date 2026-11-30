@@ -35,7 +35,7 @@ import type {TextureRole} from './tierTextures';
 /** How one image is encoded: its texels' read and whether its loader flipped it. */
 export interface ImageEncodeAs {
   readonly role: TextureRole; readonly flip: boolean;
-  /** J550 (meta ZONE-SIZE-LIMITS ZL17): the desktop's ETC1S file instead, made from this mip level of the UASTC encode (1
+  /** Meta ZONE-SIZE-LIMITS D2 (ZL17): the desktop's ETC1S file instead, made from this mip level of the UASTC encode (1
    *  for a halved texture), so it carries the same pixels at about a fifth of the download. */
   readonly etc1s?: number;
 }
@@ -54,7 +54,7 @@ export function imageKtx2Heap(image: Uint8Array): number {
   const head = imageHead(image);
   return HEAP_FLOOR + (head === undefined ? 0 : head.width * head.height * IMAGE_HEAP_PER_TEXEL);
 }
-/** J550: basisu's ETC1S quality (1 to 255, the CLI's `-q`) and effort (0 to 6) for the desktop's lighter files, the setting
+/** Meta ZONE-SIZE-LIMITS D2: basisu's ETC1S quality (1 to 255, the CLI's `-q`) and effort (0 to 6) for the desktop's lighter files, the setting
  *  Jake's board showed (meta ZONE-SIZE-LIMITS ZL17). */
 const ETC1S_QUALITY = 128, ETC1S_EFFORT = 2;
 /** A KTX2 whose payload is Basis UASTC (vkFormat 0, not BasisLZ): the input `etc1sOf` reads. */
@@ -156,7 +156,7 @@ export async function loadBasisuImageKtx2(): Promise<ImageKtx2Encode> {
   basis.initializeBasis();
   const uastc = basis.basis_tex_format.cUASTC_LDR_4x4.value, etc1s = basis.basis_tex_format.cETC1S.value;
   return (input, {role, flip, etc1s: etc1sLevel}) => {
-    // J550 (meta ZONE-SIZE-LIMITS ZL22): a UASTC KTX2 already in a model (a baked prop material) becomes the desktop's ETC1S
+    // Meta ZONE-SIZE-LIMITS D2 (ZL22): a UASTC KTX2 already in a model (a baked prop material) becomes the desktop's ETC1S
     // file from its own level; its pixels and orientation are the file's, so `flip` is not applied again
     if (etc1sLevel !== undefined && isUastcKtx2(input)) return etc1sOf(input, etc1sLevel, role);
     const first = imageHead(input), image = first?.kind === 'webp' ? decodedWebp(input) : input;
@@ -180,7 +180,7 @@ export async function loadBasisuImageKtx2(): Promise<ImageKtx2Encode> {
       return etc1sLevel === undefined ? out.slice(0, length) : etc1sOf(out.slice(0, length), etc1sLevel, role);
     } finally { encoder.delete(); }
   };
-  /** J550: one level of a UASTC KTX2 (already flipped as its role asks) as an ETC1S KTX2 with its own full mip chain. */
+  /** Meta ZONE-SIZE-LIMITS D2: one level of a UASTC KTX2 (already flipped as its role asks) as an ETC1S KTX2 with its own full mip chain. */
   function etc1sOf(uastcFile: Uint8Array, level: number, role: TextureRole): Uint8Array | undefined {
     const reader = new basis.KTX2File(uastcFile), rgbaFormat = basis.transcoder_texture_format.cTFRGBA32.value;
     let rgba: Uint8Array, width: number, height: number;

@@ -113,7 +113,7 @@ export function holdRefusal({ lane, env = process.env, bodies, receipts = readRe
   return `engine land HOLD open (${who}; lane ${lane} waits): ${hold.line.slice(0, 300)}. It lifts with a later ${lifts} receipt; wait on the receipts in the background. ${how}`;
 }
 
-// Meta RETIRE-ODD-JOBS OJ4 (J559, grill Q6): no long-running coordinator. When main-watch's first red message reaches no
+// Meta RETIRE-ODD-JOBS OJ4 (D1, grill Q6): no long-running coordinator. When main-watch's first red message reaches no
 // session it writes `main-watch main red UNCLAIMED run <id>`; the next land.mjs or main-push.mjs on engine prints it and
 // writes `<lane> CLAIM main red engine run <id>`, so that lane fixes it forward first. A later `main-watch main green`
 // (or a CLAIM) closes it. The push still goes: a claim never blocks (J505); the HOLD above is the only stop.
@@ -147,7 +147,7 @@ export function claimRed({ lane, tool, env = process.env, receipts = readReceipt
   const file = resolve(env.WS_LANE_RECEIPTS ?? join(homedir(), '.cache/wildshard/lane-receipts.log'));
   try {
     mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, `${new Date().toISOString().slice(11, 16)} UTC ${lane} CLAIM main red engine run ${red.run}: next lander, via ${tool} (J559)\n`);
+    appendFileSync(file, `${new Date().toISOString().slice(11, 16)} UTC ${lane} CLAIM main red engine run ${red.run}: next lander, via ${tool} (meta RETIRE-ODD-JOBS D1)\n`);
   } catch { /* the print still tells the lane */ }
-  return `engine main is red and no session was reached (${red.line}). You land next, so it is yours: fix it forward first (J559, RULES §3). Claimed in the receipts.`;
+  return `engine main is red and no session was reached (${red.line}). You land next, so it is yours: fix it forward first (meta RETIRE-ODD-JOBS D1, RULES §3). Claimed in the receipts.`;
 }

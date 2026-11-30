@@ -1,6 +1,6 @@
 # 2026-11-30 A page enters a placed slug from the cooked folder alone
 
-Meta RETIRE-PACKS-BUCKET RP4 (J555), the owed proof. engine@f7602b244 made a page learn a placed slug only from its
+Meta RETIRE-PACKS-BUCKET RP4 (D1), the owed proof. engine@f7602b244 made a page learn a placed slug only from its
 index in `wildshard-cooked`; `src/scripts/placed-cooked-entry.mjs` shows it on a headless WebKit phone (402x874, sound
 off), in the shape of `cook-bump-redownload.mjs`:
 

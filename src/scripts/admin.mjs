@@ -36,7 +36,7 @@ import {HOST, main as boxOps, shq} from './box-ops.mjs';
 
 export const COOK_UNIT = 'wildshard-cook';
 export const COOK_URL = 'http://127.0.0.1:8792';
-// RETIRE-PACKS-BUCKET RP9 (J555): `status` reads each head's cooked index, at the cook the channel's signed release names.
+// RETIRE-PACKS-BUCKET RP9 (D1): `status` reads each head's cooked index, at the cook the channel's signed release names.
 export const COOKED = 'https://cooked.wildshard.io/', RELEASES = 'https://releases.wildshard.io/', API = 'https://api.wildshard.io';
 const SLUG = /^_?[a-z0-9][a-z0-9-]{0,62}$/u, HEX = /^[a-f0-9]{64}$/u, BUILD = /^[\w.-]{1,64}$/u;
 /** The cook's verdicts for one head (`cookWorker.ts` logs `cook <slug> <hash12>: <state>`). */

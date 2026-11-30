@@ -318,12 +318,12 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     const bytes = heldBytes(shard, row.path), uris = bytes === undefined ? [] : gltfImageUrls(`${prefix}${row.path}`, bytes).filter(url => mountUrls.has(url));
     return uris.length === 0 ? [] : [[row.hash, uris] as const];
   }));
-  // PLAY-IN-30S TP17 (J553, Jake: "Swap"): a phone's glTF loaders read those images as their phone KTX2 (`gltfKtx2Key`)
+  // PLAY-IN-30S TP17 (D1, Jake: "Swap"): a phone's glTF loaders read those images as their phone KTX2 (`gltfKtx2Key`)
   const blobImages = new Set([...blobTextures.values()].flat());
   // SF15: the cook's desktop KTX2 of each image mount, named in the table; a mount row may keep its image (`keepImage`).
   // SF7h: a held rig map is encoded as its held document says (data or normal, unflipped), not by its URL.
   const held = tiers.images !== undefined && document !== undefined ? heldMapRoles(shard.index, path => shard.read(path)) : new Map<string, never>();
-  // meta ZONE-SIZE-LIMITS ZL20: a figure atlas's source GLBs are read in image form, so they get no KTX2 copy and stay listed
+  // Meta ZONE-SIZE-LIMITS ZL20: a figure atlas's source GLBs are read in image form, so they get no KTX2 copy and stay listed
   const atlasSources = tiers.images !== undefined && document !== undefined ? figureAtlasSources(shard.index, path => shard.read(path)) : new Set<string>();
   const images = tiers.images !== undefined && document !== undefined ? desktopKtx2(shard.read(document.path), mounts.map(row => {
     const heldMapRole = held.get(row.url);
@@ -334,7 +334,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   const imageBytes = images?.discovery ?? (document === undefined ? undefined : shard.read(document.path));
   const textured = tiers.images !== undefined && imageBytes !== undefined ? textureBlobs(shard, prefix) : [];
   const blobs = tiers.images !== undefined && imageBytes !== undefined ? blobKtx2(imageBytes, folder, textured, tiers.images) : undefined;
-  // meta ZONE-SIZE-LIMITS ZL24: a splat ground's layer blobs, which the desktop samples as their `#layer` KTX2 alone
+  // Meta ZONE-SIZE-LIMITS ZL24: a splat ground's layer blobs, which the desktop samples as their `#layer` KTX2 alone
   const layerBlobs = new Set(textured.filter(blob => blob.use.layer).map(blob => blob.hash));
   const cooked = new Map([...images?.files ?? [], ...blobs?.files.values() ?? [], ...blobs?.desktopFiles.values() ?? []].map(file => [file.url, file.bytes]));
   const ownBytes = blobs?.discovery ?? imageBytes;
@@ -382,13 +382,13 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     sources.set(url, () => bytes);
     return [url, {url, bytes: bytes.length, hash, wireBytes: wireBytes(url, bytes, hash)}] as const;
   }));
-  // meta ZONE-SIZE-LIMITS ZL16: which copy of each ground set image the zone reads, a `#layer` twin or the plain file (`texSetReads`).
+  // Meta ZONE-SIZE-LIMITS ZL16: which copy of each ground set image the zone reads, a `#layer` twin or the plain file (`texSetReads`).
   const setReads = texSetReads(document === undefined ? undefined : JSON.parse(new TextDecoder().decode(shard.read(document.path))));
   /** A phone list names each trimmed target's phone files in its place, and the target too while a kept row still reads it. SF15:
    *  an image mount brings its cooked files, the desktop's KTX2 on the desktop and the phone's 6x6 files on the phone. */
   const tiered = (tier: CookTier, url: string): readonly string[] => {
     if (tier === 'desktop') {
-      // meta ZONE-SIZE-LIMITS ZL14 (J547): a desktop samples a cooked image mount's KTX2 too (texMode `ktx2` once its zone has a
+      // Meta ZONE-SIZE-LIMITS ZL14 (J547): a desktop samples a cooked image mount's KTX2 too (texMode `ktx2` once its zone has a
       // KTX2 set), so its sets list the KTX2 alone, as a phone's do: Pine's desktop whole set carried 53.8 MB of `tex/` JPGs beside
       // their KTX2. The image stays published as a mount, so a GPU that can't sample KTX2 still reads it, and a raw reader keeps it.
       // ZL24: a glTF's loader fetches the images it names raw, so their KTX2 is never read (Pine's cabin props, 3.3 MB)
@@ -396,7 +396,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       const cookedOnly = targets.length > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
       return [...(cookedOnly ? [] : [url]), ...targets.map(target => `cooked:${target}`)];
     }
-    // TP17 (J553): a phone's glTF loaders read a product GLB's image as its phone KTX2 (the 1k JPGs of Pine's crate, barrel,
+    // TP17 (meta PLAY-IN-30S D1): a phone's glTF loaders read a product GLB's image as its phone KTX2 (the 1k JPGs of Pine's crate, barrel,
     // bucket and hatchet, 2.2 MB, leave the phone set), and no phone reads a glTF image's phone copy (the fire pit's
     // `.phone.webp` brought its unread 512 KTX2)
     if (gltfCopies.has(url)) return [];
@@ -415,7 +415,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     const out: SpawnFile[] = [];
     for (const [hash, file] of blobs?.files ?? []) {
       if (hashes !== undefined && !hashes.has(hash)) continue;
-      // J550 (ZL21): the desktop lists its ETC1S file; the phone its 6x6 copies of the UASTC one
+      // Meta ZONE-SIZE-LIMITS D2 (ZL21): the desktop lists its ETC1S file; the phone its 6x6 copies of the UASTC one
       const cookedRow = cookedRows.get(tier === 'desktop' ? (blobs?.desktopFiles.get(hash) ?? file).url : file.url);
       if (tier === 'phone' && tierRows.has(file.url)) {
         out.push(...tierRows.get(file.url) ?? []);
@@ -436,7 +436,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       && ((row.name === undefined && tableRefs.has(row.hash)) || (row.name !== undefined && atlasOnly.has(row.name))
         || (tier === 'desktop' && layerBlobs.has(row.hash)))).map(row => row.hash));
   };
-  // meta ZONE-SIZE-LIMITS ZL21: a desktop that loads KTX2 reads them the same way, and listed every one of them beside its KTX2
+  // Meta ZONE-SIZE-LIMITS ZL21: a desktop that loads KTX2 reads them the same way, and listed every one of them beside its KTX2
   // (Pine 114 images, 28.7 MB asked raw in a local desktop boot); a desktop the probe sends to images reads the published image
   const phoneStandIns = standInsOf('phone'), desktopStandIns = standInsOf('desktop');
   // PLAY-IN-30S TP15: an entry or fence set (`entryReadSet` not whole) follows each recorded file's dependencies with no
@@ -700,7 +700,7 @@ async function cookWith(tarball: Uint8Array, out: string, options: CookShardOpti
   const before = encoder.stats();
   const table = COOK_TIERS.flatMap(tier => COOK_SETS.map(set => ({tier, set, rows: [...half.folderRows(tier, set), ...half.mountRows(tier, set)]})));
   const whole = table.filter(row => row.set === 'whole');
-  // meta ZONE-SIZE-LIMITS ZL7 (J544, J547 (4): refuse, never warn): no set of a zone publishes over the 100 MB cap
+  // Meta ZONE-SIZE-LIMITS ZL7 (J544, J547 (4): refuse, never warn): no set of a zone publishes over the 100 MB cap
   const over = overCapLine(half.shard.slug, table);
   if (over !== undefined) throw new Error(over);
   // The title needs the UI images' URLs before it has a fetch layer.

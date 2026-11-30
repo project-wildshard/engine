@@ -29,12 +29,18 @@ export function capFor(caps, key) {
 
 /** Every rule BC2 holds the two files to, as messages; empty when they agree.
  * @param {{ caps: Record<string, any> }} caps @param {{ baselines: Record<string, any>, holds?: Record<string, any> }} baselines */
+/**
+ * The decision a cap names: a J-number, or a meta plan's D-number since meta PLANS-BY-PERSON PP10 moved the 11-29 and 11-30
+ * decisions into their plans (`meta PLAY-IN-30S D2`).
+ */
+export const DECISION = /^(?:J\d+|meta [A-Z][A-Z0-9-]* D\d+)$/u;
+
 export function fileErrors(caps, baselines) {
   const errors = [];
   for (const [key, cap] of Object.entries(caps.caps)) {
     if (cap.hard !== null && (!Number.isFinite(cap.hard) || cap.hard <= 0)) errors.push(`${key}: hard must be a positive number or null`);
-    if (cap.hard !== null && !/^J\d+$/u.test(cap.decision ?? '')) errors.push(`${key}: a hard cap names the J-number that set it`);
-    if (cap.target !== undefined && !/^J\d+$/u.test(cap.decision ?? '')) errors.push(`${key}: a target names the J-number that set it`);
+    if (cap.hard !== null && !DECISION.test(cap.decision ?? '')) errors.push(`${key}: a hard cap names the decision that set it, a J-number or \`meta <PLAN> D<n>\``);
+    if (cap.target !== undefined && !DECISION.test(cap.decision ?? '')) errors.push(`${key}: a target names the decision that set it, a J-number or \`meta <PLAN> D<n>\``);
     if (cap.kind !== 'exact' && cap.kind !== 'noisy' && cap.kind !== 'floor') errors.push(`${key}: kind is exact, noisy, or floor`);
     if (cap.confirm !== undefined && (typeof cap.confirm !== 'boolean' || cap.kind !== 'noisy')) errors.push(`${key}: confirm is a boolean on a noisy cap`);
     if (typeof cap.unit !== 'string' || cap.unit === '') errors.push(`${key}: names a unit`);

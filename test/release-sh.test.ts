@@ -62,7 +62,7 @@ test('a refused merge-back prunes nothing and fails', () => {
   expect(result.calls).toEqual(['kit v0.1.105 --merge-back']);
 });
 
-// Meta RETIRE-ODD-JOBS OJ5 (J559): one release at a time. The run takes a lock under its own pid; a second start refuses
+// Meta RETIRE-ODD-JOBS OJ5 (D1): one release at a time. The run takes a lock under its own pid; a second start refuses
 // while the first lives and names it; a lock whose process is gone is taken over. The lock is a temp file here, never
 // the real ~/.cache/wildshard/release.lock.
 test('a second start refuses and names the running release; nothing runs', () => {

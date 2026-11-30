@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// RETIRE-PACKS-BUCKET RP10 (meta J555): PAGE-SIZE PZ3's content base, a boot-bank `contentBase` that moved every content read
+// RETIRE-PACKS-BUCKET RP10 (D1): PAGE-SIZE PZ3's content base, a boot-bank `contentBase` that moved every content read
 // to a content set in the retired packs bucket, is gone. A page reads its content from its own origin, or from a cooked
 // object (cooked-zones.test.ts) or a J138 home a build names; a stale `contentBase` in a bank moves nothing. A packs base a
 // caller hands the spawn download or the solo server worker is still read under its own folder.

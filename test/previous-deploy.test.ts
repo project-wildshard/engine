@@ -64,7 +64,7 @@ test('PZ5, RP2, RP10: a build names its content too, and a later release drops a
     const old = output('old', [...code, ...content]);
     writeFileSync(join(old, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'old', content: true, files: code.map(path => ({path, bytes: path.length}))}]}));
 
-    // RETIRE-PACKS-BUCKET RP2 (J555): a marked build read a content set in the retired packs bucket, so a later release
+    // RETIRE-PACKS-BUCKET RP2 (D1): a marked build read a content set in the retired packs bucket, so a later release
     // drops it whole, its code too, and a tab still open on it reloads.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
@@ -353,7 +353,7 @@ test('PAGE-SIZE D1: a kept build that would take the page past its budget is dro
   } finally {warn.mockRestore(); rmSync(root, {recursive: true, force: true});}
 });
 
-test('RP2 (J555): a keep list with production 48084eb2 and two content-base explore builds keeps none of them', async () => {
+test('RP2 (meta RETIRE-PACKS-BUCKET D1): a keep list with production 48084eb2 and two content-base explore builds keeps none of them', async () => {
   mkdirSync('tmp', {recursive: true}); const root = mkdtempSync(resolvePath('tmp/previous-deploy-rp2-'));
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   try {

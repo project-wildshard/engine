@@ -1,5 +1,5 @@
 // A build's road, its grid-only server book and grid parts, in wildshard-cooked (J138, J234, PV25). RETIRE-PACKS-BUCKET RP10
-// (J555): rooms read only the cooked store (RP5) and the signer checks it there (RP7), so nothing goes to the retired packs
+// (meta RETIRE-PACKS-BUCKET D1): rooms read only the cooked store (RP5) and the signer checks it there (RP7), so nothing goes to the retired packs
 // bucket any more; a zone's own packs are its cooked index's. Parts first, the book last. An object that
 // is already there must have the same decoded bytes; nothing is ever overwritten. The producer's packs gate
 // (docs/server-release.md) refuses to sign a build whose book or parts are missing, so this runs before the page.

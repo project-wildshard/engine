@@ -111,7 +111,7 @@ test('the cook worker waits for its credentials and exactly one kind of store', 
     ]).status
   }
   const base = 'COOK_NOTIFY_TOKEN=0123456789abcdef0123\n'
-  // RETIRE-PACKS-BUCKET RP6 (J555): the cooked bucket's three rows, or a folder; the packs bucket's rows never start it
+  // RETIRE-PACKS-BUCKET RP6 (D1): the cooked bucket's three rows, or a folder; the packs bucket's rows never start it
   const cooked =
     'R2_ACCOUNT_ID=a\nR2_COOKED_ACCESS_KEY_ID=k\nR2_COOKED_SECRET_ACCESS_KEY=s\n'
   expect(complete(base + cooked)).toBe(0)

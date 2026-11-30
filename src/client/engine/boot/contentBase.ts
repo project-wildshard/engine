@@ -3,7 +3,7 @@ import type {CookedPartMember} from '@wildshard/engine/boot/tables';
  * Where a page reads shard content and engine art. A page path a cooked zone maps (fix preview PV4) is read from its object in
  * the cooked store; every other path is read from the page's own origin.
  *
- * RETIRE-PACKS-BUCKET RP10 (meta J555): PAGE-SIZE PZ3's content base, a boot-bank `contentBase` that moved every content read
+ * RETIRE-PACKS-BUCKET RP10 (D1): PAGE-SIZE PZ3's content base, a boot-bank `contentBase` that moved every content read
  * to a content set in the retired packs bucket, is gone. No build stamps one (serviceWorker.ts refuses a stamped page) and no
  * reader follows one.
  *

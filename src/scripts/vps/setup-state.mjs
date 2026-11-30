@@ -64,7 +64,7 @@ function pin(path, expected, uid) {
 
 // PACKS-CDN PC3 (meta docs/plans/PACKS-CDN-PLAN.md): the retired packs Worker served the same bucket as the packs CDN. A row
 // naming exactly its address moves; any other filled value (quoted, CRLF, another path) is kept, with a warning that names the
-// Worker. RETIRE-PACKS-BUCKET RP5 (J555): rooms read only the cooked store, so PACK_ORIGIN is cooked.wildshard.io, and a row
+// Worker. RETIRE-PACKS-BUCKET RP5 (D1): rooms read only the cooked store, so PACK_ORIGIN is cooked.wildshard.io, and a row
 // naming exactly the packs CDN (the bucket that retires) moves there the same way. Both old addresses are spelled in parts:
 // they are what a box may still hold, never an address anything reads (the RP1 guard counts live reads).
 const RETIRED_PACKS = `https://${[['wildshard', 'packs'].join('-'), 'wildshard', 'workers', 'dev'].join('.')}`;

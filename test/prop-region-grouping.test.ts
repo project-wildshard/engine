@@ -5,7 +5,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { mergeView, propGrouping, REGION_VERTICES } from '../src/client/game/shardfile/groundMerge';
 import { MERGED_COPY } from '../src/client/engine/core/shadowLayer';
 
-// meta ZONE-SIZE-LIMITS ZL31 (J551): a prop material merges over the whole 500 m cell while that merge stays under
+// Meta ZONE-SIZE-LIMITS ZL31 (D3): a prop material merges over the whole 500 m cell while that merge stays under
 // REGION_VERTICES, then by 250 m block; a member that leaves gives its vertices back
 const sheet = (vertices: number, x: number): Mesh => {
   const words = new Float32Array(vertices * 3);

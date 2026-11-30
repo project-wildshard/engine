@@ -227,7 +227,7 @@ test('MD9 sweep persists observations, processes newest-first API runs in order,
   add(103,older); sweep(io); expect(qa).toHaveLength(1);
   expect(qa[0]?.id).toBe(103);
   add(104,other,'success'); sweep(io);
-  // Meta RETIRE-ODD-JOBS OJ3 (J559): a green budgets run is a receipt, so meta's Alarms list clears its over-hard lines.
+  // Meta RETIRE-ODD-JOBS OJ3 (D1): a green budgets run is a receipt, so meta's Alarms list clears its over-hard lines.
   expect(receipts).toContain('main BUDGETS green (run 104)');
   add(105,incoming); sweep(io); expect(qa).toHaveLength(1);
   // Multiple unjudged API entries arrive newest first: green 106 resets,
@@ -386,7 +386,7 @@ esac
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 });
 
-// Meta RETIRE-ODD-JOBS OJ4 (J559): a first red no session heard is recorded UNCLAIMED for the next lander to claim.
+// Meta RETIRE-ODD-JOBS OJ4 (D1): a first red no session heard is recorded UNCLAIMED for the next lander to claim.
 test('OJ4: a first red that reaches nobody writes main red UNCLAIMED; one that reaches its lander does not', () => {
   for (const reachable of [false, true]) {
     mkdirSync(resolve('tmp'), { recursive: true });

@@ -1,6 +1,6 @@
 # 2026-11-30 The box cook writes only wildshard-cooked
 
-Meta RETIRE-PACKS-BUCKET RP6 (J555). `cook-worker.mjs` chose its store with `COOK_VERSIONED_STORE`: the packs bucket's
+Meta RETIRE-PACKS-BUCKET RP6 (D1). `cook-worker.mjs` chose its store with `COOK_VERSIONED_STORE`: the packs bucket's
 build-keyed store (`R2_BUCKET_PACKS`, `R2_PACKS_*`) or `wildshard-cooked` (`R2_COOKED_*`). The box has run the second since
 PV25. Now it is the only one: the worker always cooks at the tree's recorded cook version into `wildshard-cooked`, or into a
 folder laid out the same (`COOK_STORE_DIR`). The commands that only made sense for the packs bucket go: `bake` (copy a

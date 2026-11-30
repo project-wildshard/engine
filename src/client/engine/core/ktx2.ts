@@ -247,7 +247,7 @@ export function installGltfKtx2(type: typeof GLTFLoader): void {
         installGltfMaterialOrder(this);
         if (texMode() !== 'ktx2') { Reflect.apply(parse, this, args); return; }
         if (this.ktx2Loader === null) this.setKTX2Loader(ktx2Loader());
-        // PLAY-IN-30S TP17 (J553): a phone reads a glTF texture's listed KTX2 in place of the image it names
+        // PLAY-IN-30S TP17 (D1): a phone reads a glTF texture's listed KTX2 in place of the image it names
         if (!phoneKtx2Hooked.has(this)) { phoneKtx2Hooked.add(this); this.register(parser => gltfKtx2Textures(parser, gltfKtx2Reads(TIER))); }
         const [data, path, onLoad, onError] = args;
         const release = (gltf: Parameters<typeof onLoad>[0]): void => {

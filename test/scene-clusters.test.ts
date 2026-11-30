@@ -77,7 +77,7 @@ test('a far cluster draws its fraction, a near one all; the phone row is half th
   expect(cluster.count).toBe(16);
 });
 
-// meta ZONE-SIZE-LIMITS ZL28 (J551): Mossgate's scatter cut into 1 to 4 copy clusters, a draw each; a sparse cell joins
+// Meta ZONE-SIZE-LIMITS ZL28 (D3): Mossgate's scatter cut into 1 to 4 copy clusters, a draw each; a sparse cell joins
 // the mesh's one remainder cluster, which spans the tile and never thins, so no copy that drew before goes missing
 test('sparse cells share one remainder cluster that always draws every copy', () => {
   const root = new THREE.Group(), dense = 2 * 20, sparse = 6, copies = dense + sparse, m = new THREE.Matrix4();

@@ -168,7 +168,7 @@ function cookContent(read: typeof fetch, file: PlacementFile, cookedReady: Promi
   const revision: unknown = Reflect.get(globalThis, '__WS_SHARDFILE_VALIDATOR__'), validator = typeof revision === 'string' ? revision : null;
   return async (slug, hash, signal) => {
     if (hash === undefined) return undefined;
-    // RETIRE-PACKS-BUCKET RP4 (J555): a placed slug enters from wildshard-cooked only, keyed by the page's zone table's cook. A page
+    // RETIRE-PACKS-BUCKET RP4 (D1): a placed slug enters from wildshard-cooked only, keyed by the page's zone table's cook. A page
     // with no table (the dev server, a test build) has no cook to key it by, and enters none: the packs bucket's
     // `index/<build>/<hash>.json` it once read is retiring.
     if (table === undefined) return undefined;

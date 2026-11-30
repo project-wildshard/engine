@@ -1,4 +1,4 @@
-// RETIRE-PACKS-BUCKET RP1 (meta J555): the wildshard-packs bucket and its address retire; the guard and its rules
+// RETIRE-PACKS-BUCKET RP1 (D1): the wildshard-packs bucket and its address retire; the guard and its rules
 // live in src/scripts/packs-retired.ts. RP16: the push gate runs it on every push as `check:packs-retired`.
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

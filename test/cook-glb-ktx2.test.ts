@@ -68,7 +68,7 @@ describe('SF15: GLB images become KTX2', () => {
     const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
     const target = table.desktop['/assets/z/models/crate.glb'] ?? '';
     expect(target).toMatch(/^\/assets\/z\/models\/crate-[a-f0-9]{8}\.glb$/u);
-    // J550: the desktop's GLB carries ETC1S images, the phone's the UASTC ones its 6x6 copy is cooked from.
+    // Meta ZONE-SIZE-LIMITS D2: the desktop's GLB carries ETC1S images, the phone's the UASTC ones its 6x6 copy is cooked from.
     expect(table.phone['/assets/z/models/crate.glb']).toMatch(/^\/assets\/z\/models\/crate-[a-f0-9]{8}\.glb$/u);
     expect(table.phone['/assets/z/models/crate.glb']).not.toBe(target);
     const made = new Map(cooked?.files.map(file => [file.url, file.bytes]));

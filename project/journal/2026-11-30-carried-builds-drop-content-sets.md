@@ -1,6 +1,6 @@
 # 2026-11-30 Carried builds that read a content set drop out
 
-Meta RETIRE-PACKS-BUCKET RP2 (J555: "stop keeping them"). A page Worker carries the four builds before it so an open tab
+Meta RETIRE-PACKS-BUCKET RP2 (D1: "stop keeping them"). A page Worker carries the four builds before it so an open tab
 still finds its code (PV10). A build from before PV17 read its zones from a content set in the packs bucket and marked
 its graph `content: true` without naming the set, so `content-prune.mjs` kept all 264 sets (472 GB) while any channel
 carried one: production's `48084eb2` did on 11-29.

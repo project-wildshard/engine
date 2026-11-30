@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // SHARD-AUTHORING SA48: a shard the API placed after this page was built enters from the cook. SA46 cards it from the API's catalogue;
-// RETIRE-PACKS-BUCKET RP4 (J555): this page reads its index in wildshard-cooked, keyed by the page's zone table's cook and the shard
+// RETIRE-PACKS-BUCKET RP4 (D1): this page reads its index in wildshard-cooked, keyed by the page's zone table's cook and the shard
 // version the signed placement names (`cookedZones.ts`), and each manifest and file its objects map, never the packs bucket's
 // `index/<build>/<hash>.json`. Its header is admitted by the cook's verdict under this page's own validator. Anything else leaves the
 // slug out, as SA46 does; a page with no zone table (the dev server, a test build) has no cook to key it by and enters none.

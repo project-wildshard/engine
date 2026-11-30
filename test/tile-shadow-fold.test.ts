@@ -8,7 +8,7 @@ import { clientTileViews } from '../src/client/game/shardfile/clientViews';
 import { foldTileShadows, shadowFoldable, TILE_SHADOW } from '../src/client/game/shardfile/tileShadowFold';
 import { SHADOW_LAYER } from '../src/client/engine/core/shadowLayer';
 
-// meta ZONE-SIZE-LIMITS ZL28 (J551): a fine tile's merged props cast one folded shadow mesh a cast side, not one each;
+// Meta ZONE-SIZE-LIMITS ZL28 (D3): a fine tile's merged props cast one folded shadow mesh a cast side, not one each;
 // the tile's shadow disc toggles it, and it covers the space the members did
 const isMesh = (value: unknown): value is Mesh => value instanceof Mesh;
 const shadowSideOf = (mesh: Mesh): number | null => (mesh.material as MeshStandardMaterial).shadowSide;

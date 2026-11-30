@@ -9,7 +9,7 @@
 //
 //   node src/scripts/pin-packs.mjs <slug> <hash> <staging|prod> [--wait=<minutes>]
 //
-// RETIRE-PACKS-BUCKET RP9 (J555): pages and rooms read only the cooked store, so the head's packs are its cooked index at the
+// RETIRE-PACKS-BUCKET RP9 (D1): pages and rooms read only the cooked store, so the head's packs are its cooked index at the
 // cook the channel's signed release names, at the head's shard version (the API's upload row), read with the channel page's
 // Origin. The build-keyed indexes the retired packs bucket held are gone.
 import {setTimeout as delay} from 'node:timers/promises';

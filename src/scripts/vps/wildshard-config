@@ -191,7 +191,7 @@ def restart(channel):
 # release that names the tag, after checking GitHub's tag points at it. rebuild.sh --cook then moves the checkout, installs,
 # restarts the worker and waits for its /health.
 COOK_KEYS = ('COOK_ENGINE_REF', 'WILDSHARD_BUILD')
-# RETIRE-PACKS-BUCKET RP6 (J555): the cook writes only wildshard-cooked; this retired switch is dropped from cook.settings on every
+# RETIRE-PACKS-BUCKET RP6 (D1): the cook writes only wildshard-cooked; this retired switch is dropped from cook.settings on every
 # move, and `show cook` says whether cook.env still holds the retired packs bucket's rows (spelled in parts: no live read names them).
 COOK_STORE_KEY = 'COOK_VERSIONED_STORE'
 RETIRED_COOK_ROWS = tuple('R2_' + name for name in ('BUCKET_PACKS', 'PACKS_ACCESS_KEY_ID', 'PACKS_SECRET_ACCESS_KEY'))

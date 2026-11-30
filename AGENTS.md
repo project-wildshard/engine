@@ -50,7 +50,7 @@ One way onto main (J422, Jake 2026-11-18; replaces J400, J404, J336's one land p
    naming the pushes, and messages each one's herdr pane. The push it names fixes it forward at once; nobody else stops.
    A cancelled run that a newer push replaced is `superseded`, never red. Sweep by hand: `node src/scripts/main-watch.mjs`.
    A red whose message reached no session is `main red UNCLAIMED`: the next `land.mjs` or `main-push.mjs` prints it and
-   writes `<lane> CLAIM main red engine run <id>`, and that lane fixes it forward first (meta J559; the push still goes).
+   writes `<lane> CLAIM main red engine run <id>`, and that lane fixes it forward first (meta RETIRE-ODD-JOBS D1; the push still goes).
    A `main AMBER <sha> <file> <ms>/<budget>` receipt (J295): green, but that file is over budget; fix it the same day.
  - **At most one full local run at a time**, for a release or to name a red: `pnpm test:fast`.
  - **A release fixes its own problems (Jake, 2026-11-30):** a held signing, stalled server or failed merge-back is fixed

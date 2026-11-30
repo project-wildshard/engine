@@ -252,7 +252,7 @@ async function main(args: string[]) {
     if (git(['rev-parse', `${build}^`]) !== source.headSha || git(['rev-parse', 'HEAD'], tree) !== build ||
         git(['status', '--porcelain'], tree) !== '') throw new Error('The clean release worktree must match the exact published branch');
     receipt(lane, `NOTE ${tag} prepared at ${build.slice(0, 10)}. Exact release CI follows.`);
-    // PLAY-IN-30S TP20 (J561): the phone's 30 s boot cap is read here on the MacBook, once per release, on the client of
+    // PLAY-IN-30S TP20 (D2): the phone's 30 s boot cap is read here on the MacBook, once per release, on the client of
     // the main CI the release was cut from. Detached while the train waits on its CI: it logs a RED budget receipt per
     // phone key over the cap and never holds the release (J444). A rerun of the train does not read it again.
     const bootLog = join(saved, 'release-boot.log');

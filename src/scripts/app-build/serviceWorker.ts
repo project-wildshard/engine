@@ -44,7 +44,7 @@ function shellFiles(html: string, root: string, sources: ReadonlyMap<string, str
   return [...files].filter(url => !url.startsWith('/assets/title/launch-')).sort();
 }
 
-/** RETIRE-PACKS-BUCKET RP10 (J555): PAGE-SIZE PZ8 stamped a content set (`contentBase`) into the boot bank, and the page read
+/** RETIRE-PACKS-BUCKET RP10 (D1): PAGE-SIZE PZ8 stamped a content set (`contentBase`) into the boot bank, and the page read
  *  every content file from it, in the retired packs bucket. No page reads one now, so a stamped document is a broken build. */
 export function refuseContentBase(html: string): void {
   const bank = /<script type="application\/json" id="boot-module-files">([^<]+)<\/script>/u.exec(html)?.[1];

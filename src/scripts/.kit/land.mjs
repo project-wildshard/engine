@@ -500,7 +500,7 @@ class Landing{
   const held=holdRefusal({lane:this.lane,env:this.env,bodies:git(this.root,['log','--format=%B',`${main}..${head}`],this.env),
    files:git(this.root,['diff','--name-only',`${main}...${head}`],this.env).split('\n').filter(Boolean),say:line=>this.receipt(line)});
   if(held!==null){this.receipt(`STOP ${held}`);throw new StopError(held);}
-  // Meta RETIRE-ODD-JOBS OJ4 (J559): the next lander claims a red no session was reached for; the push still goes.
+  // Meta RETIRE-ODD-JOBS OJ4 (D1): the next lander claims a red no session was reached for; the push still goes.
   const claim=claimRed({lane:this.lane,tool:'land.mjs',env:this.env});
   if(claim!==null)this.say('red',claim);
   // Meta QA 11-25 row 58: land pushes only its own lane's commits. A commit naming another lane (its `Lane:` line) stops

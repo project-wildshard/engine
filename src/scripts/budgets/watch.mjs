@@ -1,7 +1,7 @@
 // BUDGET-CAPS BC9 (meta docs/plans/BUDGET-CAPS-PLAN.md; J444): main-watch reads the `budgets` workflow, which runs
 // after ci and never holds its verdict. A failed budgets run is a fix row for the pusher: one receipt line per result,
 // naming who pushed it, and one RED receipt per over-cap line through meta's scripts/memory-gate-qa.mjs, which meta's
-// Alarms list reads (J559: scripts write no rows). `cli.mjs check` prints the results
+// Alarms list reads (meta RETIRE-ODD-JOBS D1: scripts write no rows). `cli.mjs check` prints the results
 // it fails on as `BUDGET <status> key=... measured=... baseline=... line=... contentKey=...` lines (and, in GitHub
 // Actions, as error annotations), which this module parses.
 

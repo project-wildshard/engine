@@ -1,6 +1,6 @@
 # 2026-11-30 Pages enter placed slugs from wildshard-cooked only
 
-Meta RETIRE-PACKS-BUCKET RP4 (J555). A page learned a shard placed after its build two ways: with a zone table, from its
+Meta RETIRE-PACKS-BUCKET RP4 (D1). A page learned a shard placed after its build two ways: with a zone table, from its
 index in `wildshard-cooked` (`cookedZones.ts`, keyed by the table's cook and the placement's shard version); with none, from
 the packs bucket's `index/<build>/<hash>.json` and `loose/<hash>/` (`placedContent()`, at `packsOriginForRelease`).
 

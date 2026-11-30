@@ -1,5 +1,5 @@
 // SHARD-AUTHORING SA48 (meta SHARD-AUTHORING-PLAN): the content of a shard the API placed after this page was built, and how the page
-// installs it. RETIRE-PACKS-BUCKET RP4 (J555): it is read from wildshard-cooked only, by `cookedZones.ts` (`cookedZone`, keyed by the
+// installs it. RETIRE-PACKS-BUCKET RP4 (D1): it is read from wildshard-cooked only, by `cookedZones.ts` (`cookedZone`, keyed by the
 // page's zone table's cook and the placement's shard version); the packs bucket's `index/<build>/<hash>.json` and `loose/<hash>/`
 // reader that stood here is gone with the bucket. HERO-GATE HG4: a card of three images its index maps is the zone's hero.
 import { installCookedMembers, installCookedObjects } from '@wildshard/engine/boot/contentBase';

@@ -1,5 +1,5 @@
 // MU13: a staging probe uploaded after the cut otherwise made native entry GET a missing build index.
-// RETIRE-PACKS-BUCKET RP3 (J555): a placed slug cooks into wildshard-cooked, in the J545 layout the page reads it from
+// RETIRE-PACKS-BUCKET RP3 (D1): a placed slug cooks into wildshard-cooked, in the J545 layout the page reads it from
 // (`cookedZones.ts`: `shards/<slug>/common/` and `shards/<slug>/<shardVersion>/cooks/<cookVersion>/<cookHash>/index.json`),
 // with this checkout's recorded cook version; never the packs bucket's `index/<build>/` and `loose/`. Credentials:
 // R2_ACCOUNT_ID, R2_COOKED_ACCESS_KEY_ID, R2_COOKED_SECRET_ACCESS_KEY. COOK_STORE_DIR cooks into a folder instead and reads

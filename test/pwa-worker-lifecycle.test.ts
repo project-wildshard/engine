@@ -698,7 +698,7 @@ test('precache never publishes HTML in place of its required code', async () => 
 });
 
 // PAGE-SIZE PZ10 (J276): ws-content-v1 keeps the page origin's content-named parts across builds. RETIRE-PACKS-BUCKET RP10
-// (meta J555): the content-base cache it also held (a content set in the retired packs bucket) is gone.
+// (meta RETIRE-PACKS-BUCKET D1): the content-base cache it also held (a content set in the retired packs bucket) is gone.
 const CONTENT_CACHE = 'ws-content-v1';
 const cdn = 'https://cdn.example.test', cdnPart = `${cdn}/content/0123456789abcdef/assets/spawn/parts/0123456789abcdef.pack.br`;
 /** A network answer of the given response type (a constructed Response is always 'default'). */

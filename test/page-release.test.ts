@@ -855,7 +855,7 @@ test('production refuses to check or go live while an advertised head has no pac
   expect(lines).toContain('NOTE production packs go-live: glowfen 0 (ALLOW_MISSING_PACKS=1)');
 });
 
-// RETIRE-PACKS-BUCKET RP10 (J555): QA 11-25 row 131's content gate (production's page against its content set) retired with
+// RETIRE-PACKS-BUCKET RP10 (D1): QA 11-25 row 131's content gate (production's page against its content set) retired with
 // the sets: no go-live reads a content set, and no deps carry the gate.
 test('production go-live reads no content set', async () => {
   const {deps, lines} = rig('production');

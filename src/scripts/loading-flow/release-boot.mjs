@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PLAY-IN-30S TP20 (meta docs/plans/2026-11-28-opus-play-in-30s-PLAN.md; J561): the phone's 30 s boot cap is read on the
+// PLAY-IN-30S TP20 (meta docs/plans/2026-11-28-opus-play-in-30s-PLAN.md; meta PLAY-IN-30S D2): the phone's 30 s boot cap is read on the
 // MacBook once per engine release (J482), on that release's client, since GitHub's hosted runners draw WebGL in software
 // and read Pine 3 to 4 times slower (TP19). It runs play30.mjs as budgets.yml's boot job does (WebKit first and return,
 // Chromium CPU/4 first) and logs one `RED budget` receipt per `boot/phone*` key over its hard cap, naming the key, its ms
@@ -28,7 +28,7 @@ const shown = (/** @type {number} */ value) => Math.round(value).toLocaleString(
 
 /**
  * The RED receipt texts a release's boot read earns: one per `boot/phone*` key over its hard cap (its caps.json entry, or
- * `cap` when given), with the key, its ms and the release tag. Hosted keys are CI's (J561), never judged here. Pure.
+ * `cap` when given), with the key, its ms and the release tag. Hosted keys are CI's (meta PLAY-IN-30S D2), never judged here. Pure.
  * @param {Record<string, {value: number}>} measures play30's `--measures` file's `measures`, merged
  * @param {{caps: Record<string, any>}} caps budgets/caps.json
  * @param {{tag: string, cap?: number, ci?: number}} o

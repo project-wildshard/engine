@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Fix preview PV15: content sets are history, and RETIRE-PACKS-BUCKET RP10 (meta J555) removed what was left of them
+// Fix preview PV15: content sets are history, and RETIRE-PACKS-BUCKET RP10 (D1) removed what was left of them
 // (content.mjs, content-reach.mjs, the client's content base) with the packs bucket. This guard fails if any release
 // path publishes or stamps a content set again.
 // oxlint-disable-next-line import/no-nodejs-modules -- The guard runs page-release.mjs itself.

@@ -67,12 +67,12 @@ test('a run that read its host carries it on each measure', () => {
   expect(measures['boot/phone/pine-hollow/first']?.host).toEqual({gpu: 'Apple GPU', probeMs: 40, rate: 2.5});
 });
 
-test('a host that is no phone reads boot/hosted, with CI\'s own caps (J561); the phone keys keep 30 s', () => {
+test('a host that is no phone reads boot/hosted, with CI\'s own caps (meta PLAY-IN-30S D2); the phone keys keep 30 s', () => {
   expect(bootProfile('webkit', 1, true)).toBe('hosted');
   expect(bootProfile('chromium', 4, true)).toBe('hosted-cpu4');
-  // TP20 (J561): CI's ubuntu boot job reads Pine's first visit against 90 s and its return against 60 s; another zone has no cap
-  for (const key of ['boot/hosted/pine-hollow/first', 'boot/hosted-cpu4/pine-hollow/first']) expect(capFor(caps, key)).toMatchObject({hard: 90000, unit: 'ms', kind: 'noisy', decision: 'J561'});
-  expect(capFor(caps, 'boot/hosted/pine-hollow/return')).toMatchObject({hard: 60000, unit: 'ms', kind: 'noisy', decision: 'J561'});
+  // TP20 (meta PLAY-IN-30S D2): CI's ubuntu boot job reads Pine's first visit against 90 s and its return against 60 s; another zone has no cap
+  for (const key of ['boot/hosted/pine-hollow/first', 'boot/hosted-cpu4/pine-hollow/first']) expect(capFor(caps, key)).toMatchObject({hard: 90000, unit: 'ms', kind: 'noisy', decision: 'meta PLAY-IN-30S D2'});
+  expect(capFor(caps, 'boot/hosted/pine-hollow/return')).toMatchObject({hard: 60000, unit: 'ms', kind: 'noisy', decision: 'meta PLAY-IN-30S D2'});
   expect(capFor(caps, 'boot/hosted/nalati-grasslands/first')).toMatchObject({hard: null, unit: 'ms'});
   const judge = (key: string, ms: number) => verdict({measure: ms, baseline: null, hard: capFor(caps, key)?.hard, contentKey: 'pine-hollow@x', kind: 'noisy'}).status;
   expect(judge('boot/hosted/pine-hollow/first', 86000)).toBe('raised');
@@ -99,7 +99,7 @@ test('budgets.yml reads Pine\'s boot in its own job, with its host, and fails a 
   expect(budgets).toMatch(/BOOT_UNREAD:-\}" == 1 \]\]; then status=1/u);
 });
 
-// TP20 (J561): the MacBook reads the phone's 30 s cap once per release, on the release's client, and logs one RED budget
+// TP20 (meta PLAY-IN-30S D2): the MacBook reads the phone's 30 s cap once per release, on the release's client, and logs one RED budget
 // receipt per phone key over it; under the cap it logs nothing. It never holds the release.
 const reads = {'boot/phone/pine-hollow/first': {value: 9812}, 'boot/phone/pine-hollow/return': {value: 6204}, 'boot/phone-cpu4/pine-hollow/first': {value: 18301}};
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The 4-hour release timer (meta RETIRE-ODD-JOBS OJ6, J559; grill Q18, Q19, Q21). A launchd job on the MacBook (J482)
+// The 4-hour release timer (meta RETIRE-ODD-JOBS OJ6, D1; grill Q18, Q19, Q21). A launchd job on the MacBook (J482)
 // runs this every 30 minutes. When engine main has new commits no release carries and the last cut is over 4 hours old
 // (release-due.mjs, J391), main is green (main-watch's newest engine verdict in the receipts) and no release runs
 // (release-lock.mjs), it starts the next patch release and runs the whole train in one go: staging (cut, QA, staging
@@ -66,7 +66,7 @@ export function decide({ due, holder, started, green, now }) {
 
 /** The brief's line, or '' when no release is due. @param {ReturnType<typeof decide>} decision */
 export const briefLine = (decision) => (decision.start
-  ? `--- start a release (J559): ${decision.tag}: ${decision.why}. The release timer starts it within 30 minutes once live; by hand: src/scripts/release.sh ${decision.tag} --notes <file>.`
+  ? `--- start a release (meta RETIRE-ODD-JOBS D1): ${decision.tag}: ${decision.why}. The release timer starts it within 30 minutes once live; by hand: src/scripts/release.sh ${decision.tag} --notes <file>.`
   : '');
 
 /**
@@ -192,22 +192,22 @@ async function main(argv) {
   process.env.WS_RELEASE_LOCK_PID = String(process.pid);
   mkdirSync(work, { recursive: true });
   const base = git(root, ['describe', '--tags', '--abbrev=0', 'origin/main']);
-  writeFileSync(notes, `# ${tag}\n\nThe release timer's ${tag} (J559): every green commit since ${base}.\n\n${git(root, ['log', '--no-merges', '--format=- %s (%h)', `${base}..origin/main`])}\n`);
-  receipt(`START ${tag} cut from green main by the release timer (J559): ${decision.why}`);
+  writeFileSync(notes, `# ${tag}\n\nThe release timer's ${tag} (meta RETIRE-ODD-JOBS D1): every green commit since ${base}.\n\n${git(root, ['log', '--no-merges', '--format=- %s (%h)', `${base}..origin/main`])}\n`);
+  receipt(`START ${tag} cut from green main by the release timer (meta RETIRE-ODD-JOBS D1): ${decision.why}`);
   for (const step of steps) {
     let argv;
     try { argv = step.argv(); } catch (error) {
-      receipt(`HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (J559)`);
+      receipt(`HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
       return 1;
     }
     console.log(`release-timer ${tag}: ${step.name}`);
     const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: { ...process.env, WS_LANE_NAME: LANE } });
     if (result.status !== 0) {
-      receipt(`HOLD ${tag} train. ${step.name} failed (exit ${result.status ?? result.signal}); log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (J559)`);
+      receipt(`HOLD ${tag} train. ${step.name} failed (exit ${result.status ?? result.signal}); log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
       return 1;
     }
   }
-  receipt(`DONE ${tag} released by the release timer: staging, production, cook and merge-back (J559)`);
+  receipt(`DONE ${tag} released by the release timer: staging, production, cook and merge-back (meta RETIRE-ODD-JOBS D1)`);
   return 0;
 }
 

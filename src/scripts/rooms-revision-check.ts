@@ -2,7 +2,7 @@
 // SHARD-COMPAT NB2 (J494, Jake 2026-11-22: "the page should always run the server revision"): the release chain's check that page and
 // rooms agree for every zone. P1, 2026-11-22: staging's rooms ran Driftwood r9 (an upload moved its cell) while the page baked r8, and
 // every enemy was invisible. The door's world word names each cell's upload (`revisions`); for each, the page either baked those bytes
-// or can follow them. RETIRE-PACKS-BUCKET RP9 (J555): a page follows a zone through its baked zone table (`#ws-zone-table`), so it
+// or can follow them. RETIRE-PACKS-BUCKET RP9 (D1): a page follows a zone through its baked zone table (`#ws-zone-table`), so it
 // can follow the rooms' bytes when the cooked index its table names for that zone is those bytes' (`cookedZones.ts`). Anything else
 // is a P0.
 //   node src/scripts/rooms-revision-check.ts [--channel staging|production]
