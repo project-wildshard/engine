@@ -27,8 +27,14 @@ export function arrivalArt(value: unknown): value is string { return typeof valu
 /** CP1: `from` is the writing document's start, `taken` the start of the one other document that took it (see `ours`). */
 interface StoredArrival extends TitleArrival { at: number; name?: string; tier?: string; art?: string; timing?: Readonly<Record<string, unknown>>; from?: number; taken?: number }
 
-/** CP1: a document's identity, its start (`performance.timeOrigin`): one per document, the same in every module of it. */
-function ownDocument(): number { return typeof performance === 'undefined' ? 0 : performance.timeOrigin; }
+/** CP1: a document's identity, its start (`performance.timeOrigin`): one per document, the same in every module of it. Meta FER15:
+ *  the read index.html's first script kept (`__wsDocumentStart`), since WebKit recomputes timeOrigin from the wall clock on every
+ *  read (bugs.webkit.org 258572): a later read disowned the tap that script took, and the zone's page showed the title. */
+function ownDocument(): number {
+  const kept: unknown = Reflect.get(globalThis, '__wsDocumentStart');
+  if (typeof kept === 'number' && Number.isFinite(kept)) return kept;
+  return typeof performance === 'undefined' ? 0 : performance.timeOrigin;
+}
 /** CHUNK-PARAM CP1 (J522): whose tap a record is, now that a bare `/` can take one. The document that wrote it, or the first other
  *  document to read it: the one the tap navigated (index.html's first paint stamps `taken` before any module runs). A later page in
  *  the tab (the title after an exit while loading, a player's reload) finds it taken by another document and leaves it. */

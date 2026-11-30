@@ -374,6 +374,29 @@ const tapTaken = (window: Window): unknown => (JSON.parse(window.sessionStorage.
   { keys?: { titleArrival?: { data?: { taken?: unknown } } } }).keys?.titleArrival?.data?.taken;
 const titleFirst = (window: Window): boolean => window.document.documentElement.classList.contains('title-first');
 
+// Meta FER15: WebKit recomputes timeOrigin from the wall clock on every read (bugs.webkit.org 258572). The first script keeps the
+// read it took the tap with, so the loading card and the entry (titleArrival.ts) find the tap this document took.
+test('a tap stays this document\'s while WebKit\'s timeOrigin drifts between its first scripts', () => {
+  const window = new Window({ url: 'https://launch.test/', width: 402, height: 874, settings: {
+    enableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true,
+    enableImageFileLoading: false, handleDisabledFileLoadingAsSuccess: true,
+  } });
+  windows.push(window);
+  const start = window.performance.timeOrigin;
+  let reads = 0;
+  vi.spyOn(window.performance, 'timeOrigin', 'get').mockImplementation(() => start + 0.25 * reads++);
+  window.sessionStorage.setItem(`wildshard.save.v2@${saveEpoch}.session`, JSON.stringify({keys: {titleArrival: {v: 1, data: {
+    slug: 'glowfen', name: 'Glowfen', mode: 'explore', at: Date.now() - 200,
+  }}}}));
+  window.document.write(html);
+  const kept: unknown = Reflect.get(window, '__wsDocumentStart');
+  expect(typeof kept).toBe('number');
+  expect(tapTaken(window), 'the tap is taken with the kept read').toBe(kept);
+  expect(reads, 'timeOrigin was read again after the tap was taken').toBeGreaterThan(1);
+  expect(titleFirst(window), 'the zone\'s page, not the title').toBe(false);
+  expect(window.document.querySelector('.ws-load [data-el="slug"]')?.textContent, 'the loading card names the zone').toBe('Glowfen');
+});
+
 test('SB44: the engine\'s own update reload of a bare world page goes back into the world its tap named', () => {
   for (const reason of ['stale deployment code', 'stale build: its files are gone from the server', 'new build panel', 'offline load failure']) {
     const window = reloadedDocument('', { reason, ago: 800 }, { slug: 'driftwood-isle', ago: 900 });

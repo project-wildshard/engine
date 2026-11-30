@@ -198,6 +198,26 @@ test('a tap is the writer\'s and the next document\'s only: the first other page
   expect(consumeTitleArrival(), 'and never spends it as its own').toBeNull();
 });
 
+// Meta FER15: WebKit recomputes timeOrigin from the wall clock on every read (bugs.webkit.org 258572). The nightly's WebKit
+// Explorer proof landed on the title about once a night: index.html's first script took the tap at one read, and the entry's
+// later read, a hair different, disowned it. The document's identity is the first script's read, kept on the page.
+test('a tap the first script took stays this document\'s when WebKit\'s timeOrigin drifts after it', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(10_000);
+  const clock = vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(9_500.25);
+  try {
+    dropTabArrival();
+    Reflect.set(globalThis, '__wsDocumentStart', 9_500);
+    const write = (taken: number): void => { try { saveStorage('session').setItem('titleArrival', JSON.stringify({ slug: 'glowfen', mode: 'explore', at: 9_400, taken })); } catch { /* kept in memory, not persisted, in node */ } };
+    write(9_500);
+    expect(pendingTitleArrival(), 'the drifted read still owns the tap its first script took').toEqual({ slug: 'glowfen', mode: 'explore' });
+    clock.mockReturnValue(9_499.75);
+    expect(consumeTitleArrival('glowfen')).toEqual({ slug: 'glowfen', mode: 'explore' });
+    // Another document's start still never owns it.
+    write(9_200);
+    expect(pendingTitleArrival()).toBeNull();
+  } finally { Reflect.deleteProperty(globalThis, '__wsDocumentStart'); dropTabArrival(); }
+});
+
 const leavePages = (): void => { Reflect.deleteProperty(globalThis, 'document'); Reflect.deleteProperty(globalThis, 'location'); };
 /** QA 11-25 row 90: a page in the tab, `referrer` its address's (empty for a bookmark or a harness URL) and `at` its start. */
 function pageAt(at: number, referrer: string): void {
