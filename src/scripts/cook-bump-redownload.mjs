@@ -65,12 +65,12 @@ const catalogue = JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8'));
 const bare = (/** @type {string} */ name) => name.replace(/^_/u, '');
 // a one-cell world of the zone (zone-entry.mjs CP10), baked in, so the page boots the zone with no tap and reads no neighbour;
 // a stand-in page that never ships, so its file name lets the grid strip budget report rather than refuse (gridStripOverRoom)
-const oneZone = oneCellCatalogue({...catalogue, shards: catalogue.shards.filter((/** @type {{slug: string}} */ row) => bare(row.slug) === slug),
-  placements: (catalogue.placements ?? []).filter((/** @type {{slug: string}} */ row) => bare(row.slug) === slug)}, slug);
+// every zone stays in the catalogue, as `alone` keeps it: the build writes each pinned zone's spawn rows from its own files
+const oneZone = oneCellCatalogue(catalogue, slug);
 // the budgets key a zone's numbers by its pinned upload (`<slug>@<upload>`)
 const upload = catalogue.shards.find((/** @type {{slug: string, uploadNumber: number}} */ row) => bare(row.slug) === slug)?.uploadNumber ?? indexA.shardVersion;
 writeFileSync(join(out, '.ring-catalogue.json'), JSON.stringify(oneZone));
-/** Every bucket GET of this phase: the key and its bytes. @type {{key: string, bytes: number}[]} */
+/** Every bucket GET of this phase: the key, its bytes and who asked. @type {{key: string, bytes: number, dest?: string, from?: string}[]} */
 let reads = [];
 const bucket = createServer((request, response) => {
   const headers = {'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-headers': '*'};
@@ -78,7 +78,7 @@ const bucket = createServer((request, response) => {
   const key = decodeURIComponent(new URL(request.url ?? '/', bucketOrigin).pathname.slice(1)), file = join(cooked, key);
   let size = -1;
   if (file.startsWith(`${cooked}${sep}`)) try { size = statSync(file).size; } catch { /* a 404 */ }
-  if (request.method === 'GET') reads.push({key, bytes: Math.max(size, 0)});
+  if (request.method === 'GET') reads.push({key, bytes: Math.max(size, 0), dest: String(request.headers['sec-fetch-dest'] ?? ''), from: String(request.headers.referer ?? '')});
   if (size < 0) { response.writeHead(404, headers).end(); return; }
   const object = objectHeaders(key);
   response.writeHead(200, {...headers, 'content-type': object.type, 'cache-control': object.cache, 'content-length': String(size),
@@ -152,6 +152,7 @@ try {
       storeBytes: inStore.reduce((sum, row) => sum + row.bytes, 0), indexReads: reads.filter(row => row.key.endsWith('/index.json')).length,
       indexBytes: reads.filter(row => row.key.endsWith('/index.json')).reduce((sum, row) => sum + row.bytes, 0)};
     console.log(`[cook-bump] ${name}: ${JSON.stringify(phases[name])}`);
+    writeFileSync(join(out, `reads-${name}.json`), JSON.stringify(reads, null, 2));
   };
   await enter('cold');
   await tab.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -168,7 +169,6 @@ try {
     request.onsuccess = request.onerror = request.onblocked = () => { done(null); };
   }));
   await enter('bumped');
-  writeFileSync(join(out, 'reads-bumped.json'), JSON.stringify(reads, null, 2));
   await context.close();
 } finally {
   await browser.close();

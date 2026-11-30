@@ -604,11 +604,26 @@ async function trimCooked() {
     .map(url => cache.delete(url.href)));
 }
 /** @param {Request} request */
+/** CK12: the network read of an immutable cooked key in flight, settled once its copy is in the cache. The page reads a zone's index
+ *  from two places at boot (entry.ts for the table, placedCells.ts for the entered cell); the second waits for the first. */
+const cookedInflight = new Map();
 async function cookedRead(request) {
-  if (COOKED_IMMUTABLE.test(new URL(request.url).pathname) || COOKED_INDEX.test(new URL(request.url).pathname)) {
-    const held = await store(COOKED_CACHE).then(cache => cache.match(request.url, MATCH)).catch(() => undefined);
-    if (held !== undefined) return held;
+  const path = new URL(request.url).pathname;
+  if (!COOKED_IMMUTABLE.test(path) && !COOKED_INDEX.test(path)) return cookedFetch(request);
+  const held = () => store(COOKED_CACHE).then(cache => cache.match(request.url, MATCH)).catch(() => undefined);
+  // the first reader claims the key before anything awaits, so a second can never slip past both checks
+  const pending = cookedInflight.get(request.url);
+  if (pending === undefined) {
+    const read = (async () => await held() ?? cookedFetch(request))();
+    const settled = read.then(() => undefined, () => undefined);
+    cookedInflight.set(request.url, settled);
+    void (async () => { await settled; if (cookedInflight.get(request.url) === settled) cookedInflight.delete(request.url); })();
+    return read;
   }
+  await pending;
+  return await held() ?? cookedFetch(request);
+}
+async function cookedFetch(request) {
   let response;
   try { response = await fetch(request.mode === 'no-cors' ? corsRequest(request) : request); }
   catch (error) {

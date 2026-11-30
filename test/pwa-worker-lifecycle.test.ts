@@ -1131,3 +1131,22 @@ test('CK7: an immutable cooked key answers from the cache first, and an older co
     expect([newIndex, otherIndex, `${bucket}${kept}`, `${bucket}${other}`].every(url => held.has(url))).toBe(true);
   });
 });
+
+// Meta CACHE-FRIENDLY-COOK-BUCKET CK12: the page reads a zone's index from two places at boot; two reads of one immutable cooked key
+// in flight at once make one network fetch, and both get its bytes.
+test('CK12: two reads of one cooked index in flight fetch it once', async () => {
+  const bucket = 'http://127.0.0.1:4522/', index = `${bucket}shards/pine-hollow/0.0.18/cooks/1.22.1/${'b'.repeat(64)}/index.json`;
+  const table = { version: 1, origin: bucket, zones: [{ slug: 'pine-hollow', shardVersion: '0.0.18', index: index.slice(bucket.length) }] };
+  const page = `<!doctype html><html><head><script type="application/json" id="ws-zone-table">${JSON.stringify(table)}</script></head><body>shell</body></html>`;
+  let release = (): void => undefined;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const f = fixture(async request => { await gate; return typed(`bytes:${request.url}`, 'cors'); }), worker = f.load('A', [], [], {}, page);
+  await worker.dispatch('install'); await worker.dispatch('activate');
+  f.fetch.mockClear();
+  const read = async (): Promise<string | undefined> => (await worker.dispatch('fetch', { request: new Request(index) }))?.text();
+  const both = Promise.all([read(), read()]);
+  await vi.waitFor(() => { expect(f.fetch).toHaveBeenCalledTimes(1); });
+  release();
+  expect(await both).toEqual([`bytes:${index}`, `bytes:${index}`]);
+  expect(f.fetch).toHaveBeenCalledTimes(1);
+});
