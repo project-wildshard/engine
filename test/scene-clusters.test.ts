@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { CLUSTER_LOD, clusterCount, clusterTile } from '../src/client/engine/world/instanceClusters';
+import { CLUSTER_CELL_MIN, CLUSTER_LOD, clusterCount, clusterTile } from '../src/client/engine/world/instanceClusters';
 
 // meta SHARD-SOURCE AP33a/b: a props tile's instanced scatter is cut into clusters with their own bounds, so the frustum
 // drops the ones off screen, and a far cluster draws a stable prefix of its copies.
@@ -75,4 +75,23 @@ test('a far cluster draws its fraction, a near one all; the phone row is half th
   const near = new THREE.PerspectiveCamera(); near.position.set(2, 0, 2); near.updateMatrixWorld();
   cluster.onBeforeRender(renderer, scene, near, cluster.geometry, material, group);
   expect(cluster.count).toBe(16);
+});
+
+// meta ZONE-SIZE-LIMITS ZL28 (J551): Mossgate's scatter cut into 1 to 4 copy clusters, a draw each; a sparse cell joins
+// the mesh's one remainder cluster, which spans the tile and never thins, so no copy that drew before goes missing
+test('sparse cells share one remainder cluster that always draws every copy', () => {
+  const root = new THREE.Group(), dense = 2 * 20, sparse = 6, copies = dense + sparse, m = new THREE.Matrix4();
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.8, 0.4), new THREE.MeshStandardMaterial(), copies);
+  for (let i = 0; i < dense; i++) mesh.setMatrixAt(i, m.makeTranslation(i < 20 ? 2 : 50, 0, 2 + (i % 20) * 0.5));
+  for (let i = 0; i < sparse; i++) mesh.setMatrixAt(dense + i, m.makeTranslation(20 + (i % 2) * 16, 0, 20 + Math.floor(i / 2) * 16));
+  root.add(mesh);
+  const clusters = clusterTile(root)[0]?.to ?? [];
+  expect(clusters.map((cluster) => cluster.count).sort((a, b) => a - b)).toEqual([sparse, 20, 20]);
+  expect(sparse).toBeLessThan(CLUSTER_CELL_MIN);
+  const rest = clusters.find((cluster) => cluster.count === sparse);
+  const far = new THREE.PerspectiveCamera(); far.position.set(2000, 0, 2000); far.updateMatrixWorld();
+  root.updateMatrixWorld(true);
+  for (const cluster of clusters) cluster.onBeforeRender(null as never, new THREE.Scene(), far, new THREE.BufferGeometry(), cluster.material as THREE.Material, new THREE.Group());
+  expect(rest?.count).toBe(sparse);
+  expect(clusters.filter((cluster) => cluster !== rest).every((cluster) => cluster.count < 20)).toBe(true);
 });

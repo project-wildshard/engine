@@ -15,6 +15,9 @@ import { TIER, type Tier } from '../core/tier';
 export const CLUSTER_CELL: number = 62.5 / 4;
 /** A mesh with fewer copies stays whole: a cluster's draw would cost more than it culls. */
 export const CLUSTER_MIN_COPIES = 16;
+/** meta ZONE-SIZE-LIMITS ZL28 (J551): a cell with fewer copies joins the mesh's one remainder cluster. Mossgate's tiles cut
+ *  into 1 to 4 copy clusters, each a draw (and a shadow draw) of its own: 245 instanced draws at the hollow centre. */
+export const CLUSTER_CELL_MIN = 8;
 
 /** Per tier: past `far` metres (eye to the cluster's centre) a cluster draws `fraction` of its copies. The phone's are half. */
 export const CLUSTER_LOD: Readonly<Record<Tier, { readonly far: number; readonly fraction: number }>> = {
@@ -46,9 +49,13 @@ export function clusterInstances(mesh: InstancedMesh, cell: number = CLUSTER_CEL
     const key = `${Math.floor(at.x / cell)},${Math.floor(at.z / cell)}`;
     const list = groups.get(key); if (list === undefined) groups.set(key, [i]); else list.push(i);
   }
-  if (groups.size < 2) return [mesh];
+  const cells = [...groups.values()].filter((members) => members.length >= CLUSTER_CELL_MIN);
+  const rest = [...groups.values()].filter((members) => members.length < CLUSTER_CELL_MIN).flat().sort((a, b) => a - b);
+  const parts = rest.length === 0 ? cells : [...cells, rest];
+  if (parts.length < 2) return [mesh];
   const colours = mesh.instanceColor, clusters: InstancedMesh[] = [];
-  for (const members of groups.values()) {
+  for (const members of parts) {
+    const remainder = members === rest;
     const cluster = new InstancedMesh(mesh.geometry, mesh.material, members.length);
     members.forEach((from, to) => {
       mesh.getMatrixAt(from, seat); cluster.setMatrixAt(to, seat);
@@ -65,7 +72,9 @@ export function clusterInstances(mesh: InstancedMesh, cell: number = CLUSTER_CEL
     cluster.matrixAutoUpdate = mesh.matrixAutoUpdate; cluster.matrix.copy(mesh.matrix);
     cluster.computeBoundingSphere();
     const full = members.length;
-    // AP33b: the main view picks the prefix; a shadow pass (an orthographic light camera) keeps what the view drew
+    // AP33b: the main view picks the prefix; a shadow pass (an orthographic light camera) keeps what the view drew. The
+    // remainder spans the tile and is never thinned: its copies stood in cells too small to drop a prefix from
+    if (remainder) { clusters.push(cluster); continue; }
     cluster.onBeforeRender = (_renderer, _scene, camera: Camera) => {
       if (!(camera instanceof PerspectiveCamera) || cluster.boundingSphere === null) return;
       centre.copy(cluster.boundingSphere.center).applyMatrix4(cluster.matrixWorld);
