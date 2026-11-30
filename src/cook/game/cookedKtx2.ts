@@ -134,7 +134,7 @@ const mimeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | 'image/webp' | 
 /** The GLB with each embedded PNG or JPEG image swapped for its KTX2 (`KHR_texture_basisu`), or undefined when none is
  *  encoded. Buffer 0 is rebuilt in its own order with every range (each buffer view, each meshopt stream) on a 16-byte step,
  *  so no alignment changes and every other byte is the GLB's own; a GLB whose ranges partly overlap is left as it is. */
-export function ktx2Glb(bytes: Uint8Array, encode: ImageKtx2Encode): Uint8Array | undefined {
+export function ktx2Glb(bytes: Uint8Array, encode: ImageKtx2Encode, ktx2Images = false): Uint8Array | undefined {
   const glb = readGlb(bytes);
   if (glb === undefined) return undefined;
   const {json, bin} = glb, views = json.bufferViews ?? [], roles = glbImageRoles(json);
@@ -143,7 +143,8 @@ export function ktx2Glb(bytes: Uint8Array, encode: ImageKtx2Encode): Uint8Array 
     const view = image.bufferView === undefined ? undefined : views[image.bufferView];
     if (view === undefined || view.buffer !== 0 || image.bufferView === undefined || swaps.has(image.bufferView)) continue;
     const at = view.byteOffset ?? 0, source = bin.subarray(at, at + view.byteLength);
-    if (mimeOf(source) === undefined) continue;
+    // ZL22: with `ktx2Images`, a UASTC KTX2 image is encoded too (the desktop's ETC1S pass); a BasisLZ one already is ETC1S
+    if (mimeOf(source) === undefined && !(ktx2Images && isKtx2(source) && ktx2Info(source).scheme !== 1)) continue;
     const out = encode(source, {role: roles.get(index) ?? 'srgb', flip: false});
     if (out === undefined) continue;
     swaps.set(image.bufferView, out); encoded.add(index);
@@ -284,16 +285,18 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
       // cooked from (a phone trim leaves an ETC1S image as it is). Encoded before the UASTC result is checked, so a recording
       // pass queues both.
       const lightEncode: ImageKtx2Encode = (source, options) => {
-        const head = imageHead(source), largest = head === undefined ? 0 : Math.max(head.width, head.height);
+        const head = isKtx2(source) ? ktx2Info(source) : imageHead(source), largest = head === undefined ? 0 : Math.max(head.width, head.height);
         return encode(source, {...options, etc1s: halves && largest / 2 >= halfFloor ? 1 : 0});
       };
-      const light = lighter ? ktx2Glb(mount.read(), lightEncode) : undefined;
+      // ZL22: the desktop's pass also turns a UASTC KTX2 the GLB already carries (a baked prop material) into ETC1S
+      const light = lighter ? ktx2Glb(mount.read(), lightEncode, true) : undefined;
       const cooked = ktx2Glb(mount.read(), halves ? halfEncode : encode);
-      if (cooked === undefined) continue;
-      const target = file(url, stem, light ?? cooked, 'glb'), phoneTarget = light === undefined ? target : file(url, stem, cooked, 'glb');
+      if (cooked === undefined && light === undefined) continue;
+      const target = file(url, stem, light ?? cooked ?? new Uint8Array(), 'glb');
       desktopRow(url, url, target);
-      // A `.phone` GLB holds a lighter mesh, so it is its own source; a GLB with none is the phone's too.
-      if (phoneServed(url) === url) phoneRow(url, url, phoneTarget);
+      // A `.phone` GLB holds a lighter mesh, so it is its own source; a GLB with none is the phone's too. A GLB only the
+      // desktop's pass changed keeps no phone row: the phone reads it as it was.
+      if (phoneServed(url) === url && cooked !== undefined) phoneRow(url, url, light === undefined ? target : file(url, stem, cooked, 'glb'));
       continue;
     }
     if (!/^(?:jpe?g|png|webp)$/u.test(ext)) continue;

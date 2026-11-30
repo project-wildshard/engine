@@ -318,7 +318,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // SF16: the cook's KTX2 of each image blob a texture rule names (material maps, prop slots, splat layers), named in the table.
   const imageBytes = images?.discovery ?? (document === undefined ? undefined : shard.read(document.path));
   const blobs = tiers.images !== undefined && imageBytes !== undefined ? blobKtx2(imageBytes, folder, textureBlobs(shard, prefix), tiers.images) : undefined;
-  const cooked = new Map([...images?.files ?? [], ...blobs?.files.values() ?? []].map(file => [file.url, file.bytes]));
+  const cooked = new Map([...images?.files ?? [], ...blobs?.files.values() ?? [], ...blobs?.desktopFiles.values() ?? []].map(file => [file.url, file.bytes]));
   const ownBytes = blobs?.discovery ?? imageBytes;
   const phone = tiers.phone === true && ownBytes !== undefined ? phoneTier(ownBytes, url => cooked.get(url) ?? mountOf(url), undefined, tiers.encode) : undefined;
   const tieredBytes = phone?.discovery ?? ownBytes;
@@ -389,7 +389,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     const out: SpawnFile[] = [];
     for (const [hash, file] of blobs?.files ?? []) {
       if (hashes !== undefined && !hashes.has(hash)) continue;
-      const cookedRow = cookedRows.get(file.url);
+      // J550 (ZL21): the desktop lists its ETC1S file; the phone its 6x6 copies of the UASTC one
+      const cookedRow = cookedRows.get(tier === 'desktop' ? (blobs?.desktopFiles.get(hash) ?? file).url : file.url);
       if (tier === 'phone' && tierRows.has(file.url)) {
         out.push(...tierRows.get(file.url) ?? []);
         if (phone?.kept.has(file.url) === true && cookedRow !== undefined) out.push(cookedRow);
@@ -400,8 +401,13 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // SF28: a phone that loads KTX2 reads a material's image as the cook's KTX2 of it (`standInRead.ts`), so its lists name
   // the KTX2 (`blobRows`) and never the image (Pine 30 images, 7.5 MB; Nalati 19, 9.5 MB). A named image stays listed: a
   // reader that names it decodes it raw (Nalati's horse atlas is a skin's map and a posed specimen's atlas)
-  const tableRefs = tableTextureRefs(shard.source, 'phone');
-  const phoneStandIns = new Set(shard.index.files.filter(row => row.name === undefined && tableRefs.has(row.hash) && blobs?.files.has(row.hash) === true).map(row => row.hash));
+  const standInsOf = (tier: CookTier): ReadonlySet<string> => {
+    const tableRefs = tableTextureRefs(shard.source, tier);
+    return new Set(shard.index.files.filter(row => row.name === undefined && tableRefs.has(row.hash) && blobs?.files.has(row.hash) === true).map(row => row.hash));
+  };
+  // meta ZONE-SIZE-LIMITS ZL21: a desktop that loads KTX2 reads them the same way, and listed every one of them beside its KTX2
+  // (Pine 114 images, 28.7 MB asked raw in a local desktop boot); a desktop the probe sends to images reads the published image
+  const phoneStandIns = standInsOf('phone'), desktopStandIns = standInsOf('desktop');
   // PLAY-IN-30S TP15: an entry or fence set (`entryReadSet` not whole) follows each recorded file's dependencies with no
   // tier check, so Pine's phone, which reads its looks' desktop skin and variant table JSON, listed the desktop GLBs and
   // 1024 maps under them (19.7 MB) beside the phone skins it draws. Those sets drop what tier selection says this tier
@@ -443,7 +449,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       for (const row of index.sections) selected.push(folderFile(row.path, row.bytes, row.hash, `section:${row.name}`));
       for (const row of index.schemas ?? []) selected.push(folderFile(row.path, row.bytes, row.hash, `schema:${row.path}`));
       const wanted = entryReadSet(source, tier, index, sections, wholeSet(tier, set), fence.hashes), cover = coverFiles(tier, set);
-      for (const row of index.files) if ((wanted.has(row.hash) || cover.has(row.hash) || row.name?.startsWith('ui/images/card-') === true) && !offTier.has(row.hash) && (tier !== 'phone' || (!layerRows.has(row.hash) && !phoneStandIns.has(row.hash)))) selected.push(folderFile(row.path, row.compressed, row.hash, row.name));
+      for (const row of index.files) if ((wanted.has(row.hash) || cover.has(row.hash) || row.name?.startsWith('ui/images/card-') === true) && !offTier.has(row.hash) && (tier !== 'phone' || (!layerRows.has(row.hash) && !phoneStandIns.has(row.hash))) && (tier !== 'desktop' || !desktopStandIns.has(row.hash))) selected.push(folderFile(row.path, row.compressed, row.hash, row.name));
       return selected;
     },
     mountRows: (tier, set) => {

@@ -57,6 +57,14 @@ export function imageKtx2Heap(image: Uint8Array): number {
 /** J550: basisu's ETC1S quality (1 to 255, the CLI's `-q`) and effort (0 to 6) for the desktop's lighter files, the setting
  *  Jake's board showed (meta ZONE-SIZE-LIMITS ZL17). */
 const ETC1S_QUALITY = 128, ETC1S_EFFORT = 2;
+/** A KTX2 whose payload is Basis UASTC (vkFormat 0, not BasisLZ): the input `etc1sOf` reads. */
+function isUastcKtx2(bytes: Uint8Array): boolean {
+  const KTX2 = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 48 || KTX2.some((byte, at) => bytes[at] !== byte)) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getUint32(12, true) === 0 && view.getUint32(44, true) !== 1;
+}
+
 /** basisu's UASTC pack level 2 (`-uastc_level 2`): `cPackUASTCLevelDefault`. */
 const UASTC_LEVEL_2 = 2;
 /** basisu's box mip filter (`-mip_filter box`): index 0 of its filter table. */
@@ -148,6 +156,9 @@ export async function loadBasisuImageKtx2(): Promise<ImageKtx2Encode> {
   basis.initializeBasis();
   const uastc = basis.basis_tex_format.cUASTC_LDR_4x4.value, etc1s = basis.basis_tex_format.cETC1S.value;
   return (input, {role, flip, etc1s: etc1sLevel}) => {
+    // J550 (meta ZONE-SIZE-LIMITS ZL22): a UASTC KTX2 already in a model (a baked prop material) becomes the desktop's ETC1S
+    // file from its own level; its pixels and orientation are the file's, so `flip` is not applied again
+    if (etc1sLevel !== undefined && isUastcKtx2(input)) return etc1sOf(input, etc1sLevel, role);
     const first = imageHead(input), image = first?.kind === 'webp' ? decodedWebp(input) : input;
     const head = image === undefined ? undefined : imageHead(image);
     if (head === undefined || image === undefined || head.kind === 'webp') return undefined;

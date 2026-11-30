@@ -16,8 +16,9 @@ import {propMaterialsOf, propMaterialSlots, propSlotUse} from '@wildshard/format
 import {splatTerrainOf} from '@wildshard/format/splatTerrain';
 import {splatLayerKey} from '@wildshard/engine/boot/splatLayerRows';
 import {dataKtx2} from './dataKtx2';
+import {DESKTOP_HALF_FLOOR} from './cookedKtx2';
 import {imageHead, type ImageKtx2Encode} from './imageKtx2Wasm';
-import type {TextureRole, TierFile} from './tierTextures';
+import {isKtx2, type TextureRole, type TierFile} from './tierTextures';
 
 /** How the page samples a blob texture: its colour space (`data`: read byte for byte, SF17, so encoded losslessly), and
  *  whether a splat ground's array reads it (`#layer`). */
@@ -107,24 +108,58 @@ function encodedBlob(image: Uint8Array, role: TextureRole, encode: ImageKtx2Enco
   return head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0 ? undefined : encode(image, {role, flip: false});
 }
 
+/** J550: a blob's desktop ETC1S KTX2, a level down when the next level is at least `halfFloor` (ZL15's rule; `DESKTOP_HALF_FLOOR` in a cook). */
+function lightBlob(image: Uint8Array, role: TextureRole, encode: ImageKtx2Encode, halfFloor: number): Uint8Array | undefined {
+  const head = imageHead(image);
+  if (head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0) return undefined;
+  const out = encode(image, {role, flip: false, etc1s: Math.max(head.width, head.height) / 2 >= halfFloor ? 1 : 0});
+  return out !== undefined && isKtx2(out) ? out : undefined;
+}
+
+/** ZL22: a splat layer's desktop ETC1S KTX2 at its full size (the array's layers share one size). */
+function lightLayer(image: Uint8Array, role: TextureRole, encode: ImageKtx2Encode): Uint8Array | undefined {
+  const head = imageHead(image);
+  if (head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0) return undefined;
+  const out = encode(image, {role, flip: false, etc1s: 0});
+  return out !== undefined && isKtx2(out) ? out : undefined;
+}
+
 /** SF16: each PNG or JPEG texture blob's KTX2 at `/assets/<folder>/blobs/<hash>-<hash8>.ktx2`, named in every table (desktop and
  *  phone; the phone pass makes the phone's file from it) under the blob's URL, a splat layer's under the URL plus `#layer`.
  *  Undefined when none is encoded or the document has no table, so the page reads the blobs as before. `files` is keyed by hash. */
-export function blobKtx2(discovery: Uint8Array, folder: string, blobs: readonly TextureBlob[], encode: ImageKtx2Encode): {readonly discovery: Uint8Array; readonly files: ReadonlyMap<string, TierFile>} | undefined {
+export function blobKtx2(discovery: Uint8Array, folder: string, blobs: readonly TextureBlob[], encode: ImageKtx2Encode, halfFloor: number = DESKTOP_HALF_FLOOR, lighter = true): {
+  readonly discovery: Uint8Array; readonly files: ReadonlyMap<string, TierFile>;
+  /** J550 (meta ZONE-SIZE-LIMITS ZL21): the desktop's ETC1S file of a colour, normal or linear blob, halved as ZL15 halves a
+   *  mount, by hash; its table row names it, and `files` keeps the UASTC file the phone's 6x6 copy is cooked from */
+  readonly desktopFiles: ReadonlyMap<string, TierFile>;
+} | undefined {
   const document = JSON.parse(new TextDecoder().decode(discovery)) as unknown;
   const native = isMap(document) && isMap(document['native']) ? document['native'] : undefined;
   const maps = tierMaps(native);
   if (maps.length === 0) return undefined;
-  const files = new Map<string, TierFile>();
+  const files = new Map<string, TierFile>(), desktopFiles = new Map<string, TierFile>();
+  const layers: {readonly hash: string; readonly key: string; readonly file: TierFile; readonly desktop: TierFile}[] = [];
   for (const blob of blobs) {
     const {role} = blob.use, bytes = role === 'data' ? dataKtx2(blob.bytes) : encodedBlob(blob.bytes, role, encode);
+    // A data map is read lossless, so it stays. A splat layer is one of a texture array's layers, which share one GPU format:
+    // its ETC1S file is used only when every layer has one (ZL22), and a layer keeps its full size, as the array's others do.
+    const light = !lighter || role === 'data' ? undefined : blob.use.layer ? lightLayer(blob.bytes, role, encode) : lightBlob(blob.bytes, role, encode, halfFloor);
     if (bytes === undefined) continue;
     const file = {from: blob.url, url: `/assets/${folder}/blobs/${blob.hash}-${hex8(bytes)}.ktx2`, bytes};
     files.set(blob.hash, file);
+    const desktop = light === undefined ? file : {from: blob.url, url: `/assets/${folder}/blobs/${blob.hash}-${hex8(light)}.ktx2`, bytes: light};
+    if (blob.use.layer) layers.push({hash: blob.hash, key: splatLayerKey(blob.url), file, desktop});
+    else if (desktop !== file) desktopFiles.set(blob.hash, desktop);
     // SF17: a data map's row says so (`#data`), so a page reads its lossless file whichever texture mode it loads with
-    const key = blob.use.layer ? splatLayerKey(blob.url) : role === 'data' ? dataMapKey(blob.url) : blob.url;
-    for (const map of maps) { map.desktop[key] = file.url; map.phone[key] = file.url; }
+    const key = role === 'data' ? dataMapKey(blob.url) : blob.url;
+    if (!blob.use.layer) for (const map of maps) { map.desktop[key] = desktop.url; map.phone[key] = file.url; }
+  }
+  const lightLayers = layers.every(layer => layer.desktop !== layer.file);
+  for (const layer of layers) {
+    const desktop = lightLayers ? layer.desktop : layer.file;
+    if (desktop !== layer.file) desktopFiles.set(layer.hash, desktop);
+    for (const map of maps) { map.desktop[layer.key] = desktop.url; map.phone[layer.key] = layer.file.url; }
   }
   if (files.size === 0) return undefined;
-  return {discovery: new TextEncoder().encode(JSON.stringify(document)), files};
+  return {discovery: new TextEncoder().encode(JSON.stringify(document)), files, desktopFiles};
 }

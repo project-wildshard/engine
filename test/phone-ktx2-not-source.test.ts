@@ -102,7 +102,7 @@ it('lists the mount images a product GLB names on a phone that reads that GLB', 
 // SF28: a phone reads a material's image blob as the cook's KTX2 of it (`standInRead.ts`), so a phone set lists that KTX2
 // and never the image; a named one stays listed (a reader that names it decodes it raw: Nalati's horse atlas is a skin's
 // map and a posed specimen's atlas); UI art no rule names is read by an `<img>` and gets no KTX2. The desktop keeps both.
-it('lists a material image blob as its KTX2 alone on a phone, and makes no KTX2 of UI art', () => {
+it('lists a material image blob as its KTX2 alone on each tier, and makes no KTX2 of UI art', () => {
   const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
   const discovery = pageTable();
   const mapHash = digest(png), mapPath = `blobs/image/${mapHash}.png`, mapUrl = `/shardfiles/${held.slug}/${mapPath}`;
@@ -131,5 +131,11 @@ it('lists a material image blob as its KTX2 alone on a phone, and makes no KTX2 
     expect(urls('phone', set)).toContain(uiUrl);
     expect(urls('phone', set)).toEqual(expect.arrayContaining([atlasUrl, phone[atlasUrl]]));
   }
-  expect(urls('desktop', 'whole')).toEqual(expect.arrayContaining([mapUrl, uiUrl]));
+  // meta ZONE-SIZE-LIMITS ZL21: a desktop lists a material's image as its KTX2 alone too, an ETC1S file apart from the phone's
+  const desktop = half.ktx2Table.desktop;
+  expect(desktop[mapUrl]).toMatch(/\/blobs\/[a-f0-9]{64}-[a-f0-9]{8}\.ktx2$/u);
+  expect(desktop[mapUrl]).not.toBe(phone[mapUrl]);
+  expect(urls('desktop', 'whole')).toContain(desktop[mapUrl]);
+  expect(urls('desktop', 'whole')).not.toContain(mapUrl);
+  expect(urls('desktop', 'whole')).toEqual(expect.arrayContaining([uiUrl, atlasUrl]));
 }, 60_000);
