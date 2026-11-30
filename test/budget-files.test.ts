@@ -36,3 +36,13 @@ test('Jake\'s hard caps are seeded: 100 MB download (J338), 1.5 GB loading (J410
   expect(driftwood?.value).toBeGreaterThan(0);
   expect(driftwood?.value).toBeLessThanOrEqual(capFor(caps, 'download/phone/driftwood-isle')?.hard ?? 0);
 });
+
+// meta ZONE-SIZE-LIMITS ZL7 (J544): every zone's phone download fits the 100 MB cap, so the committed files hold no zone past
+// it: a phone-download baseline over the cap is refused, and is let through only by a hold naming the plan row it waits on.
+test('no zone\'s phone download is held past the cap, and an over-cap baseline needs a hold that names its row', () => {
+  expect(Object.keys(baselines.holds ?? {}).filter(key => key.startsWith('download/phone/'))).toEqual([]);
+  const over = { baselines: { 'download/phone/z': { value: 100_000_001, contentKey: 'z@1' } } };
+  expect(fileErrors(caps, over).join('\n')).toContain('download/phone/z: baseline 100000001 is over its 100000000 hard cap');
+  const held = { ...over, holds: { 'download/phone/z': { contentKey: 'z@1', row: 'Jake will look', why: 'w' } } };
+  expect(fileErrors(caps, held).join('\n')).toContain('a hold names the plan row it waits on');
+});

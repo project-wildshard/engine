@@ -18,6 +18,7 @@ import {cookPreparedLine, judgeSidecar, sidecarRefusedLine, type CookSidecar} fr
 import {rendererRevision} from '../../scripts/renderer-revision.mjs';
 import {assembleOutputShardfile, parseOutputIndex, type OutputIndex} from '@wildshard/format/outputIndex';
 import {checkEngineFloor} from './engineFloor';
+import {budgetTierLimits} from '@wildshard/format/budget-tiers';
 import {SPAWN_PART_ALIGN, readSpawnManifest, type SpawnFile, type SpawnManifest, type SpawnPart} from '../../shared/game/shardfile/spawnManifest';
 import type {Shardfile} from '@wildshard/format/shardSchema';
 import {readTar} from '@wildshard/format/tar';
@@ -645,6 +646,23 @@ export interface CookShardOptions {
   readonly sidecar?: CookSidecar;
 }
 
+/** J544: every zone's download fits 100 MB on every tier: the large budget tier's bandwidth (`@wildshard/format/budget-tiers`). */
+export const ZONE_DOWNLOAD_CAP: number = budgetTierLimits({tier: 'large'}).bandwidthBytes;
+
+/** Meta ZONE-SIZE-LIMITS ZL7: the line a cook refuses with when a set of the zone is over `cap` on the wire, naming the zone,
+ *  the tier and set, its bytes and its five largest files; undefined when every set fits. */
+export function overCapLine(slug: string, table: readonly {readonly tier: CookTier; readonly set: CookSet; readonly rows: readonly SpawnFile[]}[],
+  cap: number = ZONE_DOWNLOAD_CAP): string | undefined {
+  const lines = table.flatMap(({tier, set, rows}) => {
+    const wire = rows.reduce((sum, file) => sum + (file.wireBytes ?? 0), 0);
+    if (wire <= cap) return [];
+    const largest = [...rows].sort((left, right) => (right.wireBytes ?? 0) - (left.wireBytes ?? 0)).slice(0, 5)
+      .map(file => `${file.url.split('?')[0] ?? file.url} ${(file.wireBytes ?? 0).toLocaleString('en')} B`);
+    return [`${tier} ${set} set ${wire.toLocaleString('en')} B; largest: ${largest.join(', ')}`];
+  });
+  return lines.length === 0 ? undefined : `Zone ${slug} is over the ${cap.toLocaleString('en')} B download cap (J544): ${lines.join('; ')}`;
+}
+
 /** `cook <shardfile> → <packs>`: the shard's half of every manifest, its parts, and its loose mounts at their URLs. */
 export async function cookShard(tarball: Uint8Array, out: string, options: CookShardOptions): Promise<CookReport> {
   if (options.encoder !== undefined) return cookWith(tarball, out, options, options.encoder);
@@ -664,6 +682,9 @@ async function cookWith(tarball: Uint8Array, out: string, options: CookShardOpti
   const before = encoder.stats();
   const table = COOK_TIERS.flatMap(tier => COOK_SETS.map(set => ({tier, set, rows: [...half.folderRows(tier, set), ...half.mountRows(tier, set)]})));
   const whole = table.filter(row => row.set === 'whole');
+  // meta ZONE-SIZE-LIMITS ZL7 (J544, J547 (4): refuse, never warn): no set of a zone publishes over the 100 MB cap
+  const over = overCapLine(half.shard.slug, table);
+  if (over !== undefined) throw new Error(over);
   // The title needs the UI images' URLs before it has a fetch layer.
   const ui = new Set(options.versionedOutput === true
     ? half.shard.index.files.filter(row => row.name?.startsWith('ui/images/') === true).map(row => row.hash)

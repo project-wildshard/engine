@@ -2222,17 +2222,5 @@
     "zone store": 0
    }
   }
- },
- "holds": {
-  "download/phone/pine-hollow": {
-   "contentKey": "pine-hollow@19",
-   "row": "meta standalone shardfiles SF27, waiting on Jake",
-   "why": "Its phone whole set counts the zone's own mounts since SF11 (before, a phone fetched the same files from public/ and the gate never counted them), so this is not new growth. Content is never cut to fit (J439) and the hard cap moves only on Jake's word (J338)."
-  },
-  "download/phone/nalati-grasslands": {
-   "contentKey": "nalati-grasslands@12",
-   "row": "meta standalone shardfiles SF27, waiting on Jake",
-   "why": "SF28 left a material's image out of the phone's lists (114.6 MB, a WebKit phone boot fetched 115.1 MB of its own files). What is left is the zone's own files a phone always fetched; the gate counts them since SF11, so this is not new growth. Content is never cut to fit (J439) and the hard cap moves only on Jake's word (J338)."
-  }
  }
 }
