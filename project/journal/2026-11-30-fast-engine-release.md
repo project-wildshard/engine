@@ -24,3 +24,10 @@
   seconds within each queue line, each on up to 7 slots or 1 when its last cook was under 30 s; a smaller job fills slots
   the next big one can't use yet. Without a pool it is one job at a time on the launcher's grant, as the box runs. The
   prefill passes half the cores (9 here) and can cook into a folder store (`--store=<dir>`) for a proof.
+- FER2g: `src/scripts/cook-ahead.mjs`, a 10-minute LaunchAgent (`--install [--live]`), cooks the newest green main's missing
+  indexes from its own clone (`~/.cache/wildshard/cook-ahead/engine`) with that commit's own prefill, under
+  `~/.cache/wildshard/cook.lock` (release-lock's take/stale logic on another file). It skips while desktop-gpu.lock is held
+  (a `lockf -t 0` probe), while main-watch says main is red, or while the lock is held. The prefill takes the same lock,
+  waits only for a cook-ahead run of its own cook hash (then reads the indexes again), and otherwise cooks beside it; the
+  prefill a cook-ahead run starts names its parent and never waits on it. First dry run: main 18c303d4f's cook aa561ae1
+  lacks all 27 indexes, the chain FER2a now carries.

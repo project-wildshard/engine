@@ -158,13 +158,29 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
     const index = /** @type {{verdict?: {revision?: string}}} */ (await response.json());
     return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
   };
-  const missing = await missingCooks(shards, recipe, read, validator);
+  let missing = await missingCooks(shards, recipe, read, validator);
   const at = `cook ${recipe.cookVersion} ${recipe.cookHash.slice(0, 12)}, validator ${validator.slice(0, 12)}`;
   log(`cook prefill: ${shards.length - missing.length} of ${shards.length} pinned zones have an index at ${at}`);
   if (missing.length === 0) return {cooked: []};
   if (check) throw new Error(`${missing.length} zone(s) have no index at ${at}: ${missing.map(pin => pin.slug).join(', ')}`);
   const refusal = local === undefined ? prefillRefusal(missing, recipe, env) : undefined;
   if (refusal !== undefined) throw new Error(refusal);
+  // FER2g: a cook-ahead run already cooking this cook hash makes exactly these indexes; wait for it, then read them again.
+  // Any other holder cooks another hash, and this cooks beside it.
+  const {cookLockPath, prefillWait} = await mod('src/scripts/cook-ahead.mjs');
+  const {running, takeLock} = await mod('src/scripts/release-lock.mjs');
+  const lockFile = cookLockPath(env), parent = Number(env.WS_COOK_LOCK_PID) || undefined;
+  if (local === undefined && prefillWait(running(lockFile), recipe.cookHash, parent) === 'wait') {
+    log(`cook prefill: cook-ahead is cooking ${recipe.cookHash.slice(0, 12)}; waiting for it`);
+    while (prefillWait(running(lockFile), recipe.cookHash, parent) === 'wait') await new Promise(done => { setTimeout(done, 15_000); });
+    missing = await missingCooks(shards, recipe, read, validator);
+    log(`cook prefill: after cook-ahead, ${shards.length - missing.length} of ${shards.length} pinned zones have an index at ${at}`);
+    if (missing.length === 0) return {cooked: []};
+  }
+  if (local === undefined) {
+    const taken = takeLock({file: lockFile, pid: process.pid, tag: recipe.cookHash, lane: env.WS_LANE_NAME || 'cook-prefill', ...(parent === undefined ? {} : {parent})});
+    if (!taken.ok) log(`cook prefill: ${taken.holder.lane} holds cook.lock for cook ${taken.holder.tag.slice(0, 12)}; cooking beside it`);
+  }
   const {cookHash} = await mod('src/scripts/cookHash.ts');
   if (cookHash(root).cookHash !== recipe.cookHash) throw new Error('This tree\'s cook inputs do not match its cook-version.json; prefill from a clean clone');
   const {apiSource, createCookWorker, DEFAULT_LIMITS, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
