@@ -19,6 +19,7 @@ import {isKtx2, ktx2Info, phoneTierSize, readGlb, trimKtx2, writeGlb, type Gltf,
 import {imageHead, type ImageKtx2Encode} from './imageKtx2Wasm';
 import * as v from 'valibot';
 import {FigureAtlasSchema} from '@wildshard/format/figures';
+import {SpecimenAtlasSchema} from '@wildshard/format/specimenCatalogue';
 import {parseGraphArms} from '@wildshard/format/graphArmsRows';
 import type {OutputIndex} from '@wildshard/format/outputIndex';
 import {heldMapUrl} from '../../shared/game/shardfile/cookedKtx2Table';
@@ -127,6 +128,28 @@ export function figureAtlasSources(index: {readonly files: readonly Pick<OutputI
     try { walk(JSON.parse(new TextDecoder().decode(read(file.path)))); } catch { /* not JSON this scan reads */ }
   }
   return out;
+}
+
+/** Meta ZONE-SIZE-LIMITS ZL23: the files named only as a specimen atlas (`atlas` or `phoneAtlas` of a specimen asset row) in the
+ *  shard's JSON. On a page that loads KTX2 the specimen reads the atlas's cooked KTX2 by its hash and never the image, so the
+ *  download lists the KTX2 alone. A name any other row names too (a skin's map: Nalati's horse atlas) is left out, since that
+ *  reader decodes the image. */
+export function specimenAtlasOnly(index: {readonly files: readonly Pick<OutputIndex['files'][number], 'kind' | 'path'>[]},
+  read: (path: string) => Uint8Array): ReadonlySet<string> {
+  const atlas = new Map<string, number>(), named = new Map<string, number>();
+  const walk = (value: unknown, key: string | undefined): void => {
+    if (typeof value === 'string') { named.set(value, (named.get(value) ?? 0) + 1); return; }
+    if (Array.isArray(value)) { for (const child of value) walk(child, undefined); return; }
+    if (typeof value !== 'object' || value === null) return;
+    if ((key === 'atlas' || key === 'phoneAtlas') && v.is(SpecimenAtlasSchema, value)) { const file: unknown = value.file; if (typeof file === 'string') atlas.set(file, (atlas.get(file) ?? 0) + 1); }
+    for (const [child, inner] of Object.entries(value)) walk(inner, child);
+  };
+  for (const file of index.files) {
+    if (file.kind !== 'json') continue;
+    try { walk(JSON.parse(new TextDecoder().decode(read(file.path))), undefined); } catch { /* not JSON this scan reads */ }
+  }
+  // an atlas row's own `file` is counted as a named string too
+  return new Set([...atlas].filter(([name, rows]) => named.get(name) === rows).map(([name]) => name));
 }
 
 export function glbImageRoles(json: Gltf): ReadonlyMap<number, TextureRole> {

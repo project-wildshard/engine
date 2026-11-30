@@ -5,7 +5,9 @@ import { isJsonData } from '@wildshard/format/json';
 import { BinarySourceSchema, BinarySourceBanksSchema, type BinarySourceRows, type BinarySourceBank } from '@wildshard/format/binarySource';
 
 /** A product's existing verified reader; an empty request needs no file capability. */
-export interface BinaryFileReader { readonly file?: (name:string)=>Promise<Uint8Array>;readonly hasFile?: (name:string)=>boolean }
+export interface BinaryFileReader { readonly file?: (name:string)=>Promise<Uint8Array>;readonly hasFile?: (name:string)=>boolean;
+  /** A blob's content-addressed URL by logical name (`ShardFolder.url`): a specimen atlas finds its cooked KTX2 by the hash in it (ZL23). */
+  readonly url?: (name:string)=>string }
 const requestsSchema=v.pipe(v.unknown(),v.check(isJsonData),v.array(v.strictObject({source:BinarySourceSchema,
   bytes:v.pipe(v.number(),v.safeInteger(),v.minValue(0))})));
 /** Preflight all file/count declarations before reading, and all returned lengths before a caller allocates resources.

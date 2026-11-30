@@ -241,3 +241,21 @@ test('a PNG atlas with no cooked row decodes the image, sampled as its KTX2 woul
     } finally { asset.geometry.dispose(); asset.material.dispose(); asset.map?.dispose(); }
   } finally { cooked.mockRestore(); decode.mockRestore(); }
 });
+
+// Meta ZONE-SIZE-LIMITS ZL23: an atlas image the cook made a KTX2 of reads that KTX2 on a page that loads KTX2, and never the
+// image, so a cooked zone's download lists the KTX2 alone (Nalati's desktop listed 36.7 MB of atlas PNGs for this read).
+test('an atlas image with a cooked KTX2 prepares from the KTX2 with no read of the image', async () => {
+  initializeTier('desktop'); const f = fixture(), sky = skyFixture(), hash = 'c'.repeat(64), cookedUrl = `/assets/z/blobs/${hash}-0123abcd.ktx2`;
+  const image = { ...f.asset.atlas, file: 'models/painted/atlas-crate.png', bytes: 4096 }, asset = { ...f.asset, atlas: image };
+  const rows = [{ ...f.rows[0], source: { kind: 'asset', asset } }];
+  const read = vi.fn((name: string): Promise<Uint8Array> => name === asset.url.file ? Promise.resolve(f.model) : Promise.reject(new Error(`Read ${name}`)));
+  const gpu = vi.spyOn(gpuFiles, 'blobGpuFile').mockImplementation(at => (at === hash ? cookedUrl : undefined));
+  const cooked = vi.spyOn(blobTextures, 'readCookedTexture').mockImplementation(url => (url === cookedUrl ? Promise.resolve(f.atlas) : Promise.reject(new Error(url))));
+  try {
+    const files = await prepareSpecimenCatalogue({ file: read, hasFile: () => true, url: name => `/shardfiles/z/blobs/${name === image.file ? `image/${hash}.png` : 'glb/x.glb'}` }, rows);
+    expect(read.mock.calls.map(([name]) => name)).toEqual([asset.url.file]);
+    const bound = await loadBoundSpecimen(sky, asset, files);
+    try { expect(Buffer.compare(pixelBytes(bound.map), Buffer.from(f.pixels.buffer, f.pixels.byteOffset, f.pixels.byteLength))).toBe(0); }
+    finally { bound.geometry.dispose(); bound.material.dispose(); bound.map?.dispose(); }
+  } finally { gpu.mockRestore(); cooked.mockRestore(); }
+});

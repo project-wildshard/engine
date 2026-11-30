@@ -6,7 +6,7 @@ import { SpecimenCatalogueSchema, SpecimenAssetSchema, PackedSpecimenSchema, Spe
 import { parseKtx2 } from '@wildshard/format/ktx2Cost';
 import { parseKtx2Bytes } from '@wildshard/engine/core/ktx2';
 import { blobGpuFile } from '@wildshard/engine/boot/gpuFiles';
-import { cookedBlobBytes, imageTexture, textureKind } from '../shardfile/blobTextures';
+import { cookedBlobBytes, imageTexture, readCookedTexture, textureKind } from '../shardfile/blobTextures';
 import { contentHash } from '../../../shared/game/shardfile/contentHash';
 import { gpuOnlyTexture } from '@wildshard/engine/core/gpuOnly';
 import * as THREE from 'three';
@@ -175,12 +175,22 @@ function boundAtlas(row: SpecimenAssetRow): SpecimenAtlasRows | undefined {
   if (atlas !== undefined && typeof assetLocation(row) === 'string') throw new Error('Specimen atlas requires an owned GLB');
   return atlas;
 }
+/** ZL23: the cooked KTX2 files a preparation read in place of their atlas images. */
+const cookedAtlasFiles = new WeakSet<Uint8Array>();
 function atlasBytes(row: SpecimenAtlasRows, input?: Uint8Array | ReadonlyMap<string, Uint8Array>): Uint8Array {
   const bytes = input instanceof Uint8Array ? undefined : input?.get(row.file);
-  if (bytes === undefined || bytes.byteLength !== row.bytes) throw new Error('Specimen atlas source was not prepared');
+  // ZL23: an atlas prepared from its cooked KTX2 holds that file, not the image the row counts
+  if (bytes === undefined || (bytes.byteLength !== row.bytes && !cookedAtlasFiles.has(bytes))) throw new Error('Specimen atlas source was not prepared');
   return bytes;
 }
 const ownedAtlases = new WeakMap<Uint8Array, Map<string, Promise<THREE.Texture>>>();
+/** Meta ZONE-SIZE-LIMITS ZL23: an atlas image's cooked KTX2, when this page loads KTX2 and the table names one (under the image's
+ *  hash, which its content-addressed URL carries). The specimen then reads that file and never the image, so a cooked zone's
+ *  download lists the KTX2 alone: Nalati's desktop listed 29 atlas PNGs (36.7 MB) beside their KTX2 (4.8 MB) for this read. */
+function cookedAtlasUrl(product: BinaryFileReader, row: SpecimenAtlasRows): string | undefined {
+  const hash = /\/([a-f0-9]{64})\.(?:png|jpe?g)(?:[?#]|$)/u.exec(product.url?.(row.file) ?? '')?.[1];
+  return hash === undefined ? undefined : blobGpuFile(hash);
+}
 /** SF6 (J525): an atlas a shard carries as a PNG or JPEG, read through the cook's KTX2 of it when the table names one
  *  (under the image's hash, as every image blob is) and this page loads KTX2; else the image is decoded. Keyed by the
  *  image's own prepared bytes, filled once in preparation. */
@@ -439,7 +449,10 @@ function specimenPreparation(product:BinaryFileReader,input:unknown,scope:Scope|
   let pending:Promise<ReadonlyMap<string,Uint8Array>>|undefined;
   const load=async():Promise<ReadonlyMap<string,Uint8Array>>=>{
     check();
-    live();const files=new Map(await prepareBinarySources(product,[...sources,...packs.flatMap(pack=>typeof pack.bin==='string'?[]:[{source:{file:pack.bin.file},bytes:pack.bin.bytes}])],scope));live();
+    // ZL23: an atlas with a cooked KTX2 on this page reads that file instead of its image
+    const cooked=new Map<string,string>();for(const atlas of atlases){const url=cookedAtlasUrl(product,atlas);if(url!==undefined)cooked.set(atlas.file,url);}
+    live();const files=new Map(await prepareBinarySources(product,[...sources.filter(source=>!cooked.has(source.source.file)),...packs.flatMap(pack=>typeof pack.bin==='string'?[]:[{source:{file:pack.bin.file},bytes:pack.bin.bytes}])],scope));live();
+    for(const [file,url] of cooked){const bytes=await readCookedTexture(url);live();if(textureKind(bytes)!=='ktx2')throw new Error(`Specimen atlas KTX2 is not KTX2: ${url}`);cookedAtlasFiles.add(bytes);files.set(file,bytes);}
     const checked=new Set<Uint8Array>();
     for(const asset of assets){const bytes=assetBytes(asset,files);if(bytes!==undefined&&!checked.has(bytes)){selfContainedSpecimen(bytes);checked.add(bytes);}}
     const checkedAtlases = new Set<Uint8Array>();

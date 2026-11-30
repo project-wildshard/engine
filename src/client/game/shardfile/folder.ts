@@ -63,11 +63,12 @@ export interface FolderProgress {
   resource?: string;
 }
 /** SF28: the hashes among `files` the download stands in for (`FolderOptions.standIn`): an image a material reads through the
- *  KTX2 table whose KTX2 the download lists, and not the image. A built read leaves them unread. */
-export function standInHashes(files: readonly { readonly hash: string }[], table: ReadonlySet<string>, url: (hash: string) => string,
+ *  KTX2 table whose KTX2 the download lists, and not the image. A built read leaves them unread. Meta ZONE-SIZE-LIMITS ZL23: so
+ *  is any other image whose KTX2 the download lists and not the image (a specimen atlas, which reads its KTX2 by hash). */
+export function standInHashes(files: readonly { readonly hash: string; readonly kind?: string }[], table: ReadonlySet<string>, url: (hash: string) => string,
   port: StandInPort | undefined): ReadonlySet<string> {
   const out = new Set<string>();
-  if (port !== undefined) for (const file of files) if (table.has(file.hash) && !out.has(file.hash) && port.listed(file.hash, url(file.hash))) out.add(file.hash);
+  if (port !== undefined) for (const file of files) if ((table.has(file.hash) || file.kind === 'image') && !out.has(file.hash) && port.listed(file.hash, url(file.hash))) out.add(file.hash);
   return out;
 }
 /** Connectivity and capabilities are supplied by the host. */

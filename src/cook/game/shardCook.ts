@@ -33,7 +33,7 @@ import {tableTextureRefs} from '../../shared/game/shardfile/tableTextureRefs';
 import {blobKtx2, blobTextureUses, type TextureBlob} from './blobKtx2';
 import {skinLookTextureRefs} from '@wildshard/format/skinAssets';
 import {wasmAstc6} from './astc6Wasm';
-import {figureAtlasSources, desktopKtx2, heldMapRoles} from './cookedKtx2';
+import {figureAtlasSources, desktopKtx2, heldMapRoles, specimenAtlasOnly} from './cookedKtx2';
 import {wasmImageKtx2, type ImageKtx2Encode} from './imageKtx2Wasm';
 import {cookedKtx2TableOf, EMPTY_COOKED_KTX2_TABLE, type CookedKtx2Table} from '../../shared/game/shardfile/cookedKtx2Table';
 import {createPartEncoder, packable, writeSpawnParts, type CookedMember, type PartEncoder} from './spawnParts';
@@ -403,9 +403,13 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // SF28: a phone that loads KTX2 reads a material's image as the cook's KTX2 of it (`standInRead.ts`), so its lists name
   // the KTX2 (`blobRows`) and never the image (Pine 30 images, 7.5 MB; Nalati 19, 9.5 MB). A named image stays listed: a
   // reader that names it decodes it raw (Nalati's horse atlas is a skin's map and a posed specimen's atlas)
+  // Meta ZONE-SIZE-LIMITS ZL23: and a specimen atlas no other row names, which reads its KTX2 by hash (Nalati's desktop listed 29
+  // atlas PNGs, 36.7 MB, beside their KTX2)
+  const atlasOnly = blobs === undefined ? new Set<string>() : specimenAtlasOnly(shard.index, path => shard.read(path));
   const standInsOf = (tier: CookTier): ReadonlySet<string> => {
     const tableRefs = tableTextureRefs(shard.source, tier);
-    return new Set(shard.index.files.filter(row => row.name === undefined && tableRefs.has(row.hash) && blobs?.files.has(row.hash) === true).map(row => row.hash));
+    return new Set(shard.index.files.filter(row => blobs?.files.has(row.hash) === true
+      && ((row.name === undefined && tableRefs.has(row.hash)) || (row.name !== undefined && atlasOnly.has(row.name)))).map(row => row.hash));
   };
   // meta ZONE-SIZE-LIMITS ZL21: a desktop that loads KTX2 reads them the same way, and listed every one of them beside its KTX2
   // (Pine 114 images, 28.7 MB asked raw in a local desktop boot); a desktop the probe sends to images reads the published image

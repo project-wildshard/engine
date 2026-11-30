@@ -74,6 +74,16 @@ test('admission leaves a material image unread when the download lists its KTX2 
   expect(reader.standsIn(f.image)).toBe(true);
 });
 
+// Meta ZONE-SIZE-LIMITS ZL23: an image no material names (a specimen atlas, which reads its KTX2 by hash) stands in too when the
+// download lists its KTX2 and not the image: SF28 read it, and Nalati's desktop listed 36.7 MB of atlas PNGs for that read.
+test('admission leaves an image off the table unread when the download lists its KTX2 alone', async () => {
+  const f = product(); table.refs = new Set<string>();
+  const options = { ...f.options, standIn: port(f.image) };
+  const loaded = await admitFolder(await readFolderDescriptor(options), options);
+  expect(f.requests).not.toContain(f.imagePath);
+  expect(loaded.assets.has(f.image)).toBe(false);
+});
+
 test('a stand-in is kept out of GC9\'s warm and its unread list', async () => {
   const f = product(); table.refs = new Set([f.image]);
   const warmed: string[] = [];
@@ -85,9 +95,9 @@ test('a stand-in is kept out of GC9\'s warm and its unread list', async () => {
   expect(f.requests).not.toContain(f.imagePath);
 });
 
-test('an image off the table, listed by the download, or with no listed KTX2 is read as before', async () => {
-  for (const [refs, standIn] of [[new Set<string>(), (image: string) => port(image)], [undefined, (image: string) => port(image, true)],
-    [undefined, () => port('f'.repeat(64))]] as const) {
+test('an image listed by the download, or with no listed KTX2, is read as before', async () => {
+  for (const [refs, standIn] of [[undefined, (image: string) => port(image, true)], [undefined, () => port('f'.repeat(64))],
+    [new Set<string>(), (image: string) => port(image, true)]] as const) {
     const f = product(); table.refs = refs ?? new Set([f.image]);
     const options = { ...f.options, standIn: standIn(f.image) };
     const loaded = await admitFolder(await readFolderDescriptor(options), options);
@@ -97,6 +107,8 @@ test('an image off the table, listed by the download, or with no listed KTX2 is 
   }
   expect([...standInHashes([{ hash: 'a' }, { hash: 'b' }, { hash: 'a' }], new Set(['a', 'b']), hash => hash, port('a'))]).toEqual(['a']);
   expect(standInHashes([{ hash: 'a' }], new Set(['a']), hash => hash, undefined).size).toBe(0);
+  // ZL23: an image no material names stands in too when the download lists its KTX2 alone (a specimen atlas reads it by hash)
+  expect([...standInHashes([{ hash: 'c', kind: 'image' }, { hash: 'd', kind: 'glb' }, { hash: 'e', kind: 'image' }], new Set(), hash => hash, port('c'))]).toEqual(['c']);
 });
 
 test('the material reads a stand-in\'s KTX2 checked against the download\'s sha256, and refuses a tampered one', async () => {
