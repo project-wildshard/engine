@@ -15,7 +15,7 @@
  * Pure bytes in, bytes out: no file system, no shardfile. */
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
 import {createHash} from 'node:crypto';
-import {readGlb, trimKtx2, writeGlb, type Gltf, type TextureRole, type TierFile} from './tierTextures';
+import {isKtx2, ktx2Info, phoneTierSize, readGlb, trimKtx2, writeGlb, type Gltf, type TextureRole, type TierFile} from './tierTextures';
 import {imageHead, type ImageKtx2Encode} from './imageKtx2Wasm';
 import {parseGraphArms} from '@wildshard/format/graphArmsRows';
 import type {OutputIndex} from '@wildshard/format/outputIndex';
@@ -28,6 +28,23 @@ const hex8 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).d
 
 /** The desktop's texture-array size (`core/tier.ts` layerSize): a desktop `#layer` twin keeps no level above it. */
 export const DESKTOP_LAYER_MAX = 1024;
+/** J547 (meta ZONE-SIZE-LIMITS ZL15): the desktop gets each texture at half its source's size, never below this, so a 1024
+ *  or smaller texture keeps every byte and the phone's 512 copies (`phoneTierSize`) are cut from the same levels. */
+export const DESKTOP_HALF_FLOOR = 1024;
+/** A zone's far impostor, which keeps its size (J509: impostors stay as they are). */
+const FAR_VIEW = /\/baked\/far(?:-impostor)?\.(?:glb|png)$/u;
+
+/** J547: a KTX2 without its top level when the level below is still at least `floor` on its largest side, else the same
+ *  bytes. Only mip levels are dropped, so nothing is encoded again. */
+export function halveKtx2(bytes: Uint8Array, floor: number = DESKTOP_HALF_FLOOR): Uint8Array {
+  if (!isKtx2(bytes)) return bytes;
+  const {width, height} = ktx2Info(bytes), half = Math.max(width, height) / 2;
+  return half < floor ? bytes : trimKtx2(bytes, half);
+}
+
+/** J547: whether a mount's desktop texture is halved. A row the phone keeps at its own size (a ground layer, a horizon, a
+ *  sky panorama: `phoneTierSize`) reads the desktop file as it is, so it keeps its size on both; so does a far impostor. */
+export const halvesOnDesktop = (url: string): boolean => phoneTierSize(url) !== undefined && !FAR_VIEW.test(url);
 /** A ground layer file (`/tex/<set>/diffuse|nor_gl|arm[_1k].jpg`): the array loader reads its unflipped `#layer` twin. */
 const LAYER_FILE = /\/tex\/[^/]+\/(?:diffuse|nor_gl|arm)(?:_1k)?\.(?:jpe?g|png)$/iu;
 const PHONE_COPY = /[.-]phone\.[a-z0-9]+$/iu;
@@ -194,7 +211,7 @@ function tierMaps(table: unknown): {phone: StringMap; desktop: StringMap}[] {
 /** SF15: the desktop KTX2 files of a shard's images and the table rows that name them, in every map of its discovery
  *  document (a table it lacks is made, as a one-shard and a grid page read it: `pageModeKtx2`). Undefined when nothing is
  *  encoded, so the cook keeps every byte of today's product. */
-export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMount[], encode: ImageKtx2Encode): DesktopKtx2 | undefined {
+export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMount[], encode: ImageKtx2Encode, halfFloor: number = DESKTOP_HALF_FLOOR): DesktopKtx2 | undefined {
   const document = JSON.parse(new TextDecoder().decode(discovery)) as Json;
   if (!isMap(document)) return undefined;
   const native = isMap(document['native']) ? document['native'] as Record<string, unknown> : undefined;
@@ -243,7 +260,8 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     if (mount.keepImage === true || !url.startsWith('/assets/') || named.has(url) || PHONE_COPY.test(url)) continue;
     const dot = url.lastIndexOf('.'), stem = url.slice(0, dot), ext = url.slice(dot + 1).toLowerCase();
     if (ext === 'glb') {
-      const cooked = ktx2Glb(mount.read(), encode);
+      const halfEncode: ImageKtx2Encode = (source, options) => { const out = encode(source, options); return out === undefined ? undefined : halveKtx2(out, halfFloor); };
+      const cooked = ktx2Glb(mount.read(), halvesOnDesktop(url) ? halfEncode : encode);
       if (cooked === undefined) continue;
       const target = file(url, stem, cooked, 'glb');
       desktopRow(url, url, target);
@@ -258,7 +276,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     const role = mount.heldMapRole ?? roleOfImage(url), flip = mount.heldMapRole === undefined && flipsImage(url, gltfFolders), served = phoneServed(url);
     const plain = encode(bytes, {role, flip});
     if (plain !== undefined) {
-      const target = file(url, stem, plain, 'ktx2');
+      const target = file(url, stem, halvesOnDesktop(url) ? halveKtx2(plain, halfFloor) : plain, 'ktx2');
       desktopRow(url, url, target);
       for (const key of phoneKeys(url, served)) phoneRow(key, served, target);
     }
