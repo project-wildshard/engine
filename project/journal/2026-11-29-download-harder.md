@@ -22,3 +22,5 @@ tier does not list is a `download:other-tier` mark with its path: on Pine the ph
 play30.mjs reads the download's own parts from its progress counters, so the link's busy share is taken over the download's
 
 window, not a later page read of a part, and counts the cook origin's bytes as the zone's.
+
+On the one-cell rig a Chromium return visit lands on the title: enterZone's `alone` route rewrites `/` into a one-cell page, and Playwright's route does not see an answer the service worker gives. WebKit's return visit is the rig's measure; a Chromium return needs the grid entry.

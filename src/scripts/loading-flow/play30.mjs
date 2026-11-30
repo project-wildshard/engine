@@ -29,7 +29,7 @@ import {grantLoopback} from '../loopback-grant.mjs';
 const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
   browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
   latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
-  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}}, allowNegative: true});
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, console: {type: 'boolean', default: false}}, allowNegative: true});
 if ((o.work === undefined) === (o.base === undefined)) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> [...]'); process.exit(2); }
 const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
 
@@ -120,15 +120,24 @@ try {
   const runs = [];
   for (const visit of (o.visits ?? 'first').split(',')) {
     const page = await context.newPage();
-    if (o.browser === 'chromium' && Number(o.throttle) > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: Number(o.throttle)});
+    const cdp = o.browser === 'chromium' ? await context.newCDPSession(page) : null;
+    if (cdp !== null && Number(o.throttle) > 1) await cdp.send('Emulation.setCPUThrottlingRate', {rate: Number(o.throttle)});
+    // --profile <prefix>: the page's main thread, sampled from navigation to READY (Chromium), one .cpuprofile a visit
+    if (cdp !== null && o.profile !== undefined) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 500}); await cdp.send('Profiler.start'); }
     const from = bodies.length, started = Date.now();
     /** @type {string[]} */ const errors = [];
     page.on('pageerror', error => { errors.push(String(error.message).slice(0, 200)); });
+    // --console: the page's warnings and errors, as they come (a stuck boot says why here)
+    if (o.console) page.on('console', message => { if (message.type() === 'error' || message.type() === 'warning') process.stdout.write(`[${visit} ${message.type()}] ${message.text().slice(0, 400)}\n`); });
     // a stored cook has no grid entry rows, so its zone enters as a one-cell world (zone-cook-entry's way): the client flow
     await enterZone(page, {zone, base, flags: 'mute=1&skipintro=1', waitUntil: 'commit', timeout: Number(o.timeout), alone: o.alone ?? o.work !== undefined, unplaced: true});
     const ready = await page.waitForFunction(() => document.querySelector('.ws-load')?.getAttribute('data-ready') === 'true' && document.querySelector('.ws-load')?.getAttribute('data-total-ms') !== null,
       null, {timeout: Number(o.timeout), polling: 250}).then(() => true, () => false);
     const wall = Date.now() - started;
+    if (cdp !== null && o.profile !== undefined) {
+      const {profile} = /** @type {{profile: unknown}} */ (await cdp.send('Profiler.stop'));
+      writeFileSync(`${o.profile}-${visit}.cpuprofile`, JSON.stringify(profile));
+    }
     // the ready card's Copy diagnostics, as Jake pastes it: the clipboard write is caught on the page
     // --copy-after: the player reads the held card a while before copying (Jake's paste came some seconds after READY)
     if (ready && Number(o['copy-after']) > 0) await page.waitForTimeout(Number(o['copy-after']));
@@ -148,7 +157,9 @@ try {
       // the spawn download's own parts: each has a `download:<part url>` progress counter (spawnDownload.ts bootProgress)
       const downloadParts = Object.keys(read?.counters ?? {}).filter(key => key.startsWith('download:')).map(key => new URL(key.slice('download:'.length), location.href).pathname);
       const otherTier = (read?.entries ?? []).filter((/** @type {any} */ e) => e.operation === 'download:other-tier').map((/** @type {any} */ e) => e.detail);
-      return {downloadParts, otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
+      // a boot that never reached READY: what the page shows instead (the title, an end card)
+      const shows = {html: document.documentElement.className, text: (document.body?.innerText ?? '').replace(/\s+/gu, ' ').slice(0, 300)};
+      return {shows, downloadParts, otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
         stages: done.filter((/** @type {{op: string}} */ e) => e.op.startsWith('stage:') || e.op.startsWith('game-stage:') || e.op.startsWith('app:') || e.op.startsWith('download:')),
         waits: done.filter((/** @type {{op: string, ms: number}} */ e) => e.op.startsWith('wait:') && e.ms >= 200).sort((/** @type {{ms: number}} */ a, /** @type {{ms: number}} */ b) => b.ms - a.ms).slice(0, 15)};
     });
