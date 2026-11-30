@@ -97,8 +97,16 @@ export function phoneCopyOriginals(url: string): string[] {
 }
 /** SF11 and row 86: size every declared file the page's tables don't (a zone's own, from its cook through `size`). A phone copy
  *  nothing sizes is declared, and from then on read (`phoneUrl`, so `tierUrl` and the loaders), as the first original `size`
- *  answers for. Rewrites `files` in place, so what keys on it stays keyed; a file still unsized is left for `declareTotals`. */
-export async function sizeDeclaredFiles(files: ChunkFiles, size: (url: string) => Promise<number | undefined>): Promise<void> {
+ *  answers for. Rewrites `files` in place, so what keys on it stays keyed; a file still unsized is left for `declareTotals`.
+ *
+ *  Meta FAST-ENGINE-RELEASE FER15: on a page that loads KTX2, an image nothing sizes is declared as the KTX2 the registered
+ *  table stands in for it, when `size` answers for that file. A cooked zone's discovery rows were resolved against its shard
+ *  build's own table, which holds none of the cook's KTX2, so Pine's `ktx2` rows name `….sky.jpg`; since the cook lists a
+ *  cooked image as its KTX2 alone (ZL14), nothing sized it and the phone Explorer stopped on "sky declares … but public/assets
+ *  has no such file". The loaders already read that KTX2 (`gpuFile`), or a ground layer's (`#layer`: Pine's phone reads
+ *  `fir_bark/diffuse.jpg` only as its layer KTX2, so no set lists the plain one). An image the download lists itself (a
+ *  glTF's own texture, which its loader reads raw) stays declared as the image. */
+export async function sizeDeclaredFiles(files: ChunkFiles, size: (url: string) => Promise<number | undefined>, tex: TexMode = texMode()): Promise<void> {
   /** @param url a file to size: true when the page now knows its bytes */
   const sized = async (url: string): Promise<boolean> => {
     if (known(url)) return true;
@@ -106,13 +114,21 @@ export async function sizeDeclaredFiles(files: ChunkFiles, size: (url: string) =
     if (bytes !== undefined) addBytes({ [url]: bytes });
     return bytes !== undefined;
   };
+  const gpuDeclared = new Map<string, string>();
   for (const url of unsizedFiles(files)) {
     if (await sized(url)) continue;
+    let gpu: string | undefined;
+    for (const key of [url, `${url}#layer`]) {
+      const file = standIn(key, tex);
+      if (file !== undefined && await sized(file)) { gpu = file; break; }
+    }
+    if (gpu !== undefined) { gpuDeclared.set(url, gpu); continue; }
     for (const original of phoneCopyOriginals(url)) if (await sized(original)) { PHONE_ORIGINALS.set(url, original); break; }
   }
+  const declared = (url: string): string => PHONE_ORIGINALS.get(url) ?? gpuDeclared.get(url) ?? url;
   const writable = files as Record<ByteKey, readonly string[]>;
   for (const key of Object.keys(writable) as ByteKey[]) {
-    if (writable[key].some(url => PHONE_ORIGINALS.has(url))) writable[key] = [...new Set(writable[key].map(url => PHONE_ORIGINALS.get(url) ?? url))];
+    if (writable[key].some(url => declared(url) !== url)) writable[key] = [...new Set(writable[key].map(declared))];
   }
 }
 /** `phoneUrl` against another table of files: an aliased model's own (SF5d: a cooked shardfile names its hand-made
