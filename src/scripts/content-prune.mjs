@@ -2,12 +2,13 @@
 // Fix preview PV15 (meta docs/plans/MULTI-REPO-SAGA/2026-11-26-opus-fix-preview-PLAN.md): the old page content sets
 // (`content/<set>/` in wildshard-packs) go once nothing reads them, with the 11-19 leftovers at the bucket root (Jake, C8).
 //
-//   node src/scripts/content-prune.mjs [--sizes] [--json]    dry run: every set and leftover, and who reads it
+//   node src/scripts/content-prune.mjs [--dry-run] [--sizes] [--json]    dry run: every set and leftover, and who reads it
 //   node src/scripts/content-prune.mjs --delete              delete what has been unread for a day (content-prune.yml)
 //
-// Readers, per channel (preview, explore, staging, production): the live page's content base (index.html's boot bank)
-// and every build its deploy-chunks.json retains for rollback. A format-2 graph marks a build that read a set
-// `content: true` without naming the set, so while any channel retains one, every set and leftover is kept. The root
+// Readers, per channel (preview, explore, staging, production): the live page's content base (index.html's boot bank).
+// RETIRE-PACKS-BUCKET RP2 (J555): a build a channel's deploy-chunks.json still carries that read an unnamed set
+// (`content: true`) is no reader: the next deploy of that channel drops it (previousDeploy.mjs), and a tab still open on
+// it reloads. Until RP2 every carried one kept every set alive (production's 48084eb2 on 11-29). The root
 // leftovers (`shardfiles/<slug>/`, `programs/`) are also read by a page whose base is the packs root, and by any cook index
 // (`index/<build>/<hash>.json`) that names a key under them. `assets/`, `index/` and `loose/` are the cook's and the
 // server packs' (PV25 moves them; the cook sweeps them): `assets/<shard>/` art at the root is named by cook indexes, so it
@@ -32,25 +33,11 @@ export const OWNED_ROOTS = /** @type {const} */ (['assets/', 'index/', 'loose/']
 const SET = /^content\/([0-9a-f]{16})\/$/u;
 
 /** @typedef {{key: string, kind: 'set' | 'leftover'}} Unit */
-/** @typedef {{channel: string, base: string | undefined, carried: string[]}} ChannelReaders */
+/** @typedef {{channel: string, base: string | undefined}} ChannelReaders */
 /** @typedef {{format: 1, unread: Record<string, string>}} PruneState */
 
-/** The builds a deploy-chunks.json retains that read an unnamed content set. Refuses a graph it can't vouch for.
- * @param {unknown} graph @returns {string[]} */
-export function carriedContentBuilds(graph) {
-  const g = /** @type {any} */ (graph);
-  if (g?.format === 1 && typeof g.build === 'string' && g.build !== '' && Array.isArray(g.files)) return [];
-  if (g?.format !== 2 || !Array.isArray(g.builds) || g.builds.length === 0 ||
-      g.builds.some((/** @type {any} */ build) => typeof build?.build !== 'string' || build.build === '' || !Array.isArray(build.files) ||
-        (build.content !== undefined && build.content !== true))) {
-    throw new Error('Cannot verify retained content readers from deploy-chunks.json');
-  }
-  return g.builds.filter((/** @type {any} */ build) => build.content === true).map((/** @type {any} */ build) => build.build);
-}
-
-/** One channel's readers from its live index.html and deploy-chunks.json.
- * @param {string} channel @param {string} html @param {unknown} graph @returns {ChannelReaders} */
-export const channelReaders = (channel, html, graph) => ({channel, base: contentBaseIn(html), carried: carriedContentBuilds(graph)});
+/** One channel's readers from its live index.html. @param {string} channel @param {string} html @returns {ChannelReaders} */
+export const channelReaders = (channel, html) => ({channel, base: contentBaseIn(html)});
 
 /** Every channel's readers, read live with the agent marker. Any failed read throws: no verdict without every channel.
  * @param {{channels?: Record<string, {channel: string, origin: string}>, get?: typeof fetch}} [options] @returns {Promise<ChannelReaders[]>} */
@@ -62,8 +49,7 @@ export async function liveReaders({channels = CHANNELS, get = agentFetch} = {}) 
       if (!response.ok) throw new Error(`${channel} ${url.pathname} HTTP ${response.status}`);
       return response;
     };
-    const [page, graph] = await Promise.all([read('/index.html'), read('/deploy-chunks.json')]);
-    return channelReaders(channel, await page.text(), await graph.json());
+    return channelReaders(channel, await (await read('/index.html')).text());
   }));
 }
 
@@ -84,8 +70,7 @@ export function readersOf(units, readers, named) {
   /** @type {string[]} */ const every = [];
   /** @type {Map<string, string[]>} */ const byKey = new Map();
   const add = (/** @type {string} */ key, /** @type {string} */ why) => byKey.set(key, [...byKey.get(key) ?? [], why]);
-  for (const {channel, base, carried} of readers) {
-    for (const build of carried) every.push(`${channel}: retained build ${build} reads an unnamed content set (format 2)`);
+  for (const {channel, base} of readers) {
     if (base === undefined || !base.startsWith(`${PACKS_ORIGIN}/`)) continue;
     const path = base.slice(PACKS_ORIGIN.length + 1), set = SET.exec(path)?.[1];
     if (set !== undefined) add(`${CONTENT_ROOT}/${set}/`, `${channel}: live page base ${base}`);
@@ -257,7 +242,7 @@ const gb = bytes => (bytes / 1e9).toFixed(2);
 /** The report a person reads. @param {Awaited<ReturnType<typeof prune>>} result */
 export function report(result) {
   const lines = [];
-  for (const {channel, base, carried} of result.channels) lines.push(`${channel}: live base ${base ?? 'none'}; ${carried.length} retained build(s) read an unnamed set`);
+  for (const {channel, base} of result.channels) lines.push(`${channel}: live base ${base ?? 'none'}`);
   /** @param {readonly {unit: Unit, readBy: readonly string[]}[]} rows */
   const total = rows => rows.reduce((sum, {unit}) => {
     const size = result.sizes[unit.key];
@@ -290,8 +275,8 @@ export function packsClient(env) {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2), bad = args.filter(arg => !['--delete', '--sizes', '--json'].includes(arg));
-  if (bad.length > 0) { console.error(`usage: node src/scripts/content-prune.mjs [--delete] [--sizes] [--json] (not ${bad.join(' ')})`); process.exit(2); }
+  const args = process.argv.slice(2), bad = args.filter(arg => !['--delete', '--dry-run', '--sizes', '--json'].includes(arg));
+  if (bad.length > 0 || (args.includes('--delete') && args.includes('--dry-run'))) { console.error(`usage: node src/scripts/content-prune.mjs [--dry-run | --delete] [--sizes] [--json] (not ${bad.join(' ')})`); process.exit(2); }
   const client = packsClient(process.env);
   try {
     const result = await prune({bucket: packsBucket(client), readers: () => liveReaders(), remove: args.includes('--delete'), sizes: args.includes('--sizes'), log: line => console.log(line)});

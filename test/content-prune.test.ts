@@ -2,15 +2,14 @@
 // buckets and pages only (J507): no zone, no live listing.
 import { expect, test } from 'vitest';
 import {
-  STATE_KEY, UNREAD_MS, carriedContentBuilds, channelReaders, parseState, prune, readersOf, report, selectDeletes, unitsOf,
+  STATE_KEY, UNREAD_MS, channelReaders, parseState, prune, readersOf, report, selectDeletes, unitsOf,
   type ChannelReaders, type PacksBucket,
 } from '../src/scripts/content-prune.mjs';
 
 const A = 'aaaaaaaaaaaaaaaa', B = 'bbbbbbbbbbbbbbbb', C = 'cccccccccccccccc';
 const PACKS = 'https://packs.wildshard.io';
 const page = (base?: string): string => `<html><script type="application/json" id="boot-module-files">${JSON.stringify(base === undefined ? {} : { contentBase: base })}</script></html>`;
-const graph = (...builds: { build: string; content?: true }[]) => ({ format: 2, builds: builds.map(build => ({ files: ['a.js'], ...build })) });
-const quiet = (channel: string, base?: string): ChannelReaders => channelReaders(channel, page(base), graph({ build: `${channel}-new` }));
+const quiet = (channel: string, base?: string): ChannelReaders => channelReaders(channel, page(base));
 const HOUR = 3_600_000, NOW = Date.parse('2026-11-28T12:00:00Z');
 
 /** An in-memory bucket with the PacksBucket shape; `removed` records every delete. */
@@ -52,17 +51,18 @@ const filled = () => bucket({
   [`index/build1/${'1'.repeat(64)}.json`]: JSON.stringify({ keys: ['assets/old-zone/far.png', 'loose/abc/shardfiles/x.json'] }),
 });
 
-test('a retained format-2 build that read a set keeps every set and leftover; format 1 retains none', () => {
-  expect(carriedContentBuilds({ format: 1, build: 'b1', files: [] })).toEqual([]);
-  expect(carriedContentBuilds(graph({ build: 'new' }, { build: 'old', content: true }))).toEqual(['old']);
-  expect(() => carriedContentBuilds({ format: 2, builds: [{ build: 'x', files: [], content: false }] })).toThrow(/Cannot verify/u);
-  expect(() => carriedContentBuilds({ format: 3 })).toThrow(/Cannot verify/u);
+test('RP2 (J555): a channel still carrying builds that read a set, production 48084eb2 among them, keeps none', async () => {
+  // the carried builds are not read at all now: only each live page's own base is
   const units = unitsOf({ sets: [A, B], shardfiles: ['old-zone'], programs: true });
   expect(units.map(unit => unit.key)).toEqual([`content/${A}/`, `content/${B}/`, 'shardfiles/old-zone/', 'programs/']);
-  const carried = channelReaders('staging', page(), graph({ build: 'new' }, { build: 'old', content: true }));
-  for (const { readBy } of readersOf(units, [carried, quiet('production')], new Set())) {
-    expect(readBy).toEqual(['staging: retained build old reads an unnamed content set (format 2)']);
-  }
+  for (const { readBy } of readersOf(units, [quiet('production'), quiet('explore'), quiet('staging')], new Set())) expect(readBy).toEqual([]);
+  // and the prune plan takes every set and leftover once a day has passed unread
+  const { store, removed } = filled();
+  const readers = async () => [quiet('production'), quiet('explore'), quiet('staging'), quiet('preview')];
+  await prune({ bucket: store, readers, now: NOW, remove: true });
+  const day = await prune({ bucket: store, readers, now: NOW + UNREAD_MS, remove: true });
+  expect(removed).toEqual([`content/${A}/`, `content/${B}/`, 'shardfiles/old-zone/', 'programs/']);
+  expect(day.deleted.map(row => row.key)).toEqual(removed);
 });
 
 test('a live page keeps only its own set; a root base keeps the leftovers; an unknown packs base keeps all', () => {

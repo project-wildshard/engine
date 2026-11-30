@@ -2,7 +2,7 @@ import type { S3Client } from '@aws-sdk/client-s3';
 
 /** Fix preview PV15: a deletable unit, a content set or a C8 leftover at the packs bucket root. */
 export interface Unit { key: string; kind: 'set' | 'leftover' }
-export interface ChannelReaders { channel: string; base: string | undefined; carried: string[] }
+export interface ChannelReaders { channel: string; base: string | undefined }
 export interface PruneState { format: 1; unread: Record<string, string> }
 export interface Verdict { unit: Unit; readBy: string[] }
 export interface Size { objects: number; bytes: number }
@@ -23,8 +23,7 @@ export const UNREAD_MS: number;
 export const STATE_KEY: string;
 export const LEFTOVER_ROOTS: readonly ['shardfiles/', 'programs/'];
 export const OWNED_ROOTS: readonly ['assets/', 'index/', 'loose/'];
-export function carriedContentBuilds(graph: unknown): string[];
-export function channelReaders(channel: string, html: string, graph: unknown): ChannelReaders;
+export function channelReaders(channel: string, html: string): ChannelReaders;
 export function liveReaders(options?: { channels?: Record<string, { channel: string; origin: string }>; get?: typeof fetch }): Promise<ChannelReaders[]>;
 export function unitsOf(listing: { sets: readonly string[]; shardfiles: readonly string[]; programs: boolean }): Unit[];
 export function readersOf(units: readonly Unit[], readers: readonly ChannelReaders[], named: ReadonlySet<string>): Verdict[];

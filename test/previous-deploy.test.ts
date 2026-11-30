@@ -40,7 +40,7 @@ test('a deploy carries the kept builds unchanged, but never one past the prune, 
   } finally {rmSync(root, {recursive: true, force: true});}
 });
 
-test('PZ5: a carried build carries its code only, never assets/spawn/, a grid file or other content', async () => {
+test('PZ5, RP2: a content-base build names its code only, and a later release drops it whole', async () => {
   mkdirSync('tmp', {recursive: true}); const root = mkdtempSync(resolvePath('tmp/previous-deploy-code-'));
   // What staging's and play's live deploy-chunks.json name today, one of each kind, beside the build's code.
   const content = ['assets/spawn/brasscap-mesa-client-desktop-54ce6c8d049d9b8c.json', 'assets/spawn/server-aaaaaaaa.json',
@@ -52,7 +52,6 @@ test('PZ5: a carried build carries its code only, never assets/spawn/, a grid fi
     for (const path of paths) { mkdirSync(join(dir, path, '..'), {recursive: true}); writeFileSync(join(dir, path), path); }
     return dir;
   };
-  const isContent = (path: string): boolean => path.startsWith('assets/spawn/') || /^assets\/grid-/u.test(path) || !CHUNK.test(path);
   try {
     // A build that reads its content from a content base marks its graph and names its code only.
     const old = output('old', [...code, ...content]); await carryPreviousDeploy(old, {contentBase: true});
@@ -62,21 +61,17 @@ test('PZ5: a carried build carries its code only, never assets/spawn/, a grid fi
     for (const path of content) expect(CHUNK.test(path), path).toBe(false);
     for (const path of code) expect(CHUNK.test(path), path).toBe(true);
 
-    const carriedOnce = async (name: string): Promise<{build: string; content?: boolean; files: {path: string}[]}[]> => {
-      const next = output(name, [`b/${name}/main-bbbbbbbb.js`, 'assets/spawn/server-bbbbbbbb.json', 'assets/grid-strip-mesh-bbbbbbbb.bin']);
-      expect(await carryPreviousDeploy(next, {previousDirectory: old, contentBase: true})).toMatchObject({current: 1, builds: 2, carried: code.length});
-      for (const path of code) expect(readFileSync(join(next, path), 'utf8')).toBe(path);
-      for (const path of content) expect(existsSync(join(next, path)), path).toBe(false);
-      return (JSON.parse(readFileSync(join(next, 'deploy-chunks.json'), 'utf8')) as {builds: {build: string; content?: boolean; files: {path: string}[]}[]}).builds;
-    };
-    // Neither graph names content, so the next release never asks the page for it.
-    const builds = await carriedOnce('next');
-    expect(builds.map(row => row.build)).toEqual(['next', 'old']);
-    expect(builds.flatMap(row => row.files.map(file => file.path)).filter(isContent)).toEqual([]);
-    expect(builds.every(row => row.content === true)).toBe(true);
-    // A marked graph that names content anyway (an older writer) still carries its code only, and is written back as code.
-    writeFileSync(join(old, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'old', content: true, files: [...code, ...content].map(path => ({path, bytes: path.length}))}]}));
-    expect((await carriedOnce('again'))[1]?.files.map(row => row.path).sort()).toEqual([...code].sort());
+    // RETIRE-PACKS-BUCKET RP2 (J555): a marked build read a content set in the retired packs bucket, so a later release
+    // drops it whole, its code too, and a tab still open on it reloads.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const next = output('next', ['b/next/main-bbbbbbbb.js']);
+      expect(await carryPreviousDeploy(next, {previousDirectory: old})).toMatchObject({current: 1, builds: 1, carried: 0});
+      for (const path of [...code, ...content]) expect(existsSync(join(next, path)), path).toBe(false);
+      const builds = (JSON.parse(readFileSync(join(next, 'deploy-chunks.json'), 'utf8')) as {builds: {build: string}[]}).builds;
+      expect(builds.map(row => row.build)).toEqual(['next']);
+      expect(warn.mock.calls.flat().join(' ')).toMatch(/Dropped previous build old: it reads a content set/u);
+    } finally {warn.mockRestore();}
   } finally {rmSync(root, {recursive: true, force: true});}
 });
 
@@ -338,7 +333,7 @@ test('PAGE-SIZE D1: a kept build that would take the page past its budget is dro
     const rows = (paths: string[], bytes: number): {path: string; bytes: number}[] => paths.map(path => {
       mkdirSync(join(pre, path, '..'), {recursive: true}); writeFileSync(join(pre, path), 'x'.repeat(bytes)); return {path, bytes};
     });
-    writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'big', files: rows(big, 600)}, {build: 'small', content: true, files: rows(small, 100)}]}));
+    writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'big', files: rows(big, 600)}, {build: 'small', files: rows(small, 100)}]}));
     const first = join(root, 'first'); mkdirSync(first); writeFileSync(join(first, 'version.json'), '{"build":"first"}');
     expect(await carryPreviousDeploy(first, {previousDirectory: pre, contentBase: true, live: ['big'], budget: {files: 10, bytes: 1000}})).toMatchObject({builds: 2, carried: 1, bytes: 100});
     for (const path of big) expect(existsSync(join(first, path)), path).toBe(false);
@@ -352,5 +347,29 @@ test('PAGE-SIZE D1: a kept build that would take the page past its budget is dro
     // with room, both carry as before
     const third = join(root, 'third'); mkdirSync(third); writeFileSync(join(third, 'version.json'), '{"build":"third"}');
     expect(await carryPreviousDeploy(third, {previousDirectory: pre, contentBase: true, budget: {files: 10, bytes: 1e6}})).toMatchObject({builds: 3, carried: 3});
+  } finally {warn.mockRestore(); rmSync(root, {recursive: true, force: true});}
+});
+
+test('RP2 (J555): a keep list with production 48084eb2 and two content-base explore builds keeps none of them', async () => {
+  mkdirSync('tmp', {recursive: true}); const root = mkdtempSync(resolvePath('tmp/previous-deploy-rp2-'));
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  try {
+    const pre = join(root, 'pre'); mkdirSync(pre); writeFileSync(join(pre, 'version.json'), '{"build":"plain"}');
+    const row = (build: string): {path: string; bytes: number} => {
+      const path = `builds/0.1.90/${build}/main-aaaaaaaa.js`;
+      mkdirSync(join(pre, path, '..'), {recursive: true}); writeFileSync(join(pre, path), build); return {path, bytes: build.length};
+    };
+    writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [
+      {build: '48084eb2-1764000000', content: true, files: [row('48084eb2-1764000000')]},
+      {build: 'e1a2b3c-1764000001', content: true, files: [row('e1a2b3c-1764000001')]},
+      {build: 'e4d5e6f-1764000002', content: true, files: [row('e4d5e6f-1764000002')]},
+      {build: 'plain', files: [row('plain')]},
+    ]}));
+    const next = join(root, 'next'); mkdirSync(next); writeFileSync(join(next, 'version.json'), '{"build":"next"}');
+    expect(await carryPreviousDeploy(next, {previousDirectory: pre})).toMatchObject({builds: 2, carried: 1});
+    const builds = (JSON.parse(readFileSync(join(next, 'deploy-chunks.json'), 'utf8')) as {builds: {build: string; content?: true}[]}).builds;
+    expect(builds.map(graph => graph.build)).toEqual(['next', 'plain']);
+    expect(builds.some(graph => graph.content === true)).toBe(false);
+    expect(warn.mock.calls.length).toBe(3);
   } finally {warn.mockRestore(); rmSync(root, {recursive: true, force: true});}
 });

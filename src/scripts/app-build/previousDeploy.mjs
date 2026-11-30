@@ -6,7 +6,9 @@
  * PAGE-SIZE PZ5 (J276): a build that reads its content from a content base (packs.wildshard.io) says so in its graph
  * (`content: true`) and names its code only, so a later release carries its code only. Its content is on R2, keyed by
  * hash, and `cook-worker gc` keeps every build a channel's live deploy-chunks.json names. A graph without the mark is a
- * build whose tabs read content from the page, so its content is carried as before until it ages out. */
+ * build whose tabs read content from the page, so its content is carried as before until it ages out.
+ * RETIRE-PACKS-BUCKET RP2 (J555): a kept build marked `content: true` read a content set in the packs bucket, which is
+ * going. It is no longer carried: it drops out whole, as a pruned build does, and a tab still open on it reloads. */
 import { agentFetch as fetch } from '../agent-requests.mjs';
 import {execFileSync} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -212,7 +214,11 @@ export async function carryPreviousDeploy(directory, options = {}) {
   const held = new Map(current.files.map(row => [row.path, row.bytes])), kept = [current];
   let carried = 0, bytes = 0;
   for (const whole of previous.filter(row => row.build !== current.build).slice(0, KEEP_PROMOTED - 1)) {
-    const carry = carryOf(whole.content), graph = {...whole, files: whole.files.filter(row => carry.test(row.path) && (options.keepFile?.(row.path) ?? true))};
+    if (whole.content === true) {
+      console.warn(`Dropped previous build ${whole.build}: it reads a content set in the retired packs bucket (RETIRE-PACKS-BUCKET RP2, J555)`);
+      continue;
+    }
+    const graph = {...whole, files: whole.files.filter(row => ROW.test(row.path) && (options.keepFile?.(row.path) ?? true))};
     const fresh = [];
     // A path this build writes with other bytes than a kept build's: a chunk hash that doesn't cover what Vite adds after
     // hashing (`__vite__mapDeps`), seen across checkouts (main ci 43064007268). This build's bytes win and that kept build
