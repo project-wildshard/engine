@@ -33,7 +33,7 @@ interface ZoneSelectOptions {
 
 /**
  * Where the door reads upload metadata (J471: api-server owns it). The box's PLACEMENT_URL is the signed file on
- * packs.wildshard.io, which has no `/api/catalogue` (ZS14: staging logged `Catalogue HTTP 404` and New stayed empty), so
+ * releases.wildshard.io, which has no `/api/catalogue` (ZS14: staging logged `Catalogue HTTP 404` and New stayed empty), so
  * only a loopback placement source (a local API in dev) names the catalogue's origin too.
  */
 export function zoneCatalogueUrl(placementAt: string | undefined): URL {

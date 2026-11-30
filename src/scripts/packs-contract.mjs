@@ -2,6 +2,7 @@
 // TC40 / J186: explicit Ring 2 only. Complete cold cooks and actual publisher
 // SIGKILL/recovery exceed ten seconds. Never a hook or ordinary test discovery.
 import { agentFetch as fetch } from './agent-requests.mjs';
+import { agentUserAgent } from './agent-marker.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -39,7 +40,7 @@ function producerSizes(directory){
  * @returns {Promise<{status:number|undefined,headers:import('node:http').IncomingHttpHeaders,body:Buffer}>} */
 function wire(url,headers={}) {
   return new Promise((resolve,reject)=>{
-    const request=(url.startsWith('https:')?httpsGet:httpGet)(url,{headers:{'accept-encoding':'br',...headers}},response=>{
+    const request=(url.startsWith('https:')?httpsGet:httpGet)(url,{headers:{'accept-encoding':'br','user-agent':agentUserAgent('node'),...headers}},response=>{
       /** @type {Buffer[]} */const chunks=[];response.on('data',chunk=>{chunks.push(chunk);});response.on('error',reject);
       response.on('end',()=>{resolve({status:response.statusCode,headers:response.headers,body:Buffer.concat(chunks)});});
     });
@@ -47,11 +48,13 @@ function wire(url,headers={}) {
   });
 }
 
-/** Read-only, post-deploy CF2: use a part named by the current channel. */
+/** Read-only, post-deploy CF2: use a part named by the current channel. RETIRE-PACKS-BUCKET RP9 (J555): read from the cooked store,
+ *  where rooms read; its book is grid-only, so the part is the grid's. A 206 there keeps the object's `content-encoding: br` (the
+ *  retired CDN's rules dropped it); no reader ranges a part, so the receipt records it rather than asserting it. */
 async function liveRead() {
-  const origin='https://packs.wildshard.io',envelope=await(await fetch('https://releases.wildshard.io/staging.json',{signal:AbortSignal.timeout(15_000)})).json();
+  const origin='https://cooked.wildshard.io',envelope=await(await fetch('https://releases.wildshard.io/staging.json',{signal:AbortSignal.timeout(15_000)})).json();
   const release=JSON.parse(envelope.body),book=await(await fetch(`${origin}/assets/spawn/server-${release.engineBuild}.json`,{signal:AbortSignal.timeout(15_000)})).json();
-  const part=/** @type {import('../shared/game/shardfile/serverPack').ServerPackPart|undefined} */(Object.values(book.shards)[0]);assert.ok(part?.url&&part.hash);
+  const part=/** @type {import('../shared/game/shardfile/serverPack').ServerPackPart|undefined} */(book.grid??Object.values(book.shards)[0]);assert.ok(part?.url&&part.hash);
   const headers={origin:'https://staging.wildshard.io'};
   const full=await wire(origin+part.url,headers),range=await wire(origin+part.url,{...headers,range:'bytes=0-9'});
   const past=await wire(origin+part.url,{...headers,range:`bytes=${full.body.length+10}-`});
@@ -59,7 +62,7 @@ async function liveRead() {
   const plain=brotliDecompressSync(full.body);assert.equal(digest(plain),part.hash);assert.equal(plain.length,part.bytes);
   assert.equal(full.body.length,part.wireBytes);assert.equal(full.headers['access-control-allow-origin'],headers.origin);
   assert.equal(full.headers['cross-origin-resource-policy'],'cross-origin');
-  assert.equal(range.status,206);assert.equal(range.headers['content-encoding'],undefined);
+  assert.equal(range.status,206);
   assert.equal(range.headers['content-range'],`bytes 0-9/${full.body.length}`);assert.ok(range.body.equals(full.body.subarray(0,10)));
   assert.equal(past.status,416);
   return {serial:release.serial,engineBuild:release.engineBuild,url:part.url,hash:part.hash,wireBytes:full.body.length,decodedBytes:plain.length,

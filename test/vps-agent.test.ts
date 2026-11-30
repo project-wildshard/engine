@@ -431,7 +431,7 @@ test("the agent logs in by root's copy of its key only, and sshd lets in raynos 
 
 test('async upload provisions staging credentials from stdin, keeps them private and rolls back on health failure', () => {
   const root = etc(), path = join(root, 'etc/wildshard'), rebuild = join(root, 'rebuild.sh');
-  writeFileSync(join(path, 'cook.env'), 'R2_BUCKET_PACKS=fixture\n');
+  writeFileSync(join(path, 'cook.env'), 'R2_COOKED_ACCESS_KEY_ID=fixture\n');
   writeFileSync(rebuild, '#!/usr/bin/env bash\nexit 0\n');
   const before = read(root, 'production.env');
   const payload = JSON.stringify({cookKey: 'a'.repeat(64), activationToken: 'b'.repeat(64)});
@@ -457,7 +457,7 @@ test('async upload provisions staging credentials from stdin, keeps them private
 
 test('cook-store stages only scoped R2 credentials without switching or restarting the cook', () => {
   const root = etc(), path = join(root, 'etc/wildshard/cook.env');
-  const before = 'R2_BUCKET_PACKS=fixture\nCOOK_VERSIONED_STORE=0\n';
+  const before = 'R2_ACCOUNT_ID=fixture\n';
   const keys = {R2_COOKED_ACCESS_KEY_ID: 'b'.repeat(32), R2_COOKED_SECRET_ACCESS_KEY: 'c'.repeat(64)};
   writeFileSync(path, before);
   const run = (input: unknown) => spawnSync('python3', [CONFIG, 'cook-store', 'stage'], {input: JSON.stringify(input), encoding: 'utf8',
@@ -505,7 +505,7 @@ test('PV25 only a signed versioned staging tag with staged credentials moves the
 
 test('OB11: cook-sentry puts one Sentry DSN from stdin into cook.env, never prints it, and rolls back on a failed cook', () => {
   const root = etc(), path = join(root, 'etc/wildshard'), rebuild = join(root, 'rebuild.sh'), broken = join(root, 'rebuild-broken.sh');
-  writeFileSync(join(path, 'cook.env'), 'R2_BUCKET_PACKS=fixture\nSENTRY_DSN=https://0000@old.invalid/1\n');
+  writeFileSync(join(path, 'cook.env'), 'R2_COOKED_ACCESS_KEY_ID=fixture\nSENTRY_DSN=https://0000@old.invalid/1\n');
   writeFileSync(rebuild, '#!/usr/bin/env bash\nexit 0\n');
   writeFileSync(broken, '#!/usr/bin/env bash\nexit 1\n');
   const dsn = `https://${'e'.repeat(32)}@o123456.ingest.us.sentry.io/7654321`;
@@ -514,7 +514,7 @@ test('OB11: cook-sentry puts one Sentry DSN from stdin into cook.env, never prin
   const done = run(`${dsn}\n`);
   expect(done.status, done.stderr).toBe(0);
   expect(done.stdout + done.stderr).not.toContain('e'.repeat(32));
-  expect(read(root, 'cook.env')).toBe(`R2_BUCKET_PACKS=fixture\nSENTRY_DSN=${dsn}\n`);
+  expect(read(root, 'cook.env')).toBe(`R2_COOKED_ACCESS_KEY_ID=fixture\nSENTRY_DSN=${dsn}\n`);
   expect(statSync(join(path, 'cook.env')).mode & 0o777).toBe(0o600);
   expect(run(dsn).stdout).toContain('already');
   const kept = read(root, 'cook.env');
@@ -529,6 +529,6 @@ test('OB11: cook-sentry puts one Sentry DSN from stdin into cook.env, never prin
   expect(probe.status, probe.stderr).toBe(0);
   expect(probe.stdout).toMatch(/would {3}send test event [0-9a-f]{32}/u);
   expect(probe.stdout + probe.stderr).not.toContain('e'.repeat(32));
-  writeFileSync(join(path, 'cook.env'), 'R2_BUCKET_PACKS=fixture\n');
+  writeFileSync(join(path, 'cook.env'), 'R2_COOKED_ACCESS_KEY_ID=fixture\n');
   expect(run('', rebuild, ['cook-sentry', '--test']).status).toBe(1);
 });

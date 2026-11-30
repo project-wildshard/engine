@@ -12,7 +12,7 @@
 // Pass: every phone is seated in all three rooms, hears each countdown name the next build, is told `restart` (never `reload`,
 // `retry` or `refused`), and each next seat's resume stands within 2 m of the last pose the phone saw. The report says each
 // release's wire package and minor, the bundle's SHA-256, every seat and the database's save rows.
-// J205: loopback only; nothing is sent off this Mac but the bundle, pack and catalogue reads (packs.wildshard.io, GitHub).
+// J205: loopback only; nothing is sent off this Mac but the bundle, pack and catalogue reads (cooked.wildshard.io, GitHub).
 // Everything goes in tmp/wire-pair/<stamp>/ (or --work-dir under tmp/); the trees and bundles go after the run, the report stays.
 import { agentFetch as fetch } from './agent-requests.mjs';
 import { execFileSync, spawn } from 'node:child_process';

@@ -453,7 +453,7 @@ async function portalExits(page, slug, missingIsEmpty = false) {
   const address = new URL(path);
   const pageOrigin = new URL(page.url()).origin;
   const local = /^http:\/\/127\.0\.0\.1:\d+$/u.test(pageOrigin) && address.origin === pageOrigin;
-  if (!local && !['https://packs.wildshard.io', STAGING].includes(address.origin)) throw new Error('Unexpected portal data origin');
+  if (!local && !['https://cooked.wildshard.io', STAGING].includes(address.origin)) throw new Error('Unexpected portal data origin');
   const response = await fetch(address, {signal: AbortSignal.timeout(10_000)});
   if (missingIsEmpty && response.status === 404) return [];
   if (!response.ok) throw new Error(`Could not read the portal rows (HTTP ${response.status})`);

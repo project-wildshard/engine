@@ -1,66 +1,74 @@
-// MAP-NEXT MN4 and MN6 (J450): the cooked-map audit reads each channel's build, placed cells and catalogue heads, then each head's
-// cook index, and names every head a page would draw without its map. It never touches the network here.
+// MAP-NEXT MN4 and MN6 (J450): the cooked-map audit reads each channel's signed release and placement file, makes its zone table,
+// then reads each zone's cooked index (RETIRE-PACKS-BUCKET RP9: the cooked store, as pages read it) and names every zone a page
+// would draw without its map. It never touches the network here.
 import {expect, test} from 'vitest';
 import {auditCookedMaps, auditLines, mapKeys, MISSING} from '../src/scripts/cooked-map-audit.mjs';
+import {cookedIndexKey} from '../src/shared/game/shardfile/cookedPackPaths.ts';
 
-const hash = (n: number): string => n.toString(16).padStart(64, '0');
-const PACKS = 'https://packs.test/', API = 'https://api.test', origins = {production: 'https://play.test', staging: 'https://staging.test'} as const;
+const COOKED = 'https://cooked.test/', RELEASES = 'https://releases.test/';
+const cook = {version: '1.30.0', hash: 'c'.repeat(64)};
+const sha = (n: number): string => n.toString(16).padStart(64, '0');
 
-const RELEASES = 'https://releases.test/';
-
-/** A store with one build a channel, three shards and their indexes; `drop` removes keys from one index, `unserved` paths 404. */
-function world(options: {drop?: {hash: string; size: 'full' | 'cell'}; unserved?: string; noIndex?: string} = {}): typeof fetch {
-  const shards = [
-    {slug: 'glowfen', live: {hash: hash(1)}, channels: {staging: {raw: hash(2)}}},
-    {slug: 'mossgate', channels: {staging: {raw: hash(3)}}},
-    {slug: 'pine-hollow', live: {hash: hash(4)}, preview: {hash: hash(4)}},
-  ];
-  const placements = {staging: [{instance: 'mossgate', slug: 'mossgate', cell: [2, 3], hash: hash(3)}], production: [{instance: 't', slug: '_template', cell: [1, 1], hash: hash(5)}]};
-  const slugOf = new Map([[hash(1), 'glowfen'], [hash(2), 'glowfen'], [hash(3), 'mossgate'], [hash(4), 'pine-hollow'], [hash(5), 'template']]);
-  const cooked: Record<string, readonly string[]> = {'build-p': [hash(1), hash(4), hash(5)], 'build-s': [hash(1), hash(2), hash(3), hash(4)]};
-  const json = (body: unknown): Response => new Response(JSON.stringify(body), {status: 200});
+/** Two channels: production serves glowfen and places _template; staging serves glowfen and pine-hollow and places mossgate.
+ *  `drop` removes one map object from a zone's index, `unserved` makes one stored object 404, `noIndex` leaves a zone uncooked. */
+function world(options: {drop?: {slug: string; size: 'full' | 'cell'}; unserved?: string; noIndex?: string} = {}): typeof fetch {
+  const releases = {
+    production: {shards: [{slug: 'glowfen', revision: 1, shardVersion: '0.0.8'}], cells: [{instance: 't', slug: '_template', cell: [1, 1], shardVersion: '0.0.1'}]},
+    staging: {shards: [{slug: 'glowfen', revision: 1, shardVersion: '0.0.8'}, {slug: 'pine-hollow', revision: 2, shardVersion: '0.1.0'}],
+      cells: [{instance: 'mossgate', slug: 'mossgate', cell: [2, 3], shardVersion: '0.1.25'}]},
+  };
+  const indexes = new Map<string, string>(), stored = new Set<string>();
+  for (const [slug, shardVersion] of [['glowfen', '0.0.8'], ['pine-hollow', '0.1.0'], ['mossgate', '0.1.25'], ['template', '0.0.1']] as const) {
+    if (slug === options.noIndex) continue;
+    const [full = '', cell = ''] = mapKeys(slug), objects: Record<string, string> = {[`shardfiles/${slug}/shard.json`]: `shards/${slug}/common/${sha(9)}.json`};
+    for (const [n, key] of [[1, full], [2, cell]] as const) {
+      if (options.drop?.slug === slug && (options.drop.size === 'full') === (key === full)) continue;
+      objects[key] = `shards/${slug}/common/${sha(n)}-${slug}.png`;
+      stored.add(objects[key]);
+    }
+    indexes.set(cookedIndexKey({slug, shardVersion, cookVersion: cook.version, cookHash: cook.hash}), JSON.stringify({slug, shardVersion, hash: sha(7), objects}));
+  }
+  const signed = (body: unknown): Response => new Response(JSON.stringify({body: JSON.stringify(body), signature: 'x'}), {status: 200});
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url === `${API}/api/catalogue`) return json({shards});
-    for (const [channel, origin] of Object.entries(origins)) {
-      if (url === `${origin}/version.json`) return json({build: channel === 'production' ? 'build-p' : 'build-s'});
-      if (url === `${RELEASES}${channel}-placements.json`) return json({body: JSON.stringify({cells: placements[channel as keyof typeof placements]}), signature: 'x'});
+    for (const [channel, row] of Object.entries(releases)) {
+      if (url === `${RELEASES}${channel}.json`) return signed({channel, serial: 4, engineBuild: 'b'.repeat(40), saveEpoch: 1, shards: row.shards, cook});
+      if (url === `${RELEASES}${channel}-placements.json`) return signed({version: 1, channel, serial: 2, cells: row.cells});
     }
-    const index = /^https:\/\/packs\.test\/index\/([\w-]+)\/([a-f0-9]{64})\.json\?t=\d+$/u.exec(url);
+    if (url.startsWith(COOKED) && init?.method === 'HEAD') {
+      const key = url.slice(COOKED.length);
+      return new Response(null, {status: stored.has(key) && key !== options.unserved ? 200 : 404});
+    }
+    const index = /^https:\/\/cooked\.test\/(shards\/.+\/index\.json)\?t=\d+$/u.exec(url);
     if (index !== null) {
-      const [, build = '', head = ''] = index, slug = slugOf.get(head) ?? '';
-      if (!(cooked[build] ?? []).includes(head) || head === options.noIndex) return new Response('', {status: 404});
-      const loose = `loose/${head}/`, [full = '', cell = ''] = mapKeys(loose, slug);
-      const keys = [`${loose}shardfiles/${slug}/shard.json`, ...options.drop?.hash === head ? [options.drop.size === 'full' ? cell : full] : [full, cell]];
-      return json({version: 1, build, slug, hash: head, loose, keys});
+      const body = indexes.get(index[1] ?? '');
+      return new Response(body ?? '', {status: body === undefined ? 404 : 200});
     }
-    if (init?.method === 'HEAD' && url.startsWith(`${PACKS}loose/`)) return new Response(null, {status: url === `${PACKS}${options.unserved ?? ''}` ? 404 : 200});
     throw new Error(`unexpected ${url}`);
   }) as typeof fetch;
 }
-const audit = (read: typeof fetch): ReturnType<typeof auditCookedMaps> => auditCookedMaps({fetch: read, origins, packs: PACKS, releases: RELEASES, api: API, now: () => 0});
+const audit = (read: typeof fetch): ReturnType<typeof auditCookedMaps> => auditCookedMaps({fetch: read, cooked: COOKED, releases: RELEASES, now: () => 0});
 
-test('every cooked head with both keys served is mapped; a catalogue head no page of the build reads is only noted', async () => {
+test('every zone of each channel whose index maps and serves both maps is mapped', async () => {
   const rows = await audit(world());
   expect(rows.filter(row => MISSING.includes(row.state))).toEqual([]);
-  expect(rows.filter(row => row.state === 'uncooked').map(row => `${row.channel} ${row.slug}`).sort()).toEqual(['production glowfen', 'production mossgate']);
-  expect(rows.find(row => row.channel === 'production' && row.slug === 'template')).toMatchObject({state: 'ok', from: ['placed']});
-  expect(auditLines(rows).at(-1)).toBe('staging build build-s: 4 heads, 4 mapped, 0 missing a map, 0 not cooked for this build (no page of it reads them)');
+  expect(rows.map(row => `${row.channel} ${row.slug} ${row.from.join('+')}`).sort())
+    .toEqual(['production glowfen release', 'production template placed', 'staging glowfen release', 'staging mossgate placed', 'staging pine-hollow release']);
+  expect(auditLines(rows).at(-1)).toBe(`staging build ${'b'.repeat(12)}: 3 zones, 3 mapped, 0 missing a map`);
 });
 
-test('an index that lacks either cooked-map-v1 key is missing its map, named by slug', async () => {
+test('an index that maps either cooked-map-v1 size to nothing is missing its map, named by slug', async () => {
   for (const size of ['full', 'cell'] as const) {
-    const rows = await audit(world({drop: {hash: hash(3), size}}));
+    const rows = await audit(world({drop: {slug: 'mossgate', size}}));
     const missing = rows.filter(row => MISSING.includes(row.state));
     expect(missing).toMatchObject([{channel: 'staging', slug: 'mossgate', state: 'no-map'}]);
     expect(missing[0]?.detail).toContain(size === 'full' ? 'cooked-map-v1.png' : 'cooked-map-v1-cell.png');
-    expect(auditLines(rows).some(line => line.startsWith('MISSING staging mossgate'))).toBe(true);
+    expect(auditLines(rows).some(line => line.startsWith('MISSING staging mossgate 0.1.25 (placed): no-map'))).toBe(true);
   }
 });
 
-test('a listed map the store does not serve, and a placed head with no index, are missing too', async () => {
-  const [, cell = ''] = mapKeys(`loose/${hash(1)}/`, 'glowfen');
-  expect((await audit(world({unserved: cell}))).filter(row => MISSING.includes(row.state)).map(row => `${row.channel} ${row.slug} ${row.state}`).sort())
-    .toEqual(['production glowfen map-404', 'staging glowfen map-404']);
-  expect((await audit(world({noIndex: hash(5)}))).filter(row => MISSING.includes(row.state))).toMatchObject([{channel: 'production', slug: 'template', state: 'no-index'}]);
+test('a mapped object the store does not serve, and a zone with no index at the cook, are missing too', async () => {
+  expect((await audit(world({unserved: `shards/glowfen/common/${sha(2)}-glowfen.png`}))).filter(row => MISSING.includes(row.state))
+    .map(row => `${row.channel} ${row.slug} ${row.state}`).sort()).toEqual(['production glowfen map-404', 'staging glowfen map-404']);
+  expect((await audit(world({noIndex: 'template'}))).filter(row => MISSING.includes(row.state))).toMatchObject([{channel: 'production', slug: 'template', state: 'no-index'}]);
 });

@@ -6,7 +6,7 @@ import { join } from 'node:path';
  * path with COOP `same-origin` and COEP `require-corp` (its build appends one `/*` rule to `dist/_headers`), so the
  * document, its module workers and the standalone server worker's script all carry them. The service worker answers a
  * navigation with its baked document; it sends the same two headers, read from that rule, so a load it serves is isolated
- * like one the network serves. Content on packs.wildshard.io passes: every read there is CORS, and PC1 sends CORP.
+ * like one the network serves. Content on cooked.wildshard.io passes: every read there is CORS, and PV25 sends CORP.
  * Staging and production join as J274 rolls out: add them here.
  */
 export const ISOLATED_CHANNELS = new Set(['preview']);

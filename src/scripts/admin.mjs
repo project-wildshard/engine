@@ -36,7 +36,8 @@ import {HOST, main as boxOps, shq} from './box-ops.mjs';
 
 export const COOK_UNIT = 'wildshard-cook';
 export const COOK_URL = 'http://127.0.0.1:8792';
-export const PACKS = 'https://packs.wildshard.io/', API = 'https://api.wildshard.io';
+// RETIRE-PACKS-BUCKET RP9 (J555): `status` reads each head's cooked index, at the cook the channel's signed release names.
+export const COOKED = 'https://cooked.wildshard.io/', RELEASES = 'https://releases.wildshard.io/', API = 'https://api.wildshard.io';
 const SLUG = /^_?[a-z0-9][a-z0-9-]{0,62}$/u, HEX = /^[a-f0-9]{64}$/u, BUILD = /^[\w.-]{1,64}$/u;
 /** The cook's verdicts for one head (`cookWorker.ts` logs `cook <slug> <hash12>: <state>`). */
 export const STATES = ['cooked', 'present', 'carried', 'failed'];
@@ -220,11 +221,18 @@ export async function main(argv, ports = {}) {
     const tally = tallyJournal(run(journalCommand()));
     if (!BUILD.test(tally.build)) throw new Error('the cook journal names no build since its start');
     const heads = channelHeads(/** @type {Catalogue} */ (await json(read, `${API}/api/catalogue`)), channel);
+    const signed = /** @type {{body?: unknown}} */ (await json(read, `${RELEASES}${channel}.json`));
+    const cook = typeof signed.body === 'string' ? /** @type {{cook?: {version: string, hash: string}}} */ (JSON.parse(signed.body)).cook : undefined;
+    if (cook === undefined) throw new Error(`${channel}'s release names no cook`);
+    const listed = /** @type {{shardfiles?: {hash?: unknown, shardVersion?: unknown}[]}} */ (await json(read, `${API}/api/shardfiles`)).shardfiles ?? [];
+    const versions = new Map(listed.flatMap(row => typeof row.hash === 'string' && typeof row.shardVersion === 'string' ? [[row.hash, row.shardVersion]] : []));
     const missing = [];
     for (const [hash, slug] of heads) {
-      const response = await read(`${PACKS}index/${tally.build}/${hash}.json`, {method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
-      await response.body?.cancel();
-      if (!response.ok) missing.push(`${slug} ${hash.slice(0, 12)}`);
+      const version = versions.get(hash);
+      const response = version === undefined ? undefined : await read(`${COOKED}shards/${slug.replace(/^_/u, '')}/${version}/cooks/${cook.version}/${cook.hash}/index.json`,
+        {method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
+      await response?.body?.cancel();
+      if (response?.ok !== true) missing.push(`${slug} ${hash.slice(0, 12)}`);
     }
     return {channel, cook: {healthy: health.ok === true, rows: health.rows, failed: health.failed, build: tally.build, since: tally.started, ...tally.counts},
       failedHeads: tally.failed.map(head => `${head.slug} ${head.hash12}`), indexed: `${heads.size - missing.length} of ${heads.size}`, notIndexed: missing};

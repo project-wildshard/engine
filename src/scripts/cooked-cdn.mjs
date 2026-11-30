@@ -1,5 +1,5 @@
 // Meta CACHE-FRIENDLY-COOK-BUCKET CK8 (opus-cachekey, 2026-11-29). cooked.wildshard.io answered `cf-cache-status: DYNAMIC` for
-// every part and index: PACKS-CDN's cache and Brotli rules were made for packs.wildshard.io and never copied when the cook moved
+// every part and index: PACKS-CDN's cache and Brotli rules were made for the old packs domain and never copied when the cook moved
 // to its own bucket (PV25). This holds the rules cooked.wildshard.io needs, as data, and applies them to the wildshard.io zone's
 // rulesets by `ref`, so a run is idempotent. The header rules (CORP, timing, clear-cache.json) are PV25's and already live.
 // CLI: node --import ./src/scripts/bake-loader.mjs src/scripts/cooked-cdn.mjs            dry run: prints what --run would add or change (needs CLOUDFLARE_API_TOKEN)

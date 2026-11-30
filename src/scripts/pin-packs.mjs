@@ -8,70 +8,75 @@
 // hatch, as for FR-A17.
 //
 //   node src/scripts/pin-packs.mjs <slug> <hash> <staging|prod> [--wait=<minutes>]
+//
+// RETIRE-PACKS-BUCKET RP9 (J555): pages and rooms read only the cooked store, so the head's packs are its cooked index at the
+// cook the channel's signed release names, at the head's shard version (the API's upload row), read with the channel page's
+// Origin. The build-keyed indexes the retired packs bucket held are gone.
 import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import {agentFetch} from './agent-requests.mjs';
-import {liveDeployBuilds} from './app-build/previousDeploy.mjs';
 
-const PACKS = 'https://packs.wildshard.io';
-/** A pin's channel, as the deploys and the page origins name it. */
-const CHANNEL = Object.freeze({staging: {deploy: 'staging', origin: 'https://staging.wildshard.io'}, prod: {deploy: 'production', origin: 'https://play.wildshard.io'}});
+const COOKED = 'https://cooked.wildshard.io';
+const RELEASES = 'https://releases.wildshard.io';
+const SHARDFILES = 'https://api.wildshard.io/api/shardfiles';
+/** A pin's channel, as the release files and the page origins name it. */
+const CHANNEL = Object.freeze({staging: {release: 'staging', origin: 'https://staging.wildshard.io'}, prod: {release: 'production', origin: 'https://play.wildshard.io'}});
 
 /** @typedef {(url: string | URL, init?: RequestInit) => Promise<Response>} Fetch */
 
+/** @param {Fetch} read @param {string} url @returns {Promise<any>} */
+async function readJson(read, url) {
+  const response = await read(url, {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
+  if (!response.ok) { await response.body?.cancel(); throw new Error(`${url} answered ${response.status}`); }
+  return response.json();
+}
+
 /**
- * Each served build with no exact-build pack index for the head, as `<build> <status>`.
- * @param {string} hash @param {readonly string[]} builds @param {string} origin @param {Fetch} [read] @returns {Promise<string[]>}
+ * Why the head has no cooked index a page of the channel reads: `[]` when it has one, else one line.
+ * @param {string} slug @param {string} hash @param {'staging'|'prod'} channel @param {Fetch} [read] @returns {Promise<string[]>}
  */
-export async function headPackGaps(hash, builds, origin, read = agentFetch) {
+export async function headPackGaps(slug, hash, channel, read = agentFetch) {
   if (!/^[0-9a-f]{64}$/u.test(hash)) throw new Error(`A pin's pack check needs the head's sha256, not ${hash}`);
-  const rows = await Promise.all(builds.map(async build => {
-    let status = 0;
-    try {
-      const index = await read(`${PACKS}/index/${build}/${hash}.json`, {
-        cache: 'no-store', redirect: 'error', headers: {Origin: origin}, signal: AbortSignal.timeout(30_000)});
-      status = index.status;
-      await index.body?.cancel();
-    } catch { status = 0; }
-    return status === 200 ? undefined : `${build} ${status === 0 ? 'unread' : String(status)}`;
-  }));
-  return rows.filter(row => row !== undefined);
-}
-
-/** The build a pin's channel serves a new page now: its live deploy-chunks.json's newest build. The older builds it carries
- * only recover old tabs' code chunks; a head they lack packs for sends those tabs to the live build (a REV reload), and the
- * cook cooks for its own build only, so they never get a new head's packs. @param {'staging'|'prod'} channel
- * @param {Fetch} [read] @returns {Promise<string[]>} */
-export async function servedBuilds(channel, read = agentFetch) {
-  const {deploy, origin} = CHANNEL[channel];
-  const [row] = await liveDeployBuilds(/** @type {typeof fetch} */ (read), {[deploy]: origin});
-  return row?.builds.slice(0, 1) ?? [];
+  const {release, origin} = CHANNEL[channel];
+  const signed = /** @type {{body?: unknown}} */ (await readJson(read, `${RELEASES}/${release}.json`));
+  const cook = typeof signed.body === 'string' ? /** @type {{cook?: {version?: unknown, hash?: unknown}}} */ (JSON.parse(signed.body)).cook : undefined;
+  if (typeof cook?.version !== 'string' || typeof cook.hash !== 'string') return [`${release}'s release names no cook`];
+  /** @type {{shardfiles?: {hash?: unknown, shardVersion?: unknown}[]}} */
+  const list = await readJson(read, SHARDFILES);
+  const shardVersion = list.shardfiles?.find(row => row.hash === hash)?.shardVersion;
+  if (typeof shardVersion !== 'string') return [`the API names no shard version for ${hash.slice(0, 8)}`];
+  let status = 0;
+  try {
+    const index = await read(`${COOKED}/shards/${slug.replace(/^_/u, '')}/${shardVersion}/cooks/${cook.version}/${cook.hash}/index.json`, {
+      cache: 'no-store', redirect: 'error', headers: {Origin: origin}, signal: AbortSignal.timeout(30_000)});
+    status = index.status;
+    await index.body?.cancel();
+  } catch { status = 0; }
+  return status === 200 ? [] : [`${shardVersion} at cook ${cook.version} ${status === 0 ? 'unread' : String(status)}`];
 }
 
 /**
- * Wait until the head has packs for every build the channel serves; refuse after `limitMs`, naming each missing build.
- * The served builds are read again on every pass: a release that starts serving a new build mid-wait is waited for too.
+ * Wait until the head is cooked at the channel's cook; refuse after `limitMs`, naming what is missing. The release file is read
+ * again on every pass: a release that moves to a new cook mid-wait is waited for too.
  * @param {{slug: string, hash: string, channel: 'staging'|'prod', log: (line: string) => void, read?: Fetch,
- *   builds?: () => Promise<string[]>, sleep?: (ms: number) => Promise<void>, now?: () => number, limitMs?: number, everyMs?: number}} options
+ *   sleep?: (ms: number) => Promise<void>, now?: () => number, limitMs?: number, everyMs?: number}} options
  */
-export async function waitForHeadPacks({slug, hash, channel, log, read = agentFetch, builds, sleep = async ms => { await delay(ms); },
+export async function waitForHeadPacks({slug, hash, channel, log, read = agentFetch, sleep = async ms => { await delay(ms); },
   now = Date.now, limitMs = 40 * 60_000, everyMs = 60_000}) {
-  const start = now(), served = builds ?? (() => servedBuilds(channel, read));
+  const start = now();
   for (;;) {
-    const list = await served();
-    if (list.length === 0) throw new Error(`${channel} serves no build: a pin cannot be checked against it`);
-    const missing = await headPackGaps(hash, list, CHANNEL[channel].origin, read);
+    const missing = await headPackGaps(slug, hash, channel, read);
     if (missing.length === 0) {
-      log(`PASS ${slug} ${hash.slice(0, 8)} has packs for every build ${channel} serves (${list.map(build => build.slice(0, 10)).join(', ')})`);
+      log(`PASS ${slug} ${hash.slice(0, 8)} is cooked at the cook ${channel} serves`);
       return;
     }
     const waited = now() - start;
     if (waited >= limitMs) {
-      throw new Error(`pin refused: ${slug} ${hash.slice(0, 8)} has no packs for ${missing.length} build(s) ${channel} serves after `
+      throw new Error(`pin refused: ${slug} ${hash.slice(0, 8)} has no cooked index ${channel} reads after `
         + `${Math.round(waited / 60_000)} min: ${missing.join(', ')}. Moving it would leave the zone unenterable (REV-BEHIND, QA 11-25 row 64); `
         + 'the cook takes an advertised head first (FR-A20). ALLOW_MISSING_PACKS=1 (J381, named in the run) pins anyway');
     }
-    log(`waiting: ${slug} ${hash.slice(0, 8)} has no packs yet for ${missing.join(', ')} (${Math.round(waited / 60_000)} min)`);
+    log(`waiting: ${slug} ${hash.slice(0, 8)} has no cooked index yet: ${missing.join(', ')} (${Math.round(waited / 60_000)} min)`);
     await sleep(everyMs);
   }
 }

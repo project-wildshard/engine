@@ -92,7 +92,8 @@ try {
       if (Date.now() < refuseUntil) { void ws.close({ code: 4005, reason: 'restart' }); return; }
       ws.connectToServer(); liveRoutes.push(ws);
     });
-    if (packs) await context.route(url => url.origin === 'https://packs.wildshard.io' && url.pathname.startsWith('/content/'), route => {
+    // RETIRE-PACKS-BUCKET RP9 (J555): a page reads its zones' packs from the cooked store
+    if (packs) await context.route(url => url.origin === 'https://cooked.wildshard.io' && url.pathname.startsWith('/shards/'), route => {
       if (!packsArmed) return route.fallback();
       if (packsFailUntil === 0) packsFailUntil = Date.now() + 6000;
       if (Date.now() < packsFailUntil) return route.fulfill({ status: 503, body: 'fm12 injected 503 at the page boundary' });

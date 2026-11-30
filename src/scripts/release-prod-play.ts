@@ -17,14 +17,18 @@ import { loadRapier, type Rapier } from '../shared/engine/physics/rapier.ts';
 import { SaveStore } from '../shared/engine/saves/store.ts';
 import { readPlatformItemCatalogue, type PlatformItemCatalogue } from '../shared/game/loot/platformCatalogue.ts';
 import { agentFetch } from './agent-requests.mjs';
-import { placedIndexProblem } from './page-release/placed-ready.mjs';
+import { cookedIndexProblem } from './page-release/placed-ready.mjs';
+import { recordedCookVersion } from './cookVersion.ts';
+import { cookedIndexKey } from '../shared/game/shardfile/cookedPackPaths.ts';
 import { admitPin } from './pin-admit.ts';
 import { restorePacks, type PackedIndex } from './pin-packs.ts';
 import { openReleaseRun } from './release-run.mjs';
 import { fetchItemCatalogue } from './server-release/items.mjs';
 
 const API = 'https://api.wildshard.io';
-const PACKS = 'https://packs.wildshard.io';
+// RETIRE-PACKS-BUCKET RP9 (J555): a proposed cell's index is the cooked store's, at this checkout's recorded cook.
+const COOKED = 'https://cooked.wildshard.io';
+const SHARDFILES = `${API}/api/shardfiles`;
 const RELEASE_GRID_PLAN = 'scripts/server-release/production-grid-plan.json';
 export const PRODUCTION_PLAY_TICKS = 600;
 
@@ -44,10 +48,12 @@ const GridPlan = v.strictObject({ cells: v.array(v.strictObject({
   hash: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u)),
 })) });
 type ProposedCell = v.InferOutput<typeof GridPlan>['cells'][number];
+/** A head's cooked index at the cook this release names, and the shard version its address was read at. */
+export interface CookedRead { readonly shardVersion: string; readonly index: unknown }
 interface ProposedGrid {
-  readonly build: string;
+  readonly cook: { readonly cookVersion: string; readonly cookHash: string };
   readonly cells: readonly ProposedCell[];
-  readonly readIndex: (head: Head) => Promise<unknown>;
+  readonly readIndex: (head: Head) => Promise<CookedRead>;
 }
 
 type Outcome =
@@ -78,7 +84,8 @@ export async function replayProductionHeads(heads: readonly Head[], play: (head:
   for (const [id, head] of candidates) {
     try {
       if (proposed !== undefined && indexed.has(id)) {
-        const problem = placedIndexProblem(await proposed.readIndex(head), { ...head, build: proposed.build });
+        const { shardVersion, index } = await proposed.readIndex(head);
+        const problem = cookedIndexProblem(index, { slug: head.slug, hash: head.hash, shardVersion, ...proposed.cook });
         if (problem !== null) throw new Error(`Cook index: ${problem}`);
       }
       const ticks = await play(head);
@@ -107,14 +114,23 @@ async function proposedGrid(file: string | undefined): Promise<readonly Proposed
   return cells;
 }
 
-async function readCookIndex(build: string, head: Head): Promise<unknown> {
-  const key = `index/${build}/${head.hash}.json`;
-  const response = await agentFetch(`${PACKS}/${key}`, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000) });
+async function shardVersions(): Promise<ReadonlyMap<string, string>> {
+  const response = await agentFetch(SHARDFILES, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`The API's shardfile list answered HTTP ${response.status}`);
+  const list = await response.json() as { shardfiles?: readonly { hash?: unknown; shardVersion?: unknown }[] };
+  return new Map((list.shardfiles ?? []).flatMap(row => typeof row.hash === 'string' && typeof row.shardVersion === 'string' ? [[row.hash, row.shardVersion] as const] : []));
+}
+
+async function readCookIndex(cook: ProposedGrid['cook'], versions: ReadonlyMap<string, string>, head: Head): Promise<CookedRead> {
+  const shardVersion = versions.get(head.hash);
+  if (shardVersion === undefined) throw new Error(`The API names no shard version for ${head.slug} ${head.hash.slice(0, 12)}`);
+  const key = cookedIndexKey({ slug: head.slug.replace(/^_/u, ''), shardVersion, ...cook });
+  const response = await agentFetch(`${COOKED}/${key}`, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000) });
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error(`Cook index ${key} answered HTTP ${response.status}`);
   }
-  return response.json();
+  return { shardVersion, index: await response.json() };
 }
 
 async function productionHeads(): Promise<readonly Head[]> {
@@ -167,6 +183,8 @@ async function main(): Promise<void> {
     throw new Error('Usage: release-prod-play.ts <exact checkout SHA> [verdict.json] [--grid-plan=file.json]');
   }
   const [heads, itemBytes, cells] = await Promise.all([productionHeads(), fetchItemCatalogue(agentFetch), proposedGrid(planFile)]);
+  const { cookVersion, cookHash } = recordedCookVersion(process.cwd()), cook = { cookVersion, cookHash };
+  const versions = cells.length === 0 ? new Map<string, string>() : await shardVersions();
   const catalogue = readPlatformItemCatalogue(JSON.parse(new TextDecoder().decode(itemBytes))).items;
   const source = apiSource(API, agentFetch);
   await prepareAssetDecoders();
@@ -178,7 +196,7 @@ async function main(): Promise<void> {
       const folder = await mkdtemp(join(run.work, 'head-'));
       try { return await playOriginal(head, await source.download(head.hash), folder, rapier, catalogue); }
       finally { await rm(folder, { recursive: true, force: true }); }
-    }, { build, cells, readIndex: head => readCookIndex(build, head) });
+    }, { cook, cells, readIndex: head => readCookIndex(cook, versions, head) });
     const [current, currentItemBytes, currentCells] = await Promise.all([productionHeads(), fetchItemCatalogue(agentFetch), proposedGrid(planFile)]);
     const unchanged = JSON.stringify(heads) === JSON.stringify(current);
     const itemsUnchanged = sha256(itemBytes) === sha256(currentItemBytes);

@@ -135,8 +135,13 @@ test('a page that still cannot draw the rooms\' bytes after its one reload never
 
 test('the release chain: a zone whose rooms run bytes the page neither baked nor can follow is a P0', async () => {
   const { roomsRevisionFindings } = await import('../src/scripts/rooms-revision-check');
-  const html = `<script>__WS_BUILD_ID__="b1"</script><script type="application/json" id="ws-catalogue">${JSON.stringify({ shards: [{ slug: 'driftwood-isle', hash: R8 }] })}</script>`;
-  const read = (indexed: boolean) => (url: string): Promise<Response> => Promise.resolve(url.includes('/index/') ? new Response(null, { status: indexed ? 200 : 404 }) : new Response(html));
+  // RETIRE-PACKS-BUCKET RP9: the page follows through its zone table's cooked index, which must be the rooms' bytes
+  const index = 'shards/driftwood-isle/0.0.9/cooks/1.37.0/' + 'c'.repeat(64) + '/index.json';
+  const zones = { version: 1, cookVersion: '1.37.0', cookHash: 'c'.repeat(64), zones: [{ slug: 'driftwood-isle', shardVersion: '0.0.9', index }] };
+  const html = `<script>__WS_BUILD_ID__="b1"</script><script type="application/json" id="ws-catalogue">${JSON.stringify({ shards: [{ slug: 'driftwood-isle', hash: R8 }] })}</script>`
+    + `<script type="application/json" id="ws-zone-table">${JSON.stringify(zones)}</script>`;
+  const read = (indexed: boolean) => (url: string): Promise<Response> => Promise.resolve(url === `https://cooked.wildshard.io/${index}`
+    ? (indexed ? Response.json({ slug: 'driftwood-isle', hash: R9 }) : new Response(null, { status: 404 })) : new Response(html));
   const word = (): Promise<{ readonly revisions: Readonly<Record<string, string>> }> => Promise.resolve({ cells: 1, shards: ['driftwood-isle'], revisions: { 'driftwood-isle': R9 } });
   expect(await roomsRevisionFindings({ origin: 'https://s', socket: 'wss://r', read: read(false), word })).toMatchObject([{ key: 'behind-driftwood-isle', severity: 'P0' }]);
   expect(await roomsRevisionFindings({ origin: 'https://s', socket: 'wss://r', read: read(true), word })).toEqual([]);

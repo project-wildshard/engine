@@ -46,7 +46,7 @@ test('a notice is refused for a bad slug, hash or revision before anything conne
 test('the token comes from the environment or cook.env and never rides the command line', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'admin-cli-'));
   try {
-    writeFileSync(join(dir, 'cook.env'), `R2_BUCKET_PACKS=x\nCOOK_NOTIFY_TOKEN='${TOKEN}'\n`);
+    writeFileSync(join(dir, 'cook.env'), `R2_COOKED_ACCESS_KEY_ID=x\nCOOK_NOTIFY_TOKEN='${TOKEN}'\n`);
     expect(notifyToken({}, join(dir, 'cook.env'))).toBe(TOKEN);
     expect(() => notifyToken({}, join(dir, 'missing.env'))).toThrow(/no COOK_NOTIFY_TOKEN/u);
   } finally { rmSync(dir, {recursive: true, force: true}); }
@@ -81,7 +81,16 @@ test('a head the catalogue does not list needs --revision', async () => {
 test('status counts the channel\'s heads indexed for the cook\'s build', async () => {
   expect([...channelHeads(catalogue, 'staging').keys()]).toEqual([OTHER]);
   expect([...channelHeads(catalogue, 'production').keys()].sort()).toEqual([HASH, OTHER, 'c'.repeat(64)].sort());
-  const fetch = url => Promise.resolve(String(url).endsWith('/api/catalogue') ? reply(200, catalogue) : reply(String(url).includes(HASH) ? 200 : 404));
+  // RETIRE-PACKS-BUCKET RP9: each head's cooked index at the channel release's cook, at the API's shard version for its hash
+  const cook = {version: '1.37.0', hash: 'e'.repeat(64)}, release = reply(200, {body: JSON.stringify({cook}), signature: 'x'});
+  const shardfiles = reply(200, {shardfiles: [{hash: HASH, shardVersion: '0.0.1'}, {hash: OTHER, shardVersion: '0.0.2'}]});
+  const fetch = url => {
+    const at = String(url);
+    if (at.endsWith('/api/catalogue')) return Promise.resolve(reply(200, catalogue));
+    if (at === 'https://releases.wildshard.io/production.json') return Promise.resolve(release.clone());
+    if (at.endsWith('/api/shardfiles')) return Promise.resolve(shardfiles.clone());
+    return Promise.resolve(reply(at.includes(`/0.0.1/cooks/1.37.0/${cook.hash}/`) ? 200 : 404));
+  };
   const run = command => command.includes('/health') ? '{"ok":true,"rows":3,"failed":1}' : journal;
   const out = await main(['status', 'production'], {run, fetch});
   expect(out).toMatchObject({channel: 'production', cook: {healthy: true, failed: 1, build: '9b74e58cc927ce5aa4c1477ca554ab3daf00851d', cooked: 1},

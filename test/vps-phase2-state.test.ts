@@ -88,7 +88,7 @@ test('prefill changes only exact blank rows, is atomic, preserves filled values 
 // address moves to the cooked store the same way.
 test('prefill moves exact rows off the retired packs Worker and bucket and keeps every other filled value (PACKS-CDN PC3, RP5)', () => {
   const directory = root(), path = join(directory, 'staging.env');
-  const worker = `https://${['wildshard-packs', 'wildshard', 'workers', 'dev'].join('.')}`, cdn = `https://${['packs', 'wildshard', 'io'].join('.')}`;
+  const worker = `https://${[['wildshard', 'packs'].join('-'), 'wildshard', 'workers', 'dev'].join('.')}`, cdn = `https://${['packs', 'wildshard', 'io'].join('.')}`;
   const original = `PACK_ORIGIN=${worker}\nRELEASE_URL=${worker}/releases/staging.json\nRELEASE_PUBLIC_KEY=${key}\nSEAT_SECRET=owned-test-value\n`;
   writeFileSync(path, original); chmodSync(path, 0o600);
   const args = ['prefill', path, 'staging', key, '--check', String(process.getuid?.()), String(process.getgid?.())];

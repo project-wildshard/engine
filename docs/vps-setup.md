@@ -320,8 +320,8 @@ Create an R2 account API token named `wildshard-vps-backups` with
 only `wildshard-backups`. Use its S3 access key ID and secret access key;
 the management API bearer token is not an S3 credential. This token
 lists, writes, restores and expires backup objects. It has no bucket
-administration or `wildshard-packs` access. Keep the release producer's
-packs credential separate.
+administration or cooked bucket access. Keep the cook's cooked bucket
+credential separate.
 
 Jake opens `sudoedit /etc/wildshard/ops.env` on the VPS, using his VPS
 sudo login, and fills these existing settings from the token confirmation

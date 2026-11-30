@@ -213,7 +213,7 @@ test('version URLs say noindex; the channel hosts do not', async () => {
 }, 30_000);
 
 // Workers static assets answer a Range request with the whole file (no 206). The page serves no video (QA 11-26 row 14)
-// and large media lives on packs.wildshard.io (J272 answer 6), so nothing here needs a range; this pins the behavior.
+// and large media lives on cooked.wildshard.io (J272 answer 6; RETIRE-PACKS-BUCKET), so nothing here needs a range; this pins the behavior.
 test('a Range request gets the whole file, 200', async () => {
   const response = await wire(new URL('/range-probe.bin', served()), { range: 'bytes=0-9' });
   expect([response.status, response.bytes.length, response.headers['content-range']]).toEqual([200, 4096, undefined]);

@@ -115,14 +115,14 @@ test('SB44: a WebKit access-control error beside the page\'s own navigation is a
   const emit = (name: string, value: unknown): void => { for (const fn of handlers.get(name) ?? []) fn(value); };
   const errors: string[] = [];
   const faults = await watchFaults(page as never, errors);
-  emit('pageerror', new Error('/packs.wildshard.io/content/3c89/shardfiles/pine-hollow/discovery.json?v=1 due to access control checks.'));
+  emit('pageerror', new Error('/cooked.wildshard.io/shards/pine-hollow/common/3c89.json due to access control checks.'));
   emit('framenavigated', main);
   emit('pageerror', new Error('TypeError: x is undefined'));
   await faults.settle();
   expect(errors).toEqual(['uncaught page error: TypeError: x is undefined']);
   const late: string[] = [], again = await watchFaults(page as never, late);
   handlers.delete('framenavigated');
-  emit('pageerror', new Error('/packs.wildshard.io/a.json due to access control checks.'));
+  emit('pageerror', new Error('/cooked.wildshard.io/a.json due to access control checks.'));
   await again.settle();
-  expect(late).toEqual(['uncaught page error: /packs.wildshard.io/a.json due to access control checks.']);
+  expect(late).toEqual(['uncaught page error: /cooked.wildshard.io/a.json due to access control checks.']);
 });

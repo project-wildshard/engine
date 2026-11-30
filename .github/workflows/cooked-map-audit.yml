@@ -2,7 +2,8 @@
 # the map never goes missing unseen. Nightly, and by hand after a recook, run MN4's audit (src/scripts/cooked-map-audit.mjs) against
 # staging and production. The job goes red naming each slug whose head lacks a map; the summary lists every head that is not ok.
 # The unit test runs first: its fixture index with one cooked-map key removed must go red, so a green audit is a real one.
-# Read only: it fetches version.json, the signed placement files, the API catalogue and the cook's indexes with the agent marker.
+# Read only: it fetches the signed release and placement files and each zone's cooked index on cooked.wildshard.io (RETIRE-PACKS-BUCKET
+# RP9) with the agent marker.
 name: cooked-map-audit
 
 on:
@@ -34,7 +35,7 @@ jobs:
       - name: Audit staging and production
         run: |
           set -o pipefail
-          node src/scripts/cooked-map-audit.mjs --channel staging --channel production 2>&1 | tee audit.txt
+          node --import ./src/scripts/bake-loader.mjs src/scripts/cooked-map-audit.mjs --channel staging --channel production 2>&1 | tee audit.txt
       - name: Summary
         if: always()
         run: |

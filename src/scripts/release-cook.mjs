@@ -3,7 +3,7 @@
 // Moves the cook with staging, before its page alias (async uploads need the same exact build).
 //   node src/scripts/release-cook.mjs vX.Y.Z [--dry-run]
 //   node src/scripts/release-cook.mjs --staging --build=<sha> [--dry-run]
-// 1. Production's signed release must name vX.Y.Z (read from packs.wildshard.io, public; the box checks the signature).
+// 1. Production's signed release must name vX.Y.Z (read from releases.wildshard.io, public; the box checks the signature).
 // 2. If the box's wildshard-config has no `cook` verb yet, it is installed from a signed tag that carries it, by the
 //    allowlisted `wildshard-apply <tag> harden` (which refreshes /usr/local/sbin and /opt/wildshard-vps). Only after
 //    `wildshard-harden --check` shows no `fail` row outside OFF_SSH_ROWS, so the apply changes no sshd, ufw or Tailscale

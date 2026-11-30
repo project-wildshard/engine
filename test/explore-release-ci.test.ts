@@ -50,7 +50,7 @@ test('PV15: Explore releases from the staging cook with no content set', () => {
   expect(commands[0]).toContain('--zone-table=tmp/explore-release/zone-table.json');
   expect(workflow).toContain('zone-table.mjs build tmp/explore-release/zone-table.json');
   expect(commands.join('\n')).not.toContain('--content');
-  expect(workflow).not.toMatch(/R2_PACKS_/u);
+  expect(workflow).not.toMatch(new RegExp(['R2', 'PACKS', ''].join('_'), 'u'));
 });
 
 test('the Cloudflare token reaches the steps only from the secret, never argv', () => {

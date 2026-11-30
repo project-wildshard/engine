@@ -2,7 +2,9 @@
 // FAST-RELEASE FR-A17 (meta QA 11-25 row 35): a zone whose packs are not cooked for the page's build sent the shell
 // into a reload loop (76 reloads in 90 s, then black) until engine ee1bef52a. A production alias move must never put
 // a build on play before every head production advertises has its exact-build pack index, whatever the client does
-// with a missing one. This reads production's catalogue and each head's `index/<build>/<hash>.json` with play's Origin.
+// with a missing one. This reads production's catalogue and each head's cooked index at the cook the build's signed release
+// names, with play's Origin. RETIRE-PACKS-BUCKET RP9 (J555): a build signed with no cook (or not signed yet) has no head a page
+// can read, so every head counts as missing until it is.
 //
 // FR-A19 (the planner, 11-25): staging QA toured v0.1.89 and v0.1.90 into 404 packs mid-recook and held both releases.
 // A staging deploy now waits, bounded, for every head staging advertises before its smoke and zone tour.
@@ -14,7 +16,6 @@ import {pathToFileURL} from 'node:url';
 import {agentFetch} from '../agent-requests.mjs';
 
 export const PRODUCTION_CATALOGUE = 'https://api.wildshard.io/api/catalogue.json?channel=production';
-const PACKS = 'https://packs.wildshard.io';
 const COOKED = 'https://cooked.wildshard.io';
 const RELEASES = 'https://releases.wildshard.io';
 const SHARDFILES = 'https://api.wildshard.io/api/shardfiles';
@@ -23,13 +24,6 @@ const CHANNEL = Object.freeze({
   production: {catalogue: PRODUCTION_CATALOGUE, origin: 'https://play.wildshard.io'},
   staging: {catalogue: 'https://api.wildshard.io/api/catalogue.json?channel=staging', origin: 'https://staging.wildshard.io'},
 });
-// RL10: these exact staging heads still advertise an old identity copy.
-// The API found different bytes on re-proof. Their re-packs replace them.
-const STALE_STAGING_BUILD = '37db5402c1c5f8424765e2383638bcd556c946b6';
-const STALE_STAGING_HEADS = new Map([
-  ['nalati-grasslands', {hash: 'b730599048b8a4a2797b3b2ad3a36d90c40870650a3002ca416a5fa09ad9b718', row: 'SF6'}],
-  ['nine-dragon-stack', {hash: 'a38ee0a18e59d2e7860a7a6e9320bf1aa3d089ce5b39566a4a23f7b6f7f6689c', row: 'SF7'}],
-]);
 /** FR-A19: how long a staging deploy waits for the cook before it holds (a full recook took about 40 min on 11-25). */
 export const PACK_WAIT_MS = 45 * 60_000;
 
@@ -50,12 +44,12 @@ async function missingPackRows(build, channel, read) {
   const catalogue = await response.json();
   const heads = (catalogue.shards ?? []).filter(head => typeof head.slug === 'string' && typeof head.hash === 'string');
   if (heads.length === 0) throw new Error(`${channel} advertises no heads`);
-  // Fix preview PV16, PV25: a build signed with a cook has its heads in the versioned cook, not under index/<build>
+  // Fix preview PV16, PV25: a build signed with a cook has its heads in the versioned cook
   // (v0.1.101's staging tour waited 45 min on legacy indexes the versioned cook never writes).
   const cook = await signedCook(build, channel, read);
-  const versions = cook === undefined ? undefined : await rawVersions(heads, read);
+  if (cook === undefined) return heads.map(head => ({slug: String(head.slug), hash: String(head.hash), status: 0}));
+  const versions = await rawVersions(heads, read);
   const indexURL = (/** @type {{slug: string, hash: string}} */ head) => {
-    if (cook === undefined || versions === undefined) return `${PACKS}/index/${build}/${head.hash}.json`;
     const version = versions.get(head.hash);
     return version === undefined ? undefined : `${COOKED}/shards/${head.slug}/${version}/cooks/${cook.version}/${cook.hash}/index.json`;
   };
@@ -76,7 +70,7 @@ async function missingPackRows(build, channel, read) {
 
 /**
  * The cook a signed channel file names for this exact build: the channel's own, else staging's (production checks a build
- * staging signed first). Undefined for a build signed without one, which keeps the legacy index/<build> check.
+ * staging signed first). Undefined for a build no file signs with a cook: then no head is readable.
  * @param {string} build @param {'production'|'staging'} channel @param {Fetch} read
  * @returns {Promise<{version: string, hash: string} | undefined>}
  */
@@ -84,7 +78,7 @@ async function signedCook(build, channel, read) {
   for (const name of new Set([channel, 'staging'])) {
     /** @type {{engineBuild?: unknown, cook?: {version?: unknown, hash?: unknown}}} */
     let body = {};
-    // An unreadable release file keeps the stricter legacy check; it never waves a head through.
+    // An unreadable release file never waves a head through.
     try {
       const response = await read(`${RELEASES}/${name}.json`, {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
       /** @type {{body?: unknown}} */
@@ -123,13 +117,6 @@ export async function missingPacks(build, channel, read = agentFetch) {
   return (await missingPackRows(build, channel, read)).map(describe);
 }
 
-/** @param {string} build @param {'production'|'staging'} channel @param {MissingPack} pack */
-function clearsStaleHead(build, channel, pack) {
-  if (channel !== 'staging' || build !== STALE_STAGING_BUILD || pack.status !== 404) return undefined;
-  const expected = STALE_STAGING_HEADS.get(pack.slug);
-  return expected?.hash === pack.hash ? expected.row : undefined;
-}
-
 /** Production's missing heads (FR-A17). @param {string} build @param {Fetch} [read] */
 export const missingProductionPacks = (build, read) => missingPacks(build, 'production', read);
 
@@ -142,16 +129,10 @@ export async function waitForPacks(build, channel, {log, read = agentFetch, slee
   now = Date.now, limitMs = PACK_WAIT_MS, everyMs = 60_000}) {
   const start = now();
   for (;;) {
-    const missing = [], stale = [];
-    for (const pack of await missingPackRows(build, channel, read)) {
-      const row = clearsStaleHead(build, channel, pack);
-      if (row === undefined) missing.push(describe(pack));
-      else stale.push(`known stale staging head ${pack.slug} ${pack.hash} will be replaced by ${row}`);
-    }
+    // RP9: RL10's two stale staging heads were legacy indexes of one old build (37db5402); the cooked store has no such exemption
+    const missing = (await missingPackRows(build, channel, read)).map(describe);
     if (missing.length === 0) {
-      for (const line of stale) log(line);
-      const heads = stale.length === 0 ? 'every advertised head' : 'every other advertised head';
-      log(`PASS ${channel} packs: ${heads} has index/${build} after ${Math.round((now() - start) / 1000)} s`);
+      log(`PASS ${channel} packs: every advertised head has its cooked index for ${build} after ${Math.round((now() - start) / 1000)} s`);
       return;
     }
     const waited = now() - start;
@@ -175,6 +156,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (missing.length > 0) {
       console.error(`${channel} packs for ${build}: ${missing.length} head(s) missing: ${missing.join(', ')}`);
       process.exitCode = 1;
-    } else console.log(`PASS ${channel} packs ${build}: every advertised head has its exact-build index`);
+    } else console.log(`PASS ${channel} packs ${build}: every advertised head has its cooked index`);
   }
 }
