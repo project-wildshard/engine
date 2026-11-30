@@ -154,6 +154,20 @@ export function cutTree(root, sha, dir) {
   return dir;
 }
 
+/**
+ * Meta FAST-ENGINE-RELEASE FER6: a HOLD receipt names its step and the first line of what broke, so the Alarms list
+ * names the cause (`HOLD vX.Y.Z train. <step>: <first line>. See <dir>.`). The staging verdict's deploy finding (staging-deploy.mjs
+ * records the step it was on and the refusal) wins over the train's own stage; a held signing reads "signed candidate".
+ * @param {{tag: string, stage: string, error: string, pair?: string, evidence?: string,
+ *   verdict?: {findings?: readonly {scenario?: string, key?: string, severity?: string, text?: string}[]}}} input
+ */
+export function holdLine({tag, stage, error, pair = '', evidence, verdict}) {
+  const finding = verdict?.findings?.find(row => row.key === 'deploy' && (row.severity === 'P0' || row.severity === 'P1') && row.text);
+  const step = finding?.scenario ?? stage;
+  const first = ((finding?.text ?? error).split('\n').map(line => line.trim()).find(Boolean) ?? 'no message').replace(/\.$/u, '');
+  return `HOLD ${tag} train.${pair} ${step}: ${first.length > 240 ? `${first.slice(0, 239)}…` : first}.${evidence === undefined ? '' : ` See ${evidence}.`}`;
+}
+
 /** J505: a HOLD writes its reason into the folder it points at, with the last lines of each log the reason names; the
  * run's scratch, where those logs live, is removed on exit. v0.1.94's first HOLD pointed at an empty folder and a deleted
  * local.log. @param {string} dir @param {string} reason @returns {string} the hold file */

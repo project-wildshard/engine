@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, cancunHour, decide, doctorKey, mainGreen, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {briefLine, cancunHour, decide, doctorKey, eligibleGreen, mainGreen, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -29,6 +29,45 @@ test('decide: starts only when due, main green, nothing running and nobody start
   expect(briefLine(decide({due: due('due'), green: true, now: NOW}))).toMatch(/^--- start a release \(meta RETIRE-ODD-JOBS D1\): v0\.1\.10: 12 commits/u);
   expect(briefLine(decide({due: due('waiting', 1), green: true, now: NOW}))).toBe('');
   expect(nextTag('v0.1.99')).toBe('v0.1.100');
+});
+
+test('decide: a red tip with an eligible green run starts; no eligible green run holds (FER3)', () => {
+  const sha = 'c'.repeat(40);
+  expect(decide({due: due('due'), green: false, eligible: {sha, newCommits: 9}, now: NOW})).toEqual({start: true, tag: 'v0.1.10',
+    why: '12 commits since v0.1.9, cut 5 h ago; green main cccccccccc carries 9 (main tip red; the cut is that green commit); no release running'});
+  expect(decide({due: due('due'), green: undefined, eligible: {sha, newCommits: 9}, now: NOW}).start).toBe(true);
+  expect(decide({due: due('due'), green: false, eligible: null, now: NOW})).toMatchObject({start: false, why: 'no eligible green main CI carries commits since v0.1.9 (main tip is red)'});
+  expect(decide({due: due('due'), green: true, eligible: null, now: NOW})).toMatchObject({start: false, why: 'no eligible green main CI carries commits since v0.1.9'});
+  // A running release still wins over an eligible run.
+  expect(decide({due: due('due'), holder: {tag: 'v0.1.10', lane: 'x'}, green: false, eligible: {sha, newCommits: 9}, now: NOW}).start).toBe(false);
+});
+
+test('eligibleGreen: the green run on main carrying the most commits since the build; none when none carries any (FER3)', () => {
+  const [build, old, a, b, off] = ['0', '1', 'a', 'b', 'f'].map(c => c.repeat(40)) as [string, string, string, string, string];
+  // a descends from build with 3 commits, b with 5; old is the build's ancestor; off is not on origin/main.
+  const counts: Record<string, number> = {[a]: 3, [b]: 5, [off]: 7};
+  const readGit = (args: string[]): string => {
+    const [verb, , x, y] = args;
+    if (verb === 'merge-base') {
+      if (x === build && y === old) throw new Error('not an ancestor');
+      if (x === off && y === 'refs/remotes/origin/main') throw new Error('not on main');
+      return '';
+    }
+    return String(counts[(args.at(-1) ?? '').split('..')[1] ?? ''] ?? 0);
+  };
+  const run = (headSha: string, conclusion = 'success') => ({headSha, conclusion});
+  expect(eligibleGreen([run(off), run(a), run(b), run(old)], build, readGit)).toEqual({sha: b, newCommits: 5});
+  expect(eligibleGreen([run(b, 'failure'), run(a)], build, readGit)).toEqual({sha: a, newCommits: 3});
+  expect(eligibleGreen([run(old), run(off), run(build)], build, readGit)).toBeNull();
+  expect(eligibleGreen([], build, readGit)).toBeNull();
+});
+
+test('a failed step\'s HOLD names its last error line, not only its exit code (FER6)', () => {
+  const stderr = 'progress 1\nstaging check refused: the signer finished without signing abc: abc is not signed: packs missing\nthe alias did not move unless an ALIAS MOVED line is above\n';
+  expect(stepHold('v0.1.10', 'production page', stderr, 1)).toBe('HOLD v0.1.10 train. production page: staging check refused: the signer finished without signing abc: abc is not signed: packs missing (exit 1); '
+    + 'log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release v0.1.10 (meta RETIRE-ODD-JOBS D1)');
+  expect(stepHold('v0.1.10', 'cook', 'cooking a\ncook prefill failed: 3 zone(s) refused\ndone a\n', 1)).toMatch(/^HOLD v0\.1\.10 train\. cook: cook prefill failed: 3 zone\(s\) refused \(exit 1\);/u);
+  expect(stepHold('v0.1.10', 'tag', '', 'SIGTERM')).toMatch(/^HOLD v0\.1\.10 train\. tag: failed \(exit SIGTERM\);/u);
 });
 
 test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year (FER1, grill Q22)', () => {
@@ -59,11 +98,14 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
 
 test('the train runs staging, production and merge-back in one go (Q19); a missing input names itself', () => {
   const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => { throw new Error(`missing ${what}`); }});
-  expect(steps.map(step => step.name)).toEqual(['staging train', 'tag', 'clean production clone', 'production page', 'static Doctor', 'placed-zone flip', 'cook', 'merge-back']);
-  expect(steps[0]?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--notes', '/e/n.md']);
+  expect(steps.map(step => step.name)).toEqual(['preflight', 'staging train', 'tag', 'clean production clone', 'production page', 'static Doctor', 'placed-zone flip', 'cook', 'merge-back']);
+  // FER8: production's inputs are proved first, before any cut, build, tag or upload.
+  expect(steps[0]?.argv()).toEqual(['node', 'src/scripts/release-preflight.mjs', 'production', 'v0.1.10']);
+  expect(steps[1]?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--notes', '/e/n.md']);
   expect(steps.at(-1)?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--merge-back']);
-  expect(() => steps[3]?.argv()).toThrow('missing staging verdict');
-  expect(() => steps[3]?.env?.()).toThrow('missing E7_RELEASE_SIGNING_KEY');
+  const page = steps.find(step => step.name === 'production page');
+  expect(() => page?.argv()).toThrow('missing staging verdict');
+  expect(() => page?.env?.()).toThrow('missing E7_RELEASE_SIGNING_KEY');
 });
 
 test('production follows the tag at once: no step waits on npm\'s listing (FER1); merge-back\'s npm-final is the one npm wait', () => {
@@ -94,8 +136,8 @@ test('a step runs as lane release-timer with no agent trailer unless a session n
 
 test('the production page build gets the signing key: page-release refuses to build without it', () => {
   const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => `<${what}>`});
-  expect(steps[3]?.name).toBe('production page');
-  expect(steps[3]?.env?.()).toEqual({E7_RELEASE_SIGNING_KEY: '<E7_RELEASE_SIGNING_KEY>'});
+  const page = steps.find(step => step.name === 'production page');
+  expect(page?.env?.()).toEqual({E7_RELEASE_SIGNING_KEY: '<E7_RELEASE_SIGNING_KEY>'});
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'release-timer-key-')));
   roots.push(root);
   const pem = join(root, 'key.pem');

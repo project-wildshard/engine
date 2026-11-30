@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, gateInputsMoved, localAttemptDir, nextAdmission, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
 const build = 'a'.repeat(40);
@@ -261,10 +261,21 @@ test('a HOLD writes its reason and the failed leg log into the folder it names, 
     rmSync(work, { recursive: true, force: true });
   }
   const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
-  expect(train).toMatch(/if \(evidence !== undefined\) writeHold\(evidence, [^\n]+\n\s+receipt\(lane, `HOLD/u);
+  expect(train).toMatch(/if \(evidence !== undefined\) writeHold\(evidence, [^\n]+\n\s+receipt\(lane, holdLine\(/u);
 });
 
 // v0.1.94's 08:09 HOLD: staging refused a dirty clone and nothing named the file or the leg that wrote it.
+// Meta FAST-ENGINE-RELEASE FER6: the Alarms list names the cause, not only "HOLD vX train. See <dir>".
+test('a HOLD receipt names the held step and its refusal: staging\'s finding first, else the train\'s stage', () => {
+  const refusal = 'staging check refused: the signer finished without signing abcdef1: abcdef1 is not signed: packs missing (https://run/9)';
+  const verdict = {findings: [{scenario: 'live smoke', key: 'smoke', severity: 'P2', text: 'slow'}, {scenario: 'signed candidate', key: 'deploy', severity: 'P1', text: `${refusal}\nmore`}]};
+  expect(holdLine({tag: 'v0.1.10', stage: 'staging', error: `${refusal}\nstack`, evidence: '/e/train-v0.1.10', verdict}))
+    .toBe(`HOLD v0.1.10 train. signed candidate: ${refusal}. See /e/train-v0.1.10.`);
+  expect(holdLine({tag: 'v0.1.10', stage: 'cook prefill', error: 'bash did not finish. See /x/cook-prefill.log\n  at x', pair: ' a -> b.'}))
+    .toBe('HOLD v0.1.10 train. a -> b. cook prefill: bash did not finish. See /x/cook-prefill.log.');
+  expect(holdLine({tag: 'v0.1.10', stage: 'prepare', error: 'x'.repeat(400)})).toMatch(/^HOLD v0\.1\.10 train\. prepare: x{239}…\.$/u);
+});
+
 test('a leg that dirties the train clone is named with its files, and a clean clone passes', () => {
   const work = mkdtempSync(join(tmpdir(), 'train-dirt-'));
   const repo = createTempRepo();

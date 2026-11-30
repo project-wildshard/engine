@@ -1,7 +1,7 @@
 // FS28 and J475. The repo-kit still owns the release branch and page-release owns staging.
 // oxlint-disable-next-line import/no-unassigned-import -- Mark the staging and production readbacks (METRICS MT16).
 import './agent-fetch.mjs';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -9,7 +9,7 @@ import { dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -28,6 +28,7 @@ interface Verdict {
   build: string;
   status: string;
   hold?: boolean;
+  findings?: { scenario?: string; key?: string; severity?: string; text?: string }[];
   deploy?: { zoneEntry?: { build?: string; pass?: boolean; failures?: { from: string; to: string }[] } };
 }
 interface Asset { name: string; state: string; size: number; digest: string }
@@ -200,7 +201,17 @@ async function main(args: string[]) {
   let stagingVerdict: string | undefined;
   let scratch: ReturnType<typeof openReleaseRun> | undefined;
   let evidence: string | undefined;
+  // FER6: the stage a HOLD receipt names when staging's own verdict names none.
+  let holdStage = 'preflight';
   try {
+    // Meta FAST-ENGINE-RELEASE FER8: production's inputs are proved before any cut, build, tag or upload, so a missing key
+    // or a dead box refuses in seconds instead of an hour in (Jake: "we should have production fail fast if borked").
+    const checked = spawnSync(process.execPath, ['src/scripts/release-preflight.mjs', 'production', tag], { cwd: root, encoding: 'utf8', timeout: 60_000 });
+    if (checked.status !== 0) {
+      const bad = `${checked.stdout}`.split('\n').filter(line => /^(?:MISSING|BROKEN) /u.test(line));
+      throw new Error(`Production preflight refused: ${bad.length > 0 ? bad.join('; ') : `${checked.stderr}`.trim() || `exit ${checked.status}`}`);
+    }
+    holdStage = 'train clone';
     scratch = openReleaseRun(root, 'train');
     const out = scratch.work, saved = join(dirname(scratch.proof), `train-${tag}-${source.headSha.slice(0, 8)}`);
     const legTree = async (at: string, name: string) => {
@@ -221,10 +232,12 @@ async function main(args: string[]) {
       // QA 11-26 row 92: the staging page reads every pinned zone at the cut's cook, which the staging cook only writes at go-live;
       // v0.1.103 held here when the cook hash moved. Cook the missing indexes first (cook.env holds the scoped cook keys).
       const cookEnv = join(homedir(), '.config', 'wildshard', 'cook.env');
+      holdStage = 'cook prefill';
       await runLogged(cut, join(out, 'cook-prefill.log'), process.execPath, [
         ...(existsSync(cookEnv) ? [`--env-file=${cookEnv}`] : []), '--import', './src/scripts/bake-loader.mjs',
         'src/scripts/cook-prefill.mjs', `--scratch=${join(out, 'cook-prefill')}`,
       ]);
+      holdStage = 'local QA';
       await runLogged(cut, join(out, 'local.log'), 'bash', [
         'src/scripts/browser-lane.sh', '--max', '20', process.execPath, 'src/scripts/staging-qa.mjs',
         '--local', '--release', tag, '--build', source.headSha, '--out', localDir,
@@ -236,6 +249,7 @@ async function main(args: string[]) {
     if (gap !== undefined) throw new Error(`Local QA refused the cut: ${gap}`);
     if (!prepared) {
       receipt(lane, `START ${tag} cut from ${source.headSha.slice(0, 10)}, main CI ${source.databaseId}.`);
+      holdStage = 'prepare';
       // Kept with the evidence: the run's scratch is removed on exit, and a stopped prepare must still say why.
       const prepare = () => runLogged(root, join(saved, 'prepare.log'), kit, [tag, '--prepare', '--from', source.headSha, '--notes', notes]);
       try {
@@ -252,6 +266,7 @@ async function main(args: string[]) {
     if (git(['rev-parse', `${build}^`]) !== source.headSha || git(['rev-parse', 'HEAD'], tree) !== build ||
         git(['status', '--porcelain'], tree) !== '') throw new Error('The clean release worktree must match the exact published branch');
     receipt(lane, `NOTE ${tag} prepared at ${build.slice(0, 10)}. Exact release CI follows.`);
+    holdStage = 'exact release CI';
     // PLAY-IN-30S TP20 (D2): the phone's 30 s boot cap is read here on the MacBook, once per release, on the client of
     // the main CI the release was cut from. Detached while the train waits on its CI: it logs a RED budget receipt per
     // phone key over the cap and never holds the release (J444). A rerun of the train does not read it again.
@@ -341,6 +356,7 @@ async function main(args: string[]) {
     const liveTag = `v${stagingPage?.clientVersion ?? ''}`;
     if (tagPattern.test(liveTag) && newer(liveTag, tag)) throw new Error(`Staging already serves newer ${liveTag}`);
     receipt(lane, `NOTE ${tag} starting staging.`);
+    holdStage = 'staging';
     const stageTree = await legTree(build, 'stage-tree');
     const attemptPath = join(saved, 'staging-attempt.json');
     const attempt = (read(attemptPath) as { attempt: number } | undefined)?.attempt ?? 0;
@@ -373,7 +389,7 @@ async function main(args: string[]) {
       if (pageDone) return;
       try {
         await runLogged(stageTree, join(out, 'staging.log'), process.execPath,
-          [...pageArgs, 'go-live', `--local-qa=${local}`, `--qa-out=${deployRoot}`, '--wait=60', ...resume], env);
+          [...pageArgs, 'go-live', `--local-qa=${local}`, `--qa-out=${deployRoot}`, ...resume], env);
       } catch (error) {
         const dirt = treeDirt(stageTree, 'Staging go-live');
         throw dirt === undefined ? error : new Error(`${error instanceof Error ? error.message : String(error)}\n${dirt}`);
@@ -466,12 +482,14 @@ async function main(args: string[]) {
     if (verdict?.build !== build || verdict.status !== 'pass' || verdict.hold !== false) throw new Error(`Staging is held. See ${stageVerdict}`);
     receipt(lane, `DONE FS28 ${tag} staging QA and J451 passed. Delivery evidence in ${saved}.`);
   } catch (error) {
-    const failed = stagingVerdict === undefined ? undefined : (read(stagingVerdict) as Verdict | undefined)?.deploy?.zoneEntry?.failures?.[0];
+    const verdict = stagingVerdict === undefined ? undefined : read(stagingVerdict) as Verdict | undefined;
+    const failed = verdict?.deploy?.zoneEntry?.failures?.[0];
     const pair = failed && /^[a-z0-9_-]+$/u.test(failed.from) && /^[a-z0-9_-]+$/u.test(failed.to)
       ? ` ${failed.from} -> ${failed.to}.` : '';
+    const message = error instanceof Error ? error.message : String(error);
     // J505: the folder a HOLD names holds its reason and the failed leg's log, before the scratch is removed.
-    if (evidence !== undefined) writeHold(evidence, error instanceof Error ? error.message : String(error));
-    receipt(lane, `HOLD ${tag} train.${pair}${evidence === undefined ? '' : ` See ${evidence}.`}`);
+    if (evidence !== undefined) writeHold(evidence, message);
+    receipt(lane, holdLine({ tag, stage: holdStage, error: message, pair, ...(evidence === undefined ? {} : { evidence }), ...(verdict === undefined ? {} : { verdict }) }));
     throw error;
   } finally {
     try { scratch?.close(); }

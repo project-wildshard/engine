@@ -24,3 +24,5 @@ export function gateInputsMoved(log: string): boolean;
 export function cutTree(root: string, sha: string, dir: string): string;
 export function writeHold(dir: string, reason: string): string;
 export function treeDirt(tree: string, step: string): string | undefined;
+export function holdLine(input: { tag: string, stage: string, error: string, pair?: string, evidence?: string,
+  verdict?: { findings?: readonly { scenario?: string, key?: string, severity?: string, text?: string }[] } }): string;

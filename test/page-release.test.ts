@@ -265,6 +265,60 @@ test('check waits for the signed serial and health, and gives up without a match
   await expect(runPhase('check', deps)).rejects.toThrow(/gave up waiting/);
 });
 
+// Meta FAST-ENGINE-RELEASE FER5: the 45-minute deadline is the outer bound; a wait that can no longer pass refuses early.
+function fakeClock(deps: Deps, step?: (clock: number) => void) {
+  const time = {clock: 0};
+  deps.now = () => time.clock;
+  deps.waitMs = 45 * 60_000;
+  deps.sleep = ms => { time.clock += ms; step?.(time.clock); return Promise.resolve(); };
+  return time;
+}
+
+test('FER5: a signer that finished without signing this build refuses on the next poll', async () => {
+  const {deps, live} = rig();
+  await through(deps, 'upload');
+  live.release = signed('staging', 6, source);
+  const time = fakeClock(deps);
+  let asked = 0;
+  deps.signer = () => { asked += 1; return Promise.resolve(asked < 2 ? undefined : {held: `${build.slice(0, 7)} is not signed: packs missing (https://run/1)`}); };
+  await expect(runPhase('check', deps)).rejects.toThrow(/the signer finished without signing a+: a{7} is not signed: packs missing \(https:\/\/run\/1\)/u);
+  expect(asked).toBe(2);
+  expect(time.clock).toBe(5000);
+});
+
+test('FER5: rooms unreadable for 3 minutes after the file signs this build refuses "rooms down"', async () => {
+  const {deps} = rig();
+  await through(deps, 'upload');
+  const read = deps.fetchJSON;
+  deps.fetchJSON = url => (url === CHANNELS.staging.health ? Promise.reject(new Error('521')) : read(url));
+  const time = fakeClock(deps);
+  await expect(runPhase('check', deps)).rejects.toThrow(/rooms down: .*health unreadable for 3 minutes/u);
+  expect(time.clock).toBe(3 * 60_000);
+});
+
+test('FER5: rooms still on the old serial 10 minutes after the file signs refuses, naming the production restart', async () => {
+  const {deps, live} = rig('production');
+  await through(deps, 'upload');
+  live.health = {build: 'old', serial: 6};
+  const time = fakeClock(deps);
+  await expect(runPhase('check', deps)).rejects.toThrow(/rooms did not move: .*shows old serial 6.* 10 minutes after .*; restart them: node src\/scripts\/admin\.mjs restart production/u);
+  expect(time.clock).toBe(10 * 60_000);
+});
+
+test('FER5: a normal move (signed, the rooms move in 4 minutes, one unreadable read) still passes', async () => {
+  const {deps, live, state} = rig();
+  await through(deps, 'upload');
+  live.health = {build: 'old', serial: 6};
+  const read = deps.fetchJSON;
+  let clock = 0;
+  deps.fetchJSON = url => (url === CHANNELS.staging.health && clock === 60_000 ? Promise.reject(new Error('restarting')) : read(url));
+  deps.signer = () => Promise.resolve(undefined);
+  const time = fakeClock(deps, now => { clock = now; if (now >= 4 * 60_000) live.health = {build, serial: 7}; });
+  await runPhase('check', deps);
+  expect(time.clock).toBe(4 * 60_000);
+  expect(state['check']).toMatchObject({serial: 7});
+});
+
 test('staging moves the cook once the new rooms release is signed, before waiting on rooms', async () => {
   const {deps, calls, live} = rig();
   await through(deps, 'upload');
@@ -426,12 +480,16 @@ test('every channel has one page host, workers: any other --host is a usage erro
 });
 
 test('a build with no signing key is refused before any work (v0.1.96 failed it after the whole build)', () => {
-  const env = {...process.env, E7_RELEASE_SIGNING_KEY: ''};
-  for (const channel of ['preview', 'staging', 'production']) {
-    const run = spawnSync(process.execPath, ['src/scripts/page-release.mjs', channel, 'build,upload'], {encoding: 'utf8', timeout: 20_000, env});
-    expect(run.status, run.stderr).toBe(2);
-    expect(run.stderr).toContain('E7_RELEASE_SIGNING_KEY');
-  }
+  // FER8: an unset key is read from ~/.config/wildshard/e7-release-signing.pem; a made-up home holds none.
+  const home = mkdtempSync(join(resolve('tmp'), 'page-release-home-'));
+  try {
+    const env = {...process.env, E7_RELEASE_SIGNING_KEY: '', HOME: home};
+    for (const channel of ['preview', 'staging', 'production']) {
+      const run = spawnSync(process.execPath, ['src/scripts/page-release.mjs', channel, 'build,upload'], {encoding: 'utf8', timeout: 20_000, env});
+      expect(run.status, run.stderr).toBe(2);
+      expect(run.stderr).toContain('E7_RELEASE_SIGNING_KEY');
+    }
+  } finally { rmSync(home, {recursive: true, force: true}); }
 });
 
 test('--print-env: the three channels build alike but for named keys (PAGE-SIZE PZ6)', () => {

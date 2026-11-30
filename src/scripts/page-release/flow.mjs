@@ -139,6 +139,8 @@ export function pinnedReleaseKey(configured) {
  * @property {(milliseconds: number) => Promise<void>} sleep
  * @property {boolean} [dryRun]
  * @property {number} [waitMs]  How long `check` waits for the signed serial and /health (default 45 minutes).
+ * @property {() => Promise<{held: string} | undefined>} [signer]  FER5: the held notice of a signer run that finished
+ *   without signing this build (page-release/signer.mjs); `check` refuses on it instead of waiting out its deadline.
  * @property {number} [pollMs]
  * @property {QaVerdict} [qa]  Production go-live (meta STAGING-QA SQ15, J426-J428): one `staging-qa.mjs` verdict.json for this build,
  *   the candidate's or live staging's (`page-release.mjs --qa=<file>`; `{problem}` when it could not be read). It replaces
@@ -558,7 +560,7 @@ export function qaGap(qa, build) {
 /**
  * The signed file names this exact build. This check can pass while rooms are still switching.
  * @param {ChannelConfig} channel @param {Deps} deps
- * @returns {Promise<{serial?: number, problem?: string}>}
+ * @returns {Promise<{serial?: number, problem?: string, rooms?: 'down' | 'old'}>}
  */
 async function readSignedGate(channel, deps) {
   /** @type {any} */
@@ -603,18 +605,48 @@ export async function readGate(channel, deps) {
   if (channel.solo) return signed;
   /** @type {any} */
   let health;
-  try { health = await deps.fetchJSON(channel.health); } catch { return {problem: `${channel.health} unreadable`}; }
-  if (health?.build !== deps.build || health?.serial !== signed.serial) return {problem: `${channel.health} shows ${health?.build} serial ${health?.serial}, not ${deps.build} serial ${signed.serial}`};
+  // FER5: `rooms` says the release file signs this build and only the rooms lag: unreadable, or an old build or serial.
+  try { health = await deps.fetchJSON(channel.health); } catch { return {problem: `${channel.health} unreadable`, rooms: 'down'}; }
+  if (health?.build !== deps.build || health?.serial !== signed.serial) return {problem: `${channel.health} shows ${health?.build} serial ${health?.serial}, not ${deps.build} serial ${signed.serial}`, rooms: 'old'};
   return signed;
 }
 
-/** @param {ChannelConfig} channel @param {Deps} deps @param {(message: string) => void} refuse */
+/** Meta FAST-ENGINE-RELEASE FER5: how long the rooms may stay unreadable, or on the old serial, once the file is signed. */
+export const ROOMS_DOWN_MS = 3 * 60_000, ROOMS_MOVE_MS = 10 * 60_000;
+
+/**
+ * Wait for the signed gate. The deadline (45 minutes) is the outer bound; it refuses early (FER5) when the signer finished
+ * without signing this build, when the rooms stay unreadable for 3 minutes running after the file signs it, or when they
+ * still serve the old serial 10 minutes after.
+ * @param {ChannelConfig} channel @param {Deps} deps @param {(message: string) => void} refuse
+ */
 async function waitForGate(channel, deps, refuse, signedOnly = false) {
   const deadline = deps.now() + (deps.dryRun ? 0 : deps.waitMs ?? 45 * 60_000);
+  /** @type {number | undefined} */ let signedAt;
+  /** @type {number | undefined} */ let downSince;
   for (let last = '';;) {
     const gate = signedOnly ? await readSignedGate(channel, deps) : await readGate(channel, deps);
     if (gate.problem === undefined) return gate;
-    if (deps.now() >= deadline) { refuse(`gave up waiting: ${gate.problem}`); return gate; }
+    const now = deps.now();
+    if (gate.rooms === undefined) {
+      signedAt = undefined; downSince = undefined;
+      const held = deps.dryRun || deps.signer === undefined ? undefined : await deps.signer().catch(() => undefined);
+      if (held !== undefined) { refuse(`the signer finished without signing ${deps.build}: ${held.held}`); return gate; }
+    } else {
+      signedAt ??= now;
+      if (gate.rooms === 'down') {
+        downSince ??= now;
+        if (now - downSince >= ROOMS_DOWN_MS) { refuse(`rooms down: ${gate.problem} for 3 minutes after ${channel.release} signed ${deps.build}`); return gate; }
+      } else {
+        downSince = undefined;
+        if (now - signedAt >= ROOMS_MOVE_MS) {
+          const restart = channel.channel === 'production' ? '; restart them: node src/scripts/admin.mjs restart production' : '';
+          refuse(`rooms did not move: ${gate.problem} 10 minutes after ${channel.release} signed it${restart}`);
+          return gate;
+        }
+      }
+    }
+    if (now >= deadline) { refuse(`gave up waiting: ${gate.problem}`); return gate; }
     if (gate.problem !== last) deps.log(`waiting: ${gate.problem}`);
     last = gate.problem;
     await deps.sleep(deps.pollMs ?? (signedOnly ? 5000 : 30_000));

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The 4-hour release timer (meta RETIRE-ODD-JOBS OJ6, D1; grill Q18, Q19, Q21). A launchd job on the MacBook (J482)
 // runs this every 30 minutes. When engine main has new commits no release carries and the last cut is over 4 hours old
-// (release-due.mjs, J391), main is green (main-watch's newest engine verdict in the receipts) and no release runs
+// (release-due.mjs, J391), an eligible green main CI run carries commits since that cut (FER3: a red tip no longer
+// delays it; the train cuts only that proven-green commit, release-train.ts) and no release runs
 // (release-lock.mjs), it starts the next patch release and runs the whole train in one go: staging (cut, QA, staging
 // go-live, npm next), the tag, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans
 // whose Ship rows it carries, and whose npm-final.mjs is the one npm wait: meta FAST-ENGINE-RELEASE FER1). It starts a
@@ -19,7 +20,7 @@
 // ~/.config/wildshard/e7-release-signing.pem), and for the static Doctor WS_DOCTOR_ORIGIN (else production's page,
 // the only origin --human-static checks) and WS_DOCTOR_KEY (else ~/.config/wildshard/e7-release-signing.pub.hex, which
 // must equal the pinned release key). A missing one holds.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -59,20 +60,48 @@ export function startedBy(log, tag) {
 }
 
 /**
- * Start a release now? @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string },
- *   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined, now: number }} input
+ * The newest green main CI run the train may cut (meta FAST-ENGINE-RELEASE FER3): it descends from the last release's
+ * build, is on origin/main, and carries commits since that build. The train's own pick (release-train.ts) adds its
+ * proofs on top; this only says one exists. Of several, the one carrying the most commits.
+ * @param {{ headSha: string, conclusion: string }[]} runs @param {string} build @param {(args: string[]) => string} readGit
+ * @returns {{ sha: string, newCommits: number } | null}
+ */
+export function eligibleGreen(runs, build, readGit) {
+  /** @type {{ sha: string, newCommits: number } | null} */ let best = null;
+  for (const run of runs) {
+    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha) continue;
+    let newCommits;
+    try {
+      readGit(['merge-base', '--is-ancestor', build, run.headSha]);
+      readGit(['merge-base', '--is-ancestor', run.headSha, 'refs/remotes/origin/main']);
+      newCommits = Number(readGit(['rev-list', '--no-merges', '--count', `${build}..${run.headSha}`]));
+    } catch { continue; }
+    if (newCommits > 0 && newCommits > (best?.newCommits ?? 0)) best = { sha: run.headSha, newCommits };
+  }
+  return best;
+}
+
+/**
+ * Start a release now? `eligible` is `eligibleGreen`'s answer; when not read (the brief does not call GitHub) the
+ * main-watch verdict `green` stands in for it.
+ * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string },
+ *   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
+ *   eligible?: { sha: string, newCommits: number } | null, now: number }} input
  * @returns {{ start: boolean, tag: string, why: string }}
  */
-export function decide({ due, holder, started, green, now }) {
+export function decide({ due, holder, started, green, eligible, now }) {
   const tag = nextTag(due.tag);
   const age = `${Math.floor((now - Date.parse(due.cutAt)) / HOUR)} h`;
   if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}` };
   if (started) return { start: false, tag, why: `${tag} was started by ${started}; that lane (or a CLAIM) finishes it` };
   if (!['due', 'overdue'].includes(due.status)) return { start: false, tag, why: due.status === 'no-change' ? `nothing new since ${due.tag}` : `${due.tag} was cut ${age} ago; the window opens at 4 h` };
-  if (green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
+  if (eligible === null) return { start: false, tag, why: `no eligible green main CI carries commits since ${due.tag}${green === false ? ' (main tip is red)' : ''}` };
+  if (eligible === undefined && green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
   const hour = cancunHour(now);
   if (hour < DAY_HOURS.from || hour >= DAY_HOURS.to) return { start: false, tag, why: `it is ${String(hour).padStart(2, '0')}:00 Cancún; the timer starts releases from 08:00 to 22:00 (grill Q22)` };
-  return { start: true, tag, why: `${due.newCommits} commits since ${due.tag}, cut ${age} ago; main green; no release running` };
+  const source = eligible === undefined ? 'main green'
+    : `green main ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}${green === false ? ' (main tip red; the cut is that green commit)' : ''}`;
+  return { start: true, tag, why: `${due.newCommits} commits since ${due.tag}, cut ${age} ago; ${source}; no release running` };
 }
 
 /** The brief's line, or '' when no release is due. @param {ReturnType<typeof decide>} decision */
@@ -88,6 +117,7 @@ export const briefLine = (decision) => (decision.start
 export function trainSteps({ tag, root, notes, clone, need }) {
   const release = join(root, 'src/scripts/release.sh');
   return [
+    { name: 'preflight', cwd: root, argv: () => ['node', 'src/scripts/release-preflight.mjs', 'production', tag] },
     { name: 'staging train', cwd: root, argv: () => ['bash', release, tag, '--notes', notes] },
     { name: 'tag', cwd: root, argv: () => ['bash', release, tag, '--finish'] },
     { name: 'clean production clone', cwd: root, argv: () => ['bash', '-c', `rm -rf "$1" && git clone --quiet --no-hardlinks "$2" "$1" && git -C "$1" checkout --quiet "$3" && pnpm --dir "$1" install --frozen-lockfile --prefer-offline --silent`, 'clone', clone, root, tag] },
@@ -157,7 +187,35 @@ function decisionNow(root, fetch) {
   const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release']).split('\n');
   const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now());
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, nextTag(due.tag)), green: mainGreen(log), now: Date.now() }) };
+  /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
+  if (fetch && ['due', 'overdue'].includes(due.status)) {
+    const runs = JSON.parse(execFileSync('gh', ['run', 'list', '-R', 'project-wildshard/engine', '--workflow', 'ci.yml', '--branch', 'main',
+      '--status', 'success', '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
+    eligible = eligibleGreen(runs, due.build, (args) => git(root, args));
+  }
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, nextTag(due.tag)), green: mainGreen(log), eligible, now: Date.now() }) };
+}
+
+/**
+ * Meta FAST-ENGINE-RELEASE FER6: the HOLD receipt for a failed step names its last error line, not only its exit code.
+ * @param {string} tag @param {string} step @param {string} stderr @param {number | string | null} exit
+ */
+export function stepHold(tag, step, stderr, exit) {
+  const lines = stderr.split('\n').map(line => line.trim()).filter(Boolean);
+  const last = lines.findLast(line => /\b(?:error|refused|refuses|failed|HOLD|missing)\b/iu.test(line)) ?? lines.at(-1);
+  const why = last === undefined ? `failed (exit ${exit})` : `${last.length > 240 ? `${last.slice(0, 239)}…` : last} (exit ${exit})`;
+  return `HOLD ${tag} train. ${step}: ${why}; log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`;
+}
+
+/** A step, its stderr passed through to the log and its last 64 KB kept for the HOLD line. */
+function runStep(argv, cwd, env) {
+  return new Promise((done) => {
+    const child = spawn(argv[0], argv.slice(1), { cwd, env, stdio: ['inherit', 'inherit', 'pipe'] });
+    let tail = '';
+    child.stderr.on('data', (chunk) => { process.stderr.write(chunk); tail = `${tail}${chunk}`.slice(-65_536); });
+    child.on('error', (error) => done({ status: null, signal: null, stderr: `${tail}\n${error.message}` }));
+    child.on('close', (status, signal) => done({ status, signal, stderr: tail }));
+  });
 }
 
 /** The plist: every 30 minutes, a dry run unless installed --live. @param {string} root @param {string} home @param {boolean} live */
@@ -243,9 +301,9 @@ async function main(argv) {
       return 1;
     }
     console.log(`release-timer ${tag}: ${step.name}`);
-    const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: stepEnv(process.env, env) });
+    const result = await runStep(argv, step.cwd, stepEnv(process.env, env));
     if (result.status !== 0) {
-      receipt(`HOLD ${tag} train. ${step.name} failed (exit ${result.status ?? result.signal}); log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
+      receipt(stepHold(tag, step.name, result.stderr, result.status ?? result.signal));
       return 1;
     }
   }

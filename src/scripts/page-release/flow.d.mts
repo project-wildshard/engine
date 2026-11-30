@@ -56,6 +56,8 @@ export interface Deps {
   dryRun?: boolean;
   waitMs?: number;
   pollMs?: number;
+  /** FER5: the held notice of a signer run that finished without signing this build. */
+  signer?: () => Promise<{ held: string } | undefined>;
   qa?: QaVerdict;
   localQa?: QaVerdict;
   localQaSource?: string;
@@ -89,3 +91,5 @@ export function ownGate(channel: ChannelConfig): boolean;
 /** PV16: where a staging or production build writes its own zone table, one per build. */
 export function ownTablePath(deps: Deps): string;
 export function readGate(channel: ChannelConfig, deps: Deps): Promise<{ serial?: number; problem?: string }>;
+export const ROOMS_DOWN_MS: number;
+export const ROOMS_MOVE_MS: number;

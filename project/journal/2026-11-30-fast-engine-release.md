@@ -38,3 +38,19 @@
   edit, a layout edit and a worker queue edit keep the hash; a code edit in `shardCook.ts` moves it
   (`test/cook-hash.test.ts`). `test/cook-revision-version.test.ts`'s closure edit became a code edit. Same output as
   d633e98b (recorded). Cook tests: 269 pass; two suites refused CPU admission under the cold prefill's load.
+
+- FER3: the timer's `decide` starts a due release when an eligible green main CI run (on main, descending from the last
+  build, with commits since it: `eligibleGreen`, from `gh run list ci.yml --status success`) exists, even while
+  main-watch says the tip is red; no such run holds with "no eligible green main CI carries commits since vX".
+- FER5: `waitForGate` refuses early: a finished signer run whose `<channel> held` notice names this build
+  (`page-release/signer.mjs`, the tag's run, the release branch's or a dispatch), rooms unreadable 3 minutes running
+  after the file signs, or the old serial 10 minutes after it (production names `admin.mjs restart production`). The
+  train's staging `--wait=60` is gone. Fake-clock cases in `test/page-release.test.ts`.
+- FER6: the train's HOLD receipt names its step and first error line (`holdLine`: the staging verdict's deploy finding,
+  such as "signed candidate", else the train's stage); the timer's names the failed step's last error line
+  (`stepHold`, stderr teed through to its log).
+- FER8: `src/scripts/release-preflight.mjs production vX.Y.Z`: signing key file against the pinned key, wrangler whoami
+  and the wildshard-play Worker's versions, gh auth and every `secrets.*` name server-release.yml reads, ssh to the box,
+  `wildshard-config show cook`, the cook's /health and both rooms `/up`, all at once. The train runs it before the cut
+  and the timer as its first step; page-release reads the key file when the variable is unset. On the MacBook: ten PASS
+  in 4.6 s.

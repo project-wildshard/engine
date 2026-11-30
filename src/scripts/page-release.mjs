@@ -31,6 +31,7 @@ import {execFileSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
+import {homedir} from 'node:os';
 import {CHANNELS, pinnedReleaseKey, RefusedError, buildEnv, runPhase} from './page-release/flow.mjs';
 import {agentFetch} from './agent-requests.mjs';
 import {missingProductionPacks, waitForPacks} from './page-release/production-packs.mjs';
@@ -40,6 +41,7 @@ import {deployStaging} from './page-release/staging-deploy.mjs';
 import {openReleaseRun} from './release-run.mjs';
 import {phaseTable} from './page-release/phase-times.mjs';
 import {cliDeps, npmStart} from './page-release/npm-final.mjs';
+import {ghSigner} from './page-release/signer.mjs';
 
 /** SQ15: the staging-qa verdict.json, or why it could not be read. @param {string} file */
 function readQa(file) {
@@ -47,7 +49,9 @@ function readQa(file) {
 }
 
 // The world-signing key reaches only the deployment publisher, never build tools or the host.
-const signingKey = process.env.E7_RELEASE_SIGNING_KEY;
+// FER8: unset, it is read from its file on this Mac, as the release timer and the preflight read it.
+const keyFile = join(homedir(), '.config/wildshard/e7-release-signing.pem');
+const signingKey = process.env.E7_RELEASE_SIGNING_KEY || (existsSync(keyFile) ? readFileSync(keyFile, 'utf8') : undefined);
 delete process.env.E7_RELEASE_SIGNING_KEY;
 const releaseKey = pinnedReleaseKey(process.env.E7_RELEASE_PUBLIC_KEY);
 const args = process.argv.slice(2);
@@ -82,7 +86,7 @@ if (flag('content') !== undefined) {
 // A build signs code-retention.json (FM7) after the whole page build; v0.1.96's production build ran minutes before it
 // failed there on a missing key. Refuse before any work instead.
 if (channel !== 'explore' && phaseList.split(',').includes('build') && flag('dry-run') === undefined && (signingKey === undefined || signingKey === '')) {
-  console.error('page-release: a build signs code-retention.json; set E7_RELEASE_SIGNING_KEY="$(cat ~/.config/wildshard/e7-release-signing.pem)"');
+  console.error('page-release: a build signs code-retention.json; keep the key in ~/.config/wildshard/e7-release-signing.pem or set E7_RELEASE_SIGNING_KEY');
   process.exit(2);
 }
 const git = (/** @type {string[]} */ argv, /** @type {string} */ cwd) => execFileSync('git', argv, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();
@@ -162,6 +166,8 @@ async function run(step, generatedQa) {
       log, now: () => Date.now(), sleep: delay,
       dryRun: flag('dry-run') !== undefined,
       waitMs: Number(value('wait') ?? 45) * 60_000,
+      // FER5: a signer run that finished without signing this build refuses the wait at once.
+      ...(channel === 'staging' || channel === 'production' ? {signer: ghSigner(args => execFileSync('gh', args, {cwd: root, encoding: 'utf8', timeout: 60_000}), build, channel, Date.now())} : {}),
       ...(qa === undefined ? {} : {qa}),
       ...(localQaSource === undefined ? {} : {localQaSource}),
       ...(localQa === undefined ? {} : {localQa}),

@@ -5,8 +5,11 @@ export function mainGreen(log: string): boolean | undefined;
 export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string },
-  holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined, now: number,
+  holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
+  eligible?: { sha: string, newCommits: number } | null, now: number,
 }): { start: boolean, tag: string, why: string };
+export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
+  { sha: string, newCommits: number } | null;
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
 export function trainSteps(input: { tag: string, root: string, notes: string, clone: string, need: (what: string) => string }):
   { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string> }[];
@@ -18,4 +21,5 @@ export const DAY_HOURS: { from: number, to: number };
 export function cancunHour(now: number): number;
 export const PRODUCTION_PAGE: string;
 export function doctorKey(pinned: string, env?: Record<string, string | undefined>, file?: string): string | undefined;
+export function stepHold(tag: string, step: string, stderr: string, exit: number | string | null): string;
 export function stepEnv(base: Record<string, string | undefined>, step: Record<string, string>): Record<string, string | undefined>;
