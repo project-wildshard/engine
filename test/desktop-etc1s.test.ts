@@ -10,39 +10,43 @@ import {cookedKtx2TableOf} from '../src/shared/game/shardfile/cookedKtx2Table';
 // from, since a phone trim leaves an ETC1S file whole. GLB images get the same split.
 
 const BASIS_LZ = 1, ZSTD = 2;
+// The fixture is a 256 image and the halving floor 128 (`desktopKtx2`'s floor argument, as desktop-half-textures uses), so
+// the same halve-then-ETC1S path runs as a 2048 texture at the real 1024 floor. A 2048 fixture took 262 s on CI, past
+// J193's 60 s file budget (engine main run 46356878111): basisu's wasm encodes 2048 UASTC with mips five times here.
+const SIZE = 256, HALF = SIZE / 2;
 let encode: ImageKtx2Encode, noise: Uint8Array;
 const pageTable = (): Uint8Array => new TextEncoder().encode(JSON.stringify({version: 1, slug: 'z', native: {ktx2: {$call: 'pageModeKtx2', args: [{shard: {phone: {}, desktop: {}}, grid: {phone: {}, desktop: {}}}]}}}));
 
 beforeAll(async () => {
   encode = await loadBasisuImageKtx2();
-  const size = 2048, raw = Buffer.alloc(size * size * 3);
+  const size = SIZE, raw = Buffer.alloc(size * size * 3);
   let seed = 7;
   for (let at = 0; at < raw.length; at++) { seed = (seed * 1103515245 + 12345) >>> 0; raw[at] = ((at / 3 / size) % 256 + (seed >>> 26)) & 255; }
   noise = new Uint8Array(await sharp(raw, {raw: {width: size, height: size, channels: 3}}).png().toBuffer());
-}, 120_000);
+}, 60_000);
 
 it('lists an ETC1S file for the desktop and the UASTC file for the phone, the same size, a fraction of the bytes', () => {
   const url = '/assets/z/models/wall.png';
-  const cooked = desktopKtx2(pageTable(), [{url, read: () => noise}], encode);
+  const cooked = desktopKtx2(pageTable(), [{url, read: () => noise}], encode, HALF);
   const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
   const made = new Map(cooked?.files.map(file => [file.url, file.bytes]));
   const desktop = made.get(table.desktop[url] ?? '') ?? new Uint8Array(), phone = made.get(table.phone[url] ?? '') ?? new Uint8Array();
   expect(isKtx2(desktop) && isKtx2(phone)).toBe(true);
-  // Halved on the desktop (ZL15): both read 1024.
-  expect(ktx2Info(desktop)).toMatchObject({width: 1024, height: 1024, scheme: BASIS_LZ});
-  expect(ktx2Info(phone)).toMatchObject({width: 1024, height: 1024, scheme: ZSTD, vkFormat: 0});
+  // Halved on the desktop (ZL15): both read the level below the source.
+  expect(ktx2Info(desktop)).toMatchObject({width: HALF, height: HALF, scheme: BASIS_LZ});
+  expect(ktx2Info(phone)).toMatchObject({width: HALF, height: HALF, scheme: ZSTD, vkFormat: 0});
   // Noise is ETC1S's worst case; on Pine's textures it was a fifth (ZL17's board).
   expect(desktop.length).toBeLessThan(phone.length);
-}, 240_000);
+}, 60_000);
 
 it('keeps UASTC on the desktop with the lighter format off', () => {
   const url = '/assets/z/models/wall.png';
-  const cooked = desktopKtx2(pageTable(), [{url, read: () => noise}], encode, undefined, false);
+  const cooked = desktopKtx2(pageTable(), [{url, read: () => noise}], encode, HALF, false);
   const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
   expect(table.phone[url]).toBe(table.desktop[url]);
   const made = new Map(cooked?.files.map(file => [file.url, file.bytes]));
   expect(ktx2Info(made.get(table.desktop[url] ?? '') ?? new Uint8Array()).scheme).toBe(ZSTD);
-}, 240_000);
+}, 60_000);
 
 it('gives the desktop GLB ETC1S images and the phone GLB UASTC ones', () => {
   const positions = new Uint8Array(36).map((_, at) => at + 1), at1 = 48;
@@ -55,13 +59,13 @@ it('gives the desktop GLB ETC1S images and the phone GLB UASTC ones', () => {
     materials: [{pbrMetallicRoughness: {baseColorTexture: {index: 0}}}],
   };
   const url = '/assets/z/models/hut.glb';
-  const cooked = desktopKtx2(pageTable(), [{url, read: () => writeGlb(json, bin)}], encode);
+  const cooked = desktopKtx2(pageTable(), [{url, read: () => writeGlb(json, bin)}], encode, HALF);
   const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
   const made = new Map(cooked?.files.map(file => [file.url, file.bytes]));
   const image = (target: string | undefined): Uint8Array => {
     const glb = readGlb(made.get(target ?? '') ?? new Uint8Array()), view = glb?.json.bufferViews?.[glb.json.images?.[0]?.bufferView ?? -1];
     return glb?.bin.subarray(view?.byteOffset ?? 0, (view?.byteOffset ?? 0) + (view?.byteLength ?? 0)) ?? new Uint8Array();
   };
-  expect(ktx2Info(image(table.desktop[url]))).toMatchObject({width: 1024, scheme: BASIS_LZ});
-  expect(ktx2Info(image(table.phone[url]))).toMatchObject({width: 1024, scheme: ZSTD});
-}, 240_000);
+  expect(ktx2Info(image(table.desktop[url]))).toMatchObject({width: HALF, scheme: BASIS_LZ});
+  expect(ktx2Info(image(table.phone[url]))).toMatchObject({width: HALF, scheme: ZSTD});
+}, 60_000);
