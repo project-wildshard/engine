@@ -324,7 +324,17 @@ Merge-back merges without fast-forward, retries against moving main,
 then removes the published branch/tree. Then `release-prune.mjs` removes
 each older release branch and worktree whose only unmerged commit is
 its own version stamp (a cut a newer release replaced), and
-`npm-final.mjs` proves npm latest names the tag.
+`npm-final.mjs` proves npm latest names the tag. Last, meta's
+`scripts/ship-nudge.mjs --release vX.Y.Z --send` messages each building
+plan whose open "Ship and verify end to end" row this tag now carries,
+in its live herdr session (meta J559); a closed session gets meta's
+brief line only.
+
+**One release at a time (meta J559).** Every `release.sh vX.Y.Z` run
+takes `~/.cache/wildshard/release.lock` (`release-lock.mjs`) under its
+own pid; a second release refuses while the first lives and names it,
+a lock whose process is gone is taken over, and `--dry-run` takes none.
+Meta's session brief prints the running release and its lane.
 The next prepare requires this tag in main
 history. The train cuts every four hours plus on demand (J391, FS28).
 
