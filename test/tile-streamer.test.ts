@@ -434,5 +434,6 @@ function replanTrace(Streamer: typeof TileStreamer): { hash: string; lines: numb
 }
 
 test('a replanning drive keeps the residency trace it had before its plan stopped allocating (DF11)', () => {
-  expect(replanTrace(TileStreamer)).toEqual({ hash: 'd57ab0b7:20247308', lines: 115894 });
+  // format 0.82.12 (J551): the far ring charges 2 MB a proxy, not 1.6; with 1.6 mocked back the trace is d57ab0b7:20247308
+  expect(replanTrace(TileStreamer)).toEqual({ hash: '993a2507:abb8ce8', lines: 115894 });
 });
