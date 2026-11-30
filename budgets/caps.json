@@ -201,6 +201,13 @@
    "kind": "floor",
    "decision": "J464",
    "why": "Driftwood drawn-frame minimum. DF7 qualifies the full route and its segments nightly."
+  },
+  "cook-bump-redownload/*": {
+   "hard": null,
+   "unit": "bytes",
+   "kind": "exact",
+   "decision": "J545",
+   "why": "The cooked bytes a returning phone fetches on a zone boot after a cook bump with unchanged content (meta CACHE-FRIENDLY-COOK-BUCKET CK9, src/scripts/cook-bump-redownload.mjs): only the new index once every file is named by its bytes in the zone store. No hard cap on record; the baseline guards it, and a file key that carries the cook version again turns the bench red."
   }
  }
 }

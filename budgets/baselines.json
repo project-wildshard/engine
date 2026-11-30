@@ -2212,6 +2212,15 @@
    "contentKey": "brasscap-mesa@19",
    "commit": "f324b78c26cb93c00ad2c04131c63b292a3b2856",
    "why": "QA 11-26 row 85, run 46125293278 at f324b78c: every key's content moved since BC11; the walk enters Nine's one-cell grid world (efed7f5a6) and draws it"
+  },
+  "cook-bump-redownload/pine-hollow": {
+   "value": 691676,
+   "contentKey": "pine-hollow@19",
+   "why": "CACHE-FRIENDLY-COOK-BUCKET CK9 (J545): the first two-boot WebKit bench, local cook 1.22.0 of Pine r19; the bumped boot fetched the new index only",
+   "detail": {
+    "index": 691676,
+    "zone store": 0
+   }
   }
  },
  "holds": {
