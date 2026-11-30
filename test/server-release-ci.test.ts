@@ -16,7 +16,8 @@ import { createTempRepo } from '../src/test/helpers/git.ts';
 import { bundleDescriptor, releaseCook, releasePublicKey, releaseShards, signRelease } from '../src/scripts/server-release/sign.mjs';
 import { GridAssembly } from '../src/shared/game/grid/assembly';
 import { worldCells } from '../src/server/host/dedicated/gridCells';
-import { publishChannel, serverPacksReady } from '../src/scripts/server-release/publish.mjs';
+import { cookedKeyOwned, cookedServerReady, publishChannel, serverPacksReady } from '../src/scripts/server-release/publish.mjs';
+import { cookedKeyOwned as cookKeyOwned } from '../src/shared/game/shardfile/cookedPackPaths';
 import { copyItemCatalogue } from '../src/scripts/server-release/items.mjs';
 import { preparedReleaseFollows } from '../src/scripts/server-release/history.mjs';
 import { placedCells, placementMoves } from '../src/scripts/server-release/production-placements.mjs';
@@ -295,6 +296,33 @@ test('PV25: a cooked release signs on a grid-only book once each zone\'s server 
   expect(await serverPacksReady(client, 'packs', row, { client, bucket: 'releases' }, read)).toBe(`no cooked server pack index at ${packKey}`);
   cooked.delete(indexKey);
   expect(await serverPacksReady(client, 'packs', row, { client, bucket: 'releases' }, read)).toBe(`no cooked index at ${indexKey}`);
+});
+
+test('F15: a cooked release signs when the server pack index sits in its zone\'s one store (J545)', async () => {
+  // v0.1.105 held at staging: cook 1.33.0 stores pine-hollow's server pack index at shards/pine-hollow/common/<sha256>.json and
+  // the signer read only keys under shards/<slug>/<shardVersion>/.
+  const cook = { version: '1.33.0', hash: 'c'.repeat(64) }, slug = 'pine-hollow', shardVersion = '0.0.9';
+  const indexKey = `shards/${slug}/${shardVersion}/cooks/${cook.version}/${cook.hash}/index.json`, page = 'assets/spawn/server-pine-hollow-b3d4730fe8701aea.json';
+  const zoneKey = `shards/${slug}/common/${'b'.repeat(64)}.json`;
+  const ready = async (packKey: string): Promise<string | null> => {
+    const index = { build: sha, slug, shardVersion, cookVersion: cook.version, cookHash: cook.hash, hash: 'f'.repeat(64), objects: { [page]: packKey }, serverPack: { index: `/${page}` } };
+    const cooked = new Map([[indexKey, JSON.stringify(index)], [packKey, '{}']]);
+    return cookedServerReady(slug, shardVersion, cook, async key => cooked.get(key) ?? null);
+  };
+  expect(await ready(zoneKey)).toBeNull();
+  expect(await ready(`shards/${slug}/${shardVersion}/common/${'d'.repeat(64)}.json`)).toBeNull();
+  // Another zone's store, a name that is not a content hash, or a climb out of the store still holds the channel.
+  for (const key of [`shards/driftwood-isle/common/${'b'.repeat(64)}.json`, `shards/${slug}/common/server.json`, `shards/${slug}/common/../x/${'b'.repeat(64)}.json`,
+    `shards/${slug}/0.0.8/common/${'d'.repeat(64)}.json`, `shards/${slug}/${shardVersion}/cooks/1.32.0/${'d'.repeat(64)}.json`]) {
+    expect(await ready(key)).toBe(`${indexKey} maps no /${page}`);
+  }
+  // The signer's copy answers as the cook's own rule, the one a versioned room reads with (serverFolder.ts).
+  const ref = { slug, shardVersion, cookVersion: cook.version, cookHash: cook.hash };
+  for (const key of [zoneKey, `shards/${slug}/common/${'b'.repeat(64)}.pack.br`, `shards/${slug}/common/${'b'.repeat(64)}`, `shards/${slug}/common/${'B'.repeat(64)}.json`,
+    `shards/${slug}/common/nested/${'b'.repeat(64)}.json`, `shards/${slug}/${shardVersion}/common/assets/a.bin`, `shards/${slug}/${shardVersion}/common/a//b`,
+    `shards/${slug}/${shardVersion}/cooks/${cook.version}/x/a.bin`, `shards/${slug}/${shardVersion}/other/a.bin`, `shards/${slug}-x/common/${'b'.repeat(64)}.json`, '']) {
+    expect([key, cookedKeyOwned(ref, key)]).toEqual([key, cookKeyOwned(ref, key)]);
+  }
 });
 
 test('GO7: a release of every pin opens every grid cell, under the slug the grid reads', () => {

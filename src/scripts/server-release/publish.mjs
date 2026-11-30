@@ -30,10 +30,24 @@ const publicCookedRead = async key => {
   return response.text();
 };
 const COOKED_SEGMENT = /^[a-z0-9][a-z0-9._-]*$/u;
+const COOKED_PATH_SEGMENT = /^[\w-][\w.-]*$/u, COOKED_CONTENT_NAME = /^[a-f0-9]{64}(?:\.pack\.br|\.[a-z0-9]+)?$/u;
 
-/** Null when the zone's index sits at the signed cook address and names a server pack whose index the cook stored under that
- *  shard version: what a versioned room reads (serverFolder.ts versionedServerPack). Else why not. The keys follow
- *  cookedPackPaths.ts, written out here because that file is a cook input and this publisher runs under plain node.
+/** cookedPackPaths.ts `cookedKeyOwned`, written out (that file's imports do not load under plain node): a key a shard version's
+ *  index may name. CK2 (J545): a content file in its zone's one store, `shards/<slug>/common/<sha256><ext>`; or PV24's
+ *  per-version `common/` and `cooks/<cookVersion>/` keys, which older indexes name. Another zone's key never is.
+ *  test/server-release-ci.test.ts holds the two to the same answers. F15: v0.1.105 held on a version-prefix-only check here.
+ * @param {{slug: string, shardVersion: string, cookVersion: string}} ref @param {string} key @returns {boolean} */
+export function cookedKeyOwned(ref, key) {
+  const zone = `shards/${ref.slug}/common/`;
+  if (key.startsWith(zone)) return COOKED_CONTENT_NAME.test(key.slice(zone.length));
+  const common = `shards/${ref.slug}/${ref.shardVersion}/common/`, cook = `shards/${ref.slug}/${ref.shardVersion}/cooks/${ref.cookVersion}/`;
+  const prefix = key.startsWith(common) ? common : key.startsWith(cook) ? cook : undefined;
+  return prefix !== undefined && key.slice(prefix.length).split('/').every(part => COOKED_PATH_SEGMENT.test(part));
+}
+
+/** Null when the zone's index sits at the signed cook address and names a server pack whose index the cook stored for that
+ *  shard version (`cookedKeyOwned`): what a versioned room reads (serverFolder.ts versionedServerPack). Else why not. The keys
+ *  follow cookedPackPaths.ts, written out here because that file is a cook input and this publisher runs under plain node.
  * @param {string} slug @param {string} shardVersion @param {{version: string, hash: string}} cook @param {CookedRead} read
  * @returns {Promise<string | null>} */
 export async function cookedServerReady(slug, shardVersion, cook, read) {
@@ -46,7 +60,7 @@ export async function cookedServerReady(slug, shardVersion, cook, read) {
   const { serverPack } = readCookedServerIndex(input);
   if (serverPack === undefined) return `${key} names no server pack`;
   const packKey = typeof input.objects === 'object' && input.objects !== null && Object.hasOwn(input.objects, serverPack.index.slice(1)) ? input.objects[serverPack.index.slice(1)] : undefined;
-  if (typeof packKey !== 'string' || !packKey.startsWith(shard) || packKey.split('/').some(part => part === '..' || part === '')) return `${key} maps no ${serverPack.index}`;
+  if (typeof packKey !== 'string' || !cookedKeyOwned({ slug, shardVersion, cookVersion: cook.version }, packKey)) return `${key} maps no ${serverPack.index}`;
   if (await read(packKey) === null) return `no cooked server pack index at ${packKey}`;
   return null;
 }

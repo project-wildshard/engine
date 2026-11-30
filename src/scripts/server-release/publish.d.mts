@@ -18,6 +18,8 @@ export const RELEASE_BUCKET: 'wildshard-releases';
 /** One cooked-bucket object's text, or null when it is missing. */
 export type CookedRead = (key: string) => Promise<string | null>;
 export function serverPacksReady(client: S3Client, bucket: string, release: ReleaseFile, items?: {client: S3Client; bucket: string}, cooked?: CookedRead): Promise<string | null>;
+/** cookedPackPaths.ts `cookedKeyOwned`, written out for plain node. */
+export function cookedKeyOwned(ref: {slug: string; shardVersion: string; cookVersion: string}, key: string): boolean;
 export function cookedServerReady(slug: string, shardVersion: string, cook: {version: string; hash: string}, read: CookedRead): Promise<string | null>;
 export function publishChannel(options: PublishOptions): Promise<{
   status: string; release: ReleaseFile; signed: string; reason?: string;
