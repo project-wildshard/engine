@@ -179,6 +179,8 @@ async function main() {
         } catch (error) { errors.push(String(error instanceof Error ? error.message : error).split('\n')[0] ?? ''); }
         await page.screenshot({path: join(out, `${slug}-${tier}.jpg`), type: 'jpeg', quality: 80}).catch(() => undefined);
         await context.close();
+        // meta ZONE-SIZE-LIMITS ZL14: every read by URL, so a tier's download can be checked file by file
+        writeFileSync(join(out, `${slug}-${tier}-reads.json`), JSON.stringify(reads, null, 1));
         const verdict = {placed, gameplayMs, hiddenBatches, ...tierReads(reads, {page: base, cook: table.origin, zone: slug, engine, zones: table.zones}), errors};
         results[slug][tier] = verdict;
         const why = tierFailure(verdict);

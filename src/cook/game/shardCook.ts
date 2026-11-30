@@ -339,7 +339,14 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   /** A phone list names each trimmed target's phone files in its place, and the target too while a kept row still reads it. SF15:
    *  an image mount brings its cooked files, the desktop's KTX2 on the desktop and the phone's 6x6 files on the phone. */
   const tiered = (tier: CookTier, url: string): readonly string[] => {
-    if (tier === 'desktop') return [url, ...(images?.desktopTargets.get(url) ?? []).map(target => `cooked:${target}`)];
+    if (tier === 'desktop') {
+      // meta ZONE-SIZE-LIMITS ZL14 (J547): a desktop samples a cooked image mount's KTX2 too (texMode `ktx2` once its zone has a
+      // KTX2 set), so its sets list the KTX2 alone, as a phone's do: Pine's desktop whole set carried 53.8 MB of `tex/` JPGs beside
+      // their KTX2. The image stays published as a mount, so a GPU that can't sample KTX2 still reads it, and a raw reader keeps it.
+      const targets = images?.desktopTargets.get(url) ?? [];
+      const cookedOnly = targets.length > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
+      return [...(cookedOnly ? [] : [url]), ...targets.map(target => `cooked:${target}`)];
+    }
     // a phone samples a cooked image mount's KTX2 and never fetches its source (the load estimate charges it so too, SF25),
     // but two readers fetch the image raw: the grid's far ring (session.ts decodes far-impostor.png) and a glTF's loader
     const cookedOnly = (images?.phoneTargets.get(url)?.length ?? 0) > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);

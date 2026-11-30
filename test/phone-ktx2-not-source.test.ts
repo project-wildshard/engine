@@ -1,8 +1,9 @@
 // A phone samples a cooked image mount's KTX2 and never fetches the image itself (SF25 charges the load estimate so), so
 // the phone's sets list the KTX2 alone. Images a reader fetches raw stay listed: the zone's own far impostor (the grid's
 // far ring decodes the PNG), a glTF's textures (its loader fetches each URI) and every texture blob (UI and glTF readers
-// fetch blob images as they are; a WebKit phone boot of Pine read 53 of them). The desktop keeps every image. The
-// shard-size gate reads these lists: Pine's phone whole set listed 61.7 MB of images beside their KTX2 (engine@719ceebac).
+// fetch blob images as they are; a WebKit phone boot of Pine read 53 of them). The shard-size gate reads these lists: Pine's
+// phone whole set listed 61.7 MB of images beside their KTX2 (engine@719ceebac). The desktop lists a cooked image mount as its
+// KTX2 alone too (meta ZONE-SIZE-LIMITS ZL14, J547): its whole set carried 53.8 MB of Pine's `tex/` JPGs beside their KTX2.
 // oxlint-disable-next-line import/no-nodejs-modules -- hashes for the made-up rows.
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
@@ -59,7 +60,11 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
   expect(phoneWhole).toContain(phone[mount]);
   expect(phoneWhole).not.toContain(mount);
   expect(phoneWhole).toEqual(expect.arrayContaining([far, blobUrl]));
-  expect(urls('desktop', 'whole')).toContain(mount);
+  const desktop = half.ktx2Table.desktop, desktopWhole = urls('desktop', 'whole');
+  expect(desktop[mount]).toMatch(/\.ktx2$/u);
+  expect(desktopWhole).toContain(desktop[mount]);
+  expect(desktopWhole).not.toContain(mount);
+  expect(desktopWhole).toEqual(expect.arrayContaining([far, model, modelTexture]));
   // a glTF's texture rides with its document
   expect(phoneWhole).toEqual(expect.arrayContaining([model, modelTexture]));
 }, 60_000);

@@ -212,8 +212,8 @@ describe.skipIf(!existsSync(join(PINNED, 'cook.json')))('SF15: shardHalf serves 
     expect(urls('desktop')).not.toContain(phone);
     expect(urls('phone')).toContain(phone);
     expect(urls('phone')).not.toContain(desktop);
-    // The image stays listed for a GPU that can't sample KTX2.
-    expect(urls('desktop').some(url => url.startsWith(source))).toBe(true);
+    // J547 (meta ZONE-SIZE-LIMITS ZL14): a set lists the image's KTX2 alone on both tiers; the image is still published.
+    expect(urls('desktop').some(url => url.startsWith(source))).toBe(false);
     expect(ASTC_6X6.has(ktx2Info(half.read(phone)).vkFormat)).toBe(true);
     expect(half.tierFiles.map(row => row.url)).toEqual(expect.arrayContaining([desktop, phone]));
   }, 120_000);
