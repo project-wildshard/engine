@@ -124,6 +124,27 @@ test('the real shard-3 AMBER inventory fits the existing headroom without losing
   expect(new Set(actual).size).toBe(files.length);
 });
 
+test('46360316492: one file past the bar stays AMBER in its own shard; the others keep their headroom', () => {
+  // Main run 46356878111 measured test/desktop-etc1s.test.ts at 262 s. The next run planned its fastest count, 13 shards
+  // all pinned near that floor (~364 s each, every one past the 240 s stuck limit), and shard 6 was stopped as STUCK.
+  process.env['WS_TIMINGS_DIR'] = join(scratch, 'floor-replay');
+  const floor = 'test/floor.test.ts', full = { ...amberRun.full, [floor]: 262 };
+  writeTimings({ version: 1, run: amberRun.run, sha: amberRun.sha, measuredAt: 0, full, ring1: {} });
+  const lines: string[] = [], log = console.log;
+  console.log = (line: string) => { lines.push(line); };
+  let plan: ReturnType<typeof createEnginePlan>;
+  try { plan = createEnginePlan('full', Object.keys(full), 3); } finally { console.log = log; }
+  expect(lines.some(line => line.includes('AMBER shard floor') && line.includes(`${floor} 262 s`))).toBe(true);
+  const [held, ...rest] = [...plan.shards].sort((a, b) => Number(b.ordinary.includes(floor)) - Number(a.ordinary.includes(floor)));
+  expect(held?.ordinary).toContain(floor);
+  expect(held?.expectedSeconds).toBeGreaterThan(240);
+  expect(Math.max(...rest.map(shard => shard.expectedSeconds))).toBeLessThanOrEqual(230);
+  const fastest = Math.min(...plan.curve.map(row => row.seconds));
+  expect(plan.count).toBeGreaterThan(plan.curve.find(row => row.seconds === fastest)?.count ?? Infinity);
+  const actual = plan.shards.flatMap(shard => [...shard.native, ...shard.ordinary]);
+  expect([...actual].sort()).toEqual(Object.keys(full).sort());
+});
+
 test('44148096662: the shard-7 AMBER clocks retain preferred headroom and every discovered file', () => {
   process.env['WS_TIMINGS_DIR'] = join(scratch, 'shard-seven-replay');
   writeTimings({ version: 1, run: shardSeven.run, sha: shardSeven.sha, measuredAt: 0, full: shardSeven.full, ring1: {} });

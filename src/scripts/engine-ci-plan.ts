@@ -69,19 +69,31 @@ export function createEnginePlan(ring:'full'|'1',files:readonly string[],ordinar
     const cost=new Map(units.map(file=>[file,weights.get(file)??fallback]));
     const sum=(members:readonly string[]):number=>members.reduce((total,file)=>total+(weights.get(file)??fallback),0);
     for(const group of nativeGroups){units.push(group.name);cost.set(group.name,ordinaryWorkers*sum(group.files));}
+    const expectedOf=(native:readonly string[],ordinary:readonly string[]):number=>
+      setupSeconds+(sum(native)+Math.max(0,...packShards(ordinary,weights,ordinaryWorkers,0).map(sum)))*factor;
     const shards=(count:number):EnginePlan['shards']=>packShards(units,cost,count,0).map((members,index)=>{
       const native=members.flatMap(name=>nativeGroups.find(group=>group.name===name)?.files??[]);
       const ordinary=members.filter(name=>!name.startsWith('@native:'));
-      const normal=packShards(ordinary,weights,ordinaryWorkers,0);
-      return {index:index+1,native,ordinary,expectedSeconds:setupSeconds+(sum(native)+Math.max(0,...normal.map(sum)))*factor};
+      return {index:index+1,native,ordinary,expectedSeconds:expectedOf(native,ordinary)};
     });
-    const curve=Array.from({length:maxShards},(_,index)=>({count:index+1,seconds:Math.max(...shards(index+1).map(shard=>shard.expectedSeconds)),gain:0}));
+    // A file that alone runs past the bar is a floor no shard count lowers. Engine main run 46360316492: one 262 s file
+    // (test/desktop-etc1s.test.ts, measured on 46356878111) pinned every count's max at 424 s, so the fastest count was
+    // the first to reach it, 13 shards, and every other shard was packed up to ~364 s, past the 240 s stuck limit.
+    const floors=new Set(units.filter(unit=>!unit.startsWith('@native:')&&setupSeconds+(cost.get(unit)??0)*factor>240));
+    const rows=Array.from({length:maxShards},(_,index)=>{
+      // `rest`: each shard's wall without its floor files, so the floor's shard is held to the bar for what it shares.
+      const planned=shards(index+1),rest=planned.map(shard=>shard.ordinary.some(file=>floors.has(file))?expectedOf(shard.native,shard.ordinary.filter(file=>!floors.has(file))):shard.expectedSeconds);
+      return {count:index+1,seconds:Math.max(...planned.map(shard=>shard.expectedSeconds)),rest:Math.max(...rest)};
+    });
+    const curve=rows.map(({count,seconds})=>({count,seconds,gain:0}));
     const first=curve[0]?.seconds??0,best=Math.min(...curve.map(row=>row.seconds));
     for(const row of curve)row.gain=first===best?1:(first-row.seconds)/(first-best);
     // Keep a full minute (20 percent) below the five-minute wall gate, including
     // measured setup/import/admission costs rather than only test-body seconds.
     const eligible=curve.filter(row=>row.gain>=.9&&row.seconds<=240);
-    return {shards,curve,eligible};
+    /** With a floor: the fewest shards whose shards without a floor file keep that headroom (the 230 s preference first). */
+    const aroundFloor=floors.size===0?undefined:(rows.find(row=>row.rest<=230)??rows.find(row=>row.rest<=240));
+    return {shards,curve,eligible,aroundFloor:aroundFloor===undefined?undefined:curve[aroundFloor.count-1]};
   };
   // An unmeasured file must satisfy the existing sixty-second CI file gate.
   // A median made the new real 20/40-second socket proofs nearly free.
@@ -101,8 +113,9 @@ export function createEnginePlan(ring:'full'|'1',files:readonly string[],ordinar
   }
   // J295: a floor over the bar is AMBER, not red. One slower measured run (43309009626's table) threw here and failed
   // every share before a test ran. Plan the fastest shard count instead, and name the heaviest measured files to cut.
+  // The floor's own shard stays AMBER; the others keep their headroom rather than being packed up to the floor.
   if(selected===undefined){
-    selected=plan.curve.reduce((best,row)=>row.seconds<best.seconds?row:best);
+    selected=plan.aroundFloor??plan.curve.reduce((best,row)=>row.seconds<best.seconds?row:best);
     const heavy=Object.entries(baseline).filter(([file])=>files.includes(file)).sort(([,a],[,b])=>b-a).slice(0,5).map(([file,seconds])=>`${file} ${seconds.toFixed(0)} s`);
     console.log(`::warning title=AMBER shard floor::No shard count meets 90% gain with 20% five-minute headroom; planned ${String(selected.count)} shards at ${selected.seconds.toFixed(0)} s. Optimize the measured floor: ${heavy.join(', ')}`);
   }
