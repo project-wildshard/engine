@@ -1,6 +1,6 @@
 # 2026-11-30 A figure atlas's source GLBs stay listed
 
-Meta ZONE-SIZE-LIMITS ZL20. A local build that serves only the files a cooked zone's sets list failed Nalati Grasslands'
+Meta ZONE-SIZE-LIMITS ZL20 (Cook 1.32.0). A local build that serves only the files a cooked zone's sets list failed Nalati Grasslands'
 desktop boot on five 404s, one per camp person (`models/people/*.gen.glb`). A debug build showed the page already loads
 KTX2, so the texture mode was not the cause. The camp's figure atlas reads each source GLB in image form: `atlasFigureSkin`
 calls `loadRigFile(url, undefined, 'img')` and copies the pixels onto a canvas. The desktop texture pass had made each one a

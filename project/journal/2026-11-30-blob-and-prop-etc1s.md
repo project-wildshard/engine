@@ -1,6 +1,6 @@
 # 2026-11-30 Material blobs, baked prop materials and splat layers download as ETC1S on desktop
 
-Meta ZONE-SIZE-LIMITS ZL21 and ZL22, under J550. After ZL17 Pine's desktop whole set was 173.1 MB. Three kinds of texture
+Meta ZONE-SIZE-LIMITS ZL21 and ZL22, under J550 (Cook 1.32.0, with ZL20). After ZL17 Pine's desktop whole set was 173.1 MB. Three kinds of texture
 had stayed out of the ETC1S pass:
 
 - Material image blobs (`blobKtx2`) kept one UASTC file, full size, for both tiers, and only the phone left the raw image out
