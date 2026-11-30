@@ -70,14 +70,35 @@ export function tierReads(reads, {page, cook, zone, engine, zones}) {
     notFound: [...new Set(reads.filter(row => row.status === 404).map(row => row.url))].sort()};
 }
 
-/** Why a tier fails, or undefined when it passes: gameplay reached, at least one of its zone's reads answered by the cook, and
- *  no zone art from the page. @param {{gameplayMs: number|null, zoneFromCook: number, zoneFromPage: readonly string[], placed?: boolean}} verdict */
-export function tierFailure({gameplayMs, zoneFromCook, zoneFromPage, placed = true}) {
+/** Why a tier fails, or undefined when it passes: gameplay reached, at least one of its zone's reads answered by the cook, no
+ *  zone art from the page, and no batch hidden whole while its culler draws copies (`hiddenBatches`, QA 11-29 row 7).
+ *  @param {{gameplayMs: number|null, zoneFromCook: number, zoneFromPage: readonly string[], placed?: boolean,
+ *    hiddenBatches?: readonly {name: string, drawn: number}[]}} verdict */
+export function tierFailure({gameplayMs, zoneFromCook, zoneFromPage, placed = true, hiddenBatches = []}) {
   if (!placed) return undefined;
   if (gameplayMs === null) return 'no gameplay';
   if (zoneFromCook === 0) return 'no read of the zone from the cook';
   if (zoneFromPage.length > 0) return `zone art from the page (${zoneFromPage.slice(0, 3).join(', ')})`;
+  if (hiddenBatches.length > 0) return `batches hidden whole while drawing copies (${hiddenBatches.slice(0, 3).map(row => `${row.name} ${row.drawn}`).join(', ')})`;
   return undefined;
+}
+
+/** Run in the page: every batch whose own `visible` is off while its parents show and its culler draws copies. QA 11-29 row 7:
+ *  the grid's cell clip refused Pine's three near-tree batches whole (one edge tree of 918 crossed), so no near tree drew on
+ *  either tier while the culler chose 284 of them. A parked or retired group hides its parent, so it is never counted.
+ *  @returns {{name: string, drawn: number}[]} */
+export function hiddenBatchDraws() {
+  /** @type {{name: string, drawn: number}[]} */ const rows = [];
+  const scene = /** @type {any} */ (window).__wildshard?.world?.game?.scene;
+  if (scene === undefined) return rows;
+  scene.traverse((/** @type {any} */ node) => {
+    if (node.isBatchedMesh !== true || node.visible !== false) return;
+    for (let parent = node.parent; parent !== null; parent = parent.parent) if (parent.visible === false) return;
+    const info = Array.isArray(node._instanceInfo) ? node._instanceInfo : [];
+    const drawn = info.filter((/** @type {any} */ row) => row.active === true && row.visible === true).length;
+    if (drawn > 0) rows.push({name: String(node.name || node.material?.name || 'batch'), drawn});
+  });
+  return rows;
 }
 
 async function main() {
@@ -138,6 +159,7 @@ async function main() {
         page.on('pageerror', error => { errors.push(String(error.message).slice(0, 300)); });
         const started = Date.now();
         let gameplayMs = null, placed = true;
+        /** @type {{name: string, drawn: number}[]} */ let hiddenBatches = [];
         try {
           await enterZone(page, {zone: slug, base, flags, alone: o.alone, waitUntil: 'commit', timeout: Number(o.timeout)});
           for (const deadline = Date.now() + Number(o.timeout); ;) {
@@ -153,10 +175,11 @@ async function main() {
           }
           if (placed) gameplayMs = Date.now() - started;
           await page.waitForTimeout(Number(o.settle));
+          if (placed) hiddenBatches = await page.evaluate(hiddenBatchDraws);
         } catch (error) { errors.push(String(error instanceof Error ? error.message : error).split('\n')[0] ?? ''); }
         await page.screenshot({path: join(out, `${slug}-${tier}.jpg`), type: 'jpeg', quality: 80}).catch(() => undefined);
         await context.close();
-        const verdict = {placed, gameplayMs, ...tierReads(reads, {page: base, cook: table.origin, zone: slug, engine, zones: table.zones}), errors};
+        const verdict = {placed, gameplayMs, hiddenBatches, ...tierReads(reads, {page: base, cook: table.origin, zone: slug, engine, zones: table.zones}), errors};
         results[slug][tier] = verdict;
         const why = tierFailure(verdict);
         if (why !== undefined) failed = true;

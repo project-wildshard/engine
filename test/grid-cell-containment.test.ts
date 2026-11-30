@@ -3,6 +3,7 @@ import { BatchedMesh, Bone, Box3, BoxGeometry, PerspectiveCamera, Object3D, Floa
 import { Scope } from '../src/shared/engine/app/scope';
 import { GridAssembly } from '../src/shared/game/grid/assembly';
 import { cellClip } from '../src/client/game/grid/cellClip';
+import { ChangedBatchedMesh } from '../src/client/engine/render/changedTextureUploads';
 import { setInstanceEnvelope } from '../src/client/engine/render/instancedGeometry';
 import { inspectGridDraw } from './helpers/gridDrawAudit';
 import { installShadowMaterialOwnership } from '../src/client/engine/render/shadowMaterialOwnership';
@@ -213,6 +214,32 @@ test('a crossing shadow caster is refused as a whole, with no extra shadow or co
     mesh.visible = true; guard.update(); expect(mesh.visible).toBe(false);
     mesh.position.x = 0; guard.update(); expect(mesh.visible).toBe(true);
   } finally { scope.dispose(); material.dispose(); geometry.dispose(); }
+});
+
+test('a batched caster with one copy over the edge stays drawn, clipped, that copy out of its shadows (QA 11-29 row 7)', () => {
+  // Pine's near forest: 918 trees in one shadow-casting batch, a few at the cell's edge. Refused whole, no near tree drew.
+  const scope = new Scope('batched-caster'), root = new Group(), geometry = new BoxGeometry(2, 2, 2), material = new MeshBasicMaterial();
+  const mesh = new ChangedBatchedMesh(3, 72, 108, material), id = mesh.addGeometry(geometry); mesh.castShadow = true;
+  const inside = mesh.addInstance(id), crossing = mesh.addInstance(id), hidden = mesh.addInstance(id);
+  mesh.setMatrixAt(crossing, new Matrix4().makeTranslation(250, 0, 0)); mesh.setMatrixAt(hidden, new Matrix4().makeTranslation(0, 0, 249.5));
+  mesh.setVisibleAt(hidden, false); root.add(mesh);
+  const own = BatchedMesh.prototype.onBeforeShadow, seen: boolean[][] = [];
+  const spy = vi.spyOn(BatchedMesh.prototype, 'onBeforeShadow').mockImplementation(function (this: BatchedMesh) { seen.push([inside, crossing, hidden].map(i => this.getVisibleAt(i))); });
+  const guard = cellClip(root, 250, scope); guard.sweep();
+  try {
+    expect(mesh.visible).toBe(true); expect(guard.state().refused).toBe(0);
+    expect(mesh.material).not.toBe(material); expect(compiled(mesh.material).fragmentShader).toContain('wsCellClip');
+    const args = [] as unknown as Parameters<BatchedMesh['onBeforeShadow']>;
+    mesh.onBeforeShadow(...args);
+    // the shadow pass sees the inside copy only; a culled copy stays culled; every copy draws in colour again after it
+    expect(seen).toEqual([[true, false, false]]);
+    expect([inside, crossing, hidden].map(i => mesh.getVisibleAt(i))).toEqual([true, true, false]);
+    // back inside: the batch is unclipped and its shadow pass carries every drawn copy
+    mesh.setMatrixAt(crossing, new Matrix4().makeTranslation(10, 0, 0)); mesh.setMatrixAt(hidden, new Matrix4()); guard.update(); expect(mesh.material).toBe(material);
+    mesh.onBeforeShadow(...args); expect(seen[1]).toEqual([true, true, false]);
+    // a plain mesh or an instanced caster that crosses is still refused whole (above)
+  } finally { scope.dispose(); spy.mockRestore(); mesh.dispose(); geometry.dispose(); material.dispose(); }
+  expect(BatchedMesh.prototype.onBeforeShadow).toBe(own);
 });
 
 test('containment preserves tall structures within their XZ footprint', () => {

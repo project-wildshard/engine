@@ -114,6 +114,8 @@ function nativeDrawGeometry(geometry: BufferGeometry): BufferGeometry {
   return view;
 }
 
+/** a batch's copies kept out of its shadow passes, and the ones a pass hid (QA 11-29 row 7) */
+const shadowsLeftOut = new WeakMap<BatchedMesh, { readonly ids: number[]; readonly held: number[] }>();
 /** Native culling/sorting still writes every pass, including shadows. Inspect
  * the current indirect texture before that write so a capacity replacement is
  * tracked too; never copy the batch's cull/order/visibility law. */
@@ -130,10 +132,29 @@ export class ChangedBatchedMesh extends BatchedMesh {
   /** PF13: a shadow map keeps each texel's nearest depth whatever the draw order, so a sorted batch (Pine's needles) culls
    *  for the shadow camera without its distance sort; the view's draw keeps it. Same casters, same depth. */
   override onBeforeShadow(...args: Parameters<BatchedMesh['onBeforeShadow']>): void {
-    const sort = this.sortObjects;
+    const sort = this.sortObjects, out = shadowsLeftOut.get(this), held = out?.held, ids = out?.ids, info: unknown = Reflect.get(this, '_instanceInfo');
+    if (held !== undefined) held.length = 0;
+    // QA 11-29 row 7: copies the grid's cell clip keeps out of the shadow maps (they cross the cell's edge) sit out this pass
+    if (ids !== undefined && held !== undefined && Array.isArray(info)) for (let k = 0; k < ids.length; k++) {
+      const id = ids[k] ?? -1, row: unknown = info[id];
+      if (typeof row === 'object' && row !== null && Reflect.get(row, 'active') === true && Reflect.get(row, 'visible') === true) { this.setVisibleAt(id, false); held.push(id); }
+    }
     this.sortObjects = false;
-    try { super.onBeforeShadow(...args); } finally { this.sortObjects = sort; }
+    try { super.onBeforeShadow(...args); } finally {
+      this.sortObjects = sort;
+      if (held !== undefined) for (let k = 0; k < held.length; k++) this.setVisibleAt(held[k] ?? 0, true);
+    }
   }
+
+}
+/** QA 11-29 row 7: these copies of `mesh` leave every shadow pass and still draw in colour (the grid's cell clip clips their
+ *  colour at the cell's edge; their out-of-cell triangles must not reach the shadow maps). An empty list puts them all back.
+ *  A free function, not a method: a member on the class breaks its `customSort` `this` type against BatchedMesh's. */
+export function leaveCopiesOutOfShadows(mesh: ChangedBatchedMesh, ids: readonly number[]): void {
+  if (ids.length === 0) { shadowsLeftOut.delete(mesh); return; }
+  let out = shadowsLeftOut.get(mesh);
+  if (out === undefined) { out = { ids: [], held: [] }; shadowsLeftOut.set(mesh, out); }
+  out.ids.length = 0; for (const id of ids) out.ids.push(id);
 }
 
 /** The native skeleton still computes the exact palette. Its lazily allocated

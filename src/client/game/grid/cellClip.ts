@@ -10,6 +10,7 @@ import { guardObjectDraw, type DrawGuard } from '@wildshard/engine/render/drawGu
 import { ownLightUniforms } from '@wildshard/engine/render/lightUniforms';
 import { instanceEnvelope } from '@wildshard/engine/render/instancedGeometry';
 import { restoringPassVisibility } from '@wildshard/engine/render/passVisibility';
+import { ChangedBatchedMesh, leaveCopiesOutOfShadows } from '@wildshard/engine/render/changedTextureUploads';
 
 
 /** `material.clone()` with its `userData` shallow-copied by reference (G639: three's Material.copy deep-copies userData through
@@ -111,9 +112,10 @@ function worldScale(world: Matrix4): number {
   const w = world.elements;
   return Math.sqrt(Math.max(w[0] * w[0] + w[1] * w[1] + w[2] * w[2], w[4] * w[4] + w[5] * w[5] + w[6] * w[6], w[8] * w[8] + w[9] * w[9] + w[10] * w[10]));
 }
-/** One copy (its matrix at `o` in `m`) into `target`: its sphere's XZ box when inside, else its exact box. */
+/** One copy (its matrix at `o` in `m`) into `target`: its sphere's XZ box when inside, else its exact box. True when the copy
+ *  lies inside the cell. */
 function addCopy(local: Box3, sphere: Sphere, m: ArrayLike<number>, o: number, world: Matrix4, scale: number, inside: (bounds: Box3) => boolean,
-  target: Box3, scratch: CopyScratch): void {
+  target: Box3, scratch: CopyScratch): boolean {
   const w = world.elements, cx = sphere.center.x, cy = sphere.center.y, cz = sphere.center.z;
   const a0 = m[o] ?? 0, a1 = m[o + 1] ?? 0, a2 = m[o + 2] ?? 0, a4 = m[o + 4] ?? 0, a5 = m[o + 5] ?? 0, a6 = m[o + 6] ?? 0;
   const a8 = m[o + 8] ?? 0, a9 = m[o + 9] ?? 0, a10 = m[o + 10] ?? 0;
@@ -121,8 +123,10 @@ function addCopy(local: Box3, sphere: Sphere, m: ArrayLike<number>, o: number, w
   const x = a0 * cx + a4 * cy + a8 * cz + (m[o + 12] ?? 0), y = a1 * cx + a5 * cy + a9 * cz + (m[o + 13] ?? 0), z = a2 * cx + a6 * cy + a10 * cz + (m[o + 14] ?? 0);
   const wx = w[0] * x + w[4] * y + w[8] * z + w[12], wz = w[2] * x + w[6] * y + w[10] * z + w[14], box = scratch.box;
   box.min.set(wx - k, 0, wz - k); box.max.set(wx + k, 0, wz + k);
-  if (!inside(box)) projectBounds(local, scratch.composed.multiplyMatrices(world, scratch.copy.fromArray(m, o)), box);
+  let within = inside(box);
+  if (!within) { projectBounds(local, scratch.composed.multiplyMatrices(world, scratch.copy.fromArray(m, o)), box); within = inside(box); }
   target.union(box);
+  return within;
 }
 function copyBounds(local: Box3, sphere: Sphere, m: ArrayLike<number>, count: number, world: Matrix4, inside: (bounds: Box3) => boolean,
   target: Box3, scratch: CopyScratch): Box3 {
@@ -133,10 +137,12 @@ function copyBounds(local: Box3, sphere: Sphere, m: ArrayLike<number>, count: nu
   return target;
 }
 /** A batched draw's copies the same way (three's `BatchedMesh.computeBoundingBox` walks every active one); null when its
- *  instance table is not the shape this reads, for the whole walk to decide. */
-function batchedBounds(node: BatchedMesh, inside: (bounds: Box3) => boolean, target: Box3, scratch: CopyScratch): Box3 | null {
+ *  instance table is not the shape this reads, for the whole walk to decide. `crossing` gets the ids of the copies that cross
+ *  the cell's edge. */
+function batchedBounds(node: BatchedMesh, inside: (bounds: Box3) => boolean, target: Box3, scratch: CopyScratch, crossing: number[]): Box3 | null {
   const info: unknown = Reflect.get(node, '_instanceInfo'), texture: unknown = Reflect.get(node, '_matricesTexture');
   const data: unknown = typeof texture === 'object' && texture !== null ? Reflect.get(Reflect.get(texture, 'image') ?? {}, 'data') : undefined;
+  crossing.length = 0;
   if (!Array.isArray(info) || !(data instanceof Float32Array)) return null;
   target.makeEmpty();
   const world = node.matrixWorld, scale = worldScale(world), shapes = new Map<number, { sphere: Sphere; local: Box3 } | null>();
@@ -150,7 +156,7 @@ function batchedBounds(node: BatchedMesh, inside: (bounds: Box3) => boolean, tar
       const sphere = node.getBoundingSphereAt(id, new Sphere()), local = node.getBoundingBoxAt(id, new Box3());
       shape = sphere === null || local === null || local.isEmpty() ? null : { sphere, local }; shapes.set(id, shape);
     }
-    if (shape !== null) addCopy(shape.local, shape.sphere, data, i * 16, world, scale, inside, target, scratch);
+    if (shape !== null && !addCopy(shape.local, shape.sphere, data, i * 16, world, scale, inside, target, scratch)) crossing.push(i);
   }
   return target;
 }
@@ -192,6 +198,9 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
   const variantScopes = new Map<Material, Scope>(), users = new Map<Material, Set<Draw>>(), drawVariants = new WeakMap<Draw, Set<Material>>();
   const watched = new Map<Object3D, () => void>(), patched = new Map<Material, Material>(), clipped = new WeakSet<Draw>(), ownedVariants = new WeakSet<Material>();
   const refused = new Map<Draw, boolean>();
+  // QA 11-29 row 7: batched casters drawn clipped, their crossing copies out of the shadow pass (a forest's edge trees)
+  const leftOut = new Set<ChangedBatchedMesh>(), crossingCopies: number[] = [];
+  scope.onDispose(() => { for (const node of leftOut) leaveCopiesOutOfShadows(node, []); leftOut.clear(); });
   const dirty = new Map<Object3D, boolean>(), forced = new Set<Object3D>(), dependents = new Map<Object3D, Set<Draw>>();
   const descendants = new Map<Object3D, Set<Draw>>(), samePose = new Map<Object3D, () => boolean>();
   const gates = new Map<Draw, () => void>(), pending = new Set<Draw>();
@@ -295,6 +304,8 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     const declared = node instanceof InstancedMesh ? instanceEnvelope(node) : undefined;
     const copiesBox = declared === undefined || declared.isEmpty() ? undefined : declared;
     enveloped.delete(node);
+    let batchedCopies = false;
+    crossingCopies.length = 0;
     if (node instanceof Sprite) {
       const scale = node.getWorldScale(new Vector3());
       const radius = Math.hypot(Math.max(Math.abs(node.center.x), Math.abs(1 - node.center.x)) * scale.x,
@@ -342,8 +353,9 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
         const local: unknown = shape instanceof BufferGeometry ? shape.boundingBox : null;
         if (node instanceof InstancedMesh && sphere instanceof Sphere && local instanceof Box3 && affine) {
           copyBounds(local, sphere, node.instanceMatrix.array, node.count, node.matrixWorld, within, box, copies);
-        } else if (node instanceof BatchedMesh && affine && batchedBounds(node, within, box, copies) !== null) {
+        } else if (node instanceof BatchedMesh && affine && batchedBounds(node, within, box, copies, crossingCopies) !== null) {
           // decided copy by copy (batchedBounds), as an instanced draw is
+          batchedCopies = true;
         } else {
           if (node.boundingBox === null || !(node instanceof InstancedMesh) || walked === undefined || walked.geometry !== node.geometry
             || walked.version !== node.instanceMatrix.version || walked.count !== node.count) {
@@ -361,6 +373,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     }
     if (!Number.isFinite(box.min.x) || !Number.isFinite(box.min.y) || !Number.isFinite(box.min.z)
       || !Number.isFinite(box.max.x) || !Number.isFinite(box.max.y) || !Number.isFinite(box.max.z)) throw new Error('Cell draw has nonfinite bounds');
+    if (node instanceof ChangedBatchedMesh && leftOut.has(node) && !(batchedCopies && node.castShadow && !within(box))) { leaveCopiesOutOfShadows(node, []); leftOut.delete(node); }
     if (within(box)) {
       const visible = refused.get(node);
       if (visible !== undefined) { node.visible = visible; refused.delete(node); }
@@ -369,7 +382,10 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     }
     // Refuse a crossing shadow caster as a whole: clipping only its colour
     // program would still upload its out-of-cell triangles into shadow maps.
-    if (node.castShadow) { if (!refused.has(node)) refused.set(node, node.visible); node.visible = false; return; }
+    // QA 11-29 row 7: a batched caster decided copy by copy keeps every copy inside: its crossing copies leave its shadow pass
+    // instead, and its colour program is clipped below. Refused whole, one edge tree hid Pine's near forest (918 trees).
+    if (node.castShadow && node instanceof ChangedBatchedMesh && batchedCopies) { leaveCopiesOutOfShadows(node, crossingCopies); leftOut.add(node); }
+    else if (node.castShadow) { if (!refused.has(node)) refused.set(node, node.visible); node.visible = false; return; }
     const source: unknown = node.material;
     const candidates: readonly unknown[] = Array.isArray(source) ? source : [source];
     const list = candidates.map(value => { if (!isMaterial(value)) throw new Error('Cell draw has no material'); return value; });

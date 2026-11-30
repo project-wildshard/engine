@@ -3,7 +3,8 @@
 // verdict. `src/scripts/ship-zone-entry.mjs` enters every zone a deployed page's zone table names and fails on page-origin zone
 // art; these cases pin what counts as zone art and what the page may serve itself.
 import {describe, expect, it} from 'vitest';
-import {tableZones, tierFailure, tierReads, zoneArtFromPage} from '../src/scripts/ship-zone-entry.mjs';
+import {BatchedMesh, BoxGeometry, Group, MeshBasicMaterial, Scene} from 'three';
+import {hiddenBatchDraws, tableZones, tierFailure, tierReads, zoneArtFromPage} from '../src/scripts/ship-zone-entry.mjs';
 
 const engine = new Set(['assets/hdri/sky.webp', 'assets/models/hatchet.glb', 'assets/baked/common/cloud-field.bin']);
 const known = {engine, zones: ['pine-hollow', 'sunscar-dunes']};
@@ -77,6 +78,31 @@ describe('SF14: a tier passes only on its zone read from the cook', () => {
     expect(tierFailure({gameplayMs: 5000, ...good})).toBeUndefined();
     expect(tierFailure({gameplayMs: null, ...good})).toBe('no gameplay');
     expect(tierFailure({gameplayMs: 5000, ...good, zoneFromPage: ['/assets/pine-hollow/x.png']})).toMatch(/^zone art from the page/u);
+  });
+});
+
+describe('QA 11-29 row 7: a tier fails on a batch hidden whole while its culler draws copies', () => {
+  it('names the forest\'s near batches the cell clip hid, and passes a parked group or a batch with nothing chosen', () => {
+    const scene = new Scene(), geometry = new BoxGeometry(1, 1, 1), material = new MeshBasicMaterial();
+    const batch = (name: string, shown: number, hidden: number): BatchedMesh => {
+      const mesh = new BatchedMesh(shown + hidden, 24, 36, material), id = mesh.addGeometry(geometry); mesh.name = name;
+      for (let i = 0; i < shown + hidden; i++) mesh.setVisibleAt(mesh.addInstance(id), i < shown);
+      return mesh;
+    };
+    const near = batch('pine-hollow/forest-tree:batch', 284, 634), far = batch('pine-hollow/forest-tree:batch', 526, 392), empty = batch('empty:batch', 0, 3);
+    near.visible = false; empty.visible = false;
+    const parked = new Group(); parked.visible = false; parked.add(batch('pine-drops-parked:batch', 4, 0));
+    scene.add(near, far, empty, parked);
+    const held = Reflect.get(globalThis, 'window');
+    Reflect.set(globalThis, 'window', {__wildshard: {world: {game: {scene}}}});
+    try {
+      const rows = hiddenBatchDraws();
+      expect(rows).toEqual([{name: 'pine-hollow/forest-tree:batch', drawn: 284}]);
+      expect(tierFailure({gameplayMs: 5000, zoneFromCook: 3, zoneFromPage: [], hiddenBatches: rows})).toMatch(/^batches hidden whole while drawing copies \(pine-hollow\/forest-tree:batch 284\)/u);
+      near.visible = true;
+      expect(hiddenBatchDraws()).toEqual([]);
+      expect(tierFailure({gameplayMs: 5000, zoneFromCook: 3, zoneFromPage: [], hiddenBatches: []})).toBeUndefined();
+    } finally { Reflect.set(globalThis, 'window', held); geometry.dispose(); material.dispose(); }
   });
 });
 
