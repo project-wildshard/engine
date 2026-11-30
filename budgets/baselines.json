@@ -3,76 +3,76 @@
  "about": "BUDGET-CAPS: each budget's recorded baseline, written by node src/scripts/budgets/cli.mjs record (never by hand). contentKey is what the value was measured on: a shard's pinned revision (<slug>@<revision>) for its numbers, engine for the app's own. declared: an engine feature that raised this budget in the commit that wrote it (cli.mjs declare); record clears it. The soft line is value plus 10% (J444).",
  "baselines": {
   "download/phone/pine-hollow": {
-   "value": 49349395,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 94120108,
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/driftwood-isle": {
-   "value": 27134797,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 31616759,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/far-reach": {
-   "value": 31948387,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 55267210,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/sunscar-dunes": {
-   "value": 11443863,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 13864117,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/nalati-grasslands": {
-   "value": 80550798,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 72258431,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/nine-dragon-stack": {
-   "value": 28537547,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 40553266,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "js/grid-session/raw": {
-   "value": 46637,
+   "value": 47660,
    "contentKey": "engine",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "js/grid-session/gzip": {
-   "value": 16056,
+   "value": 16281,
    "contentKey": "engine",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "js/title/raw": {
-   "value": 410973,
+   "value": 424040,
    "contentKey": "engine",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "js/title/gzip": {
-   "value": 142748,
+   "value": 146855,
    "contentKey": "engine",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "js/session/raw": {
-   "value": 4660178,
+   "value": 4691434,
    "contentKey": "engine",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "js/session/gzip": {
-   "value": 1454184,
+   "value": 1466509,
    "contentKey": "engine",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "ledger/brasscap-mesa/control": {
    "value": 124538419,
@@ -109,70 +109,70 @@
    }
   },
   "ledger/driftwood-isle/control": {
-   "value": 181183468,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 233853610,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1881616,
-    "workers": 20866329,
-    "geometry": 39680996,
-    "textures": 14921664,
-    "scene": 9659052,
-    "audio": 17402183,
-    "loading": 73960844,
+    "workers": 28265406,
+    "geometry": 49733290,
+    "textures": 14558778,
+    "scene": 11988008,
+    "audio": 0,
+    "loading": 124615728,
     "margin": 0
    }
   },
   "ledger/driftwood-isle/peak": {
-   "value": 278394013,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 261919150,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1881616,
-    "workers": 20866329,
-    "geometry": 39680996,
-    "textures": 56864670,
-    "scene": 9659052,
-    "audio": 17402183,
-    "loading": 129228383,
+    "workers": 28265406,
+    "geometry": 49733290,
+    "textures": 22947370,
+    "scene": 11988008,
+    "audio": 0,
+    "loading": 144292676,
     "margin": 0
    }
   },
   "ledger/far-reach/control": {
-   "value": 214750503,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 237940834,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 256,
-    "workers": 8720141,
-    "geometry": 15988987,
-    "textures": 149741900,
-    "scene": 1210040,
+    "workers": 17305357,
+    "geometry": 20756307,
+    "textures": 148892918,
+    "scene": 1382504,
     "audio": 0,
-    "loading": 36278395,
+    "loading": 46792708,
     "margin": 0
    }
   },
   "ledger/far-reach/peak": {
-   "value": 352904228,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 310531385,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 256,
-    "workers": 8720141,
-    "geometry": 15988987,
-    "textures": 158130496,
-    "scene": 1210040,
+    "workers": 17305357,
+    "geometry": 20756307,
+    "textures": 157281510,
+    "scene": 1382504,
     "audio": 0,
-    "loading": 166043524,
+    "loading": 110994667,
     "margin": 0
    }
   },
@@ -209,632 +209,614 @@
    }
   },
   "ledger/nalati-grasslands/control": {
-   "value": 215832905,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 222016305,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
-    "engine": 9839408,
-    "workers": 10668161,
-    "geometry": 38216577,
-    "textures": 69525830,
-    "scene": 15427524,
-    "audio": 2648440,
-    "loading": 66696181,
+    "engine": 1664,
+    "workers": 24465598,
+    "geometry": 44463289,
+    "textures": 48606396,
+    "scene": 15279024,
+    "audio": 0,
+    "loading": 86389550,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/nalati-grasslands/peak": {
-   "value": 331039574,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 263200176,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
-    "engine": 9839408,
-    "workers": 10855602,
-    "geometry": 38216577,
-    "textures": 69525830,
-    "scene": 15609828,
-    "audio": 2648440,
-    "loading": 181533105,
+    "engine": 1664,
+    "workers": 24465598,
+    "geometry": 44463289,
+    "textures": 50703532,
+    "scene": 15770700,
+    "audio": 0,
+    "loading": 124984609,
     "margin": 0
    }
   },
   "ledger/open-plot-alien-plain/control": {
-   "value": 34728602,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 47925084,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1577240,
-    "engine": 788620,
-    "workers": 7905147,
-    "geometry": 9190406,
-    "textures": 2158988,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 15605259,
+    "geometry": 13998334,
+    "textures": 4552330,
     "scene": 0,
-    "audio": 3271591,
-    "loading": 9836610,
+    "audio": 0,
+    "loading": 12715117,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-alien-plain/peak": {
-   "value": 48105193,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 65542434,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 7905147,
-    "geometry": 9190406,
-    "textures": 11781128,
+    "workers": 15605259,
+    "geometry": 13998334,
+    "textures": 15049018,
     "scene": 0,
-    "audio": 3271591,
-    "loading": 11740745,
+    "audio": 0,
+    "loading": 16673647,
     "margin": 0
    }
   },
   "ledger/open-plot-clockwork-canyon/control": {
-   "value": 52617480,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 65132370,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 10145518,
-    "geometry": 16577952,
-    "textures": 1286112,
+    "workers": 18228550,
+    "geometry": 21544316,
+    "textures": 4557798,
     "scene": 0,
-    "audio": 7003586,
-    "loading": 16550268,
+    "audio": 0,
+    "loading": 19747662,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-clockwork-canyon/peak": {
-   "value": 68969000,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 82244170,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 10145518,
-    "geometry": 16577952,
-    "textures": 11782800,
-    "scene": 0,
-    "audio": 7003586,
-    "loading": 19242968,
+    "workers": 18228550,
+    "geometry": 21544316,
+    "textures": 15054486,
+    "scene": 3024,
+    "audio": 0,
+    "loading": 23197618,
     "margin": 0
    }
   },
   "ledger/open-plot-coral-drift/control": {
-   "value": 57936717,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 75923873,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 8885894,
-    "geometry": 21871476,
-    "textures": 1628504,
+    "workers": 16782326,
+    "geometry": 26821964,
+    "textures": 5928586,
     "scene": 0,
-    "audio": 3611683,
-    "loading": 20885116,
+    "audio": 0,
+    "loading": 25336953,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-coral-drift/peak": {
-   "value": 76200697,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 94254933,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 8885894,
-    "geometry": 21871476,
-    "textures": 12125192,
+    "workers": 16782326,
+    "geometry": 26821964,
+    "textures": 16425274,
     "scene": 0,
-    "audio": 3611683,
-    "loading": 25490276,
+    "audio": 0,
+    "loading": 30009193,
     "margin": 0
    }
   },
   "ledger/open-plot-desert-ruin/control": {
-   "value": 59382280,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 77095828,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 10499964,
-    "geometry": 20997908,
-    "textures": 2353748,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 16999308,
+    "geometry": 26000236,
+    "textures": 7255770,
     "scene": 0,
-    "audio": 3640452,
-    "loading": 20245656,
+    "audio": 0,
+    "loading": 25786470,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-desert-ruin/peak": {
-   "value": 76690626,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 96036244,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 10499964,
-    "geometry": 20997908,
-    "textures": 12456760,
+    "workers": 16999308,
+    "geometry": 26000236,
+    "textures": 17752458,
     "scene": 0,
-    "audio": 3640452,
-    "loading": 24879366,
+    "audio": 0,
+    "loading": 31068066,
     "margin": 0
    }
   },
   "ledger/open-plot-ember-forge/control": {
-   "value": 49527684,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 66456378,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 11826643,
-    "geometry": 14500522,
-    "textures": 2062404,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 19694683,
+    "geometry": 19778898,
+    "textures": 6088142,
     "scene": 0,
-    "audio": 5142449,
-    "loading": 14351114,
+    "audio": 0,
+    "loading": 19840611,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-ember-forge/peak": {
-   "value": 66089679,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 84984120,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 11826643,
-    "geometry": 14500522,
-    "textures": 12165416,
+    "workers": 19694683,
+    "geometry": 19778898,
+    "textures": 16584830,
     "scene": 0,
-    "audio": 5142449,
-    "loading": 18238473,
+    "audio": 0,
+    "loading": 24709533,
     "margin": 0
    }
   },
   "ledger/open-plot-fossil-badlands/control": {
-   "value": 43061515,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "detail": {
-    "browser": 702696,
-    "engine": 351348,
-    "workers": 8754950,
-    "geometry": 13668648,
-    "textures": 1287184,
-    "scene": 0,
-    "audio": 4566453,
-    "loading": 13730236,
-    "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
-  },
-  "ledger/open-plot-fossil-badlands/peak": {
-   "value": 59590116,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 62684432,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 8754950,
-    "geometry": 13668648,
-    "textures": 11783872,
+    "workers": 16685382,
+    "geometry": 18486992,
+    "textures": 6671354,
     "scene": 0,
-    "audio": 4566453,
-    "loading": 16600017,
+    "audio": 0,
+    "loading": 16624528,
+    "margin": 0
+   }
+  },
+  "ledger/open-plot-fossil-badlands/peak": {
+   "value": 75882080,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
+   "detail": {
+    "browser": 2810784,
+    "engine": 1405392,
+    "workers": 16685382,
+    "geometry": 18486992,
+    "textures": 15059950,
+    "scene": 240,
+    "audio": 0,
+    "loading": 21433340,
     "margin": 0
    }
   },
   "ledger/open-plot-frostline-peaks/control": {
-   "value": 50723688,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 80660310,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 10494859,
-    "geometry": 15511012,
-    "textures": 3352992,
+    "workers": 18228395,
+    "geometry": 20734292,
+    "textures": 12826338,
     "scene": 0,
-    "audio": 4996007,
-    "loading": 15314774,
+    "audio": 0,
+    "loading": 27817241,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-frostline-peaks/peak": {
-   "value": 71459602,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 98075250,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 10494859,
-    "geometry": 15511012,
-    "textures": 13849680,
+    "workers": 18228395,
+    "geometry": 20734292,
+    "textures": 23323026,
     "scene": 0,
-    "audio": 4996007,
-    "loading": 22391868,
+    "audio": 0,
+    "loading": 31573361,
     "margin": 0
    }
   },
   "ledger/open-plot-jungle-ziggurat/control": {
-   "value": 48078534,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 70095044,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 10291920,
-    "geometry": 16084088,
-    "textures": 2357856,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 17926496,
+    "geometry": 21351772,
+    "textures": 7272150,
     "scene": 0,
-    "audio": 1658974,
-    "loading": 16041144,
+    "audio": 0,
+    "loading": 22490582,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-jungle-ziggurat/peak": {
-   "value": 64779819,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 87400932,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 10291920,
-    "geometry": 16084088,
-    "textures": 12460872,
+    "workers": 17926496,
+    "geometry": 21351772,
+    "textures": 17768838,
     "scene": 0,
-    "audio": 1658974,
-    "loading": 20067789,
+    "audio": 0,
+    "loading": 26137650,
     "margin": 0
    }
   },
   "ledger/open-plot-lantern-bayou/control": {
-   "value": 56728161,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 74509161,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 9339731,
-    "geometry": 21666278,
-    "textures": 1679784,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 17498307,
+    "geometry": 27000706,
+    "textures": 4557802,
     "scene": 0,
-    "audio": 1731762,
-    "loading": 20666054,
+    "audio": 0,
+    "loading": 24398302,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-lantern-bayou/peak": {
-   "value": 73406459,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 93189503,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 9339731,
-    "geometry": 21666278,
-    "textures": 11782800,
-    "scene": 0,
-    "audio": 1731762,
-    "loading": 24669712,
+    "workers": 17498307,
+    "geometry": 27000706,
+    "textures": 15054486,
+    "scene": 4704,
+    "audio": 0,
+    "loading": 29415124,
     "margin": 0
    }
   },
   "ledger/open-plot-mosslight-ruins/control": {
-   "value": 63557222,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 12244499,
-    "geometry": 22165182,
-    "textures": 2472888,
-    "scene": 0,
-    "audio": 3587967,
-    "loading": 21442134,
-    "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
-  },
-  "ledger/open-plot-mosslight-ruins/peak": {
-   "value": 81451803,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 91902802,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 12244499,
-    "geometry": 22165182,
-    "textures": 12575904,
+    "workers": 21485363,
+    "geometry": 27607758,
+    "textures": 9834686,
     "scene": 0,
-    "audio": 3587967,
-    "loading": 26662075,
+    "audio": 0,
+    "loading": 28758819,
+    "margin": 0
+   }
+  },
+  "ledger/open-plot-mosslight-ruins/peak": {
+   "value": 105033192,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
+   "detail": {
+    "browser": 2810784,
+    "engine": 1405392,
+    "workers": 21485363,
+    "geometry": 27607758,
+    "textures": 18223286,
+    "scene": 3072,
+    "audio": 0,
+    "loading": 33497537,
     "margin": 0
    }
   },
   "ledger/open-plot-night-market/control": {
-   "value": 70751848,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 103005013,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 13572419,
-    "geometry": 25682794,
-    "textures": 3746664,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 21205819,
+    "geometry": 30961354,
+    "textures": 12826338,
     "scene": 0,
-    "audio": 1772981,
-    "loading": 24332438,
+    "audio": 0,
+    "loading": 36957458,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-night-market/peak": {
-   "value": 91355005,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 121937779,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 13572419,
-    "geometry": 25682794,
-    "textures": 13849680,
-    "scene": 0,
-    "audio": 1772981,
-    "loading": 32260955,
+    "workers": 21205819,
+    "geometry": 30961354,
+    "textures": 23323026,
+    "scene": 1536,
+    "audio": 0,
+    "loading": 42229868,
     "margin": 0
    }
   },
   "ledger/open-plot-patchwork-fairground/control": {
-   "value": 41906995,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 55022759,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 9175262,
-    "geometry": 12064918,
-    "textures": 1287184,
+    "workers": 16940910,
+    "geometry": 17008834,
+    "textures": 4563262,
     "scene": 0,
-    "audio": 5939071,
-    "loading": 12386516,
+    "audio": 0,
+    "loading": 15455709,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-patchwork-fairground/peak": {
-   "value": 57934865,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 72237433,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 9175262,
-    "geometry": 12064918,
-    "textures": 11783872,
+    "workers": 16940910,
+    "geometry": 17008834,
+    "textures": 15059950,
     "scene": 0,
-    "audio": 5939071,
-    "loading": 14755566,
+    "audio": 0,
+    "loading": 19011563,
     "margin": 0
    }
   },
   "ledger/open-plot-saltwind-lighthouse/control": {
-   "value": 27677636,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 40222724,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 6925771,
-    "geometry": 4908016,
-    "textures": 1681128,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 16251827,
+    "geometry": 9633972,
+    "textures": 4563262,
     "scene": 0,
-    "audio": 6487075,
-    "loading": 6031094,
+    "audio": 0,
+    "loading": 8719619,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-saltwind-lighthouse/peak": {
-   "value": 41630825,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 56403176,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 6925771,
-    "geometry": 4908016,
-    "textures": 11784144,
-    "scene": 0,
-    "audio": 6487075,
-    "loading": 7309643,
+    "workers": 16251827,
+    "geometry": 9633972,
+    "textures": 15059950,
+    "scene": 480,
+    "audio": 0,
+    "loading": 11240771,
     "margin": 0
    }
   },
   "ledger/open-plot-sky-harbor/control": {
-   "value": 44681947,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 60652865,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 8475370,
-    "geometry": 15679010,
-    "textures": 1287456,
+    "workers": 16209194,
+    "geometry": 20447734,
+    "textures": 4563262,
     "scene": 0,
-    "audio": 2649123,
-    "loading": 15536944,
+    "audio": 0,
+    "loading": 18378631,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-sky-harbor/peak": {
-   "value": 61150071,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 77770363,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 8475370,
-    "geometry": 15679010,
-    "textures": 11784144,
-    "scene": 0,
-    "audio": 2649123,
-    "loading": 18346248,
+    "workers": 16209194,
+    "geometry": 20447734,
+    "textures": 15059950,
+    "scene": 1680,
+    "audio": 0,
+    "loading": 21835629,
     "margin": 0
    }
   },
   "ledger/open-plot-sky-race/control": {
-   "value": 46873669,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 60281110,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 8608374,
-    "geometry": 15322402,
-    "textures": 1287184,
+    "workers": 16373734,
+    "geometry": 20128202,
+    "textures": 4563262,
     "scene": 0,
-    "audio": 5358013,
-    "loading": 15243652,
+    "audio": 0,
+    "loading": 18161868,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-sky-race/peak": {
-   "value": 63373426,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 77445756,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 8608374,
-    "geometry": 15322402,
-    "textures": 11783872,
+    "workers": 16373734,
+    "geometry": 20128202,
+    "textures": 15059950,
     "scene": 0,
-    "audio": 5358013,
-    "loading": 18084589,
+    "audio": 0,
+    "loading": 21667694,
     "margin": 0
    }
   },
   "ledger/open-plot-starfall-observatory/control": {
-   "value": 49936781,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 63337432,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 702696,
     "engine": 351348,
-    "workers": 10280755,
-    "geometry": 15647454,
-    "textures": 1286112,
+    "workers": 18025283,
+    "geometry": 20702126,
+    "textures": 4557798,
     "scene": 0,
-    "audio": 6007986,
-    "loading": 15660430,
+    "audio": 0,
+    "loading": 18998181,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-starfall-observatory/peak": {
-   "value": 66242486,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 80396614,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 10280755,
-    "geometry": 15647454,
-    "textures": 11782800,
-    "scene": 0,
-    "audio": 6007986,
-    "loading": 18307315,
+    "workers": 18025283,
+    "geometry": 20702126,
+    "textures": 15054486,
+    "scene": 1536,
+    "audio": 0,
+    "loading": 22397007,
     "margin": 0
    }
   },
   "ledger/open-plot-thin-ice/control": {
-   "value": 29475215,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 40126527,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
-    "browser": 1096368,
-    "engine": 548184,
-    "workers": 6196082,
-    "geometry": 6817122,
-    "textures": 1679784,
+    "browser": 702696,
+    "engine": 351348,
+    "workers": 12302210,
+    "geometry": 11626202,
+    "textures": 4557798,
     "scene": 0,
-    "audio": 5508991,
-    "loading": 7628684,
+    "audio": 0,
+    "loading": 10586273,
     "margin": 0
-   },
-   "declared": "QA 11-25 row 72: the control read now waits for the after-control audio decode (measure.mjs untilAfterBootAudio), so it counts the zone's settled audio"
+   }
   },
   "ledger/open-plot-thin-ice/peak": {
-   "value": 43687609,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 55170969,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405392,
-    "workers": 6196082,
-    "geometry": 6817122,
-    "textures": 11782800,
+    "workers": 12302210,
+    "geometry": 11626202,
+    "textures": 15054486,
     "scene": 0,
-    "audio": 5508991,
-    "loading": 9166438,
+    "audio": 0,
+    "loading": 11971895,
     "margin": 0
    }
   },
@@ -871,70 +853,70 @@
    }
   },
   "ledger/pine-hollow/control": {
-   "value": 229904088,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 432284323,
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
-    "engine": 526656,
-    "workers": 12713981,
-    "geometry": 42359134,
-    "textures": 62457820,
-    "scene": 11081016,
-    "audio": 22593805,
-    "loading": 75360892,
+    "engine": 919872,
+    "workers": 24248317,
+    "geometry": 42586222,
+    "textures": 169729430,
+    "scene": 17329242,
+    "audio": 0,
+    "loading": 174660456,
     "margin": 0
    }
   },
   "ledger/pine-hollow/peak": {
-   "value": 347869241,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 510701734,
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
-    "engine": 526656,
-    "workers": 12713981,
-    "geometry": 42359134,
-    "textures": 70846416,
-    "scene": 11081016,
-    "audio": 22593805,
-    "loading": 184937449,
+    "engine": 919872,
+    "workers": 24248317,
+    "geometry": 43630312,
+    "textures": 178118030,
+    "scene": 17329242,
+    "audio": 0,
+    "loading": 243645177,
     "margin": 0
    }
   },
   "ledger/sunscar-dunes/control": {
-   "value": 166591642,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 166854856,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405648,
-    "workers": 6485579,
-    "geometry": 10249720,
-    "textures": 72793684,
-    "scene": 6125648,
+    "workers": 16661567,
+    "geometry": 15124090,
+    "textures": 51362106,
+    "scene": 5521640,
     "audio": 0,
-    "loading": 66720579,
+    "loading": 73969021,
     "margin": 0
    }
   },
   "ledger/sunscar-dunes/peak": {
-   "value": 214583566,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
+   "value": 186455965,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
    "detail": {
     "browser": 2810784,
     "engine": 1405648,
-    "workers": 6485579,
-    "geometry": 10249720,
-    "textures": 81182284,
-    "scene": 6125648,
+    "workers": 16661567,
+    "geometry": 15124090,
+    "textures": 59750698,
+    "scene": 5742824,
     "audio": 0,
-    "loading": 106323903,
+    "loading": 84960354,
     "margin": 0
    }
   },
@@ -979,16 +961,16 @@
    "why": "QA 11-26 row 85, run 46125293278 at f324b78c: every key's content moved since BC11; the walk enters Nine's one-cell grid world (efed7f5a6) and draws it"
   },
   "nine/boot/retained-geometry": {
-   "value": 14773283,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "c3f95ad35d3c6efc412d60d1e1716c4a6f53b2ab",
-   "why": "QA 11-26 rows 4 and 5 (J444, environment, not growth): the 6.82 MB line (row 122, c6818e75b) came from three local SwiftShader boots, where the warm draws upload every Nine fabric tile and it drops its extra arrays; hosted SwiftShader takes the slow-GPU boot, so fabric tiles keep their arrays until first drawn (fabric 9.45 to 10.06 MB hosted, 2.52 MB local; every other owner matches). Hosted reads after c3f95ad35's 20-drawn-frame settle: 14.77 MB (ci 45830159051 at c3f95ad35) and 15.38 MB (ci 45832223834 at 12116e30f); recorded the c3f95ad35 read"
+   "value": 16234043,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "nine/boot/live-heap": {
-   "value": 215556042,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "ac477377dd086b67de75059a52b52d87b0439436",
-   "why": "one-cell grid entry (b732d1199): residency leases ~15.7 MB, grid code 2.5 MB, deck 0.90 MB; home admission cut (54d03770d)"
+   "value": 213481472,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "nine/street/triangles95": {
    "value": 904000,
@@ -1313,172 +1295,166 @@
    "why": "QA 11-26 row 85, run 46125293278 at f324b78c: every key's content moved since BC11; the walk enters Nine's one-cell grid world (efed7f5a6) and draws it"
   },
   "download/phone/brasscap-mesa": {
-   "value": 8901445,
+   "value": 8744654,
    "contentKey": "brasscap-mesa@19",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-alien-plain": {
-   "value": 6825358,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 7245934,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-clockwork-canyon": {
-   "value": 9217192,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 9764160,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-coral-drift": {
-   "value": 9443133,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 10047534,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-desert-ruin": {
-   "value": 9425078,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 9944362,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-ember-forge": {
-   "value": 7976360,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 8783356,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-fossil-badlands": {
-   "value": 6687968,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 7161884,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-frostline-peaks": {
-   "value": 9593980,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 11116434,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-jungle-ziggurat": {
-   "value": 8863344,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 9692869,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-lantern-bayou": {
-   "value": 8941629,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 9477735,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-mosslight-ruins": {
-   "value": 11783984,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 12637896,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-night-market": {
-   "value": 11585885,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 13376094,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-patchwork-fairground": {
-   "value": 6507260,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 6897313,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-saltwind-lighthouse": {
-   "value": 5203810,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 5697685,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-sky-harbor": {
-   "value": 7580016,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 8026097,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-sky-race": {
-   "value": 7593855,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 8085202,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-starfall-observatory": {
-   "value": 8785430,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 9288351,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/open-plot-thin-ice": {
-   "value": 5994293,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 6458482,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/brasscap-mesa": {
-   "value": 113434,
+   "value": 117956,
    "contentKey": "brasscap-mesa@19",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/brasscap-mesa": {
-   "value": 54,
+   "value": 60,
    "contentKey": "brasscap-mesa@19",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/brasscap-mesa": {
-   "value": 34,
+   "value": 41,
    "contentKey": "brasscap-mesa@19",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/driftwood-isle": {
-   "value": 304489,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 321567,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/driftwood-isle": {
-   "value": 44,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 48,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/driftwood-isle": {
-   "value": 88,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 104,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/far-reach": {
-   "value": 1657757,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 86059,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/far-reach": {
-   "value": 121,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 46,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/far-reach": {
-   "value": 87,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 101,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/ink-cel-valley": {
    "value": 313335,
@@ -1501,384 +1477,346 @@
    "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
   },
   "render/phone-low/triangles/nalati-grasslands": {
-   "value": 853036,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 844969,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/nalati-grasslands": {
-   "value": 76,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 74,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/nalati-grasslands": {
-   "value": 93,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 110,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/nine-dragon-stack": {
-   "value": 634477,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 169938,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/nine-dragon-stack": {
-   "value": 92,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 44,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/nine-dragon-stack": {
-   "value": 50,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 68,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-alien-plain": {
-   "value": 44156,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 46008,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-alien-plain": {
-   "value": 47,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 54,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-alien-plain": {
-   "value": 22,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-clockwork-canyon": {
-   "value": 71484,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 73336,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-clockwork-canyon": {
-   "value": 50,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 57,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-clockwork-canyon": {
-   "value": 24,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-coral-drift": {
-   "value": 105008,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 106860,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-coral-drift": {
-   "value": 55,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 62,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-coral-drift": {
-   "value": 22,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-desert-ruin": {
-   "value": 95629,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 97481,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-desert-ruin": {
-   "value": 51,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 58,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-desert-ruin": {
-   "value": 23,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-ember-forge": {
-   "value": 84752,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 86604,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-ember-forge": {
-   "value": 55,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 62,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-ember-forge": {
-   "value": 23,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-fossil-badlands": {
-   "value": 83298,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 85158,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-fossil-badlands": {
-   "value": 49,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 57,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-fossil-badlands": {
-   "value": 24,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-frostline-peaks": {
-   "value": 96510,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 98362,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-frostline-peaks": {
-   "value": 54,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 61,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-frostline-peaks": {
-   "value": 24,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-jungle-ziggurat": {
-   "value": 73613,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 75465,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-jungle-ziggurat": {
-   "value": 51,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 58,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-jungle-ziggurat": {
-   "value": 23,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-lantern-bayou": {
-   "value": 120687,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 122539,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-lantern-bayou": {
-   "value": 50,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 57,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-lantern-bayou": {
-   "value": 23,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-mosslight-ruins": {
-   "value": 116799,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 118651,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-mosslight-ruins": {
-   "value": 53,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 60,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-mosslight-ruins": {
-   "value": 25,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 34,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-night-market": {
-   "value": 141711,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 143563,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-night-market": {
-   "value": 54,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 61,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-night-market": {
-   "value": 25,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 34,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-patchwork-fairground": {
-   "value": 80172,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 82040,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-patchwork-fairground": {
-   "value": 41,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 49,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-patchwork-fairground": {
-   "value": 24,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-saltwind-lighthouse": {
-   "value": 23394,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 25254,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-saltwind-lighthouse": {
-   "value": 50,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 57,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-saltwind-lighthouse": {
-   "value": 24,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-sky-harbor": {
-   "value": 86000,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 87852,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-sky-harbor": {
-   "value": 42,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 49,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-sky-harbor": {
-   "value": 24,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-sky-race": {
-   "value": 83796,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 85680,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-sky-race": {
-   "value": 41,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 49,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-sky-race": {
-   "value": 24,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-starfall-observatory": {
-   "value": 67276,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 69128,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-starfall-observatory": {
-   "value": 50,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 57,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-starfall-observatory": {
-   "value": 24,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/open-plot-thin-ice": {
-   "value": 42328,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 44244,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/open-plot-thin-ice": {
-   "value": 36,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 43,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/open-plot-thin-ice": {
-   "value": 24,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/pastel-plain": {
    "value": 152425,
@@ -1901,311 +1839,274 @@
    "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
   },
   "render/phone-low/triangles/pine-hollow": {
-   "value": 914493,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 889007,
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/pine-hollow": {
    "value": 81,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/pine-hollow": {
-   "value": 107,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 108,
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/sunscar-dunes": {
-   "value": 150735,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 136675,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/sunscar-dunes": {
-   "value": 47,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 51,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/sunscar-dunes": {
-   "value": 51,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 123,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/mirror-salt": {
-   "value": 5706880,
-   "contentKey": "mirror-salt@7",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 8300468,
+   "contentKey": "mirror-salt@9",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/mossgate": {
-   "value": 9428501,
-   "contentKey": "mossgate@25",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 12224699,
+   "contentKey": "mossgate@27",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/mirror-salt": {
-   "value": 63683,
-   "contentKey": "mirror-salt@7",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 54505,
+   "contentKey": "mirror-salt@9",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/mirror-salt": {
-   "value": 101,
-   "contentKey": "mirror-salt@7",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 109,
+   "contentKey": "mirror-salt@9",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/mirror-salt": {
-   "value": 44,
-   "contentKey": "mirror-salt@7",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 51,
+   "contentKey": "mirror-salt@9",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/mossgate": {
-   "value": 1247059,
-   "contentKey": "mossgate@25",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "value": 1294318,
+   "contentKey": "mossgate@27",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/mossgate": {
-   "value": 130,
-   "contentKey": "mossgate@25",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "value": 126,
+   "contentKey": "mossgate@27",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/mossgate": {
-   "value": 101,
-   "contentKey": "mossgate@25",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 115,
+   "contentKey": "mossgate@27",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/brasscap-mesa": {
-   "value": 31,
+   "value": 37,
    "contentKey": "brasscap-mesa@19",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/driftwood-isle": {
-   "value": 84,
-   "contentKey": "driftwood-isle@12",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 95,
+   "contentKey": "driftwood-isle@14",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/far-reach": {
-   "value": 86,
-   "contentKey": "far-reach@9",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 97,
+   "contentKey": "far-reach@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/mirror-salt": {
-   "value": 39,
-   "contentKey": "mirror-salt@7",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 45,
+   "contentKey": "mirror-salt@9",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/mossgate": {
-   "value": 98,
-   "contentKey": "mossgate@25",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 114,
+   "contentKey": "mossgate@27",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/nalati-grasslands": {
-   "value": 94,
-   "contentKey": "nalati-grasslands@10",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 109,
+   "contentKey": "nalati-grasslands@12",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/nine-dragon-stack": {
-   "value": 49,
-   "contentKey": "nine-dragon-stack@11",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 66,
+   "contentKey": "nine-dragon-stack@13",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-alien-plain": {
-   "value": 22,
-   "contentKey": "open-plot-alien-plain@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 31,
+   "contentKey": "open-plot-alien-plain@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-clockwork-canyon": {
-   "value": 23,
-   "contentKey": "open-plot-clockwork-canyon@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-clockwork-canyon@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-coral-drift": {
-   "value": 22,
-   "contentKey": "open-plot-coral-drift@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 31,
+   "contentKey": "open-plot-coral-drift@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-desert-ruin": {
-   "value": 23,
-   "contentKey": "open-plot-desert-ruin@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-desert-ruin@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-ember-forge": {
-   "value": 23,
-   "contentKey": "open-plot-ember-forge@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-ember-forge@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-fossil-badlands": {
-   "value": 23,
-   "contentKey": "open-plot-fossil-badlands@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-fossil-badlands@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-frostline-peaks": {
-   "value": 23,
-   "contentKey": "open-plot-frostline-peaks@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-frostline-peaks@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-jungle-ziggurat": {
-   "value": 23,
-   "contentKey": "open-plot-jungle-ziggurat@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-jungle-ziggurat@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-lantern-bayou": {
-   "value": 22,
-   "contentKey": "open-plot-lantern-bayou@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 31,
+   "contentKey": "open-plot-lantern-bayou@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-mosslight-ruins": {
-   "value": 24,
-   "contentKey": "open-plot-mosslight-ruins@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-mosslight-ruins@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-night-market": {
-   "value": 24,
-   "contentKey": "open-plot-night-market@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 33,
+   "contentKey": "open-plot-night-market@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-patchwork-fairground": {
-   "value": 23,
-   "contentKey": "open-plot-patchwork-fairground@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-patchwork-fairground@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-saltwind-lighthouse": {
-   "value": 23,
-   "contentKey": "open-plot-saltwind-lighthouse@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-saltwind-lighthouse@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-sky-harbor": {
-   "value": 23,
-   "contentKey": "open-plot-sky-harbor@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-sky-harbor@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-sky-race": {
-   "value": 23,
-   "contentKey": "open-plot-sky-race@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-sky-race@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-starfall-observatory": {
-   "value": 23,
-   "contentKey": "open-plot-starfall-observatory@3",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-starfall-observatory@4",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/open-plot-thin-ice": {
-   "value": 23,
-   "contentKey": "open-plot-thin-ice@4",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "value": 32,
+   "contentKey": "open-plot-thin-ice@5",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/pine-hollow": {
    "value": 104,
-   "contentKey": "pine-hollow@18",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "contentKey": "pine-hollow@19",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/sunscar-dunes": {
-   "value": 50,
-   "contentKey": "sunscar-dunes@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
+   "value": 119,
+   "contentKey": "sunscar-dunes@10",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "download/phone/glowfen": {
-   "value": 6489656,
+   "value": 6441763,
    "contentKey": "glowfen@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/triangles/glowfen": {
-   "value": 77677,
+   "value": 71988,
    "contentKey": "glowfen@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/draws/glowfen": {
-   "value": 50,
+   "value": 56,
    "contentKey": "glowfen@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-low/programs/glowfen": {
-   "value": 51,
+   "value": 74,
    "contentKey": "glowfen@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "render/phone-high/programs/glowfen": {
-   "value": 48,
+   "value": 72,
    "contentKey": "glowfen@8",
-   "commit": "3ae235c821a76d0c5d14e6a213e82953a44dc7d5",
-   "why": "new shard revisions pinned on main (budgets run 45684953784, the first green since Nine r11): Glowfen r8 first pin, Nine Dragon r11 (J519 cards), Pine r18, Nalati r10, Driftwood r12 (J439, J444)",
-   "declared": "QA 11-25 rows 99, 105 and 110 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 40 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer) and the home's far views (far proxy, far batch, far impostor), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins; row 110 lowers this key by the region cinematic install's five programs (volumetric march, god rays with their blur and two copy passes; G321 part 5), which a clean-chain zone with its god rays off never carries, so its one-cell world no longer places them"
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
   },
   "footprint/brasscap-mesa/settled": {
    "value": 511070784,
@@ -2220,6 +2121,39 @@
    "detail": {
     "index": 346386,
     "zone store": 0
+   }
+  },
+  "boot/hosted/pine-hollow/first": {
+   "value": 56041,
+   "contentKey": "pine-hollow@3a6e68501dfe",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
+   "detail": {
+    "start": 1351,
+    "download": 8711,
+    "load": 45979
+   }
+  },
+  "boot/hosted/pine-hollow/return": {
+   "value": 32919,
+   "contentKey": "pine-hollow@3a6e68501dfe",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
+   "detail": {
+    "start": 907,
+    "download": 506,
+    "load": 31506
+   }
+  },
+  "boot/hosted-cpu4/pine-hollow/first": {
+   "value": 53330,
+   "contentKey": "pine-hollow@3a6e68501dfe",
+   "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
+   "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks",
+   "detail": {
+    "start": 1132,
+    "download": 8483,
+    "load": 43716
    }
   }
  }
