@@ -8,3 +8,5 @@ the app build's spawn manifests looked for it under `public/`, which pins have l
 build stopped with ENOENT in `entryTotals.ts` `bytesFor` (a worktree's serve-build, zone-cook-entry, a fresh clone's
 `build:game`). `ShardHalf.publishedMount` names any mount the cook publishes, and `ownMountRows` falls back to it, so the
 build lists that file from the shardfile like any other own mount.
+
+The cook's own output does not move (the golden digest holds), so cook 1.24.0 records it as a same-output declaration.
