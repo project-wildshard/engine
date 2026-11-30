@@ -19,12 +19,13 @@ const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes)
 const pageTable = (): Uint8Array => new TextEncoder().encode(JSON.stringify({version: 1, slug: 'z', native: {ktx2: {$call: 'pageModeKtx2', args: [{shard: {phone: {}, desktop: {}}, grid: {phone: {}, desktop: {}}}]}}}));
 const noise = (size: number, seed: number): Buffer => Buffer.from(Array.from({length: size * size * 3}, (_, at) => (at * 37 + seed * 101 + ((at / 3) | 0) % size * 3) & 255));
 
-let encode: ImageKtx2Encode, astc6: Astc6Encode, jpg: Uint8Array, png: Uint8Array, other: Uint8Array;
+let encode: ImageKtx2Encode, astc6: Astc6Encode, jpg: Uint8Array, png: Uint8Array, other: Uint8Array, webp: Uint8Array;
 beforeAll(async () => {
   [encode, astc6] = await Promise.all([loadBasisuImageKtx2(), loadBasisuAstc6()]);
   jpg = new Uint8Array(await sharp(noise(64, 1), {raw: {width: 64, height: 64, channels: 3}}).jpeg({quality: 90}).toBuffer());
   png = new Uint8Array(await sharp(noise(32, 2), {raw: {width: 32, height: 32, channels: 3}}).png().toBuffer());
   other = new Uint8Array(await sharp(noise(32, 4), {raw: {width: 32, height: 32, channels: 3}}).jpeg({quality: 90}).toBuffer());
+  webp = new Uint8Array(await sharp(noise(32, 5), {raw: {width: 32, height: 32, channels: 3}}).webp({quality: 80}).toBuffer());
 }, 60_000);
 
 it('names a glTF\'s image URIs against its own URL, never a data URI', () => {
@@ -38,10 +39,11 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
   const mount = `/assets/${held.slug}/tex/made_up/diffuse.jpg`, discovery = pageTable();
   const far = `/assets/${held.slug}/baked/far-impostor.png`;
   const model = `/assets/${held.slug}/models/crate/crate.gltf`, modelTexture = `/assets/${held.slug}/models/crate/textures/crate_diff.jpg`;
+  const modelCopy = `/assets/${held.slug}/models/crate/textures/crate_diff.phone.webp`;
   const gltf = new TextEncoder().encode(JSON.stringify({asset: {version: '2.0'}, images: [{uri: 'textures/crate_diff.jpg'}]}));
   const blobHash = digest(png), blobPath = `blobs/image/${blobHash}.png`, blobUrl = `/shardfiles/${held.slug}/${blobPath}`;
   const blob = {kind: 'image' as const, path: blobPath, hash: blobHash, compressed: png.length, decoded: 0, gpu: 0, triangles: 0, draws: 0, dependencies: [], critical: false};
-  const inputs: [string, Uint8Array][] = [[`/shardfiles/${held.slug}/discovery.json`, discovery], [mount, jpg], [far, png], [model, gltf], [modelTexture, other]];
+  const inputs: [string, Uint8Array][] = [[`/shardfiles/${held.slug}/discovery.json`, discovery], [mount, jpg], [far, png], [model, gltf], [modelTexture, other], [modelCopy, webp]];
   const reads = new Map<string, Uint8Array>([...inputs.map(([url, bytes]) => [`mounts${url}`, bytes] as [string, Uint8Array]), [blobPath, png]]);
   const fixture: OpenShardfile = {
     ...held, preparationOnly: false, index: {...held.index, files: [blob]},
@@ -70,6 +72,10 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
   // meta ZONE-SIZE-LIMITS ZL24: a glTF's loader fetches its textures raw, so no tier lists their KTX2 (Pine's cabin props, 3.3 MB)
   expect(phoneWhole).not.toContain(phone[modelTexture]);
   expect(desktopWhole).not.toContain(desktop[modelTexture]);
+  // TP17: nor its phone copy's (a phone-only `.phone.webp` the whole set picks up: Pine's fire pit brought its unread 512 KTX2)
+  expect(phone[modelCopy]).toMatch(/\.t512-[a-f0-9]{8}\.ktx2$/u);
+  expect(phoneWhole).not.toContain(phone[modelCopy]);
+  expect(phoneWhole).not.toContain(modelCopy);
 }, 60_000);
 
 // PLAY-IN-30S TP11: a product glTF (a cooked GLB blob) that names a mount image by URI brings it, as a `.gltf` mount does:
@@ -96,7 +102,16 @@ it('lists the mount images a product GLB names on a phone that reads that GLB', 
   });
   const urls = (half: ReturnType<typeof shardHalf>): string[] => [...half.folderRows('phone', 'whole'), ...half.mountRows('phone', 'whole')].map(file => file.url.split('?')[0] ?? file.url);
   const reading = shardHalf(fixture([glbHash]), (_url, bytes) => bytes.length, undefined, {phone: true, encode: astc6, images: encode});
-  expect(urls(reading)).toEqual(expect.arrayContaining([`/shardfiles/${held.slug}/${glbPath}`, texture]));
+  // TP17 (J553, Jake: "Swap"): a phone's glTF loaders read that image as its 512 KTX2, named under the image plus `#gltf`
+  // (src/client/engine/core/gltfKtx2Textures.ts), so the phone lists the KTX2 and never the JPG
+  const swapped = reading.ktx2Table.phone[`${texture}#gltf`];
+  expect(swapped).toMatch(/\.t512-[a-f0-9]{8}\.ktx2$/u);
+  expect(urls(reading)).toEqual(expect.arrayContaining([`/shardfiles/${held.slug}/${glbPath}`, swapped]));
+  expect(urls(reading)).not.toContain(texture);
+  // the desktop reads the image as it is
+  const desktopUrls = [...reading.folderRows('desktop', 'whole'), ...reading.mountRows('desktop', 'whole')].map(file => file.url.split('?')[0] ?? file.url);
+  expect(desktopUrls).toContain(texture);
+  expect(reading.ktx2Table.desktop[`${texture}#gltf`]).toBeUndefined();
   // a set that does not read the GLB does not carry its image
   const unread = shardHalf(fixture([]), (_url, bytes) => bytes.length, undefined, {phone: true, encode: astc6, images: encode});
   expect(urls(unread)).not.toContain(texture);

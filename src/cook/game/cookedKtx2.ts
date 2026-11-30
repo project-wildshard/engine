@@ -249,7 +249,12 @@ export interface CookImageMount {
   readonly url: string; readonly read: () => Uint8Array; readonly keepImage?: boolean;
   /** SF7h: a held rig map's role from its held document (`heldMapRoles`); it is encoded so, in the file's orientation. */
   readonly heldMapRole?: 'linear' | 'normal';
+  /** PLAY-IN-30S TP17 (J553): a product GLB names this image, and a phone's glTF reads it as its phone KTX2, named in the
+   *  phone table under the image's URL plus `#gltf` (`gltfKtx2Key`). */
+  readonly gltfKtx2?: boolean;
 }
+/** TP17: the phone table key of an image a product GLB names, which a phone's glTF loaders read as that row's KTX2. */
+export const gltfKtx2Key = (url: string): string => `${url}#gltf`;
 
 export interface DesktopKtx2 {
   /** The discovery document with the cook's rows in every desktop and phone map of its KTX2 table. */
@@ -363,6 +368,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
       const target = file(url, stem, lit ?? sized, 'ktx2'), phoneTarget = lit === undefined ? target : file(url, stem, sized, 'ktx2');
       desktopRow(url, url, target);
       for (const key of phoneKeys(url, served)) phoneRow(key, served, phoneTarget);
+      if (mount.gltfKtx2 === true && !phoneNamed.has(gltfKtx2Key(url))) phoneRows.push([gltfKtx2Key(url), phoneTarget]);
     }
     if (LAYER_FILE.test(url)) {
       const twin = flip ? encode(bytes, {role, flip: false}) : plain;

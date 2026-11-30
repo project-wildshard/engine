@@ -33,6 +33,7 @@ import { ScopedWorkerPool } from './scopedWorkerPool';
 import { Ktx2Sources } from './ktx2Sources';
 import { uploadCompressedTexture } from '../render/compressedUpload';
 import { installGltfMaterialOrder } from '../render/gltfMaterialOrder';
+import { gltfKtx2Textures, type GltfKtx2Reads } from './gltfKtx2Textures';
 import { registerCompressedMipmaps, compressedMipmapsUploaded } from '../render/compressedMipmaps';
 import { harnessPins } from '../../../shared/engine/app/identity';
 import { applyKtx2Probe, ktx2Probe, ktx2ProbeResult, linearAstcSurvives, type Ktx2Probe } from '../render/ktx2Probe';
@@ -224,6 +225,16 @@ export function releaseAfterUpload<T extends THREE.CompressedTexture>(t: T): T {
 // KHR_texture_basisu models tierUrl swaps in load wherever they are asked for; their textures drop their mips once uploaded.
 // Install at the original loader construction; mode is sampled only at parse time.
 const configuredGltfLoaders = new WeakSet<typeof GLTFLoader>();
+const phoneKtx2Hooked = new WeakSet<GLTFLoader>();
+/** TP17: a phone page on KTX2 reads the stand-in its table names for a glTF's image under the image's path plus `#gltf`
+ *  (the cook writes that row for the images a product GLB names, src/cook/game/cookedKtx2.ts `gltfKtx2Key`); a desktop
+ *  asks nothing. */
+export function gltfKtx2Reads(tier: typeof TIER): GltfKtx2Reads {
+  return {
+    standIn: path => tier === 'phone' ? gpuFile(`${path}#gltf`) : undefined,
+    read: path => ktx2Texture(`${path}#gltf`),
+  };
+}
 /** Configure the original concrete constructor once, without replacing it.
  * The texture owner need not import the parser on pages that never load a GLTF. */
 export function installGltfKtx2(type: typeof GLTFLoader): void {
@@ -236,6 +247,8 @@ export function installGltfKtx2(type: typeof GLTFLoader): void {
         installGltfMaterialOrder(this);
         if (texMode() !== 'ktx2') { Reflect.apply(parse, this, args); return; }
         if (this.ktx2Loader === null) this.setKTX2Loader(ktx2Loader());
+        // PLAY-IN-30S TP17 (J553): a phone reads a glTF texture's listed KTX2 in place of the image it names
+        if (!phoneKtx2Hooked.has(this)) { phoneKtx2Hooked.add(this); this.register(parser => gltfKtx2Textures(parser, gltfKtx2Reads(TIER))); }
         const [data, path, onLoad, onError] = args;
         const release = (gltf: Parameters<typeof onLoad>[0]): void => {
           const textures = new Set<THREE.Texture>();

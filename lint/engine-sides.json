@@ -174,6 +174,7 @@
     "src/client/engine/core/Grade.ts": "client",
     "src/client/engine/core/heldTiming.ts": "client",
     "src/client/engine/core/KeepAlive.ts": "client",
+    "src/client/engine/core/gltfKtx2Textures.ts": "client",
     "src/client/engine/core/ktx2.ts": "client",
     "src/client/engine/core/ktx2Sources.ts": "client",
     "src/client/engine/core/ktx2Zstd.ts": "client",

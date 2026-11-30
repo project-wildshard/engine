@@ -309,6 +309,17 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   const document = shard.cook?.mounts.find(row => row.url === `${prefix}discovery.json`), mounts = downloaded(shard);
   // S12b: the phone tier's files, made from the KTX2 table's own targets; the discovery document names them.
   const onTier = mountTiers(), mountByURL = new Map(mounts.map(row => [row.url, row])), mountOf = (url: string): Uint8Array | undefined => { const row = mountByURL.get(url); return row === undefined ? undefined : shard.read(row.path); };
+  const mountUrls = new Set(mounts.map(row => row.url));
+  // PLAY-IN-30S TP11: and a product glTF does too, by an absolute URI (Pine's cabin-materials crate, barrel, bucket and
+  // hatchet name their 1k JPG mounts): a phone that listed none of them read 2.2 MB past its download, on every visit
+  // (only a shard with image mounts can name one; a preparation-only corpus indexes blobs its tarball does not hold)
+  const imageMounts = mounts.some(row => /\.(?:jpe?g|png|webp)$/iu.test(row.url));
+  const blobTextures = new Map(!imageMounts ? [] : shard.index.files.filter(row => row.kind === 'glb' || row.kind === 'bin').flatMap(row => {
+    const bytes = heldBytes(shard, row.path), uris = bytes === undefined ? [] : gltfImageUrls(`${prefix}${row.path}`, bytes).filter(url => mountUrls.has(url));
+    return uris.length === 0 ? [] : [[row.hash, uris] as const];
+  }));
+  // PLAY-IN-30S TP17 (J553, Jake: "Swap"): a phone's glTF loaders read those images as their phone KTX2 (`gltfKtx2Key`)
+  const blobImages = new Set([...blobTextures.values()].flat());
   // SF15: the cook's desktop KTX2 of each image mount, named in the table; a mount row may keep its image (`keepImage`).
   // SF7h: a held rig map is encoded as its held document says (data or normal, unflipped), not by its URL.
   const held = tiers.images !== undefined && document !== undefined ? heldMapRoles(shard.index, path => shard.read(path)) : new Map<string, never>();
@@ -316,7 +327,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   const atlasSources = tiers.images !== undefined && document !== undefined ? figureAtlasSources(shard.index, path => shard.read(path)) : new Set<string>();
   const images = tiers.images !== undefined && document !== undefined ? desktopKtx2(shard.read(document.path), mounts.map(row => {
     const heldMapRole = held.get(row.url);
-    return {url: row.url, read: () => shard.read(row.path), ...(Reflect.get(row, 'keepImage') === true ? {keepImage: true} : {}), ...(heldMapRole === undefined ? {} : {heldMapRole})};
+    return {url: row.url, read: () => shard.read(row.path), ...(Reflect.get(row, 'keepImage') === true ? {keepImage: true} : {}), ...(heldMapRole === undefined ? {} : {heldMapRole}),
+      ...(blobImages.has(row.url) ? {gltfKtx2: true} : {})};
   }).filter(row => !atlasSources.has(row.url)), tiers.images) : undefined;
   // SF16: the cook's KTX2 of each image blob a texture rule names (material maps, prop slots, splat layers), named in the table.
   const imageBytes = images?.discovery ?? (document === undefined ? undefined : shard.read(document.path));
@@ -329,17 +341,17 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   const phone = tiers.phone === true && ownBytes !== undefined ? phoneTier(ownBytes, url => cooked.get(url) ?? mountOf(url), undefined, tiers.encode) : undefined;
   const tieredBytes = phone?.discovery ?? ownBytes;
   // the images each `.gltf` mount names by URI: its loader fetches them as they are, never through the KTX2 table
-  const mountUrls = new Set(mounts.map(row => row.url));
   const gltfTextures = new Map(mounts.filter(row => row.url.endsWith('.gltf')).map(row => [row.url, gltfImageUrls(row.url, shard.read(row.path)).filter(url => mountUrls.has(url))] as const));
-  // PLAY-IN-30S TP11: and a product glTF does too, by an absolute URI (Pine's cabin-materials crate, barrel, bucket and
-  // hatchet name their 1k JPG mounts): a phone that listed none of them read 2.2 MB past its download, on every visit
-  // (only a shard with image mounts can name one; a preparation-only corpus indexes blobs its tarball does not hold)
-  const imageMounts = mounts.some(row => /\.(?:jpe?g|png|webp)$/iu.test(row.url));
-  const blobTextures = new Map(!imageMounts ? [] : shard.index.files.filter(row => row.kind === 'glb' || row.kind === 'bin').flatMap(row => {
-    const bytes = heldBytes(shard, row.path), uris = bytes === undefined ? [] : gltfImageUrls(`${prefix}${row.path}`, bytes).filter(url => mountUrls.has(url));
-    return uris.length === 0 ? [] : [[row.hash, uris] as const];
-  }));
   const gltfImages = new Set([...gltfTextures.values(), ...blobTextures.values()].flat());
+  // TP17: each glTF image's phone copy (`.phone.webp`), which no phone reads in its place: the image's own row lists what is read
+  const gltfCopies = new Map<string, string>();
+  for (const url of gltfImages) {
+    const stem = url.slice(0, url.lastIndexOf('.'));
+    for (const other of mountUrls) if (other !== url && /[.-]phone\.[a-z0-9]+$/iu.test(other) && (other.startsWith(`${stem}.phone.`) || other.startsWith(`${stem}-phone.`))) gltfCopies.set(other, url);
+  }
+  const copyOf = new Map([...gltfCopies].map(([copy, url]) => [url, copy] as const));
+  /** TP17: the phone files a product GLB's image is read as (its `#gltf` row's target, cooked under its served copy) */
+  const gltfKtx2Targets = (url: string): readonly string[] => blobImages.has(url) ? images?.phoneTargets.get(copyOf.get(url) ?? url) ?? [] : [];
   // S12f2b1: a splat ground's own phone layers (product blobs) get 6×6 files too, named in the same table
   const layers = tiers.phone === true && tiers.encode !== undefined && tieredBytes !== undefined ? splatPhoneTier(tieredBytes, folder, splatPhoneLayers(shard, prefix), tiers.encode) : undefined;
   const documentBytes = layers?.discovery ?? tieredBytes;
@@ -384,6 +396,12 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       const cookedOnly = targets.length > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
       return [...(cookedOnly ? [] : [url]), ...targets.map(target => `cooked:${target}`)];
     }
+    // TP17 (J553): a phone's glTF loaders read a product GLB's image as its phone KTX2 (the 1k JPGs of Pine's crate, barrel,
+    // bucket and hatchet, 2.2 MB, leave the phone set), and no phone reads a glTF image's phone copy (the fire pit's
+    // `.phone.webp` brought its unread 512 KTX2)
+    if (gltfCopies.has(url)) return [];
+    const swapped = gltfKtx2Targets(url);
+    if (swapped.length > 0) return swapped.map(target => (tierRows.has(target) ? `tier:${target}` : `cooked:${target}`));
     // a phone samples a cooked image mount's KTX2 and never fetches its source (the load estimate charges it so too, SF25),
     // but two readers fetch the image raw: the grid's far ring (session.ts decodes far-impostor.png) and a glTF's loader
     const cookedOnly = (images?.phoneTargets.get(url)?.length ?? 0) > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
