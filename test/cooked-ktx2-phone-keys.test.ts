@@ -26,10 +26,12 @@ it('keys a file with a phone copy by its own name on the phone, and gives the ph
   const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
   expect(table.phone[arm]).toBe(table.phone[copy]);
   expect(table.phone[arm]).toBeDefined();
-  const layer = table.desktop[`${arm}#layer`];
-  expect(table.phone[`${arm}#layer`]).toBe(layer);
+  // J550: the desktop's layer is ETC1S and the phone's the UASTC file at the same size, which its 6x6 copy is cooked from.
+  const layer = table.desktop[`${arm}#layer`], phoneLayer = table.phone[`${arm}#layer`];
+  expect(phoneLayer).toMatch(/\/rock\/arm\.layer-[a-f0-9]{8}\.ktx2$/u);
   const made = new Map(cooked?.files.map(file => [file.url, file.bytes]));
-  expect(ktx2Info(made.get(layer ?? '') ?? new Uint8Array())).toMatchObject({width: 1024, height: 1024});
+  expect(ktx2Info(made.get(layer ?? '') ?? new Uint8Array())).toMatchObject({width: 1024, height: 1024, scheme: 1});
+  expect(ktx2Info(made.get(phoneLayer ?? '') ?? new Uint8Array())).toMatchObject({width: 1024, height: 1024, vkFormat: 0, scheme: 2});
 }, 120_000);
 
 it('keys a file by its own name whatever its phone copy\'s format (SF7j: Nine\'s scroll.phone.png)', () => {

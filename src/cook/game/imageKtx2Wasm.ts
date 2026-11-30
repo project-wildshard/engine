@@ -33,7 +33,12 @@ import {encodeBudget, runLanes} from './encodeLanes.ts';
 import type {TextureRole} from './tierTextures';
 
 /** How one image is encoded: its texels' read and whether its loader flipped it. */
-export interface ImageEncodeAs {readonly role: TextureRole; readonly flip: boolean}
+export interface ImageEncodeAs {
+  readonly role: TextureRole; readonly flip: boolean;
+  /** J550 (meta ZONE-SIZE-LIMITS ZL17): the desktop's ETC1S file instead, made from this mip level of the UASTC encode (1
+   *  for a halved texture), so it carries the same pixels at about a fifth of the download. */
+  readonly etc1s?: number;
+}
 /** A PNG or JPEG as a UASTC KTX2 with its full mip chain, or undefined when basisu can't read it. */
 export type ImageKtx2Encode = (image: Uint8Array, as: ImageEncodeAs) => Uint8Array | undefined;
 
@@ -49,6 +54,9 @@ export function imageKtx2Heap(image: Uint8Array): number {
   const head = imageHead(image);
   return HEAP_FLOOR + (head === undefined ? 0 : head.width * head.height * IMAGE_HEAP_PER_TEXEL);
 }
+/** J550: basisu's ETC1S quality (1 to 255, the CLI's `-q`) and effort (0 to 6) for the desktop's lighter files, the setting
+ *  Jake's board showed (meta ZONE-SIZE-LIMITS ZL17). */
+const ETC1S_QUALITY = 128, ETC1S_EFFORT = 2;
 /** basisu's UASTC pack level 2 (`-uastc_level 2`): `cPackUASTCLevelDefault`. */
 const UASTC_LEVEL_2 = 2;
 /** basisu's box mip filter (`-mip_filter box`): index 0 of its filter table. */
@@ -64,11 +72,19 @@ interface BasisEncoder {
   readonly setKTX2AndBasisSRGBTransferFunc: (srgb: boolean) => void;
   readonly encode: (out: Uint8Array) => number; readonly delete: () => void;
 }
+interface Ktx2Reader {
+  readonly startTranscoding: () => boolean; readonly getLevels: () => number; readonly close: () => void; readonly delete: () => void;
+  readonly getImageLevelInfo: (level: number, layer: number, face: number) => {origWidth: number; origHeight: number};
+  readonly getImageTranscodedSizeInBytes: (level: number, layer: number, face: number, format: number) => number;
+  readonly transcodeImage: (out: Uint8Array, level: number, layer: number, face: number, format: number, flags: number, channel0: number, channel1: number) => number;
+}
 interface BasisModule {
   readonly initializeBasis: () => void;
   BasisEncoder: new () => BasisEncoder;
-  basis_tex_format: {cUASTC_LDR_4x4: {value: number}};
-  ldr_image_type: {cPNGImage: {value: number}; cJPGImage: {value: number}};
+  KTX2File: new (bytes: Uint8Array) => Ktx2Reader;
+  basis_tex_format: {cUASTC_LDR_4x4: {value: number}; cETC1S: {value: number}};
+  ldr_image_type: {cPNGImage: {value: number}; cJPGImage: {value: number}; cRGBA32: {value: number}};
+  transcoder_texture_format: {cTFRGBA32: {value: number}};
 }
 type BasisFactory = (options: {wasmBinary: Uint8Array; print: () => void; printErr: () => void}) => Promise<BasisModule>;
 
@@ -130,8 +146,8 @@ export async function loadBasisuImageKtx2(): Promise<ImageKtx2Encode> {
   const wasm = new Uint8Array(readFileSync(new URL('../../scripts/vendor/basisu/basis_encoder.wasm', import.meta.url)));
   const basis = await factory({wasmBinary: wasm, print: () => undefined, printErr: () => undefined});
   basis.initializeBasis();
-  const uastc = basis.basis_tex_format.cUASTC_LDR_4x4.value;
-  return (input, {role, flip}) => {
+  const uastc = basis.basis_tex_format.cUASTC_LDR_4x4.value, etc1s = basis.basis_tex_format.cETC1S.value;
+  return (input, {role, flip, etc1s: etc1sLevel}) => {
     const first = imageHead(input), image = first?.kind === 'webp' ? decodedWebp(input) : input;
     const head = image === undefined ? undefined : imageHead(image);
     if (head === undefined || image === undefined || head.kind === 'webp') return undefined;
@@ -149,9 +165,33 @@ export async function loadBasisuImageKtx2(): Promise<ImageKtx2Encode> {
       encoder.setMipGen(true); encoder.setMipSRGB(role === 'srgb'); encoder.setMipFilter(MIP_BOX);
       encoder.setYFlip(flip);
       const out = new Uint8Array(head.width * head.height * 2 + (1 << 20)), length = encoder.encode(out);
-      return length > 0 ? out.slice(0, length) : undefined;
+      if (length <= 0) return undefined;
+      return etc1sLevel === undefined ? out.slice(0, length) : etc1sOf(out.slice(0, length), etc1sLevel, role);
     } finally { encoder.delete(); }
   };
+  /** J550: one level of a UASTC KTX2 (already flipped as its role asks) as an ETC1S KTX2 with its own full mip chain. */
+  function etc1sOf(uastcFile: Uint8Array, level: number, role: TextureRole): Uint8Array | undefined {
+    const reader = new basis.KTX2File(uastcFile), rgbaFormat = basis.transcoder_texture_format.cTFRGBA32.value;
+    let rgba: Uint8Array, width: number, height: number;
+    try {
+      if (!reader.startTranscoding() || level >= reader.getLevels()) return undefined;
+      ({origWidth: width, origHeight: height} = reader.getImageLevelInfo(level, 0, 0));
+      rgba = new Uint8Array(reader.getImageTranscodedSizeInBytes(level, 0, 0, rgbaFormat));
+      if (reader.transcodeImage(rgba, level, 0, 0, rgbaFormat, 0, -1, -1) === 0) return undefined;
+    } finally { reader.close(); reader.delete(); }
+    const encoder = new basis.BasisEncoder();
+    try {
+      encoder.setDebug(false); encoder.setStatusOutput(false); encoder.setCreateKTX2File(true);
+      if (!encoder.setSliceSourceImage(0, rgba, width, height, basis.ldr_image_type.cRGBA32.value)) return undefined;
+      encoder.setFormatMode(etc1s);
+      encoder[PRESET[role]]();
+      encoder.setFormatModeAndQualityEffort(etc1s, ETC1S_QUALITY, ETC1S_EFFORT, false);
+      encoder.setKTX2AndBasisSRGBTransferFunc(role === 'srgb');
+      encoder.setMipGen(true); encoder.setMipSRGB(role === 'srgb'); encoder.setMipFilter(MIP_BOX);
+      const out = new Uint8Array(width * height + (1 << 20)), length = encoder.encode(out);
+      return length > 0 ? out.slice(0, length) : undefined;
+    } finally { encoder.delete(); }
+  }
 }
 
 /** A worker thread's loop around `loadBasisuImageKtx2` (module hooks are per thread: `astc6Wasm.ts` WORKER). */
@@ -175,7 +215,7 @@ export async function wasmImageKtx2(options: {readonly cacheDir?: string; readon
   const cacheDir = encodeCacheDir(options.cacheDir), lanes = Math.max(1, Math.min(MAX_LANES, options.lanes ?? availableParallelism() - 2));
   if (cacheDir !== undefined) mkdirSync(cacheDir, {recursive: true});
   const stats = {encoded: 0, reused: 0, failed: 0};
-  const keyOf = (image: Uint8Array, as: ImageEncodeAs): string => encodeKey([...KEY_PARTS, as.role, as.flip ? 'flip' : 'keep'], image);
+  const keyOf = (image: Uint8Array, as: ImageEncodeAs): string => encodeKey([...KEY_PARTS, as.role, as.flip ? 'flip' : 'keep', ...(as.etc1s === undefined ? [] : [`etc1s q${ETC1S_QUALITY} e${ETC1S_EFFORT} level ${as.etc1s}`])], image);
   const done = new Map<string, Uint8Array | null>(), pending = new Map<string, {bytes: Uint8Array; as: ImageEncodeAs}>();
   const stored = (key: string): Uint8Array | undefined => cacheDir === undefined ? undefined : readKeptKtx2(join(cacheDir, `${key}.ktx2`));
   const keep = (key: string, out: Uint8Array | undefined): void => {

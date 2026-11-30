@@ -296,6 +296,20 @@ export function masterOf(desktop: Readonly<Record<string, unknown>> | undefined,
   return undefined;
 }
 
+/** J550: whether a KTX2, or any image of a GLB, is ETC1S (BasisLZ): a desktop file the phone's 6×6 encode can't start from. */
+function holdsEtc1s(bytes: Uint8Array): boolean {
+  if (isKtx2(bytes)) return ktx2Info(bytes).scheme === BASIS_LZ;
+  const glb = readGlb(bytes);
+  if (glb === undefined) return false;
+  const views = glb.json.bufferViews ?? [];
+  return (glb.json.images ?? []).some(image => {
+    const view = image.bufferView === undefined ? undefined : views[image.bufferView];
+    if (view === undefined || view.buffer !== 0) return false;
+    const at = view.byteOffset ?? 0, data = glb.bin.subarray(at, at + view.byteLength);
+    return isKtx2(data) && ktx2Info(data).scheme === BASIS_LZ;
+  });
+}
+
 /** The phone tier of a shard's KTX2 table (`discovery.json` `native.ktx2`, any shape: `pageModeKtx2` args, `GPU_FILES`, a bare
  *  tier map). Every `phone` map's GLB and KTX2 target that `read` can read is trimmed to its row's size; a target that gets
  *  smaller moves to `<name>.t<size>-<hash8>.<ext>` beside it. Undefined when nothing gets smaller, so the cook keeps every
@@ -334,7 +348,10 @@ export function phoneTier(discovery: Uint8Array, read: (url: string) => Uint8Arr
     const absent = held === undefined && match !== null && max !== undefined, bytes = held ?? (absent && source.endsWith(`.${match[2] ?? ''}`) ? read(source) : undefined);
     if (max === undefined || match === null || bytes === undefined) { kept.add(target); continue; }
     const ext = match[2] ?? '', master = encode === undefined || own ? undefined : (ext === 'glb' ? sameMaster(desktop, source) : masterOf(desktop, source));
-    const masterBytes = master?.endsWith(`.${ext}`) === true ? read(master) : undefined;
+    const desktopBytes = master?.endsWith(`.${ext}`) === true ? read(master) : undefined;
+    // J550 (meta ZONE-SIZE-LIMITS ZL17): a desktop ETC1S file is no master (the 6×6 encode reads UASTC); the row's own file,
+    // the UASTC the cook keeps for the phone, is.
+    const masterBytes = desktopBytes !== undefined && holdsEtc1s(desktopBytes) ? bytes : desktopBytes;
     const key = `${target}<${masterBytes === undefined ? target : master ?? target}@${max}`;
     let file = made.get(key);
     if (file === undefined) {

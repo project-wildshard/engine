@@ -42,6 +42,13 @@ export function halveKtx2(bytes: Uint8Array, floor: number = DESKTOP_HALF_FLOOR)
   return half < floor ? bytes : trimKtx2(bytes, half);
 }
 
+/** J550: the ETC1S file when it holds the UASTC file's top level size, else undefined (the desktop keeps the UASTC). */
+const sameSize = (light: Uint8Array | undefined, uastc: Uint8Array): Uint8Array | undefined => {
+  if (light === undefined || !isKtx2(light)) return undefined;
+  const a = ktx2Info(light), b = ktx2Info(uastc);
+  return a.width === b.width && a.height === b.height ? light : undefined;
+};
+
 /** J547: whether a mount's desktop texture is halved. A row the phone keeps at its own size (a ground layer, a horizon, a
  *  sky panorama: `phoneTierSize`) reads the desktop file as it is, so it keeps its size on both; so does a far impostor. */
 export const halvesOnDesktop = (url: string): boolean => phoneTierSize(url) !== undefined && !FAR_VIEW.test(url);
@@ -211,7 +218,7 @@ function tierMaps(table: unknown): {phone: StringMap; desktop: StringMap}[] {
 /** SF15: the desktop KTX2 files of a shard's images and the table rows that name them, in every map of its discovery
  *  document (a table it lacks is made, as a one-shard and a grid page read it: `pageModeKtx2`). Undefined when nothing is
  *  encoded, so the cook keeps every byte of today's product. */
-export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMount[], encode: ImageKtx2Encode, halfFloor: number = DESKTOP_HALF_FLOOR): DesktopKtx2 | undefined {
+export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMount[], encode: ImageKtx2Encode, halfFloor: number = DESKTOP_HALF_FLOOR, lighter = true): DesktopKtx2 | undefined {
   const document = JSON.parse(new TextDecoder().decode(discovery)) as Json;
   if (!isMap(document)) return undefined;
   const native = isMap(document['native']) ? document['native'] as Record<string, unknown> : undefined;
@@ -261,12 +268,21 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     const dot = url.lastIndexOf('.'), stem = url.slice(0, dot), ext = url.slice(dot + 1).toLowerCase();
     if (ext === 'glb') {
       const halfEncode: ImageKtx2Encode = (source, options) => { const out = encode(source, options); return out === undefined ? undefined : halveKtx2(out, halfFloor); };
-      const cooked = ktx2Glb(mount.read(), halvesOnDesktop(url) ? halfEncode : encode);
+      const halves = halvesOnDesktop(url);
+      // J550 (ZL17): the desktop's GLB carries ETC1S images at the level it reads; the phone's keeps the UASTC its 6x6 copy is
+      // cooked from (a phone trim leaves an ETC1S image as it is). Encoded before the UASTC result is checked, so a recording
+      // pass queues both.
+      const lightEncode: ImageKtx2Encode = (source, options) => {
+        const head = imageHead(source), largest = head === undefined ? 0 : Math.max(head.width, head.height);
+        return encode(source, {...options, etc1s: halves && largest / 2 >= halfFloor ? 1 : 0});
+      };
+      const light = lighter ? ktx2Glb(mount.read(), lightEncode) : undefined;
+      const cooked = ktx2Glb(mount.read(), halves ? halfEncode : encode);
       if (cooked === undefined) continue;
-      const target = file(url, stem, cooked, 'glb');
+      const target = file(url, stem, light ?? cooked, 'glb'), phoneTarget = light === undefined ? target : file(url, stem, cooked, 'glb');
       desktopRow(url, url, target);
       // A `.phone` GLB holds a lighter mesh, so it is its own source; a GLB with none is the phone's too.
-      if (phoneServed(url) === url) phoneRow(url, url, target);
+      if (phoneServed(url) === url) phoneRow(url, url, phoneTarget);
       continue;
     }
     if (!/^(?:jpe?g|png|webp)$/u.test(ext)) continue;
@@ -274,20 +290,28 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     // A block format's top level is whole 4x4 blocks; an image off that grid stays an image.
     if (head === undefined || head.width % 4 !== 0 || head.height % 4 !== 0) continue;
     const role = mount.heldMapRole ?? roleOfImage(url), flip = mount.heldMapRole === undefined && flipsImage(url, gltfFolders), served = phoneServed(url);
-    const plain = encode(bytes, {role, flip});
+    const plain = encode(bytes, {role, flip}), largest = Math.max(head.width, head.height);
+    // J550 (ZL17): the desktop reads the same level as ETC1S; the phone tier keeps the UASTC file it re-encodes as 6x6. The
+    // level comes from the image's size, so a recording pass queues the ETC1S encode beside the UASTC one.
+    // A held rig map is data a shader decodes (SF7h), so it stays UASTC.
+    const light = lighter && mount.heldMapRole === undefined ? encode(bytes, {role, flip, etc1s: halvesOnDesktop(url) && largest / 2 >= halfFloor ? 1 : 0}) : undefined;
     if (plain !== undefined) {
-      const target = file(url, stem, halvesOnDesktop(url) ? halveKtx2(plain, halfFloor) : plain, 'ktx2');
+      const sized = halvesOnDesktop(url) ? halveKtx2(plain, halfFloor) : plain, lit = sameSize(light, sized);
+      const target = file(url, stem, lit ?? sized, 'ktx2'), phoneTarget = lit === undefined ? target : file(url, stem, sized, 'ktx2');
       desktopRow(url, url, target);
-      for (const key of phoneKeys(url, served)) phoneRow(key, served, target);
+      for (const key of phoneKeys(url, served)) phoneRow(key, served, phoneTarget);
     }
     if (LAYER_FILE.test(url)) {
       const twin = flip ? encode(bytes, {role, flip: false}) : plain;
+      let drop = 0; while ((largest >> drop) > DESKTOP_LAYER_MAX && (largest >> (drop + 1)) >= 4) drop++;
+      const lightLayer = lighter ? encode(bytes, {role, flip: false, etc1s: drop}) : undefined;
       if (twin === undefined) continue;
-      const desktop = trimKtx2(twin, DESKTOP_LAYER_MAX), key = `${url}#layer`, target = file(key, `${stem}.layer`, desktop, 'ktx2');
+      const desktop = trimKtx2(twin, DESKTOP_LAYER_MAX), key = `${url}#layer`, lit = sameSize(lightLayer, desktop);
+      const target = file(key, `${stem}.layer`, lit ?? desktop, 'ktx2'), phoneTarget = lit === undefined ? target : file(key, `${stem}.layer`, desktop, 'ktx2');
       desktopRow(key, url, target);
       // SF5g: the phone reads the trimmed layer too, a kept row encoded 6x6 at its own size (`phoneTierSize`). It read the whole
       // one, so Pine's nine 2048 ground maps reached a phone at 2048, past desktop's 1024, where its hand-made phone sets were 1k.
-      for (const asked of phoneKeys(url, served)) phoneRow(`${asked}#layer`, served, target);
+      for (const asked of phoneKeys(url, served)) phoneRow(`${asked}#layer`, served, phoneTarget);
     }
   }
   if (files.length === 0) return undefined;

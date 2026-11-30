@@ -61,14 +61,16 @@ describe('SF15: GLB images become KTX2', () => {
     expect(ktx2Info(view(1))).toMatchObject({vkFormat: 0, width: 128, levels: 8});
   }, 120_000);
 
-  it('lists the cooked GLB for both tiers, and the phone pass makes its trimmed 6x6 copy', () => {
+  it('lists a cooked GLB for each tier, and the phone pass makes its trimmed 6x6 copy', () => {
     const page = new TextEncoder().encode(JSON.stringify({version: 1, native: {}}));
     const cooked = desktopKtx2(page, [{url: '/assets/z/models/crate.glb', read: fixture}], encode);
     expect(cooked).toBeDefined();
     const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
     const target = table.desktop['/assets/z/models/crate.glb'] ?? '';
     expect(target).toMatch(/^\/assets\/z\/models\/crate-[a-f0-9]{8}\.glb$/u);
-    expect(table.phone['/assets/z/models/crate.glb']).toBe(target);
+    // J550: the desktop's GLB carries ETC1S images, the phone's the UASTC ones its 6x6 copy is cooked from.
+    expect(table.phone['/assets/z/models/crate.glb']).toMatch(/^\/assets\/z\/models\/crate-[a-f0-9]{8}\.glb$/u);
+    expect(table.phone['/assets/z/models/crate.glb']).not.toBe(target);
     const made = new Map(cooked?.files.map(file => [file.url, file.bytes]));
     const phone = phoneTier(cooked?.discovery ?? new Uint8Array(), url => made.get(url), () => 64, astc6);
     const phoneTable = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(phone?.discovery)));

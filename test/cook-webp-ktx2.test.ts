@@ -60,7 +60,9 @@ describe('SF19: the cook encodes WebP', () => {
     const cooked = desktopKtx2(pageTable(), mounts.map(([url, bytes]) => ({url, read: () => bytes})), encode);
     const table = cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(cooked?.discovery)));
     expect(table.desktop['/assets/z/tex/meadow.webp']).toMatch(/^\/assets\/z\/tex\/meadow-[a-f0-9]{8}\.ktx2$/u);
-    expect(table.phone['/assets/z/tex/meadow.phone.webp']).toBe(table.desktop['/assets/z/tex/meadow.webp']);
+    // J550: the desktop reads an ETC1S file, the phone row the UASTC file its 6x6 copy is cooked from.
+    expect(table.phone['/assets/z/tex/meadow.phone.webp']).toMatch(/^\/assets\/z\/tex\/meadow-[a-f0-9]{8}\.ktx2$/u);
+    expect(table.phone['/assets/z/tex/meadow.phone.webp']).not.toBe(table.desktop['/assets/z/tex/meadow.webp']);
     expect(table.desktop['/assets/z/odd.webp']).toBeUndefined();
   }, 60_000);
 
