@@ -1,7 +1,9 @@
 // @vitest-environment node
 // QA 11-26 row 90 (J505): npm latest follows production. npmFinal dispatches npm-publish.yml publish_final when npm is behind.
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {expect, test} from 'vitest';
-import {npmFinal, type NpmFinalDeps} from '../src/scripts/page-release/npm-final.mjs';
+import {npmFinal, npmStart, type NpmFinalDeps} from '../src/scripts/page-release/npm-final.mjs';
 
 function rig(latest: (string | undefined)[], existing?: number, conclusion = 'success') {
   const calls: string[] = [];
@@ -41,4 +43,23 @@ test('a failed run or a version npm never shows refuses', async () => {
   await expect(npmFinal('v0.1.102', rig(['0.1.100'], undefined, 'failure').deps)).rejects.toThrow(/run 41 for v0\.1\.102 ended failure/u);
   await expect(npmFinal('v0.1.102', rig(['0.1.100']).deps)).rejects.toThrow(/run 41 passed but npm latest is 0\.1\.100, not 0\.1\.102/u);
   await expect(npmFinal('0.1.102', rig(['0.1.100']).deps)).rejects.toThrow(/not a release tag/u);
+});
+
+// Meta odd jobs 11-30 row 11: v0.1.105's production go-live took 865 s against the page step's 180 s budget, watching
+// the npm run it dispatched. Go-live now calls npmStart, which returns the run without waiting; merge-back runs npmFinal.
+test('go-live starts publish_final and returns without waiting for the run', async () => {
+  const {deps, calls} = rig(['0.1.100']);
+  const watchless = {...deps, watch: () => Promise.reject(new Error('go-live must not wait for the npm run'))};
+  await expect(npmStart('v0.1.102', watchless)).resolves.toEqual({version: '0.1.102', run: 41, already: false});
+  expect(calls.filter(call => !call.startsWith('log'))).toEqual(['latest 0.1.100', 'existing v0.1.102', 'dispatch v0.1.102']);
+  const reused = rig(['0.1.100'], 7);
+  await expect(npmStart('v0.1.102', reused.deps)).resolves.toEqual({version: '0.1.102', run: 7, already: false});
+  expect(reused.calls.some(call => call.startsWith('dispatch') || call.startsWith('watch'))).toBe(false);
+  await expect(npmStart('v0.1.102', rig(['0.1.102']).deps)).resolves.toEqual({version: '0.1.102', already: true});
+});
+
+test('production go-live in page-release.mjs starts npm latest, never watches it', () => {
+  const source = readFileSync(join(import.meta.dirname, '../src/scripts/page-release.mjs'), 'utf8');
+  expect(source).toMatch(/npmFinal: channel === 'production' \? async tag => \{\n\s+const started = await npmStart\(tag, npmDeps\);/u);
+  expect(source).not.toMatch(/\bnpmFinal\(tag/u);
 });

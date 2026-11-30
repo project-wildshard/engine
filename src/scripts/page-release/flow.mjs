@@ -131,7 +131,9 @@ export function pinnedReleaseKey(configured) {
  *   played (`stagingBase`, the verdict's `contentBase`): before the alias moves (the local build) and after (the live page).
  * @property {boolean} [allowContentGaps]  ALLOW_CONTENT_GAPS=1 (J381).
  * @property {(tag: string) => Promise<void>} [npmFinal]  QA 11-26 row 90 (J505): after production's alias move, npm latest must
- *   equal the tag (npm-final.mjs dispatches `npm-publish.yml publish_final` when it is behind); a miss leaves the release not done.
+ *   equal the tag. npm-final.mjs npmStart dispatches `npm-publish.yml publish_final` when it is behind and returns without
+ *   waiting for the run (odd jobs 11-30 row 11: the page step's 180 s budget); `release.sh vX.Y.Z --merge-back` proves it.
+ *   A dispatch that fails leaves the release not done.
  * @property {(path: string) => Uint8Array} readFile
  * @property {{read: (phase: Phase) => any, write: (phase: Phase, value: object) => void}} state
  * @property {{clean: () => boolean, head: () => string, remoteTag: (tag: string) => string|undefined}} git
@@ -359,7 +361,7 @@ export async function runPhase(phase, deps) {
   await rooms('after the alias move');
   if (channel.channel === 'production') await contentGate('after', deps, refuse);
   deps.state.write('go-live', {build: deps.build, channel: channel.channel, deployment, ...(gate.serial === undefined ? {} : {serial: gate.serial})});
-  // QA 11-26 row 90 (J505): v0.1.102 went live with npm latest left on 0.1.100. Production is done only when npm says so.
+  // QA 11-26 row 90 (J505): v0.1.102 went live with npm latest left on 0.1.100. Go-live starts npm latest; merge-back proves it.
   if (channel.channel === 'production' && deps.npmFinal !== undefined) {
     const tag = `v${deps.manifest.version}`;
     try { await deps.npmFinal(tag); }
