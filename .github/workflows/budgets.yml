@@ -105,6 +105,19 @@ jobs:
             exit 0
           fi
           node src/scripts/budgets/phone-frames.mjs tmp/memory-ledger/preview tmp/budgets/phone-frames.json "$FRAME_BUILD"
+      # PLAY-IN-30S TP9 (J546): Pine's phone boot to PLAY on a link shaped to 20 MB/s and 30 ms, first and return visit in
+      # headless WebKit, and a first visit in Chromium with its CPU slowed 4x; the check below judges them (30 s hard cap).
+      - name: Measure Pine's phone boot time
+        if: steps.client.outcome == 'success'
+        continue-on-error: true
+        run: |
+          if [[ ! -f src/scripts/loading-flow/play30.mjs ]]; then
+            echo "::notice::source commit predates the boot time budgets"
+            exit 0
+          fi
+          bash src/scripts/ci-playwright-install.sh webkit
+          node src/scripts/loading-flow/play30.mjs --preview tmp/memory-ledger/preview --visits first,return --measures tmp/budgets/boot-webkit.json
+          node src/scripts/loading-flow/play30.mjs --preview tmp/memory-ledger/preview --browser chromium --throttle 4 --visits first --measures tmp/budgets/boot-cpu4.json
       # The ledger step records its judged totals in tmp/budgets/ledger/budget-measures.json; the check below judges
       # them with the rest, so the step itself never decides the job.
       - name: Read every zone's memory ledger
@@ -134,7 +147,7 @@ jobs:
           inputs=(tmp/budgets/downloads.json)
           if [[ -f src/scripts/budgets/phone-frames.mjs ]]; then inputs+=(tmp/budgets/phone-frames.json); fi
           nine=$(find tmp/budgets/nine -name budget-measures.json 2>/dev/null | head -1 || true)
-          for file in tmp/memory-ledger/preview/dist/.vite/budget-measures.json tmp/budgets/ledger/budget-measures.json "$nine"; do
+          for file in tmp/memory-ledger/preview/dist/.vite/budget-measures.json tmp/budgets/ledger/budget-measures.json "$nine" tmp/budgets/boot-webkit.json tmp/budgets/boot-cpu4.json; do
             if [[ -n "$file" && -f "$file" ]]; then inputs+=("$file"); fi
           done
           node src/scripts/budgets/cli.mjs merge tmp/budgets/measures.json "${inputs[@]}"

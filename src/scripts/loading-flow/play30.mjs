@@ -10,6 +10,9 @@
 //   node src/scripts/loading-flow/play30.mjs --work <zone-cook-entry kept work dir> [--zone pine-hollow]
 //     [--browser webkit|chromium] [--throttle 4] [--mbps 160] [--latency 30] [--visits first,return] [--json out.json]
 //   node src/scripts/loading-flow/play30.mjs --base http://127.0.0.1:<preview port>   a preview whose zone is baked in
+//   node src/scripts/loading-flow/play30.mjs --preview <preview root>   the same, served here (CI's pinned client)
+//   [--measures out.json]   TP9: each visit's card total as budgets/cli.mjs measures (`boot/phone/<zone>/<visit>`,
+//     `boot/phone-cpu4/<zone>/<visit>`); [--profile <prefix>] a Chromium main-thread profile per visit; [--console]
 // `--work`: `zone-cook-entry.mjs --keep`'s work dir (its page build and cook); the cook is served from a second origin, as
 // cooked.wildshard.io serves production, and the page bakes that shaped origin in.
 import {cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -26,11 +29,11 @@ import {enterZone} from '../zone-entry.mjs';
 import {bucket, shaped} from '../phone-loading/link.ts';
 import {grantLoopback} from '../loopback-grant.mjs';
 
-const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
+const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, preview: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
   browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
   latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
-  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, console: {type: 'boolean', default: false}}, allowNegative: true});
-if ((o.work === undefined) === (o.base === undefined)) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> [...]'); process.exit(2); }
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, console: {type: 'boolean', default: false}, measures: {type: 'string'}}, allowNegative: true});
+if ([o.work, o.base, o.preview].filter(value => value !== undefined).length !== 1) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> | --preview <preview root> [...]'); process.exit(2); }
 const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
 
 /** Every response body on the link, by origin and path: bytes, count, first and last grant (ms since the run's t0). */
@@ -103,6 +106,11 @@ try {
     const pageShaped = await shapedOrigin(preview.url); closers.push(pageShaped.close);
     base = pageShaped.url;
   } else {
+    // --preview <root>: a built preview (its dist/), served here (CI's pinned client, budgets.yml TP9)
+    if (o.preview !== undefined) {
+      const {serve} = await import('../parity/serve.mjs');
+      const preview = await serve(resolve(o.preview), '', true); closers.push(preview.close); base = preview.url;
+    }
     const pageShaped = await shapedOrigin(/** @type {string} */ (base)); closers.push(pageShaped.close); base = pageShaped.url;
   }
   const engine = o.browser === 'chromium' ? chromium : webkit;
@@ -183,6 +191,12 @@ try {
     runs.push(run);
     console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work === undefined ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
     await page.close();
+  }
+  // TP9: the budget measures (budgets/cli.mjs check), on the zone's pin
+  if (o.measures !== undefined) {
+    const {bootMeasures, bootProfile} = await import('./bootMeasures.mjs');
+    const pins = JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8')), pin = pins.shards.find((/** @type {{slug: string}} */ row) => row.slug === zone);
+    writeFileSync(o.measures, `${JSON.stringify(bootMeasures(/** @type {any} */ (runs), {zone, profile: bootProfile(o.browser ?? 'webkit', Number(o.throttle)), pin: pin?.hash, timeout: Number(o.timeout)}), null, 1)}\n`);
   }
   if (o.json !== undefined) writeFileSync(o.json, JSON.stringify({zone, mbps: Number(o.mbps), latency, runs, bodies}, null, 1));
 } finally {

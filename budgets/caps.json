@@ -208,6 +208,23 @@
    "kind": "exact",
    "decision": "J545",
    "why": "The cooked bytes a returning phone fetches on a zone boot after a cook bump with unchanged content (meta CACHE-FRIENDLY-COOK-BUCKET CK9, src/scripts/cook-bump-redownload.mjs): only the new index once every file is named by its bytes in the zone store. No hard cap on record; the baseline guards it, and a file key that carries the cook version again turns the bench red."
+  },
+  "boot/phone/*": {
+   "hard": 30000,
+   "target": 10000,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 1000,
+   "decision": "J546",
+   "why": "A zone's phone boot to PLAY on the card (meta PLAY-IN-30S TP9): headless WebKit at 402x874 @3x through enterZone, behind a link shaped to 20 MB/s and 30 ms (TP12), measured by src/scripts/loading-flow/play30.mjs: first visit, return visit. 30 s is the hard cap and 10 s the aim for a return visit (Jake 2026-11-29). Floor 1 s of run-to-run noise."
+  },
+  "boot/phone-cpu4/*": {
+   "hard": 30000,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 1500,
+   "decision": "J546",
+   "why": "The same boot in a Chromium phone profile with its CPU slowed 4x (J546: WebKit plus slowed Chromium), the phone's CPU cost the Mac hides. Floor 1.5 s of run-to-run noise."
   }
  }
 }
