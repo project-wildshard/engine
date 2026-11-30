@@ -13,6 +13,12 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.107 (2026-11-30)
+
+- Shard format 0.82.12: a tile's merged row may name each key's vertices; the J558 view and tile lines.
+- A tile's merged props cast one shadow mesh; small prop merges span the 500 m cell (fewer draw calls).
+- Rooms read the cooked store even while the box's PACK_ORIGIN still names the retired packs bucket (v0.1.106 crash-looped staging).
+
 ## v0.1.105 (2026-11-30)
 
 - Pine Hollow's trees draw again up close
