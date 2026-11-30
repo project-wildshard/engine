@@ -42,6 +42,17 @@ export function halveKtx2(bytes: Uint8Array, floor: number = DESKTOP_HALF_FLOOR)
   return half < floor ? bytes : trimKtx2(bytes, half);
 }
 
+/** Meta ZONE-SIZE-LIMITS ZL19: a tier the cook gives KTX2 rows loads them. Its sets list the KTX2 alone (ZL14), so a tier left
+ *  to the client's guess read raw images its sets never counted: Nalati, whose `data.tiers` names no `textures`, booted a
+ *  desktop as images ("has no KTX2 set for this tier", staging 0.1.104). A tier's own `textures` stays as its author set it. */
+function declareKtx2(json: Json, tier: 'desktop' | 'phone'): void {
+  const document: unknown = json;
+  if (!isMap(document) || !isMap(document['data'])) return;
+  const data = document['data'], tiers = isMap(data['tiers']) ? data['tiers'] : (data['tiers'] = {});
+  const own = isMap(tiers[tier]) ? tiers[tier] : (tiers[tier] = {});
+  if (own['textures'] === undefined) own['textures'] = 'ktx2';
+}
+
 /** J550: the ETC1S file when it holds the UASTC file's top level size, else undefined (the desktop keeps the UASTC). */
 const sameSize = (light: Uint8Array | undefined, uastc: Uint8Array): Uint8Array | undefined => {
   if (light === undefined || !isKtx2(light)) return undefined;
@@ -319,5 +330,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     for (const [source, target] of desktopRows) map.desktop[source] = target;
     for (const [source, target] of phoneRows) map.phone[source] = target;
   }
+  if (desktopRows.length > 0) declareKtx2(document, 'desktop');
+  if (phoneRows.length > 0) declareKtx2(document, 'phone');
   return {discovery: new TextEncoder().encode(JSON.stringify(document)), files, desktopTargets, phoneTargets};
 }
