@@ -65,3 +65,11 @@
   an npm listing only production go-live starts. The engine wrapper now runs `published-guard.mjs` first: it refuses
   unless production's version.json serves the tag, naming production go-live and merge-back's npm-final.mjs
   (`ALLOW_PUBLISHED_EARLY=1` is the J381 hatch). The runbook no longer sends a lane to `--published` before production.
+- FER9 to FER11: the production half is one resumable command, `release.sh vX.Y.Z --production`
+  (`release-production.mjs`), shared by the timer and the hand path. A ledger beside the evidence skips a finished step
+  only while its proof still holds. The production page is built and uploaded before the tag, the tag waits for that
+  upload, and the timer starts the upload beside the staging train. The signed step reads the tag's publish run: a held
+  signing stops before check, and a red production-pointers job holds only when the API's pointers differ. From
+  v0.1.107: `--published`, `--merge-back` and npm-final refuse until production's page names the tag's build
+  (`ALLOW_PAGE_BEHIND=1`), npm-final waits for a live run and names gh's error, and a train rerun on a tagged release
+  names `--production`.

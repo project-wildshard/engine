@@ -12,3 +12,5 @@ export interface NpmFinalDeps {
 export function npmFinal(tag: string, deps: NpmFinalDeps): Promise<{version: string, run?: number, already: boolean}>;
 export function npmStart(tag: string, deps: Omit<NpmFinalDeps, 'watch'>): Promise<{version: string, run?: number, already: boolean}>;
 export function cliDeps(root: string, log: (line: string) => void): NpmFinalDeps;
+export function finishedConclusion(view: () => {status?: string, conclusion?: string}, sleep: (ms: number) => Promise<unknown>, now: () => number,
+  limitMs?: number, everyMs?: number): Promise<string>;

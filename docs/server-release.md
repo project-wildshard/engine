@@ -294,9 +294,10 @@ build and upload may run once the build is green. Run `production
 check`, then `production go-live --qa=<the staging go-live
 verdict.json>`, then the static Doctor with `--human-static` (J205).
 Production go-live starts npm latest; merge-back's `npm-final.mjs` is
-the one npm wait. `--published` refuses until production serves the tag
-(`published-guard.mjs`; `ALLOW_PUBLISHED_EARLY=1` is the J381 hatch);
-never rerun the publish job while npm processes it.
+the one npm wait. `--published`, `--merge-back` and `npm-final.mjs`
+refuse until production's page names the tag's build
+(`published-guard.mjs`; `ALLOW_PAGE_BEHIND=1` is the J381 hatch); never
+rerun the publish job while npm processes it.
 
 Placed zones (the API's grid cells, which the release file does not
 name) reach production only by a production flip. The release lane owns

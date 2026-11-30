@@ -11,8 +11,8 @@ export function decide(input: {
 export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
   { sha: string, newCommits: number } | null;
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
-export function trainSteps(input: { tag: string, root: string, notes: string, clone: string, need: (what: string) => string }):
-  { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string> }[];
+export function trainSteps(input: { tag: string, root: string, notes: string }):
+  { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean }[];
 export function stagingVerdict(tag: string, proofs?: string): string | undefined;
 export function signingKey(env?: Record<string, string | undefined>, file?: string): string | undefined;
 export function timerPlist(root: string, home: string, live: boolean): string;

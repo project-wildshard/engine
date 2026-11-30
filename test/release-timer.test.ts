@@ -96,23 +96,19 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   expect(startedBy('16:32 UTC a START v0.1.100 cut', 'v0.1.10')).toBeUndefined();
 });
 
-test('the train runs staging, production and merge-back in one go (Q19); a missing input names itself', () => {
-  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => { throw new Error(`missing ${what}`); }});
-  expect(steps.map(step => step.name)).toEqual(['preflight', 'staging train', 'tag', 'clean production clone', 'production page', 'static Doctor', 'placed-zone flip', 'cook', 'merge-back']);
+test('the train runs staging, then the one production half the hand path shares (Q19, FER9, FER10)', () => {
+  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md'});
+  expect(steps.map(step => [step.name, step.beside === true])).toEqual([['preflight', false], ['staging train', false], ['production upload', true], ['production', false]]);
   // FER8: production's inputs are proved first, before any cut, build, tag or upload.
   expect(steps[0]?.argv()).toEqual(['node', 'src/scripts/release-preflight.mjs', 'production', 'v0.1.10']);
   expect(steps[1]?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--notes', '/e/n.md']);
-  expect(steps.at(-1)?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--merge-back']);
-  const page = steps.find(step => step.name === 'production page');
-  expect(() => page?.argv()).toThrow('missing staging verdict');
-  expect(() => page?.env?.()).toThrow('missing E7_RELEASE_SIGNING_KEY');
+  // FER10: the page is built and uploaded beside the staging train, before the tag.
+  expect(steps[2]?.argv()).toEqual(['node', 'src/scripts/release-production.mjs', 'v0.1.10', '--upload']);
+  expect(steps.at(-1)?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--production']);
 });
 
-test('production follows the tag at once: no step waits on npm\'s listing (FER1); merge-back\'s npm-final is the one npm wait', () => {
-  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => `<${what}>`});
-  for (const step of steps) expect(step.argv()).not.toContain('--published');
-  const names = steps.map(step => step.name);
-  expect(names.slice(names.indexOf('tag'), names.indexOf('tag') + 3)).toEqual(['tag', 'clean production clone', 'production page']);
+test('no step waits on npm\'s listing (FER1); merge-back\'s npm-final is the one npm wait', () => {
+  for (const step of trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md'})) expect(step.argv()).not.toContain('--published');
 });
 
 test('the static Doctor reads production\'s origin and the pinned public key from the Mac\'s key file', () => {
@@ -134,10 +130,7 @@ test('a step runs as lane release-timer with no agent trailer unless a session n
   expect(stepEnv({ASSISTED_BY: 'Claude:claude-opus-5-5'}, {})).toEqual({ASSISTED_BY: 'Claude:claude-opus-5-5', WS_LANE_NAME: 'release-timer'});
 });
 
-test('the production page build gets the signing key: page-release refuses to build without it', () => {
-  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => `<${what}>`});
-  const page = steps.find(step => step.name === 'production page');
-  expect(page?.env?.()).toEqual({E7_RELEASE_SIGNING_KEY: '<E7_RELEASE_SIGNING_KEY>'});
+test('the production page build reads the signing key from the Mac\'s key file', () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'release-timer-key-')));
   roots.push(root);
   const pem = join(root, 'key.pem');

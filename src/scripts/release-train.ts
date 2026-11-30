@@ -9,7 +9,7 @@ import { dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -165,6 +165,8 @@ async function main(args: string[]) {
   git(['fetch', '--quiet', '--prune', '--tags', 'origin']);
   const refs = git(['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/remotes/origin/release']).split('\n');
   const last = latestReleaseRef(refs.filter(ref => ref.startsWith('refs/tags/')));
+  // FER9 (v0.1.107): a rerun once the tag exists means staging is done; it used to say "Merge the last release tag into main".
+  if (refs.includes(`refs/tags/${tag}`)) throw new Error(taggedRefusal(tag));
   if (!last || !ancestor(last, mainRef)) throw new Error('Merge the last release tag into main first');
   const lastTag = last.split('/').at(-1) ?? '';
   if (!newer(tag, lastTag)) throw new Error('The train version must be newer than the last release tag');

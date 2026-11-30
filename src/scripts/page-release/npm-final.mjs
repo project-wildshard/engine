@@ -80,6 +80,25 @@ export async function npmFinal(tag, deps) {
 }
 
 /**
+ * The run's conclusion once it completed: polls while it still runs (up to 30 minutes), and names gh's own error when it
+ * cannot read the run, never "unknown" (FER11).
+ * @param {() => {status?: string, conclusion?: string}} view @param {(ms: number) => Promise<unknown>} sleep @param {() => number} now
+ * @returns {Promise<string>}
+ */
+export async function finishedConclusion(view, sleep, now, limitMs = 30 * 60_000, everyMs = 30_000) {
+  const deadline = now() + limitMs;
+  for (;;) {
+    let state;
+    try { state = view(); } catch (error) {
+      throw new Error(`npm final: gh could not read the npm-publish run: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`);
+    }
+    if (state.status === 'completed') return state.conclusion || 'completed without a conclusion';
+    if (now() >= deadline) return `still ${state.status ?? 'unread'} after ${Math.round(limitMs / 60_000)} minutes`;
+    await sleep(everyMs);
+  }
+}
+
+/**
  * npm and gh from `root`, for page-release.mjs and this file's command line.
  * @param {string} root  The engine checkout gh and npm run in.
  * @param {(line: string) => void} log
@@ -100,9 +119,10 @@ export function cliDeps(root, log) {
       if (!Number.isSafeInteger(run) || run <= 0) throw new Error(`could not confirm the npm-publish dispatch for ${tag}`);
       return run;
     },
+    // FER11 (v0.1.107): a gh error was swallowed and the run reported "ended unknown" while it still ran.
     watch: async run => {
-      try { cli('gh', ['run', 'watch', String(run), '-R', ENGINE_REPO, '--exit-status', '--interval', '60']); } catch { /* the conclusion says why */ }
-      return JSON.parse(cli('gh', ['run', 'view', String(run), '-R', ENGINE_REPO, '--json', 'conclusion'])).conclusion || 'unknown';
+      try { cli('gh', ['run', 'watch', String(run), '-R', ENGINE_REPO, '--exit-status', '--interval', '60']); } catch { /* read below */ }
+      return finishedConclusion(() => JSON.parse(cli('gh', ['run', 'view', String(run), '-R', ENGINE_REPO, '--json', 'status,conclusion'])), delay, Date.now);
     },
     log, sleep: delay, now: () => Date.now(),
   };
@@ -114,6 +134,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('usage: node src/scripts/page-release/npm-final.mjs vX.Y.Z');
     process.exit(2);
   }
+  // FER10 (v0.1.107): npm latest follows the production page; refuse while production serves another build.
+  const {publishedGap, readProduction, tagBuild} = await import('../published-guard.mjs');
+  const gap = process.env.ALLOW_PAGE_BEHIND === '1' ? undefined : publishedGap(tag, await readProduction(), tagBuild(tag, process.cwd()), 'npm-final');
+  if (gap !== undefined) { console.error(gap); process.exit(1); }
   try { await npmFinal(tag, cliDeps(process.cwd(), line => console.log(line))); }
   catch (error) {
     console.error(`${error instanceof Error ? error.message : String(error)}; the release is not done until npm latest is ${tag.slice(1)}`);

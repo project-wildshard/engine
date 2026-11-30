@@ -110,22 +110,20 @@ export const briefLine = (decision) => (decision.start
   : '');
 
 /**
- * The whole train in order (Q19). Each step's argv may need what an earlier step left; `need` throws naming it.
- * @param {{ tag: string, root: string, notes: string, clone: string, need: (what: string) => string }} input
- * @returns {{ name: string, cwd: string, argv: () => string[], env?: () => Record<string, string> }[]}
+ * The whole train in order (Q19). FER9, FER10: the production half is one resumable command, `release-production.mjs`
+ * (also `release.sh vX.Y.Z --production`), shared with the hand path; its `--upload` half (clone, page build and upload)
+ * runs `beside` the staging train, and the production half's tag waits for that upload of the build. Each step's argv may
+ * need what an earlier step left; `need` throws naming it.
+ * @param {{ tag: string, root: string, notes: string }} input
+ * @returns {{ name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean }[]}
  */
-export function trainSteps({ tag, root, notes, clone, need }) {
+export function trainSteps({ tag, root, notes }) {
   const release = join(root, 'src/scripts/release.sh');
   return [
     { name: 'preflight', cwd: root, argv: () => ['node', 'src/scripts/release-preflight.mjs', 'production', tag] },
     { name: 'staging train', cwd: root, argv: () => ['bash', release, tag, '--notes', notes] },
-    { name: 'tag', cwd: root, argv: () => ['bash', release, tag, '--finish'] },
-    { name: 'clean production clone', cwd: root, argv: () => ['bash', '-c', `rm -rf "$1" && git clone --quiet --no-hardlinks "$2" "$1" && git -C "$1" checkout --quiet "$3" && pnpm --dir "$1" install --frozen-lockfile --prefer-offline --silent`, 'clone', clone, root, tag] },
-    { name: 'production page', cwd: clone, argv: () => ['node', 'src/scripts/page-release.mjs', 'production', 'build,upload,check,go-live', `--qa=${need('staging verdict')}`], env: () => ({ E7_RELEASE_SIGNING_KEY: need('E7_RELEASE_SIGNING_KEY') }) },
-    { name: 'static Doctor', cwd: clone, argv: () => ['node', 'src/scripts/e7-doctor-proof.mjs', need('WS_DOCTOR_ORIGIN'), need('build'), need('WS_DOCTOR_KEY'), '--human-static'] },
-    { name: 'placed-zone flip', cwd: root, argv: () => ['node', join(root, 'src/scripts/release-timer.mjs'), '--placements'] },
-    { name: 'cook', cwd: root, argv: () => ['node', 'src/scripts/release-cook.mjs', tag] },
-    { name: 'merge-back', cwd: root, argv: () => ['bash', release, tag, '--merge-back'] },
+    { name: 'production upload', cwd: root, beside: true, argv: () => ['node', 'src/scripts/release-production.mjs', tag, '--upload'] },
+    { name: 'production', cwd: root, argv: () => ['bash', release, tag, '--production'] },
   ];
 }
 
@@ -273,18 +271,9 @@ async function main(argv) {
   console.log(`${new Date().toISOString()} release-timer ${live ? 'live' : 'dry run'}: ${decision.start ? 'START' : 'no release'} ${decision.tag}: ${decision.why}`);
   if (!decision.start && live) return 0;
   const { tag } = decision;
-  const { RELEASE_PUBLIC_KEY } = await import('./page-release/flow.mjs');
   const work = join(root, 'tmp', LANE);
-  const notes = join(work, `${tag}-notes.md`), clone = join(work, `prod-${tag}`);
-  /** @type {Record<string, () => string | undefined>} */
-  const inputs = {
-    'staging verdict': () => stagingVerdict(tag),
-    build: () => { try { return git(root, ['rev-parse', `${tag}^{commit}`]); } catch { return undefined; } },
-    WS_DOCTOR_ORIGIN: () => process.env.WS_DOCTOR_ORIGIN || PRODUCTION_PAGE, WS_DOCTOR_KEY: () => doctorKey(RELEASE_PUBLIC_KEY),
-    E7_RELEASE_SIGNING_KEY: () => signingKey(),
-  };
-  const need = (what) => { const value = inputs[what]?.(); if (!value) throw new Error(`missing ${what}`); return value; };
-  const steps = trainSteps({ tag, root, notes, clone, need });
+  const notes = join(work, `${tag}-notes.md`);
+  const steps = trainSteps({ tag, root, notes });
   if (!live) {
     if (!decision.start) console.log(`  the train, once ${tag} is due:`);
     for (const [index, step] of steps.entries()) {
@@ -301,18 +290,21 @@ async function main(argv) {
   const base = git(root, ['describe', '--tags', '--abbrev=0', 'origin/main']);
   writeFileSync(notes, `# ${tag}\n\nThe release timer's ${tag} (meta RETIRE-ODD-JOBS D1): every green commit since ${base}.\n\n${git(root, ['log', '--no-merges', '--format=- %s (%h)', `${base}..origin/main`])}\n`);
   receipt(`START ${tag} cut from green main by the release timer (meta RETIRE-ODD-JOBS D1): ${decision.why}`);
-  for (const step of steps) {
-    let argv, env;
-    try { env = step.env?.() ?? {}; argv = step.argv(); } catch (error) {
-      receipt(`HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
-      return 1;
-    }
-    console.log(`release-timer ${tag}: ${step.name}`);
-    const result = await runStep(argv, step.cwd, stepEnv(process.env, env));
-    if (result.status !== 0) {
-      receipt(stepHold(tag, step.name, result.stderr, result.status ?? result.signal));
-      return 1;
-    }
+  // A `beside` step starts with the step before it, and both finish before the next (FER10).
+  /** @type {(typeof steps)[]} */ const groups = [];
+  for (const step of steps) { if (step.beside && groups.length > 0) groups.at(-1)?.push(step); else groups.push([step]); }
+  for (const group of groups) {
+    const results = await Promise.all(group.map(async (step) => {
+      let argv, env;
+      try { env = step.env?.() ?? {}; argv = step.argv(); } catch (error) {
+        return { step, hold: `HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)` };
+      }
+      console.log(`release-timer ${tag}: ${step.name}`);
+      const result = await runStep(argv, step.cwd, stepEnv(process.env, env));
+      return { step, hold: result.status === 0 ? undefined : stepHold(tag, step.name, result.stderr, result.status ?? result.signal) };
+    }));
+    const held = results.find((row) => row.hold !== undefined);
+    if (held?.hold !== undefined) { receipt(held.hold); return 1; }
   }
   receipt(`DONE ${tag} released by the release timer: staging, production, cook and merge-back (meta RETIRE-ODD-JOBS D1)`);
   return 0;

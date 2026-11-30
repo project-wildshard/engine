@@ -386,6 +386,16 @@ test('a page naming the other channel release file never builds', async () => {
   await expect(runPhase('build', deps)).rejects.toThrow(/release file is/);
 });
 
+// Meta FAST-ENGINE-RELEASE FER10: production's page is built and uploaded, unaliased, before the tag exists and before
+// staging is live; only check and go-live wait for them.
+test('production builds and uploads before its tag and before staging is live', async () => {
+  const {deps, live} = rig('production');
+  deps.git.remoteTag = () => undefined;
+  live.stagingVersion = {build: 'old', saveEpoch: 1};
+  await through(deps, 'upload');
+  await expect(runPhase('check', deps)).rejects.toThrow(/tag v0.1.10 is missing.*release\.sh v0\.1\.10 --production/u);
+});
+
 test('production needs its tag, staging live on the build and the strict staging proofs', async () => {
   const {deps, calls, live} = rig('production');
   await through(deps, 'upload');

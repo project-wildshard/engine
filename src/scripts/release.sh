@@ -17,12 +17,19 @@ case " $* " in *" --dry-run "*) ;; *)
 esac
 for arg in "$@"; do
   case "$arg" in
+    --production)
+      # FER9, FER10: the production half, one resumable command for the timer and the hand path alike (its ledger and
+      # clone live in ~/.cache/wildshard/plan-artifacts/release-qa/production-<tag>/); it ends with the merge-back.
+      exec node "$here/release-production.mjs" "$@";;
     --prepare|--finish|--published|--merge-back)
       if [ -n "${WS_REPO_KIT_RELEASE:-}" ]; then kit="$WS_REPO_KIT_RELEASE"
       else kit="$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")/../repo-kit/release.sh"; fi
       [ -x "$kit" ] || { echo "release: repo-kit's release helper is missing at $kit; set WS_REPO_KIT_RELEASE" >&2; exit 1; }
-      # FER1: npm lists the tag only after production go-live publishes it; --published before that waits for nothing.
-      if [ "$arg" = --published ] && [ "${ALLOW_PUBLISHED_EARLY:-}" != 1 ]; then node "$here/published-guard.mjs" "$1" || exit 1; fi
+      # FER1, FER10: --published waits on npm, which only production go-live starts, and --merge-back finishes a release
+      # whose rooms already moved: both refuse until production's page names the tag's build. ALLOW_PAGE_BEHIND=1 (J381).
+      case "$arg" in --published|--merge-back)
+        if [ "${ALLOW_PAGE_BEHIND:-}" != 1 ]; then node "$here/published-guard.mjs" "$1" "--step=${arg#--}" || exit 1; fi;;
+      esac
       [ "$arg" = --merge-back ] || exec "$kit" "$@"
       "$kit" "$@"
       node "$here/release-prune.mjs" "$1"

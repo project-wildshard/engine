@@ -168,6 +168,10 @@ export function holdLine({tag, stage, error, pair = '', evidence, verdict}) {
   return `HOLD ${tag} train.${pair} ${step}: ${first.length > 240 ? `${first.slice(0, 239)}…` : first}.${evidence === undefined ? '' : ` See ${evidence}.`}`;
 }
 
+/** FER9: the staging train rerun after its tag: say where the release goes next. @param {string} tag */
+export const taggedRefusal = tag => `${tag} is already tagged, so its staging train is done: run the production half with `
+  + `\`src/scripts/release.sh ${tag} --production\` (it resumes from its ledger), then nothing else; it ends with the merge-back`;
+
 /** J505: a HOLD writes its reason into the folder it points at, with the last lines of each log the reason names; the
  * run's scratch, where those logs live, is removed on exit. v0.1.94's first HOLD pointed at an empty folder and a deleted
  * local.log. @param {string} dir @param {string} reason @returns {string} the hold file */

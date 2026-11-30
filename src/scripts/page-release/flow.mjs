@@ -444,7 +444,7 @@ async function checkDeployed(deps, deployed, refuse) {
 async function productionGates(phase, deps, refuse) {
   const tag = `v${deps.manifest.version}`;
   const tagged = deps.git.remoteTag(tag);
-  if (tagged !== deps.build) refuse(`origin tag ${tag} is ${tagged ?? 'missing'}, not ${deps.build} (release.sh ${tag} --finish first)`);
+  if (tagged !== deps.build) refuse(`origin tag ${tag} is ${tagged ?? 'missing'}, not ${deps.build} (the production half tags it: release.sh ${tag} --production)`);
   const staging = /** @type {{build?: string}} */ (await deps.fetchJSON(`${CHANNELS.staging.origin}/version.json`).catch(() => ({})));
   const exactProof = qaGap(deps.qa, deps.build) ?? zoneEntryGap(deps.qa?.deploy?.zoneEntry, deps.build);
   if (staging.build !== deps.build) {

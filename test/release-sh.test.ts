@@ -26,6 +26,7 @@ function rig(kitExit = 0, guardExit = 0) {
   writeFileSync(join(scripts, 'release-prune.mjs'), stub('prune'));
   writeFileSync(join(scripts, 'page-release/npm-final.mjs'), stub('npm'));
   writeFileSync(join(scripts, 'published-guard.mjs'), `${stub('guard')}process.exitCode = ${guardExit};\n`);
+  writeFileSync(join(scripts, 'release-production.mjs'), stub('production'));
   mkdirSync(join(root, 'meta/scripts'), {recursive: true});
   writeFileSync(join(root, 'meta/scripts/ship-nudge.mjs'), stub('nudge'));
   writeFileSync(join(root, 'repo-kit/release.sh'), `#!/usr/bin/env bash\necho "kit $*" >> ${JSON.stringify(log)}\nexit ${kitExit}\n`);
@@ -45,28 +46,35 @@ function rig(kitExit = 0, guardExit = 0) {
 
 test('the documented merge-back reaches repo-kit, prunes superseded release branches, proves npm latest, then nudges the Ship rows (meta OJ7)', () => {
   const {run} = rig();
-  expect(run('v0.1.105', '--merge-back')).toEqual({status: 0, stderr: '', calls: ['kit v0.1.105 --merge-back', 'prune v0.1.105', 'npm v0.1.105', 'nudge --release v0.1.105 --send']});
+  expect(run('v0.1.105', '--merge-back')).toEqual({status: 0, stderr: '', calls: ['guard v0.1.105 --step=merge-back', 'kit v0.1.105 --merge-back', 'prune v0.1.105', 'npm v0.1.105', 'nudge --release v0.1.105 --send']});
 });
 
 test("repo-kit's other phases go to repo-kit alone; the train keeps every other call", () => {
   const {run} = rig();
   expect(run('v0.1.106', '--prepare', '--from', 'abc', '--notes', 'n.md').calls).toEqual(['kit v0.1.106 --prepare --from abc --notes n.md']);
   expect(run('v0.1.106', '--finish').calls).toEqual(['kit v0.1.106 --finish']);
-  expect(run('v0.1.106', '--published').calls).toEqual(['guard v0.1.106', 'kit v0.1.106 --published']);
+  expect(run('v0.1.106', '--published').calls).toEqual(['guard v0.1.106 --step=published', 'kit v0.1.106 --published']);
   expect(run('v0.1.106', '--notes', 'n.md', '--on-demand').calls).toEqual(['train v0.1.106 --notes n.md --on-demand']);
 });
 
 // Meta FAST-ENGINE-RELEASE FER1: v0.1.107's lane waited 58 minutes in --published before production; it now refuses.
 test('--published refuses before production serves the tag, and never reaches repo-kit', () => {
   const {run} = rig(0, 1);
-  expect(run('v0.1.107', '--published')).toMatchObject({status: 1, calls: ['guard v0.1.107']});
+  expect(run('v0.1.107', '--published')).toMatchObject({status: 1, calls: ['guard v0.1.107 --step=published']});
+  // FER10: nor does a merge-back finish a release whose page is not live (v0.1.107).
+  expect(run('v0.1.107', '--merge-back')).toMatchObject({status: 1, calls: ['guard v0.1.107 --step=merge-back']});
+});
+
+test('--production runs the one production half, for the hand path and the timer alike (FER9, FER10)', () => {
+  const {run} = rig();
+  expect(run('v0.1.107', '--production').calls).toEqual(['production v0.1.107 --production']);
 });
 
 test('a refused merge-back prunes nothing and fails', () => {
   const {run} = rig(1);
   const result = run('v0.1.105', '--merge-back');
   expect(result.status).toBe(1);
-  expect(result.calls).toEqual(['kit v0.1.105 --merge-back']);
+  expect(result.calls).toEqual(['guard v0.1.105 --step=merge-back', 'kit v0.1.105 --merge-back']);
 });
 
 // Meta RETIRE-ODD-JOBS OJ5 (D1): one release at a time. The run takes a lock under its own pid; a second start refuses
