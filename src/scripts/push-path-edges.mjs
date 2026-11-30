@@ -43,6 +43,9 @@ export const PATH_EDGES = Object.freeze([
   // check-models reads every source file by path (its DONE counts): meta QA 11-25 row 153's second glow-card InstancedMesh
   // in render/lookLight.ts passed the push and went red on main (run 46107927664)
   { why: 'model contract', pattern: /^src\/(?!.*\.test\.)[^]*\.tsx?$/u, tests: ['test/model-contract-paths.test.ts'] },
+  // ci-release-reuse scans every test file for a release-version or notes reader: 133ea8976's new release-prune test
+  // wrote a fixture CHANGELOG.md, passed the push and went red on main (run 46451784492). Any test file change runs it.
+  { why: 'release readers', pattern: /^(?:test|src)\/.+\.test\.(?:ts|mjs)$/u, tests: ['test/ci-release-reuse.test.ts'] },
 ]);
 
 /** Sim-state source: what a snapshot, and so Ring 1's step digest, is made of. FP53b (bd2db0ad9) changed it with no pin or

@@ -20,6 +20,7 @@ const PUSHES: { why: string; changed: string; tests?: string[]; static?: string 
   { why: 'chrome-keychain', changed: 'src/scripts/.kit/chromium-keychain.mjs', tests: ['src/test/.kit/chrome-keychain.test.mjs'] },
   { why: 'gate-related-tests', changed: 'src/scripts/gate-related-tests.mjs', tests: ['test/gate-related-tests.test.ts'] },
   { why: 'model contract', changed: 'src/client/engine/render/lookLight.ts', tests: ['test/model-contract-paths.test.ts'] },
+  { why: 'release readers', changed: 'test/release-prune.test.ts', tests: ['test/ci-release-reuse.test.ts'] },
 ];
 
 const staticNames = [...staticChecks(), ...FS27_STATIC].map(task => task.name);
