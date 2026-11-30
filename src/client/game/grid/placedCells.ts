@@ -14,7 +14,6 @@ import * as v from 'valibot';
 import { Scope } from '@wildshard/engine/app/scope';
 import type { Json, jsonSlot } from '@wildshard/engine/saves/slots';
 import { GRID_RADIUS } from '@wildshard/format/contentBounds';
-import { packsOriginForRelease } from '@wildshard/engine/app/releaseAddress';
 import { adoptSlugAliases } from '../../../shared/game/slugNames';
 import { PLACEMENT_PUBLIC_KEY, PlacementSchema, SignedPlacementSchema, placementsURL, type PlacementFile } from '../../../shared/game/grid/placementRows';
 import { bareSlug, installCatalogue, installedCatalogue, type CatalogueDocument } from '../../../shared/game/grid/catalogueSlot';
@@ -23,7 +22,7 @@ import { noteFollowed, sessionHints, type RoomsHints } from './roomsRevision';
 import { findTitleManifest, installTitleManifests, titleManifests, type TitleManifest } from '../shard/titleList';
 import { catalogueCards } from './placedCards';
 import { bakedZoneTable, cookedZone } from './cookedZones';
-import { installPlacedContent, placedContent, type PlacedContent } from './placedContent';
+import { installPlacedContent, type PlacedContent } from './placedContent';
 import { zoneRef } from '../../../shared/game/grid/zoneTable';
 import { cookedIndexKey } from '../../../shared/game/shardfile/cookedPackPaths';
 import { parseGridCatalogue } from '../../../shared/game/grid/catalogue';
@@ -149,8 +148,8 @@ export interface PlacedPorts {
   readonly api?: string;
   /** The catalogue lookups' own deadline (`placedCards.ts` `CARD_DEADLINE_MS`). */
   readonly cardDeadlineMs?: number;
-  /** SA48: a carded slug's content from the cook (`placedContent.ts`), by the hash its cell names; default: this page's build's index in
-   *  the store at the placement file's origin. A slug with none stays out. */
+  /** SA48: a carded slug's content from the cook, by the hash and shard version its cell names; default: its index in
+   *  wildshard-cooked under the page's zone table's cook (`cookedZones.ts`, RP4). A slug with none stays out. */
   readonly content?: (slug: string, hash: string | undefined, signal: AbortSignal) => Promise<PlacedContent | undefined>;
   /** Let the baked zone objects install before a newer signed placement replaces one. */
   readonly cookedReady?: Promise<void>;
@@ -164,15 +163,15 @@ export interface PlacedPorts {
   readonly keepWriteAfterMs?: number;
 }
 /** The same cook as the baked zones, by the version and raw hash from the signed placement. */
-function cookContent(url: string, read: typeof fetch, file: PlacementFile, cookedReady: Promise<void> | undefined): NonNullable<PlacedPorts['content']> {
+function cookContent(read: typeof fetch, file: PlacementFile, cookedReady: Promise<void> | undefined): NonNullable<PlacedPorts['content']> {
   const table = typeof document === 'undefined' ? undefined : bakedZoneTable();
   const revision: unknown = Reflect.get(globalThis, '__WS_SHARDFILE_VALIDATOR__'), validator = typeof revision === 'string' ? revision : null;
   return async (slug, hash, signal) => {
     if (hash === undefined) return undefined;
-    if (table === undefined) {
-      const build: unknown = Reflect.get(globalThis, '__WS_BUILD_ID__');
-      return typeof build === 'string' ? placedContent(slug, hash, {fetch:read, signal, packs:packsOriginForRelease(url), build, validator}) : undefined;
-    }
+    // RETIRE-PACKS-BUCKET RP4 (J555): a placed slug enters from wildshard-cooked only, keyed by the page's zone table's cook. A page
+    // with no table (the dev server, a test build) has no cook to key it by, and enters none: the packs bucket's
+    // `index/<build>/<hash>.json` it once read is retiring.
+    if (table === undefined) return undefined;
     const name = bareSlug(slug);
     const placed = file.cells.find(row => bareSlug(row.slug) === name && row.hash === hash);
     if (placed?.shardVersion === undefined) return undefined;
@@ -260,7 +259,7 @@ export async function learnPlacedCells(url: string, ports: PlacedPorts = {}): Pr
     // SA46: a cell the box would open whose slug this build has no card for (an upload after the build) is carded from its catalogue
     // entry, after the build's own cells are in, so a slow or absent API costs them nothing; a slug it does not card stays out
     const unknown = addPlacedCells(placed.document, file).added.map(cell => cell.slug);
-    const content = ports.content ?? cookContent(url, ports.fetch ?? fetch, file, ports.cookedReady);
+    const content = ports.content ?? cookContent(ports.fetch ?? fetch, file, ports.cookedReady);
     // NB2 (J494): a slug the build baked whose rooms run another upload: until that upload's own copy is in, entering it refuses
     // with Reload (`spawnDownload.ts`). The cook's index for this build and those bytes is what the rooms preloaded (activation).
     const follow = roomsRevisions(document, file, (ports.hints ?? sessionHints()).read().revisions), followed: string[] = [], behind: string[] = [];

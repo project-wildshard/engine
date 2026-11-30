@@ -7,7 +7,6 @@ import { diagnosticNow } from '@wildshard/engine/core/clock';
 import { helloMessage } from '@wildshard/engine/net/wireMessages';
 import { closeReason, decodePong, encodePing, framed, SOCKET_COUNTDOWN, SOCKET_PONG, SOCKET_RELIABLE, SOCKET_RESUME } from '@wildshard/engine/net/socketFrames';
 import { readSignedRelease } from './release';
-import { packsOriginForRelease } from '@wildshard/engine/app/releaseAddress';
 import { COOKED_ORIGIN, cookedIndexKey, cookedObjectKey, readCookedIndexAddress } from '@wildshard/engine/game/shardfile/cookedPackPaths';
 import { readServerPackBook, serverPackBookPath } from '@wildshard/engine/game/shardfile/serverPack';
 import type { ReleaseFile } from '../../../shared/host/releaseRows';
@@ -168,31 +167,12 @@ async function checkCookedPacks(config: DoctorConfig, learned: Learned, release:
   }
 }
 
-async function checkPacks(config: DoctorConfig, learned: Learned, ms: number): Promise<Outcome> {
+function checkPacks(config: DoctorConfig, learned: Learned, ms: number): Promise<Outcome> {
   const release = learned.release, world = config.world;
-  if (release === undefined || world === undefined) return skip('needs the release file');
-  if (release.cook !== undefined) return checkCookedPacks(config, learned, release, release.cook, ms);
-  const origin = packsOriginForRelease(world.release), book = new URL(`/assets/spawn/server-${release.engineBuild}.json`, origin);
-  try {
-    const shards = await limited(learned.scope, ms, async signal => {
-      const response = await fetch(book, { cache: 'no-store', signal });
-      // Only a 404 proves the book was never published; any other answer may be this phone's network or a passing fault.
-      if (response.status === 404) learned.packsMissing = true;
-      if (!response.ok) throw new Error(`server book ${String(response.status)} · build ${short(release.engineBuild)}`);
-      return (await response.json() as { shards?: Record<string, { url?: string }> }).shards ?? {};
-    });
-    const named = Object.keys(shards), product = named.find(name => name === config.cell) ?? named[0];
-    const part = product === undefined ? undefined : shards[product]?.url;
-    if (product === undefined || part === undefined) { learned.packsMissing = true; return fail(`book has no shards`, 'The server book for this build is empty. The pack publish is incomplete: tell Jake.'); }
-    // A part's headers are enough. HEAD avoids starting and then cancelling the
-    // server's large body, which browsers report as a failed network request.
-    const status = await limited(learned.scope, ms, async signal => { const response = await fetch(new URL(part, origin), { method: 'HEAD', signal }); return response.status; });
-    if (status !== 200) { learned.packsMissing = status === 404; return fail(`${product} part ${String(status)}`, 'A pack part is missing on the packs origin. The pack publish is incomplete: tell Jake.'); }
-    return pass(`server book · ${String(Object.keys(shards).length)} shards · ${product} part ok`);
-  } catch (error) {
-    if (learned.packsMissing === true) return fail(errorText(error), `The packs origin has no server book for build ${short(release.engineBuild)}, the one the release file names. Its packs were never published, so the server cannot move to it: tell Jake.`);
-    return fail(errorText(error), `The packs origin did not serve build ${short(release.engineBuild)}'s server book. Run the check again in a minute; if it stays, tell Jake.`);
-  }
+  if (release === undefined || world === undefined) return Promise.resolve(skip('needs the release file'));
+  // RETIRE-PACKS-BUCKET RP4 (J555): rooms read only the cooked store, so a release with no cook names nothing a room can read
+  if (release.cook === undefined) { learned.packsMissing = true; return Promise.resolve(fail('the release names no cook', 'This release file names no cook, so the server has no packs to read. Tell Jake.')); }
+  return checkCookedPacks(config, learned, release, release.cook, ms);
 }
 
 async function checkServer(config: DoctorConfig, learned: Learned, ms: number): Promise<Outcome> {

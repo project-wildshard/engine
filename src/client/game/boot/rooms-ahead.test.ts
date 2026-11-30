@@ -7,7 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
 import { isLeavingPlay, type EndReason } from '@wildshard/engine/boot/endPlay';
 import { leaveForRoomsRevision, resetRoomsAheadForTest, RECHECK_LADDER_MS, RELOAD_GAP_MS, type RoomsWaitPorts } from './roomsAhead';
-import { placedContent } from '../grid/placedContent';
+import { cookedZone } from '../grid/cookedZones';
+import { cookedIndexKey } from '../../../shared/game/shardfile/cookedPackPaths';
 import { behindRooms, clearPlacedSpawns, markBehindRooms } from './placedSpawn';
 import { prefetchSpawnDownload } from './spawnDownload';
 
@@ -30,11 +31,13 @@ function page(recheck: () => Promise<boolean>, loadedAt = clock) {
 async function live(ms: number, each: () => void = () => undefined): Promise<void> {
   for (let t = 0; t < ms; t += 1000) { clock += 1000; await vi.advanceTimersByTimeAsync(1000); each(); }
 }
-/** The cook's index read as the page reads it (`placedContent`), from a store that answers 404 until `ready`. */
+/** The cook's index read as the page reads it (`cookedZone`, RP4: wildshard-cooked only), from a store that answers 404 until `ready`. */
 function cookIndex(state: { ready: boolean }): () => Promise<boolean> {
   const fetch404 = (): Promise<Response> => Promise.resolve(new Response('', { status: 404 }));
-  return async () => state.ready || await placedContent('mossgate', HASH, { fetch: fetch404, signal: new AbortController().signal,
-    packs: 'https://packs.example/', build: BUILD, validator: null }) !== undefined;
+  const cook = { cookVersion: '1.37.0', cookHash: 'c'.repeat(64) }, row = { slug: 'mossgate', shardVersion: '0.1.25' };
+  const table = { version: 1 as const, from: { channel: 'staging' as const, serial: 1, engineBuild: BUILD }, ...cook, zones: [{ ...row, index: cookedIndexKey({ ...row, ...cook }) }] };
+  return async () => state.ready || await cookedZone(table, table.zones[0] ?? { ...row, index: '' }, { fetch: fetch404, signal: new AbortController().signal,
+    origin: 'https://cooked.example/', validator: null, rawHash: HASH }) !== undefined;
 }
 
 test('a 404 cook index gives one steady updating card, checked on the ladder, and no reload while it lasts', async () => {
