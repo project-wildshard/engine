@@ -102,12 +102,13 @@ one of Jake's inputs; it names each one, and a rerun picks up from there:
   `wildshard-config cook-store stage` on stdin. After SF14 passes and
   the signed staging release's cooked indexes read back, run
   `wildshard-config cook-store enable <server-staging-tag>`. It checks
-  the live signature and the exact GitHub tag before selecting the
-  store, and restores the previous tag and store if health fails.
-  `wildshard-config cook-store legacy <vX.Y.Z>` restores the legacy
-  store using the live signed production tag. Rooms read only the
-  cooked store (RP5); `wildshard-config show <channel>` prints the
-  channel's `PACK_ORIGIN`.
+  the live signature and the exact GitHub tag before moving the cook,
+  and restores the previous tag if health fails. RETIRE-PACKS-BUCKET
+  (J555): the cook writes only `wildshard-cooked` (RP6), with no way
+  back, and rooms read only the cooked store (RP5).
+  `wildshard-config show <channel>` prints the channel's `PACK_ORIGIN`,
+  and `show cook` says whether `cook.env` still names the packs bucket;
+  `rebuild.sh` drops those rows.
 - `passwd raynos`, printed as `next`, for sudo and the console.
 
 Caddy's package would serve a page on port 80, so it is installed with

@@ -6,36 +6,29 @@
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs recook    every live and preview head, then exit; a deploy's step
 //     (SHARD-COMPAT SP1b-T: the record pass first, when the host keeps sidecars and names a recorder)
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs record    the record pass alone, then exit
-//   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs bake <dist> <origin>   the live heads this build cooked, onto its built client
-//   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs gc <build>...   keep those builds and every build a channel's
-//     live deploy-chunks.json names (PAGE-SIZE PZ5: 5 a channel), delete the rest, print usage
-//   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs reclaim [<build>...]   J505's protected collection: keep those builds,
-//     every build a channel carries and every live/staging/preview head's index from any build; a publish runs it under 15%
-//     headroom and the serve loop nightly
+//   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs recook-live [--expect=27]   every live head, at once (PV25)
+//   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs gc --dry-run   what the cooked store's sweep would delete
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/cook-worker.mjs report    print usage against the budget (J89)
-// Environment: WILDSHARD_API_URL, WILDSHARD_BUILD; R2_ACCOUNT_ID, R2_BUCKET_PACKS, R2_PACKS_ACCESS_KEY_ID,
-// R2_PACKS_SECRET_ACCESS_KEY, or COOK_STORE_DIR for a folder; COOK_VERSIONED_STORE uses the dedicated
-// wildshard-cooked bucket and R2_COOKED_ACCESS_KEY_ID / R2_COOKED_SECRET_ACCESS_KEY instead; COOK_NOTIFY_TOKEN; COOK_PORT (8792; 8790 and 8791 are the game's), COOK_HOST (127.0.0.1);
+// RETIRE-PACKS-BUCKET RP6 (J555): the cook writes only `wildshard-cooked`, at this tree's recorded cook version; the packs bucket's
+// build-keyed store, its `bake`, build-key `gc` and `reclaim`, and the COOK_VERSIONED_STORE switch are gone.
+// Environment: WILDSHARD_API_URL, WILDSHARD_BUILD; R2_ACCOUNT_ID, R2_COOKED_ACCESS_KEY_ID and R2_COOKED_SECRET_ACCESS_KEY,
+// or COOK_STORE_DIR for a folder laid out the same; COOK_NOTIFY_TOKEN; COOK_PORT (8792; 8790 and 8791 are the game's), COOK_HOST (127.0.0.1);
 // COOK_SERVER_PACKS, COOK_SCRATCH, COOK_LISTING_FILE (FR-A21); COOK_SECONDS, COOK_MEMORY_MB, COOK_HEAP_MB, COOK_MAX_SHARDFILE_BYTES; COOK_JOB_WRAP, a JSON array the host puts
 // before each job to take its network away (see the wildshard-cook unit in src/scripts/vps/rebuild.sh). SP1b-T: COOK_SIDECARS, the
 // folder of cook preparation sidecars every job reads; COOK_RECORDER (the `wildshard` command, a JSON array),
 // COOK_PREPARATION_CLIENT, COOK_RECORD_CANARY, COOK_RECORD_WRAP, COOK_RECORD_SECONDS, COOK_RECORD_ACCEPTED for the record pass.
 import { agentFetch as fetch } from './agent-requests.mjs';
-import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { apiSource, bootCook, collectGarbage, createCookWorker, DEFAULT_LIMITS, notifyServer, pollCatalogue, PACK_BUDGET_BYTES, POLL_EVERY_MS, reclaimPacks, storeUsage, uncookedLiveRefusal } = await import('../cook/game/cookWorker.ts');
+const { apiSource, bootCook, createCookWorker, DEFAULT_LIMITS, notifyServer, pollCatalogue, PACK_BUDGET_BYTES, POLL_EVERY_MS, storeUsage, uncookedLiveRefusal } = await import('../cook/game/cookWorker.ts');
 const {activationDelivery, gameActivationClient, cookApi, pendingSource, uploadDelivery, VerdictOutbox} = await import('../cook/game/uploadTransport.ts');
 const { MAX_SHARDFILE_BYTES } = await import('@wildshard/format/uploadCaps');
 const { cookSidecars, recordPass } = await import('../cook/game/recordPass.ts');
-const { addStoredShards } = await import('./app-build/catalogue.ts');
-const { refreshServiceWorker } = await import('./app-build/serviceWorker.ts');
 const { folderStore, r2Store } = await import('../cook/game/packStore.ts');
 const { rendererRevision } = await import('./renderer-revision.mjs');
 const { shardfileValidationRevision } = await import('./shardfile-validation-revision.mjs');
-const { liveDeployBuilds } = await import('./app-build/previousDeploy.mjs');
 const { COOKED_BUCKET, cookedIndexKey } = await import('../shared/game/shardfile/cookedPackPaths.ts');
 const { pruneCookedStore } = await import('./cook-retention.ts');
 const { serverSentry } = await import('../server/host/dedicated/serverSentry.ts');
@@ -50,14 +43,11 @@ const cookAlarm = line => { cookSentry?.capture(new Error(line), { system: 'cook
 const need = name => { const value = env[name]; if (value === undefined || value === '') throw new Error(`cook-worker needs ${name}`); return value; };
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const [command, ...rest] = process.argv.slice(2);
-const versioned = env.COOK_VERSIONED_STORE === '1' || command === 'recook-live';
 const storeDirectory = env.COOK_STORE_DIR?.trim();
 const store = storeDirectory !== undefined && storeDirectory !== ''
   ? folderStore(storeDirectory)
-  : r2Store({ endpoint: `https://${need('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
-    bucket: versioned ? COOKED_BUCKET : need('R2_BUCKET_PACKS'),
-    accessKeyId: need(versioned ? 'R2_COOKED_ACCESS_KEY_ID' : 'R2_PACKS_ACCESS_KEY_ID'),
-    secretAccessKey: need(versioned ? 'R2_COOKED_SECRET_ACCESS_KEY' : 'R2_PACKS_SECRET_ACCESS_KEY') });
+  : r2Store({ endpoint: `https://${need('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`, bucket: COOKED_BUCKET,
+    accessKeyId: need('R2_COOKED_ACCESS_KEY_ID'), secretAccessKey: need('R2_COOKED_SECRET_ACCESS_KEY') });
 const maxBytes = Number(env.COOK_MAX_SHARDFILE_BYTES ?? MAX_SHARDFILE_BYTES);
 /** J262: the jobs can't compute it under `--permission`; a host that can't either cooks every preparation as stale. */
 const renderer = (() => { try { return rendererRevision(root); } catch { return undefined; } })();
@@ -70,38 +60,19 @@ const cookHashId = await (async () => { try { return (await import('./cookHash.t
 if (cookHashId === undefined) console.warn(`cook-worker: no cook hash (${cookHashError}), so every head cooks again for this build (SP7)`);
 else console.log(`cook-worker: cook hash ${cookHashId}`);
 if (validator === undefined) console.warn('cook-worker: no shardfile validator revision, so no index carries a verdict and no page enters a placed slug from it (SA48)');
-const recipe = versioned ? (await import('./cookVersion.ts')).recordedCookVersion(root) : undefined;
-if (recipe !== undefined && recipe.cookHash !== cookHashId) throw new Error('Cook hash differs from cook-version.json');
+const recipe = (await import('./cookVersion.ts')).recordedCookVersion(root);
+if (recipe.cookHash !== cookHashId) throw new Error('Cook hash differs from cook-version.json');
 const uploadApi = env.COOK_SIGNING_KEY === undefined || env.COOK_SIGNING_KEY === '' ? undefined : cookApi(need('WILDSHARD_API_URL'), env.COOK_SIGNING_KEY, fetch, Date.now, maxBytes);
-const publicSource = apiSource(env.WILDSHARD_API_URL ?? 'https://api.wildshard.io', fetch, maxBytes, versioned);
+const publicSource = apiSource(env.WILDSHARD_API_URL ?? 'https://api.wildshard.io', fetch, maxBytes, true);
 const privateSource = uploadApi === undefined ? undefined : pendingSource(uploadApi, publicSource);
 const uploadSource = privateSource ?? publicSource;
 const sidecars = cookSidecars(env), scratch = resolve(env.COOK_SCRATCH ?? 'tmp/cook/scratch');
 /** SP1b-T: record a sidecar for every stale head before a recook cooks it, so a render change ends `prepared by cook`. */
 const record = () => recordPass(env, renderer, scratch, uploadSource, line => { console.log(line); });
 const packBudget = Number(env.COOK_BUDGET_BYTES ?? PACK_BUDGET_BYTES);
-/** J505: the protected collection (reclaimPacks): this build, every build a channel carries, and every live, staging and
- *  preview head's index from any build. A publish runs it under 15% headroom (createCookWorker's `reclaim`), and the serve
- *  loop runs it nightly, so a full pack store never waits on a hand GC again (codex-ms ran it by hand on 2026-11-23). */
-const reclaim = async () => {
-  const channels = await liveDeployBuilds();
-  const builds = [...new Set([need('WILDSHARD_BUILD'), ...rest.filter(arg => !arg.startsWith('-')), ...channels.flatMap(row => row.builds)])];
-  /** @type {Set<string>} */ const heads = new Set();
-  for (const stage of /** @type {const} */ (['live', 'staging', 'preview'])) for (const row of await publicSource.heads(stage)) heads.add(row.hash);
-  if (privateSource !== undefined) for (const stage of /** @type {const} */ (['staging', 'preview'])) for (const row of await privateSource.heads(stage)) heads.add(row.hash);
-  const report = await reclaimPacks(store, {builds, heads}, packBudget, Date.now());
-  console.log(`pack store reclaim: freed ${report.freedBytes} B in ${report.deleted} objects; kept ${builds.length} builds and ${heads.size} heads; ${report.usage.bytes} of ${packBudget} B used`);
-  return report;
-};
-/** FAST-RELEASE FR-A21: the kept bucket listing survives a restart (a whole R2 listing took 963 s on the box), beside the
- *  scratch folder and named for its bucket; COOK_LISTING_FILE moves it, and a blank one turns it off. A folder store lists fast. */
-const listingFile = (() => {
-  if (env.COOK_LISTING_FILE !== undefined) return env.COOK_LISTING_FILE === '' ? undefined : resolve(env.COOK_LISTING_FILE);
-  return versioned || storeDirectory !== undefined && storeDirectory !== '' ? undefined : join(dirname(scratch), `listing-${need('R2_BUCKET_PACKS')}.tsv`);
-})();
-const worker = () => createCookWorker({ alarm: cookAlarm, ...(listingFile === undefined ? {} : { listingFile }),
+const worker = () => createCookWorker({ alarm: cookAlarm,
   build: need('WILDSHARD_BUILD'), store, source: uploadSource, log: line => { console.log(line); },
-  ...(recipe === undefined ? { reclaim } : { versioned: {...recipe, store} }),
+  versioned: {...recipe, store},
   serverPacks: resolve(env.COOK_SERVER_PACKS ?? 'tmp/cook/server'), scratch,
   ...(validator === undefined ? {} : { validator }), ...(cookHashId === undefined ? {} : { cook: cookHashId }),
   launcher: {
@@ -115,7 +86,6 @@ const worker = () => createCookWorker({ alarm: cookAlarm, ...(listingFile === un
 
 /** @param {boolean} dryRun @param {boolean} [force] */
 const versionedGc = async (dryRun, force = false) => {
-  if (recipe === undefined) throw new Error('Cook pruning needs a versioned store');
   const stages = /** @type {const} */ (['live', 'staging', 'preview']);
   const current = (await Promise.all(stages.map(stage => publicSource.heads(stage)))).flat();
   const protectedKeys = current.map(head => {
@@ -132,7 +102,6 @@ const versionedGc = async (dryRun, force = false) => {
  *  the budget, whenever the nightly one last ran. */
 const PRUNE_BEFORE_SHARE = 0.85;
 const pruneIfFull = async () => {
-  if (!versioned) return;
   const used = (await store.list('shards/')).reduce((sum, row) => sum + row.bytes, 0);
   if (used <= packBudget * PRUNE_BEFORE_SHARE) return;
   console.log(`cooked store ${used} of ${packBudget} B before a recook: sweeping now`);
@@ -151,14 +120,13 @@ if (command === 'serve') {
   // render change ends `cooked, prepared by cook`; the poll (new uploads) starts at once beside it.
   const boot = bootCook(cook, { everyMs, log: line => { console.log(line); }, before: Promise.all([record(), cook.maintain(pruneIfFull).catch((/** @type {unknown} */ error) => {
     console.warn(`cooked store sweep failed: ${error instanceof Error ? error.message : String(error)}`); })]) });
-  // J505: the nightly protected collection (a publish also runs it under 15% headroom)
+  // J505: the nightly sweep of the cooked store
   const nightly = async () => {
     try {
-      if (versioned) console.log(JSON.stringify({cookedPrune: await cook.maintain(() => versionedGc(false))}));
-      else await reclaim();
-    } catch (/** @type {unknown} */ error) { console.warn(`pack store reclaim failed: ${error instanceof Error ? error.message : String(error)}`); }
+      console.log(JSON.stringify({cookedPrune: await cook.maintain(() => versionedGc(false))}));
+    } catch (/** @type {unknown} */ error) { console.warn(`cooked store sweep failed: ${error instanceof Error ? error.message : String(error)}`); }
   };
-  if (versioned) void boot.recooked.then(nightly);
+  void boot.recooked.then(nightly);
   setInterval(() => { void nightly(); }, 24 * 3600_000).unref();
   if (uploadApi !== undefined && privateSource !== undefined) {
     // The initial rollout is staging only; production keeps its existing upload law.
@@ -201,35 +169,11 @@ if (command === 'serve') {
   const refusal = uncookedLiveRefusal(need('WILDSHARD_BUILD'), rows);
   if (refusal !== undefined) console.error(refusal);
   process.exit(refusal === undefined ? 0 : 1);
-} else if (command === 'bake') {
-  if (versioned) throw new Error('The versioned cook is read via its indexes');
-  // A deploy's step after `recook`: a page reads each head's packs from the store (J138), with no client rebuild.
-  const [dist, origin] = rest, api = need('WILDSHARD_API_URL'), source = apiSource(api, fetch, maxBytes);
-  if (dist === undefined || origin === undefined || origin === '') throw new Error('usage: cook-worker bake <dist> <origin>');
-  const placed = await fetch(`${api}/api/catalogue.json?stage=live`, { signal: AbortSignal.timeout(30_000) });
-  if (!placed.ok) throw new Error(`Catalogue document answered ${placed.status}`);
-  const out = resolve(dist), page = readFileSync(join(out, 'index.html'), 'utf8');
-  const added = await addStoredShards(out, await source.heads('live'), store, source.download, { base: origin, shards: [] }, await placed.json());
-  // The worker's copy of the page is the document it serves offline, so a page gains a shard only with this.
-  if (added.length > 0) refreshServiceWorker(out, page);
-  console.log(JSON.stringify(added));
 } else if (command === 'gc') {
-  if (versioned) {
-    if (rest.includes('--dry-run') === false) throw new Error('The versioned cook service applies the sweep; use gc --dry-run here');
-    console.log(JSON.stringify({cookedPrune: await versionedGc(true)}));
-  } else {
-    // PZ5: a carried build's book, parts and content stay on R2, so a build any channel still carries is never collected.
-    const channels = await liveDeployBuilds();
-    const required = channels.flatMap(row => row.builds);
-    const builds = [...new Set([...rest, ...required])];
-    console.log(JSON.stringify({ channels, ...await collectGarbage(store, builds, Number(env.COOK_BUDGET_BYTES ?? PACK_BUDGET_BYTES), Date.now(), undefined, required) }));
-  }
-} else if (command === 'reclaim') {
-  if (versioned) throw new Error('Build-key garbage collection cannot sweep the cooked bucket');
-  // J505: the protected collection by hand (the same one a publish and the nightly run make)
-  console.log(JSON.stringify(await reclaim()));
+  if (rest.includes('--dry-run') === false) throw new Error('The cook service applies the sweep; use gc --dry-run here');
+  console.log(JSON.stringify({cookedPrune: await versionedGc(true)}));
 } else if (command === 'report') {
-  console.log(JSON.stringify(await storeUsage(store, Number(env.COOK_BUDGET_BYTES ?? PACK_BUDGET_BYTES))));
+  console.log(JSON.stringify(await storeUsage(store, packBudget)));
 } else {
-  throw new Error('usage: cook-worker serve | recook | recook-live [--expect=27] | record | bake <dist> <origin> | gc <build>... | reclaim [<build>...] | report');
+  throw new Error('usage: cook-worker serve | recook | recook-live [--expect=27] | record | gc --dry-run | report');
 }

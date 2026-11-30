@@ -111,43 +111,40 @@ test('the cook worker waits for its credentials and exactly one kind of store', 
     ]).status
   }
   const base = 'COOK_NOTIFY_TOKEN=0123456789abcdef0123\n'
-  const r2 =
-    'R2_ACCOUNT_ID=a\nR2_BUCKET_PACKS=wildshard-packs\nR2_PACKS_ACCESS_KEY_ID=k\nR2_PACKS_SECRET_ACCESS_KEY=s\nCOOK_STORE_DIR=\n'
-  expect(complete(base + r2)).toBe(0)
-  expect(
-    complete(
-      `${base}R2_ACCOUNT_ID=\nR2_BUCKET_PACKS=wildshard-packs\nR2_PACKS_ACCESS_KEY_ID=\nR2_PACKS_SECRET_ACCESS_KEY=\nCOOK_STORE_DIR=/var/lib/wildshard-cook/store\n`,
-    ),
-  ).toBe(0)
-  expect(
-    complete(
-      base +
-        r2.replace(
-          'R2_PACKS_SECRET_ACCESS_KEY=s',
-          'R2_PACKS_SECRET_ACCESS_KEY=',
-        ),
-    ),
-  ).not.toBe(0)
+  // RETIRE-PACKS-BUCKET RP6 (J555): the cooked bucket's three rows, or a folder; the packs bucket's rows never start it
+  const cooked =
+    'R2_ACCOUNT_ID=a\nR2_COOKED_ACCESS_KEY_ID=k\nR2_COOKED_SECRET_ACCESS_KEY=s\n'
+  expect(complete(base + cooked)).toBe(0)
+  expect(complete(base + cooked, 'COOK_VERSIONED_STORE=0\n'), 'the retired switch is read by no one').toBe(0)
+  expect(complete(`${base}R2_ACCOUNT_ID=\nCOOK_STORE_DIR=/var/lib/wildshard-cook/store\n`)).toBe(0)
+  expect(complete(base + cooked.replace('R2_COOKED_SECRET_ACCESS_KEY=s', 'R2_COOKED_SECRET_ACCESS_KEY='))).not.toBe(0)
+  const packs = ['R2_ACCOUNT_ID=a', `R2_${'BUCKET_PACKS'}=x`, `R2_${'PACKS_ACCESS_KEY_ID'}=k`, `R2_${'PACKS_SECRET_ACCESS_KEY'}=s`].join('\n')
+  expect(complete(`${base}${packs}\n`)).not.toBe(0)
   for (const name of ['COOK_NOTIFY_TOKEN']) {
     expect(
-      complete(base.replace(new RegExp(`^${name}=.*$`, 'm'), `${name}=`) + r2),
+      complete(base.replace(new RegExp(`^${name}=.*$`, 'm'), `${name}=`) + cooked),
       name,
     ).not.toBe(0)
   }
-  const cooked =
-    'R2_ACCOUNT_ID=a\nR2_COOKED_ACCESS_KEY_ID=k\nR2_COOKED_SECRET_ACCESS_KEY=s\n'
-  const versioned = 'COOK_VERSIONED_STORE=1\n'
-  expect(complete(base + versioned + cooked)).toBe(0)
-  expect(complete(base + cooked, versioned)).toBe(0)
-  expect(complete(base + versioned + cooked, 'COOK_VERSIONED_STORE=0\n')).not.toBe(0)
-  expect(complete(base + versioned + r2)).not.toBe(0)
-  expect(complete(base + cooked)).not.toBe(0)
   // The template rebuild.sh writes is incomplete as written, so a fresh box waits rather than starting a worker.
   const template = source.slice(
     source.indexOf('# C4: the cook worker.'),
     source.indexOf('EOF', source.indexOf('# C4: the cook worker.')),
   )
   expect(complete(template)).not.toBe(0)
+})
+
+test('RETIRE-PACKS-BUCKET RP6: rebuild finds and drops only the retired packs bucket rows of an older cook.env', () => {
+  const root = scratch(), file = join(root, 'cook.env')
+  const line = (name: string): string => source.match(new RegExp(`^${name}.*$`, 'mu'))?.[0] ?? ''
+  const keep = 'COOK_NOTIFY_TOKEN=t\nR2_ACCOUNT_ID=a\nR2_COOKED_ACCESS_KEY_ID=k\nR2_COOKED_SECRET_ACCESS_KEY=s\n'
+  const shell = (body: string) => spawnSync('bash', ['-c', `COOK_ENV="$1"\n${line('RETIRED_COOK_ROWS=')}\n${line('have_no_retired_cook_rows')}\n${body}`, 'cook', file], { encoding: 'utf8' })
+  writeFileSync(file, `${keep}R2_${'BUCKET_PACKS'}=x\nR2_${'PACKS_ACCESS_KEY_ID'}=k\nR2_${'PACKS_SECRET_ACCESS_KEY'}=s\nCOOK_VERSIONED_STORE=1\n`)
+  expect(shell('have_no_retired_cook_rows').status).not.toBe(0)
+  expect(shell('grep -Ev "$RETIRED_COOK_ROWS" "$COOK_ENV"').stdout).toBe(keep)
+  writeFileSync(file, keep)
+  expect(shell('have_no_retired_cook_rows').status).toBe(0)
+  expect(source).toContain('step "cook.env without the retired packs bucket rows" have_no_retired_cook_rows drop_retired_cook_rows')
 })
 
 test('AUTO-RELEASE AR3: cook.settings wins over cook.env as systemd reads them, and --cook runs step 4 alone', () => {

@@ -312,7 +312,13 @@ test('AUTO-RELEASE AR4: wildshard-config cook moves the cook to a signed tag and
   expect(moved.out).toContain(`ok      the cook worker runs v0.1.20 (${one.slice(0, 8)})`);
   expect(read(root, 'cook.settings')).toContain(`COOK_ENGINE_REF=v0.1.20\nWILDSHARD_BUILD=${one}\n`);
   expect(read(root, 'cook.env')).toBe(env);
-  expect(run({}, 'show', 'cook').out).toBe(`COOK_ENGINE_REF=v0.1.20\nWILDSHARD_BUILD=${one}\n`);
+  expect(run({}, 'show', 'cook').out).toBe(`COOK_ENGINE_REF=v0.1.20\nWILDSHARD_BUILD=${one}\nok      cook.env names no packs bucket\n`);
+  // RP6, RP12: whether cook.env still holds the retired packs bucket's rows, by name, never a value
+  const retired = `R2_${'BUCKET_PACKS'}`;
+  writeFileSync(join(root, 'etc/wildshard/cook.env'), `${env}${retired}=planted-bucket\n`);
+  expect(run({}, 'show', 'cook').out).toContain(`retired cook.env still names ${retired}`);
+  expect(run({}, 'show', 'cook').out).not.toContain('planted-bucket');
+  writeFileSync(join(root, 'etc/wildshard/cook.env'), env);
   expect(run({}, 'cook', 'v0.1.20').out).toContain('already names v0.1.20');
   for (const [args, why] of [
     [['cook', 'v0.1.19'], 'v0.1.19 is not a tag a signed release names'],
@@ -468,9 +474,9 @@ test('cook-store stages only scoped R2 credentials without switching or restarti
   expect(read(root, 'cook.env')).toBe(staged);
 });
 
-test('PV25 only a signed versioned staging tag can switch the store, and health failure restores both settings', () => {
+test('PV25 only a signed versioned staging tag with staged credentials moves the cook, and health failure restores the settings (RP6: no store switch)', () => {
   const rebuild = '#!/bin/bash\n[ "$1" = --cook ] || exit 9\n' +
-    'if grep -q "^COOK_VERSIONED_STORE=1$" "$WILDSHARD_CONFIG_TEST_ROOT/etc/wildshard/cook.settings"; then exit "${WILDSHARD_CONFIG_TEST_REBUILD_EXIT:-0}"; fi\n';
+    'if grep -q "^COOK_ENGINE_REF=server-staging-" "$WILDSHARD_CONFIG_TEST_ROOT/etc/wildshard/cook.settings"; then exit "${WILDSHARD_CONFIG_TEST_REBUILD_EXIT:-0}"; fi\n';
   const legacy = cookBox(rebuild);
   expect(legacy.run({}, 'cook-store', 'enable', `server-staging-${legacy.two}`).out).toContain('no signed staging cook address');
   const {root,two,run} = cookBox(rebuild, true), tag = `server-staging-${two}`;
@@ -489,11 +495,11 @@ test('PV25 only a signed versioned staging tag can switch the store, and health 
   const enabled = run({}, 'cook-store', 'enable', tag);
   expect(enabled.status, enabled.out).toBe(0);
   expect(enabled.out).not.toContain(secret);
-  expect(read(root, 'cook.settings')).toContain(`COOK_ENGINE_REF=${tag}\nWILDSHARD_BUILD=${two}\nCOOK_VERSIONED_STORE=1\n`);
+  expect(read(root, 'cook.settings')).toContain(`COOK_ENGINE_REF=${tag}\nWILDSHARD_BUILD=${two}\n`);
+  expect(read(root, 'cook.settings')).not.toContain('COOK_VERSIONED_STORE');
   expect(run({}, 'cook', tag).status).toBe(0);
-  expect(read(root, 'cook.settings')).toContain('COOK_VERSIONED_STORE=1\n');
-  expect(run({}, 'cook-store', 'legacy', 'v0.1.20').status).toBe(0);
-  expect(read(root, 'cook.settings')).toContain('COOK_VERSIONED_STORE=0\n');
+  // RP6: there is no way back to the packs bucket
+  expect(run({}, 'cook-store', 'legacy', 'v0.1.20').status).toBe(1);
   expect(read(root, 'cook.env')).toBe(env);
 });
 
