@@ -64,7 +64,7 @@ function fixture(read?: (request: Request) => Promise<Response>, nativeRoutes = 
   const caches = { open, keys: () => Promise.resolve([...books.keys()]), has: (name: string) => Promise.resolve(books.has(name)), delete: (name: string) => Promise.resolve(books.delete(name)) };
   const fetch = vi.fn((input: Request | string) => read?.(typeof input === 'string' ? new Request(input) : input)
     ?? Promise.resolve(new Response(`body:${typeof input === 'string' ? input : input.url}`)));
-  const load = (build: string, files: string[], shellFiles = shell, content: { base?: string; files?: string[]; versions?: Record<string, string> } = {}, page = document, documentHeaders: Record<string, string> = {}) => {
+  const load = (build: string, files: string[], shellFiles = shell, page = document, documentHeaders: Record<string, string> = {}) => {
     const listeners = new Map<string, ((event: WorkerEvent) => void)[]>();
     const claim = vi.fn(() => Promise.resolve()), skipWaiting = vi.fn(() => Promise.resolve());
     const routes = vi.fn<(rules: NativeRoute[]) => Promise<void>>(() => Promise.resolve());
@@ -76,7 +76,6 @@ function fixture(read?: (request: Request) => Promise<Response>, nativeRoutes = 
     const source = bundled.replaceAll('__BUILD_ID__', build)
       .replaceAll('__ASSET_CACHE__', ASSET_CACHE_NAME).replace(/['"]__DOCUMENT__['"]/u, () => JSON.stringify(page)).replace(/['"]__FILES__['"]/u, () => JSON.stringify(JSON.stringify(files)))
       .replace(/['"]__SHELL_FILES__['"]/u, () => JSON.stringify(JSON.stringify(shellFiles)))
-      .replace(/['"]__CONTENT__['"]/u, () => JSON.stringify(JSON.stringify({ base: content.base ?? '', files: content.files ?? [], versions: content.versions ?? {} })))
       .replace(/['"]__DOCUMENT_HEADERS__['"]/u, () => JSON.stringify(JSON.stringify(documentHeaders)));
     // Deliberately no crypto, scheduler or accounting ports; timers only for the precache's bounded pause.
     runInNewContext(source, { self, caches, fetch, URL, Request, Response, Headers, Set, JSON, encodeURIComponent, AbortController, MessageChannel, setTimeout, clearTimeout, performance });
@@ -120,9 +119,9 @@ test('J383 still takes over when the legacy cache is too full to store its pendi
 
 test('J383 completion survives normal preview and staging activates without a production marker', async () => {
   for (const page of [previewDocument, document.replace('/production.json', '/staging.json')]) {
-    const f = fixture(), first = f.load('A', [], shell, {}, page);
+    const f = fixture(), first = f.load('A', [], shell, page);
     await first.dispatch('install'); await first.dispatch('activate'); f.origin.active = 'A';
-    const next = f.load('B', [], shell, {}, page);
+    const next = f.load('B', [], shell, page);
     await next.dispatch('install'); await next.dispatch('activate');
     expect(await f.caches.has('ws-force-update-j383-v1')).toBe(true);
     expect(next.claim).not.toHaveBeenCalled(); expect(next.navigate).not.toHaveBeenCalled();
@@ -698,10 +697,10 @@ test('precache never publishes HTML in place of its required code', async () => 
   expect((await (await f.open(ASSET_CACHE_NAME)).keys())).toHaveLength(0);
 });
 
-// PAGE-SIZE PZ10 (J276): the content base's origin is kept in one cross-build cache, ws-content-v1, keyed by exact CDN URL.
+// PAGE-SIZE PZ10 (J276): ws-content-v1 keeps the page origin's content-named parts across builds. RETIRE-PACKS-BUCKET RP10
+// (meta J555): the content-base cache it also held (a content set in the retired packs bucket) is gone.
 const CONTENT_CACHE = 'ws-content-v1';
-const cdn = 'https://packs.test', base = `${cdn}/content/0123456789abcdef/`;
-const cdnPart = `${base}assets/spawn/parts/0123456789abcdef.pack.br`;
+const cdn = 'https://cdn.example.test', cdnPart = `${cdn}/content/0123456789abcdef/assets/spawn/parts/0123456789abcdef.pack.br`;
 /** A network answer of the given response type (a constructed Response is always 'default'). */
 const typed = (body: string | null, type: ResponseType, status = 200, headers: Record<string, string> = {}): Response => {
   const response = new Response(body, { status: status === 0 ? 200 : status, headers });
@@ -710,113 +709,14 @@ const typed = (body: string | null, type: ResponseType, status = 200, headers: R
   return response;
 };
 
-test('PZ10: a content-base read is cache-first from ws-content-v1, fetched in CORS mode with no credentials', async () => {
-  const f = fixture(request => Promise.resolve(typed(`cdn:${request.url}`, 'cors'))), worker = f.load('A', [], [], { base });
-  await worker.dispatch('install'); await worker.dispatch('activate');
-  f.fetch.mockClear();
-  // a no-cors read (an image) is asked again in CORS mode with no credentials, keeping the rest of the request
-  const request = new Request(cdnPart, { mode: 'no-cors', redirect: 'manual' });
-  expect(await (await worker.dispatch('fetch', { request }))?.text()).toBe(`cdn:${cdnPart}`);
-  const sent = f.fetch.mock.calls[0]?.[0];
-  if (!(sent instanceof Request)) throw new Error('Missing CORS request');
-  expect(sent.url).toBe(cdnPart); expect(sent.mode).toBe('cors'); expect(sent.credentials).toBe('omit'); expect(sent.redirect).toBe('manual');
-  expect(await (await (await f.open(CONTENT_CACHE)).match(`${cdn}/__ws_content__/v1/assets/spawn/parts/0123456789abcdef.pack.br`))?.text()).toBe(`cdn:${cdnPart}`);
-  expect(await (await f.open(ASSET_CACHE_NAME)).match(`${cdn}/__ws_content__/v1/assets/spawn/parts/0123456789abcdef.pack.br`)).toBeUndefined();
-  f.fetch.mockRejectedValue(new Error('offline'));
-  expect(await (await worker.dispatch('fetch', { request: new Request(cdnPart, { mode: 'no-cors' }) }))?.text()).toBe(`cdn:${cdnPart}`);
-  expect(f.fetch).toHaveBeenCalledOnce();
-});
 
-test('PZ10: the content cache stores only a cors 200, never an opaque answer or a 206', async () => {
-  for (const answer of [() => typed(null, 'opaque', 0), () => typed('part', 'cors', 206), () => typed('basic', 'basic'),
-    () => typed('<html>missing</html>', 'cors', 200, { 'content-type': 'text/html' })]) {
-    const f = fixture(() => Promise.resolve(answer())), worker = f.load('A', [], [], { base });
-    const response = await worker.dispatch('fetch', { request: new Request(cdnPart) });
-    expect(response).toBeDefined();
-    expect(await (await f.open(CONTENT_CACHE)).keys()).toEqual([]);
-  }
-  // A no-cors read the CDN will not answer with CORS still loads (opaque), and is never kept.
-  const f = fixture(request => request.mode === 'cors' ? Promise.reject(new TypeError('CORS refused')) : Promise.resolve(typed(null, 'opaque', 0)));
-  const worker = f.load('A', [], [], { base }), image = `${base}assets/title/hero-0123456789abcdef.jpg`;
-  expect((await worker.dispatch('fetch', { request: new Request(image, { mode: 'no-cors' }) }))?.type).toBe('opaque');
-  expect(await (await f.open(CONTENT_CACHE)).keys()).toEqual([]);
-});
 
-test('OF21: offline, a named content read the content cache misses is answered by the page-URL copy the asset cache holds', async () => {
-  const f = fixture(() => Promise.reject(new TypeError('Failed to fetch'))), worker = f.load('A', [], [], { base });
-  const assets = await f.open(ASSET_CACHE_NAME);
-  const member = '/shardfiles/fx/sections/world/terrain.json?v=0123abcd', tables = '/assets/boot-tables-e42a1de3.json', plain = '/shardfiles/fx/shard.json';
-  for (const path of [member, tables, plain]) await assets.put(url(path), new Response(`page:${path}`));
-  expect(await (await worker.dispatch('fetch', { request: new Request(`${base}${member.slice(1)}`) }))?.text()).toBe(`page:${member}`);
-  expect(await (await worker.dispatch('fetch', { request: new Request(`${base}${tables.slice(1)}`) }))?.text()).toBe(`page:${tables}`);
-  // a mutable name may differ from the page's copy: it fails as before
-  await expect(worker.dispatch('fetch', { request: new Request(`${base}${plain.slice(1)}`) })).rejects.toThrow('Failed to fetch');
-  // online, the network still answers (the page copy is only the offline fallback)
-  f.fetch.mockImplementation((input: Request | string) => Promise.resolve(typed(`cdn:${typeof input === 'string' ? input : input.url}`, 'cors')));
-  const fresh = '/shardfiles/fx/sections/world/water.json?v=89abcdef';
-  await assets.put(url(fresh), new Response('page copy'));
-  expect(await (await worker.dispatch('fetch', { request: new Request(`${base}${fresh.slice(1)}`) }))?.text()).toBe(`cdn:${base}${fresh.slice(1)}`);
-});
 
-test('OF21: the offline page copy is looked up by the key\'s version, never a bare copy another build kept', async () => {
-  const f = fixture(() => Promise.reject(new TypeError('Failed to fetch')));
-  const worker = f.load('A', [], [], { base, versions: { '/shardfiles/fx/shard.json': '0123abcd' } });
-  const assets = await f.open(ASSET_CACHE_NAME);
-  await assets.put(url('/shardfiles/fx/shard.json'), new Response('older build'));
-  await expect(worker.dispatch('fetch', { request: new Request(`${base}shardfiles/fx/shard.json`) })).rejects.toThrow('Failed to fetch');
-  await assets.put(url('/shardfiles/fx/shard.json?v=0123abcd'), new Response('this build'));
-  expect(await (await worker.dispatch('fetch', { request: new Request(`${base}shardfiles/fx/shard.json`) }))?.text()).toBe('this build');
-  // an HTML answer or a partial body kept there is never served
-  await assets.put(url('/assets/boot-tables-0123abcd.json'), new Response('<html>', { headers: { 'content-type': 'text/html' } }));
-  await expect(worker.dispatch('fetch', { request: new Request(`${base}assets/boot-tables-0123abcd.json`) })).rejects.toThrow('Failed to fetch');
-});
 
-test('PZ10: no activate deletes ws-content-v1', async () => {
-  const f = fixture(request => Promise.resolve(typed(`cdn:${request.url}`, 'cors')));
-  const first = f.load('A', ['/b/A/a-aaaaaaaa.js'], [], { base });
-  await first.dispatch('install'); await first.dispatch('activate'); await first.dispatch('message', precached);
-  await first.dispatch('fetch', { request: new Request(cdnPart) });
-  for (const build of ['B', 'C', 'D']) {
-    const next = f.load(build, [`/b/${build}/a-aaaaaaaa.js`], [], { base });
-    await next.dispatch('install'); await next.dispatch('message', precached); await next.dispatch('activate');
-  }
-  expect(await f.caches.keys()).toContain(CONTENT_CACHE);
-  expect(await (await f.open(CONTENT_CACHE)).match(`${cdn}/__ws_content__/v1/assets/spawn/parts/0123456789abcdef.pack.br`)).toBeDefined();
-});
 
-test('PZ10: the books precache at their CDN URLs, in CORS mode, and adoption waits for them', async () => {
-  const books = [`${base}assets/spawn/packs-A.json`, `${base}assets/spawn/server-A.json`];
-  let refuse = true;
-  const f = fixture(request => Promise.resolve(request.url.startsWith(cdn) ? (refuse ? typed(null, 'opaque', 0) : typed(`cdn:${request.url}`, 'cors')) : new Response(`body:${request.url}`)));
-  // a build with no world (preview's names): a world build never precaches the server book (OF5)
-  const worker = f.load('A', ['/b/A/a-aaaaaaaa.js'], [], { base, files: books }, previewDocument);
-  await worker.dispatch('install'); await worker.dispatch('activate');
-  expect(f.fetch).not.toHaveBeenCalled(); // DL1: nothing before control
-  const replies: unknown[] = [], port = { postMessage: (value: unknown) => { replies.push(value); } };
-  await worker.dispatch('message', { ...precached, ports: [port] });
-  expect(replies).toEqual([{ type: 'PRECACHE', ok: false, build: 'A' }]);
-  expect(await (await f.open('ws-preview-builds-v1')).keys()).toHaveLength(0);
-  refuse = false;
-  await worker.dispatch('message', { ...precached, ports: [port] });
-  expect(replies.at(-1)).toEqual({ type: 'PRECACHE', ok: true, build: 'A' });
-  const content = await f.open('ws-preview-content-v1');
-  for (const book of books) expect(await (await content.match(book))?.text()).toBe(`cdn:${book}`);
-  for (const [input] of f.fetch.mock.calls) if (input instanceof Request && input.url.startsWith(cdn)) { expect(input.mode).toBe('cors'); expect(input.credentials).toBe('omit'); }
-  // the build's own record names its page code only, so no activate ever reaches into the content cache
-  const record = await (await f.open('ws-preview-builds-v1')).match(url('/__ws_build__/A'));
-  expect(await record?.json()).toEqual({ files: [url('/b/A/a-aaaaaaaa.js')] });
-});
 
-test('PZ10: the content origin\'s mutable files go to the network untouched', async () => {
-  const f = fixture(), worker = f.load('A', [], [], { base });
-  for (const path of ['/clear-cache.json', '/releases/preview.json', '/releases/staging-placements.json', '/content/0123456789abcdef/assets/x.json?sw=0']) {
-    expect(await worker.dispatch('fetch', { request: new Request(`${cdn}${path}`) })).toBeUndefined();
-  }
-  expect(await worker.dispatch('fetch', { request: new Request(cdnPart, { method: 'HEAD' }) })).toBeUndefined();
-  expect(f.fetch).not.toHaveBeenCalled();
-});
 
-test('PZ10: with no content base the worker behaves as today: another origin is never touched', async () => {
+test('RP10: another origin is never touched, a content-set address included', async () => {
   const f = fixture(), worker = f.load('A', ['/b/A/a-aaaaaaaa.js']);
   await worker.dispatch('install'); await worker.dispatch('activate'); await worker.dispatch('message', precached);
   expect(f.fetch.mock.calls.map(([input]) => input instanceof Request ? input.url : input)).toEqual([url('/manifest.webmanifest'), url('/b/A/a-aaaaaaaa.js')]);
@@ -839,25 +739,7 @@ test('PZ10: a part on the page origin is content too, so it survives an update',
   expect(f.fetch).not.toHaveBeenCalled();
 });
 
-test('PZ10: a CORS or same-origin-mode read on the CDN goes exactly as it came', async () => {
-  const f = fixture(request => Promise.resolve(typed(`cdn:${request.url}`, 'cors'))), worker = f.load('A', [], [], { base });
-  const asked = [new Request(`${base}assets/spawn/a.json`, { headers: { range: 'bytes=0-9', 'if-range': '"tag"' } }), new Request(`${base}assets/spawn/b.json`, { mode: 'same-origin' })];
-  for (const request of asked) await worker.dispatch('fetch', { request });
-  expect(f.fetch.mock.calls.map(([input]) => input)).toEqual(asked);
-});
 
-test('PZ10: a content base on the page\'s own origin owns its folder only, and keeps its same-origin answers', async () => {
-  const local = url('/content/0123456789abcdef/'), book = `${local}assets/spawn/packs-A.json`;
-  const f = fixture(request => Promise.resolve(typed(`body:${request.url}`, 'basic'))), worker = f.load('A', [], [], { base: local, files: [book] });
-  await worker.dispatch('install'); await worker.dispatch('activate');
-  const replies: unknown[] = [];
-  await worker.dispatch('message', { ...precached, ports: [{ postMessage: (value: unknown) => { replies.push(value); } }] });
-  expect(replies).toEqual([{ type: 'PRECACHE', ok: true, build: 'A' }]);
-  expect(await (await worker.dispatch('fetch', { request: new Request(url('/')) }))?.text()).toBe(document);
-  for (const path of ['/version.json', '/api/telemetry']) expect(await worker.dispatch('fetch', { request: new Request(url(path)) })).toBeUndefined();
-  f.fetch.mockClear(); f.fetch.mockRejectedValue(new Error('offline'));
-  expect(await (await worker.dispatch('fetch', { request: new Request(book) }))?.text()).toBe(`body:${book}`);
-});
 
 test('QA 11-12 row 36: /programs/ and /shardfiles/ go network first, are kept per build, and answer from the cache offline', async () => {
   let offline = false;
@@ -902,18 +784,14 @@ test('OF5: a world build never precaches the solo server (its code and its serve
   const kept = ['/b/B/standalone/online.js', '/b/B/standalone/identity.js', '/assets/a-aaaaaaaa.js'];
   const world = '<!doctype html><html><head><script>globalThis.__WS_WORLD__={"release":"https://packs.test/releases/staging.json","key":"ab"};globalThis.__WS_BUILD_ID__="B";</script></head></html>';
   const read = (f: ReturnType<typeof fixture>): string[] => f.fetch.mock.calls.map(([input]) => new URL(typeof input === 'string' ? input : input.url).pathname);
-  const staged = fixture(), worker = staged.load('B', [...solo, ...kept], [], {}, world);
+  const staged = fixture(), worker = staged.load('B', [...solo, ...kept], [], world);
   await worker.dispatch('install'); await worker.dispatch('activate'); await worker.dispatch('message', precached);
   expect(read(staged).sort()).toEqual([...kept].sort());
   const record = await (await staged.open('ws-staging-builds-v1')).match(url('/__ws_build__/B'));
   expect((await record?.json() as { files: string[] }).files.map(file => new URL(file).pathname).sort(), 'the generation is complete without them').toEqual([...kept].sort());
-  const preview = fixture(), solo2 = preview.load('B', [...solo, ...kept], [], {}, previewDocument);
+  const preview = fixture(), solo2 = preview.load('B', [...solo, ...kept], [], previewDocument);
   await solo2.dispatch('install'); await solo2.dispatch('activate'); await solo2.dispatch('message', precached);
   expect(read(preview).sort()).toEqual([...solo, ...kept].sort());
-  // with a content base the server book is precached there: a world build skips it on the base too
-  const based = fixture(), onBase = based.load('B', kept, [], { base: 'https://packs.test/content/s1/', files: ['https://packs.test/content/s1/assets/spawn/server-B.json', 'https://packs.test/content/s1/assets/spawn/packs-B.json'] }, world);
-  await onBase.dispatch('install'); await onBase.dispatch('activate'); await onBase.dispatch('message', precached);
-  expect(read(based).filter(path => path.startsWith('/content/'))).toEqual(['/content/s1/assets/spawn/packs-B.json']);
 });
 
 test('OF5: a spawn code list is content-named and the deck\'s draft art is network first: both answer offline after an update', async () => {
@@ -951,7 +829,7 @@ test('OF5a: a title\'s update PRECACHE fills a new build\'s code only on a devic
 test('PZ12: an isolated build answers its document and every worker script with COOP and COEP, cached copies too', async () => {
   const isolation = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' };
   const worker = (path: string): Request => { const request = new Request(url(path)); Object.defineProperty(request, 'destination', { value: 'worker' }); return request; };
-  const script = '/b/A/standalone/server-worker.js', f = fixture(), held = f.load('A', [script], shell, {}, document, isolation);
+  const script = '/b/A/standalone/server-worker.js', f = fixture(), held = f.load('A', [script], shell, document, isolation);
   await held.dispatch('install'); await held.dispatch('activate'); await held.dispatch('message', precached);
   // the copy held from before the switch carries no isolation of its own
   expect((await (await f.open(ASSET_CACHE_NAME)).match(url(script)))?.headers.get('cross-origin-embedder-policy')).toBeNull();
@@ -971,7 +849,7 @@ test('PZ12: an isolated build answers its document and every worker script with 
 // WebContent); without COEP the channel is not isolated, so worker scripts go out as served.
 test('DW12: a channel that is not isolated still answers its document with COOP, and leaves worker scripts alone', async () => {
   const worker = (path: string): Request => { const request = new Request(url(path)); Object.defineProperty(request, 'destination', { value: 'worker' }); return request; };
-  const script = '/b/A/standalone/server-worker.js', f = fixture(), held = f.load('A', [script], shell, {}, document, { 'cross-origin-opener-policy': 'same-origin' });
+  const script = '/b/A/standalone/server-worker.js', f = fixture(), held = f.load('A', [script], shell, document, { 'cross-origin-opener-policy': 'same-origin' });
   await held.dispatch('install'); await held.dispatch('activate'); await held.dispatch('message', precached);
   const page = await held.dispatch('fetch', { request: new Request(url('/')) });
   expect([page?.headers.get('cross-origin-opener-policy'), page?.headers.get('cross-origin-embedder-policy')]).toEqual(['same-origin', null]);
@@ -992,19 +870,19 @@ const stagingDocument = '<!doctype html><html><head><script>globalThis.__WS_WORL
 test('OF12: a preview worker and a staging worker on one origin keep disjoint caches, and neither\'s activate deletes the other\'s', async () => {
   const f = fixture(), files = ['/assets/a-aaaaaaaa.js'], programs = '/programs/driftwood-isle.json';
   const contents = async (): Promise<Map<string, number>> => new Map(await Promise.all((await f.caches.keys()).map(async name => [name, (await (await f.open(name)).keys()).length] as const)));
-  const preview = f.load('P1', files, shell, {}, previewDocument);
+  const preview = f.load('P1', files, shell, previewDocument);
   await preview.dispatch('install'); await preview.dispatch('activate'); await preview.dispatch('message', precached);
   await preview.dispatch('fetch', { request: new Request(url(programs)) });
   const previewOnly = await contents();
   expect([...previewOnly.keys()].sort()).toEqual(['ws-force-update-j383-v1', 'ws-preview-assets-v1', 'ws-preview-builds-v1', 'ws-preview-shell-v3-P1']);
-  const staging = f.load('S1', files, shell, {}, stagingDocument);
+  const staging = f.load('S1', files, shell, stagingDocument);
   await staging.dispatch('install'); await staging.dispatch('activate'); await staging.dispatch('message', precached);
   await staging.dispatch('fetch', { request: new Request(url(programs)) });
   const both = await contents();
   for (const [name, count] of previewOnly) expect(both.get(name), `staging's activate kept ${name}`).toBe(count);
   expect([...both.keys()].filter(name => !previewOnly.has(name)).sort()).toEqual(['ws-staging-assets-v1', 'ws-staging-builds-v1', 'ws-staging-shell-v3-S1']);
   // preview's next build: its own older shell goes, staging's stay whole
-  const next = f.load('P2', files, shell, {}, previewDocument);
+  const next = f.load('P2', files, shell, previewDocument);
   await next.dispatch('install'); await next.dispatch('activate');
   const after = await contents();
   for (const name of ['ws-staging-assets-v1', 'ws-staging-builds-v1', 'ws-staging-shell-v3-S1']) expect(after.get(name), `preview's activate kept ${name}`).toBe(both.get(name));
@@ -1020,55 +898,20 @@ test('OF12: production keeps its names and marks the origin; another channel dro
   const prod = fixture(), worker = prod.load('A', files);
   await worker.dispatch('install'); await worker.dispatch('activate'); await worker.dispatch('message', precached);
   expect((await prod.caches.keys()).sort()).toEqual(['ws-assets-v1', 'ws-builds-v1', 'ws-force-update-j383-v1', 'ws-production-mark', 'ws-shell-v3-A']);
-  const staging = prod.load('S1', files, shell, {}, stagingDocument);
+  const staging = prod.load('S1', files, shell, stagingDocument);
   await staging.dispatch('install'); await staging.dispatch('activate');
   expect((await prod.caches.keys()).filter(name => !name.startsWith('ws-staging-')).sort(), 'production ran here: its caches stay')
     .toEqual(['ws-assets-v1', 'ws-builds-v1', 'ws-force-update-j383-v1', 'ws-production-mark', 'ws-shell-v3-A']);
   // the staging origin itself: its pre-OF12 caches had production's names; the first channel-named worker drops them once
   const old = fixture();
   for (const name of ['ws-assets-v1', 'ws-builds-v1', 'ws-shell-v3-old', 'ws-content-v1', 'ws-immutable']) await (await old.open(name)).put(url('/x'), new Response('x'));
-  const first = old.load('S1', files, shell, {}, stagingDocument);
+  const first = old.load('S1', files, shell, stagingDocument);
   await first.dispatch('install'); await first.dispatch('activate');
   expect((await old.caches.keys()).sort()).toEqual(['ws-force-update-j383-v1', 'ws-staging-assets-v1', 'ws-staging-builds-v1', 'ws-staging-shell-v3-S1']);
 });
 
 
-test('NB11: a new release set reuses hashed parts and paint, but changed paint and metadata stay separate', async () => {
-  const f = fixture(request => Promise.resolve(typed(`cdn:${request.url}`, 'cors')));
-  const paint = '/assets/nine-dragon/paint/concrete.phone.webp', part = '/assets/spawn/parts/0123456789abcdef.pack.br';
-  const first = f.load('A', [], [], {base, versions: {[paint]: 'aaaaaaaa'}});
-  for (const path of [part, paint, '/shardfiles/nine/shard.json']) await first.dispatch('fetch', {request: new Request(`${base}${path.slice(1)}`)});
-  const nextBase = `${cdn}/content/fedcba9876543210/`;
-  const next = f.load('B', [], [], {base: nextBase, versions: {[paint]: 'aaaaaaaa'}});
-  await next.dispatch('install'); await next.dispatch('activate');
-  f.fetch.mockClear();
-  for (const path of [part, paint]) {
-    expect(await (await next.dispatch('fetch', {request: new Request(`${nextBase}${path.slice(1)}`)}))?.text()).toBe(`cdn:${base}${path.slice(1)}`);
-  }
-  expect(f.fetch).not.toHaveBeenCalled();
-  await next.dispatch('fetch', {request: new Request(`${nextBase}shardfiles/nine/shard.json`)});
-  expect(f.fetch).toHaveBeenCalledOnce();
-  const changed = f.load('C', [], [], {base: nextBase, versions: {[paint]: 'bbbbbbbb'}});
-  await changed.dispatch('fetch', {request: new Request(`${nextBase}${paint.slice(1)}`)});
-  expect(f.fetch).toHaveBeenCalledTimes(2);
-  await next.dispatch('fetch', {request: new Request(`${nextBase}${part.slice(1)}`, {cache: 'reload'})});
-  expect(f.fetch).toHaveBeenCalledTimes(3);
-  const staging = f.load('D', [], [], {base: nextBase, versions: {[paint]: 'aaaaaaaa'}}, document.replace('production.json', 'staging.json'));
-  await staging.dispatch('fetch', {request: new Request(`${nextBase}${paint.slice(1)}`)});
-  expect(f.fetch).toHaveBeenCalledTimes(4);
-  expect((await (await f.open(CONTENT_CACHE)).keys()).map(key => key.url)).toContain(`${cdn}/__ws_content__/v1${paint}?v=aaaaaaaa`);
-});
 
-test('NB11: versioned CDN content and precache share a content key across sets', async () => {
-  const f = fixture(request => Promise.resolve(typed(request.url, 'cors'))), path = 'assets/paint.webp?v=aaaaaaaa';
-  const old = f.load('A', [], [], {base, files: [`${base}${path}`]});
-  await old.dispatch('message', precached);
-  const nextBase = `${cdn}/content/another-set/`, next = f.load('B', [], [], {base: nextBase, files: [`${nextBase}${path}`]});
-  f.fetch.mockClear();
-  await next.dispatch('message', precached);
-  expect(await (await next.dispatch('fetch', {request: new Request(`${nextBase}${path}`)}))?.text()).toBe(`${base}${path}`);
-  expect(f.fetch).not.toHaveBeenCalled();
-});
 
 // Fix preview PV4 (J276): a page that bakes a zone table reads its zones from the cooked bucket; the worker goes to the network
 // first and keeps each CORS 200, so an offline reload answers what the online visit read. A page with no table leaves them alone.
@@ -1076,7 +919,7 @@ test('PV4: a cooked read is network first and kept, and answered from the cache 
   const bucket = 'http://127.0.0.1:4522/', index = `${bucket}shards/driftwood-isle/0.3.1/cooks/1.0.0/${'c'.repeat(64)}/index.json`;
   const page = `<!doctype html><html><head><script type="application/json" id="ws-zone-table">${JSON.stringify({ version: 1, origin: bucket })}</script></head><body>shell</body></html>`;
   let online = true;
-  const f = fixture(request => online ? Promise.resolve(typed(`cooked:${request.url}`, 'cors')) : Promise.reject(new Error('offline'))), worker = f.load('A', [], [], {}, page);
+  const f = fixture(request => online ? Promise.resolve(typed(`cooked:${request.url}`, 'cors')) : Promise.reject(new Error('offline'))), worker = f.load('A', [], [], page);
   await worker.dispatch('install'); await worker.dispatch('activate');
   expect(await (await worker.dispatch('fetch', { request: new Request(index) }))?.text()).toBe(`cooked:${index}`);
   const kept = [...f.books.keys()].find(name => /^ws-(?:[a-z]+-)?cooked-v1$/u.test(name));
@@ -1086,7 +929,7 @@ test('PV4: a cooked read is network first and kept, and answered from the cache 
   expect(await (await worker.dispatch('fetch', { request: new Request(index) }))?.text()).toBe(`cooked:${index}`);
   // outside the bucket's /shards/ keys, and on a page with no table, the worker does not answer
   expect(await worker.dispatch('fetch', { request: new Request(`${bucket}other.json`) })).toBeUndefined();
-  const plain = fixture(() => Promise.resolve(typed('x', 'cors'))).load('B', [], [], {}, previewDocument);
+  const plain = fixture(() => Promise.resolve(typed('x', 'cors'))).load('B', [], [], previewDocument);
   expect(await plain.dispatch('fetch', { request: new Request(index) })).toBeUndefined();
 });
 
@@ -1108,7 +951,7 @@ test('CK7: an immutable cooked key answers from the cache first, and an older co
   const table = { version: 1, origin: bucket, zones: [{ slug: 'pine-hollow', shardVersion: '0.0.18', index: newIndex.slice(bucket.length) },
     { slug: 'far-reach', shardVersion: '0.0.10', index: otherIndex.slice(bucket.length) }] };
   const page = `<!doctype html><html><head><script type="application/json" id="ws-zone-table">${JSON.stringify(table)}</script></head><body>shell</body></html>`;
-  const f = fixture(request => Promise.resolve(typed(bodies[request.url] ?? `bytes:${request.url}`, 'cors'))), worker = f.load('A', [], [], {}, page);
+  const f = fixture(request => Promise.resolve(typed(bodies[request.url] ?? `bytes:${request.url}`, 'cors'))), worker = f.load('A', [], [], page);
   await worker.dispatch('install'); await worker.dispatch('activate');
   const read = async (url: string): Promise<string | undefined> => (await worker.dispatch('fetch', { request: new Request(url) }))?.text();
   for (const url of [oldIndex, otherIndex, `${bucket}${kept}`, `${bucket}${onlyOld}`, `${bucket}${other}`, generated]) await read(url);
@@ -1140,7 +983,7 @@ test('CK12: two reads of one cooked index in flight fetch it once', async () => 
   const page = `<!doctype html><html><head><script type="application/json" id="ws-zone-table">${JSON.stringify(table)}</script></head><body>shell</body></html>`;
   let release = (): void => undefined;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  const f = fixture(async request => { await gate; return typed(`bytes:${request.url}`, 'cors'); }), worker = f.load('A', [], [], {}, page);
+  const f = fixture(async request => { await gate; return typed(`bytes:${request.url}`, 'cors'); }), worker = f.load('A', [], [], page);
   await worker.dispatch('install'); await worker.dispatch('activate');
   f.fetch.mockClear();
   const read = async (): Promise<string | undefined> => (await worker.dispatch('fetch', { request: new Request(index) }))?.text();

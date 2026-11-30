@@ -119,13 +119,13 @@ const memory = page => page.evaluate(() => {
     headline: chip === null ? null : { bytes: Number(chip.dataset.playingBytes), peak: Number(chip.dataset.peakBytes), source: chip.dataset.source ?? null } };
 }).catch(() => null);
 
-/** the zone's declared portal rows (sections/world/edge.json), read from the page's own content set like the J451 smoke
+/** the zone's declared portal rows (sections/world/edge.json), read from the page like the J451 smoke
  * @param {Page} page @param {string} slug @returns {Promise<any[]>} */
 const portalRoutes = async (page, slug) => {
   const path = await page.evaluate(slug_ => {
     const bank = JSON.parse(document.getElementById('boot-module-files')?.textContent ?? '{}');
-    const home = bank.spawnManifests?.home, baked = home?.shards?.includes(slug_), content = bank.contentBase;
-    const from = new URL(baked ? home.base : typeof content === 'string' && content.length > 0 ? content : document.baseURI);
+    const home = bank.spawnManifests?.home, baked = home?.shards?.includes(slug_);
+    const from = new URL(baked ? home.base : document.baseURI);
     const loose = baked ? home.loose?.[slug_] : undefined;
     const root = typeof loose === 'string' && /^loose\/[a-f0-9]{64}\/$/u.test(loose) ? new URL(loose, from) : from;
     return new URL(`shardfiles/${encodeURIComponent(slug_)}/sections/world/edge.json`, root).href;

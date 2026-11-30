@@ -11,9 +11,9 @@ import type {} from './shardPrefetch'; // Window.__ws_prefetch, for a program th
  *          worker's registration, the KTX2 "set complete" markers (`ktx2set:*`, src/client/engine/boot/shardPrefetch.ts — so Auto
  *          boots with images again, E157 B), and the origin's HTTP cache (`/clear-cache.json` answers with
  *          `Clear-Site-Data: "cache"`, public/_headers: the worker's fetches go through the HTTP cache, and the immutable
- *          `/assets/**` year would otherwise answer the "cold" load from disk) and, with a content base (PAGE-SIZE PZ10),
- *          the content origin's too: its own `/clear-cache.json` carries the same header (a zone rule on
- *          packs.wildshard.io), since whether the page's header reaches another origin's entries is browser-specific;
+ *          `/assets/**` year would otherwise answer the "cold" load from disk) and the cooked store's too (a page that
+ *          reads zones there registers its origin, identity.ts): its own `/clear-cache.json` carries the same header, since
+ *          whether the page's header reaches another origin's entries is browser-specific;
  *   kept   localStorage otherwise — saves, quest progress, settings (`ws.settings.v1`), developer mode, the review
  *          login — and IndexedDB (the game keeps none today).
  *

@@ -1,45 +1,21 @@
 // @vitest-environment node
-// Fix preview PV15: content sets are history. content.mjs keeps only the packs bucket's names and S3 keys (for
-// content-prune.mjs), and this guard fails if it, or any release path, publishes a content set again.
+// Fix preview PV15: content sets are history, and RETIRE-PACKS-BUCKET RP10 (meta J555) removed what was left of them
+// (content.mjs, content-reach.mjs, the client's content base) with the packs bucket. This guard fails if any release
+// path publishes or stamps a content set again.
 // oxlint-disable-next-line import/no-nodejs-modules -- The guard runs page-release.mjs itself.
 import {spawnSync} from 'node:child_process';
 // oxlint-disable-next-line import/no-nodejs-modules -- The guard reads the release sources and workflows.
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-// oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths stay under tmp.
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+// oxlint-disable-next-line import/no-nodejs-modules -- Paths under the repo root.
 import {join, resolve} from 'node:path';
-import {afterEach, expect, test} from 'vitest';
-import * as content from '../src/scripts/page-release/content.mjs';
-import {contentKeys, missingKeysMessage} from '../src/scripts/page-release/content.mjs';
+import {expect, test} from 'vitest';
 
 const root = resolve(import.meta.dirname, '..');
-const scratchRoot = resolve(root, 'tmp/page-content-test');
-const made: string[] = [];
-afterEach(() => { for (const dir of made.splice(0)) rmSync(dir, {recursive: true, force: true}); });
 const read = (path: string): string => readFileSync(resolve(root, path), 'utf8');
 
-test('CF2: the packs keys come from the environment, else the keys file, and the names still missing are listed', () => {
-  mkdirSync(scratchRoot, {recursive: true});
-  const dir = mkdtempSync(join(scratchRoot, 'keys-'));
-  made.push(dir);
-  const file = join(dir, 'cook.env'), account = 'a'.repeat(32), hidden = ['s', 'e', 'c', 'r', 'e', 't'].join('');
-  writeFileSync(file, ["# the box's cook.env", `R2_ACCOUNT_ID=${account}`, 'R2_PACKS_ACCESS_KEY_ID=from-file', `R2_PACKS_SECRET_ACCESS_KEY=${hidden}`, 'COOK_NOTIFY_TOKEN=not-read', ''].join('\n'));
-  const filled = contentKeys({R2_PACKS_ACCESS_KEY_ID: 'from-env'}, file);
-  expect(filled.missing).toEqual([]);
-  expect(filled.env['R2_ACCOUNT_ID']).toBe(account);
-  expect(filled.env['R2_PACKS_ACCESS_KEY_ID']).toBe('from-env');
-  expect(filled.env['R2_PACKS_SECRET_ACCESS_KEY']).toBe(hidden);
-  expect(filled.env['COOK_NOTIFY_TOKEN']).toBeUndefined();
-  const none = contentKeys({R2_ACCOUNT_ID: ' '}, join(dir, 'absent.env'));
-  expect(none.missing).toEqual(['R2_ACCOUNT_ID', 'R2_PACKS_ACCESS_KEY_ID', 'R2_PACKS_SECRET_ACCESS_KEY']);
-  expect(missingKeysMessage(none.missing)).toContain('R2_PACKS_SECRET_ACCESS_KEY');
-  expect(missingKeysMessage(none.missing)).not.toContain(hidden);
-});
-
-test('PV15 guard: content.mjs names the sets and the keys and writes nothing', () => {
-  expect(Object.keys(content).sort()).toEqual(['BUCKET', 'CONTENT_KEYS', 'CONTENT_ROOT', 'KEYS_FILE', 'contentKeys', 'missingKeysMessage']);
-  const source = read('src/scripts/page-release/content.mjs');
-  expect(source).not.toMatch(/@aws-sdk|PutObject|CopyObject|r2 object put|wrangler|fetch\(/u);
-  expect(existsSync(resolve(root, 'src/scripts/page-release/stamp-content.mjs'))).toBe(false);
+test('RP10: the content-set modules are gone', () => {
+  for (const path of ['src/scripts/page-release/content.mjs', 'src/scripts/page-release/content-reach.mjs', 'src/scripts/page-release/stamp-content.mjs',
+    'src/scripts/app-build/contentBase.mjs', 'src/scripts/content-prune.mjs']) expect(existsSync(resolve(root, path)), path).toBe(false);
 });
 
 test('PV15 guard: no release path publishes a content set or stamps a page with one', () => {
@@ -47,20 +23,14 @@ test('PV15 guard: no release path publishes a content set or stamps a page with 
   for (const source of [flow, release]) {
     expect(source).not.toMatch(/WS_CONTENT_BASE|stamp-content|deps\.content\b|content\.publish|publishContent|r2Content|r2Copies/u);
   }
-  // Only content-prune.mjs reaches the packs bucket's content keys, and it writes only its state file.
   const scripts = (dir: string): string[] => readdirSync(resolve(root, dir), {withFileTypes: true}).flatMap(entry =>
     entry.isDirectory() ? (entry.name === 'node_modules' ? [] : scripts(join(dir, entry.name)))
       : /\.(?:mjs|ts|mts)$/u.test(entry.name) && !entry.name.endsWith('.d.mts') ? [join(dir, entry.name)] : []);
-  const importers = scripts('src').filter(path => /from ['"][./]*(?:page-release\/)?content\.mjs['"]/u.test(read(path)));
-  expect(importers).toEqual(['src/scripts/content-prune.mjs']);
-  const prune = read('src/scripts/content-prune.mjs');
-  expect(prune.match(/new PutObjectCommand/gu)?.length).toBe(1);
-  expect([...prune.matchAll(/bucket\.write\(([^,]+),/gu)].map(match => match[1])).toEqual(['STATE_KEY']);
-  // No other R2 writer in the release scripts or the cook names a `content/` key.
+  // No R2 writer in the release scripts or the cook names a `content/` key.
   const writers = [...scripts('src/scripts'), ...scripts('src/cook')]
     .filter(path => /PutObjectCommand|CopyObjectCommand|'object', 'put'|r2 object put|'PUT'/u.test(read(path)))
     .filter(path => /[`'"]\/?content\/|CONTENT_ROOT/u.test(read(path)));
-  expect(writers).toEqual(['src/scripts/content-prune.mjs']);
+  expect(writers).toEqual([]);
   // No workflow passes --content to a page release.
   for (const name of readdirSync(resolve(root, '.github/workflows'))) expect(read(join('.github/workflows', name))).not.toMatch(/page-release\.mjs[^\n]*--content\b/u);
 });

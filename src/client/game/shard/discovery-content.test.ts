@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // STAGING-BUGBASH SB27 (opus-ss16p, 2026-11-16): staging v0.1.30 and prod v0.1.29 read every title row's discovery document
 // from the page's own `/shardfiles/`, which 404s since PAGE-SIZE moved shard content to the content base, so the title's
-// SETTINGS (it awaits the whole catalogue) never opened.
+// SETTINGS (it awaits the whole catalogue) never opened. RETIRE-PACKS-BUCKET RP10: the content base is gone, so the page's
+// `/shardfiles/` is where a row without a cooked object reads it.
 import { afterEach, expect, test } from 'vitest';
 
 import { discoveryHome, readDiscovery } from './discovery';
@@ -21,9 +22,9 @@ async function asked(): Promise<string[]> {
 }
 afterEach(() => { document.getElementById('boot-module-files')?.remove(); });
 
-test('a title row\'s discovery document is read from the content base the boot bank names', async () => {
-  bank('https://packs.wildshard.io/content/0a3968a65a4ec3c4/');
-  expect(await asked()).toEqual(['https://packs.wildshard.io/content/0a3968a65a4ec3c4/shardfiles/driftwood-isle/discovery.json?v=8be404db']);
+test('a stale content base in the boot bank moves no discovery document', async () => {
+  bank('https://cdn.example.test/content/0a3968a65a4ec3c4/');
+  expect(await asked()).toEqual(['/shardfiles/driftwood-isle/discovery.json?v=8be404db']);
 });
 
 test('with no content base the discovery document stays on the page', async () => {
@@ -35,6 +36,6 @@ test('with no content base the discovery document stays on the page', async () =
 test('a row\'s art is read where its discovery document is, its loose folder kept', () => {
   const loose = `loose/${'a'.repeat(64)}`;
   expect(discoveryHome(`http://127.0.0.1:4173/${loose}/shardfiles/open-plot-alien-plain/discovery.json`)).toBe(`http://127.0.0.1:4173/${loose}`);
-  expect(discoveryHome('https://packs.wildshard.io/shardfiles/driftwood-isle/discovery.json?v=8be404db')).toBe('https://packs.wildshard.io');
+  expect(discoveryHome('https://cooked.wildshard.io/shardfiles/driftwood-isle/discovery.json?v=8be404db')).toBe('https://cooked.wildshard.io');
   expect(discoveryHome(ROW.discovery)).toBeUndefined();
 });

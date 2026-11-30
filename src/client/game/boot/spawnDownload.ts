@@ -8,7 +8,7 @@ import { beginLoadingWait, finishLoadingWait } from '@wildshard/engine/boot/load
 import { diagnosticNow } from '@wildshard/engine/core/clock';
 import { Scope } from '@wildshard/engine/app/scope';
 import { clearFailure, showFailure } from '@wildshard/engine/telemetry/runtime';
-import {bootBankText, contentBase, contentURL, cookedMember, cookedObjectURL, isContentOrigin, pageURL} from '@wildshard/engine/boot/contentBase';
+import {bootBankText, contentURL, cookedMember, cookedObjectURL, isContentOrigin, pageURL} from '@wildshard/engine/boot/contentBase';
 import { clearDownloadGiveUp, noteDownloadGiveUp } from '@wildshard/engine/boot/downloadGiveUp';
 import { readByDefault, scratchReader } from '@wildshard/engine/boot/scratchReader';
 import { lentResponse, loadGc } from '@wildshard/engine/boot/lentBody';
@@ -467,7 +467,7 @@ async function keptCopy(table: PartMembers, file: SpawnManifest['files'][number]
 async function looseMember(url: URL, file: SpawnManifest['files'][number], table: PartMembers, slug: string): Promise<Response | null> {
   const listed = new URL(file.url, document.baseURI), base = new URL(table.base, document.baseURI).href;
   const target = cookedObjectURL(listed.pathname, listed.search) ?? manifestLoose(listed.pathname, listed.search, slug)
-    ?? (base === contentBase() ? contentURL(listed.href) : new URL(listed.pathname + listed.search, base).href);
+    ?? new URL(listed.pathname + listed.search, base).href;
   const body = await exactCopy({url: target, bytes: file.bytes, hash: file.hash, read: address => downloadFetch()(address)});
   return body === null ? null : memberResponse(url, body);
 }
@@ -865,13 +865,12 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
                 received = 0;
                 // The page/cache identity stays local. Every loose member of
                 // this manifest lives beside its parts, including authored mounts.
-                // PZ3: on the content base only content moves; code and rapier stay with the page (a J138 home holds all of it).
                 const source = new URL(url), page = new URL(base);
                 const member = source.origin === page.origin ? cookedMember(source.pathname) : undefined;
                 if (member !== undefined) return readCookedResponse(source, member, ports.fetch(member.part, signal));
                 // SA48: a slug placed after the build reads its loose files from its upload's own folder in the store
-                const target = source.origin !== page.origin ? url : cookedObjectURL(source.pathname, source.search) ?? manifestLoose(source.pathname, source.search, manifest.shard) ?? (packs === contentBase() ? contentURL(url)
-                  : new URL(source.pathname + source.search, packs).href);
+                const target = source.origin !== page.origin ? url : cookedObjectURL(source.pathname, source.search) ?? manifestLoose(source.pathname, source.search, manifest.shard)
+                  ?? new URL(source.pathname + source.search, packs).href;
                 return ports.fetch(target, signal, init);
               },
             }, controller.signal, size => {
@@ -1190,14 +1189,11 @@ async function packsSelection(slug: string, flow: 'client' | 'grid', tier: 'phon
   // NB2 (J494): an installed rooms' copy wins over the build's own row
   return placedSpawn(slug)?.whole[tier] ?? bookSelection(await readPacksBook(), slug, flow, tier, mode);
 }
-/** A book's page path (`/assets/spawn/…`) on the packs base. The content base mirrors page paths under its own folder (PZ13:
- * `content/<set>/`), so a path keeps that folder; a J138 home or the page resolves it as a URL path, as it always did. */
+/** A book's page path (`/assets/spawn/…`) on the packs base: a J138 home or the page resolves it as a URL path. */
 function onPacks(path: string, packs: string): string {
   // PV4: a cooked zone's manifest or part is read at its object key
   const object = path.startsWith('/') && !path.startsWith('//') ? cookedObjectURL(path) : undefined;
-  if (object !== undefined) return object;
-  const base = contentBase();
-  return base !== '' && packs === base && path.startsWith('/') && !path.startsWith('//') ? new URL(`.${path}`, base).href : new URL(path, packs).href;
+  return object ?? new URL(path, packs).href;
 }
 /** J138: where a cooked shard's manifests and parts live, when the bake says it isn't this origin. Its files keep their
  * page URLs: a part delivers them, and the product reads them by those. */
@@ -1205,8 +1201,7 @@ function packBase(home: unknown, slug: string): string {
   const shards = get(home, 'shards'), base = get(home, 'base');
   // a bake names a stored cook by its product slug (`proto`); a placement asks by its authored one (`_proto`)
   if (Array.isArray(shards) && shards.some((row: unknown) => typeof row === 'string' && bareSlug(row) === bareSlug(slug)) && typeof base === 'string') return base;
-  // PZ3: the content base (an origin, or PZ13's `content/<set>/` on one) when the boot bank names one; else this page
-  return contentBase() || document.baseURI;
+  return document.baseURI;
 }
 const LOOSE_FOLDER = /^loose\/[a-f0-9]{64}\/$/u;
 let bakedHome: {readonly text: string; readonly folders: ReadonlyMap<string, string>} | undefined;

@@ -4,7 +4,7 @@
 import {expect, test} from 'vitest';
 import {entryProgramsURL} from '../src/client/game/boot/spawnDownload';
 
-const CDN = 'https://packs.example.test/';
+const CDN = 'https://cdn.example.test/';
 function bank(fields: Record<string, unknown>): void {
   document.getElementById('boot-module-files')?.remove();
   const script = document.createElement('script');
@@ -16,8 +16,9 @@ test('an authored `_proto` reads the product file, never `_proto.json`', () => {
   bank({});
   expect(entryProgramsURL('_proto')).toBe(new URL('programs/proto.json', document.baseURI).href);
   expect(entryProgramsURL('pine-hollow')).toBe(new URL('programs/pine-hollow.json', document.baseURI).href);
+  // RETIRE-PACKS-BUCKET RP10: a stale content base in the bank moves nothing
   bank({contentBase: CDN});
-  expect(entryProgramsURL('_proto')).toBe(`${CDN}programs/proto.json`);
+  expect(entryProgramsURL('_proto')).toBe(new URL('programs/proto.json', document.baseURI).href);
 });
 
 test('a cook that published no programs file asks for none, under either spelling', () => {

@@ -3,12 +3,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { rolldown } from 'rolldown';
-import { isContentPath, readContentBase } from '../../client/engine/boot/contentBase';
 import { ASSET_CACHE_NAME } from '../../client/engine/pwa/cacheNames';
 import { serverPackBookPath } from '../../shared/game/shardfile/serverPack';
-import { packsBookPath } from '../../shared/game/shardfile/spawnManifest';
 import { titleAssetURLs } from '../title-assets.mjs';
-import { staticAssetHashes, contentNamed } from './assetHashes';
 import { documentHeaders as pageDocumentHeaders } from './isolation.mjs';
 import { writtenBundle, type EmittedFile } from './writtenBundle';
 
@@ -37,7 +34,7 @@ function shellFiles(html: string, root: string, sources: ReadonlyMap<string, str
   // S2: the title's bytes. Only the Latin faces the game's text uses wait in the shell; the rest load if a glyph asks.
   if (existsSync(fonts)) for (const file of readdirSync(fonts)) if (file.endsWith('-latin.woff2')) add(`/fonts/${file}`);
   // AUDIO AU3: the title's music comes with the shell (play never streams it). Piano is the one style left (AU16, J304);
-  // its `title` slot names the file. A build with a content base moves it to the content list, as it does the title art.
+  // its `title` slot names the file.
   const music = join(publicRoot, 'assets/music/piano/music.json');
   if (existsSync(music)) {
     const full: unknown = Reflect.get(Reflect.get(Reflect.get(JSON.parse(readFileSync(music, 'utf8')) as object, 'slots') ?? {}, 'title') ?? {}, 'full');
@@ -47,24 +44,26 @@ function shellFiles(html: string, root: string, sources: ReadonlyMap<string, str
   return [...files].filter(url => !url.startsWith('/assets/title/launch-')).sort();
 }
 
-/** PAGE-SIZE PZ10: the document's stamped `contentBase` (PZ8 stamps it before the worker bakes), or '' for the page. */
-function documentContentBase(html: string): string {
+/** RETIRE-PACKS-BUCKET RP10 (J555): PAGE-SIZE PZ8 stamped a content set (`contentBase`) into the boot bank, and the page read
+ *  every content file from it, in the retired packs bucket. No page reads one now, so a stamped document is a broken build. */
+export function refuseContentBase(html: string): void {
   const bank = /<script type="application\/json" id="boot-module-files">([^<]+)<\/script>/u.exec(html)?.[1];
-  if (bank === undefined) return '';
-  const value: unknown = JSON.parse(bank);
-  return readContentBase(typeof value === 'object' && value !== null ? Reflect.get(value, 'contentBase') : undefined);
+  if (bank === undefined) return;
+  const value: unknown = JSON.parse(bank), base: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'contentBase') : undefined;
+  if (base !== undefined && base !== null && base !== '') throw new Error(`The page names a content set (${String(base)}), which the retired packs bucket held: zones come from the cooked store (RETIRE-PACKS-BUCKET RP10)`);
 }
 
 interface Book { readonly url: string; readonly bytes: Uint8Array }
 
 /** The build owns names. No worker parses boot banks, packs or runtime product metadata. */
-export async function serviceWorkerCore(bundle: Readonly<Record<string, EmittedFile>>, root: string, buildId: string, serverBook?: Book, packsBook?: Book,
+export async function serviceWorkerCore(bundle: Readonly<Record<string, EmittedFile>>, root: string, buildId: string, serverBook?: Book,
   documentHeaders: Readonly<Record<string, string>> = {}): Promise<{
   core: string; build: string; assets: string; hashed: string[];
 }> {
   const document = bundle['index.html'];
   if (document?.type !== 'asset' || document.source === undefined) throw new Error('Missing worker document');
   const html = new TextDecoder().decode(document.source);
+  refuseContentBase(html);
   // Everything emitted under the build's folder is immutable by it: the standalone shell names its entries, and they precache with their chunks.
   const hashed = Object.keys(bundle).filter(name => /^(?:assets|builds\/shared|builds\/[\w.-]+\/[\w.-]+)\/[^/]+-[\w-]{8}\.\w+$|^builds\/[\w.-]+\/[\w.-]+\/standalone\/[^/]+\.(?:js|wasm)$/u.test(name)).map(name => `/${name}`).sort();
   const sources = new Map(Object.entries(titleAssetURLs(root)).map(([source, url]) => [url, source]));
@@ -86,28 +85,16 @@ export async function serviceWorkerCore(bundle: Readonly<Record<string, EmittedF
   }
   for (const name of shell) if (name !== '/index.html') digest.update(name).update(readFileSync(join(root, 'public', sources.get(name) ?? name)));
   if (serverBook !== undefined) digest.update(serverBook.url).update(serverBook.bytes);
-  // PZ10: with a content base, every content path (the books, the title art) is read from it, so the worker precaches it
-  // there, into its cross-build content cache; the page keeps code and shell. With none, the lists are today's.
-  const base = documentContentBase(html);
   // PZ12: a change of the document's isolation is a new worker (empty on a channel that is not isolated: its id is unchanged)
   if (Object.keys(documentHeaders).length > 0) digest.update(JSON.stringify(documentHeaders));
   // The build's server book with its code: a device that adopts a build and goes offline can still read a server class it holds.
-  let files = [...hashed, ...portraits, ...serverBook === undefined ? [] : [serverBook.url]], shellList = shell.filter(url => !portraits.includes(url));
-  let content: string[] = [];
-  if (base !== '') {
-    if (packsBook !== undefined) digest.update(packsBook.url).update(packsBook.bytes);
-    digest.update(base);
-    const moved = [...files, ...shellList, ...packsBook === undefined ? [] : [packsBook.url]].filter(path => isContentPath(path));
-    content = [...new Set(moved)].map(path => new URL(`.${path}`, base).href);
-    files = files.filter(path => !isContentPath(path)); shellList = shellList.filter(path => !isContentPath(path));
-  }
-  const versions = base === '' ? {} : Object.fromEntries(Object.entries(staticAssetHashes(root)).filter(([path]) => isContentPath(path) && !contentNamed(path)));
-  digest.update(JSON.stringify(versions));
+  const files = [...hashed, ...portraits, ...serverBook === undefined ? [] : [serverBook.url]], shellList = shell.filter(url => !portraits.includes(url));
+  // the worker's id stays what it was for a page with no content set (PZ10 hashed an empty version table in)
+  digest.update('{}');
   const build = `${buildId}-${digest.digest('hex').slice(0, 10)}`;
   const core = source.replaceAll('__BUILD_ID__', build).replaceAll('__ASSET_CACHE__', ASSET_CACHE_NAME)
     .replace(/['"]__FILES__['"]/u, () => JSON.stringify(JSON.stringify(files)))
     .replace(/['"]__SHELL_FILES__['"]/u, () => JSON.stringify(JSON.stringify(shellList)))
-    .replace(/['"]__CONTENT__['"]/u, () => JSON.stringify(JSON.stringify({ base, files: content, ...base === '' ? {} : {versions} })))
     .replace(/['"]__DOCUMENT__['"]/u, () => JSON.stringify(html))
     // PZ12: the page origin's COOP and COEP on the baked document, so a load the worker serves is isolated like the network's
     .replace(/['"]__DOCUMENT_HEADERS__['"]/u, () => JSON.stringify(JSON.stringify(documentHeaders)));
@@ -160,7 +147,7 @@ export async function writeServiceWorker(outDir: string, root: string): Promise<
     return file === undefined ? undefined : { url: `/${path}`, bytes: readFileSync(file) };
   };
   const headersFile = join(outDir, '_headers'), documentHeaders = pageDocumentHeaders(existsSync(headersFile) ? readFileSync(headersFile, 'utf8') : '');
-  const { core, build, hashed } = await serviceWorkerCore(splitBundle(outDir, writtenBundle(outDir, root)), root, buildId, book(serverPackBookPath(buildId)), book(packsBookPath(buildId)), documentHeaders), scripts = workerScripts(core);
+  const { core, build, hashed } = await serviceWorkerCore(splitBundle(outDir, writtenBundle(outDir, root)), root, buildId, book(serverPackBookPath(buildId)), documentHeaders), scripts = workerScripts(core);
   mkdirSync(dirname(join(outDir, scripts.fileName)), { recursive: true });
   writeFileSync(join(outDir, scripts.fileName), core);
   writeFileSync(join(outDir, 'sw.js'), stampWorker(scripts.bootstrap, outDir));

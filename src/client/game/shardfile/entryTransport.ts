@@ -100,18 +100,9 @@ export function installEntryTransport(): void {
   const table: unknown = JSON.parse(bank);
   if (typeof table !== 'object' || table === null) return;
   const entries: unknown = Reflect.get(table, 'entryDownloads');
-  // PZ3: content reads go to the bank's content base (same origin when empty); jobs keep their page URLs (J138). PZ13: the
-  // base may have a folder (`content/<set>/`) that mirrors page paths, so a page path goes under it and comes back out.
-  const named: unknown = Reflect.get(table, 'contentBase'), base = typeof named === 'string' && named !== '' ? new URL(named) : null;
-  const onContent = (path: string): string => {
-    const at = new URL(path, location.href);
-    return base === null || at.origin !== location.origin ? path : new URL(`.${at.pathname}${at.search}`, base).href;
-  };
-  const pageName = (url: string): string => {
-    const at = new URL(url, location.href);
-    if (base === null || at.origin !== base.origin || !at.pathname.startsWith(base.pathname)) return at.href;
-    return new URL(at.pathname.slice(base.pathname.length - 1) + at.search, location.href).href;
-  };
+  // Jobs keep their page URLs (J138). RETIRE-PACKS-BUCKET RP10 (meta J555): PZ3's content base, which moved these reads to a
+  // content set in the retired packs bucket, is gone; the read-ahead reads the page.
+  const pageName = (url: string): string => new URL(url, location.href).href;
   if (typeof entries !== 'object' || entries === null) return;
   const tier = /iPhone|iPad|Android/iu.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ? 'phone' : 'desktop';
   const pair: unknown = Reflect.get(entries, selected);
@@ -139,7 +130,7 @@ export function installEntryTransport(): void {
   // Before imports, this document owns the fetches (navigation cancels them).
   // Once admission starts its normal page Scope binds explicit stop/cleanup.
   const run = async (): Promise<void> => {
-    const schedule = await fetch(onContent(address), {signal: controller.signal});
+    const schedule = await fetch(address, {signal: controller.signal});
     if (!schedule.ok) return;
     const boundedJson = async (response: Response, cap: number): Promise<unknown> => {
       if (response.body === null) return null;
@@ -190,7 +181,7 @@ export function installEntryTransport(): void {
     let next = 0;
     const read = async (row: EntryDownloadRow): Promise<Response | null> => {
       try {
-        const response = await fetch(onContent(row.path), {signal: controller.signal, priority: 'low'});
+        const response = await fetch(row.path, {signal: controller.signal, priority: 'low'});
         if (!response.ok || response.status === 206 || response.body === null) { await response.body?.cancel(); return null; }
         const reader = response.body.getReader(), chunks: Uint8Array<ArrayBuffer>[] = [];
         let size = 0;

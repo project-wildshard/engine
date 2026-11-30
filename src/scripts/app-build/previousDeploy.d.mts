@@ -10,8 +10,6 @@ export function carryPreviousDeploy(directory: string, options?: {
   readonly ours?: (build: string) => boolean;
   /** a CI test build: a 5xx or network failure fetching the origin's manifest warns and carries nothing (a release refuses) */
   readonly optional?: boolean;
-  /** PZ5: this build reads its content from a content base: its graph names code only, marked, so it is carried as code only */
-  readonly contentBase?: boolean;
   readonly keepFile?: (path: string) => boolean;
   /** PAGE-SIZE D1: what the kept builds may add to the page; a kept build past it is dropped whole, newest first */
   readonly budget?: {readonly files: number; readonly bytes: number};

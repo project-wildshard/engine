@@ -1,18 +1,19 @@
 import type {CookedPartMember} from '@wildshard/engine/boot/tables';
 /**
- * PAGE-SIZE PZ3 (J276): where a page reads shard content and engine art. The boot bank (`#boot-module-files`) carries one
- * field, `contentBase`: an origin such as `https://packs.wildshard.io/`, or one with a folder path such as PZ2's
- * `https://packs.wildshard.io/content/<set>/` (PZ13), or empty (or absent) for the page's own origin, so the dev server, the
- * tests and today's builds read exactly as before. The base mirrors page paths: page `/a/b` is `<base>a/b`.
+ * Where a page reads shard content and engine art. A page path a cooked zone maps (fix preview PV4) is read from its object in
+ * the cooked store; every other path is read from the page's own origin.
+ *
+ * RETIRE-PACKS-BUCKET RP10 (meta J555): PAGE-SIZE PZ3's content base, a boot-bank `contentBase` that moved every content read
+ * to a content set in the retired packs bucket, is gone. No build stamps one (serviceWorker.ts refuses a stamped page) and no
+ * reader follows one.
  *
  * Content is every `/shardfiles/`, `/programs/` and `/assets/` file except code and `/assets/physics/` (rapier stays in the
- * page with the other runtime files). A content read goes to the base, as a plain CORS GET with no credentials: a
+ * page with the other runtime files). A content read on another origin is a plain CORS GET with no credentials: a
  * cross-origin `fetch` sends none by default, and nothing here adds a header, so there is no preflight.
  *
  * Level files keep their page URLs (J138): the spawn download's member store is keyed by them, so a reader that asks with a
  * content URL is looked up by `pageURL()` of it. This leaf imports nothing; the spawn download and the engine both use it.
  */
-let parsed: { readonly text: string; readonly base: string } | undefined;
 const cacheOrigins = new Set<string>();
 let bankRead: { readonly element: Element; readonly first: ChildNode | null; readonly text: string } | undefined;
 
@@ -31,44 +32,15 @@ export function bootBankText(): string | undefined {
 
 const pageBase = (): string => typeof document === 'undefined' ? location.href : document.baseURI || location.href;
 
-/** The bank's `contentBase`, checked: an http(s) origin with a folder path (`/` or `/content/<set>/`), or empty. A query, a
- *  hash, credentials, a relative base, another scheme or a path not ending in `/` is a broken build. */
-export function readContentBase(value: unknown): string {
-  if (value === undefined || value === null || value === '') return '';
-  // a bare `?` or `#` parses to an empty search or hash, and a path joined after it would land in the query (review)
-  if (typeof value !== 'string') throw new Error('Invalid contentBase in the boot bank');
-  if (/[?#]/u.test(value)) throw new Error(`Invalid contentBase in the boot bank: ${value}`);
-  let url: URL;
-  try { url = new URL(value); } catch { throw new Error(`Invalid contentBase in the boot bank: ${value}`); }
-  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.pathname.endsWith('/') || url.search !== '' || url.hash !== '' || url.username !== '' || url.password !== '') {
-    throw new Error(`Invalid contentBase in the boot bank: ${value}`);
-  }
-  return url.href;
-}
-
-/** The content base (`https://packs.wildshard.io/content/<set>/`), or '' when content is on the page's own origin. */
-export function contentBase(): string {
-  if (typeof document === 'undefined') return '';
-  const text = bootBankText() ?? '';
-  if (parsed?.text === text) return parsed.base;
-  let base = '';
-  if (text !== '') {
-    const bank: unknown = JSON.parse(text);
-    base = readContentBase(typeof bank === 'object' && bank !== null ? Reflect.get(bank, 'contentBase') : undefined);
-  }
-  parsed = { text, base };
-  return base;
-}
-
 /** A store installed by the page can participate in Clear downloads. */
 export function addContentCacheOrigin(base: string): void {
-  const checked = readContentBase(base);
-  if (checked !== '') cacheOrigins.add(new URL(checked).origin);
+  const url = new URL(base);
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username !== '' || url.password !== '') throw new Error(`Invalid content cache origin: ${base}`);
+  cacheOrigins.add(url.origin);
 }
 
 export function contentCacheOrigins(): readonly string[] {
-  const base = contentBase();
-  return base === '' ? [...cacheOrigins] : [...new Set([new URL(base).origin, ...cacheOrigins])];
+  return [...cacheOrigins];
 }
 
 /**
@@ -132,37 +104,24 @@ export function isContentPath(path: string): boolean {
   return path.startsWith('/shardfiles/') || path.startsWith('/programs/') || (path.startsWith('/assets/') && !path.startsWith('/assets/physics/'));
 }
 
-/** Where to read `url` (relative to the page, or a page URL): the same path and query on the content base when it is
- *  content on the page's origin and the bank names a base. Anything else, and every URL with no base, comes back as is. */
-export function contentURL(url: string, base: string = contentBase()): string {
-  if (base === '' && cooked.size === 0) return url;
+/** Where to read `url` (relative to the page, or a page URL): its cooked object when it is content on the page's origin and
+ *  an installed zone maps its path (PV4). Anything else comes back as is. */
+export function contentURL(url: string): string {
+  if (cooked.size === 0) return url;
   const page = new URL(pageBase()), address = new URL(url, page);
   if (address.origin !== page.origin || !isContentPath(address.pathname)) return url;
-  // PV4: a path a cooked zone maps is read from its object, whatever the base
-  const object = cookedObjectURL(address.pathname, address.search);
-  if (object !== undefined) return object;
-  if (base === '') return url;
-  const root = new URL(base);
-  // a base on the page's own origin under a content path: a URL already in its folder is not moved again (review)
-  if (root.origin === page.origin && root.pathname !== '/' && address.pathname.startsWith(root.pathname)) return url;
-  return new URL(`.${address.pathname}${address.search}`, base).href;
+  return cookedObjectURL(address.pathname, address.search) ?? url;
 }
 
 /** The page URL a content URL stands for (J138: the member store keys level files by page URL). Others: as is. */
-export function pageURL(url: string, base: string = contentBase()): string {
-  if (base === '' && cooked.size === 0) return url;
+export function pageURL(url: string): string {
+  if (cooked.size === 0) return url;
   const address = new URL(url, pageBase());
-  const back = cooked.size === 0 ? undefined : cookedBack.get(address.origin + address.pathname);
-  if (back !== undefined) return new URL(back + address.search, pageBase()).href;
-  if (base === '') return url;
-  const root = new URL(base);
-  if (address.origin !== root.origin || !address.pathname.startsWith(root.pathname)) return url;
-  const path = address.pathname.slice(root.pathname.length - 1);
-  if (!isContentPath(path)) return url;
-  return new URL(path + address.search, pageBase()).href;
+  const back = cookedBack.get(address.origin + address.pathname);
+  return back === undefined ? url : new URL(back + address.search, pageBase()).href;
 }
 
-/** True for the page's own origin and, when the bank names one, the content origin. */
-export function isContentOrigin(origin: string, base: string = contentBase()): boolean {
-  return origin === new URL(pageBase()).origin || (base !== '' && origin === new URL(base).origin) || cookedOrigins.has(origin);
+/** True for the page's own origin and the origin of an installed cooked object. */
+export function isContentOrigin(origin: string): boolean {
+  return origin === new URL(pageBase()).origin || cookedOrigins.has(origin);
 }

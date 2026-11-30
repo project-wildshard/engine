@@ -2,7 +2,7 @@
 
 The `server-release` workflow implements E7.2c's producer half. It builds
 the dedicated target, attaches its immutable archive to a GitHub Release,
-then advances one signed channel object in `wildshard-packs`. It does not
+then advances one signed channel object in `wildshard-releases`. It does not
 contact the VPS. C21's running poller checks the archive and preloads packs
 before the grace; C24 keeps the old bundle and its signed file on failure.
 
@@ -137,9 +137,9 @@ node src/scripts/page-release.mjs preview build,upload,check,go-live
 No channel publishes a content set (fix preview PV17, then PV15): zones
 come from the cook, page-release refuses `--content`, and the build joins
 `dist-content/` back into the page (staging and production join engine
-art only, refusing shard content). The old sets in wildshard-packs go
-through `src/scripts/content-prune.mjs` (daily, `content-prune.yml`) once
-no live page, retained build or cook index reads them.
+art only, refusing shard content). The old sets went with the retired
+packs bucket (meta RETIRE-PACKS-BUCKET, J555): the build refuses a page
+stamped with a content set, and no client reads one.
 
 A comma list runs the phases in order and stops at the first failure.
 Every channel's page is a Cloudflare Worker (OFF-VERCEL OV6 preview,
@@ -168,15 +168,15 @@ staging placement deploys preview even when no client input changed.
 | Phase | Does | Never |
 | --- | --- | --- |
 | `build` | `pnpm build:game` with `WS_BUILD_ID=<sha>`, `WS_RELEASE=1`, `WS_CHANNEL=<channel>` (old builds carry from the channel's own domain, OFF-VERCEL OV3) and `WILDSHARD_RELEASE_URL=https://releases.wildshard.io/<channel>.json`, then the host's packaging. The build fails above 90,000 files or any file over 25 MiB (Workers static-asset limits; source maps not counted). Checks the output names this build, this channel's release file and key, and not the other channel's file. | uploads |
-| `upload` | The server book and parts to the packs bucket, parts first and the book last, each read back through `packs.wildshard.io` with the channel page's `Origin` (CORS). Existing objects must have the same bytes. Each read adds a fresh query, because the CDN caches 404s. Then the page, unaliased. | moves the alias |
+| `upload` | The build's road (its grid-only server book and grid parts) to `wildshard-cooked`, parts first and the book last, each read back through `cooked.wildshard.io` with the channel page's `Origin` (CORS). Zone packs are their cooked indexes'. Existing objects must have the same bytes. Each read adds a fresh query, because the CDN caches 404s. Then the page, unaliased. | moves the alias |
 | `check` | The uploaded page's `version.json`, `index.html`, `sw.js` and `deploy-chunks.json` equal the local build, and every file the build wrote answers 200 from the uploaded version (PV22); with a zone table, every cooked index answers and admits the page's own shardfile validator (PV22: a page built on a validator staging's cook never ran refuses every zone); the packs answer with CORS; then waits (`--wait=<minutes>`, 45) until the signed release file names this build, epoch and channel socket and the channel's tailnet `/health` shows this build at that serial. | moves the alias |
 | `go-live` | Re-reads the signed file and `/health` and refuses unless they still match, then moves the alias (last) and waits for the domain to serve the build. | runs without a fresh match |
 
 Staging `check` and `go-live` also ready the signed cells added after
 the built-in grid. `src/scripts/release-placed-ready.mjs staging` verifies
 their exact-build public cook indices, or runs the normal CookWorker
-with the existing `R2_ACCOUNT_ID`, `R2_BUCKET_PACKS` and
-`R2_PACKS_ACCESS_KEY_ID` / `R2_PACKS_SECRET_ACCESS_KEY`. Credentials stay
+with the existing `R2_ACCOUNT_ID` and
+`R2_COOKED_ACCESS_KEY_ID` / `R2_COOKED_SECRET_ACCESS_KEY`. Credentials stay
 in the parent; the restricted cook child receives none. A changed
 placement snapshot refuses the phase so it can be retried. This checks
 current placements before aliasing; later uploads still use the normal
@@ -221,18 +221,6 @@ scripts' `/api/*` 401 checks are gone: the page's API is
 `api.wildshard.io` (API-CLOUDFLARE AC11), not the page host.
 If go-live fails after an `ALIAS MOVED` line, the alias did move; fix
 forward (J179).
-
-Production go-live reads the page against its content set twice (QA 11-25
-row 131, after v0.1.92's 357 missing paths): just before the alias moves
-(the local build) and after it (the live page). Every content path the
-page, its boot tables, its spawn books and their lists name must be in
-the set's `content.json` and answer 200 with play's CORS, and must hold
-the bytes of the set staging QA played (the staging verdict's
-`contentBase`; spawn books and lists are channel-bound and skipped).
-A miss refuses; after the move the alias stays, so fix the set forward.
-`ALLOW_CONTENT_GAPS=1` (J381) lets a fix-forward release through. By hand:
-`node src/scripts/page-release/content-reach.mjs [--page=dist]
-[--staging-base=<url>]` (J205: static reads, no join).
 
 `--dry-run` prints every step with the token as `<token>`, reads the
 live signed file and `/health`, and lists what would refuse today. It
@@ -494,11 +482,8 @@ No repository settings or secrets are created by this change.
 | Variable | `E7_STAGING_SHARDS` | Optional comma-separated pinned slugs |
 | Variable | `E7_PRODUCTION_SHARDS` | Optional comma-separated pinned slugs |
 | Secret | `R2_ACCOUNT_ID` | Existing R2 account identifier |
-| Secret | `R2_PACKS_ACCESS_KEY_ID` | Existing scoped packs writer access key ID |
-| Secret | `R2_PACKS_SECRET_ACCESS_KEY` | Existing scoped packs writer secret |
 | Secret | `R2_RELEASES_ACCESS_KEY_ID` | Object Read & Write access key for `wildshard-releases` |
 | Secret | `R2_RELEASES_SECRET_ACCESS_KEY` | Matching scoped secret |
-| Variable | `R2_BUCKET_PACKS` | `wildshard-packs` |
 
 Unset or empty shard variables select `driftwood-isle,nalati-grasslands`;
 revisions come from `test/pins/shardfiles.json`. A missing production
@@ -509,10 +494,11 @@ client's `releasePublicKey` configuration. Key rotation requires a
 separate coordinated consumer change; replacing this secret alone fails
 when the stored object has the previous signature.
 
-The public packs origin is `https://packs.wildshard.io`: the
-`wildshard-packs` R2 bucket on its custom domain, behind Cloudflare's
-CDN, with CORS for the page's origin set on the bucket. It serves the
-pack books and parts. `https://releases.wildshard.io` serves signed channel
+The public cooked origin is `https://cooked.wildshard.io`: the
+`wildshard-cooked` R2 bucket on its custom domain, behind Cloudflare's
+CDN, with CORS for the page's origin. It serves each zone's cooked index
+and packs and each build's road. The packs bucket and its host retired
+(RETIRE-PACKS-BUCKET, J555). `https://releases.wildshard.io` serves signed channel
 objects, placements and the item catalogue. ST27's
 page/pack producer must use the same full SHA as its `engineBuild` and
 supply the corresponding server pack book before a sitting can move.

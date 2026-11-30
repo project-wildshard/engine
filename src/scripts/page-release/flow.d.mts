@@ -44,10 +44,6 @@ export interface Deps {
   productionPacks?: (build: string) => Promise<string[]>;
   /** ALLOW_MISSING_PACKS=1 (J381). */
   allowMissingPacks?: boolean;
-  /** QA 11-25 row 131: production's page against its content set, before and after the alias move. */
-  contentReach?: (when: 'before' | 'after', stagingBase: string | undefined) => Promise<{ summary: string; problems: string[] }>;
-  /** ALLOW_CONTENT_GAPS=1 (J381). */
-  allowContentGaps?: boolean;
   /** QA 11-26 row 90: production go-live ends with npm latest at this tag. */
   npmFinal?: (tag: string) => Promise<void>;
   readFile: (path: string) => Uint8Array;
@@ -70,7 +66,7 @@ export interface Deps {
 export const SMOKE_SCENARIOS: readonly string[];
 /** STAGING-QA SQ15: one staging-qa.mjs verdict, the candidate's or live staging's. */
 export interface ZoneEntryProof { build?: string; engine?: string; profile?: string; mode?: string; pass?: boolean; expected?: number; arrivals?: readonly {from: string; to: string}[]; failure?: {from: string; to: string; reason: string} }
-export interface QaVerdict { qa?: boolean; kind?: string; full?: boolean; build?: string; release?: string; url?: string; deploymentId?: string; roomsSerial?: number; proofs?: readonly { id?: string; pass?: boolean }[]; scenarios?: readonly { id?: string; status?: string }[]; hold?: boolean; findings?: readonly { scenario?: string; severity?: string; text?: string }[]; problem?: string; deploy?: {zoneEntry?: ZoneEntryProof}; contentBase?: string }
+export interface QaVerdict { qa?: boolean; kind?: string; full?: boolean; build?: string; release?: string; url?: string; deploymentId?: string; roomsSerial?: number; proofs?: readonly { id?: string; pass?: boolean }[]; scenarios?: readonly { id?: string; status?: string }[]; hold?: boolean; findings?: readonly { scenario?: string; severity?: string; text?: string }[]; problem?: string; deploy?: {zoneEntry?: ZoneEntryProof} }
 export const QA_LEGS: Readonly<{ candidate: readonly string[]; staging: readonly string[] }>;
 export function qaGap(qa: QaVerdict | undefined, build: string): string | undefined;
 export function zoneEntryGap(proof: ZoneEntryProof | undefined, build: string): string | undefined;

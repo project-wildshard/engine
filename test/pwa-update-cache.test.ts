@@ -1,5 +1,5 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The preview fixture writes and removes only its owned ./tmp directory.
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- Paths for the owned static HTTP fixture.
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
@@ -100,81 +100,39 @@ test('worker updates revalidate unchanged bytes and fetch a changed script in fu
   }
 }, 20_000);
 
-/** The worker's baked content value: `{ base, files }` (PAGE-SIZE PZ10). */
-const bakedContent = (core: string): { base: string; files: string[]; versions?: Record<string, string> } => {
-  const literal = /JSON\.parse\(("(?:[^"\\]|\\.)*")\);/u.exec(core.slice(core.indexOf('CONTENT_BASE')))?.[1];
-  if (literal === undefined) throw new Error('Missing baked content');
-  return JSON.parse(JSON.parse(literal) as string) as { base: string; files: string[] };
-};
 const page = (bank: Record<string, unknown>): { type: 'asset'; source: Uint8Array } => ({ type: 'asset', source: new TextEncoder().encode(
   `<html><head><script type="application/json" id="boot-module-files">${JSON.stringify(bank)}</script></head></html>`) });
+/** The worker's baked page lists, FILES then SHELL_FILES. */
+const bakedLists = (core: string): string[][] => [...core.matchAll(/(?:const|var) (?:FILES|SHELL_FILES) = JSON\.parse\(("(?:[^"\\]|\\.)*")\);/gu)]
+  .map(match => JSON.parse(JSON.parse(match[1] ?? '""') as string) as string[]);
 
-test('NB11: bare art keys name its bytes rather than its release set', async () => {
-  mkdirSync(resolve('tmp'), {recursive: true});
-  const root = mkdtempSync(resolve('tmp/content-hashes-'));
-  const path = '/assets/paint/stone.phone.webp';
-  mkdirSync(join(root, 'public/assets/title'), {recursive: true});
-  mkdirSync(join(root, 'public/assets/paint'), {recursive: true});
-  symlinkSync(resolve('src'), join(root, 'src'), 'dir');
-  writeFileSync(join(root, 'public/manifest.webmanifest'), '{}');
-  try {
-    writeFileSync(join(root, 'public', path), 'test');
-    const first = await serviceWorkerCore({'index.html': page({contentBase: 'https://packs.test/content/a/'})}, root, 'A');
-    const next = await serviceWorkerCore({'index.html': page({contentBase: 'https://packs.test/content/b/'})}, root, 'B');
-    expect(bakedContent(first.core).versions?.[path]).toBe('9f86d081');
-    expect(bakedContent(next.core).versions?.[path]).toBe('9f86d081');
-    writeFileSync(join(root, 'public', path), 'different bytes');
-    const changed = await serviceWorkerCore({'index.html': page({contentBase: 'https://packs.test/content/c/'})}, root, 'C');
-    expect(bakedContent(changed.core).versions?.[path]).not.toBe('9f86d081');
-  } finally { rmSync(root, {recursive: true, force: true}); }
-});
-
-test('PZ10: a page with no content base bakes no content origin and precaches as before', async () => {
+test('RETIRE-PACKS RP10: a page with no content set bakes no content list, and precaches its books from the page', async () => {
   const url = '/assets/spawn/server-fixture.json', bytes = new TextEncoder().encode('{"book":"server"}');
-  const packs = { url: '/assets/spawn/packs-fixture.json', bytes: new TextEncoder().encode('{"book":"packs"}') };
   for (const bank of [{}, { contentBase: '' }]) {
-    const { core } = await serviceWorkerCore({ 'index.html': page(bank) }, process.cwd(), 'fixture', { url, bytes }, packs);
-    expect(core).not.toContain('__CONTENT__');
-    expect(bakedContent(core)).toEqual({ base: '', files: [] });
-    expect(core).toContain(url); expect(core).not.toContain(packs.url);
+    const { core } = await serviceWorkerCore({ 'index.html': page(bank) }, process.cwd(), 'fixture', { url, bytes });
+    expect(core).not.toMatch(/__CONTENT__|CONTENT_BASE|contentRead/u);
+    expect(bakedLists(core)[0]).toContain(url);
   }
 });
 
-test('PZ10: a stamped content base bakes its origin, and both books and the title art precache at their CDN URLs', async () => {
-  const base = 'https://packs.wildshard.io/content/0123456789abcdef/';
-  const server = { url: '/assets/spawn/server-fixture.json', bytes: new TextEncoder().encode('{"book":"server"}') };
-  const packs = { url: '/assets/spawn/packs-fixture.json', bytes: new TextEncoder().encode('{"book":"packs"}') };
-  const bundle = { 'index.html': page({ contentBase: base }), 'builds/shared/app-aaaaaaaa.js': { type: 'chunk' as const, code: 'export const value=1;' } };
-  const { core, build } = await serviceWorkerCore(bundle, process.cwd(), 'fixture', server, packs);
-  const content = bakedContent(core);
-  expect(content.base).toBe(base);
-  expect(content.files).toContain(`${base}assets/spawn/server-fixture.json`);
-  expect(content.files).toContain(`${base}assets/spawn/packs-fixture.json`);
-  expect(content.files.every(file => file.startsWith(base))).toBe(true);
-  // nothing the split moved off the page is asked of the page: no content path stays in either page list
-  const lists = [...core.matchAll(/(?:const|var) (?:FILES|SHELL_FILES) = JSON\.parse\(("(?:[^"\\]|\\.)*")\);/gu)].map(match => JSON.parse(JSON.parse(match[1] ?? '""') as string) as string[]);
-  expect(lists).toHaveLength(2);
-  for (const list of lists) for (const path of list) expect(path.startsWith('/assets/') && !path.startsWith('/assets/physics/') && !/\.(?:js|css)$/u.test(path)).toBe(false);
-  expect(lists[0]).toContain('/builds/shared/app-aaaaaaaa.js');
-  expect(content.files.some(file => file.includes('/assets/title/'))).toBe(true);
-  // another base or another packs book is another worker
-  expect((await serviceWorkerCore({ ...bundle, 'index.html': page({ contentBase: `${base}x/` }) }, process.cwd(), 'fixture', server, packs)).build).not.toBe(build);
-  expect((await serviceWorkerCore(bundle, process.cwd(), 'fixture', server, { ...packs, bytes: new TextEncoder().encode('{}') })).build).not.toBe(build);
-  await expect(serviceWorkerCore({ 'index.html': page({ contentBase: 'packs/' }) }, process.cwd(), 'fixture')).rejects.toThrow(/contentBase/u);
+test('RETIRE-PACKS RP10: a page stamped with a content set is refused at build', async () => {
+  for (const contentBase of ['https://cdn.example.test/content/0123456789abcdef/', 'https://cdn.example.test/', 'packs/']) {
+    await expect(serviceWorkerCore({ 'index.html': page({ contentBase }) }, process.cwd(), 'fixture')).rejects.toThrow(/names a content set/u);
+  }
 });
 
-test('PZ10: a split output bakes the books and the hashed assets the split moved, at their CDN URLs', async () => {
+test('PZ4: a split output precaches the books and hashed assets the split moved, from the page', async () => {
   mkdirSync(resolve('tmp'), { recursive: true });
-  const root = mkdtempSync(resolve('tmp/pwa-split-')), out = join(root, 'dist'), base = 'https://packs.wildshard.io/content/0123456789abcdef/';
+  const root = mkdtempSync(resolve('tmp/pwa-split-')), out = join(root, 'dist');
   const put = (path: string, text: string): void => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, text); };
   try {
-    put(join(out, 'index.html'), new TextDecoder().decode(page({ contentBase: base }).source));
+    put(join(out, 'index.html'), new TextDecoder().decode(page({}).source));
     put(join(out, 'version.json'), '{"build":"split"}'); put(join(out, '.vite/manifest.json'), '{}');
     put(join(`${out}-content`, 'assets/boot-tables-abcdefgh.json'), '{}');
-    put(join(`${out}-content`, 'assets/spawn/packs-split.json'), '{"book":"packs"}'); put(join(`${out}-content`, 'assets/spawn/server-split.json'), '{"book":"server"}');
+    put(join(`${out}-content`, 'assets/spawn/server-split.json'), '{"book":"server"}');
     await writeServiceWorker(out, process.cwd());
     const name = /importScripts\("\/(sw-core\/[a-f0-9]+\.js)"\)/u.exec(readFileSync(join(out, 'sw.js'), 'utf8'))?.[1] ?? '';
-    const { files } = bakedContent(readFileSync(join(out, name), 'utf8'));
-    for (const path of ['assets/boot-tables-abcdefgh.json', 'assets/spawn/packs-split.json', 'assets/spawn/server-split.json']) expect(files).toContain(`${base}${path}`);
+    const [files] = bakedLists(readFileSync(join(out, name), 'utf8'));
+    for (const path of ['/assets/boot-tables-abcdefgh.json', '/assets/spawn/server-split.json']) expect(files).toContain(path);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

@@ -72,8 +72,8 @@ function workerBuild(): string {
   return build;
 }
 /** A book's page path (`/assets/spawn/…`) beside a shard's base. PAGE-SIZE PZ13: the base is `<root>shardfiles/<slug>/`, and
- * `<root>` is the page's `/` or a content base's folder (`https://packs.wildshard.io/content/<set>/`), so the path goes
- * under that root. A relative path, or a base outside `shardfiles/`, resolves as a URL, as it always did. */
+ * `<root>` is the page's `/` or the folder a caller hands it, so the path goes under that root. A relative path, or a base
+ * outside `shardfiles/`, resolves as a URL, as it always did. */
 function besideShard(path: string, root: string): URL {
   const base = new URL(root), at = base.pathname.lastIndexOf('/shardfiles/');
   if (!path.startsWith('/') || path.startsWith('//') || at === -1) return new URL(path, base);

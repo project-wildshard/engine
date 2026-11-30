@@ -33,9 +33,6 @@ const SITE = 'Wildshard'
 /** The description of a shard whose row has no blurb (a catalogue shard with no title row) */
 const ON_GRID = 'A shard on the Wildshard grid. Tap to play in your browser.'
 const ICON = '/apple-touch-icon.png'
-const CONTENT = /^\/(?:shardfiles|assets)\//u
-const BASE = /^https?:\/\/[^?#]*\/$/u
-const BANK = /<script[^>]*id="boot-module-files"[^>]*>(?<body>[^<]*)<\/script>/u
 const TOUCH_ICON = /<link[^>]*rel="apple-touch-icon"[^>]*href="(?<href>[^"]+)"/u
 const HEAD = /<head(?:\s[^>]*)?>/iu
 const TITLE = /<title>[^<]*<\/title>/u
@@ -58,14 +55,6 @@ function inlineJson(html: string, id: string): unknown {
   return parsed(new RegExp(`<script type="application/json" id="${id}">(?<body>[^<]*)</script>`, 'u').exec(html)?.groups?.['body'])
 }
 
-/** The boot bank's content base (src/client/engine/boot/contentBase.ts, PZ3): where `/shardfiles/` art is read from. A
- *  narrower copy of its rule, for card art only: a base it can't read leaves the image on the page's origin. */
-function contentBase(html: string): string {
-  const bank = parsed(BANK.exec(html)?.groups?.['body'])
-  const base: unknown = typeof bank === 'object' && bank !== null ? Reflect.get(bank, 'contentBase') : undefined
-  return typeof base === 'string' && BASE.test(base) ? base : ''
-}
-
 /** `path` read against `origin`, or undefined for a URL that doesn't parse. */
 function address(path: string, origin: string): URL | undefined {
   try {
@@ -75,17 +64,10 @@ function address(path: string, origin: string): URL | undefined {
   }
 }
 
-/** A card URL as the page reads it, made absolute: content (`/shardfiles/`, `/assets/`) on the content base when the bank
- *  names one, anything else on the page's origin. An absolute URL (a shard cooked to R2, J138) stays as written. */
-function absolute(path: string, origin: string, base: string): string {
-  const url = address(path, origin)
-  if (url === undefined) {
-    return new URL(ICON, origin).href
-  }
-  if (base === '' || url.origin !== new URL(origin).origin || !CONTENT.test(url.pathname)) {
-    return url.href
-  }
-  return new URL(`.${url.pathname}${url.search}`, base).href
+/** A card URL as the page reads it, made absolute on the page's origin. An absolute URL (a shard cooked to R2, J138) stays
+ *  as written. RETIRE-PACKS-BUCKET RP10: PZ3's content base, which moved page art to a content set, is gone. */
+function absolute(path: string, origin: string): string {
+  return address(path, origin)?.href ?? new URL(ICON, origin).href
 }
 
 /** The page's home-screen icon, for a shard with no card art of its own. */
@@ -103,7 +85,7 @@ const bare = (slug: string): string => slug.replace(/^_/u, '')
 function rowMeta(html: string, row: TitleRow, origin: string): Omit<SlugMeta, 'url'> {
   const landscape = row.card?.landscape
   const image = typeof landscape === 'string' && landscape !== '' && !landscape.startsWith('data:')
-    ? absolute(landscape, origin, contentBase(html)) : siteIcon(html, origin)
+    ? absolute(landscape, origin) : siteIcon(html, origin)
   const blurb = row.biome?.trim().replace(/\.$/u, '') ?? ''
   return { title: row.name, description: blurb === '' ? ON_GRID : `${blurb}. Play it in your browser on ${SITE}.`, image }
 }

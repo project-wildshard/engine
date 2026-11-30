@@ -1,6 +1,6 @@
-// A build's server book and parts in the packs bucket (J138, J234): what the scratch publish-e7-server-packs.mjs did
-// for v0.1.5 to v0.1.9, read through packs.wildshard.io (PACKS-CDN PC3). PV25 puts the build road in wildshard-cooked
-// before the legacy book is visible to the signer. Parts first, the book last. An object that
+// A build's road, its grid-only server book and grid parts, in wildshard-cooked (J138, J234, PV25). RETIRE-PACKS-BUCKET RP10
+// (J555): rooms read only the cooked store (RP5) and the signer checks it there (RP7), so nothing goes to the retired packs
+// bucket any more; a zone's own packs are its cooked index's. Parts first, the book last. An object that
 // is already there must have the same decoded bytes; nothing is ever overwritten. The producer's packs gate
 // (docs/server-release.md) refuses to sign a build whose book or parts are missing, so this runs before the page.
 // Writes go through `wrangler r2 object put --remote` with wrangler's own login; reads are public GETs with the
@@ -12,12 +12,8 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync}
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {brotliDecompressSync} from 'node:zlib';
-import {PACKS_ORIGIN} from './flow.mjs';
-
-export const BUCKET = 'wildshard-packs';
 export const CLOUDFLARE_ACCOUNT = '0a870ffdd1b0bca67f7fedad77f67957';
 /** @typedef {{bucket: string, origin: string}} Destination */
-const legacy = {bucket:BUCKET, origin:PACKS_ORIGIN};
 const cooked = {bucket:'wildshard-cooked', origin:'https://cooked.wildshard.io'};
 const sha256 = (/** @type {Uint8Array} */ bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -137,31 +133,19 @@ export function r2Packs({log, exec = execFileSync, fetch: get = fetch, sleep = d
   }
   return {
     async publish({root, build, cors, dryRun}) {
+      const book = new URL(`assets/spawn/server-${build}.json`, `${cooked.origin}/`).href;
       if (dryRun) {
-        log(`DRY-RUN would read dist/assets/spawn/server-${build}.json, PUT each missing part to r2 ${BUCKET} (wrangler, account ${CLOUDFLARE_ACCOUNT}), verify the road in ${cooked.bucket}, then write the legacy book`);
-        return {parts: 0, uploaded: 0, held: 0, book: `${PACKS_ORIGIN}/assets/spawn/server-${build}.json`, cors};
+        log(`DRY-RUN would read dist/assets/spawn/server-${build}.json, PUT each missing grid part and the grid-only book to r2 ${cooked.bucket} (wrangler, account ${CLOUDFLARE_ACCOUNT})`);
+        return {parts: 0, uploaded: 0, held: 0, book, cors};
       }
-      const data = await load({root, build});
-      const {dist, bookPath, bookBytes, parts, local} = data;
-      let uploaded = 0, held = 0;
-      for (const part of parts.values()) {
-        const {file, decoded} = local(part);
-        if (await current(legacy, part.url, cors, decoded)) held++;
-        else { put(legacy, part.url, file, 'application/octet-stream', 'br'); await landed(legacy, part.url, cors, decoded); uploaded++; }
-      }
+      const data = await load({root, build}), grid = data.grid === undefined ? [] : [data.grid, ...data.grid.more ?? []];
       await readyGrid(data, cors, true);
-      if (!await current(legacy, bookPath, cors, bookBytes)) { put(legacy, bookPath, join(dist, bookPath), 'application/json'); await landed(legacy, bookPath, cors, bookBytes); }
-      log(`packs ${build}: ${parts.size} parts (${uploaded} uploaded, ${held} held), book ${PACKS_ORIGIN}/${bookPath}, CORS ${cors}`);
-      return {parts: parts.size, uploaded, held, book: `${PACKS_ORIGIN}/${bookPath}`, cors};
+      return {parts: grid.length, uploaded: 0, held: grid.length, book, cors};
     },
     async verify({root, build, cors}) {
-      const data = await load({root, build});
-      const {bookPath, bookBytes, parts, local} = data;
-      if (!await current(legacy, bookPath, cors, bookBytes)) throw new Error(`${PACKS_ORIGIN}/${bookPath} is missing`);
-      for (const part of parts.values()) if (!await current(legacy, part.url, cors, local(part).decoded)) throw new Error(`${PACKS_ORIGIN}${part.url} is missing`);
+      const data = await load({root, build}), grid = data.grid === undefined ? [] : [data.grid, ...data.grid.more ?? []];
       await readyGrid(data, cors, false);
-      log(`packs ${build}: book and ${parts.size} parts public with CORS ${cors}`);
-      return {parts: parts.size, uploaded: 0, held: parts.size, book: `${PACKS_ORIGIN}/${bookPath}`, cors};
+      return {parts: grid.length, uploaded: 0, held: grid.length, book: new URL(data.bookPath, `${cooked.origin}/`).href, cors};
     },
   };
 }

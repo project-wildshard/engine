@@ -21,14 +21,7 @@ test("a fresh install's shell precache lists the piano title music and no other 
   expect(shell.filter(url => typeof url === 'string' && url.startsWith('/assets/music/'))).toEqual([title]);
 });
 
-test('with a content base the title music is precached from it, never from the page', async () => {
+test('a page stamped with a content set is refused, so the title music is never moved off the page (RETIRE-PACKS RP10)', async () => {
   const html = readFileSync('index.html', 'utf8').replace('</head>', '<script type="application/json" id="boot-module-files">{"contentBase":"https://cdn.example/content/au3/"}</script></head>');
-  const { core } = await bake(html);
-  const shell = list(core, 'SHELL_FILES');
-  // NB11 adds per-file versions to this declaration; the payload owns the inventory.
-  const literal = /JSON\.parse\(("(?:[^"\\]|\\.)*")\);/u.exec(core.slice(core.indexOf('CONTENT_BASE')))?.[1];
-  if (literal === undefined) throw new Error('Missing the content list');
-  const content = JSON.parse(JSON.parse(literal) as string) as { files: string[] };
-  expect(shell).not.toContain(title);
-  expect(content.files).toContain(`https://cdn.example/content/au3${title}`);
+  await expect(bake(html)).rejects.toThrow(/names a content set/u);
 });

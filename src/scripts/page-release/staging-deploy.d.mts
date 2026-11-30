@@ -20,7 +20,7 @@ export function deployStaging(options: {
   zoneEntryResume?: string;
   localQa?: QaVerdict;
   readState: () => {
-    build?: {contentBase?: string};
+    build?: unknown;
     upload?: unknown;
     check?: {deployment: {url: string}; serial: number};
   };

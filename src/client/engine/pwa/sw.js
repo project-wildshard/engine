@@ -52,49 +52,15 @@ const OWN_NAMED = /^\/assets\/spawn\/code\/[a-f0-9]{16}\.json$/;
 const immutable = url => NAMED.has(url.pathname) || url.pathname.startsWith('/builds/') || url.pathname.startsWith('/b/') || CONTENT.test(url.pathname) || OWN_NAMED.test(url.pathname)
   || /^[a-f0-9]{8,64}$/.test(url.searchParams.get('v') ?? '');
 const isHtml = response => /\btext\/html\b/i.test(response.headers.get('content-type') ?? '');
-/* PAGE-SIZE PZ10 (J276): content on the content base (`https://packs.wildshard.io/content/<set>/`, baked from the boot
- * bank by serviceWorker.ts; '' when content is on the page) lives in one cross-build cache. NB11 removes the set folder
- * only from content-named or per-file-versioned keys; mutable files retain their release URL. No activate touches it. Only a CORS 200 is
- * kept: an opaque body cannot be checked and is padded against quota, and a range never stands for the whole file. */
-/** @type {{ base: string, files: string[], versions?: Record<string, string> }} one parsed value: the bundler would fold a literal base into its origin */
-const { base: CONTENT_BASE, files: CONTENT_FILES, versions: CONTENT_VERSIONS = {} } = JSON.parse('__CONTENT__');
-/** OF5: the server book on the content base is solo-only too (a URL there, its path under the base's folder). */
-const CONTENT_PRECACHE = CONTENT_FILES.filter(href => !WORLD || !SOLO_ONLY.test(new URL(href).pathname));
+/* RETIRE-PACKS-BUCKET RP10 (meta J555): PAGE-SIZE PZ10's content-base cache (a content set in the retired packs bucket,
+ * baked from the boot bank) is gone with the sets. This cache keeps only the page origin's content-named parts. */
 const CONTENT_CACHE = cacheName('ws-content-v1', CHANNEL);
-const CONTENT_URL = CONTENT_BASE === '' ? undefined : new URL(CONTENT_BASE);
-/** A base on the page's own origin (contentBase.ts allows one) owns its folder only; the rest of the origin is the page's. */
-const SAME_ORIGIN_BASE = CONTENT_URL?.origin === self.location.origin;
 /** A part on the page origin is content-named too (`<hash16>.pack.br`): kept across builds, not in the build's shell. */
 const PAGE_PART = /^\/assets\/spawn\/(?:[^/]+\/)*[a-f0-9]{16}\.pack\.br$/;
-/** The content origin's mutable files (the signed channel objects, the cache clear) always go to the network.
- * @param {URL} url */
-const isContentRead = url => CONTENT_URL !== undefined && url.origin === CONTENT_URL.origin && (SAME_ORIGIN_BASE
-  ? CONTENT_URL.pathname !== '/' && url.pathname.startsWith(CONTENT_URL.pathname)
-  : url.pathname !== '/clear-cache.json' && !url.pathname.startsWith('/releases/'));
-/** A readable 200: CORS from the CDN (`basic` only from a base on the page's own origin), never opaque, never a range.
- * @param {Response} response */
-const keepContent = response => (response.type === 'cors' || SAME_ORIGIN_BASE && response.type === 'basic') && response.status === 200 && !isHtml(response);
 /** The same request as a plain CORS GET with no credentials, as the page's own content reads are (no preflight: at most a
  * single Range); its headers, redirect mode, cache mode and signal are kept.
  * @param {Request | string} input @param {RequestInit} init */
 const corsRequest = (input, init = {}) => new Request(input, { ...init, mode: 'cors', credentials: 'omit' });
-
-/** NB11: a release's set folder changes when any content changes. Only a
- * content-named file or a build-declared content hash can leave that folder.
- * Mutable metadata keeps its exact release URL; channel stores remain separate. */
-function contentKey(href) {
-  if (CONTENT_URL === undefined) return href;
-  const address = new URL(href);
-  if (address.origin !== CONTENT_URL.origin || !address.pathname.startsWith(CONTENT_URL.pathname)) return href;
-  const path = address.pathname.slice(CONTENT_URL.pathname.length - 1);
-  const version = CONTENT_VERSIONS[path];
-  if (!CONTENT.test(path) && !PAGE_PART.test(path) && !OWN_NAMED.test(path)
-    && !/^[a-f0-9]{8,64}$/.test(address.searchParams.get('v') ?? '') && version === undefined) return href;
-  const key = new URL(`/__ws_content__/v1${path}`, CONTENT_URL.origin);
-  key.search = address.search;
-  if (!key.searchParams.has('v') && version !== undefined) key.searchParams.set('v', version);
-  return key.href;
-}
 
 // Keep the current worker's hot handles. WebKit can take a second to reopen
 // a cache during navigation; a rejected open must remain retryable.
@@ -275,25 +241,19 @@ function whilePaused() {
   if (!paused) return Promise.resolve();
   return new Promise(resolve => { const previous = resume; resume = () => { previous(); resolve(); }; });
 }
-async function precacheQueue(cache, urls, content = false) {
+async function precacheQueue(cache, urls) {
   const pending = [...urls];
   const lane = async () => {
     for (;;) {
       await whilePaused();
       const path = pending.shift();
       if (path === undefined) return;
-      const address = abs(path), key = content ? contentKey(address) : address, control = new AbortController();
+      const address = abs(path), key = address, control = new AbortController();
       inflight.add(control);
       try {
         const held = await cache.match(key, MATCH);
         if (held !== undefined && !isHtml(held)) continue;
         if (held !== undefined) await cache.delete(key);
-        if (content) {
-          const response = await fetch(corsRequest(address, { cache: 'force-cache', signal: control.signal }));
-          if (!keepContent(response)) throw new Error(`Precache failed: ${path} (${response.type} ${response.status})`);
-          await cache.put(key, response);
-          continue;
-        }
         // DL25: a part's member is kept under its manifest's `?v=`, and no HTTP cache saw it. These names are hashed: same file.
         const kept = await cache.match(key, { ...MATCH, ignoreSearch: true });
         if (kept !== undefined && !isHtml(kept)) { await cache.put(key, kept); continue; }
@@ -313,8 +273,6 @@ function precacheGeneration() {
     try {
       const [assets, books] = await Promise.all([store(ASSETS), caches.open(BOOKS)]);
       await precacheQueue(assets, PRECACHE_FILES);
-      // PZ10: this build's books on the content base; a build is a generation (and adoptable) only once they are held
-      if (CONTENT_PRECACHE.length > 0) await precacheQueue(await store(CONTENT_CACHE), CONTENT_PRECACHE, true);
       await books.put(bookKey(BUILD), Response.json({ files: PRECACHE_FILES.map(abs) }));
     } catch (error) { precaching = undefined; throw error; }
   })();
@@ -466,55 +424,6 @@ async function networkFirst(request, name, event) {
   }
 }
 
-/** PZ10: a read on the content base's origin, cache-first by exact URL. A miss is fetched as asked and kept only as a CORS
- *  200. A no-cors read (an image, a CSS background) is asked again in CORS mode, so it can be kept; if the CDN will not answer
- *  that, it still loads, as itself, unkept. Any other mode (cors, same-origin, an only-if-cached probe) goes as it came.
- * @param {Request} request */
-async function contentRead(request) {
-  const reload = request.cache === 'reload' || request.cache === 'no-store';
-  const key = contentKey(request.url);
-  let cache;
-  try {
-    cache = await store(CONTENT_CACHE);
-    const held = reload ? undefined : await cache.match(key, MATCH) ?? (key === request.url ? undefined : await cache.match(request.url, MATCH));
-    if (held !== undefined && !isHtml(held)) return held;
-  } catch { stores.delete(CONTENT_CACHE); /* Storage denial keeps online fetch working. */ }
-  let response;
-  try {
-    if (request.mode !== 'no-cors') response = await fetch(request);
-    else {
-      try { response = await fetch(corsRequest(request)); }
-      catch { return await fetch(request); }
-    }
-  } catch (error) {
-    const copy = key === request.url || request.signal.aborted ? undefined : await pageCopy(request.url, key);
-    if (copy !== undefined) return copy;
-    throw error;
-  }
-  if (cache !== undefined && keepContent(response)) await cache.put(key, response.clone()).catch(() => undefined);
-  return response;
-}
-
-/** OFFLINE OF21: a content read the network can't answer (offline) is answered by this origin's copy of the same named file,
- *  when the asset cache holds one. The precache keeps the boot tables, and the spawn download keeps a level's members, under
- *  their page URLs (J138), so a reopen offline after a short online visit holds every byte its entry reads, though the content
- *  cache never saw them. Only a content-named or versioned file (its key differs from its URL), looked up by the key's own name
- *  and `?v=`: the same name is the same bytes. Only when the network fails (offline, or a CDN that can't answer): online reads are
- *  unchanged, and the hit is not promoted into the content cache.
- *  @param {string} href @param {string} key */
-async function pageCopy(href, key) {
-  if (CONTENT_URL === undefined) return undefined;
-  const address = new URL(href), keyed = new URL(key);
-  const path = address.pathname.slice(CONTENT_URL.pathname.length - 1);
-  try {
-    const assets = await store(ASSETS);
-    // the key's own identity only (the content-named path, or its `?v=`): a bare page copy of a versioned name may be another build's
-    const held = await assets.match(new URL(`${path}${keyed.search}`, self.location.origin).href, MATCH);
-    if (held !== undefined && held.status === 200 && !isHtml(held)) return held;
-  } catch { /* storage denial: the read fails as it would have */ }
-  return undefined;
-}
-
 /** DW12: the game's routes (src/scripts/app-build/isolation.mjs DOCUMENT_ROUTE). Off them, a channel that is not isolated answers
  *  without COOP, so a warm return's stop between boots (/robots.txt) stays COOP-less and WebKit swaps processes back to the game. */
 const DOCUMENT_ROUTE = /^\/(?:index\.html)?$|^\/slug\/[\w-]+\/?$/u;
@@ -657,7 +566,6 @@ workerScope.listen(self, 'fetch', event => {
   else if (paused) event.waitUntil(resumeIfLoadersGone());
   if (request.method !== 'GET' || url.searchParams.get('sw') === '0') return;
   if (isCookedRead(url)) { event.respondWith(cookedRead(request)); return; }
-  if (isContentRead(url)) { event.respondWith(contentRead(request)); return; }
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/version.json' || url.pathname === '/sw.js' || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {

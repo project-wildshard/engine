@@ -311,9 +311,8 @@ export async function finishAppBuild({ outDir, buildId, mode, deferPublic }) {
     (release ? channelOrigin(process.env.WS_CHANNEL) : undefined);
   // ci.yml's test build and the solo preview may meet an unreachable origin; a staging or production release refuses.
   const optional = previousDeployOptional(process.env);
-  // PAGE-SIZE PZ5: a build that reads its content from a content base (WS_CONTENT_BASE, stamped by PZ8) names its code
-  // only, so a later release carries its code only. A kept build without that mark still carries its content.
-  const contentBase = (process.env.WS_CONTENT_BASE ?? "") !== "";
+  // RETIRE-PACKS-BUCKET RP10 (J555): a content set lived in the retired packs bucket; no build reads one
+  if ((process.env.WS_CONTENT_BASE ?? "") !== "") throw new Error("WS_CONTENT_BASE is retired: a page reads its zones from the cooked store (RETIRE-PACKS-BUCKET RP10)");
   const budget = carryBudget(outDir);
   console.log(
     "Previous deploy chunks:",
@@ -321,7 +320,6 @@ export async function finishAppBuild({ outDir, buildId, mode, deferPublic }) {
       ...(previousDirectory === undefined ? {} : { previousDirectory }),
       ...(previousOrigin === undefined ? {} : { previousOrigin }),
       optional,
-      contentBase,
       // a world page carries no standalone server file; PV3, PV16: a zoneless page (any channel) no earlier build's zone file either
       ...(solo && !zoneless ? {} : { keepFile: (shards => path => (solo || !standaloneServerFile(path)) && !(zoneless && isZoneFile(path, shards)))(shardNames(outDir)) }),
       ...(budget === undefined ? {} : { budget }),

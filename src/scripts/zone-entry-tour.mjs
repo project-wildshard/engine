@@ -443,9 +443,7 @@ async function portalExits(page, slug, missingIsEmpty = false) {
   const path = await page.evaluate(slug_ => {
     const bank = JSON.parse(document.getElementById('boot-module-files')?.textContent ?? '{}');
     const home = bank.spawnManifests?.home, baked = home?.shards?.includes(slug_);
-    const content = bank.contentBase;
-    const origin = typeof content === 'string' && content.length > 0 ? content : document.baseURI;
-    const base = new URL(baked ? home.base : origin);
+    const base = new URL(baked ? home.base : document.baseURI);
     const loose = baked ? home.loose?.[slug_] : undefined;
     const root = typeof loose === 'string' && /^loose\/[a-f0-9]{64}\/$/u.test(loose) ? new URL(loose, base) : base;
     return new URL(`shardfiles/${encodeURIComponent(slug_)}/sections/world/edge.json`, root).href;

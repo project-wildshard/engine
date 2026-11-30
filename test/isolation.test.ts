@@ -22,7 +22,7 @@ test('preview gets one isolation rule; staging, production and a plain build get
 test('the worker answers a navigation with the rule\'s headers, and an isolation change is a new worker', async () => {
   const html = readFileSync('index.html', 'utf8'), bundle = { 'index.html': { type: 'asset' as const, source: new TextEncoder().encode(html) } };
   const headers = documentIsolation(withIsolationRule(HEADERS, 'preview'));
-  const plain = await serviceWorkerCore(bundle, process.cwd(), 'iso'), isolatedCore = await serviceWorkerCore(bundle, process.cwd(), 'iso', undefined, undefined, headers);
+  const plain = await serviceWorkerCore(bundle, process.cwd(), 'iso'), isolatedCore = await serviceWorkerCore(bundle, process.cwd(), 'iso', undefined, headers);
   expect(plain.core).not.toContain('__DOCUMENT_HEADERS__');
   expect(isolatedCore.core).toContain(JSON.stringify(JSON.stringify(headers)));
   expect(plain.core).toContain(JSON.stringify('{}'));

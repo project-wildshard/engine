@@ -3,12 +3,10 @@
  * this: the files must sit inside the live one. KEEP_PROMOTED builds, this one included. A build whose
  * files production no longer has drops out whole, and chunk recovery moves its tabs on.
  * This is a plain output step, never a bundler plugin or a runtime prefetch.
- * PAGE-SIZE PZ5 (J276): a build that reads its content from a content base (packs.wildshard.io) says so in its graph
- * (`content: true`) and names its code only, so a later release carries its code only. Its content is on R2, keyed by
- * hash, and `cook-worker gc` keeps every build a channel's live deploy-chunks.json names. A graph without the mark is a
- * build whose tabs read content from the page, so its content is carried as before until it ages out.
- * RETIRE-PACKS-BUCKET RP2 (J555): a kept build marked `content: true` read a content set in the packs bucket, which is
- * going. It is no longer carried: it drops out whole, as a pruned build does, and a tab still open on it reloads. */
+ * PAGE-SIZE PZ5 (J276): a build that read its content from a content set marked its graph `content: true` and named its
+ * code only. RETIRE-PACKS-BUCKET RP2 (J555): those sets were in the retired packs bucket, so a kept build with the mark is
+ * no longer carried: it drops out whole, as a pruned build does, and a tab still open on it reloads. RP10: no build writes
+ * the mark any more; every graph names its content too, carried until it ages out. */
 import { agentFetch as fetch } from '../agent-requests.mjs';
 import {execFileSync} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -25,11 +23,8 @@ const ROW = /^(?:assets\/(?:[\w.-]+\/)*[\w.-]+-[\w-]{8,64}\.(?:js|css|wasm|json|
 /** PZ5: what a carried build carries once its content is on R2. A build's code and its per-build JSON under `builds/` (PV9; `b/` before it), and the
  * content-named code an older build left at the top of `assets/` (format 1). Never `assets/spawn/`, a grid file or other content. */
 export const CHUNK = /^(?:(?:builds|b)\/[\w.-]+\/(?:[\w.-]+\/)*[\w.-]+\.(?:js|css|wasm|html|json)|assets\/[\w.-]+-[\w-]{8,64}\.(?:js|css|wasm))$/u;
-/** What a graph names and carries: code only for a build that reads its content from a content base, else content too.
- * @param {boolean | undefined} contentBase */
-const carryOf = contentBase => (contentBase === true ? CHUNK : ROW);
 /** @typedef {{path: string, bytes: number}} Row */
-/** @typedef {{build: string, files: Row[], content?: true}} Graph  `content`: the build reads its content from a content base */
+/** @typedef {{build: string, files: Row[], content?: true}} Graph  `content`: an older build that read a content set (PZ5) */
 /** @param {unknown} files @returns {Row[]} */
 function readRows(files) {
   if (!Array.isArray(files)) throw new Error('Invalid previous deploy chunk manifest');
@@ -53,9 +48,8 @@ function readManifest(value) {
     return {build: row.build, files: readRows(row.files), ...(row.content === true ? {content: /** @type {const} */ (true)} : {})};
   });
 }
-/** @param {string} directory @param {boolean} contentBase @returns {Graph} */
-function currentManifest(directory, contentBase) {
-  const carry = carryOf(contentBase);
+/** @param {string} directory @returns {Graph} */
+function currentManifest(directory) {
   const version = JSON.parse(readFileSync(join(directory, 'version.json'), 'utf8'));
   if (typeof version.build !== 'string') throw new Error('Missing deploy build identity');
   const files = [];
@@ -69,11 +63,11 @@ function currentManifest(directory, contentBase) {
     for (const entry of readdirSync(root, {recursive: true, withFileTypes: true})) {
       if (!entry.isFile()) continue;
       const path = relative(directory, join(entry.parentPath, entry.name));
-      if (carry.test(path)) files.push({path, bytes: statSync(join(directory, path)).size});
+      if (ROW.test(path)) files.push({path, bytes: statSync(join(directory, path)).size});
     }
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
-  return {build: version.build, files, ...(contentBase ? {content: /** @type {const} */ (true)} : {})};
+  return {build: version.build, files};
 }
 /** Production has moved past this build, or its bytes never arrived: not a reason to refuse this one. */
 class GoneError extends Error { name = 'GoneError'; }
@@ -174,16 +168,14 @@ export function channelOrigin(channel) {
  * one this deploy replaces, so its clash is a warning.
  * @param {string} directory
  * A test build (`optional`) treats a 5xx or network failure fetching the origin's manifest as no previous builds.
- * PZ5: `contentBase` says this build reads its content from a content base: its graph names its code only and is marked,
- * and a marked kept graph carries its code only (`CHUNK`). An unmarked one keeps its content, since its tabs read the page.
  * PAGE-SIZE D1: `budget` is what the kept builds may add to the page (D1's limits less this build's own page). Newest first, a
  * kept build that would take the page past it is dropped whole, as a pruned build is: chunk recovery moves its tabs on. Without
  * it, the first build that splits its content off carried four builds that hold theirs (preview, 2026-11-13: 178 MB) and the
  * gate refused every build, so those never aged out.
- * @param {{previousDirectory?: string, previousOrigin?: string, live?: readonly string[], ours?: (build: string) => boolean, optional?: boolean, contentBase?: boolean, keepFile?: (path: string) => boolean, budget?: {files: number, bytes: number}}} [options]
+ * @param {{previousDirectory?: string, previousOrigin?: string, live?: readonly string[], ours?: (build: string) => boolean, optional?: boolean, keepFile?: (path: string) => boolean, budget?: {files: number, bytes: number}}} [options]
  */
 export async function carryPreviousDeploy(directory, options = {}) {
-  const current = currentManifest(directory, options.contentBase === true);
+  const current = currentManifest(directory);
   /** @type {readonly string[] | undefined} */
   let live = options.live;
   const ours = options.ours ?? ownBuild;

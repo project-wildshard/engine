@@ -19,8 +19,8 @@ import { PLACEMENT_PUBLIC_KEY } from '../src/shared/game/grid/placementRows';
 // Production is always named with `--env ''`: without it wrangler warns that more than one environment is defined.
 const CONFIG = resolve('pages/wrangler.jsonc');
 const WORKERS = { production: 'wildshard-play', staging: 'wildshard-play-staging', preview: 'wildshard-play-preview', explore: 'wildshard-explore' } as const;
-// The account's other Workers (PACKS-CDN, voice ICE, API-CF, WWW-CF): a channel must never deploy over one of them.
-const TAKEN = ['wildshard-packs', 'wildshard-voice-ice', 'wildshard-api', 'wildshard-www'];
+// The account's other Workers (voice ICE, API-CF, WWW-CF): a channel must never deploy over one of them.
+const TAKEN = ['wildshard-voice-ice', 'wildshard-api', 'wildshard-www'];
 const ENVS = Object.keys(WORKERS) as (keyof typeof WORKERS)[];
 
 function read(channel: keyof typeof WORKERS): ReturnType<typeof unstable_readConfig> {
@@ -145,7 +145,7 @@ test('a spawn part keeps the assets\' headers and gains Content-Encoding: br; an
 // that names no shard (as the client's slug page reads the same rows) is a 404.
 const ROWS = [
   { slug: 'driftwood-isle', name: 'Driftwood Isle', biome: 'Castaway island & reef', card: { thumb: '/shardfiles/driftwood-isle/t.jpg', portrait: '/shardfiles/driftwood-isle/p.jpg', landscape: '/shardfiles/driftwood-isle/blobs/image/land.jpg' } },
-  { slug: 'sky-reach', name: 'Far "Reach"', biome: '', card: { thumb: 'x', portrait: 'x', landscape: 'https://packs.wildshard.io/shardfiles/sky-reach/l.jpg' } },
+  { slug: 'sky-reach', name: 'Far "Reach"', biome: '', card: { thumb: 'x', portrait: 'x', landscape: 'https://cooked.wildshard.io/shards/sky-reach/l.jpg' } },
   { slug: '_proto', name: 'Prototype shard', biome: 'Prototype.', card: { thumb: 'x', portrait: 'x', landscape: '/shardfiles/_proto/l.jpg' } },
   { slug: 'brasscap-mesa', name: 'Brasscap Mesa', biome: 'Mesa.', card: { thumb: 'x', portrait: 'x', landscape: '/shardfiles/brasscap-mesa/l.jpg' } },
 ]
@@ -183,12 +183,13 @@ test('every host serves /slug/<slug> as the page, with og:title, og:description 
   }
 })
 
-test('og:image is absolute: an R2 card stays as written, and a content base moves page art onto it', async () => {
+test('og:image is absolute: an R2 card stays as written, and page art stays on the page, a stale content base or not', async () => {
   const sky = await (await worker.fetch(new Request('https://play.wildshard.io/slug/sky-reach'), { ASSETS: site([]) })).text()
-  expect(og(sky)).toMatchObject({ title: 'Far &quot;Reach&quot;', image: 'https://packs.wildshard.io/shardfiles/sky-reach/l.jpg', description: 'A shard on the Wildshard grid. Tap to play in your browser.' })
-  const based = HTML.replace('</head>', `${json('boot-module-files', { contentBase: 'https://packs.wildshard.io/content/abc/' })}</head>`)
+  expect(og(sky)).toMatchObject({ title: 'Far &quot;Reach&quot;', image: 'https://cooked.wildshard.io/shards/sky-reach/l.jpg', description: 'A shard on the Wildshard grid. Tap to play in your browser.' })
+  // RETIRE-PACKS-BUCKET RP10: a content base (PZ3) no longer moves page art
+  const based = HTML.replace('</head>', `${json('boot-module-files', { contentBase: 'https://cdn.example.test/content/abc/' })}</head>`)
   const drift = await (await worker.fetch(new Request('https://play.wildshard.io/slug/driftwood-isle'), { ASSETS: site([], based) })).text()
-  expect(og(drift)['image']).toBe('https://packs.wildshard.io/content/abc/shardfiles/driftwood-isle/blobs/image/land.jpg')
+  expect(og(drift)['image']).toBe('https://play.wildshard.io/shardfiles/driftwood-isle/blobs/image/land.jpg')
   const proto = await (await worker.fetch(new Request('https://play.wildshard.io/slug/_proto'), { ASSETS: site([]) })).text()
   expect(og(proto)).toMatchObject({ title: 'Prototype shard', description: 'Prototype. Play it in your browser on Wildshard.' })
 })

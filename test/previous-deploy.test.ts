@@ -40,7 +40,7 @@ test('a deploy carries the kept builds unchanged, but never one past the prune, 
   } finally {rmSync(root, {recursive: true, force: true});}
 });
 
-test('PZ5, RP2: a content-base build names its code only, and a later release drops it whole', async () => {
+test('PZ5, RP2, RP10: a build names its content too, and a later release drops a content-set build whole', async () => {
   mkdirSync('tmp', {recursive: true}); const root = mkdtempSync(resolvePath('tmp/previous-deploy-code-'));
   // What staging's and play's live deploy-chunks.json name today, one of each kind, beside the build's code.
   const content = ['assets/spawn/brasscap-mesa-client-desktop-54ce6c8d049d9b8c.json', 'assets/spawn/server-aaaaaaaa.json',
@@ -53,13 +53,16 @@ test('PZ5, RP2: a content-base build names its code only, and a later release dr
     return dir;
   };
   try {
-    // A build that reads its content from a content base marks its graph and names its code only.
-    const old = output('old', [...code, ...content]); await carryPreviousDeploy(old, {contentBase: true});
-    const oldGraph = (JSON.parse(readFileSync(join(old, 'deploy-chunks.json'), 'utf8')) as {builds: {content?: boolean; files: {path: string}[]}[]}).builds[0];
-    expect(oldGraph).toMatchObject({content: true});
-    expect(oldGraph?.files.map(row => row.path).sort()).toEqual([...code].sort());
+    // RP10: no build marks its graph any more; it names its code and its content. CHUNK still tells them apart.
+    const own = output('own', [...code, ...content]); await carryPreviousDeploy(own);
+    const ownGraph = (JSON.parse(readFileSync(join(own, 'deploy-chunks.json'), 'utf8')) as {builds: {content?: boolean; files: {path: string}[]}[]}).builds[0];
+    expect(ownGraph).not.toHaveProperty('content');
+    expect(ownGraph?.files.map(row => row.path)).toEqual(expect.arrayContaining([...content, 'b/c/shared-aaaaaaaa.js']));
     for (const path of content) expect(CHUNK.test(path), path).toBe(false);
     for (const path of code) expect(CHUNK.test(path), path).toBe(true);
+    // An older build that read its content from a content set (PZ5) marked its graph and named its code only.
+    const old = output('old', [...code, ...content]);
+    writeFileSync(join(old, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'old', content: true, files: code.map(path => ({path, bytes: path.length}))}]}));
 
     // RETIRE-PACKS-BUCKET RP2 (J555): a marked build read a content set in the retired packs bucket, so a later release
     // drops it whole, its code too, and a tab still open on it reloads.
@@ -106,11 +109,11 @@ test('PZ5: a kept build whose tabs read content from the page still carries its 
     // A build from before the content base: no mark, and it names its content.
     await carryPreviousDeploy(pre);
     const first = join(root, 'first'); mkdirSync(first); writeFileSync(join(first, 'version.json'), '{"build":"first"}');
-    expect(await carryPreviousDeploy(first, {previousDirectory: pre, contentBase: true})).toMatchObject({builds: 2, carried: paths.length});
+    expect(await carryPreviousDeploy(first, {previousDirectory: pre})).toMatchObject({builds: 2, carried: paths.length});
     for (const path of paths) expect(readFileSync(join(first, path), 'utf8')).toBe(path);
     const manifest = JSON.parse(readFileSync(join(first, 'deploy-chunks.json'), 'utf8')) as {builds: {build: string; content?: boolean}[]};
-    expect(manifest.builds).toMatchObject([{build: 'first', content: true}, {build: 'pre'}]);
-    expect(manifest.builds[1]).not.toHaveProperty('content');
+    expect(manifest.builds).toMatchObject([{build: 'first'}, {build: 'pre'}]);
+    for (const row of manifest.builds) expect(row).not.toHaveProperty('content');
     writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'pre', content: 'yes', files: []}]}));
     await expect(carryPreviousDeploy(first, {previousDirectory: pre})).rejects.toThrow('Invalid previous deploy chunk manifest');
   } finally {rmSync(root, {recursive: true, force: true});}
@@ -335,7 +338,7 @@ test('PAGE-SIZE D1: a kept build that would take the page past its budget is dro
     });
     writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [{build: 'big', files: rows(big, 600)}, {build: 'small', files: rows(small, 100)}]}));
     const first = join(root, 'first'); mkdirSync(first); writeFileSync(join(first, 'version.json'), '{"build":"first"}');
-    expect(await carryPreviousDeploy(first, {previousDirectory: pre, contentBase: true, live: ['big'], budget: {files: 10, bytes: 1000}})).toMatchObject({builds: 2, carried: 1, bytes: 100});
+    expect(await carryPreviousDeploy(first, {previousDirectory: pre, live: ['big'], budget: {files: 10, bytes: 1000}})).toMatchObject({builds: 2, carried: 1, bytes: 100});
     for (const path of big) expect(existsSync(join(first, path)), path).toBe(false);
     expect(readFileSync(join(first, small[0] ?? ''), 'utf8')).toHaveLength(100);
     const manifest = JSON.parse(readFileSync(join(first, 'deploy-chunks.json'), 'utf8')) as {builds: {build: string}[]};
@@ -343,10 +346,10 @@ test('PAGE-SIZE D1: a kept build that would take the page past its budget is dro
     expect(warn.mock.calls.flat().join(' ')).toMatch(/Dropped previous build big: .*PAGE-SIZE D1/u);
     // the file count is a budget too
     const second = join(root, 'second'); mkdirSync(second); writeFileSync(join(second, 'version.json'), '{"build":"second"}');
-    expect(await carryPreviousDeploy(second, {previousDirectory: pre, contentBase: true, live: ['big'], budget: {files: 1, bytes: 1e6}})).toMatchObject({builds: 2, carried: 1});
+    expect(await carryPreviousDeploy(second, {previousDirectory: pre, live: ['big'], budget: {files: 1, bytes: 1e6}})).toMatchObject({builds: 2, carried: 1});
     // with room, both carry as before
     const third = join(root, 'third'); mkdirSync(third); writeFileSync(join(third, 'version.json'), '{"build":"third"}');
-    expect(await carryPreviousDeploy(third, {previousDirectory: pre, contentBase: true, budget: {files: 10, bytes: 1e6}})).toMatchObject({builds: 3, carried: 3});
+    expect(await carryPreviousDeploy(third, {previousDirectory: pre, budget: {files: 10, bytes: 1e6}})).toMatchObject({builds: 3, carried: 3});
   } finally {warn.mockRestore(); rmSync(root, {recursive: true, force: true});}
 });
 

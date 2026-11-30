@@ -19,7 +19,8 @@ import {LEGS} from '../staging-qa-budget.mjs';
 import {smokeGap} from '../zone-entry-tour.mjs';
 
 export const RELEASES_ORIGIN = 'https://releases.wildshard.io';
-export const PACKS_ORIGIN = 'https://packs.wildshard.io';
+/** RETIRE-PACKS-BUCKET RP10 (J555): where a build's road (its grid-only server book and parts) is published and read. */
+export const PACKS_ORIGIN = 'https://cooked.wildshard.io';
 /** Where every channel's page sends `/api/{errors,telemetry,inbox}` (API-CLOUDFLARE AC11). */
 export const API_ORIGIN = 'https://api.wildshard.io';
 /** E7_RELEASE_PUBLIC_KEY (engine variable), SPKI DER as hex: the box's RELEASE_PUBLIC_KEY and the pages' key. */
@@ -125,11 +126,6 @@ export function pinnedReleaseKey(configured) {
  * @property {boolean} [allowRoomsDown]  ALLOW_ROOMS_DOWN=1 (J381): a release that fixes a rooms outage goes on, and says so.
  * @property {(build: string) => Promise<string[]>} [productionPacks]  FR-A17: production's advertised heads with no exact-build pack index.
  * @property {boolean} [allowMissingPacks]  ALLOW_MISSING_PACKS=1 (J381).
- * @property {(when: 'before' | 'after', stagingBase: string | undefined) => Promise<{summary: string, problems: string[]}>} [contentReach]
- *   QA 11-25 row 131: production's page and its content set (content-reach.mjs). Every content path the page, its boot
- *   tables and spawn books name is in the set's index and answers with the page's CORS, and holds the bytes staging QA
- *   played (`stagingBase`, the verdict's `contentBase`): before the alias moves (the local build) and after (the live page).
- * @property {boolean} [allowContentGaps]  ALLOW_CONTENT_GAPS=1 (J381).
  * @property {(tag: string) => Promise<void>} [npmFinal]  QA 11-26 row 90 (J505): after production's alias move, npm latest must
  *   equal the tag. npm-final.mjs npmStart dispatches `npm-publish.yml publish_final` when it is behind and returns without
  *   waiting for the run (odd jobs 11-30 row 11: the page step's 180 s budget); `release.sh vX.Y.Z --merge-back` proves it.
@@ -250,7 +246,7 @@ export async function runPhase(phase, deps) {
     /** @type {PacksSummary|undefined} */
     let packs;
     if (!channel.solo) {
-      plan(`publish server book and parts for ${deps.build} to ${PACKS_ORIGIN} with CORS ${channel.origin} (packs first, J234)`);
+      plan(`publish the grid-only server book and grid parts for ${deps.build} to ${PACKS_ORIGIN} with CORS ${channel.origin} (packs first, J234)`);
       packs = await deps.packs.publish({root: deps.root, build: deps.build, cors: channel.origin, dryRun: dry});
       if (!dry && packs.held + packs.uploaded !== packs.parts) refuse(`packs: ${packs.held} held + ${packs.uploaded} uploaded is not ${packs.parts}`);
     }
@@ -351,15 +347,12 @@ export async function runPhase(phase, deps) {
     if (!dry) deps.run('node', ['src/scripts/release-cook.mjs', '--staging', `--build=${deps.build}`]);
     await rooms('after the cook and harden');
   }
-  // QA 11-25 row 131: staging QA entered the MMO (K5) on this build; the page about to go live reads only what its set holds.
-  if (channel.channel === 'production' && !dry) await contentGate('before', deps, refuse);
   for (const line of deps.host.describe('goLive', deployed)) plan(line);
   if (dry) return {refusals};
   await deps.host.goLive(deployed);
   deps.log(`ALIAS MOVED ${channel.origin} -> ${deployment.id}; checking the domain`);
   await waitForDomain(channel, deps, refuse);
   await rooms('after the alias move');
-  if (channel.channel === 'production') await contentGate('after', deps, refuse);
   deps.state.write('go-live', {build: deps.build, channel: channel.channel, deployment, ...(gate.serial === undefined ? {} : {serial: gate.serial})});
   // QA 11-26 row 90 (J505): v0.1.102 went live with npm latest left on 0.1.100. Go-live starts npm latest; merge-back proves it.
   if (channel.channel === 'production' && deps.npmFinal !== undefined) {
@@ -397,15 +390,6 @@ export function buildEnv(channel, deps) {
   // Preview is the solo game: no release file, so the build stamps no world (app-build-pipeline.mjs E7.2d).
   return channel.solo ? common
     : {...common, WILDSHARD_RELEASE_URL: channel.release, WILDSHARD_RELEASE_KEY: deps.releaseKey ?? RELEASE_PUBLIC_KEY};
-}
-
-/** PZ6: the boot bank's `contentBase` in a built document (undefined when it has none, or it is empty).
- * @param {string} html @returns {string|undefined} */
-export function contentBaseIn(html) {
-  const bank = /<script type="application\/json" id="boot-module-files">([^<]+)<\/script>/u.exec(html)?.[1];
-  if (bank === undefined) return undefined;
-  const base = JSON.parse(bank).contentBase;
-  return typeof base === 'string' && base !== '' ? base : undefined;
 }
 
 /** @param {Deps} deps @returns {readonly string[]} */
@@ -480,32 +464,11 @@ async function productionGates(phase, deps, refuse) {
 }
 
 /**
- * QA 11-25 row 131 (v0.1.92, rows 121 and 123): production's page named 357 content paths its set never held. Before the
- * alias moves the local build is read; after it, the live page; a miss stops the release (after the move: fix the set
- * forward, the alias stays).
- * @param {'before' | 'after'} when @param {Deps} deps @param {(message: string) => void} refuse
- */
-async function contentGate(when, deps, refuse) {
-  if (deps.contentReach === undefined) return;
-  const label = when === 'before' ? 'before the alias move' : 'after the alias move';
-  const staging = deps.qa?.contentBase;
-  if (staging === undefined) deps.log(`NOTE production content ${label}: the staging verdict names no content set (verdicts before QA 11-25 row 131), so staging's bytes are not compared`);
-  /** @type {{summary: string, problems: string[]}} */
-  let reach;
-  try { reach = await deps.contentReach(when, staging); }
-  catch (error) { reach = {summary: '', problems: [`the page or its set could not be read: ${error instanceof Error ? error.message : String(error)}`]}; }
-  if (reach.problems.length === 0) { deps.log(`PASS production content ${label}: ${reach.summary}`); return; }
-  if (deps.allowContentGaps === true) { deps.log(`NOTE production content ${label}: ${reach.problems.join('; ')} (ALLOW_CONTENT_GAPS=1)`); return; }
-  refuse(`production content ${label}: ${reach.problems.join('; ')}${when === 'after' ? ' (the alias has moved: fix the set forward)' : ''} (QA 11-25 row 131; ALLOW_CONTENT_GAPS=1 under J381)`);
-}
-
-/**
  * @typedef {{ qa?: boolean, kind?: string, full?: boolean, build?: string, release?: string, url?: string, hold?: boolean,
  *   roomsSerial?: number, deploymentId?: string, proofs?: readonly { id?: string, pass?: boolean }[],
  *   scenarios?: readonly { id?: string, status?: string }[],
  *   findings?: readonly { scenario?: string, severity?: string, text?: string }[], problem?: string,
- *   deploy?: {zoneEntry?: ZoneEntryProof}, contentBase?: string }} QaVerdict  `contentBase`: the content set staging QA
- *   played (staging-deploy.mjs, QA 11-25 row 131).
+ *   deploy?: {zoneEntry?: ZoneEntryProof} }} QaVerdict
  */
 
 /** @typedef {{build?:string,engine?:string,profile?:string,mode?:string,pass?:boolean,expected?:number,arrivals?:readonly {from:string,to:string}[],
