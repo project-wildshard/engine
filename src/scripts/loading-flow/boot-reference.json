@@ -1,0 +1,9 @@
+{
+ "host": "MacBook Pro, Apple M5 Max (the J546 bar: Pine's 30 s cap was set on its reads)",
+ "measured": "2026-11-30",
+ "probeMs": {
+  "webkit": 35,
+  "chromium": 36
+ },
+ "why": "cpuProbe.mjs's median in a headless page on the MacBook, unslowed, under the lanes' usual load. play30.mjs slows a Chromium host to 4x this (the phone CPU, J546) and refuses a WebKit host slower than 2.5x it. Re-measure with tmp scratch around cpuProbe only when the probe's work changes (PLAY-IN-30S TP19)."
+}

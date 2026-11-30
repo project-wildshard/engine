@@ -30,6 +30,11 @@ on:
         type: boolean
         required: false
         default: false
+      boot_runner:
+        description: The runner Pine's boot is read on (PLAY-IN-30S TP19; a software-GL runner is refused, not read)
+        type: string
+        required: false
+        default: macos-15
 permissions:
   contents: read
   actions: read
@@ -37,8 +42,74 @@ concurrency:
   group: budgets-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: false
 jobs:
-  budgets:
+  # PLAY-IN-30S TP9 and TP19 (J546): Pine's phone boot to PLAY on a link shaped to 20 MB/s and 30 ms, first and return
+  # visit in headless WebKit, and a first visit in Chromium with its CPU slowed to the reference phone's (4x the MacBook's).
+  # It runs on hosted Apple Silicon with its virtualized Metal GPU: the ubuntu runner draws WebGL in SwiftShader and read
+  # Pine 51 to 86 s where the MacBook read 10 to 20 s, the same 5 s download and a 15x slower load (run 46453158630).
+  # play30.mjs reads the host first and refuses a software-drawn or too-slow one (bootHost.mjs) rather than blame a pusher.
+  boot:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ${{ inputs.boot_runner || 'macos-15' }}
+    timeout-minutes: 30
+    env:
+      WS_LANE_NAME: budgets
+      SOURCE_RUN: ${{ inputs.source_run || github.event.workflow_run.id }}
+    steps:
+      - name: Find the source run's pinned client
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts?name=memory-pinned-client" --jq '[.artifacts[] | select(.expired == false)] | length')
+          printf 'sha=%s\nartifact=%s\n' "$sha" "$([[ "$count" -gt 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.source.outputs.artifact == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+      - name: Check the source commit has the boot time budgets
+        id: tools
+        if: steps.source.outputs.artifact == 'true'
+        run: |
+          if [[ -f src/scripts/loading-flow/play30.mjs ]]; then echo 'ok=true' >> "$GITHUB_OUTPUT"
+          else echo "::notice::source commit predates the boot time budgets"; echo 'ok=false' >> "$GITHUB_OUTPUT"; fi
+      - if: steps.tools.outputs.ok == 'true'
+        uses: ./.github/actions/ring-setup
+      - if: steps.tools.outputs.ok == 'true'
+        run: node src/scripts/.kit/scratch-dir.mjs budgets 'PLAY-IN-30S TP19 boot time on a GPU host'
+      - if: steps.tools.outputs.ok == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          name: memory-pinned-client
+          path: tmp/memory-ledger
+      - name: Restore the pinned preview and install WebKit and Chromium
+        id: client
+        if: steps.tools.outputs.ok == 'true'
+        run: |
+          tar -xf tmp/memory-ledger/client.tar
+          rm tmp/memory-ledger/client.tar
+          bash src/scripts/ci-playwright-install.sh webkit chromium
+      - name: Measure Pine's phone boot time
+        if: steps.client.outcome == 'success'
+        run: |
+          mkdir -p tmp/budgets
+          status=0
+          node src/scripts/loading-flow/play30.mjs --preview tmp/memory-ledger/preview --visits first,return --measures tmp/budgets/boot-webkit.json || status=$?
+          node src/scripts/loading-flow/play30.mjs --preview tmp/memory-ledger/preview --browser chromium --throttle 4 --visits first --measures tmp/budgets/boot-cpu4.json || status=$?
+          exit "$status"
+      - if: always() && steps.client.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: budgets-boot
+          path: tmp/budgets/boot-*.json
+          retention-days: 14
+          if-no-files-found: ignore
+  budgets:
+    needs: boot
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
     runs-on: ubuntu-latest
     # Meta QA 11-25 row 55: the phone sweep alone took 34 min on eecbca881 (Nine r11); room for content to grow.
     timeout-minutes: ${{ inputs.memory_record && 120 || 90 }}
@@ -105,19 +176,14 @@ jobs:
             exit 0
           fi
           node src/scripts/budgets/phone-frames.mjs tmp/memory-ledger/preview tmp/budgets/phone-frames.json "$FRAME_BUILD"
-      # PLAY-IN-30S TP9 (J546): Pine's phone boot to PLAY on a link shaped to 20 MB/s and 30 ms, first and return visit in
-      # headless WebKit, and a first visit in Chromium with its CPU slowed 4x; the check below judges them (30 s hard cap).
-      - name: Measure Pine's phone boot time
+      # PLAY-IN-30S TP19: Pine's boot is read by the boot job above, on a GPU host; the check below judges it (30 s hard cap).
+      - name: Fetch Pine's boot measures from the boot job
         if: steps.client.outcome == 'success'
         continue-on-error: true
-        run: |
-          if [[ ! -f src/scripts/loading-flow/play30.mjs ]]; then
-            echo "::notice::source commit predates the boot time budgets"
-            exit 0
-          fi
-          bash src/scripts/ci-playwright-install.sh webkit
-          node src/scripts/loading-flow/play30.mjs --preview tmp/memory-ledger/preview --visits first,return --measures tmp/budgets/boot-webkit.json
-          node src/scripts/loading-flow/play30.mjs --preview tmp/memory-ledger/preview --browser chromium --throttle 4 --visits first --measures tmp/budgets/boot-cpu4.json
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: budgets-boot
+          path: tmp/budgets
       # The ledger step records its judged totals in tmp/budgets/ledger/budget-measures.json; the check below judges
       # them with the rest, so the step itself never decides the job.
       - name: Read every zone's memory ledger

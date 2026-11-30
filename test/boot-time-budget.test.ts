@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {expect, test} from 'vitest';
 import {bootMeasures, bootProfile} from '../src/scripts/loading-flow/bootMeasures.mjs';
 import {capFor} from '../src/scripts/budgets/files.mjs';
+import {calibratedThrottle, CHROMIUM_SPREAD, hostVerdict, readBootReference, softwareGpu, WEBKIT_SLOWEST} from '../src/scripts/loading-flow/bootHost.mjs';
 
 const caps = JSON.parse(readFileSync('budgets/caps.json', 'utf8'));
 const card = (total: number) => ({total, start: 700, download: 6000, load: total - 6700});
@@ -20,4 +21,58 @@ test('a visit that never reached READY reads as the whole timeout, over the hard
   const {measures} = bootMeasures([{visit: 'return', ready: false, card: card(Number.NaN)}], {zone: 'pine-hollow', profile: 'phone', pin: undefined, timeout: 180000});
   expect(measures['boot/phone/pine-hollow/return']).toMatchObject({value: 180000, contentKey: 'pine-hollow@unpinned'});
   expect(measures['boot/phone/pine-hollow/return']?.value).toBeGreaterThan(capFor(caps, 'boot/phone/pine-hollow/return')?.hard ?? 0);
+});
+
+// TP19: the ubuntu runner read Pine 51 to 86 s where the MacBook read 10 to 20 s: the same 5 s download, a 15x slower load,
+// because it draws WebGL in SwiftShader (the MacBook in SwiftShader read the same boot 64.9 s, in Metal 19.9 s).
+const reference = readBootReference();
+const SWIFTSHADER = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)';
+
+test('the reference is the MacBook the cap was set on, its probe read in both browsers', () => {
+  expect(reference.host).toMatch(/MacBook/u);
+  expect(reference.probeMs.webkit).toBeGreaterThan(0);
+  expect(reference.probeMs.chromium).toBeGreaterThan(0);
+});
+
+test('a software-drawn host is refused, whatever its CPU; a GPU host is read', () => {
+  for (const gpu of [SWIFTSHADER, 'llvmpipe (LLVM 19.1.1, 256 bits)', 'Google SwiftShader', 'no webgl2']) {
+    expect(softwareGpu(gpu), gpu).toBe(true);
+    expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: reference.probeMs.webkit}, reference).ok).toBe(false);
+  }
+  for (const gpu of ['Apple GPU', 'Apple Paravirtual device', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)']) {
+    expect(softwareGpu(gpu), gpu).toBe(false);
+    expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: reference.probeMs.webkit}, reference).ok).toBe(true);
+  }
+});
+
+test('Chromium is slowed to the reference phone CPU, not 4x whatever runner it got', () => {
+  const ms = reference.probeMs.chromium;
+  expect(calibratedThrottle(4, ms, ms)).toBe(4);
+  expect(calibratedThrottle(4, ms * 2, ms)).toBe(2);
+  expect(calibratedThrottle(4, ms * 8, ms)).toBe(1);
+  expect(calibratedThrottle(1, ms * 2, ms)).toBe(1);
+  expect(() => calibratedThrottle(4, 0, ms)).toThrow(/no probe/u);
+  const gpu = 'Apple Paravirtual device';
+  expect(hostVerdict({browser: 'chromium', throttle: 4, gpu, probeMs: ms * 4}, reference).ok).toBe(true);
+  // a host so slow the throttle bottoms out at 1 still reads slower than the phone: refused, not blamed on a pusher
+  expect(hostVerdict({browser: 'chromium', throttle: 4, gpu, probeMs: Math.round(ms * 4 * (1 + CHROMIUM_SPREAD + 0.1))}, reference).ok).toBe(false);
+  expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: Math.round(reference.probeMs.webkit * (WEBKIT_SLOWEST + 0.2))}, reference).ok).toBe(false);
+});
+
+test('a run that read its host carries it on each measure', () => {
+  const {measures} = bootMeasures([{visit: 'first', ready: true, card: card(12000), gpu: 'Apple GPU', rate: 2.5, probe: {ms: 40}}],
+    {zone: 'pine-hollow', profile: 'phone', pin: undefined, timeout: 180000});
+  expect(measures['boot/phone/pine-hollow/first']?.host).toEqual({gpu: 'Apple GPU', probeMs: 40, rate: 2.5});
+});
+
+test('budgets.yml reads Pine\'s boot on a GPU host, never in the ubuntu budgets job', () => {
+  const text = readFileSync('.github/workflows/budgets.yml', 'utf8');
+  const boot = text.slice(text.indexOf('\n  boot:\n'), text.indexOf('\n  budgets:\n')), budgets = text.slice(text.indexOf('\n  budgets:\n'));
+  expect(boot).toMatch(/runs-on: \$\{\{ inputs\.boot_runner \|\| 'macos-\d+' \}\}/u);
+  expect(boot).toContain('play30.mjs --preview tmp/memory-ledger/preview --visits first,return --measures tmp/budgets/boot-webkit.json');
+  expect(boot).toContain('play30.mjs --preview tmp/memory-ledger/preview --browser chromium --throttle 4 --visits first --measures tmp/budgets/boot-cpu4.json');
+  expect(boot).not.toContain('--no-host-check');
+  expect(budgets).toMatch(/needs: boot\n/u);
+  expect(budgets).not.toContain('play30.mjs');
+  expect(budgets).toContain('name: budgets-boot');
 });

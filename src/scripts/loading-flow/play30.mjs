@@ -15,6 +15,10 @@
 //     origin, as a return visit after a release whose cook changed the zone: the page origin's proxy points at it
 //   [--measures out.json]   TP9: each visit's card total as budgets/cli.mjs measures (`boot/phone/<zone>/<visit>`,
 //     `boot/phone-cpu4/<zone>/<visit>`); [--profile <prefix>] a Chromium main-thread profile per visit; [--console]
+//   TP19: each visit first runs cpuProbe.mjs and reads the WebGL renderer. `--throttle N` slows Chromium to N times the
+//     reference's CPU (bootHost.mjs, boot-reference.json: the MacBook the 30 s cap was set on), not N times this host's.
+//     With --measures, a read from a software-drawn or too-slow host is refused (exit 3, no measures): it is no phone's.
+//     --no-host-check runs at the bare --throttle and judges nothing about the host; --angle metal|swiftshader (Chromium)
 // `--work`: `zone-cook-entry.mjs --keep`'s work dir (its page build and cook); the cook is served from a second origin, as
 // cooked.wildshard.io serves production, and the page bakes that shaped origin in.
 import {cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -30,11 +34,14 @@ import {developerSettings, NAME_ASKED, saveFixture, hideDeveloperOverlays} from 
 import {enterZone} from '../zone-entry.mjs';
 import {bucket, shaped} from '../phone-loading/link.ts';
 import {grantLoopback} from '../loopback-grant.mjs';
+import {cpuProbe} from './cpuProbe.mjs';
+import {calibratedThrottle, hostVerdict, readBootReference} from './bootHost.mjs';
 
 const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, preview: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
   browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
   latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
-  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, changed: {type: 'string'}, console: {type: 'boolean', default: false}, measures: {type: 'string'}}, allowNegative: true});
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, changed: {type: 'string'}, console: {type: 'boolean', default: false}, measures: {type: 'string'},
+  angle: {type: 'string', default: process.platform === 'darwin' ? 'metal' : 'swiftshader'}, 'host-check': {type: 'boolean', default: true}}, allowNegative: true});
 if ([o.work, o.base, o.preview].filter(value => value !== undefined).length !== 1) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> | --preview <preview root> [...]'); process.exit(2); }
 const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
 
@@ -125,7 +132,7 @@ try {
     retarget = pageShaped.retarget;
   }
   const engine = o.browser === 'chromium' ? chromium : webkit;
-  const browser = await engine.launch({headless: true, ...(o.browser === 'chromium' ? {args: [...KEYCHAIN_ARGS, '--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist']} : {})});
+  const browser = await engine.launch({headless: true, ...(o.browser === 'chromium' ? {args: [...KEYCHAIN_ARGS, '--mute-audio', `--use-angle=${o.angle}`, '--ignore-gpu-blocklist', ...(o.angle === 'swiftshader' ? ['--enable-unsafe-swiftshader'] : [])]} : {})});
   closers.unshift(() => { void browser.close(); });
   const context = await browser.newContext({viewport: {width: 402, height: 874}, deviceScaleFactor: 3, hasTouch: true,
     ...(o.browser === 'chromium' ? {isMobile: true} : {}), serviceWorkers: o.sw ? 'allow' : 'block',
@@ -135,8 +142,19 @@ try {
   await saveFixture(context, {scope: 'device', key: 'firstPlayDone', data: true});
   await saveFixture(context, NAME_ASKED);
   await context.addInitScript(hideDeveloperOverlays);
+  // TP19: this host's unslowed probe, and the Chromium rate that makes it the reference's phone CPU
+  const reference = readBootReference();
+  let rate = Number(o.throttle);
+  if (o['host-check'] && o.browser === 'chromium' && rate > 1) {
+    const scratch = await browser.newPage(), bare = await scratch.evaluate(cpuProbe, 5);
+    await scratch.close();
+    rate = calibratedThrottle(rate, bare.ms, reference.probeMs.chromium);
+    console.log(`host: unslowed probe ${bare.ms} ms against the reference's ${reference.probeMs.chromium} ms (${reference.host}): CPU slowed ${rate}x for cpu/${o.throttle}`);
+  }
   /** @type {Record<string, unknown>[]} */
   const runs = [];
+  /** @type {string[]} */
+  const refused = [];
   for (const visit of (o.visits ?? 'first').split(',')) {
     if (visit === 'changed') {
       if (o.changed === undefined || retarget === null) throw new Error('a changed visit needs --changed <preview url> and --base or --preview');
@@ -144,7 +162,13 @@ try {
     }
     const page = await context.newPage();
     const cdp = o.browser === 'chromium' ? await context.newCDPSession(page) : null;
-    if (cdp !== null && Number(o.throttle) > 1) await cdp.send('Emulation.setCPUThrottlingRate', {rate: Number(o.throttle)});
+    if (cdp !== null && rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', {rate});
+    // TP19: how fast this page runs a fixed workload at its rate, and what draws WebGL here (a GPU or software)
+    const probe = await page.evaluate(cpuProbe, 5);
+    const gpu = await page.evaluate(() => { try { const gl = document.createElement('canvas').getContext('webgl2'); if (gl === null) return 'no webgl2';
+      const info = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(info === null ? gl.RENDERER : info.UNMASKED_RENDERER_WEBGL)); } catch (error) { return `error ${String(error)}`; } });
+    const host = hostVerdict({browser: o.browser ?? 'webkit', throttle: Number(o.throttle), gpu, probeMs: probe.ms}, reference);
+    if (o['host-check'] && !host.ok) refused.push(`${visit}: ${host.why}`);
     // --profile <prefix>: the page's main thread, sampled from navigation to READY (Chromium), one .cpuprofile a visit
     if (cdp !== null && o.profile !== undefined) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 500}); await cdp.send('Profiler.start'); }
     const from = bodies.length, started = Date.now();
@@ -209,15 +233,19 @@ try {
     const zoneFetched = o.work !== undefined ? mine.filter(row => row.origin === cookHost).reduce((sum, row) => sum + row.bytes, 0)
       : mine.filter(row => ownZone(row.path)).reduce((sum, row) => sum + row.bytes, 0);
     const zoneWire = manifest?.wireBytes ?? null;
-    const run = {visit, paste, zoneFetched, zoneWire, unlisted, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
+    const run = {visit, probe, gpu, rate, host, paste, zoneFetched, zoneWire, unlisted, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
       waste: wire === null || wire === 0 ? null : fetched / wire - 1, requests: mine.length, repeats: repeats.slice(0, 10),
       linkBusy: parts.length === 0 ? null : inWindow / (rate * Math.max(1, last - first) / 1000), linkWindowMs: parts.length === 0 ? 0 : last - first, errors: errors.slice(0, 5)};
     runs.push(run);
-    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work !== undefined ? `, zone ${(zoneFetched / 1e6).toFixed(1)} MB` : zoneWire === null ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB against its manifest's ${(zoneWire / 1e6).toFixed(1)} MB (${((zoneFetched / zoneWire - 1) * 100).toFixed(1)}%), ${(unlisted.reduce((sum, row) => sum + row.bytes, 0) / 1e6).toFixed(2)} MB in ${unlisted.length} files it does not list`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
+    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work !== undefined ? `, zone ${(zoneFetched / 1e6).toFixed(1)} MB` : zoneWire === null ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB against its manifest's ${(zoneWire / 1e6).toFixed(1)} MB (${((zoneFetched / zoneWire - 1) * 100).toFixed(1)}%), ${(unlisted.reduce((sum, row) => sum + row.bytes, 0) / 1e6).toFixed(2)} MB in ${unlisted.length} files it does not list`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}; cpu probe ${probe.ms} ms (${probe.times.join(' ')}) at ${rate}x; gpu ${gpu}; host ${host.ok ? 'reads a phone' : 'REFUSED'}: ${host.why}`);
     await page.close();
   }
   // TP9: the budget measures (budgets/cli.mjs check), on the zone's pin
-  if (o.measures !== undefined) {
+  if (o.measures !== undefined && refused.length > 0) {
+    // TP19: a read this host cannot stand in for a phone is no budget reading: say why, write nothing, fail the step
+    for (const why of refused) console.log(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Boot host refused::${why}` : `boot host refused: ${why}`);
+    process.exitCode = 3;
+  } else if (o.measures !== undefined) {
     const {bootMeasures, bootProfile} = await import('./bootMeasures.mjs');
     const pins = JSON.parse(readFileSync('test/pins/catalogue.json', 'utf8')), pin = pins.shards.find((/** @type {{slug: string}} */ row) => row.slug === zone);
     writeFileSync(o.measures, `${JSON.stringify(bootMeasures(/** @type {any} */ (runs), {zone, profile: bootProfile(o.browser ?? 'webkit', Number(o.throttle)), pin: pin?.hash, timeout: Number(o.timeout)}), null, 1)}\n`);
