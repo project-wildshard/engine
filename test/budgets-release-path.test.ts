@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { budgetTable, judgeAll, runCli } from '../src/scripts/budgets/cli.mjs';
 import { readCaps } from '../src/scripts/budgets/files.mjs';
-import { budgetReport, budgetResultLine, budgetSourceRun, confirmBudgetResults, parseBudgetResults } from '../src/scripts/budgets/watch.mjs';
+import { budgetReport, budgetResultLine, budgetUnit, budgetSourceRun, confirmBudgetResults, parseBudgetResults } from '../src/scripts/budgets/watch.mjs';
 import { checkShardSizes } from '../src/scripts/shard-size-gate.mjs';
 
 // BUDGET-CAPS BC9 (J444): a regression is never a red main or a release hold. ci (and the release train's green-main
@@ -43,6 +43,25 @@ test('a failing check prints one result line a row, which main-watch parses and 
   expect(report.lines).toEqual(['main BUDGET regressed aaaaaaaaaa download/phone/driftwood-isle 25000000 B, line 24440245 B (run 7; J444: a fix row for opus-caps, never a red main)']);
   expect(report.qa).toMatchObject({ id: 7, pusher: 'opus-caps', results });
   expect(budgetReport({ ...run, conclusion: 'success' }, results, ['opus-caps'])).toEqual({ lines: [], qa: null });
+});
+
+// PLAY-IN-30S TP19: main-watch's receipt printed `81826 B` for a boot time. Each line takes its cap's unit from caps.json.
+test('a budget receipt prints each key in its cap\'s own unit', () => {
+  const run = { id: 46453158630, head_sha: 'b'.repeat(40), created_at: '2026-11-30T16:30:00Z', conclusion: 'failure' };
+  const results = parseBudgetResults([
+    'BUDGET over-hard key=boot/phone-cpu4/pine-hollow/first measured=81826 baseline=- line=30000 contentKey=pine-hollow@1',
+    'BUDGET over-hard key=boot/phone/pine-hollow/return measured=48842 baseline=- line=30000 contentKey=pine-hollow@1',
+    'BUDGET regressed key=render/phone-low/draws/nalati-grasslands measured=191 baseline=79 line=87 contentKey=nalati@2',
+    'BUDGET regressed key=download/phone/driftwood-isle measured=25000000 baseline=22218404 line=24440245 contentKey=driftwood-isle@5',
+  ].join('\n'));
+  expect(budgetReport(run, results, ['opus-play30e']).lines.map(line => line.split(' (run')[0])).toEqual([
+    'main BUDGET over-hard bbbbbbbbbb boot/phone-cpu4/pine-hollow/first 81826 ms, line 30000 ms',
+    'main BUDGET over-hard bbbbbbbbbb boot/phone/pine-hollow/return 48842 ms, line 30000 ms',
+    'main BUDGET regressed bbbbbbbbbb render/phone-low/draws/nalati-grasslands 191 draws, line 87 draws',
+    'main BUDGET regressed bbbbbbbbbb download/phone/driftwood-isle 25000000 B, line 24440245 B',
+  ]);
+  expect(budgetUnit({ caps: {} }, 'boot/phone/pine-hollow/first')).toBe('(unit unread)');
+  for (const [key, cap] of Object.entries(caps.caps as Record<string, { unit?: unknown }>)) expect(typeof cap.unit, key).toBe('string');
 });
 
 // BC15: a workflow_run's head_sha is the default branch's tip when it starts, not the commit it measured (run 44475200178

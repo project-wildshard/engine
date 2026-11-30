@@ -5,6 +5,8 @@
 // it fails on as `BUDGET <status> key=... measured=... baseline=... line=... contentKey=...` lines (and, in GitHub
 // Actions, as error annotations), which this module parses.
 
+import { capFor, readCaps } from './files.mjs';
+
 const RESULT = /\bBUDGET (regressed|over-hard) key=(\S+) measured=(\d+) baseline=(\d+|-) line=(\d+|-) contentKey=(\S+)/gu;
 
 /** The one line `cli.mjs check` prints for a failing row. @param {{ key: string, status: string, value: number | null,
@@ -32,16 +34,24 @@ export function parseBudgetResults(text) {
   return [...results.values()];
 }
 
+/** The unit a budget key prints in: its cap's `unit` in budgets/caps.json (`bytes` as B, a boot time in ms), or
+ * `(unit unread)` for a key no cap covers. @param {{ caps: Record<string, any> }} caps @param {string} key */
+export function budgetUnit(caps, key) {
+  const unit = capFor(caps, key)?.unit;
+  return typeof unit !== 'string' ? '(unit unread)' : unit === 'bytes' ? 'B' : unit;
+}
+
 /** What main-watch reports for one finished budgets run: receipt lines and the memory-gate-qa call, or nothing for a green run.
  * @param {{ id: number, head_sha: string, created_at: string, conclusion: string | null }} run
- * @param {ReturnType<typeof parseBudgetResults>} results @param {readonly string[]} pushers */
-export function budgetReport(run, results, pushers) {
+ * @param {ReturnType<typeof parseBudgetResults>} results @param {readonly string[]} pushers
+ * @param {{ caps: Record<string, any> }} [caps] budgets/caps.json, whose `unit` each line prints in */
+export function budgetReport(run, results, pushers, caps = readCaps()) {
   if (run.conclusion !== 'failure') return { lines: [], qa: null };
   const pusher = pushers.length === 0 ? 'no land receipt (pushed by hand or the queue)' : pushers.join(', ');
   const sha = run.head_sha.slice(0, 10);
   if (results.length === 0) return { lines: [`main BUDGETS ${sha} failed with no budget result (run ${run.id}; see the run; pushed by ${pusher})`], qa: null };
   const lines = results.map(result => {
-    const unit = /^render\/phone-(?:low|high)\/(triangles|draws|programs)\//u.exec(result.key)?.[1] ?? 'B';
+    const unit = budgetUnit(caps, result.key);
     return `main BUDGET ${result.kind} ${sha} ${result.key} ${result.measured} ${unit}, line ${result.line ?? '-'} ${unit} (run ${run.id}; J444: a fix row for ${pusher}, never a red main)`;
   });
   return { lines, qa: { id: run.id, sha: run.head_sha, created: run.created_at, pusher, results } };
