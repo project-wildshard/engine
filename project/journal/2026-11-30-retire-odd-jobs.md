@@ -7,3 +7,5 @@
 - OJ5/OJ7: release.sh takes ~/.cache/wildshard/release.lock (release-lock.mjs) under its shell pid for the whole run;
   a second release refuses and names the holder, a dead holder is taken over, children pass via WS_RELEASE_LOCK_PID.
   After merge-back it runs meta's ship-nudge.mjs --send so plans whose Ship row this tag carries hear it.
+- OJ6: release-timer.mjs decides (release-due cadence, main-watch green, no lock, nobody started the tag) and runs the
+  whole train as lane release-timer; launchd io.wildshard.release-timer installs as a dry run.

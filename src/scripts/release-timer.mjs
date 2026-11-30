@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+// The 4-hour release timer (meta RETIRE-ODD-JOBS OJ6, J559; grill Q18, Q19, Q21). A launchd job on the MacBook (J482)
+// runs this every 30 minutes. When engine main has new commits no release carries and the last cut is over 4 hours old
+// (release-due.mjs, J391), main is green (main-watch's newest engine verdict in the receipts) and no release runs
+// (release-lock.mjs), it starts the next patch release and runs the whole train in one go: staging (cut, QA, staging
+// go-live, npm next), tag and npm, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans
+// whose Ship rows it carries). It holds the release lock for the whole run. A step that fails, or an input it cannot
+// find, writes `release-timer HOLD vX.Y.Z train. ...`: meta's Alarms list shows it UNCLAIMED until a session writes
+// `CLAIM release vX.Y.Z` (Q21). Success writes `release-timer DONE vX.Y.Z released`.
+//
+//   node src/scripts/release-timer.mjs [--dry-run]   the decision and the steps it would run; runs nothing (the default)
+//   node src/scripts/release-timer.mjs --live        decide, and when due run the train (the launchd job, once live)
+//   node src/scripts/release-timer.mjs --brief       one "start a release" line when due, nothing otherwise (no fetch)
+//   node src/scripts/release-timer.mjs --install [--live]   install io.wildshard.release-timer (dry run unless --live)
+//
+// Production needs inputs the train leaves behind or the Mac holds: the staging go-live verdict (newest verdict.json
+// under the train's proof folder), and for the static Doctor WS_DOCTOR_ORIGIN and WS_DOCTOR_KEY. A missing one holds.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { refreshReminderRefs, releaseDueFromRefs } from './release-due.mjs';
+import { running, takeLock } from './release-lock.mjs';
+
+export const LANE = 'release-timer';
+export const LABEL = 'io.wildshard.release-timer';
+const HOUR = 3_600_000;
+
+/** The next patch tag. @param {string} tag */
+export const nextTag = (tag) => { const [a, b, c] = tag.slice(1).split('.').map(Number); return `v${a}.${b}.${(c ?? 0) + 1}`; };
+
+/** Engine main's newest main-watch verdict in the receipts: true green, false red, undefined none. @param {string} log */
+export function mainGreen(log) {
+  let green;
+  for (const line of log.split('\n')) {
+    if (!/^\S+ (?:UTC|Cancún) main-watch /u.test(line) || /main-watch (?!main |MAIN )\S+ (?:MAIN RED|LIFT)/u.test(line)) continue;
+    if (/main-watch main green /u.test(line)) green = true;
+    else if (/main-watch (?:MAIN RED \S+\.\.\S+ run|main still red )/u.test(line)) green = false;
+  }
+  return green;
+}
+
+/** The lane that already started `tag` by hand (a START, NOTE or HOLD receipt), if any. @param {string} log @param {string} tag */
+export function startedBy(log, tag) {
+  const pattern = new RegExp(`^\\S+ (?:UTC|Cancún) (\\S+) (?:START|NOTE|HOLD) ${tag.replaceAll('.', '\\.')}\\b`, 'u');
+  let lane;
+  for (const line of log.split('\n')) lane = pattern.exec(line)?.[1] ?? lane;
+  return lane;
+}
+
+/**
+ * Start a release now? @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string },
+ *   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined, now: number }} input
+ * @returns {{ start: boolean, tag: string, why: string }}
+ */
+export function decide({ due, holder, started, green, now }) {
+  const tag = nextTag(due.tag);
+  const age = `${Math.floor((now - Date.parse(due.cutAt)) / HOUR)} h`;
+  if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}` };
+  if (started) return { start: false, tag, why: `${tag} was started by ${started}; that lane (or a CLAIM) finishes it` };
+  if (!['due', 'overdue'].includes(due.status)) return { start: false, tag, why: due.status === 'no-change' ? `nothing new since ${due.tag}` : `${due.tag} was cut ${age} ago; the window opens at 4 h` };
+  if (green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
+  return { start: true, tag, why: `${due.newCommits} commits since ${due.tag}, cut ${age} ago; main green; no release running` };
+}
+
+/** The brief's line, or '' when no release is due. @param {ReturnType<typeof decide>} decision */
+export const briefLine = (decision) => (decision.start
+  ? `--- start a release (J559): ${decision.tag}: ${decision.why}. The release timer starts it within 30 minutes once live; by hand: src/scripts/release.sh ${decision.tag} --notes <file>.`
+  : '');
+
+/**
+ * The whole train in order (Q19). Each step's argv may need what an earlier step left; `need` throws naming it.
+ * @param {{ tag: string, root: string, notes: string, clone: string, need: (what: string) => string }} input
+ * @returns {{ name: string, cwd: string, argv: () => string[] }[]}
+ */
+export function trainSteps({ tag, root, notes, clone, need }) {
+  const release = join(root, 'src/scripts/release.sh');
+  return [
+    { name: 'staging train', cwd: root, argv: () => ['bash', release, tag, '--notes', notes] },
+    { name: 'tag', cwd: root, argv: () => ['bash', release, tag, '--finish'] },
+    { name: 'npm listing', cwd: root, argv: () => ['bash', release, tag, '--published'] },
+    { name: 'clean production clone', cwd: root, argv: () => ['bash', '-c', `rm -rf "$1" && git clone --quiet --no-hardlinks "$2" "$1" && git -C "$1" checkout --quiet "$3" && pnpm --dir "$1" install --frozen-lockfile --prefer-offline --silent`, 'clone', clone, root, tag] },
+    { name: 'production page', cwd: clone, argv: () => ['node', 'src/scripts/page-release.mjs', 'production', 'build,upload,check,go-live', `--qa=${need('staging verdict')}`] },
+    { name: 'static Doctor', cwd: clone, argv: () => ['node', 'src/scripts/e7-doctor-proof.mjs', need('WS_DOCTOR_ORIGIN'), need('build'), need('WS_DOCTOR_KEY'), '--human-static'] },
+    { name: 'placed-zone flip', cwd: root, argv: () => ['node', join(root, 'src/scripts/release-timer.mjs'), '--placements'] },
+    { name: 'cook', cwd: root, argv: () => ['node', 'src/scripts/release-cook.mjs', tag] },
+    { name: 'merge-back', cwd: root, argv: () => ['bash', release, tag, '--merge-back'] },
+  ];
+}
+
+/** The staging go-live verdict the train kept for this tag: the newest verdict.json under a `train-<tag>-*` folder. */
+export function stagingVerdict(tag, proofs = join(homedir(), '.cache/wildshard/plan-artifacts/release-qa')) {
+  /** @type {{ file: string, at: number }[]} */ const found = [];
+  const walk = (dir, inTrain, depth) => {
+    if (depth > 6) return;
+    let entries = [];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path, inTrain || entry.name.startsWith(`train-${tag}-`), depth + 1);
+      else if (inTrain && entry.name === 'verdict.json') found.push({ file: path, at: statSync(path).mtimeMs });
+    }
+  };
+  walk(proofs, false, 0);
+  return found.sort((a, b) => b.at - a.at)[0]?.file;
+}
+
+// --- CLI ---
+
+const stamp = () => new Date().toISOString().slice(11, 16);
+const RECEIPTS = join(homedir(), '.cache/wildshard/lane-receipts.log');
+const receipt = (text) => { mkdirSync(dirname(RECEIPTS), { recursive: true }); appendFileSync(RECEIPTS, `${stamp()} UTC ${LANE} ${text}\n`); };
+const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 25_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
+
+function decisionNow(root, fetch) {
+  if (fetch) refreshReminderRefs(root);
+  const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release']).split('\n');
+  const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now());
+  const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, nextTag(due.tag)), green: mainGreen(log), now: Date.now() }) };
+}
+
+/** The plist: every 30 minutes, a dry run unless installed --live. @param {string} root @param {string} home @param {boolean} live */
+export function timerPlist(root, home, live) {
+  const x = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const log = x(join(home, '.cache/wildshard/release-timer.log'));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n` +
+    `<key>Label</key><string>${LABEL}</string>\n` +
+    `<key>ProgramArguments</key><array><string>${x(join(home, '.nvm/nvm-exec'))}</string><string>node</string><string>${x(join(root, 'src/scripts/release-timer.mjs'))}</string><string>${live ? '--live' : '--dry-run'}</string></array>\n` +
+    `<key>EnvironmentVariables</key><dict><key>NODE_VERSION</key><string>default</string><key>WS_LANE_NAME</key><string>${LANE}</string><key>BROWSER</key><string>none</string></dict>\n` +
+    `<key>WorkingDirectory</key><string>${x(root)}</string>\n<key>StandardOutPath</key><string>${log}</string><key>StandardErrorPath</key><string>${log}</string>\n` +
+    `<key>StartInterval</key><integer>1800</integer><key>RunAtLoad</key><true/>\n</dict></plist>\n`;
+}
+
+async function placements() {
+  const { placedCells, readPlacementMoves } = await import('./server-release/production-placements.mjs');
+  const { agentFetch } = await import('./agent-requests.mjs');
+  const signed = await (await agentFetch('https://releases.wildshard.io/staging-placements.json')).json();
+  const slugs = placedCells(signed, 'staging').map((cell) => cell.slug);
+  const moves = (await readPlacementMoves(slugs)).filter((move) => move.from !== move.to);
+  if (!moves.length) { console.log('placements: production matches staging'); return 0; }
+  const list = moves.map((move) => move.slug).join(',');
+  execFileSync('gh', ['workflow', 'run', 'production-placements.yml', '-f', `slugs=${list}`], { stdio: 'inherit' });
+  execFileSync('bash', ['-c', 'sleep 15; id=$(gh run list --workflow production-placements.yml -L 1 --json databaseId -q ".[0].databaseId"); gh run watch "$id" --exit-status'], { stdio: 'inherit' });
+  return 0;
+}
+
+async function main(argv) {
+  const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+  if (argv.includes('--placements')) return placements();
+  if (argv.includes('--install')) {
+    if (process.platform !== 'darwin') throw new Error('The release timer installs only on the MacBook (J482)');
+    if (dirname(git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])) !== root) throw new Error('Install only from the canonical engine checkout');
+    const home = homedir(), file = join(home, 'Library/LaunchAgents', `${LABEL}.plist`), domain = `gui/${process.getuid?.()}`;
+    writeFileSync(file, timerPlist(root, home, argv.includes('--live')));
+    execFileSync('plutil', ['-lint', file], { stdio: 'ignore' });
+    spawnSync('launchctl', ['bootout', `${domain}/${LABEL}`], { stdio: 'ignore' });
+    execFileSync('launchctl', ['bootstrap', domain, file], { stdio: 'ignore' });
+    console.log(`Installed ${LABEL}, every 30 minutes, ${argv.includes('--live') ? 'LIVE: it starts releases' : 'dry run: it starts nothing'}; log ~/.cache/wildshard/release-timer.log`);
+    return 0;
+  }
+  if (argv.includes('--brief')) {
+    try { const line = briefLine(decisionNow(root, false).decision); if (line) console.log(line); } catch { /* no release refs here */ }
+    return 0;
+  }
+  const live = argv.includes('--live');
+  const { decision } = decisionNow(root, true);
+  console.log(`${new Date().toISOString()} release-timer ${live ? 'live' : 'dry run'}: ${decision.start ? 'START' : 'no release'} ${decision.tag}: ${decision.why}`);
+  if (!decision.start) return 0;
+  const { tag } = decision;
+  const work = join(root, 'tmp', LANE);
+  const notes = join(work, `${tag}-notes.md`), clone = join(work, `prod-${tag}`);
+  /** @type {Record<string, () => string | undefined>} */
+  const inputs = {
+    'staging verdict': () => stagingVerdict(tag),
+    build: () => { try { return git(root, ['rev-parse', `${tag}^{commit}`]); } catch { return undefined; } },
+    WS_DOCTOR_ORIGIN: () => process.env.WS_DOCTOR_ORIGIN, WS_DOCTOR_KEY: () => process.env.WS_DOCTOR_KEY,
+  };
+  const need = (what) => { const value = inputs[what]?.(); if (!value) throw new Error(`missing ${what}`); return value; };
+  const steps = trainSteps({ tag, root, notes, clone, need });
+  if (!live) {
+    for (const [index, step] of steps.entries()) {
+      let shown;
+      try { shown = step.argv().join(' '); } catch (error) { shown = `(needs ${(error instanceof Error ? error.message : String(error)).replace(/^missing /u, '')}: an earlier step or this Mac's env supplies it)`; }
+      console.log(`  would run ${index + 1}. ${step.name}: ${shown}`);
+    }
+    return 0;
+  }
+  const lock = takeLock({ pid: process.pid, tag, lane: LANE });
+  if (!lock.ok) { console.log(lock.message); return 0; }
+  process.env.WS_RELEASE_LOCK_PID = String(process.pid);
+  mkdirSync(work, { recursive: true });
+  const base = git(root, ['describe', '--tags', '--abbrev=0', 'origin/main']);
+  writeFileSync(notes, `# ${tag}\n\nThe release timer's ${tag} (J559): every green commit since ${base}.\n\n${git(root, ['log', '--no-merges', '--format=- %s (%h)', `${base}..origin/main`])}\n`);
+  receipt(`START ${tag} cut from green main by the release timer (J559): ${decision.why}`);
+  for (const step of steps) {
+    let argv;
+    try { argv = step.argv(); } catch (error) {
+      receipt(`HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (J559)`);
+      return 1;
+    }
+    console.log(`release-timer ${tag}: ${step.name}`);
+    const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: { ...process.env, WS_LANE_NAME: LANE } });
+    if (result.status !== 0) {
+      receipt(`HOLD ${tag} train. ${step.name} failed (exit ${result.status ?? result.signal}); log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (J559)`);
+      return 1;
+    }
+  }
+  receipt(`DONE ${tag} released by the release timer: staging, production, cook and merge-back (J559)`);
+  return 0;
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });
+}
