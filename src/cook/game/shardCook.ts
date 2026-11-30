@@ -41,6 +41,7 @@ import {cookedMapPngs, type CookedMapOptions, type CookedMapStats, type MapDrawn
 import {cookedMapPath} from '../../shared/game/shardfile/cookedMapPath';
 import {ENGINE_MUSIC_STYLE} from '@wildshard/engine/audio/bootAudio';
 import {audioManifestRow, zoneScoreSet} from '@wildshard/engine/boot/zoneAssets';
+import {listsTexTarget, texSetReads} from './texSetReads';
 
 export type CookTier = 'phone' | 'desktop';
 export type CookSet = 'entry' | 'whole';
@@ -363,6 +364,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     sources.set(url, () => bytes);
     return [url, {url, bytes: bytes.length, hash, wireBytes: wireBytes(url, bytes, hash)}] as const;
   }));
+  // meta ZONE-SIZE-LIMITS ZL16: which copy of each ground set image the zone reads, a `#layer` twin or the plain file (`texSetReads`).
+  const setReads = texSetReads(document === undefined ? undefined : JSON.parse(new TextDecoder().decode(shard.read(document.path))));
   /** A phone list names each trimmed target's phone files in its place, and the target too while a kept row still reads it. SF15:
    *  an image mount brings its cooked files, the desktop's KTX2 on the desktop and the phone's 6x6 files on the phone. */
   const tiered = (tier: CookTier, url: string): readonly string[] => {
@@ -370,7 +373,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       // meta ZONE-SIZE-LIMITS ZL14 (J547): a desktop samples a cooked image mount's KTX2 too (texMode `ktx2` once its zone has a
       // KTX2 set), so its sets list the KTX2 alone, as a phone's do: Pine's desktop whole set carried 53.8 MB of `tex/` JPGs beside
       // their KTX2. The image stays published as a mount, so a GPU that can't sample KTX2 still reads it, and a raw reader keeps it.
-      const targets = images?.desktopTargets.get(url) ?? [];
+      const targets = (images?.desktopTargets.get(url) ?? []).filter(target => listsTexTarget(setReads, url, target));
       const cookedOnly = targets.length > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
       return [...(cookedOnly ? [] : [url]), ...targets.map(target => `cooked:${target}`)];
     }
@@ -379,7 +382,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     const cookedOnly = (images?.phoneTargets.get(url)?.length ?? 0) > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
     const rawRead = phone?.kept.has(url) === true || gltfImages.has(url);
     const own = !tierRows.has(url) ? (cookedOnly ? [] : [url]) : rawRead ? [url, `tier:${url}`] : [`tier:${url}`];
-    return [...own, ...(images?.phoneTargets.get(url) ?? []).map(target => (tierRows.has(target) ? `tier:${target}` : `cooked:${target}`))];
+    return [...own, ...(images?.phoneTargets.get(url) ?? []).filter(target => listsTexTarget(setReads, url, target)).map(target => (tierRows.has(target) ? `tier:${target}` : `cooked:${target}`))];
   };
   /** SF16: the cooked files of the texture blobs a set reads (every one for a whole set): the desktop's KTX2, or the phone's 6x6. */
   const blobRows = (tier: CookTier, hashes: ReadonlySet<string> | undefined): SpawnFile[] => {

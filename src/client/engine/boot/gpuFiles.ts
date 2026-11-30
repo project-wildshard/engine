@@ -206,9 +206,12 @@ export function texModeWhy(): { mode: TexMode; why: string } {
 }
 export const texMode = (): TexMode => texModeWhy().mode;
 
+/** meta ZONE-SIZE-LIMITS ZL16: every KTX2 table key a reader asked for (`gpuFile`), so a zone's cooked sets can be checked
+ *  against what its code reads (a ground layer's `#layer` twin or the plain file) */
+const asked = new Set<string>();
 /** what this page's textures load as and why, with the KTX2 capability probe's result (`__wildshard.textures()`, the perf panel) */
-export function textureReport(): { mode: TexMode; why: string; probe: Ktx2Probe | null } {
-  return { ...texModeWhy(), probe: ktx2ProbeResult() };
+export function textureReport(): { mode: TexMode; why: string; probe: Ktx2Probe | null; asked: readonly string[] } {
+  return { ...texModeWhy(), probe: ktx2ProbeResult(), asked: [...asked] };
 }
 
 /** the KTX2 stand-in of `served` (a path, after tierUrl) in mode `tex`, or undefined */
@@ -218,6 +221,7 @@ export function standIn(served: string, tex: TexMode): string | undefined {
 }
 /** the KTX2 stand-in of a file this tier fetches, when this page loads KTX2 */
 export function gpuFile(served: string): string | undefined {
+  asked.add(served);
   const file = standIn(served, texMode());
   if (file !== undefined) keepKtx2Read();
   return file;
