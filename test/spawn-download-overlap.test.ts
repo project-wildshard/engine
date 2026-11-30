@@ -16,9 +16,9 @@ const entry = (slug: string, files: readonly {url: string; bytes: number; hash: 
 const ktx2 = file('overlap', 'ktx2', 'e', 6), x = file('first', 'bin', 'a', 4), y = file('second', 'bin', 'b', 4);
 const x2 = file('third', 'bin', 'c', 4), y2 = file('fourth', 'bin', 'd', 4);
 const o1 = file('dl20done', 'bin', 'f', 4), o2 = file('dl20stop', 'bin', '0', 4);
-const early = file('tp3', 'bin', '1', 4), late = file('tp3', 'bin', '2', 4);
+const early = file('tp3', 'bin', '1', 4), late = file('tp3', 'bin', '2', 4), last = file('tp14', 'bin', '3', 4);
 const entries = {overlap: entry('overlap', [ktx2]), first: entry('first', [x]), second: entry('second', [y]), third: entry('third', [x2]), fourth: entry('fourth', [y2]),
-  dl20done: entry('dl20done', [o1]), dl20stop: entry('dl20stop', [o2]), tp3: entry('tp3', [early, late])};
+  dl20done: entry('dl20done', [o1]), dl20stop: entry('dl20stop', [o2]), tp3: entry('tp3', [early, late]), tp14: entry('tp14', [last])};
 // Requests the test holds until it releases them; a held download read still ends when its download is cancelled.
 const holds = new Map<string, Promise<void>>();
 const network = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -30,7 +30,7 @@ const network = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const named = Object.values(entries).find(row => row.address.url === path);
   if (named !== undefined) return new Response(named.text);
-  const listed = [ktx2, x, y, x2, y2, o1, o2, early, late].find(row => row.url === path);
+  const listed = [ktx2, x, y, x2, y2, o1, o2, early, late, last].find(row => row.url === path);
   return new Response(listed === undefined || signal === undefined || signal === null ? 'network' : new Uint8Array(listed.bytes).fill(7));
 });
 const bank = (): void => {
@@ -195,6 +195,28 @@ test('TP3: a listed file read before its entry is listed settles when its own fi
   expect(read).toBeDefined(); // answered once its own file landed (the harness's store keeps nothing, so the network answers)
   expect(download.snapshot().complete).toBe(false); // the set is still arriving
   finish(); await download.ready; await reading;
+  releaseSpawnMembers(); download.cancel();
+  vi.unstubAllGlobals();
+});
+
+test('TP14: once the entry is listed, an engine file it does not list goes to the network; a zone file it does not list still waits', async () => {
+  // PLAY-IN-30S TP14: Pine's 9 grid strip meshes and a pickup's baked bin (page-build files no part holds) sat behind the whole
+  // set, so the modules step stalled until the last byte (4.7 s at phone speed)
+  vi.stubGlobal('fetch', network); bank();
+  let finish = (): void => undefined;
+  holds.set(last.url, new Promise(resolve => { finish = resolve; }));
+  const download = startSpawnDownload('tp14', 'client', 'phone');
+  if (download === null) throw new Error('No spawn download');
+  await download.listed;
+  let engine: string | undefined, zone: string | undefined;
+  const engineRead = (async () => { engine = await (await window.fetch(new URL('/assets/grid-strip-mesh-0f43ca69.bin', document.baseURI).href)).text(); })();
+  const zoneRead = (async () => { zone = await (await window.fetch(new URL('/assets/tp14/models/crate.jpg', document.baseURI).href)).text(); })();
+  await Promise.race([engineRead, new Promise(resolve => { setTimeout(resolve, 500); })]);
+  expect(engine).toBe('network');
+  expect(zone).toBeUndefined(); // the zone's own file waits for the set (a part may yet hold it)
+  expect(download.snapshot().complete).toBe(false);
+  finish(); await download.ready; await zoneRead;
+  expect(zone).toBe('network');
   releaseSpawnMembers(); download.cancel();
   vi.unstubAllGlobals();
 });

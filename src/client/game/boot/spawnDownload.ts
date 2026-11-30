@@ -150,6 +150,16 @@ const backOnline = (signal: AbortSignal): Promise<boolean> => new Promise(resolv
  *  whole set, as every read did before DL11. Level reads: `/shardfiles/` and `/assets/` content, not spawn files, boot
  *  tables or code. The shell's art loads through `<img>`, which no fetch layer sees. */
 let unlistedWait: Promise<void> | null = null;
+/** TP14: the zone the held download is for. */
+let unlistedSlug: string | null = null, unlistedKnown = false;
+/** TP14: a zone's file (its `shardfiles/` folder, or an `/assets/` folder named for a zone), which the download might yet
+ *  serve from a part; any other unlisted page read is the engine's own (Pine's 9 grid strip meshes, a pickup's baked bin),
+ *  which no part holds, so holding it for the whole set only stalled its step until the last byte (4.7 s at phone speed). */
+function zoneFile(path: string): boolean {
+  if (path.startsWith('/shardfiles/')) return true;
+  const folders = path.split('/').slice(2, -1);
+  return folders.some(folder => (unlistedSlug !== null && bareSlug(folder) === unlistedSlug) || cookedZoneSlug(folder));
+}
 /** PLAY-IN-30S TP3: the entry's download is listed (its manifest read), or settled. A level read that comes before the listing
  *  waits for it, then for its own file: Pine's selected discovery read came 0.6 s into the boot, before the manifest, and sat
  *  behind the whole set (33.2 s of Jake's 34.3 s Start; 7.6 s of a local 8.2 s). Only a file the listing lacks waits for the set. */
@@ -199,7 +209,9 @@ function installMemberLayer(): boolean {
       if (pending !== undefined) jobDemand?.(url);
       // LD2: a listed read held while this device's copies are still being checked is named on the card and timeline
       if (pending !== undefined) await (checksOpen > 0 && holdObserver !== null ? holdObserver(pending.then(() => undefined), address.pathname) : pending);
-      else if (unlistedWait !== null && address.origin === new URL(document.baseURI).origin && levelRead(address.pathname)) {
+      // TP14: once the listing is known, only a zone's own file waits for the set; an engine file goes to the network now
+      else if (unlistedWait !== null && address.origin === new URL(document.baseURI).origin && levelRead(address.pathname)
+        && (!unlistedKnown || zoneFile(address.pathname))) {
         // held for the whole set: named on the page's timeline, so a step it stalls shows which file its spawn list is
         // missing (Pine's sky step, DL11)
         const held = performance.mark('wildshard.prepare:unlisted');
@@ -1439,7 +1451,7 @@ function spawnDownload(slug: string, flow: 'client' | 'grid', tier: 'phone' | 'd
   const selected = spawnSelection(slug, flow, tier, mode, foreground); if (selected === null) return null;
   const key = packsOn ? `packs:${flow}|${slug}|${tier}|${mode}` : addressKey(selected.address);
   if (current !== undefined && current.key === key) {
-    if (foreground && !current.foreground) holdUnlisted(current.download.ready, current.download.listed);
+    if (foreground && !current.foreground) holdUnlisted(current.download.ready, current.download.listed, slug);
     if (foreground) markForeground(current.download);
     current.foreground ||= foreground; return current.download;
   }
@@ -1456,15 +1468,18 @@ function spawnDownload(slug: string, flow: 'client' | 'grid', tier: 'phone' | 'd
     });
   current?.download.cancel(); current = {key, download, foreground, again: () => spawnDownload(slug, flow, tier, mode, foreground)};
   trackOutcome(download, slug, packsOn);
-  if (foreground) { markForeground(download); holdUnlisted(download.ready, download.listed); }
+  if (foreground) { markForeground(download); holdUnlisted(download.ready, download.listed, slug); }
   return download;
 }
 /** The entry's own download only: a title read-ahead never holds the title's reads. */
-function holdUnlisted(ready: Promise<void>, listed: Promise<void> | undefined): void {
+function holdUnlisted(ready: Promise<void>, listed: Promise<void> | undefined, slug: string): void {
   if (!installMemberLayer()) return;
+  unlistedSlug = bareSlug(slug);
   const wait = ready.then(() => undefined, () => undefined), listing = listed === undefined ? null : listed.then(() => undefined, () => undefined);
-  unlistedWait = wait; unlistedListing = listing;
+  unlistedWait = wait; unlistedListing = listing; unlistedKnown = false;
   void wait.then(() => { if (unlistedWait === wait) unlistedWait = null; return undefined; });
+  // only a listing that landed says a read is unlisted (a download without one holds every level read, as before)
+  void listed?.then(() => { if (unlistedWait === wait) unlistedKnown = true; return undefined; }, () => undefined);
   void listing?.then(() => { if (unlistedListing === listing) unlistedListing = null; return undefined; });
 }
 export function currentSpawnDownload(): SpawnDownload | undefined { return current?.download; }

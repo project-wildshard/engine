@@ -159,7 +159,10 @@ try {
       const otherTier = (read?.entries ?? []).filter((/** @type {any} */ e) => e.operation === 'download:other-tier').map((/** @type {any} */ e) => e.detail);
       // a boot that never reached READY: what the page shows instead (the title, an end card)
       const shows = {html: document.documentElement.className, text: (document.body?.innerText ?? '').replace(/\s+/gu, ' ').slice(0, 300)};
-      return {shows, downloadParts, otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
+      // reads the download held for its whole set (not in the manifest): each stalls its step until the last byte (DL11)
+      const unlisted = performance.getEntriesByType('measure').filter(e => e.name.startsWith('wildshard.prepare:unlisted:'))
+        .map(e => ({path: e.name.slice('wildshard.prepare:unlisted:'.length), start: Math.round(e.startTime), ms: Math.round(e.duration)}));
+      return {shows, unlisted, downloadParts, otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
         stages: done.filter((/** @type {{op: string}} */ e) => e.op.startsWith('stage:') || e.op.startsWith('game-stage:') || e.op.startsWith('app:') || e.op.startsWith('download:')),
         waits: done.filter((/** @type {{op: string, ms: number}} */ e) => e.op.startsWith('wait:') && e.ms >= 200).sort((/** @type {{ms: number}} */ a, /** @type {{ms: number}} */ b) => b.ms - a.ms).slice(0, 15)};
     });
