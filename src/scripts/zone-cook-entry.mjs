@@ -8,6 +8,8 @@
 //     [--reuse <work dir>]   skip the page build and the cook a kept run already made (its work dir)
 //     [--keep]               keep the work dir (tree, build, cook) for --reuse
 //     [--tiers desktop,phone] [--settle ms]
+//     [--tex ktx2|img]        pin the page's texture form (harness pin, G386); a phone whose estimate is over its cap, or
+//                             that read the zone as KTX2 on another page (OF17), loads KTX2 (QA 11-29 row 15)
 // The cook's texture encodes are kept in <out>/.encode-cache across runs (SF21; COOK_ENCODE_CACHE names another folder).
 // The proof is `<out>/<slug>.json`: per tier, the gameplay time, every request by origin, and `zoneFromPage`, the page
 // origin's answers for zone art. Exit 1 when either tier misses gameplay or `zoneFromPage` is not empty.
@@ -28,12 +30,13 @@ import {admittedPlaywright} from './browser-machine-loader.mjs';
 import {enterZone} from './zone-entry.mjs';
 import {bootObservation} from './parity/boot-smoke.mjs';
 import {isArt} from './public-verdicts.mjs';
-import {NAME_ASKED,saveFixture} from './debug-settings.mjs';
+import {NAME_ASKED,harnessPins,saveFixture} from './debug-settings.mjs';
 import {grantLoopback} from './loopback-grant.mjs';
 
 const {values:o}=parseArgs({options:{slug:{type:'string'},tarball:{type:'string'},out:{type:'string',default:'tmp/zone-cook-entry'},
   reuse:{type:'string'},keep:{type:'boolean',default:false},tiers:{type:'string',default:'desktop,phone'},settle:{type:'string',default:'8000'},
-  timeout:{type:'string',default:'240000'}}});
+  timeout:{type:'string',default:'240000'},tex:{type:'string'}}});
+if(o.tex!==undefined&&o.tex!=='ktx2'&&o.tex!=='img')throw new Error('--tex is ktx2 or img');
 if(o.slug===undefined||o.tarball===undefined||!/^[a-z0-9-]+$/u.test(o.slug))throw new Error('usage: zone-cook-entry --slug <slug> --tarball <file> [--out dir] [--reuse dir] [--keep]');
 await import('./bake-loader.mjs');
 const {folderStore}=await import('../cook/game/packStore.ts');
@@ -149,6 +152,7 @@ try{
     const context=await launched.newContext({...shape,serviceWorkers:'block'}),page=await context.newPage();
     // The page reads the cook from a second loopback origin, which Chromium's local network access asks leave for.
     await grantLoopback(context,page0);await saveFixture(context,NAME_ASKED);
+    if(o.tex!==undefined)await harnessPins(context,{textures:o.tex});
     /** @type {{url:string,status:number,failure?:string}[]} */ const requests=[];/** @type {string[]} */ const errors=[];
     context.on('requestfinished',(/** @type {import('playwright').Request} */ request)=>{void request.response().then((/** @type {import('playwright').Response|null} */ answer)=>{requests.push({url:request.url(),status:answer?.status()??0});});});
     context.on('requestfailed',(/** @type {import('playwright').Request} */ request)=>{requests.push({url:request.url(),status:-1,failure:request.failure()?.errorText});});

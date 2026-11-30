@@ -34,7 +34,7 @@ import { skinTextureRefs } from './clientSkins';
 import type { PropSurfaceBinding } from '@wildshard/engine/world/declaredProps';
 import { propMaterialTextureRefs, propMaterialsOf } from '@wildshard/format/propMaterials';
 import { ownedGraph, propSurfaces } from './clientPropMaterials';
-import { blobGpuFile, splatDrawTier, splatLayerFile } from '@wildshard/engine/boot/gpuFiles';
+import { blobDataFile, blobGpuFile, splatDrawTier, splatLayerFile } from '@wildshard/engine/boot/gpuFiles';
 import { cookedBlobBytes, imageTexture, isKtx2Bytes, textureKind } from './blobTextures';
 import type { StandInReads } from './standInRead';
 import { splatTerrainOf, splatTextureRefs } from '@wildshard/format/splatTerrain';
@@ -88,6 +88,13 @@ export function applyTextureSampler(texture: Texture, row: NonNullable<Shardfile
   const mipped = gpu || texture.mipmaps.length > 1;
   texture.magFilter = filter === 'linear' ? LinearFilter : NearestFilter;
   texture.minFilter = filter === 'linear' ? (mipped ? LinearMipmapLinearFilter : LinearFilter) : (mipped ? NearestMipmapNearestFilter : NearestFilter);
+}
+
+/** QA 11-29 row 15: the cooked file a blob texture reads, where a sampler that builds GPU mips (`mips: 'gpu'`) takes raw texels
+ *  only: a data map's lossless file (`blobDataFile`), else none, and the page decodes the image (`applyTextureSampler` refuses
+ *  a transcoded texture there). Every other ref reads `file`'s row. */
+export function gpuMipsFile(samplers: Shardfile['look']['samplers'], file: (hash: string) => string | undefined, raw: (hash: string) => string | undefined = blobDataFile): (hash: string) => string | undefined {
+  return hash => samplers?.[hash]?.mips === 'gpu' ? raw(hash) : file(hash);
 }
 
 /** Does the shard carry a graph material, in its catalogue or in an admitted skin binding? */
@@ -170,7 +177,7 @@ export async function clientMaterials(shard: Shardfile, input: ReadonlyMap<strin
     // S12f2b2: a splat layer the table names (a phone's 6x6, or an image layer's KTX2, SF16) and an image blob's KTX2 (SF16)
     // are read by URL. Finish those reads before owning a decoder, so a refused file cannot strand one.
     const [cooked, blobs] = await Promise.all([groundLayers?.cookedSplatBytes(splat, splatRefs, splatTier, options.splatLayer ?? splatLayerFile, undefined, ref => { const bytes = assets.get(ref); return bytes !== undefined && !isKtx2Bytes(bytes); }),
-      cookedBlobBytes([...refs].filter(ref => !splatRefs.has(ref)), assets, options.blobFile ?? (hash => blobGpuFile(hash)), undefined, options.standIns)]);
+      cookedBlobBytes([...refs].filter(ref => !splatRefs.has(ref)), assets, gpuMipsFile(shard.look.samplers, options.blobFile ?? (hash => blobGpuFile(hash))), undefined, options.standIns)]);
     if (scope.disposed) throw new Error('Material scope unloaded before transcode');
     const bytesOf = (ref: string): Uint8Array | undefined => cooked?.get(ref) ?? blobs.get(ref) ?? assets.get(ref);
     const loader = detectKtx2Support(new KTX2Loader().setTranscoderPath(BASIS_PATH), renderer);

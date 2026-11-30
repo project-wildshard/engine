@@ -82,6 +82,16 @@ export function blobGpuFile(hash: string, tex?: TexMode): string | undefined {
   return tex === undefined ? gpuFile(key) : standIn(key, tex);
 }
 
+/** QA 11-29 row 15: the cook's file for an image blob whose sampler builds its mips on the GPU (`mips: 'gpu'`): a data map's
+ *  lossless file (`#data`, raw texels) only, in either texture mode. Any other row is a transcoded (compressed) KTX2, which
+ *  the GPU can't mip, so the page decodes the image instead: staging's Dunes fire book had a lossy row, and every phone page
+ *  that read Dunes as KTX2 refused the zone ("GPU mips need a raw (uncompressed) KTX2"). */
+export function blobDataFile(hash: string): string | undefined {
+  imageBlobs ??= imageBlobKeys(GPU_FILES[TIER]);
+  const key = imageBlobs.get(hash);
+  return key?.endsWith('#data') === true ? standIn(key, 'ktx2') : undefined;
+}
+
 /** Whether this tier's registered KTX2 mappings name a URL, including shard overlays outside /assets/gpu/. */
 export function isRegisteredGpuFile(url: string): boolean {
   return registered[TIER].has(url.replace(/[?#].*$/u, ''));
