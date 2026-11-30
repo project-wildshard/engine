@@ -13,6 +13,12 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.106 (2026-11-30)
+
+- Phones load the scenery's props with lighter textures
+- Props cast their shadows in fewer draws, so busy places run smoother
+- The server moves to a new release without a restart
+
 ## v0.1.105 (2026-11-30)
 
 - Pine Hollow's trees draw again up close
