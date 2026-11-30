@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { verdictAdmits } from '../src/cook/game/cookWorker';
 import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
-import { indexKeys, missingCooks, PREFILL_COMMAND, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
+import { indexKeys, missingCooks, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
 
 // Meta QA 11-26 row 92: v0.1.103's train held at local QA because no pinned zone had an index at the moved cook hash.
 const hash = (c: string) => c.repeat(64);
@@ -44,6 +44,38 @@ describe('cook prefill', () => {
     expect(refusal).toContain('1 zone(s) have no index at cook 1.21.0 aaaaaaaaaaaa (brasscap-mesa)');
     expect(refusal).toContain('R2_COOKED_ACCESS_KEY_ID, R2_COOKED_SECRET_ACCESS_KEY are unset');
     expect(refusal).toContain(PREFILL_COMMAND);
+  });
+});
+
+// v0.1.106 held in the prefill: production's placement flip in v0.1.105 moved mossgate to upload 29 on every stage, while
+// engine's pin stayed at upload 27, so no head was the pin and the prefill refused instead of cooking it.
+describe('a pin no stage heads', () => {
+  const pin = { slug: 'mossgate', uploadNumber: 27, shardVersion: '0.1.23', hash: hash('3') };
+  const flipped = { slug: 'mossgate', uploadNumber: 29, shardVersion: '0.1.25', hash: hash('4') };
+  const glowfen = { ...pins[1]!, uploadNumber: 8 };
+
+  test('is cooked from the pin itself, beside the pins a stage heads', () => {
+    const { copies, orphans } = prefillHeads([pin, glowfen], [[flipped, glowfen], [flipped], [flipped, glowfen]]);
+    expect(orphans).toEqual([pin]);
+    expect(copies).toEqual([[glowfen], [], [glowfen, pin]]);
+  });
+
+  test('a head that is the pin is cooked as that head, never twice', () => {
+    const head = { ...pin, expected: { chainId: 'identity', digest: hash('5') } };
+    const { copies, orphans } = prefillHeads([pin], [[flipped], [head], []]);
+    expect(orphans).toEqual([]);
+    expect(copies).toEqual([[], [head], []]);
+  });
+
+  test('a head with the pin\'s hash but another shard version does not hold it', () => {
+    const { orphans } = prefillHeads([pin], [[{ ...pin, shardVersion: '0.1.22' }], [], []]);
+    expect(orphans).toEqual([pin]);
+  });
+
+  test('the prefill no longer refuses an unheaded pin, and its sweep keeps the orphan\'s index', () => {
+    const prefill = readFileSync(join(import.meta.dirname, '../src/scripts/cook-prefill.mjs'), 'utf8');
+    expect(prefill).not.toMatch(/throw new Error\(`No live, staging or preview head/u);
+    expect(prefill).toMatch(/heads: \[\.\.\.heads\.flat\(\), \.\.\.orphans\]/u);
   });
 });
 

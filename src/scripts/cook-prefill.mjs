@@ -14,7 +14,8 @@ import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {COOKED_ORIGIN, cookedIndexKey} from '../shared/game/shardfile/cookedPackPaths.ts';
 
-/** @typedef {{slug: string, shardVersion: string, hash: string}} Pin */
+/** @typedef {{slug: string, shardVersion: string, hash: string, uploadNumber?: number}} Pin */
+/** @typedef {{slug: string, hash: string, shardVersion?: string, uploadNumber?: number}} Head */
 /** @typedef {{cookVersion: string, cookHash: string, sameOutputFrom?: string}} Recipe */
 
 export const PREFILL_COMMAND = 'node --env-file=$HOME/.config/wildshard/cook.env --import ./src/scripts/bake-loader.mjs src/scripts/cook-prefill.mjs';
@@ -72,6 +73,19 @@ export async function cookWithRoom({used, sweep, recook, budget, log}) {
   return [...rows.filter(row => !full.includes(row)), ...again];
 }
 
+/** v0.1.106 held here on `No live, staging or preview head is the pin for mossgate`: a placed zone's flip (production-placements.yml)
+ * moves every stage past its engine pin (pin upload 27, 0.1.23; every head upload 29, 0.1.25), and the prefill cooked only pins
+ * some stage still headed. The API keeps every upload by hash, so a pin no stage heads is cooked from the pin itself.
+ * Each stage's heads that are a missing pin, with the pins no stage heads (`orphans`) added to the last stage.
+ * @param {readonly Pin[]} missing @param {readonly (readonly Head[])[]} heads @returns {{copies: Head[][], orphans: Head[]}} */
+export function prefillHeads(missing, heads) {
+  const copies = heads.map(rows => rows.filter(head => missing.some(pin => pin.slug === head.slug && pin.hash === head.hash && pin.shardVersion === head.shardVersion)));
+  const orphans = missing.filter(pin => !copies.flat().some(head => head.slug === pin.slug && head.hash === pin.hash))
+    .map(pin => ({slug: pin.slug, hash: pin.hash, shardVersion: pin.shardVersion, ...(pin.uploadNumber === undefined ? {} : {uploadNumber: pin.uploadNumber})}));
+  const last = copies.length - 1;
+  return {copies: copies.map((rows, at) => at === last ? [...rows, ...orphans] : rows), orphans};
+}
+
 /** @param {string} root @param {{check?: boolean, scratch?: string, log?: (line: string) => void, env?: NodeJS.ProcessEnv}} [options] */
 export async function cookPrefill(root, {check = false, scratch, log = console.log, env = process.env} = {}) {
   const mod = (/** @type {string} */ path) => import(pathToFileURL(resolve(root, path)).href);
@@ -104,14 +118,13 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   const stages = ['live', 'staging', 'preview'];
   /** @type {{slug: string, hash: string, shardVersion?: string}[][]} */
   const heads = await Promise.all(stages.map(stage => upstream.heads(stage)));
-  const copies = heads.map(rows => rows.filter(head => missing.some(pin => pin.slug === head.slug && pin.hash === head.hash && pin.shardVersion === head.shardVersion)));
-  const unheld = missing.filter(pin => !copies.flat().some(head => head.slug === pin.slug && head.hash === pin.hash));
-  if (unheld.length > 0) throw new Error(`No live, staging or preview head is the pin for ${unheld.map(pin => pin.slug).join(', ')}`);
+  const {copies, orphans} = prefillHeads(missing, heads);
+  for (const pin of orphans) log(`cook prefill: no stage heads ${pin.slug}'s pin ${pin.hash.slice(0, 12)} (${pin.shardVersion}); cooking it from its upload`);
   const store = r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
     accessKeyId: env.R2_COOKED_ACCESS_KEY_ID, secretAccessKey: env.R2_COOKED_SECRET_ACCESS_KEY});
   const {pruneCookedStore} = await mod('src/scripts/cook-retention.ts');
   const sweep = async () => {
-    const plan = await pruneCookedStore(store, agentFetch, [], {now: Date.now(), dryRun: false, force: true, heads: heads.flat()});
+    const plan = await pruneCookedStore(store, agentFetch, [], {now: Date.now(), dryRun: false, force: true, heads: [...heads.flat(), ...orphans]});
     log(`cook prefill: swept the cooked store: ${plan.indexes.length} indexes and ${plan.objects.length} objects, ${plan.bytes} B`);
   };
   const used = async () => (await store.list('shards/')).reduce((sum, /** @type {{bytes: number}} */ row) => sum + row.bytes, 0);
