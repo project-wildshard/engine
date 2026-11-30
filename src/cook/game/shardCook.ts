@@ -419,8 +419,12 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // PLAY-IN-30S TP16: a shard that declares L1 props tiles draws every one of them before entry (`wholeRefinementCover`:
   // "every parent precedes entry"), so a set that is not whole carries them and what they need. Pine's fence predates
   // that read: a phone fetched its 16 LOD 1 props tiles (0.99 MB) one by one in world assembly, past its download.
+  // A shard whose ring is 'cell' draws every fine tile in full and never retires one (`ringRadius`), so a phone reads all of
+  // its LOD 0 tiles: the spawn's ring before PLAY (17 of Pine's, 0.25 MB, fetched one by one past the download) and the
+  // rest just after. Its sets carry every one, so the download holds them and nothing streams in after PLAY (J546).
   const coverTiles: string[] = [];
-  for (const tile of source.props?.tiles ?? []) if (tile.lod === 1) coverTiles.push(tile.file, ...tile.additionalFiles ?? []);
+  for (const tile of source.props?.tiles ?? []) if (tile.lod === 1 || source.ring === 'cell') coverTiles.push(tile.file, ...tile.additionalFiles ?? []);
+  if (source.ring === 'cell') for (const tile of source.tiles) coverTiles.push(...tile.files.map(ref => ref.replace(/^commons:/u, '')));
   const coverClosure = coverTiles.length === 0 ? NO_FILES : (() => {
     const deps = new Map(source.files.map(file => [file.hash, file.dependencies])), out = new Set<string>(), pending = [...coverTiles];
     for (let hash = pending.pop(); hash !== undefined; hash = pending.pop()) if (!out.has(hash)) { out.add(hash); pending.push(...deps.get(hash) ?? []); }
