@@ -6,7 +6,7 @@
 //      node src/scripts/cooked-cdn.mjs --print      the rules as JSON, no token
 //      node src/scripts/cooked-cdn.mjs --run        applies them (token with Zone: Cache Rules and Config Rules edit)
 //      node src/scripts/cooked-cdn.mjs --check      HTTP only: an index, a part and a common/ file HIT on a repeat GET,
-//                                                   the part stays Brotli, clear-cache.json stays no-store. Daily in content-prune.yml.
+//                                                   the part stays Brotli, clear-cache.json stays no-store. Daily in cooked-cdn.yml.
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
