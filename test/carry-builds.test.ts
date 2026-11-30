@@ -4,14 +4,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { codeDirectory } from '../src/scripts/app-build/buildIdentity.mjs';
-import { KEEP_PROMOTED, carryPreviousDeploy } from '../src/scripts/app-build/previousDeploy.mjs';
+import { FIRST_COOKED_CLIENT, KEEP_PROMOTED, carryPreviousDeploy } from '../src/scripts/app-build/previousDeploy.mjs';
 import { staleChunkFailure } from '../src/client/engine/boot/chunkRecovery';
 import { createOldTabHandler } from '../src/client/engine/boot/oldTab';
 
 // Fix-preview PV10: each Worker version carries the code of the builds before it, so an open tab finds its own code.
 // KEEP_PROMOTED = 5 is this build and four before it: about 5 hours of hourly preview deploys, days of staging and
 // production. A tab older than that gets PV11's card, and PV12 ends every tab at 24 hours.
-const VERSION = '0.1.97';
+const VERSION = FIRST_COOKED_CLIENT; // RP17: an older kept client is not carried
 const chunk = (build: string): string => `${codeDirectory(build, VERSION)}/late-${build.repeat(8)}.js`;
 
 test('PV10: deploying A to F leaves F holding B to E\'s code and not A\'s; an A tab gets the card, a B tab loads its chunks', async () => {
