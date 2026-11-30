@@ -33,7 +33,7 @@ import {tableTextureRefs} from '../../shared/game/shardfile/tableTextureRefs';
 import {blobKtx2, blobTextureUses, type TextureBlob} from './blobKtx2';
 import {skinLookTextureRefs} from '@wildshard/format/skinAssets';
 import {wasmAstc6} from './astc6Wasm';
-import {desktopKtx2, heldMapRoles} from './cookedKtx2';
+import {figureAtlasSources, desktopKtx2, heldMapRoles} from './cookedKtx2';
 import {wasmImageKtx2, type ImageKtx2Encode} from './imageKtx2Wasm';
 import {cookedKtx2TableOf, EMPTY_COOKED_KTX2_TABLE, type CookedKtx2Table} from '../../shared/game/shardfile/cookedKtx2Table';
 import {createPartEncoder, packable, writeSpawnParts, type CookedMember, type PartEncoder} from './spawnParts';
@@ -311,10 +311,12 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // SF15: the cook's desktop KTX2 of each image mount, named in the table; a mount row may keep its image (`keepImage`).
   // SF7h: a held rig map is encoded as its held document says (data or normal, unflipped), not by its URL.
   const held = tiers.images !== undefined && document !== undefined ? heldMapRoles(shard.index, path => shard.read(path)) : new Map<string, never>();
+  // meta ZONE-SIZE-LIMITS ZL20: a figure atlas's source GLBs are read in image form, so they get no KTX2 copy and stay listed
+  const atlasSources = tiers.images !== undefined && document !== undefined ? figureAtlasSources(shard.index, path => shard.read(path)) : new Set<string>();
   const images = tiers.images !== undefined && document !== undefined ? desktopKtx2(shard.read(document.path), mounts.map(row => {
     const heldMapRole = held.get(row.url);
     return {url: row.url, read: () => shard.read(row.path), ...(Reflect.get(row, 'keepImage') === true ? {keepImage: true} : {}), ...(heldMapRole === undefined ? {} : {heldMapRole})};
-  }), tiers.images) : undefined;
+  }).filter(row => !atlasSources.has(row.url)), tiers.images) : undefined;
   // SF16: the cook's KTX2 of each image blob a texture rule names (material maps, prop slots, splat layers), named in the table.
   const imageBytes = images?.discovery ?? (document === undefined ? undefined : shard.read(document.path));
   const blobs = tiers.images !== undefined && imageBytes !== undefined ? blobKtx2(imageBytes, folder, textureBlobs(shard, prefix), tiers.images) : undefined;

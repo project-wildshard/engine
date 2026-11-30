@@ -17,6 +17,8 @@
 import {createHash} from 'node:crypto';
 import {isKtx2, ktx2Info, phoneTierSize, readGlb, trimKtx2, writeGlb, type Gltf, type TextureRole, type TierFile} from './tierTextures';
 import {imageHead, type ImageKtx2Encode} from './imageKtx2Wasm';
+import * as v from 'valibot';
+import {FigureAtlasSchema} from '@wildshard/format/figures';
 import {parseGraphArms} from '@wildshard/format/graphArmsRows';
 import type {OutputIndex} from '@wildshard/format/outputIndex';
 import {heldMapUrl} from '../../shared/game/shardfile/cookedKtx2Table';
@@ -106,6 +108,25 @@ export function heldMapRoles(index: {readonly files: readonly Pick<OutputIndex['
     }
   }
   return roles;
+}
+
+/** Meta ZONE-SIZE-LIMITS ZL20: the GLBs a figure atlas row names as its `sources`. The atlas reads each one in image form
+ *  (`atlasFigureSkin` copies its pixels onto a canvas), so a KTX2 copy of it is never read; with one, a cooked zone's sets
+ *  listed the copy and not the source, and Nalati's desktop boot failed on five 404s for its people. */
+export function figureAtlasSources(index: {readonly files: readonly Pick<OutputIndex['files'][number], 'kind' | 'path'>[]},
+  read: (path: string) => Uint8Array): ReadonlySet<string> {
+  const out = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) { for (const child of value) walk(child); return; }
+    if (typeof value !== 'object' || value === null) return;
+    if (v.is(FigureAtlasSchema, value)) { for (const url of value.sources) out.add(url); return; }
+    for (const child of Object.values(value)) walk(child);
+  };
+  for (const file of index.files) {
+    if (file.kind !== 'json') continue;
+    try { walk(JSON.parse(new TextDecoder().decode(read(file.path)))); } catch { /* not JSON this scan reads */ }
+  }
+  return out;
 }
 
 export function glbImageRoles(json: Gltf): ReadonlyMap<number, TextureRole> {
