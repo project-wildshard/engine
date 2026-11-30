@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, decide, mainGreen, nextTag, stagingVerdict, startedBy, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {briefLine, decide, mainGreen, nextTag, signingKey, stagingVerdict, startedBy, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -51,6 +51,20 @@ test('the train runs staging, production and merge-back in one go (Q19); a missi
   expect(steps[0]?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--notes', '/e/n.md']);
   expect(steps.at(-1)?.argv()).toEqual(['bash', '/e/src/scripts/release.sh', 'v0.1.10', '--merge-back']);
   expect(() => steps[4]?.argv()).toThrow('missing staging verdict');
+  expect(() => steps[4]?.env?.()).toThrow('missing E7_RELEASE_SIGNING_KEY');
+});
+
+test('the production page build gets the signing key: page-release refuses to build without it', () => {
+  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md', clone: '/e/tmp/c', need: what => `<${what}>`});
+  expect(steps[4]?.name).toBe('production page');
+  expect(steps[4]?.env?.()).toEqual({E7_RELEASE_SIGNING_KEY: '<E7_RELEASE_SIGNING_KEY>'});
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'release-timer-key-')));
+  roots.push(root);
+  const pem = join(root, 'key.pem');
+  expect(signingKey({}, pem)).toBeUndefined();
+  writeFileSync(pem, 'PEM\n');
+  expect(signingKey({}, pem)).toBe('PEM');
+  expect(signingKey({E7_RELEASE_SIGNING_KEY: 'ENV'}, pem)).toBe('ENV');
 });
 
 test('the staging verdict is the newest verdict.json under the tag\'s train folder', () => {

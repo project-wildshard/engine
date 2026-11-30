@@ -14,7 +14,9 @@
 //   node src/scripts/release-timer.mjs --install [--live]   install io.wildshard.release-timer (dry run unless --live)
 //
 // Production needs inputs the train leaves behind or the Mac holds: the staging go-live verdict (newest verdict.json
-// under the train's proof folder), and for the static Doctor WS_DOCTOR_ORIGIN and WS_DOCTOR_KEY. A missing one holds.
+// under the train's proof folder), the release signing key for the production page build (E7_RELEASE_SIGNING_KEY, else
+// ~/.config/wildshard/e7-release-signing.pem), and for the static Doctor WS_DOCTOR_ORIGIN and WS_DOCTOR_KEY. A missing
+// one holds.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -72,7 +74,7 @@ export const briefLine = (decision) => (decision.start
 /**
  * The whole train in order (Q19). Each step's argv may need what an earlier step left; `need` throws naming it.
  * @param {{ tag: string, root: string, notes: string, clone: string, need: (what: string) => string }} input
- * @returns {{ name: string, cwd: string, argv: () => string[] }[]}
+ * @returns {{ name: string, cwd: string, argv: () => string[], env?: () => Record<string, string> }[]}
  */
 export function trainSteps({ tag, root, notes, clone, need }) {
   const release = join(root, 'src/scripts/release.sh');
@@ -81,7 +83,7 @@ export function trainSteps({ tag, root, notes, clone, need }) {
     { name: 'tag', cwd: root, argv: () => ['bash', release, tag, '--finish'] },
     { name: 'npm listing', cwd: root, argv: () => ['bash', release, tag, '--published'] },
     { name: 'clean production clone', cwd: root, argv: () => ['bash', '-c', `rm -rf "$1" && git clone --quiet --no-hardlinks "$2" "$1" && git -C "$1" checkout --quiet "$3" && pnpm --dir "$1" install --frozen-lockfile --prefer-offline --silent`, 'clone', clone, root, tag] },
-    { name: 'production page', cwd: clone, argv: () => ['node', 'src/scripts/page-release.mjs', 'production', 'build,upload,check,go-live', `--qa=${need('staging verdict')}`] },
+    { name: 'production page', cwd: clone, argv: () => ['node', 'src/scripts/page-release.mjs', 'production', 'build,upload,check,go-live', `--qa=${need('staging verdict')}`], env: () => ({ E7_RELEASE_SIGNING_KEY: need('E7_RELEASE_SIGNING_KEY') }) },
     { name: 'static Doctor', cwd: clone, argv: () => ['node', 'src/scripts/e7-doctor-proof.mjs', need('WS_DOCTOR_ORIGIN'), need('build'), need('WS_DOCTOR_KEY'), '--human-static'] },
     { name: 'placed-zone flip', cwd: root, argv: () => ['node', join(root, 'src/scripts/release-timer.mjs'), '--placements'] },
     { name: 'cook', cwd: root, argv: () => ['node', 'src/scripts/release-cook.mjs', tag] },
@@ -104,6 +106,12 @@ export function stagingVerdict(tag, proofs = join(homedir(), '.cache/wildshard/p
   };
   walk(proofs, false, 0);
   return found.sort((a, b) => b.at - a.at)[0]?.file;
+}
+
+/** The production page build's signing key: the env var, else the Mac's key file; undefined when neither. */
+export function signingKey(env = process.env, file = join(homedir(), '.config/wildshard/e7-release-signing.pem')) {
+  if (env.E7_RELEASE_SIGNING_KEY) return env.E7_RELEASE_SIGNING_KEY;
+  try { return readFileSync(file, 'utf8').trim() || undefined; } catch { return undefined; }
 }
 
 // --- CLI ---
@@ -176,13 +184,14 @@ async function main(argv) {
     'staging verdict': () => stagingVerdict(tag),
     build: () => { try { return git(root, ['rev-parse', `${tag}^{commit}`]); } catch { return undefined; } },
     WS_DOCTOR_ORIGIN: () => process.env.WS_DOCTOR_ORIGIN, WS_DOCTOR_KEY: () => process.env.WS_DOCTOR_KEY,
+    E7_RELEASE_SIGNING_KEY: () => signingKey(),
   };
   const need = (what) => { const value = inputs[what]?.(); if (!value) throw new Error(`missing ${what}`); return value; };
   const steps = trainSteps({ tag, root, notes, clone, need });
   if (!live) {
     for (const [index, step] of steps.entries()) {
       let shown;
-      try { shown = step.argv().join(' '); } catch (error) { shown = `(needs ${(error instanceof Error ? error.message : String(error)).replace(/^missing /u, '')}: an earlier step or this Mac's env supplies it)`; }
+      try { step.env?.(); shown = step.argv().join(' '); } catch (error) { shown = `(needs ${(error instanceof Error ? error.message : String(error)).replace(/^missing /u, '')}: an earlier step or this Mac's env supplies it)`; }
       console.log(`  would run ${index + 1}. ${step.name}: ${shown}`);
     }
     return 0;
@@ -195,13 +204,13 @@ async function main(argv) {
   writeFileSync(notes, `# ${tag}\n\nThe release timer's ${tag} (meta RETIRE-ODD-JOBS D1): every green commit since ${base}.\n\n${git(root, ['log', '--no-merges', '--format=- %s (%h)', `${base}..origin/main`])}\n`);
   receipt(`START ${tag} cut from green main by the release timer (meta RETIRE-ODD-JOBS D1): ${decision.why}`);
   for (const step of steps) {
-    let argv;
-    try { argv = step.argv(); } catch (error) {
+    let argv, env;
+    try { env = step.env?.() ?? {}; argv = step.argv(); } catch (error) {
       receipt(`HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
       return 1;
     }
     console.log(`release-timer ${tag}: ${step.name}`);
-    const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: { ...process.env, WS_LANE_NAME: LANE } });
+    const result = spawnSync(argv[0], argv.slice(1), { cwd: step.cwd, stdio: 'inherit', env: { ...process.env, ...env, WS_LANE_NAME: LANE } });
     if (result.status !== 0) {
       receipt(`HOLD ${tag} train. ${step.name} failed (exit ${result.status ?? result.signal}); log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`);
       return 1;

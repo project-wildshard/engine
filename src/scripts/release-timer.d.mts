@@ -9,6 +9,7 @@ export function decide(input: {
 }): { start: boolean, tag: string, why: string };
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
 export function trainSteps(input: { tag: string, root: string, notes: string, clone: string, need: (what: string) => string }):
-  { name: string, cwd: string, argv: () => string[] }[];
+  { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string> }[];
 export function stagingVerdict(tag: string, proofs?: string): string | undefined;
+export function signingKey(env?: Record<string, string | undefined>, file?: string): string | undefined;
 export function timerPlist(root: string, home: string, live: boolean): string;
