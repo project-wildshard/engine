@@ -45,6 +45,7 @@ import { PlacementWatch, fetchPlacementFile, placementOpener } from './placement
 import {uploadActivator, uploadActivationReceiver} from './uploadActivation';
 import { DEV_CONTROL_PATH, devRoute } from './devControl';
 import { rawServerPlan } from '@wildshard/engine/game/shardfile/serverPlan';
+import { roomPackOrigin } from '@wildshard/engine/game/shardfile/cookedPackPaths';
 
 declare const __BUILD_ID__: string;
 /** src/scripts/build-server.mjs: true only for `--dev`, the local dev server (MEMORY-STRUCTURE STR4). */
@@ -56,7 +57,7 @@ const log = (line: Record<string, unknown>): void => { console.info(JSON.stringi
 const engineVersion = typeof __ENGINE_VERSION__ === 'string' ? __ENGINE_VERSION__ : undefined;
 // S8: `node main.mjs --sentry-test` sends one deliberate event with the unit's env, then exits. It refuses any channel but staging.
 if (process.argv.includes('--sentry-test')) process.exit(await sendSentryTest({ env: process.env, build: process.env['WILDSHARD_BUILD'] ?? __BUILD_ID__, version: engineVersion, log }));
-const build = process.env['WILDSHARD_BUILD'] ?? __BUILD_ID__, origin = need('PACK_ORIGIN'), cache = process.env['PACK_CACHE'] ?? '/var/lib/wildshard/packs';
+const build = process.env['WILDSHARD_BUILD'] ?? __BUILD_ID__, origin = roomPackOrigin(need('PACK_ORIGIN')), cache = process.env['PACK_CACHE'] ?? '/var/lib/wildshard/packs';
 const port = Number(process.env['PORT'] ?? 8790), host = process.env['HOST'] ?? '127.0.0.1', started = Date.now();
 const releaseAt = need('RELEASE_URL'), releaseKey = need('RELEASE_PUBLIC_KEY'), channel = process.env['RELEASE_CHANNEL'] ?? 'production';
 const releaseAddress = new URL(releaseAt), releaseOrigin = releaseAddress.protocol === 'file:' ? origin : releaseAddress.origin;

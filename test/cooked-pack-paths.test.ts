@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { COOKED_ORIGIN, cookedContentKey, cookedIndexKey, cookedKeyOwned, cookedObjectKey, cookedShardPrefix, cookedVersionPrefix, readCookedIndexAddress } from '../src/shared/game/shardfile/cookedPackPaths';
+import { COOKED_ORIGIN, cookedContentKey, cookedIndexKey, cookedKeyOwned, cookedObjectKey, cookedShardPrefix, cookedVersionPrefix, readCookedIndexAddress, roomPackOrigin } from '../src/shared/game/shardfile/cookedPackPaths';
 
 const ref = { slug: 'driftwood-isle', shardVersion: '0.2.13', cookVersion: '1.0.0', cookHash: 'a'.repeat(64) };
 
@@ -50,4 +50,13 @@ test('the index address and mount both resolve the same version-owned object', (
   const address = {...ref, hash: 'c'.repeat(64), objects: {[path]: key}, mounts: {[`/${path}`]: key}};
   expect(readCookedIndexAddress(address)).toEqual(address);
   expect(() => readCookedIndexAddress({...address, mounts: {[`/${path}`]: 'wrong'}})).toThrow('Invalid cook mount');
+});
+
+// v0.1.106 crash-looped staging: RP5 rooms read only PACK_ORIGIN, and the box's still named the retired packs bucket
+test('a room whose PACK_ORIGIN still names the retired packs bucket reads the cooked store; a rig keeps its own', () => {
+  expect(roomPackOrigin('https://packs.wildshard.io')).toBe(COOKED_ORIGIN);
+  expect(roomPackOrigin('https://packs.wildshard.io/')).toBe(COOKED_ORIGIN);
+  expect(roomPackOrigin('https://wildshard-packs.wildshard.workers.dev')).toBe(COOKED_ORIGIN);
+  expect(roomPackOrigin('https://cooked.wildshard.io')).toBe('https://cooked.wildshard.io');
+  expect(roomPackOrigin('file:///tmp/rig/')).toBe('file:///tmp/rig/');
 });
