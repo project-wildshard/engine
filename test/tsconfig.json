@@ -287,6 +287,7 @@
     "../src/scripts/pin-format.ts",
     "../src/scripts/pin-local.ts",
     "../src/scripts/local-candidates.ts",
+    "../src/scripts/packs-retired.ts",
     "../src/scripts/ring3.ts",
     "../src/scripts/shard-check.ts",
     "../src/scripts/engine-ci-plan.ts",

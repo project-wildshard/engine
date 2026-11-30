@@ -238,6 +238,10 @@ export async function parallelChecks(tasks,options={}) {
   return {ok:!refused&&results.every(row=>row.code===0),seconds:(Date.now()-started)/1000,results,timedOut};
 }
 
+// Meta RETIRE-PACKS-BUCKET RP16: no tracked file names the retired packs bucket past its allowlist, on every push, docs
+// pushes too. Related selection never maps a changed file to test/packs-retired.test.ts (458d77a0f reached main red).
+const PACKS_RETIRED={name:'check:packs-retired',commands:[[process.execPath,'src/scripts/packs-retired.ts']]};
+
 /** The static half of the gate: no test runs here. @param {number} [lintThreads] */
 export function staticChecks(lintThreads=PUSH_BUDGET.lintThreads){
   return [
@@ -263,6 +267,7 @@ export function staticChecks(lintThreads=PUSH_BUDGET.lintThreads){
     // SF15 (opus-pine): cook-version.json names the cook inputs being pushed, about 5 s with no golden cook when the
     // hash matches (8f5a53c1d and 4589161e3 moved cookedKtx2Table.ts and imageKtx2Wasm.ts unrecorded: red 45922304788).
     {name:'check:cook-record',commands:[[process.execPath,'src/scripts/cookVersion.ts']]},
+    PACKS_RETIRED,
   ];
 }
 
@@ -322,6 +327,7 @@ async function main(){
       {name:'check:asks (committed docs)',commands:[['pnpm','run','--silent','check:asks'],[process.execPath,'src/scripts/.kit/asks.mjs','check','--all']]},
       // EV9: agent-parity reads AGENTS.md and CLAUDE.md; a test that reads a changed doc runs too.
       {name:'check:parity (docs-only)',commands:[['pnpm','run','--silent','check:parity']]},
+      PACKS_RETIRED,
       ...(selection.tests?.length?[{name:`vitest (docs readers: ${selection.tests.length})`,commands:[[process.execPath,'src/scripts/vitest-tmp.ts','run','--passWithNoTests',...selection.tests]]}]:[]),
     ],{env:testEnv});
     console.error(`  - docs-only push lane ${result.ok?'green':'RED'} in ${result.seconds.toFixed(1)} s`);if(result.ok)record(result.seconds);process.exitCode=result.ok?0:1;return;
