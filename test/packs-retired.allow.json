@@ -29,7 +29,6 @@
   "src/scripts/page-release/production-packs.mjs": 1,
   "src/scripts/pin-packs.mjs": 1,
   "src/scripts/release-cook.mjs": 1,
-  "src/scripts/release-placed-ready.mjs": 3,
   "src/scripts/release-prod-play.ts": 1,
   "src/scripts/rooms-revision-check.ts": 1,
   "src/scripts/server-release/publish.mjs": 3,

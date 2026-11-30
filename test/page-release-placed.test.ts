@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {expect, test} from 'vitest';
-import {ensurePlacedHeads, placedIndexProblem, type Snapshot} from '../src/scripts/page-release/placed-ready.mjs';
+import {readFileSync} from 'node:fs';
+import {cookedIndexProblem, ensurePlacedHeads, placedIndexProblem, type Snapshot} from '../src/scripts/page-release/placed-ready.mjs';
 
 const head = {instance: 'probe', slug: 'probe', hash: 'a'.repeat(64)};
 const base = [{instance: 'home', slug: 'driftwood-isle'}];
@@ -61,4 +62,31 @@ test('NB4: an exact-build index qualifies only with a passing check and both tie
   expect(placedIndexProblem({...index, check: {pass: false}}, want)).toBe('its check did not pass');
   expect(placedIndexProblem({...index, build: 'c'.repeat(40)}, want)).toBe('another build or head');
   expect(placedIndexProblem(null, want)).toBe('no index');
+});
+
+test('RP3: a cooked index qualifies only as this zone, shard version, cook and upload, with a passing check and both entry manifests', () => {
+  const want = {slug: 'mossgate', shardVersion: '0.1.25', cookVersion: '1.37.0', cookHash: 'c'.repeat(64), hash: head.hash};
+  const tier = (name: string) => [{tier: name, set: 'entry'}, {tier: name, set: 'whole'}];
+  const index = {...want, build: 'any-build-that-cooked-it', check: {pass: true}, manifests: [...tier('phone'), ...tier('desktop')]};
+  expect(cookedIndexProblem(index, want)).toBeNull();
+  expect(cookedIndexProblem({...index, cookVersion: '1.36.0'}, want)).toBe('another zone, version or cook');
+  expect(cookedIndexProblem({...index, shardVersion: '0.1.24'}, want)).toBe('another zone, version or cook');
+  expect(cookedIndexProblem({...index, hash: 'b'.repeat(64)}, want)).toBe('another upload');
+  expect(cookedIndexProblem({...index, check: {pass: false}}, want)).toBe('its check did not pass');
+  expect(cookedIndexProblem({...index, manifests: tier('phone')}, want)).toBe('no desktop entry manifest');
+  expect(cookedIndexProblem(null, want)).toBe('no index');
+});
+
+test('RP3: a placed head carries the shard version its signed placement names, which keys its cooked index', async () => {
+  const seen: unknown[] = [];
+  await ensurePlacedHeads({base, read: () => Promise.resolve({serial: 9, cells: [...base, {...head, shardVersion: '0.1.25'}]}),
+    ready: row => { seen.push(row); return Promise.resolve(true); }, cook: () => Promise.resolve() });
+  expect(seen).toEqual([{...head, shardVersion: '0.1.25'}]);
+});
+
+test('RP3: the release readiness script writes and reads wildshard-cooked only', () => {
+  const source = readFileSync('src/scripts/release-placed-ready.mjs', 'utf8');
+  expect(source).toMatch(/R2_COOKED_ACCESS_KEY_ID/u);
+  expect(source).toMatch(/COOKED_ORIGIN/u);
+  for (const old of ['R2_' + 'PACKS', 'R2_BUCKET_' + 'PACKS', 'index/$' + '{build}']) expect(source).not.toContain(old);
 });
