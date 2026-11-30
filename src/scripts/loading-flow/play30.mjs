@@ -47,8 +47,11 @@ function shapedOrigin(target) {
     void (async () => {
       await sleep(latency);
       const row = {origin: to.host, path: request.url ?? '/', status: 0, bytes: 0, at: Date.now() - t0, end: 0};
+      // TP11: WebKit offers Brotli only over HTTPS, so on this http link it took the parts as gzip (+13% bytes against Chromium's
+      // Brotli); a phone on the real (HTTPS) origins gets Brotli, so the link asks for it as that phone does
+      const encoding = String(request.headers['accept-encoding'] ?? ''), accept = /\bbr\b/u.test(encoding) || encoding === '' ? encoding : `br, ${encoding}`;
       const upstream = forward({agent, host: to.hostname, port: to.port, method: request.method, path: request.url,
-        headers: {...request.headers, host: to.host}}, answer => {
+        headers: {...request.headers, host: to.host, ...(accept === '' ? {} : {'accept-encoding': accept})}}, answer => {
         row.status = answer.statusCode ?? 502; bodies.push(row);
         response.writeHead(row.status, answer.headers);
         const count = async function* (/** @type {AsyncIterable<Buffer>} */ source) { for await (const chunk of source) { row.bytes += chunk.byteLength; row.end = Date.now() - t0; yield chunk; } };
@@ -184,12 +187,21 @@ try {
     const inWindow = big.reduce((sum, row) => sum + row.bytes * Math.max(0, Math.min(last, row.end) - Math.max(first, row.at)) / Math.max(1, row.end - row.at), 0);
     const wire = card.snapshot?.wire?.totalBytes ?? null;
     // the zone's bytes: everything the cook origin answered (the page origin's are the engine's own: code, physics, the title)
-    const zoneFetched = mine.filter(row => row.origin === cookHost).reduce((sum, row) => sum + row.bytes, 0);
-    const run = {visit, paste, zoneFetched, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
+    // a baked preview serves the zone from the page's origin: its bytes are the phone manifest's parts and files, and the
+    // zone's own folders past them (a file the page reads that its manifest does not list)
+    const manifestPath = mine.map(row => row.path.split('?')[0] ?? '').find(path => new RegExp(`^/assets/spawn/${zone}-(?:grid|client)-phone-[0-9a-f]+\\.json$`, 'u').test(path));
+    const manifest = o.work === undefined && manifestPath !== undefined ? await fetch(new URL(manifestPath, base)).then(answer => answer.json()).catch(() => null) : null;
+    const listed = new Set(manifest === null ? [] : [...manifest.parts.map((/** @type {{url: string}} */ part) => part.url), ...manifest.files.map((/** @type {{url: string}} */ file) => file.url.split('?')[0])]);
+    const ownZone = (/** @type {string} */ path) => listed.has(path.split('?')[0] ?? '') || path.startsWith(`/assets/${zone}/`) || path.startsWith(`/shardfiles/${zone}/`);
+    const unlisted = manifest === null ? [] : mine.filter(row => row.bytes > 0 && ownZone(row.path) && !listed.has(row.path.split('?')[0] ?? '')).map(row => ({path: row.path, bytes: row.bytes}));
+    const zoneFetched = o.work !== undefined ? mine.filter(row => row.origin === cookHost).reduce((sum, row) => sum + row.bytes, 0)
+      : mine.filter(row => ownZone(row.path)).reduce((sum, row) => sum + row.bytes, 0);
+    const zoneWire = manifest?.wireBytes ?? null;
+    const run = {visit, paste, zoneFetched, zoneWire, unlisted, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
       waste: wire === null || wire === 0 ? null : fetched / wire - 1, requests: mine.length, repeats: repeats.slice(0, 10),
       linkBusy: parts.length === 0 ? null : inWindow / (rate * Math.max(1, last - first) / 1000), linkWindowMs: parts.length === 0 ? 0 : last - first, errors: errors.slice(0, 5)};
     runs.push(run);
-    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work === undefined ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
+    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work !== undefined ? `, zone ${(zoneFetched / 1e6).toFixed(1)} MB` : zoneWire === null ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB against its manifest's ${(zoneWire / 1e6).toFixed(1)} MB (${((zoneFetched / zoneWire - 1) * 100).toFixed(1)}%), ${(unlisted.reduce((sum, row) => sum + row.bytes, 0) / 1e6).toFixed(2)} MB in ${unlisted.length} files it does not list`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
     await page.close();
   }
   // TP9: the budget measures (budgets/cli.mjs check), on the zone's pin
