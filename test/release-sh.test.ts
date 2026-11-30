@@ -1,8 +1,8 @@
 // @vitest-environment node
 // Meta odd jobs 11-30 row 10: docs/server-release.md finishes a release with `src/scripts/release.sh vX.Y.Z --merge-back`,
 // but the wrapper handed every argument to release-train.ts, which refused `--merge-back` as an unknown option. The
-// wrapper now sends repo-kit's phases to repo-kit's helper; after a merge-back it proves npm latest (row 11). Stubs
-// stand in for every script it runs: nothing merges or publishes.
+// wrapper now sends repo-kit's phases to repo-kit's helper; after a merge-back it prunes the superseded release branches
+// (row 12) and proves npm latest (row 11). Stubs stand in for every script it runs: nothing merges, prunes or publishes.
 import {spawnSync} from 'node:child_process';
 import {chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -38,9 +38,9 @@ function rig(kitExit = 0) {
   return {run};
 }
 
-test('the documented merge-back reaches repo-kit, then proves npm latest', () => {
+test('the documented merge-back reaches repo-kit, then prunes superseded release branches and proves npm latest', () => {
   const {run} = rig();
-  expect(run('v0.1.105', '--merge-back')).toEqual({status: 0, stderr: '', calls: ['kit v0.1.105 --merge-back', 'npm v0.1.105']});
+  expect(run('v0.1.105', '--merge-back')).toEqual({status: 0, stderr: '', calls: ['kit v0.1.105 --merge-back', 'prune v0.1.105', 'npm v0.1.105']});
 });
 
 test("repo-kit's other phases go to repo-kit alone; the train keeps every other call", () => {

@@ -13,3 +13,13 @@
   returns. The proof row 90 added still runs, later: `release.sh
   vX.Y.Z --merge-back` ends with npm-final.mjs, which waits for that
   run and fails until npm latest names the tag.
+- Row 12: release/v0.1.98, v0.1.103 and v0.1.104 (cut, then replaced
+  by a newer cut, never tagged) kept their branches, local and on
+  origin, and their worktrees. Each held only its own
+  `chore(release)` stamp past main (version and changelog of a release
+  that never shipped), so they were deleted by hand. repo-kit's
+  merge-back removes only its own release, so merge-back now runs
+  release-prune.mjs, which removes every older release branch whose
+  only unmerged commit is its own stamp, and keeps and names anything
+  else. A dry run against engine today lists 36 such branches; the
+  next merge-back clears them.

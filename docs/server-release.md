@@ -318,8 +318,10 @@ Finish from primary main with `src/scripts/release.sh vX.Y.Z
 --merge-back`. The wrapper hands `--prepare`, `--finish`, `--published`
 and `--merge-back` to repo-kit's helper (`../repo-kit/release.sh`).
 Merge-back merges without fast-forward, retries against moving main,
-then removes the published branch/tree. Then `npm-final.mjs` proves npm
-latest names the tag.
+then removes the published branch/tree. Then `release-prune.mjs` removes
+each older release branch and worktree whose only unmerged commit is
+its own version stamp (a cut a newer release replaced), and
+`npm-final.mjs` proves npm latest names the tag.
 The next prepare requires this tag in main
 history. The train cuts every four hours plus on demand (J391, FS28).
 
