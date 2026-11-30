@@ -63,7 +63,7 @@ function shapedOrigin(target) {
 
 /** @type {(() => void)[]} */
 const closers = [];
-let base = o.base;
+let base = o.base, cookHost = '';
 try {
   if (o.work !== undefined) {
     // zone-cook-entry's attach (SA48's stored cook from a second origin), with the cook origin behind the shaped link
@@ -90,7 +90,8 @@ try {
     await new Promise(done => { cook.listen(0, '127.0.0.1', () => { done(null); }); });
     closers.push(() => { cook.closeAllConnections(); cook.close(); });
     const cookAddress = cook.address(); if (cookAddress === null || typeof cookAddress === 'string') throw new Error('no cook port');
-    const cookShaped = await shapedOrigin(`http://127.0.0.1:${cookAddress.port}`); closers.push(cookShaped.close);
+    cookHost = `127.0.0.1:${cookAddress.port}`;
+    const cookShaped = await shapedOrigin(`http://${cookHost}`); closers.push(cookShaped.close);
     const dist = join(tree, 'dist'); rmSync(dist, {recursive: true, force: true}); cpSync(pristine, dist, {recursive: true});
     const tarball = join(work, 'cache', `${head.hash}.tar`);
     // a page rebuilt since the cook (a lane's own change) reads the cook's index under its own build: the same bytes
@@ -134,8 +135,10 @@ try {
       const download = typeof read?.work?.download === 'function' ? read.work.download() : null;
       const done = (read?.entries ?? []).filter((/** @type {any} */ e) => e.end !== null).map((/** @type {any} */ e) => ({op: e.operation, start: Math.round(e.start), ms: Math.round(e.end - e.start)}));
       const rows = [...document.querySelectorAll('.ws-load [data-el="suRows"] li, .ws-load [data-el="suRows"] > *')].map(el => (el.textContent ?? '').replace(/\s+/gu, ' ').trim()).filter(text => text !== '');
+      // the spawn download's own parts: each has a `download:<part url>` progress counter (spawnDownload.ts bootProgress)
+      const downloadParts = Object.keys(read?.counters ?? {}).filter(key => key.startsWith('download:')).map(key => new URL(key.slice('download:'.length), location.href).pathname);
       const otherTier = (read?.entries ?? []).filter((/** @type {any} */ e) => e.operation === 'download:other-tier').map((/** @type {any} */ e) => e.detail);
-      return {otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
+      return {downloadParts, otherTier, controlled: navigator.serviceWorker?.controller !== null && navigator.serviceWorker?.controller !== undefined, total: ms('total'), start: ms('start'), download: ms('download'), load: ms('load'), snapshot: download, rows,
         stages: done.filter((/** @type {{op: string}} */ e) => e.op.startsWith('stage:') || e.op.startsWith('game-stage:') || e.op.startsWith('app:') || e.op.startsWith('download:')),
         waits: done.filter((/** @type {{op: string, ms: number}} */ e) => e.op.startsWith('wait:') && e.ms >= 200).sort((/** @type {{ms: number}} */ a, /** @type {{ms: number}} */ b) => b.ms - a.ms).slice(0, 15)};
     });
@@ -143,16 +146,18 @@ try {
     const mine = bodies.slice(from), fetched = mine.reduce((sum, row) => sum + row.bytes, 0);
     const byUrl = new Map(); for (const row of mine) { const key = `${row.origin}${row.path}`; const was = byUrl.get(key) ?? {n: 0, bytes: 0}; byUrl.set(key, {n: was.n + 1, bytes: was.bytes + row.bytes}); }
     const repeats = [...byUrl].filter(([, row]) => row.n > 1 && row.bytes > 0).map(([url, row]) => ({url, n: row.n, bytes: row.bytes})).sort((a, b) => b.bytes - a.bytes);
-    // the download's window: the first part's request to the last part's last byte; busy is every body's share of it
-    const parts = mine.filter(row => row.bytes > 0 && /\/parts\/[0-9a-f]{16}\.pack/u.test(row.path)), first = Math.min(...parts.map(row => row.at)), last = Math.max(...parts.map(row => row.end));
+    // the download's window: its first part's request to its last part's last byte (a page read of a part later is not the download)
+    const own = new Set(card.downloadParts), parts = mine.filter(row => row.bytes > 0 && own.has(row.path.replace(/^\/shards\/.+?\/(?:common|cooks\/[^/]+)\//u, '/'))), first = Math.min(...parts.map(row => row.at)), last = Math.max(...parts.map(row => row.end));
     const big = mine.filter(row => row.bytes > 0 && row.end > first && row.at < last);
     const inWindow = big.reduce((sum, row) => sum + row.bytes * Math.max(0, Math.min(last, row.end) - Math.max(first, row.at)) / Math.max(1, row.end - row.at), 0);
     const wire = card.snapshot?.wire?.totalBytes ?? null;
-    const run = {visit, browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
+    // the zone's bytes: everything the cook origin answered (the page origin's are the engine's own: code, physics, the title)
+    const zoneFetched = mine.filter(row => row.origin === cookHost).reduce((sum, row) => sum + row.bytes, 0);
+    const run = {visit, zoneFetched, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
       waste: wire === null || wire === 0 ? null : fetched / wire - 1, requests: mine.length, repeats: repeats.slice(0, 10),
       linkBusy: parts.length === 0 ? null : inWindow / (rate * Math.max(1, last - first) / 1000), linkWindowMs: parts.length === 0 ? 0 : last - first, errors: errors.slice(0, 5)};
     runs.push(run);
-    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
+    console.log(`${visit} (${o.browser}${Number(o.throttle) > 1 ? ` cpu/${o.throttle}` : ''}): ${ready ? 'PLAY' : 'NO PLAY'} card ${(card.total / 1000).toFixed(1)} s (start ${(card.start / 1000).toFixed(1)}, download ${(card.download / 1000).toFixed(1)}, load ${(card.load / 1000).toFixed(1)}), wall ${(wall / 1000).toFixed(1)} s; fetched ${(fetched / 1e6).toFixed(1)} MB in ${mine.length} requests${wire === null ? '' : ` against ${(wire / 1e6).toFixed(1)} MB wire (${((fetched / wire - 1) * 100).toFixed(1)}%)`}${o.work === undefined ? '' : `, zone ${(zoneFetched / 1e6).toFixed(1)} MB`}; link busy ${run.linkBusy === null ? '-' : `${(run.linkBusy * 100).toFixed(0)}% of ${(run.linkWindowMs / 1000).toFixed(1)} s`}; repeats ${repeats.length}`);
     await page.close();
   }
   if (o.json !== undefined) writeFileSync(o.json, JSON.stringify({zone, mbps: Number(o.mbps), latency, runs, bodies}, null, 1));

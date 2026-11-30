@@ -18,3 +18,7 @@ a phone boot, once more per table). The download now hands its whole manifest to
 tier does not list is a `download:other-tier` mark with its path: on Pine the phone reads 8 GLBs only a desktop part holds
 
 (4.06 MB) and 12 prop JPGs whose phone KTX2s its own manifest lists (2.2 MB).
+
+play30.mjs reads the download's own parts from its progress counters, so the link's busy share is taken over the download's
+
+window, not a later page read of a part, and counts the cook origin's bytes as the zone's.
