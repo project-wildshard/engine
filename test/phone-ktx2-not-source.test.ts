@@ -69,6 +69,36 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
   expect(phoneWhole).toEqual(expect.arrayContaining([model, modelTexture]));
 }, 60_000);
 
+// PLAY-IN-30S TP11: a product glTF (a cooked GLB blob) that names a mount image by URI brings it, as a `.gltf` mount does:
+// Pine's cabin-materials crate, barrel, bucket and hatchet named 12 JPGs no phone list carried, read past the download
+// on every visit (2.2 MB).
+it('lists the mount images a product GLB names on a phone that reads that GLB', () => {
+  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const discovery = pageTable(), texture = `/assets/${held.slug}/models/crate/textures/crate_diff.jpg`;
+  const json = new TextEncoder().encode(JSON.stringify({asset: {version: '2.0'}, images: [{mimeType: 'image/jpeg', uri: texture}]}));
+  const padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(0x20); padded.set(json);
+  const glb = new Uint8Array(20 + padded.length), view = new DataView(glb.buffer);
+  view.setUint32(0, 0x46546c67, true); view.setUint32(4, 2, true); view.setUint32(8, glb.length, true);
+  view.setUint32(12, padded.length, true); view.setUint32(16, 0x4e4f534a, true); glb.set(padded, 20);
+  const glbHash = digest(glb), glbPath = `blobs/bin/${glbHash}.bin`;
+  const row = {kind: 'bin' as const, path: glbPath, hash: glbHash, compressed: glb.length, decoded: glb.length, gpu: 0, triangles: 0, draws: 0, dependencies: [], critical: false};
+  const inputs: [string, Uint8Array][] = [[`/shardfiles/${held.slug}/discovery.json`, discovery], [texture, other]];
+  const reads = new Map<string, Uint8Array>([...inputs.map(([url, bytes]) => [`mounts${url}`, bytes] as [string, Uint8Array]), [glbPath, glb]]);
+  const fixture = (fence: readonly string[]): OpenShardfile => ({
+    ...held, preparationOnly: false, index: {...held.index, files: [row]},
+    cook: {version: 3, renderer: glbHash, inputHash: glbHash, packs: 'fence', fence: [...fence],
+      programs: {version: 2, build: 'wire-fixture', lines: ['void main() {}'], shaders: [[0]], programs: [[0, 0]]},
+      mounts: inputs.map(([url, bytes]) => ({url, path: `mounts${url}`, hash: digest(bytes), bytes: bytes.length}))},
+    read: path => reads.get(path) ?? held.read(path),
+  });
+  const urls = (half: ReturnType<typeof shardHalf>): string[] => [...half.folderRows('phone', 'whole'), ...half.mountRows('phone', 'whole')].map(file => file.url.split('?')[0] ?? file.url);
+  const reading = shardHalf(fixture([glbHash]), (_url, bytes) => bytes.length, undefined, {phone: true, encode: astc6, images: encode});
+  expect(urls(reading)).toEqual(expect.arrayContaining([`/shardfiles/${held.slug}/${glbPath}`, texture]));
+  // a set that does not read the GLB does not carry its image
+  const unread = shardHalf(fixture([]), (_url, bytes) => bytes.length, undefined, {phone: true, encode: astc6, images: encode});
+  expect(urls(unread)).not.toContain(texture);
+}, 60_000);
+
 // SF28: a phone reads a material's image blob as the cook's KTX2 of it (`standInRead.ts`), so a phone set lists that KTX2
 // and never the image; a named one stays listed (a reader that names it decodes it raw: Nalati's horse atlas is a skin's
 // map and a posed specimen's atlas); UI art no rule names is read by an `<img>` and gets no KTX2. The desktop keeps both.

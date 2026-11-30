@@ -169,13 +169,22 @@ function fenceHints(shard: OpenShardfile): {readonly hashes: ReadonlySet<string>
 /** The image URLs a glTF document names (`images[].uri`, resolved against its own URL; never a `data:` URI). */
 export function gltfImageUrls(url: string, bytes: Uint8Array): readonly string[] {
   try {
-    const document: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const document: unknown = JSON.parse(new TextDecoder().decode(glbJson(bytes) ?? bytes));
     const images = typeof document === 'object' && document !== null && Array.isArray(Reflect.get(document, 'images')) ? Reflect.get(document, 'images') as unknown[] : [];
     return images.flatMap(image => {
       const uri: unknown = typeof image === 'object' && image !== null ? Reflect.get(image, 'uri') : undefined;
       return typeof uri !== 'string' || uri.startsWith('data:') ? [] : [decodeURI(new URL(uri, `https://cook.invalid${url}`).pathname)];
     });
   } catch { return []; }
+}
+
+/** A binary glTF's JSON chunk, or undefined for any other bytes (a `.gltf` document is its JSON already). */
+function glbJson(bytes: Uint8Array): Uint8Array | undefined {
+  if (bytes.length < 20) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a) return undefined;
+  const length = view.getUint32(12, true);
+  return 20 + length > bytes.length ? undefined : bytes.subarray(20, 20 + length);
 }
 
 /** SF4: a zone's own far view (`/assets/<slug>/baked/far.json`, `far.glb`, `far-impostor.png`), which the grid's far ring reads. */
@@ -308,7 +317,13 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // the images each `.gltf` mount names by URI: its loader fetches them as they are, never through the KTX2 table
   const mountUrls = new Set(mounts.map(row => row.url));
   const gltfTextures = new Map(mounts.filter(row => row.url.endsWith('.gltf')).map(row => [row.url, gltfImageUrls(row.url, shard.read(row.path)).filter(url => mountUrls.has(url))] as const));
-  const gltfImages = new Set([...gltfTextures.values()].flat());
+  // PLAY-IN-30S TP11: and a product glTF does too, by an absolute URI (Pine's cabin-materials crate, barrel, bucket and
+  // hatchet name their 1k JPG mounts): a phone that listed none of them read 2.2 MB past its download, on every visit
+  const blobTextures = new Map(shard.index.files.filter(row => row.kind === 'glb' || row.kind === 'bin').flatMap(row => {
+    const uris = gltfImageUrls(`${prefix}${row.path}`, shard.read(row.path)).filter(url => mountUrls.has(url));
+    return uris.length === 0 ? [] : [[row.hash, uris] as const];
+  }));
+  const gltfImages = new Set([...gltfTextures.values(), ...blobTextures.values()].flat());
   // S12f2b1: a splat ground's own phone layers (product blobs) get 6×6 files too, named in the same table
   const layers = tiers.phone === true && tiers.encode !== undefined && tieredBytes !== undefined ? splatPhoneTier(tieredBytes, folder, splatPhoneLayers(shard, prefix), tiers.encode) : undefined;
   const documentBytes = layers?.discovery ?? tieredBytes;
@@ -408,7 +423,9 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
         : set === 'whole' ? [...new Set([...fence.mounts, ...mounts.map(row => row.url).filter(url => (ownFarView(url, shard.slug) || ownScore(url) || ownSfx(url) || phoneOnly(url)) && onTier(url, tier))])] : fence.mounts;
       // a listed glTF brings the images it names: a fence that recorded the document alone left its loader fetching them
       // from the page (Pine's props, 15 textures in a WebKit phone boot)
-      const urls = [...new Set([...picked, ...picked.flatMap(url => gltfTextures.get(url) ?? [])])];
+      // and a listed product glTF the images it names (TP11)
+      const products = blobTextures.size === 0 ? new Set<string>() : entryReadSet(source, tier, index, sections, wholeSet(tier, set), fence.hashes);
+      const urls = [...new Set([...picked, ...picked.flatMap(url => gltfTextures.get(url) ?? []), ...[...blobTextures].flatMap(([hash, uris]) => products.has(hash) ? uris : [])])];
       // A phone file whose target no phone list names (a fence shard's file read past its fence) rides in the phone's whole
       // set: no other tier's part holds it, and it costs less than the target a phone read from a desktop part before.
       const textures = blobRows(tier, wholeSet(tier, set) ? undefined : fence.hashes);
