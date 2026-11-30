@@ -54,10 +54,12 @@ export function withShardMounts(tables: AssetTables, rows: readonly {readonly ur
 }
 /** SF11: a zone's own mount row for a page URL, or undefined for an engine file. No pin copies a zone's mounts under public/,
  *  so the build lists a zone's boot recordings and inventory rows from its shardfile; every tier's sets, desktop first. */
-export function ownMountRows(half: Pick<ShardHalf, 'mountRows'>): (url: string) => SpawnFile | undefined {
+export function ownMountRows(half: Pick<ShardHalf, 'mountRows' | 'publishedMount'>): (url: string) => SpawnFile | undefined {
   const rows = new Map([...half.mountRows('desktop', 'whole'), ...half.mountRows('phone', 'entry'), ...half.mountRows('phone', 'whole')]
     .map(row => [row.url.split('?')[0] ?? row.url, row] as const));
-  return url => rows.get(url.split('?')[0] ?? url);
+  // ZL14: a glb mount with a cooked desktop copy is in no whole set, but the zone's boot inventory still names it (Sunscar's
+  // brazier-hd.glb): the cook publishes it, so the build lists it from the shardfile, never from public/
+  return url => rows.get(url.split('?')[0] ?? url) ?? half.publishedMount(url.split('?')[0] ?? url);
 }
 export function shardBootAudio(sections: ReadonlyMap<string, unknown>, tables: AssetTables, fenceMounts: readonly string[], shard = 'shard'): readonly string[] {
   const row = sections.get('audio/audio'), data = typeof row === 'object' && row !== null && 'audio' in row ? row.audio as AudioData : undefined;

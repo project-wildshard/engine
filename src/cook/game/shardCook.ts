@@ -209,6 +209,9 @@ export interface ShardHalf {
   readonly folderRows: (tier: CookTier, set: CookSet) => readonly SpawnFile[];
   /** The mounts of one manifest. */
   readonly mountRows: (tier: CookTier, set: CookSet) => readonly SpawnFile[];
+  /** Any mount the cook publishes, by its page URL, listed or not: a desktop set lists a cooked image mount's KTX2 alone
+   *  (ZL14), yet a zone's boot inventory still names the mount itself. */
+  readonly publishedMount: (url: string) => SpawnFile | undefined;
   readonly read: (url: string) => Uint8Array;
   /** S12d: the phone tier's own files (`phoneTier`), each at its content-named URL; none with the tiers off. */
   readonly tierFiles: readonly SpawnFile[];
@@ -376,6 +379,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   return {shard, header, ktx2Table, tierFiles: [...cookedRows.values(), ...[...tierRows.values()].flat(), ...layerRows.values()], discovery: discovery[0] === undefined || documentBytes === undefined ? undefined : {row: discovery[0], bytes: documentBytes},
     read: url => { const read = sources.get(url); if (read === undefined) throw new Error(`Spawn file has no source: ${url}`); return read(); },
     stableKey: url => stableKeys.get(url),
+    publishedMount: url => mountRow.get(url)?.(),
     mountBytes: row => (row.url === document?.url && documentBytes !== undefined ? documentBytes : shard.read(row.path)),
     folderRows: (tier, set) => {
       const selected: SpawnFile[] = [header, ...discovery];

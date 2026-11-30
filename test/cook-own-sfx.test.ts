@@ -71,3 +71,12 @@ test("every mount of a fence zone is in one tier's whole set", () => {
   expect((shard.cook?.mounts ?? []).map(row => row.url).filter(url => url.startsWith('/assets/') && !whole.has(url))).toEqual([]);
   expect(whole.has('/assets/cli-fixture/baked/rain.phone.bin')).toBe(true);
 });
+
+// ZL14 (cook 1.22.0): a desktop set lists a glb mount's cooked copy alone, so Sunscar's brazier-hd.glb sat in no whole set
+// while its boot inventory still named it, and the app build read it from public/ (ENOENT since SF11 publishes nothing there)
+test("the build finds a zone's published mount that no set lists", () => {
+  const brazier = {url: '/assets/dunes/models/brazier-hd/brazier-hd.glb?v=90d164a1', bytes: 3, hash: '90d164a1', wireBytes: 3};
+  const own = ownMountRows({mountRows: () => [], publishedMount: url => url === '/assets/dunes/models/brazier-hd/brazier-hd.glb' ? brazier : undefined});
+  expect(own('/assets/dunes/models/brazier-hd/brazier-hd.glb?v=90d164a1')).toBe(brazier);
+  expect(own('/assets/sfx/best/hit-1-aefbc41d.m4a')).toBeUndefined();
+});
