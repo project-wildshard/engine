@@ -150,6 +150,10 @@ const backOnline = (signal: AbortSignal): Promise<boolean> => new Promise(resolv
  *  whole set, as every read did before DL11. Level reads: `/shardfiles/` and `/assets/` content, not spawn files, boot
  *  tables or code. The shell's art loads through `<img>`, which no fetch layer sees. */
 let unlistedWait: Promise<void> | null = null;
+/** PLAY-IN-30S TP3: the entry's download is listed (its manifest read), or settled. A level read that comes before the listing
+ *  waits for it, then for its own file: Pine's selected discovery read came 0.6 s into the boot, before the manifest, and sat
+ *  behind the whole set (33.2 s of Jake's 34.3 s Start; 7.6 s of a local 8.2 s). Only a file the listing lacks waits for the set. */
+let unlistedListing: Promise<void> | null = null;
 /** LD2: warm checks still running (a listed read waits on its own lookup while one is). */
 let checksOpen = 0;
 /** DL21 (sp-o1): a read held for the whole set is what its step truly waits on, so the card names it ('Spawn download ·
@@ -183,9 +187,15 @@ function installMemberLayer(): boolean {
     const signal = init?.signal ?? request?.signal, own = signal !== undefined && signal !== null && ownSignals.has(signal);
     if ((members.size > 0 || storedUrls.size > 0 || jobWaits !== null || unlistedWait !== null) && !own && method === 'GET' && cache !== 'reload' && cache !== 'no-store') {
       const address = new URL(pageURL(new URL(input instanceof Request ? input.url : input instanceof URL ? input.href : input, location.href).href), location.href);
-      const url = (address.search === '' ? jobPaths?.get(address.origin + address.pathname) : undefined) ?? address.href;
+      const listedAs = (): string => (address.search === '' ? jobPaths?.get(address.origin + address.pathname) : undefined) ?? address.href;
+      let url = listedAs();
       // the file's download first: a packed member's bytes are keyed only once its part starts (sp-x2's review)
-      const pending = jobWaits?.get(url);
+      let pending = jobWaits?.get(url);
+      // TP3: before the entry's listing, a level read waits for the listing, then for its own file
+      const listing = unlistedListing;
+      if (pending === undefined && listing !== null && unlistedWait !== null && address.origin === new URL(document.baseURI).origin && levelRead(address.pathname)) {
+        await (holdObserver?.(listing, `listing:${address.pathname}`) ?? listing); url = listedAs(); pending = jobWaits?.get(url);
+      }
       if (pending !== undefined) jobDemand?.(url);
       // LD2: a listed read held while this device's copies are still being checked is named on the card and timeline
       if (pending !== undefined) await (checksOpen > 0 && holdObserver !== null ? holdObserver(pending.then(() => undefined), address.pathname) : pending);
@@ -1416,7 +1426,7 @@ function spawnDownload(slug: string, flow: 'client' | 'grid', tier: 'phone' | 'd
   const selected = spawnSelection(slug, flow, tier, mode, foreground); if (selected === null) return null;
   const key = packsOn ? `packs:${flow}|${slug}|${tier}|${mode}` : addressKey(selected.address);
   if (current !== undefined && current.key === key) {
-    if (foreground && !current.foreground) holdUnlisted(current.download.ready);
+    if (foreground && !current.foreground) holdUnlisted(current.download.ready, current.download.listed);
     if (foreground) markForeground(current.download);
     current.foreground ||= foreground; return current.download;
   }
@@ -1433,15 +1443,16 @@ function spawnDownload(slug: string, flow: 'client' | 'grid', tier: 'phone' | 'd
     });
   current?.download.cancel(); current = {key, download, foreground, again: () => spawnDownload(slug, flow, tier, mode, foreground)};
   trackOutcome(download, slug, packsOn);
-  if (foreground) { markForeground(download); holdUnlisted(download.ready); }
+  if (foreground) { markForeground(download); holdUnlisted(download.ready, download.listed); }
   return download;
 }
 /** The entry's own download only: a title read-ahead never holds the title's reads. */
-function holdUnlisted(ready: Promise<void>): void {
+function holdUnlisted(ready: Promise<void>, listed: Promise<void> | undefined): void {
   if (!installMemberLayer()) return;
-  const wait = ready.then(() => undefined, () => undefined);
-  unlistedWait = wait;
+  const wait = ready.then(() => undefined, () => undefined), listing = listed === undefined ? null : listed.then(() => undefined, () => undefined);
+  unlistedWait = wait; unlistedListing = listing;
   void wait.then(() => { if (unlistedWait === wait) unlistedWait = null; return undefined; });
+  void listing?.then(() => { if (unlistedListing === listing) unlistedListing = null; return undefined; });
 }
 export function currentSpawnDownload(): SpawnDownload | undefined { return current?.download; }
 let rerunAdopter: ((download: SpawnDownload) => void) | null = null;

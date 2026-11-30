@@ -16,8 +16,9 @@ const entry = (slug: string, files: readonly {url: string; bytes: number; hash: 
 const ktx2 = file('overlap', 'ktx2', 'e', 6), x = file('first', 'bin', 'a', 4), y = file('second', 'bin', 'b', 4);
 const x2 = file('third', 'bin', 'c', 4), y2 = file('fourth', 'bin', 'd', 4);
 const o1 = file('dl20done', 'bin', 'f', 4), o2 = file('dl20stop', 'bin', '0', 4);
+const early = file('tp3', 'bin', '1', 4), late = file('tp3', 'bin', '2', 4);
 const entries = {overlap: entry('overlap', [ktx2]), first: entry('first', [x]), second: entry('second', [y]), third: entry('third', [x2]), fourth: entry('fourth', [y2]),
-  dl20done: entry('dl20done', [o1]), dl20stop: entry('dl20stop', [o2])};
+  dl20done: entry('dl20done', [o1]), dl20stop: entry('dl20stop', [o2]), tp3: entry('tp3', [early, late])};
 // Requests the test holds until it releases them; a held download read still ends when its download is cancelled.
 const holds = new Map<string, Promise<void>>();
 const network = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -29,7 +30,7 @@ const network = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const named = Object.values(entries).find(row => row.address.url === path);
   if (named !== undefined) return new Response(named.text);
-  const listed = [ktx2, x, y, x2, y2, o1, o2].find(row => row.url === path);
+  const listed = [ktx2, x, y, x2, y2, o1, o2, early, late].find(row => row.url === path);
   return new Response(listed === undefined || signal === undefined || signal === null ? 'network' : new Uint8Array(listed.bytes).fill(7));
 });
 const bank = (): void => {
@@ -175,4 +176,25 @@ test('outcomes saved without an id survive the upgrade, each with its own id, an
   expect(Array.isArray(stored) && stored.every(row => typeof row === 'object' && row !== null && typeof Reflect.get(row, 'id') === 'string')).toBe(true);
   confirm();
   expect(kept.read()).toEqual([]);
+});
+
+test('TP3: a listed file read before its entry is listed settles when its own file lands, not at the end of the set', async () => {
+  // PLAY-IN-30S TP3: Pine's selected discovery read came before the manifest and sat behind the whole set (33.2 s on Jake's phone)
+  vi.stubGlobal('fetch', network); bank();
+  let list = (): void => undefined, finish = (): void => undefined;
+  holds.set(entries.tp3.address.url, new Promise(resolve => { list = resolve; }));
+  holds.set(late.url, new Promise(resolve => { finish = resolve; }));
+  const download = startSpawnDownload('tp3', 'client', 'phone');
+  if (download === null) throw new Error('No spawn download');
+  let read: number | undefined;
+  const reading = (async () => { read = (await (await window.fetch(new URL(early.url, document.baseURI).href)).arrayBuffer()).byteLength; })();
+  await new Promise(resolve => { setTimeout(resolve, 10); });
+  expect(read).toBeUndefined(); // no listing yet
+  list();
+  await Promise.race([reading, new Promise(resolve => { setTimeout(resolve, 500); })]);
+  expect(read).toBeDefined(); // answered once its own file landed (the harness's store keeps nothing, so the network answers)
+  expect(download.snapshot().complete).toBe(false); // the set is still arriving
+  finish(); await download.ready; await reading;
+  releaseSpawnMembers(); download.cancel();
+  vi.unstubAllGlobals();
 });
