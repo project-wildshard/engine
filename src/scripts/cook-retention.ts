@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import {planCookPrune, type CookPrunePlan} from '../cook/game/cookedPrune.ts';
+import {isCookedIndexKey, namedObjects, planCookPrune, type CookPrunePlan} from '../cook/game/cookedPrune.ts';
 import {inParallel, PUT_PARALLEL} from '../cook/game/cookWorker.ts';
 import type {PackStore} from '../cook/game/packStore.ts';
 
@@ -81,6 +81,11 @@ export async function pruneCookedStore(store: PackStore, read: typeof fetch, cur
     {type: 'application/json', cache: 'private, no-store'});
   // Remove indexes before their objects. Interrupted deletes remain eligible on the next run.
   await inParallel(plan.indexes, PUT_PARALLEL, row => store.remove(row.key));
-  await inParallel(plan.objects, PUT_PARALLEL, row => store.remove(row.key));
-  return plan;
+  // CK6 (J545): in a zone's store a cook reuses old files, so an index written since the plan listed may name a file the
+  // plan saw unnamed. Read those indexes again and spare their files. (The cook re-checks its files after its index write.)
+  const listed = new Set([...plan.keptIndexes, ...plan.indexes.map(row => row.key)]);
+  const late = (await store.list('shards/')).filter(row => isCookedIndexKey(row.key) && !listed.has(row.key)).map(row => row.key);
+  const spared = await namedObjects(store, late), objects = plan.objects.filter(row => !spared.has(row.key));
+  await inParallel(objects, PUT_PARALLEL, row => store.remove(row.key));
+  return {...plan, objects, bytes: [...plan.indexes, ...objects].reduce((sum, row) => sum + row.bytes, 0)};
 }

@@ -387,6 +387,10 @@ jobs:
       - uses: ./.github/actions/ring-setup
       - name: Actual input closure, persistent hit, revision isolation and GC race
         run: node --import ./src/scripts/bake-loader.mjs --test src/scripts/cook-cache.proof.ts
+      # Meta CACHE-FRIENDLY-COOK-BUCKET CK5, CK6 (J545): the cooked prune keeps what any kept index names in a zone's
+      # shared store, spares files an index written mid-prune reuses, and a cook re-puts a file a prune took.
+      - name: Cooked retention, the zone store and the prune race
+        run: node --import ./src/scripts/bake-loader.mjs --test src/scripts/cook-retention.proof.ts
       - name: Real cold, encoder reuse and independent cold cook
         run: node src/scripts/cook-cache-hosted.proof.mjs
       - if: always()

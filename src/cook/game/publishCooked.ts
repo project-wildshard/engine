@@ -68,6 +68,11 @@ export async function publishCooked(options: PublishCookedOptions, ref: CookedSh
     await options.store.putImmutable(key, readFileSync(at), options.headers(key));
   });
   await writeVersionedCook(options.store, ref, index);
+  // CK6 (J545): a reused zone-store file was found present before the index named it, so a prune in between could take it as
+  // unnamed. Once the index names it no prune will; put back any that went meanwhile.
+  await options.parallel(plan, async ({key, at}) => {
+    if (!await options.store.has(key)) await options.store.putImmutable(key, readFileSync(at), options.headers(key));
+  });
   return index;
 }
 
