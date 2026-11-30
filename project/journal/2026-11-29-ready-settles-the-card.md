@@ -10,3 +10,5 @@ instant (`Loading.done`), and the paste's rows and gaps are what they were at RE
 
 The paste's request-free stretches (3.7 s in Jake's) now name the load steps that ran in them, most time first, so a
 stretch with no request reads as the page working (spawnDetail, shaders, firstFrame) rather than an unexplained hole.
+
+play30.mjs copies the held card's diagnostics (`--copy-after <ms>`), so the proof reads what Jake would paste.

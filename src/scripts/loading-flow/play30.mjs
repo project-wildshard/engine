@@ -29,7 +29,7 @@ import {grantLoopback} from '../loopback-grant.mjs';
 const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
   browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
   latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
-  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}}, allowNegative: true});
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}}, allowNegative: true});
 if ((o.work === undefined) === (o.base === undefined)) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> [...]'); process.exit(2); }
 const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
 
@@ -129,6 +129,16 @@ try {
     const ready = await page.waitForFunction(() => document.querySelector('.ws-load')?.getAttribute('data-ready') === 'true' && document.querySelector('.ws-load')?.getAttribute('data-total-ms') !== null,
       null, {timeout: Number(o.timeout), polling: 250}).then(() => true, () => false);
     const wall = Date.now() - started;
+    // the ready card's Copy diagnostics, as Jake pastes it: the clipboard write is caught on the page
+    // --copy-after: the player reads the held card a while before copying (Jake's paste came some seconds after READY)
+    if (ready && Number(o['copy-after']) > 0) await page.waitForTimeout(Number(o['copy-after']));
+    const paste = ready ? await page.evaluate(async () => {
+      let copied = '';
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: (/** @type {string} */ text) => { copied = text; return Promise.resolve(); }}});
+      /** @type {HTMLElement | null} */ (document.querySelector('.ws-load-copy'))?.click();
+      for (let at = 0; at < 20 && copied === ''; at++) await new Promise(resolve => { setTimeout(resolve, 50); });
+      return copied;
+    }).catch(() => '') : '';
     const card = await page.evaluate(() => {
       const root = document.querySelector('.ws-load'), ms = (/** @type {string} */ key) => Number(root?.getAttribute(`data-${key}-ms`));
       const timing = /** @type {any} */ (globalThis).__bootTiming, read = typeof timing?.read === 'function' ? timing.read() : timing;
@@ -153,7 +163,7 @@ try {
     const wire = card.snapshot?.wire?.totalBytes ?? null;
     // the zone's bytes: everything the cook origin answered (the page origin's are the engine's own: code, physics, the title)
     const zoneFetched = mine.filter(row => row.origin === cookHost).reduce((sum, row) => sum + row.bytes, 0);
-    const run = {visit, zoneFetched, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
+    const run = {visit, paste, zoneFetched, ownParts: parts.reduce((sum, row) => sum + row.bytes, 0), browser: o.browser, throttle: Number(o.throttle), ready, wall, card, fetched, wire,
       waste: wire === null || wire === 0 ? null : fetched / wire - 1, requests: mine.length, repeats: repeats.slice(0, 10),
       linkBusy: parts.length === 0 ? null : inWindow / (rate * Math.max(1, last - first) / 1000), linkWindowMs: parts.length === 0 ? 0 : last - first, errors: errors.slice(0, 5)};
     runs.push(run);
