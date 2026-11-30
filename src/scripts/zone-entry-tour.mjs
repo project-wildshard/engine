@@ -588,11 +588,16 @@ export function spawnApproach(slug, at, center, dx, dz) {
 }
 
 /** @param {Page} page @param {string} target @param {Point} center @param {number} end */
-async function arrived(page, target, center, end) {
-  await page.waitForFunction(id => {
+export async function arrived(page, target, center, end) {
+  // QA 11-29 row 15: a refusal card ends the wait with its words; v0.1.104's held crossing waited out 71 s on "Signal Dunes
+  // could not load · … GPU mips need a raw (uncompressed) KTX2" and the verdict said only that the wait timed out
+  const seen = await page.waitForFunction(id => {
     const st = /** @type {any} */ (window).__wildshard?.shard?.grid?.state?.();
-    return st?.home === id && st?.inside === id && st?.live?.live?.gameplayReady === true;
-  }, target, {timeout: Math.max(1, end-Date.now()), polling: 200});
+    if (st?.home === id && st?.inside === id && st?.live?.live?.gameplayReady === true) return 'play';
+    const card = document.querySelector('.ws-load-error, #wserr, .ws-fail');
+    return card !== null && card.getClientRects().length > 0 ? (card.textContent ?? '').replaceAll(/\s+/gu, ' ').trim().slice(0, 240) || 'an error card' : false;
+  }, target, {timeout: Math.max(1, end-Date.now()), polling: 200}).then(handle => handle.jsonValue());
+  if (seen !== 'play') throw new Error(`The arrival refused: ${String(seen)}`);
   let frame;
   do {
     if (await page.locator('#wserr:visible, .ws-fail:visible').count() > 0) throw new Error('An error card opened after crossing');

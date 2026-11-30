@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { approachBudget, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
+import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
 import { zoneEntryGap } from '../src/scripts/page-release/flow.mjs';
 import { TOUR_FEATURED as curated } from '../src/scripts/zone-entry-featured.mjs';
 
@@ -203,6 +203,24 @@ test("budgets a fresh guest's swim round Driftwood's harbour by its length, neve
   expect(approachBudget(spawn, west)).toBeGreaterThanOrEqual(200_000);
   expect(approachBudget(spawn, west)).toBeLessThanOrEqual(240_000);
   expect(approachBudget({x:0, z:-194}, [{x:0, z:-235, ride:false}])).toBe(120_000);
+});
+
+test('QA 11-29 row 15: an arrival that opens a refusal card fails with its words, not a wait timeout', async () => {
+  // v0.1.104's held crossing: the page reloaded into Dunes and showed its refusal card while the tour waited 71 s for play
+  const page = {
+    waitForFunction: async (run: (arg: unknown) => unknown, arg: unknown) => ({ jsonValue: async () => run(arg) }),
+  } as unknown as Parameters<typeof arrived>[0];
+  const card = { textContent: 'Signal Dunes could not load\n  Sampler shardfile:e413: GPU mips need a raw (uncompressed) KTX2', getClientRects: () => [{}] };
+  const originalWindow = globalThis.window, originalDocument = globalThis.document;
+  vi.stubGlobal('window', {__wildshard:{shard:{grid:{state:() => ({home:'driftwood-isle', inside:null})}}}});
+  vi.stubGlobal('document', {querySelector: (selector: string) => selector.includes('.ws-load-error') ? card : null});
+  try {
+    await expect(arrived(page, 'sunscar-dunes', {x:0, z:0}, Date.now()+1000))
+      .rejects.toThrow('The arrival refused: Signal Dunes could not load Sampler shardfile:e413: GPU mips need a raw (uncompressed) KTX2');
+  } finally {
+    vi.stubGlobal('window', originalWindow);
+    vi.stubGlobal('document', originalDocument);
+  }
 });
 
 test('a portal landing counts once the walker has stood on one deck, not on its first frame', async (): Promise<void> => {
