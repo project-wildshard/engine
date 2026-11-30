@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Build the installed dependency layout explicitly.
 import {join} from 'node:path';
 import {expect,it} from 'vitest';
-import {runJob} from '../src/cook/game/cookWorker';
+import {runJob} from '../src/cook/game/cookRunJob';
 
 it.each(['classic','external','adjacent'] as const)('a cook reads its installed runtime closure in the %s layout',async layout=>{
   const scratch=mkdtempSync(join(tmpdir(),'cook-runtime-')),root=join(scratch,'root'),work=join(scratch,'work','job');

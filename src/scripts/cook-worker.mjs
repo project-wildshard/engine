@@ -22,7 +22,8 @@ import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { apiSource, bootCook, createCookWorker, DEFAULT_LIMITS, notifyServer, pollCatalogue, PACK_BUDGET_BYTES, POLL_EVERY_MS, storeUsage, uncookedLiveRefusal } = await import('../cook/game/cookWorker.ts');
+const { apiSource, bootCook, createCookWorker, notifyServer, pollCatalogue, PACK_BUDGET_BYTES, POLL_EVERY_MS, storeUsage, uncookedLiveRefusal } = await import('../cook/game/cookWorker.ts');
+const { DEFAULT_LIMITS } = await import('../cook/game/cookRunJob.ts');
 const {activationDelivery, gameActivationClient, cookApi, pendingSource, uploadDelivery, VerdictOutbox} = await import('../cook/game/uploadTransport.ts');
 const { MAX_SHARDFILE_BYTES } = await import('@wildshard/format/uploadCaps');
 const { cookSidecars, recordPass } = await import('../cook/game/recordPass.ts');

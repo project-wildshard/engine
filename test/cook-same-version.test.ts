@@ -12,7 +12,8 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join, resolve} from 'node:path';
 import {afterAll, expect, test} from 'vitest';
-import {cookOutputDigest, createCookWorker, DEFAULT_LIMITS, runJob, sameVersionCooks, smallestCanaries, type JobLauncher} from '../src/cook/game/cookWorker';
+import {cookOutputDigest, createCookWorker, sameVersionCooks, smallestCanaries} from '../src/cook/game/cookWorker';
+import {DEFAULT_LIMITS, runJob, type JobLauncher} from '../src/cook/game/cookRunJob';
 import {folderStore} from '../src/cook/game/packStore';
 import {readVersionedCook, writeVersionedCook} from '../src/cook/game/publishCooked';
 

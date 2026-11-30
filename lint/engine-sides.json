@@ -1312,6 +1312,7 @@
     "src/cook/game/cookJob.ts": "cook",
     "src/cook/game/cookObjectProvenance.ts": "cook",
     "src/cook/game/cookProvenance.ts": "cook",
+    "src/cook/game/cookRunJob.ts": "cook",
     "src/cook/game/cookSidecar.ts": "cook",
     "src/cook/game/cookWorker.ts": "cook",
     "src/cook/game/keptListing.ts": "cook",

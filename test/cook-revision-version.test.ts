@@ -21,7 +21,7 @@ it('a version bump, an engines pin or a script edit in package.json keeps the co
 
 it('a cook closure file still moves it, and only package.json is dropped', () => {
   const now = cookHash(root).cookHash, job = resolve(root, 'src/cook/game/cookJob.ts');
-  const edited = new TextEncoder().encode(`${readFileSync(job, 'utf8')}\n// moved\n`);
+  const edited = new TextEncoder().encode(`${readFileSync(job, 'utf8')}\nexport const moved = 1;\n`);
   expect(cookHash(root, swap(job, edited)).cookHash).not.toBe(now);
   const renderer = resolve(root, 'src/scripts/renderer-revision.mjs');
   expect(cookHash(root, swap(renderer, edited)).cookHash).toBe(now);

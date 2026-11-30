@@ -31,3 +31,10 @@
   waits only for a cook-ahead run of its own cook hash (then reads the indexes again), and otherwise cooks beside it; the
   prefill a cook-ahead run starts names its parent and never waits on it. First dry run: main 18c303d4f's cook aa561ae1
   lacks all 27 indexes, the chain FER2a now carries.
+
+- FER2h: `cookHash.ts` (schema cook-hash/2) hashes each source file as TypeScript's printer writes it with comments
+  removed, and the closure starts at the new `cookRunJob.ts` (runJob, its sandbox flags, limits and encode/part folders,
+  moved out of `cookWorker.ts`), so the worker's queue, store, publish and sweep left it: 45 files became 39. A comment
+  edit, a layout edit and a worker queue edit keep the hash; a code edit in `shardCook.ts` moves it
+  (`test/cook-hash.test.ts`). `test/cook-revision-version.test.ts`'s closure edit became a code edit. Same output as
+  d633e98b (recorded). Cook tests: 269 pass; two suites refused CPU admission under the cold prefill's load.

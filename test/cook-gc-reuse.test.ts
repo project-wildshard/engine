@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- This test runs the worker in a folder of its own.
 import {join} from 'node:path';
 import {afterAll, beforeAll, expect, test} from 'vitest';
-import {collectGarbage, createCookWorker, indexKey, type CookIndex, type JobLauncher} from '../src/cook/game/cookWorker';
+import {collectGarbage, createCookWorker, indexKey, type CookIndex} from '../src/cook/game/cookWorker';
+import {type JobLauncher} from '../src/cook/game/cookRunJob';
 import {folderStore, type PackStore} from '../src/cook/game/packStore';
 
 /** CF-8: a cook reuses a part by skipping its PUT, so the part keeps its old date. A GC that lists before the index lands

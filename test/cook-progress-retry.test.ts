@@ -10,7 +10,8 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Each case owns and removes its store, scripts and job folders.
 import {join, resolve} from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import {PROGRESS_TRIES, createCookWorker, encodeFolder, retryAfter} from '../src/cook/game/cookWorker';
+import {PROGRESS_TRIES, createCookWorker, retryAfter} from '../src/cook/game/cookWorker';
+import {encodeFolder} from '../src/cook/game/cookRunJob';
 import {folderStore} from '../src/cook/game/packStore';
 
 describe('SF21: which failed try goes again', () => {

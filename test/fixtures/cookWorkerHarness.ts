@@ -12,7 +12,8 @@ import {migrateShardfile} from '@wildshard/format/migrate';
 import {parseOutputIndex} from '@wildshard/format/outputIndex';
 import {validationSourceBytes} from '@wildshard/format/validationReceipt';
 import {folderTarball} from '../../src/cook/game/folderTarball';
-import {createCookWorker, type JobLauncher, type ShardfileSource} from '../../src/cook/game/cookWorker';
+import {createCookWorker, type ShardfileSource} from '../../src/cook/game/cookWorker';
+import {type JobLauncher} from '../../src/cook/game/cookRunJob';
 import {folderStore, type PackStore} from '../../src/cook/game/packStore';
 import {compileCookWorker} from './compileCookWorker';
 

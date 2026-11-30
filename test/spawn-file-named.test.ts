@@ -2,7 +2,7 @@
 // file, so nothing said which row the cook made wrong. The refusal now names the row.
 import {describe, expect, it} from 'vitest';
 import {readSpawnManifest} from '../src/shared/game/shardfile/spawnManifest';
-import {stderrSummary} from '../src/cook/game/cookWorker';
+import {stderrSummary} from '../src/cook/game/cookRunJob';
 
 const hash = 'a'.repeat(64);
 describe('readSpawnManifest', () => {

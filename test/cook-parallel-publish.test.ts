@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- This test runs the worker in a folder of its own.
 import {join} from 'node:path';
 import {afterAll, beforeAll, expect, test} from 'vitest';
-import {COOK_PREFIXES, createCookWorker, indexKey, inParallel, PUT_PARALLEL, type JobLauncher} from '../src/cook/game/cookWorker';
+import {COOK_PREFIXES, createCookWorker, indexKey, inParallel, PUT_PARALLEL} from '../src/cook/game/cookWorker';
+import {type JobLauncher} from '../src/cook/game/cookRunJob';
 import {folderStore, type PackStore} from '../src/cook/game/packStore';
 
 // FAST-RELEASE FR-A2 (meta FAST-RELEASE-PLAN; J505; Jake, 2026-11-24 ~18:20 Cancún: "Do the same audit & review ... of

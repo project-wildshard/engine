@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 await import('./bake-loader.mjs');
-const { createCookWorker, indexKey, DEFAULT_LIMITS } = await import('../cook/game/cookWorker.ts');
+const { createCookWorker, indexKey } = await import('../cook/game/cookWorker.ts');
+const { DEFAULT_LIMITS } = await import('../cook/game/cookRunJob.ts');
 const { folderStore } = await import('../cook/game/packStore.ts');
 const { cookHash } = await import('./cookHash.ts');
 const { ringCookInputs } = await import('./ring-cook-inputs.ts');

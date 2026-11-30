@@ -7,7 +7,7 @@ import {join} from 'node:path';
 // oxlint-disable-next-line import/no-nodejs-modules -- Paths in generated source must remain valid file URLs.
 import {pathToFileURL} from 'node:url';
 import {expect,it} from 'vitest';
-import {runJob} from '../src/cook/game/cookWorker';
+import {runJob} from '../src/cook/game/cookRunJob';
 
 it.each([
   {grant:'4',limit:undefined,slots:'4',workers:Math.max(1,Math.min(4,availableParallelism())-1)},

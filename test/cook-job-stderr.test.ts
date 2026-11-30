@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- The job's work folder and its log sit side by side.
 import {join} from 'node:path';
 import {expect,it} from 'vitest';
-import {keepJobStderr,runJob} from '../src/cook/game/cookWorker';
+import {keepJobStderr, runJob} from '../src/cook/game/cookRunJob';
 
 // SF6e: Nalati's cook failed three tries with "Invalid spawn parts", and the 600-character summary cut the stack before
 // the caller that built the manifest. A failed job keeps its whole stderr in a log file the reason names.

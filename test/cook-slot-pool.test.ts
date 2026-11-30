@@ -11,7 +11,8 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join, resolve} from 'node:path';
 import {afterAll, expect, test} from 'vitest';
-import {createCookWorker, DEFAULT_LIMITS, jobSlots, MAX_JOB_SLOTS, WARM_SECONDS} from '../src/cook/game/cookWorker';
+import {createCookWorker, jobSlots, MAX_JOB_SLOTS, WARM_SECONDS} from '../src/cook/game/cookWorker';
+import {DEFAULT_LIMITS} from '../src/cook/game/cookRunJob';
 import {folderStore} from '../src/cook/game/packStore';
 
 const root = resolve('.'), scratch = mkdtempSync(join(tmpdir(), 'cook-slot-pool-'));

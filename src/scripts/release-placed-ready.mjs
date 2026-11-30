@@ -51,7 +51,9 @@ async function main() {
   const workerOf = async () => {
     if (worker !== undefined) return worker;
     /** @type {typeof import('../cook/game/cookWorker.ts')} */
-    const {apiSource, createCookWorker, DEFAULT_LIMITS} = await import(pathToFileURL(join(root, 'src/cook/game/cookWorker.ts')).href);
+    const {apiSource, createCookWorker} = await import(pathToFileURL(join(root, 'src/cook/game/cookWorker.ts')).href);
+    /** @type {typeof import('../cook/game/cookRunJob.ts')} */
+    const {DEFAULT_LIMITS} = await import(pathToFileURL(join(root, 'src/cook/game/cookRunJob.ts')).href);
     /** @type {typeof import('./renderer-revision.mjs')} */
     const {rendererRevision} = await import(pathToFileURL(join(root, 'src/scripts/renderer-revision.mjs')).href);
     /** @type {typeof import('./shardfile-validation-revision.mjs')} */

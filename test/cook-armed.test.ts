@@ -5,7 +5,8 @@ import {createHash} from 'node:crypto';
 // oxlint-disable-next-line import/no-nodejs-modules -- Keep scratch inside the lane.
 import {join, resolve} from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
-import {createCookWorker, type JobLauncher} from '../src/cook/game/cookWorker';
+import {createCookWorker} from '../src/cook/game/cookWorker';
+import {type JobLauncher} from '../src/cook/game/cookRunJob';
 import {admission} from '../src/cook/game/cookJob';
 import {folderStore} from '../src/cook/game/packStore';
 import {cookApi, uploadDelivery, VerdictOutbox, type CookApi, type PendingUpload} from '../src/cook/game/uploadTransport';

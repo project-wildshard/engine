@@ -8,7 +8,7 @@ import type { StandaloneCatalogue } from '../src/scripts/standalone-catalogue.ts
 import { nightlyHeadCatalogue } from '../src/scripts/app-build/catalogue';
 import { coldGridRows, plan } from '../src/scripts/nightly-model';
 import { bareSlug } from '../src/shared/game/grid/catalogueSlot';
-import { DEFAULT_LIMITS } from '../src/cook/game/cookWorker';
+import { DEFAULT_LIMITS } from '../src/cook/game/cookRunJob';
 
 // Ring 2's nightly plans one row per pinned head. A hard-coded 28 stopped the night before any head ran after a pin
 // was dropped (27 heads, 2026-11-13): the plan must take the pins file as it stands.

@@ -14,7 +14,8 @@ const root = resolve(import.meta.dirname, '../..');
 const {values, positionals} = parseArgs({allowPositionals: true, options: {work: {type: 'string'}}});
 const [treeA, treeB, slug] = positionals;
 if (treeA === undefined || treeB === undefined || slug === undefined) throw new Error('usage: cook-cache-proof.mjs <tree A> <tree B> <slug> [--work=<dir>]');
-const {apiSource, DEFAULT_LIMITS, runJob} = await import('../cook/game/cookWorker.ts');
+const {apiSource} = await import('../cook/game/cookWorker.ts');
+const {DEFAULT_LIMITS, runJob} = await import('../cook/game/cookRunJob.ts');
 const {agentFetch} = await import('./agent-requests.mjs');
 const {rendererRevision} = await import('./renderer-revision.mjs');
 const {api, shards} = /** @type {{api: string, shards: {slug: string, hash: string, shardVersion: string}[]}} */ (

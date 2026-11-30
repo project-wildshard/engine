@@ -14,7 +14,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import sharp from 'sharp';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
-import {runJob} from '../src/cook/game/cookWorker';
+import {runJob} from '../src/cook/game/cookRunJob';
 import {createHash} from 'node:crypto';
 import {encodeCacheDir, encodeKey, wholeKtx2} from '../src/cook/game/encodeCache';
 import {wasmImageKtx2} from '../src/cook/game/imageKtx2Wasm';

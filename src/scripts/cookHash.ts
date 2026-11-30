@@ -8,14 +8,23 @@ interface Package {exports:Record<string,string>;dependencies:Record<string,stri
 export interface CookHash {cookHash:string;files:readonly string[];node:string;brotli:string;format:string}
 
 /** Actual runtime import walk of the byte producer, including literal worker URLs.
- * Proof execution is supplied by the host and is never a reusable verdict. */
+ * Proof execution is supplied by the host and is never a reusable verdict.
+ * Meta FAST-ENGINE-RELEASE FER2h: a source file is hashed as TypeScript's printer writes it with comments removed, so an
+ * edit to comments or layout keeps the hash (4 `check:cook-record` STOPs on 11-30 were such edits), and the walk starts
+ * at the job's supervisor (`cookRunJob.ts`), not the worker, whose queue, store, publish and sweep make no cook bytes. */
 export function cookHash(checkout=resolve(import.meta.dirname,'..', '..'),read:(path:string)=>Uint8Array=readFileSync):CookHash {
   // QA 11-23 row 7: cook-worker.mjs passes `fileURLToPath(new URL('../..', import.meta.url))`, which ends in `/`, so every
   // closure file failed the escape check below and the box worker never had a cook revision: every build recooked every head.
   const root=resolve(checkout);
   const pkg=JSON.parse(new TextDecoder().decode(read(resolve(root,'package.json')))) as Package;
-  const pending = ['src/cook/game/cookJob.ts', 'src/cook/game/cookWorker.ts', 'src/scripts/cook-job.mjs'];
-  const seen = new Set<string>();
+  const pending = ['src/cook/game/cookJob.ts', 'src/cook/game/cookRunJob.ts', 'src/scripts/cook-job.mjs'];
+  const seen = new Set<string>(), printed = new Map<string, string>();
+  const printer = ts.createPrinter({removeComments: true});
+  const parse = (name: string): ts.SourceFile => {
+    const file = resolve(root, name), source = ts.createSourceFile(file, new TextDecoder().decode(read(file)), ts.ScriptTarget.Latest, true);
+    printed.set(name, printer.printFile(source));
+    return source;
+  };
   // The generated record is the hash's output; semver and same-output declarations are checked separately.
   const outside = (name: string): boolean => name === 'package.json' || name === 'src/cook/game/cook-version.json'
     || name === 'src/scripts/renderer-revision.mjs'
@@ -46,7 +55,7 @@ export function cookHash(checkout=resolve(import.meta.dirname,'..', '..'),read:(
     const file=resolve(root,name);if(!file.startsWith(`${root}/`))throw new Error('Cook closure escapes its source root');
     seen.add(name);
     if (!/\.[cm]?[jt]s$/u.test(name)) continue;
-    const source=ts.createSourceFile(file,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
+    const source=parse(name);
     const follow=(specifier:string):void=>{const target=sourceFile(specifier,file);if(target!==null)pending.push(relative(root,target));};
     const visit=(node:ts.Node):void=>{
       if(ts.isImportDeclaration(node)&&ts.isStringLiteral(node.moduleSpecifier)) {
@@ -73,8 +82,11 @@ export function cookHash(checkout=resolve(import.meta.dirname,'..', '..'),read:(
   const files = [...seen].sort(), node = process.versions.node.split('.')[0] ?? '', brotli = process.versions['brotli'] ?? '';
   const lockfile = new TextDecoder().decode(read(resolve(root, 'pnpm-lock.yaml')));
   const pins = [...external].sort().map(name => [name, lockEntry(lockfile, name)]);
-  const hash = createHash('sha256').update(JSON.stringify({schema: 'cook-hash/1', format, pins}));
-  for (const file of files) hash.update(file).update('\0').update(read(resolve(root, file))).update('\0');
+  const hash = createHash('sha256').update(JSON.stringify({schema: 'cook-hash/2', format, pins}));
+  for (const file of files) {
+    if (/\.[cm]?[jt]s$/u.test(file) && !printed.has(file)) parse(file);
+    hash.update(file).update('\0').update(printed.get(file) ?? read(resolve(root, file))).update('\0');
+  }
   return {cookHash: hash.digest('hex'), files, node, brotli, format};
 }
 

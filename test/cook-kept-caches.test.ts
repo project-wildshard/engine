@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join, resolve} from 'node:path';
 import {afterAll, afterEach, expect, test} from 'vitest';
-import {DEFAULT_LIMITS, encodeFolder, partFolder, runJob} from '../src/cook/game/cookWorker';
+import {DEFAULT_LIMITS, encodeFolder, partFolder, runJob} from '../src/cook/game/cookRunJob';
 import {cacheEnv, cookCaches, COOK_CACHE_DAYS, pruneCookCache} from '../src/scripts/cook-prefill.mjs';
 
 const root = resolve('.'), scratch = mkdtempSync(join(tmpdir(), 'cook-kept-caches-'));

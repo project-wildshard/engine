@@ -93,7 +93,8 @@ export function recordedCookVersion(root = ROOT): CookVersion {
 
 async function goldenCook(): Promise<string> {
   await import(new URL('./bake-loader.mjs', import.meta.url).href);
-  const { DEFAULT_LIMITS, cookOutputDigest, runJob } = await import('../cook/game/cookWorker.ts');
+  const { cookOutputDigest } = await import('../cook/game/cookWorker.ts');
+  const { DEFAULT_LIMITS, runJob } = await import('../cook/game/cookRunJob.ts');
   const { folderTarball } = await import('../cook/game/folderTarball.ts');
   const scratch = resolve(process.env['COOK_VERSION_SCRATCH'] ?? join(ROOT, 'tmp/cook-version'));
   mkdirSync(scratch, {recursive: true});

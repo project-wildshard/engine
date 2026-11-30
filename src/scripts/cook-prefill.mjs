@@ -183,7 +183,8 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   }
   const {cookHash} = await mod('src/scripts/cookHash.ts');
   if (cookHash(root).cookHash !== recipe.cookHash) throw new Error('This tree\'s cook inputs do not match its cook-version.json; prefill from a clean clone');
-  const {apiSource, createCookWorker, DEFAULT_LIMITS, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
+  const {apiSource, createCookWorker, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
+  const {DEFAULT_LIMITS} = await mod('src/cook/game/cookRunJob.ts');
   const {r2Store} = await mod('src/cook/game/packStore.ts');
   const {rendererRevision} = await mod('src/scripts/renderer-revision.mjs');
   const build = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
