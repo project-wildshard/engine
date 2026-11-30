@@ -34,7 +34,6 @@ interface Verdict {
 interface Asset { name: string; state: string; size: number; digest: string }
 interface Version { build?: string; clientVersion?: string; preparationOnly?: boolean }
 interface Room { build?: string; serial?: number }
-interface RegistryMetadata { version?: string; dist?: { tarball?: string; integrity?: string } }
 
 function command(cwd: string, file: string, args: string[], input?: string): string {
   try {
@@ -83,6 +82,13 @@ function record(path: string, value: unknown) {
 async function failure(task: Promise<void>): Promise<Error | undefined> {
   try { await task; return undefined; }
   catch (error) { return error instanceof Error ? error : new Error('Release step failed'); }
+}
+
+/** A check the train starts and never waits for: it writes its own receipts (release-boot.mjs, npm-next-listing.mjs). */
+function startDetached(cwd: string, log: string, args: string[]) {
+  const fd = openSync(log, 'a', 0o600);
+  try { spawn(process.execPath, args, { cwd, env: process.env, detached: true, stdio: ['ignore', fd, fd] }).unref(); }
+  finally { closeSync(fd); }
 }
 
 function receipt(lane: string, message: string) {
@@ -318,30 +324,11 @@ async function main(args: string[]) {
     if (!provesNpmNext(await watchRun(run, join(out, 'npm-next.log')), build)) {
       throw new Error(`Actions run ${run} did not prove npm next for this build`);
     }
-    const version = `${tag.slice(1)}-next.${build.slice(0, 8)}`;
-    const tgz = `https://registry.npmjs.org/@wildshard/engine/-/engine-${version}.tgz`;
-    const deadline = Date.now() + 60 * 60_000;
-    while (Date.now() < deadline) {
-      try {
-        const metadata = JSON.parse(command(root, 'npm',
-          ['view', '@wildshard/engine@next', 'version', 'dist', '--json', '--prefer-online'])) as RegistryMetadata;
-        const integrity = metadata.dist?.integrity;
-        if (metadata.version === version && metadata.dist?.tarball === tgz && integrity?.startsWith('sha512-')) {
-          const response = await fetch(tgz, { redirect: 'error', signal: AbortSignal.timeout(45_000) });
-          if (response.ok && response.body) {
-            const hash = createHash('sha512');
-            for await (const chunk of response.body) hash.update(chunk);
-            if (`sha512-${hash.digest('base64')}` === integrity) {
-              record(join(saved, 'npm-next.json'), { build, version, run, integrityVerified: true });
-              receipt(lane, `DONE ${tag} npm next verified ${version} from ${build.slice(0, 10)} run ${run}. SHA-512 matched.`);
-              return;
-            }
-          }
-        }
-      } catch { /* npm publishes metadata and the tarball separately. */ }
-      await wait(15_000);
-    }
-    throw new Error('Public npm next did not serve the exact verified tarball');
+    // Meta FAST-ENGINE-RELEASE FER7: the run proved the publish; npm's public listing is read detached, as release-boot is,
+    // and writes its own DONE or RED npm next receipt. The staging leg no longer waits on it (up to an hour).
+    startDetached(root, join(saved, 'npm-next-listing.log'), [join(root, 'src/scripts/npm-next-listing.mjs'), '--tag', tag, '--build', build,
+      '--run', String(run), '--out', saved, '--lane', lane]);
+    receipt(lane, `NOTE ${tag} npm next run ${run} proved the publish; its public listing is checked detached (npm-next-listing.mjs).`);
     };
 
     // J505: a busy staging alias has no say over preparing or proving another release.

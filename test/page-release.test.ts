@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process';
 import {afterEach, expect, test} from 'vitest';
 import {CHANNELS, CHECKED_DOCUMENTS, PHASES, PUBLIC_ROOMS, QA_LEGS, RELEASE_PUBLIC_KEY, qaGap, pinnedReleaseKey, RefusedError, runPhase, ownTablePath, type Channel, type Deps, type PageHost, type Phase} from '../src/scripts/page-release/flow.mjs';
 import {runRedacted} from '../src/scripts/page-release/redact.mjs';
-import {finishQaLeg} from '../src/scripts/page-release/staging-deploy.mjs';
+import {candidateLegs, finishQaLeg} from '../src/scripts/page-release/staging-deploy.mjs';
 import {CONFIG, WORKERS, isVersionUrl, servedPaths, workersHost} from '../src/scripts/page-release/hosts/workers.mjs';
 import {measureAssets} from '../src/scripts/app-build/assetLimits.mjs';
 
@@ -317,6 +317,32 @@ test('FER5: a normal move (signed, the rooms move in 4 minutes, one unreadable r
   await runPhase('check', deps);
   expect(time.clock).toBe(4 * 60_000);
   expect(state['check']).toMatchObject({serial: 7});
+});
+
+// Meta FAST-ENGINE-RELEASE FER7: the zone-entry tour walks the candidate beside candidate QA, and the alias waits on both.
+test('FER7: both candidate legs start before either ends, and either failing refuses before the alias', async () => {
+  const events: string[] = [];
+  const leg = <T>(name: string, ms: number, value: T) => async () => {
+    events.push(`${name} start`);
+    await new Promise(done => { setTimeout(done, ms); });
+    events.push(`${name} end`);
+    return value;
+  };
+  const pass = {qaProblem: (qa?: string) => (qa === 'ok' ? undefined : `qa ${qa}`), tourProblem: (tour?: string) => (tour === 'ok' ? undefined : `tour ${tour}`)};
+  expect(await candidateLegs({build, qa: leg('qa', 30, 'ok'), tour: leg('tour', 10, 'ok'), ...pass})).toEqual({qa: 'ok', tour: 'ok'});
+  expect(events.slice(0, 2).sort()).toEqual(['qa start', 'tour start']);
+  expect(await candidateLegs({build, qa: leg('qa', 1, 'held'), tour: leg('tour', 1, 'ok'), ...pass})).toMatchObject({problem: 'qa held', step: 'deploy smoke'});
+  expect(await candidateLegs({build, qa: leg('qa', 1, 'ok'), tour: leg('tour', 1, 'held'), ...pass})).toMatchObject({problem: 'tour held', step: 'zone entry'});
+  expect(await candidateLegs({build, qa: leg('qa', 1, 'ok'), tour: () => Promise.reject(new Error('browser died')), ...pass}))
+    .toMatchObject({qa: 'ok', problem: 'browser died', step: 'zone entry'});
+  // The alias moves only after both legs: the refusal sits between the legs and go-live, and the tour no longer follows it.
+  const deploy = readFileSync('src/scripts/page-release/staging-deploy.mjs', 'utf8');
+  const legs = deploy.indexOf('const legs = await candidateLegs('), refused = deploy.indexOf('throw new RefusedError(legs.problem)');
+  const alias = deploy.indexOf("await phase('go-live', qa);");
+  expect(legs).toBeGreaterThan(0);
+  expect(refused).toBeGreaterThan(legs);
+  expect(alias).toBeGreaterThan(refused);
+  expect(deploy.slice(alias)).not.toContain('runZoneEntry(');
 });
 
 test('staging moves the cook once the new rooms release is signed, before waiting on rooms', async () => {

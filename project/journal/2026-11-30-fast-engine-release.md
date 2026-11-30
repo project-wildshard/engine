@@ -54,3 +54,10 @@
   `wildshard-config show cook`, the cook's /health and both rooms `/up`, all at once. The train runs it before the cut
   and the timer as its first step; page-release reads the key file when the variable is unset. On the MacBook: ten PASS
   in 4.6 s.
+- FER7: staging-deploy runs candidate QA and the zone-entry tour at once (`candidateLegs`); the alias moves only once
+  both pass, and the tour no longer follows the live smoke. The tour takes `--candidate <version url> --root <clone>`
+  and walks the candidate under the staging origin through candidate QA's own transport (`openQaCandidate`,
+  `bindCandidateBrowser`), so it checks this build there against the signed staging rooms. The train no longer holds
+  the staging leg on npm's public listing: once the npm-publish run proves next, `npm-next-listing.mjs` runs detached
+  and writes `DONE ... npm next verified` or `RED ... npm next`. Not yet proved: a real candidate tour (the next
+  release's staging leg, FER14) and the loopback tour on the local rig.

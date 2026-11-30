@@ -29,3 +29,11 @@ export function deployStaging(options: {
   log: (line: string) => void;
   waitPacks?: () => Promise<void>;
 }): Promise<void>;
+
+export function candidateLegs<Q, T>(legs: {
+  build: string;
+  qa: () => Promise<Q>;
+  tour: () => Promise<T>;
+  qaProblem: (qa: Q | undefined) => string | undefined;
+  tourProblem: (tour: T | undefined) => string | undefined;
+}): Promise<{qa?: Q; tour?: T; problem?: string; step?: 'deploy smoke' | 'zone entry'}>;

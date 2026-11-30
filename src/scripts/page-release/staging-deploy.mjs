@@ -111,17 +111,39 @@ async function runQa({ root, out, proof, build, release, name, candidate, deploy
   return finishQaLeg({work: out, proof, name, code: await job.done, log});
 }
 
-/** @param {string} out @param {string} build @param {string} [resume] @returns {Promise<import('./flow.mjs').ZoneEntryProof | undefined>} */
-async function runZoneEntry(out, build, resume) {
+/** @param {string} out @param {string} build @param {string} [resume] @param {{root:string, url:string}} [candidate]
+ * @returns {Promise<import('./flow.mjs').ZoneEntryProof | undefined>} */
+async function runZoneEntry(out, build, resume, candidate) {
   const dir = join(out, 'zone-entry');
   const job = start({file:'bash', args:[join(scripts, 'browser-lane.sh'), '--max', '120', process.execPath,
     join(scripts, 'zone-entry-tour.mjs'), `--out=${dir}`, `--expected-build=${build}`,
+    ...(candidate === undefined ? [] : [`--candidate=${candidate.url}`, `--root=${candidate.root}`]),
     ...(resume === undefined ? [] : [`--zone-entry-resume=${resume}`])], cwd:toolsRoot, out, name:'zone-entry'});
   const code = await job.done, proof = read(join(dir, 'zone-entry.json'));
   if (code !== 0 && proof?.failure === undefined) {
     return {build, pass:false, failure:{from:'driftwood-isle', to:'far-reach', reason:'The browser did not complete the zone-entry smoke'}};
   }
   return proof;
+}
+
+/**
+ * Meta FAST-ENGINE-RELEASE FER7: candidate QA and the zone-entry tour walk the candidate at the same time (the tour used to
+ * follow the live smoke, after the alias); the alias moves only after both pass. Saves the shorter leg, about 12 minutes.
+ * @template Q, T
+ * @param {{build:string, qa:() => Promise<Q>, tour:() => Promise<T>, qaProblem:(qa:Q|undefined) => string|undefined,
+ *   tourProblem:(tour:T|undefined) => string|undefined}} legs
+ * @returns {Promise<{qa?:Q, tour?:T, problem?:string, step?:'deploy smoke'|'zone entry'}>}
+ */
+export async function candidateLegs({qa, tour, qaProblem, tourProblem}) {
+  const [qaRun, tourRun] = await Promise.allSettled([qa(), tour()]);
+  const why = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error));
+  const qaValue = qaRun.status === 'fulfilled' ? qaRun.value : undefined, tourValue = tourRun.status === 'fulfilled' ? tourRun.value : undefined;
+  const values = {...(qaValue === undefined ? {} : {qa: qaValue}), ...(tourValue === undefined ? {} : {tour: tourValue})};
+  const qaGapNow = qaRun.status === 'rejected' ? why(qaRun.reason) : qaProblem(qaValue);
+  if (qaGapNow !== undefined) return {...values, problem: qaGapNow, step: 'deploy smoke'};
+  const tourGap = tourRun.status === 'rejected' ? why(tourRun.reason) : tourProblem(tourValue);
+  if (tourGap !== undefined) return {...values, problem: tourGap, step: 'zone entry'};
+  return values;
 }
 
 /** @param {{ root:string, build:string, release:string, source:string, out:string, observerProof?:string, zoneEntryResume?:string,
@@ -200,10 +222,17 @@ export async function deployStaging({ root, build, release, source, out, observe
     }
     step = 'deploy smoke';
     const candidate = alreadyLive ? undefined : readState().check.deployment.url;
-    qa = await runQa({ root, build, release, out: work, proof: out, log, name: 'qualification', ...(candidate === undefined ? {} : { candidate }), deploy: true });
-    keepReleaseProof(work, out, ['qualification/leg.json']);
-    const bad = qaGap(qa, build);
-    if (bad !== undefined) throw new RefusedError(bad);
+    const legs = await candidateLegs({ build,
+      qa: async () => {
+        const verdict = await runQa({ root, build, release, out: work, proof: out, log, name: 'qualification', ...(candidate === undefined ? {} : { candidate }), deploy: true });
+        keepReleaseProof(work, out, ['qualification/leg.json']);
+        return verdict;
+      },
+      tour: () => runZoneEntry(work, build, zoneEntryResume, candidate === undefined ? undefined : { root, url: candidate }),
+      qaProblem: verdict => qaGap(verdict, build), tourProblem: proof => zoneEntryGap(proof, build) });
+    qa = legs.qa;
+    zoneEntry = legs.tour;
+    if (legs.problem !== undefined) { step = legs.step ?? step; throw new RefusedError(legs.problem); }
     const serial = alreadyLive ? (await get(stage.health)).serial : readState().check.serial;
     /** @type {string|undefined} */ let liveProblem;
     if (!alreadyLive) {
@@ -218,8 +247,6 @@ export async function deployStaging({ root, build, release, source, out, observe
         liveProblem = error instanceof RefusedError ? error.message : 'Live M3 did not complete';
       }
     }
-    step = 'zone entry';
-    zoneEntry = await runZoneEntry(work, build, zoneEntryResume);
     try {
       observation ??= read(observedPath);
       observation = resumedObservation(out, observedPath, observation);
@@ -236,8 +263,6 @@ export async function deployStaging({ root, build, release, source, out, observe
     } catch {
       noteObserver('report-unavailable', 'The staging observer report could not be read.');
     }
-    const entryGap = zoneEntryGap(zoneEntry, build);
-    if (entryGap !== undefined) throw new RefusedError(entryGap);
     if (liveProblem !== undefined) { step = 'live smoke'; throw new RefusedError(liveProblem); }
     record(undefined);
     log(`staging go-live PASS ${release} ${build.slice(0,8)} rooms/${serial} (${reportPath})`);

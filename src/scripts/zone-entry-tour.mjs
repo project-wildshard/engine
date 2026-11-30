@@ -1002,7 +1002,7 @@ async function main(argv) {
   /** @type {Map<string,string>} */ const options = new Map();
   for (let i=0;i<argv.length;i++) {
     const [name, ...inline] = (argv[i] ?? '').split('=');
-    if (name === undefined || !['--expected-build','--out','--seed','--retry-failed','--zone-entry-resume','--full-route'].includes(name) ||
+    if (name === undefined || !['--expected-build','--out','--seed','--retry-failed','--zone-entry-resume','--full-route','--candidate','--root'].includes(name) ||
         options.has(name) || (name === '--full-route' && inline.length > 0)) throw new Error('Unknown or repeated zone-entry argument');
     const value = name === '--full-route' ? '' : inline.length > 0 ? inline.join('=') : argv[++i];
     if (value === undefined || (name !== '--full-route' && (value === '' || value.startsWith('--')))) throw new Error(`${name} needs a value`);
@@ -1034,7 +1034,24 @@ async function main(argv) {
     if (!validSeed(seed)) throw new Error('--seed must be an unsigned 32-bit integer');
     if (old !== undefined && (old?.mode !== 'smoke' || old.build !== build || old.engine !== 'webkit' || old.profile !== 'phone' ||
         old.pass !== false || old.seed !== seed)) throw new Error('Retry needs the saved seed and a held phone WebKit smoke for the same staging build');
-    return await runSmoke({build,out,seed,prior});
+    const candidate = options.get('--candidate');
+    if (candidate === undefined) return await runSmoke({build,out,seed,prior});
+    // Meta FAST-ENGINE-RELEASE FER7: walk the checked candidate beside candidate QA, before the alias moves. The candidate is
+    // served under the staging origin exactly as candidate QA serves it (staging-qa-candidate.mjs, SQ6): the same page bytes,
+    // the signed staging rooms, so the tour checks this build there and the alias moves only once both legs pass.
+    const root = options.get('--root');
+    if (root === undefined) throw new Error('A candidate tour needs --root, the release clone whose staging check named the candidate');
+    const {openQaCandidate} = await import('./staging-qa-candidate.mjs');
+    const {bindCandidateBrowser} = await import('./staging-qa-browser.mjs');
+    const transport = await openQaCandidate({root:resolve(root), out, candidate, build});
+    const unbind = bindCandidateBrowser(transport);
+    try {
+      const code = await runSmoke({build,out,seed,prior});
+      await transport.verify();
+      return code;
+    } finally {
+      try { unbind(); } finally { await transport.close(); }
+    }
   } finally {
     try { keepReleaseProof(out, proof, ['zone-entry.json']); }
     finally { scratch.close(); }
