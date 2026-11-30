@@ -898,7 +898,7 @@ export class Loading {
       return this.completion;
     }
     bootMark('app:control-ready');
-    this.readyAt = diagnosticNow(); if (!(this.downloadEndAt >= 0) && this.downloadSource !== undefined) this.downloadEndAt = this.readyAt;
+    this.readyAt = diagnosticNow(); this.timeline.settle(this.readyAt); if (!(this.downloadEndAt >= 0) && this.downloadSource !== undefined) this.downloadEndAt = this.readyAt;
     this.tickClock(); this.clockScope.dispose();
     this.finished = true; finishLoadingWait(this.waitId); this.phase?.end(); this.phase = undefined;
     set(this.els.kicker, engineString('s_loading_ready_kicker'));

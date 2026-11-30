@@ -247,6 +247,19 @@ export function compactBootDiagnostics(timing:BootTiming|undefined):{summary:rea
   if(end-cursor>500)gaps.push({start:cursor,ms:end-cursor});
   // Keep every interval. Repeated polling gaps need one readable run rather
   // than hundreds of identical durations; no gap is sampled or discarded.
+  // TP4: a stretch with no request is the page working, not waiting: name the load steps it ran (most time first), so
+  // every second of it belongs to a named span
+  const steps=entries.filter(row=>row['realm']==='page'&&typeof row['operation']==='string'&&row['operation'].startsWith('game-stage:'));
+  const working=(gap:{start:number;ms:number}):string=>{
+    const spent=new Map<string,number>();
+    for(const row of steps){
+      const start=number(row['start']),finish=number(row['end']);if(start===null||finish===null)continue;
+      const overlap=Math.min(finish,gap.start+gap.ms)-Math.max(start,gap.start);
+      if(overlap>0){const name=String(row['operation']).slice('game-stage:'.length);spent.set(name,Math.max(spent.get(name)??0,overlap));}
+    }
+    const named=[...spent].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([name])=>name);
+    return named.length===0?'':` (${named.join(' ')})`;
+  };
   const gapLines:string[]=[],stamp=(ms:number):string=>String(Number((ms/1000).toFixed(3)));
   for(let index=0;index<gaps.length;){
     const gap=gaps[index];if(gap===undefined)break;
@@ -255,7 +268,7 @@ export function compactBootDiagnostics(timing:BootTiming|undefined):{summary:rea
     if(stride>0)while(gaps[index+count]!==undefined&&stamp(gaps[index+count]?.ms??0)===stamp(gap.ms)
       &&stamp(gaps[index+count]?.start??0)===stamp((Number(stamp(gap.start))+count*stride)*1000))count++;
     const repeated=count>=3;
-    gapLines.push(`${stamp(gap.start)}+${stamp(gap.ms)}${repeated?` every ${stride} x${count}`:''}`);
+    gapLines.push(`${stamp(gap.start)}+${stamp(gap.ms)}${repeated?` every ${stride} x${count}`:''}${repeated?'':working(gap)}`);
     index+=repeated?count:1;
   }
   timeline.push(`request-free gaps >0.5 s (page clock, start+duration s): ${gapLines.join(', ')||'none'}`);

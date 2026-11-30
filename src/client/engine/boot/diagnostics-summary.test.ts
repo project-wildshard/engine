@@ -19,13 +19,22 @@ it('lists every request-free gap over 500 ms after merging overlapping page requ
     {realm:'worker:1',startTime:0,responseEnd:12000},
   ]} as unknown as BootTiming;
   const line=compactBootDiagnostics(timing).timeline.at(-1);
-  expect(line).toBe('request-free gaps >0.5 s (page clock, start+duration s): 0+1, 8+2, 11.499+0.501');
+  expect(line).toBe('request-free gaps >0.5 s (page clock, start+duration s): 0+1 (home), 8+2 (home), 11.499+0.501 (home)');
   // The worker's local clock is unrelated; only its measured translation can
   // fill the 8-to-10 second page-clock gap. Navigation fills the opening gap.
   const aligned={...timing,navigation:{requestStart:0,responseEnd:1000},resources:[...timing.resources,
     {realm:'worker:2',startTime:50000,responseEnd:52000,pageStart:8000,pageEnd:10000}]};
-  expect(compactBootDiagnostics(aligned).timeline.at(-1)).toBe('request-free gaps >0.5 s (page clock, start+duration s): 11.499+0.501');
+  expect(compactBootDiagnostics(aligned).timeline.at(-1)).toBe('request-free gaps >0.5 s (page clock, start+duration s): 11.499+0.501 (home)');
   expect(compactBootDiagnostics(undefined).timeline).toEqual(['timeline (LS1): unavailable']);
+});
+
+it('TP4: a request-free stretch names the load steps it ran, most time first',()=>{
+  // Jake's 11-28 paste had no request for 3.7 s and nothing to say what the page did in it
+  const timing={entries:[{realm:'page',operation:'game-stage:spawnDetail',start:1000,end:2400},
+    {realm:'page',operation:'game-stage:shaders',start:2400,end:3200},{realm:'page',operation:'game-stage:firstFrame',start:3200,end:3900},
+    {realm:'page',operation:'game-stage:audio',start:3900,end:3901},{realm:'page',operation:'wait:other',start:0,end:4000}],
+  resources:[{realm:'page',startTime:0,responseEnd:1000}]} as unknown as BootTiming;
+  expect(compactBootDiagnostics(timing).timeline.at(-1)).toBe('request-free gaps >0.5 s (page clock, start+duration s): 1+3 (spawnDetail shaders firstFrame audio)');
 });
 
 it('names this page\'s own files by path and keeps every other URL private', () => {

@@ -48,6 +48,9 @@ export class LoadingTimeline {
   private bootStarted = false;
   private at: number;
   private last: string | null = null;
+  /** TP4: READY closes the account (`settle`): a card held for Play, or read later for Copy diagnostics, keeps the rows and
+   *  gaps as they stood at READY, never the seconds the player spent reading it (Jake's 6.8 s "gap after audio"). */
+  private settled = false;
   private readonly now: () => number;
   private readonly presentation: LoadingPresentation | undefined;
   constructor(path: LoadingPath, startedAt: number, now: () => number = diagnosticNow,
@@ -75,8 +78,11 @@ export class LoadingTimeline {
     for (const key of path.ignored ?? []) this.ignored.add(key);
   }
   private current(): Stage | undefined { return [...this.active.values()].at(-1); }
-  private accrue(): void {
-    const now = this.now(), elapsed = Math.max(0, now - this.at), current = this.current();
+  /** TP4: READY; the account stops here. */
+  settle(at?: number): void { this.accrue(at); this.settled = true; }
+  private accrue(at?: number): void {
+    if (this.settled) return;
+    const now = at ?? this.now(), elapsed = Math.max(0, now - this.at), current = this.current();
     this.at = now;
     if (current !== undefined) {
       const row = this.rows.get(current.key);

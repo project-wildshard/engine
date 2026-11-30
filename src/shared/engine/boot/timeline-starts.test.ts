@@ -109,3 +109,18 @@ test('runningSince reads the one running row a snapshot would show', () => {
   expect(timeline.runningSince('server')).toBeUndefined();
   expect(timeline.snapshot().rows.find(r => r.key === 'server')?.state).toBe('ok');
 });
+
+test('TP4: READY settles the account, so a card read later shows no gap the player spent reading it', () => {
+  let now = 0;
+  const timeline = new LoadingTimeline({id: 'fixture', steps: ['audio', 'finish'].map(key => ({key, label: key, weight: 1}))}, now, () => now);
+  const audio = timeline.begin('audio'); now = 100; audio.end();
+  const finish = timeline.begin('finish'); now = 130;
+  // every step reported back to back: the card has no gap row
+  expect(timeline.snapshot().gaps).toEqual([]);
+  finish.end(); now = 140; timeline.settle();
+  const atReady = timeline.snapshot();
+  expect(atReady.gaps.map(gap => Math.round(gap.ms))).toEqual([10]);
+  // the player reads the held card for 6.8 s, then copies its diagnostics: the account is the same
+  now = 6940;
+  expect(timeline.snapshot()).toEqual(atReady);
+});
