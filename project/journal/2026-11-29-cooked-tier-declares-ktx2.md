@@ -12,4 +12,4 @@ Not fixed here: a local build serving only the listed files still boots Nalati's
 the cooked GLB (Nalati's cooks before ZL15, after it and after ZL16 alike), so main does the same; staging plays because R2
 holds every mount. The page's own policy, which those reads resolve under, is not the zone's: meta ZONE-SIZE-LIMITS ZL20.
 
-Guard: `test/cooked-tier-textures.test.ts`. Cook 1.27.0.
+Guard: `test/cooked-tier-textures.test.ts`. Cook 1.29.0.

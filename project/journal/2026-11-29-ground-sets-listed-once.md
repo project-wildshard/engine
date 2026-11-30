@@ -11,7 +11,7 @@ pine_bark and rock_ground both, and the ground sets not at all (a grid tile draw
 `texSetReads` reads which copy a zone uses from its discovery document: a set in `data.assets.groundLayers` or a boot
 row's `terrain` or `trees` list is read as a layer; a set named anywhere else (`slabRock`, `data.trees.bark`, `cabins`,
 `props`) plain. A copy nothing names is left out of the sets and stays published. Ground sets keep their layer twin, for
-a one-shard page whose terrain is not tiled. Cook 1.25.0.
+a one-shard page whose terrain is not tiled. Cook 1.27.0.
 
 Local cooks of the pins, whole set on the wire, before and after: Pine desktop 359.4 to 308.4 MB, phone 124.5 to 112.3,
 desktop entry 151.3 to 134.6, phone entry 92.2 to 80.0; Nalati desktop 259.8 to 247.8; Nine Dragon desktop 97.4 to 85.4.

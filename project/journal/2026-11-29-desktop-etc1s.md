@@ -10,7 +10,7 @@ encode's own level (so a flip and a halving match), and keeps the UASTC file on 
 file as it is, and the phone's ASTC 6x6 copy is cooked from UASTC. GLB images split the same way, two GLBs. Held rig maps,
 data a shader decodes, stay UASTC. A desktop file that holds ETC1S is never the phone's master (`holdsEtc1s`). An ETC1S
 encode whose size differs from the UASTC one is dropped and the desktop keeps the UASTC. three's KTX2Loader transcodes
-ETC1S, so the client is unchanged. Cook 1.26.0.
+ETC1S, so the client is unchanged. Cook 1.28.0.
 
 The cook had grown Pine's GLBs from 40 MB of WebP and JPEG to 104 MB of UASTC; that is where most of the cut came from.
 
