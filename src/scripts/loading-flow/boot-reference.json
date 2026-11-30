@@ -5,5 +5,5 @@
   "webkit": 35,
   "chromium": 36
  },
- "why": "cpuProbe.mjs's median in a headless page on the MacBook, unslowed, under the lanes' usual load. play30.mjs slows a Chromium host to 4x this (the phone CPU, J546) and refuses a WebKit host slower than 2.5x it. Re-measure with tmp scratch around cpuProbe only when the probe's work changes (PLAY-IN-30S TP19)."
+ "why": "cpuProbe.mjs's median in a headless page on the MacBook, unslowed, under the lanes' usual load. play30.mjs slows a Chromium host to 4x this (the phone CPU, J546) and refuses a WebKit host slower than 1.5x it. Re-measure with tmp scratch around cpuProbe only when the probe's work changes (PLAY-IN-30S TP19)."
 }

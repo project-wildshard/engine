@@ -18,9 +18,10 @@ export const readBootReference = () => JSON.parse(readFileSync(new URL('./boot-r
 export const softwareGpu = gpu => /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|paravirtual|virtio|virgl|vmware|no webgl|^error/iu.test(gpu);
 
 /** How much slower a host may run the probe than the reference and still stand in for a phone in an unslowed WebKit
- * (its speed cannot be slowed to match, only refused): a hosted M1 runner (about 1.8x an M5 by core) reads a little
- * slow, so its WebKit read errs long, never short; a host slower than this is no phone. */
-export const WEBKIT_SLOWEST = 2.5;
+ * (its speed cannot be slowed to match, only judged): the reference and the phone it stands for (an iPhone 17 Pro's A19
+ * Pro) are both M5-class cores. A hosted M1 VM (about 1.8x slower by core) is no phone: WebKit there can name its virtual
+ * GPU plain `Apple GPU`, so the CPU bound is what catches it. */
+export const WEBKIT_SLOWEST = 1.5;
 /** How far a slowed Chromium's probe may land from the reference's at the asked rate (the throttle is coarse). */
 export const CHROMIUM_SPREAD = 0.25;
 
