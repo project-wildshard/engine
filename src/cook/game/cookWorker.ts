@@ -41,7 +41,7 @@ import {appendPut, loadListing, saveListing} from './keptListing';
 import {installedRuntimeReads} from './installedRuntimeReads';
 import {cookIndexPath, readServerPackBook, serverPackBookPath} from '../../shared/game/shardfile/serverPack';
 import {cookedMapPath} from '../../shared/game/shardfile/cookedMapPath';
-import {cookedIndexKey, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
+import {cookedIndexKey, cookedVersionPrefix, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import {publishCooked, readVersionedCook, verifyCookReuse, writeVersionedCook, type VersionedCookIndex} from './publishCooked';
 
 /** `expected`: the API's migrated copy of this head at the engine's format (CP2b2b), which the cook's own copy must match. */
@@ -500,6 +500,24 @@ export function cookOutputDigest(root: string): string {
 
 
 type CookHead = Pick<CatalogueRow, 'slug' | 'hash' | 'uploadNumber' | 'shardVersion'>;
+
+/** Meta FAST-ENGINE-RELEASE FER2a: the other cook hashes that hold an index at `ref`'s shard version and cook version, newest
+ *  first. A cook version stays the same only across moves that each proved same output, so any of them is a donor once the
+ *  canaries agree: v0.1.107 re-cooked 27 zones for 40 minutes because the one hash its record named was never cooked, while
+ *  the hash two declarations back was. */
+export async function sameVersionCooks(store: Pick<PackStore, 'list'>, ref: CookedShardRef): Promise<string[]> {
+  const prefix = cookedVersionPrefix(ref), found = new Map<string, number>();
+  for (const row of await store.list(prefix)) {
+    const hash = /^([a-f0-9]{64})\/index\.json$/u.exec(row.key.slice(prefix.length))?.[1];
+    if (hash !== undefined && hash !== ref.cookHash) found.set(hash, row.modified);
+  }
+  return [...found].sort((a, b) => b[1] - a[1]).map(([hash]) => hash);
+}
+
+/** FER2a: a reuse proof cooks the two smallest zones the donor holds, by the donor's own cook seconds (warm, about 10 s each). */
+export function smallestCanaries<T extends {readonly index: Pick<CookIndex, 'seconds'>}>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => a.index.seconds - b.index.seconds).slice(0, 2);
+}
 export interface VersionedCook {
   readonly store: ImmutablePackStore;
   readonly cookVersion: string;
@@ -879,16 +897,17 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     return undefined;
   };
-  let reuseProof: Promise<boolean> | undefined;
+  /** One proof per donor hash: FER2a's donors can differ between zones. */
+  const reuseProofs = new Map<string, Promise<boolean>>();
   const proveReuse = async (recipe: VersionedCook, donor: string): Promise<boolean> => {
-    const canaries = new Map<string, {head: CatalogueRow; index: VersionedCookIndex}>();
+    const held = new Map<string, {head: CatalogueRow; index: VersionedCookIndex}>();
     const live = await source.heads('live');
     for (const head of live) {
-      if (head.shardVersion === undefined || canaries.has(head.slug)) continue;
-      const index = await readVersionedCook(recipe.store, versionedRef(recipe, head, donor), head.hash);
-      if (index !== undefined) canaries.set(head.slug, {head, index});
-      if (canaries.size === 2) break;
+      if (head.shardVersion === undefined || held.has(head.slug)) continue;
+      const index = await readVersionedCook(recipe.store, versionedRef(recipe, head, donor), head.hash).catch(() => undefined);
+      if (index !== undefined && verdictAdmits(index, options.validator)) held.set(head.slug, {head, index});
     }
+    const canaries = new Map(smallestCanaries([...held.values()]).map(row => [row.head.slug, row]));
     if (canaries.size !== 2) return false;
     const samples = [...canaries.values()].map(({head, index}) => ({slug: head.slug, outputDigest: index.outputDigest}));
     await verifyCookReuse(samples, async slug => {
@@ -915,14 +934,21 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     const expected = expectedCopy(head.hash);
     if (existing !== undefined && verdictAdmits(existing, options.validator) && provenanceRefusal(head.slug, existing.provenance, expected, head.shardVersion) === undefined)
       return {...head, state: 'present', check: existing.check};
-    const donor = recipe.sameOutputFrom;
-    if (donor === undefined) return undefined;
-    const heldDonor = await readVersionedCook(recipe.store, versionedRef(recipe, head, donor), head.hash);
-    if (heldDonor === undefined || !verdictAdmits(heldDonor, options.validator) || provenanceRefusal(head.slug, heldDonor.provenance, expected, head.shardVersion) !== undefined) return undefined;
-    reuseProof ??= proveReuse(recipe, donor);
-    if (!await reuseProof) return undefined;
-    await writeVersionedCook(recipe.store, ref, {...heldDonor, ...ref, carried: heldDonor.build});
-    return {...head, state: 'present', detail: `carried from ${donor.slice(0, 12)}`, check: heldDonor.check};
+    const named = recipe.sameOutputFrom;
+    if (named === undefined) return undefined;
+    // FER2a: the hash the record names, else any other cook of this version, newest first; each proved by its own canaries.
+    let others: string[] = [];
+    try { others = await sameVersionCooks(recipe.store, ref); } catch { /* a store that can't list carries only the named donor */ }
+    for (const donor of [named, ...others.filter(hash => hash !== named)]) {
+      const heldDonor = await readVersionedCook(recipe.store, versionedRef(recipe, head, donor), head.hash).catch(() => undefined);
+      if (heldDonor === undefined || !verdictAdmits(heldDonor, options.validator) || provenanceRefusal(head.slug, heldDonor.provenance, expected, head.shardVersion) !== undefined) continue;
+      let proof = reuseProofs.get(donor);
+      if (proof === undefined) { proof = proveReuse(recipe, donor); reuseProofs.set(donor, proof); }
+      if (!await proof) continue;
+      await writeVersionedCook(recipe.store, ref, {...heldDonor, ...ref, carried: heldDonor.build});
+      return {...head, state: 'present', detail: `carried from ${donor.slice(0, 12)}`, check: heldDonor.check};
+    }
+    return undefined;
   };
   const cookOnce = async (head: CookHead): Promise<CookRow> => {
     const known = verdicts.get(head.hash);
