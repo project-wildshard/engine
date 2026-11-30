@@ -14,6 +14,12 @@ export const STALL_STAGES = Object.freeze(['props']);
 /** The page function the clock mark runs, by this name in the profile. */
 export const CLOCK_MARK = '__wildshardStallClock';
 const BACKUP_CLOCK_MARK = `${CLOCK_MARK}Backup`;
+/** How long each clock mark keeps the main thread busy (ms). Meta FAST-ENGINE-RELEASE FER15: nightly 46504160501's
+ * sunscar-dunes play profile (6,309 samples) held neither 30 ms mark, as ring 2's Nine profile did on 11-22 (2,184
+ * samples): a loaded hosted runner drops whole stretches of 5 ms ticks. Each mark runs after the window it anchors ends
+ * (the play window ends as the first mark starts; the boot's stages end at control), so its length moves no measurement,
+ * and a profile with neither mark still refuses. */
+export const CLOCK_MARK_MS = 250;
 
 /** @typedef {{ operation: string, realm: string, start: number, end: number | null }} StallEntry */
 /** @typedef {{ start: number, end: number }} Span an idle stretch on the page clock (ms) */
@@ -138,13 +144,13 @@ export function profileIdle(profile, anchor) {
 }
 
 let clockMarks = 0;
-/** The page expression that runs the clock mark: 30 ms busy inside CLOCK_MARK, returning its start on the page clock. Each
+/** The page expression that runs the clock mark: CLOCK_MARK_MS busy inside CLOCK_MARK, returning its start on the page clock. Each
  * call's text is new: V8 reuses a repeated eval's compiled script, and a second mark (play's profile after boot's) then
  * ran with CLOCK_MARK inlined into its caller and never sampled by name (NB6).
  * @param {boolean} [backup] @returns {string} */
 export function clockMarkExpression(backup = false) {
   const mark = backup ? BACKUP_CLOCK_MARK : CLOCK_MARK;
-  return `/* clock mark ${++clockMarks} */ (() => { const start = performance.now(), until = start + 30;
+  return `/* clock mark ${++clockMarks} */ (() => { const start = performance.now(), until = start + ${CLOCK_MARK_MS};
   function ${mark}() { while (performance.now() < until) { /* busy: the profiler samples this function */ } }
   ${mark}(); return start; })()`;
 }

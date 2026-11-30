@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Page } from 'playwright';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
-import { busiestLeaves, busiestWindow, CLOCK_MARK, finishStallProfile, idleWithin, PLAY_BUSY_SHARE, playStall, playStallFaults, profileAnchor, profileBusy, profileIdle, stageStalls, stageGaps, stallFaults, STALL_IDLE_SHARE, STALL_WINDOW_MS } from '../src/scripts/loading-flow/stalls.mjs';
+import { busiestLeaves, busiestWindow, CLOCK_MARK, CLOCK_MARK_MS, clockMarkExpression, finishStallProfile, idleWithin, PLAY_BUSY_SHARE, playStall, playStallFaults, profileAnchor, profileBusy, profileIdle, stageStalls, stageGaps, stallFaults, STALL_IDLE_SHARE, STALL_WINDOW_MS } from '../src/scripts/loading-flow/stalls.mjs';
 
 test('NB13: home gaps ignore broad parents and union actual waits at the stage edges', () => {
   const row = (operation: string, start: number, end: number | null, realm = 'page') => ({operation, start, end, realm});
@@ -134,4 +134,12 @@ test('a window\'s leaves name what held it, most first', () => {
     { id: 3, callFrame: { functionName: CLOCK_MARK, url: 'https://x/a.js' } }],
     samples: [1, 1, 2, 1, 3], timeDeltas: [0, 5000, 5000, 5000, 5000], startTime: 0, endTime: 25_000 };
   expect(busiestLeaves(profile, profileAnchor(profile, 20), 0, 20)).toEqual(['step (game.js) 15 ms', '(idle) 5 ms']);
+});
+
+test('FER15: a clock mark keeps the page busy long enough for a loaded runner to sample it', () => {
+  // nightly 46504160501: sunscar-dunes' play profile held neither 30 ms mark (6,309 samples, 5 ms ticks)
+  expect(CLOCK_MARK_MS).toBeGreaterThanOrEqual(250);
+  const before = performance.now(), start = Number((0, eval)(clockMarkExpression())), after = performance.now();
+  expect(start).toBeGreaterThanOrEqual(before);
+  expect(after - start).toBeGreaterThanOrEqual(CLOCK_MARK_MS);
 });

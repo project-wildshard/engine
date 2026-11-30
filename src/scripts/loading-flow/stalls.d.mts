@@ -17,6 +17,7 @@ export const STALL_IDLE_SHARE: number;
 export const STALL_STAGES: readonly string[];
 /** The page function the clock mark runs, by this name in the profile. */
 export const CLOCK_MARK: string;
+export const CLOCK_MARK_MS: number;
 /** A fresh page expression (new text each call) that runs the clock mark and returns its start on the page clock. */
 export function clockMarkExpression(backup?: boolean): string;
 /** Idle spans merged, minus holes, cut to [from, to]. */
