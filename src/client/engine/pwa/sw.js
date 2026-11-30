@@ -567,16 +567,48 @@ async function navigation(request) {
  * every zone from the cooked bucket (`cooked.wildshard.io`, or the origin the table names). Those reads go to the network first and
  * a CORS 200 is kept in one cross-build cache, so an offline reload answers the index, manifests, parts and loose files the online
  * visit read. A key under one shard version and cook names the same bytes, but the network still wins while there is one. */
-const COOKED_URL = (() => {
+const COOKED_TABLE = (() => {
   const text = /<script type="application\/json" id="ws-zone-table">([^<]*)<\/script>/u.exec(DOCUMENT)?.[1];
   if (text === undefined) return undefined;
-  try { const table = JSON.parse(text); return new URL(typeof table?.origin === 'string' ? table.origin : 'https://cooked.wildshard.io/'); } catch { return undefined; }
+  try { return JSON.parse(text); } catch { return undefined; }
+})();
+const COOKED_URL = (() => {
+  if (COOKED_TABLE === undefined) return undefined;
+  try { return new URL(typeof COOKED_TABLE?.origin === 'string' ? COOKED_TABLE.origin : 'https://cooked.wildshard.io/'); } catch { return undefined; }
 })();
 const COOKED_CACHE = cacheName('ws-cooked-v1', CHANNEL);
 /** @param {URL} url */
 const isCookedRead = url => COOKED_URL !== undefined && url.origin === COOKED_URL.origin && url.pathname.startsWith('/shards/');
+/* Meta CACHE-FRIENDLY-COOK-BUCKET CK7 (J545): a cooked key that names its bytes never answers other bytes: a zone-store file
+ * (`/shards/<slug>/common/<sha256>…`, CK2), PV24's content-named `common/` copy, or an index (its key carries the cook hash, and
+ * the cook never writes other output there). Those answer from the cache first, so a return visit, or a cook bump that kept a
+ * file, fetches nothing for it; the page still checks member hashes. Everything else under /shards/ stays network first. */
+const COOKED_INDEX = /^\/shards\/([a-z0-9-]+)\/[^/]+\/cooks\/[^/]+\/[a-f0-9]{64}\/index\.json$/u;
+const COOKED_IMMUTABLE = /^\/shards\/[a-z0-9-]+\/(?:common\/[a-f0-9]{64}(?:\.|$)|[^/]+\/common\/[a-f0-9]{64}\.)/u;
+/** The table's index paths: the cook each zone plays now. */
+const COOKED_CURRENT = new Set((Array.isArray(COOKED_TABLE?.zones) ? COOKED_TABLE.zones : [])
+  .map(row => typeof row?.index === 'string' && COOKED_URL !== undefined ? new URL(row.index, COOKED_URL).pathname : '').filter(Boolean));
+/** CK7: once a zone's current index is held, drop what only an older cook of it named. An index of another zone, or of a zone
+ *  whose current index the worker has not read yet, stays with its files. One unreadable index leaves everything. */
+async function trimCooked() {
+  const cache = await store(COOKED_CACHE), held = (await cache.keys()).map(request => new URL(request.url));
+  const indexes = held.filter(url => COOKED_INDEX.test(url.pathname)), slug = url => COOKED_INDEX.exec(url.pathname)?.[1];
+  const entered = new Set(indexes.filter(url => COOKED_CURRENT.has(url.pathname)).map(slug));
+  const kept = new Set(indexes.filter(url => COOKED_CURRENT.has(url.pathname) || !entered.has(slug(url))).map(url => url.href)), named = new Set();
+  for (const href of kept) {
+    const index = await cache.match(href, MATCH).then(response => response?.json());
+    if (typeof index?.objects !== 'object' || index.objects === null) return;
+    for (const key of Object.values(index.objects)) if (typeof key === 'string') named.add(new URL(key, COOKED_URL).pathname);
+  }
+  await Promise.all(held.filter(url => COOKED_INDEX.test(url.pathname) ? !kept.has(url.href) : !named.has(url.pathname))
+    .map(url => cache.delete(url.href)));
+}
 /** @param {Request} request */
 async function cookedRead(request) {
+  if (COOKED_IMMUTABLE.test(new URL(request.url).pathname) || COOKED_INDEX.test(new URL(request.url).pathname)) {
+    const held = await store(COOKED_CACHE).then(cache => cache.match(request.url, MATCH)).catch(() => undefined);
+    if (held !== undefined) return held;
+  }
   let response;
   try { response = await fetch(request.mode === 'no-cors' ? corsRequest(request) : request); }
   catch (error) {
@@ -586,6 +618,8 @@ async function cookedRead(request) {
   }
   if (response.type === 'cors' && response.status === 200 && !isHtml(response)) {
     await store(COOKED_CACHE).then(cache => cache.put(request.url, response.clone())).catch(() => { stores.delete(COOKED_CACHE); });
+    // CK7: a zone's current index arrived, so what only its older cooks named can go.
+    if (COOKED_CURRENT.has(new URL(request.url).pathname)) trimCooked().catch(() => undefined);
   }
   return response;
 }

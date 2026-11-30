@@ -1089,3 +1089,45 @@ test('PV4: a cooked read is network first and kept, and answered from the cache 
   const plain = fixture(() => Promise.resolve(typed('x', 'cors'))).load('B', [], [], {}, previewDocument);
   expect(await plain.dispatch('fetch', { request: new Request(index) })).toBeUndefined();
 });
+
+// Meta CACHE-FRIENDLY-COOK-BUCKET CK7 (J545): a cooked key named by its bytes (a zone-store file, a content-named copy, an index)
+// answers from the cache with no fetch; a cook's other output stays network first. Once a zone's current index is held, what
+// only its older cook named goes; another zone's files stay.
+test('CK7: an immutable cooked key answers from the cache first, and an older cook of an entered zone is trimmed', async () => {
+  const bucket = 'http://127.0.0.1:4522/', sha = (c: string): string => c.repeat(64);
+  const oldIndex = `${bucket}shards/pine-hollow/0.0.18/cooks/1.21.0/${sha('a')}/index.json`;
+  const newIndex = `${bucket}shards/pine-hollow/0.0.18/cooks/1.22.0/${sha('b')}/index.json`;
+  const otherIndex = `${bucket}shards/far-reach/0.0.10/cooks/1.21.0/${sha('c')}/index.json`;
+  const kept = `shards/pine-hollow/common/${sha('1')}.pack.br`, onlyOld = `shards/pine-hollow/0.0.18/cooks/1.21.0/assets/spawn/manifest.json`;
+  const other = `shards/far-reach/0.0.10/common/${sha('2')}.png`, generated = `${bucket}shards/pine-hollow/0.0.18/cooks/1.21.0/assets/spawn/x.json`;
+  const bodies: Record<string, string> = {
+    [oldIndex]: JSON.stringify({ objects: { 'a.pack.br': kept, 'manifest.json': onlyOld } }),
+    [newIndex]: JSON.stringify({ objects: { 'a.pack.br': kept } }),
+    [otherIndex]: JSON.stringify({ objects: { 'b.png': other } }),
+  };
+  const table = { version: 1, origin: bucket, zones: [{ slug: 'pine-hollow', shardVersion: '0.0.18', index: newIndex.slice(bucket.length) },
+    { slug: 'far-reach', shardVersion: '0.0.10', index: otherIndex.slice(bucket.length) }] };
+  const page = `<!doctype html><html><head><script type="application/json" id="ws-zone-table">${JSON.stringify(table)}</script></head><body>shell</body></html>`;
+  const f = fixture(request => Promise.resolve(typed(bodies[request.url] ?? `bytes:${request.url}`, 'cors'))), worker = f.load('A', [], [], {}, page);
+  await worker.dispatch('install'); await worker.dispatch('activate');
+  const read = async (url: string): Promise<string | undefined> => (await worker.dispatch('fetch', { request: new Request(url) }))?.text();
+  for (const url of [oldIndex, otherIndex, `${bucket}${kept}`, `${bucket}${onlyOld}`, `${bucket}${other}`, generated]) await read(url);
+  f.fetch.mockClear();
+  // Held immutable keys: no fetch at all.
+  expect(await read(`${bucket}${kept}`)).toBe(`bytes:${bucket}${kept}`);
+  expect(await read(oldIndex)).toBe(bodies[oldIndex]);
+  expect(await read(`${bucket}${other}`)).toBe(`bytes:${bucket}${other}`);
+  expect(f.fetch).not.toHaveBeenCalled();
+  // A cook's own output under cooks/<version>/ stays network first.
+  await read(generated);
+  expect(f.fetch).toHaveBeenCalledTimes(1);
+  // The zone's current index arrives: the older cook's index and the file only it named go; shared and other-zone files stay.
+  await read(newIndex);
+  await vi.waitFor(async () => {
+    const name = [...f.books.keys()].find(entry => /^ws-(?:[a-z]+-)?cooked-v1$/u.test(entry)) ?? '';
+    const held = new Set((await (await f.open(name)).keys()).map(request => request.url));
+    expect(held.has(oldIndex)).toBe(false);
+    expect(held.has(`${bucket}${onlyOld}`)).toBe(false);
+    expect([newIndex, otherIndex, `${bucket}${kept}`, `${bucket}${other}`].every(url => held.has(url))).toBe(true);
+  });
+});
