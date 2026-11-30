@@ -26,7 +26,7 @@ import {agentFetch} from '../agent-requests.mjs';
 import {readPublication} from '../server-release/sign.mjs';
 import {readPlacementFile} from '../../server/host/dedicated/placementFile.ts';
 import {RELEASE_PUBLIC_KEY} from './flow.mjs';
-import {COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix} from '../../shared/game/shardfile/cookedPackPaths.ts';
+import {COOKED_ORIGIN, cookedIndexKey, cookedKeyOwned, cookedShardPrefix, cookedZoneCommon} from '../../shared/game/shardfile/cookedPackPaths.ts';
 import {PLACEMENT_PUBLIC_KEY} from '../../shared/game/grid/placementRows.ts';
 import {readZoneTable, zoneRef} from '../../shared/game/grid/zoneTable.ts';
 
@@ -176,9 +176,10 @@ export async function checkCooked(table, {read = agentFetch, origin = COOKED_ORI
       missing.push(`${row.slug} admits validator ${revision?.slice(0, 12) ?? 'none'}, the page ${validator.slice(0, 12)}`);
       return;
     }
-    const own = cookedShardPrefix(zoneRef(table, row));
+    const ref = zoneRef(table, row);
     for (const key of new Set(Object.values(parsed.output.objects))) {
-      if (!key.startsWith(own)) { missing.push(`${row.slug} ${key} outside ${own}`); continue; }
+      // CK4: a key in the zone's own store (CK2) or under this shard version (PV24); another zone's never.
+      if (!cookedKeyOwned(ref, key)) { missing.push(`${row.slug} ${key} outside ${cookedShardPrefix(ref)} and ${cookedZoneCommon(ref.slug)}`); continue; }
       heads.push({slug: row.slug, key});
     }
   }));

@@ -47,10 +47,12 @@ test('two cook versions keep the same shardfile files once and resolve generated
   const versionTwo = {...identity, cookVersion: '1.1.0', cookHash: '1'.repeat(64)};
   const second = await publishCooked(options, versionTwo, index, outputDigest, root, files);
   const shared = cookedObjectKey(identity, first.objects, mount);
-  expect(shared).toBe(`shards/fixture/0.2.0/common/${digest('from the shardfile')}.png`);
+  // CK2 (J545): every file, the shardfile's and the cook's own, in the zone's store, the same key under both cooks.
+  expect(shared).toBe(`shards/fixture/common/${digest('from the shardfile')}.png`);
   expect(second.mounts?.[`/${mount}`]).toBe(shared);
-  expect(await store.list('shards/fixture/0.2.0/common/')).toHaveLength(1);
-  expect(cookedObjectKey(versionTwo, second.objects, generated)).toBe(`shards/fixture/0.2.0/cooks/1.1.0/${generated}`);
+  expect(await store.list('shards/fixture/common/')).toHaveLength(2);
+  expect(cookedObjectKey(versionTwo, second.objects, generated)).toBe(`shards/fixture/common/${digest('from the cook')}.json`);
+  expect(second.objects).toEqual(first.objects);
   expect(second.cookHash).toBe(versionTwo.cookHash);
   expect(await readVersionedCook(store, versionTwo, hash)).toEqual(second);
   expect(await store.has(cookedIndexKey(identity))).toBe(true);
@@ -75,11 +77,12 @@ test('CK1: headers come from the object key, so content-named copies are immutab
   const out = await publishCooked(options, identity, index, outputDigest, at, [
     {path: jpg, file: jpg, common: true, mount: true}, {path: part, file: part}, {path: generated, file: generated}]);
   const key = (path: string): string => out.objects[path] ?? '';
-  expect(key(jpg)).toBe(`shards/fixture/0.2.0/common/${digest('cloud pixels')}.jpg`);
+  expect(key(jpg)).toBe(`shards/fixture/common/${digest('cloud pixels')}.jpg`);
   expect(asked.sort()).toEqual(Object.values(out.objects).sort());
   expect(seen.get(key(jpg))).toEqual({type: 'image/jpeg', cache: 'public, max-age=31536000, immutable'});
-  expect(seen.get(key(part))?.cache).toBe('public, max-age=31536000, immutable');
-  expect(seen.get(key(generated))?.cache).toBe('public, max-age=300');
+  expect(seen.get(key(part))).toEqual({type: 'application/octet-stream', encoding: 'br', cache: 'public, max-age=31536000, immutable'});
+  // CK2: the cook's own files are content-named in the zone store too, so they are immutable as well.
+  expect(seen.get(key(generated))).toEqual({type: 'application/json', cache: 'public, max-age=31536000, immutable'});
   // The index's key carries its cook version and hash, and writeVersionedCook never puts other output there.
   expect(seen.get(cookedIndexKey(identity))?.cache).toBe('public, max-age=31536000, immutable');
   // The page path alone is not content-named: asking by it was the bug (142 live objects at max-age=300, 11-28).

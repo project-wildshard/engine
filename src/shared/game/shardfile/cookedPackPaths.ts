@@ -35,16 +35,38 @@ export function cookedIndexKey(ref: CookedShardRef): string {
   return `${cookedVersionPrefix(ref)}${ref.cookHash}/index.json`;
 }
 
-/** Maps a page path to an object owned by this exact shard version. */
+/** CK2 (J545): a content name, `<sha256><ext>`; `.pack.br` is one extension. */
+const CONTENT_NAME = /^[a-f0-9]{64}(?:\.pack\.br|\.[a-z0-9]+)?$/u;
+
+/** CK2 (J545): one store per zone, across its shard versions and cook versions. A shard version is `X.Y.Z…`, never `common`. */
+export function cookedZoneCommon(slug: string): string {
+  if (!SLUG.test(slug)) throw new Error('Invalid cooked shard identity');
+  return `shards/${slug}/common/`;
+}
+
+/** CK2 (J545): where the cook stores a file: its zone's store, named by its bytes, so its address moves only when they do. */
+export function cookedContentKey(slug: string, sha256: string, ext: string): string {
+  const name = `${sha256}${ext}`;
+  if (!CONTENT_NAME.test(name)) throw new Error('Invalid cooked content name');
+  return `${cookedZoneCommon(slug)}${name}`;
+}
+
+/** CK4: a key this shard version's index may name: a content file in its zone's store (CK2), or PV24's per-version `common/`
+ *  and `cooks/<cookVersion>/` keys, which older indexes name. Another zone's key, or anything else, never is. */
+export function cookedKeyOwned(ref: CookedShardRef, key: string): boolean {
+  const zone = cookedZoneCommon(ref.slug);
+  if (key.startsWith(zone)) return CONTENT_NAME.test(key.slice(zone.length));
+  const common = `${cookedShardPrefix(ref)}common/`, cook = cookedVersionPrefix(ref);
+  const prefix = key.startsWith(common) ? common : key.startsWith(cook) ? cook : undefined;
+  return prefix !== undefined && key.slice(prefix.length).split('/').every(part => PATH_SEGMENT.test(part));
+}
+
+/** Maps a page path to an object this exact shard version owns (`cookedKeyOwned`). */
 export function cookedObjectKey(ref: CookedShardRef, objects: Readonly<Record<string, string>>, path: string): string | undefined {
   const logical = path.split('?')[0]?.replace(/^\//u, '') ?? '';
   const key = Object.hasOwn(objects, logical) ? objects[logical] : undefined;
   if (key === undefined) return undefined;
-  const common = `${cookedShardPrefix(ref)}common/`, cook = cookedVersionPrefix(ref);
-  const prefix = key.startsWith(common) ? common : key.startsWith(cook) ? cook : undefined;
-  if (prefix === undefined || !key.slice(prefix.length).split('/').every(part => PATH_SEGMENT.test(part))) {
-    throw new Error(`Cook object outside its shard version: ${logical}`);
-  }
+  if (!cookedKeyOwned(ref, key)) throw new Error(`Cook object outside its shard version: ${logical}`);
   return key;
 }
 

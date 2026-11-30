@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync, statSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- The client's output tree supplies the staged objects.
 import {join} from 'node:path';
-import {cookedIndexKey, cookedShardPrefix, cookedVersionPrefix, readCookedIndexAddress, type CookedIndexAddress, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
+import {cookedContentKey, cookedIndexKey, readCookedIndexAddress, type CookedIndexAddress, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import type {CookIndex} from './cookWorker';
 import type {ImmutablePackStore, ObjectHeaders} from './packStore';
 
@@ -12,6 +12,7 @@ export type VersionedCookIndex = CookIndex & CookedIndexAddress & {readonly outp
 export interface CookObject {
   readonly path: string;
   readonly file: string;
+  /** The shardfile's own file (provenance). Since CK2 every file shares the zone store, so it no longer picks the key. */
   readonly common?: boolean;
   readonly mount?: boolean;
 }
@@ -47,15 +48,17 @@ export interface PublishCookedOptions {
 
 export async function publishCooked(options: PublishCookedOptions, ref: CookedShardRef, base: CookIndex, digestOfOutput: string,
   out: string, files: readonly CookObject[], members?: CookedIndexAddress['members']): Promise<VersionedCookIndex> {
-  const cook = cookedVersionPrefix(ref), common = `${cookedShardPrefix(ref)}common/`;
-  const objects = new Map<string, string>(), mounts = new Map<string, string>();
-  const plan = files.map(file => {
+  // CK2 (J545): every file goes to its zone's store, named by its bytes, so a cook bump or a republish keeps every unchanged
+  // file's address. Only the index carries the shard version and cook. Two page paths with the same bytes share one object.
+  const objects = new Map<string, string>(), mounts = new Map<string, string>(), stored = new Map<string, {at: string; key: string; bytes: number}>();
+  for (const file of files) {
     const at = join(out, file.file);
-    const key = file.common === true ? `${common}${digest(readFileSync(at))}${suffix(file.path)}` : `${cook}${file.path}`;
+    const key = cookedContentKey(ref.slug, digest(readFileSync(at)), suffix(file.path));
     objects.set(file.path, key);
     if (file.mount === true) mounts.set(`/${file.path}`, key);
-    return {at, key, path: file.path, bytes: statSync(at).size};
-  });
+    if (!stored.has(key)) stored.set(key, {at, key, bytes: statSync(at).size});
+  }
+  const plan = [...stored.values()];
   const ordered = (rows: ReadonlyMap<string, string>): Record<string, string> => Object.fromEntries([...rows].sort(([a], [b]) => a.localeCompare(b, 'en')));
   const index: VersionedCookIndex = {...base, ...ref, keys: [...new Set(objects.values())].sort(), objects: ordered(objects),
     outputDigest: digestOfOutput, ...(members === undefined ? {} : {members}), ...(mounts.size === 0 ? {} : {mounts: ordered(mounts)})};

@@ -120,6 +120,8 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
 const CONTENT_NAMED = /(?:^|\/)[a-f0-9]{16,64}\.[a-z0-9.]+$|-[a-f0-9]{16}\.json$/u;
 /** SA48: a cook's header, programs and other loose files live under its raw upload hash. Readers follow `CookIndex.loose`. */
 const LOOSE = 'loose/';
+/** CK2 (J545): a zone store key is named by its bytes, with or without an extension. */
+const ZONE_STORE = /^shards\/[a-z0-9-]+\/common\/[a-f0-9]{64}(?:\.|$)/u;
 export const looseFolder = (hash: string): string => `${LOOSE}${hash}/`;
 
 /** J370 (4): the index says `proved` only for a proof that walked ticks, lanes and steps. Anything else, a 0-lane walk
@@ -139,7 +141,7 @@ export function indexProof(proof: CookJobReport['proof']): CookIndex['proof'] {
 export function objectHeaders(key: string): ObjectHeaders {
   if (key.endsWith('.pack.br')) return {type: 'application/octet-stream', encoding: 'br', cache: IMMUTABLE};
   const type = key.endsWith('.json') ? 'application/json' : key.endsWith('.webp') ? 'image/webp' : key.endsWith('.jpg') ? 'image/jpeg' : key.endsWith('.png') ? 'image/png' : 'application/octet-stream';
-  return {type, cache: CONTENT_NAMED.test(key) || key.startsWith(LOOSE) ? IMMUTABLE : 'public, max-age=300'};
+  return {type, cache: CONTENT_NAMED.test(key) || ZONE_STORE.test(key) || key.startsWith(LOOSE) ? IMMUTABLE : 'public, max-age=300'};
 }
 
 export interface CookLimits {
