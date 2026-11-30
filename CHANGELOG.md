@@ -13,6 +13,10 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.104 (2026-11-29)
+
+- Pine Hollow's trees draw again up close
+
 ## v0.1.102 (2026-11-28)
 
 - Zones are cooked at cook version 1.21.0, so phones fetch each cooked image once, in the form they read.
