@@ -138,3 +138,14 @@ export async function cookedSplatBytes(splat: SplatTerrain | undefined, drawn: R
   await Promise.all([...drawn].map(async ref => { const url = phoneSet || image(ref) ? layer(ref) : undefined; if (url !== undefined) cooked.set(ref, await read(url)); }));
   return cooked;
 }
+
+/** Meta ZONE-SIZE-LIMITS ZL24: a layer the desktop's download lists as its `#layer` KTX2 alone is a stand-in admission left
+ *  unread (`standInHashes`); `cookedSplatBytes` reads its KTX2 when the table names one, and a page that reads images (no row
+ *  for it) reads its image by product URL through `image`. A layer neither admitted nor read stays missing, as before. */
+export async function splatStandIns(drawn: ReadonlySet<string>, cooked: ReadonlyMap<string, Uint8Array>, admitted: (hash: string) => boolean,
+  image: ((hash: string) => Promise<Uint8Array>) | undefined): Promise<ReadonlyMap<string, Uint8Array>> {
+  if (image === undefined) return cooked;
+  const out = new Map(cooked);
+  await Promise.all([...drawn].filter(ref => !out.has(ref) && !admitted(ref)).map(async ref => { out.set(ref, await image(ref)); }));
+  return out;
+}

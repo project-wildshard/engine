@@ -25,7 +25,7 @@ import { retainCachedResources } from "@wildshard/engine/app/cachedAssets";
 import { cacheUntilDisposed } from "@wildshard/engine/app/disposalCache";
 import { releaseOnUpload } from "@wildshard/engine/render/memorySaver";
 import { ktx2File, prepareCompressedTexture } from "@wildshard/engine/core/ktx2";
-import { gpuFile } from "@wildshard/engine/boot/gpuFiles";
+import { blobUrlGpuFile, gpuFile } from "@wildshard/engine/boot/gpuFiles";
 import { imageTexture } from "../shardfile/blobTextures";
 import { DefaultLoadingManager, RepeatWrapping, Matrix4, Bone, FileLoader, SkinnedMesh, Texture, type AnimationClip, type Wrapping, type MinificationTextureFilter, type MagnificationTextureFilter, Box3, Sphere, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Uint16BufferAttribute, Vector3, BufferAttribute, InterleavedBufferAttribute, type Object3D, CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace, BoxGeometry, CylinderGeometry, ConeGeometry, SphereGeometry, TorusGeometry, IcosahedronGeometry, CapsuleGeometry, Shape, ExtrudeGeometry, Color, type MeshStandardMaterialParameters, type Material, InstancedMesh } from "three";
 import { applySurfaceLooks, type SurfaceInputs } from "../systems/looks/surfaceLooks";
@@ -1971,7 +1971,8 @@ export interface PosedAssetSet { readonly geometry: BufferGeometry; readonly ran
  * flipY false, repeat wrap, mipmapped linear, anisotropy 4, sRGB; fenced before the set publishes it.
  */
 async function posedAtlas(url: string): Promise<Texture> {
-  const source = posedAtlasSource(url, gpuFile);
+  // ZL24: a blob atlas's KTX2 is keyed by its hash, not the product URL the library resolves (Pine's birds read 1.6 MB of PNG)
+  const source = posedAtlasSource(url, served => gpuFile(served) ?? blobUrlGpuFile(served));
   if (source.kind === 'image') return posedImageAtlas(source.url);
   const atlas = await ktx2File(source.url);
   atlas.wrapS = RepeatWrapping; atlas.wrapT = RepeatWrapping; atlas.anisotropy = 4; atlas.colorSpace = SRGBColorSpace;

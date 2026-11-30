@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { SplatTerrain } from '@wildshard/format/splatTerrain';
-import { cookedSplatBytes, readSplatLayer } from '../src/client/game/shardfile/clientSplatLayers';
+import { cookedSplatBytes, readSplatLayer, splatStandIns } from '../src/client/game/shardfile/clientSplatLayers';
 import { splatLayerFiles, splatLayerKey } from '../src/shared/engine/boot/splatLayerRows';
 
 const hash = (c: string): string => c.repeat(64);
@@ -32,6 +32,19 @@ describe('S12f2b2: the phone\'s splat ground reads the cooked layer', () => {
     expect((await cookedSplatBytes(splat, drawn, 'desktop', ref => rows.get(ref), read)).size).toBe(0);
     expect((await cookedSplatBytes({ ...splat, phone: undefined } as unknown as SplatTerrain, drawn, 'phone', ref => rows.get(ref), read)).size).toBe(0);
     expect(read).not.toHaveBeenCalled();
+  });
+  // meta ZONE-SIZE-LIMITS ZL24: a desktop's download lists a layer as its `#layer` KTX2 alone, so admission leaves the blob unread
+  test('a desktop reads an unadmitted layer\'s KTX2, or its image on a page with no row', async () => {
+    const read = vi.fn(async (url: string) => new TextEncoder().encode(url));
+    const unadmitted = (ref: string): boolean => ref === hash('a');
+    const bytes = await cookedSplatBytes(splat, drawn, 'desktop', ref => rows.get(ref), read, unadmitted);
+    expect(read.mock.calls).toEqual([[cookedUrl]]);
+    const image = vi.fn(async (ref: string) => new TextEncoder().encode(`image ${ref}`));
+    const filled = await splatStandIns(drawn, new Map(), ref => ref !== hash('b'), image);
+    expect(image.mock.calls).toEqual([[hash('b')]]);
+    expect([...filled.keys()]).toEqual([hash('b')]);
+    expect(await splatStandIns(drawn, bytes, () => false, undefined)).toBe(bytes);
+    expect((await splatStandIns(drawn, bytes, ref => ref !== hash('b'), image)).has(hash('a'))).toBe(true);
   });
   test('the cooked file is checked against its name', async () => {
     const body = new Uint8Array([1, 2, 3]), digest = createHash('sha256').update(body).digest('hex').slice(0, 8);

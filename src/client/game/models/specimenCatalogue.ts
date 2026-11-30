@@ -5,7 +5,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { SpecimenCatalogueSchema, SpecimenAssetSchema, PackedSpecimenSchema, SpecimenMaterialSchema, assertSpecimenJson as jsonData, type SpecimenLocationRows, type SpecimenAtlasRows } from '@wildshard/format/specimenCatalogue';
 import { parseKtx2 } from '@wildshard/format/ktx2Cost';
 import { parseKtx2Bytes } from '@wildshard/engine/core/ktx2';
-import { blobGpuFile } from '@wildshard/engine/boot/gpuFiles';
+import { blobGpuFile, blobUrlGpuFile } from '@wildshard/engine/boot/gpuFiles';
 import { cookedBlobBytes, imageTexture, readCookedTexture, textureKind } from '../shardfile/blobTextures';
 import { contentHash } from '../../../shared/game/shardfile/contentHash';
 import { gpuOnlyTexture } from '@wildshard/engine/core/gpuOnly';
@@ -188,8 +188,8 @@ const ownedAtlases = new WeakMap<Uint8Array, Map<string, Promise<THREE.Texture>>
  *  hash, which its content-addressed URL carries). The specimen then reads that file and never the image, so a cooked zone's
  *  download lists the KTX2 alone: Nalati's desktop listed 29 atlas PNGs (36.7 MB) beside their KTX2 (4.8 MB) for this read. */
 function cookedAtlasUrl(product: BinaryFileReader, row: SpecimenAtlasRows): string | undefined {
-  const hash = /\/([a-f0-9]{64})\.(?:png|jpe?g)(?:[?#]|$)/u.exec(product.url?.(row.file) ?? '')?.[1];
-  return hash === undefined ? undefined : blobGpuFile(hash);
+  const url = product.url?.(row.file);
+  return url === undefined ? undefined : blobUrlGpuFile(url);
 }
 /** SF6 (J525): an atlas a shard carries as a PNG or JPEG, read through the cook's KTX2 of it when the table names one
  *  (under the image's hash, as every image blob is) and this page loads KTX2; else the image is decoded. Keyed by the

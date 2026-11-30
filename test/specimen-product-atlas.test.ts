@@ -249,7 +249,7 @@ test('an atlas image with a cooked KTX2 prepares from the KTX2 with no read of t
   const image = { ...f.asset.atlas, file: 'models/painted/atlas-crate.png', bytes: 4096 }, asset = { ...f.asset, atlas: image };
   const rows = [{ ...f.rows[0], source: { kind: 'asset', asset } }];
   const read = vi.fn((name: string): Promise<Uint8Array> => name === asset.url.file ? Promise.resolve(f.model) : Promise.reject(new Error(`Read ${name}`)));
-  const gpu = vi.spyOn(gpuFiles, 'blobGpuFile').mockImplementation(at => (at === hash ? cookedUrl : undefined));
+  const gpu = vi.spyOn(gpuFiles, 'blobUrlGpuFile').mockImplementation(url => (url === `/shardfiles/z/blobs/image/${hash}.png` ? cookedUrl : undefined));
   const cooked = vi.spyOn(blobTextures, 'readCookedTexture').mockImplementation(url => (url === cookedUrl ? Promise.resolve(f.atlas) : Promise.reject(new Error(url))));
   try {
     const files = await prepareSpecimenCatalogue({ file: read, hasFile: () => true, url: name => `/shardfiles/z/blobs/${name === image.file ? `image/${hash}.png` : 'glb/x.glb'}` }, rows);
@@ -258,4 +258,14 @@ test('an atlas image with a cooked KTX2 prepares from the KTX2 with no read of t
     try { expect(Buffer.compare(pixelBytes(bound.map), Buffer.from(f.pixels.buffer, f.pixels.byteOffset, f.pixels.byteLength))).toBe(0); }
     finally { bound.geometry.dispose(); bound.material.dispose(); bound.map?.dispose(); }
   } finally { gpu.mockRestore(); cooked.mockRestore(); }
+});
+
+// ZL24: the hash a content-addressed product URL carries names the blob's KTX2, at any origin and with a query (a posed atlas
+// resolves its product URL, which no table key matches: Pine's birds read 1.6 MB of PNG beside their listed KTX2)
+test('a blob image URL carries the hash its KTX2 is keyed by', () => {
+  const hash = 'd'.repeat(64);
+  expect(gpuFiles.blobUrlHash(`https://cdn.example/shardfiles/z/blobs/image/${hash}.png?v=1`)).toBe(hash);
+  expect(gpuFiles.blobUrlHash(`/shardfiles/z/blobs/image/${hash}.jpg`)).toBe(hash);
+  expect(gpuFiles.blobUrlHash('/shardfiles/z/models/plain.png')).toBeUndefined();
+  expect(gpuFiles.blobUrlHash(`/assets/z/blobs/${hash}-0123abcd.ktx2`)).toBeUndefined();
 });

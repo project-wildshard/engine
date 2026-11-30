@@ -33,7 +33,7 @@ import {tableTextureRefs} from '../../shared/game/shardfile/tableTextureRefs';
 import {blobKtx2, blobTextureUses, type TextureBlob} from './blobKtx2';
 import {skinLookTextureRefs} from '@wildshard/format/skinAssets';
 import {wasmAstc6} from './astc6Wasm';
-import {figureAtlasSources, desktopKtx2, heldMapRoles, specimenAtlasOnly} from './cookedKtx2';
+import {figureAtlasSources, desktopKtx2, heldMapRoles, atlasOnlyFiles} from './cookedKtx2';
 import {wasmImageKtx2, type ImageKtx2Encode} from './imageKtx2Wasm';
 import {cookedKtx2TableOf, EMPTY_COOKED_KTX2_TABLE, type CookedKtx2Table} from '../../shared/game/shardfile/cookedKtx2Table';
 import {createPartEncoder, packable, writeSpawnParts, type CookedMember, type PartEncoder} from './spawnParts';
@@ -319,7 +319,10 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   }).filter(row => !atlasSources.has(row.url)), tiers.images) : undefined;
   // SF16: the cook's KTX2 of each image blob a texture rule names (material maps, prop slots, splat layers), named in the table.
   const imageBytes = images?.discovery ?? (document === undefined ? undefined : shard.read(document.path));
-  const blobs = tiers.images !== undefined && imageBytes !== undefined ? blobKtx2(imageBytes, folder, textureBlobs(shard, prefix), tiers.images) : undefined;
+  const textured = tiers.images !== undefined && imageBytes !== undefined ? textureBlobs(shard, prefix) : [];
+  const blobs = tiers.images !== undefined && imageBytes !== undefined ? blobKtx2(imageBytes, folder, textured, tiers.images) : undefined;
+  // meta ZONE-SIZE-LIMITS ZL24: a splat ground's layer blobs, which the desktop samples as their `#layer` KTX2 alone
+  const layerBlobs = new Set(textured.filter(blob => blob.use.layer).map(blob => blob.hash));
   const cooked = new Map([...images?.files ?? [], ...blobs?.files.values() ?? [], ...blobs?.desktopFiles.values() ?? []].map(file => [file.url, file.bytes]));
   const ownBytes = blobs?.discovery ?? imageBytes;
   const phone = tiers.phone === true && ownBytes !== undefined ? phoneTier(ownBytes, url => cooked.get(url) ?? mountOf(url), undefined, tiers.encode) : undefined;
@@ -375,7 +378,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       // meta ZONE-SIZE-LIMITS ZL14 (J547): a desktop samples a cooked image mount's KTX2 too (texMode `ktx2` once its zone has a
       // KTX2 set), so its sets list the KTX2 alone, as a phone's do: Pine's desktop whole set carried 53.8 MB of `tex/` JPGs beside
       // their KTX2. The image stays published as a mount, so a GPU that can't sample KTX2 still reads it, and a raw reader keeps it.
-      const targets = (images?.desktopTargets.get(url) ?? []).filter(target => listsTexTarget(setReads, url, target));
+      // ZL24: a glTF's loader fetches the images it names raw, so their KTX2 is never read (Pine's cabin props, 3.3 MB)
+      const targets = gltfImages.has(url) && !ownFarView(url, shard.slug) ? [] : (images?.desktopTargets.get(url) ?? []).filter(target => listsTexTarget(setReads, url, target));
       const cookedOnly = targets.length > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
       return [...(cookedOnly ? [] : [url]), ...targets.map(target => `cooked:${target}`)];
     }
@@ -384,7 +388,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     const cookedOnly = (images?.phoneTargets.get(url)?.length ?? 0) > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
     const rawRead = phone?.kept.has(url) === true || gltfImages.has(url);
     const own = !tierRows.has(url) ? (cookedOnly ? [] : [url]) : rawRead ? [url, `tier:${url}`] : [`tier:${url}`];
-    return [...own, ...(images?.phoneTargets.get(url) ?? []).filter(target => listsTexTarget(setReads, url, target)).map(target => (tierRows.has(target) ? `tier:${target}` : `cooked:${target}`))];
+    const phoneTargets = gltfImages.has(url) && !ownFarView(url, shard.slug) ? [] : images?.phoneTargets.get(url) ?? [];
+    return [...own, ...phoneTargets.filter(target => listsTexTarget(setReads, url, target)).map(target => (tierRows.has(target) ? `tier:${target}` : `cooked:${target}`))];
   };
   /** SF16: the cooked files of the texture blobs a set reads (every one for a whole set): the desktop's KTX2, or the phone's 6x6. */
   const blobRows = (tier: CookTier, hashes: ReadonlySet<string> | undefined): SpawnFile[] => {
@@ -405,11 +410,12 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // reader that names it decodes it raw (Nalati's horse atlas is a skin's map and a posed specimen's atlas)
   // Meta ZONE-SIZE-LIMITS ZL23: and a specimen atlas no other row names, which reads its KTX2 by hash (Nalati's desktop listed 29
   // atlas PNGs, 36.7 MB, beside their KTX2)
-  const atlasOnly = blobs === undefined ? new Set<string>() : specimenAtlasOnly(shard.index, path => shard.read(path));
+  const atlasOnly = blobs === undefined ? new Set<string>() : atlasOnlyFiles(shard.index, path => shard.read(path));
   const standInsOf = (tier: CookTier): ReadonlySet<string> => {
     const tableRefs = tableTextureRefs(shard.source, tier);
     return new Set(shard.index.files.filter(row => blobs?.files.has(row.hash) === true
-      && ((row.name === undefined && tableRefs.has(row.hash)) || (row.name !== undefined && atlasOnly.has(row.name)))).map(row => row.hash));
+      && ((row.name === undefined && tableRefs.has(row.hash)) || (row.name !== undefined && atlasOnly.has(row.name))
+        || (tier === 'desktop' && layerBlobs.has(row.hash)))).map(row => row.hash));
   };
   // meta ZONE-SIZE-LIMITS ZL21: a desktop that loads KTX2 reads them the same way, and listed every one of them beside its KTX2
   // (Pine 114 images, 28.7 MB asked raw in a local desktop boot); a desktop the probe sends to images reads the published image

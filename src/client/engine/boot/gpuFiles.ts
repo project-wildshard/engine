@@ -82,6 +82,16 @@ export function blobGpuFile(hash: string, tex?: TexMode): string | undefined {
   return tex === undefined ? gpuFile(key) : standIn(key, tex);
 }
 
+/** The image blob hash a content-addressed URL carries (`.../<hash>.png`, any origin or query), else undefined. */
+export const blobUrlHash = (url: string): string | undefined => /\/([a-f0-9]{64})\.(?:png|jpe?g|webp)(?:[?#]|$)/u.exec(url)?.[1];
+/** Meta ZONE-SIZE-LIMITS ZL23 and ZL24: the cooked KTX2 of an image blob named by its content-addressed URL (`<hash>.png`, any
+ *  origin or query), when this page loads KTX2 and the table names one under that hash. A reader that resolves a product URL
+ *  (a specimen or posed atlas) finds the KTX2 this way and never fetches the image, so the download lists the KTX2 alone. */
+export function blobUrlGpuFile(url: string): string | undefined {
+  const hash = blobUrlHash(url);
+  return hash === undefined ? undefined : blobGpuFile(hash);
+}
+
 /** QA 11-29 row 15: the cook's file for an image blob whose sampler builds its mips on the GPU (`mips: 'gpu'`): a data map's
  *  lossless file (`#data`, raw texels) only, in either texture mode. Any other row is a transcoded (compressed) KTX2, which
  *  the GPU can't mip, so the page decodes the image instead: staging's Dunes fire book had a lossy row, and every phone page

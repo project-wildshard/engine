@@ -67,6 +67,9 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
   expect(desktopWhole).toEqual(expect.arrayContaining([far, model, modelTexture]));
   // a glTF's texture rides with its document
   expect(phoneWhole).toEqual(expect.arrayContaining([model, modelTexture]));
+  // meta ZONE-SIZE-LIMITS ZL24: a glTF's loader fetches its textures raw, so no tier lists their KTX2 (Pine's cabin props, 3.3 MB)
+  expect(phoneWhole).not.toContain(phone[modelTexture]);
+  expect(desktopWhole).not.toContain(desktop[modelTexture]);
 }, 60_000);
 
 // PLAY-IN-30S TP11: a product glTF (a cooked GLB blob) that names a mount image by URI brings it, as a `.gltf` mount does:
@@ -138,4 +141,37 @@ it('lists a material image blob as its KTX2 alone on each tier, and makes no KTX
   expect(urls('desktop', 'whole')).toContain(desktop[mapUrl]);
   expect(urls('desktop', 'whole')).not.toContain(mapUrl);
   expect(urls('desktop', 'whole')).toEqual(expect.arrayContaining([uiUrl, atlasUrl]));
+}, 60_000);
+
+// meta ZONE-SIZE-LIMITS ZL24: a desktop samples a splat ground's layers as their `#layer` KTX2 alone (`clientSplatLayers`), so its
+// sets list the KTX2 and never the layer image: Pine's desktop whole set listed 12 layer images, 5.1 MB, beside their KTX2.
+it('lists a splat layer as its KTX2 alone on a desktop', () => {
+  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const discovery = pageTable();
+  const layers = [png, jpg, other].map(bytes => {
+    const hash = digest(bytes), ext = bytes === png ? 'png' : 'jpg', path = `blobs/image/${hash}.${ext}`;
+    return {hash, bytes, path, url: `/shardfiles/${held.slug}/${path}`};
+  });
+  const [colour, normal, arm] = layers.map(layer => layer.hash);
+  const reads = new Map<string, Uint8Array>([[`mounts/shardfiles/${held.slug}/discovery.json`, discovery], ...layers.map(layer => [layer.path, layer.bytes] as [string, Uint8Array])]);
+  const four = (hash: string | undefined): string[] => [hash ?? '', hash ?? '', hash ?? '', hash ?? ''];
+  const splat = {boreal: {normalK: [1, 1, 1, 1], trailDust: [1, 1, 1, 1]}, material: 'z.ground', merge: 'cell', tints: [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]], layers: {colour: four(colour), normal: four(normal), arm: four(arm)}};
+  const props = {...held.source.props, splat} as unknown as typeof held.source.props;
+  const fixture: OpenShardfile = {
+    ...held, preparationOnly: false,
+    source: {...held.source, props, files: [...held.source.files, ...layers.map(layer => ({kind: 'image' as const, hash: layer.hash, compressed: layer.bytes.length, decoded: 0, gpu: 0, triangles: 0, draws: 0, dependencies: [], critical: false}))]},
+    index: {...held.index, files: layers.map(layer => ({kind: 'image' as const, path: layer.path, hash: layer.hash, compressed: layer.bytes.length, decoded: 0, gpu: 0, triangles: 0, draws: 0, dependencies: [], critical: false}))},
+    cook: {version: 3, renderer: colour ?? '', inputHash: colour ?? '', packs: 'fence', fence: layers.map(layer => layer.hash),
+      programs: {version: 2, build: 'wire-fixture', lines: ['void main() {}'], shaders: [[0]], programs: [[0, 0]]},
+      mounts: [{url: `/shardfiles/${held.slug}/discovery.json`, path: `mounts/shardfiles/${held.slug}/discovery.json`, hash: digest(discovery), bytes: discovery.length}]},
+    read: path => reads.get(path) ?? held.read(path),
+  };
+  const half = shardHalf(fixture, (_url, bytes) => bytes.length, undefined, {phone: true, encode: astc6, images: encode});
+  const desktop = half.ktx2Table.desktop;
+  const whole = [...half.folderRows('desktop', 'whole'), ...half.mountRows('desktop', 'whole')].map(file => file.url.split('?')[0] ?? file.url);
+  for (const layer of layers) {
+    expect(desktop[`${layer.url}#layer`]).toMatch(/\.ktx2$/u);
+    expect(whole).toContain(desktop[`${layer.url}#layer`]);
+    expect(whole).not.toContain(layer.url);
+  }
 }, 60_000);
