@@ -11,6 +11,8 @@
 //     [--browser webkit|chromium] [--throttle 4] [--mbps 160] [--latency 30] [--visits first,return] [--json out.json]
 //   node src/scripts/loading-flow/play30.mjs --base http://127.0.0.1:<preview port>   a preview whose zone is baked in
 //   node src/scripts/loading-flow/play30.mjs --preview <preview root>   the same, served here (CI's pinned client)
+//   [--changed <preview url>]   TP10: a `changed` visit (`--visits first,return,changed`) reads this preview on the same
+//     origin, as a return visit after a release whose cook changed the zone: the page origin's proxy points at it
 //   [--measures out.json]   TP9: each visit's card total as budgets/cli.mjs measures (`boot/phone/<zone>/<visit>`,
 //     `boot/phone-cpu4/<zone>/<visit>`); [--profile <prefix>] a Chromium main-thread profile per visit; [--console]
 // `--work`: `zone-cook-entry.mjs --keep`'s work dir (its page build and cook); the cook is served from a second origin, as
@@ -32,7 +34,7 @@ import {grantLoopback} from '../loopback-grant.mjs';
 const {values: o} = parseArgs({options: {work: {type: 'string'}, base: {type: 'string'}, preview: {type: 'string'}, zone: {type: 'string', default: 'pine-hollow'},
   browser: {type: 'string', default: 'webkit'}, throttle: {type: 'string', default: '1'}, mbps: {type: 'string', default: '160'},
   latency: {type: 'string', default: '30'}, visits: {type: 'string', default: 'first,return'}, json: {type: 'string'},
-  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, console: {type: 'boolean', default: false}, measures: {type: 'string'}}, allowNegative: true});
+  timeout: {type: 'string', default: '180000'}, sw: {type: 'boolean', default: true}, alone: {type: 'boolean'}, 'copy-after': {type: 'string', default: '0'}, profile: {type: 'string'}, changed: {type: 'string'}, console: {type: 'boolean', default: false}, measures: {type: 'string'}}, allowNegative: true});
 if ([o.work, o.base, o.preview].filter(value => value !== undefined).length !== 1) { console.error('usage: play30.mjs --work <zone-cook-entry work dir> | --base <preview url> | --preview <preview root> [...]'); process.exit(2); }
 const rate = Number(o.mbps) * 1_000_000 / 8, latency = Number(o.latency), zone = o.zone ?? 'pine-hollow';
 
@@ -42,7 +44,8 @@ const t0 = Date.now(), link = bucket(rate, undefined, () => undefined);
 const bodies = [];
 /** A reverse proxy for one origin on the shared link. @param {string} target */
 function shapedOrigin(target) {
-  const to = new URL(target), agent = new Agent({keepAlive: true});
+  let to = new URL(target);
+  const agent = new Agent({keepAlive: true});
   const server = createServer((request, response) => {
     void (async () => {
       await sleep(latency);
@@ -63,13 +66,17 @@ function shapedOrigin(target) {
   });
   return new Promise(done => { server.listen(0, '127.0.0.1', () => {
     const address = server.address(); if (address === null || typeof address === 'string') throw new Error('no port');
-    done({url: `http://127.0.0.1:${address.port}`, close: () => { server.closeAllConnections(); server.close(); agent.destroy(); }});
+    done({url: `http://127.0.0.1:${address.port}`, close: () => { server.closeAllConnections(); server.close(); agent.destroy(); },
+      // TP10: the same origin, another upstream (a release's build): the browser keeps its caches and service worker
+      retarget: (/** @type {string} */ next) => { to = new URL(next); }});
   }); });
 }
 
 /** @type {(() => void)[]} */
 const closers = [];
 let base = o.base, cookHost = '';
+/** @type {((next: string) => void) | null} */
+let retarget = null;
 try {
   if (o.work !== undefined) {
     // zone-cook-entry's attach (SA48's stored cook from a second origin), with the cook origin behind the shaped link
@@ -115,6 +122,7 @@ try {
       const preview = await serve(resolve(o.preview), '', true); closers.push(preview.close); base = preview.url;
     }
     const pageShaped = await shapedOrigin(/** @type {string} */ (base)); closers.push(pageShaped.close); base = pageShaped.url;
+    retarget = pageShaped.retarget;
   }
   const engine = o.browser === 'chromium' ? chromium : webkit;
   const browser = await engine.launch({headless: true, ...(o.browser === 'chromium' ? {args: [...KEYCHAIN_ARGS, '--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist']} : {})});
@@ -130,6 +138,10 @@ try {
   /** @type {Record<string, unknown>[]} */
   const runs = [];
   for (const visit of (o.visits ?? 'first').split(',')) {
+    if (visit === 'changed') {
+      if (o.changed === undefined || retarget === null) throw new Error('a changed visit needs --changed <preview url> and --base or --preview');
+      retarget(o.changed);
+    }
     const page = await context.newPage();
     const cdp = o.browser === 'chromium' ? await context.newCDPSession(page) : null;
     if (cdp !== null && Number(o.throttle) > 1) await cdp.send('Emulation.setCPUThrottlingRate', {rate: Number(o.throttle)});
