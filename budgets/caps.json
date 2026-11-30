@@ -234,6 +234,22 @@
    "decision": null,
    "why": "PLAY-IN-30S TP19: the same WebKit boot read on a host that cannot stand in for a phone (src/scripts/loading-flow/bootHost.mjs: software or virtual GL, or a slow CPU), as CI's ubuntu runner, which draws WebGL in SwiftShader and read Pine 51 to 86 s where the MacBook read 10 s. A regression line on that hardware only: the phone's 30 s cap (boot/phone/*) is never judged on it. Floor 8 s: hosted reads of one client moved 35 to 49 s between runs."
   },
+  "boot/hosted/pine-hollow/first": {
+   "hard": 90000,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 8000,
+   "decision": "J561",
+   "why": "J561 (Jake 2026-11-30): CI's ubuntu boot job reads Pine's first visit with its own cap, 90 s, since hosted runners draw WebGL in software and read it 3 to 4 times the MacBook (PLAY-IN-30S TP19: 51 to 86 s). The phone's 30 s cap (boot/phone/*) is read on the MacBook once per release (src/scripts/loading-flow/release-boot.mjs). Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
+  },
+  "boot/hosted/pine-hollow/return": {
+   "hard": 60000,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 8000,
+   "decision": "J561",
+   "why": "J561: CI's ubuntu boot job reads Pine's return visit with its own cap, 60 s (TP19 read 31 to 53 s there); the phone's 30 s cap is read on the MacBook per release. Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
+  },
   "boot/hosted-cpu4/*": {
    "hard": null,
    "unit": "ms",
@@ -241,6 +257,14 @@
    "floor": 8000,
    "decision": null,
    "why": "PLAY-IN-30S TP19: the slowed-Chromium boot on a host that cannot stand in for a phone, as boot/hosted/*. Software GL runs outside the throttled renderer, so this read is mostly the host's rasterizer, a regression line only."
+  },
+  "boot/hosted-cpu4/pine-hollow/first": {
+   "hard": 90000,
+   "unit": "ms",
+   "kind": "noisy",
+   "floor": 8000,
+   "decision": "J561",
+   "why": "J561: the slowed-Chromium first visit on CI's ubuntu runner, 90 s like boot/hosted's first visit (TP19 read 51 to 64 s in SwiftShader). The phone-CPU read with its 30 s cap is boot/phone-cpu4/*, on the MacBook per release. Over the cap is a RED budget receipt, never a red main or a release hold (J444)."
   }
  }
 }

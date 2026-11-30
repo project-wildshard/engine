@@ -455,6 +455,21 @@ scripts raise Alarms, never rows). A check
 that only a later release can prove joins the list below; every release
 runs it.
 
+**The phone boot read (meta PLAY-IN-30S TP20, J561).** Once the release
+is prepared, `release-train.ts` starts
+`src/scripts/loading-flow/release-boot.mjs --tag vX.Y.Z --ci <cut's main
+CI>` detached on the MacBook. It reads Pine's boot with `play30.mjs
+--measures` on the client that main CI built (WebKit first and return,
+Chromium CPU/4 first) and logs one `RED budget <key> over-hard: <ms> ms
+... release vX.Y.Z` receipt per `boot/phone*` key over its 30 s cap
+(J546). Under the cap it logs nothing. It never holds the release (J444):
+nothing waits on it, and an over-cap read is a fix for the plan that owns
+boot time. Its log and measures are `release-boot.log` and
+`release-boot/` in the release's evidence folder. A client that no longer
+downloads (it lives a day) logs a `NOTE vX.Y.Z phone boot unread`; read
+it by hand with `--preview <preview root>`. CI's hosted boot keys keep
+their own caps in `budgets/caps.json` (90 s first, 60 s return).
+
 After production go-live and the merge-back, every release checks:
 
 1. **Production moved with no restart.** `ssh wildshard-agent journalctl

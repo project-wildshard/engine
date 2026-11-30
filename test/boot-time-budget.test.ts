@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 import {expect, test} from 'vitest';
 import {bootMeasures, bootProfile} from '../src/scripts/loading-flow/bootMeasures.mjs';
 import {capFor} from '../src/scripts/budgets/files.mjs';
+import {verdict} from '../src/scripts/budgets/verdict.mjs';
+import {hostedKeys, phoneBootReds, receiptLine} from '../src/scripts/loading-flow/release-boot.mjs';
 import {calibratedThrottle, CHROMIUM_SPREAD, hostVerdict, readBootReference, softwareGpu, WEBKIT_SLOWEST} from '../src/scripts/loading-flow/bootHost.mjs';
 
 const caps = JSON.parse(readFileSync('budgets/caps.json', 'utf8'));
@@ -65,10 +67,19 @@ test('a run that read its host carries it on each measure', () => {
   expect(measures['boot/phone/pine-hollow/first']?.host).toEqual({gpu: 'Apple GPU', probeMs: 40, rate: 2.5});
 });
 
-test('a host that is no phone reads boot/hosted, a regression line with no cap; the phone keys keep 30 s', () => {
+test('a host that is no phone reads boot/hosted, with CI\'s own caps (J561); the phone keys keep 30 s', () => {
   expect(bootProfile('webkit', 1, true)).toBe('hosted');
   expect(bootProfile('chromium', 4, true)).toBe('hosted-cpu4');
-  for (const key of ['boot/hosted/pine-hollow/first', 'boot/hosted-cpu4/pine-hollow/first']) expect(capFor(caps, key)).toMatchObject({hard: null, unit: 'ms', kind: 'noisy'});
+  // TP20 (J561): CI's ubuntu boot job reads Pine's first visit against 90 s and its return against 60 s; another zone has no cap
+  for (const key of ['boot/hosted/pine-hollow/first', 'boot/hosted-cpu4/pine-hollow/first']) expect(capFor(caps, key)).toMatchObject({hard: 90000, unit: 'ms', kind: 'noisy', decision: 'J561'});
+  expect(capFor(caps, 'boot/hosted/pine-hollow/return')).toMatchObject({hard: 60000, unit: 'ms', kind: 'noisy', decision: 'J561'});
+  expect(capFor(caps, 'boot/hosted/nalati-grasslands/first')).toMatchObject({hard: null, unit: 'ms'});
+  const judge = (key: string, ms: number) => verdict({measure: ms, baseline: null, hard: capFor(caps, key)?.hard, contentKey: 'pine-hollow@x', kind: 'noisy'}).status;
+  expect(judge('boot/hosted/pine-hollow/first', 86000)).toBe('raised');
+  expect(judge('boot/hosted/pine-hollow/first', 90001)).toBe('over-hard');
+  expect(judge('boot/hosted/pine-hollow/return', 53000)).toBe('raised');
+  expect(judge('boot/hosted/pine-hollow/return', 60001)).toBe('over-hard');
+  expect(judge('boot/hosted-cpu4/pine-hollow/first', 90001)).toBe('over-hard');
   for (const key of ['boot/phone/pine-hollow/first', 'boot/phone-cpu4/pine-hollow/first']) expect(capFor(caps, key)?.hard).toBe(30000);
   const play30 = readFileSync('src/scripts/loading-flow/play30.mjs', 'utf8');
   expect(play30).toContain("bootProfile(o.browser ?? 'webkit', Number(o.throttle), hosted)");
@@ -86,4 +97,41 @@ test('budgets.yml reads Pine\'s boot in its own job, with its host, and fails a 
   expect(budgets).toContain('name: budgets-boot');
   expect(budgets).toContain('::error title=Boot not measured::');
   expect(budgets).toMatch(/BOOT_UNREAD:-\}" == 1 \]\]; then status=1/u);
+});
+
+// TP20 (J561): the MacBook reads the phone's 30 s cap once per release, on the release's client, and logs one RED budget
+// receipt per phone key over it; under the cap it logs nothing. It never holds the release.
+const reads = {'boot/phone/pine-hollow/first': {value: 9812}, 'boot/phone/pine-hollow/return': {value: 6204}, 'boot/phone-cpu4/pine-hollow/first': {value: 18301}};
+
+test('the release boot read logs no receipt under the cap, and one per phone key over it', () => {
+  expect(phoneBootReds(reads, caps, {tag: 'v0.1.107'})).toEqual([]);
+  expect(phoneBootReds({...reads, 'boot/phone/pine-hollow/return': {value: 31250}}, caps, {tag: 'v0.1.107', ci: 46488586224})).toEqual([
+    'RED budget boot/phone/pine-hollow/return over-hard: 31,250 ms, over its 30,000 ms hard cap (J546) release v0.1.107 client ci 46488586224']);
+  const forced = phoneBootReds(reads, caps, {tag: 'v0.1.107', cap: 1});
+  expect(forced).toEqual([
+    'RED budget boot/phone/pine-hollow/first over-hard: 9,812 ms, over its 1 ms hard cap (forced cap) release v0.1.107',
+    'RED budget boot/phone/pine-hollow/return over-hard: 6,204 ms, over its 1 ms hard cap (forced cap) release v0.1.107',
+    'RED budget boot/phone-cpu4/pine-hollow/first over-hard: 18,301 ms, over its 1 ms hard cap (forced cap) release v0.1.107']);
+  // CI's hosted keys are judged by budgets.yml against their own caps, never by the release read
+  expect(phoneBootReds({'boot/hosted/pine-hollow/first': {value: 99000}}, caps, {tag: 'v0.1.107', cap: 1})).toEqual([]);
+  expect(hostedKeys({...reads, 'boot/hosted-cpu4/pine-hollow/first': {value: 51335}})).toEqual(['boot/hosted-cpu4/pine-hollow/first']);
+  expect(() => phoneBootReds(reads, caps, {tag: 'main'})).toThrow(/no release tag/u);
+  // a receipt line under 200 characters, as the log's other lanes write it (meta RULES §8)
+  const line = receiptLine('sonnet-rel', forced[2] ?? '', new Date('2026-11-30T19:05:00Z'));
+  expect(line).toBe(`19:05 UTC sonnet-rel ${forced[2]}\n`);
+  expect(line.length).toBeLessThan(200);
+});
+
+test('the release train reads the phone boot on the MacBook once per release, detached, on its cut\'s main CI client', () => {
+  const train = readFileSync('src/scripts/release-train.ts', 'utf8');
+  const prepared = train.indexOf('prepared at ${build.slice(0, 10)}'), boot = train.indexOf("'src/scripts/loading-flow/release-boot.mjs'");
+  expect(prepared).toBeGreaterThan(0);
+  expect(boot).toBeGreaterThan(prepared);
+  expect(boot).toBeLessThan(train.indexOf('Exact release CI was not listed'));
+  const launch = train.slice(boot - 400, boot + 400);
+  expect(launch).toContain("'--ci', String(source.databaseId)");
+  expect(launch).toContain('detached: true');
+  expect(launch).toContain('.unref()');
+  expect(launch).not.toMatch(/await /u);
+  expect(readFileSync('docs/server-release.md', 'utf8')).toContain('release-boot.mjs');
 });
