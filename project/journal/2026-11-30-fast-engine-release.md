@@ -14,3 +14,13 @@
   now tries the named hash, then any other cook of its cook version (newest first), each proved by its own two canary
   cooks; the canaries are the two smallest zones by the donor's seconds, not the first two live heads. A canary that
   differs still refuses. Tested with a made-up job and a folder store (`test/cook-same-version.test.ts`).
+- FER2b: the MacBook threw its cook caches away with the train's scratch, so every prefill cooked cold. `runJob` now takes a
+  named part cache (`COOK_PART_CACHE`) as it takes `COOK_ENCODE_CACHE`, granting either when it lies outside the jobs
+  folder, and the prefill names `~/.cache/wildshard/cook-cache/{encodes,parts-<brotli>}` (the part folder names Node's
+  Brotli, whose bytes a newer one may change), pruned of files no cook touched in 14 days; a part hit now touches its
+  file as an encode hit already did. Proof (`src/scripts/cook-cache-proof.mjs`): sunscar-dunes cooked with ce762ed6d's job
+  code (cook 1.36.0) in 32.9 s, then with 7ca832a8c's (1.37.0) in 4.9 s with 0 new encodes.
+- FER2c: the worker takes a slot pool. Jobs run side by side while their slots fit, biggest first by the last index's
+  seconds within each queue line, each on up to 7 slots or 1 when its last cook was under 30 s; a smaller job fills slots
+  the next big one can't use yet. Without a pool it is one job at a time on the launcher's grant, as the box runs. The
+  prefill passes half the cores (9 here) and can cook into a folder store (`--store=<dir>`) for a proof.

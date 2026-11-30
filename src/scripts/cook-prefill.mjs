@@ -5,14 +5,16 @@
 // worker (a same-output declaration carries the donor's cook after a proof cook). Without the cook credentials it refuses and
 // names the command. Replaces the hand-run prefill scripts (PV25, PV26).
 // CLI: node --env-file=~/.config/wildshard/cook.env --import ./src/scripts/bake-loader.mjs src/scripts/cook-prefill.mjs
-//        [--check] [--scratch=<dir>]
+//        [--check] [--scratch=<dir>] [--store=<dir>]
+// --store cooks into a local folder store instead of `wildshard-cooked` (a proof run: no cook keys needed). Zones cook side by
+// side on half this machine's cores, biggest first (meta FAST-ENGINE-RELEASE FER2c).
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {mkdirSync, mkdtempSync, readdirSync, rmSync, statSync} from 'node:fs';
+import {availableParallelism, homedir, tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
-import {COOKED_ORIGIN, cookedIndexKey} from '../shared/game/shardfile/cookedPackPaths.ts';
+import {COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix} from '../shared/game/shardfile/cookedPackPaths.ts';
 
 /** @typedef {{slug: string, shardVersion: string, hash: string, uploadNumber?: number}} Pin */
 /** @typedef {{slug: string, hash: string, shardVersion?: string, uploadNumber?: number}} Head */
@@ -45,6 +47,54 @@ export function prefillRefusal(missing, recipe, env) {
   if (absent.length === 0) return undefined;
   return `${missing.length} zone(s) have no index at cook ${recipe.cookVersion} ${recipe.cookHash.slice(0, 12)} (${missing.map(pin => pin.slug).join(', ')}),`
     + ` and ${absent.join(', ')} ${absent.length === 1 ? 'is' : 'are'} unset: run ${PREFILL_COMMAND} from this tree`;
+}
+
+/** Meta FAST-ENGINE-RELEASE FER2b: the MacBook keeps its cook caches between prefills, so a cook bump that leaves the encoders
+ * alone re-encodes nothing (Nalati 672 s cold, 9.2 s warm, byte-identical). Every key names what its output depends on: an encode
+ * its encoder, settings and input bytes (`encodeCache.ts`), a spawn part its body's hash, checked by decoding (`spawnParts.ts`);
+ * the part folder also names this Node's Brotli, whose bytes a newer one may change. A file no cook read in 14 days is pruned.
+ * @param {string} [home] @param {string} [brotli] */
+export function cookCaches(home = homedir(), brotli = process.versions.brotli ?? 'unknown') {
+  const base = join(home, '.cache', 'wildshard', 'cook-cache');
+  return {encodes: join(base, 'encodes'), parts: join(base, `parts-${brotli}`)};
+}
+export const COOK_CACHE_DAYS = 14;
+
+/** Remove the files under `folder` untouched for `days` (a cache hit touches its file). @param {string} folder @param {number} now
+ * @param {number} [days] @returns {number} files removed */
+export function pruneCookCache(folder, now, days = COOK_CACHE_DAYS) {
+  let removed = 0;
+  /** @type {import('node:fs').Dirent[]} */ let rows = [];
+  try { rows = readdirSync(folder, {recursive: true, withFileTypes: true}); } catch { return 0; }
+  for (const row of rows) {
+    if (!row.isFile()) continue;
+    const file = join(row.parentPath, row.name);
+    try { if (now - statSync(file).mtimeMs > days * 86_400_000) { rmSync(file, {force: true}); removed++; } } catch { /* gone already */ }
+  }
+  return removed;
+}
+
+/** The job environment for the kept caches, unless the caller named its own. @param {NodeJS.ProcessEnv} env
+ * @param {{encodes: string, parts: string}} caches */
+export const cacheEnv = (env, caches) => ({COOK_ENCODE_CACHE: env.COOK_ENCODE_CACHE || caches.encodes, COOK_PART_CACHE: env.COOK_PART_CACHE || caches.parts});
+
+/** FER2c: the prefill's slot pool, half this machine's cores (grill Q6: "use half the cores on the macbook not all"). */
+export const poolSlots = (parallelism = availableParallelism()) => Math.max(1, Math.floor(parallelism / 2));
+
+/** FER2c: each pin's last cook seconds, from its newest index at any cook of its shard version (a pin never cooked has none).
+ * @param {{list: (prefix: string) => Promise<readonly {key: string, modified: number}[]>, get: (key: string) => Promise<Uint8Array | undefined>}} store
+ * @param {readonly Pin[]} pins @returns {Promise<Map<string, number>>} */
+export async function lastSeconds(store, pins) {
+  const found = new Map();
+  await Promise.all(pins.map(async pin => {
+    try {
+      const rows = (await store.list(`${cookedShardPrefix(pin)}cooks/`)).filter(row => row.key.endsWith('/index.json')).sort((a, b) => b.modified - a.modified);
+      const body = rows[0] === undefined ? undefined : await store.get(rows[0].key);
+      const seconds = body === undefined ? undefined : JSON.parse(new TextDecoder().decode(body))?.seconds;
+      if (typeof seconds === 'number' && Number.isFinite(seconds)) found.set(pin.slug, seconds);
+    } catch { /* no estimate: the zone asks for the most slots */ }
+  }));
+  return found;
 }
 
 /** PV29's share (cook-worker.mjs PRUNE_BEFORE_SHARE): past it, the store is swept before a cook starts. */
@@ -86,8 +136,8 @@ export function prefillHeads(missing, heads) {
   return {copies: copies.map((rows, at) => at === last ? [...rows, ...orphans] : rows), orphans};
 }
 
-/** @param {string} root @param {{check?: boolean, scratch?: string, log?: (line: string) => void, env?: NodeJS.ProcessEnv}} [options] */
-export async function cookPrefill(root, {check = false, scratch, log = console.log, env = process.env} = {}) {
+/** @param {string} root @param {{check?: boolean, scratch?: string, store?: string, log?: (line: string) => void, env?: NodeJS.ProcessEnv}} [options] */
+export async function cookPrefill(root, {check = false, scratch, store: folder, log = console.log, env = process.env} = {}) {
   const mod = (/** @type {string} */ path) => import(pathToFileURL(resolve(root, path)).href);
   const tracked = (/** @type {string} */ path) => JSON.parse(execFileSync('git', ['show', `HEAD:${path}`], {cwd: root, encoding: 'utf8'}));
   const {api, shards} = /** @type {{api: string, shards: Pin[]}} */ (tracked('test/pins/shardfiles.json'));
@@ -95,7 +145,14 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   const {agentFetch} = await mod('src/scripts/agent-requests.mjs');
   const {shardfileValidationRevision} = await mod('src/scripts/shardfile-validation-revision.mjs');
   const validator = /** @type {string} */ (shardfileValidationRevision(root));
+  const local = folder === undefined ? undefined : (await mod('src/cook/game/packStore.ts')).folderStore(resolve(folder));
   const read = async (/** @type {string} */ key) => {
+    if (local !== undefined) {
+      const body = await local.get(key);
+      if (body === undefined) return {status: 404};
+      const index = /** @type {{verdict?: {revision?: string}}} */ (JSON.parse(new TextDecoder().decode(body)));
+      return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
+    }
     const response = await agentFetch(`${COOKED_ORIGIN}${key}`, {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
     if (response.status !== 200) { await response.body?.cancel(); return {status: response.status}; }
     const index = /** @type {{verdict?: {revision?: string}}} */ (await response.json());
@@ -106,7 +163,7 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   log(`cook prefill: ${shards.length - missing.length} of ${shards.length} pinned zones have an index at ${at}`);
   if (missing.length === 0) return {cooked: []};
   if (check) throw new Error(`${missing.length} zone(s) have no index at ${at}: ${missing.map(pin => pin.slug).join(', ')}`);
-  const refusal = prefillRefusal(missing, recipe, env);
+  const refusal = local === undefined ? prefillRefusal(missing, recipe, env) : undefined;
   if (refusal !== undefined) throw new Error(refusal);
   const {cookHash} = await mod('src/scripts/cookHash.ts');
   if (cookHash(root).cookHash !== recipe.cookHash) throw new Error('This tree\'s cook inputs do not match its cook-version.json; prefill from a clean clone');
@@ -120,7 +177,7 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   const heads = await Promise.all(stages.map(stage => upstream.heads(stage)));
   const {copies, orphans} = prefillHeads(missing, heads);
   for (const pin of orphans) log(`cook prefill: no stage heads ${pin.slug}'s pin ${pin.hash.slice(0, 12)} (${pin.shardVersion}); cooking it from its upload`);
-  const store = r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
+  const store = local ?? r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
     accessKeyId: env.R2_COOKED_ACCESS_KEY_ID, secretAccessKey: env.R2_COOKED_SECRET_ACCESS_KEY});
   const {pruneCookedStore} = await mod('src/scripts/cook-retention.ts');
   const sweep = async () => {
@@ -129,14 +186,20 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
   };
   const used = async () => (await store.list('shards/')).reduce((sum, /** @type {{bytes: number}} */ row) => sum + row.bytes, 0);
   const work = scratch === undefined ? mkdtempSync(join(tmpdir(), 'cook-prefill-')) : resolve(scratch);
+  // FER2b: the jobs read and write the MacBook's kept caches (runJob grants them), not the scratch the train deletes.
+  const kept = cacheEnv(env, cookCaches());
+  for (const folder of Object.values(kept)) { mkdirSync(folder, {recursive: true}); const gone = pruneCookCache(folder, Date.now()); if (gone > 0) log(`cook prefill: pruned ${gone} cache files untouched for ${COOK_CACHE_DAYS} days from ${folder}`); }
+  Object.assign(process.env, kept);
   try {
-    log(`cook prefill: cooking ${missing.map(pin => pin.slug).join(', ')} at ${at}${recipe.sameOutputFrom === undefined ? '' : ` (same output as ${recipe.sameOutputFrom.slice(0, 12)})`}`);
+    const slots = poolSlots(), seconds = await lastSeconds(store, missing);
+    log(`cook prefill: cooking ${missing.map(pin => pin.slug).join(', ')} at ${at}${recipe.sameOutputFrom === undefined ? '' : ` (same output as ${recipe.sameOutputFrom.slice(0, 12)})`}, on ${slots} slots`);
     /** One worker per pass (a fresh one forgets the last pass's refusals); `only` limits a pass to those heads. */
     const recook = (/** @type {ReadonlySet<string> | undefined} */ only) => createCookWorker({
       build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => (copies[stages.indexOf(stage)] ?? []).filter(head => only === undefined || only.has(head.hash))},
       scratch: join(work, 'jobs'), serverPacks: join(work, 'server'), log,
       cook: recipe.cookHash, validator,
       versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
+      pool: {slots, estimate: (/** @type {{slug: string}} */ head) => seconds.get(head.slug)},
       launcher: {root, renderer: rendererRevision(root), execPath: process.execPath, loader: resolve(root, 'src/scripts/bake-loader.mjs'),
         script: resolve(root, 'src/scripts/cook-job.mjs'), wrap: [], limits: {...DEFAULT_LIMITS, cpuSlots: 4}},
     }).recook(stages);
@@ -153,6 +216,7 @@ export async function cookPrefill(root, {check = false, scratch, log = console.l
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const {values} = parseArgs({options: {check: {type: 'boolean'}, scratch: {type: 'string'}}});
-  await cookPrefill(process.cwd(), {check: values.check === true, ...(values.scratch === undefined ? {} : {scratch: values.scratch})});
+  const {values} = parseArgs({options: {check: {type: 'boolean'}, scratch: {type: 'string'}, store: {type: 'string'}}});
+  await cookPrefill(process.cwd(), {check: values.check === true, ...(values.scratch === undefined ? {} : {scratch: values.scratch}),
+    ...(values.store === undefined ? {} : {store: values.store})});
 }

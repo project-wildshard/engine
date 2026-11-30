@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { verdictAdmits } from '../src/cook/game/cookWorker';
 import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
-import { indexKeys, missingCooks, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
+import { indexKeys, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
 
 // Meta QA 11-26 row 92: v0.1.103's train held at local QA because no pinned zone had an index at the moved cook hash.
 const hash = (c: string) => c.repeat(64);
@@ -118,4 +118,24 @@ test('a recook under a newer validator replaces the same-output index, and nothi
   expect(await verdictAt()).toBe('4076dcca');
   await expect(writeVersionedCook(store, ref, index('later', hash('d')))).rejects.toThrow(/Cook output differs/u);
   expect(await verdictAt()).toBe('4076dcca');
+});
+
+// Meta FAST-ENGINE-RELEASE FER2c: the prefill cooks zones side by side on half the cores, biggest first by last cook seconds.
+describe('the prefill\'s slot pool', () => {
+  test('is half this machine\'s cores, at least one', () => {
+    expect(poolSlots(18)).toBe(9);
+    expect(poolSlots(1)).toBe(1);
+  });
+
+  test('a pin\'s estimate is its newest index\'s seconds at any cook of its shard version', async () => {
+    const at = (cook: string, hashChar: string) => `shards/glowfen/0.3.6/cooks/${cook}/${hash(hashChar)}/index.json`;
+    const bodies = new Map([[at('1.36.0', 'e'), {seconds: 400}], [at('1.37.0', 'f'), {seconds: 12}]]);
+    const store = {
+      list: async (prefix: string) => [{key: at('1.36.0', 'e'), modified: 1}, {key: at('1.37.0', 'f'), modified: 2}].filter(row => row.key.startsWith(prefix)),
+      get: async (key: string) => new TextEncoder().encode(JSON.stringify(bodies.get(key))),
+    };
+    const found = await lastSeconds(store, pins);
+    expect(found.get('glowfen')).toBe(12);
+    expect(found.has('brasscap-mesa')).toBe(false);
+  });
 });

@@ -222,10 +222,13 @@ export function runJob(launcher: JobLauncher, tarball: string, out: string, expe
   const slots = [limits.cpuSlots, granted === undefined ? undefined : Number(granted)].filter((value): value is number => value !== undefined);
   if (slots.some(value => !Number.isSafeInteger(value) || value < 1)) throw new Error('Invalid cook CPU grant');
   const cpuSlots = slots.length === 0 ? undefined : Math.min(...slots);
-  const cache = join(dirname(work), 'cache'), encodes = encodeFolder(dirname(work));
+  const cache = partFolder(dirname(work)), encodes = encodeFolder(dirname(work));
   // Node takes a path that doesn't exist yet for a file, which would deny the folder.
   mkdirSync(cache, {recursive: true}); mkdirSync(encodes, {recursive: true});
-  const outside = encodes.startsWith(cache + sep) ? [] : [`--allow-fs-read=${encodes}`, `--allow-fs-write=${encodes}`];
+  // FER2b: a named cache outside the jobs folder is granted on its own, read and write.
+  const within = (folder: string, parent: string): boolean => folder.startsWith(parent + sep);
+  const outside = [...within(cache, dirname(work)) ? [] : [`--allow-fs-read=${cache}`],
+    ...within(encodes, cache) ? [] : [`--allow-fs-read=${encodes}`, `--allow-fs-write=${encodes}`]];
   const node = [execPath, '--permission', `--allow-fs-read=${root}`, ...installedRuntimeReads(launcher,root).map(path=>`--allow-fs-read=${path}`), `--allow-fs-read=${dirname(work)}`, `--allow-fs-write=${work}`, `--allow-fs-write=${cache}`, ...outside, ...sidecar === undefined ? [] : [`--allow-fs-read=${sidecar}`], '--allow-worker',
     `--max-old-space-size=${limits.heapMB}`, '--stack-size=4000', '--no-warnings', '--import', loader, script, tarball, out, ...expectedSlug === undefined ? [] : [expectedSlug]];
   const [command = '', ...args] = [...wrap, ...node];
@@ -551,6 +554,22 @@ export interface CookWorkerOptions {
    *  revision recooks every head. Without it every head cooks, as before. */
   readonly cook?: string;
   readonly versioned?: VersionedCook;
+  /** Meta FAST-ENGINE-RELEASE FER2c: run jobs side by side on a pool of CPU slots (the MacBook's prefill: half its cores).
+   *  Without one the worker cooks one job at a time on the launcher's grant, as the box always has. */
+  readonly pool?: SlotPool;
+}
+/** FER2c: `slots` CPU slots shared by the jobs; `estimate` is a head's last cook seconds (its newest index), when known. */
+export interface SlotPool {
+  readonly slots: number;
+  readonly estimate?: (head: Pick<CatalogueRow, 'slug' | 'hash' | 'shardVersion'>) => number | undefined;
+}
+/** FER2c: a job asks for up to this many slots (6 encoder lanes and the job's own thread, `MAX_LANES`). */
+export const MAX_JOB_SLOTS = 7;
+/** FER2c: a zone whose last cook took under this many seconds was warm, and asks for one slot. */
+export const WARM_SECONDS = 30;
+/** FER2c: the slots a job asks of a pool of `slots`: one when its last cook was warm, else up to MAX_JOB_SLOTS. */
+export function jobSlots(slots: number, estimate: number | undefined): number {
+  return estimate !== undefined && estimate < WARM_SECONDS ? 1 : Math.max(1, Math.min(MAX_JOB_SLOTS, slots));
 }
 export interface CookRow {
   readonly slug: string; readonly hash: string; readonly state: 'cooked' | 'present' | 'refused' | 'failed'; readonly detail?: string; readonly seconds?: number; readonly peakMB?: number;
@@ -576,6 +595,15 @@ const TIMED_OUT = /^past \d+(?:\.\d+)? s$/u;
 export function encodeFolder(jobs: string): string {
   const named = process.env['COOK_ENCODE_CACHE'];
   return named === undefined || named === '' ? join(jobs, 'cache', 'encodes') : resolvePath(named);
+}
+
+/** Meta FAST-ENGINE-RELEASE FER2b: the spawn part (Brotli) cache of the jobs under `jobs`: `COOK_PART_CACHE` when the caller
+ *  names one that outlives them (the MacBook's prefill keeps one under ~/.cache/wildshard/cook-cache), else the jobs folder's
+ *  own `cache`. A part is read back only after it decodes to the hash it is kept under (`spawnParts.ts`).
+ *  @param {string} jobs */
+export function partFolder(jobs: string): string {
+  const named = process.env['COOK_PART_CACHE'];
+  return named === undefined || named === '' ? join(jobs, 'cache') : resolvePath(named);
 }
 
 /** How many encodes a cache folder holds (none when it is missing). */
@@ -614,7 +642,7 @@ export interface CookWorker {
 }
 
 export function createCookWorker(options: CookWorkerOptions): CookWorker {
-  const {build, store, source, serverPacks, scratch, versioned} = options, budget = options.budgetBytes ?? PACK_BUDGET_BYTES;
+  const {build, store, source, serverPacks, scratch, versioned, pool} = options, budget = options.budgetBytes ?? PACK_BUDGET_BYTES;
   const launcher = versioned === undefined ? options.launcher : {...options.launcher, versionedOutput: true};
   const log = options.log ?? ((): void => undefined), clock = options.now ?? Date.now;
   if (!/^[\w.-]{1,64}$/u.test(build)) throw new Error('A build id names a store folder');
@@ -837,11 +865,12 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     log(`published ${cookedIndexKey(ref)}: ${keys.length} objects, ${common.size} in common`);
   };
-  const attempt = async (head: CookHead, tarball: Uint8Array, work: string): Promise<CookRow> => {
+  const attempt = async (head: CookHead, tarball: Uint8Array, work: string, slots: number | undefined): Promise<CookRow> => {
     const file = join(work, 'shard.tar'), out = join(work, 'out');
     writeFileSync(file, tarball);
     if (versioned === undefined) prefetch();
-    const outcome = await runJob(launcher, file, out, shardSlugOf(head.slug), phases => {
+    const job = slots === undefined ? launcher : {...launcher, limits: {...launcher.limits, cpuSlots: slots}};
+    const outcome = await runJob(job, file, out, shardSlugOf(head.slug), phases => {
       log(`cook ${head.slug} ${head.hash.slice(0, 12)}: phases ${phases}`);
     }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash)});
     if (outcome.kind === 'refused') return {...head, state: 'refused', detail: outcome.reason, ...(outcome.check === undefined ? {} : {check: outcome.check})};
@@ -950,7 +979,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     return undefined;
   };
-  const cookOnce = async (head: CookHead): Promise<CookRow> => {
+  const cookOnce = async (head: CookHead, slots: number | undefined): Promise<CookRow> => {
     const known = verdicts.get(head.hash);
     if (known?.state === 'refused' && new Set([head.slug]).has(known.slug)) return known;
     if (versioned !== undefined) {
@@ -968,17 +997,17 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     mkdirSync(scratch, {recursive: true});
     const work = mkdtempSync(join(scratch, 'job-'));
-    try { return await attempt(head, await source.download(head.hash), work); }
+    try { return await attempt(head, await source.download(head.hash), work, slots); }
     finally { rmSync(work, {recursive: true, force: true}); }
   };
-  const cook = async (head: CookHead): Promise<CookRow> => {
+  const cook = async (head: CookHead, slots?: number): Promise<CookRow> => {
     const expected = expectedCopy(head.hash);
     let row: CookRow = {...head, state: 'failed', detail: 'never ran'};
     const encodes = encodeFolder(scratch);
     for (let tries = 0, progress = 0; tries < TRANSIENT_TRIES; tries++) {
       const before = keptEncodes(encodes);
       try {
-        row = await cookOnce(head);
+        row = await cookOnce(head, slots);
       } catch (error) { row = {...head, state: 'failed', detail: error instanceof Error ? error.message : 'failed'}; }
       if (row.state !== 'failed') break;
       const after = keptEncodes(encodes), next = retryAfter(row.detail ?? '', before, after, progress);
@@ -1005,16 +1034,25 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const waiting: Job[] = [], pending = new Map<string, Job>();
   /** The heads the catalogues advertised at the last look, in catalogue order. */
   let advertised = new Map<string, number>();
-  let running = false, queued = 0;
-  const rank = (job: Job): readonly [number, number] => {
-    const at = advertised.get(job.head.hash);
-    return at === undefined ? [2, job.seq] : [job.fresh ? 0 : 1, at];
+  // FER2c: with a pool, jobs run side by side while their slots fit, biggest (by last cook seconds) first within each line,
+  // and a smaller job fills slots the next big one can't use yet. Without one: one slot, one job, as before.
+  const total = pool === undefined ? 1 : Math.max(1, pool.slots);
+  let free = total, active = 0, queued = 0;
+  const estimate = (job: Job): number | undefined => pool?.estimate?.(job.head);
+  const ask = (job: Job): number => pool === undefined ? 1 : jobSlots(total, estimate(job));
+  const rank = (job: Job): readonly [number, number, number] => {
+    const at = advertised.get(job.head.hash), size = pool === undefined ? 0 : -(estimate(job) ?? Number.MAX_SAFE_INTEGER);
+    return at === undefined ? [2, size, job.seq] : [job.fresh ? 0 : 1, size, at];
+  };
+  const before = (a: readonly number[], b: readonly number[]): boolean => {
+    for (const [index, value] of a.entries()) { const other = b[index] ?? 0; if (value !== other) return value < other; }
+    return false;
   };
   const next = (): Job | undefined => {
     let best = -1;
     for (const [index, job] of waiting.entries()) {
-      const [kind, order] = rank(job), current = best < 0 ? undefined : rank(waiting[best] as Job);
-      if (current === undefined || kind < current[0] || (kind === current[0] && order < current[1])) best = index;
+      if (ask(job) > free) continue;
+      if (best < 0 || before(rank(job), rank(waiting[best] as Job))) best = index;
     }
     return best < 0 ? undefined : waiting.splice(best, 1)[0];
   };
@@ -1032,27 +1070,31 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       return head;
     }
   };
-  const drain = async (): Promise<void> => {
-    if (running) return;
-    running = true;
+  const runQueued = async (job: Job, slots: number | undefined): Promise<void> => {
+    let head = job.head, row: CookRow = {...job.head, state: 'failed', detail: 'never ran'};
     try {
-      for (;;) {
-        const job = next();
-        if (job === undefined) break;
-        let head = job.head, row: CookRow;
-        do {
-          const refresh = job.refresh;
-          job.refresh = undefined;
-          if (refresh !== undefined) head = await refreshNotice(head, refresh);
-          row = await cook(head);
-          // A notice delivered during this cook still gets a fresh read before the job settles.
-        } while (job.refresh !== undefined);
-        if (row.state === 'failed') failures.set(job.head.hash, {count: (failures.get(job.head.hash)?.count ?? 0) + 1, at: clock()});
-        else failures.delete(job.head.hash);
-        pending.delete(job.head.hash);
-        job.settle(row);
-      }
-    } finally { running = false; }
+      do {
+        const refresh = job.refresh;
+        job.refresh = undefined;
+        if (refresh !== undefined) head = await refreshNotice(head, refresh);
+        row = await cook(head, slots);
+        // A notice delivered during this cook still gets a fresh read before the job settles.
+      } while (job.refresh !== undefined);
+    } catch (error) { row = {...job.head, state: 'failed', detail: error instanceof Error ? error.message : 'failed'}; }
+    if (row.state === 'failed') failures.set(job.head.hash, {count: (failures.get(job.head.hash)?.count ?? 0) + 1, at: clock()});
+    else failures.delete(job.head.hash);
+    pending.delete(job.head.hash);
+    job.settle(row);
+  };
+  const drain = (): void => {
+    for (;;) {
+      const job = next();
+      if (job === undefined) return;
+      const slots = ask(job);
+      free -= slots; active++;
+      if (pool !== undefined) log(`cook ${job.head.slug} ${job.head.hash.slice(0, 12)}: starts on ${slots} of ${total} slots (${total - free} in use)`);
+      void runQueued(job, pool === undefined ? undefined : slots).finally(() => { free += slots; active--; drain(); });
+    }
   };
   const schedule = (head: CookHead, fresh: boolean, refresh?: CookStage): Promise<CookRow> => {
     const known = pending.get(head.hash);
@@ -1064,11 +1106,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     let settle: (row: CookRow) => void = () => undefined;
     const done = new Promise<CookRow>(resolve => { settle = resolve; }), job: Job = {head, fresh, refresh, seq: queued++, done, settle};
     pending.set(head.hash, job); waiting.push(job);
-    if (fresh && running && waiting.length > 1) {
+    if (fresh && active > 0 && waiting.length > 1) {
       log(`cook ${head.slug} ${head.hash.slice(0, 12)}: ${advertised.has(head.hash) ? `a new advertised upload, ahead of ${waiting.length - 1} waiting` : `an upload no catalogue advertises, after the ${waiting.length - 1} waiting`}`);
     }
     // A microtask later, so a batch queued together (a recook, a sweep) is ordered before its first cook starts.
-    queueMicrotask(() => { void drain(); });
+    queueMicrotask(drain);
     return done;
   };
   /** The hashes some build has indexed (`index/<build>/<hash>.json`): a hash in none is a new upload. A store that can't list

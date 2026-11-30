@@ -10,7 +10,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
 import {createHash, randomBytes} from 'node:crypto';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
-import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
 import {once} from 'node:events';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
@@ -293,6 +293,8 @@ export function createPartEncoder(cacheDir: string = process.env['WILDSHARD_SPAW
       const kept = join(cacheDir, `${hash}.br`);
       let wire: Uint8Array | undefined;
       try { const saved = readFileSync(kept); if (sha256(brotliDecompressSync(saved, {maxOutputLength: body.length})) === hash) wire = saved; } catch { /* not kept yet */ }
+      // Meta FAST-ENGINE-RELEASE FER2b: a hit is touched, so the MacBook's 14-day prune keeps what cooks still read.
+      if (wire !== undefined) try { const now = new Date(); utimesSync(kept, now, now); } catch { /* a read-only cache still serves */ }
       if (wire === undefined) {
         wire = await compress(body); encoded++;
         const temporary = `${kept}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
