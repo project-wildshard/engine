@@ -11,3 +11,6 @@ carried one: production's `48084eb2` did on 11-29.
 
 Local dry run, 11-30: every channel's live base is none; 264 sets and 29 C8 leftovers unread, 558 cook indexes read. The
 daily `content-prune.yml` starts their clock on its next run and deletes them a day later.
+- RP17 (check 1, 11-30 17:44 Cancún): kept builds older than client 0.1.107 read placed slugs and the doctor's book from the
+  packs bucket, so check 1 found 12 of them (0.1.101 to 0.1.105). `previousDeploy.mjs` drops a kept build whose
+  `builds/<version>/` folder is older than `FIRST_COOKED_CLIENT`, whole, as RP2 does; each channel's next deploy sheds them.

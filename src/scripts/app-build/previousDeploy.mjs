@@ -6,7 +6,8 @@
  * PAGE-SIZE PZ5 (J276): a build that read its content from a content set marked its graph `content: true` and named its
  * code only. RETIRE-PACKS-BUCKET RP2 (D1): those sets were in the retired packs bucket, so a kept build with the mark is
  * no longer carried: it drops out whole, as a pruned build does, and a tab still open on it reloads. RP10: no build writes
- * the mark any more; every graph names its content too, carried until it ages out. */
+ * the mark any more; every graph names its content too, carried until it ages out. RP17: a kept build whose client is
+ * older than FIRST_COOKED_CLIENT read the packs bucket too, and drops out the same way. */
 import { agentFetch as fetch } from '../agent-requests.mjs';
 import {execFileSync} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -18,6 +19,24 @@ import {SHARED_CODE_DIRECTORY, codeDirectory} from './buildIdentity.mjs';
 export const KEEP_PROMOTED = 5;
 
 const MANIFEST = 'deploy-chunks.json', LANES = 16;
+/** RETIRE-PACKS-BUCKET RP17 (D1 Q1): the first client whose page reads only the cooked store (f7602b244). An older kept
+ * build's page reads placed slugs and the doctor's book from the retired packs bucket, so it is no longer carried. */
+export const FIRST_COOKED_CLIENT = '0.1.107';
+/** @param {string} version @returns {number[]} */
+const parts = version => version.split('.').map(Number);
+/** RP17: the client version a kept build's own `builds/<version>/` folder (PV9) names, when it is older than
+ * FIRST_COOKED_CLIENT; undefined for a newer one, or a graph that names no versioned folder.
+ * @param {{files: readonly {path: string}[]}} graph @returns {string | undefined} */
+export function preCookedClient(graph) {
+  const floor = parts(FIRST_COOKED_CLIENT);
+  for (const row of graph.files) {
+    const version = /^builds\/(\d+\.\d+\.\d+)\//u.exec(row.path)?.[1];
+    if (version === undefined) continue;
+    const at = parts(version), step = at.findIndex((part, index) => part !== floor[index]);
+    return step !== -1 && (at[step] ?? 0) < (floor[step] ?? 0) ? version : undefined;
+  }
+  return undefined;
+}
 /** A row an older manifest may name: code, and the content-named content the carry took before PZ5. */
 const ROW = /^(?:assets\/(?:[\w.-]+\/)*[\w.-]+-[\w-]{8,64}\.(?:js|css|wasm|json|bin|woff2?|png|webp|jpg|svg)|(?:builds|b)\/[\w.-]+\/(?:[\w.-]+\/)*[\w.-]+\.(?:js|css|wasm|html|json))$/u;
 /** PZ5: what a carried build carries once its content is on R2. A build's code and its per-build JSON under `builds/` (PV9; `b/` before it), and the
@@ -208,6 +227,11 @@ export async function carryPreviousDeploy(directory, options = {}) {
   for (const whole of previous.filter(row => row.build !== current.build).slice(0, KEEP_PROMOTED - 1)) {
     if (whole.content === true) {
       console.warn(`Dropped previous build ${whole.build}: it reads a content set in the retired packs bucket (RETIRE-PACKS-BUCKET RP2, D1)`);
+      continue;
+    }
+    const older = preCookedClient(whole);
+    if (older !== undefined) {
+      console.warn(`Dropped previous build ${whole.build}: its client ${older} reads the retired packs bucket (RETIRE-PACKS-BUCKET RP17, D1)`);
       continue;
     }
     const graph = {...whole, files: whole.files.filter(row => ROW.test(row.path) && (options.keepFile?.(row.path) ?? true))};

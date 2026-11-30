@@ -23,3 +23,7 @@ export function channelOrigin(channel: string | undefined): string;
 export const CHUNK: RegExp;
 /** PZ5: every build each channel's live deploy-chunks.json names; refuses when a channel has no manifest. */
 export function liveDeployBuilds(get?: typeof fetch, origins?: Readonly<Record<string, string>>): Promise<{channel: string; builds: string[]}[]>;
+/** RETIRE-PACKS-BUCKET RP17: the first client whose page reads only the cooked store. */
+export const FIRST_COOKED_CLIENT: string;
+/** RP17: the client a kept build's `builds/<version>/` folder names, when older than FIRST_COOKED_CLIENT. */
+export function preCookedClient(graph: {files: readonly {path: string}[]}): string | undefined;

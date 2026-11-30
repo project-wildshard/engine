@@ -5,7 +5,7 @@ import {join, resolve as resolvePath} from 'node:path';
 // oxlint-disable-next-line import/no-nodejs-modules -- Exercise the production manifest/body HTTP path locally.
 import {createServer} from 'node:http';
 import {expect, test, vi} from 'vitest';
-import {CHUNK, KEEP_PROMOTED, carryPreviousDeploy, channelOrigin, liveDeployBuilds, previousDeployOptional} from '../src/scripts/app-build/previousDeploy.mjs';
+import {CHUNK, FIRST_COOKED_CLIENT, KEEP_PROMOTED, carryPreviousDeploy, channelOrigin, liveDeployBuilds, preCookedClient, previousDeployOptional} from '../src/scripts/app-build/previousDeploy.mjs';
 import {checkServerOutput, standaloneServerFile} from '../src/scripts/app-build/standaloneOutput.mjs';
 
 test('a deploy carries the kept builds unchanged, but never one past the prune, nor a map', async () => {
@@ -359,7 +359,7 @@ test('RP2 (meta RETIRE-PACKS-BUCKET D1): a keep list with production 48084eb2 an
   try {
     const pre = join(root, 'pre'); mkdirSync(pre); writeFileSync(join(pre, 'version.json'), '{"build":"plain"}');
     const row = (build: string): {path: string; bytes: number} => {
-      const path = `builds/0.1.90/${build}/main-aaaaaaaa.js`;
+      const path = `builds/${FIRST_COOKED_CLIENT}/${build}/main-aaaaaaaa.js`;
       mkdirSync(join(pre, path, '..'), {recursive: true}); writeFileSync(join(pre, path), build); return {path, bytes: build.length};
     };
     writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [
@@ -375,4 +375,40 @@ test('RP2 (meta RETIRE-PACKS-BUCKET D1): a keep list with production 48084eb2 an
     expect(builds.some(graph => graph.content === true)).toBe(false);
     expect(warn.mock.calls.length).toBe(3);
   } finally {warn.mockRestore(); rmSync(root, {recursive: true, force: true});}
+});
+
+test('RP17 (meta RETIRE-PACKS-BUCKET D1): a kept build whose client is older than 0.1.107 drops out whole; a 0.1.107 one carries', async () => {
+  mkdirSync('tmp', {recursive: true}); const root = mkdtempSync(resolvePath('tmp/previous-deploy-rp17-'));
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  try {
+    const pre = join(root, 'pre'); mkdirSync(pre); writeFileSync(join(pre, 'version.json'), '{"build":"live"}');
+    const row = (version: string, build: string): {path: string; bytes: number} => {
+      const path = `builds/${version}/${build}/main-aaaaaaaa.js`;
+      mkdirSync(join(pre, path, '..'), {recursive: true}); writeFileSync(join(pre, path), build); return {path, bytes: build.length};
+    };
+    // production's keep list once v0.1.107 went live (11-30): its 0.1.105, 0.1.102 and 0.1.101 builds read the packs bucket
+    writeFileSync(join(pre, 'deploy-chunks.json'), JSON.stringify({format: 2, builds: [
+      {build: 'live', files: [row('0.1.107', 'live')]},
+      {build: '07264dbf', files: [row('0.1.105', '07264dbf')]},
+      {build: '4373090d', files: [row('0.1.102', '4373090d')]},
+      {build: '9273ba69', files: [row('0.1.101', '9273ba69')]},
+    ]}));
+    const next = join(root, 'next'); mkdirSync(next); writeFileSync(join(next, 'version.json'), '{"build":"next"}');
+    expect(await carryPreviousDeploy(next, {previousDirectory: pre})).toMatchObject({builds: 2, carried: 1});
+    const builds = (JSON.parse(readFileSync(join(next, 'deploy-chunks.json'), 'utf8')) as {builds: {build: string}[]}).builds;
+    expect(builds.map(graph => graph.build)).toEqual(['next', 'live']);
+    expect(warn.mock.calls.map(call => String(call[0]))).toEqual(['07264dbf 0.1.105', '4373090d 0.1.102', '9273ba69 0.1.101']
+      .map(pair => pair.split(' ')).map(([build, version]) => `Dropped previous build ${build}: its client ${version} reads the retired packs bucket (RETIRE-PACKS-BUCKET RP17, D1)`));
+    expect(existsSync(join(next, 'builds/0.1.105'))).toBe(false);
+  } finally {warn.mockRestore(); rmSync(root, {recursive: true, force: true});}
+});
+
+test('RP17: the client floor compares numbers, not text', () => {
+  const graph = (version: string) => ({files: [{path: 'builds/shared/x-aaaaaaaa.js'}, {path: `builds/${version}/b/main.js`}]});
+  expect(preCookedClient(graph('0.1.99'))).toBe('0.1.99');
+  expect(preCookedClient(graph('0.0.200'))).toBe('0.0.200');
+  expect(preCookedClient(graph('0.1.107'))).toBeUndefined();
+  expect(preCookedClient(graph('0.1.110'))).toBeUndefined();
+  expect(preCookedClient(graph('0.2.0'))).toBeUndefined();
+  expect(preCookedClient({files: [{path: 'b/old/main.js'}]})).toBeUndefined();
 });
