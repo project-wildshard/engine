@@ -9,13 +9,14 @@ import { dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
 import { latestReleaseRef, releaseDueFromRefs, reminderLine } from './release-due.mjs';
 import { readPublication } from './server-release/sign.mjs';
 import { keepReleaseProof, openReleaseRun } from './release-run.mjs';
+import { stageClock, timesFile } from './release-times.mjs';
 
 const repo = 'project-wildshard/engine';
 const digest = /^sha256:[a-f0-9]{64}$/u;
@@ -199,7 +200,7 @@ async function main(args: string[]) {
     throw new Error(`Newest eligible green main has no changes since ${cadence.tag}`);
   }
   if (values['dry-run']) {
-    console.log(JSON.stringify({ release: tag, source: source.headSha, mainCi: source.databaseId, prepared, required }));
+    console.log(JSON.stringify({ release: tag, source: source.headSha, mainCi: source.databaseId, prepared, required, stages: TRAIN_STAGES }));
     return;
   }
 
@@ -211,7 +212,11 @@ async function main(args: string[]) {
   let evidence: string | undefined;
   // FER6: the stage a HOLD receipt names when staging's own verdict names none.
   let holdStage = 'preflight';
+  // FER12: the stage clock beside the evidence; FER14 reads it.
+  const clock = stageClock(timesFile(tag), tag);
+  const enter = (name: string) => { holdStage = name; clock.stage(name); };
   try {
+    clock.stage(holdStage);
     // Meta FAST-ENGINE-RELEASE FER8: production's inputs are proved before any cut, build, tag or upload, so a missing key
     // or a dead box refuses in seconds instead of an hour in (Jake: "we should have production fail fast if borked").
     const checked = spawnSync(process.execPath, ['src/scripts/release-preflight.mjs', 'production', tag], { cwd: root, encoding: 'utf8', timeout: 60_000 });
@@ -219,7 +224,7 @@ async function main(args: string[]) {
       const bad = `${checked.stdout}`.split('\n').filter(line => /^(?:MISSING|BROKEN) /u.test(line));
       throw new Error(`Production preflight refused: ${bad.length > 0 ? bad.join('; ') : `${checked.stderr}`.trim() || `exit ${checked.status}`}`);
     }
-    holdStage = 'train clone';
+    enter('train clone');
     scratch = openReleaseRun(root, 'train');
     const out = scratch.work, saved = join(dirname(scratch.proof), `train-${tag}-${source.headSha.slice(0, 8)}`);
     const legTree = async (at: string, name: string) => {
@@ -240,12 +245,12 @@ async function main(args: string[]) {
       // QA 11-26 row 92: the staging page reads every pinned zone at the cut's cook, which the staging cook only writes at go-live;
       // v0.1.103 held here when the cook hash moved. Cook the missing indexes first (cook.env holds the scoped cook keys).
       const cookEnv = join(homedir(), '.config', 'wildshard', 'cook.env');
-      holdStage = 'cook prefill';
+      enter('cook prefill');
       await runLogged(cut, join(out, 'cook-prefill.log'), process.execPath, [
         ...(existsSync(cookEnv) ? [`--env-file=${cookEnv}`] : []), '--import', './src/scripts/bake-loader.mjs',
         'src/scripts/cook-prefill.mjs', `--scratch=${join(out, 'cook-prefill')}`,
       ]);
-      holdStage = 'local QA';
+      enter('local QA');
       await runLogged(cut, join(out, 'local.log'), 'bash', [
         'src/scripts/browser-lane.sh', '--max', '20', process.execPath, 'src/scripts/staging-qa.mjs',
         '--local', '--release', tag, '--build', source.headSha, '--out', localDir,
@@ -257,7 +262,7 @@ async function main(args: string[]) {
     if (gap !== undefined) throw new Error(`Local QA refused the cut: ${gap}`);
     if (!prepared) {
       receipt(lane, `START ${tag} cut from ${source.headSha.slice(0, 10)}, main CI ${source.databaseId}.`);
-      holdStage = 'prepare';
+      enter('prepare');
       // Kept with the evidence: the run's scratch is removed on exit, and a stopped prepare must still say why.
       const prepare = () => runLogged(root, join(saved, 'prepare.log'), kit, [tag, '--prepare', '--from', source.headSha, '--notes', notes]);
       try {
@@ -274,7 +279,7 @@ async function main(args: string[]) {
     if (git(['rev-parse', `${build}^`]) !== source.headSha || git(['rev-parse', 'HEAD'], tree) !== build ||
         git(['status', '--porcelain'], tree) !== '') throw new Error('The clean release worktree must match the exact published branch');
     receipt(lane, `NOTE ${tag} prepared at ${build.slice(0, 10)}. Exact release CI follows.`);
-    holdStage = 'exact release CI';
+    enter('exact release CI');
     // PLAY-IN-30S TP20 (D2): the phone's 30 s boot cap is read here on the MacBook, once per release, on the client of
     // the main CI the release was cut from. Detached while the train waits on its CI: it logs a RED budget receipt per
     // phone key over the cap and never holds the release (J444). A rerun of the train does not read it again.
@@ -345,7 +350,7 @@ async function main(args: string[]) {
     const liveTag = `v${stagingPage?.clientVersion ?? ''}`;
     if (tagPattern.test(liveTag) && newer(liveTag, tag)) throw new Error(`Staging already serves newer ${liveTag}`);
     receipt(lane, `NOTE ${tag} starting staging.`);
-    holdStage = 'staging';
+    enter('staging');
     const stageTree = await legTree(build, 'stage-tree');
     const attemptPath = join(saved, 'staging-attempt.json');
     const attempt = (read(attemptPath) as { attempt: number } | undefined)?.attempt ?? 0;
@@ -481,6 +486,7 @@ async function main(args: string[]) {
     receipt(lane, holdLine({ tag, stage: holdStage, error: message, pair, ...(evidence === undefined ? {} : { evidence }), ...(verdict === undefined ? {} : { verdict }) }));
     throw error;
   } finally {
+    clock.end();
     try { scratch?.close(); }
     finally { unlockStaging?.(); unlock(); }
   }

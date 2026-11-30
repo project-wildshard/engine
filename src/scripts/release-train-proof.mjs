@@ -168,6 +168,9 @@ export function holdLine({tag, stage, error, pair = '', evidence, verdict}) {
   return `HOLD ${tag} train.${pair} ${step}: ${first.length > 240 ? `${first.slice(0, 239)}…` : first}.${evidence === undefined ? '' : ` See ${evidence}.`}`;
 }
 
+/** FER12: the staging train's stages, in order; its dry run names them and its clock writes each. */
+export const TRAIN_STAGES = Object.freeze(['preflight', 'train clone', 'cook prefill', 'local QA', 'prepare', 'exact release CI', 'staging']);
+
 /** FER9: the staging train rerun after its tag: say where the release goes next. @param {string} tag */
 export const taggedRefusal = tag => `${tag} is already tagged, so its staging train is done: run the production half with `
   + `\`src/scripts/release.sh ${tag} --production\` (it resumes from its ledger), then nothing else; it ends with the merge-back`;

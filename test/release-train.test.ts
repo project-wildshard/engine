@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
 const build = 'a'.repeat(40);
@@ -307,4 +308,37 @@ test('PV17: the train\'s staging page leg publishes no content set', () => {
   const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
   expect(train).toContain("[...pageArgs, 'build']");
   expect(train).not.toMatch(/'--content'/u);
+});
+
+// Meta FAST-ENGINE-RELEASE FER12: each release keeps its stage clock beside the evidence. The train names its stages in
+// its dry run and enters each in that order; the production half adds its steps; the merge-back's end writes the TIMES
+// line. A made-up clock and a temp folder: no release runs.
+describe('the release clock', () => {
+  const source = readFileSync('src/scripts/release-train.ts', 'utf8');
+
+  test('the train enters every stage its dry run names, in order', () => {
+    const entered = ['preflight', ...[...source.matchAll(/enter\('([^']+)'\)/gu)].map(match => match[1])];
+    expect(entered).toEqual([...TRAIN_STAGES]);
+    expect(source).toMatch(/stages: TRAIN_STAGES/u);
+  });
+
+  test('the file holds every stage in order, each ending after it starts, and the TIMES line spans train start to merge-back', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-times-'));
+    try {
+      let minute = 0;
+      const now = () => new Date(Date.UTC(2026, 10, 30, 12, 0) + (minute += 3) * 60_000);
+      const file = join(dir, 'v0.1.10.jsonl');
+      const production = ['preflight', 'clone', 'page upload', 'tag', 'signed', 'page go-live', 'static Doctor', 'placed-zone flip', 'cook', 'merge-back'];
+      const train = stageClock(file, 'v0.1.10', now);
+      for (const stage of TRAIN_STAGES) train.stage(stage);
+      train.end();
+      const half = stageClock(file, 'v0.1.10', now);
+      for (const step of production) { half.stage(step); half.end(); }
+      const times = readTimes(file, 'v0.1.10');
+      expect(times.stages.map(stage => stage.name)).toEqual([...TRAIN_STAGES, ...production]);
+      for (const stage of times.stages) expect(Date.parse(stage.end ?? ''), stage.name).toBeGreaterThan(Date.parse(stage.start));
+      expect(timesLine(times)).toBe(`TIMES v0.1.10 ${3 * (2 * TRAIN_STAGES.length + 2 * production.length - 1)} min, train start to merge-back`);
+      expect(timesLine(readTimes(join(dir, 'none.jsonl'), 'v0.1.10'))).toBeUndefined();
+    } finally { rmSync(dir, {recursive: true, force: true}); }
+  });
 });

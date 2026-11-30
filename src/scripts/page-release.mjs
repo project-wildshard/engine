@@ -40,6 +40,7 @@ import {r2Packs} from './page-release/packs.mjs';
 import {deployStaging} from './page-release/staging-deploy.mjs';
 import {openReleaseRun} from './release-run.mjs';
 import {phaseTable} from './page-release/phase-times.mjs';
+import {stageClock, timesFile} from './release-times.mjs';
 import {cliDeps, npmStart} from './page-release/npm-final.mjs';
 import {ghSigner} from './page-release/signer.mjs';
 
@@ -179,11 +180,14 @@ async function run(step, generatedQa) {
 }
 /** @type {import('./page-release/phase-times.mjs').PhaseTime[]} */
 const phaseTimes = [];
+// FER12: the phase table also goes on the release's clock, kept beside the evidence (dry runs keep none).
+const clock = flag('dry-run') !== undefined ? undefined : stageClock(timesFile(`v${manifest.version}`), `v${manifest.version}`);
 try {
   scratch = openReleaseRun(root, 'page');
   for (phase of phases) {
     if (bundled && (phase === 'upload' || phase === 'check')) continue;
     const phaseStarted = Date.now();
+    clock?.stage(`${channel} page ${phase}`);
     if (bundled && phase === 'go-live' && localQaSource !== undefined) {
       const proof = value('observer-proof'), resume = value('zone-entry-resume');
       await deployStaging({ root, build, release: `v${manifest.version}`, source: localQaSource,
@@ -194,6 +198,7 @@ try {
         // FR-A19: staging QA starts only when every staging head has packs for this build (at most 45 min).
         waitPacks: () => waitForPacks(build, 'staging', {log}) });
     } else await run(/** @type {import('./page-release/flow.mjs').Phase} */ (phase));
+    clock?.end();
     phaseTimes.push({phase, ms: Date.now() - phaseStarted});
   }
 } catch (error) {
@@ -210,5 +215,6 @@ try {
     const summary = process.env.GITHUB_STEP_SUMMARY;
     if (summary !== undefined && summary !== '') try { appendFileSync(summary, table.summary); } catch { /* a summary never fails the release */ }
   }
+  clock?.end();
   scratch?.close();
 }

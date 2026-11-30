@@ -73,3 +73,8 @@
   v0.1.107: `--published`, `--merge-back` and npm-final refuse until production's page names the tag's build
   (`ALLOW_PAGE_BEHIND=1`), npm-final waits for a live run and names gh's error, and a train rerun on a tagged release
   names `--production`.
+- FER2c, FER12 and FER13: an unindexed pin is estimated from its bytes, so the warm 27-zone prefill into a fresh store
+  took 75.7 s (181 s before, with the big five one by one). Each release keeps its stage clock in
+  `~/.cache/wildshard/plan-artifacts/release-qa/times/vX.Y.Z.jsonl`: the train's stages, each production step and each
+  page-release phase append one line when they end, and the merge-back's end writes `TIMES vX.Y.Z <minutes> min`. The
+  runbook gives the production half as one command with the upload before the tag and the resume rule.

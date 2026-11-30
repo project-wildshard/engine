@@ -287,21 +287,55 @@ format cuts continue. Any staging publish pause applies only to the
 colliding revision, for at most 30 minutes (J505). The live page stays
 in place (J426).
 
-`release.sh vX.Y.Z
---finish` tags the exact green head and the tag signs production. Go
-straight on to production: nothing waits on npm here (FER1). Production
-build and upload may run once the build is green. Run `production
-check`, then `production go-live --qa=<the staging go-live
-verdict.json>`, then the static Doctor with `--human-static` (J205).
+**The production half (meta FAST-ENGINE-RELEASE FER9 to FER11)** is one
+command, the same for the timer and a lane: `src/scripts/release.sh
+vX.Y.Z --production` (`release-production.mjs`). Never run its steps by
+hand. In order:
+
+1. the preflight (`release-preflight.mjs production vX.Y.Z`, ten checks
+   in seconds);
+2. a clean production clone at the release branch;
+3. `page-release.mjs production build,upload`, unaliased, so players
+   never see it;
+4. the tag (`release.sh --finish`), which refuses until that upload of
+   this build exists, and the tag signs production;
+5. the signed step, which reads the tag's `server-release` publish run:
+   a held signing stops here with its reason, and a red
+   production-pointers job holds only when `production-pointers.mjs
+   --check` finds the API's pointers differ;
+6. `production check,go-live --qa=<the staging go-live verdict.json>`;
+7. the static Doctor with `--human-static` (J205);
+8. the placed-zone flip, the cook and the merge-back, below.
+
+`--upload` runs only the steps before the tag, so the page uploads
+beside the staging train; the timer does this. Production build and
+upload need neither the tag nor staging live; check and go-live need
+both.
+
+The resume rule: the ledger
+`~/.cache/wildshard/plan-artifacts/release-qa/production-vX.Y.Z/production.json`
+records each finished step. After a crash, a SIGTERM or a HOLD, rerun the
+same command: it skips each step whose proof still holds (the preflight
+always reruns) and resumes at the next. Each step writes a `PROD`
+receipt; a failed one writes `HOLD vX.Y.Z train. production <step>: …`.
+A staging train rerun after the tag says so and names `--production`.
+
 Production go-live starts npm latest; merge-back's `npm-final.mjs` is
 the one npm wait. `--published`, `--merge-back` and `npm-final.mjs`
 refuse until production's page names the tag's build
-(`published-guard.mjs`; `ALLOW_PAGE_BEHIND=1` is the J381 hatch); never
-rerun the publish job while npm processes it.
+(`published-guard.mjs`; `ALLOW_PAGE_BEHIND=1` is the J381 hatch), so a
+release never moves the rooms without the page (v0.1.107). Never rerun
+the publish job while npm processes it.
+
+**Each release keeps its stage clock (FER12).** The train's stages, each
+production step and each page-release phase append their start and end
+(UTC) to `~/.cache/wildshard/plan-artifacts/release-qa/times/vX.Y.Z.jsonl`;
+the merge-back's end writes the receipt `TIMES vX.Y.Z <minutes> min,
+train start to merge-back`.
 
 Placed zones (the API's grid cells, which the release file does not
-name) reach production only by a production flip. The release lane owns
-that: after a production release, it dispatches
+name) reach production only by a production flip. The production half's
+placed-zone flip step dispatches
 `gh workflow run production-placements.yml -f slugs=<a,b>` for each
 placed zone staging has moved ahead (fix preview PV32). The job flips
 each slug to the hash staging's signed placement file places, then fails
@@ -309,8 +343,8 @@ unless production's placement file matches.
 
 The cook follows production: `node src/scripts/release-cook.mjs vX.Y.Z`
 moves it through `wildshard-agent` and `wildshard-config cook` (J355).
-Finish from primary main with `src/scripts/release.sh vX.Y.Z
---merge-back`. The wrapper hands `--prepare`, `--finish`, `--published`
+The merge-back step runs `src/scripts/release.sh vX.Y.Z --merge-back`
+from primary main. The wrapper hands `--prepare`, `--finish`, `--published`
 and `--merge-back` to repo-kit's helper (`../repo-kit/release.sh`).
 Merge-back merges without fast-forward, retries against moving main,
 then removes the published branch/tree. Then `release-prune.mjs` removes
@@ -335,14 +369,15 @@ from launchd on the MacBook (`io.wildshard.release-timer`, every 30
 minutes; `--install`, a dry run unless `--install --live`). When main
 has commits no release carries, the last cut is over 4 hours old, main
 is green, no release holds the lock and no lane started the next tag,
-and it is 08:00 to 22:00 Cancún, it runs the whole train above in one go
-as lane `release-timer`: staging, `--finish`, then at once a clean
-production clone and page, the static Doctor (`WS_DOCTOR_ORIGIN`, else
-`https://play.wildshard.io`; `WS_DOCTOR_KEY`, else
-`~/.config/wildshard/e7-release-signing.pub.hex`, which must equal the
-pinned key), the placed-zone flip, the cook and `--merge-back`. No step
-waits on npm's listing: merge-back's `npm-final.mjs` is the one npm wait
-(meta FAST-ENGINE-RELEASE FER1). With no `ASSISTED_BY` it sets
+and it is 08:00 to 22:00 Cancún, it runs as lane `release-timer`: the
+preflight, the staging train with the production page upload beside it
+(`release-production.mjs vX.Y.Z --upload`), then the production half
+(`release.sh vX.Y.Z --production`). Its static Doctor reads
+`WS_DOCTOR_ORIGIN`, else `https://play.wildshard.io`, and
+`WS_DOCTOR_KEY`, else `~/.config/wildshard/e7-release-signing.pub.hex`,
+which must equal the pinned key. No step waits on npm's listing:
+merge-back's `npm-final.mjs` is the one npm wait (meta
+FAST-ENGINE-RELEASE FER1). With no `ASSISTED_BY` it sets
 `SKIP_ATTRIB=1`: a script, not an agent, makes its commits. A failed
 step writes `release-timer HOLD vX.Y.Z train`, which meta's Alarms list
 shows unclaimed until a session writes `CLAIM release vX.Y.Z`. Its dry

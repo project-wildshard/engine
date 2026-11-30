@@ -22,6 +22,7 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
+import {readTimes, stageClock, timesFile, timesLine} from './release-times.mjs';
 
 export const REPO = 'project-wildshard/engine';
 export const PRODUCTION_PAGE = 'https://play.wildshard.io';
@@ -242,15 +243,22 @@ async function main(argv) {
     return 0;
   }
   mkdirSync(evidence, {recursive: true, mode: 0o700});
+  const clock = stageClock(timesFile(tag), tag);
   try {
     const {ran, skipped} = await runLedger({steps, ledger, log: line => console.log(`release-production ${tag}: ${line}`), run: async step => {
       console.log(`release-production ${tag}: ${step.name}`);
-      const note = step.act === undefined ? await command(step.argv?.() ?? [], step.cwd, {...process.env, ...step.env?.(), WS_LANE_NAME: lane}) : await step.act();
+      // FER12: each step that runs is a stage on the release's clock (a ledger skip costs nothing and is not one).
+      clock.stage(step.name);
+      let note;
+      try { note = step.act === undefined ? await command(step.argv?.() ?? [], step.cwd, {...process.env, ...step.env?.(), WS_LANE_NAME: lane}) : await step.act(); }
+      finally { clock.end(); }
       receipt(`PROD ${tag} ${step.name} done${note === undefined ? '' : `: ${note}`} (meta FAST-ENGINE-RELEASE FER9)`);
       return note;
     }});
     if (uploadOnly) { receipt(`NOTE ${tag} production page uploaded before the tag (${ran.join(', ') || 'from the ledger'}; FER10)`); return 0; }
     rmSync(clone, {recursive: true, force: true});
+    const times = timesLine(readTimes(timesFile(tag), tag));
+    if (times !== undefined) receipt(`${times} (meta FAST-ENGINE-RELEASE FER12; stages in ${timesFile(tag)})`);
     receipt(`DONE ${tag} released: production page live, Doctor, placed zones, cook and merge-back${skipped.length > 0 ? `; resumed past ${skipped.join(', ')}` : ''} (meta FAST-ENGINE-RELEASE FER9)`);
     return 0;
   } catch (error) {
