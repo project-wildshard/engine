@@ -26,6 +26,8 @@ export interface Io {
   fpsRuns?:()=>Run[];
   /** Meta QA 11-25 row 142: nightly.yml's main runs, for the 26 h freshness alarm. */
   nightlyRuns?:()=>Run[];
+  /** Meta FER15: a finished nightly's jobs, so its red receipt names what failed. */
+  nightlyJobs?:(id:number)=>{name:string;conclusion:string|null}[];
   budgetAnnotations?:(id:number)=>string;
   /** Returns a receipt line when it wrote no QA row (no WS_AGENT, meta QA 11-26). */
   memoryQa?:(rows:MemoryQa[])=>string|void;

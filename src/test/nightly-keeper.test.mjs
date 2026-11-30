@@ -3,7 +3,7 @@
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {afterAll, expect, test} from 'vitest';
-import {KICK_MS, STALE_MS, kickDue, newestRelease, staleReceipt} from '../scripts/nightly-keeper.ts';
+import {KICK_MS, STALE_MS, kickDue, newestRelease, staleReceipt, verdictReceipt} from '../scripts/nightly-keeper.ts';
 import {sweep} from '../scripts/main-watch.mjs';
 
 mkdirSync(resolve('tmp'), {recursive: true});
@@ -62,7 +62,42 @@ test('main-watch writes the alarm as a receipt line, once', () => {
   expect(receipts.filter(line => line.startsWith('main NIGHTLY STALE newest 45670286813 '))).toHaveLength(1);
   // A fresh release nightly ends the alarm; an unreadable list is a receipt too, never silence.
   sweep({...io, nightlyRuns: () => [scheduled]});
-  expect(receipts).toHaveLength(1);
+  expect(receipts.filter(line => line.startsWith('main NIGHTLY STALE'))).toHaveLength(1);
   sweep({...io, nightlyRuns: () => { throw new Error('HTTP 502'); }});
   expect(receipts.at(-1)).toBe('nightly status unavailable: HTTP 502');
+});
+
+// Meta FAST-ENGINE-RELEASE FER15: every nightly since 11-27 but one was red, and nobody saw it until TC22 held a tag.
+test('the newest finished release nightly gets one verdict receipt, red naming its failed jobs', () => {
+  const proof = (id, h, extra = {}) => nightly(id, h, {event: 'workflow_dispatch', display_title: 'nightly release proof', ...extra});
+  const jobs = () => [{name: 'plan', conclusion: 'success'}, {name: 'chromium heads 0', conclusion: 'failure'},
+    {name: 'webkit heads 1', conclusion: 'cancelled'}, {name: 'ring3', conclusion: 'skipped'}, {name: 'report', conclusion: 'failure'}];
+  const red = proof(46496009417, 2);
+  expect(verdictReceipt([red], '', jobs)).toBe('main NIGHTLY RED 4649600941 run 46496009417: chromium heads 0, webkit heads 1');
+  // Once per run: the receipts already hold it.
+  expect(verdictReceipt([red], `12:00 UTC main-watch main NIGHTLY RED 4649600941 run 46496009417: chromium heads 0\n`, jobs)).toBeNull();
+  // A running, cancelled or diagnostic run is no verdict: the newest finished release nightly is judged.
+  const running = proof(46504160501, 0.5, {status: 'in_progress', conclusion: null});
+  const cancelled = proof(46504160502, 0.4, {conclusion: 'cancelled'});
+  expect(verdictReceipt([running, cancelled, diagnostic, red], '', jobs)).toMatch(/^main NIGHTLY RED 4649600941 run 46496009417: /u);
+  expect(verdictReceipt([running, diagnostic], '', jobs)).toBeNull();
+  // A green newer run is its own receipt (it clears the alarm); report alone is named when nothing else failed.
+  expect(verdictReceipt([red, proof(46504160503, 0.2, {conclusion: 'success'})], '', jobs)).toBe('main NIGHTLY green 4650416050 run 46504160503');
+  expect(verdictReceipt([red], '', () => [{name: 'report', conclusion: 'failure'}])).toBe('main NIGHTLY RED 4649600941 run 46496009417: report');
+  // An unreadable job list still writes the red.
+  expect(verdictReceipt([red], '', () => { throw new Error('HTTP 502'); })).toBe('main NIGHTLY RED 4649600941 run 46496009417: jobs unread (HTTP 502)');
+});
+
+test('main-watch writes the nightly verdict as a receipt line, once', () => {
+  const state = join(scratch, 'verdict.json');
+  writeFileSync(state, '{"judged":[],"dispatched":[]}\n');
+  const receipts = [];
+  const io = {repo: 'project-wildshard/engine', state, runs: () => [], tip: () => 'f'.repeat(40), now: () => now,
+    commits: () => [], changes: () => new Map(), contains: () => true, agents: () => new Map(), panes: () => [],
+    send: () => true, prompt: () => false, fixers: () => [], dispatch: () => {}, failed: () => ({names: [], logs: []}), annotations: () => '',
+    receipts: () => receipts.map(line => `12:00 UTC main-watch ${line}`).join('\n'), receipt: line => { receipts.push(line); },
+    nightlyRuns: () => [scheduled], nightlyJobs: () => [{name: 'webkit heads 3', conclusion: 'failure'}]};
+  sweep(io);
+  sweep(io);
+  expect(receipts).toEqual(['main NIGHTLY RED 4567028681 run 45670286813: webkit heads 3']);
 });

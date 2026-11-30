@@ -59,6 +59,40 @@ export function staleReceipt(runs: readonly (NightlyRun | null)[], now: number, 
     + ` nightly-keeper.yml should have dispatched one (meta QA 11-25 row 142). Dispatch: ${DISPATCH}`;
 }
 
+/** A nightly job's name and how it ended, as `actions/runs/<id>/jobs` lists it. */
+export interface NightlyJob {name: string; conclusion: string | null}
+const VERDICT_JOBS = 140;
+
+/** Meta FAST-ENGINE-RELEASE FER15: main-watch's word on the newest finished release nightly, once per run, so meta's
+ *  Alarms list shows a red nightly the day it goes red, not at the next tag's TC22 hold. A red names its failed jobs
+ *  (a cancelled job never ran its heads, so it is named too); the next green clears the alarm. Null when there is no
+ *  finished release nightly or its verdict is already in the receipts. */
+export function verdictReceipt(runs: readonly (NightlyRun | null)[], receipts: string,
+  jobs: ((id: number) => readonly NightlyJob[]) | undefined): string | null {
+  let newest: NightlyRun | null = null;
+  for (const run of runs) {
+    if (run === null || !isReleaseNightly(run) || run.status !== 'completed' || run.conclusion === 'cancelled' || run.conclusion === 'skipped') continue;
+    if (!Number.isFinite(Date.parse(run.created_at ?? ''))) continue;
+    if (newest === null || Date.parse(run.created_at ?? '') > Date.parse(newest.created_at ?? '')) newest = run;
+  }
+  if (newest === null) return null;
+  const key = `run ${newest.id}`;
+  if (receipts.split('\n').some(line => /main NIGHTLY (?:RED|green) /u.test(line) && (line.includes(`${key}:`) || line.endsWith(key) || line.includes(`${key} `)))) return null;
+  const sha = newest.head_sha.slice(0, 10);
+  if (newest.conclusion === 'success') return `main NIGHTLY green ${sha} ${key}`;
+  let failed: string;
+  try {
+    const names = (jobs?.(newest.id) ?? []).filter(job => job.conclusion !== 'success' && job.conclusion !== 'skipped' && job.conclusion !== null).map(job => job.name);
+    // `report` only restates the jobs it read; name it alone only when nothing else failed.
+    const shown = names.length > 1 ? names.filter(name => name !== 'report') : names;
+    failed = shown.length === 0 ? newest.conclusion ?? 'unknown' : shown.join(', ');
+  } catch (error) {
+    failed = `jobs unread (${error instanceof Error ? error.message.split('\n')[0] : String(error)})`;
+  }
+  if (failed.length > VERDICT_JOBS) failed = `${failed.slice(0, VERDICT_JOBS - 1)}…`;
+  return `main NIGHTLY RED ${sha} ${key}: ${failed}`;
+}
+
 function liveRuns(repo: string): NightlyRun[] {
   return JSON.parse(execFileSync('gh', ['api', `repos/${repo}/actions/workflows/nightly.yml/runs?branch=main&per_page=50`,
     '--jq', '.workflow_runs | map({id, head_sha, status, conclusion, event, display_title, created_at})'],
