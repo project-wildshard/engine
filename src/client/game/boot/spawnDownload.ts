@@ -308,7 +308,8 @@ function lookupPartTable(slug: string, tier: 'phone' | 'desktop' = partTier): Pr
 async function partRow(slug: string, path: string): Promise<{table: PartMembers; row: NonNullable<ReturnType<PartMembers['files']['get']>>} | null> {
   for (const tier of [partTier, partTier === 'phone' ? 'desktop' : 'phone'] as const) {
     const table = await lookupPartTable(slug, tier), row = table?.files.get(path);
-    if (table !== null && row !== undefined) return {table, row};
+    // TP11: a read the page's own tier does not list is named on the boot timeline (a phone reading a desktop part)
+    if (table !== null && row !== undefined) { if (tier !== partTier) bootMark('download:other-tier', {path, tier, part: row.part?.url ?? null}); return {table, row}; }
   }
   return null;
 }
