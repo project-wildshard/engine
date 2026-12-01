@@ -11,6 +11,10 @@ export function rehearsedCuts(shas: readonly string[], log: string): { shas: str
 export function prefillAnswer(status: number | null, output: string): { slugs: string[] } | { why: string };
 export function prefillLeaves(table: { zones: { slug: string, index: string }[] }, slugs: readonly string[],
   readIndex: (key: string) => Promise<unknown>, rejudge: (indexes: unknown[]) => Promise<unknown[]>): Promise<{ overlay: Map<string, unknown>, fresh: string[] }>;
+export const STAGING_RELEASE: string;
+export function indexesAtCheck(table: { zones: { slug: string, index: string }[] }, slugs: readonly string[], readIndex: (key: string) => Promise<unknown>,
+  prefillRejudge: (indexes: unknown[]) => Promise<unknown[]>, after: readonly ((indexes: unknown[]) => Promise<unknown[]>)[]):
+  Promise<{ overlay: Map<string, unknown>, fresh: string[], changed: number[] }>;
 export function rehearse(steps: { name: string, run: () => Promise<string> }[]): Promise<{ pass: boolean, step?: string, why: string, lines: string[] }>;
 export function verdictLine(sha: string, verdict: { pass: boolean, step?: string, why: string }): string;
 export function rehearseCandidate(root: string, sha: string, options?: { checkout?: string, notes?: string }): Promise<{ pass: boolean, step?: string, why: string, lines: string[] }>;

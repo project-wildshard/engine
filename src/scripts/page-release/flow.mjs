@@ -290,7 +290,9 @@ export async function runPhase(phase, deps) {
       const baked = [`--catalogue=${(channel.solo ? deps.catalogue : undefined) ?? 'test/pins/catalogue.json'}`];
       // PV22: and every index admits the page's own validator, or the page refuses every zone (v0.1.102's preview, 11-28)
       const validator = [`--validator-from=${deps.host.outputDir(context)}/index.html`];
-      if (!dry) deps.run('node', ['--import', './src/scripts/bake-loader.mjs', 'src/scripts/page-release/zone-table.mjs', 'check', table, `--page=${channel.origin}`, ...baked, ...validator], {});
+      // FER20: staging and production wait up to 10 minutes for the box cook to admit the page's validator.
+      const wait = channel.channel === 'staging' || channel.channel === 'production' ? ['--wait-admission=600'] : [];
+      if (!dry) deps.run('node', ['--import', './src/scripts/bake-loader.mjs', 'src/scripts/page-release/zone-table.mjs', 'check', table, `--page=${channel.origin}`, ...baked, ...validator, ...wait], {});
     }
     for (const line of deps.host.describe('deployedDigests', deployed)) plan(line);
     if (!dry) await checkDeployed(deps, deployed, refuse);

@@ -633,7 +633,7 @@ test('PV16: staging and production build zoneless from their own zone table, and
   const staging = rig('staging');
   staging.files.set(ownTablePath(staging.deps), Buffer.from('{}'));
   await through(staging.deps, 'check');
-  expect(staging.calls).toContain(`run node --import ./src/scripts/bake-loader.mjs src/scripts/page-release/zone-table.mjs check ${ownTablePath(staging.deps)} --page=https://staging.wildshard.io --catalogue=test/pins/catalogue.json --validator-from=/out/index.html`);
+  expect(staging.calls).toContain(`run node --import ./src/scripts/bake-loader.mjs src/scripts/page-release/zone-table.mjs check ${ownTablePath(staging.deps)} --page=https://staging.wildshard.io --catalogue=test/pins/catalogue.json --validator-from=/out/index.html --wait-admission=600`);
 });
 
 // SA35 (opus-place1, 2026-11-13): flow.mjs passed the borrowed catalogue in the environment, and `build:game` set its own on top,

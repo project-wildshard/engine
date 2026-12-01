@@ -112,3 +112,10 @@
   browsers, and every other ledger launch leaves one slot free (`browserAdmits`, browser-usage.mjs). The preflight
   reports the slots from the release's side and refuses when the ledger holds them all. Also fixes main red from FER17:
   the notes dry prepare ran before the preflight; it now runs right after it, still before the cut.
+- FER20: v0.1.110's rehearsal said 27 of 27 and staging refused 20 (06:14 UTC 12-01). Not a cache: the staging step
+  restarted the box cook at 06:07:52 on staging's outgoing signed build, v0.1.108's 5ea7da71 (validator 451c, code from
+  before 14f72d0ad), which re-judged the 20 indexes its validator did not admit and replaced each whole, dropping the b57b
+  row cook-ahead had added; the cook restarted on 009e1f5f at 06:13:56 and put the rows back by 06:18 (the real check then
+  passed 27 of 27). The rehearsal now reads what the check reads: after the prefill, staging's signed build re-judges what
+  it does not admit with its own code and validator, then the candidate's box cook does; and the go-live check waits up to
+  10 minutes (`--wait-admission=600`, staging and production) while every refusal is the validator's.

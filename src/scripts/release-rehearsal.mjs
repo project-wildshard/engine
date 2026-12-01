@@ -7,8 +7,9 @@
 //   notes     repo-kit's `--prepare --dry-run` at the candidate, exactly as the train's prepare runs it (notes rule, cut rule)
 //   prefill   the candidate's `cook-prefill.mjs --check`, read-only against R2 (cook.env)
 //   page      the shardfile validator the candidate's page build stamps (`shardfileValidationRevision`, app-build-pipeline)
-//   zones     the candidate's `zone-table.mjs own` and `check --validator-from` that page, against the indexes the prefill
-//             would leave: each index it would re-judge is re-judged in memory by the candidate's own `writeVersionedCook`
+//   zones     the candidate's `zone-table.mjs own` and `check --validator-from` that page, against the indexes the check will
+//             read: each the prefill would re-judge, re-judged in memory by the candidate's own `writeVersionedCook`; then
+//             each staging's box cook would re-judge, by staging's signed build's own code and validator (FER20)
 // Its verdict is a receipt, `REHEARSAL PASS <sha>` or `REHEARSAL FAIL <sha> <step>: <why>`; the release timer and the train cut
 // only a sha with a PASS (ALLOW_UNREHEARSED=1, J381), and a rerun refuses a cut older than a fix for the stage it held at.
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/release-rehearsal.mjs <sha> [--checkout <clone>] [--notes <file>] [--receipt]
@@ -26,6 +27,7 @@ import {nextTag, timerNotes} from './release-timer.mjs';
 export const LANE = 'release-rehearsal';
 export const COOKED = 'https://cooked.wildshard.io/';
 export const STAGING_PAGE = 'https://staging.wildshard.io';
+export const STAGING_RELEASE = 'https://releases.wildshard.io/staging.json';
 export const receiptsPath = (env = process.env) => env.WS_RECEIPTS_LOG ?? join(homedir(), '.cache/wildshard/lane-receipts.log');
 
 /** Every release fix the receipts name. @param {string} log @returns {{sha: string, stage: string, why: string}[]} */
@@ -100,6 +102,35 @@ export async function prefillLeaves(table, slugs, readIndex, rejudge) {
 }
 
 /**
+ * The indexes the staging check reads. FER20 (v0.1.110, 06:07 to 06:14 UTC 12-01): the rehearsal said 27 of 27, and staging
+ * refused 20. The train's staging step restarts the box cook on staging's signed build (then v0.1.108's 5ea7da71), which
+ * re-judges every index its own validator does not admit, with its own code: that build replaced each index whole and dropped
+ * the candidate's row. So after the prefill (`prefillLeaves`), staging's cook re-judges (`stagingRejudge`, run at staging's
+ * build with its validator; it leaves an index it admits as it is), and only then does the check read them.
+ * @param {{zones: {slug: string, index: string}[]}} table @param {readonly string[]} slugs
+ * @param {(key: string) => Promise<unknown>} readIndex @param {(indexes: unknown[]) => Promise<unknown[]>} prefillRejudge
+ * The check then waits (`--wait-admission`) while the box cook on the candidate's build re-judges what it does not admit, so
+ * `after` is staging's cook, then the candidate's; each leaves an index it admits as it is.
+ * @param {readonly ((indexes: unknown[]) => Promise<unknown[]>)[]} after
+ * @returns {Promise<{overlay: Map<string, unknown>, fresh: string[], changed: number[]}>}
+ */
+export async function indexesAtCheck(table, slugs, readIndex, prefillRejudge, after) {
+  const {overlay, fresh} = await prefillLeaves(table, slugs, readIndex, prefillRejudge);
+  if (after.length === 0) return {overlay, fresh, changed: []};
+  const rows = table.zones.filter(row => !fresh.includes(row.slug));
+  const held = (await Promise.all(rows.map(async row => ({row, index: overlay.has(row.index) ? overlay.get(row.index) : await readIndex(row.index)}))))
+    .filter(row => row.index !== undefined);
+  let indexes = held.map(row => row.index);
+  /** @type {number[]} */ const changed = [];
+  for (const rejudge of after) {
+    const next = await rejudge(indexes);
+    changed.push(next.filter((index, at) => JSON.stringify(index) !== JSON.stringify(indexes[at])).length);
+    indexes = next;
+  }
+  return {overlay: new Map(held.map((row, at) => [row.row.index, indexes[at]])), fresh, changed};
+}
+
+/**
  * Run the steps in order; the first failure is the verdict.
  * @param {{name: string, run: () => Promise<string>}[]} steps @returns {Promise<{pass: boolean, step?: string, why: string, lines: string[]}>}
  */
@@ -140,12 +171,16 @@ async function must(cwd, command, args, env) {
   return out.trim();
 }
 
-/** The candidate's own writer, run at the candidate (the module paths have held since QA 11-26 row 93). */
+/** A build's own writer, run at that build (the module paths have held since QA 11-26 row 93). With `unadmitted`, an index
+ * the build's own carry admits (`verdictAdmits`, else its verdict's revision) stays as it is, as the box cook leaves it. */
 const REJUDGE = `import {readFileSync} from 'node:fs';
 const {writeVersionedCook} = await import('./src/cook/game/publishCooked.ts');
 const {cookedIndexKey} = await import('./src/shared/game/shardfile/cookedPackPaths.ts');
-const {indexes, validator} = JSON.parse(readFileSync(0, 'utf8')), out = [];
-for (const {verdicts, ...index} of indexes) {
+const {indexes, validator, unadmitted} = JSON.parse(readFileSync(0, 'utf8')), out = [];
+const admits = unadmitted ? ((await import('./src/cook/game/cookWorker.ts').catch(() => ({}))).verdictAdmits ?? ((index, v) => index.verdict?.revision === v)) : () => false;
+for (const whole of indexes) {
+  if (admits(whole, validator)) { out.push(whole); continue; }
+  const {verdicts, ...index} = whole;
   const ref = {slug: index.slug, shardVersion: index.shardVersion, cookVersion: index.cookVersion, cookHash: index.cookHash};
   const key = cookedIndexKey(ref), held = new Map([[key, new TextEncoder().encode(JSON.stringify(verdicts === undefined ? index : {...index, verdicts}))]]);
   const store = {get: async k => held.get(k), has: async k => held.has(k), put: async (k, b) => { held.set(k, b); },
@@ -220,18 +255,36 @@ export async function rehearseCandidate(root, sha, {checkout, notes} = {}) {
         if (!response.ok) throw new Error(`${COOKED}${key} answered ${response.status}`);
         return response.json();
       };
-      const rejudge = async (/** @type {unknown[]} */ indexes) => {
-        const input = join(work, 'rejudge.json');
-        writeFileSync(input, JSON.stringify({indexes, validator}));
-        const child = spawn(process.execPath, [...loader, '--input-type=module', '-e', REJUDGE], {cwd: clone, stdio: [openSync(input, 'r'), 'pipe', 'pipe']});
+      const rejudgeAt = (/** @type {string} */ tree, /** @type {string} */ revision, /** @type {boolean} */ unadmitted) => async (/** @type {unknown[]} */ indexes) => {
+        const input = join(work, `rejudge-${revision.slice(0, 12)}.json`);
+        writeFileSync(input, JSON.stringify({indexes, validator: revision, unadmitted}));
+        const child = spawn(process.execPath, [...loader, '--input-type=module', '-e', REJUDGE], {cwd: tree, stdio: [openSync(input, 'r'), 'pipe', 'pipe']});
         let out = '', err = '';
         child.stdout.on('data', chunk => { out += chunk; });
         child.stderr.on('data', chunk => { err += chunk; });
         const status = await new Promise(done => { child.on('close', done); });
-        if (status !== 0) throw new Error(`the candidate's writeVersionedCook: ${err.trim().split('\n').at(-1)}`);
+        if (status !== 0) throw new Error(`writeVersionedCook at ${tree}: ${err.trim().split('\n').at(-1)}`);
         return /** @type {unknown[]} */ (JSON.parse(out));
       };
-      const {overlay, fresh} = await prefillLeaves(parsed, slugs, readIndex, rejudge);
+      // FER20: the staging step restarts the box cook on staging's signed build before the check; it re-judges with that build.
+      const signed = await agentFetch(STAGING_RELEASE, {cache: 'no-store', redirect: 'error'});
+      if (!signed.ok) throw new Error(`${STAGING_RELEASE} answered ${signed.status}`);
+      const staging = /** @type {{engineBuild?: string}} */ (JSON.parse(/** @type {{body: string}} */ (await signed.json()).body)).engineBuild;
+      const stagingTree = join(work, 'staging-build');
+      let stagingRejudge, stagingNote = 'staging names no build';
+      if (staging !== undefined && /^[0-9a-f]{40}$/u.test(staging)) {
+        if ((await exec(clone, 'git', ['cat-file', '-e', `${staging}^{commit}`])).status !== 0) await must(clone, 'git', ['fetch', '--quiet', 'origin', staging]);
+        await must(clone, 'git', ['worktree', 'add', '--force', '--detach', stagingTree, staging]);
+        await must(stagingTree, 'pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--silent']);
+        const revision = await must(stagingTree, process.execPath, [...loader, '--input-type=module', '-e',
+          "const {shardfileValidationRevision} = await import('./src/scripts/shardfile-validation-revision.mjs'); console.log(shardfileValidationRevision(process.cwd()));"]);
+        stagingRejudge = rejudgeAt(stagingTree, revision, true);
+        stagingNote = `staging's cook at ${staging.slice(0, 10)} (validator ${revision.slice(0, 12)})`;
+      }
+      let overlay, fresh, changed;
+      const after = stagingRejudge === undefined ? [] : [stagingRejudge, rejudgeAt(clone, validator, true)];
+      try { ({overlay, fresh, changed} = await indexesAtCheck(parsed, slugs, readIndex, rejudgeAt(clone, validator, false), after)); }
+      finally { if (existsSync(stagingTree)) await exec(clone, 'git', ['worktree', 'remove', '--force', stagingTree]); }
       if (fresh.length > 0) writeFileSync(table, JSON.stringify({...parsed, zones: parsed.zones.filter(row => !fresh.includes(row.slug))}));
       const server = createServer((request, response) => {
         const key = decodeURIComponent(new URL(request.url ?? '/', 'http://local').pathname.slice(1)), method = request.method === 'HEAD' ? 'HEAD' : 'GET';
@@ -246,7 +299,7 @@ export async function rehearseCandidate(root, sha, {checkout, notes} = {}) {
         await must(clone, process.execPath, [...loader, 'src/scripts/page-release/zone-table.mjs', 'check', table, `--page=${STAGING_PAGE}`,
           ...(fresh.length === 0 ? ['--catalogue=test/pins/catalogue.json'] : []), `--validator-from=${join(work, 'index.html')}`, `--origin=http://127.0.0.1:${port}/`]);
       } finally { server.close(); }
-      return `the page admits ${parsed.zones.length - fresh.length} zone indexes (${overlay.size} re-judged by the prefill${fresh.length > 0 ? `, ${fresh.length} cook fresh` : ''})`;
+      return `the page admits ${parsed.zones.length - fresh.length} zone indexes after the prefill (${slugs.length - fresh.length} re-judged) and ${stagingNote} (${changed[0] ?? 0} re-judged; the candidate's box cook ${changed[1] ?? 0})${fresh.length > 0 ? `; ${fresh.length} cook fresh` : ''}`;
     }},
   ]);
 }

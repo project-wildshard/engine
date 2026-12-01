@@ -301,8 +301,18 @@ async function main(argv) {
   const page = flag('page'), validatorFrom = flag('validator-from');
   const validator = validatorFrom === undefined ? undefined : pageValidator(readFileSync(resolve(validatorFrom), 'utf8'));
   if (validatorFrom !== undefined && validator === undefined) throw new ZoneTableRefusal(`${validatorFrom} names no shardfile validator`);
-  const result = await checkCooked(table, {origin: flag('origin') ?? COOKED_ORIGIN, ...(page === undefined ? {} : {page}), ...(validator === undefined ? {} : {validator})});
-  const refused = result.missing.filter(line => line.includes(' admits validator '));
+  const check = () => checkCooked(table, {origin: flag('origin') ?? COOKED_ORIGIN, ...(page === undefined ? {} : {page}), ...(validator === undefined ? {} : {validator})});
+  let result = await check(), refused = result.missing.filter(line => line.includes(' admits validator '));
+  // Meta FAST-ENGINE-RELEASE FER20: v0.1.110's go-live checked while the box cook, restarted on staging's outgoing build, had
+  // replaced 20 indexes; the cook on the new build put the page's row back two minutes later. `--wait-admission=<s>` reads
+  // again every 30 s while every refusal is the validator's, so the box cook's catch-up is waited for, not a hold.
+  const until = Date.now() + Number(flag('wait-admission') ?? 0) * 1000;
+  while (refused.length > 0 && refused.length === result.missing.length && Date.now() < until) {
+    console.log(`zone table: ${refused.length} of ${result.zones} indexes do not admit the page's validator yet; reading again in 30 s while the box cook catches up (FER20)`);
+    await new Promise(done => { setTimeout(done, 30_000); });
+    result = await check();
+    refused = result.missing.filter(line => line.includes(' admits validator '));
+  }
   if (refused.length > 0) throw new ZoneTableRefusal(`the page would refuse ${refused.length} of ${result.zones} cooked zones (PV22): ${refused.slice(0, 4).join('; ')}; it was built on a validator staging's cook has not run, so it waits for a staging release that cooks it`);
   if (result.missing.length > 0) throw new ZoneTableRefusal(`${result.missing.length} cooked object(s) missing for ${result.zones} zones: ${result.missing.slice(0, 12).join('; ')}`);
   console.log(`PASS cooked: ${result.zones} zone indexes and ${result.objects} objects answer 200`);

@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { heldStage, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, verdictLine } from '../src/scripts/release-rehearsal.mjs';
+import { heldStage, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, verdictLine } from '../src/scripts/release-rehearsal.mjs';
 import { decide, eligibleGreen } from '../src/scripts/release-timer.mjs';
+import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 
 const CUT = '51958dbd3ac5849dff8848777e2c1ef1b966470e', NEXT = 'a'.repeat(40);
 const FIXES = [
@@ -73,4 +74,35 @@ describe('v0.1.108\'s five holds', () => {
     expect(train).toMatch(/rerunRefusal\(receipts, tag, fix => ancestor\(fix, intended\)\)/u);
     expect(train).toMatch(/rehearsedCuts\(/u);
   });
+});
+
+// Meta FAST-ENGINE-RELEASE FER20: v0.1.110's rehearsal said 27 of 27 and staging refused 20. Between them the staging step had
+// restarted the box cook on staging's signed build, v0.1.108's 5ea7da71 (validator 451c, code from before 14f72d0ad); it
+// re-judged the 20 indexes its validator did not admit and replaced each whole, dropping v0.1.110's b57b row.
+test('the rehearsal reads the indexes after staging\'s cook re-judges them, as the staging check does', async () => {
+  const table = { zones: [{ slug: 'brasscap-mesa', index: 'b/index.json' }, { slug: 'driftwood-isle', index: 'd/index.json' }] };
+  const held = new Map<string, unknown>([
+    ['b/index.json', { slug: 'brasscap-mesa', verdict: { revision: '5ccb' }, verdicts: { b57b: { revision: 'b57b' } } }],
+    ['d/index.json', { slug: 'driftwood-isle', verdict: { revision: '451c' }, verdicts: { b57b: { revision: 'b57b' } } }],
+  ]);
+  const read = async (key: string) => held.get(key);
+  const none = async (indexes: unknown[]) => indexes;
+  type Rows = { verdict?: { revision: string }, verdicts?: Record<string, { revision: string }> };
+  const replaces = async (indexes: unknown[]) => (indexes as Rows[]).map(index => (index.verdict?.revision === '451c' ? index : { ...index, verdict: { revision: '451c' }, verdicts: undefined }));
+  const merges = async (indexes: unknown[]) => (indexes as Rows[]).map(index => (admittedRevisions(index).includes('451c') ? index : { ...index, verdicts: { ...index.verdicts, '451c': { revision: '451c' } } }));
+  const admitted = (overlay: Map<string, unknown>) => table.zones.filter(row => admittedRevisions(overlay.get(row.index) as Rows).includes('b57b')).map(row => row.slug);
+  const candidate = async (indexes: unknown[]) => (indexes as Rows[]).map(index => (admittedRevisions(index).includes('b57b') ? index : { ...index, verdicts: { ...index.verdicts, b57b: { revision: 'b57b' } } }));
+  expect((await indexesAtCheck(table, [], read, none, [])).overlay.size).toBe(0);
+  const old = await indexesAtCheck(table, [], read, none, [replaces]);
+  expect(admitted(old.overlay)).toEqual(['driftwood-isle']);
+  expect(old.changed).toEqual([1]);
+  // The go-live check now waits (--wait-admission) while the box cook on the candidate's build puts the row back.
+  const waited = await indexesAtCheck(table, [], read, none, [replaces, candidate]);
+  expect(admitted(waited.overlay)).toEqual(['brasscap-mesa', 'driftwood-isle']);
+  expect(waited.changed).toEqual([1, 1]);
+  expect(admitted((await indexesAtCheck(table, [], read, none, [merges])).overlay)).toEqual(['brasscap-mesa', 'driftwood-isle']);
+  const rehearsal = readFileSync(join(import.meta.dirname, '../src/scripts/release-rehearsal.mjs'), 'utf8');
+  expect(rehearsal).toMatch(/\[stagingRejudge, rejudgeAt\(clone, validator, true\)\]/u);
+  expect(rehearsal).toMatch(/indexesAtCheck\(parsed, slugs, readIndex, rejudgeAt\(clone, validator, false\), after\)/u);
+  expect(rehearsal).toMatch(/stagingRejudge = rejudgeAt\(stagingTree, revision, true\)/u);
 });
