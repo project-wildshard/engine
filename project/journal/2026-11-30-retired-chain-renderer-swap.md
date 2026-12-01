@@ -18,3 +18,8 @@ cache that kept it outlived that renderer"). Stacks from a second diagnostic bui
 glTF parse, and the next zone's precompile uploaded it. The memo that kept it watched nothing: `cacheUntilDisposed`
 walks a container's resources but stopped at scene nodes, so a memo of `{ scene, animations }` (a parsed rig, as the
 viewmodel arms keep) never heard its textures disposed. Its watch now walks into the scenes a container holds.
+
+The tour still held on that, and a labelled diagnostic named the texture: Nalati's sheep crowd rig atlas
+(`sheep.phone.rigged.glb`, disposed by the old renderer's retirement, as it should be). `crowdRig`'s page map
+forgot a rig only when its load failed; Driftwood's session had loaded Nalati's sheep as a neighbour, so the arrival
+reused that rig. It now forgets a rig once any of its resources retires (`cacheUntilDisposed`), with its own test.

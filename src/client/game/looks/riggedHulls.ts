@@ -45,7 +45,10 @@ export function crowdRig(file: string): Promise<RiggedHullAsset> {
   if (loading === undefined) {
     const name = file.slice(file.lastIndexOf('/') + 1).replace(/\.rigged\.glb$/u, '');
     const made = riggedHulls({ label: 'crowd', rigs: [name], hulls: {} }, { files: { [name]: url }, coats: {}, vertexColours: true }).load(name);
-    made.catch(() => { if (crowdRigs.get(url) === made) crowdRigs.delete(url); });
+    // QA 11-30 row 7: forgotten once a resource of it retires, not only on a failed load. A same-page zone entry disposes
+    // the renderer that drew Nalati's sheep (their atlas's mips retired at its first draw, so its pixels lived only there);
+    // a rig kept here past that handed the next zone's renderer an atlas it could not upload
+    void cacheUntilDisposed(made, () => { if (crowdRigs.get(url) === made) crowdRigs.delete(url); });
     crowdRigs.set(url, made); loading = made;
   }
   return loading;
