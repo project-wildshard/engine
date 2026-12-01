@@ -81,6 +81,30 @@ export function workersHost({token, exec = runRedacted, fetch: get = fetch, log 
     return found;
   };
   const secrets = () => { const value = token(); return value === undefined || value === '' ? [] : [value]; };
+  /**
+   * PV22, FER25: every file the build wrote, read from `base` 32 at a time (776 files in about 3 s, 11-28); each one that
+   * does not answer 200 is `<path> <status>`.
+   * @param {import('../flow.mjs').HostContext} context @param {string} base
+   */
+  const unservedFrom = async (context, base) => {
+    const paths = servedPaths(join(context.root, 'dist'));
+    /** @type {string[]} */ const gone = [];
+    let next = 0;
+    await Promise.all(Array.from({length: Math.min(32, paths.length)}, async () => {
+      for (let at = next++; at < paths.length; at = next++) {
+        const path = paths[at] ?? '';
+        let status = 0;
+        try {
+          const response = await get(`${base}/${path.split('/').map(encodeURIComponent).join('/')}`, {method: 'HEAD', cache: 'no-store', redirect: 'manual', headers: agentHeaders(), signal: AbortSignal.timeout(30_000)});
+          status = response.status;
+        } catch { /* unread: status 0 */ }
+        // Workers' html_handling answers `a/index.html` and `b.html` with a redirect to `a/` and `b`: still served
+        const pretty = path.endsWith('.html') && (status === 307 || status === 308);
+        if (status !== 200 && !pretty) gone.push(`${path} ${status === 0 ? 'unread' : status}`);
+      }
+    }));
+    return gone.sort();
+  };
   /** @param {Record<string, string>} [extra] */
   const env = (extra = {}) => ({...process.env, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT, WRANGLER_SEND_METRICS: 'false', ...extra});
   /** @param {import('../flow.mjs').HostContext} context @param {string[]} args @param {Record<string, string>} [extra] */
@@ -159,24 +183,10 @@ export function workersHost({token, exec = runRedacted, fetch: get = fetch, log 
       const {id, url} = context.deployment;
       const {worker: name} = worker(context);
       if (!VERSION_ID.test(id) || !isVersionUrl(url, id, name)) throw new Error(`${id} at ${url} is not a version of ${name}`);
-      const paths = servedPaths(join(context.root, 'dist'));
-      /** @type {string[]} */ const gone = [];
-      let next = 0;
-      await Promise.all(Array.from({length: Math.min(32, paths.length)}, async () => {
-        for (let at = next++; at < paths.length; at = next++) {
-          const path = paths[at] ?? '';
-          let status = 0;
-          try {
-            const response = await get(`${url}/${path.split('/').map(encodeURIComponent).join('/')}`, {method: 'HEAD', cache: 'no-store', redirect: 'manual', headers: agentHeaders(), signal: AbortSignal.timeout(30_000)});
-            status = response.status;
-          } catch { /* unread: status 0 */ }
-          // Workers' html_handling answers `a/index.html` and `b.html` with a redirect to `a/` and `b`: still served
-          const pretty = path.endsWith('.html') && (status === 307 || status === 308);
-          if (status !== 200 && !pretty) gone.push(`${path} ${status === 0 ? 'unread' : status}`);
-        }
-      }));
-      return gone.sort();
+      return unservedFrom(context, url);
     },
+    // FER25: the same read from the channel's domain after the alias move (the edge may still miss a file for seconds).
+    unservedAt(context, origin) { return unservedFrom(context, origin); },
     goLive(context) {
       process.stdout.write(wrangler(context, ['versions', 'deploy', `${context.deployment.id}@100%`, '--yes', '--message', `v${context.version} ${context.build.slice(0, 7)}`]));
       return Promise.resolve();

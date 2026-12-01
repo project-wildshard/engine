@@ -6,8 +6,8 @@ export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
-  eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, now: number,
-}): { start: boolean, tag: string, why: string };
+  eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, resume?: string, now: number,
+}): { start: boolean, tag: string, why: string, resume?: boolean };
 export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string, rehearsed?: (sha: string) => boolean):
   { sha: string, newCommits: number } | null;
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
@@ -25,3 +25,4 @@ export function doctorKey(pinned: string, env?: Record<string, string | undefine
 export function launchdPath(home: string): string;
 export function stepHold(tag: string, step: string, stderr: string, exit: number | string | null): string;
 export function stepEnv(base: Record<string, string | undefined>, step: Record<string, string>): Record<string, string | undefined>;
+export function resumable(refs: readonly string[], log: string, superseded: readonly string[]): string | undefined;

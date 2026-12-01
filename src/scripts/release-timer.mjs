@@ -102,15 +102,21 @@ export function eligibleGreen(runs, build, readGit, rehearsed = () => true) {
 /**
  * Start a release now? `eligible` is `eligibleGreen`'s answer; when not read (the brief does not call GitHub) the
  * main-watch verdict `green` stands in for it.
+ * `resume` (FER26) is a tag the timer started that holds past its prepare and was handed back: it reruns that tag.
  * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
  *   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
- *   eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, now: number }} input
- * @returns {{ start: boolean, tag: string, why: string }}
+ *   eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, resume?: string, now: number }} input
+ * @returns {{ start: boolean, tag: string, why: string, resume?: boolean }}
  */
-export function decide({ due, holder, started, green, eligible, unrehearsed, now }) {
+export function decide({ due, holder, started, green, eligible, unrehearsed, resume, now }) {
   const tag = due.next ?? nextTag(due.tag);
   const age = `${Math.floor((now - Date.parse(due.cutAt)) / HOUR)} h`;
   if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}` };
+  if (resume !== undefined) {
+    const hour = cancunHour(now);
+    if (hour < DAY_HOURS.from || hour >= DAY_HOURS.to) return { start: false, tag: resume, why: `${resume} waits to resume: it is ${String(hour).padStart(2, '0')}:00 Cancún; the timer runs from 08:00 to 22:00 (grill Q22)` };
+    return { start: true, tag: resume, resume: true, why: `${resume} resumes: prepared and held, then handed back (FER26); no release running` };
+  }
   if (started) return { start: false, tag, why: `${tag} was started by ${started}; that lane (or a CLAIM) finishes it` };
   if (!['due', 'overdue'].includes(due.status)) return { start: false, tag, why: due.status === 'no-change' ? `nothing new since ${due.tag}` : `${due.tag} was cut ${age} ago; the window opens at 4 h` };
   // FER17: `unrehearsed` is the green main the timer would cut, had its rehearsal passed.
@@ -242,7 +248,27 @@ function decisionNow(root, fetch) {
     eligible = eligibleGreen(runs, due.build, readGit, allow ? undefined : (sha) => rehearsalVerdict(log, sha)?.pass === true);
     if (eligible === null && !allow) unrehearsed = eligibleGreen(runs, due.build, readGit)?.sha;
   }
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), green: mainGreen(log), eligible, ...(unrehearsed === undefined ? {} : { unrehearsed }), now: Date.now() }) };
+  const resume = resumable(refs, log, supersededTags(log));
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), green: mainGreen(log), eligible, ...(unrehearsed === undefined ? {} : { unrehearsed }), ...(resume === undefined ? {} : { resume }), now: Date.now() }) };
+}
+
+/**
+ * Meta FAST-ENGINE-RELEASE FER26: the tag the timer should resume, if any: it started it (a `release-timer START`), it is
+ * prepared (a release branch) but not tagged, nobody superseded it, and nobody holds it now (`startedBy` is undefined: the
+ * claiming session's HANDOFF gave it back). v0.1.112 held at staging's live smoke after its prepare, and the timer read
+ * "nothing new since v0.1.112" and never reran it.
+ * @param {readonly string[]} refs `refs/tags/*` and `refs/remotes/origin/release/*` @param {string} log the receipts
+ * @param {readonly string[]} superseded
+ */
+export function resumable(refs, log, superseded) {
+  const tags = new Set(refs.filter(ref => ref.startsWith('refs/tags/')).map(ref => ref.slice('refs/tags/'.length)));
+  const prepared = refs.map(ref => /^refs\/remotes\/origin\/release\/(v\d+\.\d+\.\d+)$/u.exec(ref)?.[1]).filter(tag => tag !== undefined);
+  for (const tag of prepared.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) {
+    if (tags.has(tag) || superseded.includes(tag)) continue;
+    if (!new RegExp(`^\\S+ UTC ${LANE} START ${tag.replaceAll('.', '\\.')}\\b`, 'mu').test(log)) continue;
+    if (startedBy(log, tag) === undefined) return tag;
+  }
+  return undefined;
 }
 
 /**
@@ -339,7 +365,8 @@ async function main(argv) {
   process.env.WS_RELEASE_LOCK_PID = String(process.pid);
   mkdirSync(work, { recursive: true });
   const base = git(root, ['describe', '--tags', '--abbrev=0', 'origin/main']);
-  writeFileSync(notes, timerNotes(tag, base, git(root, ['log', '--no-merges', '--format=%s', `${base}..origin/main`]).split('\n').filter(Boolean)));
+  // FER26: a resumed tag is already prepared, so its notes stand; only a new cut writes them.
+  if (!decision.resume || !existsSync(notes)) writeFileSync(notes, timerNotes(tag, base, git(root, ['log', '--no-merges', '--format=%s', `${base}..origin/main`]).split('\n').filter(Boolean)));
   receipt(`START ${tag} cut from green main by the release timer (meta RETIRE-ODD-JOBS D1): ${decision.why}`);
   // A `beside` step starts with the step before it, and both finish before the next (FER10).
   /** @type {(typeof steps)[]} */ const groups = [];

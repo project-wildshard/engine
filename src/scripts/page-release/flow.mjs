@@ -102,6 +102,8 @@ export function pinnedReleaseKey(configured) {
  * @property {(context: HostContext & {deployment: Deployment}) => Promise<void>} goLive  The alias move.
  * @property {(context: HostContext & {deployment: Deployment}) => Promise<string[]>} [unserved]  PV22: every file of the output
  *   directory, read from the uploaded version; each one that does not answer 200 is `<path> <status>`.
+ * @property {(context: HostContext & {deployment: Deployment}, origin: string) => Promise<string[]>} [unservedAt]  FER25: the same
+ *   read from the channel's own domain after the alias move, where the edge may still miss a file for seconds.
  * @property {(step: 'prepare'|'package'|'upload'|'deployedDigests'|'goLive', context: HostContext) => string[]} describe
  *   What a step would run, for --dry-run. Never includes a credential.
  *
@@ -356,6 +358,7 @@ export async function runPhase(phase, deps) {
   await deps.host.goLive(deployed);
   deps.log(`ALIAS MOVED ${channel.origin} -> ${deployment.id}; checking the domain`);
   await waitForDomain(channel, deps, refuse);
+  await waitForFiles(channel, deps, deployed, refuse);
   await rooms('after the alias move');
   deps.state.write('go-live', {build: deps.build, channel: channel.channel, deployment, ...(gate.serial === undefined ? {} : {serial: gate.serial})});
   // QA 11-26 row 90 (J505): v0.1.102 went live with npm latest left on 0.1.100. Go-live starts npm latest; merge-back proves it.
@@ -667,6 +670,25 @@ async function domainGap(channel, deps) {
   if (channel.solo) return html.includes(RELEASES_ORIGIN) ? `${channel.origin} page names a release file, but the channel is solo` : undefined;
   if (!html.includes(channel.release) || html.includes(`${RELEASES_ORIGIN}/${channel.other}.json`)) return `${channel.origin} page does not name only ${channel.release}`;
   return undefined;
+}
+
+/**
+ * Meta FAST-ENGINE-RELEASE FER25: v0.1.112's staging smoke tapped 4 s after the alias move and the domain answered 404 for one
+ * of the build's code files (`standalone/environment-*.js`) for a few seconds more, so the page showed its "a file is gone"
+ * card. The version URL served it (PV22) and so did version.json and the page; the edge had not caught up. Go-live returns
+ * only once the domain serves every file the build wrote, so no player or smoke reaches the page before its files.
+ * @param {ChannelConfig} channel @param {Deps} deps @param {HostContext & {deployment: Deployment}} deployed
+ * @param {(message: string) => void} refuse
+ */
+async function waitForFiles(channel, deps, deployed, refuse) {
+  if (deps.host.unservedAt === undefined) return;
+  for (let attempt = 0;; attempt++) {
+    const gone = await deps.host.unservedAt(deployed, channel.origin);
+    if (gone.length === 0) { deps.log(`PASS ${channel.origin} serves every file of ${deps.build}${attempt === 0 ? '' : ` after ${attempt * 10} s`} (FER25)`); return; }
+    if (attempt >= 18) { refuse(`${channel.origin} still does not serve ${gone.length} file(s) of ${deps.build} 3 minutes after the alias move (FER25): ${gone.slice(0, 8).join(', ')}`); return; }
+    deps.log(`waiting: ${channel.origin} does not serve ${gone.length} file(s) of ${deps.build} yet (FER25): ${gone.slice(0, 3).join(', ')}`);
+    await deps.sleep(10_000);
+  }
 }
 
 /** @param {ChannelConfig} channel @param {Deps} deps @param {(message: string) => void} refuse */

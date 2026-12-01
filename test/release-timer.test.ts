@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, cancunHour, decide, doctorKey, eligibleGreen, mainGreen, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {briefLine, cancunHour, decide, resumable, doctorKey, eligibleGreen, mainGreen, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -103,6 +103,21 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   const timer = '13:29 UTC release-timer START v0.1.112 cut from 60174143f8\n13:29 UTC release-timer HOLD v0.1.112 train. prepare: x\n14:00 UTC opus-coord CLAIM release v0.1.112: fixing';
   expect(startedBy(timer, 'v0.1.112')).toBe('release-timer');
   expect(startedBy(`${timer}\n14:30 UTC opus-coord HANDOFF v0.1.112 back to the release timer: FER23 landed`, 'v0.1.112')).toBeUndefined();
+});
+
+test('FER26: a prepared timer tag that held and was handed back resumes, in the day only', () => {
+  const refs = ['refs/tags/v0.1.111', 'refs/remotes/origin/release/v0.1.111', 'refs/remotes/origin/release/v0.1.112'];
+  const held = '16:03 UTC release-timer START v0.1.112 cut from green main\n16:37 UTC release-timer HOLD v0.1.112 train. staging: x\n16:38 UTC opus-coord CLAIM release v0.1.112: y';
+  expect(resumable(refs, held, [])).toBeUndefined();
+  const back = `${held}\n16:40 UTC opus-coord HANDOFF v0.1.112 back to the release timer: z`;
+  expect(resumable(refs, back, [])).toBe('v0.1.112');
+  expect(resumable([...refs, 'refs/tags/v0.1.112'], back, [])).toBeUndefined();
+  expect(resumable(refs, back, ['v0.1.112'])).toBeUndefined();
+  expect(resumable(refs, back.replaceAll('release-timer START', 'sonnet-x START'), [])).toBeUndefined();
+  expect(resumable(refs, `${back}\n16:45 UTC sonnet-rel112 START v0.1.112 again`, [])).toBeUndefined();
+  expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: NOW})).toEqual({start: true, tag: 'v0.1.112', resume: true, why: 'v0.1.112 resumes: prepared and held, then handed back (FER26); no release running'});
+  expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: Date.parse('2026-12-01T06:00:00Z')}).start).toBe(false);
+  expect(decide({due: due('no-change'), holder: {tag: 'v0.1.112', lane: 'sonnet-rel112'}, green: true, resume: 'v0.1.112', now: NOW}).start).toBe(false);
 });
 
 test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bullets of 14 to 142 characters (v0.1.108)', () => {

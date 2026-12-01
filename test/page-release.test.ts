@@ -725,8 +725,10 @@ function workersRig(channel: Channel = 'staging') {
     return '';
   };
   const get = (input: string | URL | Request) => {
-    const name = String(input).slice(url.length + 1);
-    const bytes = String(input).startsWith(`${url}/`) ? served.get(name) : undefined;
+    // The version URL serves the upload; the channel's domain serves it once the alias moved (FER25).
+    const origin = CHANNELS[channel].origin, text = String(input);
+    const base = text.startsWith(`${url}/`) ? url : text.startsWith(`${origin}/`) && live.domain.build === build ? origin : undefined;
+    const bytes = base === undefined ? undefined : served.get(text.slice(base.length + 1));
     return Promise.resolve(bytes === undefined ? new Response('missing', {status: 404}) : new Response(new Uint8Array(bytes)));
   };
   const host = workersHost({token: () => token, exec, fetch: get as typeof fetch, log: () => {}});
@@ -994,4 +996,23 @@ test('production go-live is not done until npm latest names the tag', async () =
   staging.deps.npmFinal = tag => { asked.push(`staging ${tag}`); return Promise.resolve(); };
   await through(staging.deps, 'go-live');
   expect(asked).toEqual(['v0.1.10', 'v0.1.10']);
+});
+
+// Meta FAST-ENGINE-RELEASE FER25: v0.1.112's staging domain missed one code file for seconds after the alias move.
+test('go-live waits until the domain serves every file of the build, and refuses after 3 minutes', async () => {
+  const {deps, lines, calls} = rig();
+  await through(deps, 'check');
+  let reads = 0;
+  deps.host.unservedAt = (_context, origin) => {
+    calls.push(`unservedAt ${origin}`);
+    return Promise.resolve(reads++ < 2 ? ['builds/0.1.10/x/standalone/environment-B3Vs6MBK.js 404'] : []);
+  };
+  await runPhase('go-live', deps);
+  expect(fetched(calls).indexOf('goLive')).toBeLessThan(fetched(calls).indexOf(`unservedAt ${CHANNELS.staging.origin}`));
+  expect(lines).toContain(`PASS ${CHANNELS.staging.origin} serves every file of ${build} after 20 s (FER25)`);
+
+  const never = rig();
+  await through(never.deps, 'check');
+  never.deps.host.unservedAt = () => Promise.resolve(['builds/0.1.10/x/main.js 404']);
+  await expect(runPhase('go-live', never.deps)).rejects.toThrow(/still does not serve 1 file\(s\) .* 3 minutes after the alias move \(FER25\)/u);
 });
