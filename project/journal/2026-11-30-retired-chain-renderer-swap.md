@@ -12,3 +12,9 @@ The fix: a renderer's disposal disposes every texture it retired, before three f
 deleted on the kept context, and every cache that keeps a texture until it is disposed forgets it, so the next zone
 transcodes it again. An upload that still meets such a texture says so: the chain was retired on another renderer and
 the cache that kept it outlived that renderer.
+
+The first tour on that fix held the same way, now naming the cause ("retired by a draw on another renderer, and the
+cache that kept it outlived that renderer"). Stacks from a second diagnostic build: the texture was registered by a
+glTF parse, and the next zone's precompile uploaded it. The memo that kept it watched nothing: `cacheUntilDisposed`
+walks a container's resources but stopped at scene nodes, so a memo of `{ scene, animations }` (a parsed rig, as the
+viewmodel arms keep) never heard its textures disposed. Its watch now walks into the scenes a container holds.

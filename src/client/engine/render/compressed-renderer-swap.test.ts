@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { BufferGeometry, CompressedTexture, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { BufferGeometry, CompressedTexture, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { pageScope } from '../../../shared/engine/app/resources';
 import { cacheUntilDisposed } from '../app/disposalCache';
 import { compressedTextureKey, registerCompressedMipmaps } from './compressedMipmaps';
@@ -50,15 +50,20 @@ function renderer(): { renderer: WebGLRenderer; draw: (texture: CompressedTextur
     } };
 }
 
-/** A page cache that keeps its texture until it is disposed (`memoUntilDisposed`), each miss a fresh transcode. */
+/** A page cache of a parsed rig, `{ scene, animations }` (`memoUntilDisposed`, as the viewmodel's arms keep one), kept
+ *  until a resource of it is disposed; each miss a fresh parse and transcode. */
 function pageCache(): { read: () => CompressedTexture; transcodes: () => number } {
-  let kept: CompressedTexture | undefined, transcodes = 0;
+  let kept: { rig: { scene: Group; animations: [] }; map: CompressedTexture } | undefined, transcodes = 0;
   return { transcodes: () => transcodes, read: () => {
-    if (kept !== undefined) return kept;
-    const texture = new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4);
-    texture.name = 'Image_0'; texture.needsUpdate = true; registerCompressedMipmaps(texture); transcodes++;
-    kept = texture;
-    return cacheUntilDisposed(texture, () => { if (kept === texture) kept = undefined; });
+    if (kept !== undefined) return kept.map;
+    const map = new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4);
+    map.name = 'Image_0'; map.needsUpdate = true; registerCompressedMipmaps(map); transcodes++;
+    const rig = { scene: new Group().add(new Mesh(new BufferGeometry(), new MeshBasicMaterial({ map }))), animations: [] as [] };
+    const entry = { rig, map };
+    kept = entry;
+    // the memo holds the container, as a rig memo does: only its scene's resources can tell it the texture went
+    cacheUntilDisposed(rig, () => { if (kept === entry) kept = undefined; });
+    return map;
   } };
 }
 
