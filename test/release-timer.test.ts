@@ -94,6 +94,11 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   expect(startedBy('16:32 UTC sonnet-rel10 HOLD v0.1.10 train. See x.\n12:14 UTC codex-ms NOTE MA10-due-v0.1.10-abc 4 new', 'v0.1.10')).toBe('sonnet-rel10');
   expect(startedBy('12:14 UTC codex-ms NOTE MA10-due-v0.1.10-abc 4 new commits', 'v0.1.10')).toBeUndefined();
   expect(startedBy('16:32 UTC a START v0.1.100 cut', 'v0.1.10')).toBeUndefined();
+  // FER14 (v0.1.108): the starting lane's HANDOFF hands the release back to the timer; another lane's does not.
+  const held = '21:56 Cancún sonnet-rel108 NOTE v0.1.108 starting train\n02:56 UTC sonnet-rel108 HOLD v0.1.108 train. cook prefill: x';
+  expect(startedBy(`${held}\n21:58 Cancún sonnet-rel108 HANDOFF v0.1.108 held at cook prefill, nothing tagged`, 'v0.1.108')).toBeUndefined();
+  expect(startedBy(`${held}\n22:07 Cancún opus-packs HANDOFF RP14: v0.1.108 held in cook-prefill`, 'v0.1.108')).toBe('sonnet-rel108');
+  expect(startedBy(`${held}\n21:58 Cancún sonnet-rel108 HANDOFF v0.1.108 held\n23:00 UTC opus-x START v0.1.108 again`, 'v0.1.108')).toBe('opus-x');
 });
 
 test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bullets of 14 to 142 characters (v0.1.108)', () => {

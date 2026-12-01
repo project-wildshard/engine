@@ -51,11 +51,22 @@ export function mainGreen(log) {
   return green;
 }
 
-/** The lane that already started `tag` by hand (a START, NOTE or HOLD receipt), if any. @param {string} log @param {string} tag */
+/**
+ * The lane that already started `tag` by hand (a START, NOTE or HOLD receipt), if any. A HANDOFF naming the tag from that
+ * lane, after it, hands the release back to the timer: v0.1.108's lane held at the cook prefill and stopped, and the timer
+ * would otherwise never rerun it (meta FAST-ENGINE-RELEASE FER14).
+ * @param {string} log @param {string} tag
+ */
 export function startedBy(log, tag) {
-  const pattern = new RegExp(`^\\S+ (?:UTC|Cancún) (\\S+) (?:START|NOTE|HOLD) ${tag.replaceAll('.', '\\.')}\\b`, 'u');
+  const name = tag.replaceAll('.', '\\.');
+  const pattern = new RegExp(`^\\S+ (?:UTC|Cancún) (\\S+) (?:START|NOTE|HOLD) ${name}\\b`, 'u');
+  const handoff = new RegExp(`^\\S+ (?:UTC|Cancún) (\\S+) HANDOFF\\b.*\\b${name}\\b`, 'u');
   let lane;
-  for (const line of log.split('\n')) lane = pattern.exec(line)?.[1] ?? lane;
+  for (const line of log.split('\n')) {
+    const started = pattern.exec(line)?.[1];
+    if (started !== undefined) lane = started;
+    else if (lane !== undefined && handoff.exec(line)?.[1] === lane) lane = undefined;
+  }
   return lane;
 }
 
