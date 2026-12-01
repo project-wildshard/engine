@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The 4-hour release timer (meta RETIRE-ODD-JOBS OJ6, D1; grill Q18, Q19, Q21). A launchd job on the MacBook (J482)
-// runs this every 30 minutes. When engine main has new commits no release carries and the last cut is over 4 hours old
+// runs this every 10 minutes (FER32). When engine main has new commits no release carries and the last cut is over 4 hours old
 // (release-due.mjs, J391), an eligible green main CI run carries commits since that cut (FER3: a red tip no longer
 // delays it; the train cuts only that proven-green commit, release-train.ts) and no release runs
 // (release-lock.mjs), it starts the next patch release and runs the whole train in one go: staging (cut, QA, staging
@@ -34,6 +34,8 @@ import { readTimes, timesFile } from './release-times.mjs';
 export const LANE = 'release-timer';
 export const LABEL = 'io.wildshard.release-timer';
 const HOUR = 3_600_000;
+/** The launchd interval (FER32). */
+export const TICK_SECONDS = 600;
 /** Cancún is UTC-5 all year (no DST). The timer starts a release only from 08:00 to 22:00 there (FER1, grill Q22). */
 export const CANCUN_OFFSET_HOURS = -5;
 export const DAY_HOURS = { from: 8, to: 22 };
@@ -133,7 +135,7 @@ export function decide({ due, holder, started, green, eligible, unrehearsed, res
 
 /** The brief's line, or '' when no release is due. @param {ReturnType<typeof decide>} decision */
 export const briefLine = (decision) => (decision.start
-  ? `--- start a release (meta RETIRE-ODD-JOBS D1): ${decision.tag}: ${decision.why}. The release timer starts it within 30 minutes once live; by hand: src/scripts/release.sh ${decision.tag} --notes <file>.`
+  ? `--- start a release (meta RETIRE-ODD-JOBS D1): ${decision.tag}: ${decision.why}. The release timer starts it within 10 minutes once live; by hand: src/scripts/release.sh ${decision.tag} --notes <file>.`
   : '');
 
 /**
@@ -347,7 +349,12 @@ function runStep(argv, cwd, env) {
  */
 export const launchdPath = (home) => [join(home, 'Library/pnpm'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':');
 
-/** The plist: every 30 minutes, a dry run unless installed --live. @param {string} root @param {string} home @param {boolean} live */
+/**
+ * The plist: every 10 minutes, a dry run unless installed --live. Meta FAST-ENGINE-RELEASE FER32: a tick is a fetch and one
+ * gh read, and every start waits for one: the 4-hour window, a rehearsal pass and a handed-back hold (FER26) each waited
+ * 15 minutes on average at 30 (v0.1.112's first start came 23 minutes after the 08:00 window opened).
+ * @param {string} root @param {string} home @param {boolean} live
+ */
 export function timerPlist(root, home, live) {
   const x = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const log = x(join(home, '.cache/wildshard/release-timer.log'));
@@ -356,7 +363,7 @@ export function timerPlist(root, home, live) {
     `<key>ProgramArguments</key><array><string>${x(join(home, '.nvm/nvm-exec'))}</string><string>node</string><string>${x(join(root, 'src/scripts/release-timer.mjs'))}</string><string>${live ? '--live' : '--dry-run'}</string></array>\n` +
     `<key>EnvironmentVariables</key><dict><key>NODE_VERSION</key><string>default</string><key>WS_LANE_NAME</key><string>${LANE}</string><key>BROWSER</key><string>none</string><key>PATH</key><string>${x(launchdPath(home))}</string></dict>\n` +
     `<key>WorkingDirectory</key><string>${x(root)}</string>\n<key>StandardOutPath</key><string>${log}</string><key>StandardErrorPath</key><string>${log}</string>\n` +
-    `<key>StartInterval</key><integer>1800</integer><key>RunAtLoad</key><true/>\n</dict></plist>\n`;
+    `<key>StartInterval</key><integer>${TICK_SECONDS}</integer><key>RunAtLoad</key><true/>\n</dict></plist>\n`;
 }
 
 async function placements() {
@@ -383,7 +390,7 @@ async function main(argv) {
     execFileSync('plutil', ['-lint', file], { stdio: 'ignore' });
     spawnSync('launchctl', ['bootout', `${domain}/${LABEL}`], { stdio: 'ignore' });
     execFileSync('launchctl', ['bootstrap', domain, file], { stdio: 'ignore' });
-    console.log(`Installed ${LABEL}, every 30 minutes, ${argv.includes('--live') ? 'LIVE: it starts releases' : 'dry run: it starts nothing'}; log ~/.cache/wildshard/release-timer.log`);
+    console.log(`Installed ${LABEL}, every ${TICK_SECONDS / 60} minutes, ${argv.includes('--live') ? 'LIVE: it starts releases' : 'dry run: it starts nothing'}; log ~/.cache/wildshard/release-timer.log`);
     return 0;
   }
   if (argv.includes('--brief')) {

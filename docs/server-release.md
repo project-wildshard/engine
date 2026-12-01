@@ -365,7 +365,7 @@ The next prepare requires this tag in main
 history. The train cuts every four hours plus on demand (J391, FS28).
 
 **The release timer (meta RETIRE-ODD-JOBS D1).** `src/scripts/release-timer.mjs` runs
-from launchd on the MacBook (`io.wildshard.release-timer`, every 30
+from launchd on the MacBook (`io.wildshard.release-timer`, every 10
 minutes; `--install`, a dry run unless `--install --live`). When main
 has commits no release carries, the last cut is over 4 hours old, main
 is green, no release holds the lock and no lane started the next tag,

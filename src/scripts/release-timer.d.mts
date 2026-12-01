@@ -1,5 +1,6 @@
 export const LANE: string;
 export const LABEL: string;
+export const TICK_SECONDS: number;
 export function nextTag(tag: string): string;
 export function mainGreen(log: string): boolean | undefined;
 export function startedBy(log: string, tag: string): string | undefined;

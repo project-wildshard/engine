@@ -199,10 +199,10 @@ test('the staging verdict is the newest verdict.json under the tag\'s train fold
   expect(stagingVerdict('v0.1.11', root)).toBeUndefined();
 });
 
-test('the launchd job runs a dry run every 30 minutes unless installed --live', () => {
+test('the launchd job runs a dry run every 10 minutes unless installed --live (FER32)', () => {
   const dry = timerPlist('/e', '/h', false);
   expect(dry).toContain('<string>/e/src/scripts/release-timer.mjs</string><string>--dry-run</string>');
-  expect(dry).toContain('<key>StartInterval</key><integer>1800</integer>');
+  expect(dry).toContain('<key>StartInterval</key><integer>600</integer>');
   expect(dry).toContain('<key>WS_LANE_NAME</key><string>release-timer</string>');
   expect(dry).toContain('<string>/h/.cache/wildshard/release-timer.log</string>');
   expect(timerPlist('/e', '/h', true)).toContain('<string>--live</string>');
