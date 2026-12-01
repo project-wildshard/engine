@@ -1,6 +1,6 @@
 // FS28: staging npm admission uses only exact CI and alias evidence.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { provesCode } from './ci-proof-jobs.mjs';
 import { releaseOnlyParent } from './release-gate.mjs';
@@ -123,6 +123,26 @@ export function localAttemptDir(saved, held) {
     const dir = `${saved}/${attempt === 0 ? 'local' : `local-${attempt}`}`;
     if (!held(dir)) return dir;
   }
+}
+
+/**
+ * Meta FAST-ENGINE-RELEASE FER32: a passing local QA verdict for this tag and cut that another lane's run kept. The
+ * evidence folder is per lane (release-qa/<lane>/train-<tag>-<sha8>), so a lane resuming the timer's held tag ran local
+ * QA again from scratch (v0.1.112 at 16:40, 5.2 minutes). The newest verdict `passes` accepts, or undefined.
+ * @param {string} proofs release-qa/ @param {string} folder `train-<tag>-<sha8>` @param {(file: string) => boolean} passes
+ * @returns {string | undefined}
+ */
+export function passedLocalQa(proofs, folder, passes) {
+  /** @type {{file: string, at: number}[]} */ const found = [];
+  const list = (/** @type {string} */ dir) => { try { return readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name); } catch { return []; } };
+  for (const lane of list(proofs)) {
+    const train = join(proofs, lane, folder);
+    for (const attempt of list(train).filter(name => /^local(?:-\d+)?$/u.test(name))) {
+      const file = join(train, attempt, 'verdict.json');
+      if (existsSync(file)) found.push({ file, at: statSync(file).mtimeMs });
+    }
+  }
+  return found.sort((a, b) => b.at - a.at).find(row => passes(row.file))?.file;
 }
 
 export function releaseCiAdmission(build, ci) {

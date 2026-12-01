@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -341,4 +341,26 @@ describe('the release clock', () => {
       expect(timesLine(readTimes(join(dir, 'none.jsonl'), 'v0.1.10'))).toBeUndefined();
     } finally { rmSync(dir, {recursive: true, force: true}); }
   });
+});
+
+// Meta FAST-ENGINE-RELEASE FER32: sonnet-rel112 resumed the timer's held v0.1.112 and ran local QA again (5.2 minutes).
+test('a lane taking over a held tag reads another lane\'s passing local QA for the same cut', () => {
+  const proofs = mkdtempSync(join(tmpdir(), 'fer32-local-'));
+  const folder = 'train-v0.1.112-2a6bd6a3';
+  const put = (lane: string, attempt: string, verdict: string) => {
+    mkdirSync(join(proofs, lane, folder, attempt), { recursive: true });
+    writeFileSync(join(proofs, lane, folder, attempt, 'verdict.json'), verdict);
+  };
+  try {
+    expect(passedLocalQa(proofs, folder, () => true)).toBeUndefined();
+    put('release-timer', 'local', 'held');
+    put('release-timer', 'local-1', 'pass');
+    put('sonnet-rel112', 'staging', 'pass');
+    mkdirSync(join(proofs, 'release-timer', 'train-v0.1.112-60174143', 'local'), { recursive: true });
+    writeFileSync(join(proofs, 'release-timer', 'train-v0.1.112-60174143', 'local', 'verdict.json'), 'pass');
+    const passes = (file: string) => readFileSync(file, 'utf8') === 'pass';
+    // Only a local attempt of this tag and cut counts: never staging, never another cut's folder, never a held one.
+    expect(passedLocalQa(proofs, folder, passes)).toBe(join(proofs, 'release-timer', folder, 'local-1', 'verdict.json'));
+    expect(passedLocalQa(proofs, 'train-v0.1.113-4f843a29', passes)).toBeUndefined();
+  } finally { rmSync(proofs, { recursive: true, force: true }); }
 });

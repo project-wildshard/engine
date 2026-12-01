@@ -5,11 +5,11 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve as absolute } from 'node:path';
+import { basename, dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -261,7 +261,11 @@ async function main(args: string[]) {
     mkdirSync(saved, { recursive: true, mode: 0o700 });
     const localDir = localAttemptDir(saved, dir => existsSync(join(dir, 'verdict.json'))
       && localQaGap(read(join(dir, 'verdict.json')) as QaVerdict | undefined, source.headSha, tag) !== undefined);
-    const local = join(localDir, 'verdict.json');
+    // FER32: a lane taking over another's held tag reads that run's passing local QA instead of running it again.
+    const elsewhere = existsSync(join(localDir, 'verdict.json')) ? undefined
+      : passedLocalQa(dirname(dirname(saved)), basename(saved), file => localQaGap(read(file) as QaVerdict | undefined, source.headSha, tag) === undefined);
+    if (elsewhere !== undefined) console.log(`Local QA for ${tag} at ${source.headSha.slice(0, 10)} already passed: ${elsewhere}`);
+    const local = elsewhere ?? join(localDir, 'verdict.json');
     // QA 11-25 row 88: local QA runs from the train's own clone at the cut, never the canonical checkout.
     if (!existsSync(local)) {
       const cut = await legTree(source.headSha, 'cut-tree');
