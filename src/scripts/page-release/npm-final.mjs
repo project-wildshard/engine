@@ -98,6 +98,25 @@ export async function finishedConclusion(view, sleep, now, limitMs = 30 * 60_000
   }
 }
 
+// v0.1.111: npm-publish run 46606210645 finished at 08:24 UTC, but `npm view ... --prefer-online` kept answering 0.1.107
+// until after 08:39, so the merge-back held on a 15-minute deadline. The registry's dist-tags endpoint is not served from
+// that cache and named 0.1.111 at once (meta FAST-ENGINE-RELEASE FER22).
+export const DIST_TAGS = 'https://registry.npmjs.org/-/package/@wildshard/engine/dist-tags';
+
+/**
+ * npm latest: the registry's dist-tags first, else `npm view`.
+ * @param {() => Promise<unknown>} tags  The dist-tags JSON, or undefined.
+ * @param {() => string} view  `npm view @wildshard/engine@latest version`.
+ * @returns {Promise<string|undefined>}
+ */
+export async function latestVersion(tags, view) {
+  try {
+    const latest = /** @type {{latest?: unknown}|undefined} */ (await tags())?.latest;
+    if (typeof latest === 'string' && latest) return latest;
+  } catch { /* the npm CLI below */ }
+  try { return view() || undefined; } catch { return undefined; }
+}
+
 /**
  * npm and gh from `root`, for page-release.mjs and this file's command line.
  * @param {string} root  The engine checkout gh and npm run in.
@@ -108,7 +127,13 @@ export function cliDeps(root, log) {
   const cli = (/** @type {string} */ file, /** @type {string[]} */ argv, /** @type {string|undefined} */ input = undefined) =>
     execFileSync(file, argv, {cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], ...(input === undefined ? {} : {input})}).trim();
   return {
-    latest: async () => { try { return cli('npm', ['view', '@wildshard/engine@latest', 'version', '--prefer-online']) || undefined; } catch { return undefined; } },
+    latest: () => latestVersion(
+      async () => {
+        const response = await fetch(DIST_TAGS, {headers: {accept: 'application/json', 'cache-control': 'no-cache'}});
+        return response.ok ? /** @type {unknown} */ (await response.json()) : undefined;
+      },
+      () => cli('npm', ['view', '@wildshard/engine@latest', 'version', '--prefer-online']),
+    ),
     existingRun: async tag => {
       const runs = JSON.parse(cli('gh', ['run', 'list', '-R', ENGINE_REPO, '--workflow', 'npm-publish.yml', '--event', 'workflow_dispatch', '--limit', '50', '--json', 'displayTitle,databaseId,conclusion']));
       return runs.find((/** @type {{displayTitle: string, conclusion: string}} */ run) => run.displayTitle === `npm latest ${tag}` && run.conclusion !== 'failure' && run.conclusion !== 'cancelled')?.databaseId;

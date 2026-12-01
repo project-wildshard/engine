@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {expect, test} from 'vitest';
-import {npmFinal, npmStart, type NpmFinalDeps} from '../src/scripts/page-release/npm-final.mjs';
+import {latestVersion, npmFinal, npmStart, type NpmFinalDeps} from '../src/scripts/page-release/npm-final.mjs';
 
 function rig(latest: (string | undefined)[], existing?: number, conclusion = 'success') {
   const calls: string[] = [];
@@ -62,4 +62,14 @@ test('production go-live in page-release.mjs starts npm latest, never watches it
   const source = readFileSync(join(import.meta.dirname, '../src/scripts/page-release.mjs'), 'utf8');
   expect(source).toMatch(/npmFinal: channel === 'production' \? async tag => \{\n\s+const started = await npmStart\(tag, npmDeps\);/u);
   expect(source).not.toMatch(/\bnpmFinal\(tag/u);
+});
+
+test('npm latest reads the registry dist-tags before the npm CLI, which lagged 15 minutes on v0.1.111 (FER22)', async () => {
+  let viewed = 0;
+  const view = () => { viewed += 1; return '0.1.107'; };
+  expect(await latestVersion(() => Promise.resolve({latest: '0.1.111', next: '0.1.111-next.a1cf831c'}), view)).toBe('0.1.111');
+  expect(viewed).toBe(0);
+  expect(await latestVersion(() => Promise.reject(new Error('offline')), view)).toBe('0.1.107');
+  expect(await latestVersion(() => Promise.resolve(undefined), view)).toBe('0.1.107');
+  expect(await latestVersion(() => Promise.resolve({}), () => { throw new Error('npm missing'); })).toBeUndefined();
 });

@@ -14,3 +14,5 @@ export function npmStart(tag: string, deps: Omit<NpmFinalDeps, 'watch'>): Promis
 export function cliDeps(root: string, log: (line: string) => void): NpmFinalDeps;
 export function finishedConclusion(view: () => {status?: string, conclusion?: string}, sleep: (ms: number) => Promise<unknown>, now: () => number,
   limitMs?: number, everyMs?: number): Promise<string>;
+export const DIST_TAGS: string;
+export function latestVersion(tags: () => Promise<unknown>, view: () => string): Promise<string | undefined>;
