@@ -863,6 +863,9 @@ async function runSmoke({build, out, seed, prior, loopback}) {
     const newContext = async () => {
       const context = await browser.newContext({...PHONE,isMobile:true});
       await context.addInitScript(guardStagingSockets, loopback?.socket ?? 'wss://rooms-staging.wildshard.io');
+      // SB42, FER27: the lane's door pass, so three walkers' joins and redials never queue behind the address budget Jake's phone
+      // shares (v0.1.112's held leg came with 21 of the run's 29 refused connects, all from this one address)
+      const pass = (await import('./door-pass.mjs')).doorPassInit(process.env.WS_LANE_NAME ?? 'zone-entry-tour'); if (pass !== null) await context.addInitScript(pass);
       await saveFixture(context, {scope:'device',key:'firstPlayDone',data:true});
       await saveFixture(context, {scope:'device',key:'devMode',data:true});
       await saveFixture(context, {scope:'global',key:'settings',merge:true,data:{volume:0}});

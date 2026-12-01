@@ -251,7 +251,14 @@ export function connectOnline(config: OnlineConfig, view: OnlineView): OnlineShe
     if (shard !== undefined && shard !== config.loaded) { view.elsewhere(shard); return; }
     arrive({ tick: client.latest?.tick ?? 0, restored: true });
   });
-  client.sayFirst(gotoFirst(config.goto ?? ((): undefined => undefined)));
+  // Meta FAST-ENGINE-RELEASE FER27: on a grid page a goto names the cell to be seated in until the page stands there; from then a
+  // redial comes back where the body stands. v0.1.112's gate proof took Driftwood from Zone Select, its link dropped on Driftwood's
+  // road, and each redial's goto (still Driftwood) moved the body the road held back into Driftwood (GO7), so it never reached the
+  // gate. `stood` is the last cell a frame put the page in; a gate's `arrive` clears it, so a redial mid-entry asks for the cell.
+  let stood: string | undefined;
+  client.onFrame(() => { const frame = client.latest?.cell, cell = frame === undefined || frame === 0 ? undefined : config.gridCells?.[frame - 1]; if (cell !== undefined) stood = cell; });
+  const asked = config.goto ?? ((): undefined => undefined);
+  client.sayFirst(gotoFirst(() => { const word = asked(); return word !== undefined && config.gridCells !== undefined && word.cell === stood ? undefined : word; }));
   client.hello(config.build, config.identity);
   const tickOf = (): number => client.latest?.tick ?? 0, idle = (): void => undefined;
   // row 9: one `saves` word on the live link and its answer: `pick` reads the answer it waits for, `closed` what a close means
@@ -317,7 +324,7 @@ export function connectOnline(config: OnlineConfig, view: OnlineView): OnlineShe
         if (said === null || said.cell !== cell) return;
         // from here the seat is the cell's: the road's frames name the cell being left, so the next session hears nothing until the
         // cell's welcome, and a redial meanwhile (ZE9c's arrival) asks for the cell and waits for that session's `ready`
-        entering = { from: gridCell, to: cell }; gridCell = cell; loaded = false; unseated = null;
+        entering = { from: gridCell, to: cell }; gridCell = cell; loaded = false; unseated = null; stood = undefined;
         client.hold(frameOf(cell)); done(said.at);
       }));
       on.control('enter', encodeEnter({ cell }));

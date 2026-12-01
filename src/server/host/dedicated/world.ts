@@ -23,7 +23,7 @@ import { AGENT_HEADER, AGENTS_REFUSED, carriesAgentMarker, classifyActor, type A
 import {CorrectionSchema} from '@wildshard/engine/net/measurements';
 import type {PlaytestRow} from './playtest';
 import type { ChatReport } from '@wildshard/engine/net/chat';
-import type { CellOrder, ResumeAt, SavedCheckpoint, SeatEntry, WorkerNews, WorkerReading, WorkerResident } from './cellProtocol';
+import { HOLD_MS, type CellOrder, type ResumeAt, type SavedCheckpoint, type SeatEntry, type WorkerNews, type WorkerReading, type WorkerResident } from './cellProtocol';
 import type { MotionSnapshot } from '@wildshard/engine/game/grid/simulation';
 import { bodyId } from './seats';
 import { roomSaveOf, SaveNewerError, type PlayerDoc } from './playerDoc';
@@ -274,8 +274,11 @@ export class World {
   private readonly leftCrossing = new Set<string>();
   /** ZE9b (J352): seats frozen at a gate whose page was told `arrive` and is loading the cell: the road, the cell and the pose past the gate. */
   private readonly entries = new Map<string, { readonly from: string; readonly to: string; readonly at: ResumeAt }>();
-  /** ZE9c: entries whose socket went mid-load: a redial while the road still holds the frozen body is seated in the cell past its gate. */
-  private readonly redials = new Map<string, { readonly from: string; readonly to: string; readonly at: ResumeAt }>();
+  /** ZE9c: entries whose socket went mid-load: a redial while the road still holds the frozen body is seated in the cell past its gate.
+   *  Meta FAST-ENGINE-RELEASE FER27: an entry stays until a join seats it. `moved` is when a join for it let the road's body go: a join
+   *  whose link then dropped before its `ready` (a page still loading) left the next redial no arrival and no body on the road, so it was
+   *  seated as a goto at the cell's spawn (v0.1.112's staging tour, Far Reach). A moved entry stands for the road's hold (HOLD_MS). */
+  private readonly redials = new Map<string, { readonly from: string; readonly to: string; readonly at: ResumeAt; moved?: number }>();
   /** ZE9b: entries whose page said `ready` and whose move is under way: the cell, so a move the worker refuses is answered to the page. */
   private readonly moving = new Map<string, string>();
   private asked = 0;
@@ -418,7 +421,8 @@ export class World {
   private heard(index: number, news: WorkerNews): void {
     if (news.kind === 'devAnswer') { this.devs.get(news.id)?.(news.answer); this.devs.delete(news.id); return; }
     // ZE9c review: the road let a held body go: no redial can arrive for it now
-    if (news.kind === 'left') { const from = 'slug' in news ? news.slug : undefined; if (from !== undefined && this.redials.get(news.device)?.from === from) this.redials.delete(news.device); }
+    // (FER27: a body a join for the entry moved out is on its way to the cell, and its arrival stands)
+    if (news.kind === 'left') { const from = 'slug' in news ? news.slug : undefined, redial = this.redials.get(news.device); if (from !== undefined && redial?.from === from && redial.moved === undefined) this.redials.delete(news.device); }
     if (news.kind === 'found') { this.finds.get(news.id)?.(news); this.finds.delete(news.id); }
     // GO7: a late `left` from the cell a goto moved them out of must not unseat them (or free their Name) in the new one.
     // GC15: a crossing's source lets the seat go before `crossed` says where it went: the seat stays counted until then.
@@ -577,6 +581,8 @@ export class World {
     return attempt;
   }
   private sweepConnects(now: number): void {
+    // FER27: a moved entry whose page never came back goes with the road's hold
+    for (const [device, redial] of this.redials) if (redial.moved !== undefined && now - redial.moved >= HOLD_MS) this.redials.delete(device);
     for (const [ip, times] of this.connects) if (now - (times.at(-1)?.at ?? -Infinity) >= MINUTE_MS) this.connects.delete(ip);
     for (const [ip, times] of this.words) if (now - (times.at(-1) ?? -Infinity) >= MINUTE_MS) this.words.delete(ip);
     for (const [ip, times] of this.badPasses) if (now - (times.at(-1) ?? -Infinity) >= MINUTE_MS) this.badPasses.delete(ip);
@@ -801,8 +807,8 @@ export class World {
       if (ticketed !== undefined && ticketed.expired !== true) {
         // review 2 M1, as at a hello: a live ticket for an account deleted here plays as its device's guest
         const seat = ticketed.from !== undefined && (this.gone.get(ticketed.seat) ?? 0) > Date.now() ? ticketed.from : ticketed.seat;
-        const holding = this.seated.get(seat), redial = this.redials.get(seat);
-        if (redial !== undefined && redial.from === holding && this.links.has(redial.to)) cell = redial.to;
+        const holding = this.seated.get(seat), redial = this.redialArrival(seat, holding);
+        if (redial !== undefined) cell = redial.to;
         else if (holding !== undefined) cell = holding;
         else {
           // MP2.2d: a first sign-in's join claims the device's guest place into the account
@@ -912,12 +918,12 @@ export class World {
     if (seat !== said.player) bytes = encodeHello({ ...hello, player: seat }).slice().buffer;
     const device = seat, typed = cleanName(said.name), body = bodyId(this.options.secret, device), { saves } = this.options, holding = this.seated.get(device);
     // ZE9c: a zone entry this device's last socket left mid-load, while its road still holds the body: it goes on into the cell, as a goto
-    const redial = this.redials.get(device);
-    this.redials.delete(device);
-    const arrival = redial !== undefined && redial.from === holding && this.links.has(redial.to) ? redial : undefined;
+    // FER27: the entry stays until a join seats it (below), so a join whose link drops before its `ready` leaves it for the next
+    const redial = this.redials.get(device), arrival = this.redialArrival(device, holding);
     const aim = arrival?.to ?? goto;
     // a redial that can't go on into the cell (the road no longer holds it, or the cell went): the frozen body plays on
-    if (redial !== undefined && arrival === undefined) this.thaw(redial.from, device, redial.to);
+    if (redial !== undefined && (arrival === undefined || this.quits.has(end))) this.redials.delete(device);
+    if (redial !== undefined && arrival === undefined && redial.moved === undefined) this.thaw(redial.from, device, redial.to);
     // DT4: the Name everyone sees and the secret-keyed body id; never the raw player id, which is a bearer credential
     this.devicePlayer(end, { name: this.names.get(device) ?? typed, body });
     // GC15: a seat mid-crossing is in neither cell for the door to ask: the client dials again in a moment.
@@ -934,6 +940,7 @@ export class World {
       const moving = aim !== null && cellName(aim) !== holding && this.links.has(cellName(aim));
       // `leaveHeld` transfers the hello it is given, and this hello still seats them in the new cell: it gets a copy.
       mover = found.held && moving;
+      if (mover && arrival !== undefined && this.redials.get(device) === arrival) arrival.moved = this.now();
       if (mover) this.leaveHeld(holding, { device, name, body, doc: null, seq: 0, held: true }, bytes.slice(0));
       else if (found.held) { this.seat(holding, end, { device, name, body, doc: null, seq: 0, held: true }, bytes); return; }
     }
@@ -975,7 +982,17 @@ export class World {
     });
     if (!end.isOpen || this.pending.get(device)?.end !== end || this.draining) return;
     this.pending.delete(device);
+    if (arrival !== undefined && this.redials.get(device) === arrival) this.redials.delete(device);
     this.seat(slug, end, { device, name, body, doc: saved.doc, seq: saved.seq, ...(saved.checkpoint===undefined?{}:{checkpoint:saved.checkpoint}), ...(saved.recovery === undefined ? {} : { recovery: saved.recovery }), ...(saved.previous === undefined ? {} : { previous: saved.previous }), ...(at === undefined ? {} : { arrival: at }), ...(fresh ? { spawn: true } : {}) }, bytes, fresh || arrival !== undefined);
+  }
+  /** ZE9c: the entry a join of `device`, whose body `holding` holds, goes on with: the road still holds the frozen body, or (FER27) a
+   *  join for this entry already moved it out within the road's hold. Undefined when there is none, or its cell went. */
+  private redialArrival(device: string, holding: string | undefined): { readonly from: string; readonly to: string; readonly at: ResumeAt; moved?: number } | undefined {
+    const redial = this.redials.get(device);
+    if (redial === undefined || !this.links.has(redial.to)) return undefined;
+    if (redial.from === holding) return redial;
+    const moved = redial.moved;
+    return moved !== undefined && holding === undefined && this.now() - moved < HOLD_MS ? redial : undefined;
   }
   /**
    * GC15: a seat's feet left cell `from` for `to`. On the same worker the door reads their save on `to`'s shard and orders the move, which

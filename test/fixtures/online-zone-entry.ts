@@ -6,6 +6,7 @@ import { roadName } from '../../src/server/host/dedicated/gridCells';
 import { connectOnline, type OnlineShell } from '../../src/client/host/online/shell';
 import { roomBench, serverInput, type RoomBench } from './dedicated/roomBench';
 import type { RoomBot } from './dedicated/roomBot';
+import type { GotoWord } from '../../src/shared/engine/net/socketFrames';
 
 // ZONE-ENTRY ZE10d2 (J352: "same page, same socket"): a world page's gate. At the gate's 0 the page's online shell says `enter`, hears
 // `arrive` with the pose past the gate and holds its client (the road's frames name the cell it is leaving); the next session on the
@@ -37,11 +38,12 @@ export function createEntryFixture() {
     return bench;
   }
 
-  /** A seated page at Driftwood, its commands running `yaw` (null stands still), and what the link told it. */
-  async function seated(): Promise<{ shell: OnlineShell; steer: (yaw: number | null) => void; regrids: string[]; closes: () => number }> {
+  /** A seated page at Driftwood, its commands running `yaw` (null stands still), and what the link told it. `goto` is the cell each
+   *  dial asks for, as the real page's (`connectGame`: the cell a gate entered, from its `enter`). */
+  async function seated(goto?: () => GotoWord | undefined): Promise<{ shell: OnlineShell; steer: (yaw: number | null) => void; regrids: string[]; closes: () => number }> {
     if (bench === undefined) throw new Error('the bench first');
     const regrids: string[] = [], cells = new GridAssembly({ developer: false, devserver: false }).cells.map(cell => cell.instance);
-    const page = connectOnline({ socket: bench.url, build: 'bench', loaded: HOME, identity: IDENTITY, gridCell: HOME, gridCells: cells },
+    const page = connectOnline({ socket: bench.url, build: 'bench', loaded: HOME, identity: IDENTITY, gridCell: HOME, gridCells: cells, ...(goto === undefined ? {} : { goto }) },
       { link: () => undefined, countdown: () => undefined, elsewhere: () => undefined, regrid: cell => { regrids.push(cell); } });
     shell = page;
     let yaw: number | null = null, closes = 0;

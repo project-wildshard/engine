@@ -79,3 +79,54 @@ test('a redial between arrive and the next session\'s ready still arrives past t
   await vi.waitFor(() => { expect(page.shell.client.latest?.cell).toBe(cellFrame(EAST)); }, { timeout: 10_000, interval: 50 });
   expect(page.regrids).toEqual([]);
 });
+
+// Meta FAST-ENGINE-RELEASE FER27: v0.1.112's staging tour (seed 2142687399) entered Far Reach from Driftwood's road and stood at Far
+// Reach's spawn, not past the gate: the page's link dropped while it loaded the cell, and the first redial the door took (ZE9c) used up
+// the entry's arrival and then dropped too, before the page said ready (21 of the run's 29 refused connects came in that one leg). The
+// next redial had no arrival left and was seated as a goto with no save there: the cell's spawn. An arrival lasts until a join seats it.
+test('a redial that drops before ready keeps the arrival: the next redial still arrives past the gate', { timeout: 180_000 }, async () => {
+  const bench = await entryBench({ cells: CELLS, workers: 2, crossing: true });
+  // as the real page: from the entry's `arrive`, every dial asks for the cell entered
+  let goto: string | undefined;
+  const page = await seated(() => (goto === undefined ? undefined : { cell: goto, spawn: false }));
+  await toGate(1, page.steer);
+  expect(await page.shell.enter?.(EAST)).not.toBeNull();
+  goto = EAST;
+  const link = (): { close: (reason?: string) => void } => (page.shell.client as unknown as { transport: { close: (reason?: string) => void } }).transport;
+  const first = link();
+  first.close('stalled');
+  // the first redial reaches the door, hears `resume` and waits for a ready the busy page never sends: its link drops as well
+  await vi.waitFor(() => { expect(link(), 'the page redialled').not.toBe(first); }, { timeout: 10_000, interval: 50 });
+  await new Promise(resolve => { setTimeout(resolve, 1500); });
+  link().close('stalled');
+  await new Promise(resolve => { setTimeout(resolve, 3000); });
+  expect(bench.room(EAST)?.holds(IDENTITY.player), 'not seated before the next session says ready').toBe(false);
+  page.shell.rehome?.(EAST);
+  page.shell.ready();
+  await vi.waitFor(() => { expect(bench?.room(EAST)?.holds(IDENTITY.player), 'seated in Nalati').toBe(true); }, { timeout: 20_000, interval: 50 });
+  const at = bench.room(EAST)?.bodyOf(IDENTITY.player)?.position;
+  expect(at?.x ?? 0, 'past Nalati\'s west gate, never its spawn').toBeLessThan(30 - CHUNK_HALF);
+  expect(Math.abs(at?.z ?? Infinity), 'on the gate\'s line').toBeLessThan(10);
+  expect(page.regrids).toEqual([]);
+});
+
+// FER27's second sample: v0.1.112's staging attempt 3, the gate-chromium proof. Its page took Driftwood from Zone Select, so every dial
+// asked for Driftwood (its goto); its link dropped on Driftwood's road short of Nalati's gate, and the redial's goto moved the body the
+// road held back into Driftwood (GO7), twice, so it never reached the gate. A goto names a cell until the page stands in it.
+test('a redial on the road comes back where the body stands, not into the cell its goto named at boot', { timeout: 180_000 }, async () => {
+  const bench = await entryBench({ cells: CELLS, workers: 2, crossing: true });
+  const page = await seated(() => ({ cell: HOME, spawn: false }));
+  const road = bench.road(roadName(HOME));
+  await toGate(1, page.steer);
+  const before = road?.bodyOf(IDENTITY.player)?.position.clone();
+  const link = (): { close: (reason?: string) => void } => (page.shell.client as unknown as { transport: { close: (reason?: string) => void } }).transport;
+  const first = link();
+  first.close('stalled');
+  await vi.waitFor(() => { expect(link(), 'the page redialled').not.toBe(first); }, { timeout: 10_000, interval: 50 });
+  await vi.waitFor(() => { expect(page.shell.client.latest?.cell, 'frames again, from the road').toBe(0); }, { timeout: 20_000, interval: 50 });
+  await new Promise(resolve => { setTimeout(resolve, 1000); });
+  expect(bench.room(HOME)?.holds(IDENTITY.player), 'never moved back into Driftwood').toBe(false);
+  expect(road?.holds(IDENTITY.player), 'the road still holds the body').toBe(true);
+  const now = road?.bodyOf(IDENTITY.player)?.position;
+  expect(Math.hypot((now?.x ?? Infinity) - (before?.x ?? 0), (now?.z ?? Infinity) - (before?.z ?? 0)), 'where it stood').toBeLessThan(5);
+});
