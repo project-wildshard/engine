@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, cancunHour, decide, resumable, doctorKey, eligibleGreen, mainGreen, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {briefLine, cancunHour, decide, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -213,4 +213,60 @@ test('the launchd job runs a dry run every 30 minutes unless installed --live', 
 // Meta FAST-ENGINE-RELEASE FER18: with v0.1.108 superseded, the clock reads v0.1.107 and the timer names v0.1.109, never v0.1.108.
 test('the timer names the version after a superseded cut', () => {
   expect(decide({due: {...due('overdue', 27), tag: 'v0.1.107', next: 'v0.1.109'}, green: true, now: NOW})).toMatchObject({start: true, tag: 'v0.1.109'});
+});
+
+// Meta FAST-ENGINE-RELEASE FER32: the production upload waits for the train's staging page build and never outlives a
+// held train. Made-up steps: nothing runs.
+test('FER32: the production upload starts after the staging page build, and a held train stops it at once', async () => {
+  const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md'});
+  expect(steps.find(step => step.name === 'production upload')?.after).toBe('staging page build');
+  type Step = {name: string, after?: string};
+  const group: Step[] = [{name: 'staging train'}, {name: 'production upload', after: 'staging page build'}];
+  const harness = (main: Promise<string | undefined>, built: () => boolean, upload: () => Promise<string | undefined> = () => Promise.resolve(undefined)) => {
+    const started: string[] = [], stopped: string[] = [];
+    let ticks = 0;
+    const result = runGroup(group, {
+      start: step => {
+        started.push(step.name);
+        return {done: step.name === 'staging train' ? main : upload(), stop: () => { stopped.push(step.name); }};
+      },
+      ready: built, sleep: () => { ticks += 1; return Promise.resolve(); }, pollMs: 1,
+    });
+    return {started, stopped, result, ticks: () => ticks};
+  };
+  // A train held before its staging page build (v0.1.112 at prepare): the upload never starts and the HOLD is at once.
+  let failTrain: (hold: string) => void = () => {};
+  const held = harness(new Promise(resolve => { failTrain = resolve; }), () => false);
+  await Promise.resolve();
+  failTrain('HOLD v0.1.10 train. prepare: refused');
+  expect(await held.result).toEqual({ran: ['staging train'], hold: 'HOLD v0.1.10 train. prepare: refused'});
+  expect(held.started).toEqual(['staging train']);
+  // The page built: the upload starts beside the rest of the train, and both finish before the next group.
+  let built = false, finishTrain: () => void = () => {};
+  const clean = harness(new Promise(resolve => { finishTrain = () => { resolve(undefined); }; }), () => built);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  expect(clean.started).toEqual(['staging train']);
+  built = true;
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  expect(clean.started).toEqual(['staging train', 'production upload']);
+  finishTrain();
+  expect(await clean.result).toEqual({ran: ['staging train', 'production upload']});
+  // A train that held after the upload started stops it, and the train's hold is the one reported.
+  let late: (hold: string) => void = () => {};
+  const stoppedUpload = harness(new Promise(resolve => { late = resolve; }), () => true, () => Promise.resolve('HOLD v0.1.10 train. production upload: SIGTERM'));
+  await Promise.resolve();
+  late('HOLD v0.1.10 train. zone entry: a -> b');
+  expect(await stoppedUpload.result).toEqual({ran: ['staging train', 'production upload'], hold: 'HOLD v0.1.10 train. zone entry: a -> b'});
+  expect(stoppedUpload.stopped).toEqual(['production upload']);
+});
+
+test('FER32: stageEnded reads only a stage of this run that ended', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fer32-'));
+  const file = join(dir, 'v0.1.10.jsonl');
+  writeFileSync(file, `${JSON.stringify({tag: 'v0.1.10', name: 'staging page build', start: '2026-12-01T10:00:00.000Z', end: '2026-12-01T10:01:30.000Z'})}\n`);
+  expect(stageEnded('v0.1.10', 'staging page build', '2026-12-01T09:59:00.000Z', file)).toBe(true);
+  // An earlier attempt's build (before this run started) does not count.
+  expect(stageEnded('v0.1.10', 'staging page build', '2026-12-01T10:05:00.000Z', file)).toBe(false);
+  expect(stageEnded('v0.1.10', 'staging page go-live', '2026-12-01T09:59:00.000Z', file)).toBe(false);
+  rmSync(dir, {recursive: true, force: true});
 });

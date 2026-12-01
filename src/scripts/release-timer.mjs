@@ -29,6 +29,7 @@ import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './relea
 import { running, takeLock } from './release-lock.mjs';
 import { noteProblem } from './changelog.mjs';
 import { standingVerdict } from './release-rehearsal.mjs';
+import { readTimes, timesFile } from './release-times.mjs';
 
 export const LANE = 'release-timer';
 export const LABEL = 'io.wildshard.release-timer';
@@ -167,16 +168,59 @@ export function timerNotes(tag, base, subjects) {
  * runs `beside` the staging train, and the production half's tag waits for that upload of the build. Each step's argv may
  * need what an earlier step left; `need` throws naming it.
  * @param {{ tag: string, root: string, notes: string }} input
- * @returns {{ name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean }[]}
+ * @returns {{ name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean, after?: string }[]}
  */
 export function trainSteps({ tag, root, notes }) {
   const release = join(root, 'src/scripts/release.sh');
   return [
     { name: 'preflight', cwd: root, argv: () => ['node', 'src/scripts/release-preflight.mjs', 'production', tag] },
     { name: 'staging train', cwd: root, argv: () => ['bash', release, tag, '--notes', notes] },
-    { name: 'production upload', cwd: root, beside: true, argv: () => ['node', 'src/scripts/release-production.mjs', tag, '--upload'] },
+    // FER32: beside the train, once the train's own staging page build ended. v0.1.113's production build ran over its exact
+    // CI and staging page build (4.7 and 4.6 minutes, each 1.5 alone), and before prepare it waited 45 minutes for a branch
+    // a held train never pushed, keeping the lock and the timer's HOLD 40 minutes behind the train's (v0.1.108, v0.1.112).
+    { name: 'production upload', cwd: root, beside: true, after: 'staging page build', argv: () => ['node', 'src/scripts/release-production.mjs', tag, '--upload'] },
     { name: 'production', cwd: root, argv: () => ['bash', release, tag, '--production'] },
   ];
+}
+
+/**
+ * Run one group: its first step, and each `beside` step next to it (meta FAST-ENGINE-RELEASE FER10, FER32). A beside step
+ * starts once `ready` says its `after` stage ended; it never starts once the first step has ended (the step after the group
+ * runs that work itself: the production half uploads its page when the ledger lacks it), and a failed first step stops a
+ * beside step still running, so the HOLD comes at once and the lock goes with it. The first hold in step order wins.
+ * @template {{ name: string, after?: string }} S
+ * @param {S[]} group
+ * @param {{ start: (step: S) => { done: Promise<string | undefined>, stop: () => void }, ready: (step: S) => boolean,
+ *   sleep: (ms: number) => Promise<unknown>, pollMs?: number }} io  `done` answers the step's hold, or undefined
+ * @returns {Promise<{ hold?: string, ran: string[] }>}
+ */
+export async function runGroup(group, { start, ready, sleep, pollMs = 10_000 }) {
+  const [first, ...beside] = group;
+  if (first === undefined) return { ran: [] };
+  /** @type {string[]} */ const ran = [first.name];
+  const main = start(first);
+  /** @type {{ settled: boolean }} */ const ended = { settled: false };
+  const mainDone = main.done.then((hold) => { ended.settled = true; return hold; });
+  /** @type {{ done: Promise<string | undefined>, stop: () => void }[]} */ const running = [];
+  for (const step of beside) {
+    while (!ended.settled) {
+      if (step.after === undefined || ready(step)) { running.push(start(step)); ran.push(step.name); break; }
+      await Promise.race([mainDone, sleep(pollMs)]);
+    }
+  }
+  const mainHold = await mainDone;
+  if (mainHold !== undefined) for (const job of running) job.stop();
+  const holds = [mainHold, ...await Promise.all(running.map((job) => job.done))];
+  const hold = holds.find((row) => row !== undefined);
+  return { ran, ...(hold === undefined ? {} : { hold }) };
+}
+
+/**
+ * Whether stage `name` started at or after `since` (an ISO time) and ended, in the release's stage clock.
+ * @param {string} tag @param {string} name @param {string} since @param {string} [file]
+ */
+export function stageEnded(tag, name, since, file = timesFile(tag)) {
+  return readTimes(file, tag).stages.some((stage) => stage.name === name && stage.end !== undefined && stage.start >= since);
 }
 
 /** The staging go-live verdict the train kept for this tag: the newest verdict.json under a `train-<tag>-*` folder. */
@@ -284,15 +328,16 @@ export function stepHold(tag, step, stderr, exit) {
   return `HOLD ${tag} train. ${step}: ${why}; log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`;
 }
 
-/** A step, its stderr passed through to the log and its last 64 KB kept for the HOLD line. */
+/** A step, its stderr passed through to the log and its last 64 KB kept for the HOLD line; `stop` sends it SIGTERM. */
 function runStep(argv, cwd, env) {
-  return new Promise((done) => {
-    const child = spawn(argv[0], argv.slice(1), { cwd, env, stdio: ['inherit', 'inherit', 'pipe'] });
+  const child = spawn(argv[0], argv.slice(1), { cwd, env, stdio: ['inherit', 'inherit', 'pipe'] });
+  const done = new Promise((finish) => {
     let tail = '';
     child.stderr.on('data', (chunk) => { process.stderr.write(chunk); tail = `${tail}${chunk}`.slice(-65_536); });
-    child.on('error', (error) => done({ status: null, signal: null, stderr: `${tail}\n${error.message}` }));
-    child.on('close', (status, signal) => done({ status, signal, stderr: tail }));
+    child.on('error', (error) => finish({ status: null, signal: null, stderr: `${tail}\n${error.message}` }));
+    child.on('close', (status, signal) => finish({ status, signal, stderr: tail }));
   });
+  return { done, stop: () => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM'); } };
 }
 
 /**
@@ -373,18 +418,22 @@ async function main(argv) {
   // A `beside` step starts with the step before it, and both finish before the next (FER10).
   /** @type {(typeof steps)[]} */ const groups = [];
   for (const step of steps) { if (step.beside && groups.length > 0) groups.at(-1)?.push(step); else groups.push([step]); }
+  const since = new Date().toISOString();
   for (const group of groups) {
-    const results = await Promise.all(group.map(async (step) => {
-      let argv, env;
-      try { env = step.env?.() ?? {}; argv = step.argv(); } catch (error) {
-        return { step, hold: `HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)` };
-      }
-      console.log(`release-timer ${tag}: ${step.name}`);
-      const result = await runStep(argv, step.cwd, stepEnv(process.env, env));
-      return { step, hold: result.status === 0 ? undefined : stepHold(tag, step.name, result.stderr, result.status ?? result.signal) };
-    }));
-    const held = results.find((row) => row.hold !== undefined);
-    if (held?.hold !== undefined) { receipt(held.hold); return 1; }
+    const { hold } = await runGroup(group, {
+      start: (step) => {
+        let argv, env;
+        try { env = step.env?.() ?? {}; argv = step.argv(); } catch (error) {
+          return { done: Promise.resolve(`HOLD ${tag} train. ${step.name}: ${error instanceof Error ? error.message : String(error)}; UNCLAIMED until a session writes CLAIM release ${tag} (meta RETIRE-ODD-JOBS D1)`), stop: () => {} };
+        }
+        console.log(`release-timer ${tag}: ${step.name}`);
+        const job = runStep(argv, step.cwd, stepEnv(process.env, env));
+        return { stop: job.stop, done: job.done.then((result) => (result.status === 0 ? undefined : stepHold(tag, step.name, result.stderr, result.status ?? result.signal))) };
+      },
+      ready: (step) => step.after === undefined || stageEnded(tag, step.after, since),
+      sleep: (ms) => new Promise((wake) => { setTimeout(wake, ms); }),
+    });
+    if (hold !== undefined) { receipt(hold); return 1; }
   }
   receipt(`DONE ${tag} released by the release timer: staging, production, cook and merge-back (meta RETIRE-ODD-JOBS D1)`);
   return 0;

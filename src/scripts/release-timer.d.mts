@@ -13,7 +13,7 @@ export function eligibleGreen(runs: { headSha: string, conclusion: string }[], b
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
 export function timerNotes(tag: string, base: string, subjects: readonly string[]): string;
 export function trainSteps(input: { tag: string, root: string, notes: string }):
-  { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean }[];
+  { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean, after?: string }[];
 export function stagingVerdict(tag: string, proofs?: string): string | undefined;
 export function signingKey(env?: Record<string, string | undefined>, file?: string): string | undefined;
 export function timerPlist(root: string, home: string, live: boolean): string;
@@ -26,3 +26,8 @@ export function launchdPath(home: string): string;
 export function stepHold(tag: string, step: string, stderr: string, exit: number | string | null): string;
 export function stepEnv(base: Record<string, string | undefined>, step: Record<string, string>): Record<string, string | undefined>;
 export function resumable(refs: readonly string[], log: string, superseded: readonly string[]): string | undefined;
+export function runGroup<S extends { name: string, after?: string }>(group: S[], io: {
+  start: (step: S) => { done: Promise<string | undefined>, stop: () => void }, ready: (step: S) => boolean,
+  sleep: (ms: number) => Promise<unknown>, pollMs?: number,
+}): Promise<{ hold?: string, ran: string[] }>;
+export function stageEnded(tag: string, name: string, since: string, file?: string): boolean;
