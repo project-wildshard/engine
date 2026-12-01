@@ -3,7 +3,8 @@
 # --published and --merge-back go to repo-kit's release helper (../repo-kit/release.sh beside the primary checkout;
 # WS_REPO_KIT_RELEASE names another), as docs/server-release.md documents them (meta odd jobs 11-30 row 10).
 # After a merge-back, release-prune.mjs removes the release branches and worktrees it superseded (row 12) and
-# npm-final.mjs proves npm latest names the tag that production go-live started publishing (row 11, QA 11-26 row 90).
+# npm-final.mjs starts, detached, the check that npm latest names the tag production go-live started publishing (row 11,
+# QA 11-26 row 90): the release is done at the merge, and the check writes its own DONE or RED receipt (FER37).
 # One release at a time (meta RETIRE-ODD-JOBS OJ5, D1): a run takes release-lock.mjs's lock under this shell's pid
 # and its children pass through WS_RELEASE_LOCK_PID; a second release refuses while the first lives. A dry run takes no
 # lock. The lock goes stale when this process (or the one it execs into, same pid) exits.
@@ -33,7 +34,7 @@ for arg in "$@"; do
       [ "$arg" = --merge-back ] || exec "$kit" "$@"
       "$kit" "$@"
       node "$here/release-prune.mjs" "$1"
-      node "$here/page-release/npm-final.mjs" "$1"
+      node "$here/page-release/npm-final.mjs" "$1" --detach
       # The Ship nudge (meta RETIRE-ODD-JOBS OJ7, D1): each building plan whose open Ship row this release now carries
       # hears it in its live session. A nudge that fails never fails the release.
       meta="${WS_META_ROOT:-$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")/../../project-wildshard-meta}"

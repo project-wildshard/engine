@@ -5,7 +5,7 @@
 // delays it; the train cuts only that proven-green commit, release-train.ts) and no release runs
 // (release-lock.mjs), it starts the next patch release and runs the whole train in one go: staging (cut, QA, staging
 // go-live, npm next), the tag, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans
-// whose Ship rows it carries, and whose npm-final.mjs is the one npm wait: meta FAST-ENGINE-RELEASE FER1). It starts a
+// whose Ship rows it carries, and whose npm-final.mjs checks npm latest detached: meta FAST-ENGINE-RELEASE FER1, FER37). It starts a
 // release only between 08:00 and 22:00 Cancún (FER1, grill Q22). It holds the release lock for the whole run. A step that fails, or an input it cannot
 // find, writes `release-timer HOLD vX.Y.Z train. ...`: meta's Alarms list shows it UNCLAIMED until a session writes
 // `CLAIM release vX.Y.Z` (Q21). Success writes `release-timer DONE vX.Y.Z released`.

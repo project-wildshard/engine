@@ -130,7 +130,7 @@ export function pinnedReleaseKey(configured) {
  * @property {boolean} [allowMissingPacks]  ALLOW_MISSING_PACKS=1 (J381).
  * @property {(tag: string) => Promise<void>} [npmFinal]  QA 11-26 row 90 (J505): after production's alias move, npm latest must
  *   equal the tag. npm-final.mjs npmStart dispatches `npm-publish.yml publish_final` when it is behind and returns without
- *   waiting for the run (odd jobs 11-30 row 11: the page step's 180 s budget); `release.sh vX.Y.Z --merge-back` proves it.
+ *   waiting for the run (odd jobs 11-30 row 11: the page step's 180 s budget); `release.sh vX.Y.Z --merge-back` proves it detached (FER37).
  *   A dispatch that fails leaves the release not done.
  * @property {(path: string) => Uint8Array} readFile
  * @property {{read: (phase: Phase) => any, write: (phase: Phase, value: object) => void}} state

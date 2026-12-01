@@ -120,8 +120,10 @@ and npm latest use their normal release gates.
 Production go-live starts npm latest: it dispatches `npm-publish.yml`
 `publish_final=vX.Y.Z` when npm is behind, records the run and returns
 without waiting for it (the page step's 180 s budget). The merge-back
-waits for that run and fails until npm latest names the tag (QA 11-26
-row 90, J505; meta odd jobs 11-30 row 11). Alone:
+starts a detached check that waits for that run until npm latest names
+the tag, then writes `DONE vX.Y.Z npm latest` or, after an hour, a `RED
+vX.Y.Z npm latest` receipt meta's Alarms list shows (QA 11-26 row 90,
+J505; meta FAST-ENGINE-RELEASE FER37). Alone, blocking:
 `node src/scripts/page-release/npm-final.mjs vX.Y.Z`.
 
 The channel pages ship with one committed script, in four phases, from
@@ -320,8 +322,8 @@ always reruns) and resumes at the next. Each step writes a `PROD`
 receipt; a failed one writes `HOLD vX.Y.Z train. production <step>: …`.
 A staging train rerun after the tag says so and names `--production`.
 
-Production go-live starts npm latest; merge-back's `npm-final.mjs` is
-the one npm wait. `--published`, `--merge-back` and `npm-final.mjs`
+Production go-live starts npm latest; merge-back's detached
+`npm-final.mjs` proves it, and no step waits on it (FER37). `--published`, `--merge-back` and `npm-final.mjs`
 refuse until production's page names the tag's build
 (`published-guard.mjs`; `ALLOW_PAGE_BEHIND=1` is the J381 hatch), so a
 release never moves the rooms without the page (v0.1.107). Never rerun
@@ -350,7 +352,8 @@ Merge-back merges without fast-forward, retries against moving main,
 then removes the published branch/tree. Then `release-prune.mjs` removes
 each older release branch and worktree whose only unmerged commit is
 its own version stamp (a cut a newer release replaced), and
-`npm-final.mjs` proves npm latest names the tag. Last, meta's
+`npm-final.mjs --detach` starts the check that npm latest names the tag;
+the merge-back returns without waiting for it (FER37). Last, meta's
 `scripts/ship-nudge.mjs --release vX.Y.Z --send` messages each building
 plan whose open "Ship and verify end to end" row this tag now carries,
 in its live herdr session (meta RETIRE-ODD-JOBS D1); a closed session gets meta's
@@ -376,8 +379,8 @@ preflight, the staging train with the production page upload beside it
 `WS_DOCTOR_ORIGIN`, else `https://play.wildshard.io`, and
 `WS_DOCTOR_KEY`, else `~/.config/wildshard/e7-release-signing.pub.hex`,
 which must equal the pinned key. No step waits on npm's listing:
-merge-back's `npm-final.mjs` is the one npm wait (meta
-FAST-ENGINE-RELEASE FER1). With no `ASSISTED_BY` it sets
+merge-back starts `npm-final.mjs` detached (meta FAST-ENGINE-RELEASE
+FER1, FER37). With no `ASSISTED_BY` it sets
 `SKIP_ATTRIB=1`: a script, not an agent, makes its commits. A failed
 step writes `release-timer HOLD vX.Y.Z train`, which meta's Alarms list
 shows unclaimed until a session writes `CLAIM release vX.Y.Z`. Its dry
@@ -523,10 +526,10 @@ After production go-live and the merge-back, every release checks:
    signed serial and build. A stall: `admin.mjs restart production`
    (Restart verbs, above), then fix its cause in this release.
 2. **The merge-back ran as documented.** `src/scripts/release.sh vX.Y.Z
-   --merge-back` fails until npm `latest` names the tag (`npm-final.mjs`),
-   then `release-prune.mjs` removes every superseded release branch and
+   --merge-back` merges, then `release-prune.mjs` removes every superseded release branch and
    worktree: `git ls-remote --heads origin 'release/*'` names none older
-   than vX.Y.Z.
+   than vX.Y.Z. Its detached `npm-final.mjs` writes `DONE vX.Y.Z npm
+   latest` to the receipts log once npm `latest` names the tag.
 3. **Main is green.** Engine main's `ci` passes on the merge-back commit.
 
 ## Configuration Jake supplies

@@ -6,13 +6,21 @@
 // watched that npm run to the end. So go-live calls npmStart: it reads npm latest and, when it is behind, dispatches
 // `npm-publish.yml publish_final=<tag>` (once: an existing `npm latest <tag>` run is reused) and returns its run id
 // without waiting. The proof moved, it was not dropped: npmFinal waits for that run, then reads npm latest again until it
-// names the version. `src/scripts/release.sh vX.Y.Z --merge-back`, the release's last step, ends with it, and it runs
-// alone as `node src/scripts/page-release/npm-final.mjs vX.Y.Z`.
-import {execFileSync} from 'node:child_process';
+// names the version. It runs alone as `node src/scripts/page-release/npm-final.mjs vX.Y.Z`.
+//
+// Meta FAST-ENGINE-RELEASE FER37: v0.1.113's merge-back took 11.7 minutes, 10 of them waiting for the registry's dist-tags
+// to name 0.1.113 after the publish run ended. The release is done at the merge now: `release.sh vX.Y.Z --merge-back`
+// starts this with `--detach` and returns, as the train reads npm next's listing (FER7). The check writes
+// `DONE vX.Y.Z npm latest X.Y.Z` or, past its hour, `RED vX.Y.Z npm latest: ...`, a receipt meta's Alarms list shows.
+import {execFileSync, spawn} from 'node:child_process';
+import {appendFileSync, closeSync, mkdirSync, openSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {dirname, join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const ENGINE_REPO = 'project-wildshard/engine';
+export const LATEST_MS = 60 * 60_000;
 
 /**
  * @typedef {object} NpmFinalDeps
@@ -23,7 +31,7 @@ const ENGINE_REPO = 'project-wildshard/engine';
  * @property {(line: string) => void} log
  * @property {(ms: number) => Promise<void>} sleep
  * @property {() => number} now
- * @property {number} [waitMs]  How long npm may take to show the version after the run (default 15 minutes).
+ * @property {number} [waitMs]  How long npm may take to show the version after the run (default an hour: it runs detached).
  * @property {number} [pollMs]
  */
 
@@ -67,7 +75,7 @@ export async function npmFinal(tag, deps) {
   if (run === undefined) return started;
   const conclusion = await deps.watch(run);
   if (conclusion !== 'success') throw new Error(`npm final: npm-publish run ${run} for ${tag} ended ${conclusion}`);
-  const deadline = deps.now() + (deps.waitMs ?? 15 * 60_000);
+  const deadline = deps.now() + (deps.waitMs ?? LATEST_MS);
   for (;;) {
     const now = await deps.latest();
     if (now === version) {
@@ -153,19 +161,63 @@ export function cliDeps(root, log) {
   };
 }
 
+/**
+ * The detached check's verdict as one receipt: DONE when npm latest names the tag, else RED with why (FER37).
+ * @param {string} tag @param {() => Promise<{version: string, run?: number}>} check @param {(text: string) => void} receipt
+ * @returns {Promise<number>}  The exit code.
+ */
+export async function proveLatest(tag, check, receipt) {
+  try {
+    const {version, run} = await check();
+    receipt(`DONE ${tag} npm latest ${version}${run === undefined ? '' : ` (run ${run})`}`);
+    return 0;
+  } catch (error) {
+    const why = (error instanceof Error ? error.message : String(error)).replace(/^npm final: /u, '').split('\n')[0];
+    receipt(`RED ${tag} npm latest: ${why} (meta FAST-ENGINE-RELEASE FER37)`);
+    return 1;
+  }
+}
+
+/**
+ * Start the check in its own process group and return at once: it outlives the merge-back (FER37).
+ * @param {{tag: string, root: string, log: string, script?: string, env?: NodeJS.ProcessEnv}} input
+ * @returns {number|undefined}  The check's pid.
+ */
+export function detach({tag, root, log, script = fileURLToPath(import.meta.url), env = process.env}) {
+  mkdirSync(dirname(log), {recursive: true});
+  const fd = openSync(log, 'a', 0o600);
+  try {
+    const child = spawn(process.execPath, [script, tag], {cwd: root, env, detached: true, stdio: ['ignore', fd, fd]});
+    child.unref();
+    return child.pid;
+  } finally { closeSync(fd); }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [tag, ...rest] = process.argv.slice(2);
-  if (tag === undefined || rest.length > 0) {
-    console.error('usage: node src/scripts/page-release/npm-final.mjs vX.Y.Z');
+  const detached = rest.length === 1 && rest[0] === '--detach';
+  if (tag === undefined || !/^v\d+\.\d+\.\d+$/u.test(tag) || (rest.length > 0 && !detached)) {
+    console.error('usage: node src/scripts/page-release/npm-final.mjs vX.Y.Z [--detach]');
     process.exit(2);
   }
-  // FER10 (v0.1.107): npm latest follows the production page; refuse while production serves another build.
-  const {publishedGap, readProduction, tagBuild} = await import('../published-guard.mjs');
-  const gap = process.env.ALLOW_PAGE_BEHIND === '1' ? undefined : publishedGap(tag, await readProduction(), tagBuild(tag, process.cwd()), 'npm-final');
-  if (gap !== undefined) { console.error(gap); process.exit(1); }
-  try { await npmFinal(tag, cliDeps(process.cwd(), line => console.log(line))); }
-  catch (error) {
-    console.error(`${error instanceof Error ? error.message : String(error)}; the release is not done until npm latest is ${tag.slice(1)}`);
-    process.exitCode = 1;
+  const lane = process.env.WS_LANE_NAME ?? 'release-train';
+  const receipts = process.env.WS_RECEIPTS ?? join(homedir(), '.cache/wildshard/lane-receipts.log');
+  const receipt = (/** @type {string} */ text) => {
+    mkdirSync(dirname(receipts), {recursive: true});
+    appendFileSync(receipts, `${new Date().toISOString().slice(11, 16)} UTC ${lane} ${text}\n`);
+    console.log(text);
+  };
+  if (detached) {
+    const log = process.env.WS_NPM_FINAL_LOG ?? join(homedir(), `.cache/wildshard/plan-artifacts/release-qa/production-${tag}/npm-final.log`);
+    const pid = detach({tag, root: process.cwd(), log});
+    receipt(`NOTE ${tag} npm latest is checked detached (npm-final.mjs pid ${pid}, log ${log}); the release is done at the merge (FER37).`);
+  } else {
+    process.exitCode = await proveLatest(tag, async () => {
+      // FER10 (v0.1.107): npm latest follows the production page; refuse while production serves another build.
+      const {publishedGap, readProduction, tagBuild} = await import('../published-guard.mjs');
+      const gap = process.env.ALLOW_PAGE_BEHIND === '1' ? undefined : publishedGap(tag, await readProduction(), tagBuild(tag, process.cwd()), 'npm-final');
+      if (gap !== undefined) throw new Error(gap);
+      return npmFinal(tag, cliDeps(process.cwd(), line => console.log(line)));
+    }, receipt);
   }
 }

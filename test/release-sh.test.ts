@@ -46,7 +46,7 @@ function rig(kitExit = 0, guardExit = 0) {
 
 test('the documented merge-back reaches repo-kit, prunes superseded release branches, proves npm latest, then nudges the Ship rows (meta OJ7)', () => {
   const {run} = rig();
-  expect(run('v0.1.105', '--merge-back')).toEqual({status: 0, stderr: '', calls: ['guard v0.1.105 --step=merge-back', 'kit v0.1.105 --merge-back', 'prune v0.1.105', 'npm v0.1.105', 'nudge --release v0.1.105 --send']});
+  expect(run('v0.1.105', '--merge-back')).toEqual({status: 0, stderr: '', calls: ['guard v0.1.105 --step=merge-back', 'kit v0.1.105 --merge-back', 'prune v0.1.105', 'npm v0.1.105 --detach', 'nudge --release v0.1.105 --send']});
 });
 
 test("repo-kit's other phases go to repo-kit alone; the train keeps every other call", () => {

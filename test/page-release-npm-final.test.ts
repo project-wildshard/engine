@@ -1,9 +1,11 @@
 // @vitest-environment node
 // QA 11-26 row 90 (J505): npm latest follows production. npmFinal dispatches npm-publish.yml publish_final when npm is behind.
-import {readFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
 import {expect, test} from 'vitest';
-import {latestVersion, npmFinal, npmStart, type NpmFinalDeps} from '../src/scripts/page-release/npm-final.mjs';
+import {detach, LATEST_MS, latestVersion, npmFinal, npmStart, proveLatest, type NpmFinalDeps} from '../src/scripts/page-release/npm-final.mjs';
 
 function rig(latest: (string | undefined)[], existing?: number, conclusion = 'success') {
   const calls: string[] = [];
@@ -72,4 +74,43 @@ test('npm latest reads the registry dist-tags before the npm CLI, which lagged 1
   expect(await latestVersion(() => Promise.reject(new Error('offline')), view)).toBe('0.1.107');
   expect(await latestVersion(() => Promise.resolve(undefined), view)).toBe('0.1.107');
   expect(await latestVersion(() => Promise.resolve({}), () => { throw new Error('npm missing'); })).toBeUndefined();
+});
+
+// Meta FAST-ENGINE-RELEASE FER37: v0.1.113's merge-back waited 10 minutes for the registry's dist-tags. The merge-back
+// now starts the check detached and returns; the check writes its own DONE or RED receipt.
+test('the detached check writes DONE once npm latest names the tag, RED after its hour when it never does', async () => {
+  const lines: string[] = [];
+  const done = rig(['0.1.112', '0.1.112', '0.1.113']);
+  expect(await proveLatest('v0.1.113', () => npmFinal('v0.1.113', done.deps), line => lines.push(line))).toBe(0);
+  const never = rig(['0.1.112']);
+  let clock = 0;
+  const hour: NpmFinalDeps = {...never.deps, now: () => clock, sleep: (ms: number) => { clock += ms; return Promise.resolve(); }};
+  delete hour.waitMs;
+  expect(await proveLatest('v0.1.113', () => npmFinal('v0.1.113', hour), line => lines.push(line))).toBe(1);
+  expect(clock).toBe(LATEST_MS);
+  expect(lines).toEqual([
+    'DONE v0.1.113 npm latest 0.1.113 (run 41)',
+    'RED v0.1.113 npm latest: run 41 passed but npm latest is 0.1.112, not 0.1.113 (meta FAST-ENGINE-RELEASE FER37)',
+  ]);
+});
+
+test('detach returns before the check ends; the check runs on in its own process with the tag', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'npm-final-detach-')));
+  try {
+    const script = join(root, 'check.mjs'), out = join(root, 'ran.txt'), log = join(root, 'logs/npm-final.log');
+    writeFileSync(script, `await new Promise(done => setTimeout(done, 400));\n(await import('node:fs')).writeFileSync(${JSON.stringify(out)}, process.argv.slice(2).join(' '));\nconsole.log('checked');\n`);
+    const pid = detach({tag: 'v0.1.113', root, log, script});
+    expect(pid).toBeGreaterThan(0);
+    expect(existsSync(out), 'the merge-back never waits for the check').toBe(false);
+    for (let i = 0; i < 100 && !existsSync(out); i++) await delay(50);
+    expect(readFileSync(out, 'utf8')).toBe('v0.1.113');
+    for (let i = 0; i < 40 && !readFileSync(log, 'utf8').includes('checked'); i++) await delay(50);
+    expect(readFileSync(log, 'utf8')).toContain('checked');
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+test('release.sh starts the check detached after the merge-back, never the blocking proof', () => {
+  const wrapper = readFileSync(join(import.meta.dirname, '../src/scripts/release.sh'), 'utf8');
+  expect(wrapper).toContain('node "$here/page-release/npm-final.mjs" "$1" --detach');
+  expect(wrapper).not.toMatch(/npm-final\.mjs" "\$1"\n/u);
 });

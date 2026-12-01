@@ -9,3 +9,5 @@
 - 17:00 UTC 12-01: v0.1.112's staging smoke tapped 4 s after the alias move and the domain answered 404 for one code file of the new build for a few seconds (the edge had not caught up), so the page showed its "a file is gone" card. Go-live now waits until the domain serves every file the build wrote (`waitForFiles`, `unservedAt`, FER25). The timer could not rerun a prepared tag that held and was handed back ("nothing new since v0.1.112"); `resumable` finds one and the timer resumes it (FER26).
 
 - 18:10 UTC 12-01: cook-ahead and a hand rehearsal of 4f843a29e1 ran at once in the shared tmp/rehearsal; one deleted the other's notes and logged a false REHEARSAL FAIL, which would have kept the timer from cutting it. A rehearsal now takes tmp/rehearsal/.lock (waits up to 20 min, else exits 3 with no receipt) (FER31).
+
+- 19:35 UTC 12-01: v0.1.113's merge-back waited about 10 minutes for the registry's dist-tags to name 0.1.113 after the publish run ended. `release.sh --merge-back` now starts `npm-final.mjs --detach` and returns; the check writes `DONE vX.Y.Z npm latest` or, after an hour, a `RED vX.Y.Z npm latest` receipt for meta's Alarms list (FER37).

@@ -16,3 +16,6 @@ export function finishedConclusion(view: () => {status?: string, conclusion?: st
   limitMs?: number, everyMs?: number): Promise<string>;
 export const DIST_TAGS: string;
 export function latestVersion(tags: () => Promise<unknown>, view: () => string): Promise<string | undefined>;
+export const LATEST_MS: number;
+export function proveLatest(tag: string, check: () => Promise<{version: string, run?: number}>, receipt: (text: string) => void): Promise<number>;
+export function detach(input: {tag: string, root: string, log: string, script?: string, env?: NodeJS.ProcessEnv}): number | undefined;
