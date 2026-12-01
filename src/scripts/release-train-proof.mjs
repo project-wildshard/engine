@@ -9,11 +9,19 @@ export const trainSha = /^[a-f0-9]{40}$/u;
 export const trainTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
 
 /** @param {number} id @param {() => Promise<void>} watch
- * @param {(id: number) => import('./release-train-proof.mjs').Run} readRun */
-export async function watchTrainRun(id, watch, readRun) {
+ * @param {(id: number) => import('./release-train-proof.mjs').Run} readRun
+ * @param {{ tries?: number, pause?: () => Promise<void> }} [settle] */
+export async function watchTrainRun(id, watch, readRun, settle = {}) {
   // The watcher can lose its connection after Actions has finished the run.
   const watchError = await watch().catch((/** @type {unknown} */ error) => error);
-  const run = readRun(id);
+  let run = readRun(id);
+  // It can also exit while the run is still going: v0.1.114 held at 22:45 UTC on npm next run 46762815736, read
+  // in progress, which passed a minute later (meta FAST-ENGINE-RELEASE FER14). Re-read until it completes.
+  const { tries = 30, pause = () => new Promise(done => setTimeout(done, 20_000)) } = settle;
+  for (let left = tries; left > 0 && run?.databaseId === id && run.status !== 'completed'; left--) {
+    await pause();
+    run = readRun(id);
+  }
   if (run?.databaseId !== id || run.status !== 'completed' || run.conclusion !== 'success') {
     throw new Error(`Actions run ${id} did not prove success`, { cause: watchError });
   }

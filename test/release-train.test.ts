@@ -123,8 +123,18 @@ describe('hosted run readback', () => {
     { ...published, conclusion: 'cancelled' },
   ])('requires the exact completed success even if the watcher exits cleanly', async run => {
     for (const watch of [brokenWatch, cleanWatch]) {
-      await expect(watchTrainRun(published.databaseId, watch, () => run)).rejects.toThrow('did not prove success');
+      await expect(watchTrainRun(published.databaseId, watch, () => run, { tries: 2, pause: async () => {} }))
+        .rejects.toThrow('did not prove success');
     }
+  });
+
+  test('a watcher that exits while the run is still going waits for its verdict', async () => {
+    const reads = [{ ...published, status: 'in_progress', conclusion: '' }, { ...published, status: 'queued', conclusion: '' }, published];
+    let pauses = 0;
+    const run = await watchTrainRun(published.databaseId, brokenWatch, () => reads.shift() ?? published,
+      { pause: async () => { pauses++; } });
+    expect(provesNpmNext(run, build)).toBe(true);
+    expect(pauses).toBe(2);
   });
 
   test('holds when the watcher fails and the exact verdict is unavailable', async () => {

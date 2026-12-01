@@ -8,7 +8,8 @@ export interface Leg { build?: string; release?: string; kind?: string; status?:
 
 export const trainSha: RegExp;
 export const trainTag: RegExp;
-export function watchTrainRun(id: number, watch: () => Promise<void>, readRun: (id: number) => Run): Promise<Run>;
+export function watchTrainRun(id: number, watch: () => Promise<void>, readRun: (id: number) => Run,
+  settle?: { tries?: number, pause?: () => Promise<void> }): Promise<Run>;
 export function provesNpmNext(run: Run, build: string): boolean;
 export function nextAdmission(build: string, tag: string, ci: number, alias?: Alias, candidate?: Leg):
   { staging_build: string; staging_qualification: string } | undefined;
