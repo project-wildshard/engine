@@ -38,11 +38,13 @@ export function restampPlan(keys, indexes) {
   return {keys: keys.filter(indexes ? indexKey : restampable), cache: indexes ? INDEX_HEADERS.cache : IMMUTABLE};
 }
 
-/** The self-copy arguments that keep everything but Cache-Control.
- * @param {string} bucket @param {string} key @param {{ContentType?: string, ContentEncoding?: string, Metadata?: Record<string, string>}} head
+/** The self-copy arguments that keep everything but Cache-Control. FER16: only the bytes the HEAD saw are copied
+ *  (`--copy-source-if-match`), so a cook that replaced the index meanwhile keeps its newer verdict.
+ * @param {string} bucket @param {string} key @param {{ContentType?: string, ContentEncoding?: string, Metadata?: Record<string, string>, ETag?: string}} head
  * @param {string} [cache] */
 export function copyArgs(bucket, key, head, cache = IMMUTABLE) {
   return ['s3api', 'copy-object', '--bucket', bucket, '--key', key, '--copy-source', `${bucket}/${key}`,
+    ...(head.ETag ? ['--copy-source-if-match', head.ETag] : []),
     '--metadata-directive', 'REPLACE', '--cache-control', cache, '--content-type', head.ContentType ?? 'application/octet-stream',
     '--metadata', JSON.stringify(head.Metadata ?? {}), ...(head.ContentEncoding ? ['--content-encoding', head.ContentEncoding] : [])];
 }
@@ -60,20 +62,27 @@ async function main() {
   const {keys, cache} = restampPlan((await store.list(values.prefix)).map(row => row.key), values.indexes);
   const credentials = purgeCredentials();
   if (values.indexes && values.run && credentials === undefined) throw new Error('cooked-restamp --indexes --run: no CLOUDFLARE_PURGE_TOKEN; a re-stamped index would stay cached at its old header');
-  const short = [], counts = new Map();
+  const short = [], counts = new Map(), /** @type {string[]} */ moved = [];
   let next = 0;
   const worker = async () => {
     for (let at = next++; at < keys.length; at = next++) {
       const key = keys[at] ?? '', head = await call(['s3api', 'head-object', '--bucket', bucket, '--key', key]);
       if (head.CacheControl === cache) continue;
       short.push(key); counts.set(head.CacheControl ?? '(none)', (counts.get(head.CacheControl ?? '(none)') ?? 0) + 1);
-      if (values.run) await call(copyArgs(bucket, key, head, cache));
+      if (!values.run) continue;
+      try {
+        await call(copyArgs(bucket, key, head, cache));
+      } catch (error) {
+        // A cook replaced it after the HEAD, with the cook's own header: nothing to re-stamp, but its URL is still purged.
+        if (!/PreconditionFailed|\(412\)/u.test(String(error))) throw error;
+        moved.push(key);
+      }
     }
   };
   await Promise.all(Array.from({length: 8}, worker));
   for (const key of short.sort()) console.log(key);
   const kind = values.indexes ? 'versioned indexes' : 'immutable-named keys';
-  console.log(`cooked-restamp: ${keys.length} ${kind}, ${short.length} not at "${cache}" (${[...counts].map(([held, n]) => `${n} ${held}`).join(', ') || 'none'}); ${values.run ? 're-stamped' : 'dry run, --run re-stamps'}`);
+  console.log(`cooked-restamp: ${keys.length} ${kind}, ${short.length} not at "${cache}" (${[...counts].map(([held, n]) => `${n} ${held}`).join(', ') || 'none'}); ${values.run ? `re-stamped${moved.length === 0 ? '' : `, ${moved.length} replaced by a cook meanwhile`}` : 'dry run, --run re-stamps'}`);
   // FER16: the CDN holds each re-stamped index under its old header until purged.
   if (values.indexes && values.run && credentials !== undefined && short.length > 0)
     console.log(`cooked-restamp: purged ${await purgeUrls(short.map(key => `${COOKED_ORIGIN}${key}`), credentials)} index URL(s) from the zone cache`);

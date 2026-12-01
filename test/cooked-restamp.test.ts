@@ -25,5 +25,7 @@ test('FER16: --indexes re-stamps only the versioned indexes, with the cook\'s mi
   expect(restampPlan(keys, false)).toEqual({keys: [content], cache: IMMUTABLE});
   expect(indexKey(index)).toBe(true);
   expect(indexKey(content)).toBe(false);
-  expect(copyArgs('b', index, {ContentType: 'application/json'}, 'public, max-age=60')).toEqual(expect.arrayContaining(['--cache-control', 'public, max-age=60']));
+  expect(copyArgs('b', index, {ContentType: 'application/json', ETag: '"e1"'}, 'public, max-age=60'))
+    .toEqual(expect.arrayContaining(['--cache-control', 'public, max-age=60', '--copy-source-if-match', '"e1"']));
+  expect(copyArgs('b', index, {})).not.toContain('--copy-source-if-match');
 });
