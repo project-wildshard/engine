@@ -245,7 +245,8 @@ If rooms request a reload, the MMO observer compiles the signed target
 client and redials with the same identities. MS9 reports its continuity
 result separately as a staging note. After the alias move
 the command reruns live M3. The J476 smoke walks 16 seeded crossings
-on phone-profile WebKit. Three sessions run 5, 5 and 6 crossings. Each
+on phone-profile WebKit. Three sessions take the next crossing from one
+queue (FER35); a CI loopback batch keeps its 5, 5 and 6 split. Each
 featured shard is entered twice through live shared gates. Every arrival
 needs drawn play and working movement within 90 seconds. The staging
 `verdict.json` keeps every failed pair and holds the release until all 16

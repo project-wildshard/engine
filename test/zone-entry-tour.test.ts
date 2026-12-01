@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
+import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkQueue, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
 import { zoneEntryGap } from '../src/scripts/page-release/flow.mjs';
 import { TOUR_FEATURED as curated } from '../src/scripts/zone-entry-featured.mjs';
 
@@ -354,4 +355,49 @@ test('PV30: a cooked page reads a zone portal rows from the part its whole manif
   store.set(`https://cooked.test/${v}index.json`, new TextEncoder().encode(JSON.stringify({objects:{'assets/spawn/whole.json':'shards/elsewhere/whole.json'},
     manifests:[{url:'/assets/spawn/whole.json', set:'whole'}]})));
   await expect(cookedZoneFile(table, 'nine', '/shardfiles/nine/sections/world/edge.json', read)).rejects.toThrow(/outside nine/u);
+});
+
+// Meta FAST-ENGINE-RELEASE FER35: v0.1.111's fixed batches of 5, 5 and 6 crossings left the first walker walking 5.0 minutes
+// and the third 3.0, and the tour waited for the slowest. Made-up crossing times on a made-up clock: nothing walks.
+test('three walkers pulling crossings from one queue end at the shortest possible wall time', async () => {
+  // Five slow crossings first, as a fixed first batch would get them, then eleven quick ones: 26 units of walking.
+  const times = [3, 3, 3, 3, 3, ...Array.from({length: 11}, () => 1)];
+  const run = async (walk: (each: (index: number) => Promise<void>) => Promise<void>) => {
+    let now = 0;
+    const timers: {at: number, done: () => void}[] = [];
+    const walked: number[] = [];
+    const each = (index: number) => new Promise<void>(done => { timers.push({at: now + (times[index] ?? 0), done: () => { walked.push(index); done(); }}); });
+    const all = walk(each);
+    for (;;) {
+      await new Promise(resolve => setImmediate(resolve));
+      timers.sort((a, b) => a.at - b.at);
+      const next = timers.shift();
+      if (next === undefined) break;
+      now = next.at;
+      next.done();
+    }
+    await all;
+    return {wall: now, walked: walked.toSorted((a, b) => a - b)};
+  };
+  const crossings = times.map((_, index) => index);
+  const queued = await run(each => walkQueue(crossings, 3, index => each(index)));
+  const bound = Math.max(Math.ceil(times.reduce((a, b) => a + b, 0) / 3), ...times);
+  expect(queued).toEqual({wall: bound, walked: crossings});
+  expect(bound).toBe(9);
+  // The fixed split this replaces: the first walker's five slow crossings alone take 15.
+  const fixed = await run(each => Promise.all(smokeBatches(crossings).map(async batch => { for (const index of batch) await each(index); })).then(() => undefined));
+  expect(fixed.wall).toBe(15);
+  // No walker for an empty queue, and never more walkers than crossings.
+  const lanes = new Set<number>();
+  await walkQueue([1, 2], 3, async (_item, walker) => { lanes.add(walker); });
+  expect([...lanes].sort()).toEqual([0, 1]);
+  await walkQueue([], 3, () => Promise.reject(new Error('no crossing')));
+});
+
+test('a loopback batch in CI keeps its fixed split: one walker walks smokeBatches\' slice', () => {
+  const crossings = Array.from({length: 16}, (_, index) => index);
+  expect(smokeBatches(crossings).map(batch => batch.length)).toEqual([5, 5, 6]);
+  const source = readFileSync('src/scripts/zone-entry-tour.mjs', 'utf8');
+  expect(source).toContain('const route = batchId === undefined ? draw : smokeBatches(draw)[batchId];');
+  expect(source).toContain('await walkQueue(pending, batchId === undefined ? walkers : 1, async (index, lane) => {');
 });

@@ -77,6 +77,22 @@ export function smokeBatches(pending, walkers = 3) {
   return Array.from({length:walkers}, (_,lane) => pending.filter((_crossing,index) => index%walkers === lane));
 }
 
+/**
+ * Meta FAST-ENGINE-RELEASE FER35: the walkers take the next pending crossing from one queue, so the tour ends when the work
+ * does, not with the slowest fixed batch (v0.1.111: the first walker walked 5.0 minutes, the third 3.0). A loopback batch
+ * in CI keeps its fixed split (`smokeBatches`). Each walker pulls one crossing at a time; JavaScript runs each pull alone.
+ * @template T @param {readonly T[]} pending @param {number} walkers @param {(item: T, walker: number) => Promise<void>} walk
+ */
+export async function walkQueue(pending, walkers, walk) {
+  let next = 0;
+  await Promise.all(Array.from({length: Math.max(0, Math.min(walkers, pending.length))}, async (_, walker) => {
+    while (next < pending.length) {
+      const item = /** @type {T} */ (pending[next++]);
+      await walk(item, walker);
+    }
+  }));
+}
+
 /** @param {readonly Leg[]} route @param {Partial<SmokeReport>} proof */
 function smokeEntries(route, proof) {
   if (proof.expected !== route.length || !Array.isArray(proof.arrivals) || !Array.isArray(proof.failures))
@@ -921,59 +937,57 @@ async function runSmoke({build, out, seed, prior, loopback}) {
     save();
     // Each hosted batch gives its WebKit guest a runner. Staging keeps three walkers.
     const walkers = scope === 'loopback' && process.env.GITHUB_ACTIONS === 'true' ? 2 : 3;
-    const batches = batchId === undefined ? smokeBatches(pending, walkers) : [pending];
-    console.log(`J476 batches ${batches.map(batch => batch.length).join('/')}`);
-    await Promise.all(batches.map(async (batch,lane) => {
-      for (const index of batch) {
-        const leg = route[index];
-        if (leg === undefined) throw new Error('Missing seeded crossing');
-        const pair = {index,from:leg.from.instance,to:leg.to.instance};
-        /** @type {Page | undefined} */ let page;
-        /** @type {import('playwright').BrowserContext | undefined} */ let context;
-        console.log(`START ${index+1}/${route.length} lane ${lane+1} ${pair.from} -> ${pair.to}`);
-        try {
-          // A new guest context prevents a failed source boot or its service
-          // worker from leaking into the next pair assigned to this worker.
-          context = await newContext();
-          page = await context.newPage();
-          // The full walk leaves Far Reach or Nalati from a road deck. Enter
-          // from Driftwood first to start at the same reachable approach.
-          const roadStart = leg.from.instance === SKY || leg.from.instance === 'nalati-grasslands';
-          const stagingLeg = roadStart ? fullRoute.find(edge => edge.from.instance === DRIFTWOOD && edge.to === leg.from) : undefined;
-          await bootSmokeSource(page,stagingLeg?.from ?? leg.from,build,`ZE ${began.toString(36).slice(-5)} ${String(index+1)}`,base);
-          if (stagingLeg !== undefined) {
-            const start = await smokePose(page,stagingLeg);
-            await crossZoneEntry(page,stagingLeg,start.center,start.pitch,undefined,true);
-          }
-          const {center,pitch} = await smokePose(page,leg);
-          const ms = await crossZoneEntry(page,leg,center,pitch,stagingLeg?.from,stagingLeg === undefined);
-          if (!rejoins.has(index)) arrivals.push({...pair,ms});
-          else {
-            const back = {from:leg.to,to:leg.from};
-            const rejoinMs = await rejoinFromMenu(page,leg.to,(await smokePose(page,back)).center);
-            console.log(`REJOIN ${index+1}/${route.length} ${pair.to} from the main menu (${rejoinMs} ms)`);
-            const home = await smokePose(page,back);
-            // the room's kept place is by the gate; a guest it seats inland walks out as a fresh one does
-            const at = await feet(page), inland = at !== null && Math.max(Math.abs(at.x-home.center.x),Math.abs(at.z-home.center.z)) < HALF-30;
-            const returnMs = await crossZoneEntry(page,back,home.center,home.pitch,inland ? undefined : leg.from,inland).catch((/** @type {unknown} */ error) => {
-              throw new Error(`return crossing ${pair.to} -> ${pair.from}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`, {cause:error});
-            });
-            arrivals.push({...pair,ms,rejoinMs,returnMs});
-          }
-          failed.delete(index);
-          console.log(`PASS ${index+1}/${route.length} ${pair.from} -> ${pair.to} (${ms} ms)`);
-        } catch (error) {
-          const detail = page === undefined ? '' : await Promise.race([crossingDetail(page),delay(2000,'')]);
-          const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0];
-          const failure = {...pair,reason:`${reason}${detail ? ` (${detail})` : ''}`};
-          failed.set(index,failure);
-          console.log(`FAIL ${index+1}/${route.length} ${pair.from} -> ${pair.to}: ${failure.reason}`);
-        } finally {
-          await context?.close().catch(() => undefined);
-          save();
+    // FER35: one queue for the walkers; a loopback batch is already one walker's fixed slice.
+    console.log(batchId === undefined ? `J476 queue ${pending.length} crossings, ${Math.min(walkers, pending.length)} walkers` : `J476 batch ${batchId} ${pending.length}`);
+    await walkQueue(pending, batchId === undefined ? walkers : 1, async (index, lane) => {
+      const leg = route[index];
+      if (leg === undefined) throw new Error('Missing seeded crossing');
+      const pair = {index,from:leg.from.instance,to:leg.to.instance};
+      /** @type {Page | undefined} */ let page;
+      /** @type {import('playwright').BrowserContext | undefined} */ let context;
+      console.log(`START ${index+1}/${route.length} lane ${lane+1} ${pair.from} -> ${pair.to}`);
+      try {
+        // A new guest context prevents a failed source boot or its service
+        // worker from leaking into the next pair assigned to this worker.
+        context = await newContext();
+        page = await context.newPage();
+        // The full walk leaves Far Reach or Nalati from a road deck. Enter
+        // from Driftwood first to start at the same reachable approach.
+        const roadStart = leg.from.instance === SKY || leg.from.instance === 'nalati-grasslands';
+        const stagingLeg = roadStart ? fullRoute.find(edge => edge.from.instance === DRIFTWOOD && edge.to === leg.from) : undefined;
+        await bootSmokeSource(page,stagingLeg?.from ?? leg.from,build,`ZE ${began.toString(36).slice(-5)} ${String(index+1)}`,base);
+        if (stagingLeg !== undefined) {
+          const start = await smokePose(page,stagingLeg);
+          await crossZoneEntry(page,stagingLeg,start.center,start.pitch,undefined,true);
         }
+        const {center,pitch} = await smokePose(page,leg);
+        const ms = await crossZoneEntry(page,leg,center,pitch,stagingLeg?.from,stagingLeg === undefined);
+        if (!rejoins.has(index)) arrivals.push({...pair,ms});
+        else {
+          const back = {from:leg.to,to:leg.from};
+          const rejoinMs = await rejoinFromMenu(page,leg.to,(await smokePose(page,back)).center);
+          console.log(`REJOIN ${index+1}/${route.length} ${pair.to} from the main menu (${rejoinMs} ms)`);
+          const home = await smokePose(page,back);
+          // the room's kept place is by the gate; a guest it seats inland walks out as a fresh one does
+          const at = await feet(page), inland = at !== null && Math.max(Math.abs(at.x-home.center.x),Math.abs(at.z-home.center.z)) < HALF-30;
+          const returnMs = await crossZoneEntry(page,back,home.center,home.pitch,inland ? undefined : leg.from,inland).catch((/** @type {unknown} */ error) => {
+            throw new Error(`return crossing ${pair.to} -> ${pair.from}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`, {cause:error});
+          });
+          arrivals.push({...pair,ms,rejoinMs,returnMs});
+        }
+        failed.delete(index);
+        console.log(`PASS ${index+1}/${route.length} ${pair.from} -> ${pair.to} (${ms} ms)`);
+      } catch (error) {
+        const detail = page === undefined ? '' : await Promise.race([crossingDetail(page),delay(2000,'')]);
+        const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0];
+        const failure = {...pair,reason:`${reason}${detail ? ` (${detail})` : ''}`};
+        failed.set(index,failure);
+        console.log(`FAIL ${index+1}/${route.length} ${pair.from} -> ${pair.to}: ${failure.reason}`);
+      } finally {
+        await context?.close().catch(() => undefined);
+        save();
       }
-    }));
+    });
     await requireSmokeBuild(build, base);
     const verdict = save(true);
     console.log(`J476 ${verdict.pass ? 'PASS' : 'HOLD'} ${arrivals.length}/${route.length}, seed ${seed}, wall ${verdict.wallMs} ms`);
