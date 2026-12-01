@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { runnerAgent } from '../runner-agent.mjs';
-import { laneSession } from '../lane-session.mjs';
+import { laneSession, sessionLookup } from '../lane-session.mjs';
 import { attribute, failurePaths, KEEPER_MS, landers, liveIo, memoryQaCall, readState, redMessage, redRecipients, redSuspect, shouldPromptRed, sweep } from '../main-watch.mjs';
 
 const older = 'a'.repeat(40), newer = 'b'.repeat(40), other = 'c'.repeat(40);
@@ -435,4 +435,20 @@ test('lane-session: the briefing session owns a lane, else the one that wrote mo
   expect(laneSession('opus-zsl', sessions, mentions)).toBe('t1dq');
   expect(laneSession('opus-old', sessions, mentions)).toBeUndefined();
   expect(laneSession('opus-none', sessions, mentions)).toBeUndefined();
+});
+
+test('lane-session: a lane a subagent briefed belongs to that subagent\'s session, not one tailing its receipts', () => {
+  const home = mkdtempSync(join(resolve('tmp'), 'lane-session-'));
+  try {
+    const folder = join(home, '.claude/projects/-w');
+    mkdirSync(join(folder, 'sCoord/subagents'), { recursive: true });
+    writeFileSync(join(folder, 'sCoord.jsonl'), 'spawned the release lane\n');
+    writeFileSync(join(folder, 'sCoord/subagents/agent-a1.jsonl'), 'You are lane `opus-fer-nightly`.\n');
+    writeFileSync(join(folder, 'sZsl.jsonl'), '00:20 UTC opus-fer-nightly land\n00:23 UTC opus-fer-nightly RED\n');
+    const labels = { t1dv: 'sCoord', t1dq: 'sZsl' };
+    const hc = args => JSON.stringify({ labels: { claude_session: labels[args[1]], claude_cwd: '/w' } });
+    const terminals = [{ address: 't1dq', state: 'live', agent: 'claude-code' }, { address: 't1dv', state: 'live', agent: 'claude-code' }];
+    expect(sessionLookup(hc, terminals, home)('opus-fer-nightly')).toBe('t1dv');
+    expect(sessionLookup(hc, terminals, home)('opus-none')).toBeUndefined();
+  } finally { rmSync(home, { recursive: true, force: true }); }
 });

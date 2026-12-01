@@ -1,9 +1,11 @@
 // The live Claude session a lane runs in (meta RETIRE-ODD-JOBS OJ4, OJ7). Lanes are subagents inside a Claude session, so
 // no hc terminal is named for them: v0.1.107's merge-back nudge and engine main red run 46530522723 reached nobody. A
 // session's transcript names the lanes it ran: the one that briefed `lane \`<lane>\`` owns it, else the one whose
-// transcript wrote the most `UTC <lane> ` receipt lines. Meta's scripts/ship-nudge.mjs uses the same rule.
+// transcript wrote the most `UTC <lane> ` receipt lines. A lane a subagent briefed is named only in that subagent's
+// transcript, `<session>/subagents/*.jsonl`, so those count as the session's: main red run 46541792087 sent
+// opus-fer-nightly's note to t1dq, a session that only tailed its receipts. Meta's scripts/ship-nudge.mjs uses the same rule.
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,6 +31,18 @@ export function laneSession(lane, sessions, mentions) {
 }
 
 /**
+ * A session's transcript and its subagents' transcripts, those that exist.
+ * @param {string} file the session's `<session>.jsonl`
+ * @returns {string[]}
+ */
+export function transcriptFiles(file) {
+  const dir = file.replace(/\.jsonl$/u, '/subagents');
+  /** @type {string[]} */ let subagents = [];
+  try { subagents = readdirSync(dir).filter((name) => name.endsWith('.jsonl')).sort().map((name) => join(dir, name)); } catch { /* none */ }
+  return [file, ...subagents].filter((path) => existsSync(path));
+}
+
+/**
  * A lane-to-terminal lookup over this machine's live Claude sessions, read once: `hc get` gives each session's id and
  * folder, and its transcript sits under ~/.claude/projects. Anything unreadable yields undefined.
  * @param {(args: string[]) => string} hc runs hc and returns stdout
@@ -51,8 +65,16 @@ export function sessionLookup(hc, terminals, home = homedir()) {
   /** @param {string} session @param {string} needle */
   const mentions = (session, needle) => {
     const file = files.get(session);
-    if (!file || !existsSync(file)) return 0;
-    try { return Number(execFileSync('grep', ['-c', '-F', '--', needle, file], { encoding: 'utf8', timeout: 20_000 }).trim()) || 0; } catch { return 0; }
+    const paths = file ? transcriptFiles(file) : [];
+    if (paths.length === 0) return 0;
+    let out = '';
+    // grep exits 1 when no file matches; its stdout still holds the counts.
+    try {
+      out = execFileSync('grep', ['-c', '-h', '-F', '--', needle, ...paths], { encoding: 'utf8', timeout: 20_000 });
+    } catch (error) {
+      out = String(/** @type {{stdout?: unknown}} */ (error).stdout ?? '');
+    }
+    return out.split('\n').reduce((sum, line) => sum + (Number(line.trim()) || 0), 0);
   };
   return (lane) => laneSession(lane, sessions, mentions);
 }
