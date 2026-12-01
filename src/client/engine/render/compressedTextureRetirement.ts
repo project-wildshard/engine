@@ -32,14 +32,16 @@ function retireWithRenderer(renderer: DrawTarget, held: Set<WeakRef<THREE.Textur
   properties.dispose = () => {
     const textures = [...held].map(ref => ref.deref()).filter(texture => texture !== undefined);
     held.clear();
-    try {
-      for (const texture of textures) {
-        heldRefs.delete(texture);
-        // a texture another live renderer redrew keeps its own record there; only this renderer's retirement ends here
-        retired.delete(texture);
-        texture.dispose();
-      }
-    } finally { dispose(); }
+    const failures: unknown[] = [];
+    for (const texture of textures) {
+      heldRefs.delete(texture);
+      // a texture another live renderer redrew keeps its own record there; only this renderer's retirement ends here
+      retired.delete(texture);
+      // one listener's throw must not keep the rest of this renderer's textures in their caches
+      try { texture.dispose(); } catch (error) { failures.push(error); }
+    }
+    dispose();
+    if (failures.length > 0) throw new AggregateError(failures, `${String(failures.length)} retired texture disposal${failures.length === 1 ? '' : 's'} failed with their renderer`);
   };
 }
 
