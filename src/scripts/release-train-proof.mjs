@@ -145,6 +145,26 @@ export function passedLocalQa(proofs, folder, passes) {
   return found.sort((a, b) => b.at - a.at).find(row => passes(row.file))?.file;
 }
 
+/**
+ * Meta FAST-ENGINE-RELEASE FER34: the newest staging attempt verdict for this tag and cut that any lane's run kept
+ * (release-qa/<lane>/train-<tag>-<sha8>/staging[-N]/verdict.json) and `held` accepts. The attempt counter and tour resume
+ * were per lane, so a lane taking over the timer's held tag started again from attempt 0 and walked the whole tour.
+ * @param {string} proofs release-qa/ @param {string} folder `train-<tag>-<sha8>` @param {(file: string) => boolean} held
+ * @returns {string | undefined}
+ */
+export function heldStagingAttempt(proofs, folder, held) {
+  /** @type {{file: string, at: number}[]} */ const found = [];
+  const list = (/** @type {string} */ dir) => { try { return readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name); } catch { return []; } };
+  for (const lane of list(proofs)) {
+    const train = join(proofs, lane, folder);
+    for (const attempt of list(train).filter(name => /^staging(?:-\d+)?$/u.test(name))) {
+      const file = join(train, attempt, 'verdict.json');
+      if (existsSync(file)) found.push({ file, at: statSync(file).mtimeMs });
+    }
+  }
+  return found.sort((a, b) => b.at - a.at).find(row => held(row.file))?.file;
+}
+
 export function releaseCiAdmission(build, ci) {
   if (!trainSha.test(build) || !Number.isSafeInteger(ci) || ci <= 0) throw new Error('npm next needs the full build SHA and its release CI run');
   return { staging_build: build, staging_qualification: JSON.stringify({ build, j475: { releaseCi: ci } }) };

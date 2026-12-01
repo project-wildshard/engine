@@ -3,14 +3,14 @@
 import './agent-fetch.mjs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -295,8 +295,8 @@ async function main(args: string[]) {
     enter('train clone');
     scratch = openReleaseRun(root, 'train');
     const out = scratch.work, saved = join(dirname(scratch.proof), `train-${tag}-${source.headSha.slice(0, 8)}`);
-    const legTree = async (at: string, name: string) => {
-      const leg = cutTree(root, at, join(out, name));
+    const legTree = async (at: string, name: string, dir = join(out, name)) => {
+      const leg = cutTree(root, at, dir);
       if (!existsSync(join(leg, 'node_modules/.pnpm/lock.yaml'))) {
         await runLogged(leg, join(out, `${name}-install.log`), 'pnpm', ['install', '--frozen-lockfile', '--config.ci=false']);
       }
@@ -393,7 +393,19 @@ async function main(args: string[]) {
     if (unlockStaging) {
       enter('staging book');
       builtArchives = failure(buildArchives());
-      const leg = bookTree = await legTree(build, 'stage-tree');
+      // FER34: the stage tree, its page state and built output outlive a held attempt, for every lane on this Mac: a retry
+      // reuses the build, upload and check. Only the lane holding staging keeps one; any other tag's or cut's goes.
+      const stageHome = join(root, 'tmp', 'release-stage'), kept = join(stageHome, basename(saved));
+      mkdirSync(stageHome, { recursive: true });
+      for (const name of readdirSync(stageHome)) if (name !== basename(saved)) rmSync(join(stageHome, name), { recursive: true, force: true });
+      let leg: string;
+      try { leg = await legTree(build, 'stage-tree', kept); }
+      catch {
+        // A held go-live that left its clone dirty: start that clone again.
+        rmSync(kept, { recursive: true, force: true });
+        leg = await legTree(build, 'stage-tree', kept);
+      }
+      bookTree = leg;
       const pageState = () => read(join(leg, 'tmp/page-release', `staging-${build}.json`)) as { build?: { build?: string }; upload?: { build?: string } } | undefined;
       if (stagingPage?.build !== build) {
         let signedBuild: string | undefined;
@@ -493,9 +505,15 @@ async function main(args: string[]) {
     const previousVerdict = read(previousVerdictPath) as Verdict | undefined;
     if (previousVerdict && previousVerdict.build !== build) throw new Error('The prior staging verdict names another build');
     const retry = previousVerdict?.hold === true || (!previousVerdict && existsSync(attemptRoot(attempt)));
-    const previousTour = previousVerdict?.deploy?.zoneEntry;
-    const resume = retry && previousTour?.build === build && previousTour.pass === false && previousTour.failures?.length
-      ? [`--zone-entry-resume=${previousVerdictPath}`] : [];
+    // FER34: go-live keeps the held attempt's passing legs and resumes its tour; a lane taking over reads the newest held
+    // attempt any lane kept for this tag and cut.
+    const heldPath = previousVerdict?.hold === true ? previousVerdictPath : previousVerdict === undefined
+      ? heldStagingAttempt(dirname(dirname(saved)), basename(saved), file => {
+        const held = read(file) as Verdict | undefined;
+        return held?.build === build && held.hold === true;
+      }) : undefined;
+    const legsFrom = heldPath === undefined ? [] : [`--legs-from=${heldPath}`];
+    if (heldPath !== undefined && heldPath !== previousVerdictPath) receipt(lane, `NOTE ${tag} staging resumes another lane's held attempt ${heldPath}.`);
     const deployEvidence = attemptRoot(attempt + Number(retry));
     record(attemptPath, { attempt: attempt + Number(retry) });
     const pageState = join(stageTree, 'tmp/page-release', `staging-${build}.json`);
@@ -513,7 +531,7 @@ async function main(args: string[]) {
       if (pageDone) return;
       try {
         await runLogged(stageTree, join(out, 'staging.log'), process.execPath,
-          [...pageArgs, 'go-live', `--local-qa=${local}`, `--qa-out=${deployRoot}`, ...resume, ...(observerArmed ? ['--observer-armed'] : [])], env);
+          [...pageArgs, 'go-live', `--local-qa=${local}`, `--qa-out=${deployRoot}`, ...legsFrom, ...(observerArmed ? ['--observer-armed'] : [])], env);
       } catch (error) {
         const dirt = treeDirt(stageTree, 'Staging go-live');
         throw dirt === undefined ? error : new Error(`${error instanceof Error ? error.message : String(error)}\n${dirt}`);
@@ -593,6 +611,8 @@ async function main(args: string[]) {
     const verdict = read(stageVerdict) as Verdict | undefined;
     if (verdict?.build !== build || verdict.status !== 'pass' || verdict.hold !== false) throw new Error(`Staging is held. See ${stageVerdict}`);
     receipt(lane, `DONE FS28 ${tag} staging QA and J451 passed. Delivery evidence in ${saved}.`);
+    // FER34: staging passed, so nothing retries from the kept stage tree.
+    rmSync(stageTree, { recursive: true, force: true });
   } catch (error) {
     const verdict = stagingVerdict === undefined ? undefined : read(stagingVerdict) as Verdict | undefined;
     const failed = verdict?.deploy?.zoneEntry?.failures?.[0];

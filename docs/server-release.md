@@ -259,6 +259,12 @@ observer armed first, so the CI's own server-release run finds the server
 book and signs. Its go-live passes `--observer-armed` and arms no second
 observer. Both client archives build beside that CI (meta
 FAST-ENGINE-RELEASE FER33).
+The train keeps its stage clone in `tmp/release-stage/` until staging
+passes, so a retry reuses the page build, upload and check, and passes
+the held attempt as `--legs-from=<verdict.json>`. Go-live then keeps a
+leg that passed on the same deployment and rooms serial and resumes a
+tour held on crossings; a lane taking over reads any lane's held
+attempt for the tag (FER34).
 Pass the held staging verdict (or its `zone-entry/zone-entry.json`) as
 `--zone-entry-resume=<file>` to rerun only the failing crossings.
 

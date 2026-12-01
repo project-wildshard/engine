@@ -20,6 +20,7 @@ export function retryRead<T>(read: () => T, opts?: {tries?: number, pauseMs?: nu
 export function fullCommitArgs(args: readonly string[]): readonly string[];
 export function localAttemptDir(saved: string, held: (dir: string) => boolean): string;
 export function passedLocalQa(proofs: string, folder: string, passes: (file: string) => boolean): string | undefined;
+export function heldStagingAttempt(proofs: string, folder: string, held: (file: string) => boolean): string | undefined;
 export function releaseCiAdmission(build: string, ci: number): { staging_build: string; staging_qualification: string };
 export function gateInputsMoved(log: string): boolean;
 export function cutTree(root: string, sha: string, dir: string): string;

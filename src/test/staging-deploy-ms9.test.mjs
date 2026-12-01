@@ -110,6 +110,55 @@ test('go-live arms no observer of its own when the train armed one, and reads th
   }
 });
 
+// Meta FAST-ENGINE-RELEASE FER34: v0.1.112's attempt 4 walked the whole tour after attempt 3's passed, and attempt 3 ran all of
+// candidate QA after attempt 2's passed. A retry on the same deployment and rooms serial keeps the passing leg and resumes a
+// tour held on crossings; made-up legs, nothing walks.
+test('a staging retry keeps a passing leg on the same deployment and rooms serial and resumes a held tour', async () => {
+  const root = mkdtempSync('tmp/staging-fer34-');
+  const build = 'a'.repeat(40), source = 'b'.repeat(40), release = 'v0.1.65';
+  const { origin } = CHANNELS.staging;
+  const ran = ids => ids.map(id => ({ id, status: 'ran' }));
+  const base = { qa: true, full: true, release, hold: false };
+  const place = { deploymentId: 'candidate-worker', serial: 131 };
+  const passedQa = { ...base, build, kind: 'candidate', url: origin, scenarios: ran(QA_LEGS.candidate), deploymentId: 'candidate-worker', roomsSerial: 131 };
+  const heldTour = { build, mode: 'smoke', engine: 'webkit', profile: 'phone', pass: false, seed: 7,
+    failure: { from: 'far-reach', to: 'nine-dragon', reason: 'seated inland' }, failures: [{ from: 'far-reach', to: 'nine-dragon' }] };
+  const passedTour = { build, engine: 'webkit', profile: 'phone', pass: true, expected: 2,
+    arrivals: [{ from: 'driftwood-isle', to: 'far-reach' }, { from: 'far-reach', to: 'driftwood-isle' }] };
+  const run = async (name, prior, serial = 131) => {
+    const legsFrom = join(root, `${name}.json`), out = join(root, name), started = [];
+    writeFileSync(legsFrom, JSON.stringify({ build, hold: true, deploy: { candidate: place, ...prior } }));
+    const jobs = fakeJobs({ build, base, ran, origin, childOutputs: [] });
+    spawn.mockImplementation((file, args) => { started.push(args.join(' ')); return jobs(file, args); });
+    const phase = vi.fn(async () => undefined);
+    await deployStaging({ root, out, build, source, release, phase, log: vi.fn(), legsFrom, observerArmed: true,
+      localQa: { ...base, kind: 'local', build: source, url: 'http://localhost:4400', scenarios: ran(LEGS.local) },
+      readState: () => ({ upload: {}, check: { deployment: { id: 'candidate-worker', url: 'https://candidate.example' }, serial: 131 } }),
+      get: async url => url === CHANNELS.staging.release ? { engineBuild: build } : url === CHANNELS.staging.health ? { serial } : { build: source } });
+    return { out, phase, qa: started.filter(line => line.includes('--deploy-checks')), tour: started.filter(line => line.includes('zone-entry-tour.mjs')),
+      verdict: JSON.parse(readFileSync(join(out, 'verdict.json'), 'utf8')), legsFrom };
+  };
+  try {
+    // After a tour hold: candidate QA is kept, the held crossings resume, and the page is neither uploaded nor checked again.
+    const tourHeld = await run('tour-held', { qualification: passedQa, zoneEntry: heldTour });
+    expect(tourHeld.qa).toEqual([]);
+    expect(tourHeld.tour).toEqual([expect.stringContaining(`--zone-entry-resume=${tourHeld.legsFrom}`)]);
+    expect(tourHeld.phase).toHaveBeenCalledExactlyOnceWith('go-live', expect.objectContaining({ deploymentId: 'candidate-worker' }));
+    expect(tourHeld.verdict).toMatchObject({ status: 'pass', deploy: { candidate: place, qualification: passedQa } });
+    expect(JSON.parse(readFileSync(join(tourHeld.out, 'qualification', 'leg.json'), 'utf8'))).toEqual(passedQa);
+    // After a QA hold: the passing tour is kept and candidate QA runs again.
+    const qaHeld = await run('qa-held', { qualification: { ...passedQa, hold: true }, zoneEntry: passedTour });
+    expect(qaHeld.tour).toEqual([]);
+    expect(qaHeld.qa).toHaveLength(1);
+    expect(qaHeld.verdict).toMatchObject({ status: 'pass', deploy: { zoneEntry: passedTour } });
+    // The rooms moved on since: the page is checked again before any leg runs.
+    const moved = await run('moved', { qualification: passedQa, zoneEntry: heldTour }, 132);
+    expect(moved.phase).toHaveBeenCalledWith('check');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 /** Fake QA, tour and observer jobs; the observer refuses before its baseline, as v0.1.94 and v0.1.95 did. */
 function fakeJobs({ build, base, ran, origin, childOutputs }) {
   return (_file, args) => {

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -396,5 +396,46 @@ describe('FER33: the staging book before the exact CI', () => {
     expect(TRAIN_STAGES.indexOf('exact release CI')).toBe(TRAIN_STAGES.indexOf('staging book') + 1);
     const step = (word: string) => TRAIN_ORDER.findIndex(line => line.startsWith(word));
     expect([step('prepare'), step('staging book'), step('client archives'), step('exact release CI'), step('staging go-live')]).toEqual([0, 1, 2, 3, 4]);
+  });
+});
+
+// Meta FAST-ENGINE-RELEASE FER34: each staging attempt cloned a new stage tree, rebuilt and re-uploaded the page, and walked
+// both legs again; a lane taking over the timer's held tag started from attempt 0. Made-up folders: no release runs.
+describe('FER34: a staging retry keeps what passed', () => {
+  const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
+
+  test('the stage tree, its page state and build outlive a held attempt, and go before the next tag or after a pass', () => {
+    expect(train).toContain("const stageHome = join(root, 'tmp', 'release-stage'), kept = join(stageHome, basename(saved));");
+    expect(train).toContain("leg = await legTree(build, 'stage-tree', kept);");
+    // A kept build and upload are not done again (FER33's book step reads the kept page state).
+    expect(train).toContain("if (pageState()?.build?.build !== build) await runLogged(leg,");
+    expect(train).toContain("if (pageState()?.upload?.build !== build) await runLogged(leg,");
+    expect(train.indexOf('rmSync(stageTree, { recursive: true, force: true })')).toBeGreaterThan(train.indexOf('DONE FS28'));
+    // Go-live gets the held attempt, whose passing legs it keeps (src/test/staging-deploy-ms9.test.mjs).
+    expect(train).toContain('`--qa-out=${deployRoot}`, ...legsFrom,');
+  });
+
+  test('a lane taking over reads another lane\'s newest held attempt for the same tag and cut', () => {
+    const proofs = mkdtempSync(join(tmpdir(), 'fer34-staging-'));
+    const folder = 'train-v0.1.112-2a6bd6a3';
+    const put = (lane: string, attempt: string, verdict: string, at: number) => {
+      const file = join(proofs, lane, folder, attempt, 'verdict.json');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, verdict);
+      execFileSync('touch', ['-t', `2026120110${String(at).padStart(2, '0')}`, file]);
+      return file;
+    };
+    try {
+      expect(heldStagingAttempt(proofs, folder, () => true)).toBeUndefined();
+      put('release-timer', 'staging', 'held', 1);
+      const newest = put('release-timer', 'staging-2', 'held', 3);
+      put('release-timer', 'local', 'held', 5);
+      put('opus-x', 'staging-1', 'pass', 4);
+      put('opus-x', 'train-v0.1.112-60174143', 'held', 6);
+      const held = (file: string) => readFileSync(file, 'utf8') === 'held';
+      expect(heldStagingAttempt(proofs, folder, held)).toBe(newest);
+      expect(heldStagingAttempt(proofs, 'train-v0.1.113-4f843a29', held)).toBeUndefined();
+    } finally { rmSync(proofs, { recursive: true, force: true }); }
+    expect(train).toMatch(/heldStagingAttempt\(dirname\(dirname\(saved\)\), basename\(saved\),/u);
   });
 });

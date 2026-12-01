@@ -8,6 +8,25 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readPublication } from '../server-release/sign.mjs';
 import { worstFirst } from '../staging-smoke/checks.mjs';
 import { CHANNELS, RELEASE_PUBLIC_KEY, RefusedError, localQaGap, qaGap, zoneEntryGap } from './flow.mjs';
+
+/** @typedef {{deploymentId?: string, serial?: number}} Place */
+/**
+ * Meta FAST-ENGINE-RELEASE FER34: what a held attempt's legs leave this attempt, on the same Worker deployment and signed
+ * rooms serial. A passing candidate QA or tour is kept; a tour held on crossings resumes them. v0.1.112's attempt 4 walked
+ * the whole tour (12.6 minutes) after attempt 3's had passed, and attempt 3 ran all of candidate QA after attempt 2's passed.
+ * @param {any} prior the held attempt's verdict.json @param {string} build @param {Place} place
+ * @returns {{qa?: DeploymentQa, tour?: import('./flow.mjs').ZoneEntryProof, resumeTour: boolean}}
+ */
+export function keptLegs(prior, build, place) {
+  const there = prior?.build === build && place.deploymentId !== undefined && place.serial !== undefined &&
+    prior?.deploy?.candidate?.deploymentId === place.deploymentId && prior.deploy.candidate.serial === place.serial;
+  if (!there) return { resumeTour: false };
+  const qa = prior.deploy.qualification, tour = prior.deploy.zoneEntry;
+  const qaKept = qaGap(qa, build) === undefined && qa?.kind === 'candidate' && qa.deploymentId === place.deploymentId && qa.roomsSerial === place.serial;
+  const tourKept = zoneEntryGap(tour, build) === undefined;
+  const resumeTour = !tourKept && tour?.build === build && tour.mode === 'smoke' && tour.pass === false;
+  return { ...(qaKept ? { qa } : {}), ...(tourKept ? { tour } : {}), resumeTour };
+}
 import { keepReleaseProof, openReleaseRun } from '../release-run.mjs';
 
 const stage = CHANNELS.staging;
@@ -159,10 +178,11 @@ export async function candidateLegs({qa, tour, qaProblem, tourProblem}) {
 /** @param {{ root:string, build:string, release:string, source:string, out:string, observerProof?:string, zoneEntryResume?:string,
  * localQa?:import('./flow.mjs').QaVerdict, readState:() => any, get:(url:string) => Promise<any>,
  * phase:(name:import('./flow.mjs').Phase, qa?:import('./flow.mjs').QaVerdict) => Promise<unknown>, log:(line:string)=>void,
- * waitPacks?:() => Promise<void>, observerArmed?:boolean }} opts
+ * waitPacks?:() => Promise<void>, observerArmed?:boolean, legsFrom?:string }} opts
  * `observerArmed`: the release train armed the MS9 observer before it published the build's server book (meta
- * FAST-ENGINE-RELEASE FER33), and its report lands at `<out>/mmo-observer.json`; go-live arms no second one. */
-export async function deployStaging({ root, build, release, source, out, observerProof, zoneEntryResume, localQa, readState, get, phase, log, waitPacks, observerArmed = false }) {
+ * FAST-ENGINE-RELEASE FER33), and its report lands at `<out>/mmo-observer.json`; go-live arms no second one.
+ * `legsFrom`: a held attempt's verdict.json; its passing legs on the same deployment and rooms serial are kept (FER34). */
+export async function deployStaging({ root, build, release, source, out, observerProof, zoneEntryResume, localQa, readState, get, phase, log, waitPacks, observerArmed = false, legsFrom }) {
   const reportPath = join(out, 'verdict.json');
   if (existsSync(reportPath)) throw new RefusedError('Choose a fresh staging deploy evidence directory');
   mkdirSync(out, { recursive: true, mode: 0o700 });
@@ -174,6 +194,7 @@ export async function deployStaging({ root, build, release, source, out, observe
   /** @type {DeploymentQa|undefined} */ let live;
   /** @type {import('./flow.mjs').ZoneEntryProof|undefined} */ let zoneEntry;
   /** @type {Observation|undefined} */ let observation;
+  /** @type {Place|undefined} */ let place;
   let aliasMoved = false;
   let step = 'local QA';
   /** @type {import('../staging-smoke/checks.mjs').Finding|undefined} */ let observerNote;
@@ -190,7 +211,7 @@ export async function deployStaging({ root, build, release, source, out, observe
     const hold = findings.some(row => row.severity === 'P0' || row.severity === 'P1');
     write(reportPath, { ...(live ?? qa), build, release, status: hold ? 'hold' : 'pass', hold, worst: findings[0]?.severity ?? 'none', findings,
       aliasMoved,
-      deploy: { local: localQa?.build, qualification: qa, live, observation, zoneEntry } });
+      deploy: { local: localQa?.build, qualification: qa, live, observation, zoneEntry, ...(place === undefined ? {} : { candidate: place }) } });
   };
   try {
     const gap = localQaGap(localQa, source, release);
@@ -218,7 +239,12 @@ export async function deployStaging({ root, build, release, source, out, observe
       step = 'page upload';
       if (readState().upload === undefined) await phase('upload');
       step = 'signed candidate';
-      if (readState().check === undefined) {
+      // FER34: a retry keeps the held attempt's check while the rooms still serve its signed serial.
+      let stale = false;
+      if (legsFrom !== undefined && readState().check !== undefined) {
+        try { stale = (await get(stage.health)).serial !== readState().check.serial; } catch { stale = true; }
+      }
+      if (readState().check === undefined || stale) {
         const signed = readPublication(JSON.stringify(await get(stage.release)), RELEASE_PUBLIC_KEY);
         if (signed.engineBuild !== build) {
           const signer = start({file: 'gh', args: ['workflow', 'run', 'server-release.yml', '--ref', 'main', '-f', `build=${build}`], cwd: root, out: work, name: 'sign'});
@@ -234,13 +260,31 @@ export async function deployStaging({ root, build, release, source, out, observe
     }
     step = 'deploy smoke';
     const candidate = alreadyLive ? undefined : readState().check.deployment.url;
+    if (!alreadyLive) place = { deploymentId: readState().check.deployment.id, serial: readState().check.serial };
+    const prior = legsFrom === undefined ? undefined : read(legsFrom), priorTour = prior?.deploy?.zoneEntry;
+    // Already live: the tour walks the live page, so only its held crossings carry over.
+    const kept = place !== undefined ? keptLegs(prior, build, place)
+      : { resumeTour: prior?.build === build && priorTour?.build === build && priorTour.mode === 'smoke' && priorTour.pass === false };
+    if (kept.qa !== undefined) log(`FER34 keeps the held attempt's passing candidate QA on ${place?.deploymentId} rooms/${place?.serial}`);
+    if (kept.tour !== undefined) log(`FER34 keeps the held attempt's passing zone-entry tour on ${place?.deploymentId} rooms/${place?.serial}`);
+    if (kept.resumeTour) log(`FER34 resumes the held attempt's tour crossings on ${place?.deploymentId} rooms/${place?.serial}`);
     const legs = await candidateLegs({ build,
       qa: async () => {
+        if (kept.qa !== undefined) {
+          mkdirSync(join(out, 'qualification'), { recursive: true });
+          write(join(out, 'qualification', 'leg.json'), kept.qa);
+          return kept.qa;
+        }
         const verdict = await runQa({ root, build, release, out: work, proof: out, log, name: 'qualification', ...(candidate === undefined ? {} : { candidate }), deploy: true });
         keepReleaseProof(work, out, ['qualification/leg.json']);
         return verdict;
       },
-      tour: () => runZoneEntry(work, build, zoneEntryResume, candidate === undefined ? undefined : { root, url: candidate }),
+      tour: async () => {
+        if (kept.tour === undefined) return runZoneEntry(work, build, zoneEntryResume ?? (kept.resumeTour ? legsFrom : undefined), candidate === undefined ? undefined : { root, url: candidate });
+        mkdirSync(join(work, 'zone-entry'), { recursive: true });
+        write(join(work, 'zone-entry', 'zone-entry.json'), kept.tour);
+        return kept.tour;
+      },
       qaProblem: verdict => qaGap(verdict, build), tourProblem: proof => zoneEntryGap(proof, build) });
     qa = legs.qa;
     zoneEntry = legs.tour;
