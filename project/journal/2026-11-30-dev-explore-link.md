@@ -18,3 +18,10 @@ a `?explore=` route; only the grid path lost it.
 Fix: the grid address keeps Explore's view flags (`explore`, `cam`, `model`,
 which select a view, not a level), and the shell keeps the home's Explore
 (`uses: ['explore']` and its `explore` art) and nothing else of `uses`.
+
+Then the viewer opened over a black page. The grid's sky-down reveal hides
+the canvas until someone is `entered`, and in Explore nobody is, so the world
+drew 14 M triangles into a hidden canvas. Explore now retires the reveal:
+before its first frame the canvas shows and no reveal runs later; once it has
+begun it ends at the landing pose. The same held for a title's Explore on any
+grid page.

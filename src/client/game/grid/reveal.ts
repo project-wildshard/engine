@@ -144,6 +144,14 @@ export function installGridReveal(host: GridRevealHost): () => boolean {
   scope.listen(window, 'ws-menu', release);
   scope.listen(document, 'ws:background', release);
   scope.listen(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') release(); });
+  // meta QA 11-30 row 6: Explore draws this world with nobody `entered` (a `?explore=` route such as `wildshard dev`'s link, or
+  // the title's Explore), so the reveal waiting for `entered` kept the canvas hidden under the viewer: Explore retires it. Before
+  // its first frame the canvas shows and no reveal runs later; once it runs it ends at the landing pose.
+  app.onEnter('explore', () => {
+    if (!live) return;
+    if (started >= 0) { end(now()); return; }
+    releaseVeil(); skipped = true; scope.dispose(); live = false; publish();
+  }, scope);
 
   host.onLate(() => {
     if (!live || !host.entered()) return;

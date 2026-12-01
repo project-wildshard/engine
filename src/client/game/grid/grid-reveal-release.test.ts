@@ -140,3 +140,24 @@ test('the end gives the weapons back as ENTER left them, not as the install foun
   expect(active()).toBe(false);
   expect(weapons).toMatchObject({ enabled: true, visible: true });
 });
+
+// meta QA 11-30 row 6: `wildshard dev`'s explore link opens Explore on a one-cell grid page, where nobody is `entered`, so
+// the reveal never began and the viewer flew over a hidden canvas (a black screen)
+test('Explore retires a reveal that has not begun, so the viewer draws over a visible canvas', () => {
+  const run = arrival(false, false);
+  const canvas = document.querySelector('canvas');
+  expect(canvas?.style.visibility).toBe('hidden');
+  app.setState('explore');
+  expect(canvas?.style.visibility).toBe('');
+  run.late();
+  run.released();
+  expect(canvas?.style.visibility).toBe('');
+  app.setState('boot');
+});
+
+test('Explore ends a running reveal at the landing pose', () => {
+  const run = arrival();
+  app.setState('explore');
+  run.released();
+  app.setState('boot');
+});
