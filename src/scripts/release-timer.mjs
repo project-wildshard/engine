@@ -27,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refreshReminderRefs, releaseDueFromRefs } from './release-due.mjs';
 import { running, takeLock } from './release-lock.mjs';
+import { rehearsalVerdict } from './release-rehearsal.mjs';
 
 export const LANE = 'release-timer';
 export const LABEL = 'io.wildshard.release-timer';
@@ -77,10 +78,10 @@ export function startedBy(log, tag) {
  * @param {{ headSha: string, conclusion: string }[]} runs @param {string} build @param {(args: string[]) => string} readGit
  * @returns {{ sha: string, newCommits: number } | null}
  */
-export function eligibleGreen(runs, build, readGit) {
+export function eligibleGreen(runs, build, readGit, rehearsed = () => true) {
   /** @type {{ sha: string, newCommits: number } | null} */ let best = null;
   for (const run of runs) {
-    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha) continue;
+    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha || !rehearsed(run.headSha)) continue;
     let newCommits;
     try {
       readGit(['merge-base', '--is-ancestor', build, run.headSha]);
@@ -97,15 +98,17 @@ export function eligibleGreen(runs, build, readGit) {
  * main-watch verdict `green` stands in for it.
  * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string },
  *   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
- *   eligible?: { sha: string, newCommits: number } | null, now: number }} input
+ *   eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, now: number }} input
  * @returns {{ start: boolean, tag: string, why: string }}
  */
-export function decide({ due, holder, started, green, eligible, now }) {
+export function decide({ due, holder, started, green, eligible, unrehearsed, now }) {
   const tag = nextTag(due.tag);
   const age = `${Math.floor((now - Date.parse(due.cutAt)) / HOUR)} h`;
   if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}` };
   if (started) return { start: false, tag, why: `${tag} was started by ${started}; that lane (or a CLAIM) finishes it` };
   if (!['due', 'overdue'].includes(due.status)) return { start: false, tag, why: due.status === 'no-change' ? `nothing new since ${due.tag}` : `${due.tag} was cut ${age} ago; the window opens at 4 h` };
+  // FER17: `unrehearsed` is the green main the timer would cut, had its rehearsal passed.
+  if (eligible === null && unrehearsed !== undefined) return { start: false, tag, why: `green main ${unrehearsed.slice(0, 10)} has no passing rehearsal; the timer cuts only a rehearsed sha (meta FAST-ENGINE-RELEASE FER17; release-rehearsal.mjs)` };
   if (eligible === null) return { start: false, tag, why: `no eligible green main CI carries commits since ${due.tag}${green === false ? ' (main tip is red)' : ''}` };
   if (eligible === undefined && green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
   const hour = cancunHour(now);
@@ -215,12 +218,16 @@ function decisionNow(root, fetch) {
   const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now());
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
   /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
+  /** @type {string | undefined} */ let unrehearsed;
   if (fetch && ['due', 'overdue'].includes(due.status)) {
     const runs = JSON.parse(execFileSync('gh', ['run', 'list', '-R', 'project-wildshard/engine', '--workflow', 'ci.yml', '--branch', 'main',
       '--status', 'success', '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
-    eligible = eligibleGreen(runs, due.build, (args) => git(root, args));
+    const readGit = (/** @type {string[]} */ args) => git(root, args);
+    const allow = process.env.ALLOW_UNREHEARSED === '1';
+    eligible = eligibleGreen(runs, due.build, readGit, allow ? undefined : (sha) => rehearsalVerdict(log, sha)?.pass === true);
+    if (eligible === null && !allow) unrehearsed = eligibleGreen(runs, due.build, readGit)?.sha;
   }
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, nextTag(due.tag)), green: mainGreen(log), eligible, now: Date.now() }) };
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, nextTag(due.tag)), green: mainGreen(log), eligible, ...(unrehearsed === undefined ? {} : { unrehearsed }), now: Date.now() }) };
 }
 
 /**

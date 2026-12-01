@@ -92,3 +92,12 @@
   re-judge adds `verdicts[revision]` and never replaces), and the page, the zone-table check, the worker's carry and the
   prefill admit by any row (`admissionRow`, `admittedRevisions` in cookedPackPaths). Guard: cook-ahead also skips while
   release.lock is held. The cook hash is unchanged.
+- FER17 (Jake 23:31 and 23:33 Cancún: "ok keep going until it works"; "fix the release process to be stable, lean clean and
+  fast"): `release-rehearsal.mjs <sha>` runs the release's own chain on a candidate with nothing published: the release fixes
+  it must carry (`RELEASE-FIX <sha> <stage>: <why>` receipts), repo-kit's `--prepare --dry-run` (the exact notes and cut
+  rules, 20 s), the candidate's `cook-prefill.mjs --check` against R2, the validator its page build stamps, and its
+  `zone-table.mjs own` + `check` against the indexes the prefill would leave (each re-judge done in memory by the
+  candidate's own `writeVersionedCook`, served by a loopback overlay of cooked.wildshard.io). 32 to 40 s a candidate.
+  Cook-ahead rehearses each green main once; the timer and the train cut only a PASS (ALLOW_UNREHEARSED=1); a first cut
+  dry-prepares its notes before the preflight; a rerun refuses a cut older than a fix for its held stage. Proof:
+  51958dbd3a FAILs on fixes (lacks 14f72d0ad), 14f72d0ad PASSes (27 zones admit b57b81e3f3cc).

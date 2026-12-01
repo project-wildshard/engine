@@ -6,9 +6,9 @@ export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string },
   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
-  eligible?: { sha: string, newCommits: number } | null, now: number,
+  eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, now: number,
 }): { start: boolean, tag: string, why: string };
-export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
+export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string, rehearsed?: (sha: string) => boolean):
   { sha: string, newCommits: number } | null;
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
 export function timerNotes(tag: string, base: string, subjects: readonly string[]): string;

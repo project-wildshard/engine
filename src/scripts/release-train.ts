@@ -17,6 +17,7 @@ import { latestReleaseRef, releaseDueFromRefs, reminderLine } from './release-du
 import { readPublication } from './server-release/sign.mjs';
 import { keepReleaseProof, openReleaseRun } from './release-run.mjs';
 import { stageClock, timesFile } from './release-times.mjs';
+import { receiptsPath, rehearsedCuts, rerunRefusal } from './release-rehearsal.mjs';
 
 const repo = 'project-wildshard/engine';
 const digest = /^sha256:[a-f0-9]{64}$/u;
@@ -187,6 +188,11 @@ async function main(args: string[]) {
   if (unattributed !== undefined) throw new Error(unattributed);
 
   const intended = prepared ? git(['rev-parse', `${prepared}^`]) : undefined;
+  // Meta FAST-ENGINE-RELEASE FER17: v0.1.108's rerun reused cut 51958dbd3a after 14f72d0ad fixed the stage it held at, and
+  // held there again. A rerun refuses a cut older than a release fix for its held stage (a RELEASE-FIX receipt).
+  const receipts = existsSync(receiptsPath()) ? readFileSync(receiptsPath(), 'utf8') : '';
+  const stale = intended === undefined ? undefined : rerunRefusal(receipts, tag, fix => ancestor(fix, intended));
+  if (stale !== undefined) throw new Error(stale);
   const candidates = JSON.parse(gh(['run', 'list', '-R', repo, '--workflow', 'ci.yml', '--branch', 'main',
     '--status', 'success', ...(intended ? ['--commit', intended] : []), '--limit', '100',
     '--json', 'databaseId,headSha,status,conclusion'])) as Run[];
@@ -194,7 +200,10 @@ async function main(args: string[]) {
     sha.test(row.headSha) && (!intended || row.headSha === intended) && ancestor(previous, row.headSha) &&
     ancestor(row.headSha, mainRef) && required.every(commit => ancestor(commit, row.headSha)));
   green.sort((a, b) => a.headSha === b.headSha ? b.databaseId - a.databaseId : ancestor(a.headSha, b.headSha) ? 1 : -1);
-  const source = green.find(row => provesTrainSource(runView(row.databaseId), row.headSha));
+  // FER17: a first cut takes only a green main whose rehearsal (release-rehearsal.mjs) passed; a rerun keeps its cut.
+  const cuts = prepared !== undefined || process.env.ALLOW_UNREHEARSED === '1' ? undefined : rehearsedCuts([...new Set(green.map(row => row.headSha))], receipts);
+  if (cuts?.refusal !== undefined) throw new Error(cuts.refusal);
+  const source = green.find(row => (cuts === undefined || cuts.shas.includes(row.headSha)) && provesTrainSource(runView(row.databaseId), row.headSha));
   if (!source) throw new Error('No eligible green main CI contains the previous release');
   if (!prepared && Number(git(['rev-list', '--no-merges', '--count', `${cadence.build}..${source.headSha}`])) === 0) {
     throw new Error(`Newest eligible green main has no changes since ${cadence.tag}`);
@@ -219,6 +228,16 @@ async function main(args: string[]) {
     clock.stage(holdStage);
     // Meta FAST-ENGINE-RELEASE FER8: production's inputs are proved before any cut, build, tag or upload, so a missing key
     // or a dead box refuses in seconds instead of an hour in (Jake: "we should have production fail fast if borked").
+    // FER17: v0.1.108's hand notes passed every check here and repo-kit refused them at prepare, after local QA. A first cut
+    // runs repo-kit's dry prepare of these notes at this cut first (20 s; it pushes nothing).
+    if (!prepared) {
+      const dry = spawnSync(kit, [tag, '--prepare', '--dry-run', '--from', source.headSha, '--notes', notes],
+        { cwd: root, encoding: 'utf8', timeout: 300_000, env: { ...process.env, ...(process.env.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) } });
+      if (dry.status !== 0) {
+        const said = `${dry.stderr}`.split('\n').filter(line => line.trim() !== '' && !/^\s+at /u.test(line)).at(-1) ?? `exit ${dry.status}`;
+        throw new Error(`repo-kit's dry prepare refused ${tag} at ${source.headSha.slice(0, 10)}: ${said}`);
+      }
+    }
     const checked = spawnSync(process.execPath, ['src/scripts/release-preflight.mjs', 'production', tag], { cwd: root, encoding: 'utf8', timeout: 60_000 });
     if (checked.status !== 0) {
       const bad = `${checked.stdout}`.split('\n').filter(line => /^(?:MISSING|BROKEN) /u.test(line));
