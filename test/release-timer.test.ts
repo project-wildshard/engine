@@ -182,3 +182,8 @@ test('the launchd job runs a dry run every 30 minutes unless installed --live', 
   // launchd's own PATH has no gh or pnpm (cook-ahead's first live run: spawnSync gh ENOENT).
   expect(dry).toContain('<key>PATH</key><string>/h/Library/pnpm:/opt/homebrew/bin:');
 });
+
+// Meta FAST-ENGINE-RELEASE FER18: with v0.1.108 superseded, the clock reads v0.1.107 and the timer names v0.1.109, never v0.1.108.
+test('the timer names the version after a superseded cut', () => {
+  expect(decide({due: {...due('overdue', 27), tag: 'v0.1.107', next: 'v0.1.109'}, green: true, now: NOW})).toMatchObject({start: true, tag: 'v0.1.109'});
+});

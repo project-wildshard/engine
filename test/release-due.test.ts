@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { latestReleaseRef, receiptNeeded, refreshReminderRefs, releaseDue, releaseDueFromRefs, reminderLine, reminderPlist } from '../src/scripts/release-due.mjs';
+import { latestReleaseRef, receiptNeeded, refreshReminderRefs, releaseDue, releaseDueFromRefs, reminderLine, reminderPlist, supersedeLine, supersededTags } from '../src/scripts/release-due.mjs';
 const cutAt = '2026-11-17T15:00:00.000Z', cut = Date.parse(cutAt), hour = 3_600_000;
 const latest = { tag: 'v0.1.36', build: '6'.repeat(40), cutAt, newCommits: 2 };
 describe('the release due window', () => {
@@ -39,6 +39,31 @@ describe('the release due window', () => {
     const refs = ['refs/tags/v0.1.64', staged];
     expect(releaseDueFromRefs(refs, git, cut + 4 * hour - 1)).toMatchObject({ tag: 'v0.1.69', build, status: 'waiting', newCommits: 2 });
     expect(releaseDueFromRefs(refs, git, cut + 4 * hour).status).toBe('due');
+  });
+  // Meta FAST-ENGINE-RELEASE FER18: v0.1.108 never left staging and was superseded by v0.1.109 at 04:28 UTC 12-01, yet its
+  // prepared branch counted as the newest cut: MA10 refused v0.1.109's cut as "waiting" and the timer read a cut 0 h old.
+  it('skips a superseded cut: the clock reads the cut before it and the next version comes after both', () => {
+    const tagged = 'refs/tags/v0.1.107', dropped = 'refs/remotes/origin/release/v0.1.108', build = 'c'.repeat(40), late = 'd'.repeat(40);
+    const output = new Map([
+      [`rev-parse ${tagged}^{commit}`, build], [`show -s --format=%ct ${build}`, String(cut / 1000)],
+      [`rev-list --no-merges --count ${build}..refs/remotes/origin/main`, '60'],
+      [`rev-parse ${dropped}^{commit}`, late], [`show -s --format=%ct ${late}`, String((cut + 27 * hour) / 1000)],
+      [`rev-list --no-merges --count ${late}..refs/remotes/origin/main`, '4'],
+    ]);
+    const git = (args: string[]) => {
+      const value = output.get(args.join(' '));
+      if (value === undefined) throw new Error(`Unexpected Git call: ${args.join(' ')}`);
+      return value;
+    };
+    const refs = ['refs/tags/v0.1.105', tagged, dropped], now = cut + 27 * hour + 10 * 60_000;
+    expect(releaseDueFromRefs(refs, git, now)).toMatchObject({ tag: 'v0.1.108', status: 'waiting', next: 'v0.1.109' });
+    const log = `04:28 UTC sonnet-rel108b SUPERSEDED v0.1.108 by v0.1.109 (held at staging go-live; cut predates 14f72d0ad); staging-only tag, do not rerun\n`;
+    expect(supersededTags(log)).toEqual(['v0.1.108']);
+    expect(releaseDueFromRefs(refs, git, now, supersededTags(log))).toMatchObject({ tag: 'v0.1.107', build, status: 'overdue', newCommits: 60, next: 'v0.1.109' });
+    const line = supersedeLine('v0.1.108', 'v0.1.109', 'held at staging go-live');
+    expect(line).toMatch(/^SUPERSEDED v0\.1\.108 by v0\.1\.109 \(held at staging go-live\); /u);
+    expect(supersededTags(`04:28 UTC lane ${line}\n`)).toEqual(['v0.1.108']);
+    expect(() => supersedeLine('v0.1.108', 'v0.1.108', '')).toThrow(/--supersede/u);
   });
   it('logs one due and one overdue receipt per cut without another state store', () => {
     const due = releaseDue(latest, cut + 5 * hour), first = receiptNeeded(due, '');

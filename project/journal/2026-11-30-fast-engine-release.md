@@ -101,3 +101,8 @@
   Cook-ahead rehearses each green main once; the timer and the train cut only a PASS (ALLOW_UNREHEARSED=1); a first cut
   dry-prepares its notes before the preflight; a rerun refuses a cut older than a fix for its held stage. Proof:
   51958dbd3a FAILs on fixes (lacks 14f72d0ad), 14f72d0ad PASSes (27 zones admit b57b81e3f3cc).
+- FER18: a superseded cut is no release. v0.1.108 (superseded by v0.1.109, receipt 04:28 UTC) still counted as the newest
+  cut: MA10 refused v0.1.109's cut as "waiting: v0.1.108 5ea7da71" and the timer read a cut 0 h old. `releaseDueFromRefs`
+  takes the SUPERSEDED tags from the receipts: the clock reads the cut before (MA10 now: overdue, v0.1.107), the next
+  version comes after both (`due.next`), and the train refuses to run a superseded tag. `release-due.mjs --supersede
+  vX.Y.Z --by vX.Y.Z [--why <text>]` writes the receipt in one command.

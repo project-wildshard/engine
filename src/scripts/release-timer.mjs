@@ -25,7 +25,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statS
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { refreshReminderRefs, releaseDueFromRefs } from './release-due.mjs';
+import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
 import { running, takeLock } from './release-lock.mjs';
 import { rehearsalVerdict } from './release-rehearsal.mjs';
 
@@ -96,13 +96,13 @@ export function eligibleGreen(runs, build, readGit, rehearsed = () => true) {
 /**
  * Start a release now? `eligible` is `eligibleGreen`'s answer; when not read (the brief does not call GitHub) the
  * main-watch verdict `green` stands in for it.
- * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string },
+ * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
  *   holder?: { tag: string, lane: string }, started?: string, green: boolean | undefined,
  *   eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, now: number }} input
  * @returns {{ start: boolean, tag: string, why: string }}
  */
 export function decide({ due, holder, started, green, eligible, unrehearsed, now }) {
-  const tag = nextTag(due.tag);
+  const tag = due.next ?? nextTag(due.tag);
   const age = `${Math.floor((now - Date.parse(due.cutAt)) / HOUR)} h`;
   if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}` };
   if (started) return { start: false, tag, why: `${tag} was started by ${started}; that lane (or a CLAIM) finishes it` };
@@ -215,8 +215,9 @@ const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'ut
 function decisionNow(root, fetch) {
   if (fetch) refreshReminderRefs(root);
   const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release']).split('\n');
-  const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now());
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
+  // FER18: a superseded cut is no release; the clock reads the one before it, and the next version comes after both.
+  const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now(), supersededTags(log));
   /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
   /** @type {string | undefined} */ let unrehearsed;
   if (fetch && ['due', 'overdue'].includes(due.status)) {
@@ -227,7 +228,7 @@ function decisionNow(root, fetch) {
     eligible = eligibleGreen(runs, due.build, readGit, allow ? undefined : (sha) => rehearsalVerdict(log, sha)?.pass === true);
     if (eligible === null && !allow) unrehearsed = eligibleGreen(runs, due.build, readGit)?.sha;
   }
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, nextTag(due.tag)), green: mainGreen(log), eligible, ...(unrehearsed === undefined ? {} : { unrehearsed }), now: Date.now() }) };
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), green: mainGreen(log), eligible, ...(unrehearsed === undefined ? {} : { unrehearsed }), now: Date.now() }) };
 }
 
 /**

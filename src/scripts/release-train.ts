@@ -13,7 +13,7 @@ import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
-import { latestReleaseRef, releaseDueFromRefs, reminderLine } from './release-due.mjs';
+import { latestReleaseRef, releaseDueFromRefs, reminderLine, supersededTags } from './release-due.mjs';
 import { readPublication } from './server-release/sign.mjs';
 import { keepReleaseProof, openReleaseRun } from './release-run.mjs';
 import { stageClock, timesFile } from './release-times.mjs';
@@ -179,7 +179,11 @@ async function main(args: string[]) {
     if (!ancestor(commit, mainRef)) throw new Error(`Required commit ${commit} is absent from main`);
     return git(['rev-parse', `${commit}^{commit}`]);
   });
-  const cadence = releaseDueFromRefs(refs, git, Date.now());
+  // FER18: a superseded cut is no release (v0.1.108 made MA10 refuse v0.1.109's cut as "waiting"), and is never rerun.
+  const receipts = existsSync(receiptsPath()) ? readFileSync(receiptsPath(), 'utf8') : '';
+  const superseded = supersededTags(receipts);
+  if (superseded.includes(tag)) throw new Error(`${tag} was superseded (a SUPERSEDED receipt): cut the next version instead`);
+  const cadence = releaseDueFromRefs(refs, git, Date.now(), superseded);
   if (!prepared && (cadence.status === 'no-change' || (cadence.status === 'waiting' && !values['on-demand']))) {
     throw new Error(reminderLine(cadence));
   }
@@ -190,7 +194,6 @@ async function main(args: string[]) {
   const intended = prepared ? git(['rev-parse', `${prepared}^`]) : undefined;
   // Meta FAST-ENGINE-RELEASE FER17: v0.1.108's rerun reused cut 51958dbd3a after 14f72d0ad fixed the stage it held at, and
   // held there again. A rerun refuses a cut older than a release fix for its held stage (a RELEASE-FIX receipt).
-  const receipts = existsSync(receiptsPath()) ? readFileSync(receiptsPath(), 'utf8') : '';
   const stale = intended === undefined ? undefined : rerunRefusal(receipts, tag, fix => ancestor(fix, intended));
   if (stale !== undefined) throw new Error(stale);
   const candidates = JSON.parse(gh(['run', 'list', '-R', repo, '--workflow', 'ci.yml', '--branch', 'main',

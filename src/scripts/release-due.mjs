@@ -24,14 +24,27 @@ export function latestReleaseRef(refs) {
       return a.ref.localeCompare(b.ref);
     })[0]?.ref;
 }
-/** @param {string[]} refs @param {(args:string[])=>string} readGit @param {number} now */
-export function releaseDueFromRefs(refs, readGit, now) {
-  const ref = latestReleaseRef(refs);
+/** Meta FAST-ENGINE-RELEASE FER18: the tags a receipt says were superseded (`SUPERSEDED vX.Y.Z by vX.Y.Z`). v0.1.108 never left
+ * staging and was superseded by v0.1.109 at 04:28 UTC 12-01, yet its prepared branch still counted as the newest cut: MA10 refused
+ * v0.1.109's cut as "waiting", and the release timer read a cut 0 h old. @param {string} log @returns {string[]} */
+export function supersededTags(log) {
+  return [...new Set([...log.matchAll(/ SUPERSEDED (v\d+\.\d+\.\d+) by v\d+\.\d+\.\d+/gu)].map(row => row[1] ?? ''))];
+}
+/** The one receipt line a supersede writes. @param {string} tag @param {string} by @param {string} why */
+export function supersedeLine(tag, by, why) {
+  if (!/^v\d+\.\d+\.\d+$/u.test(tag) || !/^v\d+\.\d+\.\d+$/u.test(by) || tag === by) throw new Error('Usage: release-due.mjs --supersede vX.Y.Z --by vX.Y.Z [--why <text>]');
+  return `SUPERSEDED ${tag} by ${by}${why === '' ? '' : ` (${why})`}; it counts as no release: no rerun, and the cadence reads the cut before it (meta FAST-ENGINE-RELEASE FER18)`;
+}
+/** A superseded cut is no release: the clock runs from the cut before it, and the next version still comes after it.
+ * @param {string[]} refs @param {(args:string[])=>string} readGit @param {number} now @param {readonly string[]} [superseded] */
+export function releaseDueFromRefs(refs, readGit, now, superseded = []) {
+  const ref = latestReleaseRef(refs.filter(row => !superseded.includes(row.split('/').at(-1) ?? '')));
   if (ref === undefined) throw new Error('No prepared or tagged release');
   const tag = ref.split('/').at(-1) ?? '', build = readGit(['rev-parse', `${ref}^{commit}`]);
   const cutAt = new Date(Number(readGit(['show', '-s', '--format=%ct', build])) * 1000).toISOString();
   const newCommits = Number(readGit(['rev-list', '--no-merges', '--count', `${build}..refs/remotes/origin/main`]));
-  return releaseDue({ tag, build, cutAt, newCommits }, now);
+  const [a = 0, b = 0, c = 0] = (latestReleaseRef(refs)?.split('/').at(-1) ?? tag).slice(1).split('.').map(Number);
+  return { ...releaseDue({ tag, build, cutAt, newCommits }, now), next: `v${a}.${b}.${c + 1}` };
 }
 /** @param {string} value */
 function mexico(value) { return `${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cancun', dateStyle: 'short', timeStyle: 'short', hour12: false }).format(new Date(value))} Cancún`; }
@@ -72,8 +85,18 @@ function appendReminder(log, message) {
 }
 /** @param {string[]} args */
 export function main(args) {
-  if (args.some(arg => !['--json', '--receipt', '--install'].includes(arg))) throw new Error('Usage: release-due.mjs [--json|--receipt|--install]');
   const root = resolve(import.meta.dirname, '..', '..'), home = homedir();
+  const log = join(home, '.cache/wildshard/lane-receipts.log');
+  if (args[0] === '--supersede') {
+    // FER18: whoever supersedes a cut writes its receipt with this one command, never by hand.
+    const flag = (/** @type {string} */ name) => { const at = args.indexOf(name); return at < 0 ? undefined : args[at + 1]; };
+    const line = supersedeLine(args[1] ?? '', flag('--by') ?? '', flag('--why') ?? '');
+    mkdirSync(dirname(log), { recursive: true });
+    appendFileSync(log, `${new Date().toISOString().slice(11, 16)} UTC ${process.env.WS_LANE_NAME || 'release-due'} ${line}\n`);
+    console.log(line);
+    return undefined;
+  }
+  if (args.some(arg => !['--json', '--receipt', '--install'].includes(arg))) throw new Error('Usage: release-due.mjs [--json|--receipt|--install] | --supersede vX.Y.Z --by vX.Y.Z [--why <text>]');
   if (args.includes('--install')) {
     if (process.platform !== 'darwin') throw new Error('The reminder installs only on the MacBook');
     if (dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], root)) !== root) throw new Error('Install only from the landed canonical checkout');
@@ -87,7 +110,6 @@ export function main(args) {
     catch { execFileSync('launchctl', ['bootstrap', domain, file], { stdio: 'ignore' }); }
     console.log('Installed report-only release reminder, every30min');
   }
-  const log = join(home, '.cache/wildshard/lane-receipts.log');
   if (args.includes('--receipt') && !refreshReminderRefs(root)) {
     const lastKnown = git(['show', '-s', '--format=%h %ct', 'refs/remotes/origin/main'], root);
     const [build, timestamp] = lastKnown.split(' ');
@@ -101,7 +123,7 @@ export function main(args) {
     return undefined;
   }
   const refs = git(['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release'], root).split('\n');
-  const result = releaseDueFromRefs(refs, gitArgs => git(gitArgs, root), Date.now());
+  const result = releaseDueFromRefs(refs, gitArgs => git(gitArgs, root), Date.now(), supersededTags(existsSync(log) ? readFileSync(log, 'utf8') : ''));
   console.log(args.includes('--json') ? JSON.stringify(result) : reminderLine(result));
   if (args.includes('--receipt')) {
     const { marker, needed } = receiptNeeded(result, existsSync(log) ? readFileSync(log, 'utf8') : '');
