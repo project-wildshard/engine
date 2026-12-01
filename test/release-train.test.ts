@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -391,11 +391,11 @@ describe('FER33: the staging book before the exact CI', () => {
   });
 
   test('the dry run prints that order beside its stages', () => {
-    expect(train).toMatch(/stages: TRAIN_STAGES, order: TRAIN_ORDER/u);
+    expect(train).toMatch(/stages: TRAIN_STAGES, beside: TRAIN_BESIDE, order: TRAIN_ORDER/u);
     expect(TRAIN_STAGES.indexOf('staging book')).toBe(TRAIN_STAGES.indexOf('prepare') + 1);
     expect(TRAIN_STAGES.indexOf('exact release CI')).toBe(TRAIN_STAGES.indexOf('staging book') + 1);
     const step = (word: string) => TRAIN_ORDER.findIndex(line => line.startsWith(word));
-    expect([step('prepare'), step('staging book'), step('client archives'), step('exact release CI'), step('staging go-live')]).toEqual([0, 1, 2, 3, 4]);
+    expect([step('local QA'), step('prepare'), step('staging book'), step('client archives'), step('exact release CI'), step('staging go-live')]).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });
 
@@ -437,5 +437,39 @@ describe('FER34: a staging retry keeps what passed', () => {
       expect(heldStagingAttempt(proofs, 'train-v0.1.113-4f843a29', held)).toBeUndefined();
     } finally { rmSync(proofs, { recursive: true, force: true }); }
     expect(train).toMatch(/heldStagingAttempt\(dirname\(dirname\(saved\)\), basename\(saved\),/u);
+  });
+});
+
+// Meta FAST-ENGINE-RELEASE FER36: local QA (4.8 to 7.7 minutes) ran before prepare and the exact CI (3.1), which do not read
+// it. It now runs beside them, and the train holds on it before anything staging sees.
+describe('FER36: local QA beside prepare and the CI', () => {
+  const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
+  const at = (text: string, from = 0) => {
+    const index = train.indexOf(text, from);
+    expect(index, text).toBeGreaterThan(0);
+    return index;
+  };
+
+  test('starts prepare while local QA runs, and holds before the book, npm next and go-live when local QA holds', () => {
+    const started = at("localRun = failure((async () => {"), qa = at("'src/scripts/staging-qa.mjs'"), prepare = at("enter('prepare')");
+    expect(started).toBeLessThan(qa);
+    expect(qa).toBeLessThan(prepare);
+    // Nothing awaits local QA between its start and prepare.
+    expect(train.slice(started, prepare)).not.toMatch(/await localPassed\(\)/u);
+    const book = at('await localPassed();', prepare), upload = at("[...pageArgs, 'upload'], env)");
+    expect(book).toBeLessThan(upload);
+    const ciGreen = at('exact release CI ${ci} green'), afterCi = at('await localPassed();', book + 1);
+    expect(afterCi).toBeGreaterThan(ciGreen);
+    expect(afterCi).toBeLessThan(at('await publishNext(releaseCiAdmission(build, ci))'));
+    expect(afterCi).toBeLessThan(at("enter('staging')"));
+    // A held local QA names its stage in the HOLD receipt.
+    expect(train).toMatch(/holdStage = 'local QA';\n\s+throw error \?\? new Error\(`Local QA refused the cut: \$\{gap\}`\)/u);
+  });
+
+  test('the dry run prints the overlap: local QA on its own clock line, beside the train', () => {
+    expect(TRAIN_STAGES).not.toContain('local QA');
+    expect(TRAIN_BESIDE).toEqual(['local QA']);
+    expect(TRAIN_ORDER[0]).toMatch(/^local QA: .*beside prepare, the staging page build and the exact CI/u);
+    expect(train).toContain("beside.stage('local QA');");
   });
 });

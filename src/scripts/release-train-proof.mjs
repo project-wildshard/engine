@@ -209,13 +209,16 @@ export function holdLine({tag, stage, error, pair = '', evidence, verdict}) {
 }
 
 /** FER12: the staging train's stages, in order; its dry run names them and its clock writes each. */
-export const TRAIN_STAGES = Object.freeze(['preflight', 'train clone', 'cook prefill', 'local QA', 'prepare', 'staging book', 'exact release CI', 'staging']);
+export const TRAIN_STAGES = Object.freeze(['preflight', 'train clone', 'cook prefill', 'prepare', 'staging book', 'exact release CI', 'staging']);
+/** FER36: stages on their own clock line, beside the train's: local QA runs from the cook prefill to the staging book. */
+export const TRAIN_BESIDE = Object.freeze(['local QA']);
 
 /** Meta FAST-ENGINE-RELEASE FER33: what the train runs from the cut on, and what runs beside what; its dry run prints it.
  * v0.1.113's release CI started a server-release run before the staging upload published the server book, so it held
  * ("no server book") and go-live dispatched a second (3.5 minutes); the staging cook then waited for the preparation
  * client, which the train built only after the exact CI. */
 export const TRAIN_ORDER = Object.freeze([
+  'local QA: from the cook prefill on, beside prepare, the staging page build and the exact CI; the train holds on it before the book upload and npm next (FER36)',
   'prepare the release branch (repo-kit)',
   'staging book: the stage clone and staging page build, the MS9 observer armed beside them, then the page upload with the grid server book',
   'client archives: both built beside the exact release CI, uploaded once its signer makes the staging release',

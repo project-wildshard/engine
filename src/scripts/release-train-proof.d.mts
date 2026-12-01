@@ -31,4 +31,5 @@ export function holdLine(input: { tag: string, stage: string, error: string, pai
 /** FER12: the staging train's stages, in order. */
 export const TRAIN_STAGES: readonly string[];
 export const TRAIN_ORDER: readonly string[];
+export const TRAIN_BESIDE: readonly string[];
 export function taggedRefusal(tag: string): string;

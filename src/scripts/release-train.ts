@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -257,7 +257,7 @@ async function main(args: string[]) {
     throw new Error(`Newest eligible green main has no changes since ${cadence.tag}`);
   }
   if (values['dry-run']) {
-    console.log(JSON.stringify({ release: tag, source: source.headSha, mainCi: source.databaseId, prepared, required, stages: TRAIN_STAGES, order: TRAIN_ORDER }));
+    console.log(JSON.stringify({ release: tag, source: source.headSha, mainCi: source.databaseId, prepared, required, stages: TRAIN_STAGES, beside: TRAIN_BESIDE, order: TRAIN_ORDER }));
     return;
   }
 
@@ -311,6 +311,7 @@ async function main(args: string[]) {
       : passedLocalQa(dirname(dirname(saved)), basename(saved), file => localQaGap(read(file) as QaVerdict | undefined, source.headSha, tag) === undefined);
     if (elsewhere !== undefined) console.log(`Local QA for ${tag} at ${source.headSha.slice(0, 10)} already passed: ${elsewhere}`);
     const local = elsewhere ?? join(localDir, 'verdict.json');
+    let localRun: Promise<Error | undefined> = Promise.resolve(undefined);
     // QA 11-25 row 88: local QA runs from the train's own clone at the cut, never the canonical checkout.
     if (!existsSync(local)) {
       const cut = await legTree(source.headSha, 'cut-tree');
@@ -322,16 +323,32 @@ async function main(args: string[]) {
         ...(existsSync(cookEnv) ? [`--env-file=${cookEnv}`] : []), '--import', './src/scripts/bake-loader.mjs',
         'src/scripts/cook-prefill.mjs', `--scratch=${join(out, 'cook-prefill')}`,
       ]);
-      enter('local QA');
-      await runLogged(cut, join(out, 'local.log'), 'bash', [
-        'src/scripts/browser-lane.sh', '--max', '20', process.execPath, 'src/scripts/staging-qa.mjs',
-        '--local', '--release', tag, '--build', source.headSha, '--out', localDir,
-      ], { ...process.env, BROWSER: 'none' });
-      const dirt = treeDirt(cut, 'Local QA');
-      if (dirt !== undefined) throw new Error(dirt);
+      // Meta FAST-ENGINE-RELEASE FER36: local QA (4.8 to 7.7 minutes) runs beside prepare, the staging page build and the
+      // exact CI, which do not read it; the train holds on it before staging: the book upload, npm next or go-live. A local
+      // QA hold now burns the prepared version, as a staging hold does. Its own line on the stage clock, beside the train's.
+      const beside = stageClock(timesFile(tag), tag);
+      beside.stage('local QA');
+      localRun = failure((async () => {
+        try {
+          await runLogged(cut, join(out, 'local.log'), 'bash', [
+            'src/scripts/browser-lane.sh', '--max', '20', process.execPath, 'src/scripts/staging-qa.mjs',
+            '--local', '--release', tag, '--build', source.headSha, '--out', localDir,
+          ], { ...process.env, BROWSER: 'none' });
+          const dirt = treeDirt(cut, 'Local QA');
+          if (dirt !== undefined) throw new Error(dirt);
+        } finally { beside.end(); }
+      })());
+    } else {
+      const gap = localQaGap(read(local) as QaVerdict | undefined, source.headSha, tag);
+      if (gap !== undefined) throw new Error(`Local QA refused the cut: ${gap}`);
     }
-    const gap = localQaGap(read(local) as QaVerdict | undefined, source.headSha, tag);
-    if (gap !== undefined) throw new Error(`Local QA refused the cut: ${gap}`);
+    const localPassed = async () => {
+      const error = await localRun;
+      const gap = error === undefined ? localQaGap(read(local) as QaVerdict | undefined, source.headSha, tag) : undefined;
+      if (error === undefined && gap === undefined) return;
+      holdStage = 'local QA';
+      throw error ?? new Error(`Local QA refused the cut: ${gap}`);
+    };
     if (!prepared) {
       receipt(lane, `START ${tag} cut from ${source.headSha.slice(0, 10)}, main CI ${source.databaseId}.`);
       enter('prepare');
@@ -425,6 +442,8 @@ async function main(args: string[]) {
           receipt(lane, `NOTE ${tag} the MS9 observer did not arm before the staging book (see ${join(saved, 'observer.log')}); go-live tries its own.`);
         }
         // Packs first (J234): the grid server book and parts, then the page, unaliased. Go-live finds the upload done.
+        // FER36: the book lets the CI's signer switch the staging rooms, so local QA passes first.
+        await localPassed();
         if (pageState()?.upload?.build !== build) await runLogged(leg, join(out, 'staging-upload.log'), process.execPath, [...pageArgs, 'upload'], env);
         receipt(lane, `NOTE ${tag} staging book and page uploaded for ${build.slice(0, 10)} before the exact release CI's signer reads them.`);
       }
@@ -455,6 +474,8 @@ async function main(args: string[]) {
       throw new Error('Exact release CI did not prove the release build');
     }
     receipt(lane, `DONE ${tag} ${build.slice(0, 10)} exact release CI ${ci} green${reused ? `, reusing main CI ${source.databaseId} at the cut` : ''}.`);
+    // FER36: npm next and staging go out only on a passing local QA.
+    await localPassed();
 
     // J505 (opus-rel86, 11-25): npm next needs only an admission (J475's exact green release CI, or the staging
     // candidate's), so a release whose staging waits behind another still reaches npm next.

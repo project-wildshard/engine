@@ -265,6 +265,9 @@ the held attempt as `--legs-from=<verdict.json>`. Go-live then keeps a
 leg that passed on the same deployment and rooms serial and resumes a
 tour held on crossings; a lane taking over reads any lane's held
 attempt for the tag (FER34).
+The train runs local QA beside prepare, the staging page build and the
+exact CI, and holds on it before the book upload and npm next; a local
+QA hold burns the prepared version (FER36).
 Pass the held staging verdict (or its `zone-entry/zone-entry.json`) as
 `--zone-entry-resume=<file>` to rerun only the failing crossings.
 
