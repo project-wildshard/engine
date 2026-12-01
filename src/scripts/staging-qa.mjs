@@ -135,6 +135,12 @@ async function journey({ id, root, url, out, build, candidate }) {
 
 async function cli() {
   const args = parseArgs(process.argv.slice(2));
+  // FER14: the release rehearsal starts staging QA's entry at the candidate; the preflight's tour import goes with it.
+  if (args.has('check') && args.size === 1) {
+    await import(pathToFileURL(join(import.meta.dirname, 'zone-entry-tour.mjs')).href);
+    console.log('staging-qa --check: the entry and the tour it loads');
+    return;
+  }
   const owner = args.get('fix-owner') ?? 'the staging release owner';
   if (args.has('dry-run') && args.has('verdict')) {
     const archived = readResult(resolve(String(args.get('verdict'))));

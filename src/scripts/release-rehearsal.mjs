@@ -6,6 +6,7 @@
 //   fixes     the candidate carries every release fix (a `RELEASE-FIX <sha> <stage>: <why>` receipt)
 //   notes     repo-kit's `--prepare --dry-run` at the candidate, exactly as the train's prepare runs it (notes rule, cut rule)
 //   prefill   the candidate's `cook-prefill.mjs --check`, read-only against R2 (cook.env)
+//   scripts   every script the train runs past local QA starts at the candidate (`SCRIPT_CHECKS`, FER14)
 //   page      the shardfile validator the candidate's page build stamps (`shardfileValidationRevision`, app-build-pipeline)
 //   zones     the candidate's `zone-table.mjs own` and `check --validator-from` that page, against the indexes the check will
 //             read: each the prefill would re-judge, re-judged in memory by the candidate's own `writeVersionedCook`; then
@@ -147,16 +148,42 @@ export async function rehearse(steps) {
   return {pass: true, why: lines.map(line => line.replace(/^PASS /u, '')).join('; '), lines};
 }
 
+/**
+ * FER14 (v0.1.110, 12-01): the rehearsal passed a cut whose zone-entry tour could not start. The candidate tour's import of
+ * staging-qa-candidate.mjs reached the tour again through flow.mjs; under a top-level await that never settled, Node quit
+ * with exit 13 at go-live, after the build and the upload. So the rehearsal starts every script the train runs past local QA
+ * at the candidate, through its real entry, in a mode that does nothing else; any non-zero exit fails the step.
+ */
+export const SCRIPT_CHECKS = Object.freeze([
+  {name: 'zone-entry tour', args: ['src/scripts/zone-entry-tour.mjs', '--check']},
+  {name: 'staging QA', args: ['--import', './src/scripts/bake-loader.mjs', 'src/scripts/staging-qa.mjs', '--check']},
+  {name: 'page-release flow', args: ['src/scripts/page-release.mjs', '--print-env', 'staging', '--root=.']},
+]);
+
+/** Start each script at `tree`; the first that exits non-zero names itself, its exit and its last line.
+ * @param {string} tree @param {readonly {name: string, args: readonly string[]}[]} [checks] @returns {Promise<string>} */
+export async function checkScripts(tree, checks = SCRIPT_CHECKS) {
+  for (const check of checks) {
+    const {status, out} = await exec(tree, process.execPath, [...check.args], process.env, 120_000);
+    if (status !== 0) {
+      const said = out.trim().split('\n').filter(line => line.trim() !== '' && !/^\s+at /u.test(line));
+      const line = said.find(text => text.includes('unsettled top-level await')) ?? said.at(-1) ?? 'no output';
+      throw new Error(`${check.name} exited ${status ?? 'on a signal'}: ${line.trim().slice(0, 200)}`);
+    }
+  }
+  return `${checks.map(check => check.name).join(', ')} start at the candidate`;
+}
+
 /** The receipt line for a verdict. @param {string} sha @param {Awaited<ReturnType<typeof rehearse>>} verdict */
 export const verdictLine = (sha, verdict) => (verdict.pass ? `REHEARSAL PASS ${sha}: ${verdict.why}` : `REHEARSAL FAIL ${sha} ${verdict.step}: ${verdict.why}`).slice(0, 600);
 
 // --- CLI ---
 
-/** @param {string} cwd @param {string} command @param {string[]} args @param {NodeJS.ProcessEnv} [env]
+/** @param {string} cwd @param {string} command @param {string[]} args @param {NodeJS.ProcessEnv} [env] @param {number} [timeout]
  * @returns {Promise<{status: number | null, out: string}>} */
-function exec(cwd, command, args, env = process.env) {
+function exec(cwd, command, args, env = process.env, timeout = 0) {
   return new Promise((done, fail) => {
-    const child = spawn(command, args, {cwd, env, stdio: ['ignore', 'pipe', 'pipe']});
+    const child = spawn(command, args, {cwd, env, stdio: ['ignore', 'pipe', 'pipe'], timeout});
     let out = '';
     child.stdout.on('data', chunk => { out += chunk; });
     child.stderr.on('data', chunk => { out += chunk; });
@@ -237,6 +264,7 @@ export async function rehearseCandidate(root, sha, {checkout, notes} = {}) {
       slugs = answer.slugs;
       return slugs.length === 0 ? 'every pinned zone has an index at the candidate' : `would cook ${slugs.length}: ${slugs.join(', ')}`;
     }},
+    {name: 'scripts', run: () => checkScripts(clone)},
     {name: 'page', run: async () => {
       validator = await must(clone, process.execPath, [...loader, '--input-type=module', '-e',
         "const {shardfileValidationRevision} = await import('./src/scripts/shardfile-validation-revision.mjs'); console.log(shardfileValidationRevision(process.cwd()));"]);

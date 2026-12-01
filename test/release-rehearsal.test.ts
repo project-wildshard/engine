@@ -1,8 +1,9 @@
 // Meta FAST-ENGINE-RELEASE FER17: one case for each of v0.1.108's five holds, at the gate that now stops it before a cut.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { heldStage, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, verdictLine } from '../src/scripts/release-rehearsal.mjs';
+import { checkScripts, heldStage, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, verdictLine } from '../src/scripts/release-rehearsal.mjs';
 import { decide, eligibleGreen } from '../src/scripts/release-timer.mjs';
 import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 
@@ -105,4 +106,35 @@ test('the rehearsal reads the indexes after staging\'s cook re-judges them, as t
   expect(rehearsal).toMatch(/\[stagingRejudge, rejudgeAt\(clone, validator, true\)\]/u);
   expect(rehearsal).toMatch(/indexesAtCheck\(parsed, slugs, readIndex, rejudgeAt\(clone, validator, false\), after\)/u);
   expect(rehearsal).toMatch(/stagingRejudge = rejudgeAt\(stagingTree, revision, true\)/u);
+});
+
+// FER14 (v0.1.110, 12-01): the rehearsal passed a cut whose candidate tour could not start; go-live found it, twice.
+describe('scripts: every script past local QA starts at the candidate', () => {
+  test('tonight\'s cycle: a tour entry under a top-level await whose import comes back to it fails the step', async () => {
+    const tree = mkdtempSync(join(tmpdir(), 'fer14-cycle-'));
+    try {
+      mkdirSync(join(tree, 'src/scripts/page-release'), { recursive: true });
+      // v0.1.110's shape: the tour awaits main(), main imports the candidate module, whose flow.mjs imports the tour back.
+      writeFileSync(join(tree, 'src/scripts/zone-entry-tour.mjs'), [
+        "export const smokeGap = () => undefined;",
+        "async function main() { await import('./staging-qa-candidate.mjs'); return 0; }",
+        "if (process.argv[1] === import.meta.filename) { process.exitCode = await main(); }",
+      ].join('\n'));
+      writeFileSync(join(tree, 'src/scripts/staging-qa-candidate.mjs'), "import './page-release/flow.mjs';\n");
+      writeFileSync(join(tree, 'src/scripts/page-release/flow.mjs'), "import { smokeGap } from '../zone-entry-tour.mjs';\nexport const gap = smokeGap;\n");
+      await expect(checkScripts(tree, [{ name: 'zone-entry tour', args: ['src/scripts/zone-entry-tour.mjs', '--check'] }]))
+        .rejects.toThrow(/^zone-entry tour exited 13: Warning: Detected unsettled top-level await/u);
+    } finally { rmSync(tree, { recursive: true, force: true }); }
+  }, 60_000);
+
+  test('the tour, staging QA and the page-release flow start at this tree', async () => {
+    expect(SCRIPT_CHECKS.map(check => check.name)).toEqual(['zone-entry tour', 'staging QA', 'page-release flow']);
+    await expect(checkScripts(join(import.meta.dirname, '..'))).resolves.toBe('zone-entry tour, staging QA, page-release flow start at the candidate');
+  }, 120_000);
+
+  test('the rehearsal runs the step at the candidate, before the page', () => {
+    const rehearsal = readFileSync(join(import.meta.dirname, '../src/scripts/release-rehearsal.mjs'), 'utf8');
+    expect(rehearsal.indexOf("{name: 'scripts', run: () => checkScripts(clone)}")).toBeGreaterThan(rehearsal.indexOf("{name: 'prefill',"));
+    expect(rehearsal.indexOf("{name: 'page',")).toBeGreaterThan(rehearsal.indexOf("{name: 'scripts',"));
+  });
 });

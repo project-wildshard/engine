@@ -999,6 +999,15 @@ export function stagedTourProof(value) {
 
 /** @param {string[]} argv */
 async function main(argv) {
+  // Meta FAST-ENGINE-RELEASE FER14: the release rehearsal starts the tour this way at the candidate, through the same entry and
+  // the same dynamic imports the candidate and live tours take, so an import cycle or a stuck entry fails there, not at go-live.
+  if (argv.length === 1 && argv[0] === '--check') {
+    await import('./browser-playwright.mjs');
+    await import('./staging-qa-candidate.mjs');
+    await import('./staging-qa-browser.mjs');
+    console.log('zone-entry-tour --check: the entry and every module a candidate or live tour loads');
+    return 0;
+  }
   /** @type {Map<string,string>} */ const options = new Map();
   for (let i=0;i<argv.length;i++) {
     const [name, ...inline] = (argv[i] ?? '').split('=');

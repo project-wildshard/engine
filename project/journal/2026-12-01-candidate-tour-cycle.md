@@ -29,3 +29,14 @@ Node warning line, and keeps `zone-entry.log` in the evidence.
 Guards: `test/zone-entry-tour-candidate-entry.test.ts` spawns the candidate
 tour with an empty root and needs its own HOLD refusal, never exit 13 (red
 before the fix), and checks `tourDied` names no made-up leg.
+
+## The rehearsal starts the scripts too
+
+The FER17 rehearsal passed this cut without loading the tour. It now has a
+`scripts` step, after the prefill puts its clone at the candidate:
+`checkScripts` starts the zone-entry tour (`--check`), staging QA
+(`--check`) and the page-release flow (`--print-env staging`) through their
+real entries, and fails on any non-zero exit, naming the script, its exit and
+its Node warning or last line. The tour's `--check` takes the candidate path's
+dynamic imports, so tonight's cycle fails there with exit 13 in seconds.
+`test/release-rehearsal.test.ts` carries tonight's cycle as a fixture tree.

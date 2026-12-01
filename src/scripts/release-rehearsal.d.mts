@@ -16,5 +16,7 @@ export function indexesAtCheck(table: { zones: { slug: string, index: string }[]
   prefillRejudge: (indexes: unknown[]) => Promise<unknown[]>, after: readonly ((indexes: unknown[]) => Promise<unknown[]>)[]):
   Promise<{ overlay: Map<string, unknown>, fresh: string[], changed: number[] }>;
 export function rehearse(steps: { name: string, run: () => Promise<string> }[]): Promise<{ pass: boolean, step?: string, why: string, lines: string[] }>;
+export const SCRIPT_CHECKS: readonly { name: string, args: readonly string[] }[];
+export function checkScripts(tree: string, checks?: readonly { name: string, args: readonly string[] }[]): Promise<string>;
 export function verdictLine(sha: string, verdict: { pass: boolean, step?: string, why: string }): string;
 export function rehearseCandidate(root: string, sha: string, options?: { checkout?: string, notes?: string }): Promise<{ pass: boolean, step?: string, why: string, lines: string[] }>;
