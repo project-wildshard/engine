@@ -30,3 +30,4 @@ export function productionSteps(input: {
   tagRun: () => Promise<{ publish?: string; pointers?: string; held?: string }>;
   pointersMatch: () => boolean;
 }): ProductionStep[];
+export function tagRunAnswer(run: { status: string }, jobs: readonly { name: string; status?: string; conclusion?: string }[]): { publish?: string; pointers?: string } | undefined;

@@ -3,7 +3,7 @@
 // memory: nothing is tagged, uploaded or released.
 import {expect, test} from 'vitest';
 import {finishedConclusion} from '../src/scripts/page-release/npm-final.mjs';
-import {productionGap, productionSteps, publishVerdict, runLedger, type Ledger, type ProductionStep} from '../src/scripts/release-production.mjs';
+import {productionGap, productionSteps, publishVerdict, runLedger, tagRunAnswer, type Ledger, type ProductionStep} from '../src/scripts/release-production.mjs';
 import {taggedRefusal} from '../src/scripts/release-train-proof.mjs';
 
 const memory = () => {
@@ -93,4 +93,22 @@ test('v0.1.107: npm-final waits for a run still going and names gh\'s error, nev
   await expect(finishedConclusion(() => { throw new Error('HTTP 502: Bad Gateway\nmore'); }, () => Promise.resolve(), () => 0))
     .rejects.toThrow('npm final: gh could not read the npm-publish run: HTTP 502: Bad Gateway');
   expect(taggedRefusal('v0.1.107')).toMatch(/^v0\.1\.107 is already tagged, so its staging train is done: .*release\.sh v0\.1\.107 --production/u);
+});
+
+test('FER32: signed answers once publish and production-pointers finish, not after the tag run\'s 12-minute client build', () => {
+  const going = {status: 'in_progress'};
+  const job = (name: string, status: string, conclusion = '') => ({name, status, conclusion});
+  // v0.1.111 at 08:09:11: publish and pointers done, devserver-client still building until 08:20:44.
+  expect(tagRunAnswer(going, [job('source', 'completed', 'success'), job('publish', 'completed', 'success'),
+    job('production-pointers', 'completed', 'success'), job('devserver-client', 'in_progress')])).toEqual({publish: 'success', pointers: 'success'});
+  // Publish done but pointers still running: wait. Publish still running: wait.
+  expect(tagRunAnswer(going, [job('publish', 'completed', 'success'), job('production-pointers', 'queued')])).toBeUndefined();
+  expect(tagRunAnswer(going, [job('publish', 'in_progress'), job('devserver-client', 'queued')])).toBeUndefined();
+  expect(tagRunAnswer(going, [job('source', 'in_progress')])).toBeUndefined();
+  // A failed publish skips the pointers job: answer at once, and publishVerdict stops.
+  const failed = tagRunAnswer(going, [job('publish', 'completed', 'failure'), job('production-pointers', 'queued')]);
+  expect(failed).toEqual({publish: 'failure', pointers: ''});
+  expect(publishVerdict(failed ?? {}, () => true).stop).toMatch(/publish job is failure/u);
+  // A finished run answers whatever it holds, a missing publish included.
+  expect(tagRunAnswer({status: 'completed'}, [job('source', 'completed', 'failure')])).toEqual({publish: undefined, pointers: undefined});
 });

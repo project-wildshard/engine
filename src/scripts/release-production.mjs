@@ -172,6 +172,26 @@ function command(argv, cwd, env) {
   });
 }
 
+/**
+ * Has the tag's server-release run answered for production (meta FAST-ENGINE-RELEASE FER32)? Only its `publish` job (the
+ * signing, and its held notice) and the `production-pointers` job after it decide the release. The run also builds the
+ * devserver and preparation clients (`devserver-client`, 12 minutes), which the tag step already attached from staging:
+ * v0.1.111's publish and pointers ended at 08:09:11 and the step waited for the whole run, to 08:21:09.
+ * @param {{status: string}} run @param {readonly {name: string, status?: string, conclusion?: string}[]} jobs
+ * @returns {{publish?: string, pointers?: string} | undefined} the two conclusions, or undefined while either may still change
+ */
+export function tagRunAnswer(run, jobs) {
+  const job = (/** @type {string} */ name) => jobs.find(row => row.name === name || row.name.startsWith(`${name} `));
+  const publish = job('publish'), pointers = job('production-pointers');
+  const done = (/** @type {{status?: string} | undefined} */ row) => row?.status === 'completed';
+  if (run.status !== 'completed') {
+    if (!done(publish)) return undefined;
+    // A failed or held publish skips the pointers job; a successful one starts it.
+    if (publish?.conclusion === 'success' && !done(pointers)) return undefined;
+  }
+  return {publish: publish?.conclusion, pointers: pointers?.conclusion};
+}
+
 /** The tag's server-release run (a push of the tag), waited for up to 45 minutes. @param {string} build @param {string} tag */
 async function tagRun(build, tag) {
   const {signerHeld} = await import('./page-release/signer.mjs');
@@ -180,15 +200,18 @@ async function tagRun(build, tag) {
     const runs = /** @type {{databaseId: number, status: string, headSha: string, event: string}[]} */ (JSON.parse(gh(['run', 'list', '-R', REPO,
       '--workflow', 'server-release.yml', '--limit', '20', '--json', 'databaseId,status,headSha,event,createdAt,conclusion,url'])));
     const run = runs.find(row => row.headSha === build && row.event === 'push');
-    if (run !== undefined && run.status === 'completed') {
-      const jobs = /** @type {{name: string, conclusion: string, databaseId: number}[]} */ (JSON.parse(gh(['run', 'view', String(run.databaseId), '-R', REPO, '--json', 'jobs'])).jobs ?? []);
-      const held = signerHeld({build, channel: 'production', since: Date.now(), github: {
-        runs: () => [/** @type {any} */ (run)], jobs: () => jobs, annotations: job => JSON.parse(gh(['api', `repos/${REPO}/check-runs/${job}/annotations`]))}});
-      const job = (/** @type {string} */ name) => jobs.find(row => row.name === name || row.name.startsWith(`${name} `))?.conclusion;
-      return {publish: job('publish'), pointers: job('production-pointers'), ...(held === undefined ? {} : {held: held.held})};
+    if (run !== undefined) {
+      const jobs = /** @type {{name: string, status: string, conclusion: string, databaseId: number}[]} */ (JSON.parse(gh(['run', 'view', String(run.databaseId), '-R', REPO, '--json', 'jobs'])).jobs ?? []);
+      const answer = tagRunAnswer(run, jobs);
+      if (answer !== undefined) {
+        // signerHeld reads only the publish job's notice, which has finished: the run counts as finished for it.
+        const held = signerHeld({build, channel: 'production', since: Date.now(), github: {
+          runs: () => [/** @type {any} */ ({...run, status: 'completed'})], jobs: () => jobs, annotations: job => JSON.parse(gh(['api', `repos/${REPO}/check-runs/${job}/annotations`]))}});
+        return {...answer, ...(held === undefined ? {} : {held: held.held})};
+      }
     }
-    if (Date.now() >= deadline) throw new Error(`the tag ${tag}'s server-release run did not finish in 45 minutes`);
-    await delay(30_000);
+    if (Date.now() >= deadline) throw new Error(`the tag ${tag}'s server-release publish did not finish in 45 minutes`);
+    await delay(15_000);
   }
 }
 
