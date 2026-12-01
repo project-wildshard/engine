@@ -49,7 +49,8 @@ export function declaredGrapplePresentation(name: string): GrappleRows {
       candidate: '◇ HOOK', lockedTouch: '◆ LOCKED · ZIP', lockedDesk: '◆ LOCKED · JUMP', color: LINE, lockedColor: LOCKED },
       mark: { className: 'ws-grapple-mark', style: { zIndex: '24', font: '700 15px monospace', lineHeight: '1', color: LINE,
         textShadow: `0 0 3px ${INK}, 0 0 3px ${INK}, 0 0 9px rgba(143, 227, 255, 0.75)` }, glyph: '◇', color: LINE },
-      toasts: { miss: 'GRAPPLE MISSED · REELING', armedTouch: 'GRAPPLE READY · FIRE TO SHOOT', armedDesk: 'GRAPPLE READY · JUMP TO FIRE',
+      // QA 12-01 row 5 (t24's Nine Dragon review, at Jake's request): armed is a shot with no hook locked, so it never says READY
+      toasts: { miss: 'GRAPPLE MISSED · REELING', armedTouch: 'NO HOOK LOCKED · FIRE TO SHOOT', armedDesk: 'NO HOOK LOCKED · JUMP TO FIRE',
         lockedTouch: 'HOOK LOCKED · ZIP TO FLY', lockedDesk: 'HOOK LOCKED · JUMP TO ZIP' },
       muzzle: [-0.2, -0.23, -0.55], slack: { fire: 1.14, reel: 1.2, hold: 1.005 },
       ropePoints: ROPE_POINTS, claw: 0xd7a546, halo: 0xffcf62, flashes: { muzzle: 0xa8f5ff, bite: 0xffc66a, dock: 0xffd891 }, sparks: 24, name,
