@@ -20,7 +20,7 @@
 .ws-menu .ws-menu-recovery { box-sizing: border-box; max-width: min(440px, calc(100vw - 32px)); margin-top: 24px; padding: 10px 12px; border: 1px solid rgba(255, 181, 71, 0.55); background: rgba(13, 27, 38, 0.9); color: #f3e5cd; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); font: 11px/1.5 var(--ws-mono); white-space: pre-line; }
 /* deck: carousel + dots + enter + sound, centred in the lower half */
 .ws-menu .ws-menu-deck { --card-w: 420px; --card-gap: 18px; display: flex; flex-direction: column; align-items: center; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 46px); } /* E146: clear of the iOS home-swipe edge, never on it */
-.ws-menu-cards { position: relative; width: 100%; padding: 12px 0; overflow: hidden; touch-action: none; cursor: grab; }
+.ws-menu-cards { position: relative; width: 100%; padding: 12px 0; overflow: hidden; overflow: clip; touch-action: none; cursor: grab; } /* QA 12-01 row 3: clip, so no focus or scrollIntoView scrolls the track under its transform */
 .ws-menu-deck-track { display: flex; gap: var(--card-gap); will-change: transform; }
 .ws-menu-cards::-webkit-scrollbar { display: none; }
 .ws-menu-card { position: relative; flex: 0 0 var(--card-w); width: var(--card-w); padding: 0; margin: 0; text-align: center; background: var(--ws-glass-deep); border: 1px solid var(--ws-cyan-line); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 12px 40px rgba(0, 0, 0, 0.45); color: var(--ws-text); cursor: pointer; font-family: var(--ws-mono); transform: scale(0.94); transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s; -webkit-tap-highlight-color: transparent; }

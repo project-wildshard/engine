@@ -572,6 +572,10 @@ export function buildTitleDeck(opts: TitleDeckOptions): TitleDeck {
   scope.listen(window, 'resize', onResize);
   const observed = new ResizeObserver(() => { if (!listMode()) list.scrollLeft = 0; if (!drag) place(index, 0, false); slideStrip(false); });
   observed.observe(list);
+  // QA 12-01 row 3 (t24's zone review, at Jake's request): the deck pages by its track's transform, so the strip itself must never
+  // scroll. A focus or a scrollIntoView (a keyboard Tab, a driver's click) scrolled it natively, and the next page then showed card
+  // 2i under card i's hero and ENTER ZONE line (Pine Hollow's card read NALATI GRASSLANDS). The list tab scrolls natively (J469)
+  listenDom(scope, list, 'scroll', () => { if (!listMode() && list.scrollLeft !== 0) list.scrollLeft = 0; });
   scope.onDispose(() => { observed.disconnect(); });
 
   fill(); bind(); markTab();
