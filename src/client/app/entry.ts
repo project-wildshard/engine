@@ -676,7 +676,7 @@ async function startSelected(): Promise<void> {
   // MF4: one spawn manifest per shard / tier / flow (grid: per menu mode) is the whole download; the bar reads only it and
   // admission waits for it (a tap on the title started the same job, so its files may already be in the worker cache)
   // a world entry's own import: the spawn manifest's reader stays out of the title's chunk (check-chunks)
-  const { startSpawnDownload, setSpawnPacks, observeSpawnHolds, adoptSpawnReruns } = await import('@wildshard/engine/game/boot/spawnDownload');
+  const { startSpawnDownload, setSpawnPacks, observeSpawnHolds, adoptSpawnReruns, awaitSpawnListing } = await import('@wildshard/engine/game/boot/spawnDownload');
   setSpawnPacks(runtimePacksOn()); // DL16: Debug ▸ Loading & memory ▸ Level download
   // DL21: a read the whole-set hold stalls is named on the card as the spawn download, in its step
   observeSpawnHolds((held, path) => waitFor('Spawn download', held, 'file', `spawn-download:${path}`));
@@ -797,7 +797,8 @@ async function startSelected(): Promise<void> {
     };
     imports.check();
     // DL11: setup overlaps the download (each read waits for its own file); control waits for the whole set (finish.ts)
-    if (spawnJob !== null) await waitFor('Spawn download', spawnJob.listed ?? spawnJob.ready, 'file');
+    // FER29: a refused listing (a stalled or missing book) runs again once before the boot's fatal card names it
+    if (spawnJob !== null) await waitFor('Spawn download', awaitSpawnListing(spawnJob), 'file');
     const folderOptions: Parameters<typeof installShardfileFolder>[1] = {
       ...browserShardfileOptions(document.baseURI, source === null || inlineOwner), memory: page.memory,
       progress: progress => { loading.paintAdmission(progress); },

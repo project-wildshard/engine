@@ -1286,14 +1286,32 @@ const PACKS_BOOK_MS = 20_000;
  *  named refusal. FM3's proof found a single 503 refusing the whole start ("Something broke"). A 404 still refuses at once. */
 const BOOK_LINE = 'The world\'s book didn\'t arrive';
 const BOOK_TRIES = 6, BOOK_LADDER_MS: readonly number[] = [2000, 4000, 8000, 16_000, 30_000];
-async function bookResponse(url: string, fresh: () => AbortSignal, stalled: (error: unknown) => never): Promise<Response> {
+/** Meta FAST-ENGINE-RELEASE FER29: one book read's limit. The fetch's own abort signal was its only bound, so a read the abort
+ *  never settled held the page for good: v0.1.112's staging tour sat 90 s on "Spawn download · 0 / 0 files" (the book not yet
+ *  read), with the selected discovery held behind the listing and no card, no refusal and no retry. `expired` rejects at the
+ *  limit whatever the fetch does, so the book is a named refusal in 20 s, and the load runs it again (`awaitSpawnListing`). */
+interface BookLimit {readonly signal: AbortSignal; readonly expired: Promise<never>; readonly timedOut: () => boolean; readonly stop: () => void}
+function bookLimit(): BookLimit {
+  const signal = AbortSignal.timeout(PACKS_BOOK_MS), scope = new Scope('packs-book-limit');
+  let fired = false;
+  const expired = new Promise<never>((_resolve, reject) => {
+    const fail = (): void => { fired = true; reject(new Error(`Packs book did not arrive in ${PACKS_BOOK_MS / 1000} s`)); };
+    if (signal.aborted) { fail(); return; }
+    scope.listen(signal, 'abort', fail, {once: true});
+    scope.timeout(PACKS_BOOK_MS, fail);
+  });
+  void expired.catch(() => undefined);
+  return {signal, expired, timedOut: () => fired || signal.aborted, stop: () => { scope.dispose(); }};
+}
+async function bookResponse(url: string, fresh: () => BookLimit, stalled: (error: unknown) => never): Promise<Response> {
   let wait: number | undefined, shellFoot: HTMLElement | null = null;
   const observation = new Scope('packs-book-observation');
   let recovered = false;
   try {
     for (let attempt = 0; ; attempt++) {
       // each read has its own 20 s limit (DL21), body included; the waits between reads are the ladder's, not a stall
-      const response = await fetch(url, {signal: fresh()}).catch(stalled);
+      const limit = fresh();
+      const response = await Promise.race([fetch(url, {signal: limit.signal}), limit.expired]).catch(stalled);
       if (response.ok) { recovered = true; return response; }
       const busy = response.status === 429 || response.status >= 500;
       if (!busy || attempt + 1 >= BOOK_TRIES) throw new Error(`Packs book unavailable (${response.status})`);
@@ -1322,12 +1340,16 @@ function readPacksBook(): Promise<unknown> {
     try {
       // DL21 (E526): a stalled book is a named refusal with the loading card's retry, never an endless wait.
       // The limit covers the body too (sp-x9): a stalled body is the same named refusal.
-      let signal = AbortSignal.timeout(PACKS_BOOK_MS);
+      let limit: BookLimit | undefined;
       const stalled = (error: unknown): never => {
-        throw signal.aborted ? new Error(`Packs book did not arrive in ${PACKS_BOOK_MS / 1000} s`) : error;
+        throw limit?.timedOut() === true ? new Error(`Packs book did not arrive in ${PACKS_BOOK_MS / 1000} s`) : error;
       };
-      const response = await bookResponse(url, () => (signal = AbortSignal.timeout(PACKS_BOOK_MS)), stalled);
-      const value: unknown = await response.json().catch(stalled);
+      let value: unknown;
+      try {
+        const response = await bookResponse(url, () => { limit?.stop(); limit = bookLimit(); return limit; }, stalled);
+        const read = limit;
+        value = await (read === undefined ? response.json() : Promise.race([response.json(), read.expired])).catch(stalled);
+      } finally { limit?.stop(); }
       // Bound to its purpose and this build: a valid default book or another build's book is refused (sp-x9).
       if (get(value, 'book') !== 'packs' || get(value, 'build') !== __BUILD_ID__) throw new Error('Packs book is not this build\'s whole-level book');
       return value;
@@ -1542,6 +1564,18 @@ export function retrySpawnDownload(): SpawnDownload | undefined {
   if (next !== undefined) rerunAdopter?.(next);
   return next;
 }
+/** Meta FAST-ENGINE-RELEASE FER29: the entry's listing, which admission waits on before it reads the level. A download its book
+ *  or a part refused runs again once (FM6, as finish.ts runs the whole set again), so a stalled book costs its 20 s limit, not the
+ *  start; refused again, the refusal stands and the boot's fatal card names it. Resolves with the download that listed. */
+export async function awaitSpawnListing(download: SpawnDownload): Promise<SpawnDownload> {
+  try { await (download.listed ?? download.ready); return download; } catch (failure) {
+    if (download.snapshot().error === null || (failure instanceof DOMException && failure.name === 'AbortError')) throw failure;
+    const next = current?.download === download ? retrySpawnDownload() : undefined;
+    if (next === undefined) throw failure;
+    await (next.listed ?? next.ready);
+    return next;
+  }
+}
 /** The loading card paints the job that runs again (FM6), as it painted the first (entry.ts). One adopter: the page's card. */
 export function adoptSpawnReruns(adopt: ((download: SpawnDownload) => void) | null): void { rerunAdopter = adopt; }
 
@@ -1574,6 +1608,10 @@ export function paintSpawnDownload(download: SpawnDownload, root: HTMLElement): 
     // DL21c: before Loading adopts the card its foot was empty for the whole download (Nine cold on the Simulator: 3.5 s
     // after the fresh-page swap with no named wait); it names the download as Loading's footer would ('Spawn download')
     const foot = root.querySelector('[data-el="foot"]');
-    if (foot !== null) foot.textContent = row.complete ? '' : `Now waiting for: Spawn download · ${row.filesDone} / ${row.filesTotal} files`;
+    // FER29: a download whose list is not read yet names the book it waits on, and a refused one says so; '0 / 0 files' read as
+    // an empty spawn set on v0.1.112's staging hold (open-plot-4-2's whole level is 292 files)
+    if (foot !== null) foot.textContent = row.complete ? '' : row.error !== null ? `Spawn download stopped · ${row.error}`
+      : row.progressKnown === false && row.filesTotal === 0 ? 'Now waiting for: Spawn download · the world\'s book'
+        : `Now waiting for: Spawn download · ${row.filesDone} / ${row.filesTotal} files`;
   });
 }

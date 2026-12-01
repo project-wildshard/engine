@@ -114,3 +114,70 @@ test('a refused download runs again as a new job of the same entry, and only onc
   await again?.ready;
   expect(again?.snapshot()).toMatchObject({complete: true, error: null, filesDone: 1});
 });
+
+// Meta FAST-ENGINE-RELEASE FER29: v0.1.112's staging tour held 90 s on "Spawn download · 0 / 0 files": the packs book not yet
+// read, the listing never came, and nothing refused it. The limit is the page's own timer, not only the fetch's abort.
+test('a packs book read that its abort never settles is still refused by name at the limit (FER29)', async () => {
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  try {
+    // the fetch's own limit never fires, and the read ignores its signal: only the page's timer can end it
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(new AbortController().signal);
+    const {download} = run('book-unsettled', () => new Promise<Response>(() => { /* never answers, never aborts */ }));
+    const ready = expect(download.ready).rejects.toThrow('Packs book did not arrive in 20 s');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await ready;
+    expect(download.snapshot()).toMatchObject({complete: false, error: 'Packs book did not arrive in 20 s'});
+  } finally { vi.useRealTimers(); }
+});
+
+test('an empty spawn set completes at once and lists, so the load goes on to play (FER29)', async () => {
+  const slug = 'book-empty', text = JSON.stringify({version: 1, shard: slug, tier: 'phone', flow: 'client', files: [], totalBytes: 0, parts: []});
+  const whole = {url: `/assets/spawn/${slug}-client-phone-fedcba9876543210.json`, bytes: text.length, totalBytes: 0, files: 0};
+  const fallback = {url: `/assets/spawn/${slug}-client-phone-0123456789abcdef.json`, bytes: text.length, totalBytes: 0, files: 0};
+  vi.stubGlobal('document', {baseURI: 'http://localhost/', getElementById: () => ({textContent: JSON.stringify({spawnManifests: {
+    cacheName: 'ws-assets-v1', client: {[slug]: {phone: fallback}}}})})});
+  vi.stubGlobal('caches', undefined); vi.stubGlobal('__BUILD_ID__', `build-${slug}`);
+  vi.stubGlobal('fetch', (input: RequestInfo | URL): Promise<Response> => {
+    const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+    return Promise.resolve(BOOK.test(path) ? Response.json({book: 'packs', build: `build-${slug}`, client: {[slug]: {phone: whole}}})
+      : path === whole.url ? new Response(text) : new Response(null, {status: 404}));
+  });
+  setSpawnPacks(true);
+  const download = startSpawnDownload(slug, 'client', 'phone');
+  if (download === null) throw new Error('Missing spawn download');
+  const {awaitSpawnListing, paintSpawnDownload} = await import('../src/client/game/boot/spawnDownload');
+  await expect(awaitSpawnListing(download)).resolves.toBe(download);
+  await download.ready;
+  expect(download.snapshot()).toMatchObject({complete: true, error: null, filesTotal: 0, filesDone: 0});
+  // the card says nothing is left to wait for
+  const foot = {textContent: 'x'}, root = {dataset: {} as Record<string, string>, querySelector: (selector: string) => selector === '[data-el="foot"]' ? foot : null};
+  paintSpawnDownload(download, root as unknown as HTMLElement)();
+  expect(foot.textContent).toBe('');
+});
+
+test('a refused listing runs again once and the load goes on with the job that listed; refused twice, it stands (FER29)', async () => {
+  const {awaitSpawnListing} = await import('../src/client/game/boot/spawnDownload');
+  const slug = '_book-listing'; let answers = 0;
+  const {download} = run(slug, whole => (++answers === 1 ? new Response(null, {status: 404}) : Response.json({book: 'packs', build: `build-${slug}`, client: {[slug]: {phone: whole}}})));
+  const listed = await awaitSpawnListing(download);
+  expect(listed).not.toBe(download); expect(currentSpawnDownload()).toBe(listed);
+  await listed.ready;
+  expect(listed.snapshot()).toMatchObject({complete: true, error: null, filesDone: 1});
+  const missing = run('book-gone', () => new Response(null, {status: 404}));
+  await expect(awaitSpawnListing(missing.download)).rejects.toThrow('Packs book unavailable (404)');
+  expect(missing.reads.filter(url => BOOK.test(new URL(url).pathname))).toHaveLength(2);
+});
+
+test('the early card names the book it waits on, and a refusal, never "0 / 0 files" (FER29)', async () => {
+  const {paintSpawnDownload} = await import('../src/client/game/boot/spawnDownload');
+  const paint = (row: Parameters<Parameters<import('../src/client/game/boot/spawnDownload').SpawnDownload['subscribe']>[0]>[0]): string => {
+    const foot = {textContent: ''}, root = {dataset: {} as Record<string, string>, querySelector: (selector: string) => selector === '[data-el="foot"]' ? foot : null};
+    paintSpawnDownload({ready: new Promise<void>(() => undefined), snapshot: () => row, resolve: url => url, cancel: () => undefined,
+      subscribe: listener => { listener(row); return () => undefined; }}, root as unknown as HTMLElement)();
+    return foot.textContent;
+  };
+  const waiting = {progressKnown: false, totalBytes: 0, completedBytes: 0, cachedBytes: 0, filesTotal: 0, filesDone: 0, complete: false, error: null};
+  expect(paint(waiting)).toBe('Now waiting for: Spawn download · the world\'s book');
+  expect(paint({...waiting, error: 'Packs book did not arrive in 20 s'})).toBe('Spawn download stopped · Packs book did not arrive in 20 s');
+  expect(paint({...waiting, progressKnown: true, filesTotal: 292, filesDone: 3})).toBe('Now waiting for: Spawn download · 3 / 292 files');
+});

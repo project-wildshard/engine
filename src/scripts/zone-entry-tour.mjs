@@ -813,8 +813,12 @@ async function bootSmokeSource(page, source, build, name, base) {
     const state = await page.evaluate(() => {
       const w = /** @type {any} */ (window), st = w.__wildshard?.shard?.grid?.state?.();
       const world = st?.live?.live;
+      // FER29: the boot's fatal card (ErrorModal's #wserr with no KEEP PLAYING) is a refusal too: a refused packs book showed it,
+      // and the tour waited out its 90 s and named the loading card's foot instead
+      const fatal = document.querySelector('#wserr'), keep = /** @type {HTMLElement | null | undefined} */ (fatal?.querySelector('.keep'));
+      const refused = fatal !== null && keep?.hidden !== false ? fatal.querySelector('.msg')?.textContent?.trim() ?? '' : '';
       return {home:st?.home, ready:world?.gameplayReady === true, build:w.__WS_BUILD_ID__,
-        error:document.querySelector('.ws-load-error')?.textContent?.trim() ?? ''};
+        error:document.querySelector('.ws-load-error')?.textContent?.trim() || refused};
     }).catch(() => null);
     if (state?.error) throw new Error(state.error.slice(0,240));
     if (state?.ready && state.home === source.instance && state.build === build) {
