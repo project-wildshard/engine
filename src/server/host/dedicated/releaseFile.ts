@@ -1,7 +1,11 @@
 // J171, Q41: what a channel serves, as promotion wrote it to R2. The game server reads this and cooked packs and nothing else, so it boots
 // with `api-server` down and no bad catalogue row reaches a player until something signs it.
+// oxlint-disable-next-line import/no-nodejs-modules -- The next build's own bundle reads its packs in a child process (F15).
+import { spawn } from 'node:child_process';
 // oxlint-disable-next-line import/no-nodejs-modules -- Ed25519, with a key only the promoter holds.
 import { createPublicKey, verify } from 'node:crypto';
+// oxlint-disable-next-line import/no-nodejs-modules -- The child's exit.
+import { once } from 'node:events';
 // oxlint-disable-next-line import/no-nodejs-modules -- A `file:` release is a local run's.
 import { readFile } from 'node:fs/promises';
 // oxlint-disable-next-line import/no-nodejs-modules -- The pull leaves the verified bundle in a local folder.
@@ -80,21 +84,49 @@ const field = (value: unknown, name: string): unknown => typeof value === 'objec
  *  watch logs it, everyone plays on, and the next look tries again. */
 export async function preloadNextBuild(options: NextBuildPreload): Promise<'own' | 'bundle'> {
   const { next } = options;
-  if (next.engineBuild === options.build) { await options.inProcess(); return 'own'; }
+  // QA 11-30 row 4: every path that read the packs says so, so the standing check ("Production moved with no restart") reads
+  // one `release.preloaded` line for each move, a flip onto this same build included
+  const own = async (): Promise<'own'> => {
+    await options.inProcess();
+    options.log({ at: 'release.preloaded', build: next.engineBuild, serial: next.serial, shards: options.shards.length, via: 'own' });
+    return 'own';
+  };
+  if (next.engineBuild === options.build) return own();
   if (!/^\w[\w.+-]*$/u.test(next.engineBuild)) throw new Error('Invalid next release build');
   const folder = join(options.home, 'bundles', next.engineBuild);
   const identity = await options.identity(folder).catch(() => null);
   if (field(identity, 'engineBuild') !== next.engineBuild || field(identity, 'preload') !== BUNDLE_PRELOAD) {
     options.log({ at: 'release.preload-own', build: next.engineBuild, why: 'the next bundle has no preload mark' });
-    await options.inProcess();
-    return 'own';
+    return own();
   }
   const refused = options.shards.find(slug => !PRELOAD_SLUG.test(slug));
   if (refused !== undefined) throw new Error(`Invalid shard slug to preload: ${refused}`);
   const code = await options.run(join(folder, 'main.mjs'), [PRELOAD_FLAG, options.shards.join(',')], next.engineBuild);
   if (code !== 0) throw new Error(`Build ${next.engineBuild} refused its own packs (exit ${String(code)})`);
-  options.log({ at: 'release.preloaded', build: next.engineBuild, serial: next.serial, shards: options.shards.length });
+  options.log({ at: 'release.preloaded', build: next.engineBuild, serial: next.serial, shards: options.shards.length, via: 'bundle' });
   return 'bundle';
+}
+
+/** What the running server's move needs: `preloadNextBuild`'s own ports, less the bundle reads this wires itself. */
+export interface ReleaseMoveOptions extends Pick<NextBuildPreload, 'build' | 'home' | 'inProcess' | 'log'> {
+  /** The countdown: the world's grace, which restarts the server onto the pulled bundle. */
+  readonly beginGrace: (build: string) => void;
+}
+/** QA 11-30 row 4: the running server's `ReleaseWatch` `changed`, as `main.ts` wires it. The next build reads its own packs
+ *  (`node bundles/<build>/main.mjs --preload`, F15) and only then the countdown starts; a refusal throws before it, so the
+ *  watch logs `release.failed`, everyone plays on, and the next look tries again. Production's move to v0.1.107 logged no
+ *  preload because the server that ran the watch was v0.1.105, cut before F15 (56287c113): the old build's watch does the move. */
+export function releaseMove(options: ReleaseMoveOptions): ReleaseWatchOptions['changed'] {
+  return async (next, shards) => {
+    await preloadNextBuild({ build: options.build, home: options.home, next, shards, log: options.log, inProcess: options.inProcess,
+      identity: async folder => JSON.parse(await readFile(join(folder, 'bundle.json'), 'utf8')) as unknown,
+      run: async (main, args, nextBuild) => {
+        const child = spawn(process.execPath, [main, ...args], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, WILDSHARD_BUILD: nextBuild } });
+        const [code] = await once(child, 'exit') as [number | null];
+        return code;
+      } });
+    options.beginGrace(next.engineBuild);
+  };
 }
 
 /** The `--preload` run's shards, or undefined when this run is no preload. */

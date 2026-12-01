@@ -22,7 +22,7 @@ import { PLAYER_TICKET_PUBLIC_KEY } from './ticket';
 import { Scope } from '@wildshard/engine/app/scope';
 import { agentDoorMode, agentsRefusedOn } from '@wildshard/engine/app/actor';
 import type { ReleaseFile } from '../../../shared/host/releaseRows';
-import { fetchReleaseFile, preloadNextBuild, preloadShards, readPulledReleaseCells, servingRelease, ReleaseWatch } from './releaseFile';
+import { fetchReleaseFile, preloadShards, readPulledReleaseCells, releaseMove, servingRelease, ReleaseWatch } from './releaseFile';
 import { savesUrl } from './saves/pgDatabase';
 import { within } from './saves/saveStore';
 import { ZoneEntries, ZONE_ENTRY_MINUTE_MS } from './zoneEntries';
@@ -277,20 +277,12 @@ const watch = new ReleaseWatch({ read: readRelease, serving: release, ...(poll =
     return releasedWorldShards(listed, released, bundleCells);
   },
   // F15: a new build reads its own packs (its bundle's `--preload`); only this build's own, or an unmarked older bundle, reads here.
-  changed: async (next, shards) => {
-    await preloadNextBuild({ build, home: process.env['WILDSHARD_HOME'] ?? '/var/lib/wildshard/production', next, shards, log,
-      identity: async folder => JSON.parse(await readFile(`${folder}/bundle.json`, 'utf8')) as unknown,
-      run: async (script, args, nextBuild) => {
-        const child = spawn(process.execPath, [script, ...args], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, WILDSHARD_BUILD: nextBuild } });
-        const [code] = await once(child, 'exit') as [number | null];
-        return code;
-      },
-      inProcess: async () => {
-        const nextCatalogue = await readReleaseItems(next.items, { origin: releaseOrigin, cache }, reads);
-        for (const slug of shards) await readPackFolder(slug, next.engineBuild, await rapier(), roomPacks(next, slug), reads, undefined, nextCatalogue);
-      } });
-    world.beginGrace(next.engineBuild);
-  } });
+  changed: (next, shards) => releaseMove({ build, home: process.env['WILDSHARD_HOME'] ?? '/var/lib/wildshard/production', log,
+    inProcess: async () => {
+      const nextCatalogue = await readReleaseItems(next.items, { origin: releaseOrigin, cache }, reads);
+      for (const slug of shards) await readPackFolder(slug, next.engineBuild, await rapier(), roomPacks(next, slug), reads, undefined, nextCatalogue);
+    },
+    beginGrace: nextBuild => { world.beginGrace(nextBuild); } })(next, shards) });
 // SA33: a cell the API placed opens on this running server within a look, on a worker of its own, with no grace and no restart. Its shard's
 // server pack must be in this build's book or, SA47, in the cook's index of the shardfile hash the placement names: one in neither is
 // refused here, before any worker boots, and asked for again next look.
