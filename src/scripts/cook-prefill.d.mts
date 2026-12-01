@@ -15,4 +15,6 @@ export function pruneCookCache(folder: string, now: number, days?: number): numb
 export function cacheEnv(env: NodeJS.ProcessEnv, caches: { encodes: string; parts: string }): { COOK_ENCODE_CACHE: string; COOK_PART_CACHE: string };
 export function poolSlots(parallelism?: number): number;
 export const PIN_BYTES_PER_SECOND: number;
+/** FER2c (v0.1.108): an index read from the direct store when there is one, else the CDN. */
+export function indexReader(direct: { get: (key: string) => Promise<Uint8Array | undefined> } | undefined, cdn: (key: string) => Promise<Uint8Array | undefined>): (key: string) => Promise<{ status: number; revision?: string }>;
 export function lastSeconds(store: { list: (prefix: string) => Promise<readonly { key: string; modified: number }[]>; get: (key: string) => Promise<Uint8Array | undefined> }, pins: readonly Pin[]): Promise<Map<string, number>>;

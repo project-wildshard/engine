@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { jobSlots, verdictAdmits } from '../src/cook/game/cookWorker';
 import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
-import { indexKeys, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
+import { indexKeys, indexReader, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
 
 // Meta QA 11-26 row 92: v0.1.103's train held at local QA because no pinned zone had an index at the moved cook hash.
 const hash = (c: string) => c.repeat(64);
@@ -147,5 +147,20 @@ describe('the prefill\'s slot pool', () => {
     expect(found.get('pine-hollow')).toBeCloseTo(113.65);
     expect(jobSlots(9, found.get('sunscar-dunes'))).toBe(1);
     expect(jobSlots(9, found.get('pine-hollow'))).toBeGreaterThan(1);
+  });
+});
+
+// Meta FAST-ENGINE-RELEASE FER2c: v0.1.108 held when cooked.wildshard.io served 27 indexes cached for a year under the old
+// validator while R2 held the new one: every zone cooked "present" and the prefill still found none. The prefill reads R2.
+describe('the prefill reads each index from the store the worker writes', () => {
+  const body = (revision: string) => new TextEncoder().encode(JSON.stringify({verdict: {revision}}));
+  test('a direct store wins over a stale CDN copy', async () => {
+    const cdn = async () => body('old');
+    expect(await indexReader({get: async () => body('new')}, cdn)('k')).toEqual({status: 200, revision: 'new'});
+    expect(await indexReader({get: async () => undefined}, cdn)('k')).toEqual({status: 404});
+  });
+  test('with no direct store it reads the CDN', async () => {
+    expect(await indexReader(undefined, async () => body('cdn'))('k')).toEqual({status: 200, revision: 'cdn'});
+    expect(await indexReader(undefined, async () => undefined)('k')).toEqual({status: 404});
   });
 });

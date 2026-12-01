@@ -124,7 +124,8 @@ async function check() {
   const failures = rows.filter(row => !row.ok).map(row => `${row.key}: ${row.why}`);
   const partRow = rows.find(row => row.key === part);
   if (partRow !== undefined && partRow.first.encoding !== 'br') failures.push(`${part}: content-encoding ${partRow.first.encoding || 'none'}, not br`);
-  for (const row of rows) if (!row.first.control.includes('immutable')) failures.push(`${row.key}: cache-control ${row.first.control}`);
+  // FER2c (v0.1.108): the index is replaced when a newer validator re-judges it, so only its files are immutable.
+  for (const row of rows) if (row.key === key ? row.first.control.includes('immutable') : !row.first.control.includes('immutable')) failures.push(`${row.key}: cache-control ${row.first.control}`);
   const clear = await get('clear-cache.json');
   if (!clear.control.includes('no-store') || clear.cache === 'HIT') failures.push(`clear-cache.json: ${clear.control}, ${clear.cache}`);
   for (const row of rows) console.log(`${row.ok ? 'ok  ' : 'FAIL'} ${row.why.padEnd(5)} ${row.first.encoding.padEnd(4)} ${row.key}`);

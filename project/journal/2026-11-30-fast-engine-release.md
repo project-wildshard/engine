@@ -78,3 +78,6 @@
   `~/.cache/wildshard/plan-artifacts/release-qa/times/vX.Y.Z.jsonl`: the train's stages, each production step and each
   page-release phase append one line when they end, and the merge-back's end writes `TIMES vX.Y.Z <minutes> min`. The
   runbook gives the production half as one command with the upload before the tag and the resume rule.
+- FER2c, v0.1.108's hold: a newer validator replaced 27 indexes in R2, but cooked.wildshard.io kept the old verdict for a
+  year (written `immutable`), so the prefill (which read the CDN) found none after a cook the worker called present. The
+  prefill reads R2 with the cook keys, indexes are written for 60 s, and the 27 URLs were purged by hand.

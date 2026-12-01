@@ -83,8 +83,8 @@ test('CK1: headers come from the object key, so content-named copies are immutab
   expect(seen.get(key(part))).toEqual({type: 'application/octet-stream', encoding: 'br', cache: 'public, max-age=31536000, immutable'});
   // CK2: the cook's own files are content-named in the zone store too, so they are immutable as well.
   expect(seen.get(key(generated))).toEqual({type: 'application/json', cache: 'public, max-age=31536000, immutable'});
-  // The index's key carries its cook version and hash, and writeVersionedCook never puts other output there.
-  expect(seen.get(cookedIndexKey(identity))?.cache).toBe('public, max-age=31536000, immutable');
+  // FER2c (v0.1.108): a newer validator replaces the index in place, so the CDN may cache it a minute, never a year.
+  expect(seen.get(cookedIndexKey(identity))?.cache).toBe('public, max-age=60');
   // The page path alone is not content-named: asking by it was the bug (142 live objects at max-age=300, 11-28).
   expect(objectHeaders(jpg).cache).toBe('public, max-age=300');
 });

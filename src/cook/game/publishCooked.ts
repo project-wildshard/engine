@@ -17,9 +17,11 @@ export interface CookObject {
   readonly mount?: boolean;
 }
 
-/** CK1: an index's key carries its cook version and cook hash, and `writeVersionedCook` never writes other output there, so
- *  the index is as immutable as the files it names. (The legacy carry's in-place `put` writes `cookIndexPath`, not this key.) */
-const JSON_HEADERS: ObjectHeaders = {type: 'application/json', cache: 'public, max-age=31536000, immutable'};
+/** CK1: an index's key carries its cook version and cook hash, and `writeVersionedCook` never writes other output there. But
+ *  a newer validator re-judges the same bytes and replaces the index's admission row in place (QA 11-26 row 93), so the index
+ *  is never `immutable`: v0.1.108 held when cooked.wildshard.io served 27 indexes cached for a year under the old validator
+ *  while R2 held the new one (meta FAST-ENGINE-RELEASE FER2c). A minute's cache keeps the page's reads cheap. */
+export const INDEX_HEADERS: ObjectHeaders = {type: 'application/json', cache: 'public, max-age=60'};
 const decode = new TextDecoder(), encode = new TextEncoder();
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 const suffix = (name: string): string => /(?:\.pack\.br|\.[a-z0-9]+)$/u.exec(name)?.[0] ?? '';
@@ -84,11 +86,11 @@ export async function writeVersionedCook(store: ImmutablePackStore, ref: CookedS
     // Meta QA 11-26 row 93: the same bytes, judged again by a newer validator. Only the page admission row changes, so the index
     // is replaced; v0.1.103's carry had written 27 indexes whose verdicts named the old validator, and the page refused them all.
     const revision = index.verdict?.revision;
-    if (revision !== undefined && existing.verdict?.revision !== revision) await store.put(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), JSON_HEADERS);
+    if (revision !== undefined && existing.verdict?.revision !== revision) await store.put(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), INDEX_HEADERS);
     return;
   }
   try {
-    await store.putImmutable(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), JSON_HEADERS);
+    await store.putImmutable(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), INDEX_HEADERS);
   } catch (error) {
     const won = await readVersionedCook(store, ref, index.hash);
     if (won?.outputDigest !== index.outputDigest) throw error;

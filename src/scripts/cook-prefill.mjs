@@ -78,6 +78,22 @@ export function pruneCookCache(folder, now, days = COOK_CACHE_DAYS) {
  * @param {{encodes: string, parts: string}} caches */
 export const cacheEnv = (env, caches) => ({COOK_ENCODE_CACHE: env.COOK_ENCODE_CACHE || caches.encodes, COOK_PART_CACHE: env.COOK_PART_CACHE || caches.parts});
 
+/** The cook keys that let the prefill read and write the cooked store directly. */
+const R2_KEYS = ['R2_ACCOUNT_ID', 'R2_COOKED_ACCESS_KEY_ID', 'R2_COOKED_SECRET_ACCESS_KEY'];
+
+/** FER2c (v0.1.108): an index's status and verdict revision, read from `direct` (the folder store, or R2 with the cook keys)
+ *  when there is one, else from `cdn`. A CDN copy can be a year-cached index whose verdict a newer validator replaced.
+ * @param {{get: (key: string) => Promise<Uint8Array | undefined>} | undefined} direct
+ * @param {(key: string) => Promise<Uint8Array | undefined>} cdn */
+export function indexReader(direct, cdn) {
+  return async (/** @type {string} */ key) => {
+    const body = direct === undefined ? await cdn(key) : await direct.get(key);
+    if (body === undefined) return {status: 404};
+    const index = /** @type {{verdict?: {revision?: string}}} */ (JSON.parse(new TextDecoder().decode(body)));
+    return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
+  };
+}
+
 /** FER2c: the prefill's slot pool, half this machine's cores (grill Q6: "use half the cores on the macbook not all"). */
 export const poolSlots = (parallelism = availableParallelism()) => Math.max(1, Math.floor(parallelism / 2));
 
@@ -152,19 +168,18 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   const {agentFetch} = await mod('src/scripts/agent-requests.mjs');
   const {shardfileValidationRevision} = await mod('src/scripts/shardfile-validation-revision.mjs');
   const validator = /** @type {string} */ (shardfileValidationRevision(root));
-  const local = folder === undefined ? undefined : (await mod('src/cook/game/packStore.ts')).folderStore(resolve(folder));
-  const read = async (/** @type {string} */ key) => {
-    if (local !== undefined) {
-      const body = await local.get(key);
-      if (body === undefined) return {status: 404};
-      const index = /** @type {{verdict?: {revision?: string}}} */ (JSON.parse(new TextDecoder().decode(body)));
-      return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
-    }
+  const {folderStore, r2Store} = await mod('src/cook/game/packStore.ts');
+  const local = folder === undefined ? undefined : folderStore(resolve(folder));
+  // FER2c (v0.1.108): with the cook keys, the prefill reads each index from R2 itself, the store the worker writes, never
+  // through cooked.wildshard.io, whose cache can hold an index a newer validator has since replaced.
+  const r2 = local === undefined && R2_KEYS.every(name => env[name]) ? r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    bucket: 'wildshard-cooked', accessKeyId: env.R2_COOKED_ACCESS_KEY_ID, secretAccessKey: env.R2_COOKED_SECRET_ACCESS_KEY}) : undefined;
+  const read = indexReader(local ?? r2, async key => {
     const response = await agentFetch(`${COOKED_ORIGIN}${key}`, {cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000)});
-    if (response.status !== 200) { await response.body?.cancel(); return {status: response.status}; }
-    const index = /** @type {{verdict?: {revision?: string}}} */ (await response.json());
-    return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
-  };
+    if (response.status === 404) { await response.body?.cancel(); return undefined; }
+    if (response.status !== 200) { await response.body?.cancel(); throw new Error(`${COOKED_ORIGIN}${key} answered ${response.status}`); }
+    return new Uint8Array(await response.arrayBuffer());
+  });
   let missing = await missingCooks(shards, recipe, read, validator);
   const at = `cook ${recipe.cookVersion} ${recipe.cookHash.slice(0, 12)}, validator ${validator.slice(0, 12)}`;
   log(`cook prefill: ${shards.length - missing.length} of ${shards.length} pinned zones have an index at ${at}`);
@@ -192,7 +207,6 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   if (cookHash(root).cookHash !== recipe.cookHash) throw new Error('This tree\'s cook inputs do not match its cook-version.json; prefill from a clean clone');
   const {apiSource, createCookWorker, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
   const {DEFAULT_LIMITS} = await mod('src/cook/game/cookRunJob.ts');
-  const {r2Store} = await mod('src/cook/game/packStore.ts');
   const {rendererRevision} = await mod('src/scripts/renderer-revision.mjs');
   const build = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
   const upstream = apiSource(api, agentFetch, undefined, true);
@@ -201,7 +215,7 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   const heads = await Promise.all(stages.map(stage => upstream.heads(stage)));
   const {copies, orphans} = prefillHeads(missing, heads);
   for (const pin of orphans) log(`cook prefill: no stage heads ${pin.slug}'s pin ${pin.hash.slice(0, 12)} (${pin.shardVersion}); cooking it from its upload`);
-  const store = local ?? r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
+  const store = local ?? r2 ?? r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
     accessKeyId: env.R2_COOKED_ACCESS_KEY_ID, secretAccessKey: env.R2_COOKED_SECRET_ACCESS_KEY});
   const {pruneCookedStore} = await mod('src/scripts/cook-retention.ts');
   const sweep = async () => {

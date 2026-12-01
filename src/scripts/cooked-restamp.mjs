@@ -14,9 +14,11 @@ export const IMMUTABLE = 'public, max-age=31536000, immutable';
 const CONTENT = /\/common\/[a-f0-9]{64}\.[a-z0-9.]+$/u;
 const INDEX = /^shards\/[^/]+\/[^/]+\/cooks\/[^/]+\/[a-f0-9]{64}\/index\.json$/u;
 
-/** A key whose bytes can never change: a content-named copy or a versioned index. @param {string} key */
+/** A key whose bytes can never change: a content-named copy. A versioned index is not one: a newer validator replaces its
+ *  admission row in place (QA 11-26 row 93; v0.1.108 held on a year-cached old verdict, meta FAST-ENGINE-RELEASE FER2c).
+ *  @param {string} key */
 export function restampable(key) {
-  return CONTENT.test(key) || INDEX.test(key);
+  return CONTENT.test(key) && !INDEX.test(key);
 }
 
 /** The self-copy arguments that keep everything but Cache-Control.
