@@ -40,7 +40,7 @@ import { World, type PlayerSaves, type WorkerLink } from './world';
 import { cloudflareTurn } from './voiceRelay';
 import { declaredCells, worldSettings, type DeclaredCells } from './workerTable';
 import { doorTrust } from './doorTrust';
-import { WHOLE_GRID, catalogueCell, cellShard, homeCell, keepPlacedCells, placeCell, placedCells, placementSlots, releasedWorldShards, worldCells } from './gridCells';
+import { WHOLE_GRID, catalogueCell, cellShard, homeCell, installAuthorWorld, keepPlacedCells, placeCell, placedCells, placementSlots, releasedWorldShards, worldCells } from './gridCells';
 import { PlacementWatch, fetchPlacementFile, placementOpener } from './placementFile';
 import {uploadActivator, uploadActivationReceiver} from './uploadActivation';
 import { DEV_CONTROL_PATH, devRoute } from './devControl';
@@ -99,6 +99,8 @@ if (preloading !== undefined) {
 }
 // C5, C11, GO3: the cells, by grid instance, fixed at startup; a player with no save lands in the first. `grid` opens every grid cell
 // the release names, home first. A cell runs its shard's pack, and the release must name that shard.
+// QA 12-01 row 2: a dev product's world is its page's one-cell world, so its cell's frame is the page's
+if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__ && (process.env['WILDSHARD_DEV_PRODUCT'] ?? '') !== '' && process.env['WORLD_CELLS'] !== undefined) installAuthorWorld(process.env['WORLD_CELLS']);
 const listed = process.env['WORLD_CELLS'] ?? homeCell(), cells = worldCells(listed, release.shards.map(shard => shard.slug));
 const hold = process.env['HOLD_MS'], empty = process.env['EMPTY_MS'], grace = process.env['GRACE_MS'], poll = process.env['RELEASE_POLL_MS'], recordEvery = process.env['RECORD_MS'];
 // An env file's blank row means unset.

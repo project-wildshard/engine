@@ -11,7 +11,7 @@ import { loadRapier } from '@wildshard/engine/physics/rapier';
 import { readPackGrid, readPackFolder, releaseCookedPack, type PackReads } from './packReader';
 import { loadCookedFolder } from '../headlessFolder';
 import { runCells, type CellPort } from './cellHost';
-import { placeCell, placedUpload, type PlacedCell } from './gridCells';
+import { installAuthorWorld, placeCell, placedUpload, type PlacedCell } from './gridCells';
 import { loopLag } from './loopLag';
 import { gcPauses } from './gcPauses';
 import type { ReleaseFile } from '../../../shared/host/releaseRows';
@@ -36,6 +36,8 @@ export interface CellWorkerData { readonly slugs: readonly string[]; readonly bu
 
 const { slugs, build, origin, cache, holdMs, emptyMs, playtest, crossing, placed, metrics, metricEvents, catalogue, authorProduct, release } = workerData as CellWorkerData, port = parentPort;
 if (port === null) throw new Error('A cell runs in a worker');
+// QA 12-01 row 2: a dev product's worker reads the same one-cell world as the main thread and the page
+if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__ && authorProduct !== undefined && slugs.length === 1 && slugs[0] !== undefined) installAuthorWorld(slugs[0]);
 for (const row of placed ?? []) placeCell(row);
 const reads: PackReads = { fetched: 0, fetchedBytes: 0, cached: 0, refused: 0 };
 const rapier = await loadRapier(await readFile(new URL('rapier.wasm', import.meta.url)));

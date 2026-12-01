@@ -3,6 +3,7 @@
 // player's progress under the shard's slug, so a save made before GO3 reads back. A name the grid doesn't place is a cell of its own.
 import { GridAssembly } from '@wildshard/engine/game/grid/assembly';
 import { catalogueDocument } from '@wildshard/engine/game/grid/catalogueDocument';
+import { installCatalogue } from '@wildshard/engine/game/grid/catalogueSlot';
 import { GRID_RADIUS } from '@wildshard/format/contentBounds';
 import { shardSlugOf } from '@wildshard/format/standaloneCatalogue';
 
@@ -162,6 +163,13 @@ export function roadName(first: string): string { return `${ROAD}${first}`; }
 export function roadHome(name: string): string | null { return name.startsWith(ROAD) ? name.slice(ROAD.length) : null; }
 /** The frame id a cell's rows go out in: its place in the catalogue after the road's 0, as a grid page numbers them (`GridNetRooms`). */
 export function cellFrame(cell: string): number { return roadHome(cell) !== null ? 0 : gridNames().frames.get(cell) ?? UNPLACED_FRAME; }
+/** QA 12-01 row 2 (t24's zone reviews, at Jake's request): an author's dev world is the one-cell world its page is (sharddev's
+ *  `clientPage`, CP11 J522): the zone alone at (0, 0), frame 1. A platform zone's slug kept its catalogue frame here (Driftwood 3,
+ *  the page 1), so the page refused the welcome and the player froze at spawn. The dev server installs this in every realm. */
+export function installAuthorWorld(slug: string): void {
+  const document = catalogueDocument();
+  installCatalogue({ ...document, grid: { ...document.grid, cells: [{ instance: slug, slug, cell: [0, 0] }] } });
+}
 /** ONE-FORMAT OF31h1: what an unset `WORLD_CELLS` opens: the grid's home cell (0, 0), read from the placement, never a slug in code. */
 export function homeCell(): string {
   const home = gridNames().home;
