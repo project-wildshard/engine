@@ -1058,7 +1058,12 @@ async function main(argv) {
   }
 }
 
+// Meta FAST-ENGINE-RELEASE FER14: never a top-level await here. The candidate tour imports staging-qa-candidate.mjs, whose
+// flow.mjs imports this file back; awaiting main() kept this module evaluating, the cycle never settled, and Node quit with
+// exit 13 and no verdict, so v0.1.110's go-live held twice on "The browser did not complete the zone-entry smoke".
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
-  try { process.exitCode = await main(process.argv.slice(2)); }
-  catch (error) { console.error(`HOLD zone-entry: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; }
+  main(process.argv.slice(2)).then(code => { process.exitCode = code; }, (/** @type {unknown} */ error) => {
+    console.error(`HOLD zone-entry: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
 }

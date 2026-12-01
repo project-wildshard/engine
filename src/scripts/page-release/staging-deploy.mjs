@@ -111,6 +111,17 @@ async function runQa({ root, out, proof, build, release, name, candidate, deploy
   return finishQaLeg({work: out, proof, name, code: await job.done, log});
 }
 
+/**
+ * Why a zone-entry tour ended without a verdict: its exit and the last lines it printed (meta FAST-ENGINE-RELEASE FER14).
+ * @param {number|null} code @param {string} log @returns {string}
+ */
+export function tourDied(code, log) {
+  const lines = existsSync(log) ? readFileSync(log, 'utf8').split('\n').map(line => line.trim()).filter(line => line !== '') : [];
+  const said = lines.findLast(line => line.startsWith('HOLD zone-entry:') || line.startsWith('browser-lane:') || line.startsWith('Warning:'));
+  const tail = (said ?? lines.at(-1) ?? 'no output').slice(0, 240);
+  return `The zone-entry tour ${code === null ? 'could not start' : `exited ${code} without a verdict`}: ${tail}`;
+}
+
 /** @param {string} out @param {string} build @param {string} [resume] @param {{root:string, url:string}} [candidate]
  * @returns {Promise<import('./flow.mjs').ZoneEntryProof | undefined>} */
 async function runZoneEntry(out, build, resume, candidate) {
@@ -120,9 +131,8 @@ async function runZoneEntry(out, build, resume, candidate) {
     ...(candidate === undefined ? [] : [`--candidate=${candidate.url}`, `--root=${candidate.root}`]),
     ...(resume === undefined ? [] : [`--zone-entry-resume=${resume}`])], cwd:toolsRoot, out, name:'zone-entry'});
   const code = await job.done, proof = read(join(dir, 'zone-entry.json'));
-  if (code !== 0 && proof?.failure === undefined) {
-    return {build, pass:false, failure:{from:'driftwood-isle', to:'far-reach', reason:'The browser did not complete the zone-entry smoke'}};
-  }
+  // FER14: a tour that dies without a verdict says how, from its own log; it used to name a made-up first leg.
+  if (code !== 0 && proof?.failure === undefined) throw new Error(tourDied(code, join(out, 'zone-entry.log')));
   return proof;
 }
 
@@ -275,7 +285,7 @@ export async function deployStaging({ root, build, release, source, out, observe
     try {
       running?.stop();
       await running?.done;
-      keepReleaseProof(work, out, ['live/leg.json', 'zone-entry/zone-entry.json']);
+      keepReleaseProof(work, out, ['live/leg.json', 'zone-entry/zone-entry.json', 'zone-entry.log']);
     } finally { scratch.close(); }
   }
 }

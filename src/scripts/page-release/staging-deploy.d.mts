@@ -30,6 +30,9 @@ export function deployStaging(options: {
   waitPacks?: () => Promise<void>;
 }): Promise<void>;
 
+/** Why a zone-entry tour ended without a verdict (meta FAST-ENGINE-RELEASE FER14). */
+export function tourDied(code: number | null, log: string): string;
+
 export function candidateLegs<Q, T>(legs: {
   build: string;
   qa: () => Promise<Q>;
