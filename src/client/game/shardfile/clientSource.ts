@@ -269,8 +269,11 @@ export async function installManifestShardfile(manifest: ShardManifest, provided
   // entry hands off (session.ts); a claim here at the one-shard page's cost made that handoff refuse ("Home residency differs"). A
   // declared page keeps its claim here: session.ts admits none for it.
   const { residency, ...unclaimed } = bindings, gridHome = residency !== undefined && currentPageMode() === 'grid' && !hasDeclaredClientPage(source);
+  // Meta QA 11-30 row 5: a catalogue shard the catalogue places nowhere (explore's cooked Mirror Salt, Glowfen and Mossgate,
+  // listed only in its `shards`) saves under the identity admission named for it (OF10a5); only a placed one has a
+  // placement's instance, and asking the catalogue for one refused the entry ("Unknown built-in instance")
   const client = clientSource(admitted, folderOptions, { ...(gridHome ? { ...unclaimed, allocator: residency.allocator } : bindings),
-    instance: residency === undefined ? catalogueInstance(manifest.slug) : bindings.instance });
+    instance: residency === undefined ? admitted.instance ?? catalogueInstance(manifest.slug) : bindings.instance });
   const plan = sections?.get('client/plan');
   const sceneAudio = plan !== undefined && parseClientPlan(plan).features.some(row => row.kind === 'audio.scene');
   const { image: _unadmittedImage, ...mapLook } = manifest.minimap ?? {};
