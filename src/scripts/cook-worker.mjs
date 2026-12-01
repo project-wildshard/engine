@@ -37,7 +37,9 @@ const { serverSentry } = await import('../server/host/dedicated/serverSentry.ts'
 const env = process.env;
 // QA 11-24 rows 62 and 63: the cook's own alarms go to Sentry's wildshard-server project when cook.env names SENTRY_DSN
 // (environment `cook`); without one the ALARM line in the journal is all there is.
-const cookSentry = serverSentry({ dsn: env.SENTRY_DSN, version: undefined, build: env.WILDSHARD_BUILD ?? '', channel: 'cook' });
+// Meta QA 11-30 row 3: the send gate's ledger sits beside the cook's scratch (the unit's COOK_HOME), so a restart keeps it.
+const cookSentry = serverSentry({ dsn: env.SENTRY_DSN, version: undefined, build: env.WILDSHARD_BUILD ?? '', channel: 'cook',
+  ...(env.COOK_SCRATCH ? { gateFile: resolve(env.COOK_SCRATCH, '..', 'sentry-gate.json') } : {}) });
 /** @param {string} line */
 const cookAlarm = line => { cookSentry?.capture(new Error(line), { system: 'cook' }); };
 /** @param {string} name */

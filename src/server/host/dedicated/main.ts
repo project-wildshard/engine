@@ -103,7 +103,10 @@ const listed = process.env['WORLD_CELLS'] ?? homeCell(), cells = worldCells(list
 const hold = process.env['HOLD_MS'], empty = process.env['EMPTY_MS'], grace = process.env['GRACE_MS'], poll = process.env['RELEASE_POLL_MS'], recordEvery = process.env['RECORD_MS'];
 // An env file's blank row means unset.
 const setting = (name: string): string | undefined => { const value = process.env[name]; return value === '' ? undefined : value; };
-const sentry = serverSentry({ dsn: setting('SENTRY_DSN'), version: engineVersion, build, channel: release.channel });
+// Meta QA 11-30 row 3: the send gate's ledger sits in the channel's home, so a crash loop under systemd stays one event an hour
+const sentryHome = setting('WILDSHARD_HOME');
+const sentry = serverSentry({ dsn: setting('SENTRY_DSN'), version: engineVersion, build, channel: release.channel,
+  ...(sentryHome === undefined ? {} : { gateFile: `${sentryHome}/sentry-gate.json` }) });
 const roomMetricsToken = setting('ROOM_METRICS_TOKEN');
 const reports = new ServerReports({ build, channel: release.channel, telemetryUrl: setting('TELEMETRY_URL'), errorsUrl: setting('ERRORS_URL'), tag: setting('RECORD_TAG'), log, sentry, ...(roomMetricsToken === undefined ? {} : { roomMetricsToken }), ...(recordEvery === undefined ? {} : { everyMs: Number(recordEvery) }) });
 const url = process.env['DATABASE_URL'] ?? savesUrl(release.channel), saves: PlayerSaves = url === 'memory:' ? memoryPlayerSaves() : await openPlayerSaves(url, new URL('migrations/', import.meta.url), release.saveEpoch, log, issue => { reports.contract(issue); });

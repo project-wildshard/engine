@@ -2,9 +2,16 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 // oxlint-disable-next-line import/no-nodejs-modules -- As above.
 import { once } from 'node:events';
+// oxlint-disable-next-line import/no-nodejs-modules -- The send gate's ledger file, in a temporary folder.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// oxlint-disable-next-line import/no-nodejs-modules -- As above.
+import { tmpdir } from 'node:os';
+// oxlint-disable-next-line import/no-nodejs-modules -- As above.
+import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { ServerReports } from '../src/server/host/dedicated/serverReports';
-import { FLUSH_MS, KIND_QUIET_MS, SENDS_PER_HOUR, sendSentryTest, serverSentry, serverSentryRelease } from '../src/server/host/dedicated/serverSentry';
+import { FLUSH_MS, KIND_QUIET_MS, SENDS_PER_DAY, SENDS_PER_HOUR, fileSendGateStore, sendSentryTest, serverSendGate, serverSentry, serverSentryRelease }
+  from '../src/server/host/dedicated/serverSentry';
 
 // SENTRY-TRIAGE S8: the server's errors reach Sentry with the client's release name and the channel as environment, carry
 // no request or host, and a Sentry that is away or slow never holds the server past FLUSH_MS.
@@ -89,6 +96,44 @@ test('SZ3: one event per kind an hour; ids and numbers fold into one kind', asyn
   client?.capture(new Error('save contract failure: player 9'), { system: 'save-contract', fatal: false });
   await client?.flush();
   expect(sentry.envelopes).toHaveLength(2);
+});
+
+// Meta QA 11-30 row 3: Sentry's free 5,000 errors a month went unread for a week; a crash loop under systemd's 2 s restart
+// must not be one event a restart, and no process may send more than SENDS_PER_DAY.
+test('a crash loop is one event an hour across restarts: the gate file outlives the process', async () => {
+  const sentry = await ingest(), dir = mkdtempSync(join(tmpdir(), 'sentry-gate-')), gateFile = join(dir, 'sentry-gate.json');
+  try {
+    let clock = 1_000_000;
+    for (let restart = 0; restart < 10; restart += 1) {
+      const client = serverSentry({ dsn: sentry.dsn, version: '0.1.7', build: 'b1', channel: 'production', now: () => clock, gateFile });
+      client?.capture(new Error('worker exited with code 1'), { system: 'server', fatal: true });
+      await client?.flush();
+      clock += 2_000 + restart;
+    }
+    expect(sentry.envelopes, 'ten restarts in 20 s send once').toHaveLength(1);
+    clock += KIND_QUIET_MS;
+    const later = serverSentry({ dsn: sentry.dsn, version: '0.1.7', build: 'b1', channel: 'production', now: () => clock, gateFile });
+    later?.capture(new Error('worker exited with code 1'), { system: 'server', fatal: true });
+    await later?.flush();
+    expect(sentry.envelopes, 'the next hour sends again').toHaveLength(2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a process sends at most SENDS_PER_DAY a day, so the rooms and the cook stay under the free 5,000 a month', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sentry-gate-')), path = join(dir, 'sentry-gate.json');
+  try {
+    expect(3 * SENDS_PER_DAY * 31, 'staging rooms, production rooms and the cook in a 31-day month').toBeLessThan(5_000 / 2);
+    // A new kind every minute for two days, through restarts: the gate reads the same file each time.
+    const times: number[] = [];
+    for (let minute = 0; minute < 2 * 24 * 60; minute += 1) {
+      const at = minute * 60_000;
+      if (serverSendGate(fileSendGateStore(path))(`server|kind ${String(minute)}`, at)) times.push(at);
+    }
+    for (const start of times) expect(times.filter(time => time >= start && time - start < 86_400_000).length).toBeLessThanOrEqual(SENDS_PER_DAY);
+    expect(times.length, 'two days').toBe(2 * SENDS_PER_DAY);
+    writeFileSync(path, 'not json');
+    expect(serverSendGate(fileSendGateStore(path))('server|fresh', 0), 'a broken file never shuts the gate').toBe(true);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a thrown plain object keeps its fields out of the event', async () => {

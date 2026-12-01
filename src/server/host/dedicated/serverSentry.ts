@@ -6,6 +6,8 @@
 import { createStackParser, createTransport, linkedErrorsIntegration, Scope as SentryScope, type BaseTransportOptions, type ErrorEvent,
   type Transport, type TransportMakeRequestResponse, type TransportRequest } from '@sentry/core';
 import { nodeStackLineParser, ServerRuntimeClient } from '@sentry/core/server';
+// oxlint-disable-next-line import/no-nodejs-modules -- The send gate's ledger outlives a crashed process on the channel's own disk.
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { Scope } from '@wildshard/engine/app/scope';
 
 /** One send's wait. */
@@ -27,29 +29,64 @@ export interface ServerSentryOptions {
   readonly fetch?: typeof fetch;
   /** For tests: the send gate's clock, in milliseconds. */
   readonly now?: () => number;
+  /** Meta QA 11-30 row 3: the send gate's ledger file, so a restart after a crash keeps the gate; unset, memory only. */
+  readonly gateFile?: string | undefined;
 }
 
 /**
  * SENTRY-ZERO SZ3 (Jake, 2026-11-23: "Everything in sentry MUST be a bug, and it must be fixed and it must be low frequency"):
  * one event per kind an hour (the system and the message with its ids and numbers folded), at most SENDS_PER_HOUR in all, and
  * never a warning or info level. A crash loop or a bad save read on every join is one event an hour, not one a player.
+ *
+ * Meta QA 11-30 row 3: Sentry's free plan takes 5,000 errors a month for every project together (J278 keeps it free), and the
+ * gate lived in the process's memory. systemd starts a crashed server again 2 s later (`Restart=always`, no start limit), so a
+ * crash loop sent one event per restart, and an hourly cap alone allowed 14,400 a month per process. The gate's ledger now
+ * outlives the process in a small file beside the channel's home (`gateFile`), and SENDS_PER_DAY bounds each process: the
+ * staging and production rooms and the cook together send at most 3 × 24 × 31 = 2,232 a month, under half the quota.
  */
 export const KIND_QUIET_MS = 3_600_000;
 export const SENDS_PER_HOUR = 20;
+export const SENDS_PER_DAY = 24;
+const DAY_MS = 86_400_000;
 export function serverErrorKind(error: unknown, system: string): string {
   const message = (error instanceof Error ? error.message : String(error)).replaceAll(/[0-9a-f-]{8,}/giu, '#').replaceAll(/\d+/gu, '#').slice(0, 160);
   return `${system}|${message}`;
 }
-/** Whether this kind may send at `at`; records the send when it may. */
-export function serverSendGate(): (kind: string, at: number) => boolean {
-  const last = new Map<string, number>();
-  let sent: number[] = [];
+
+/** The gate's memory: when each kind last sent, and every send of the last day. */
+interface SendLedger { last: Record<string, number>; sent: number[] }
+/** Where a ledger outlives its process; a read or write that fails keeps the gate in memory, never throws. */
+export interface SendGateStore { readonly read: () => string | undefined; readonly write: (text: string) => void }
+export function fileSendGateStore(path: string): SendGateStore {
+  return {
+    read: () => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } },
+    write: (text) => { try { writeFileSync(`${path}.tmp`, text); renameSync(`${path}.tmp`, path); } catch { /* this process's memory only */ } },
+  };
+}
+function parseSendLedger(text: string): SendLedger | undefined {
+  try {
+    const value = JSON.parse(text) as Partial<Record<keyof SendLedger, unknown>> | null;
+    if (typeof value !== 'object' || value === null) return undefined;
+    const last = typeof value.last === 'object' && value.last !== null
+      ? Object.fromEntries(Object.entries(value.last).filter((entry): entry is [string, number] => typeof entry[1] === 'number')) : {};
+    const sent = Array.isArray(value.sent) ? value.sent.filter((time): time is number => typeof time === 'number') : [];
+    return { last, sent };
+  } catch { return undefined; }
+}
+
+/** Whether this kind may send at `at`; records the send when it may. With a store, a restarted process keeps the same gate. */
+export function serverSendGate(store?: SendGateStore): (kind: string, at: number) => boolean {
+  let memory: SendLedger = { last: {}, sent: [] };
   return (kind, at) => {
-    const before = last.get(kind);
-    if (before !== undefined && at - before < KIND_QUIET_MS) return false;
-    sent = sent.filter(time => at - time < KIND_QUIET_MS);
-    if (sent.length >= SENDS_PER_HOUR) return false;
-    sent.push(at); last.set(kind, at);
+    const stored = store?.read(), ledger = (stored === undefined ? undefined : parseSendLedger(stored)) ?? memory;
+    // a time ahead of the clock (a skewed earlier boot) is dropped, so it never shuts the gate
+    const recent = (time: number, window: number): boolean => time <= at && at - time < window;
+    const last = Object.fromEntries(Object.entries(ledger.last).filter(([, time]) => recent(time, KIND_QUIET_MS)));
+    const sent = ledger.sent.filter(time => recent(time, DAY_MS));
+    if (last[kind] !== undefined) return false;
+    if (sent.filter(time => recent(time, KIND_QUIET_MS)).length >= SENDS_PER_HOUR || sent.length >= SENDS_PER_DAY) return false;
+    memory = { last: { ...last, [kind]: at }, sent: [...sent, at] };
+    store?.write(JSON.stringify(memory));
     return true;
   };
 }
@@ -107,7 +144,8 @@ export function serverSentry(options: ServerSentryOptions): ServerSentry | undef
   client.init();
   // The SDK builds the event and starts its send synchronously, so a capture only queues and the SDK runs on a later turn.
   const queued = new Set<Promise<void>>(), scope = new Scope('dedicated.sentry');
-  const admit = serverSendGate(), now = options.now ?? Date.now;
+  const admit = serverSendGate(options.gateFile === undefined || options.gateFile === '' ? undefined : fileSendGateStore(options.gateFile));
+  const now = options.now ?? Date.now;
   return {
     capture: (error, tags) => {
       if (queued.size >= MAX_QUEUED) return;
