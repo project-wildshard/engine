@@ -4,7 +4,7 @@ Status: draft 2026-11-05: drafted by Claude from `Raynos/project-wildshard-meta`
 
 Living doc: **what** this repo does and **why**. How it is built is
 `docs/design.md`; decisions are `docs/decisions.md`; the first plan is
-in `docs/plans/`. Requirement ids (`R-1`) are stable: cite them from
+in `docs/plans-jake/`. Requirement ids (`R-1`) are stable: cite them from
 plans, commits and tests.
 
 ## In Jake's words (REPOS.md)

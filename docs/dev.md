@@ -83,7 +83,7 @@ goes in `tmp/<task>/` and is deleted when done.
 - `src/cook/`: shardfile to runtime packs.
 - `src/scripts/check-sides.mjs`: the side rule (`pnpm check:sides`).
 - `src/scripts/.kit/`: repo tooling (asks, md-wrap, lint), plain JS (J329).
-- `docs/`: living docs. `docs/plans/` is the queue, `docs/tasks/asks/`
+- `docs/`: living docs. `docs/plans-jake/` is the queue, `docs/tasks/asks/`
   the receipts.
 - `project/`: history. `journal/`, `origins/` (the meta-repo plans this
   repo came from), `archive/`.

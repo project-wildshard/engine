@@ -12,7 +12,7 @@ Ported from project-wildshard-singleplayer's `docs/process/ASKS.md`
   prints. A question answered in chat gets no file. Steering inside a
   running job is appended to that job's ask.
 - **It closes when the work lands.** Follow-up work is a **row in a
-  live plan** (`docs/plans/`), never another ask. There is one queue,
+  live plan** (`docs/plans-jake/`), never another ask. There is one queue,
   and it is the plans. (Wildshard's audit found 133 open asks, 86 of
   them finished, dead or duplicated, because every leftover became an
   ask.)

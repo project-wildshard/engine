@@ -121,7 +121,7 @@ Githooks
 
 Docs / Repo shape
 
- - docs/ is living: edit in place, keep it true. See docs/plans for all the plans.
+ - docs/ is living: edit in place, keep it true. See docs/plans-jake for all the plans.
  - project/ is for history. See project/archive for the archives.
  - Code in ./src/ etc.
  - Top level directory is thin & lean.

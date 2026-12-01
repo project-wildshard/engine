@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PREVIEW-CD PCD3 (docs/plans/opus-2026-11-12-preview-cd.md): the watchdog for preview's hourly deploy. preview.yml runs
+// PREVIEW-CD PCD3 (docs/plans-jake/opus-2026-11-12-preview-cd.md): the watchdog for preview's hourly deploy. preview.yml runs
 // on every green main ci and ends early inside the hour (Jake, 2026-11-12), so a green main that lands inside the hour and
 // is the last push for a while stays undeployed until the next green ci. This finds the oldest green main push ci run
 // whose commit is newer than the live preview's and changes a client input (preview.yml's own `inputs=(...)` list); when

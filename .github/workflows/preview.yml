@@ -5,7 +5,7 @@
 # version, never deployed), check (the version URL's bytes equal the local build), go-live (`wrangler versions deploy`,
 # then preview.wildshard.io must serve this build). Workers dedupes assets by hash, so an hour uploads only changed files.
 # An hour whose newest green main changed no client input since the live preview's commit releases nothing.
-# PREVIEW-CD (docs/plans/opus-2026-11-12-preview-cd.md; Jake, 2026-11-12 ~23:08 Cancún): "on every green CI on main, we
+# PREVIEW-CD (docs/plans-jake/opus-2026-11-12-preview-cd.md; Jake, 2026-11-12 ~23:08 Cancún): "on every green CI on main, we
 # attempt to do an hourly deploy as a dependent github action, but that github action checks the last deploy, and if the
 # last deploy is within the last 60 minutes it ends early". GitHub's cron was best effort (3 runs in the 24 h to 22:41
 # Cancún, 2026-11-12), so the schedule is gone: every green main `ci` push run triggers this, and a hand dispatch

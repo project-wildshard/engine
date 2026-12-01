@@ -33,7 +33,7 @@ model a place, split it first.
 - Claim the ask: run `src/scripts/.kit/ask-new.sh "<Jake's words>"` in the
   owning repo's checkout and read its output (parallel sessions claim
   ids in the same second). Keep its Status line true.
-- Read the shard repo's plans (`../shard-<name>/docs/plans/`) and its
+- Read the shard repo's plans (`../shard-<name>/docs/plans-jake/`) and its
   look:
   - Driftwood is **toon low-poly**: flat-shaded, vertex colour
     (`COLOR_0` rgb = albedo, a = baked AO), never photoreal.
