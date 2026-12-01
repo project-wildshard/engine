@@ -21,3 +21,4 @@ export const SCRIPT_CHECKS: readonly { name: string, args: readonly string[] }[]
 export function checkScripts(tree: string, checks?: readonly { name: string, args: readonly string[] }[]): Promise<string>;
 export function verdictLine(sha: string, verdict: { pass: boolean, step?: string, why: string }): string;
 export function rehearseCandidate(root: string, sha: string, options?: { checkout?: string, notes?: string }): Promise<{ pass: boolean, step?: string, why: string, lines: string[] }>;
+export function rehearsalLock(root: string, waitMs?: number): (() => void) | undefined;

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { checkScripts, heldStage, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, standingVerdict, verdictLine } from '../src/scripts/release-rehearsal.mjs';
+import { checkScripts, heldStage, rehearsalLock, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, standingVerdict, verdictLine } from '../src/scripts/release-rehearsal.mjs';
 import { decide, eligibleGreen } from '../src/scripts/release-timer.mjs';
 import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 
@@ -167,4 +167,17 @@ test('FER28: a pass from before a release fix the sha lacks is stale; it counts 
   const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-timer.mjs'), 'utf8');
   expect(timer).toMatch(/standingVerdict\(log, sha, carries\)/u);
   expect(readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8')).toMatch(/rehearsedCuts\([^\n]*receipts, ancestor\)/u);
+});
+
+test('FER31: one rehearsal at a time; a second gets no lock while the first holds it', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rehearsal-lock-'));
+  try {
+    const first = rehearsalLock(root, 0);
+    expect(first).toBeTypeOf('function');
+    expect(rehearsalLock(root, 0)).toBeUndefined();
+    first?.();
+    const again = rehearsalLock(root, 0);
+    expect(again).toBeTypeOf('function');
+    again?.();
+  } finally { rmSync(root, {recursive: true, force: true}); }
 });

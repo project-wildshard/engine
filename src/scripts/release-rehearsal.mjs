@@ -24,6 +24,7 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {noteProblem} from './changelog.mjs';
+import {pidLock} from './.kit/pid-lock.mjs';
 import {agentFetch} from './agent-requests.mjs';
 import {nextTag, timerNotes} from './release-timer.mjs';
 
@@ -352,6 +353,17 @@ export async function rehearseCandidate(root, sha, {checkout, notes} = {}) {
   ]);
 }
 
+/**
+ * One rehearsal at a time (FER31): two at once share tmp/rehearsal (the clone and the candidate's work folder), and 12-01
+ * cook-ahead's and a hand rehearsal of 4f843a29e1 ran together: one deleted the other's notes and logged a false FAIL.
+ * Returns the release, or undefined when another rehearsal still holds it after `waitMs`.
+ * @param {string} root @param {number} [waitMs]
+ */
+export function rehearsalLock(root, waitMs = 20 * 60_000) {
+  mkdirSync(join(root, 'tmp', 'rehearsal'), {recursive: true});
+  return pidLock(join(root, 'tmp', 'rehearsal', '.lock'), {waitMs});
+}
+
 async function main(/** @type {string[]} */ argv) {
   const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const flag = (/** @type {string} */ name) => { const at = argv.indexOf(`--${name}`); return at < 0 ? undefined : argv[at + 1]; };
@@ -359,6 +371,10 @@ async function main(/** @type {string[]} */ argv) {
   if (asked === undefined) throw new Error('usage: release-rehearsal.mjs <sha> [--checkout <clone>] [--notes <file>] [--receipt]');
   const sha = (await must(root, 'git', ['rev-parse', `${asked}^{commit}`]));
   const checkout = flag('checkout'), notes = flag('notes');
+  const unlock = rehearsalLock(root);
+  // No verdict and no receipt: a rehearsal that could not run says nothing about the sha.
+  if (unlock === undefined) { console.error('release-rehearsal: another rehearsal still runs after 20 minutes; try again'); return 3; }
+  try {
   const verdict = await rehearseCandidate(root, sha, {...(checkout === undefined ? {} : {checkout}), ...(notes === undefined ? {} : {notes})});
   for (const line of verdict.lines) console.log(line);
   const line = verdictLine(sha, verdict);
@@ -369,6 +385,7 @@ async function main(/** @type {string[]} */ argv) {
   }
   rmSync(join(root, 'tmp', 'rehearsal', sha.slice(0, 12)), {recursive: true, force: true});
   return verdict.pass ? 0 : 1;
+  } finally { unlock(); }
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
