@@ -106,3 +106,9 @@
   takes the SUPERSEDED tags from the receipts: the clock reads the cut before (MA10 now: overdue, v0.1.107), the next
   version comes after both (`due.next`), and the train refuses to run a superseded tag. `release-due.mjs --supersede
   vX.Y.Z --by vX.Y.Z [--why <text>]` writes the receipt in one command.
+- FER19: v0.1.109's local QA held on "Browser admission exceeded five minutes" behind eight browsers, mostly other lanes'
+  agent-browser Chrome for Testing outside the ledger (agent-browser never passes the admission, so a reserve alone can't
+  stop it). While release.lock is held, the release's own processes (WS_RELEASE_LOCK_PID) count only the ledger's
+  browsers, and every other ledger launch leaves one slot free (`browserAdmits`, browser-usage.mjs). The preflight
+  reports the slots from the release's side and refuses when the ledger holds them all. Also fixes main red from FER17:
+  the notes dry prepare ran before the preflight; it now runs right after it, still before the cut.

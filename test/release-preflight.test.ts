@@ -89,3 +89,13 @@ test('the train runs the preflight before any page-release, gh workflow run or t
   const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-timer.mjs'), 'utf8');
   expect(timer).toMatch(/\[\s*\{ name: 'preflight', cwd: root, argv: \(\) => \['node', 'src\/scripts\/release-preflight\.mjs', 'production', tag\] \},/u);
 });
+
+// Meta FAST-ENGINE-RELEASE FER19: v0.1.109 found its browser slots full five minutes into local QA; the preflight says so first.
+test('the preflight reports full browser slots from the release\'s side', async () => {
+  const slots = (total: number, outside: number[]) => () => ({ total, releaseSlots: 4, holders: [1, 2], outside });
+  const ok = await preflight(productionChecks({ ...deps(), browsers: slots(8, [3, 4, 5, 6, 7, 8]) }).filter(row => row.item === 'browser slots'), 2000);
+  expect(ok.lines).toEqual(['PASS browser slots: 2 of 4 free for the release; 6 outside the ledger not counted']);
+  const full = await preflight(productionChecks({ ...deps(), browsers: slots(5, [9]) }).filter(row => row.item === 'browser slots'), 2000);
+  expect(full.lines[0]).toMatch(/^BROKEN browser slots: the ledger's browsers hold all 4 slots \(holders 1, 2\); local QA would wait$/u);
+  expect(productionChecks(deps()).some(row => row.item === 'browser slots')).toBe(false);
+});

@@ -30,12 +30,11 @@ describe('v0.1.108\'s five holds', () => {
     expect(eligibleGreen(runs, 'b'.repeat(40), git, sha => rehearsalVerdict(`${log}\n05:00 UTC cook-ahead REHEARSAL PASS ${NEXT}: ok`, sha)?.pass === true)?.sha).toBe(NEXT);
   });
 
-  test('2. hand-written notes (03:53 UTC): a first cut runs repo-kit\'s dry prepare of its notes before the preflight', () => {
+  test('2. hand-written notes (03:53 UTC): a first cut runs repo-kit\'s dry prepare of its notes right after the preflight', () => {
     const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
     const dry = train.indexOf("[tag, '--prepare', '--dry-run', '--from', source.headSha, '--notes', notes]");
-    expect(dry).toBeGreaterThan(0);
-    expect(dry).toBeLessThan(train.indexOf("'src/scripts/release-preflight.mjs', 'production', tag"));
-    expect(train.indexOf("enter('local QA')")).toBeGreaterThan(dry);
+    expect(dry).toBeGreaterThan(train.indexOf("'src/scripts/release-preflight.mjs', 'production', tag"));
+    expect(dry).toBeLessThan(train.indexOf("enter('train clone')"));
   });
 
   test('3. stale CDN indexes (02:56 UTC): only the zones the prefill would cook are re-judged; the rest are read as the page reads them', async () => {

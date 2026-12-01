@@ -25,7 +25,8 @@ export const ITEM_MS = 25_000;
 /**
  * @typedef {{status: number | null, stdout: string, stderr: string, timedOut: boolean}} Ran
  * @typedef {{home: string, readFile: (path: string) => string | undefined, run: (file: string, args: string[], timeoutMs: number) => Promise<Ran>,
- *   fetchStatus: (url: string) => Promise<number>, workflow: string, wrangler: string, pinnedKey?: string}} PreflightDeps
+ *   fetchStatus: (url: string) => Promise<number>, workflow: string, wrangler: string, pinnedKey?: string,
+ *   browsers?: () => {total: number, releaseSlots: number, holders: number[], outside: number[]}}} PreflightDeps
  * @typedef {{item: string, status: 'PASS' | 'MISSING' | 'BROKEN', detail?: string}} Result
  */
 
@@ -81,6 +82,13 @@ export function productionChecks(deps) {
       try { status = await deps.fetchStatus(url); } catch (error) { return /** @type {Result} */ ({item: `rooms ${url}`, status: 'BROKEN', detail: `unreachable: ${error instanceof Error ? error.message : String(error)}`}); }
       return /** @type {Result} */ (status === 200 ? {item: `rooms ${url}`, status: 'PASS'} : {item: `rooms ${url}`, status: 'BROKEN', detail: `answered ${status}`});
     }})),
+    // FER19: v0.1.109 found its browser slots full five minutes into local QA. Report it here, from the release's side.
+    ...(deps.browsers === undefined ? [] : [{item: 'browser slots', check: () => {
+      const status = /** @type {NonNullable<PreflightDeps['browsers']>} */ (deps.browsers)(), held = status.total - status.outside.length;
+      return Promise.resolve(/** @type {Result} */ (held < status.releaseSlots
+        ? {item: 'browser slots', status: 'PASS', detail: `${status.releaseSlots - held} of ${status.releaseSlots} free for the release; ${status.outside.length} outside the ledger not counted`}
+        : {item: 'browser slots', status: 'BROKEN', detail: `the ledger's browsers hold all ${status.releaseSlots} slots (holders ${status.holders.join(', ')}); local QA would wait`}));
+    }}]),
   ];
 }
 
@@ -127,6 +135,7 @@ async function main(argv) {
     fetchStatus: async url => (await agentFetch(url, {cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(20_000)})).status,
     workflow: readFileSync(join(root, '.github/workflows/server-release.yml'), 'utf8'),
     wrangler: join(root, 'node_modules/.bin/wrangler'),
+    browsers: (await import('./browser-usage.mjs')).browserStatus,
   }));
   for (const line of lines) console.log(line);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);

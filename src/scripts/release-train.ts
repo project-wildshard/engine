@@ -231,6 +231,11 @@ async function main(args: string[]) {
     clock.stage(holdStage);
     // Meta FAST-ENGINE-RELEASE FER8: production's inputs are proved before any cut, build, tag or upload, so a missing key
     // or a dead box refuses in seconds instead of an hour in (Jake: "we should have production fail fast if borked").
+    const checked = spawnSync(process.execPath, ['src/scripts/release-preflight.mjs', 'production', tag], { cwd: root, encoding: 'utf8', timeout: 60_000 });
+    if (checked.status !== 0) {
+      const bad = `${checked.stdout}`.split('\n').filter(line => /^(?:MISSING|BROKEN) /u.test(line));
+      throw new Error(`Production preflight refused: ${bad.length > 0 ? bad.join('; ') : `${checked.stderr}`.trim() || `exit ${checked.status}`}`);
+    }
     // FER17: v0.1.108's hand notes passed every check here and repo-kit refused them at prepare, after local QA. A first cut
     // runs repo-kit's dry prepare of these notes at this cut first (20 s; it pushes nothing).
     if (!prepared) {
@@ -240,11 +245,6 @@ async function main(args: string[]) {
         const said = `${dry.stderr}`.split('\n').filter(line => line.trim() !== '' && !/^\s+at /u.test(line)).at(-1) ?? `exit ${dry.status}`;
         throw new Error(`repo-kit's dry prepare refused ${tag} at ${source.headSha.slice(0, 10)}: ${said}`);
       }
-    }
-    const checked = spawnSync(process.execPath, ['src/scripts/release-preflight.mjs', 'production', tag], { cwd: root, encoding: 'utf8', timeout: 60_000 });
-    if (checked.status !== 0) {
-      const bad = `${checked.stdout}`.split('\n').filter(line => /^(?:MISSING|BROKEN) /u.test(line));
-      throw new Error(`Production preflight refused: ${bad.length > 0 ? bad.join('; ') : `${checked.stderr}`.trim() || `exit ${checked.status}`}`);
     }
     enter('train clone');
     scratch = openReleaseRun(root, 'train');

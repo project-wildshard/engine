@@ -48,3 +48,19 @@ test('counts Chrome for Testing without charging its Crashpad helper as another 
     ['-p', '5100001,5100003,5100004', '-o', 'pid=,command='],
   ]);
 });
+
+// Meta FAST-ENGINE-RELEASE FER19: v0.1.109's local QA held on "Browser admission exceeded five minutes" behind eight browsers,
+// mostly other lanes' agent-browser Chrome for Testing outside the ledger. While a release holds release.lock it goes first.
+test('a release under release.lock is admitted past outside browsers, and other launches leave it a slot', async () => {
+  const { browserAdmits, RELEASE_RESERVE } = await import('../src/scripts/browser-usage.mjs');
+  const full = { total: 8, slots: 8, releaseSlots: 4, outside: [11, 12, 13, 14, 15, 16] };
+  const release = { pid: 4242 };
+  expect(browserAdmits(full, undefined, {})).toBe(false);
+  expect(browserAdmits(full, release, { WS_RELEASE_LOCK_PID: '4242' })).toBe(true);
+  expect(browserAdmits(full, release, { WS_RELEASE_LOCK_PID: '999' })).toBe(false);
+  expect(browserAdmits({ ...full, outside: [11, 12] }, release, { WS_RELEASE_LOCK_PID: '4242' })).toBe(false);
+  const room = { total: 8 - RELEASE_RESERVE, slots: 8, releaseSlots: 8, outside: [] };
+  expect(browserAdmits(room, undefined, {})).toBe(true);
+  expect(browserAdmits(room, release, {})).toBe(false);
+  expect(browserAdmits({ ...room, total: 8 - RELEASE_RESERVE - 1 }, release, {})).toBe(true);
+});

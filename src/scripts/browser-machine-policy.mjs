@@ -2,7 +2,8 @@
 // four-core browser slots, free cores / 4 (DS20c, FS17). Author tools discover this provider locally.
 import process from 'node:process';
 import {setTimeout as delay} from 'node:timers/promises';
-import {browserStatus} from './browser-usage.mjs';
+import {browserAdmits,browserStatus} from './browser-usage.mjs';
+import {running} from './release-lock.mjs';
 import {holdCpu} from './cpu-admission.mjs';
 import {installBrowserAdmission} from './browser-launch-admission.mjs';
 import {createBrowserAdmissions} from './browser-file-admission.mjs';
@@ -13,7 +14,8 @@ const owner=process;
 const admissions=owner.__wildshardBrowserAdmissions??=createBrowserAdmissions(()=>browserQueue(async()=>{
  const deadline=Date.now()+300000;
  let status=browserStatus();
- while(status.total>=status.slots){
+ // FER19: a release under release.lock is admitted first (browserAdmits).
+ while(!browserAdmits(status,running())){
   if(Date.now()>=deadline)throw new Error(`Browser admission exceeded five minutes; holders: ${[...status.holders,...status.outside].join(', ')}`);
   await delay(1000);status=browserStatus();
  }

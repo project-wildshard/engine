@@ -4,7 +4,8 @@
 import {setTimeout as delay} from 'node:timers/promises';
 import * as playwright from './browser-playwright.mjs';
 import {installMachineBrowserAdmission} from './browser-machine-loader.mjs';
-import {browserStatus} from './browser-usage.mjs';
+import {browserAdmits,browserStatus} from './browser-usage.mjs';
+import {running} from './release-lock.mjs';
 import {runT1Child} from './t1-runner.mjs';
 
 await installMachineBrowserAdmission(playwright);
@@ -14,7 +15,7 @@ else if(mode==='capacity'){const status=browserStatus();console.log(`${status.sl
 else if(mode==='free'){const status=browserStatus();process.exitCode=status.total<status.slots?0:1;}
 else if(mode==='wait'){
  const began=Date.now();
- for(let status=browserStatus();status.total>=status.slots;status=browserStatus()){if(Date.now()-began>=300000)throw new Error('Browser broker wait exceeded five minutes');await delay(1000);}
+ for(let status=browserStatus();!browserAdmits(status,running());status=browserStatus()){if(Date.now()-began>=300000)throw new Error('Browser broker wait exceeded five minutes');await delay(1000);}
 }else if(mode==='reap')throw new Error('Run the browser-lane.sh machine reaper');
 else{
  let minutes=60;

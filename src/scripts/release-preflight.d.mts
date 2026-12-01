@@ -12,6 +12,8 @@ export interface PreflightDeps {
   workflow: string;
   wrangler: string;
   pinnedKey?: string;
+  /** FER19: the browser slots as a release sees them (browser-usage.mjs browserStatus). */
+  browsers?: () => { total: number; releaseSlots: number; holders: number[]; outside: number[] };
 }
 export interface Result { item: string; status: 'PASS' | 'MISSING' | 'BROKEN'; detail?: string }
 export function workflowSecrets(text: string): string[];

@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 import {resolve} from 'node:path';
+import process from 'node:process';
 import {cpuRoot} from './cpu-admission.mjs';
 
 /** Cores one headless browser reserves (J402). */
@@ -83,7 +84,25 @@ export function browserStatus(){
   }
   if(!owned)outside.push(root);
  }
- return{total:rows.length+outside.length,slots:browserSlots({capacity,active,outside:outside.length}),holders:rows.flatMap(row=>typeof row.holder==='number'?[row.holder]:[]),outside};
+ return{total:rows.length+outside.length,slots:browserSlots({capacity,active,outside:outside.length}),releaseSlots:browserSlots({capacity,active,outside:0}),
+  holders:rows.flatMap(row=>typeof row.holder==='number'?[row.holder]:[]),outside};
+}
+
+/** Slots other launches leave free while a release holds release.lock (meta FAST-ENGINE-RELEASE FER19). */
+export const RELEASE_RESERVE=1;
+
+/**
+ * May this process open a browser now? FER19: v0.1.109's local QA held on "Browser admission exceeded five minutes" behind
+ * eight browsers, mostly other lanes' agent-browser Chrome for Testing outside the ledger. While a release holds release.lock
+ * (`release`), its own processes (WS_RELEASE_LOCK_PID names the holder) count only the ledger's browsers, never those outside
+ * it, and every other launch leaves RELEASE_RESERVE slots free, so the release is admitted first.
+ * @param {{total:number,slots:number,releaseSlots:number,outside:readonly number[]}} status
+ * @param {{pid:number}|undefined} release @param {Readonly<Record<string,string|undefined>>} [env]
+ */
+export function browserAdmits(status,release,env=process.env){
+ if(release===undefined)return status.total<status.slots;
+ if(Number(env.WS_RELEASE_LOCK_PID)===release.pid)return status.total-status.outside.length<status.releaseSlots;
+ return status.total+RELEASE_RESERVE<status.slots;
 }
 
 export function browserUsage(){return browserStatus().total;}
