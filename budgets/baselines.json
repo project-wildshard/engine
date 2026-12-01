@@ -89,7 +89,8 @@
     "audio": 0,
     "loading": 81478283,
     "margin": 0
-   }
+   },
+   "declared": "meta ZONE-SIZE-LIMITS D6 (Jake, 2026-11-30): ZL28's shadow fold (4364f20a7) stops the merged props drawing in the shadow pass, so the Memory saver no longer frees their channels before control; its own cost is fixed (2467af36e, da8102e38). Local SwiftShader read of da8102e38 at control: array-buffer 69.4 MB, geometry-cpu 8.8 MB, about 144.5 MB"
   },
   "ledger/brasscap-mesa/peak": {
    "value": 142985957,
@@ -106,7 +107,8 @@
     "audio": 0,
     "loading": 90738381,
     "margin": 0
-   }
+   },
+   "declared": "meta ZONE-SIZE-LIMITS D6 (Jake, 2026-11-30): ZL28's shadow fold (4364f20a7) stops the merged props drawing in the shadow pass, so the Memory saver no longer frees their channels before control; its own cost is fixed (2467af36e, da8102e38). Local SwiftShader read of da8102e38 at control: array-buffer 69.4 MB, geometry-cpu 8.8 MB, about 144.5 MB"
   },
   "ledger/driftwood-isle/control": {
    "value": 233853610,
