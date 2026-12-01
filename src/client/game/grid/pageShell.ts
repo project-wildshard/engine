@@ -52,6 +52,9 @@ export function gridPageShell(manifest: ShardManifest, product?: LevelLookSource
     atmosphere, grade, audio: { ambience: 'legacy', score: 'legacy' },
     boot: { files: () => [], precache: [], sources: () => ({ sky: [], baked: [], terrain: [], trees: [], physics: [], cabins: [], props: [], art: [], music: [], sfx: [] }) },
     loadout: { weapons: [], tools, start: tools.filter(id => source.loadout?.start.includes(id)) },
+    // meta QA 11-30 row 6: the home's Explore stays the page's, so a `?explore=` route (play.ts) opens its viewer on the cell
+    ...(source.uses?.includes('explore') === true ? { uses: ['explore'] as const } : {}),
+    ...(source.explore === undefined ? {} : { explore: source.explore }),
     ...(source.tiers === undefined ? {} : { tiers: source.tiers }),
     ...(source.camera === undefined ? {} : { camera: source.camera }),
   };

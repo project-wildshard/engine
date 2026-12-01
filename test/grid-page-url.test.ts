@@ -17,3 +17,13 @@ test('a grid page keeps skipintro, mute and nolock and drops the level it was na
 test('the crash flag reaches a grid page, so a reviewer can force J501\'s exits after Enter MMO', () => {
   expect(gridPageUrl('https://staging.wildshard.io/?crash=revision&chunk=sunscar-dunes').search).toBe('?crash=revision'); // chunk-param-guard: old link
 });
+
+// meta QA 11-30 row 6: `wildshard dev` prints `/?explore=world`, a one-cell grid page since CP25; dropping `explore` here sat
+// the author on the title. Explore's view flags select a view of the cell the page boots, never a level.
+test('a grid page keeps Explore\'s view flags, so a dev explore link opens the viewer', () => {
+  const url = gridPageUrl('http://127.0.0.1:4402/?explore=world&cam=1,2,3,0,0&model=crate&mute=1&nolock=1&sw=0');
+  expect(url.searchParams.get('explore')).toBe('world');
+  expect(url.searchParams.get('cam')).toBe('1,2,3,0,0');
+  expect(url.searchParams.get('model')).toBe('crate');
+  expect(url.searchParams.has('sw')).toBe(false);
+});

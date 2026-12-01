@@ -252,11 +252,17 @@ export function enterOneCellWorld(instance: string, slug: string): void { pageGr
 export function intendGridHome(instance: string, slug: string): void { pageGridIntents().set({ instance, slug }); }
 
 /** The grid page's address: its path, and only the harness flags skipintro, mute and nolock, none of which selects a level, and `skipintro` dropped here sent a
- *  `skipintro` world page on a world build back under the title (OFFLINE OF18: every Open Plot in the offline proof). */
+ *  `skipintro` world page on a world build back under the title (OFFLINE OF18: every Open Plot in the offline proof).
+ *  Explore's view flags (`explore`, `cam`, `model`) stay too: they open the viewer on the cell the page boots and select no
+ *  level. `wildshard dev`'s explore link is a one-cell grid page (CP25), and dropping `explore` sat it on the title (meta QA 11-30 row 6). */
 export function gridPageUrl(href: string): URL {
   const from = new URL(href).searchParams, to = new URL(new URL(href).pathname, new URL(href).origin);
   const skipintro = from.get('skipintro'), mute = from.get('mute'), nolock = from.get('nolock'), crash = from.get('crash');
   if (skipintro !== null) to.searchParams.set('skipintro', skipintro);
+  const explore = from.get('explore'), cam = from.get('cam'), model = from.get('model');
+  if (explore !== null) to.searchParams.set('explore', explore);
+  if (cam !== null) to.searchParams.set('cam', cam);
+  if (model !== null) to.searchParams.set('model', model);
   // J501: the dev and reviewer crash flag reaches a grid page too (Enter MMO's way in), so ?crash=revision|seat can force its exits
   if (crash !== null) to.searchParams.set('crash', crash);
   if (mute !== null) to.searchParams.set('mute', mute);
