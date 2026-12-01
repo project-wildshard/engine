@@ -13,6 +13,13 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.112 (2026-12-01)
+
+- The release timer's v0.1.112: 3 green commits since v0.1.111.
+- Take back a claimed hold
+- Write notes the guard takes
+- Read latest from dist-tags
+
 ## v0.1.111 (2026-12-01)
 
 - One resumable production half, with the page uploaded before the tag and a ledger that resumes
