@@ -1,4 +1,6 @@
 {
  "about": "CHUNK-PARAM-REMOVAL CP23: files that still read or write ?chunk=, with counts; shrink only (node src/scripts/chunk-param-guard.mjs --prune). CP22 takes it to zero.",
- "files": {}
+ "files": {
+  ".agents/hooks/test/prod-title-guard.test.mjs": 3
+ }
 }
