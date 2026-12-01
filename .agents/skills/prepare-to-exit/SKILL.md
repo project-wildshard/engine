@@ -69,13 +69,13 @@ in order; don't paraphrase or shortcut.
 4. **Asks and plans tell the truth** (rules:
    `docs/tasks/asks/README.md`). Every request for work Jake made this
    session has its `docs/tasks/asks/<ID>.md` (claimed with
-   `kit/scripts/ask-new.sh "<his words>"`), and its `**Status:**` is true:
+   `src/scripts/.kit/ask-new.sh "<his words>"`), and its `**Status:**` is true:
    `done (<date>): <SHAs>` once it is on `origin/main`,
    `in flight (<date>, <owner>)`, `needs pick (<date>)` naming exactly
    what he must choose, `dropped (<date>): <his words>`, or
    `folded into <X>`. A `done` ask whose push isn't on `origin/main`
    goes back to step 3. Ask files never move or get deleted.
-   Every plan you moved (`docs/plans/*.md`)
+   Every plan you moved (`docs/plans-<you>/*.md`)
    has its rows ticked and its `State:` line rewritten, not appended,
    to the current truth. A plan that finished moves to
    `project/archive/` in the same commit, links fixed; a plan with an
@@ -98,7 +98,7 @@ in order; don't paraphrase or shortcut.
    paths (`rm -rf ./tmp/<task>`, your session scratchpad's big files);
    keep only small text the report links to. Never rename aside
    instead of deleting. Make scratch with
-   `node scripts/scratch-dir.mjs <task> "<purpose>"` (it writes
+   `node src/scripts/.kit/scratch-dir.mjs <task> "<purpose>"` (it writes
    `tmp/<task>/.owner`); a folder you must keep gets a one-line
    `.keep` saying why. The SessionEnd hook (`scratch-end.mjs`)
    removes any folder still owned by this session that has no

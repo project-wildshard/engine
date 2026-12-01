@@ -16,7 +16,7 @@ on 2026-11-04. Two adaptations for this repo:
    session scratchpad, and never committed.
 2. **What it is not:** a handoff is a transient brief for one fresh
    agent and one continuation. It does not replace the durable record:
-   the plans (`docs/plans/`), the asks (`docs/tasks/asks/`), the
+   the plans (`docs/plans-<you>/`), the asks (`docs/tasks/asks/`), the
    journal (`project/journal/`) and the commits. Progress that matters
    goes there first; the handoff points at it by path. To *end* a
    session safely, use `prepare-to-exit`; use this when the work

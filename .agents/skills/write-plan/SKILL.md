@@ -1,6 +1,6 @@
 ---
 name: write-plan
-description: Author a new docs/plans/ plan this repo's way — the right name, a State line, rows with done-when lines, and the judgment no gate can check (grounding in the real tree, citing Jake's words, seams with other agents, real-path verification, sync ripple). Use whenever a session is about to write an implementation plan, or when Jake says "write a plan / plan this out".
+description: Author a new docs/plans-<you>/ plan this repo's way — the right name, a State line, rows with done-when lines, and the judgment no gate can check (grounding in the real tree, citing Jake's words, seams with other agents, real-path verification, sync ripple). Use whenever a session is about to write an implementation plan, or when Jake says "write a plan / plan this out".
 argument-hint: "What is being planned? (one line: the outcome the plan lands)"
 ---
 
@@ -19,13 +19,13 @@ executor and to Jake, without trampling parallel work.
 - A question whose answer is a **decision, not code** → interview Jake
   with the `grill-me` skill; its notes go to `project/brainstorms/`.
 - A trivial change → just do it.
-- A plan that spans several org repos → meta's `docs/plans/`, not here.
+- A plan that spans several org repos → meta's `docs/plans-<you>/`, not here.
 - Jake asked for it → file the ask first:
-  `f=$(kit/scripts/ask-new.sh "<his words>")`, and cite the id in the plan.
+  `f=$(src/scripts/.kit/ask-new.sh "<his words>")`, and cite the id in the plan.
 
 ## 1. Name and skeleton
 
-`docs/plans/<model>-<YYYY-MM-DD>-<slug>.md`: `<model>` is the running
+`docs/plans-<you>/<model>-<YYYY-MM-DD>-<slug>.md`: `<model>` is the running
 model's lowercase family (`opus`, `fable`, `sonnet`, `codex`, …, what
 your `Assisted-by:` trailer says), the date is today, the slug says
 the outcome (`opus-2026-11-04-queue-view.md`).
@@ -58,6 +58,20 @@ the `plan-overview` skill). Some plans auto-build with no review step:
 say so in the State line. Rewrite the line in place as it moves; never
 append to it.
 
+## Sagas (meta J543)
+
+A saga is a group of plans under one main plan. It lives in one repo,
+as a `<NAME>-SAGA/` folder under that repo's `docs/plans-<you>/`
+(`docs/plans-<you>/CLEANROOM-SAGA/`). Its main plan is the one
+`*-master-PLAN.md` in the folder, or the one plan whose State says
+"saga master". Every member plan sits in that folder, under its
+normal file name; work in another repo is a row that points there,
+never a member plan in the other repo. Meta's `scripts/state.mjs`
+reads each repo's sagas, building plans and "waiting on Jake" rows
+from `origin/main` and writes a pointer to each saga in meta's
+`docs/plans-<you>/`, so keep the folder name and the master's State line
+true.
+
 ## 2. The judgment pass (what the hook can't check)
 
 1. **Ground it in the real tree, this session.** Read the files you
@@ -70,7 +84,7 @@ append to it.
    "agent-proposed, no record".
 3. **Rows are buildable and checkable.** Each row has a done-when line
    a reviewer can verify. No "investigate X" rows without an output.
-4. **Name the seams (shared checkout).** Check `docs/plans/` for live
+4. **Name the seams (shared checkout).** Check `docs/plans-<you>/` for live
    plans and `bash .agents/hooks/peers.sh` (hc) for other agents
    (work is on `main`, or a whole or half plan in `.worktrees/<slug>`
    on `plan/<slug>`, landed by `land`, J290; say which mode). Say which

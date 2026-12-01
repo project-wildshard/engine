@@ -67,13 +67,13 @@ if asks_mjs="$(kit_script asks.mjs)"; then
 else
   asks="  (no ask tooling)"
 fi
-show "asks still open (docs/tasks/asks/: receipts; the queue is docs/plans/)" 5 "(none)" "$asks"
+show "asks still open (docs/tasks/asks/: receipts; the queue is docs/plans-<you>/)" 5 "(none)" "$asks"
 
 # -- live plans --
 plans=""
-for plan in docs/plans/*.md; do
+for plan in docs/plans/*.md docs/plans-*/*.md; do
   [ -f "$plan" ] || continue
-  [ "$(basename "$plan")" = README.md ] && continue
+  case "$(basename "$plan")" in README.md|STATE.md) continue ;; esac
   # The plan's State line (K2: draft, ready for review, draft parked,
   # in progress, held, done), plain, bold or quoted; a plan from before
   # K2 shows its old Status line instead.
@@ -81,7 +81,7 @@ for plan in docs/plans/*.md; do
   state="$(printf '%s' "$state" | sed -E 's/^> *//; s/\*\*//g' | cut -c1-110)"
   plans+="  $plan${state:+  ($state)}"$'\n'
 done
-show "live plans (docs/plans/)" 5 "(none)" "${plans%$'\n'}"
+show "live plans (docs/plans-<name>/)" 5 "(none)" "${plans%$'\n'}"
 
 # -- latest journal --
 # The journal file the newest commit touched (per-topic names don't sort

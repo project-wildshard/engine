@@ -27,8 +27,8 @@ candidate, and check every candidate against its **Fit** section.
 Use our nouns, and leave settled decisions settled. Read the parts
 that touch the area:
 
-- this repo: `docs/design.md`, `docs/decisions.md`, `docs/plans/`;
-- meta: `docs/vision/GLOSSARY.md`, and in `docs/plans/MULTI-REPO-SAGA/`
+- this repo: `docs/design.md`, `docs/decisions.md`, `docs/plans-<you>/`;
+- meta: `docs/vision/GLOSSARY.md`, and in `docs/plans-jake/MULTI-REPO-SAGA/`
   `decisions/` (J-numbers) and `STATE.md`.
 
 ## 2. Scope

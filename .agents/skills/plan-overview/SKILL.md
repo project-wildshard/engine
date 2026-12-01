@@ -1,6 +1,6 @@
 ---
 name: plan-overview
-description: Be Jake's plan desk. Show every live plan (docs/plans/) with its true state, check each State line against git and the asks, fix stale ones, archive what is done or what Jake says to archive, rank what to build next, and say what the other agents are on. Use for "/plan-overview", "plan status", "plan overview", "what's ready to archive", "anything almost done", "archive X", "what are the agents working on".
+description: Be Jake's plan desk. Show every live plan (every docs/plans-<name>/) with its true state, check each State line against git and the asks, fix stale ones, archive what is done or what Jake says to archive, rank what to build next, and say what the other agents are on. Use for "/plan-overview", "plan status", "plan overview", "what's ready to archive", "anything almost done", "archive X", "what are the agents working on".
 ---
 
 # Plan overview
@@ -20,12 +20,12 @@ the queue, leftovers are plan rows) and
 
 ```bash
 git fetch -q origin main
-for f in $(git ls-tree --name-only origin/main docs/plans/ | grep '\.md$'); do
+for f in $(git ls-tree -r --name-only origin/main docs/ | grep -E '^docs/plans(-[a-z]+)?/[^/]+\.md$'); do
   echo "== $f (last $(git log -1 --format='%cs %h' origin/main -- "$f"))"
   git show "origin/main:$f" | grep -m1 -E '^(> *)?(\*\*)?(State|Status):' | cut -c1-400
 done
 git ls-tree --name-only origin/main project/archive/ 2>/dev/null | tail -15
-node kit/scripts/asks.mjs brief            # open asks, expired claims, picks for Jake
+node src/scripts/.kit/asks.mjs brief            # open asks, expired claims, picks for Jake
 ```
 
 Other living docs with a `State:` line (`docs/prd.md`, the
@@ -93,9 +93,9 @@ His standing preferences (from wildshard, 2026-09-28 → 10-03):
 
 ## 4. Archive a plan (done, or on his word)
 
-1. On his word: `kit/scripts/ask-new.sh "<his words>"` unless it is part
+1. On his word: `src/scripts/.kit/ask-new.sh "<his words>"` unless it is part
    of an ask you already hold.
-2. `git mv docs/plans/<name>.md project/archive/$(date +%F)-<name>.md`.
+2. `git mv docs/plans-<you>/<name>.md project/archive/$(date +%F)-<name>.md`.
 3. Rewrite its State line: `> **State:** done, <date>[, archived on
    Jake's word, <ask>: "<his words>"]: <what landed>.` A plan with an
    open row is not done: build the row, or leave the plan live. Never

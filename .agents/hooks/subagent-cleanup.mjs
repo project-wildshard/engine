@@ -35,7 +35,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { ancestry, gitTop, isUnder, laneRoot, laneScope, log, noTerminal, short, snapshot, terminate, withDescendants } from './lib/procs.mjs';
+import { ancestry, evalCommand, gitTop, isUnder, landingSpared, laneRoot, laneScope, log, noTerminal, short, snapshot, squash, terminate, withDescendants } from './lib/procs.mjs';
 
 const SLACK_MS = 1000;
 // SubagentStop also fires when a subagent ends its turn to wait for its own
@@ -147,11 +147,15 @@ export function plan(payload, procs, base = laneScope()) {
   const reasons = new Map();
 
   // Claude Code writes each ' in the eval'd command as '"'"'; a POSIX quoter writes '\\''.
+  // Meta QA 11-26 row 35: a multi-line command never matched the needle (ps shows its newlines as \012), so the eval'd
+  // command is also compared squashed.
   const escaped = (transcript?.background ?? []).flatMap((command) => [`'"'"'`, `'\\''`].map((quote) => `eval '${command.replace(/'/g, quote)}'`));
+  const backgroundSquashed = new Set((transcript?.background ?? []).map(squash));
   for (const proc of procs.values()) {
     if (protectedPids.has(proc.pid) || !underSession.has(proc.pid)) continue;
     if (since && proc.start < since) continue;
-    if (escaped.some((needle) => proc.command.includes(needle))) reasons.set(proc.pid, 'background shell');
+    const evaluated = evalCommand(proc.command);
+    if (escaped.some((needle) => proc.command.includes(needle)) || (evaluated !== null && backgroundSquashed.has(squash(evaluated)))) reasons.set(proc.pid, 'background shell');
   }
   const now = Date.now();
   const waiting = [...reasons.keys()].filter((pid) => now - procs.get(pid).start < maxWaitMs());
@@ -166,8 +170,12 @@ export function plan(payload, procs, base = laneScope()) {
       reasons.set(proc.pid, `orphan, cwd in ${root}`);
     }
   }
+  // A land (land.mjs, main-push.mjs, main-watch.mjs), what it started and the shells running it outlive the lane, as
+  // in meta's hook since 2026-11-15 (meta QA 11-26 row 36).
+  const lands = landingSpared(procs, session);
+  for (const pid of lands) reasons.delete(pid);
   const all = withDescendants(procs, [...reasons.keys()]);
-  for (const pid of protectedPids) all.delete(pid);
+  for (const pid of [...protectedPids, ...lands]) all.delete(pid);
   for (const pid of all) if (!reasons.has(pid)) reasons.set(pid, 'child of a killed process');
   return { session, roots: [...roots], since, kill: [...all].filter((pid) => procs.has(pid)), reasons, waiting: [] };
 }

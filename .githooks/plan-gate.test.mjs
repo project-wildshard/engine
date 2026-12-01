@@ -14,11 +14,11 @@ const JOURNAL = 'project/journal/2026-11-04.md';
 const plan = (state) => `# Queue view\n\n> Written by: Claude\n\n${state}\n\n## Rows\n\n- [ ] build it\n`;
 
 /** Write and add the files, then commit only them by pathspec (a private index). */
-function pathspecCommit(box, files, { journal = true, env = {} } = {}) {
+function pathspecCommit(box, files, { journal = true, env = {}, message = MSG } = {}) {
   const all = { ...files, ...(journal ? { [JOURNAL]: `- ${Object.keys(files).join(', ')}\n` } : {}) };
   for (const [path, content] of Object.entries(all)) box.write(path, content);
   box.git(['add', '--', ...Object.keys(all)]);
-  return box.git(['commit', '-q', '-m', MSG, '--', ...Object.keys(all)], env);
+  return box.git(['commit', '-q', '-m', message, '--', ...Object.keys(all)], env);
 }
 
 describe('plan gate', () => {
@@ -106,6 +106,42 @@ describe('plan gate neighbours under pathspec commits', () => {
     assert.equal(WIDTH, 72);
     assert.equal(findLong(long).length, 1, 'md-wrap still flags it');
     const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan('> **State:** draft, 2026-11-07.') + long });
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+// Meta PLANS-BY-PERSON PP8: every person has a plans folder, docs/plans-<name>/. A fixture repo with plans-jake/ and
+// plans-adam/ (made-up names for the folder shape, no person's details): new plans in either pass the State gate; once
+// a person's folder exists, a new file under the shared docs/plans/ is refused; a repo that has not split keeps it.
+describe('plans by person', () => {
+  const split = () => {
+    const box = sandbox();
+    box.write('docs/plans-jake/README.md', '# Jake\n');
+    box.git(['add', '--', 'docs/plans-jake/README.md']);
+    assert.equal(box.git(['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', MSG, '--', 'docs/plans-jake/README.md']).status, 0);
+    return box;
+  };
+  test('a new plan in plans-jake/ or plans-adam/ passes with a State, and is refused without one', () => {
+    const box = split();
+    for (const path of ['docs/plans-jake/2026-11-30-opus-a-PLAN.md', 'docs/plans-adam/0review-2026-11-30-opus-b-PLAN.md']) {
+      const result = pathspecCommit(box, { [path]: plan('> **State:** draft, 2026-11-30.') });
+      assert.equal(result.status, 0, `${path}: ${result.stderr}`);
+      assert.doesNotMatch(result.stderr, /name it/, path);
+    }
+    const stateless = pathspecCommit(box, { 'docs/plans-adam/2026-11-30-opus-c-PLAN.md': plan('agreed in a chat') });
+    assert.notEqual(stateless.status, 0);
+    assert.match(stateless.stderr, /new plan needs a State line[\s\S]*plans-adam/);
+  });
+  test('after the split a new file under docs/plans/ is refused, naming the person\'s folder; ALLOW_SHARED_PLANS=1 passes', () => {
+    const box = split();
+    const result = pathspecCommit(box, { 'docs/plans/opus-2026-11-30-late.md': plan('> **State:** draft, 2026-11-30.') });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /plans are split by person[\s\S]*docs\/plans\/opus-2026-11-30-late\.md: write it in your own docs\/plans-<you>\/[\s\S]*ALLOW_SHARED_PLANS=1/);
+    const hatch = pathspecCommit(box, { 'docs/plans/opus-2026-11-30-late.md': plan('> **State:** draft, 2026-11-30.') }, { env: { ALLOW_SHARED_PLANS: '1' }, message: ok('docs(plans): add a shared plan', 'ALLOW_SHARED_PLANS=1: this test proves the escape hatch.') });
+    assert.equal(hatch.status, 0, hatch.stderr);
+  });
+  test('before the split, docs/plans/ takes new plans as it always did', () => {
+    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-30-early.md': plan('> **State:** draft, 2026-11-30.') });
     assert.equal(result.status, 0, result.stderr);
   });
 });

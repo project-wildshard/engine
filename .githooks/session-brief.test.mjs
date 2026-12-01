@@ -142,7 +142,7 @@ describe('session brief: line cap', () => {
     assert.match(out, /git hooks are OFF/);
     assert.match(out, /-- other agents in this repo \(hc\), first 3 of 6 --\n(  t[1-6] .*\n){3}  They share this checkout/);
     assert.match(out, /-- asks still open \(.*\), first 5 of 8 --\n(  A[1-5] \|.*\n){5}-- live plans/);
-    assert.match(out, /-- live plans \(docs\/plans\/\), first 5 of 9 --\n( {2}docs\/plans\/opus-2026-11-11-p[1-5]\.md {2}\(State: in progress, 2026-11-11\.\)\n){5}-- latest journal/);
+    assert.match(out, /-- live plans \(docs\/plans-<name>\/\), first 5 of 9 --\n( {2}docs\/plans\/opus-2026-11-11-p[1-5]\.md {2}\(State: in progress, 2026-11-11\.\)\n){5}-- latest journal/);
     assert.match(out, /-- latest journal: project\/journal\/2026-11-11\.md \(last lines\) --\n( {4}journal line (9|10)\n){2}-- main only/);
     assert.match(out, /( {2}!! branch stray-[1-3]\n){3} {2}!! Not main-only \(5 in all\)/);
     assert.match(out, /-- uncommitted in this checkout .*, first 2 of 6 --/);

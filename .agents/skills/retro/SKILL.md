@@ -134,9 +134,9 @@ nothing, and say so if the session was clean.
 
 | Fix | Where |
 |---|---|
-| Lint, hook, ratchet | Kit-owned files (`.githooks/`, the agent hooks, the kit's lint and format configs, `kit/scripts/`) change in repo-kit; the repo's own checks change in place |
+| Lint, hook, ratchet | Kit-owned files (`.githooks/`, the agent hooks, the kit's lint and format configs, `src/scripts/.kit/`) change in repo-kit; the repo's own checks change in place |
 | `AGENTS.md`, `README.md` | `README.md` and `AGENTS.md` above its marker are Jake's: propose the line in the chat. Agents edit below the marker (J241) |
-| Follow-up work | A row in `docs/plans/` |
+| Follow-up work | A row in `docs/plans-<you>/` |
 
 A proposed check is code: try it on the repo before it can block a
 commit. Retro sees one session, so it cannot tell you a rule now

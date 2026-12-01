@@ -152,13 +152,31 @@ export function withDescendants(procs, pids) {
 // A land and its main-watch outlive the lane that started them (land.mjs pushes, waits on CI and fast-forwards main
 // for up to an hour; main-watch follows main's CI after it). Killing one mid-flight left lands dead with exit 144
 // (opus-gcm11, 2026-11-15). main-push.mjs is the other repos' land (meta AGENTS.md: land in the background). Matched
-// by the script node runs, never by a bare name. From meta's lib/procs.mjs, with main-push added.
-const LANDING = /\bnode\s+(?:\S*\/)?scripts\/(?:land|main-watch|main-push)\.mjs(?:\s|$)/;
+// by the script node runs, never by a bare name. From meta's lib/procs.mjs, with main-push added. Meta QA 11-26 rows
+// 35 and 36 (2026-11-27): main-push lives at src/scripts/.kit/main-push.mjs, which this did not match.
+const LANDING = /\bnode\s+(?:\S*\/)?scripts\/(?:\.kit\/)?(?:land|main-watch|main-push)\.mjs(?:\s|$)/;
+
+/** The command a Claude Code shell evals, or null. Claude Code wraps a foreground command as `eval '<command>' <
+ * /dev/null && pwd -P >| <file>` and a background one as `eval '<command>' && pwd -P >| <file>` (meta QA 11-26 row 35:
+ * reading only the first let a background shell go unseen, and the stop killed the job it ran). */
+export function evalCommand(command) {
+  const start = command.indexOf("eval '");
+  const end = Math.max(command.lastIndexOf("' < /dev/null"), command.lastIndexOf("' && pwd -P"));
+  if (start < 0 || end <= start) return null;
+  return command.slice(start + 6, end).replaceAll(`'"'"'`, "'").replaceAll(`'\\''`, "'");
+}
+
+/** A command with its quoting, escapes and whitespace dropped, so ps's rendering (a newline shows as \012) and the
+ * transcript's text compare equal. */
+export const squash = (command) => command.replace(/\\012|\\n/g, '').replace(/[\s'"\\]/g, '');
 
 /** Every land.mjs, main-push.mjs or main-watch.mjs process, everything it started, and the shells between it and
  * `stop` (the session), which carry its pipes. Cleanup never kills these. */
 export function landingSpared(procs, stop = 0) {
-  const landing = [...procs.values()].filter((proc) => LANDING.test(proc.command)).map((proc) => proc.pid);
+  // A land above `stop` is the session's own ancestor, not a land the session started: the hook tests run under a
+  // commit that main-push made, and sparing that main-push's descendants spared every sleeper (meta QA 11-26 row 41).
+  const above = new Set(stop ? ancestry(procs, stop) : []);
+  const landing = [...procs.values()].filter((proc) => LANDING.test(proc.command) && !above.has(proc.pid)).map((proc) => proc.pid);
   const spared = withDescendants(procs, landing);
   for (const pid of landing) {
     for (const up of ancestry(procs, pid)) {

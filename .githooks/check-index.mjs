@@ -9,10 +9,15 @@
 //   4. Journal: 30+ changed lines need a project/journal/*.md entry
 //      staged (D25; SKIP_JOURNAL=1).
 //   5. Staged ask files pass src/scripts/.kit/asks.mjs check.
+//   5b. A new decision in a saga's decisions/ names who made it, someone
+//      meta's PEOPLE.md lets decide in this repo (decider.mjs; meta ONBOARDING
+//      ON10; ALLOW_DECIDER=1).
 //   6. Touching .githooks/, .agents/hooks/ (or the old .claude/hooks/) or
 //      src/scripts/.kit/ runs the hook suite, the agent hook tests with it.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DECISIONS_FILE, deciderProblems, readPeople, repoName } from './decider.mjs';
 import { blobSizes, checkBlob, git, peers, planWorktreeSlug, printPeers, rebaseHeadName, report } from './lib.mjs';
 
 // 0. Main only (D27), relaxed by J221/J240 (DEV-SPEED DS6): the canonical
@@ -84,7 +89,7 @@ if (files.some((path) => /^docs\/tasks\/asks\/[^/]+\.md$/.test(path)) && existsS
   if (spawnSync(process.execPath, [asksTool, 'check'], { stdio: 'inherit' }).status !== 0) process.exit(1);
 }
 
-// New plans (docs/plans/*.md, added in this commit) open with a State
+// New plans (docs/plans-<name>/*.md or, before a repo splits, docs/plans/*.md, added in this commit) open with a State
 // line that leads with a state: HARD. The States (meta's write-plan,
 // Jake 2026-11-07, "we go from draft to review to build"): draft,
 // ready for review, draft parked, in progress, held, done. The old
@@ -93,9 +98,17 @@ if (files.some((path) => /^docs\/tasks\/asks\/[^/]+\.md$/.test(path)) && existsS
 // Editing or archiving an existing plan never trips either.
 // Skill: .claude/skills/write-plan/.
 const STATE = /^(?:>[ \t]*)?(?:\*\*)?State:(?:\*\*)?[ \t]*`?(?:draft|ready for review|in progress|held|done)\b/im;
-const PLAN_NAME = /^docs\/plans\/[a-z][a-z0-9.]*-\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/;
-const added = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A']).split('\0')
-  .filter((path) => /^docs\/plans\/[^/]+\.md$/.test(path) && !path.endsWith('/README.md'));
+const PLAN_NAME = /^docs\/plans(?:-[a-z][a-z0-9]*)?\/(?:0review-)?(?:[a-z][a-z0-9.]*-\d{4}-\d{2}-\d{2}-[a-z0-9-]+|\d{4}-\d{2}-\d{2}-[a-z0-9]+-[a-z0-9-]+-PLAN)\.md$/;
+const addedAll = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A']).split('\0').filter(Boolean);
+const added = addedAll.filter((path) => /^docs\/plans(?:-[a-z][a-z0-9]*)?\/[^/]+\.md$/.test(path) && !path.endsWith('/README.md') && !path.endsWith('/STATE.md'));
+// Meta PLANS-BY-PERSON PP8 (Jake, grill 2026-11-29): every person has their own plans folder, docs/plans-<name>/.
+// Once a repo has one, a new file under the shared docs/plans/ is refused: it goes in the author's own folder.
+const split = git(['ls-files', '-z', '--', 'docs']).split('\0').some((path) => /^docs\/plans-[a-z][a-z0-9]*\//.test(path));
+const shared = split ? addedAll.filter((path) => path.startsWith('docs/plans/')) : [];
+if (process.env.ALLOW_SHARED_PLANS !== '1' && report('commit blocked: plans are split by person; docs/plans/ takes no new file', [
+  ...shared.map((path) => `${path}: write it in your own docs/plans-<you>/ (meta docs/flow/PEOPLE.md names your folder)`),
+  ...(shared.length ? ['Escape hatch, named in the commit body: ALLOW_SHARED_PLANS=1.'] : []),
+])) process.exit(1);
 const stateless = added.filter((path) => !STATE.test(git(['show', `:${path}`])));
 if (report('commit blocked: a new plan needs a State line that leads with its state', [
   ...stateless.map((path) => `${path}: add e.g. "> **State:** ready for review, 2026-11-07."`),
@@ -103,6 +116,32 @@ if (report('commit blocked: a new plan needs a State line that leads with its st
 ])) process.exit(1);
 for (const path of added.filter((path) => !PLAN_NAME.test(path))) {
   console.error(`  ~ new plan ${path}: name it <model>-<YYYY-MM-DD>-<slug>.md (e.g. opus-2026-11-04-queue-view.md)`);
+}
+
+// Meta ONBOARDING ON10 (with ON6): a new decision in this repo's sagas names who made it, someone meta's PEOPLE.md
+// lets decide here (.githooks/decider.mjs). Each decisions/ folder is one saga's ledger; a folder new at this commit
+// compares against every ledger at HEAD, so a moved saga's rows are not new. Escape hatch: ALLOW_DECIDER=1.
+if (process.env.ALLOW_DECIDER !== '1' && files.some((path) => DECISIONS_FILE.test(path))) {
+  const canonical = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim());
+  const people = readPeople(canonical);
+  if (people !== null) {
+    const ledgers = (rev) => {
+      const out = new Map();
+      const list = rev ? git(['ls-tree', '-r', '--name-only', '-z', rev, '--', 'docs']) : git(['ls-files', '-z', '--', 'docs']);
+      for (const path of list.split('\0').filter((one) => DECISIONS_FILE.test(one))) {
+        const shown = spawnSync('git', ['show', `${rev ?? ''}:${path}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+        if (shown.status === 0) out.set(dirname(path), [...(out.get(dirname(path)) ?? []), shown.stdout]);
+      }
+      return out;
+    };
+    const head = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8' }).status === 0;
+    const before = head ? ledgers('HEAD') : new Map();
+    const refused = [...ledgers()].flatMap(([folder, now]) => deciderProblems(people, repoName(canonical), before.get(folder) ?? [...before.values()].flat(), now).map((line) => `${folder}: ${line}`));
+    if (report('commit blocked: a new decision names someone who may not decide here (meta ONBOARDING ON10)', [
+      ...refused,
+      ...(refused.length ? ['Write `(<Name>, <date>)` after its bold title; escape hatch, named in the commit body: ALLOW_DECIDER=1.'] : []),
+    ])) process.exit(1);
+  }
 }
 
 // Journal (D25): only a commit of JOURNAL_MIN_LINES or more changed
