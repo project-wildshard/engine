@@ -217,6 +217,8 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   for (const pin of orphans) log(`cook prefill: no stage heads ${pin.slug}'s pin ${pin.hash.slice(0, 12)} (${pin.shardVersion}); cooking it from its upload`);
   const store = local ?? r2 ?? r2Store({endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, bucket: 'wildshard-cooked',
     accessKeyId: env.R2_COOKED_ACCESS_KEY_ID, secretAccessKey: env.R2_COOKED_SECRET_ACCESS_KEY});
+  // FER16: a replaced index's URL is purged from cooked.wildshard.io (the token from cook.env, else cf-cook-purge.env).
+  const purge = local === undefined ? (await mod('src/cook/game/indexPurge.ts')).indexPurge({env, log}) : undefined;
   const {pruneCookedStore} = await mod('src/scripts/cook-retention.ts');
   const sweep = async () => {
     const plan = await pruneCookedStore(store, agentFetch, [], {now: Date.now(), dryRun: false, force: true, heads: [...heads.flat(), ...orphans]});
@@ -236,7 +238,8 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
       build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => (copies[stages.indexOf(stage)] ?? []).filter(head => only === undefined || only.has(head.hash))},
       scratch: join(work, 'jobs'), serverPacks: join(work, 'server'), log,
       cook: recipe.cookHash, validator,
-      versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
+      versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(purge === undefined ? {} : {purge}),
+        ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
       pool: {slots, estimate: (/** @type {{slug: string}} */ head) => seconds.get(head.slug)},
       launcher: {root, renderer: rendererRevision(root), execPath: process.execPath, loader: resolve(root, 'src/scripts/bake-loader.mjs'),
         script: resolve(root, 'src/scripts/cook-job.mjs'), wrap: [], limits: {...DEFAULT_LIMITS, cpuSlots: 4}},

@@ -612,6 +612,53 @@ def cook_sentry(args):
         return 2
 
 
+# Meta FAST-ENGINE-RELEASE FER16: a cook index a newer validator replaced is purged from cooked.wildshard.io's cache, with a
+# Cloudflare token allowed only Cache Purge on the wildshard.io zone. It is a secret, so `set` refuses it; this verb takes the
+# MacBook's cf-cook-purge.env on stdin (exactly CLOUDFLARE_PURGE_TOKEN and CLOUDFLARE_PURGE_ZONE_ID, never argv, never printed),
+# writes both into the root-only cook.env, rebuilds the cook step alone and puts the old file back if the worker fails /health.
+COOK_PURGE_KEYS = {'CLOUDFLARE_PURGE_TOKEN': r'[A-Za-z0-9_-]{20,200}', 'CLOUDFLARE_PURGE_ZONE_ID': r'[0-9a-f]{32}'}
+
+
+def cook_purge(args):
+    if args != ['cook-purge']:
+        stop('usage: wildshard-config cook-purge < cf-cook-purge.env')
+    payload = sys.stdin.read(1025)
+    values = {}
+    for row in payload.splitlines():
+        row = row.strip()
+        if row == '' or row.startswith('#'):
+            continue
+        key, _, value = row.partition('=')
+        if key in values or key not in COOK_PURGE_KEYS or re.fullmatch(COOK_PURGE_KEYS[key], value) is None:
+            stop('cook-purge takes CLOUDFLARE_PURGE_TOKEN and CLOUDFLARE_PURGE_ZONE_ID on stdin')
+        values[key] = value
+    if len(payload) > 1024 or set(values) != set(COOK_PURGE_KEYS):
+        stop('cook-purge takes CLOUDFLARE_PURGE_TOKEN and CLOUDFLARE_PURGE_ZONE_ID on stdin')
+    with lock_cook_env():
+        path = f'{ETC}/cook.env'
+        before = read_rows(path)
+        if not before:
+            stop('cook-purge needs the installed cook env')
+        rows = [row for row in before if key_of(row) not in COOK_PURGE_KEYS] + [f'{key}={values[key]}' for key in COOK_PURGE_KEYS]
+        if rows == before:
+            say('ok      the cook already purges replaced indexes with that token')
+            return 0
+        import signal
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+        try:
+            write_secret_rows(path, rows)
+            if cook_rebuild():
+                say('ok      cook.env names the cook purge token; the cook worker restarted and answers /health')
+                return 0
+        except BaseException:
+            pass
+        write_secret_rows(path, before)
+        cook_rebuild()
+        say('undo    the cook failed health with the purge token; the previous cook.env is back', error=True)
+        return 2
+
+
 def cook_sentry_test():
     """OB11's proof: one test event to the Sentry project cook.env names, from this box, with the cook's environment and
     channel tags. Prints only the event id; never the DSN."""
@@ -651,6 +698,8 @@ def main(argv):
         return cook_store(args)
     if args and args[0] == 'cook-sentry':
         return cook_sentry(args)
+    if args and args[0] == 'cook-purge':
+        return cook_purge(args)
     if args and args[0] == 'saves':
         return saves(args, production)
     if args and args[0] == 'replica':
@@ -663,7 +712,8 @@ def main(argv):
         stop('the cook worker moves with: wildshard-config cook vX.Y.Z')
     if not args or args[0] not in ('show', 'set', 'split'):
         stop('usage: wildshard-config show <channel> | set <channel> <KEY> <value> [<KEY> <value>]... [--production] | split <channel> '
-             '| cook vX.Y.Z | show cook | cook-store stage < credentials.json | cook-sentry < dsn | cook-sentry --test | replica start|stop | saves list|delete-test ...')
+             '| cook vX.Y.Z | show cook | cook-store stage < credentials.json | cook-sentry < dsn | cook-sentry --test | cook-purge < env '
+             '| replica start|stop | saves list|delete-test ...')
     verb = args[0]
     if len(args) < 2 or args[1] not in CHANNELS:
         stop('the channel is production or staging')

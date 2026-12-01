@@ -6,6 +6,7 @@ import {readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {cookedContentKey, cookedIndexKey, readCookedIndexAddress, type CookedIndexAddress, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import type {CookIndex} from './cookWorker';
+import type {IndexPurge} from './indexPurge';
 import type {ImmutablePackStore, ObjectHeaders} from './packStore';
 
 export type VersionedCookIndex = CookIndex & CookedIndexAddress & {readonly outputDigest: string};
@@ -46,6 +47,8 @@ export interface PublishCookedOptions {
   readonly headers: (key: string) => ObjectHeaders;
   readonly reserve?: (objects: readonly {readonly key: string; readonly bytes: number}[]) => Promise<void>;
   readonly parallel: <T>(items: readonly T[], job: (item: T) => Promise<void>) => Promise<void>;
+  /** FER16: purges a replaced index's URL from the zone cache (`indexPurge`). */
+  readonly purge?: IndexPurge;
 }
 
 export async function publishCooked(options: PublishCookedOptions, ref: CookedShardRef, base: CookIndex, digestOfOutput: string,
@@ -69,7 +72,7 @@ export async function publishCooked(options: PublishCookedOptions, ref: CookedSh
   await options.parallel(plan, async ({key, at}) => {
     await options.store.putImmutable(key, readFileSync(at), options.headers(key));
   });
-  await writeVersionedCook(options.store, ref, index);
+  await writeVersionedCook(options.store, ref, index, options.purge);
   // CK6 (J545): a reused zone-store file was found present before the index named it, so a prune in between could take it as
   // unnamed. Once the index names it no prune will; put back any that went meanwhile.
   await options.parallel(plan, async ({key, at}) => {
@@ -78,15 +81,18 @@ export async function publishCooked(options: PublishCookedOptions, ref: CookedSh
   return index;
 }
 
-/** The index is the publication boundary. An existing address must refer to the same upload and cooked bytes. */
-export async function writeVersionedCook(store: ImmutablePackStore, ref: CookedShardRef, index: VersionedCookIndex): Promise<void> {
+/** The index is the publication boundary. An existing address must refer to the same upload and cooked bytes. A replaced index
+ *  is put with the minute-long header and its URL purged (FER16), so cooked.wildshard.io never serves the old verdict. */
+export async function writeVersionedCook(store: ImmutablePackStore, ref: CookedShardRef, index: VersionedCookIndex, purge?: IndexPurge): Promise<void> {
   const existing = await readVersionedCook(store, ref, index.hash);
   if (existing !== undefined) {
     if (existing.outputDigest !== index.outputDigest) throw new Error(`Cook output differs at ${cookedIndexKey(ref)}`);
     // Meta QA 11-26 row 93: the same bytes, judged again by a newer validator. Only the page admission row changes, so the index
     // is replaced; v0.1.103's carry had written 27 indexes whose verdicts named the old validator, and the page refused them all.
     const revision = index.verdict?.revision;
-    if (revision !== undefined && existing.verdict?.revision !== revision) await store.put(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), INDEX_HEADERS);
+    if (revision === undefined || existing.verdict?.revision === revision) return;
+    await store.put(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), INDEX_HEADERS);
+    await purge?.([cookedIndexKey(ref)]);
     return;
   }
   try {

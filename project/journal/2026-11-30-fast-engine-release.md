@@ -81,3 +81,8 @@
 - FER2c, v0.1.108's hold: a newer validator replaced 27 indexes in R2, but cooked.wildshard.io kept the old verdict for a
   year (written `immutable`), so the prefill (which read the CDN) found none after a cook the worker called present. The
   prefill reads R2 with the cook keys, indexes are written for 60 s, and the 27 URLs were purged by hand.
+- FER16: indexes written before FER2c still carried the year header, so the next validator move could strand a stale
+  verdict again. `writeVersionedCook` now purges a replaced index's URL (`indexPurge.ts`, a token scoped to Cache Purge on
+  wildshard.io: cook.env on the box through `wildshard-config cook-purge`, cf-cook-purge.env on the MacBook); with no token
+  it logs the skip and the cook goes on. `cooked-restamp.mjs --indexes` moved the live indexes to the 60 s header and
+  purged them. The cook hash is unchanged: none of this is in the job's closure.

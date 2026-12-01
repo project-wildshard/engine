@@ -28,6 +28,7 @@ const {activationDelivery, gameActivationClient, cookApi, pendingSource, uploadD
 const { MAX_SHARDFILE_BYTES } = await import('@wildshard/format/uploadCaps');
 const { cookSidecars, recordPass } = await import('../cook/game/recordPass.ts');
 const { folderStore, r2Store } = await import('../cook/game/packStore.ts');
+const { indexPurge } = await import('../cook/game/indexPurge.ts');
 const { rendererRevision } = await import('./renderer-revision.mjs');
 const { shardfileValidationRevision } = await import('./shardfile-validation-revision.mjs');
 const { COOKED_BUCKET, cookedIndexKey } = await import('../shared/game/shardfile/cookedPackPaths.ts');
@@ -51,6 +52,10 @@ const store = storeDirectory !== undefined && storeDirectory !== ''
   ? folderStore(storeDirectory)
   : r2Store({ endpoint: `https://${need('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`, bucket: COOKED_BUCKET,
     accessKeyId: need('R2_COOKED_ACCESS_KEY_ID'), secretAccessKey: need('R2_COOKED_SECRET_ACCESS_KEY') });
+/** FER16: a replaced index's URL is purged from cooked.wildshard.io with CLOUDFLARE_PURGE_TOKEN and CLOUDFLARE_PURGE_ZONE_ID
+ *  (cook.env on the box, `wildshard-config cook-purge`; ~/.config/wildshard/cf-cook-purge.env on the MacBook), else skipped and
+ *  logged. A folder store has no public URL to purge. */
+const purge = storeDirectory !== undefined && storeDirectory !== '' ? undefined : indexPurge({ env, log: line => { console.log(line); } });
 const maxBytes = Number(env.COOK_MAX_SHARDFILE_BYTES ?? MAX_SHARDFILE_BYTES);
 /** J262: the jobs can't compute it under `--permission`; a host that can't either cooks every preparation as stale. */
 const renderer = (() => { try { return rendererRevision(root); } catch { return undefined; } })();
@@ -75,7 +80,7 @@ const record = () => recordPass(env, renderer, scratch, uploadSource, line => { 
 const packBudget = Number(env.COOK_BUDGET_BYTES ?? PACK_BUDGET_BYTES);
 const worker = () => createCookWorker({ alarm: cookAlarm,
   build: need('WILDSHARD_BUILD'), store, source: uploadSource, log: line => { console.log(line); },
-  versioned: {...recipe, store},
+  versioned: {...recipe, store, ...(purge === undefined ? {} : { purge })},
   serverPacks: resolve(env.COOK_SERVER_PACKS ?? 'tmp/cook/server'), scratch,
   ...(validator === undefined ? {} : { validator }), ...(cookHashId === undefined ? {} : { cook: cookHashId }),
   launcher: {

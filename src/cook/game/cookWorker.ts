@@ -37,6 +37,7 @@ import {cookIndexPath, readServerPackBook, serverPackBookPath} from '../../share
 import {cookedMapPath} from '../../shared/game/shardfile/cookedMapPath';
 import {cookedIndexKey, cookedVersionPrefix, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import {publishCooked, readVersionedCook, verifyCookReuse, writeVersionedCook, type VersionedCookIndex} from './publishCooked';
+import type {IndexPurge} from './indexPurge';
 import {encodeFolder, runJob, type JobLauncher} from './cookRunJob';
 // FER2h: the job's supervisor lives in cookRunJob.ts, inside the cook hash; this file (the queue, store, publish and sweep) is not.
 
@@ -392,6 +393,8 @@ export interface VersionedCook {
   readonly cookVersion: string;
   readonly cookHash: string;
   readonly sameOutputFrom?: string;
+  /** FER16: purges a replaced index's URL from cooked.wildshard.io's cache (`indexPurge`); a folder store passes none. */
+  readonly purge?: IndexPurge;
 }
 export interface CookWorkerOptions {
   readonly build: string;
@@ -706,7 +709,8 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     const parallel = <T>(items: readonly T[], job: (item: T) => Promise<void>): Promise<void> => inParallel(items, PUT_PARALLEL, job);
     parkServer(work, report.slug, head.hash);
     try {
-      await publishCooked({store: versioned.store, headers: objectHeaders, parallel, reserve: objects => reserveVersioned(versioned, objects)},
+      await publishCooked({store: versioned.store, headers: objectHeaders, parallel, reserve: objects => reserveVersioned(versioned, objects),
+        ...(versioned.purge === undefined ? {} : {purge: versioned.purge})},
         ref, indexOf(report, head.hash, []), cookOutputDigest(out), out, files, report.objects.members);
     } catch (error) {
       versionedUsage = undefined;
@@ -823,7 +827,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       let proof = reuseProofs.get(donor);
       if (proof === undefined) { proof = proveReuse(recipe, donor); reuseProofs.set(donor, proof); }
       if (!await proof) continue;
-      await writeVersionedCook(recipe.store, ref, {...heldDonor, ...ref, carried: heldDonor.build});
+      await writeVersionedCook(recipe.store, ref, {...heldDonor, ...ref, carried: heldDonor.build}, recipe.purge);
       return {...head, state: 'present', detail: `carried from ${donor.slice(0, 12)}`, check: heldDonor.check};
     }
     return undefined;

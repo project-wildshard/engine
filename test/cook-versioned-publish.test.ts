@@ -15,7 +15,8 @@ import {folderTarball} from '../src/cook/game/folderTarball';
 import {runCookJob} from '../src/cook/game/cookJob';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {readServerPack} from '../src/shared/game/shardfile/serverPack';
-import {publishCooked, readVersionedCook, verifyCookReuse} from '../src/cook/game/publishCooked';
+import {INDEX_HEADERS, publishCooked, readVersionedCook, verifyCookReuse} from '../src/cook/game/publishCooked';
+import {indexPurge, PURGE_BATCH} from '../src/cook/game/indexPurge';
 import {sourceOnlyParts} from '../src/cook/game/cookObjectProvenance';
 import {objectHeaders, type CookIndex} from '../src/cook/game/cookWorker';
 import type {ObjectHeaders} from '../src/cook/game/packStore';
@@ -87,6 +88,67 @@ test('CK1: headers come from the object key, so content-named copies are immutab
   expect(seen.get(cookedIndexKey(identity))?.cache).toBe('public, max-age=60');
   // The page path alone is not content-named: asking by it was the bug (142 live objects at max-age=300, 11-28).
   expect(objectHeaders(jpg).cache).toBe('public, max-age=300');
+});
+
+// Meta FAST-ENGINE-RELEASE FER16: v0.1.108 held when cooked.wildshard.io served 27 replaced indexes cached for a year.
+test('FER16: a replaced index is put with the minute-long header and its URL purged; a new one is not purged', async () => {
+  const at = join(root, 'fer16'), store = folderStore(join(at, 'r2')), puts: {key: string; cache: string; how: string}[] = [];
+  const record = (how: string) => async (key: string, body: Uint8Array, headers: ObjectHeaders) => {
+    puts.push({key, cache: headers.cache, how}); await (how === 'put' ? store.put : store.putImmutable)(key, body, headers);
+  };
+  const purged: string[][] = [];
+  const options = {store: {...store, put: record('put'), putImmutable: record('putImmutable')}, headers: objectHeaders,
+    parallel: async <T,>(rows: readonly T[], run: (row: T) => Promise<void>) => {await Promise.all(rows.map(run));},
+    purge: async (keys: readonly string[]) => {await Promise.resolve(); purged.push([...keys]);}};
+  mkdirSync(join(at, 'assets/spawn'), {recursive: true}); writeFileSync(join(at, generated), 'from the cook');
+  const judged = (revision: string): CookIndex => ({slug: identity.slug, hash, verdict: {revision}, check: {pass: true}}) as unknown as CookIndex;
+  const files = [{path: generated, file: generated}], key = cookedIndexKey(identity);
+  await publishCooked(options, identity, judged('old-validator'), outputDigest, at, files);
+  expect(purged, 'a first write has no cached copy to purge').toEqual([]);
+  // The same bytes again under the same validator: nothing to replace.
+  await publishCooked(options, identity, judged('old-validator'), outputDigest, at, files);
+  expect(puts.filter(row => row.key === key).map(row => row.how)).toEqual(['putImmutable']);
+  // A newer validator re-judges the same bytes: the index is replaced in place, short-cached, and its URL purged.
+  await publishCooked(options, identity, judged('new-validator'), outputDigest, at, files);
+  expect(puts.filter(row => row.key === key)).toEqual([{key, cache: INDEX_HEADERS.cache, how: 'putImmutable'}, {key, cache: 'public, max-age=60', how: 'put'}]);
+  expect(purged).toEqual([[key]]);
+  expect((await readVersionedCook(store, identity, hash))?.verdict?.revision).toBe('new-validator');
+});
+
+test('FER16: the purge posts cooked.wildshard.io URLs 30 a call with the scoped token, and never fails a cook', async () => {
+  const calls: {url: string; files: string[]; auth: string}[] = [];
+  const answer = {ok: true};
+  const send = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    await Promise.resolve();
+    calls.push({url: String(url), files: (JSON.parse(String(init?.body)) as {files: string[]}).files, auth: new Headers(init?.headers).get('authorization') ?? ''});
+    return Response.json(answer.ok ? {success: true, errors: []} : {success: false, errors: [{code: 10000, message: 'Authentication error'}]}, {status: answer.ok ? 200 : 403});
+  }) as unknown as typeof fetch;
+  const token = `fixture${'t'.repeat(32)}`, zone = 'f'.repeat(32), lines: string[] = [];
+  const purge = indexPurge({env: {CLOUDFLARE_PURGE_TOKEN: token, CLOUDFLARE_PURGE_ZONE_ID: zone}, file: join(root, 'none.env'), fetch: send,
+    log: line => {lines.push(line);}});
+  const keys = Array.from({length: PURGE_BATCH + 2}, (_, n) => `shards/fixture/0.2.0/cooks/1.0.0/${'a'.repeat(64)}/index-${n}.json`);
+  await purge(keys);
+  expect(calls.map(call => call.files.length)).toEqual([30, 2]);
+  expect(calls[0]?.url).toBe(`https://api.cloudflare.com/client/v4/zones/${zone}/purge_cache`);
+  expect(calls[0]?.auth).toBe(`Bearer ${token}`);
+  expect(calls[0]?.files[0]).toBe(`https://cooked.wildshard.io/${keys[0]}`);
+  expect(lines.join('\n')).not.toContain(token);
+  answer.ok = false;
+  await expect(purge(keys.slice(0, 1))).resolves.toBeUndefined();
+  expect(lines.at(-1)).toMatch(/index purge failed \(Cloudflare purge answered 403: 10000 Authentication error\)/u);
+  // No token: the cook logs the skip and goes on (the box before `wildshard-config cook-purge`).
+  const skipped: string[] = [];
+  const none = indexPurge({env: {}, file: join(root, 'none.env'), fetch: send, log: line => {skipped.push(line);}});
+  const before = calls.length;
+  await none(keys.slice(0, 1));
+  expect(calls).toHaveLength(before);
+  expect(skipped).toEqual([expect.stringMatching(/^index purge skipped: no CLOUDFLARE_PURGE_TOKEN/u)]);
+  // The MacBook's token file stands in for the environment.
+  const file = join(root, 'cf-cook-purge.env');
+  writeFileSync(file, `CLOUDFLARE_PURGE_TOKEN=${token}\nCLOUDFLARE_PURGE_ZONE_ID=${zone}\n`);
+  answer.ok = true;
+  await indexPurge({env: {}, file, fetch: send, log: () => undefined})(keys.slice(0, 1));
+  expect(calls).toHaveLength(before + 1);
 });
 
 test('the full part digest can be rebuilt only with original members', () => {

@@ -1331,6 +1331,7 @@
     "src/cook/game/gridCollision.ts": "cook",
     "src/cook/game/gridEntryDownloads.ts": "cook",
     "src/cook/game/gridStripPages.ts": "cook",
+    "src/cook/game/indexPurge.ts": "cook",
     "src/cook/game/packStore.ts": "cook",
     "src/cook/game/publishCooked.ts": "cook",
     "src/cook/game/portableEncode.ts": "cook",

@@ -532,3 +532,26 @@ test('OB11: cook-sentry puts one Sentry DSN from stdin into cook.env, never prin
   writeFileSync(join(path, 'cook.env'), 'R2_COOKED_ACCESS_KEY_ID=fixture\n');
   expect(run('', rebuild, ['cook-sentry', '--test']).status).toBe(1);
 });
+
+test('FER16: cook-purge puts the purge token from stdin into cook.env, never prints it, and rolls back on a failed cook', () => {
+  const root = etc(), path = join(root, 'etc/wildshard'), rebuild = join(root, 'rebuild.sh'), broken = join(root, 'rebuild-broken.sh');
+  writeFileSync(join(path, 'cook.env'), 'R2_COOKED_ACCESS_KEY_ID=fixture\nCLOUDFLARE_PURGE_TOKEN=old-made-up-token-000000\n');
+  writeFileSync(rebuild, '#!/usr/bin/env bash\nexit 0\n');
+  writeFileSync(broken, '#!/usr/bin/env bash\nexit 1\n');
+  const token = `made-up_${'t'.repeat(40)}`, zone = 'a'.repeat(32), file = `CLOUDFLARE_PURGE_TOKEN=${token}\nCLOUDFLARE_PURGE_ZONE_ID=${zone}\n`;
+  const run = (input: string, script = rebuild, args = ['cook-purge']) => spawnSync('python3', [CONFIG, ...args], {input, encoding: 'utf8',
+    env: {PATH: process.env['PATH'] ?? '', WILDSHARD_CONFIG_TEST_ROOT: root, WILDSHARD_CONFIG_TEST_REBUILD: script}});
+  const done = run(file);
+  expect(done.status, done.stderr).toBe(0);
+  expect(done.stdout + done.stderr).not.toContain(token);
+  expect(read(root, 'cook.env')).toBe(`R2_COOKED_ACCESS_KEY_ID=fixture\nCLOUDFLARE_PURGE_TOKEN=${token}\nCLOUDFLARE_PURGE_ZONE_ID=${zone}\n`);
+  expect(statSync(join(path, 'cook.env')).mode & 0o777).toBe(0o600);
+  expect(run(file).stdout).toContain('already');
+  const kept = read(root, 'cook.env');
+  expect(run(`CLOUDFLARE_PURGE_TOKEN=${'n'.repeat(40)}\nCLOUDFLARE_PURGE_ZONE_ID=${zone}\n`, broken).status).toBe(2);
+  expect(read(root, 'cook.env')).toBe(kept);
+  for (const bad of ['', `CLOUDFLARE_PURGE_TOKEN=${token}\n`, `${file}COOK_SIGNING_KEY=x\n`, `CLOUDFLARE_PURGE_TOKEN=${token}\nCLOUDFLARE_PURGE_ZONE_ID=not-hex\n`,
+    `${file}CLOUDFLARE_PURGE_TOKEN=${token}\n`]) expect(run(bad).status, bad).toBe(1);
+  expect(run(file, rebuild, ['cook-purge', token]).status).toBe(1);
+  expect(read(root, 'cook.env')).toBe(kept);
+});
