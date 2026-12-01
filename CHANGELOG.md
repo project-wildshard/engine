@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.114 (2026-12-01)
+
+- The release timer's v0.1.114: 17 green commits since v0.1.113.
+- A quest host takes a page's talk flag
+- Walkers pull crossings from one queue
+- Author world is the page's one cell
+- Run local QA beside prepare
+
 ## v0.1.113 (2026-12-01)
 
 - The release timer's v0.1.113: 6 green commits since v0.1.111.
