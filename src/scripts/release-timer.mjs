@@ -27,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
 import { running, takeLock } from './release-lock.mjs';
+import { noteProblem } from './changelog.mjs';
 import { rehearsalVerdict } from './release-rehearsal.mjs';
 
 export const LANE = 'release-timer';
@@ -125,20 +126,28 @@ export const briefLine = (decision) => (decision.start
 
 /**
  * The release notes repo-kit's release-branch.mjs takes: one to five `- ` bullets, each 14 to 142 characters. A line
- * for the release, then up to four commit subjects, features and fixes first (v0.1.108's timer notes, a heading and
- * every commit, held prepare).
+ * for the release, then up to four changes, features and fixes first (v0.1.108's timer notes, a heading and every
+ * commit, held prepare). Each change is its commit subject in plain words, and only one engine's changelog push guard
+ * takes (changelog.mjs noteProblem): v0.1.112's prepare push was refused on `- fix(npm-final): read latest from
+ * dist-tags`, a raw commit subject.
  * @param {string} tag
  * @param {string} base the last tag
  * @param {readonly string[]} subjects commit subjects since it, newest first
  * @returns {string}
  */
 export function timerNotes(tag, base, subjects) {
-  const clip = (/** @type {string} */ line) => (line.length > 142 ? `${line.slice(0, 139)}...` : line);
+  const clip = (/** @type {string} */ line) => (line.length > 140 ? `${line.slice(0, 137)}...` : line);
   const lead = subjects.filter((subject) => /^(feat|fix|perf)\b/u.test(subject));
-  const shown = [...lead, ...subjects.filter((subject) => !lead.includes(subject))]
-    .map((subject) => clip(`- ${subject.trim()}`)).filter((line) => line.length >= 14).slice(0, 4);
+  const shown = [...lead, ...subjects.filter((subject) => !lead.includes(subject))].map(plainNote)
+    .filter((note) => note.length >= 12 && noteProblem(note) === null).slice(0, 4).map((note) => `- ${note}`);
   const count = subjects.length === 1 ? '1 green commit' : `${subjects.length} green commits`;
-  return `${[clip(`- The release timer's ${tag}: ${count} since ${base}.`), ...shown].join('\n')}\n`;
+  return `${[`- ${clip(`The release timer's ${tag}: ${count} since ${base}.`)}`, ...shown].join('\n')}\n`;
+
+  /** A commit subject in plain words: no `type(scope):`, no backticks, a capital first letter, at most 140 characters. */
+  function plainNote(/** @type {string} */ subject) {
+    const words = subject.trim().replace(/^[a-z]+(\([^)]*\))?!?:\s*/u, '').replace(/`/gu, '');
+    return clip(words.charAt(0).toUpperCase() + words.slice(1));
+  }
 }
 
 /**

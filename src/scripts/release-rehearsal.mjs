@@ -4,7 +4,8 @@
 // cook-ahead re-judged the indexes mid-release, and a rerun reused a cut older than the fix. None of them ran the chain together
 // on one candidate. A rehearsal does, locally, publishing nothing, with the candidate's own code at each step:
 //   fixes     the candidate carries every release fix (a `RELEASE-FIX <sha> <stage>: <why>` receipt)
-//   notes     repo-kit's `--prepare --dry-run` at the candidate, exactly as the train's prepare runs it (notes rule, cut rule)
+//   notes     repo-kit's `--prepare --dry-run` at the candidate, exactly as the train's prepare runs it (notes rule, cut rule),
+//             and every bullet through engine's changelog push guard, which a dry run never reaches (FER23, v0.1.112)
 //   prefill   the candidate's `cook-prefill.mjs --check`, read-only against R2 (cook.env)
 //   scripts   every script the train runs past local QA starts at the candidate (`SCRIPT_CHECKS`, FER14)
 //   page      the shardfile validator the candidate's page build stamps (`shardfileValidationRevision`, app-build-pipeline)
@@ -22,6 +23,7 @@ import {createServer} from 'node:http';
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {noteProblem} from './changelog.mjs';
 import {agentFetch} from './agent-requests.mjs';
 import {nextTag, timerNotes} from './release-timer.mjs';
 
@@ -252,6 +254,10 @@ export async function rehearseCandidate(root, sha, {checkout, notes} = {}) {
       }
       // A dry run pushes nothing, so its throwaway commit needs no agent trailer unless the caller has one.
       const env = {...process.env, ...(process.env.ASSISTED_BY ? {} : {SKIP_ATTRIB: '1'})};
+      // A dry run pushes nothing, so engine's changelog push guard never read v0.1.112's notes; read them here (FER23).
+      const refused = readFileSync(file, 'utf8').split('\n').filter(line => line.startsWith('- '))
+        .map(line => [line, noteProblem(line.slice(2).trim())]).filter(([, problem]) => problem !== null);
+      if (refused.length > 0) throw new Error(`the changelog push guard refuses ${refused.map(([line, problem]) => `"${line}" (${problem})`).join('; ')}`);
       await must(clone, kit, [tag, '--prepare', '--dry-run', '--from', sha, '--notes', file], env);
       return `repo-kit's dry prepare of ${tag} took the ${notes === undefined ? "timer's" : 'given'} notes`;
     }},

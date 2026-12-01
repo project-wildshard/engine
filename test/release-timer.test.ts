@@ -107,14 +107,22 @@ test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bull
     const lines = text.trim().split('\n').filter(line => line.trim() !== '');
     return lines.length >= 1 && lines.length <= 5 && lines.every(line => line.startsWith('- ') && line.length >= 14 && line.length <= 142);
   };
-  const many = [...Array.from({length: 40}, (_, i) => `chore(x): tidy thing number ${i}`), 'fix(cook): keep caches', `feat(timer): ${'long '.repeat(40)}`, 'wip'];
+  const many = [...Array.from({length: 40}, (_, i) => `chore(x): tidy thing number ${i}`), 'fix(cook): keep caches warm', `feat(timer): ${'long '.repeat(40)}`, 'wip'];
   const notes = timerNotes('v0.1.108', 'v0.1.107', many);
   expect(passes(notes)).toBe(true);
   expect(notes.split('\n')[0]).toBe('- The release timer\'s v0.1.108: 43 green commits since v0.1.107.');
-  expect(notes).toContain('- fix(cook): keep caches');
-  expect(notes).toMatch(/- feat\(timer\): long .*\.\.\.\n/u);
+  expect(notes).toContain('- Keep caches warm');
+  expect(notes).toMatch(/- Long .*\.\.\.\n/u);
   expect(passes(timerNotes('v0.1.9', 'v0.1.8', ['fix: a']))).toBe(true);
   expect(passes(timerNotes('v0.1.9', 'v0.1.8', []))).toBe(true);
+});
+
+test('the timer\'s notes pass engine\'s changelog push guard: plain words, never a commit subject (FER23, v0.1.112)', () => {
+  // v0.1.112's prepare push was refused: "fix(npm-final): read latest from dist-tags" is a commit subject.
+  expect(timerNotes('v0.1.112', 'v0.1.111', ['fix(npm-final): read latest from dist-tags'])).toBe(
+    '- The release timer\'s v0.1.112: 1 green commit since v0.1.111.\n- Read latest from dist-tags\n');
+  const notes = timerNotes('v0.1.9', 'v0.1.8', ['feat(x)!: `renderer` swap for phones', 'fix: drop src/scripts/a.mjs', 'fix: revert 1234567abc', 'perf: ok']);
+  expect(notes).toBe('- The release timer\'s v0.1.9: 4 green commits since v0.1.8.\n- Renderer swap for phones\n');
 });
 
 test('the train runs staging, then the one production half the hand path shares (Q19, FER9, FER10)', () => {
