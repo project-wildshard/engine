@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, cancunHour, decide, doctorKey, eligibleGreen, mainGreen, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {briefLine, cancunHour, decide, doctorKey, eligibleGreen, mainGreen, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -94,6 +94,22 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   expect(startedBy('16:32 UTC sonnet-rel10 HOLD v0.1.10 train. See x.\n12:14 UTC codex-ms NOTE MA10-due-v0.1.10-abc 4 new', 'v0.1.10')).toBe('sonnet-rel10');
   expect(startedBy('12:14 UTC codex-ms NOTE MA10-due-v0.1.10-abc 4 new commits', 'v0.1.10')).toBeUndefined();
   expect(startedBy('16:32 UTC a START v0.1.100 cut', 'v0.1.10')).toBeUndefined();
+});
+
+test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bullets of 14 to 142 characters (v0.1.108)', () => {
+  // repo-kit scripts/release-branch.mjs's rule, as it refused v0.1.108's prepare.
+  const passes = (text: string) => {
+    const lines = text.trim().split('\n').filter(line => line.trim() !== '');
+    return lines.length >= 1 && lines.length <= 5 && lines.every(line => line.startsWith('- ') && line.length >= 14 && line.length <= 142);
+  };
+  const many = [...Array.from({length: 40}, (_, i) => `chore(x): tidy thing number ${i}`), 'fix(cook): keep caches', `feat(timer): ${'long '.repeat(40)}`, 'wip'];
+  const notes = timerNotes('v0.1.108', 'v0.1.107', many);
+  expect(passes(notes)).toBe(true);
+  expect(notes.split('\n')[0]).toBe('- The release timer\'s v0.1.108: 43 green commits since v0.1.107.');
+  expect(notes).toContain('- fix(cook): keep caches');
+  expect(notes).toMatch(/- feat\(timer\): long .*\.\.\.\n/u);
+  expect(passes(timerNotes('v0.1.9', 'v0.1.8', ['fix: a']))).toBe(true);
+  expect(passes(timerNotes('v0.1.9', 'v0.1.8', []))).toBe(true);
 });
 
 test('the train runs staging, then the one production half the hand path shares (Q19, FER9, FER10)', () => {

@@ -11,6 +11,7 @@ export function decide(input: {
 export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
   { sha: string, newCommits: number } | null;
 export function briefLine(decision: { start: boolean, tag: string, why: string }): string;
+export function timerNotes(tag: string, base: string, subjects: readonly string[]): string;
 export function trainSteps(input: { tag: string, root: string, notes: string }):
   { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean }[];
 export function stagingVerdict(tag: string, proofs?: string): string | undefined;

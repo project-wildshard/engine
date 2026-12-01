@@ -110,6 +110,24 @@ export const briefLine = (decision) => (decision.start
   : '');
 
 /**
+ * The release notes repo-kit's release-branch.mjs takes: one to five `- ` bullets, each 14 to 142 characters. A line
+ * for the release, then up to four commit subjects, features and fixes first (v0.1.108's timer notes, a heading and
+ * every commit, held prepare).
+ * @param {string} tag
+ * @param {string} base the last tag
+ * @param {readonly string[]} subjects commit subjects since it, newest first
+ * @returns {string}
+ */
+export function timerNotes(tag, base, subjects) {
+  const clip = (/** @type {string} */ line) => (line.length > 142 ? `${line.slice(0, 139)}...` : line);
+  const lead = subjects.filter((subject) => /^(feat|fix|perf)\b/u.test(subject));
+  const shown = [...lead, ...subjects.filter((subject) => !lead.includes(subject))]
+    .map((subject) => clip(`- ${subject.trim()}`)).filter((line) => line.length >= 14).slice(0, 4);
+  const count = subjects.length === 1 ? '1 green commit' : `${subjects.length} green commits`;
+  return `${[clip(`- The release timer's ${tag}: ${count} since ${base}.`), ...shown].join('\n')}\n`;
+}
+
+/**
  * The whole train in order (Q19). FER9, FER10: the production half is one resumable command, `release-production.mjs`
  * (also `release.sh vX.Y.Z --production`), shared with the hand path; its `--upload` half (clone, page build and upload)
  * runs `beside` the staging train, and the production half's tag waits for that upload of the build. Each step's argv may
@@ -288,7 +306,7 @@ async function main(argv) {
   process.env.WS_RELEASE_LOCK_PID = String(process.pid);
   mkdirSync(work, { recursive: true });
   const base = git(root, ['describe', '--tags', '--abbrev=0', 'origin/main']);
-  writeFileSync(notes, `# ${tag}\n\nThe release timer's ${tag} (meta RETIRE-ODD-JOBS D1): every green commit since ${base}.\n\n${git(root, ['log', '--no-merges', '--format=- %s (%h)', `${base}..origin/main`])}\n`);
+  writeFileSync(notes, timerNotes(tag, base, git(root, ['log', '--no-merges', '--format=%s', `${base}..origin/main`]).split('\n').filter(Boolean)));
   receipt(`START ${tag} cut from green main by the release timer (meta RETIRE-ODD-JOBS D1): ${decision.why}`);
   // A `beside` step starts with the step before it, and both finish before the next (FER10).
   /** @type {(typeof steps)[]} */ const groups = [];
