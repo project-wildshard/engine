@@ -29,6 +29,9 @@ test('cooks nothing when the indexes are there, the GPU lock or cook.lock is hel
   expect(decideAhead({gpuHeld: false, green: false, newest, missing: 3})).toMatchObject({cook: false, why: 'engine main is red'});
   expect(decideAhead({gpuHeld: false, green: true, holder: {tag: B, lane: 'sonnet-rel'}, newest, missing: 3})).toMatchObject({cook: false, why: `cook.lock is held by sonnet-rel (cook ${B.slice(0, 12)})`});
   expect(decideAhead({gpuHeld: false, green: true, missing: 3}).cook).toBe(false);
+  // FER14 (v0.1.108): a release in flight owns its prefilled indexes; cook-ahead on a newer main waits it out.
+  expect(decideAhead({gpuHeld: false, green: true, release: {tag: 'v0.1.108', lane: 'sonnet-rel108b'}, newest, missing: 27}))
+    .toEqual({cook: false, why: 'release v0.1.108 is in flight (sonnet-rel108b)'});
   expect(decideAhead({gpuHeld: false, green: true, newest}).cook).toBe(false);
 });
 

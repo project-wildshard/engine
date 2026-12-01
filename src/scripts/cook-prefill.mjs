@@ -14,7 +14,7 @@ import {availableParallelism, homedir, tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
-import {COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix} from '../shared/game/shardfile/cookedPackPaths.ts';
+import {admittedRevisions, COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix} from '../shared/game/shardfile/cookedPackPaths.ts';
 
 /** @typedef {{slug: string, shardVersion: string, hash: string, uploadNumber?: number, bytes?: number}} Pin */
 /** @typedef {{slug: string, hash: string, shardVersion?: string, uploadNumber?: number}} Head */
@@ -29,13 +29,13 @@ export function indexKeys(pins, recipe) {
 
 /** The pins whose index the cooked host does not hold, or holds with a verdict another validator made (QA 11-26 row 93: the page
  * refuses those). `read` answers a key's HTTP status and, for a 200, its verdict's revision.
- * @param {readonly Pin[]} pins @param {Recipe} recipe @param {(key: string) => Promise<{status: number, revision?: string}>} read
+ * @param {readonly Pin[]} pins @param {Recipe} recipe @param {(key: string) => Promise<{status: number, revision?: string, revisions?: string[]}>} read
  * @param {string} validator @returns {Promise<Pin[]>} */
 export async function missingCooks(pins, recipe, read, validator) {
   const rows = await Promise.all(indexKeys(pins, recipe).map(async ({pin, key}) => {
-    const {status, revision} = await read(key);
+    const {status, revision, revisions = revision === undefined ? [] : [revision]} = await read(key);
     if (status !== 200 && status !== 404) throw new Error(`${COOKED_ORIGIN}${key} answered ${status}`);
-    return status === 404 || revision !== validator ? pin : undefined;
+    return status === 404 || !revisions.includes(validator) ? pin : undefined;
   }));
   return rows.filter(pin => pin !== undefined);
 }
@@ -89,8 +89,9 @@ export function indexReader(direct, cdn) {
   return async (/** @type {string} */ key) => {
     const body = direct === undefined ? await cdn(key) : await direct.get(key);
     if (body === undefined) return {status: 404};
-    const index = /** @type {{verdict?: {revision?: string}}} */ (JSON.parse(new TextDecoder().decode(body)));
-    return {status: 200, ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
+    const index = /** @type {{verdict?: {revision?: string}, verdicts?: Record<string, {revision?: string}>}} */ (JSON.parse(new TextDecoder().decode(body)));
+    // FER14: every validator the index admits by (its first row and every later one).
+    return {status: 200, revisions: admittedRevisions(index), ...(typeof index.verdict?.revision === 'string' ? {revision: index.verdict.revision} : {})};
   };
 }
 

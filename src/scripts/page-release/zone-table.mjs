@@ -26,7 +26,7 @@ import {agentFetch} from '../agent-requests.mjs';
 import {readPublication} from '../server-release/sign.mjs';
 import {readPlacementFile} from '../../server/host/dedicated/placementFile.ts';
 import {RELEASE_PUBLIC_KEY} from './flow.mjs';
-import {COOKED_ORIGIN, cookedIndexKey, cookedKeyOwned, cookedShardPrefix, cookedZoneCommon} from '../../shared/game/shardfile/cookedPackPaths.ts';
+import {admittedRevisions, COOKED_ORIGIN, cookedIndexKey, cookedKeyOwned, cookedShardPrefix, cookedZoneCommon} from '../../shared/game/shardfile/cookedPackPaths.ts';
 import {PLACEMENT_PUBLIC_KEY} from '../../shared/game/grid/placementRows.ts';
 import {readZoneTable, zoneRef} from '../../shared/game/grid/zoneTable.ts';
 
@@ -137,7 +137,8 @@ export function ownZoneTable({channel, build, serial, catalogue, cook}) {
   return {table: readZoneTable({version: 1, from: {channel, serial, engineBuild: build}, cookVersion: cook.version, cookHash: cook.hash, zones})};
 }
 
-const IndexObjects = v.object({objects: v.record(v.string(), v.string()), verdict: v.optional(v.looseObject({revision: v.optional(v.string())}))});
+const IndexObjects = v.object({objects: v.record(v.string(), v.string()), verdict: v.optional(v.looseObject({revision: v.optional(v.string())})),
+  verdicts: v.optional(v.record(v.string(), v.looseObject({revision: v.optional(v.string())})))});
 
 /** PV22: the shardfile validator a built page admits by (`__WS_SHARDFILE_VALIDATOR__`), or undefined for a page with none.
  * @param {string} html @returns {string|undefined} */
@@ -171,9 +172,10 @@ export async function checkCooked(table, {read = agentFetch, origin = COOKED_ORI
     if (index.status !== 200) { missing.push(`${row.slug} ${row.index} ${said(index.status)}`); return; }
     const parsed = v.safeParse(IndexObjects, index.body);
     if (!parsed.success) { missing.push(`${row.slug} ${row.index} names no objects`); return; }
-    const revision = parsed.output.verdict?.revision;
-    if (validator !== undefined && revision !== validator) {
-      missing.push(`${row.slug} admits validator ${revision?.slice(0, 12) ?? 'none'}, the page ${validator.slice(0, 12)}`);
+    // FER14: an index admits by its first row or any later validator's (`admissionRow`).
+    const revisions = admittedRevisions(parsed.output);
+    if (validator !== undefined && !revisions.includes(validator)) {
+      missing.push(`${row.slug} admits validator ${revisions.map(revision => revision.slice(0, 12)).join(' or ') || 'none'}, the page ${validator.slice(0, 12)}`);
       return;
     }
     const ref = zoneRef(table, row);

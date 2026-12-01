@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { jobSlots, verdictAdmits } from '../src/cook/game/cookWorker';
 import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
+import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 import { indexKeys, indexReader, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
 
 // Meta QA 11-26 row 92: v0.1.103's train held at local QA because no pinned zone had an index at the moved cook hash.
@@ -87,6 +88,11 @@ describe('the versioned carry judges the verdict', () => {
     expect(verdictAdmits(verdict('4f8ad4ee'), '4076dcca')).toBe(false);
     expect(verdictAdmits({}, '4076dcca')).toBe(false);
     expect(verdictAdmits(verdict('4f8ad4ee'), undefined)).toBe(true);
+    // FER14: a later validator's row admits as well as the first.
+    const both = { verdict: { revision: '4f8ad4ee' }, verdicts: { '4076dcca': { revision: '4076dcca' } } } as unknown as Parameters<typeof verdictAdmits>[0];
+    expect(verdictAdmits(both, '4076dcca')).toBe(true);
+    expect(verdictAdmits(both, '4f8ad4ee')).toBe(true);
+    expect(verdictAdmits(both, 'other')).toBe(false);
   });
 
   test('both the held index and the donor go through it', () => {
@@ -97,7 +103,9 @@ describe('the versioned carry judges the verdict', () => {
 });
 
 // QA 11-26 row 93: the index at a moved cook hash already held the stale verdict, and the immutable write kept it.
-test('a recook under a newer validator replaces the same-output index, and nothing else', async () => {
+// FER14 (v0.1.108): cook-ahead re-judged the indexes under a newer main's validator mid-release, and replacing the verdict made
+// the release's page refuse 26 of 27 zones. A re-judge adds its validator's row and keeps every row the index had.
+test('a recook under another validator adds its admission row to the same-output index, and loses none', async () => {
   const objects = new Map<string, Uint8Array>();
   const store = {
     has: async (key: string) => objects.has(key),
@@ -111,13 +119,23 @@ test('a recook under a newer validator replaces the same-output index, and nothi
   const index = (revision: string, outputDigest = hash('c')) => ({
     version: 2, ...ref, hash: hash('2'), objects: {}, keys: [], outputDigest, check: { pass: true }, verdict: { revision },
   }) as unknown as Parameters<typeof writeVersionedCook>[2];
-  const verdictAt = async () => (await readVersionedCook(store, ref, hash('2')))?.verdict?.revision;
-  await writeVersionedCook(store, ref, index('4f8ad4ee'));
-  expect(await verdictAt()).toBe('4f8ad4ee');
-  await writeVersionedCook(store, ref, index('4076dcca'));
-  expect(await verdictAt()).toBe('4076dcca');
+  const purged: string[][] = [];
+  const purge = async (keys: readonly string[]) => { purged.push([...keys]); };
+  const rows = async () => admittedRevisions((await readVersionedCook(store, ref, hash('2'))) ?? {});
+  await writeVersionedCook(store, ref, index('4f8ad4ee'), purge);
+  expect(await rows()).toEqual(['4f8ad4ee']);
+  await writeVersionedCook(store, ref, index('4076dcca'), purge);
+  expect(await rows()).toEqual(['4f8ad4ee', '4076dcca']);
+  expect(purged).toHaveLength(1);
+  const held = (await readVersionedCook(store, ref, hash('2')))!;
+  expect(verdictAdmits(held, '4f8ad4ee') && verdictAdmits(held, '4076dcca')).toBe(true);
+  await writeVersionedCook(store, ref, index('4076dcca'), purge);
+  await writeVersionedCook(store, ref, index('4f8ad4ee'), purge);
+  expect(purged).toHaveLength(1);
+  await writeVersionedCook(store, ref, index('5ccb4fc1'), purge);
+  expect(await rows()).toEqual(['4f8ad4ee', '4076dcca', '5ccb4fc1']);
   await expect(writeVersionedCook(store, ref, index('later', hash('d')))).rejects.toThrow(/Cook output differs/u);
-  expect(await verdictAt()).toBe('4076dcca');
+  expect(await rows()).toEqual(['4f8ad4ee', '4076dcca', '5ccb4fc1']);
 });
 
 // Meta FAST-ENGINE-RELEASE FER2c: the prefill cooks zones side by side on half the cores, biggest first by last cook seconds.
@@ -156,11 +174,16 @@ describe('the prefill reads each index from the store the worker writes', () => 
   const body = (revision: string) => new TextEncoder().encode(JSON.stringify({verdict: {revision}}));
   test('a direct store wins over a stale CDN copy', async () => {
     const cdn = async () => body('old');
-    expect(await indexReader({get: async () => body('new')}, cdn)('k')).toEqual({status: 200, revision: 'new'});
+    expect(await indexReader({get: async () => body('new')}, cdn)('k')).toEqual({status: 200, revision: 'new', revisions: ['new']});
     expect(await indexReader({get: async () => undefined}, cdn)('k')).toEqual({status: 404});
   });
+  test('it reads every validator the index admits by', async () => {
+    const both = new TextEncoder().encode(JSON.stringify({verdict: {revision: 'old'}, verdicts: {new: {revision: 'new'}}}));
+    expect(await indexReader({get: async () => both}, async () => undefined)('k')).toEqual({status: 200, revision: 'old', revisions: ['old', 'new']});
+    expect(await missingCooks(pins, recipe, async () => ({status: 200, revisions: ['old', 'new']}), 'new')).toEqual([]);
+  });
   test('with no direct store it reads the CDN', async () => {
-    expect(await indexReader(undefined, async () => body('cdn'))('k')).toEqual({status: 200, revision: 'cdn'});
+    expect(await indexReader(undefined, async () => body('cdn'))('k')).toEqual({status: 200, revision: 'cdn', revisions: ['cdn']});
     expect(await indexReader(undefined, async () => undefined)('k')).toEqual({status: 404});
   });
 });

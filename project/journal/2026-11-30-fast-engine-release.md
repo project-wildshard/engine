@@ -86,3 +86,9 @@
   wildshard.io: cook.env on the box through `wildshard-config cook-purge`, cf-cook-purge.env on the MacBook); with no token
   it logs the skip and the cook goes on. `cooked-restamp.mjs --indexes` moved the live indexes to the 60 s header and
   purged them. The cook hash is unchanged: none of this is in the job's closure.
+- FER14 red (v0.1.108 held at staging go-live, PV22): cook-ahead cooked the newer green main 3d2379a4b at the same cook hash
+  3594812326c4 under validator 5ccb4fc10e70 and replaced the verdict on 27 indexes mid-release; v0.1.108's page admits by
+  451c57a41c3b and refused 26 of 27. Fix: an index keeps one admission row per validator (`verdict` stays the first, a
+  re-judge adds `verdicts[revision]` and never replaces), and the page, the zone-table check, the worker's carry and the
+  prefill admit by any row (`admissionRow`, `admittedRevisions` in cookedPackPaths). Guard: cook-ahead also skips while
+  release.lock is held. The cook hash is unchanged.

@@ -35,7 +35,7 @@ import type {ImmutablePackStore, ObjectHeaders, PackStore, StoredObject} from '.
 import {appendPut, loadListing, saveListing} from './keptListing';
 import {cookIndexPath, readServerPackBook, serverPackBookPath} from '../../shared/game/shardfile/serverPack';
 import {cookedMapPath} from '../../shared/game/shardfile/cookedMapPath';
-import {cookedIndexKey, cookedVersionPrefix, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
+import {admissionRow, cookedIndexKey, cookedVersionPrefix, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import {publishCooked, readVersionedCook, verifyCookReuse, writeVersionedCook, type VersionedCookIndex} from './publishCooked';
 import type {IndexPurge} from './indexPurge';
 import {encodeFolder, runJob, type JobLauncher} from './cookRunJob';
@@ -104,6 +104,8 @@ export interface CookIndex {
   /** SA48: the page's admission row for these bytes (`folderVerdict`'s, but for its path), under the validator revision the worker
    *  cooks with (`CookWorkerOptions.validator`). A page whose validator differs, or an index with none, leaves the shard out. */
   readonly verdict?: NonNullable<CookJobReport['receipt']> & {readonly revision: string};
+  /** FER14: every later validator's admission row, by its revision (`admissionRow`). */
+  readonly verdicts?: Readonly<Record<string, NonNullable<CookJobReport['receipt']> & {readonly revision: string}>>;
   /** SHARD-COMPAT SP7: the cook revision (`src/scripts/cookHash.ts`) whose code made these bytes, then `+` and the validator
    *  revision when the worker had one (`carryKey`). An index with none never carries to another build. */
   readonly cook?: string;
@@ -138,8 +140,8 @@ export function objectHeaders(key: string): ObjectHeaders {
 /** Meta QA 11-26 row 93: whether an index's page admission row was made by `validator`. A versioned index carries to a moved cook
  *  hash only when it was: v0.1.103 carried 27 indexes from 9042bac8 whose verdicts named the old validator (4f8ad4ee), and its
  *  page (validator 4076dcca) refused every zone. Without a worker validator nothing is judged. */
-export function verdictAdmits(index: Pick<CookIndex, 'verdict'>, validator: string | undefined): boolean {
-  return validator === undefined || index.verdict?.revision === validator;
+export function verdictAdmits(index: Pick<CookIndex, 'verdict' | 'verdicts'>, validator: string | undefined): boolean {
+  return validator === undefined || admissionRow(index, validator) !== undefined;
 }
 
 /** The cook row's word on its preparation. */

@@ -20,7 +20,7 @@ import {indexPurge, PURGE_BATCH} from '../src/cook/game/indexPurge';
 import {sourceOnlyParts} from '../src/cook/game/cookObjectProvenance';
 import {objectHeaders, type CookIndex} from '../src/cook/game/cookWorker';
 import type {ObjectHeaders} from '../src/cook/game/packStore';
-import {checkedCookedMember, cookedIndexKey, cookedObjectKey} from '../src/shared/game/shardfile/cookedPackPaths';
+import {admittedRevisions, checkedCookedMember, cookedIndexKey, cookedObjectKey} from '../src/shared/game/shardfile/cookedPackPaths';
 import {releaseCookedPack} from '../src/server/host/dedicated/packReader';
 import {readSpawnManifest, type SpawnManifest} from '../src/shared/game/shardfile/spawnManifest';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
@@ -108,11 +108,12 @@ test('FER16: a replaced index is put with the minute-long header and its URL pur
   // The same bytes again under the same validator: nothing to replace.
   await publishCooked(options, identity, judged('old-validator'), outputDigest, at, files);
   expect(puts.filter(row => row.key === key).map(row => row.how)).toEqual(['putImmutable']);
-  // A newer validator re-judges the same bytes: the index is replaced in place, short-cached, and its URL purged.
+  // A newer validator re-judges the same bytes: the index gains that row in place (FER14 keeps the old one), short-cached,
+  // and its URL purged.
   await publishCooked(options, identity, judged('new-validator'), outputDigest, at, files);
   expect(puts.filter(row => row.key === key)).toEqual([{key, cache: INDEX_HEADERS.cache, how: 'putImmutable'}, {key, cache: 'public, max-age=60', how: 'put'}]);
   expect(purged).toEqual([[key]]);
-  expect((await readVersionedCook(store, identity, hash))?.verdict?.revision).toBe('new-validator');
+  expect(admittedRevisions((await readVersionedCook(store, identity, hash)) ?? {})).toEqual(['old-validator', 'new-validator']);
 });
 
 test('FER16: the purge posts cooked.wildshard.io URLs 30 a call with the scoped token, and never fails a cook', async () => {

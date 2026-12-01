@@ -9,7 +9,7 @@ import type {CookedPartMember} from '@wildshard/engine/boot/tables';
 // zone's entry reports it (`COOKED_ZONE_MISSING`) for PV11's "Wildshard was updated" card instead of a silent 404.
 import * as v from 'valibot';
 import { readSpawnManifest, readSpawnManifestAddress, type SpawnManifestAddress } from '../../../shared/game/shardfile/spawnManifest';
-import { COOKED_ORIGIN, cookedIndexKey, cookedMemberAddresses, cookedObjectKey, readCookedIndexAddress, type CookedShardRef } from '../../../shared/game/shardfile/cookedPackPaths';
+import { admissionRow, COOKED_ORIGIN, cookedIndexKey, cookedMemberAddresses, cookedObjectKey, readCookedIndexAddress, type CookedShardRef } from '../../../shared/game/shardfile/cookedPackPaths';
 import { cookedMapPath } from '../../../shared/game/shardfile/cookedMapPath';
 import { readZoneTable, ZONE_TABLE_ELEMENT_ID, zoneRef, type ZoneTable, type ZoneTableRow } from '../../../shared/game/grid/zoneTable';
 import { installPlacedContent, type PlacedContent, type PlacedHero } from './placedContent';
@@ -21,7 +21,8 @@ const ManifestRow = v.object({ url: v.pipe(v.string(), v.regex(/^\/assets\/spawn
   code: v.optional(v.object({ url: v.string(), bytes: size })) });
 /** What the page reads of a cooked index beyond its address (`readCookedIndexAddress`): its manifests, header and admission row. */
 const IndexRest = v.object({ header: v.string(), manifests: v.pipe(v.array(ManifestRow), v.maxLength(8)),
-  verdict: v.optional(v.looseObject({ revision: v.string() })) });
+  verdict: v.optional(v.looseObject({ revision: v.string() })),
+  verdicts: v.optional(v.record(v.string(), v.looseObject({ revision: v.string() }))) });
 const DiscoveryCard = v.object({ data: v.object({ card: v.object({ thumb: v.string(), portrait: v.string(), landscape: v.string() }) }) });
 
 /** The event a zone's entry dispatches when its cooked content is missing (PV11 owns the card it shows). */
@@ -70,7 +71,9 @@ export async function cookedZone(table: ZoneTable, row: ZoneTableRow, ports: Coo
     const address = readCookedIndexAddress(body), rest = v.parse(IndexRest, body);
     if (!same(address, ref)) return undefined;
     if (ports.rawHash !== undefined && address.hash !== ports.rawHash) return undefined;
-    if (ports.validator !== null && rest.verdict?.revision !== ports.validator) return undefined;
+    // FER14: the admission row this page's validator made, whether the index's first or a later one.
+    const verdict = ports.validator === null ? rest.verdict : admissionRow(rest, ports.validator);
+    if (ports.validator !== null && verdict === undefined) return undefined;
     const objects = new Map<string, string>();
     for (const path of Object.keys(address.objects)) {
       const key = cookedObjectKey(ref, address.objects, path);
@@ -100,7 +103,7 @@ export async function cookedZone(table: ZoneTable, row: ZoneTableRow, ports: Coo
     const content: PlacedContent = { spawn: { slug: row.slug, entry, whole: pick('whole'), base: page, loose: page, listed: new Set([...objects.keys(), ...members.map(([path]) => path)]),
       programs: objects.has(`/programs/${row.slug}.json`),
       maps: objects.has(`/${cookedMapPath(row.slug, 'full')}`) && objects.has(`/${cookedMapPath(row.slug, 'cell')}`) },
-    verdict: rest.verdict === undefined ? null : { ...rest.verdict, path: `/${rest.header}` }, ...(card === undefined ? {} : { card }) };
+    verdict: verdict === undefined ? null : { ...verdict, path: `/${rest.header}` }, ...(card === undefined ? {} : { card }) };
     return { content, objects, members };
   } catch { return undefined; }
 }

@@ -29,6 +29,22 @@ const SHARD_VERSION = new RegExp(String.raw`^${CORE}(?:-${PRERELEASE}(?:\.${PRER
 const HASH = /^[a-f0-9]{64}$/u;
 const PATH_SEGMENT = /^[\w-][\w.-]*$/u;
 
+/** Meta FAST-ENGINE-RELEASE FER14 (v0.1.108): an index keeps one admission row per shardfile validator. `verdict` is the
+ *  first; `verdicts` holds every later one by its revision, so a newer validator's cook (cook-ahead on a newer main, at the
+ *  same cook key) never takes away the row a release in flight, or a live page, admits by. */
+export interface AdmissionRows<T extends {readonly revision?: string}> { readonly verdict?: T | undefined; readonly verdicts?: Readonly<Record<string, T>> | undefined }
+/** The index's admission row for `validator`, or undefined when it holds none. */
+export function admissionRow<T extends {readonly revision?: string}>(index: AdmissionRows<T>, validator: string): T | undefined {
+  if (index.verdict?.revision === validator) return index.verdict;
+  const row = index.verdicts?.[validator];
+  return row?.revision === validator ? row : undefined;
+}
+/** Every validator revision an index admits by. */
+export function admittedRevisions(index: AdmissionRows<{readonly revision?: string}>): string[] {
+  const all = [index.verdict?.revision, ...Object.values(index.verdicts ?? {}).map(row => row.revision)];
+  return [...new Set(all.filter((revision): revision is string => typeof revision === 'string'))];
+}
+
 export function cookedShardPrefix({slug, shardVersion}: Pick<CookedShardRef, 'slug' | 'shardVersion'>): string {
   if (!SLUG.test(slug) || !SHARD_VERSION.test(shardVersion)) throw new Error('Invalid cooked shard identity');
   return `shards/${slug}/${shardVersion}/`;

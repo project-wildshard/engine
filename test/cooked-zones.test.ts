@@ -138,3 +138,16 @@ test('a page carries its table inline, or none', () => {
   document.body.innerHTML = `<script type="application/json" id="ws-zone-table">${JSON.stringify(table)}</script>`;
   expect(bakedZoneTable()).toEqual(table);
 });
+
+// Meta FAST-ENGINE-RELEASE FER14 (v0.1.108): cook-ahead re-judged the indexes under a newer main's validator mid-release; the
+// release's page refused 26 of 27 zones. An index keeps every validator's row, and the page admits by its own.
+test('the page admits an index by its own validator\'s row, first or later, and refuses one without it', async () => {
+  const row = table.zones[0];
+  if (row === undefined) throw new Error('no zone');
+  const judged = served();
+  judged.set(cookedIndexKey(ref), { ...INDEX, verdict: { revision: 'newer', pass: true }, verdicts: { page: { revision: 'page', pass: true } } });
+  const zone = await cookedZone(table, row, { ...ports(store(judged)), validator: 'page' });
+  expect(zone?.content.verdict).toMatchObject({ revision: 'page' });
+  expect(await cookedZone(table, row, { ...ports(store(judged)), validator: 'newer' })).toBeDefined();
+  expect(await cookedZone(table, row, { ...ports(store(judged)), validator: 'other' })).toBeUndefined();
+});

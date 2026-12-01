@@ -145,6 +145,9 @@ test('the go-live check refuses an index whose validator is not the page\'s', as
   };
   expect((await checkCooked(table, {read})).missing).toEqual([]);
   expect((await checkCooked(table, {read, validator: page})).missing).toEqual([`pine-hollow admits validator ${cook.slice(0, 12)}, the page ${page.slice(0, 12)}`]);
+  // FER14: an index re-judged by a newer validator keeps the page's row and admits.
+  objects.set(pine?.index ?? '', {objects: {}, verdict: {revision: cook}, verdicts: {[page]: {revision: page}}});
+  expect((await checkCooked(table, {read, validator: page})).missing).toEqual([]);
   objects.set(drift?.index ?? '', {objects: {}});
   expect((await checkCooked(table, {read, validator: page})).missing).toContain(`driftwood-isle admits validator none, the page ${page.slice(0, 12)}`);
   expect(pageValidator(`globalThis.__WS_SHARDFILE_VALIDATOR__="${page}";`)).toBe(page);

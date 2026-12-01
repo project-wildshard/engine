@@ -3,7 +3,8 @@
 // pinned zone's index already made. A LaunchAgent on the MacBook (J482) runs this every 10 minutes: it takes the newest main
 // commit whose `ci` passed, and when that commit's cook (src/cook/game/cook-version.json) lacks indexes, it cooks them from a
 // clean clone at that commit with that commit's own cook-prefill.mjs, under cook.lock (which the train's prefill shares). It
-// skips while desktop-gpu.lock is held (a GPU measurement runs; Q21: no other pause) and while main-watch says main is red.
+// skips while desktop-gpu.lock is held (a GPU measurement runs; Q21: no other pause), while main-watch says main is red, and
+// (FER14, v0.1.108) while release.lock is held: a release in flight owns the cooked indexes it prefilled.
 // A cook writes `cook-ahead DONE <sha> ...` or `cook-ahead RED <sha> ...`; meta's Alarms list shows the red.
 //
 //   node src/scripts/cook-ahead.mjs [--dry-run]       the decision; cooks nothing (the default)
@@ -15,7 +16,7 @@ import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DESKTOP_GPU_LOCK} from './memory/iphone/locks.mjs';
-import {running, takeLock} from './release-lock.mjs';
+import {lockPath, running, takeLock} from './release-lock.mjs';
 import {launchdPath, mainGreen} from './release-timer.mjs';
 
 export const LANE = 'cook-ahead';
@@ -26,11 +27,12 @@ export const cookLockPath = (env = process.env) => env.WS_COOK_LOCK ?? join(home
 /**
  * Cook ahead now? Every gate is cheap except `missing`, which a caller reads only once the others pass.
  * @param {{ gpuHeld: boolean, green: boolean | undefined, newest?: { sha: string, cookHash: string }, holder?: { tag: string, lane: string },
- *   missing?: number }} input
+ *   release?: { tag: string, lane: string }, missing?: number }} input
  * @returns {{ cook: boolean, why: string }}
  */
-export function decideAhead({gpuHeld, green, newest, holder, missing}) {
+export function decideAhead({gpuHeld, green, newest, holder, release, missing}) {
   if (gpuHeld) return {cook: false, why: 'desktop-gpu.lock is held: a GPU measurement runs'};
+  if (release !== undefined) return {cook: false, why: `release ${release.tag} is in flight (${release.lane})`};
   if (green === false) return {cook: false, why: 'engine main is red'};
   if (newest === undefined) return {cook: false, why: 'no green main ci run'};
   if (holder !== undefined) return {cook: false, why: `cook.lock is held by ${holder.lane} (cook ${holder.tag.slice(0, 12)})`};
@@ -102,10 +104,10 @@ async function main(argv) {
   }
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
   const lock = cookLockPath();
-  const base = {gpuHeld: lockfHeld(join(root, 'tmp', DESKTOP_GPU_LOCK)), green: mainGreen(log), holder: running(lock)};
+  const base = {gpuHeld: lockfHeld(join(root, 'tmp', DESKTOP_GPU_LOCK)), green: mainGreen(log), holder: running(lock), release: running(lockPath())};
   let decision = decideAhead(base);
   /** @type {ReturnType<typeof newestGreen>} */ let newest;
-  if (!base.gpuHeld && base.green !== false && base.holder === undefined) {
+  if (!base.gpuHeld && base.green !== false && base.holder === undefined && base.release === undefined) {
     newest = newestGreen(clone);
     decision = decideAhead({...base, newest});
     if (newest !== undefined) {
