@@ -16,6 +16,33 @@ export function installCompressedTextureRetirement(renderer: DrawTarget): WeakSe
   return final;
 }
 
+/** each retired texture's one entry in its renderer's held set */
+const heldRefs = new WeakMap<THREE.Texture, WeakRef<THREE.Texture>>();
+
+/** QA 11-30 row 7: a retired texture's pixels live only in the renderer that drew it. A same-page zone entry (ZONE-ENTRY ZE10a2)
+ *  disposes that renderer and builds the next zone on a new one over the same context; a page cache that still held the
+ *  texture then handed the new renderer a texture with no mip chain and no storage ("Compressed texture Image_0 has no
+ *  mipmaps and is not resident on this renderer", phone WebKit's Nalati arrival from Driftwood). So the renderer's disposal
+ *  disposes every texture it retired, first, while its storage is still known: the GL texture is deleted on the kept context
+ *  and every cache that keeps a texture until it is disposed forgets it, so the next zone reads it again. */
+function retireWithRenderer(renderer: DrawTarget, held: Set<WeakRef<THREE.Texture>>, retired: WeakMap<THREE.Texture, unknown>): void {
+  const properties = renderer.properties as DrawTarget['properties'] & { dispose?: () => void };
+  const dispose = properties.dispose?.bind(properties);
+  if (dispose === undefined) return;
+  properties.dispose = () => {
+    const textures = [...held].map(ref => ref.deref()).filter(texture => texture !== undefined);
+    held.clear();
+    try {
+      for (const texture of textures) {
+        heldRefs.delete(texture);
+        // a texture another live renderer redrew keeps its own record there; only this renderer's retirement ends here
+        retired.delete(texture);
+        texture.dispose();
+      }
+    } finally { dispose(); }
+  };
+}
+
 // A loader upload is not a draw: its caller may still change the sampler. Observe the
 // textures Three actually binds, including shader-injected uniforms, and retire only
 // after that first real draw succeeds. No source walk or second frame scheduler.
@@ -24,6 +51,9 @@ function observeDraws(renderer: DrawTarget, final: WeakSet<THREE.Texture>): void
   const bound = new Set<THREE.Texture>();
   const retired = new WeakMap<THREE.Texture, unknown>();
   allocations.add(retired);
+  /** QA 11-30 row 7: every texture this renderer retired, so its disposal can dispose them (`retireWithRenderer`) */
+  const held = new Set<WeakRef<THREE.Texture>>();
+  retireWithRenderer(renderer, held, retired);
   /** the draw each texture was last checked in: a draw asks for a bound texture's properties several times, and the
    *  retirement checks (its sampler fields, its allocation) need one look a draw (G639); outside a draw, every time */
   const checked = new WeakMap<THREE.Texture, number>();
@@ -44,6 +74,7 @@ function observeDraws(renderer: DrawTarget, final: WeakSet<THREE.Texture>): void
               || Reflect.get(source, '__version') !== texture.source.version) continue;
           }
           if (typeof properties === 'object' && properties !== null) retired.set(texture, Reflect.get(properties, '__webglTexture'));
+          if (!heldRefs.has(texture)) { const ref = new WeakRef(texture); heldRefs.set(texture, ref); held.add(ref); }
           finalizeCompressedMipmaps(texture); final.delete(texture);
         }
         bound.clear();

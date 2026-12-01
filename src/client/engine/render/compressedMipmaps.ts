@@ -31,6 +31,9 @@ export function assertCompressedMipmapsUnchanged(texture: Texture): void {
   if (changed) throw new Error(`Compressed texture ${texture.name || texture.id} changed after mip retirement; configure its sampler before first draw`);
 }
 
+/** Whether a draw retired this texture's mip chain (its pixels now live only in the renderer that drew it). */
+export function compressedMipmapsRetired(texture: Texture): boolean { return retired.has(texture); }
+
 /** Loader registrations keep their preparation fence. An explicit GPU-only declaration
  * has already finalized its sampler, but still waits for a successful native draw. */
 export function registerCompressedMipmaps(texture: Texture, gpuOnly = false): void {

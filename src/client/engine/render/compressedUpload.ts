@@ -4,7 +4,7 @@ import { recordBootCheckpoint } from '../boot/bootTrace';
 import { presenting } from '../../../shared/engine/core/framePacing';
 import { diagnosticNow } from '../../../shared/engine/core/clock';
 import type { Renderer } from './renderer';
-import { retainCompressedMipmaps, assertCompressedMipmapsUnchanged, compressedTextureKey } from './compressedMipmaps';
+import { retainCompressedMipmaps, assertCompressedMipmapsUnchanged, compressedMipmapsRetired, compressedTextureKey } from './compressedMipmaps';
 import { installCompressedTextureRetirement } from './compressedTextureRetirement';
 import { clearCreationErrors } from './contextErrors';
 
@@ -123,7 +123,9 @@ export function uploadCompressedTexture(renderer: UploadTarget, texture: THREE.T
     check();
     // Another caller or a draw may have uploaded this version while it waited in the queue.
     if (resident()) return false;
-    if (texture.mipmaps.length === 0) throw new Error(`Compressed texture ${texture.name || texture.id} has no mipmaps and is not resident on this renderer`);
+    // QA 11-30 row 7: a chain a draw retired lives only in that draw's renderer; another renderer (the next zone's, after a
+    // same-page entry) cannot rebuild it, so a cache that handed it on is named as the fault, not this upload
+    if (texture.mipmaps.length === 0) throw new Error(`Compressed texture ${texture.name || texture.id} has no mipmaps and is not resident on this renderer${compressedMipmapsRetired(texture) ? ': its chain was retired by a draw on another renderer, and the cache that kept it outlived that renderer' : ''}`);
     retainCompressedMipmaps(texture);
     recordBootCheckpoint('texture:upload', { id: texture.id, version, name: texture.name, format: texture.format,
       mips: texture.mipmaps.length, width: texture.mipmaps[0]?.width ?? 0, height: texture.mipmaps[0]?.height ?? 0 });
