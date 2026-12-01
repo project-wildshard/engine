@@ -767,6 +767,7 @@
     "./script/lane": "./src/server/engine/script/lane.ts",
     "./ai/platform": "./src/server/engine/ai/platform.ts",
     "./world/terrainTileView": "./src/client/engine/world/terrainTileView.ts",
+    "./world/shadowChunks": "./src/client/engine/world/shadowChunks.ts",
     "./world/coarseTileMask": "./src/client/engine/world/coarseTileMask.ts",
     "./physics/terrainTiles": "./src/shared/engine/physics/terrainTiles.ts",
     "./ai/phases": "./src/server/engine/ai/phases.ts",

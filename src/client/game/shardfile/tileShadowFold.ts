@@ -6,12 +6,18 @@
  * never picked), and the tile's shadow disc toggles it in their place. A caster whose depth reads its material (an alpha
  * test, an alpha or displacement map, a custom depth material) keeps casting itself.
  *
+ * ZL34 (Brasscap's control grew 20 MB with the fold): a folded mesh casts whole (`keepShadowWhole`: split into pieces, the
+ * disc's switch reached only the silent parent and the pieces kept their own index), and its positions leave the CPU at
+ * their upload (`gpuOnlyAttributes`: nothing reads them after the bounds; it is never picked, merged or given far copies).
+ *
  *   const folded = foldTileShadows(root, casters.filter(shadowFoldable), scope); // the members cast nothing now
  */
 import { BackSide, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix4, Mesh, MeshBasicMaterial, Vector3, type Material, type Object3D, type Side } from 'three';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { SHADOW_LAYER } from '@wildshard/engine/core/shadowLayer';
 import { ownedArray, type OwnedLabel } from '@wildshard/engine/core/ownedBuffer';
+import { gpuOnlyAttributes } from '@wildshard/engine/core/gpuOnly';
+import { keepShadowWhole } from '@wildshard/engine/world/shadowChunks';
 
 const FOLD_ARRAYS: OwnedLabel = { owner: 'engine/tile-shadow-fold', asset: 'shadow-arrays', kind: 'geometry-cpu' };
 /** The name of a tile's folded shadow mesh. */
@@ -71,11 +77,12 @@ export function foldTileShadows(root: Object3D, members: readonly Mesh[], scope:
     }
     const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(positions, 3)).setIndex(new BufferAttribute(index.subarray(0, write), 1));
     geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    gpuOnlyAttributes(geometry, FOLD_ARRAYS.owner, []);
     // the members' cast side, pinned: a material with no shadowSide would flip its side again
     const material = new MeshBasicMaterial({ side: DoubleSide }); material.shadowSide = side;
     const mesh = new Mesh(geometry, material);
     mesh.name = TILE_SHADOW; mesh.layers.set(SHADOW_LAYER); mesh.castShadow = casting; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false;
-    root.add(mesh); mesh.updateMatrixWorld(true);
+    keepShadowWhole(mesh); root.add(mesh); mesh.updateMatrixWorld(true);
     scope.onDispose(() => { mesh.removeFromParent(); geometry.dispose(); material.dispose(); });
     folded.push(mesh);
   }

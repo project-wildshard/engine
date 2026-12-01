@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Scene } from 'three';
 import { Scope } from '../src/shared/engine/app/scope';
 import { staticGlb } from './fixtures/sdk-built/glb';
 import { emptyShardfile } from '../src/shared/host/author';
 import { clientTileViews } from '../src/client/game/shardfile/clientViews';
 import { foldTileShadows, shadowFoldable, TILE_SHADOW } from '../src/client/game/shardfile/tileShadowFold';
 import { SHADOW_LAYER } from '../src/client/engine/core/shadowLayer';
+import { isGpuOnlyAttribute } from '../src/client/engine/core/gpuOnly';
+import { chunkShadowCastersSliced } from '../src/client/engine/world/shadowChunks';
 
 // Meta ZONE-SIZE-LIMITS ZL28 (D3): a fine tile's merged props cast one folded shadow mesh a cast side, not one each;
 // the tile's shadow disc toggles it, and it covers the space the members did
@@ -70,4 +72,27 @@ test('casters fold by cast side into one mesh each over their union; an alpha-cu
   expect(cut.castShadow).toBe(true);
   scope.dispose();
   expect(root.children.some((child) => child.name === TILE_SHADOW)).toBe(false);
+});
+
+// ZL34: Brasscap's control grew 20 MB with the fold. A folded mesh casts whole, so the disc's switch stays its switch
+// and no pieces copy its index, and its positions are GPU-only: nothing reads them after its bounds
+test('a folded shadow casts whole and gives its positions up at upload (ZL34)', async () => {
+  const scope = new Scope('tile-shadow-whole'), scene = new Scene(), root = new Group();
+  // a wide caster: 100 boxes along 300 m, past the chunker's radius and triangle floor
+  const members: Mesh[] = [];
+  for (let i = 0; i < 100; i++) {
+    const mesh = new Mesh(new BoxGeometry(2, 4, 2, 2, 2, 2), new MeshStandardMaterial());
+    mesh.position.set(i * 3, 2, (i % 7) * 4); mesh.castShadow = true; root.add(mesh); members.push(mesh);
+  }
+  scene.add(root); root.updateMatrixWorld(true);
+  const [shadow] = foldTileShadows(root, members, scope);
+  if (shadow === undefined) throw new Error('Missing folded shadow');
+  const position = shadow.geometry.getAttribute('position');
+  expect(isGpuOnlyAttribute(position)).toBe(true);
+  expect(shadow.geometry.boundingSphere?.radius).toBeGreaterThan(100);
+  const report = await chunkShadowCastersSliced(scene, () => null);
+  expect(report.meshes).toBe(0);
+  expect(shadow.castShadow).toBe(true);
+  expect(shadow.children).toHaveLength(0);
+  scope.dispose();
 });

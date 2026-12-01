@@ -116,6 +116,9 @@ function refusal(mesh: THREE.Object3D, geometry: THREE.BufferGeometry): string |
   if (count < MIN_TRIS * 3 || count % 3 !== 0) return 'small';
   if (Array.isArray(mesh.material) || mesh.material.transparent) return 'material';
   if (mesh.userData[MERGED_VIEW] === true) return 'merge';
+  // meta ZONE-SIZE-LIMITS ZL34: a shadow-only caster (a tile's folded shadow, tileShadowFold.ts) never draws in the view,
+  // so a far copy of it is memory for nothing (Brasscap's control read 3.2 MB of them)
+  if ((mesh.layers.mask & 1) === 0) return 'shadow';
   if (mesh.geometry !== geometry || geometry.groups.length > 1 || Object.keys(geometry.morphAttributes).length > 0) return 'groups';
   if (geometry.drawRange.start !== 0 || geometry.drawRange.count < count) return 'range'; // a piece of a shared buffer, or a reveal
   // an interleaved ground (the cove's terrainlo tiles) lies a hand's width under the island's own: a coarse copy of it

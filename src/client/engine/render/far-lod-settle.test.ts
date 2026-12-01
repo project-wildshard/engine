@@ -1,6 +1,7 @@
 // meta DRIFTWOOD-FPS DF9 (mini-dfload): the far copies build under the loading card, not after control.
 import { afterEach, expect, test, vi } from 'vitest';
 import * as THREE from 'three';
+import { SHADOW_LAYER } from '../core/shadowLayer';
 import { FAR_LEVELS, SETTLE_BUDGET_MS, farCopiesPending, farLodReport, prepareFarCopyIndices, resetFarLod, settleFarCopies } from './farLod';
 
 afterEach(() => { resetFarLod(); });
@@ -64,4 +65,13 @@ test('the loader selects each ready index and only refreshes buffers that change
     expect(mesh.geometry.drawRange.count).toBeLessThan(mesh.geometry.index?.count ?? 0);
   }
   await expect(prepareFarCopyIndices(scene, camera, () => true, () => Promise.resolve())).resolves.toEqual(new Set());
+});
+
+test('a shadow-only caster gets no far copies (ZONE-SIZE-LIMITS ZL34)', async () => {
+  resetFarLod(true);
+  const scene = new THREE.Scene(), shadowOnly = ground(64, 2, 30);
+  shadowOnly.layers.set(SHADOW_LAYER);
+  scene.add(shadowOnly);
+  const settled = await settleFarCopies({ scene });
+  expect(settled.captured).toBe(0);
 });
