@@ -13,6 +13,13 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.108 (2026-11-30)
+
+- One resumable production half, with the page uploaded before the tag and a ledger that resumes
+- Each release keeps its stage clock; the train fails fast and says what broke
+- The cook runs ahead on every green main, carries from any same-version cook and prefills from R2
+- The candidate is toured beside its QA; --published is refused before production
+
 ## v0.1.107 (2026-11-30)
 
 - Shard format 0.82.12: a tile's merged row may name each key's vertices; the J558 view and tile lines.
