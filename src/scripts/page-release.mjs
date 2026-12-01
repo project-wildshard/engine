@@ -13,6 +13,7 @@
 //   --qa-out=<dir>           staging go-live writes one verdict.json here (J434). It runs the candidate and live QA itself.
 //   --zone-entry-resume=<file>  rerun failed crossings from this live staging build's held phone smoke or resume a full tour.
 //   --observer-proof=<file>  reuse an exact MS9 transition witness when verifying a staging build already live.
+//   --observer-armed         staging go-live: the release train runs the MS9 observer and writes its report to --qa-out (FER33).
 //   --qa=<verdict.json>      production needs staging go-live's verdict with the J451 phone tour for its exact build.
 //   --content                retired (fix preview PV15): no channel publishes a content set; refused
 //   --catalogue=<file>       preview build: bake this catalogue, the grid borrowed from staging (SHARD-AUTHORING SA35,
@@ -194,6 +195,7 @@ try {
         out: resolve(value('qa-out') ?? scratch.proof),
         ...(localQa === undefined ? {} : { localQa }), ...(proof === undefined ? {} : { observerProof: resolve(proof) }),
         ...(resume === undefined ? {} : { zoneEntryResume: resolve(resume) }),
+        ...(flag('observer-armed') === undefined ? {} : { observerArmed: true }),
         readState, get: async url => (await fetch200(url)).json(), phase: run, log,
         // FR-A19: staging QA starts only when every staging head has packs for this build (at most 45 min).
         waitPacks: () => waitForPacks(build, 'staging', {log}) });

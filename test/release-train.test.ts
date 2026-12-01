@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -363,4 +363,38 @@ test('a lane taking over a held tag reads another lane\'s passing local QA for t
     expect(passedLocalQa(proofs, folder, passes)).toBe(join(proofs, 'release-timer', folder, 'local-1', 'verdict.json'));
     expect(passedLocalQa(proofs, 'train-v0.1.113-4f843a29', passes)).toBeUndefined();
   } finally { rmSync(proofs, { recursive: true, force: true }); }
+});
+
+// Meta FAST-ENGINE-RELEASE FER33: v0.1.113's release CI started a server-release run before the staging upload published the
+// server book, so it held and go-live dispatched a second (3.5 minutes); the staging cook then waited for the preparation
+// client, built only after the exact CI. The train now publishes the book first and builds the archives beside the CI.
+describe('FER33: the staging book before the exact CI', () => {
+  const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
+  const at = (text: string) => {
+    const index = train.indexOf(text);
+    expect(index, text).toBeGreaterThan(0);
+    return index;
+  };
+
+  test('takes staging, starts the archive builds, then publishes the book (observer armed first), all before it watches the CI', () => {
+    const lock = at("unlockStaging = pidLock(join(root, '.git', 'release-train.lock'))");
+    const archives = at('builtArchives = failure(buildArchives())');
+    const observer = at('armObserver(leg,'), build = at("[...pageArgs, 'build'], env)"), armed = at('await observer.armed');
+    const upload = at("[...pageArgs, 'upload'], env)");
+    const watch = at("const releaseCi = await watchRun(ci, join(out, 'release-ci.log'))");
+    expect(at("receipt(lane, `NOTE ${tag} prepared at")).toBeLessThan(lock);
+    expect([lock, archives, observer, build, armed, upload, watch]).toEqual([lock, archives, observer, build, armed, upload, watch].toSorted((a, b) => a - b));
+    // The archives are awaited only for the upload, after the CI's signer made the staging release.
+    expect(at('await (builtArchives ?? failure(buildArchives()))')).toBeGreaterThan(watch);
+    // Go-live arms no second observer when the train's is seated.
+    expect(train).toContain("...(observerArmed ? ['--observer-armed'] : [])");
+  });
+
+  test('the dry run prints that order beside its stages', () => {
+    expect(train).toMatch(/stages: TRAIN_STAGES, order: TRAIN_ORDER/u);
+    expect(TRAIN_STAGES.indexOf('staging book')).toBe(TRAIN_STAGES.indexOf('prepare') + 1);
+    expect(TRAIN_STAGES.indexOf('exact release CI')).toBe(TRAIN_STAGES.indexOf('staging book') + 1);
+    const step = (word: string) => TRAIN_ORDER.findIndex(line => line.startsWith(word));
+    expect([step('prepare'), step('staging book'), step('client archives'), step('exact release CI'), step('staging go-live')]).toEqual([0, 1, 2, 3, 4]);
+  });
 });

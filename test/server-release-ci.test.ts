@@ -432,6 +432,36 @@ test('FS28: signing and client archives queue independently for the exact releas
   expect(workflow.slice(clients)).toContain('cancel-in-progress: false');
 });
 
+// Meta FAST-ENGINE-RELEASE FER33: the train attaches both client archives beside the exact CI, and the tag step carries them,
+// so the devserver-client job skips its 12-minute build when the release already holds both. The step's own script runs
+// against a made-up gh; no release is read.
+test('FER33: the client build is skipped when the release already holds both archives', () => {
+  const workflow = readFileSync('.github/workflows/server-release.yml', 'utf8');
+  const step = /\n {6}- name: Skip a source from before ENG-16[^\n]*\n {8}id: has\n(?: {8}.*\n| {10}.*\n)*? {8}run: \|\n((?: {10}.*\n)+)/u.exec(workflow);
+  expect(step).not.toBeNull();
+  const script = (step?.[1] ?? '').replace(/^ {10}/gmu, '');
+  const dir = mkdtempSync(join(tmpdir(), 'fer33-clients-'));
+  try {
+    const run = (assets: string[] | 'none') => {
+      const bin = join(dir, 'bin');
+      spawnSync('mkdir', ['-p', bin, join(dir, 'src/scripts')]);
+      writeFileSync(join(dir, 'src/scripts/devserver-client.mjs'), 'export const PREPARATION_CLIENT_ASSET = 1;\n');
+      writeFileSync(join(bin, 'gh'), assets === 'none' ? '#!/bin/sh\necho "release not found" >&2; exit 1\n'
+        : `#!/bin/sh\nprintf '%s\\n' ${assets.map(name => `'${name}'`).join(' ')}\n`, { mode: 0o755 });
+      const output = join(dir, 'output');
+      writeFileSync(output, '');
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], { cwd: dir, encoding: 'utf8',
+        env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}`, GITHUB_OUTPUT: output, RELEASE_TAG: 'server-staging-x', SOURCE_SHA: 'x', GITHUB_REPOSITORY: 'o/r' } });
+      expect(result.status, result.stderr).toBe(0);
+      return readFileSync(output, 'utf8');
+    };
+    expect(run(['engine-server-x.tar.gz', 'devserver-client.tar.gz', 'preparation-client.tar.gz'])).toBe('');
+    expect(run(['engine-server-x.tar.gz', 'devserver-client.tar.gz'])).toBe('build=true\npreparation=true\n');
+    expect(run(['engine-server-x.tar.gz'])).toBe('build=true\npreparation=true\n');
+    expect(run('none')).toBe('build=true\npreparation=true\n');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('production release creation needs only the already-pushed tag and cannot create metadata for a different tag', () => {
   const repo = createTempRepo();
   try {

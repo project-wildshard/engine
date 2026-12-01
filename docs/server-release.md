@@ -253,6 +253,12 @@ have passed on the same build.
 The local verdict must name the release commit's parent. Use the final
 verdict as production's `--qa` input. For an already live release,
 `--observer-proof=<file>` supplies its saved MS9 witness for verification.
+The release train (`src/scripts/release.sh`) runs `staging build` and
+`staging upload` before it watches the exact release CI, with the
+observer armed first, so the CI's own server-release run finds the server
+book and signs. Its go-live passes `--observer-armed` and arms no second
+observer. Both client archives build beside that CI (meta
+FAST-ENGINE-RELEASE FER33).
 Pass the held staging verdict (or its `zone-entry/zone-entry.json`) as
 `--zone-entry-resume=<file>` to rerun only the failing crossings.
 
@@ -402,6 +408,8 @@ names no cook", so no room rolls back that far.
 The `server-release.yml` author-client job builds
 `devserver-client.tar.gz` and `preparation-client.tar.gz` from the
 release SHA and checks each archive's `version.json` before upload.
+It skips the build when the release already holds both archives: the
+train attaches them beside the exact CI, and the tag step carries them.
 Check the preparation archive on the immutable release tag before
 handing the build to a shard lane for `wildshard prepare`. If its build
 fails, the author-client job reports the failure and still uploads a

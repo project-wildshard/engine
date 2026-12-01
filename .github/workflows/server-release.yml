@@ -204,6 +204,8 @@ jobs:
   # in place, so the client still goes up (no release skips with a warning; any other read failure is red). The first upload wins: a rerun keeps the asset already there.
   # SHARD-AUTHORING SA43: the same job packs the preparation client `wildshard prepare` serves (`preparation-client.tar.gz`,
   # a WILDSHARD_PREPARATION_ONLY production build); a source from before SA43 has no `--kind` and packs only the first.
+  # Meta FAST-ENGINE-RELEASE FER33: the release train builds both beside the exact CI and attaches them, and the tag step
+  # carries them to the tag, so a release that already holds both skips the 12-minute build.
   devserver-client:
     needs: [source, publish]
     if: ${{ !cancelled() && needs.source.outputs.ready == 'true' }}
@@ -224,9 +226,15 @@ jobs:
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
-      - name: Skip a source from before ENG-16
+      - name: Skip a source from before ENG-16, or a release that already holds both archives
         id: has
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null |
+            sort -u | grep -cxE 'devserver-client\.tar\.gz|preparation-client\.tar\.gz' | grep -qx 2; then
+            echo "::notice::$RELEASE_TAG already holds both client archives"; exit 0
+          fi
           if [ -f src/scripts/devserver-client.mjs ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "::notice::$SOURCE_SHA has no src/scripts/devserver-client.mjs"; fi
           if grep -q PREPARATION_CLIENT_ASSET src/scripts/devserver-client.mjs 2>/dev/null; then echo "preparation=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.has.outputs.build == 'true'

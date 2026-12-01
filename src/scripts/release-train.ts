@@ -3,13 +3,14 @@
 import './agent-fetch.mjs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -122,6 +123,49 @@ async function sha256(path: string) {
   return `sha256:${hash.digest('hex')}`;
 }
 
+/**
+ * Meta FAST-ENGINE-RELEASE FER33: the MS9 observer seats its two baseline bots on the staging rooms before the train publishes
+ * the server book, which lets the exact release CI's signer switch those rooms. Staging go-live armed it before its own upload
+ * (staging-deploy.mjs observeMove); it is the same command. `armed` answers false when it exits or 4 minutes pass first. Its
+ * report is copied to `report`, where go-live reads it (`--observer-armed`).
+ */
+function armObserver(tree: string, log: string, report: string) {
+  const base = join(tree, 'tmp', 'train-observer');
+  mkdirSync(base, { recursive: true });
+  const real = realpathSync(base);
+  const fd = openSync(log, 'a', 0o600);
+  let child: ReturnType<typeof spawn>;
+  try {
+    child = spawn(process.execPath, ['--import', './src/scripts/bake-loader.mjs', 'src/scripts/mmo-release-observer.mjs', 'staging',
+      '--seconds', '3600', '--work-dir', 'tmp/train-observer'], { cwd: tree, env: { ...process.env, BROWSER: 'none' }, detached: true, stdio: ['ignore', 'pipe', fd] });
+  } finally { closeSync(fd); }
+  let ready: (armed: boolean) => void = () => undefined;
+  const armed = new Promise<boolean>(resolve => { ready = resolve; });
+  const timer = setTimeout(() => ready(false), 240_000);
+  timer.unref();
+  if (child.stdout !== null) createInterface({ input: child.stdout }).on('line', line => {
+    appendFileSync(log, `${line}\n`);
+    if (!line.startsWith('{')) return;
+    try {
+      const row = JSON.parse(line) as { phase?: string; report?: string };
+      if (row.phase === 'baseline-playing') ready(true);
+      if (typeof row.report === 'string' && absolute(tree, row.report).startsWith(`${real}/`)) {
+        const body = read(row.report);
+        if (body !== undefined) { mkdirSync(dirname(report), { recursive: true }); record(report, body); }
+      }
+    } catch { /* Unstructured output stays in the log. */ }
+  });
+  child.once('error', () => ready(false));
+  child.once('close', () => ready(false));
+  return {
+    armed: armed.finally(() => clearTimeout(timer)),
+    stop: () => {
+      if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+      try { process.kill(-child.pid, 'SIGTERM'); } catch { /* The observer already exited. */ }
+    },
+  };
+}
+
 async function main(args: string[]) {
   const [tag, ...options] = args;
   const { values } = parseArgs({ args: options, options: {
@@ -213,7 +257,7 @@ async function main(args: string[]) {
     throw new Error(`Newest eligible green main has no changes since ${cadence.tag}`);
   }
   if (values['dry-run']) {
-    console.log(JSON.stringify({ release: tag, source: source.headSha, mainCi: source.databaseId, prepared, required, stages: TRAIN_STAGES }));
+    console.log(JSON.stringify({ release: tag, source: source.headSha, mainCi: source.databaseId, prepared, required, stages: TRAIN_STAGES, order: TRAIN_ORDER }));
     return;
   }
 
@@ -223,6 +267,7 @@ async function main(args: string[]) {
   let stagingVerdict: string | undefined;
   let scratch: ReturnType<typeof openReleaseRun> | undefined;
   let evidence: string | undefined;
+  let stopObserver: (() => void) | undefined;
   // FER6: the stage a HOLD receipt names when staging's own verdict names none.
   let holdStage = 'preflight';
   // FER12: the stage clock beside the evidence; FER14 reads it.
@@ -305,7 +350,73 @@ async function main(args: string[]) {
     const build = git(['rev-parse', branchRef]);
     if (git(['rev-parse', `${build}^`]) !== source.headSha || git(['rev-parse', 'HEAD'], tree) !== build ||
         git(['status', '--porcelain'], tree) !== '') throw new Error('The clean release worktree must match the exact published branch');
-    receipt(lane, `NOTE ${tag} prepared at ${build.slice(0, 10)}. Exact release CI follows.`);
+    receipt(lane, `NOTE ${tag} prepared at ${build.slice(0, 10)}. The staging book and exact release CI follow.`);
+
+    // FER33: staging is taken before the exact CI, so the train publishes the server book before the CI's signer reads it.
+    // J505: a busy staging alias has no say over preparing or proving another release.
+    unlockStaging = pidLock(join(root, '.git', 'release-train.lock'));
+    const stagingPage = unlockStaging ? await get(`${stage.origin}/version.json`) as Version | null : undefined;
+    const liveTag = `v${stagingPage?.clientVersion ?? ''}`;
+    if (unlockStaging && tagPattern.test(liveTag) && newer(liveTag, tag)) throw new Error(`Staging already serves newer ${liveTag}`);
+    const env = { ...process.env, BROWSER: 'none', E7_RELEASE_SIGNING_KEY: readFileSync(join(homedir(), '.config/wildshard/e7-release-signing.pem'), 'utf8') };
+    const pageArgs = [`--env-file=${join(homedir(), '.config/wildshard/cook.env')}`, 'src/scripts/page-release.mjs', 'staging'];
+    const deployRoot = join(out, 'deployment');
+    const stageTag = `server-staging-${build}`;
+    const archiveNames = ['devserver-client.tar.gz', 'preparation-client.tar.gz'];
+    const assetList = () => {
+      const row = JSON.parse(gh(['release', 'view', stageTag, '-R', repo, '--json', 'isDraft,assets'])) as {isDraft: boolean; assets: Asset[]};
+      return row.isDraft ? [] : row.assets;
+    };
+    const readyAsset = (assets: Asset[], name: string) =>
+      assets.find(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0 && digest.test(asset.digest));
+    // FER33: both client archives build beside the exact CI (they waited for it, and the staging cook waits for the
+    // preparation client), from the release worktree at the build. A rerun whose release already holds one skips it.
+    const buildArchives = async () => {
+      let assets: Asset[] = [];
+      try { assets = assetList(); } catch { /* The staging release is made by the CI's signer, later. */ }
+      for (const name of archiveNames) {
+        const archive = join(out, name), preparation = name === archiveNames[1];
+        if (readyAsset(assets, name) || existsSync(archive)) continue;
+        await runLogged(tree, join(out, 'client-archives.log'), 'python3', [
+          'src/scripts/heavy-lane.py', 'build', '--', process.execPath, 'src/scripts/devserver-client.mjs',
+          ...(preparation ? ['--kind', 'preparation'] : []), '--out', archive,
+        ], { ...process.env, BROWSER: 'none', WS_BUILD_ID: build });
+        const version = JSON.parse(command(tree, 'tar', ['-xOzf', archive, './version.json'])) as Version;
+        if (version.build !== build || version.clientVersion !== tag.slice(1) || Boolean(version.preparationOnly) !== preparation) {
+          throw new Error(`Client archive does not match ${tag}`);
+        }
+      }
+    };
+    let builtArchives: Promise<Error | undefined> | undefined;
+    let bookTree: string | undefined;
+    let observerArmed = false;
+    if (unlockStaging) {
+      enter('staging book');
+      builtArchives = failure(buildArchives());
+      const leg = bookTree = await legTree(build, 'stage-tree');
+      const pageState = () => read(join(leg, 'tmp/page-release', `staging-${build}.json`)) as { build?: { build?: string }; upload?: { build?: string } } | undefined;
+      if (stagingPage?.build !== build) {
+        let signedBuild: string | undefined;
+        try { signedBuild = readPublication(JSON.stringify(await get(stage.release)), RELEASE_PUBLIC_KEY).engineBuild; }
+        catch { /* Unreadable: go-live reads it again and says why its observer could not arm. */ }
+        // The observer seats its baseline beside the page build; the book waits for it, since the book lets the rooms switch.
+        const observer = signedBuild === undefined || signedBuild === build ? undefined : armObserver(leg, join(saved, 'observer.log'), join(deployRoot, 'mmo-observer.json'));
+        stopObserver = observer?.stop;
+        if (pageState()?.build?.build !== build) await runLogged(leg, join(out, 'staging-build.log'), process.execPath, [...pageArgs, 'build'], env);
+        const builtDirt = treeDirt(leg, 'The staging build');
+        if (builtDirt !== undefined) throw new Error(builtDirt);
+        observerArmed = observer !== undefined && await observer.armed;
+        if (observer !== undefined && !observerArmed) {
+          observer.stop();
+          stopObserver = undefined;
+          rmSync(join(deployRoot, 'mmo-observer.json'), { force: true });
+          receipt(lane, `NOTE ${tag} the MS9 observer did not arm before the staging book (see ${join(saved, 'observer.log')}); go-live tries its own.`);
+        }
+        // Packs first (J234): the grid server book and parts, then the page, unaliased. Go-live finds the upload done.
+        if (pageState()?.upload?.build !== build) await runLogged(leg, join(out, 'staging-upload.log'), process.execPath, [...pageArgs, 'upload'], env);
+        receipt(lane, `NOTE ${tag} staging book and page uploaded for ${build.slice(0, 10)} before the exact release CI's signer reads them.`);
+      }
+    }
     enter('exact release CI');
     // PLAY-IN-30S TP20 (D2): the phone's 30 s boot cap is read here on the MacBook, once per release, on the client of
     // the main CI the release was cut from. Detached while the train waits on its CI: it logs a RED budget receipt per
@@ -365,20 +476,15 @@ async function main(args: string[]) {
     receipt(lane, `NOTE ${tag} npm next run ${run} proved the publish; its public listing is checked detached (npm-next-listing.mjs).`);
     };
 
-    // J505: a busy staging alias has no say over preparing or proving another release.
-    unlockStaging = pidLock(join(root, '.git', 'release-train.lock'));
-    if (!unlockStaging) {
+    if (!unlockStaging || bookTree === undefined) {
       receipt(lane, `NOTE ${tag} is cut and CI is green. Staging is in use: npm next goes out on the release CI now; rerun this command to stage the same build.`);
       await publishNext(releaseCiAdmission(build, ci));
       process.exitCode = 1;
       return;
     }
-    const stagingPage = await get(`${stage.origin}/version.json`) as Version | null;
-    const liveTag = `v${stagingPage?.clientVersion ?? ''}`;
-    if (tagPattern.test(liveTag) && newer(liveTag, tag)) throw new Error(`Staging already serves newer ${liveTag}`);
     receipt(lane, `NOTE ${tag} starting staging.`);
     enter('staging');
-    const stageTree = await legTree(build, 'stage-tree');
+    const stageTree = bookTree;
     const attemptPath = join(saved, 'staging-attempt.json');
     const attempt = (read(attemptPath) as { attempt: number } | undefined)?.attempt ?? 0;
     if (!Number.isSafeInteger(attempt) || attempt < 0) throw new Error('The staging attempt number is invalid');
@@ -390,11 +496,8 @@ async function main(args: string[]) {
     const previousTour = previousVerdict?.deploy?.zoneEntry;
     const resume = retry && previousTour?.build === build && previousTour.pass === false && previousTour.failures?.length
       ? [`--zone-entry-resume=${previousVerdictPath}`] : [];
-    const deployRoot = join(out, 'deployment');
     const deployEvidence = attemptRoot(attempt + Number(retry));
     record(attemptPath, { attempt: attempt + Number(retry) });
-    const env = { ...process.env, BROWSER: 'none', E7_RELEASE_SIGNING_KEY: readFileSync(join(homedir(), '.config/wildshard/e7-release-signing.pem'), 'utf8') };
-    const pageArgs = [`--env-file=${join(homedir(), '.config/wildshard/cook.env')}`, 'src/scripts/page-release.mjs', 'staging'];
     const pageState = join(stageTree, 'tmp/page-release', `staging-${build}.json`);
     const state = () => read(pageState) as { build?: { build?: string }; 'go-live'?: Alias } | undefined;
     const savedAlias = join(saved, 'staging-alias.json');
@@ -410,12 +513,13 @@ async function main(args: string[]) {
       if (pageDone) return;
       try {
         await runLogged(stageTree, join(out, 'staging.log'), process.execPath,
-          [...pageArgs, 'go-live', `--local-qa=${local}`, `--qa-out=${deployRoot}`, ...resume], env);
+          [...pageArgs, 'go-live', `--local-qa=${local}`, `--qa-out=${deployRoot}`, ...resume, ...(observerArmed ? ['--observer-armed'] : [])], env);
       } catch (error) {
         const dirt = treeDirt(stageTree, 'Staging go-live');
         throw dirt === undefined ? error : new Error(`${error instanceof Error ? error.message : String(error)}\n${dirt}`);
       } finally {
         pageDone = true;
+        stopObserver?.();
         keepReleaseProof(deployRoot, deployEvidence, [
           'verdict.json', 'qualification/leg.json', 'qualification.log', 'live.log', 'zone-entry/zone-entry.json', 'mmo-observer.json',
         ]);
@@ -426,13 +530,7 @@ async function main(args: string[]) {
     // Install the rejection handler before waiting on the early npm handoff.
     const pageResult = failure(runPage());
 
-    const stageTag = `server-staging-${build}`;
     const clientArchives = async () => {
-      const names = ['devserver-client.tar.gz', 'preparation-client.tar.gz'];
-      const assetList = () => {
-        const row = JSON.parse(gh(['release', 'view', stageTag, '-R', repo, '--json', 'isDraft,assets'])) as {isDraft: boolean; assets: Asset[]};
-        return row.isDraft ? [] : row.assets;
-      };
       const bundle = `engine-server-${build}.tar.gz`;
       let assets: Asset[] = [];
       for (let poll = 0; poll < 60; poll++) {
@@ -445,28 +543,21 @@ async function main(args: string[]) {
       if (!currentTag.split('\n').some(line => line.split(/\s+/u)[0] === build) || !assets.some(asset => asset.name === bundle)) {
         throw new Error('The immutable staging tag and server bundle must match the build');
       }
-      const ready = (name: string) => assets.find(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0 && digest.test(asset.digest));
-      for (const name of names) {
-        if (ready(name)) continue;
+      const built = await (builtArchives ?? failure(buildArchives()));
+      if (built !== undefined) throw built;
+      for (const name of archiveNames) {
+        if (readyAsset(assets, name)) continue;
         const archive = join(out, name);
-        const preparation = name === names[1];
-        if (!existsSync(archive)) await runLogged(tree, join(out, 'client-archives.log'), 'python3', [
-          'src/scripts/heavy-lane.py', 'build', '--', process.execPath, 'src/scripts/devserver-client.mjs',
-          ...(preparation ? ['--kind', 'preparation'] : []), '--out', archive,
-        ], { ...process.env, BROWSER: 'none', WS_BUILD_ID: build });
-        const version = JSON.parse(command(tree, 'tar', ['-xOzf', archive, './version.json'])) as Version;
-        if (version.build !== build || version.clientVersion !== tag.slice(1) || Boolean(version.preparationOnly) !== preparation) {
-          throw new Error(`Client archive does not match ${tag}`);
-        }
+        if (!existsSync(archive)) throw new Error(`${name} was not built beside the exact release CI`);
         assets = assetList();
-        if (!ready(name)) {
+        if (!readyAsset(assets, name)) {
           try { gh(['release', 'upload', stageTag, archive, '-R', repo]); }
           catch { /* A hosted uploader may have published this same archive. */ }
           assets = assetList();
-          if (ready(name)?.digest !== await sha256(archive)) throw new Error(`Could not verify the uploaded ${name}`);
+          if (readyAsset(assets, name)?.digest !== await sha256(archive)) throw new Error(`Could not verify the uploaded ${name}`);
         }
       }
-      const verified = names.map(ready);
+      const verified = archiveNames.map(name => readyAsset(assets, name));
       if (verified.some(asset => asset === undefined)) throw new Error('Both immutable client archives are required');
       record(join(saved, 'author-archives.json'), { stageTag, assets: verified });
       receipt(lane, `DONE ${tag} ${build.slice(0, 10)} immutable staging tag and both client archives verified.`);
@@ -514,6 +605,9 @@ async function main(args: string[]) {
     throw error;
   } finally {
     clock.end();
+    stopObserver?.();
+    // FER33: an archive build still running beside a train that stopped goes with it, before its scratch does.
+    if (!stopping.signal.aborted) stopping.abort();
     try { scratch?.close(); }
     finally { unlockStaging?.(); unlock(); }
   }

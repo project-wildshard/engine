@@ -216,10 +216,11 @@ test('the timer names the version after a superseded cut', () => {
 });
 
 // Meta FAST-ENGINE-RELEASE FER32: the production upload waits for the train's staging page build and never outlives a
-// held train. Made-up steps: nothing runs.
-test('FER32: the production upload starts after the staging page build, and a held train stops it at once', async () => {
+// held train. FER33 moved that build before the exact CI, beside the client archives, so the upload waits for the CI.
+// Made-up steps: nothing runs.
+test('FER32: the production upload starts after the exact release CI, and a held train stops it at once', async () => {
   const steps = trainSteps({tag: 'v0.1.10', root: '/e', notes: '/e/n.md'});
-  expect(steps.find(step => step.name === 'production upload')?.after).toBe('staging page build');
+  expect(steps.find(step => step.name === 'production upload')?.after).toBe('exact release CI');
   type Step = {name: string, after?: string};
   const group: Step[] = [{name: 'staging train'}, {name: 'production upload', after: 'staging page build'}];
   const harness = (main: Promise<string | undefined>, built: () => boolean, upload: () => Promise<string | undefined> = () => Promise.resolve(undefined)) => {

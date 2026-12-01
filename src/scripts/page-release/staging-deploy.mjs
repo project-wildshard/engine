@@ -159,8 +159,10 @@ export async function candidateLegs({qa, tour, qaProblem, tourProblem}) {
 /** @param {{ root:string, build:string, release:string, source:string, out:string, observerProof?:string, zoneEntryResume?:string,
  * localQa?:import('./flow.mjs').QaVerdict, readState:() => any, get:(url:string) => Promise<any>,
  * phase:(name:import('./flow.mjs').Phase, qa?:import('./flow.mjs').QaVerdict) => Promise<unknown>, log:(line:string)=>void,
- * waitPacks?:() => Promise<void> }} opts */
-export async function deployStaging({ root, build, release, source, out, observerProof, zoneEntryResume, localQa, readState, get, phase, log, waitPacks }) {
+ * waitPacks?:() => Promise<void>, observerArmed?:boolean }} opts
+ * `observerArmed`: the release train armed the MS9 observer before it published the build's server book (meta
+ * FAST-ENGINE-RELEASE FER33), and its report lands at `<out>/mmo-observer.json`; go-live arms no second one. */
+export async function deployStaging({ root, build, release, source, out, observerProof, zoneEntryResume, localQa, readState, get, phase, log, waitPacks, observerArmed = false }) {
   const reportPath = join(out, 'verdict.json');
   if (existsSync(reportPath)) throw new RefusedError('Choose a fresh staging deploy evidence directory');
   mkdirSync(out, { recursive: true, mode: 0o700 });
@@ -197,7 +199,7 @@ export async function deployStaging({ root, build, release, source, out, observe
     if (!alreadyLive && zoneEntryResume !== undefined) throw new RefusedError('A zone-entry resume requires the build already live on staging');
     try {
       observation = read((alreadyLive ? observerProof : undefined) ?? observedPath);
-      if (!alreadyLive && observation === undefined) {
+      if (!alreadyLive && observation === undefined && !observerArmed) {
         const signed = readPublication(JSON.stringify(await get(stage.release)), RELEASE_PUBLIC_KEY);
         if (signed.engineBuild === build) {
           noteObserver('rooms-already-switched', 'Signed rooms already changed before the observer could seat its baseline.');

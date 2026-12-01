@@ -180,7 +180,8 @@ export function trainSteps({ tag, root, notes }) {
     // FER32: beside the train, once the train's own staging page build ended. v0.1.113's production build ran over its exact
     // CI and staging page build (4.7 and 4.6 minutes, each 1.5 alone), and before prepare it waited 45 minutes for a branch
     // a held train never pushed, keeping the lock and the timer's HOLD 40 minutes behind the train's (v0.1.108, v0.1.112).
-    { name: 'production upload', cwd: root, beside: true, after: 'staging page build', argv: () => ['node', 'src/scripts/release-production.mjs', tag, '--upload'] },
+    // FER33: the staging page build now runs before the exact CI, beside the client archive builds, so it waits for the CI.
+    { name: 'production upload', cwd: root, beside: true, after: 'exact release CI', argv: () => ['node', 'src/scripts/release-production.mjs', tag, '--upload'] },
     { name: 'production', cwd: root, argv: () => ['bash', release, tag, '--production'] },
   ];
 }

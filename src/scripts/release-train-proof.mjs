@@ -189,7 +189,19 @@ export function holdLine({tag, stage, error, pair = '', evidence, verdict}) {
 }
 
 /** FER12: the staging train's stages, in order; its dry run names them and its clock writes each. */
-export const TRAIN_STAGES = Object.freeze(['preflight', 'train clone', 'cook prefill', 'local QA', 'prepare', 'exact release CI', 'staging']);
+export const TRAIN_STAGES = Object.freeze(['preflight', 'train clone', 'cook prefill', 'local QA', 'prepare', 'staging book', 'exact release CI', 'staging']);
+
+/** Meta FAST-ENGINE-RELEASE FER33: what the train runs from the cut on, and what runs beside what; its dry run prints it.
+ * v0.1.113's release CI started a server-release run before the staging upload published the server book, so it held
+ * ("no server book") and go-live dispatched a second (3.5 minutes); the staging cook then waited for the preparation
+ * client, which the train built only after the exact CI. */
+export const TRAIN_ORDER = Object.freeze([
+  'prepare the release branch (repo-kit)',
+  'staging book: the stage clone and staging page build, the MS9 observer armed beside them, then the page upload with the grid server book',
+  'client archives: both built beside the exact release CI, uploaded once its signer makes the staging release',
+  'exact release CI: its server-release run reads the published book and signs staging',
+  'staging go-live: the observer the train armed, candidate QA and the tour, the alias',
+]);
 
 /** FER9: the staging train rerun after its tag: say where the release goes next. @param {string} tag */
 export const taggedRefusal = tag => `${tag} is already tagged, so its staging train is done: run the production half with `

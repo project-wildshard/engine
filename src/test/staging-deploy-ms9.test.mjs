@@ -72,6 +72,44 @@ test('an observer that cannot arm says why and keeps its log', async () => {
   }
 });
 
+// Meta FAST-ENGINE-RELEASE FER33: the release train seats the observer before it publishes the server book, which lets the
+// exact CI's signer switch the rooms before go-live starts. Go-live then arms no second observer and reads the train's report.
+test('go-live arms no observer of its own when the train armed one, and reads the report the train writes', async () => {
+  const root = mkdtempSync('tmp/staging-ms9-');
+  const out = join(root, 'delivery');
+  const build = 'a'.repeat(40), source = 'b'.repeat(40), release = 'v0.1.65';
+  const { origin } = CHANNELS.staging;
+  const ran = ids => ids.map(id => ({ id, status: 'ran' }));
+  const base = { qa: true, full: true, release, hold: false };
+  const jobs = fakeJobs({ build, base, ran, origin, childOutputs: [] });
+  const started = [];
+  spawn.mockImplementation((file, args) => {
+    started.push(args.join(' '));
+    // The train's observer reports while candidate QA runs.
+    if (args.includes('--deploy-checks')) writeFileSync(join(out, 'mmo-observer.json'), JSON.stringify({
+      status: 'observed', continuity: 'restored', to: { build, serial: 131 } }));
+    return jobs(file, args);
+  });
+  const readState = () => ({ upload: {}, check: { deployment: { url: 'https://candidate.example' }, serial: 131 } });
+  const input = { root, out, build, source, release, log: vi.fn(), readState,
+    localQa: { ...base, kind: 'local', build: source, url: 'http://localhost:4400', scenarios: ran(LEGS.local) },
+    get: async url => url === CHANNELS.staging.release ? { engineBuild: 'c'.repeat(40) } : { build: source } };
+  try {
+    await deployStaging({ ...input, phase: vi.fn(async () => undefined), observerArmed: true });
+    expect(started.filter(line => line.includes('mmo-release-observer.mjs'))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(out, 'verdict.json'), 'utf8'))).toMatchObject({ status: 'pass', findings: [] });
+    // Armed, but its report never came: go-live says so, and still arms none.
+    rmSync(out, { recursive: true, force: true });
+    spawn.mockImplementation((file, args) => { started.push(args.join(' ')); return jobs(file, args); });
+    await deployStaging({ ...input, phase: vi.fn(async () => undefined), observerArmed: true });
+    expect(started.filter(line => line.includes('mmo-release-observer.mjs'))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(out, 'verdict.json'), 'utf8')).findings)
+      .toEqual([expect.objectContaining({ key: 'continuity-unverified', severity: 'P2' })]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 /** Fake QA, tour and observer jobs; the observer refuses before its baseline, as v0.1.94 and v0.1.95 did. */
 function fakeJobs({ build, base, ran, origin, childOutputs }) {
   return (_file, args) => {

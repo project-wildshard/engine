@@ -29,4 +29,5 @@ export function holdLine(input: { tag: string, stage: string, error: string, pai
   verdict?: { findings?: readonly { scenario?: string, key?: string, severity?: string, text?: string }[] } }): string;
 /** FER12: the staging train's stages, in order. */
 export const TRAIN_STAGES: readonly string[];
+export const TRAIN_ORDER: readonly string[];
 export function taggedRefusal(tag: string): string;
