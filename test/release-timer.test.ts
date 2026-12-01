@@ -99,6 +99,10 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   expect(startedBy(`${held}\n21:58 Cancún sonnet-rel108 HANDOFF v0.1.108 held at cook prefill, nothing tagged`, 'v0.1.108')).toBeUndefined();
   expect(startedBy(`${held}\n22:07 Cancún opus-packs HANDOFF RP14: v0.1.108 held in cook-prefill`, 'v0.1.108')).toBe('sonnet-rel108');
   expect(startedBy(`${held}\n21:58 Cancún sonnet-rel108 HANDOFF v0.1.108 held\n23:00 UTC opus-x START v0.1.108 again`, 'v0.1.108')).toBe('opus-x');
+  // FER24: the timer's own hold is handed back by the session that claimed and fixed it.
+  const timer = '13:29 UTC release-timer START v0.1.112 cut from 60174143f8\n13:29 UTC release-timer HOLD v0.1.112 train. prepare: x\n14:00 UTC opus-coord CLAIM release v0.1.112: fixing';
+  expect(startedBy(timer, 'v0.1.112')).toBe('release-timer');
+  expect(startedBy(`${timer}\n14:30 UTC opus-coord HANDOFF v0.1.112 back to the release timer: FER23 landed`, 'v0.1.112')).toBeUndefined();
 });
 
 test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bullets of 14 to 142 characters (v0.1.108)', () => {

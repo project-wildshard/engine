@@ -56,7 +56,9 @@ export function mainGreen(log) {
 /**
  * The lane that already started `tag` by hand (a START, NOTE or HOLD receipt), if any. A HANDOFF naming the tag from that
  * lane, after it, hands the release back to the timer: v0.1.108's lane held at the cook prefill and stopped, and the timer
- * would otherwise never rerun it (meta FAST-ENGINE-RELEASE FER14).
+ * would otherwise never rerun it (meta FAST-ENGINE-RELEASE FER14). A tag the timer itself started and held is handed
+ * back by the HANDOFF of the session that claimed and fixed its hold: v0.1.112 held at prepare, the claiming session
+ * landed the fix, and only the timer's own HANDOFF freed the tag (FER24).
  * @param {string} log @param {string} tag
  */
 export function startedBy(log, tag) {
@@ -67,7 +69,10 @@ export function startedBy(log, tag) {
   for (const line of log.split('\n')) {
     const started = pattern.exec(line)?.[1];
     if (started !== undefined) lane = started;
-    else if (lane !== undefined && handoff.exec(line)?.[1] === lane) lane = undefined;
+    else {
+      const from = handoff.exec(line)?.[1];
+      if (lane !== undefined && from !== undefined && (from === lane || lane === LANE)) lane = undefined;
+    }
   }
   return lane;
 }
