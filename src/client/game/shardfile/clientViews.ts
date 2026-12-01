@@ -199,16 +199,20 @@ export function clientTileViews(ports: ViewPorts): ClientTileViews {
       // material once a 250 m block, not once a tile (ZL31: once a 500 m cell while that merge is small). ZL28 (meta ZONE-SIZE-LIMITS D3): their shadows fold into one shadow mesh a cast side
       // (`tileShadowFold`), which the tile's disc toggles in their place; a caster whose depth reads its material keeps
       // casting itself
-      let shadowCasters: readonly Mesh[] = casters;
+      let shadowCasters: readonly Mesh[] = casters, folding: (() => void) | null = null;
       if (row.lod === 0 && (ports.mergeProps ?? true)) {
         const meshes: Mesh[] = []; root.traverse((object) => { if (isMesh(object)) meshes.push(object); });
         const merged = new Set<Mesh>();
         for (const mesh of meshes) if (mergeable(mesh)) { mergeView(parent, mesh, mesh.material, scope, undefined, { grouping: propGrouping(parent, mesh, mesh.material, scope) }); merged.add(mesh); }
-        const fold = casters.filter((mesh) => merged.has(mesh) && shadowFoldable(mesh));
-        const folded = foldTileShadows(root, fold, scope), left = new Set(fold);
-        shadowCasters = [...casters.filter((mesh) => !left.has(mesh)), ...folded];
+        const fold = casters.filter((mesh) => merged.has(mesh) && shadowFoldable(mesh)), left = new Set(fold);
+        // ZL34: the fold is made when the disc first lets the tile cast (a tile past the disc never casts, so it never
+        // holds the folded positions); its members cast nothing from here on
+        for (const mesh of fold) mesh.castShadow = false;
+        const kept = casters.filter((mesh) => !left.has(mesh));
+        shadowCasters = kept;
+        if (fold.length > 0) folding = () => { folding = null; if (!scope.disposed) shadowCasters = [...kept, ...foldTileShadows(root, fold, scope)]; };
       }
-      const shadow = (enabled: boolean): void => { for (const mesh of shadowCasters) mesh.castShadow = enabled; };
+      const shadow = (enabled: boolean): void => { if (enabled) folding?.(); for (const mesh of shadowCasters) mesh.castShadow = enabled; };
       if (row.lod === 1) {
         const meshes: Mesh<BufferGeometry, Material>[] = [];
         if (parent !== scene && coarsePropMergeOn()) root.traverse(object => {

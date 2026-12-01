@@ -28,9 +28,14 @@ test('a fine tile\'s merged caster casts through the folded shadow mesh, which t
     const views = clientTileViews({ terrain: null, mergeProps: true, materials: new Map([['pbr', family]]), textures: new Map() });
     const resident = await views.props(source.props, '0/0/0', bytes, root, scope);
     if (resident === null) throw new Error('Missing fold tile');
-    const meshes: Mesh[] = []; root.traverse((object) => { if (isMesh(object)) meshes.push(object); });
-    const folded = meshes.filter((mesh) => mesh.name === TILE_SHADOW), members = meshes.filter((mesh) => mesh.userData['mergedView'] === true);
+    const meshesOf = (): Mesh[] => { const found: Mesh[] = []; root.traverse((object) => { if (isMesh(object)) found.push(object); }); return found; };
+    const members = meshesOf().filter((mesh) => mesh.userData['mergedView'] === true);
     expect(members).toHaveLength(2);
+    // ZL34: no fold (and none of its memory) until the disc first lets the tile cast; the members never cast
+    expect(meshesOf().some((mesh) => mesh.name === TILE_SHADOW)).toBe(false);
+    expect(members.every((mesh) => !mesh.castShadow)).toBe(true);
+    resident.shadow(true);
+    const folded = meshesOf().filter((mesh) => mesh.name === TILE_SHADOW);
     expect(folded).toHaveLength(1);
     const shadow = folded[0];
     if (shadow === undefined) throw new Error('Missing folded shadow');
