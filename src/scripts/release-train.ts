@@ -204,7 +204,8 @@ async function main(args: string[]) {
     ancestor(row.headSha, mainRef) && required.every(commit => ancestor(commit, row.headSha)));
   green.sort((a, b) => a.headSha === b.headSha ? b.databaseId - a.databaseId : ancestor(a.headSha, b.headSha) ? 1 : -1);
   // FER17: a first cut takes only a green main whose rehearsal (release-rehearsal.mjs) passed; a rerun keeps its cut.
-  const cuts = prepared !== undefined || process.env.ALLOW_UNREHEARSED === '1' ? undefined : rehearsedCuts([...new Set(green.map(row => row.headSha))], receipts);
+  // FER28: and only while that pass carries every release fix logged since.
+  const cuts = prepared !== undefined || process.env.ALLOW_UNREHEARSED === '1' ? undefined : rehearsedCuts([...new Set(green.map(row => row.headSha))], receipts, ancestor);
   if (cuts?.refusal !== undefined) throw new Error(cuts.refusal);
   const source = green.find(row => (cuts === undefined || cuts.shas.includes(row.headSha)) && provesTrainSource(runView(row.databaseId), row.headSha));
   if (!source) throw new Error('No eligible green main CI contains the previous release');

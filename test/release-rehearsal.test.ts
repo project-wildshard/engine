@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { checkScripts, heldStage, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, verdictLine } from '../src/scripts/release-rehearsal.mjs';
+import { checkScripts, heldStage, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, standingVerdict, verdictLine } from '../src/scripts/release-rehearsal.mjs';
 import { decide, eligibleGreen } from '../src/scripts/release-timer.mjs';
 import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 
@@ -137,4 +137,34 @@ describe('scripts: every script past local QA starts at the candidate', () => {
     expect(rehearsal.indexOf("{name: 'scripts', run: () => checkScripts(clone)}")).toBeGreaterThan(rehearsal.indexOf("{name: 'prefill',"));
     expect(rehearsal.indexOf("{name: 'page',")).toBeGreaterThan(rehearsal.indexOf("{name: 'scripts',"));
   });
+});
+
+// Meta FAST-ENGINE-RELEASE FER28: after 4f843a29e1's RELEASE-FIX (17:54 UTC) the timer would still have cut 88ee1b8545,
+// whose REHEARSAL PASS predated the fix. A pass counts only while its sha carries every release fix logged so far.
+test('FER28: a pass from before a release fix the sha lacks is stale; it counts again once the sha carries the fix', () => {
+  const OLD = '88ee1b8545' + '0'.repeat(30), FIX = '4f843a29e1';
+  const log = `17:10 UTC cook-ahead REHEARSAL PASS ${OLD}: ok\n17:54 UTC opus-fer27 RELEASE-FIX ${FIX} staging: a redial keeps the walker's place`;
+  const runs = [{ headSha: OLD, conclusion: 'success' }], build = 'b'.repeat(40);
+  const lacks = (fix: string, sha: string) => !(fix === FIX && sha === OLD), carries = () => true;
+  // Ancestry as the timer reads it: `git merge-base --is-ancestor <fix> <sha>` throws when the sha lacks the fix.
+  const git = (held: boolean) => (args: string[]): string => {
+    if (args[0] === 'rev-list') return '4';
+    if (held && args[0] === 'merge-base' && args[2] === FIX && args[3] === OLD) throw new Error('not an ancestor');
+    return '';
+  };
+  const viaGit = (held: boolean) => (fix: string, sha: string) => { try { git(held)(['merge-base', '--is-ancestor', fix, sha]); return true; } catch { return false; } };
+
+  expect(rehearsalVerdict(log, OLD)?.pass).toBe(true);
+  expect(standingVerdict(log, OLD, lacks)).toEqual({ pass: false, why: expect.stringContaining(`predates the release fix it lacks (${FIX} staging:`) });
+  expect(eligibleGreen(runs, build, git(true), sha => standingVerdict(log, sha, viaGit(true))?.pass === true)).toBeNull();
+  expect(rehearsedCuts([OLD], log, lacks)).toMatchObject({ shas: [], refusal: expect.stringContaining('failed it: its pass predates the release fix') });
+
+  expect(standingVerdict(log, OLD, carries)).toEqual({ pass: true, why: 'ok' });
+  expect(eligibleGreen(runs, build, git(false), sha => standingVerdict(log, sha, viaGit(false))?.pass === true)).toEqual({ sha: OLD, newCommits: 4 });
+  expect(rehearsedCuts([OLD], log, carries)).toEqual({ shas: [OLD] });
+
+  // The timer and the train both read the fixes at decision time.
+  const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-timer.mjs'), 'utf8');
+  expect(timer).toMatch(/standingVerdict\(log, sha, carries\)/u);
+  expect(readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8')).toMatch(/rehearsedCuts\([^\n]*receipts, ancestor\)/u);
 });

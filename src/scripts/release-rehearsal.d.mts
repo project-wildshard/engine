@@ -7,7 +7,8 @@ export function missingFixes<T extends { sha: string, stage: string }>(fixes: re
 export function rehearsalVerdict(log: string, sha: string): { pass: boolean, why: string } | undefined;
 export function heldStage(log: string, tag: string): string | undefined;
 export function rerunRefusal(log: string, tag: string, carries: (sha: string) => boolean): string | undefined;
-export function rehearsedCuts(shas: readonly string[], log: string): { shas: string[], refusal?: string };
+export function standingVerdict(log: string, sha: string, carries?: (fix: string, sha: string) => boolean): { pass: boolean, why: string } | undefined;
+export function rehearsedCuts(shas: readonly string[], log: string, carries?: (fix: string, sha: string) => boolean): { shas: string[], refusal?: string };
 export function prefillAnswer(status: number | null, output: string): { slugs: string[] } | { why: string };
 export function prefillLeaves(table: { zones: { slug: string, index: string }[] }, slugs: readonly string[],
   readIndex: (key: string) => Promise<unknown>, rejudge: (indexes: unknown[]) => Promise<unknown[]>): Promise<{ overlay: Map<string, unknown>, fresh: string[] }>;

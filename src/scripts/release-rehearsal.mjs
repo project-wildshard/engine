@@ -50,6 +50,19 @@ export function rehearsalVerdict(log, sha) {
   return last === undefined ? undefined : {pass: last[1] === 'PASS', why: (last[3] ?? '').replace(/^[:\s]+/u, '')};
 }
 
+/** Meta FAST-ENGINE-RELEASE FER28: the verdict as it stands now. A pass counts only while its sha carries every release
+ * fix logged so far: after 4f843a29e1's RELEASE-FIX the timer would still have cut 88ee1b8545 on a pass from before it.
+ * `carries(fix, sha)` is git ancestry, read at decision time; without it the verdict is the receipt's.
+ * @param {string} log @param {string} sha @param {(fix: string, sha: string) => boolean} [carries]
+ * @returns {{pass: boolean, why: string} | undefined} */
+export function standingVerdict(log, sha, carries) {
+  const verdict = rehearsalVerdict(log, sha);
+  if (verdict?.pass !== true || carries === undefined) return verdict;
+  const lacking = missingFixes(parseFixes(log), fix => carries(fix, sha));
+  return lacking.length === 0 ? verdict
+    : {pass: false, why: `its pass predates the release fix it lacks (${lacking.map(fix => `${fix.sha.slice(0, 10)} ${fix.stage}: ${fix.why}`).join('; ')})`};
+}
+
 /** The stage a tag's newest HOLD names (`HOLD vX.Y.Z train. <stage>: …`). @param {string} log @param {string} tag */
 export function heldStage(log, tag) {
   const escaped = tag.replaceAll('.', String.raw`\.`);
@@ -68,13 +81,14 @@ export function rerunRefusal(log, tag, carries) {
 }
 
 /** The cut gate: a first cut takes only a green main with a passing rehearsal. Of `shas` (eligible, newest first), the
- * rehearsed ones, or a refusal naming the newest's verdict. @param {readonly string[]} shas @param {string} log
+ * rehearsed ones (FER28: whose pass carries every release fix), or a refusal naming the newest's verdict.
+ * @param {readonly string[]} shas @param {string} log @param {(fix: string, sha: string) => boolean} [carries]
  * @returns {{shas: string[], refusal?: string}} */
-export function rehearsedCuts(shas, log) {
-  const passed = shas.filter(sha => rehearsalVerdict(log, sha)?.pass === true);
+export function rehearsedCuts(shas, log, carries) {
+  const passed = shas.filter(sha => standingVerdict(log, sha, carries)?.pass === true);
   const newest = shas[0];
   if (passed.length > 0 || newest === undefined) return {shas: passed};
-  const verdict = rehearsalVerdict(log, newest);
+  const verdict = standingVerdict(log, newest, carries);
   return {shas: [], refusal: `no eligible green main has a passing rehearsal; the newest, ${newest.slice(0, 10)}, ${verdict === undefined ? 'has none' : `failed it: ${verdict.why}`}`
     + ` (meta FAST-ENGINE-RELEASE FER17). Cook-ahead rehearses each green main; by hand: node --import ./src/scripts/bake-loader.mjs`
     + ` src/scripts/release-rehearsal.mjs ${newest} --receipt; ALLOW_UNREHEARSED=1 cuts without one (J381)`};

@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
 import { running, takeLock } from './release-lock.mjs';
 import { noteProblem } from './changelog.mjs';
-import { rehearsalVerdict } from './release-rehearsal.mjs';
+import { standingVerdict } from './release-rehearsal.mjs';
 
 export const LANE = 'release-timer';
 export const LABEL = 'io.wildshard.release-timer';
@@ -245,7 +245,9 @@ function decisionNow(root, fetch) {
       '--status', 'success', '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
     const readGit = (/** @type {string[]} */ args) => git(root, args);
     const allow = process.env.ALLOW_UNREHEARSED === '1';
-    eligible = eligibleGreen(runs, due.build, readGit, allow ? undefined : (sha) => rehearsalVerdict(log, sha)?.pass === true);
+    // FER28: a pass from before a RELEASE-FIX the sha lacks is stale; ancestry is read now, not at the rehearsal.
+    const carries = (/** @type {string} */ fix, /** @type {string} */ sha) => { try { readGit(['merge-base', '--is-ancestor', fix, sha]); return true; } catch { return false; } };
+    eligible = eligibleGreen(runs, due.build, readGit, allow ? undefined : (sha) => standingVerdict(log, sha, carries)?.pass === true);
     if (eligible === null && !allow) unrehearsed = eligibleGreen(runs, due.build, readGit)?.sha;
   }
   const resume = resumable(refs, log, supersededTags(log));
