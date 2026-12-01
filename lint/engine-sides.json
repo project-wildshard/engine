@@ -1481,6 +1481,7 @@
     "src/server/game/quest/nativeInputs.ts": "server",
     "src/server/game/quest/nativeSecret.ts": "server",
     "src/server/game/quest/serverChapters.ts": "server",
+    "src/server/game/quest/spokenFlags.ts": "server",
     "src/server/game/quest/serverDoors.ts": "server",
     "src/server/game/quest/serverPlaces.ts": "server",
     "src/server/game/quest/completionSeen.ts": "server",

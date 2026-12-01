@@ -38,6 +38,7 @@ import { AchievementCounterBook, type AchievementCounters } from '../../../share
 import { landedBy } from '@wildshard/engine/combat/damageBook';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
+import { acceptSpokenFlags } from './spokenFlags';
 import { boardLines, OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 
 const promptLoans = new WeakMap<SimHost, Map<string, readonly HeadlessPrompt[]>>();
@@ -240,6 +241,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
     if (kind === rows.trade?.speaker) trader?.open();
   });
   if (ports.readings !== undefined) books.claim(Object.values(ports.readings.speakers).flatMap(npc => npc.dialogue.flatMap(line => line.sets ?? [])));
+  if (rows.reading !== undefined && ports.readings !== undefined) acceptSpokenFlags(host, ports.readings.speakers, spots.people ?? []); // meta QA 12-01 row 4: a page's finished talk
   const transitions = entry.transitions(rows.transitions);
   const chapterClock = rows.chapter === undefined ? null : installNativeChapterDirector(host, need(ports.director, 'chapter director'), { id: `${rows.step}.chapter`, rows: rows.chapter });
   if (rows.chapter !== undefined && chapter === undefined) throw new Error('Story requires its chapter');
