@@ -176,38 +176,6 @@
     "margin": 0
    }
   },
-  "ledger/ink-cel-valley/control": {
-   "value": 33186867,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "4d573c83517f715fb056be1dc179ba07493260b7",
-   "detail": {
-    "browser": 2810784,
-    "engine": 1405392,
-    "workers": 6792221,
-    "geometry": 5558720,
-    "textures": 10210740,
-    "scene": 528392,
-    "audio": 0,
-    "loading": 5880618,
-    "margin": 0
-   }
-  },
-  "ledger/ink-cel-valley/peak": {
-   "value": 51325164,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "4d573c83517f715fb056be1dc179ba07493260b7",
-   "detail": {
-    "browser": 2810784,
-    "engine": 1405392,
-    "workers": 6792221,
-    "geometry": 5558720,
-    "textures": 18599340,
-    "scene": 528392,
-    "audio": 0,
-    "loading": 15630315,
-    "margin": 0
-   }
-  },
   "ledger/nalati-grasslands/control": {
    "value": 222016305,
    "contentKey": "nalati-grasslands@12",
@@ -820,38 +788,6 @@
     "margin": 0
    }
   },
-  "ledger/pastel-plain/control": {
-   "value": 27629453,
-   "contentKey": "pastel-plain@1",
-   "commit": "4d573c83517f715fb056be1dc179ba07493260b7",
-   "detail": {
-    "browser": 2810784,
-    "engine": 1405392,
-    "workers": 6858486,
-    "geometry": 5558684,
-    "textures": 4589172,
-    "scene": 528392,
-    "audio": 0,
-    "loading": 5878543,
-    "margin": 0
-   }
-  },
-  "ledger/pastel-plain/peak": {
-   "value": 44060070,
-   "contentKey": "pastel-plain@1",
-   "commit": "4d573c83517f715fb056be1dc179ba07493260b7",
-   "detail": {
-    "browser": 2810784,
-    "engine": 1405392,
-    "workers": 6858486,
-    "geometry": 5558684,
-    "textures": 12977772,
-    "scene": 528392,
-    "audio": 0,
-    "loading": 13920560,
-    "margin": 0
-   }
-  },
   "ledger/pine-hollow/control": {
    "value": 432284323,
    "contentKey": "pine-hollow@19",
@@ -1017,18 +953,6 @@
    "contentKey": "far-reach@10",
    "commit": "f324b78c26cb93c00ad2c04131c63b292a3b2856",
    "why": "QA 11-26 row 85, run 46125293278 at f324b78c: every key's content moved since BC11; the walk enters Nine's one-cell grid world (efed7f5a6) and draws it"
-  },
-  "memory/playing/ink-cel-valley": {
-   "value": 351753586,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "890b4833e29949727a5ded6256a7ce7902f351b4",
-   "why": "first memory-footprint run on the verdict (BC11), main f31a7d3f58"
-  },
-  "memory/loading/ink-cel-valley": {
-   "value": 462748470,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "890b4833e29949727a5ded6256a7ce7902f351b4",
-   "why": "first memory-footprint run on the verdict (BC11), main f31a7d3f58"
   },
   "memory/playing/nalati-grasslands": {
    "value": 885324054,
@@ -1258,18 +1182,6 @@
    "commit": "f324b78c26cb93c00ad2c04131c63b292a3b2856",
    "why": "QA 11-26 row 85, run 46125293278 at f324b78c: every key's content moved since BC11; the walk enters Nine's one-cell grid world (efed7f5a6) and draws it"
   },
-  "memory/playing/pastel-plain": {
-   "value": 352543950,
-   "contentKey": "pastel-plain@1",
-   "commit": "890b4833e29949727a5ded6256a7ce7902f351b4",
-   "why": "first memory-footprint run on the verdict (BC11), main f31a7d3f58"
-  },
-  "memory/loading/pastel-plain": {
-   "value": 464838027,
-   "contentKey": "pastel-plain@1",
-   "commit": "890b4833e29949727a5ded6256a7ce7902f351b4",
-   "why": "first memory-footprint run on the verdict (BC11), main f31a7d3f58"
-  },
   "memory/playing/pine-hollow": {
    "value": 1331866958,
    "contentKey": "pine-hollow@19",
@@ -1455,26 +1367,6 @@
    "contentKey": "far-reach@10",
    "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
    "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
-  },
-  "render/phone-low/triangles/ink-cel-valley": {
-   "value": 313335,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "602f0d9344",
-   "why": "Phone Low spawn workload on headless SwiftShader, fixed 1x with three views per pin"
-  },
-  "render/phone-low/draws/ink-cel-valley": {
-   "value": 115,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "602f0d9344",
-   "why": "Phone Low spawn workload on headless SwiftShader, fixed 1x with three views per pin",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
-  },
-  "render/phone-low/programs/ink-cel-valley": {
-   "value": 39,
-   "contentKey": "ink-cel-valley@1",
-   "commit": "602f0d9344",
-   "why": "Phone Low spawn workload on headless SwiftShader, fixed 1x with three views per pin",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
   },
   "render/phone-low/triangles/nalati-grasslands": {
    "value": 844969,
@@ -1817,26 +1709,6 @@
    "contentKey": "open-plot-thin-ice@5",
    "commit": "18c303d4fa690973caada140abc1c634967f9d7e",
    "why": "ZONE-SIZE-LIMITS ZL13: measured after the D3-D5 lines and engine 0.1.107's cooks"
-  },
-  "render/phone-low/triangles/pastel-plain": {
-   "value": 152425,
-   "contentKey": "pastel-plain@1",
-   "commit": "602f0d9344",
-   "why": "Phone Low spawn workload on headless SwiftShader, fixed 1x with three views per pin"
-  },
-  "render/phone-low/draws/pastel-plain": {
-   "value": 35,
-   "contentKey": "pastel-plain@1",
-   "commit": "602f0d9344",
-   "why": "Phone Low spawn workload on headless SwiftShader, fixed 1x with three views per pin",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems draw 7 more a frame than the deleted one-shard page: the road (asphalt, junctions, signs, deck), the seam curtain, the soft wall and the border shimmer; none is a duplicate"
-  },
-  "render/phone-low/programs/pastel-plain": {
-   "value": 33,
-   "contentKey": "pastel-plain@1",
-   "commit": "602f0d9344",
-   "why": "Phone Low spawn workload on headless SwiftShader, fixed 1x with three views per pin",
-   "declared": "QA 11-25 rows 99 and 105 (J522 (4)): phone frames measure a one-cell world. Its grid systems over the deleted one-shard page (brasscap Low 45 against 34): road and platform (road solid deck, asphalt and junctions, signs, void floor, road sky), cell edges (seam curtain, soft wall, border shimmer), the home's far views (far proxy, far batch, far impostor) and the region cinematic install (volumetric march, god rays with their blur and two copy passes; G321 part 5), less the one-shard page's own variants. Row 105 cut the far ring's four stand-ins, which a one-cell world never draws"
   },
   "render/phone-low/triangles/pine-hollow": {
    "value": 889007,

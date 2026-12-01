@@ -81,6 +81,16 @@ test('declare needs a reason, and a declared key is judged as new content', () =
   expect(f.run('check', 'M')).toBe(0);
 });
 
+test('retire drops the named baselines and refuses a key with none (ZONE-SIZE-LIMITS ZL33)', () => {
+  const f = fixture({ measures: {} });
+  expect(f.run('retire', 'ledger/a/peak', 'ledger/typo/peak')).toBe(1);
+  expect(f.errors).toEqual(['budget: ledger/typo/peak has no baseline to retire']);
+  expect(f.baselines()['ledger/a/peak']).toBeDefined();
+  expect(f.run('retire')).toBe(1);
+  expect(f.run('retire', 'ledger/a/peak')).toBe(0);
+  expect(Object.keys(f.baselines()).sort()).toEqual(['download/phone/a', 'nine/boot/live-heap']);
+});
+
 test('BC10: record --run writes the baselines from a saved budgets artifact; a second check on the same readings is ok', () => {
   const f = fixture({ measures: {} });
   const saved = readFileSync('test/fixtures/budgets-run/budgets/measures.json', 'utf8');

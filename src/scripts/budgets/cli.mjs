@@ -108,6 +108,18 @@ export function declareRaise(caps, baselines, key, why) {
   return { errors: [], baselines: { ...baselines, baselines: { ...baselines.baselines, [key]: { ...row, declared: why } } } };
 }
 
+/** Drop the baselines of budgets nothing measures any more, such as a deleted zone's (meta ZONE-SIZE-LIMITS ZL33). Each
+ *  key must have a baseline, so a typo never passes as a retire.
+ * @param {import('./files.mjs').BudgetBaselines} baselines @param {readonly string[]} keys */
+export function retireKeys(baselines, keys) {
+  if (keys.length === 0) return { errors: ['budget: retire needs at least one key'], baselines };
+  const missing = keys.filter(key => baselines.baselines[key] === undefined);
+  if (missing.length > 0) return { errors: missing.map(key => `budget: ${key} has no baseline to retire`), baselines };
+  const gone = new Set(keys);
+  const kept = Object.fromEntries(Object.entries(baselines.baselines).filter(([key]) => !gone.has(key)));
+  return { errors: [], baselines: { ...baselines, baselines: kept } };
+}
+
 /** One measures file from several; a later file's key wins, and the first commit named is kept.
  * @param {readonly { commit?: string, measures: Record<string, any> }[]} files */
 export function mergeMeasures(files) {
@@ -194,6 +206,15 @@ export function runCli(argv, { root, env = process.env, out = line => console.in
     else { writeBaselines(result.baselines, root); out(`budget: ${target} declared; commit budgets/baselines.json with the feature`); }
     return 0;
   }
+  if (command === 'retire') {
+    const keys = rest.filter(arg => !arg.startsWith('--'));
+    const result = retireKeys(baselines, keys);
+    for (const error of result.errors) err(error);
+    if (result.errors.length > 0) return 1;
+    writeBaselines(result.baselines, root);
+    out(`budget: retired ${keys.length} baseline(s) from budgets/baselines.json`);
+    return 0;
+  }
   if (command === 'merge') {
     const [output, ...inputs] = rest.filter(arg => !arg.startsWith('--'));
     if (output === undefined || inputs.length === 0) { err('budget: merge <out.json> <in.json>...'); return 2; }
@@ -202,7 +223,7 @@ export function runCli(argv, { root, env = process.env, out = line => console.in
     out(`budget: merged ${Object.keys(merged.measures).length} measure(s) into ${output}`);
     return 0;
   }
-  err('usage: cli.mjs check <measures.json> [--hard-only] | record <measures.json> [--why <why>] | declare <key> --why <why> | merge <out.json> <in.json>...');
+  err('usage: cli.mjs check <measures.json> [--hard-only] | record <measures.json> [--why <why>] | declare <key> --why <why> | retire <key>... | merge <out.json> <in.json>...');
   return 2;
 }
 
