@@ -1,6 +1,6 @@
 // The light plan gate in pre-commit: a NEW docs/plans/*.md needs a
-// State line that leads with a state (block) and a <model>-<date>-<slug>
-// name (warn). The State vocabulary (K2, meta's write-plan): draft,
+// State line that leads with a state (block) and a
+// [0review-]<date>-<model>-<slug>-PLAN.md name (block, A31). The State vocabulary (K2, meta's write-plan): draft,
 // ready for review, draft parked, in progress, held, done. Commits here
 // are real pathspec commits (`git commit -- <paths>`), the way agents
 // commit in a shared checkout: the hooks then read git's private index.
@@ -23,40 +23,80 @@ function pathspecCommit(box, files, { journal = true, env = {}, message = MSG } 
 
 describe('plan gate', () => {
   test('accepts > **State:** ready for review, 2026-11-07. with a model-date name', () => {
-    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-queue-view.md': plan('> **State:** ready for review, 2026-11-07.') });
+    const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-queue-view-PLAN.md': plan('> **State:** ready for review, 2026-11-07.') });
     assert.equal(result.status, 0, result.stderr);
     assert.doesNotMatch(result.stderr, /name it/);
   });
   for (const state of ['draft, 2026-11-07.', 'draft, parked, 2026-11-07: for review in December.', 'in progress, approved 2026-11-07.', 'held, 2026-11-07: waits on A3.', 'done, 2026-11-07.']) {
     test(`accepts the state "${state.split(',')[0]}"`, () => {
-      const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan(`> **State:** ${state}`) });
+      const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan(`> **State:** ${state}`) });
       assert.equal(result.status, 0, result.stderr);
     });
   }
   test('accepts the plain, bold and backticked State forms', () => {
     for (const line of ['State: draft 2026-11-04', '**State:** `in progress` 2026-11-04']) {
-      assert.equal(pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan(line) }).status, 0, line);
+      assert.equal(pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan(line) }).status, 0, line);
     }
   });
   test('blocks a new plan whose State leads with no state', () => {
-    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan('> **State:** agreed in brainstorm') });
+    const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan('> **State:** agreed in brainstorm') });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /new plan needs a State line[\s\S]*opus-2026-11-04-a\.md[\s\S]*ready for review/);
+    assert.match(result.stderr, /new plan needs a State line[\s\S]*2026-11-04-opus-a-PLAN\.md[\s\S]*ready for review/);
   });
   test('blocks a new plan with no State line at all', () => {
-    assert.notEqual(pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': '# A\n\nbody\n' }).status, 0);
+    assert.notEqual(pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': '# A\n\nbody\n' }).status, 0);
   });
   test('blocks a new plan on the retired Status vocabulary', () => {
     for (const line of ['Status: draft 2026-11-04', '**Status:** in progress', '> **State:** blocked on Jake', '> **State:** finished']) {
-      const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan(line) });
+      const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan(line) });
       assert.notEqual(result.status, 0, line);
       assert.match(result.stderr, /new plan needs a State line/, line);
     }
   });
-  test('warns (but allows) a plan without the model-date name', () => {
-    const result = pathspecCommit(sandbox(), { 'docs/plans/queue-view.md': plan('> **State:** draft, 2026-11-04.') });
+  test('blocks a new plan without the date-model-slug-PLAN name (A31)', () => {
+    for (const path of ['docs/plans/queue-view.md', 'docs/plans/opus-2026-11-04-queue-view.md', 'docs/plans/queue-view-PLAN.md', 'docs/plans/2026-11-04-opus-queue-view-plan.md']) {
+      const result = pathspecCommit(sandbox(), { [path]: plan('> **State:** draft, 2026-11-04.') });
+      assert.notEqual(result.status, 0, path);
+      assert.match(result.stderr, /plan's file name has one shape[\s\S]*name it \[0review-\]<YYYY-MM-DD>-<model>-<slug>-PLAN\.md/, path);
+    }
+  });
+  test('accepts a 0review- draft name', () => {
+    const result = pathspecCommit(sandbox(), { 'docs/plans/0review-2026-11-04-opus-queue-view-PLAN.md': plan('> **State:** draft, 2026-11-04.') });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /name it <model>-<YYYY-MM-DD>-<slug>\.md/);
+  });
+  test('judges plans in a saga folder too: by -plan.md or by a State line', () => {
+    for (const path of ['docs/plans-jake/X-SAGA/opus-2026-12-01-three-views.md', 'docs/plans-jake/X-SAGA/audio-mini-plan.md']) {
+      const result = pathspecCommit(sandbox(), { [path]: plan('> **State:** ready for review, 2026-12-01.') });
+      assert.notEqual(result.status, 0, path);
+      assert.match(result.stderr, /name it/, path);
+    }
+    const good = pathspecCommit(sandbox(), { 'docs/plans-jake/X-SAGA/2026-12-01-opus-three-views-PLAN.md': plan('> **State:** ready for review, 2026-12-01.') });
+    assert.equal(good.status, 0, good.stderr);
+  });
+  test('saga notes, support files, READMEs and saga pointers are not plans', () => {
+    const result = pathspecCommit(sandbox(), {
+      'docs/plans-jake/X-SAGA/OPEN-QUESTIONS.md': '# Open questions\n\n- one\n',
+      'docs/plans-jake/X-SAGA/support/media/lane-plan.md': '> **State:** notes\n',
+      'docs/plans-jake/X-SAGA/README.md': '# X\n',
+    });
+    assert.equal(result.status, 0, result.stderr);
+  });
+  test('a rename to a bad name is refused; a rename to a good one passes', () => {
+    const box = sandbox();
+    assert.equal(pathspecCommit(box, { 'docs/plans-jake/X-SAGA/2026-12-01-opus-a-PLAN.md': plan('> **State:** draft, 2026-12-01.') }).status, 0);
+    box.git(['mv', 'docs/plans-jake/X-SAGA/2026-12-01-opus-a-PLAN.md', 'docs/plans-jake/X-SAGA/opus-a.md']);
+    box.write(JOURNAL, '- rename\n');
+    box.git(['add', '--', JOURNAL]);
+    const renamed = box.git(['commit', '-q', '-m', ok('docs(plans): rename'), '--', 'docs/plans-jake/X-SAGA/2026-12-01-opus-a-PLAN.md', 'docs/plans-jake/X-SAGA/opus-a.md', JOURNAL]);
+    assert.notEqual(renamed.status, 0);
+    assert.match(renamed.stderr, /X-SAGA\/opus-a\.md: name it/);
+    box.git(['mv', 'docs/plans-jake/X-SAGA/opus-a.md', 'docs/plans-jake/X-SAGA/2026-12-01-opus-b-PLAN.md']);
+    const good = box.git(['commit', '-q', '-m', ok('docs(plans): rename'), '--', 'docs/plans-jake/X-SAGA/2026-12-01-opus-a-PLAN.md', 'docs/plans-jake/X-SAGA/2026-12-01-opus-b-PLAN.md', JOURNAL]);
+    assert.equal(good.status, 0, good.stderr);
+  });
+  test('ALLOW_PLAN_NAME=1 lets a misnamed plan through', () => {
+    const result = pathspecCommit(sandbox(), { 'docs/plans/queue-view.md': plan('> **State:** draft, 2026-11-04.') }, { env: { ALLOW_PLAN_NAME: '1' }, message: ok('docs(plans): add a plan', 'ALLOW_PLAN_NAME=1: this test proves the escape hatch.') });
+    assert.equal(result.status, 0, result.stderr);
   });
   test('editing an existing plan never trips the gate, an old Status line included', () => {
     const box = sandbox();
@@ -69,9 +109,9 @@ describe('plan gate', () => {
   });
   test('a pathspec commit judges only its own new plan, not one staged beside it', () => {
     const box = sandbox();
-    box.write('docs/plans/opus-2026-11-04-theirs.md', plan('no state yet'));
-    box.git(['add', '--', 'docs/plans/opus-2026-11-04-theirs.md']);
-    const result = pathspecCommit(box, { 'docs/plans/opus-2026-11-04-mine.md': plan('> **State:** ready for review, 2026-11-07.') });
+    box.write('docs/plans/2026-11-04-opus-theirs-PLAN.md', plan('no state yet'));
+    box.git(['add', '--', 'docs/plans/2026-11-04-opus-theirs-PLAN.md']);
+    const result = pathspecCommit(box, { 'docs/plans/2026-11-04-opus-mine-PLAN.md': plan('> **State:** ready for review, 2026-11-07.') });
     assert.equal(result.status, 0, result.stderr);
   });
 });
@@ -81,19 +121,19 @@ describe('plan gate', () => {
 describe('plan gate neighbours under pathspec commits', () => {
   const lines = (n) => Array.from({ length: n }, (_, i) => `line ${i}`).join('\n') + '\n';
   test('a 30-line plan with no journal entry is refused (D25)', () => {
-    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan('> **State:** draft, 2026-11-07.') + lines(30) }, { journal: false });
+    const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan('> **State:** draft, 2026-11-07.') + lines(30) }, { journal: false });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /no journal entry staged/);
   });
   test('the same plan with its journal entry passes', () => {
-    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan('> **State:** draft, 2026-11-07.') + lines(30) });
+    const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan('> **State:** draft, 2026-11-07.') + lines(30) });
     assert.equal(result.status, 0, result.stderr);
   });
   test('a malformed staged ask is refused beside a good plan', (t) => {
     const box = sandbox();
     if (!box.git(['ls-files', '--others', '--', 'src/scripts/.kit/asks.mjs']).stdout.trim()) return t.skip('no ask tooling in this repo');
     const result = pathspecCommit(box, {
-      'docs/plans/opus-2026-11-04-a.md': plan('> **State:** draft, 2026-11-07.'),
+      'docs/plans/2026-11-04-opus-a-PLAN.md': plan('> **State:** draft, 2026-11-07.'),
       'docs/tasks/asks/A1.md': '# A1\n\nno status, no ask\n',
     });
     assert.notEqual(result.status, 0);
@@ -105,7 +145,7 @@ describe('plan gate neighbours under pathspec commits', () => {
     const long = `${'word '.repeat(30).trim()}\n`;
     assert.equal(WIDTH, 72);
     assert.equal(findLong(long).length, 1, 'md-wrap still flags it');
-    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-04-a.md': plan('> **State:** draft, 2026-11-07.') + long });
+    const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan('> **State:** draft, 2026-11-07.') + long });
     assert.equal(result.status, 0, result.stderr);
   });
 });
@@ -134,14 +174,14 @@ describe('plans by person', () => {
   });
   test('after the split a new file under docs/plans/ is refused, naming the person\'s folder; ALLOW_SHARED_PLANS=1 passes', () => {
     const box = split();
-    const result = pathspecCommit(box, { 'docs/plans/opus-2026-11-30-late.md': plan('> **State:** draft, 2026-11-30.') });
+    const result = pathspecCommit(box, { 'docs/plans/2026-11-30-opus-late-PLAN.md': plan('> **State:** draft, 2026-11-30.') });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /plans are split by person[\s\S]*docs\/plans\/opus-2026-11-30-late\.md: write it in your own docs\/plans-<you>\/[\s\S]*ALLOW_SHARED_PLANS=1/);
-    const hatch = pathspecCommit(box, { 'docs/plans/opus-2026-11-30-late.md': plan('> **State:** draft, 2026-11-30.') }, { env: { ALLOW_SHARED_PLANS: '1' }, message: ok('docs(plans): add a shared plan', 'ALLOW_SHARED_PLANS=1: this test proves the escape hatch.') });
+    assert.match(result.stderr, /plans are split by person[\s\S]*docs\/plans\/2026-11-30-opus-late-PLAN\.md: write it in your own docs\/plans-<you>\/[\s\S]*ALLOW_SHARED_PLANS=1/);
+    const hatch = pathspecCommit(box, { 'docs/plans/2026-11-30-opus-late-PLAN.md': plan('> **State:** draft, 2026-11-30.') }, { env: { ALLOW_SHARED_PLANS: '1' }, message: ok('docs(plans): add a shared plan', 'ALLOW_SHARED_PLANS=1: this test proves the escape hatch.') });
     assert.equal(hatch.status, 0, hatch.stderr);
   });
   test('before the split, docs/plans/ takes new plans as it always did', () => {
-    const result = pathspecCommit(sandbox(), { 'docs/plans/opus-2026-11-30-early.md': plan('> **State:** draft, 2026-11-30.') });
+    const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-30-opus-early-PLAN.md': plan('> **State:** draft, 2026-11-30.') });
     assert.equal(result.status, 0, result.stderr);
   });
 });

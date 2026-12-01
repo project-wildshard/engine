@@ -19,6 +19,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DECISIONS_FILE, deciderProblems, readPeople, repoName } from './decider.mjs';
 import { blobSizes, checkBlob, git, peers, planWorktreeSlug, printPeers, rebaseHeadName, report } from './lib.mjs';
+import { badPlanNames } from './plan-name.mjs';
 
 // 0. Main only (D27), relaxed by J221/J240 (DEV-SPEED DS6): the canonical
 //    checkout commits on `main` only; a linked worktree commits only when
@@ -94,11 +95,11 @@ if (files.some((path) => /^docs\/tasks\/asks\/[^/]+\.md$/.test(path)) && existsS
 // Jake 2026-11-07, "we go from draft to review to build"): draft,
 // ready for review, draft parked, in progress, held, done. The old
 // Status: line and its blocked / finished words are refused on a new
-// plan. Their name follows <model>-<YYYY-MM-DD>-<slug>.md: WARN.
-// Editing or archiving an existing plan never trips either.
+// plan. Editing or archiving an existing plan never trips it.
+// A new plan's file name, at any depth under a plans root and renames included, follows
+// .githooks/plan-name.mjs: HARD (A31). Escape hatch: ALLOW_PLAN_NAME=1.
 // Skill: .claude/skills/write-plan/.
 const STATE = /^(?:>[ \t]*)?(?:\*\*)?State:(?:\*\*)?[ \t]*`?(?:draft|ready for review|in progress|held|done)\b/im;
-const PLAN_NAME = /^docs\/plans(?:-[a-z][a-z0-9]*)?\/(?:0review-)?(?:[a-z][a-z0-9.]*-\d{4}-\d{2}-\d{2}-[a-z0-9-]+|\d{4}-\d{2}-\d{2}-[a-z0-9]+-[a-z0-9-]+-PLAN)\.md$/;
 const addedAll = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A']).split('\0').filter(Boolean);
 const added = addedAll.filter((path) => /^docs\/plans(?:-[a-z][a-z0-9]*)?\/[^/]+\.md$/.test(path) && !path.endsWith('/README.md') && !path.endsWith('/STATE.md'));
 // Meta PLANS-BY-PERSON PP8 (Jake, grill 2026-11-29): every person has their own plans folder, docs/plans-<name>/.
@@ -114,9 +115,14 @@ if (report('commit blocked: a new plan needs a State line that leads with its st
   ...stateless.map((path) => `${path}: add e.g. "> **State:** ready for review, 2026-11-07."`),
   ...(stateless.length ? ['States: draft · ready for review · draft, parked · in progress · held · done (write-plan skill).'] : []),
 ])) process.exit(1);
-for (const path of added.filter((path) => !PLAN_NAME.test(path))) {
-  console.error(`  ~ new plan ${path}: name it <model>-<YYYY-MM-DD>-<slug>.md (e.g. opus-2026-11-04-queue-view.md)`);
-}
+const addedPlans = git(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A']).split('\0')
+  .filter((path) => /^docs\/plans(?:-[a-z][a-z0-9]*)?\/.+\.md$/.test(path))
+  .map((path) => ({ path, text: git(['show', `:${path}`]) }));
+const misnamed = process.env.ALLOW_PLAN_NAME === '1' ? [] : badPlanNames(addedPlans);
+if (report('commit blocked: a new plan\'s file name has one shape (A31, .githooks/plan-name.mjs)', [
+  ...misnamed,
+  ...(misnamed.length ? ['Rename it (git mv), fix its links, and commit again. Escape hatch, named in the commit body: ALLOW_PLAN_NAME=1.'] : []),
+])) process.exit(1);
 
 // Meta ONBOARDING ON10 (with ON6): a new decision in this repo's sagas names who made it, someone meta's PEOPLE.md
 // lets decide here (.githooks/decider.mjs). Each decisions/ folder is one saga's ledger; a folder new at this commit
