@@ -99,7 +99,7 @@ class PreviewTests(unittest.TestCase):
         shutil.copyfile(source, self.root / 'src/scripts/serve-build.sh')
         shutil.copyfile(HELPER, self.root / 'src/scripts/serve-port-lease.py')
         shutil.copyfile(os.environ.get('X15_TEST_SHARED', ROOT / 'src/scripts/serve-shared-preview.py'), self.root / 'src/scripts/serve-shared-preview.py')
-        for name in ('preview-server.mjs', 'preview-encoded-cache.mjs', 'preview-telemetry.mjs', 'app-build/isolation.mjs'):
+        for name in ('preview-server.mjs', 'preview-encoded-cache.mjs', 'preview-telemetry.mjs', 'app-build/isolation.mjs', 'parity/keep-alive.mjs'):
             (self.root / 'src/scripts' / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / 'src/scripts' / name, self.root / 'src/scripts' / name)
         subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
