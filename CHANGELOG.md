@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.117 (2026-12-02)
+
+- Release v0.1.117: 10 green commits since v0.1.116.
+- Load the bot check only for the bot
+- A weekly release report
+- One-command rollback
+- A failed staging leg retries once
+
 ## v0.1.116 (2026-12-02)
 
 - The release timer's v0.1.116: 2 green commits since v0.1.115.
