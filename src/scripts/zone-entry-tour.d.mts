@@ -46,6 +46,9 @@ export function proofHeading(attempt: number): number;
 export function arrived(page: Page, target: string, center: Point, end: number): Promise<void>;
 export function settledDeck(read: () => Promise<number>, options: {hold: number; deadline: number; now: () => number; pause: () => Promise<unknown>}): Promise<number>;
 export function unstick(attempt: number): {key: 'Space' | 'KeyD' | 'KeyA'; ms: number};
+export const HOP_TAPS: number, HOP_GAP_MS: number;
+export function takeStep(keyboard: {press(key: string): Promise<void>; down(key: string): Promise<void>; up(key: string): Promise<void>},
+  step: {key: string; ms: number}, wait?: (ms: number) => Promise<unknown>): Promise<void>;
 export function spawnApproach(slug: string, at: Point, center: Point, dx: number, dz: number): (Point & {ride: boolean})[];
 export function walkZoneEntryTour(page: Page, origin: Point, result: Tour, save: () => void,
   options: {restart:()=>Promise<Page>;resume?:{proof:unknown;build:string;from:number}}): Promise<void>;

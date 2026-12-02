@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkQueue, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
+import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, takeStep, HOP_TAPS, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkQueue, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
 import { zoneEntryGap } from '../src/scripts/page-release/flow.mjs';
 import { TOUR_FEATURED as curated } from '../src/scripts/zone-entry-featured.mjs';
 
@@ -251,15 +251,40 @@ test("the arrival's walk proof turns a quarter each try, so a seat by a wall sti
   expect(proofHeading(5)).toBe(turns[1]);
 });
 
-test('steps round a pillar on the straight line: a hop, then side-steps that alternate and grow', (): void => {
+test('steps round a pillar on the straight line: hops between side-steps that alternate and grow', (): void => {
   // open-plot-2-0's centre pillar held the walker at z -1122.8 through two minutes of hops (opus-gate-p0, staging 6bab8fcc)
   expect(unstick(0)).toEqual({key:'Space', ms:0});
-  const steps = [1, 2, 3, 4].map(unstick);
+  const steps = [1, 3, 5, 7].map(unstick);
   expect(steps.map(step => step.key)).toEqual(['KeyD', 'KeyA', 'KeyD', 'KeyA']);
   let offset = 0;
   const reach = steps.map(step => { offset += (step.key === 'KeyD' ? 1 : -1)*step.ms; return Math.abs(offset); });
   expect(reach[2]).toBeGreaterThan(reach[0] ?? 0);
   expect(Math.max(...steps.map(step => step.ms))).toBeLessThanOrEqual(4000);
+});
+
+test('a lost hop is tried again: every other stall step hops (FER30)', (): void => {
+  // Driftwood's entry decks stand 0.78 m over the shore beside them; only a hop climbs that. One hop then only side-steps
+  // failed a local tour at 95acae008 at (-235.6, -5.5) when the one hop was lost.
+  const keys = Array.from({length: 12}, (_, attempt) => unstick(attempt).key);
+  expect(keys.filter(key => key === 'Space')).toHaveLength(6);
+  for (let attempt = 0; attempt < 12; attempt += 2) expect(unstick(attempt)).toEqual({key:'Space', ms:0});
+});
+
+test('a hop taps far enough apart that a slow frame still reads one (FER30)', async (): Promise<void> => {
+  // the page keeps a press for 120 ms (InputService buffer.ms) and reads it once a frame
+  const at: number[] = [];
+  let now = 0;
+  const keyboard = {press: async (key: string): Promise<void> => { expect(key).toBe('Space'); at.push(now); },
+    down: async (): Promise<void> => { throw new Error('a hop holds no key'); }, up: async (): Promise<void> => { throw new Error('a hop lets go of nothing'); }};
+  await takeStep(keyboard, unstick(0), async (ms: number) => { now += ms; });
+  expect(at).toHaveLength(HOP_TAPS);
+  expect(HOP_TAPS).toBeGreaterThanOrEqual(3);
+  for (let i = 1; i < at.length; i++) expect((at[i] ?? 0) - (at[i - 1] ?? 0)).toBeGreaterThan(120);
+  const log: string[] = [];
+  const side = {press: async (): Promise<void> => { throw new Error('a side-step taps nothing'); },
+    down: async (key: string): Promise<void> => { log.push(`down ${key}`); }, up: async (key: string): Promise<void> => { log.push(`up ${key}`); }};
+  await takeStep(side, unstick(1), async (ms: number) => { log.push(`wait ${String(ms)}`); });
+  expect(log).toEqual(['up KeyW', 'down KeyD', 'wait 800', 'up KeyD']);
 });
 
 test("a fresh guest reaches the gate's centre line first, then walks along it to the approach", (): void => {

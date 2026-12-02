@@ -297,12 +297,35 @@ export function proofHeading(attempt) {
   return [0, Math.PI/2, -Math.PI/2, Math.PI][attempt%4] ?? 0;
 }
 
-/** The walker's way past a post or a pillar on its straight line (open-plot-2-0's centre pillar held it through two minutes
- *  of hops): a hop first, then side-steps that alternate and grow, so the walker clears either side of a wide obstacle.
+/** The walker's way past a post, a pillar or a ledge on its straight line: hops between side-steps that alternate and grow.
+ *  A side-step clears either side of a wide obstacle (open-plot-2-0's centre pillar held the walker through two minutes of
+ *  hops alone); only a hop climbs a ledge. Meta FAST-ENGINE-RELEASE FER30: Driftwood's entry decks stand 0.78 m over the
+ *  shore beside them (feet y -0.78 at (-235.6, -4.4) and (-4.4, 235.6) on the local rig), so a walker that meets a deck's
+ *  side needs a hop; with one hop first and then only side-steps, a single lost hop failed the crossing (a local tour at
+ *  95acae008 timed out at (-235.6, -5.5), and v0.1.100's staging tour at (230.3, -3.4)).
  * @param {number} attempt the stalls since the walker last made headway @returns {{key:'Space'|'KeyD'|'KeyA', ms:number}} */
 export function unstick(attempt) {
-  if (attempt <= 0) return {key:'Space', ms:0};
-  return {key: attempt%2 === 1 ? 'KeyD' : 'KeyA', ms: Math.min(4000, 800*attempt)};
+  if (attempt <= 0 || attempt%2 === 0) return {key:'Space', ms:0};
+  const side = (attempt+1)/2;
+  return {key: side%2 === 1 ? 'KeyD' : 'KeyA', ms: Math.min(4000, 800*side)};
+}
+
+/** The taps in one hop, and the gap between them. The page keeps a press for 120 ms (`InputService.buffer.ms`) and the
+ *  player reads it once a frame, so one tap lands in no frame when a loaded page's frames come further apart than that;
+ *  three taps over 300 ms give the hop three frames to land in (FER30). */
+export const HOP_TAPS = 3, HOP_GAP_MS = 150;
+
+/** Take one `unstick` step with the walk key held: a hop (HOP_TAPS spaced taps), or a side-step that lets go of the walk key.
+ * @param {{press:(key:string)=>Promise<void>, down:(key:string)=>Promise<void>, up:(key:string)=>Promise<void>}} keyboard
+ * @param {{key:string, ms:number}} step @param {(ms:number)=>Promise<unknown>} [wait] */
+export async function takeStep(keyboard, step, wait = delay) {
+  if (step.ms === 0) {
+    for (let tap = 0; tap < HOP_TAPS; tap++) { if (tap > 0) await wait(HOP_GAP_MS); await keyboard.press(step.key); }
+    return;
+  }
+  await keyboard.up('KeyW');
+  await keyboard.down(step.key);
+  try { await wait(step.ms); } finally { await keyboard.up(step.key); }
 }
 
 /** Travel by input. Reading feet and setting the heading leaves the online seat under the server's control.
@@ -326,13 +349,7 @@ async function walk(page, target, end, {sprint = false, arriving, within = sprin
         last = here;
         movedAt = Date.now();
       } else if (sprint && Date.now()-movedAt > 1200) {
-        const step = unstick(stalls++);
-        if (step.ms === 0) await page.keyboard.press(step.key);
-        else {
-          await page.keyboard.up('KeyW');
-          await page.keyboard.down(step.key);
-          try { await delay(step.ms); } finally { await page.keyboard.up(step.key); }
-        }
+        await takeStep(page.keyboard, unstick(stalls++));
         movedAt = Date.now();
       }
       await delay(Math.min(250, Math.max(65, distance*140)));

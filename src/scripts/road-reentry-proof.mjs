@@ -16,7 +16,7 @@ import { chromium, webkit } from './browser-playwright.mjs';
 import { acceptPhoneMemoryWarning, PHONE } from './journey-proof.mjs';
 import { saveFixture } from './debug-settings.mjs';
 import { agentUserAgent } from './agent-marker.mjs';
-import { portalExitPlan, spawnApproach, unstick } from './zone-entry-tour.mjs';
+import { portalExitPlan, spawnApproach, takeStep, unstick } from './zone-entry-tour.mjs';
 
 const flag = (/** @type {string} */ name, /** @type {string} */ fallback) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const base = flag('base', '').replace(/\/$/u, ''), out = resolve(flag('out', '')), zone = flag('zone', 'sunscar-dunes');
@@ -229,9 +229,7 @@ try {
           await setYaw(page, yawTo(st.feet, target));
           if (last === null || Math.hypot(last.x - st.feet.x, last.z - st.feet.z) >= 0.5) { last = st.feet; movedAt = Date.now(); }
           else if (Date.now() - movedAt > 1200) {
-            const step = unstick(stalls++);
-            if (step.ms === 0) await page.keyboard.press(step.key);
-            else { await page.keyboard.up('KeyW'); await page.keyboard.down(step.key); try { await delay(step.ms); } finally { await page.keyboard.up(step.key); } }
+            await takeStep(page.keyboard, unstick(stalls++));
             movedAt = Date.now();
           }
         }
