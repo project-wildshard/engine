@@ -5,7 +5,7 @@
 // dispatched production `nightly release proof`):
 //  - nightly-keeper.yml, on every push to main, dispatches a release proof when the newest started over KICK_MS ago;
 //  - main-watch writes one `main NIGHTLY STALE` receipt when none started in the last STALE_MS (the alarm);
-//  - TC22 (release-nightly.ts) refuses a verdict over STALE_MS old, or one off the tag's line of history.
+//  - a release no longer reads the nightly (meta LEAN-RELEASE LR3, D4): a red or stale one is an Alarm and a fix row.
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -55,7 +55,7 @@ export function staleReceipt(runs: readonly (NightlyRun | null)[], now: number, 
   if (newest !== null && ageMs(newest, now) <= limit) return null;
   if (receipts.split('\n').some(line => line.includes('main NIGHTLY STALE') && line.includes(`${key} `))) return null;
   const since = newest === null ? 'no release nightly on main' : `started ${hours(ageMs(newest, now))} h ago at ${newest.created_at} on ${newest.head_sha.slice(0, 10)}`;
-  return `main NIGHTLY STALE ${key} (${since}): no release nightly in the last ${hours(limit)} h, so TC22 holds the next tag;`
+  return `main NIGHTLY STALE ${key} (${since}): no release nightly in the last ${hours(limit)} h, so no night proves main (an Alarm, never a release hold);`
     + ` nightly-keeper.yml should have dispatched one (meta QA 11-25 row 142). Dispatch: ${DISPATCH}`;
 }
 
@@ -64,7 +64,8 @@ export interface NightlyJob {name: string; conclusion: string | null}
 const VERDICT_JOBS = 140;
 
 /** Meta FAST-ENGINE-RELEASE FER15: main-watch's word on the newest finished release nightly, once per run, so meta's
- *  Alarms list shows a red nightly the day it goes red, not at the next tag's TC22 hold. A red names its failed jobs
+ *  Alarms list shows a red nightly the day it goes red: an Alarm and a fix row the same day (RULES §3), never a release
+ *  hold (meta LEAN-RELEASE LR3, D4). A red names its failed jobs
  *  (a cancelled job never ran its heads, so it is named too); the next green clears the alarm. Null when there is no
  *  finished release nightly or its verdict is already in the receipts. */
 export function verdictReceipt(runs: readonly (NightlyRun | null)[], receipts: string,

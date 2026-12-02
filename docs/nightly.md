@@ -102,36 +102,16 @@ It rejects retries, records time/RSS, verifies the quick receipt, and
 refuses a local invocation. J370 keeps unmeasured proof legal. New tests
 need their own green week before an explicit admission decision.
 
-## TC22: the release entry reads the latest nightly
+## The release no longer reads the nightly (meta LEAN-RELEASE LR3)
 
-Engine's pre-push reads version tags through `src/scripts/release-nightly.ts`.
-This covers the current branch-based release helper, which pushes its
-exact green release tag without calling the legacy release-check entry.
-The guard downloads the latest completed scheduled main nightly's
-`nightly-verdict` artifact (production pins). It refuses `newFailures` before
-using a cached full check or starting a fresh one. Missing artifacts,
-malformed reports and mismatched run/source identities also hold release.
-So does a verdict whose run started over 26 h ago, or one off the tag's
-line: its head must be in the tag, or the tag may add only `chore(release):
-vX.Y.Z` stamps past their fork (meta QA 11-25 row 142). The tag's own commit
-is not required, since that would put the nightly's 80 minutes into every
-train (J505); the keeper keeps a release nightly under about 22 h old.
-`ALLOW_STALE_NIGHTLY=1` (J381) prints the age or line refusal and passes.
-Ordinary pushes and deleted tags keep their existing checks. The legacy
-`src/scripts/release-check.mjs` also calls the guard before cached or fresh
-checks; its `--probe` only queries the local cache and cannot release.
-
-Under J370, existing failures alone pass this automatic check. J167's
-any-red check below remains manual until the first full green night;
-this change does not qualify a red night. The selected scheduled run must
-have its full verdict; manual staging or diagnostic runs cannot clear release.
-
-The explicit `node --test src/scripts/release-nightly.proof.ts` plants a new
-failure through the actual pre-push and local bare origin, proves no tag
-reaches origin or the full gate, and checks missing/stale reports,
-existing failures, ordinary pushes, cache-entry refusal and cleanup.
-CI observes it without blocking; admission review is no earlier than
-2026-11-23, after a real week, and requires an explicit decision.
+Until 2026-12-02 engine's pre-push read version tags through
+`release-nightly.ts` (TC22, J370) and held a tag on a red or stale
+nightly. Jake retired that gate (meta LEAN-RELEASE D4): the nightly proves
+last night's commit, not the one a release ships. A tag now pushes
+whatever the nightly says. A red nightly stays an Alarm: main-watch
+writes `main NIGHTLY RED <sha> run <id>: <jobs>` once per run, meta's
+Alarms list shows it, and it is a fix row the same day (meta RULES §3).
+A stale one writes `main NIGHTLY STALE` the same way.
 
 ## J167: a red nightly holds the tag
 

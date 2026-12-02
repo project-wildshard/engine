@@ -10,9 +10,7 @@
 # 4b. SHARD-COMPAT CP3: src/scripts/format-api-gate.mjs refs (ALLOW_FORMAT_AHEAD=1).
 # 5. Push lane (full `pnpm check`): .githooks/run-checks.mjs.
 #    Bypass: SKIP_CHECK=1.
-# Release tags first read the latest qualifying production nightly (TC22), even when
-# the branch-based release helper or a cached gate skips release-check.
-# Bypasses (J381, each named in the receipt): ALLOW_STALE_NIGHTLY=1, ALLOW_NIGHTLY_FAILURES=<fixing sha> (only failures that commit names).
+# A release tag no longer reads the nightly (meta LEAN-RELEASE LR3, D4): a red nightly is an Alarm and a fix row.
 # Enable once per clone: git config core.hooksPath .githooks
 set -euo pipefail
 top="$(git rev-parse --show-toplevel)"
@@ -27,11 +25,6 @@ if [ -f "$top/src/scripts/changelog.mjs" ]; then printf '%s\n' "$refs" | node "$
 if [ -f "$top/src/scripts/format-api-gate.mjs" ]; then (cd "$top" && printf '%s\n' "$refs" | node src/scripts/format-api-gate.mjs refs); fi
 printf '%s\n' "$refs" | node "$hooks/agents-md.mjs" push
 printf '%s\n' "$refs" | node "$hooks/pin-provenance.mjs"
-# Avoid loading release-only tooling for ordinary pushes (generic hook
-# fixtures and non-engine consumers have no src/scripts/release-nightly.ts).
-if [[ "$refs" =~ [[:space:]]refs/tags/v[0-9]+\.[0-9]+\.[0-9]+[[:space:]] ]]; then
-  printf '%s\n' "$refs" | node "$top/src/scripts/release-nightly.ts" refs
-fi
 export WS_PUSH_REFS="$refs"
 export WS_PUSH_DESTINATION="$2"
 exec node "$hooks/run-checks.mjs" push

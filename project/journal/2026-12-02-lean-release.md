@@ -12,3 +12,7 @@
   changelog guard over the notes, runs in the train before the cut,
   beside repo-kit's dry prepare. Why: it proved the tools, not the
   commit, and held releases on its own failures.
+- LR3: a release tag no longer reads the nightly. The TC22 gate in
+  pre-push and release-check is deleted with release-nightly.ts and its
+  soak proof. A red or stale nightly stays an Alarm receipt (main-watch,
+  nightly-keeper) and a same-day fix row; it never holds a tag.

@@ -46,8 +46,6 @@ if [ "$mode" = code ]; then
   check native-item-frame proof sim-node-loader.mjs test/ci/native-item-frame.proof.mjs
   check declared-input bash -c 'node src/scripts/pins.ts install nine-dragon-stack && node --import ./src/scripts/bake-loader.mjs --test test/ci/declared-input.proof.mjs'
   check fire-drill fire_drill
-  # TC22 (J186, AD2): the release gate's nightly reader soaked 414 clean ci-reports runs, 11-17 to 11-23.
-  check release-nightly node --test --test-timeout=10000 src/scripts/release-nightly.proof.ts
   # XR-3 (J186, AD2): an extra nightly receipt cannot hide behind a green table; 414 clean soak runs, 11-17 to 11-23.
   check nightly-identity node --test --test-name-pattern='extra receipt' src/scripts/nightly.proof.ts
   # EG-24 (J503, AD2 row 43): a socket lost mid-fight or mid-crossing resumes; clean in ci-reports since 11-17.

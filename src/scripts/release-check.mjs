@@ -3,15 +3,12 @@ import {spawnSync} from 'node:child_process';
 import {pushEnvironment} from '../../.githooks/push-checks.mjs';
 import {PUSH_PROFILE} from './push-budget.mjs';
 import {capturePushTree,readPushProof} from './push-proof-cache.mjs';
-import {checkReleaseNightly} from './release-nightly.ts';
 import {assertNoLocalCandidates} from './local-candidates.ts';
 
 if(process.argv.slice(2).some(arg=>arg!=='--probe'))throw new Error('Usage: node src/scripts/release-check.mjs [--probe]');
 const probe=process.argv.includes('--probe'),env=pushEnvironment();
 assertNoLocalCandidates(process.cwd());
-// A cached local full gate never replaces the latest hosted nightly. A
-// --probe only asks whether that local cache exists; it cannot release.
-if(!probe)checkReleaseNightly();
+// A --probe only asks whether the local cache exists; it cannot release. No nightly is read (meta LEAN-RELEASE LR3).
 // A release requires a full check of HEAD, irrespective of a caller's diff.
 Reflect.deleteProperty(env,'WS_PUSH_REFS');Reflect.deleteProperty(env,'WS_PUSH_DESTINATION');
 const context=capturePushTree(PUSH_PROFILE,env),proof=context===null?null:readPushProof(context,{mode:'full',files:[]});

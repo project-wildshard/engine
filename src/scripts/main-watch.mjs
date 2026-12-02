@@ -865,7 +865,7 @@ export function sweep(io,hint={}){
       io.receipt(`main DRIFTWOOD-FPS ${short(night.build)} run ${run.id} failure: a floor miss or a p95 more than 10% over the last green night`
         +` ${night.since===null?'(none)':short(night.since)}; a fix row for ${pushers.length>0?pushers.join(', '):'no land receipt (pushed by hand or the queue)'}, never a red main (DF7, J444)`);
     }
-    // Meta QA 11-25 row 142: no release nightly started in the last 26 h means TC22 holds the next tag. One receipt per
+    // Meta QA 11-25 row 142: no release nightly started in the last 26 h is an Alarm (meta LEAN-RELEASE LR3). One receipt per
     // stale newest run, so a lane's wait on the receipts sees it once; nightly-keeper.yml is what should have prevented it.
     if(io.nightlyRuns!==undefined){
       try{

@@ -41,7 +41,7 @@ test('the stale alarm fires past 26 h, once per newest run', () => {
   expect(staleReceipt([scheduled], now, '')).toBeNull();
   const old = nightly(45464478966, 26.5);
   const line = staleReceipt([old, diagnostic], now, '');
-  expect(line).toMatch(/^main NIGHTLY STALE newest 45464478966 \(started 26\.5 h ago at .* on 4546447896\): no release nightly in the last 26\.0 h, so TC22 holds the next tag; .*Dispatch: gh workflow run nightly -R project-wildshard\/engine --ref main -f pins_channel=production$/u);
+  expect(line).toMatch(/^main NIGHTLY STALE newest 45464478966 \(started 26\.5 h ago at .* on 4546447896\): no release nightly in the last 26\.0 h, so no night proves main \(an Alarm, never a release hold\); .*Dispatch: gh workflow run nightly -R project-wildshard\/engine --ref main -f pins_channel=production$/u);
   expect(staleReceipt([old], now, `12:00 UTC main-watch ${line}\n`)).toBeNull();
   // A newer stale run alarms again; none at all alarms as "newest none".
   expect(staleReceipt([nightly(45464478967, 27)], now, `12:00 UTC main-watch ${line}\n`)).toMatch(/newest 45464478967 /u);

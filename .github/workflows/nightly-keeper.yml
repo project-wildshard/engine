@@ -1,7 +1,7 @@
 name: nightly-keeper
 
 # Meta QA 11-25 row 142: nightly.yml's 07:17 UTC cron fires 7 to 11 hours late here (GitHub's schedule is best
-# effort), with gaps up to 28 h, and TC22 holds a tag on a nightly over 26 h old. On each push to main (many a day),
+# effort), with gaps up to 28 h, and a stale nightly is an Alarm (meta LEAN-RELEASE LR3). On each push to main (many a day),
 # this dispatches a production `nightly release proof` when no release nightly started in the last 20 h, so one is
 # always under about 22 h old. Its own cron is only a fallback for a day with no push. src/scripts/nightly-keeper.ts
 # decides; main-watch alarms with a `main NIGHTLY STALE` receipt if this ever stops working.
