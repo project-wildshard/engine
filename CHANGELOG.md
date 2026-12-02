@@ -13,6 +13,13 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.115 (2026-12-01)
+
+- The release timer's v0.1.115: 3 green commits since v0.1.114.
+- Hop again after a lost hop
+- A failed step names its cause
+- Wait out a run the watcher left
+
 ## v0.1.114 (2026-12-01)
 
 - The release timer's v0.1.114: 17 green commits since v0.1.113.
