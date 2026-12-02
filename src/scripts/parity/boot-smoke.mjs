@@ -102,6 +102,35 @@ async function until(page, faults, condition, label, deadline, observe) {
   throw new Error(`Boot deadline: ${label}; ${JSON.stringify(await page.evaluate(bootObservation))}`);
 }
 
+/** J437 (meta QA 11-25 row 55): a frame wait is a hang guard, never a budget. Nightly 46766461409's Chromium Far Reach head
+ * entered gameplay and kept drawing on the runner's SwiftShader, but a frame every ~9.5 s, and the ten-frame wait spent what
+ * was left of the entry's 90 s deadline: boot failed live, and its hover and draw phases with it. A live wait now fails only
+ * when the page draws no new frame for LIVE_FRAME_GUARD_MS. */
+export const LIVE_FRAME_GUARD_MS = 60_000;
+
+/** A stall clock for a frame counter: each call says whether `frame` has stood still for over `guardMs` at `now`.
+ * @param {number} guardMs @returns {(frame:number, now:number) => boolean} */
+export function frameStall(guardMs) {
+  let last = Number.NaN, since = 0;
+  return (frame, now) => {
+    if (frame !== last) { last = frame; since = now; return false; }
+    return now - since > guardMs;
+  };
+}
+
+/** Wait for `count` more live frames past `from`, failing on a frame stall (LIVE_FRAME_GUARD_MS), not on a wall budget.
+ * @param {import('playwright').Page} page @param {string[]} faults @param {number} from @param {number} count @param {string} label @param {number} [guardMs] */
+export async function untilLiveFrames(page, faults, from, count, label, guardMs = LIVE_FRAME_GUARD_MS) {
+  const stalled = frameStall(guardMs);
+  // a page that draws within the guard each frame cannot outlast this; it only bounds a clock that misreads
+  const ceiling = Date.now() + (count + 1) * guardMs;
+  await until(page, faults, async observed => {
+    if (observed.frame >= from + count) return true;
+    if (stalled(observed.frame, Date.now())) throw new Error(`Boot hang: ${label}: no new frame in ${guardMs / 1000} s; ${JSON.stringify(observed)}`);
+    return false;
+  }, label, ceiling);
+}
+
 /** API-CLOUDFLARE AC11: a release page posts to `api.wildshard.io`, another origin, so a stubbed answer (and its
  * preflight) carries CORS, or the page logs a CORS error. The smoke never reaches the real API.
  * @param {import('playwright').Route} route @param {number} [status] */
@@ -630,7 +659,10 @@ export async function bootCase(browser, base, mode, out, shard = 'driftwood-isle
     // NINE-DRAGON-BENCHMAX NB6 (play): the ten gameplay frames are profiled too, and a stretch in which the main thread
     // worked without a break (a 2 s busy sleep in a frame) is refused, whatever the GPU (src/scripts/loading-flow/stalls.mjs)
     const playProfile = await startStallProfile(page), playFrom = Number(await page.evaluate('performance.now()'));
-    await until(page, faults, async () => (await page.evaluate(bootObservation)).frame >= initial.frame + 10, 'ten live gameplay frames', deadline);
+    const framesFrom = Date.now();
+    await untilLiveFrames(page, faults, initial.frame, 10, 'ten live gameplay frames');
+    // J437: the frames are a hang guard, not the entry's budget; capture keeps the time it had when they began
+    deadline += Date.now() - framesFrom;
     gameplayFrames.final = (await page.evaluate(bootObservation)).frame;
     /** @type {{ from: number, busyMs: number, playMs: number, leaves: string[] } | null} */ let playStall = null;
     // report only in Ring 1 (2026-11-14): on CI's SwiftShader (frames 1-2.4 s apart) two lands' play windows read 1.5 s busy

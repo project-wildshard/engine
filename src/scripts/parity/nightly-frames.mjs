@@ -4,9 +4,14 @@ import { captureViewportPng } from './fast-png.mjs';
 
 export const NIGHTLY_FRAME_LIMIT = 120;
 export const NIGHTLY_WALL_MS = 90_000;
+/** J437: a frame wait is a hang guard, never a budget. Nightly 46766461409's Chromium Far Reach drew live, a frame every ~9.5 s
+ *  on the runner's SwiftShader; a proof now fails when no new frame comes for NIGHTLY_STALL_MS, not when 30 took over 90 s. */
+export const NIGHTLY_STALL_MS = 60_000;
+/** The node side's bound for a page that cannot answer at all (its own timers stopped): 30 frames at that pace fit in it. */
+export const NIGHTLY_CEILING_MS = 360_000;
 
-/** Run in the page, starting at the current rendered frame.
- * @param {{draws:number, frames:number, wallMs:number}} budget */
+/** Run in the page, starting at the current rendered frame; `stallMs` is the longest wait for a new frame.
+ * @param {{draws:number, frames:number, stallMs:number}} budget */
 export function observeNightlyFrames(budget) {
   const game = window.__wildshard?.world?.game;
   if (game === undefined) throw new Error('Nightly frame proof has no live game');
@@ -19,13 +24,16 @@ export function observeNightlyFrames(budget) {
   const result = new Promise(resolve => { finish = resolve; });
   /** @param {string|null} error */
   const complete = error => { cancelAnimationFrame(raf); finish({ error, samples }); };
-  const timer = setTimeout(() => complete(`Nightly frame proof exceeded ${budget.wallMs / 1000} s`), budget.wallMs);
+  const stallError = () => `Nightly frame proof saw no new frame in ${budget.stallMs / 1000} s`;
+  let timer = setTimeout(() => complete(stallError()), budget.stallMs), seen = start;
   /** @param {string|null} error */
   const stop = error => { clearTimeout(timer); complete(error); };
   const tick = () => {
     const frame = game.frameCount;
     if (game !== window.__wildshard?.world?.game) { stop('Game changed during nightly frame proof'); return; }
     if (frame - start > budget.frames) { stop(`Nightly frame proof exceeded ${budget.frames} rendered frames`); return; }
+    // a new frame re-arms the hang guard
+    if (frame !== seen) { seen = frame; clearTimeout(timer); timer = setTimeout(() => complete(stallError()), budget.stallMs); }
     if (budget.draws > 0 && frame > last && game.lastFrame.calls > 0) {
       last = frame;
       samples.push(game.lastFrame.calls);
@@ -43,14 +51,14 @@ export function observeNightlyFrames(budget) {
  * @returns {Promise<T>} */
 async function withFrameObserver(page, draws, run) {
   let timer;
-  const wallError = new Error(`Nightly frame proof exceeded ${NIGHTLY_WALL_MS / 1000} s`);
+  const wallError = new Error(`Nightly frame proof exceeded ${NIGHTLY_CEILING_MS / 1000} s`);
   let expired = false;
   /** @type {Promise<never>} */
   const wallLimit = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => { expired = true; reject(wallError); }, NIGHTLY_WALL_MS);
+    timer = setTimeout(() => { expired = true; reject(wallError); }, NIGHTLY_CEILING_MS);
   });
   const observe = async () => {
-    const watch = await page.evaluateHandle(observeNightlyFrames, { draws, frames: NIGHTLY_FRAME_LIMIT, wallMs: NIGHTLY_WALL_MS });
+    const watch = await page.evaluateHandle(observeNightlyFrames, { draws, frames: NIGHTLY_FRAME_LIMIT, stallMs: NIGHTLY_STALL_MS });
     try {
       if (expired) throw wallError;
       return await run(watch.evaluate(observer => observer.result));

@@ -4,7 +4,9 @@ import type { BootFrameSample, FrameSample } from './black-frame.mjs';
 
 export const NIGHTLY_FRAME_LIMIT: 120;
 export const NIGHTLY_WALL_MS: 90000;
-export function observeNightlyFrames(budget: {draws:number;frames:number;wallMs:number}): {
+export const NIGHTLY_STALL_MS: 60000;
+export const NIGHTLY_CEILING_MS: 360000;
+export function observeNightlyFrames(budget: {draws:number;frames:number;stallMs:number}): {
   result: Promise<{error:string|null;samples:number[]}>;
   stop: () => void;
 };

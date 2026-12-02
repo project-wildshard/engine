@@ -8,7 +8,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {dirname, join, resolve as resolvePath} from 'node:path';
 import {chromium, webkit, type Browser} from "./browser-playwright.mjs";
 import {bootCase} from './parity/boot-smoke.mjs';
-import {captureNightlyBootFrame, nightlyDrawSamples, NIGHTLY_FRAME_LIMIT as HOVER_FRAMES, NIGHTLY_WALL_MS as HOVER_CEILING_MS} from './parity/nightly-frames.mjs';
+import {captureNightlyBootFrame, nightlyDrawSamples, NIGHTLY_CEILING_MS, NIGHTLY_FRAME_LIMIT as HOVER_FRAMES, NIGHTLY_STALL_MS,
+  NIGHTLY_WALL_MS as HOVER_CEILING_MS} from './parity/nightly-frames.mjs';
 import {sweepExplorer} from './parity/explorer-smoke.mjs';
 import {serve} from './parity/serve.mjs';
 import {keepIdleConnections} from './parity/keep-alive.mjs';
@@ -216,11 +217,15 @@ try {
             // FS30 (opus-drift6): a runner that draws ~2 frames a second spent its whole 10 s wall-clock wait on 22 frames
             // (run 44863911819), while the board's blend needs ~10 frames past the tap at any rate (local Chromium at 20x CPU
             // throttle and WebKit mount Driftwood r8 on a real tap). Wait on the page's own frames: HOVER_FRAMES of them past
-            // the tap, under a wall-clock ceiling for a page that stops drawing.
+            // the tap. J437 (nightly 46766461409, a frame every ~9.5 s): a page that stops drawing fails on NIGHTLY_STALL_MS with
+            // no new frame, never on a wall budget; NIGHTLY_CEILING_MS bounds a page that cannot answer at all.
             const tappedFrame = await page.evaluate(() => window.__wildshard?.world?.game.frameCount ?? 0);
-            await page.waitForFunction(({from, frames}) => {
+            await page.waitForFunction(({from, frames, stall}) => {
               const world = window.__wildshard?.world;
               if (world === undefined) return false;
+              const guard = (window as unknown as {__wsHoverGuard?: {from: number; frame: number; at: number}}).__wsHoverGuard ??= {from, frame: -1, at: 0};
+              if (guard.from !== from || guard.frame !== world.game.frameCount) Object.assign(guard, {from, frame: world.game.frameCount, at: performance.now()});
+              else if (performance.now() - guard.at > stall) throw new Error(`no new frame in ${stall / 1000} s`);
               // FS30e: each change of the board, with the seat's corrections, for a mount that flicks on and drops
               const trace = (window as unknown as {__wsHoverTrace?: unknown[][]}).__wsHoverTrace ??= [];
               const predictor: unknown = world.player.link === null ? null : Reflect.get(world.player.link, 'predictor');
@@ -230,19 +235,22 @@ try {
               if (world.game.frameCount - from > frames) throw new Error(`no mount within ${frames} frames of the tap`);
               return world.player.hover && world.player.hoverBlend > 0.5 &&
                 world.weapons.tools.some(tool => tool.id === 'tool.hoverboard' && tool.enabled && 'model' in tool && tool.model instanceof Object && 'visible' in tool.model && tool.model.visible === true);
-            }, {from: tappedFrame, frames: HOVER_FRAMES}, {timeout: HOVER_CEILING_MS});
+            }, {from: tappedFrame, frames: HOVER_FRAMES, stall: NIGHTLY_STALL_MS}, {timeout: NIGHTLY_CEILING_MS});
             action = 'unmount';
             // The gesture gap is wall time. Both witness checks still require
             // real frames, but a slow renderer need not service a cooldown probe.
             await delay(BOOST_TAP_MS + 1);
             const unmountFrame = await page.evaluate(() => window.__wildshard?.world?.game.frameCount ?? 0);
             await control.tap({timeout: HOVER_CEILING_MS});
-            await page.waitForFunction(({from, frames}) => {
+            await page.waitForFunction(({from, frames, stall}) => {
               const world = window.__wildshard?.world;
               if (world === undefined) return false;
+              const guard = (window as unknown as {__wsHoverGuard?: {from: number; frame: number; at: number}}).__wsHoverGuard ??= {from, frame: -1, at: 0};
+              if (guard.from !== from || guard.frame !== world.game.frameCount) Object.assign(guard, {from, frame: world.game.frameCount, at: performance.now()});
+              else if (performance.now() - guard.at > stall) throw new Error(`no new frame in ${stall / 1000} s`);
               if (world.game.frameCount - from > frames) throw new Error(`no unmount within ${frames} frames of the tap`);
               return !world.player.hover;
-            }, {from: unmountFrame, frames: HOVER_FRAMES}, {timeout: HOVER_CEILING_MS});
+            }, {from: unmountFrame, frames: HOVER_FRAMES, stall: NIGHTLY_STALL_MS}, {timeout: NIGHTLY_CEILING_MS});
             } catch (error) {
               const after = await observeHover().catch(() => null);
               throw new Error(`${head.slug}: hover ${action} failed: ${String(error)}; ${JSON.stringify({before, after})}`, {cause: error});

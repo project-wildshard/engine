@@ -3,9 +3,9 @@ import sharp from 'sharp';
 import { frameFailure } from '../src/scripts/parity/black-frame.mjs';
 import type { Page } from 'playwright';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
-import { nightlyCapturePixels, nightlyDrawSamples, NIGHTLY_FRAME_LIMIT, NIGHTLY_WALL_MS, observeNightlyFrames } from '../src/scripts/parity/nightly-frames.mjs';
+import { nightlyCapturePixels, nightlyDrawSamples, NIGHTLY_CEILING_MS, NIGHTLY_FRAME_LIMIT, NIGHTLY_STALL_MS, observeNightlyFrames } from '../src/scripts/parity/nightly-frames.mjs';
 
-const watchFrames = (draws: number) => observeNightlyFrames({draws, frames: NIGHTLY_FRAME_LIMIT, wallMs: NIGHTLY_WALL_MS});
+const watchFrames = (draws: number) => observeNightlyFrames({draws, frames: NIGHTLY_FRAME_LIMIT, stallMs: NIGHTLY_STALL_MS});
 
 function frames() {
   vi.useFakeTimers();
@@ -39,7 +39,19 @@ test('collects 30 distinct draws after the event on a slower than 60-second runn
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test('fails a capture past 120 rendered frames and stops a draw wait after 90 seconds', async () => {
+test('nightly 46766461409: 30 draws at a frame every 9.5 s pass, a hang guard and not a 90 s budget (J437)', async () => {
+  const frame = frames();
+  const watch = watchFrames(30);
+  frame(0, 12);
+  for (let i = 0; i < 30; i++) {
+    await vi.advanceTimersByTimeAsync(9500);
+    frame(1, i + 1);
+  }
+  expect(await watch.result).toEqual({ error: null, samples: Array.from({ length: 30 }, (_, i) => i + 1) });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('fails a capture past 120 rendered frames and stops a draw wait that sees no new frame for 60 seconds', async () => {
   const frame = frames();
   const capture = watchFrames(0);
   frame(120, 1);
@@ -47,8 +59,8 @@ test('fails a capture past 120 rendered frames and stops a draw wait after 90 se
   expect(await capture.result).toMatchObject({ error: expect.stringContaining('120') });
 
   const stalled = watchFrames(30);
-  await vi.advanceTimersByTimeAsync(90_000);
-  expect(await stalled.result).toMatchObject({ error: expect.stringContaining('90') });
+  await vi.advanceTimersByTimeAsync(NIGHTLY_STALL_MS);
+  expect(await stalled.result).toMatchObject({ error: 'Nightly frame proof saw no new frame in 60 s' });
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -58,8 +70,8 @@ test('enforces the wall ceiling when the page cannot start the observer', async 
     // The renderer cannot reply.
   }));
   const page = legacyDouble<Page>({ evaluateHandle });
-  const refused = expect(nightlyDrawSamples(page)).rejects.toThrow('Nightly frame proof exceeded 90 s');
-  await vi.advanceTimersByTimeAsync(90_000);
+  const refused = expect(nightlyDrawSamples(page)).rejects.toThrow('Nightly frame proof exceeded 360 s');
+  await vi.advanceTimersByTimeAsync(NIGHTLY_CEILING_MS);
   await refused;
   expect(vi.getTimerCount()).toBe(0);
 });
