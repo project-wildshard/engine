@@ -42,5 +42,5 @@ test('a week: holds per cut version, a burned version, flakes by leg, rollbacks,
   expect(report.hours).toMatchObject({p50: 1, p90: 2, max: 7});
   expect(report.misses).toEqual(['1.0 holds per release, target under 0.5', '1 burned (v0.1.8)']);
   expect(reportReceipt(report)).toBe('RELEASE-REPORT 2026-11-30..2026-12-03: p50 1.0 h, p90 2.0 h, 1 releases, 1.0 holds per release, '
-    + '1 burned, 1 flakes, 1 rollbacks; target MISSED (1.0 holds per release, target under 0.5; 1 burned (v0.1.8))');
+    + '1 burned, 1 flakes, 1 rollbacks; target MISSED (holds, burned)');
 });

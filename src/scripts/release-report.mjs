@@ -127,12 +127,15 @@ export function reportLines(report) {
   ];
 }
 
-/** The receipt meta's Alarms list reads. @param {ReturnType<typeof summarise>} report */
+/** A miss by the measure it names (p50, p90, holds, burned). @param {string} miss */
+const missName = miss => miss.split(/[ ,]/u).find(word => ['p50', 'p90', 'holds', 'burned'].includes(word)) ?? miss;
+
+/** The receipt meta's Alarms list reads, under 200 characters: misses by name only. @param {ReturnType<typeof summarise>} report */
 export function reportReceipt(report) {
   return `RELEASE-REPORT ${report.from.slice(0, 10)}..${report.to.slice(0, 10)}: p50 ${h(report.hours.p50)} h, p90 ${h(report.hours.p90)} h, `
     + `${report.released.length} releases, ${report.holdsPerRelease.toFixed(1)} holds per release, ${report.burned.length} burned, `
     + `${Object.values(report.flakes).reduce((a, b) => a + b, 0)} flakes, ${report.rollbacks.length} rollbacks; `
-    + `target ${report.misses.length === 0 ? 'met' : `MISSED (${report.misses.join('; ')})`}`;
+    + `target ${report.misses.length === 0 ? 'met' : `MISSED (${report.misses.map(missName).join(', ')})`}`;
 }
 
 // --- CLI ---
