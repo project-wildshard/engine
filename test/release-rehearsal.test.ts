@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { checkScripts, heldStage, rehearsalLock, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, standingVerdict, verdictLine } from '../src/scripts/release-rehearsal.mjs';
+import { checkScripts, failLine, heldStage, rehearsalLock, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, standingVerdict, verdictLine } from '../src/scripts/release-rehearsal.mjs';
 import { decide, eligibleGreen } from '../src/scripts/release-timer.mjs';
 import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 
@@ -180,4 +180,26 @@ test('FER31: one rehearsal at a time; a second gets no lock while the first hold
     expect(again).toBeTypeOf('function');
     again?.();
   } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+describe('a failed step names its cause (FER14, the cede44b6b rehearsal)', () => {
+  test('the Error line wins over the Node banner and the stack', () => {
+    const out = [
+      'file:///kit/scripts/release-branch.mjs:663',
+      '  if (refusal !== undefined) throw new Error(refusal)',
+      '                                   ^',
+      '',
+      'Error: release: --from cede44b6b97f has no exact-SHA green main ci; the newest green main is 95acae008059',
+      '    at file:///kit/scripts/release-branch.mjs:663:36',
+      '    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)',
+      '',
+      'Node.js v24.18.1',
+    ].join('\n');
+    expect(failLine(out, 1)).toBe('Error: release: --from cede44b6b97f has no exact-SHA green main ci; the newest green main is 95acae008059');
+  });
+
+  test('a plain refusal keeps its last line, and silence names the exit', () => {
+    expect(failLine('checking\nrefused: the tree is dirty\n', 2)).toBe('refused: the tree is dirty');
+    expect(failLine('', 3)).toBe('exit 3');
+  });
 });

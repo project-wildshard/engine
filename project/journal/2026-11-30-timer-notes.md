@@ -18,3 +18,5 @@
 - 20:05 UTC 12-01: local QA (4.8 to 7.7 minutes) ran before prepare and the exact CI (3.1), which do not read it. It now runs beside them from the cook prefill on, with its own line on the stage clock, and the train holds on it before the staging book upload (the book lets the CI's signer switch the rooms) and before npm next. A local QA hold now burns the prepared version, as a staging hold does (FER36).
 
 - 20:10 UTC 12-01: the candidate tour gave its three walkers fixed batches of 5, 5 and 6 crossings, so it ended with the slowest (v0.1.111: 5.0 minutes of walking for the first walker, 3.0 for the third, 17.1 for the tour). The walkers now take the next pending crossing from one queue (`walkQueue`); a CI loopback batch keeps its fixed slice (FER35).
+
+- 12-02 00:50 UTC (opus-coord): the rehearsal reported only "Node.js v24.18.1" when repo-kit refused a cut with no exact green main ci (e5d4a9b99, cede44b6b). failLine now keeps the last Error line. FER14.

@@ -208,10 +208,22 @@ function exec(cwd, command, args, env = process.env, timeout = 0) {
     child.on('close', status => { done({status, out}); });
   });
 }
+/**
+ * The line that says why a failed command failed: its last `Error:` line, else its last line that is neither a stack
+ * frame nor Node's version banner. The rehearsal of cede44b6b reported only "Node.js v24.18.1", hiding repo-kit's
+ * "no exact-SHA green main ci" refusal (meta FAST-ENGINE-RELEASE FER14).
+ * @param {string} out @param {number | null} status
+ */
+export function failLine(out, status) {
+  const lines = out.trim().split('\n').map(line => line.trim())
+    .filter(line => line !== '' && !/^at /u.test(line) && !/^Node\.js v\d/u.test(line) && !/^\^+$/u.test(line));
+  return lines.findLast(line => /^\w*Error\b.*:/u.test(line)) ?? lines.at(-1) ?? `exit ${status}`;
+}
+
 /** @param {string} cwd @param {string} command @param {string[]} args @param {NodeJS.ProcessEnv} [env] */
 async function must(cwd, command, args, env) {
   const {status, out} = await exec(cwd, command, args, env);
-  if (status !== 0) throw new Error(`${[command, ...args].join(' ').slice(0, 120)}: ${out.trim().split('\n').filter(line => !/^\s+at /u.test(line)).at(-1) ?? `exit ${status}`}`);
+  if (status !== 0) throw new Error(`${[command, ...args].join(' ').slice(0, 120)}: ${failLine(out, status)}`);
   return out.trim();
 }
 
