@@ -20,7 +20,6 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { clean, shardPinWorkflowLane } from '../src/scripts/commit-message.mjs';
-import { releaseBot } from '../src/scripts/release-lock.mjs';
 
 export { clean } from '../src/scripts/commit-message.mjs';
 
@@ -114,7 +113,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   const raw = readFileSync(file, 'utf8');
   // Meta LEAN-RELEASE LR4 (D5): the release command's own commits, under its live lock, skip the agent-only rules.
-  if (releaseBot()) process.exit(0);
+  // Loaded only for the bot, so fixtures that copy this hook alone still run it.
+  if (process.env.WS_RELEASE_BOT === '1' && (await import('../src/scripts/release-lock.mjs')).releaseBot()) process.exit(0);
   const error = validate(raw, { human: process.env.SKIP_ATTRIB === '1' }) ?? hatchRefusal(unnamedHatches(raw, hatchesSet()));
   if (error) {
     console.error(`\n  X commit blocked: ${error}\n    See docs/dev.md.\n`);
