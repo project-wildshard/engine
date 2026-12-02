@@ -554,6 +554,28 @@ After production go-live and the merge-back, every release checks:
    latest` to the receipts log once npm `latest` names the tag.
 3. **Main is green.** Engine main's `ci` passes on the merge-back commit.
 
+### Rolling back (meta LEAN-RELEASE LR6, D2)
+
+One step back is kept (amends J514): the previous release's Workers page
+version, its signed server bundle and its cook. An agent who reads a
+failure and decides production must go back runs
+
+    WS_LANE_NAME=<lane> src/scripts/release.sh --rollback --dry-run
+    WS_LANE_NAME=<lane> src/scripts/release.sh --rollback
+
+`release-rollback.mjs` first proves the previous build still admits
+every zone (its server book and each zone's cooked index and server pack
+at its own cook) and refuses naming the zone that would not, or a save
+format change. Then it signs a new serial naming the previous build,
+waits for the rooms to serve it, moves the page alias to the previous
+version, and on production moves the API's pointers and runs the static
+Doctor. It holds `release.lock` and writes `ROLLBACK vX.Y.Z to vX.Y.W`.
+`--to vX.Y.Z` names the target; a newer one rolls forward
+(`ROLLFORWARD`); a run stopped after signing resumes with the same
+`--to`. `--channel staging` proves it; production rolls back only on an
+agent's word, never as a test. The next release publishes forward from
+the rolled-back build as usual.
+
 ## Configuration Jake supplies
 
 No repository settings or secrets are created by this change.

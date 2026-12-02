@@ -10,6 +10,8 @@
 # lock. The lock goes stale when this process (or the one it execs into, same pid) exits.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+# Meta LEAN-RELEASE LR6 (D2): one-command rollback to the previous release; it takes release.lock itself.
+[ "${1:-}" = --rollback ] && exec node "$here/release-rollback.mjs" "$@"
 case " $* " in *" --dry-run "*) ;; *)
   if [[ "${1:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     node "$here/release-lock.mjs" take "$1" --pid "$$"

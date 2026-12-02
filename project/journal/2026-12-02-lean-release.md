@@ -34,3 +34,11 @@
   and the server move about 0.9, so the floor is about 5 min. The
   production page cannot reuse staging's bytes: it carries its own
   channel's previous-deploy chunks (WS_PREVIOUS_DEPLOY_ORIGIN).
+- LR6: `release.sh --rollback` flips a channel back one release: a new
+  signed serial naming the previous build (rebuilt from that build as
+  the publisher builds it), the rooms, the page alias, and on production
+  the pointers and static Doctor. It first proves every zone's cooked
+  index and server pack at the previous cook. Proved on staging:
+  v0.1.116 to v0.1.115 (serial 181) and forward again (serial 182, 1 min
+  53 s). The first run's rooms wait read /health?at=, which the tailnet
+  answers 404; it lost its page step and resumed with --to.
