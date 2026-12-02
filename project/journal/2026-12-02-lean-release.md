@@ -48,3 +48,11 @@
   meta's Alarms list reads. Over the audit's windows it gives its
   numbers: 116 commits, median 4.0 h (p25 2.7, p75 7.6, max 12.0); 31
   holds and 4 burned versions over 30 Nov 20:00 to 2 Dec 16:00 UTC.
+- LR10 (first release on the new command): v0.1.117, train start to
+  merge-back 53 min, cut from 13cc4c2d4. Candidate QA flaked once (K6
+  stick on mossgate) and passed on LR5's retry with a FLAKE receipt. It
+  held once on a raced client-archive upload (server-release's
+  workflow_run job published its own build between the train's list
+  and upload) and resumed with release-now. The production half took
+  6.5 min, the tag step 3.9 of it. The report now also prints commit to
+  the production tag: the audit's own measure ran to the release commit.
