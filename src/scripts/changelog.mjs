@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { releaseBot } from './release-lock.mjs';
 
 export const CHANGELOG_PATH = 'CHANGELOG.md';
 export const MAX_NOTES = 5;
@@ -147,7 +148,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   const [mode, tag] = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
   if (mode !== 'check' && mode !== 'refs') throw new Error('usage: changelog.mjs check [vX.Y.Z] [--at=<rev>] | refs < <pre-push ref lines>');
   const at = process.argv.find(arg => arg.startsWith('--at='))?.slice(5);
-  const problems = mode === 'refs' ? pushProblems(readFileSync(0, 'utf8'))
+  // Meta LEAN-RELEASE LR4 (D5): the release command's own pushes, under its live lock, skip this agent guard; the train
+  // read its notes through noteProblem before the cut.
+  const problems = mode === 'refs' && releaseBot() ? [] : mode === 'refs' ? pushProblems(readFileSync(0, 'utf8'))
     : at === undefined && tag === undefined ? releaseProblems(readFileSync(CHANGELOG_PATH, 'utf8'), engineRelease(process.cwd()).version)
     : problemsAt(at ?? 'HEAD', tag);
   if (problems.length > 0) { console.error(`push blocked: the engine changelog\n${problems.map(p => `  - ${p}`).join('\n')}\n${HOW}`); process.exitCode = 1; }

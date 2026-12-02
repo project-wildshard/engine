@@ -14,6 +14,8 @@ case " $* " in *" --dry-run "*) ;; *)
   if [[ "${1:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     node "$here/release-lock.mjs" take "$1" --pid "$$"
     export WS_RELEASE_LOCK_PID="${WS_RELEASE_LOCK_PID:-$$}"
+    # Meta LEAN-RELEASE LR4 (D5): this run's commits skip the agent-only hooks, which check the lock too (releaseBot).
+    export WS_RELEASE_BOT=1
   fi;;
 esac
 for arg in "$@"; do

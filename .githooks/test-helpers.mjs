@@ -10,12 +10,13 @@ import { fileURLToPath } from 'node:url';
 
 const HOOKS = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = join(HOOKS, '..', 'src', 'scripts', '.kit');
-const COMMIT_MESSAGE = 'src/scripts/commit-message.mjs';
+// The commit-message hook reads its parser and (meta LEAN-RELEASE LR4) release-lock.mjs's releaseBot.
+const HOOK_SCRIPTS = ['src/scripts/commit-message.mjs', 'src/scripts/release-lock.mjs'];
 
-/** Install the hooks and their commit-message parser in a fixture checkout. @param {string} root */
+/** Install the hooks and the scripts they import in a fixture checkout. @param {string} root */
 export function copyHooks(root) {
   cpSync(HOOKS, join(root, '.githooks'), { recursive: true });
-  cpSync(join(HOOKS, '..', COMMIT_MESSAGE), join(root, COMMIT_MESSAGE));
+  for (const file of HOOK_SCRIPTS) cpSync(join(HOOKS, '..', file), join(root, file));
 }
 export const TRAILER = 'Assisted-by: Claude:claude-opus-5-5';
 export const ok = (subject, body = 'Why this matters.') => `${subject}\n\n${body}\n\n${TRAILER}\n`;

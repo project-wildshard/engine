@@ -360,6 +360,8 @@ async function main(argv) {
   const lock = takeLock({ pid: process.pid, tag, lane });
   if (!lock.ok) { console.log(lock.message); return 1; }
   process.env.WS_RELEASE_LOCK_PID = String(process.pid);
+  // Meta LEAN-RELEASE LR4 (D5): the train's prepare, tag and merge-back commits skip the agent-only hooks under this lock.
+  process.env.WS_RELEASE_BOT = '1';
   mkdirSync(work, { recursive: true });
   const base = git(root, ['describe', '--tags', '--abbrev=0', 'origin/main']);
   // FER26: a resumed tag is already prepared, so its notes stand; only a new cut writes them.

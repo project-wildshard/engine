@@ -41,6 +41,18 @@ export function running(file = lockPath()) {
 }
 
 /**
+ * Meta LEAN-RELEASE LR4 (D5): the release bot. The release command's prepare, tag and merge-back commits skip the agent-only
+ * hooks (line width, the changelog push guard) when WS_RELEASE_BOT=1 and release.lock's live holder is the run that set
+ * WS_RELEASE_LOCK_PID. The variable alone never passes. v0.1.108 and v0.1.112 held on the changelog guard, v0.1.115 on a
+ * 72-column line. @param {NodeJS.ProcessEnv} [env] @param {string} [file]
+ */
+export function releaseBot(env = process.env, file = lockPath(env)) {
+  if (env.WS_RELEASE_BOT !== '1') return false;
+  const holder = running(file);
+  return holder !== undefined && holder.pid === Number(env.WS_RELEASE_LOCK_PID);
+}
+
+/**
  * Take the lock for one run. A live holder refuses unless it is this run (same pid, or `parent` names it).
  * @param {{ file?: string, pid: number, tag: string, lane: string, parent?: number, now?: () => Date }} input
  * @returns {{ ok: true, took: boolean, stale?: Holder } | { ok: false, holder: Holder, message: string }}

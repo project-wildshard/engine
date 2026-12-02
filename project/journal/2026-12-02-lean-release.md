@@ -16,3 +16,8 @@
   pre-push and release-check is deleted with release-nightly.ts and its
   soak proof. A red or stale nightly stays an Alarm receipt (main-watch,
   nightly-keeper) and a same-day fix row; it never holds a tag.
+- LR4: the release command's own commits and pushes skip the agent-only
+  hooks (72-column bodies, the changelog push guard) through
+  WS_RELEASE_BOT=1, which counts only while release.lock's live holder
+  is the run that set WS_RELEASE_LOCK_PID. v0.1.108, v0.1.112 and
+  v0.1.115 held on exactly these. The variable alone still refuses.
