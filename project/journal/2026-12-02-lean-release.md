@@ -42,3 +42,9 @@
   v0.1.116 to v0.1.115 (serial 181) and forward again (serial 182, 1 min
   53 s). The first run's rooms wait read /health?at=, which the tailnet
   answers 404; it lost its page step and resumed with --to.
+- LR9: `release-report.mjs` prints the week's commit-to-production p50
+  and p90, releases, holds per cut, burned versions, FLAKE receipts by
+  leg and rollbacks, and with --receipt writes a RELEASE-REPORT line
+  meta's Alarms list reads. Over the audit's windows it gives its
+  numbers: 116 commits, median 4.0 h (p25 2.7, p75 7.6, max 12.0); 31
+  holds and 4 burned versions over 30 Nov 20:00 to 2 Dec 16:00 UTC.
