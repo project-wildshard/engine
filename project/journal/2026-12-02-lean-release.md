@@ -26,3 +26,11 @@
   retry resumes its failed crossings from the first proof, as FER34
   resumes a held attempt. A retry that passes writes `FLAKE vX.Y.Z
   <leg>: <first error>` for the weekly report; two failures hold.
+- LR7: a version tag's server-release run no longer rebuilds the two
+  client archives (12 to 14 runner minutes on v0.1.116); repo-kit's
+  --finish attaches the staging tag's verified ones. The under-3-minute
+  production half is not reachable this way: of v0.1.116's 5.7 min, the
+  tag workflow (publish, signed file, production-play) is about 2.8 min
+  and the server move about 0.9, so the floor is about 5 min. The
+  production page cannot reuse staging's bytes: it carries its own
+  channel's previous-deploy chunks (WS_PREVIOUS_DEPLOY_ORIGIN).

@@ -442,7 +442,7 @@ test('FER33: the client build is skipped when the release already holds both arc
   const script = (step?.[1] ?? '').replace(/^ {10}/gmu, '');
   const dir = mkdtempSync(join(tmpdir(), 'fer33-clients-'));
   try {
-    const run = (assets: string[] | 'none') => {
+    const run = (assets: string[] | 'none', event = 'workflow_run') => {
       const bin = join(dir, 'bin');
       spawnSync('mkdir', ['-p', bin, join(dir, 'src/scripts')]);
       writeFileSync(join(dir, 'src/scripts/devserver-client.mjs'), 'export const PREPARATION_CLIENT_ASSET = 1;\n');
@@ -451,7 +451,7 @@ test('FER33: the client build is skipped when the release already holds both arc
       const output = join(dir, 'output');
       writeFileSync(output, '');
       const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], { cwd: dir, encoding: 'utf8',
-        env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}`, GITHUB_OUTPUT: output, RELEASE_TAG: 'server-staging-x', SOURCE_SHA: 'x', GITHUB_REPOSITORY: 'o/r' } });
+        env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}`, GITHUB_OUTPUT: output, RELEASE_TAG: 'server-staging-x', SOURCE_SHA: 'x', GITHUB_REPOSITORY: 'o/r', GITHUB_EVENT_NAME: event } });
       expect(result.status, result.stderr).toBe(0);
       return readFileSync(output, 'utf8');
     };
@@ -459,6 +459,9 @@ test('FER33: the client build is skipped when the release already holds both arc
     expect(run(['engine-server-x.tar.gz', 'devserver-client.tar.gz'])).toBe('build=true\npreparation=true\n');
     expect(run(['engine-server-x.tar.gz'])).toBe('build=true\npreparation=true\n');
     expect(run('none')).toBe('build=true\npreparation=true\n');
+    // Meta LEAN-RELEASE LR7 (D7): a version tag push builds nothing; repo-kit's --finish attaches the staging tag's archives.
+    expect(run('none', 'push')).toBe('');
+    expect(run(['engine-server-x.tar.gz'], 'push')).toBe('');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

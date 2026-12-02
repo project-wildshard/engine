@@ -226,11 +226,14 @@ jobs:
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
-      - name: Skip a source from before ENG-16, or a release that already holds both archives
+      - name: Skip a source from before ENG-16, a version tag, or a release that already holds both archives
         id: has
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Meta LEAN-RELEASE LR7 (D7): a version tag's archives are the staging tag's, which repo-kit's --finish verifies
+          # and attaches; rebuilding them here took 12 to 14 runner minutes and raced that copy.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then echo "::notice::$RELEASE_TAG takes the staging tag's archives (repo-kit --finish)"; exit 0; fi
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null |
             sort -u | grep -cxE 'devserver-client\.tar\.gz|preparation-client\.tar\.gz' | grep -qx 2; then
             echo "::notice::$RELEASE_TAG already holds both client archives"; exit 0
