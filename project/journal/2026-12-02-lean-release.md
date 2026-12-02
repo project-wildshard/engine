@@ -21,3 +21,8 @@
   WS_RELEASE_BOT=1, which counts only while release.lock's live holder
   is the run that set WS_RELEASE_LOCK_PID. v0.1.108, v0.1.112 and
   v0.1.115 held on exactly these. The variable alone still refuses.
+- LR5: a staging leg (candidate QA, the zone-entry tour, the live smoke)
+  that fails runs once more in place before the train holds. The tour's
+  retry resumes its failed crossings from the first proof, as FER34
+  resumes a held attempt. A retry that passes writes `FLAKE vX.Y.Z
+  <leg>: <first error>` for the weekly report; two failures hold.

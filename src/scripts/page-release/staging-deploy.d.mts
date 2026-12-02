@@ -28,7 +28,21 @@ export function deployStaging(options: {
   phase: (name: Phase, qa?: QaVerdict) => Promise<unknown>;
   log: (line: string) => void;
   waitPacks?: () => Promise<void>;
+  flake?: (line: string) => void;
 }): Promise<void>;
+
+/** Meta LEAN-RELEASE LR5 (D6): a failed staging leg runs once more; a pass on the retry writes a FLAKE receipt. */
+export function retryLeg<T>(input: {
+  leg: string;
+  release: string;
+  run: (attempt: number) => Promise<T>;
+  problem: (value: T | undefined) => string | undefined;
+  flake: (line: string) => void;
+  log: (line: string) => void;
+}): Promise<T>;
+
+/** The FLAKE receipt, as the lane running the release. */
+export function flakeReceipt(line: string): void;
 
 /** Why a zone-entry tour ended without a verdict (meta FAST-ENGINE-RELEASE FER14). */
 export function tourDied(code: number | null, log: string): string;

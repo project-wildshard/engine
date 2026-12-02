@@ -1,8 +1,9 @@
 // J434: stage the checked build, exercise the existing proofs and write one deploy decision.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
-import { join, resolve as absolute } from 'node:path';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve as absolute } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readPublication } from '../server-release/sign.mjs';
@@ -156,6 +157,36 @@ async function runZoneEntry(out, build, resume, candidate) {
 }
 
 /**
+ * Meta LEAN-RELEASE LR5 (D6): a staging leg that fails (candidate QA, the tour's crossings, the live smoke) runs once more in
+ * place before the train holds. A retry that passes writes `FLAKE vX.Y.Z <leg>: <first error>`, which the weekly release
+ * report counts; a second failure is the leg's answer. `run(attempt)` is called with 1, then 2.
+ * @template T
+ * @param {{leg:string, release:string, run:(attempt:number) => Promise<T>, problem:(value:T|undefined) => string|undefined,
+ *   flake:(line:string) => void, log:(line:string) => void}} input
+ * @returns {Promise<T>}
+ */
+export async function retryLeg({leg, release, run, problem, flake, log}) {
+  /** @type {string|undefined} */ let first;
+  try {
+    const value = await run(1);
+    first = problem(value);
+    if (first === undefined) return value;
+  } catch (error) { first = error instanceof Error ? error.message : String(error); }
+  const why = first.split('\n').map(line => line.trim()).find(line => line !== '')?.slice(0, 160) ?? 'failed';
+  log(`LR5: ${leg} failed once (${why}); running it once more before the train holds`);
+  const value = await run(2);
+  if (problem(value) === undefined) flake(`FLAKE ${release} ${leg}: ${why}`);
+  return value;
+}
+
+/** The FLAKE receipt, as the lane running the release. @param {string} line */
+export function flakeReceipt(line) {
+  const file = process.env.WS_RECEIPTS_LOG ?? join(homedir(), '.cache/wildshard/lane-receipts.log');
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${new Date().toISOString().slice(11, 16)} UTC ${process.env.WS_LANE_NAME || 'release'} ${line} (meta LEAN-RELEASE LR5)\n`);
+}
+
+/**
  * Meta FAST-ENGINE-RELEASE FER7: candidate QA and the zone-entry tour walk the candidate at the same time (the tour used to
  * follow the live smoke, after the alias); the alias moves only after both pass. Saves the shorter leg, about 12 minutes.
  * @template Q, T
@@ -178,11 +209,11 @@ export async function candidateLegs({qa, tour, qaProblem, tourProblem}) {
 /** @param {{ root:string, build:string, release:string, source:string, out:string, observerProof?:string, zoneEntryResume?:string,
  * localQa?:import('./flow.mjs').QaVerdict, readState:() => any, get:(url:string) => Promise<any>,
  * phase:(name:import('./flow.mjs').Phase, qa?:import('./flow.mjs').QaVerdict) => Promise<unknown>, log:(line:string)=>void,
- * waitPacks?:() => Promise<void>, observerArmed?:boolean, legsFrom?:string }} opts
+ * waitPacks?:() => Promise<void>, observerArmed?:boolean, legsFrom?:string, flake?:(line:string) => void }} opts
  * `observerArmed`: the release train armed the MS9 observer before it published the build's server book (meta
  * FAST-ENGINE-RELEASE FER33), and its report lands at `<out>/mmo-observer.json`; go-live arms no second one.
  * `legsFrom`: a held attempt's verdict.json; its passing legs on the same deployment and rooms serial are kept (FER34). */
-export async function deployStaging({ root, build, release, source, out, observerProof, zoneEntryResume, localQa, readState, get, phase, log, waitPacks, observerArmed = false, legsFrom }) {
+export async function deployStaging({ root, build, release, source, out, observerProof, zoneEntryResume, localQa, readState, get, phase, log, waitPacks, observerArmed = false, legsFrom, flake = flakeReceipt }) {
   const reportPath = join(out, 'verdict.json');
   if (existsSync(reportPath)) throw new RefusedError('Choose a fresh staging deploy evidence directory');
   mkdirSync(out, { recursive: true, mode: 0o700 });
@@ -275,12 +306,23 @@ export async function deployStaging({ root, build, release, source, out, observe
           write(join(out, 'qualification', 'leg.json'), kept.qa);
           return kept.qa;
         }
-        const verdict = await runQa({ root, build, release, out: work, proof: out, log, name: 'qualification', ...(candidate === undefined ? {} : { candidate }), deploy: true });
+        const verdict = await retryLeg({ leg: 'candidate QA', release, flake, log, problem: value => qaGap(value, build), run: () => {
+          rmSync(join(work, 'qualification'), { recursive: true, force: true });
+          return runQa({ root, build, release, out: work, proof: out, log, name: 'qualification', ...(candidate === undefined ? {} : { candidate }), deploy: true });
+        } });
         keepReleaseProof(work, out, ['qualification/leg.json']);
         return verdict;
       },
       tour: async () => {
-        if (kept.tour === undefined) return runZoneEntry(work, build, zoneEntryResume ?? (kept.resumeTour ? legsFrom : undefined), candidate === undefined ? undefined : { root, url: candidate });
+        // LR5: a held tour's retry resumes its failed crossings from the first run's proof, as FER34 resumes a held attempt.
+        const firstProof = join(work, 'zone-entry-first.json');
+        if (kept.tour === undefined) return retryLeg({ leg: 'zone entry', release, flake, log, problem: proof => zoneEntryGap(proof, build), run: attempt => {
+          const held = join(work, 'zone-entry', 'zone-entry.json');
+          const resume = attempt === 1 ? zoneEntryResume ?? (kept.resumeTour ? legsFrom : undefined)
+            : existsSync(held) && read(held)?.failure !== undefined ? (renameSync(held, firstProof), firstProof) : undefined;
+          if (attempt > 1) rmSync(join(work, 'zone-entry'), { recursive: true, force: true });
+          return runZoneEntry(work, build, resume, candidate === undefined ? undefined : { root, url: candidate });
+        } });
         mkdirSync(join(work, 'zone-entry'), { recursive: true });
         write(join(work, 'zone-entry', 'zone-entry.json'), kept.tour);
         return kept.tour;
@@ -297,7 +339,10 @@ export async function deployStaging({ root, build, release, source, out, observe
       aliasMoved = true;
       step = 'live smoke';
       try {
-        live = await runQa({ root, build, release, out: work, proof: out, log, name: 'live', deploy: false });
+        live = await retryLeg({ leg: 'live smoke', release, flake, log, problem: value => qaGap(value, build), run: () => {
+          rmSync(join(work, 'live'), { recursive: true, force: true });
+          return runQa({ root, build, release, out: work, proof: out, log, name: 'live', deploy: false });
+        } });
         liveProblem = qaGap(live, build);
       } catch (error) {
         liveProblem = error instanceof RefusedError ? error.message : 'Live M3 did not complete';
