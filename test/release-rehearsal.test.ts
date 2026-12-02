@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { checkScripts, failLine, heldStage, rehearsalLock, indexesAtCheck, missingFixes, parseFixes, prefillAnswer, prefillLeaves, rehearse, rehearsalVerdict, rehearsedCuts, rerunRefusal, SCRIPT_CHECKS, standingVerdict, verdictLine } from '../src/scripts/release-rehearsal.mjs';
-import { decide, eligibleGreen } from '../src/scripts/release-timer.mjs';
+import { decide, eligibleGreen } from '../src/scripts/release-now.mjs';
 import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
 
 const CUT = '51958dbd3ac5849dff8848777e2c1ef1b966470e', NEXT = 'a'.repeat(40);
@@ -164,7 +164,7 @@ test('FER28: a pass from before a release fix the sha lacks is stale; it counts 
   expect(rehearsedCuts([OLD], log, carries)).toEqual({ shas: [OLD] });
 
   // The timer and the train both read the fixes at decision time.
-  const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-timer.mjs'), 'utf8');
+  const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-now.mjs'), 'utf8');
   expect(timer).toMatch(/standingVerdict\(log, sha, carries\)/u);
   expect(readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8')).toMatch(/rehearsedCuts\([^\n]*receipts, ancestor\)/u);
 });

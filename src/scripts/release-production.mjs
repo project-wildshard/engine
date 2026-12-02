@@ -141,7 +141,7 @@ export function productionSteps({tag, root, clone, need, build, cloneAt, uploade
     }},
     {name: 'page go-live', cwd: clone, env: key, proof: live, argv: () => page('check,go-live', [`--qa=${need('staging verdict')}`])},
     {name: 'static Doctor', cwd: clone, argv: () => ['node', 'src/scripts/e7-doctor-proof.mjs', need('WS_DOCTOR_ORIGIN'), build(), need('WS_DOCTOR_KEY'), '--human-static']},
-    {name: 'placed-zone flip', cwd: root, argv: () => ['node', join(root, 'src/scripts/release-timer.mjs'), '--placements']},
+    {name: 'placed-zone flip', cwd: root, argv: () => ['node', join(root, 'src/scripts/release-now.mjs'), '--placements']},
     {name: 'cook', cwd: root, argv: () => ['node', 'src/scripts/release-cook.mjs', tag]},
     {name: 'merge-back', cwd: root, gate: async () => productionGap(await served(), build()), argv: () => ['bash', release, tag, '--merge-back']},
   ];
@@ -225,7 +225,7 @@ async function main(argv) {
   const receipts = join(homedir(), '.cache/wildshard/lane-receipts.log');
   const receipt = (/** @type {string} */ text) => { mkdirSync(dirname(receipts), {recursive: true}); appendFileSync(receipts, `${stamp()} UTC ${lane} ${text}\n`); console.log(text); };
   const evidence = join(homedir(), '.cache/wildshard/plan-artifacts/release-qa', `production-${tag}`), clone = join(evidence, 'clone');
-  const {stagingVerdict, signingKey, doctorKey} = await import('./release-timer.mjs');
+  const {stagingVerdict, signingKey, doctorKey} = await import('./release-now.mjs');
   const {RELEASE_PUBLIC_KEY} = await import('./page-release/flow.mjs');
   const {agentFetch} = await import('./agent-requests.mjs');
   /** @type {Record<string, () => string | undefined>} */

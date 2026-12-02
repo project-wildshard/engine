@@ -1,8 +1,8 @@
 export interface ReleaseCut { tag: string; build: string; cutAt: string; newCommits: number }
 export interface ReleaseDue extends ReleaseCut {
-  status: 'no-change' | 'waiting' | 'due' | 'overdue';
-  nextWindow: { opens: string; closes: string };
-  onDemand: boolean;
+  status: 'no-change' | 'waiting' | 'due';
+  /** When the next cut may start: an hour after this one (LEAN-RELEASE D1). */
+  opens: string;
   /** FER18: the version after every prepared or tagged one, superseded ones included. */
   next?: string;
 }
@@ -12,7 +12,5 @@ export function releaseDueFromRefs(refs: string[], readGit: (args: string[]) => 
 export function supersededTags(log: string): string[];
 export function supersedeLine(tag: string, by: string, why: string): string;
 export function reminderLine(result: ReleaseDue): string;
-export function receiptNeeded(result: ReleaseDue, previous: string): { marker: string; needed: boolean };
-export function reminderPlist(root: string, userHome: string): string;
 export function refreshReminderRefs(root: string, runGit?: (args: string[], root: string) => string): boolean;
 export function main(args: string[]): ReleaseDue | undefined;

@@ -169,11 +169,11 @@ function armObserver(tree: string, log: string, report: string) {
 async function main(args: string[]) {
   const [tag, ...options] = args;
   const { values } = parseArgs({ args: options, options: {
-    notes: { type: 'string' }, 'on-demand': { type: 'boolean' }, 'dry-run': { type: 'boolean' },
+    notes: { type: 'string' }, 'dry-run': { type: 'boolean' },
     require: { type: 'string', multiple: true },
   } });
   if (!tag || !tagPattern.test(tag) || !values.notes) {
-    throw new Error('Usage: src/scripts/release.sh vX.Y.Z --notes <file> [--on-demand] [--dry-run] [--require <sha>]…');
+    throw new Error('Usage: src/scripts/release.sh vX.Y.Z --notes <file> [--dry-run] [--require <sha>]…');
   }
   const notes = absolute(values.notes);
   readFileSync(notes);
@@ -228,7 +228,8 @@ async function main(args: string[]) {
   const superseded = supersededTags(receipts);
   if (superseded.includes(tag)) throw new Error(`${tag} was superseded (a SUPERSEDED receipt): cut the next version instead`);
   const cadence = releaseDueFromRefs(refs, git, Date.now(), superseded);
-  if (!prepared && (cadence.status === 'no-change' || (cadence.status === 'waiting' && !values['on-demand']))) {
+  // Meta LEAN-RELEASE D1: at most one cut an hour, and none with nothing new (release-due.mjs).
+  if (!prepared && cadence.status !== 'due') {
     throw new Error(reminderLine(cadence));
   }
 

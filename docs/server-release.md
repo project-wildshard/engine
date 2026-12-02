@@ -98,7 +98,7 @@ src/scripts/release.sh vX.Y.Z --notes <notes-file>
 ```
 
 Use `--dry-run` to check the source and cadence before cutting.
-`--on-demand` opens an early cut when the coordinator requests one.
+A first cut refuses within an hour of the last one (meta LEAN-RELEASE D1).
 Repeat `--require <sha>` to select a green main containing every commit
 in a coordinated batch.
 Before local QA the train runs `src/scripts/cook-prefill.mjs` from the cut:
@@ -306,7 +306,7 @@ colliding revision, for at most 30 minutes (J505). The live page stays
 in place (J426).
 
 **The production half (meta FAST-ENGINE-RELEASE FER9 to FER11)** is one
-command, the same for the timer and a lane: `src/scripts/release.sh
+command, the same for `release-now.mjs` and a lane: `src/scripts/release.sh
 vX.Y.Z --production` (`release-production.mjs`). Never run its steps by
 hand. In order:
 
@@ -326,7 +326,7 @@ hand. In order:
 8. the placed-zone flip, the cook and the merge-back, below.
 
 `--upload` runs only the steps before the tag, so the page uploads
-beside the staging train; the timer does this. Production build and
+beside the staging train; `release-now.mjs` does this. Production build and
 upload need neither the tag nor staging live; check and go-live need
 both.
 
@@ -381,27 +381,26 @@ own pid; a second release refuses while the first lives and names it,
 a lock whose process is gone is taken over, and `--dry-run` takes none.
 Meta's session brief prints the running release and its lane.
 The next prepare requires this tag in main
-history. The train cuts every four hours plus on demand (J391, FS28).
+history. At most one cut an hour (meta LEAN-RELEASE D1).
 
-**The release timer (meta RETIRE-ODD-JOBS D1).** `src/scripts/release-timer.mjs` runs
-from launchd on the MacBook (`io.wildshard.release-timer`, every 10
-minutes; `--install`, a dry run unless `--install --live`). When main
-has commits no release carries, the last cut is over 4 hours old, main
-is green, no release holds the lock and no lane started the next tag,
-and it is 08:00 to 22:00 Cancún, it runs as lane `release-timer`: the
-preflight, the staging train with the production page upload beside it
-(`release-production.mjs vX.Y.Z --upload`), then the production half
-(`release.sh vX.Y.Z --production`). Its static Doctor reads
-`WS_DOCTOR_ORIGIN`, else `https://play.wildshard.io`, and
+**The release command (meta LEAN-RELEASE LR1, D1).** No timer and no
+automatic release: any lane with a landed ship row runs
+`WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live` (without
+`--live`, a dry run: the decision and the train's steps). It refuses
+while a release holds the lock, within an hour of the last cut, outside
+08:00 to 22:00 Cancún, and when main has nothing new or no eligible
+green main CI carries it. Otherwise it picks the next version and runs
+the preflight, the staging train with the production page upload beside
+it (`release-production.mjs vX.Y.Z --upload`), then the production half
+(`release.sh vX.Y.Z --production`), all under the lock. Its static
+Doctor reads `WS_DOCTOR_ORIGIN`, else `https://play.wildshard.io`, and
 `WS_DOCTOR_KEY`, else `~/.config/wildshard/e7-release-signing.pub.hex`,
 which must equal the pinned key. No step waits on npm's listing:
 merge-back starts `npm-final.mjs` detached (meta FAST-ENGINE-RELEASE
-FER1, FER37). With no `ASSISTED_BY` it sets
-`SKIP_ATTRIB=1`: a script, not an agent, makes its commits. A failed
-step writes `release-timer HOLD vX.Y.Z train`, which meta's Alarms list
-shows unclaimed until a session writes `CLAIM release vX.Y.Z`. Its dry
-run prints the decision and the train's steps; meta's brief prints
-"start a release" when one is due (`--brief`).
+FER1, FER37). With no `ASSISTED_BY` it sets `SKIP_ATTRIB=1`. A failed
+step writes `<lane> HOLD vX.Y.Z train`: that lane fixes it inside the
+release and runs the command again, which resumes the prepared tag
+(FER26); another lane resumes it only after that lane's HANDOFF.
 
 Pack writes use `wrangler r2 object put` with wrangler's login.
 The page upload puts the build's road strips and grid-only book on
@@ -509,6 +508,11 @@ a no-op; serial and epoch never go backwards. See R2's
 and [consistency contract](https://developers.cloudflare.com/r2/reference/consistency/).
 
 ## Every release
+
+**Start it with one command (meta LEAN-RELEASE D1).**
+`WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live`, from the
+canonical checkout on the MacBook, 08:00 to 22:00 Cancún, at most one cut
+an hour. Nothing starts a release on its own.
 
 **A release fixes its own problems (Jake, 2026-11-30).** A problem the
 release hits while it releases (a held signing, a stalled server, a

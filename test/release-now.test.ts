@@ -1,15 +1,16 @@
 // @vitest-environment node
-// Meta RETIRE-ODD-JOBS OJ6 (D1; grill Q18, Q19, Q21): the release timer starts the next release when main has
-// uncarried green commits over 4 hours past the last cut and nothing runs, then runs the whole train in one go. Its dry
-// run decides and lists the steps and runs nothing. Made-up receipts and proof folders only; nothing is released.
+// Meta LEAN-RELEASE LR1 (D1): no timer; one on-demand command a lane runs. It refuses while a release holds the lock,
+// outside 08:00 to 22:00 Cancún, within an hour of the last cut and when main has nothing new; otherwise it runs the
+// whole train in one go. Its dry run decides and lists the steps and runs nothing. Made-up receipts and proof folders
+// only; nothing is released.
 // oxlint-disable-next-line import/no-nodejs-modules -- A fixture proof folder.
-import {mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {briefLine, cancunHour, decide, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, timerPlist, trainSteps} from '../src/scripts/release-timer.mjs';
+import {cancunHour, decide, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -17,17 +18,23 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: t
 const NOW = Date.parse('2026-12-01T18:00:00Z');
 const due = (status: string, hoursAgo = 5) => ({status, tag: 'v0.1.9', newCommits: 12, cutAt: new Date(NOW - hoursAgo * 3_600_000).toISOString()});
 
-test('decide: starts only when due, main green, nothing running and nobody started the tag by hand', () => {
+test('decide: refuses each of the four (lock, hour, window, nothing new) and starts otherwise (LEAN-RELEASE LR1)', () => {
   expect(decide({due: due('due'), green: true, now: NOW})).toEqual({start: true, tag: 'v0.1.10', why: '12 commits since v0.1.9, cut 5 h ago; main green; no release running'});
-  expect(decide({due: due('overdue', 9), green: true, now: NOW}).start).toBe(true);
-  expect(decide({due: due('waiting', 2), green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.9 was cut 2 h ago; the window opens at 4 h'});
-  expect(decide({due: due('no-change'), green: true, now: NOW})).toMatchObject({start: false, why: 'nothing new since v0.1.9'});
+  // 1. a release holds release.lock
+  expect(decide({due: due('due'), holder: {tag: 'v0.1.10', lane: 'sonnet-rel10'}, green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 is running, lane sonnet-rel10; one release at a time'});
+  // 2. the last cut is under 60 minutes old
+  expect(decide({due: due('waiting', 0.75), green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.9 was cut 45 min ago; at most one cut an hour (meta LEAN-RELEASE D1)'});
+  // 3. outside 08:00 to 22:00 Cancún
+  expect(decide({due: due('due'), green: true, now: Date.parse('2026-12-02T04:00:00Z')})).toMatchObject({start: false, why: 'it is 23:00 Cancún; releases start from 08:00 to 22:00 (meta LEAN-RELEASE D1)'});
+  // 4. main has nothing new
+  expect(decide({due: due('no-change'), green: true, now: NOW})).toMatchObject({start: false, why: 'main has nothing new since v0.1.9'});
+  expect(decide({due: due('due'), green: true, eligible: null, now: NOW})).toMatchObject({start: false, why: 'no eligible green main CI carries commits since v0.1.9'});
+  expect(decide({due: due('due', 1), green: true, now: NOW}).start).toBe(true);
   expect(decide({due: due('due'), green: false, now: NOW})).toMatchObject({start: false, why: 'engine main is red'});
   expect(decide({due: due('due'), green: undefined, now: NOW}).start).toBe(false);
-  expect(decide({due: due('due'), holder: {tag: 'v0.1.10', lane: 'sonnet-rel10'}, green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 is running, lane sonnet-rel10'});
-  expect(decide({due: due('due'), started: 'sonnet-rel10', green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 was started by sonnet-rel10; that lane (or a CLAIM) finishes it'});
-  expect(briefLine(decide({due: due('due'), green: true, now: NOW}))).toMatch(/^--- start a release \(meta RETIRE-ODD-JOBS D1\): v0\.1\.10: 12 commits/u);
-  expect(briefLine(decide({due: due('waiting', 1), green: true, now: NOW}))).toBe('');
+  // Another lane's start is that lane's to finish; our own goes again.
+  expect(decide({due: due('due'), started: 'sonnet-rel10', lane: 'opus-x', green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 was started by sonnet-rel10; that lane finishes it, or its HANDOFF frees it'});
+  expect(decide({due: due('due'), started: 'opus-x', lane: 'opus-x', green: true, now: NOW}).start).toBe(true);
   expect(nextTag('v0.1.99')).toBe('v0.1.100');
 });
 
@@ -65,12 +72,12 @@ test('eligibleGreen: the green run on main carrying the most commits since the b
 test('a failed step\'s HOLD names its last error line, not only its exit code (FER6)', () => {
   const stderr = 'progress 1\nstaging check refused: the signer finished without signing abc: abc is not signed: packs missing\nthe alias did not move unless an ALIAS MOVED line is above\n';
   expect(stepHold('v0.1.10', 'production page', stderr, 1)).toBe('HOLD v0.1.10 train. production page: staging check refused: the signer finished without signing abc: abc is not signed: packs missing (exit 1); '
-    + 'log ~/.cache/wildshard/release-timer.log; UNCLAIMED until a session writes CLAIM release v0.1.10 (meta RETIRE-ODD-JOBS D1)');
+    + 'this lane fixes it inside the release and runs release-now.mjs again (meta LEAN-RELEASE D1)');
   expect(stepHold('v0.1.10', 'cook', 'cooking a\ncook prefill failed: 3 zone(s) refused\ndone a\n', 1)).toMatch(/^HOLD v0\.1\.10 train\. cook: cook prefill failed: 3 zone\(s\) refused \(exit 1\);/u);
   expect(stepHold('v0.1.10', 'tag', '', 'SIGTERM')).toMatch(/^HOLD v0\.1\.10 train\. tag: failed \(exit SIGTERM\);/u);
 });
 
-test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year (FER1, grill Q22)', () => {
+test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year (LEAN-RELEASE D1)', () => {
   const at = (utc: string) => Date.parse(`2026-12-01T${utc}:00Z`);
   const cut = (now: number) => ({...due('due'), cutAt: new Date(now - 5 * 3_600_000).toISOString()});
   expect(cancunHour(at('13:00'))).toBe(8);
@@ -78,7 +85,7 @@ test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year 
   expect(cancunHour(at('03:00'))).toBe(22);
   for (const utc of ['13:00', '20:00', '02:59']) expect(decide({due: cut(at(utc)), green: true, now: at(utc)}).start).toBe(true);
   for (const utc of ['12:59', '03:00', '08:00']) {
-    expect(decide({due: cut(at(utc)), green: true, now: at(utc)})).toMatchObject({start: false, why: expect.stringMatching(/Cancún; the timer starts releases from 08:00 to 22:00/u)});
+    expect(decide({due: cut(at(utc)), green: true, now: at(utc)})).toMatchObject({start: false, why: expect.stringMatching(/Cancún; releases start from 08:00 to 22:00/u)});
   }
 });
 
@@ -94,33 +101,33 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   expect(startedBy('16:32 UTC sonnet-rel10 HOLD v0.1.10 train. See x.\n12:14 UTC codex-ms NOTE MA10-due-v0.1.10-abc 4 new', 'v0.1.10')).toBe('sonnet-rel10');
   expect(startedBy('12:14 UTC codex-ms NOTE MA10-due-v0.1.10-abc 4 new commits', 'v0.1.10')).toBeUndefined();
   expect(startedBy('16:32 UTC a START v0.1.100 cut', 'v0.1.10')).toBeUndefined();
-  // FER14 (v0.1.108): the starting lane's HANDOFF hands the release back to the timer; another lane's does not.
+  // FER14 (v0.1.108): the starting lane's HANDOFF frees the release; another lane's does not.
   const held = '21:56 Cancún sonnet-rel108 NOTE v0.1.108 starting train\n02:56 UTC sonnet-rel108 HOLD v0.1.108 train. cook prefill: x';
   expect(startedBy(`${held}\n21:58 Cancún sonnet-rel108 HANDOFF v0.1.108 held at cook prefill, nothing tagged`, 'v0.1.108')).toBeUndefined();
   expect(startedBy(`${held}\n22:07 Cancún opus-packs HANDOFF RP14: v0.1.108 held in cook-prefill`, 'v0.1.108')).toBe('sonnet-rel108');
   expect(startedBy(`${held}\n21:58 Cancún sonnet-rel108 HANDOFF v0.1.108 held\n23:00 UTC opus-x START v0.1.108 again`, 'v0.1.108')).toBe('opus-x');
-  // FER24: the timer's own hold is handed back by the session that claimed and fixed it.
+  // FER24: an old timer hold is freed by the session that claimed and fixed it.
   const timer = '13:29 UTC release-timer START v0.1.112 cut from 60174143f8\n13:29 UTC release-timer HOLD v0.1.112 train. prepare: x\n14:00 UTC opus-coord CLAIM release v0.1.112: fixing';
   expect(startedBy(timer, 'v0.1.112')).toBe('release-timer');
   expect(startedBy(`${timer}\n14:30 UTC opus-coord HANDOFF v0.1.112 back to the release timer: FER23 landed`, 'v0.1.112')).toBeUndefined();
 });
 
-test('FER26: a prepared timer tag that held and was handed back resumes, in the day only', () => {
+test('FER26: a prepared tag that held resumes for the lane that started it, or any lane once handed back, in the day only', () => {
   const refs = ['refs/tags/v0.1.111', 'refs/remotes/origin/release/v0.1.111', 'refs/remotes/origin/release/v0.1.112'];
-  const held = '16:03 UTC release-timer START v0.1.112 cut from green main\n16:37 UTC release-timer HOLD v0.1.112 train. staging: x\n16:38 UTC opus-coord CLAIM release v0.1.112: y';
-  expect(resumable(refs, held, [])).toBeUndefined();
-  const back = `${held}\n16:40 UTC opus-coord HANDOFF v0.1.112 back to the release timer: z`;
-  expect(resumable(refs, back, [])).toBe('v0.1.112');
-  expect(resumable([...refs, 'refs/tags/v0.1.112'], back, [])).toBeUndefined();
-  expect(resumable(refs, back, ['v0.1.112'])).toBeUndefined();
-  expect(resumable(refs, back.replaceAll('release-timer START', 'sonnet-x START'), [])).toBeUndefined();
-  expect(resumable(refs, `${back}\n16:45 UTC sonnet-rel112 START v0.1.112 again`, [])).toBeUndefined();
-  expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: NOW})).toEqual({start: true, tag: 'v0.1.112', resume: true, why: 'v0.1.112 resumes: prepared and held, then handed back (FER26); no release running'});
+  const held = '16:03 UTC opus-a START v0.1.112 cut from green main\n16:37 UTC opus-a HOLD v0.1.112 train. staging: x';
+  expect(resumable(refs, held, [], 'opus-a')).toBe('v0.1.112');
+  expect(resumable(refs, held, [], 'opus-b')).toBeUndefined();
+  const back = `${held}\n16:40 UTC opus-a HANDOFF v0.1.112 held at staging, fixed on main`;
+  expect(resumable(refs, back, [], 'opus-b')).toBe('v0.1.112');
+  expect(resumable([...refs, 'refs/tags/v0.1.112'], back, [], 'opus-b')).toBeUndefined();
+  expect(resumable(refs, back, ['v0.1.112'], 'opus-b')).toBeUndefined();
+  expect(resumable(refs, '16:37 UTC opus-a HOLD v0.1.112 train. staging: x', [], 'opus-a')).toBeUndefined();
+  expect(decide({due: due('waiting', 0.5), green: true, resume: 'v0.1.112', now: NOW})).toEqual({start: true, tag: 'v0.1.112', resume: true, why: 'v0.1.112 resumes: prepared and held (FER26); no release running'});
   expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: Date.parse('2026-12-01T06:00:00Z')}).start).toBe(false);
   expect(decide({due: due('no-change'), holder: {tag: 'v0.1.112', lane: 'sonnet-rel112'}, green: true, resume: 'v0.1.112', now: NOW}).start).toBe(false);
 });
 
-test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bullets of 14 to 142 characters (v0.1.108)', () => {
+test('the release notes pass repo-kit release-branch.mjs: one to five `- ` bullets of 14 to 142 characters (v0.1.108)', () => {
   // repo-kit scripts/release-branch.mjs's rule, as it refused v0.1.108's prepare.
   const passes = (text: string) => {
     const lines = text.trim().split('\n').filter(line => line.trim() !== '');
@@ -129,19 +136,19 @@ test('the timer\'s notes pass repo-kit release-branch.mjs: one to five `- ` bull
   const many = [...Array.from({length: 40}, (_, i) => `chore(x): tidy thing number ${i}`), 'fix(cook): keep caches warm', `feat(timer): ${'long '.repeat(40)}`, 'wip'];
   const notes = timerNotes('v0.1.108', 'v0.1.107', many);
   expect(passes(notes)).toBe(true);
-  expect(notes.split('\n')[0]).toBe('- The release timer\'s v0.1.108: 43 green commits since v0.1.107.');
+  expect(notes.split('\n')[0]).toBe('- Release v0.1.108: 43 green commits since v0.1.107.');
   expect(notes).toContain('- Keep caches warm');
   expect(notes).toMatch(/- Long .*\.\.\.\n/u);
   expect(passes(timerNotes('v0.1.9', 'v0.1.8', ['fix: a']))).toBe(true);
   expect(passes(timerNotes('v0.1.9', 'v0.1.8', []))).toBe(true);
 });
 
-test('the timer\'s notes pass engine\'s changelog push guard: plain words, never a commit subject (FER23, v0.1.112)', () => {
+test('the release notes pass engine\'s changelog push guard: plain words, never a commit subject (FER23, v0.1.112)', () => {
   // v0.1.112's prepare push was refused: "fix(npm-final): read latest from dist-tags" is a commit subject.
   expect(timerNotes('v0.1.112', 'v0.1.111', ['fix(npm-final): read latest from dist-tags'])).toBe(
-    '- The release timer\'s v0.1.112: 1 green commit since v0.1.111.\n- Read latest from dist-tags\n');
+    '- Release v0.1.112: 1 green commit since v0.1.111.\n- Read latest from dist-tags\n');
   const notes = timerNotes('v0.1.9', 'v0.1.8', ['feat(x)!: `renderer` swap for phones', 'fix: drop src/scripts/a.mjs', 'fix: revert 1234567abc', 'perf: ok']);
-  expect(notes).toBe('- The release timer\'s v0.1.9: 4 green commits since v0.1.8.\n- Renderer swap for phones\n');
+  expect(notes).toBe('- Release v0.1.9: 4 green commits since v0.1.8.\n- Renderer swap for phones\n');
 });
 
 test('the train runs staging, then the one production half the hand path shares (Q19, FER9, FER10)', () => {
@@ -173,9 +180,9 @@ test('the static Doctor reads production\'s origin and the pinned public key fro
   expect(PRODUCTION_PAGE).toBe('https://play.wildshard.io');
 });
 
-test('a step runs as lane release-timer with no agent trailer unless a session named its model', () => {
-  expect(stepEnv({PATH: '/bin'}, {A: '1'})).toEqual({PATH: '/bin', A: '1', WS_LANE_NAME: 'release-timer', SKIP_ATTRIB: '1'});
-  expect(stepEnv({ASSISTED_BY: 'Claude:claude-opus-5-5'}, {})).toEqual({ASSISTED_BY: 'Claude:claude-opus-5-5', WS_LANE_NAME: 'release-timer'});
+test('a step runs as the calling lane with no agent trailer unless the session named its model', () => {
+  expect(stepEnv({PATH: '/bin'}, {A: '1'}, 'opus-x')).toEqual({PATH: '/bin', A: '1', WS_LANE_NAME: 'opus-x', SKIP_ATTRIB: '1'});
+  expect(stepEnv({ASSISTED_BY: 'Claude:claude-opus-5-5'}, {}, 'opus-x')).toEqual({ASSISTED_BY: 'Claude:claude-opus-5-5', WS_LANE_NAME: 'opus-x'});
 });
 
 test('the production page build reads the signing key from the Mac\'s key file', () => {
@@ -199,20 +206,16 @@ test('the staging verdict is the newest verdict.json under the tag\'s train fold
   expect(stagingVerdict('v0.1.11', root)).toBeUndefined();
 });
 
-test('the launchd job runs a dry run every 10 minutes unless installed --live (FER32)', () => {
-  const dry = timerPlist('/e', '/h', false);
-  expect(dry).toContain('<string>/e/src/scripts/release-timer.mjs</string><string>--dry-run</string>');
-  expect(dry).toContain('<key>StartInterval</key><integer>600</integer>');
-  expect(dry).toContain('<key>WS_LANE_NAME</key><string>release-timer</string>');
-  expect(dry).toContain('<string>/h/.cache/wildshard/release-timer.log</string>');
-  expect(timerPlist('/e', '/h', true)).toContain('<string>--live</string>');
-  // launchd's own PATH has no gh or pnpm (cook-ahead's first live run: spawnSync gh ENOENT).
-  expect(dry).toContain('<key>PATH</key><string>/h/Library/pnpm:/opt/homebrew/bin:');
+test('no release timer: nothing in engine installs one (LEAN-RELEASE LR1)', () => {
+  const source = readFileSync(join(import.meta.dirname, '../src/scripts/release-now.mjs'), 'utf8');
+  expect(source).not.toMatch(/StartInterval|launchctl|LaunchAgents/u);
+  expect(existsSync(join(import.meta.dirname, '../src/scripts/release-timer.mjs'))).toBe(false);
+  expect(readFileSync(join(import.meta.dirname, '../src/scripts/release-due.mjs'), 'utf8')).not.toMatch(/StartInterval|launchctl/u);
 });
 
-// Meta FAST-ENGINE-RELEASE FER18: with v0.1.108 superseded, the clock reads v0.1.107 and the timer names v0.1.109, never v0.1.108.
-test('the timer names the version after a superseded cut', () => {
-  expect(decide({due: {...due('overdue', 27), tag: 'v0.1.107', next: 'v0.1.109'}, green: true, now: NOW})).toMatchObject({start: true, tag: 'v0.1.109'});
+// Meta FAST-ENGINE-RELEASE FER18: with v0.1.108 superseded, the clock reads v0.1.107 and the release is v0.1.109, never v0.1.108.
+test('the release names the version after a superseded cut', () => {
+  expect(decide({due: {...due('due', 27), tag: 'v0.1.107', next: 'v0.1.109'}, green: true, now: NOW})).toMatchObject({start: true, tag: 'v0.1.109'});
 });
 
 // Meta FAST-ENGINE-RELEASE FER32: the production upload waits for the train's staging page build and never outlives a

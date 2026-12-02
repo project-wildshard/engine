@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { latestReleaseRef, receiptNeeded, refreshReminderRefs, releaseDue, releaseDueFromRefs, reminderLine, reminderPlist, supersedeLine, supersededTags } from '../src/scripts/release-due.mjs';
+import { latestReleaseRef, refreshReminderRefs, releaseDue, releaseDueFromRefs, reminderLine, supersedeLine, supersededTags } from '../src/scripts/release-due.mjs';
 const cutAt = '2026-11-17T15:00:00.000Z', cut = Date.parse(cutAt), hour = 3_600_000;
 const latest = { tag: 'v0.1.36', build: '6'.repeat(40), cutAt, newCommits: 2 };
 describe('the release due window', () => {
-  it('opens at four hours, becomes overdue at eight, and keeps on-demand available', () => {
-    expect(releaseDue(latest, cut + 4 * hour - 1).status).toBe('waiting');
-    expect(releaseDue(latest, cut + 4 * hour).status).toBe('due');
-    expect(releaseDue(latest, cut + 8 * hour - 1).status).toBe('due');
-    expect(releaseDue(latest, cut + 8 * hour).status).toBe('overdue');
-    expect(releaseDue(latest, cut).onDemand).toBe(true);
+  // Meta LEAN-RELEASE D1: at most one cut an hour; no timer, so no overdue.
+  it('opens an hour after the last cut and stays open', () => {
+    expect(releaseDue(latest, cut + hour - 1).status).toBe('waiting');
+    expect(releaseDue(latest, cut + hour).status).toBe('due');
+    expect(releaseDue(latest, cut + 20 * hour).status).toBe('due');
+    expect(releaseDue(latest, cut).opens).toBe('2026-11-17T16:00:00.000Z');
   });
   it('does not demand an empty release even after the deadline', () => {
     expect(releaseDue({ ...latest, newCommits: 0 }, cut + 20 * hour).status).toBe('no-change');
@@ -37,8 +37,8 @@ describe('the release due window', () => {
       return value;
     };
     const refs = ['refs/tags/v0.1.64', staged];
-    expect(releaseDueFromRefs(refs, git, cut + 4 * hour - 1)).toMatchObject({ tag: 'v0.1.69', build, status: 'waiting', newCommits: 2 });
-    expect(releaseDueFromRefs(refs, git, cut + 4 * hour).status).toBe('due');
+    expect(releaseDueFromRefs(refs, git, cut + hour - 1)).toMatchObject({ tag: 'v0.1.69', build, status: 'waiting', newCommits: 2 });
+    expect(releaseDueFromRefs(refs, git, cut + hour).status).toBe('due');
   });
   // Meta FAST-ENGINE-RELEASE FER18: v0.1.108 never left staging and was superseded by v0.1.109 at 04:28 UTC 12-01, yet its
   // prepared branch counted as the newest cut: MA10 refused v0.1.109's cut as "waiting" and the timer read a cut 0 h old.
@@ -59,19 +59,11 @@ describe('the release due window', () => {
     expect(releaseDueFromRefs(refs, git, now)).toMatchObject({ tag: 'v0.1.108', status: 'waiting', next: 'v0.1.109' });
     const log = `04:28 UTC sonnet-rel108b SUPERSEDED v0.1.108 by v0.1.109 (held at staging go-live; cut predates 14f72d0ad); staging-only tag, do not rerun\n`;
     expect(supersededTags(log)).toEqual(['v0.1.108']);
-    expect(releaseDueFromRefs(refs, git, now, supersededTags(log))).toMatchObject({ tag: 'v0.1.107', build, status: 'overdue', newCommits: 60, next: 'v0.1.109' });
+    expect(releaseDueFromRefs(refs, git, now, supersededTags(log))).toMatchObject({ tag: 'v0.1.107', build, status: 'due', newCommits: 60, next: 'v0.1.109' });
     const line = supersedeLine('v0.1.108', 'v0.1.109', 'held at staging go-live');
     expect(line).toMatch(/^SUPERSEDED v0\.1\.108 by v0\.1\.109 \(held at staging go-live\); /u);
     expect(supersededTags(`04:28 UTC lane ${line}\n`)).toEqual(['v0.1.108']);
     expect(() => supersedeLine('v0.1.108', 'v0.1.108', '')).toThrow(/--supersede/u);
-  });
-  it('logs one due and one overdue receipt per cut without another state store', () => {
-    const due = releaseDue(latest, cut + 5 * hour), first = receiptNeeded(due, '');
-    expect(first.needed).toBe(true);
-    const previous = `20:00 UTC codex-ms NOTE ${first.marker} green main cut due\n`;
-    expect(receiptNeeded(due, previous).needed).toBe(false);
-    expect(receiptNeeded(releaseDue(latest, cut + 8 * hour), previous).needed).toBe(true);
-    expect(receiptNeeded(releaseDue(latest, cut), '').needed).toBe(false);
   });
   it('refreshes main, release branches and tags for the scheduled check', () => {
     const calls: { args: string[]; root: string }[] = [];
@@ -92,14 +84,5 @@ describe('the release due window', () => {
     expect(refreshReminderRefs('/engine', () => {
       throw new Error('origin is unavailable');
     })).toBe(false);
-  });
-  it('installs a report-only job using stable nvm and escaped XML paths', () => {
-    const plist = reminderPlist('/Users/a&b/engine', '/Users/a&b');
-    expect(plist).toContain('/Users/a&amp;b/.nvm/nvm-exec');
-    expect(plist).toContain('<string>--receipt</string>');
-    expect(plist).toContain('<integer>1800</integer>');
-    expect(plist).not.toContain('--prepare');
-    expect(plist).not.toContain('--finish');
-    expect(plist).not.toContain('TOKEN');
   });
 });

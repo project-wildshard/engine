@@ -7,4 +7,5 @@ export function decideAhead(input: {
 }): { cook: boolean, why: string };
 export function prefillWait(holder: { pid: number, tag: string, lane: string } | undefined, cookHash: string, parent?: number): 'wait' | 'go';
 export function lockfHeld(file: string): boolean;
+export function launchdPath(home: string): string;
 export function aheadPlist(root: string, home: string, live: boolean): string;

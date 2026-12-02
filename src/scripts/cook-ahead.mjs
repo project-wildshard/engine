@@ -19,7 +19,7 @@ import {fileURLToPath} from 'node:url';
 import {DESKTOP_GPU_LOCK} from './memory/iphone/locks.mjs';
 import {lockPath, running, takeLock} from './release-lock.mjs';
 import {rehearsalVerdict} from './release-rehearsal.mjs';
-import {launchdPath, mainGreen} from './release-timer.mjs';
+import {mainGreen} from './release-now.mjs';
 
 export const LANE = 'cook-ahead';
 export const LABEL = 'io.wildshard.cook-ahead';
@@ -57,6 +57,13 @@ export function lockfHeld(file) {
   if (!existsSync(file)) return false;
   return spawnSync('/usr/bin/lockf', ['-s', '-k', '-t', '0', file, 'true'], {stdio: 'ignore'}).status !== 0;
 }
+
+/**
+ * launchd starts a job with PATH=/usr/bin:/bin:/usr/sbin:/sbin, where `gh` and `pnpm` are missing: cook-ahead's first live
+ * run on 11-30 died on `spawnSync gh ENOENT`. The plist sets it.
+ * @param {string} home
+ */
+export const launchdPath = (home) => [join(home, 'Library/pnpm'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':');
 
 /** The plist: every 10 minutes, a dry run unless installed --live. @param {string} root @param {string} home @param {boolean} live */
 export function aheadPlist(root, home, live) {

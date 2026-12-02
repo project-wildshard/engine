@@ -78,7 +78,7 @@ test('a rooms URL answering 521 refuses', async () => {
   expect(rooms.bad).toEqual(['BROKEN rooms https://rooms.wildshard.io/up: answered 521']);
 });
 
-test('the train runs the preflight before any page-release, gh workflow run or tag; the timer makes it its first step', () => {
+test('the train runs the preflight before any page-release, gh workflow run or tag; release-now makes it its first step', () => {
   const train = readFileSync(join(import.meta.dirname, '../src/scripts/release-train.ts'), 'utf8');
   const at = train.indexOf("'src/scripts/release-preflight.mjs', 'production'");
   expect(at).toBeGreaterThan(0);
@@ -86,7 +86,7 @@ test('the train runs the preflight before any page-release, gh workflow run or t
     const first = train.indexOf(later);
     if (first >= 0) expect(first, later).toBeGreaterThan(at);
   }
-  const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-timer.mjs'), 'utf8');
+  const timer = readFileSync(join(import.meta.dirname, '../src/scripts/release-now.mjs'), 'utf8');
   expect(timer).toMatch(/\[\s*\{ name: 'preflight', cwd: root, argv: \(\) => \['node', 'src\/scripts\/release-preflight\.mjs', 'production', tag\] \},/u);
 });
 

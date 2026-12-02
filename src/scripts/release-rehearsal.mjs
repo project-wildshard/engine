@@ -26,7 +26,7 @@ import {fileURLToPath} from 'node:url';
 import {noteProblem} from './changelog.mjs';
 import {pidLock} from './.kit/pid-lock.mjs';
 import {agentFetch} from './agent-requests.mjs';
-import {nextTag, timerNotes} from './release-timer.mjs';
+import {nextTag, timerNotes} from './release-now.mjs';
 
 export const LANE = 'release-rehearsal';
 export const COOKED = 'https://cooked.wildshard.io/';

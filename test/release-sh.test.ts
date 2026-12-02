@@ -54,7 +54,7 @@ test("repo-kit's other phases go to repo-kit alone; the train keeps every other 
   expect(run('v0.1.106', '--prepare', '--from', 'abc', '--notes', 'n.md').calls).toEqual(['kit v0.1.106 --prepare --from abc --notes n.md']);
   expect(run('v0.1.106', '--finish').calls).toEqual(['kit v0.1.106 --finish']);
   expect(run('v0.1.106', '--published').calls).toEqual(['guard v0.1.106 --step=published', 'kit v0.1.106 --published']);
-  expect(run('v0.1.106', '--notes', 'n.md', '--on-demand').calls).toEqual(['train v0.1.106 --notes n.md --on-demand']);
+  expect(run('v0.1.106', '--notes', 'n.md', '--require', 'abc').calls).toEqual(['train v0.1.106 --notes n.md --require abc']);
 });
 
 // Meta FAST-ENGINE-RELEASE FER1: v0.1.107's lane waited 58 minutes in --published before production; it now refuses.
