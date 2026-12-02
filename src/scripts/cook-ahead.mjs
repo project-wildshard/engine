@@ -5,8 +5,8 @@
 // clean clone at that commit with that commit's own cook-prefill.mjs, under cook.lock (which the train's prefill shares). It
 // skips while desktop-gpu.lock is held (a GPU measurement runs; Q21: no other pause), while main-watch says main is red, and
 // (FER14, v0.1.108) while release.lock is held: a release in flight owns the cooked indexes it prefilled.
-// A cook writes `cook-ahead DONE <sha> ...` or `cook-ahead RED <sha> ...`; meta's Alarms list shows the red. FER17: then it
-// rehearses that green main once (release-rehearsal.mjs, in its clone), and the release timer and train cut only a PASS.
+// A cook writes `cook-ahead DONE <sha> ...` or `cook-ahead RED <sha> ...`; meta's Alarms list shows the red. It cooks and
+// nothing else (meta LEAN-RELEASE LR2, D4).
 //
 //   node src/scripts/cook-ahead.mjs [--dry-run]       the decision; cooks nothing (the default)
 //   node src/scripts/cook-ahead.mjs --live            decide, and cook when due (the LaunchAgent)
@@ -18,7 +18,6 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DESKTOP_GPU_LOCK} from './memory/iphone/locks.mjs';
 import {lockPath, running, takeLock} from './release-lock.mjs';
-import {rehearsalVerdict} from './release-rehearsal.mjs';
 import {mainGreen} from './release-now.mjs';
 
 export const LANE = 'cook-ahead';
@@ -129,17 +128,7 @@ async function main(argv) {
     }
   }
   console.log(`${new Date().toISOString()} cook-ahead ${live ? 'live' : 'dry run'}: ${decision.cook ? 'COOK' : 'nothing'}: ${decision.why}`);
-  // FER17: a green main whose indexes are all there is rehearsed once; its PASS is what a cut needs.
-  const rehearse = () => {
-    if (newest === undefined || rehearsalVerdict(existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '', newest.sha) !== undefined) return;
-    const tried = spawnSync(process.execPath, ['--import', './src/scripts/bake-loader.mjs', 'src/scripts/release-rehearsal.mjs', newest.sha, '--checkout', clone, '--receipt'],
-      {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: {...process.env, WS_LANE_NAME: LANE}, timeout: 1_800_000, maxBuffer: 64 * 1024 * 1024});
-    appendFileSync(join(home, '.cache/wildshard/cook-ahead.log'), `${tried.stdout}${tried.stderr}`);
-  };
-  if (!decision.cook || !live || newest === undefined) {
-    if (live && newest !== undefined && /^every pinned zone has an index/u.test(decision.why)) rehearse();
-    return 0;
-  }
+  if (!decision.cook || !live || newest === undefined) return 0;
   const taken = takeLock({file: lock, pid: process.pid, tag: newest.cookHash, lane: LANE});
   if (!taken.ok) { console.log(taken.message); return 0; }
   const cookEnv = join(home, '.config', 'wildshard', 'cook.env'), scratch = join(work, 'prefill');
@@ -149,7 +138,7 @@ async function main(argv) {
   const minutes = ((Date.now() - started) / 60_000).toFixed(1);
   appendFileSync(join(home, '.cache/wildshard/cook-ahead.log'), `${cook.stdout}${cook.stderr}`);
   const at = `${newest.sha.slice(0, 10)} cook ${newest.cookVersion} ${newest.cookHash.slice(0, 12)}`;
-  if (cook.status === 0) { receipt(`DONE ${at}: cooked ahead in ${minutes} min (meta FAST-ENGINE-RELEASE FER2g)`); rehearse(); }
+  if (cook.status === 0) receipt(`DONE ${at}: cooked ahead in ${minutes} min (meta FAST-ENGINE-RELEASE FER2g)`);
   else receipt(`RED ${at}: ${(`${cook.stderr}`.trim().split('\n').filter(Boolean).at(-1) ?? `exit ${cook.status}`).slice(0, 160)}; log ~/.cache/wildshard/cook-ahead.log`);
   return cook.status === 0 ? 0 : 1;
 }

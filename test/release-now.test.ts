@@ -274,3 +274,16 @@ test('FER32: stageEnded reads only a stage of this run that ended', () => {
   expect(stageEnded('v0.1.10', 'staging page go-live', '2026-12-01T09:59:00.000Z', file)).toBe(false);
   rmSync(dir, {recursive: true, force: true});
 });
+
+// Meta LEAN-RELEASE LR2 (D4): no rehearsal gate. A green main with no rehearsal receipt is cut.
+test('LR2: a cut of a green main with no rehearsal receipt proceeds', () => {
+  const [build, head] = ['0', 'e'].map(c => c.repeat(40)) as [string, string];
+  const readGit = (args: string[]): string => (args[0] === 'rev-list' ? '6' : '');
+  const eligible = eligibleGreen([{headSha: head, conclusion: 'success'}], build, readGit);
+  expect(eligible).toEqual({sha: head, newCommits: 6});
+  expect(decide({due: due('due'), green: true, eligible, now: NOW})).toMatchObject({start: true, tag: 'v0.1.10'});
+  for (const file of ['release-train.ts', 'release-now.mjs', 'cook-ahead.mjs']) {
+    expect(readFileSync(join(import.meta.dirname, '../src/scripts', file), 'utf8')).not.toMatch(/rehears|RELEASE-FIX|ALLOW_UNREHEARSED/iu);
+  }
+  expect(existsSync(join(import.meta.dirname, '../src/scripts/release-rehearsal.mjs'))).toBe(false);
+});

@@ -4,9 +4,9 @@ export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
-  eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, resume?: string, now: number,
+  eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number,
 }): { start: boolean, tag: string, why: string, resume?: boolean };
-export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string, rehearsed?: (sha: string) => boolean):
+export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
   { sha: string, newCommits: number } | null;
 export function timerNotes(tag: string, base: string, subjects: readonly string[]): string;
 export function trainSteps(input: { tag: string, root: string, notes: string }):

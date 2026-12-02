@@ -135,7 +135,7 @@ async function journey({ id, root, url, out, build, candidate }) {
 
 async function cli() {
   const args = parseArgs(process.argv.slice(2));
-  // FER14: the release rehearsal starts staging QA's entry at the candidate; the preflight's tour import goes with it.
+  // FER14: `--check` starts staging QA's entry and the tour it imports, and does nothing else.
   if (args.has('check') && args.size === 1) {
     await import(pathToFileURL(join(import.meta.dirname, 'zone-entry-tour.mjs')).href);
     console.log('staging-qa --check: the entry and the tour it loads');

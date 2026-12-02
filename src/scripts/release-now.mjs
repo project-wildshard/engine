@@ -24,7 +24,6 @@ import { fileURLToPath } from 'node:url';
 import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
 import { running, takeLock } from './release-lock.mjs';
 import { noteProblem } from './changelog.mjs';
-import { standingVerdict } from './release-rehearsal.mjs';
 import { readTimes, timesFile } from './release-times.mjs';
 
 const HOUR = 3_600_000;
@@ -77,10 +76,10 @@ export function startedBy(log, tag) {
  * @param {{ headSha: string, conclusion: string }[]} runs @param {string} build @param {(args: string[]) => string} readGit
  * @returns {{ sha: string, newCommits: number } | null}
  */
-export function eligibleGreen(runs, build, readGit, rehearsed = () => true) {
+export function eligibleGreen(runs, build, readGit) {
   /** @type {{ sha: string, newCommits: number } | null} */ let best = null;
   for (const run of runs) {
-    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha || !rehearsed(run.headSha)) continue;
+    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha) continue;
     let newCommits;
     try {
       readGit(['merge-base', '--is-ancestor', build, run.headSha]);
@@ -99,10 +98,10 @@ export function eligibleGreen(runs, build, readGit, rehearsed = () => true) {
  * reruns that tag, whatever the hour's cadence says. `started` is the lane that started the next tag, if any; `lane` is ours.
  * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
  *   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
- *   eligible?: { sha: string, newCommits: number } | null, unrehearsed?: string, resume?: string, now: number }} input
+ *   eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number }} input
  * @returns {{ start: boolean, tag: string, why: string, resume?: boolean }}
  */
-export function decide({ due, holder, started, lane, green, eligible, unrehearsed, resume, now }) {
+export function decide({ due, holder, started, lane, green, eligible, resume, now }) {
   const tag = due.next ?? nextTag(due.tag);
   const minutes = Math.floor((now - Date.parse(due.cutAt)) / 60_000);
   const age = minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
@@ -115,8 +114,6 @@ export function decide({ due, holder, started, lane, green, eligible, unrehearse
   if (started !== undefined && started !== lane) return { start: false, tag, why: `${tag} was started by ${started}; that lane finishes it, or its HANDOFF frees it` };
   if (due.status === 'no-change') return { start: false, tag, why: `main has nothing new since ${due.tag}` };
   if (due.status === 'waiting') return { start: false, tag, why: `${due.tag} was cut ${age} ago; at most one cut an hour (meta LEAN-RELEASE D1)` };
-  // FER17: `unrehearsed` is the green main this would cut, had its rehearsal passed.
-  if (eligible === null && unrehearsed !== undefined) return { start: false, tag, why: `green main ${unrehearsed.slice(0, 10)} has no passing rehearsal; a release cuts only a rehearsed sha (meta FAST-ENGINE-RELEASE FER17; release-rehearsal.mjs)` };
   if (eligible === null) return { start: false, tag, why: `no eligible green main CI carries commits since ${due.tag}${green === false ? ' (main tip is red)' : ''}` };
   if (eligible === undefined && green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
   const source = eligible === undefined ? 'main green'
@@ -272,19 +269,14 @@ function decisionNow(root, lane) {
   // FER18: a superseded cut is no release; the clock reads the one before it, and the next version comes after both.
   const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now(), supersededTags(log));
   /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
-  /** @type {string | undefined} */ let unrehearsed;
   if (due.status === 'due') {
     const runs = JSON.parse(execFileSync('gh', ['run', 'list', '-R', 'project-wildshard/engine', '--workflow', 'ci.yml', '--branch', 'main',
       '--status', 'success', '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
     const readGit = (/** @type {string[]} */ args) => git(root, args);
-    const allow = process.env.ALLOW_UNREHEARSED === '1';
-    // FER28: a pass from before a RELEASE-FIX the sha lacks is stale; ancestry is read now, not at the rehearsal.
-    const carries = (/** @type {string} */ fix, /** @type {string} */ sha) => { try { readGit(['merge-base', '--is-ancestor', fix, sha]); return true; } catch { return false; } };
-    eligible = eligibleGreen(runs, due.build, readGit, allow ? undefined : (sha) => standingVerdict(log, sha, carries)?.pass === true);
-    if (eligible === null && !allow) unrehearsed = eligibleGreen(runs, due.build, readGit)?.sha;
+    eligible = eligibleGreen(runs, due.build, readGit);
   }
   const resume = resumable(refs, log, supersededTags(log), lane);
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(unrehearsed === undefined ? {} : { unrehearsed }), ...(resume === undefined ? {} : { resume }), now: Date.now() }) };
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now() }) };
 }
 
 /**
