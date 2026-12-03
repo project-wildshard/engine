@@ -63,7 +63,7 @@ export function rows({ gates, flows, titled, untitled, gridWarm, tasks, programs
   const shaders = runs.flatMap(([name, { timeline }]) => (timeline.cold?.loading?.byStep ?? []).filter(step => /shader/iu.test(step.step)).map(step => `${name} ${step.longestMs} ms`));
   const counted = [...(programs ?? '').matchAll(/^(?<slug>[\w-]+): (?<held>\d+) \/ (?<total>\d+) entry programs/gmu)].map(match => match.groups), shortLists = counted.filter(line => line.held !== line.total).map(line => `${line.slug} ${line.held} / ${line.total}`);
   const heldLists = counted.length === 0 ? null : shortLists.length === 0;
-  out.push(row('DL10', heldLists, `${counted.length === 0 ? 'no --check' : shortLists.length === 0 ? `--check: every list whole on ${counted.length} shards` : `--check short, re-bake: ${list(shortLists)}`}${shaders.length > 0 ? ` · longest Shaders frame ${list(shaders, 2)} (J136 keeps 1.4 s as an exception)` : ''}`));
+  out.push(row('DL10', heldLists, `${counted.length === 0 ? 'no programs.log (sharddev bake-entry-programs.mjs --check)' : shortLists.length === 0 ? `--check: every list whole on ${counted.length} shards` : `--check short, re-bake: ${list(shortLists)}`}${shaders.length > 0 ? ` · longest Shaders frame ${list(shaders, 2)} (J136 keeps 1.4 s as an exception)` : ''}`));
 
   // the bar's basis is the plan's table: the grid, warm, on the phone preset, before control. Nine cold is the pair's other half.
   const before = run => (run === null || run === undefined ? null : run.longTasks.filter(task => task.start >= (run.tap ?? 0) && task.start <= (run.control ?? Infinity)).length);
@@ -83,7 +83,7 @@ export function rows({ gates, flows, titled, untitled, gridWarm, tasks, programs
   out.push(row('DL18', warmParts.length === 0 ? null : refetched.length === 0, `warm parts ${refetched.length === 0 ? `0 on ${warmParts.length} runs` : list(refetched)} · code ${(warmCode / 1e6).toFixed(2)} MB beside them (J139); a deploy's cost is the upgrade run's`));
 
   const noDigest = digest === null || /telemetry: no key|: unavailable/u.test(digest);
-  out.push(row('DL20', noDigest ? null : true, noDigest ? 'no digest: telemetry-brief needs ~/.config/wildshard/telemetry.key' : 'digest in digest.log; files only parts need left the deploy, the default sets stay for road crossings (G828)'));
+  out.push(row('DL20', noDigest ? null : true, noDigest ? 'no digest.log (telemetry-brief.mjs, with ~/.config/wildshard/telemetry.key)' : 'digest in digest.log; files only parts need left the deploy, the default sets stay for road crossings (G828)'));
 
   const still = runs.flatMap(([name, { timeline }]) => ['cold', 'warm'].flatMap(mode => (timeline[mode]?.cardStill_ge1s ?? []).map(gap => `${name} ${mode} ${gap.step ?? ''} ${gap.s} s`)));
   const unnamed = runs.flatMap(([name, { timeline }]) => ['cold', 'warm'].flatMap(mode => (timeline[mode]?.setupStalls_ge3s ?? []).filter(stall => !stall.named).map(stall => `${name} ${mode} ${stall.step}`)));

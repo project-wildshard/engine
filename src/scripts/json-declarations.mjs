@@ -23,8 +23,7 @@ export function jsonDeclarationInputs(tracked, companions) {
 
 /** Committed, non-generated compiler inputs above the LS7 size threshold. */
 export function largeJsonInputs() {
-  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src/shards/**/*.json', 'test/fixtures/*.json', 'test/fixtures/**/*.json',
-    'public/assets/nine-dragon/authored/sign-atlas/signAtlas.json'], {encoding: 'utf8'}).split('\0');
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src/shards/**/*.json', 'test/fixtures/*.json', 'test/fixtures/**/*.json'], {encoding: 'utf8'}).split('\0');
   return jsonDeclarationInputs(tracked, globSync(['src/shards/**/*.d.json.ts', 'test/fixtures/**/*.d.json.ts']));
 }
 

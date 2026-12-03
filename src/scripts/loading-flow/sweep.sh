@@ -12,8 +12,8 @@
 #   pairs     DL5, DL23: n=3 of Driftwood, Nine and Pine, Shardfile and packs, cold and warm
 #   title     DL2: the phone link, grid, cold, title dwell 3 s against 0 s
 #   tasks     DL11, DL24: Nine on the phone link with 30 s of play: the long-task count and the first second
-#   programs  DL10: bake-entry-programs --check on each shard
-#   digest    DL20: yesterday's telemetry digest (live only)
+# DL10 and DL20 are read from <out>/programs.log and <out>/digest.log when present: their tools left engine (sharddev's
+# packages/dev/scripts/bake-entry-programs.mjs --check; leftover's telemetry-brief.mjs), so the sweep runs neither.
 # --worker-row: before the flip, run the same gate and flows on J130's Developer row, so a preview can prove the worker path.
 # Machine: browsers through src/scripts/browser-lane.sh, the Simulator through src/scripts/sim-lane.sh; if the upgrade watcher holds
 # the Simulator, a flow step fails and the rerun picks it up. The upgrade visit is not here: it is one visit, right after a deploy.
@@ -95,8 +95,4 @@ if wanted title; then
   step title-0 phone title-0 --flow grid --title-dwell 0
 fi
 wanted tasks && step tasks phone tasks --flow select:nine-dragon-stack --play 30
-programs() { src/scripts/browser-lane.sh --max 30 node scripts/bake-entry-programs.mjs --base "$url" --check $SHARDS 2>&1 | tee "$out/programs.log" | tail -7 | cut -c1-200; }
-wanted programs && step programs programs
-digest() { node scripts/telemetry-brief.mjs 2>&1 | tee "$out/digest.log" | cut -c1-200; }
-wanted digest && step digest digest
 exec node src/scripts/loading-flow/sweep-report.mjs "$out"

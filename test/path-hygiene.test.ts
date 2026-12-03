@@ -78,6 +78,32 @@ literal = "src/live.ts"
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a path under any top-level folder, live or left by the lean move, must exist (DT2d)', () => {
+  mkdirSync('tmp', { recursive: true });
+  const root = mkdtempSync(resolve('tmp', 'path-top-'));
+  const put = (path: string, content: string): void => {
+    mkdirSync(dirname(resolve(root, path)), { recursive: true });
+    writeFileSync(resolve(root, path), content);
+  };
+  const run = (): ReturnType<typeof spawnSync> => spawnSync(execPath, [resolve('src/scripts/check-paths.mjs')], { cwd: root, encoding: 'utf8' });
+  try {
+    put('budgets/live.json', '{}');
+    // Module-relative imports, messages and outputs under tmp/ are not repo paths.
+    put('src/scripts/fine.mjs', "import './budgets/x.mjs'; const m = 'budgets/gone.json is missing: seed it'; const o = 'tmp/x/y.json';");
+    put('src/scripts/sweep.sh', 'node src/scripts/fine.mjs\ncat budgets/live.json\n');
+    expect(run().status).toBe(0);
+    put('src/scripts/sweep.sh', 'node scripts/x.mjs --check\n');
+    const refused = run();
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('src/scripts/sweep.sh:1: missing path scripts/x.mjs');
+    put('src/scripts/sweep.sh', 'cat budgets/gone.json\n');
+    expect(run().status).toBe(1);
+    put('src/scripts/sweep.sh', '');
+    put('src/scripts/fine.mjs', "const caps = 'budgets/gone.json';");
+    expect(run().status).toBe(1);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a -legacy folder suffix grants no layout exemption', () => {
   const config = { sourceLayout: { requiredFiles: [], allowedFiles: [], folders: [] } };
   expect(checkShardLayout({ 'sample-legacy': ['retired.ts'] }, config)).toEqual(['sample-legacy/retired.ts: outside the standalone source layout']);

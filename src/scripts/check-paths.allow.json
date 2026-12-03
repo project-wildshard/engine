@@ -15,11 +15,6 @@
     "why": "F2 recording creates this input directory; the importer fails explicitly if a requested recording lane has not landed yet."
   },
   {
-    "path": "src/shards",
-    "file": "src/scripts/gpu-gate/matrix.mjs",
-    "why": "Git ls-tree pathspec prefix on the target commit; the fallback handles commits before F6 creates this folder."
-  },
-  {
     "path": "test/parity/baselines",
     "file": "src/scripts/parity/record.mjs",
     "why": "Output directory created recursively by writeBaseline; the first recording creates it, so it need not exist beforehand."
@@ -1038,5 +1033,180 @@
     "path": "./src/scripts/app-build/controlChunks",
     "file": "vite.config.ts",
     "why": "DT2b: an extensionless TypeScript import that Vite resolves to controlChunks.ts"
+  },
+  {
+    "path": "types/lint",
+    "file": "src/scripts/agent-time.py",
+    "why": "a category label in the command classifier, not a path (DT2d)."
+  },
+  {
+    "path": "scripts/gen-shards.mjs",
+    "file": "src/scripts/app-build-pipeline.mjs",
+    "why": "runs only in a tree with src/shards, which engine no longer holds: the shardSource branch is dead code left for a follow-up row (DT2d)."
+  },
+  {
+    "path": "vite/bin/vite\\.js",
+    "file": "src/scripts/browser-lane.sh",
+    "why": "a pgrep pattern for node_modules' vite binary, not a repo path (DT2d)."
+  },
+  {
+    "path": "budgets/measures.json",
+    "file": "src/scripts/budgets/cli.mjs",
+    "why": "joined to a downloaded budgets run's artifact folder, not this repo's root (DT2d)."
+  },
+  {
+    "path": "budgets/calibration/error.json",
+    "file": "src/scripts/calibrate.mjs",
+    "why": "an error report written under the run output folder (DT2d)."
+  },
+  {
+    "path": "scripts/blender/targets.json",
+    "file": "src/scripts/check-model-sources.mjs",
+    "why": "the shards' Blender manifest: engine holds no scripts/blender, so this check has no caller and is left for a follow-up row to retire or move to the shards (DT2d)."
+  },
+  {
+    "path": "scripts/blender/build.sh",
+    "file": "src/scripts/check-model-sources.mjs",
+    "why": "the shards' Blender build, as above: no caller in engine (DT2d)."
+  },
+  {
+    "path": "scripts/blender",
+    "file": "src/scripts/check-model-sources.mjs",
+    "why": "the shards' Blender folder, as above: no caller in engine (DT2d)."
+  },
+  {
+    "path": "scripts/blender/lib/",
+    "file": "src/scripts/check-model-sources.mjs",
+    "why": "the shards' Blender library, as above: no caller in engine (DT2d)."
+  },
+  {
+    "path": "scripts/chunk-param-guard.mjs",
+    "file": "src/scripts/chunk-param-guard.mjs",
+    "why": "guardKey's keys keep the old spelling on purpose (its script-paths note) (DT2d)."
+  },
+  {
+    "path": "scripts/chunk-param-guard.d.mts",
+    "file": "src/scripts/chunk-param-guard.mjs",
+    "why": "guardKey's keys keep the old spelling on purpose (its script-paths note) (DT2d)."
+  },
+  {
+    "path": "scripts/chunk-param-guard.baseline.json",
+    "file": "src/scripts/chunk-param-guard.mjs",
+    "why": "guardKey's keys keep the old spelling on purpose (its script-paths note) (DT2d)."
+  },
+  {
+    "path": "scripts/gen-shards.mjs",
+    "file": "src/scripts/ci-folders.py",
+    "why": "the retired shard discovery writer's registry key: today's registry has none, so the lookup reads nothing; kept for trees read at older revisions (DT2d)."
+  },
+  {
+    "path": "scripts/gen-shards.mjs",
+    "file": "src/scripts/git-source-view.mjs",
+    "why": "the retired shard discovery writer's registry key: today's registry has none, so the lookup reads nothing; kept for trees read at older revisions (DT2d)."
+  },
+  {
+    "path": "scripts/gen-shards.mjs",
+    "file": "src/scripts/no-binary-json.mjs",
+    "why": "the retired shard discovery writer's registry key: today's registry has none, so the lookup reads nothing; kept for trees read at older revisions (DT2d)."
+  },
+  {
+    "path": "scripts/check-test-boundary.mjs",
+    "file": "src/scripts/coverage-owner-drill.mjs",
+    "why": "run in the drill's fake consumer tree, not this checkout (DT2d)."
+  },
+  {
+    "path": "docs/plans",
+    "file": "src/scripts/docs-inputs-proof.mjs",
+    "why": "a file the proof writes in its own temporary git tree, not a checkout path (DT2d)."
+  },
+  {
+    "path": "docs/plans/actual.md",
+    "file": "src/scripts/docs-inputs-proof.mjs",
+    "why": "a file the proof writes in its own temporary git tree, not a checkout path (DT2d)."
+  },
+  {
+    "path": "public/host.bin",
+    "file": "src/scripts/renderer-revision.proof.mjs",
+    "why": "a file the proof writes in its own temporary git tree, not a checkout path (DT2d)."
+  },
+  {
+    "path": "public/assets/tex/**",
+    "file": "src/scripts/gen-shard-words.mjs",
+    "why": "read in the consumer's tree: sharddev imports this module and runs it in a shard or dev tree (DT2d)."
+  },
+  {
+    "path": "public/assets/gpu/tex/**",
+    "file": "src/scripts/gen-shard-words.mjs",
+    "why": "read in the consumer's tree: sharddev imports this module and runs it in a shard or dev tree (DT2d)."
+  },
+  {
+    "path": "public/assets/hdri/**",
+    "file": "src/scripts/gen-shard-words.mjs",
+    "why": "read in the consumer's tree: sharddev imports this module and runs it in a shard or dev tree (DT2d)."
+  },
+  {
+    "path": "public/assets/gpu/hdri/**",
+    "file": "src/scripts/gen-shard-words.mjs",
+    "why": "read in the consumer's tree: sharddev imports this module and runs it in a shard or dev tree (DT2d)."
+  },
+  {
+    "path": "scripts/gh-reader-token.mjs",
+    "file": "src/scripts/gh-limit.mjs",
+    "why": "meta's own path, joined to the meta checkout, not this repo's root (DT2d)."
+  },
+  {
+    "path": "scripts/memory-gate-qa.mjs",
+    "file": "src/scripts/main-watch.mjs",
+    "why": "meta's own path, joined to the meta checkout, not this repo's root (DT2d)."
+  },
+  {
+    "path": "scripts/memory-gate-qa.mjs",
+    "file": "src/scripts/test/main-watch-red.test.mjs",
+    "why": "the fake meta checkout's QA writer (DT2d)."
+  },
+  {
+    "path": "docs/plans/MULTI-REPO-SAGA/MEMORY-SAGA/iphone13/history.jsonl",
+    "file": "src/scripts/memory/iphone/release.mjs",
+    "why": "meta's own path, joined to the meta checkout, not this repo's root (DT2d)."
+  },
+  {
+    "path": "scripts/precommit-guards.mjs",
+    "file": "src/scripts/guard-counts.mjs",
+    "why": "a key of the guard-definition hash: each stored count must list the same keys, so dropping it voids every stored count; the missing file hashes as absent (DT2d)."
+  },
+  {
+    "path": "scripts/build-server.mjs",
+    "file": "src/scripts/mmo-observer-client.mjs",
+    "why": "the fallback for a tree read at a revision before the lean move (DT2d)."
+  },
+  {
+    "path": "scripts/parity.mjs",
+    "file": "src/scripts/parity/serve.mjs",
+    "why": "an exclusion from the build-input hash for trees from before the lean move; excluding a missing path is a no-op (DT2d)."
+  },
+  {
+    "path": "scripts/build-shardfiles.mjs",
+    "file": "src/scripts/physics-native.mjs",
+    "why": "the shardfile builder moved to sharddev (packages/dev/scripts/build-shardfiles.mjs); the --no-build path still runs, the build path is left for a follow-up row (DT2d)."
+  },
+  {
+    "path": "scripts/copied-runtime-inputs.json",
+    "file": "src/scripts/precommit-source.py",
+    "why": "an optional blob read with an empty default; absent, it adds no copies (DT2d)."
+  },
+  {
+    "path": "public/assets/baked/nine-dragon-stack/near.glb",
+    "file": "src/scripts/storage-policy.json",
+    "why": "a storage pin for a blob still in history; repo-size.mjs reads pins against the commits since migrationBase, not the tree (DT2d)."
+  },
+  {
+    "path": "public/assets/nalati/astc6/nalati/panorama.phone-c0d379fd.ktx2",
+    "file": "src/scripts/storage-policy.json",
+    "why": "a storage pin for a blob still in history; repo-size.mjs reads pins against the commits since migrationBase, not the tree (DT2d)."
+  },
+  {
+    "path": "scripts/build-shardfiles.mjs",
+    "file": "src/scripts/test_serve_ports.py",
+    "why": "the fake node's argv match for a command name, not a path it reads (DT2d)."
   }
 ]

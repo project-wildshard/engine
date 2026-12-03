@@ -353,7 +353,6 @@
     "frame-floor.mjs",
     "gen.mjs",
     "git-rule-counts.mjs",
-    "gpu-perf/nightly.mjs",
     "gpu-trace-frames.mjs",
     "hero-shots.mjs",
     "load-mem-probe.mjs",

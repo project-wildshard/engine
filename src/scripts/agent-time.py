@@ -404,11 +404,6 @@ def print_reading(repo, since, observations):
             if 'credits' in resources:
                 parts.append('credits %s' % resources['credits'].get('available'))
             budgets.append('%s: %s%s' % (name, ', '.join(parts), ' (stale)' if provider.get('stale') else ''))
-    queue = Path(repo) / 'project/archive/2026-11-04-shard-platform/lanes/sim-queue.md'
-    try:
-        open_sim = sum('| open' in line or '| in flight' in line for line in queue.read_text().splitlines())
-    except OSError:
-        open_sim = 'unavailable'
     print('\n| Shared resource | Reading (current window; missing inputs remain explicit) |')
     print('|---|---|')
     table = [
@@ -420,7 +415,7 @@ def print_reading(repo, since, observations):
         ('Heavy builds', '%d completed; queue seconds %s; build seconds %s; transcript queues >60 s: %d' % (len(builds), quantiles([row['queueSeconds'] for row in builds]), quantiles([row['buildSeconds'] for row in builds]), sum(value > 60 for value in observations['queueSeconds'])) + ('; historical log expiry left a gap' if not builds else '')),
         ('Five-minute waits', str(dict(observations['timeouts'])) + ' (tool-output observations; re-read logs can repeat)'),
         ('Full-test lane', 'CI only; local full suite remains refused'),
-        ('Simulator / browsers', 'reap log lines: sim %s, browsers %s; open Simulator rows %s' % (reaps(home/'.sim-lane/reap.log', since), reaps(home/'.browser-lane/reap.log', since), open_sim)),
+        ('Simulator / browsers', 'reap log lines: sim %s, browsers %s' % (reaps(home/'.sim-lane/reap.log', since), reaps(home/'.browser-lane/reap.log', since))),
         ('Commit lock / tree', 'transcript timeouts %d; dirty paths %d' % (observations['timeouts']['commit'], len(status.splitlines()))),
         ('Generated inputs', 'push types statuses %s' % dict(Counter(row['types'] for row in pushes if 'types' in row))),
         ('Machine', '; '.join(machine)),

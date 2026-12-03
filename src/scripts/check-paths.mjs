@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // E357 F1: reject stale tooling paths and import.meta.glob patterns before a move can make a check vacuous.
 // Run from the repository root; tests run this same CLI from a small temporary tree.
-import { existsSync, globSync, readFileSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, relative, resolve } from 'node:path';
 import { checkShards } from './check-shards.mjs';
 import { formatLockFailures } from './format-lock.mjs';
 import { onDisk } from './format-package.mjs';
@@ -28,7 +29,19 @@ else for (const entry of allow) {
   allowed.add(`${entry.file}\0${entry.path}`);
 }
 
-const PATH = /^(?:\.\/)?(?:src|test)\//;
+// DT2d: a repo-relative path is one whose first folder is a top-level folder of this repo, today's (read from the tree)
+// or one the lean move removed (`scripts`, `kit`, `patches`), so a call to a script that never moved is caught. Scratch,
+// outputs and installs (tmp, out, dist, node_modules) are written or installed, never judged, and `.claude` and `.codex`
+// also name the home folders tools read. Only src/ and test/ take a `./` prefix: `./budgets/x.mjs` is a module-relative
+// import. A path with a space is a message, and a missing path .gitignore covers is a build output.
+const UNJUDGED = new Set(['.git', '.worktrees', 'node_modules', 'tmp', 'out', 'dist', 'dist-content', 'coverage', '.claude', '.codex']);
+const ONCE_TOP = ['scripts', 'kit', 'patches'];
+const TOP = [...new Set([...ONCE_TOP, ...readdirSync(ROOT, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !UNJUDGED.has(entry.name)).map((entry) => entry.name)])];
+const FIRST = `(?:\\./)?(?:src|test)|${TOP.map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')}`;
+const PATH = new RegExp(`^(?:${FIRST})/\\S*$`, 'u');
+const BARE = new RegExp(`(?<![\\w/.$-])(?:${FIRST})/[\\w./*{}?[\\],$-]+`, 'gu');
+/** @type {Map<string, string>} each missing path's failure line, to its repo path, before .gitignore judges it */
+const missing = new Map();
 const GLOB = /[*{?[]/;
 const STRINGS = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
 const ARGUMENT = `(?:\\[(?:\\s|,|${STRINGS.source})*\\]|${STRINGS.source})`;
@@ -53,12 +66,12 @@ function check(file, text, path, index, folder = ROOT) {
   // Censuses and G571 approvals keep format's logical src/format/x.ts labels (format-package.mjs): check where they live.
   const at = onDisk(folder, target.replace(/^\.\//u, ''));
   const found = GLOB.test(path) ? globSync(at).some((p) => statSync(p).isFile()) : existsSync(at);
-  if (!found) failures.add(`${file}:${text.slice(0, index).split('\n').length}: ${GLOB.test(path) ? 'empty glob' : 'missing path'} ${path}`);
+  if (!found) missing.set(`${file}:${text.slice(0, index).split('\n').length}: ${GLOB.test(path) ? 'empty glob' : 'missing path'} ${path}`, relative(ROOT, at));
 }
 
 const tooling = globSync(['src/scripts/**/*.{mjs,js,sh,py,json}', 'src/shards/*/generators/**/*.mjs', 'src/shards/*/blender/**/*.{mjs,py}', 'vite.config.ts', 'vite/**/*.ts', '.oxlintrc.json'], { cwd: ROOT });
 for (const file of tooling) {
-  if (file === allowFile || file === 'scripts/normalize/move.dry-run.json') continue; // allowances are checked against their named file, not as paths in this JSON
+  if (file === allowFile) continue; // allowances are checked against their named file, not as paths in this JSON
   const text = readFileSync(resolve(ROOT, file), 'utf8');
   const shell = /\.(sh|py)$/.test(file);
   // Python docstrings are documentation, just like JS block comments.
@@ -73,7 +86,7 @@ for (const file of tooling) {
   }
   // Match standalone tokens, never a suffix of /tmp/.../src or weapons-src/...; punctuation may follow prose paths.
   const unquoted = code.replaceAll(STRINGS, (/** @type {string} */ token) => token.replaceAll(/[^\n]/gu, ' '));
-  if (shell) for (const match of unquoted.matchAll(/(?<![\w/.-])(?:\.\/)?src\/[\w./*{}?[\],$-]+/g)) check(file, text, match[0].replace(/[.,]$/, ''), match.index);
+  if (shell) for (const match of unquoted.matchAll(BARE)) check(file, text, match[0].replace(/[.,]$/, ''), match.index);
 }
 
 for (const file of globSync(['src/**/*.ts', 'test/**/*.ts'], { cwd: ROOT })) {
@@ -87,6 +100,13 @@ for (const file of globSync(['src/**/*.ts', 'test/**/*.ts'], { cwd: ROOT })) {
     check(file, text, pattern.startsWith('/') ? pattern.slice(1) : pattern, call.index, folder);
   }
 }
+
+// One git call for every missing path: what .gitignore covers a build writes, so a fresh and a built checkout read
+// alike. A path is asked twice, as a file and as a folder (`public/assets/physics/` ignores only a folder). A tree that is
+// not a checkout's root (the tests' fixtures sit in the ignored tmp/) has nothing ignored.
+const paths = [...new Set(missing.values())].flatMap((path) => [path, `${path}/`]);
+const ignored = new Set(paths.length === 0 || !existsSync(resolve(ROOT, '.git')) ? [] :(spawnSync('git', ['check-ignore', '--stdin'], { cwd: ROOT, input: paths.join('\n'), encoding: 'utf8' }).stdout ?? '').split('\n'));
+for (const [failure, path] of missing) if (!ignored.has(path) && !ignored.has(`${path}/`)) failures.add(failure);
 
 // E362 AG9: the same policy also runs in pnpm test, beyond pre-commit and the Vitest CI check.
 if (existsSync(resolve(ROOT, 'lint/shard-layout.json'))) for (const failure of checkShards(ROOT)) failures.add(failure);
