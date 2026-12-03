@@ -32,3 +32,15 @@
   47205358424), so the load line would refuse every run there: on a GitHub-hosted runner the load is
   recorded, not applied. Mossgate has no `sim/runtime-plan` section, so it can't run headless: the
   bench's slugs are Sunscar and Driftwood.
+
+## EB17: save snapshot cost
+
+- Every bench run now saves the room after its timed ticks (test/fixtures/bench/saveCycle.ts):
+  snapshot, serialize, decode and restore into a fresh resident, timed apart, plus the serialized
+  length. The restored host's own save must be the same string, or the run fails. Locally Sunscar after
+  60 ticks saves 477,432 chars (the region ceiling is 524,288): snapshot 5 ms, serialize 34 ms, decode
+  16 ms, restore 23 ms on a loaded MacBook.
+- The length is exact, so it is a soft budget `save/<slug>/chars` (caps.json `hard: null`, D5);
+  budgets.yml reads it for Sunscar and Driftwood after one full run each. A failed read sets
+  SAVE_UNREAD and fails the judge, as Pine's boot does. The times stay out of baselines and show only
+  as B/A ratios in the compare.

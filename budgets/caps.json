@@ -209,6 +209,13 @@
    "decision": "J545",
    "why": "The cooked bytes a returning phone fetches on a zone boot after a cook bump with unchanged content (meta CACHE-FRIENDLY-COOK-BUCKET CK9, src/scripts/cook-bump-redownload.mjs): only the new index once every file is named by its bytes in the zone store. No hard cap on record; the baseline guards it, and a file key that carries the cook version again turns the bench red."
   },
+  "save/*": {
+   "hard": null,
+   "unit": "chars",
+   "kind": "exact",
+   "decision": "ENGINE-BENCHMARKS D5",
+   "why": "A room's save after the tick bench's 32 bots run 2,100 ticks on the zone (src/scripts/bench/tick.mjs, EB17): the serialized snapshot's length in characters, exact. A soft line only, no hard cap (D5); the per-region ceiling is SIM_REGION_SNAPSHOT_CHAR_BUDGET. The save's times are read only through the tick compare."
+  },
   "boot/phone/*": {
    "hard": 30000,
    "target": 10000,

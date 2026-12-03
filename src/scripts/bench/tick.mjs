@@ -5,9 +5,14 @@
 //   node src/scripts/bench/tick.mjs <slug> [--runs 20] [--out <file.json>]    300 warm and 1,800 timed ticks a run
 //   node src/scripts/bench/tick.mjs <slug> --smoke                            2 runs of 10 warm and 60 timed ticks
 //   node src/scripts/bench/tick.mjs compare <A> <B> <slug> [--pairs 5] [--repeat 1] [--patch-b <file.patch>] [--out <file.json>]
+//   node src/scripts/bench/tick.mjs <slug> --runs 1 --measures <file.json>   EB17: also write `save/<slug>/chars` for budgets
 // Each run keeps every timed tick and reports its p50, p95, p99 and mean, the work's digest (SHA-256 of the serialized host
 // snapshot after the last tick) and every byte the bots sent and heard. Across runs: the median of run medians and the noise,
 // their relative MAD. Every run must do the same work: one digest and one byte count, or the bench exits 1.
+// EB17: every run then saves the host (test/fixtures/bench/saveCycle.ts): snapshot, serialize, decode and restore, timed apart,
+// and the serialized length. A restored host whose own save differs fails the run. The length is exact: `--measures` writes it
+// as the budget `save/<slug>/chars` (budgets/caps.json, a soft line only, D5; budgets.yml judges it). The save times are read
+// only through `compare`, which prints each step's median B/A ratio beside the tick verdict.
 // The bundle is the checkout's own server code, built by build-server.mjs `--entry tick=test/fixtures/bench/tickEntry.ts` into
 // tmp/bench/<tree>/ and rebuilt when any tracked file changed. Products are this checkout's pins (`pnpm pins`), found as
 // `builtFolder` finds them.
@@ -34,12 +39,13 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readBuiltShardfile } from '../built-folder.mjs';
+import { pinnedContentKeys } from '../shard-size-gate.mjs';
 import { holdCpu } from '../cpu-admission.mjs';
-import { abba, across, compareVerdict, summarize } from './tick-stats.mjs';
+import { abba, across, compareVerdict, median, summarize } from './tick-stats.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 /** The harness files a bench bundle is built from; EB16 copies them into an exported commit, so an older commit runs today's loop. */
-export const HARNESS = ['test/fixtures/roomTick.ts', 'test/fixtures/bench/tickEntry.ts'];
+export const HARNESS = ['test/fixtures/roomTick.ts', 'test/fixtures/bench/tickEntry.ts', 'test/fixtures/bench/saveCycle.ts'];
 export const FULL = { warm: 300, ticks: 1800 }, SMOKE = { warm: 10, ticks: 60, runs: 2 };
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
@@ -83,6 +89,15 @@ function treeKey() {
   return `${head.slice(0, 12)}-${createHash('sha256').update(diff).update(Buffer.concat(untracked)).digest('hex').slice(0, 12)}`;
 }
 
+/** @typedef {{ snapshotMs: number, serializeMs: number, decodeMs: number, restoreMs: number, chars: number, restoredDigest: string }} SaveRow */
+/** EB17's timed save steps. */
+export const SAVE_STEPS = /** @type {const} */ (['snapshotMs', 'serializeMs', 'decodeMs', 'restoreMs']);
+
+/** EB17: the save's length as a budget measure, keyed by the pin it was measured on. @param {string} slug @param {number} chars */
+export function saveMeasures(slug, chars) {
+  return { measures: { [`save/${slug}/chars`]: { value: chars, contentKey: pinnedContentKeys(ROOT)[slug] ?? 'engine' } } };
+}
+
 /** One run: a fresh Node process on the bundle. @param {string} bundle @param {string} product @param {{ warm: number, ticks: number }} size */
 export function runOnce(bundle, product, size) {
   return new Promise((done, fail) => {
@@ -98,8 +113,9 @@ export function runOnce(bundle, product, size) {
       peak = Math.max(peak, loadavg()[0] ?? 0);
       if (code !== 0) { fail(new Error(`tick run exited ${String(code)}`)); return; }
       const line = Buffer.concat(chunks).toString().trim().split('\n').at(-1) ?? '';
-      const row = /** @type {{ samples: number[], digest: string, wireBytes: number, creatures: number, moved: number }} */ (JSON.parse(line));
-      done({ ...summarize(row.samples), samples: row.samples, digest: row.digest, wireBytes: row.wireBytes, creatures: row.creatures, moved: row.moved,
+      const row = /** @type {{ samples: number[], digest: string, wireBytes: number, creatures: number, moved: number, save: SaveRow }} */ (JSON.parse(line));
+      if (row.save.restoredDigest !== row.digest) { fail(new Error(`the restored host's save differs: ${row.save.restoredDigest} after ${row.digest}`)); return; }
+      done({ ...summarize(row.samples), samples: row.samples, digest: row.digest, wireBytes: row.wireBytes, creatures: row.creatures, moved: row.moved, save: row.save,
         load: Number(peak.toFixed(2)), disturbed: loadApplies() && peak > loadLine() });
     });
   });
@@ -183,10 +199,11 @@ export async function compare({ a, b, slug, pairs, repeat, patch, size, smoke, s
       done.push({ a: pair['A'], b: pair['B'] });
       note({ step: 'pair', slug, compare: round + 1, pair: done.length, a: round4(pair['A'].p50), b: round4(pair['B'].p50), ratio: round4(pair['B'].p50 / pair['A'].p50) });
     }
-    const verdict = compareVerdict(done);
-    compares.push({ ...verdict, pairs: done.map(pair => ({ a: brief(pair.a), b: brief(pair.b) })) });
+    const verdict = compareVerdict(done), save = Object.fromEntries(SAVE_STEPS.map(step => [step, round4(median(done.map(pair => pair.b.save[step] / pair.a.save[step])))]));
+    compares.push({ ...verdict, save, pairs: done.map(pair => ({ a: brief(pair.a), b: brief(pair.b) })) });
     console.info(`compare ${slug} A ${a} (${shaA.slice(0, 9)}) B ${b} (${shaB.slice(0, 9)})${patch === undefined ? '' : ' + patch'}: ${verdict.verdict}, median ratio ${verdict.ratio.toFixed(4)} `
-      + `(line ${(verdict.line * 100).toFixed(2)} %, noise ${(verdict.noise * 100).toFixed(2)} %), ${String(verdict.agree)} of ${String(pairs)} pairs agree`);
+      + `(line ${(verdict.line * 100).toFixed(2)} %, noise ${(verdict.noise * 100).toFixed(2)} %), ${String(verdict.agree)} of ${String(pairs)} pairs agree; `
+      + `save B/A ${SAVE_STEPS.map(step => `${step.replace('Ms', '')} ${String(save[step])}`).join(', ')}`);
   }
   if (repeat > 1) {
     /** @type {Map<string, number>} */
@@ -201,7 +218,7 @@ const round4 = (/** @type {number} */ value) => Number(value.toFixed(4));
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { runs: { type: 'string' }, smoke: { type: 'boolean', default: false }, out: { type: 'string' }, settle: { type: 'string', default: '180' },
-    pairs: { type: 'string', default: '5' }, repeat: { type: 'string', default: '1' }, 'patch-b': { type: 'string' } } });
+    pairs: { type: 'string', default: '5' }, repeat: { type: 'string', default: '1' }, 'patch-b': { type: 'string' }, measures: { type: 'string' } } });
   const isCompare = positionals[0] === 'compare', [slug] = isCompare ? positionals.slice(3) : positionals;
   if (slug === undefined || positionals.length !== (isCompare ? 4 : 1)) throw new Error('usage: tick.mjs <slug> [--runs 20] [--smoke] [--out file.json] | tick.mjs compare <A> <B> <slug> [--pairs 5] [--repeat 1] [--patch-b file]');
   const smoke = values.smoke, runs = Number(values.runs ?? (smoke ? SMOKE.runs : 20)), settle = Number(values.settle), pairs = Number(values.pairs), repeat = Number(values.repeat);
@@ -226,10 +243,12 @@ async function main() {
     const result = await series({ bundle, slug, runs, size, smoke, settle, note });
     const report = { tree: key, host, ...result };
     if (values.out !== undefined) writeFileSync(resolve(values.out), `${JSON.stringify(report)}\n`);
-    const { summary } = result;
+    const { summary } = result, first = result.runs[0];
+    if (values.measures !== undefined && first !== undefined && summary.sameWork) writeFileSync(resolve(values.measures), `${JSON.stringify(saveMeasures(slug, first.save.chars))}\n`);
     console.info(`tick ${slug}: ${String(runs)} runs of ${String(size.ticks)} ticks, median of run medians ${summary.median.toFixed(3)} ms, noise ${(summary.noise * 100).toFixed(2)} %, `
       + `${summary.sameWork ? `one digest ${String(summary.digests[0]).slice(0, 12)}, ${String(summary.wireBytes[0])} wire bytes` : `NOT THE SAME WORK: ${String(summary.digests.length)} digests, ${String(summary.wireBytes.length)} byte counts`}`
-      + `${result.runs.some(run => run.disturbed) ? `, ${String(result.runs.filter(run => run.disturbed).length)} disturbed` : ''}`);
+      + `${result.runs.some(run => run.disturbed) ? `, ${String(result.runs.filter(run => run.disturbed).length)} disturbed` : ''}`
+      + `${first === undefined ? '' : `; save ${String(first.save.chars)} chars, ${SAVE_STEPS.map(step => `${step.replace('Ms', '')} ${median(result.runs.map(run => run.save[step])).toFixed(1)} ms`).join(', ')}`}`);
     if (!summary.sameWork) process.exitCode = 1;
   } finally { await grant.release(); }
 }

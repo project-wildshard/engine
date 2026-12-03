@@ -178,6 +178,18 @@ jobs:
             exit 0
           fi
           node src/scripts/budgets/phone-frames.mjs tmp/memory-ledger/preview tmp/budgets/phone-frames.json "$FRAME_BUILD"
+      # ENGINE-BENCHMARKS EB17: a room's save length after the tick bench's 32 bots run 2,100 ticks, on Sunscar and Driftwood
+      # (exact, a soft line only, D5). A read that fails is said and fails the judge below, never skipped quietly.
+      - name: Measure each room's save length
+        if: steps.client.outcome == 'success'
+        run: |
+          if ! grep -q saveMeasures src/scripts/bench/tick.mjs 2>/dev/null; then echo "::notice::source commit predates the save budgets"; exit 0; fi
+          if ! node src/scripts/pins.ts install sunscar-dunes driftwood-isle; then echo "::error title=Save not measured::the pins did not install"; echo 'SAVE_UNREAD=1' >> "$GITHUB_ENV"; exit 0; fi
+          for slug in sunscar-dunes driftwood-isle; do
+            if ! node src/scripts/bench/tick.mjs "$slug" --runs 1 --measures "tmp/budgets/save-$slug.json"; then
+              echo "::error title=Save not measured::the tick bench failed on $slug"; echo 'SAVE_UNREAD=1' >> "$GITHUB_ENV"
+            fi
+          done
       # PLAY-IN-30S TP19: Pine's boot is read by the boot job above; the check below judges it with the rest.
       - name: Fetch Pine's boot measures from the boot job
         if: steps.client.outcome == 'success'
@@ -215,7 +227,7 @@ jobs:
           inputs=(tmp/budgets/downloads.json)
           if [[ -f src/scripts/budgets/phone-frames.mjs ]]; then inputs+=(tmp/budgets/phone-frames.json); fi
           nine=$(find tmp/budgets/nine -name budget-measures.json 2>/dev/null | head -1 || true)
-          for file in tmp/memory-ledger/preview/dist/.vite/budget-measures.json tmp/budgets/ledger/budget-measures.json "$nine" tmp/budgets/boot-webkit.json tmp/budgets/boot-cpu4.json; do
+          for file in tmp/memory-ledger/preview/dist/.vite/budget-measures.json tmp/budgets/ledger/budget-measures.json "$nine" tmp/budgets/boot-webkit.json tmp/budgets/boot-cpu4.json tmp/budgets/save-*.json; do
             if [[ -n "$file" && -f "$file" ]]; then inputs+=("$file"); fi
           done
           # TP19: a boot job that never ran or read nothing is said, not judged as a pass (46483396838 got no runner)
@@ -270,7 +282,7 @@ jobs:
         run: |
           status=0
           node src/scripts/budgets/cli.mjs check tmp/budgets/measures.json || status=$?
-          if [[ "${BOOT_UNREAD:-}" == 1 ]]; then status=1; fi
+          if [[ "${BOOT_UNREAD:-}" == 1 || "${SAVE_UNREAD:-}" == 1 ]]; then status=1; fi
           exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
