@@ -2029,6 +2029,16 @@
     "download": 8483,
     "load": 43716
    }
+  },
+  "save/sunscar-dunes/chars": {
+   "value": 488412,
+   "contentKey": "sunscar-dunes@10",
+   "why": "ENGINE-BENCHMARKS EB17: a room's save length, first read by budgets run 47221077090 on main (D5: soft line only)"
+  },
+  "save/driftwood-isle/chars": {
+   "value": 7437078,
+   "contentKey": "driftwood-isle@14",
+   "why": "ENGINE-BENCHMARKS EB17: a room's save length, first read by budgets run 47221077090 on main (D5: soft line only)"
   }
  }
 }

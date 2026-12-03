@@ -63,3 +63,5 @@
 - Hosted A/A noise: Sunscar 4.77 %, Driftwood 17.86 %, one digest each. The planted 1 ms read slower only
   4 of 10 on Driftwood: the same code swings 3.7 to 7.6 ms between adjacent hosted macOS runs. The
   v0.1.119 to v0.1.120 compare read no change with equal digests; the train read 27 of 27 cooks.
+- EB17 recorded only the two save baselines from budgets run 47221077090; that run is red on other
+  lanes' keys, which `record --run` would have laundered into the baselines.
