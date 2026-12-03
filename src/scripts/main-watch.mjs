@@ -29,7 +29,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {appendFileSync,existsSync,mkdirSync,openSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {homedir,hostname} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
-import {staleReceipt, verdictReceipt} from './nightly-keeper.ts';
+import {jobGreenReceipts, staleReceipt, verdictReceipt} from './nightly-keeper.ts';
 import {setTimeout} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import {stripVTControlCharacters} from 'node:util';
@@ -872,6 +872,8 @@ export function sweep(io,hint={}){
         const runs=io.nightlyRuns(),line=staleReceipt(runs,io.now?.()??Date.now(),io.receipts());if(line!==null)io.receipt(line);
         // Meta FAST-ENGINE-RELEASE FER15: the newest finished release nightly's verdict, once per run (meta's Alarms list).
         const verdict=verdictReceipt(runs,io.receipts(),io.nightlyJobs);if(verdict!==null)io.receipt(verdict);
+        // 12-02: a single-job dispatch that ran green proves its jobs, so meta clears a red job a release proof skipped.
+        for(const line of jobGreenReceipts(runs,io.receipts(),io.nightlyJobs))io.receipt(line);
       }
       catch(error){io.receipt(`nightly status unavailable: ${error instanceof Error?error.message.split('\n')[0]:String(error)}`);}
     }

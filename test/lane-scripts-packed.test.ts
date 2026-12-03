@@ -26,7 +26,7 @@ function references(file: string): string[] {
   const text = readFileSync(resolve(ROOT, file), 'utf8');
   const here = dirname(resolve(ROOT, file));
   const found: string[] = [];
-  const add = (path: string): void => { found.push(relative(ROOT, resolve(here, path))); };
+  const add = (path: string | undefined): void => { if (path !== undefined) found.push(relative(ROOT, resolve(here, path))); };
   if (/\.[cm]?[jt]s$/u.test(file)) {
     for (const [, path] of text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/gu)) add(path);
     for (const [, path] of text.matchAll(/new URL\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*,\s*import\.meta\.url/gu)) add(path);

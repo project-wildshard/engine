@@ -3,7 +3,7 @@
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {afterAll, expect, test} from 'vitest';
-import {KICK_MS, STALE_MS, kickDue, newestRelease, staleReceipt, verdictReceipt} from '../scripts/nightly-keeper.ts';
+import {KICK_MS, STALE_MS, jobGreenReceipts, kickDue, newestRelease, staleReceipt, verdictReceipt} from '../scripts/nightly-keeper.ts';
 import {sweep} from '../scripts/main-watch.mjs';
 
 mkdirSync(resolve('tmp'), {recursive: true});
@@ -73,7 +73,7 @@ test('the newest finished release nightly gets one verdict receipt, red naming i
   const jobs = () => [{name: 'plan', conclusion: 'success'}, {name: 'chromium heads 0', conclusion: 'failure'},
     {name: 'webkit heads 1', conclusion: 'cancelled'}, {name: 'ring3', conclusion: 'skipped'}, {name: 'report', conclusion: 'failure'}];
   const red = proof(46496009417, 2);
-  expect(verdictReceipt([red], '', jobs)).toBe('main NIGHTLY RED 4649600941 run 46496009417: chromium heads 0, webkit heads 1');
+  expect(verdictReceipt([red], '', jobs)).toBe('main NIGHTLY RED 4649600941 run 46496009417: chromium heads 0, webkit heads 1 (skipped: ring3)');
   // Once per run: the receipts already hold it.
   expect(verdictReceipt([red], `12:00 UTC main-watch main NIGHTLY RED 4649600941 run 46496009417: chromium heads 0\n`, jobs)).toBeNull();
   // A running, cancelled or diagnostic run is no verdict: the newest finished release nightly is judged.
@@ -82,10 +82,41 @@ test('the newest finished release nightly gets one verdict receipt, red naming i
   expect(verdictReceipt([running, cancelled, diagnostic, red], '', jobs)).toMatch(/^main NIGHTLY RED 4649600941 run 46496009417: /u);
   expect(verdictReceipt([running, diagnostic], '', jobs)).toBeNull();
   // A green newer run is its own receipt (it clears the alarm); report alone is named when nothing else failed.
-  expect(verdictReceipt([red, proof(46504160503, 0.2, {conclusion: 'success'})], '', jobs)).toBe('main NIGHTLY green 4650416050 run 46504160503');
+  expect(verdictReceipt([red, proof(46504160503, 0.2, {conclusion: 'success'})], '', () => [{name: 'plan', conclusion: 'success'}])).toBe('main NIGHTLY green 4650416050 run 46504160503');
   expect(verdictReceipt([red], '', () => [{name: 'report', conclusion: 'failure'}])).toBe('main NIGHTLY RED 4649600941 run 46496009417: report');
   // An unreadable job list still writes the red.
   expect(verdictReceipt([red], '', () => { throw new Error('HTTP 502'); })).toBe('main NIGHTLY RED 4649600941 run 46496009417: jobs unread (HTTP 502)');
+});
+
+// 12-02, lane opus-cookcache: release proof run 47007693431 skipped cook-cache, and its bare green cleared meta's cook-cache
+// alarm from run 46810273745 before cook-cache was proven. A green names what it skipped; a single-job dispatch that ran a
+// job green says so, so meta clears a red job only on a run that ran it.
+test('a green verdict names the jobs it skipped, and a later single-job dispatch names the jobs it proved', () => {
+  const proof = (id, h, extra = {}) => nightly(id, h, {event: 'workflow_dispatch', display_title: 'nightly release proof', ...extra});
+  const green = proof(47007693431, 3, {conclusion: 'success'});
+  const releaseJobs = () => [{name: 'plan', conclusion: 'success'}, {name: 'cook-cache', conclusion: 'skipped'},
+    {name: 'native-contention', conclusion: 'skipped'}, {name: 'chromium heads 0', conclusion: 'success'}, {name: 'report', conclusion: 'success'}];
+  const line = verdictReceipt([green], '', releaseJobs);
+  expect(line).toBe('main NIGHTLY green 4700769343 run 47007693431 (skipped: cook-cache, native-contention)');
+  // Older readers still parse it, and it is written once.
+  expect(line).toMatch(/^main NIGHTLY green ([0-9a-f]{7,40}) run (\d+)/u);
+  expect(verdictReceipt([green], `04:20 UTC main-watch ${line}\n`, releaseJobs)).toBeNull();
+  // An unreadable job list is said, never a bare green that proves everything.
+  expect(verdictReceipt([green], '', () => { throw new Error('HTTP 502'); })).toBe('main NIGHTLY green 4700769343 run 47007693431 (jobs unread: HTTP 502)');
+
+  // The cook_cache_only dispatch after it (run 47034987056): its own receipt, a prefix older readers ignore.
+  const cookOnly = nightly(47034987056, 1, {event: 'workflow_dispatch', display_title: 'nightly', conclusion: 'success'});
+  const cookJobs = (id) => id === 47034987056 ? [{name: 'cook-cache', conclusion: 'success'}, {name: 'api-health', conclusion: 'skipped'},
+    {name: 'plan', conclusion: 'skipped'}] : releaseJobs();
+  expect(jobGreenReceipts([cookOnly, green], '', cookJobs)).toEqual(['main NIGHTLY JOB green 4703498705 run 47034987056: cook-cache']);
+  expect(jobGreenReceipts([cookOnly, green], '04:20 UTC main-watch main NIGHTLY JOB green 4703498705 run 47034987056: cook-cache\n', cookJobs)).toEqual([]);
+  // Only a finished green dispatch newer than the newest finished release nightly counts; a schedule or release proof never.
+  const older = nightly(46900000000, 5, {event: 'workflow_dispatch', display_title: 'nightly', conclusion: 'success'});
+  const failed = nightly(47034987057, 0.5, {event: 'workflow_dispatch', display_title: 'nightly', conclusion: 'failure'});
+  const running = nightly(47034987058, 0.4, {event: 'workflow_dispatch', display_title: 'nightly', status: 'in_progress', conclusion: null});
+  expect(jobGreenReceipts([older, failed, running, green], '', cookJobs)).toEqual([]);
+  // An unreadable job list writes nothing yet: the next sweep reads it again.
+  expect(jobGreenReceipts([cookOnly, green], '', () => { throw new Error('HTTP 502'); })).toEqual([]);
 });
 
 test('main-watch writes the nightly verdict as a receipt line, once', () => {

@@ -63,27 +63,49 @@ export function staleReceipt(runs: readonly (NightlyRun | null)[], now: number, 
 export interface NightlyJob {name: string; conclusion: string | null}
 const VERDICT_JOBS = 140;
 
-/** Meta FAST-ENGINE-RELEASE FER15: main-watch's word on the newest finished release nightly, once per run, so meta's
- *  Alarms list shows a red nightly the day it goes red: an Alarm and a fix row the same day (RULES §3), never a release
- *  hold (meta LEAN-RELEASE LR3, D4). A red names its failed jobs
- *  (a cancelled job never ran its heads, so it is named too); the next green clears the alarm. Null when there is no
- *  finished release nightly or its verdict is already in the receipts. */
-export function verdictReceipt(runs: readonly (NightlyRun | null)[], receipts: string,
-  jobs: ((id: number) => readonly NightlyJob[]) | undefined): string | null {
+/** The newest finished release nightly: a cancelled or skipped run never ran its heads. */
+function newestFinished(runs: readonly (NightlyRun | null)[]): NightlyRun | null {
   let newest: NightlyRun | null = null;
   for (const run of runs) {
     if (run === null || !isReleaseNightly(run) || run.status !== 'completed' || run.conclusion === 'cancelled' || run.conclusion === 'skipped') continue;
     if (!Number.isFinite(Date.parse(run.created_at ?? ''))) continue;
     if (newest === null || Date.parse(run.created_at ?? '') > Date.parse(newest.created_at ?? '')) newest = run;
   }
+  return newest;
+}
+
+/** Meta FAST-ENGINE-RELEASE FER15: main-watch's word on the newest finished release nightly, once per run, so meta's
+ *  Alarms list shows a red nightly the day it goes red: an Alarm and a fix row the same day (RULES §3), never a release
+ *  hold (meta LEAN-RELEASE LR3, D4). A red names its failed jobs
+ *  (a cancelled job never ran its heads, so it is named too). Both name the jobs the run skipped, ` (skipped: <jobs>)`
+ *  at the end, and a green whose jobs were unread says so: a release proof skips cook-cache, so its green must not
+ *  clear a cook-cache red (12-02, run 47007693431); meta clears only the red jobs a newer run ran. Null when there is
+ *  no finished release nightly or its verdict is already in the receipts. */
+export function verdictReceipt(runs: readonly (NightlyRun | null)[], receipts: string,
+  jobs: ((id: number) => readonly NightlyJob[]) | undefined): string | null {
+  const newest = newestFinished(runs);
   if (newest === null) return null;
   const key = `run ${newest.id}`;
   if (receipts.split('\n').some(line => /main NIGHTLY (?:RED|green) /u.test(line) && (line.includes(`${key}:`) || line.endsWith(key) || line.includes(`${key} `)))) return null;
   const sha = newest.head_sha.slice(0, 10);
-  if (newest.conclusion === 'success') return `main NIGHTLY green ${sha} ${key}`;
+  const named = (conclusion: string) => (list: readonly NightlyJob[]) => [...new Set(list.filter(job => job.conclusion === conclusion).map(job => job.name))];
+  const skippedOf = (list: readonly NightlyJob[]) => {
+    const names = named('skipped')(list);
+    return names.length === 0 ? '' : ` (skipped: ${names.join(', ')})`;
+  };
+  if (newest.conclusion === 'success') {
+    try {
+      return `main NIGHTLY green ${sha} ${key}${skippedOf(jobs?.(newest.id) ?? [])}`;
+    } catch (error) {
+      return `main NIGHTLY green ${sha} ${key} (jobs unread: ${error instanceof Error ? error.message.split('\n')[0] : String(error)})`;
+    }
+  }
   let failed: string;
+  let skipped = '';
   try {
-    const names = (jobs?.(newest.id) ?? []).filter(job => job.conclusion !== 'success' && job.conclusion !== 'skipped' && job.conclusion !== null).map(job => job.name);
+    const list = jobs?.(newest.id) ?? [];
+    skipped = skippedOf(list);
+    const names = list.filter(job => job.conclusion !== 'success' && job.conclusion !== 'skipped' && job.conclusion !== null).map(job => job.name);
     // `report` only restates the jobs it read; name it alone only when nothing else failed.
     const shown = names.length > 1 ? names.filter(name => name !== 'report') : names;
     failed = shown.length === 0 ? newest.conclusion ?? 'unknown' : shown.join(', ');
@@ -91,7 +113,32 @@ export function verdictReceipt(runs: readonly (NightlyRun | null)[], receipts: s
     failed = `jobs unread (${error instanceof Error ? error.message.split('\n')[0] : String(error)})`;
   }
   if (failed.length > VERDICT_JOBS) failed = `${failed.slice(0, VERDICT_JOBS - 1)}…`;
-  return `main NIGHTLY RED ${sha} ${key}: ${failed}`;
+  return `main NIGHTLY RED ${sha} ${key}: ${failed}${skipped}`;
+}
+
+/** A single-job dispatch (`cook_cache_only` and the other diagnostics) that ran green after the newest finished release
+ *  nightly proves the jobs it ran: `main NIGHTLY JOB green <sha> run <id>: <jobs>`, once per run, so meta clears a red
+ *  job the release proof skipped (12-02, run 47034987056). An unread job list writes nothing; the next sweep reads it. */
+export function jobGreenReceipts(runs: readonly (NightlyRun | null)[], receipts: string,
+  jobs: ((id: number) => readonly NightlyJob[]) | undefined): string[] {
+  const release = newestFinished(runs);
+  if (release === null || jobs === undefined) return [];
+  const after = Date.parse(release.created_at ?? '');
+  const out: [number, string][] = [];
+  for (const run of runs) {
+    if (run === null || isReleaseNightly(run) || run.event !== 'workflow_dispatch' || run.status !== 'completed' || run.conclusion !== 'success') continue;
+    if (!(Date.parse(run.created_at ?? '') > after)) continue;
+    const key = `run ${run.id}:`;
+    if (receipts.split('\n').some(line => line.includes('main NIGHTLY JOB green ') && line.includes(key))) continue;
+    let ran: string[];
+    try {
+      ran = [...new Set(jobs(run.id).filter(job => job.conclusion === 'success').map(job => job.name))];
+    } catch {
+      continue;
+    }
+    if (ran.length > 0) out.push([run.id, `main NIGHTLY JOB green ${run.head_sha.slice(0, 10)} ${key} ${ran.join(', ')}`]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map(([, line]) => line);
 }
 
 function liveRuns(repo: string): NightlyRun[] {
