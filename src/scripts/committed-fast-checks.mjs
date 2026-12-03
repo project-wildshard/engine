@@ -237,7 +237,7 @@ export async function committedFastChecks(root,base,tip,phase,paths) {
     } else if(phase==='census') {
       // The census ratchets of CI's prepare job, over the tip's blobs, last so they spend only what the budget leaves.
       // One that runs out of time is CI's, not a verdict.
-      if(view.files.has('src/scripts/sort-sides.mjs')&&view.files.has('src/scripts/check-sim-players.mjs')&&paths.some(path=>/^(?:src\/(?:client|cook|server|shared)\/(?:engine|game|host)|lint)\//u.test(path))) {
+      if(view.files.has('src/scripts/sort-sides.mjs')&&view.files.has('src/scripts/check-sim-players.mjs')&&paths.some(path=>/^(?:src\/(?:client|cook|server|shared)|lint)\//u.test(path))) {
         const census=async(/** @type {string} */ script)=>{
           const child=spawn(process.execPath,[resolve(root,'src/scripts/sort-sides.mjs'),'--view',tip,script],{cwd:root,timeout:25_000,stdio:['ignore','pipe','pipe']});
           const closed=once(child,'close'),[stdout,stderr]=await Promise.all([text(child.stdout),text(child.stderr)]);

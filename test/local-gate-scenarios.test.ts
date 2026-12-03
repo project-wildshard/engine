@@ -18,7 +18,9 @@ test('selected disk readers require exactly their published products', () => {
   const result = execFileSync('python3', ['-c', `
 import json, runpy
 select = runpy.run_path('src/scripts/test_products.py')['required_test_products']
-registry = json.load(open('src/scripts/test-folders.json'))
+# test/scripts/ is empty since 746b4fc72, so two made-up scenario rows stand in for the registered ones.
+registry = {**json.load(open('src/scripts/test-folders.json')),
+ 'test/scripts/far-reach-roc.test.ts': ['far-reach'], 'test/scripts/ground-encounters.test.ts': ['driftwood-isle', 'pine-hollow']}
 cases = [
  ['test/template-strikes-hurt.test.ts'],
  ['test/unit.test.ts', 'test/scripts/far-reach-roc.test.ts'],

@@ -76,6 +76,8 @@ if [ "$mode" = docs ]; then
 fi
 if [ "$mode" = code ]; then
   check sides pnpm check:sides
+  check sim-players pnpm check:sim-players
+  check paths pnpm check:paths
   # OFF-VERCEL OV5: was deploy.yml's prepare step, which never ran on main.
   check css node src/scripts/check-css.mjs
   check agent-markers node src/scripts/.kit/agent-marker-check.mjs

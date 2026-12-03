@@ -249,6 +249,10 @@ export function staticChecks(lintThreads=PUSH_BUDGET.lintThreads){
     {name:'lint (kit + game)',commands:[['pnpm','run','--silent','lint:kit','--threads',String(lintThreads)],['pnpm','run','--silent','lint:game']]},
     {name:'format:check',commands:[['pnpm','run','--silent','format:check']]},
     {name:'check:sides',commands:[['pnpm','run','--silent','check:sides']]},
+    // Meta DEV-TOOLS DT2b: no new one-player SimHost read or leadPlayer call in the four sides (docs/laws.md).
+    {name:'check:sim-players',commands:[['pnpm','run','--silent','check:sim-players']]},
+    // Meta DEV-TOOLS DT2b: every tooling path and code glob names a file that exists (docs/laws.md), about 1 s.
+    {name:'check:paths',commands:[['pnpm','run','--silent','check:paths']]},
     {name:'check:asks',commands:[['pnpm','run','--silent','check:asks'],[process.execPath,'src/scripts/.kit/asks.mjs','check','--all']]},
     {name:'check:page-events',commands:[['pnpm','run','--silent','check:page-events']]},
     // DL21: index.html's inlined shell CSS is today's base.css + loading.css. Its test reads the sheets by path, so the

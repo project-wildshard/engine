@@ -22,10 +22,12 @@ const MEMBERS = new Set(['player', 'playerImpulse', 'playerFall', 'playerWalk', 
 
 /** @returns {string[]} */
 function sourceFiles() {
-  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src', 'src/scripts/*.ts', 'src/scripts/**/*.ts'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0');
-  return tracked.filter(path => /\.m?tsx?$/u.test(path) && !/\.d\.m?ts$/u.test(path));
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0');
+  return tracked.filter(path => /\.m?tsx?$/u.test(path) && !/\.d\.m?ts$/u.test(path) && !isTest(path));
 }
-const isTest = (/** @type {string} */ path) => /\.test\.m?tsx?$/u.test(path) || /^src\/[^/]+\/test\//u.test(path);
+// Out of scope: tests and tooling. The lean layout (f928fdae2) moved them to src/test/ and src/scripts/; neither was
+// counted before it, and the four sides are what must run a room.
+const isTest = (/** @type {string} */ path) => /\.test\.m?tsx?$/u.test(path) || /^src\/(?:test|scripts)\//u.test(path);
 
 /** @param {ts.Program} program @returns {{ path: string, line: number, name: string }[]} */
 function census(program) {

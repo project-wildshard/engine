@@ -41,7 +41,7 @@ export function runtimePlaywrightImports(source,filename='source.ts'){
 export function unadmittedBrowserImports(root=process.cwd()){
  const files=execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z','--','*.mjs','*.cjs','*.js','*.ts','*.mts'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
  return [...new Set(files)].filter(file=>{
-  if((file==='src/scripts/browser-playwright.mjs'||file==='src/scripts/browser-test.mjs'||file==='src/scripts/browser/playwright.mjs'||file==='src/scripts/browser/test.mjs')||file.startsWith('project/archive/'))return false;
+  if((file==='src/scripts/browser-playwright.mjs'||file==='src/scripts/browser-test.mjs')||file.startsWith('project/archive/'))return false;
   const source=readFileSync(resolve(root,file),'utf8');
   return source.includes('playwright')&&runtimePlaywrightImports(source,file).length>0;
  }).sort();

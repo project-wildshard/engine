@@ -185,16 +185,6 @@
     "why": "Regex replacement in the compiler check"
   },
   {
-    "path": "src/**/*.tsx",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "An input glob that may match nothing: a future .tsx must still invalidate"
-  },
-  {
-    "path": "src/shards/*/manifest.ts",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "An input glob kept so a typed manifest would invalidate; all are .json today"
-  },
-  {
     "path": "src/shards/driftwood-isle/assets/a9f1a2ef4650ab6bb7acbb197997e68bdb883a09206f99e66183d32cac731d0a",
     "file": "src/scripts/storage-policy.json",
     "why": "An exact storage pin for a blob, read by oid; the path need not exist at this tree"
@@ -231,16 +221,6 @@
   },
   {
     "path": "src/shards",
-    "file": "src/scripts/build-app.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards",
-    "file": "src/scripts/built-folder.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards",
     "file": "src/scripts/check-custom-sections-zero.mjs",
     "why": "Left with sharddev or a shard at P3"
   },
@@ -262,11 +242,6 @@
   {
     "path": "src/shards",
     "file": "src/scripts/check-shards.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards",
-    "file": "src/scripts/complete-at-control.mjs",
     "why": "Left with sharddev or a shard at P3"
   },
   {
@@ -390,31 +365,6 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "src/**/package.json",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards/*/{data,boot}/*.json",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards/*/manifest.json",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards/*/outputs.json",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/client/app/shards.generated.ts",
-    "file": "src/scripts/source-generators.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
     "path": "src/client/app/shards.generated.ts",
     "file": "src/scripts/source-table-cache.mjs",
     "why": "Left with sharddev or a shard at P3"
@@ -501,11 +451,6 @@
   },
   {
     "path": "test/shard-headless.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "test/pine-npc-figure-product.test.ts",
     "file": "src/scripts/test-folders.json",
     "why": "Left with sharddev or a shard at P3"
   },
@@ -600,11 +545,6 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "test/pine-quest-actions-product.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
     "path": "test/pine-crag-scenes.test.ts",
     "file": "src/scripts/test-folders.json",
     "why": "Left with sharddev or a shard at P3"
@@ -616,11 +556,6 @@
   },
   {
     "path": "test/driftwood-shore-boulders.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "test/pine-prop-product.test.ts",
     "file": "src/scripts/test-folders.json",
     "why": "Left with sharddev or a shard at P3"
   },
@@ -710,11 +645,6 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "test/native-runtime-plan.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
     "path": "test/sampled-ambience.test.ts",
     "file": "src/scripts/test-folders.json",
     "why": "Left with sharddev or a shard at P3"
@@ -776,11 +706,6 @@
   },
   {
     "path": "test/nalati-layout-bake.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "test/template-map-generation.test.ts",
     "file": "src/scripts/test-folders.json",
     "why": "Left with sharddev or a shard at P3"
   },
@@ -950,8 +875,178 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "test/chapter-director-product.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
+    "path": "src/shards",
+    "file": "src/scripts/app-build-pipeline.mjs",
+    "why": "DT2b: an existence probe; engine holds no shard source since the lift (C3), so the branch reads false"
+  },
+  {
+    "path": "src/client/game/boot/audio.generated.ts",
+    "file": "src/scripts/boot-stamps.mjs",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/client/game/boot/bytes.generated.ts",
+    "file": "src/scripts/boot-stamps.mjs",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/client/game/boot/versions.generated.ts",
+    "file": "src/scripts/boot-stamps.mjs",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "./src/scripts/$loader",
+    "file": "src/scripts/ci-static.sh",
+    "why": "DT2b: a shell variable, filled per call by the proof helper"
+  },
+  {
+    "path": "src/server/routes/accounts.ts",
+    "file": "src/scripts/coverage-owner-drill.mjs",
+    "why": "DT2b: a file in the API checkout the drill mutates, not in engine"
+  },
+  {
+    "path": "src/server/routes/accounts-me.test.ts",
+    "file": "src/scripts/coverage-owner-drill.mjs",
+    "why": "DT2b: a file in the API checkout the drill mutates, not in engine"
+  },
+  {
+    "path": "src/read-doc.mjs",
+    "file": "src/scripts/docs-inputs-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "test/lift-pending-policy.json",
+    "file": "src/scripts/engine-ci-width-proof.py",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "test/scripts",
+    "file": "src/scripts/gate-related-tests.mjs",
+    "why": "DT2b: the scenario folder is empty since 746b4fc72; the selector stays (test/local-gate-scenarios.test.ts) and reads none"
+  },
+  {
+    "path": "src/scripts/*-gpu.mjs",
+    "file": "src/scripts/gpu-perf/timing.sh",
+    "why": "DT2b: optional rulers; the loop skips an empty glob"
+  },
+  {
+    "path": "src/shared/game/grid/singleplayer.json",
+    "file": "src/scripts/grid-crossing-tour.mjs",
+    "why": "DT2b: read from an old build with git show; builds before OF31i3 kept the grid here"
+  },
+  {
+    "path": "src/shared/game/grid/singleplayer.json",
+    "file": "src/scripts/grid-spawn-proof.mjs",
+    "why": "DT2b: read from an old build with git show; builds before OF31i3 kept the grid here"
+  },
+  {
+    "path": "src/scripts/e2e-watcher.mjs",
+    "file": "src/scripts/heavy-lane.py",
+    "why": "DT2b: the one command watch-service admits; nothing passes it since the watcher left in cff89a0c1"
+  },
+  {
+    "path": "src/client/game/active.ts",
+    "file": "src/scripts/lint-game-selection-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/game/bytes.generated.ts",
+    "file": "src/scripts/lint-game-selection-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/game/missing.ts",
+    "file": "src/scripts/lint-game-selection-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/game/missing.generated.ts",
+    "file": "src/scripts/lint-game-selection-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/game/boot/bytes.generated.ts",
+    "file": "src/scripts/precommit-source.py",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/client/game/boot/audio.generated.ts",
+    "file": "src/scripts/precommit-source.py",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/client/game/boot/versions.generated.ts",
+    "file": "src/scripts/precommit-source.py",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "test/omitted.test.ts",
+    "file": "src/scripts/push-proof-owner-proof.mjs",
+    "why": "DT2b: a made-up exclusion inside a proof receipt"
+  },
+  {
+    "path": "test/renamed.test.ts",
+    "file": "src/scripts/quarantine-renewal-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "test/first.test.ts",
+    "file": "src/scripts/quarantine-renewal-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "test/actual.test.ts",
+    "file": "src/scripts/quarantine-window-proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/engine/render/material.ts",
+    "file": "src/scripts/renderer-revision.proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/data.generated.ts",
+    "file": "src/scripts/renderer-revision.proof.mjs",
+    "why": "DT2b: a fixture the proof writes into its temporary tree"
+  },
+  {
+    "path": "src/client/game/boot/bytes.generated.ts",
+    "file": "src/scripts/source-table-cache.mjs",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/client/game/boot/versions.generated.ts",
+    "file": "src/scripts/source-table-cache.mjs",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/client/game/boot/audio.generated.ts",
+    "file": "src/scripts/source-table-cache.mjs",
+    "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
+  },
+  {
+    "path": "src/e2e/t1/content.spec.ts",
+    "file": "src/scripts/t1-qualification.mjs",
+    "why": "DT2b: an existence probe for optional T1 content"
+  },
+  {
+    "path": "test/passed.test.ts",
+    "file": "src/scripts/test/main-watch-red.test.mjs",
+    "why": "DT2b: a made-up path in a log-parsing fixture"
+  },
+  {
+    "path": "test/spawn-cell.test.ts",
+    "file": "src/scripts/test/main-watch-red.test.mjs",
+    "why": "DT2b: a made-up path in a log-parsing fixture"
+  },
+  {
+    "path": "src/scripts/vps/grafana/wildshard.json is stale: node src/scripts/vps/grafana/dashboard.mjs",
+    "file": "src/scripts/vps/grafana/dashboard.mjs",
+    "why": "DT2b: an error message naming the command, not a path read"
+  },
+  {
+    "path": "./src/scripts/app-build/controlChunks",
+    "file": "vite.config.ts",
+    "why": "DT2b: an extensionless TypeScript import that Vite resolves to controlChunks.ts"
   }
 ]

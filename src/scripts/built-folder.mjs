@@ -86,7 +86,7 @@ export function retainFolderInputs(root, name, receipt, key, recipe, memo) {
 }
 /** Locate a normal build's product without generating or publishing bytes.
  * A cache path loan remains pinned through this consumer process's lifetime.
- * CI consumes its exact build output: WS_TEST_PRODUCTS_SHA (set by ci-checks once the run's artifacts verify) must equal
+ * CI consumes its exact build output: WS_TEST_PRODUCTS_SHA (set once a run's artifacts verify; no CI step sets it since ci-checks retired) must equal
  * the checkout's GITHUB_SHA. Local callers require a matching sealed input receipt.
  * The caller still admits the returned product's complete bytes through its normal loader.
  * @param {string} sourceRoot @param {string} name

@@ -641,7 +641,6 @@
  "test/engine-sides.test.ts",
  "test/standalone-sides.test.ts",
  "test/control-chunks.test.ts",
- "test/ci-fail-fast.test.ts",
  "test/vitest-worker-limit.test.ts",
  "test/cook-api-source.test.ts",
  "test/title-music-precache.test.ts",

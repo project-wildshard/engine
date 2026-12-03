@@ -210,5 +210,6 @@ export function checkGeneratedSourceTree(root) {
   const policy = generatedSourcePolicy(JSON.parse(readFileSync(policyFile, 'utf8')));
   const read = (/** @type {string} */ file) => existsSync(resolve(root, file)) ? readFileSync(resolve(root, file), 'utf8') : undefined;
   // build-sdk.mjs's gitignored package output: a tree that ran it must not fail this. It can never be committed.
-  return failures(generatedSourceFiles(root).filter(file => !file.startsWith('src/server/host/dist/')), policy, exemptSources(read));
+  // src/scripts/ is tooling, outside src until the lean layout (f928fdae2); its records are not product outputs.
+  return failures(generatedSourceFiles(root).filter(file => !file.startsWith('src/server/host/dist/') && !file.startsWith('src/scripts/')), policy, exemptSources(read));
 }

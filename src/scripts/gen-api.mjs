@@ -7,8 +7,7 @@
 // SF74 W13 (Jake, G281): all of them are build outputs, gitignored; `pnpm docs` writes them (scripts/docs.mjs), so
 // nobody commits them and no push regenerates them.
 //   node src/scripts/gen-api.mjs           write them
-//   node src/scripts/gen-api.mjs --check   fail when more exports lack a doc line than lint/api-undocumented.json allows (a
-//                                      ceiling that may only fall)
+// Its --check ceiling (lint/api-undocumented.json) is retired: docs/laws.md says why (meta DEV-TOOLS DT2b).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,7 +22,7 @@ const PACKAGES = ['engine', 'format'];
 const modulesOf = (root, layer) => Object.entries(JSON.parse(readFileSync(resolve(root, layerFolder(layer), 'package.json'), 'utf8')).exports ?? {})
   .filter(([subpath, target]) => typeof target === 'string' && !subpath.endsWith('.json')).map(([subpath, target]) => ({ specifier: `@wildshard/${layer}/${subpath.slice(2)}`, file: `${layerFolder(layer)}/${target.slice(2)}` }));
 const CONTEXTS = { LevelContext: 'src/server/engine/level/context.ts', ShardContext: 'src/client/game/plugin/context.ts' };
-const SURFACE = 'lint/api-surface.json', CEILING = 'lint/api-undocumented.json';
+const SURFACE = 'lint/api-surface.json';
 
 const firstLine = (text) => text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? '';
 function kindOf(symbol) {
@@ -103,7 +102,7 @@ export function apiOutputs(root = ROOT, surface = apiSurface(root)) {
   if (existsSync(resolve(root, 'docs'))) Object.assign(outputs, pages(surface), { [EXPORTS_PAGE]: exportsPage(surface) });
   return outputs;
 }
-/** Write the outputs whose bytes changed (`pnpm docs`); returns the surface for the ceiling check. */
+/** Write the outputs whose bytes changed (`pnpm docs`); returns the surface. */
 export function writeApiDocs(root = ROOT) {
   const surface = apiSurface(root);
   for (const [file, text] of Object.entries(apiOutputs(root, surface))) {
@@ -115,18 +114,12 @@ export function writeApiDocs(root = ROOT) {
 }
 export const undocumented = (surface) => [...Object.values(surface.indexes), ...Object.values(surface.contexts)].flat().filter((r) => !r.doc).length;
 
-function main(check) {
-  const surface = check ? apiSurface() : writeApiDocs();
-  const ceilingPath = resolve(ROOT, CEILING);
-  const ceiling = existsSync(ceilingPath) ? JSON.parse(readFileSync(ceilingPath, 'utf8')).max : Infinity;
-  const n = undocumented(surface), failures = [];
-  if (n > ceiling) failures.push(`${n} exports / members without a doc line, over the ceiling ${ceiling} (${CEILING}): give the new ones a JSDoc line`);
-  if (!check && n < ceiling && ceiling !== Infinity) console.warn(`gen-api: ${n} undocumented, under the ceiling ${ceiling}: lower ${CEILING}`);
-  if (failures.length > 0) { console.error(`gen-api (AG21):\n  ${failures.join('\n  ')}`); return 1; }
-  console.log(`gen-api: ${Object.values(surface.indexes).flat().length} exports, ${n} without a doc line`);
+function main() {
+  const surface = writeApiDocs();
+  console.log(`gen-api: ${Object.values(surface.indexes).flat().length} exports, ${undocumented(surface)} without a doc line`);
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  try { process.exitCode = main(process.argv.includes('--check')); } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; }
+  try { process.exitCode = main(); } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; }
 }

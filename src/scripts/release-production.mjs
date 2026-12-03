@@ -101,7 +101,7 @@ export function publishVerdict(run, pointersMatch) {
   if (run.pointers === undefined || run.pointers === 'success' || run.pointers === 'skipped') return {};
   if (pointersMatch()) return {note: `production-pointers is ${run.pointers}, but production-pointers.mjs --check finds the pointers match`};
   return {stop: `production-pointers is ${run.pointers} and the API's pointers differ from the signed file: fix forward with `
-    + '`gh workflow run server-release.yml` on the tag, or `node src/scripts/production-pointers.mjs` (QA 11-25 row 127)'};
+    + '`gh workflow run server-release.yml` on the tag, or `node src/scripts/server-release/production-pointers.mjs` (QA 11-25 row 127)'};
 }
 
 /**
@@ -254,7 +254,7 @@ async function main(argv) {
     tagged: () => { try { return git(root, ['ls-remote', '--tags', 'origin', `refs/tags/${tag}^{}`]).split('\t')[0] || undefined; } catch { return undefined; } },
     served: async () => { try { const response = await agentFetch(`${PRODUCTION_PAGE}/version.json`, {cache: 'no-store', signal: AbortSignal.timeout(20_000)}); return response.ok ? await response.json() : undefined; } catch { return undefined; } },
     tagRun: () => tagRun(build, tag),
-    pointersMatch: () => { try { execFileSync(process.execPath, ['src/scripts/production-pointers.mjs', '--check'], {cwd: root, stdio: 'inherit', timeout: 120_000}); return true; } catch { return false; } },
+    pointersMatch: () => { try { execFileSync(process.execPath, ['src/scripts/server-release/production-pointers.mjs', '--check'], {cwd: root, stdio: 'inherit', timeout: 120_000}); return true; } catch { return false; } },
   }).filter(step => !uploadOnly || BEFORE_TAG.includes(step.name));
   if (dry) {
     const held = ledger.read().steps;
