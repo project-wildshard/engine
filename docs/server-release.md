@@ -540,6 +540,20 @@ downloads (it lives a day) logs a `NOTE vX.Y.Z phone boot unread`; read
 it by hand with `--preview <preview root>`. CI's hosted boot keys keep
 their own caps in `budgets/caps.json` (90 s first, 60 s return).
 
+**The cook seconds read (ENGINE-BENCHMARKS EB18, D6).** Right after its
+cook prefill the train starts `src/scripts/cook-seconds.mjs --receipt
+--tag vX.Y.Z` detached (log: `cook-seconds.log` beside the prefill's).
+It lists every pin's cook indexes and flags a zone whose same shard
+version cooked over 25 % slower at its newest cook than the median of
+the three before: one `COOK-SLOWER` receipt each, then `COOK-SECONDS
+CHECKED`. Meta's session brief shows each flag as an Alarm until a later
+read has none; a lane fixes the cook. It never holds the release.
+
+**The tick compare (ENGINE-BENCHMARKS EB16, D3).** Each release tag
+starts `bench.yml` on hosted macOS: the tag against the release tag
+before it on Driftwood, its verdict in the job summary. It never holds
+the release (D4).
+
 After production go-live and the merge-back, every release checks:
 
 1. **Production moved with no restart.** `ssh wildshard-agent journalctl

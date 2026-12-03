@@ -322,6 +322,12 @@ async function main(args: string[]) {
         ...(existsSync(cookEnv) ? [`--env-file=${cookEnv}`] : []), '--import', './src/scripts/bake-loader.mjs',
         'src/scripts/cook-prefill.mjs', `--scratch=${join(out, 'cook-prefill')}`,
       ]);
+      // ENGINE-BENCHMARKS EB18 (D6): every pin now has an index at this cut's cook, so its cook seconds are read against the
+      // cooks before it, detached: a zone over 25 % slower is a COOK-SLOWER receipt, an Alarm in the session brief (meta
+      // scripts/alarms.mjs), never a row and never a hold.
+      if (existsSync(join(cut, 'src/scripts/cook-seconds.mjs'))) startDetached(cut, join(out, 'cook-seconds.log'), [
+        ...(existsSync(cookEnv) ? [`--env-file=${cookEnv}`] : []), '--import', './src/scripts/bake-loader.mjs', 'src/scripts/cook-seconds.mjs', '--receipt', '--tag', tag,
+      ]);
       // Meta FAST-ENGINE-RELEASE FER36: local QA (4.8 to 7.7 minutes) runs beside prepare, the staging page build and the
       // exact CI, which do not read it; the train holds on it before staging: the book upload, npm next or go-live. A local
       // QA hold now burns the prepared version, as a staging hold does. Its own line on the stage clock, beside the train's.

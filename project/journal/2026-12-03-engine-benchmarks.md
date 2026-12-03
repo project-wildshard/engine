@@ -44,3 +44,16 @@
   budgets.yml reads it for Sunscar and Driftwood after one full run each. A failed read sets
   SAVE_UNREAD and fails the judge, as Pine's boot does. The times stay out of baselines and show only
   as B/A ratios in the compare.
+
+## EB18: cook seconds trend
+
+- `src/scripts/cook-seconds.mjs` lists every pin's cook indexes in the cooked store (R2 with the cook
+  keys, as the prefill reads it, or a folder store) and prints seconds per pin by shard version and
+  cook revision. A shard version whose newest cook is over 25 % slower than the median of the three
+  before it flags (D6); a new shard version starts its own series and never flags.
+- The first real read (4 s) listed all 27 pins, Mossgate's two versions included, and flagged one:
+  open-plot-starfall-observatory 0.0.4 at 11.5 s against a median of 8.3 s. Pine Hollow's 1.33.0 and
+  1.37.0 cooks took over 1,000 s before falling back to 14 s.
+- The flag is an Alarm, not a row: `--receipt` writes `COOK-SLOWER` lines and a closing
+  `COOK-SECONDS CHECKED`, which meta's scripts/alarms.mjs reads like billing-watch's run. The release
+  train starts it detached right after its cook prefill, so each release reads its own cook.
