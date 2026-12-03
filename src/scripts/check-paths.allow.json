@@ -1168,5 +1168,30 @@
     "path": "scripts/build-shardfiles.mjs",
     "file": "src/scripts/test_serve_ports.py",
     "why": "the fake node's argv match for a command name, not a path it reads (DT2d)."
+  },
+  {
+    "path": "public/assets/nalati/baked/crags.bin",
+    "file": "src/scripts/storage-policy.json",
+    "why": "a storage pin for a blob still in history; repo-size.mjs reads pins against the commits since migrationBase, not the tree. Passed on a machine with a stale untracked copy, red on a clean checkout (engine main red, plan-desk)."
+  },
+  {
+    "path": "public/assets/far-reach/baked/prepared-models.glb",
+    "file": "src/scripts/storage-policy.json",
+    "why": "a storage pin for a blob still in history; repo-size.mjs reads pins against the commits since migrationBase, not the tree. Passed on a machine with a stale untracked copy, red on a clean checkout (engine main red, plan-desk)."
+  },
+  {
+    "path": "public/assets/nalati/baked/6f362ed67dfffeb86ad47768a8e43a59267da96dee77914d0f9cf2af70b8e3ea.glb",
+    "file": "src/scripts/storage-policy.json",
+    "why": "a storage pin for a blob still in history; repo-size.mjs reads pins against the commits since migrationBase, not the tree. Passed on a machine with a stale untracked copy, red on a clean checkout (engine main red, plan-desk)."
+  },
+  {
+    "path": "public/assets/nalati/baked/bodies.bin",
+    "file": "src/scripts/storage-policy.json",
+    "why": "a storage pin for a blob still in history; repo-size.mjs reads pins against the commits since migrationBase, not the tree. Passed on a machine with a stale untracked copy, red on a clean checkout (engine main red, plan-desk)."
+  },
+  {
+    "path": "public/assets/nalati/baked/bodies.bin",
+    "file": "src/scripts/push_input_cache.py",
+    "why": "a verified phase output published only when the pins hold it; absent on a clean checkout, which the bootstrap set skips (engine main red, plan-desk)."
   }
 ]
