@@ -282,7 +282,8 @@ jobs:
         run: |
           status=0
           node src/scripts/budgets/cli.mjs check tmp/budgets/measures.json || status=$?
-          if [[ "${BOOT_UNREAD:-}" == 1 || "${SAVE_UNREAD:-}" == 1 ]]; then status=1; fi
+          if [[ "${BOOT_UNREAD:-}" == 1 ]]; then status=1; fi
+          if [[ "${SAVE_UNREAD:-}" == 1 ]]; then status=1; fi
           exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

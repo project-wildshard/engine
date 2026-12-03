@@ -1,3 +1,5 @@
+// oxlint-disable-next-line import/no-nodejs-modules -- The workflow is a file.
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { saveCycle } from './fixtures/bench/saveCycle';
@@ -16,3 +18,10 @@ test('a room saved after 60 ticks restores to the same save', async () => {
     for (const ms of [save.snapshotMs, save.serializeMs, save.decodeMs, save.restoreMs]) expect(ms).toBeGreaterThanOrEqual(0);
   } finally { live.dispose(); }
 }, 30_000);
+
+test('budgets.yml judges each room\'s save length, and a failed read fails the judge', () => {
+  const budgets = readFileSync('.github/workflows/budgets.yml', 'utf8');
+  expect(budgets).toMatch(/node src\/scripts\/bench\/tick\.mjs "\$slug" --runs 1 --measures "tmp\/budgets\/save-\$slug\.json"/u);
+  expect(budgets).toMatch(/tmp\/budgets\/save-\*\.json; do/u);
+  expect(budgets).toMatch(/SAVE_UNREAD:-\}" == 1 \]\]; then status=1/u);
+});
