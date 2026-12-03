@@ -6,7 +6,10 @@ import {migrateShardfile} from '@wildshard/format/migrate';
 import type {FormatMigration} from '@wildshard/format/formatMigrations';
 import {readTar, writeTar} from '@wildshard/format/tar';
 
-export interface CookProvenance {readonly formatIn: string; readonly chainId: string; readonly digest: string; readonly applied: readonly string[]}
+/** `formatIn` and `applied` are the chain's, so a cook that ran none records neither (COOK-READS-MIGRATED CM1): a stored copy
+ *  (`source: 'copy'`) records the API's digest under the cook's own chain id, and raw bytes the API's record vouches for (an
+ *  identity record, or a copy whose bytes are the raw's) record the raw's digest with nothing applied. */
+export interface CookProvenance {readonly formatIn?: string; readonly chainId: string; readonly digest: string; readonly applied?: readonly string[]; readonly source?: 'copy'}
 /** The API's record of the copy it serves for this original (`migrated_shardfiles`): its chain and digest. */
 export interface ExpectedCopy {readonly chainId: string; readonly digest: string}
 
@@ -33,7 +36,7 @@ export function provenanceRefusal(slug: string, provenance: CookProvenance | und
   // The API names the unchanged original "identity". The cook still
   // records its canonical chain ID even when that chain ran no steps.
   const matches = expected.chainId === 'identity'
-    ? provenance?.applied.length === 0
+    ? provenance?.applied?.length === 0
     : provenance?.chainId === expected.chainId;
   if (provenance === undefined || !matches) {
     return `${slug} shardVersion ${shardVersion ?? '(unavailable)'}: migration chain mismatch (cook ${provenance?.chainId ?? '(unreadable)'}, API ${expected.chainId})`;
@@ -41,6 +44,23 @@ export function provenanceRefusal(slug: string, provenance: CookProvenance | und
   if (expected.digest === provenance.digest) return undefined;
   return `${slug}: the migrated copy's digest ${provenance.digest} differs from the API's ${expected.digest} under chain ${provenance.chainId}`;
 }
+
+/** The API's name for a record whose copy is the original itself (api-server `migrate/chain.ts` `IDENTITY`). */
+export const IDENTITY = 'identity';
+
+/** COOK-READS-MIGRATED CM1: how a cook reads a head under `COOK_READS_COPIES`. `copy` downloads the API's stored copy and runs no
+ *  chain; `raw` cooks the upload, with no chain run when the record vouches for its bytes and the validator reads them. */
+export type CookRoute = {readonly kind: 'copy'; readonly hash: string} | {readonly kind: 'raw'; readonly why: string};
+export function cookRoute(raw: string, expected: ExpectedCopy | undefined): CookRoute {
+  if (expected === undefined) return {kind: 'raw', why: 'no copy listed'};
+  if (expected.chainId === IDENTITY) return {kind: 'raw', why: 'identity record'};
+  if (expected.digest === raw) return {kind: 'raw', why: 'the copy is the raw'};
+  return {kind: 'copy', hash: expected.digest};
+}
+/** CM1, D4: under `COOK_READS_COPIES` a head with a stored copy is cooked from it, so an index cooked from its raw (before the
+ *  switch) is cooked again, once. Any other head keeps what it holds. */
+export const routeHolds = (readsCopies: boolean, raw: string, expected: ExpectedCopy | undefined, held: CookProvenance | undefined): boolean =>
+  !readsCopies || cookRoute(raw, expected).kind !== 'copy' || held?.source === 'copy';
 
 /** One migrated copy the API lists in a channel block (`channels.<name>.migrations`). */
 export interface ListedCopy {readonly raw: string; readonly format: string; readonly hash?: string | undefined; readonly chainId: string; readonly status: string}

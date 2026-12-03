@@ -5,3 +5,16 @@
   keeps one memoised chain run (`chainRun`) and the provenance comes from it (`provenanceOf`); the
   copy's tar is written once too. A counting step in `cook-provenance.test.ts` sees one run for a
   refused raw and one for a valid raw (two before). The golden cook is unchanged: `--same`.
+- CM1: under `COOK_READS_COPIES=1` (worker option `readsCopies`, off by default) the worker routes each
+  head by the API's record (`cookRoute`): a copy whose hash differs from the raw's is downloaded
+  (`apiSource.download` checks its sha256) and the job cooks it with no chain run (`admitCopy`,
+  `validateMigrated`), its report keyed by the raw hash and its provenance the cook's own chain id
+  with the copy's digest (`source: 'copy'`), so `provenanceRefusal` still refuses another chain by
+  slug (CM3). Raw bytes the record vouches for (identity, or a copy that is the raw) cook with no
+  chain run when the validator reads them. A failed download or a copy the job can't take
+  (`CopyRefusedError`, exit 3 with `copy: true`) cooks the raw; the log says `from copy <hash12>` or
+  `from raw: <why>`. D4: with the switch on, an index cooked from the raw of a head with a copy is
+  cooked again, once (`routeHolds`); canaries cook the way their head cooks.
+- Surprise: the live catalogue (12-03) lists only two real copies, both production-only open plots
+  (desert-ruin 1f5b42894c06, thin-ice dcf56eddafd4). Every other non-identity record's copy is the
+  raw itself; six zones are identity rows. So on staging most heads take the no-chain raw route.

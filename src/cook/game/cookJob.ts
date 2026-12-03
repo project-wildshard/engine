@@ -16,7 +16,7 @@ import {validateShardfileFolder, type ValidatedShardfile} from '@wildshard/forma
 import type {Shardfile} from '@wildshard/format/shardSchema';
 import type {ShardfileCheckReport, ShardfileEntryProof} from '@wildshard/engine/game/shardfile/checkReport';
 import {migrateShardfile, validateMigrated} from '@wildshard/format/migrate';
-import type {FormatMigration} from '@wildshard/format/formatMigrations';
+import {chainIdOf, FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/format/formatMigrations';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import {COOK_DATA_PATH} from '@wildshard/format/cookData';
 // D31 (J137), EG-8: the largest shardfile, stored or decoded; shard-format owns it so the API and the cook share it.
@@ -25,7 +25,13 @@ import {cookShard, openShardfile, serverRows, type CookReport, type CookShardPha
 import type {PartEncoder} from './spawnParts';
 import type {CookSidecar} from './cookSidecar';
 import {classifyCookObjects, type CookObjectProvenance} from './cookObjectProvenance';
-import {provenanceOf, provenanceRefusal, type ChainedCopy, type CookProvenance, type ExpectedCopy} from './cookProvenance';
+import {IDENTITY, provenanceOf, provenanceRefusal, type ChainedCopy, type CookProvenance, type ExpectedCopy} from './cookProvenance';
+
+/** COOK-READS-MIGRATED CM1: the API's stored copy that this cook can't take (its validator refuses it, or its bytes aren't the
+ *  record's). Not a refusal of the shard: the worker cooks the raw upload instead, as before the switch. */
+export class CopyRefusedError extends Error {
+  override readonly name = 'CopyRefusedError';
+}
 
 /** A shardfile the cook refuses for what it is. A retry can't change it, unlike a killed child or a lost network. */
 export class ShardfileRefusedError extends Error {
@@ -62,6 +68,11 @@ export interface CookJobPorts {
   readonly migrations?: readonly FormatMigration[];
   /** FORMAT-PRUNE FP27c: the catalogue's armed word for this shard (the cook feed's `armed`), passed to validation. */
   readonly armed?: boolean;
+  /** COOK-READS-MIGRATED CM1 (`COOK_READS_COPIES`): the cook takes `expected`, the API's record, instead of running the chain
+   *  where the record vouches for the bytes it was handed. */
+  readonly readsCopies?: boolean;
+  /** CM1: the bytes are the API's stored copy of this raw upload (`expected.digest`), cooked with no chain run. */
+  readonly copyOf?: string;
 }
 export interface ServerPackReport {readonly files: number; readonly bytes: number}
 export interface CookJobReport {
@@ -144,6 +155,17 @@ function admit(tarball: Uint8Array, cap: number, migrations?: readonly FormatMig
     return {product, cooked: tarball, applied: [], chain, ...(receipt === undefined ? {} : {receipt})};
   } catch (error) { throw new ShardfileRefusedError(error instanceof Error ? error.message : 'Shardfile refused', {cause: error}); }
 }
+/** CM1: the API's stored copy, validated as the API validated it (`validateMigrated`), its chain never run here. A copy this
+ *  validator refuses, or bytes that aren't the record's, are the worker's to replace with the raw upload. */
+function admitCopy(tarball: Uint8Array, cap: number, record: ExpectedCopy, armed?: boolean): Admitted {
+  if (tarball.length > cap) throw new ShardfileRefusedError(`Shardfile is ${tarball.length} bytes, past the ${cap} cap`);
+  if (sha256(tarball) !== record.digest) throw new CopyRefusedError(`The copy's bytes are not ${record.digest.slice(0, 12)}`);
+  try {
+    const files = readTar(tarball), product = validateMigrated(files, admission(armed)), receipt = cookReceipt(files);
+    return {product, cooked: tarball, applied: [], chain: () => ({error: new Error('A copy cook runs no chain')}), ...(receipt === undefined ? {} : {receipt})};
+  } catch (error) { throw new CopyRefusedError(`The copy is refused: ${error instanceof Error ? error.message : String(error)}`, {cause: error}); }
+}
+
 const object = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** The receipt's facts, held as `buildValidationReceipts` holds a build's own: its index hash is this header's, its source hash the
  *  header's, its residency and post cost present. Anything else is no receipt: the cook still runs, and a page leaves the shard out. */
@@ -163,6 +185,16 @@ export function cookReceipt(files: ReadonlyMap<string, Uint8Array>): CookReceipt
 /** The provenance of the admission's own chain run; undefined when the chain can't read the original, as `cookProvenance`. */
 function chainedProvenance(run: ChainRun, tarball: Uint8Array): CookProvenance | undefined {
   try { return run.copy === undefined ? undefined : provenanceOf(run.copy, tarball, sha256); } catch { return undefined; }
+}
+
+/** CM1: raw bytes the validator admitted and the API's record vouches for (its identity row, or a copy whose bytes are these). */
+const vouched = (record: ExpectedCopy | undefined, tarball: Uint8Array, applied: readonly string[]): boolean =>
+  record !== undefined && applied.length === 0 && (record.chainId === IDENTITY || record.digest === sha256(tarball));
+/** CM1: the provenance of a cook that ran no chain: the cook's own chain id, so `provenanceRefusal` still refuses a chain the API
+ *  ran that this engine doesn't (CM3), and the digest of the bytes it cooked, which the record names. */
+function recordProvenance(migrations: readonly FormatMigration[] | undefined, tarball: Uint8Array, copy: boolean): CookProvenance {
+  const chainId = chainIdOf(migrations ?? FORMAT_MIGRATIONS, sha256), digest = sha256(tarball);
+  return copy ? {chainId, digest, source: 'copy'} : {chainId, digest, applied: []};
 }
 
 /** Only a complete shared check can admit new bytes. Infrastructure errors remain retryable. */
@@ -192,14 +224,18 @@ export async function runCookJob(tarball: Uint8Array, out: string, ports: CookJo
   const phase = (stage: CookJobPhase): void => { ports.onPhase?.(stage, Math.round(ports.now() - started)); };
   phase('validation');
   await prepareAssetDecoders();
-  const {product, receipt, cooked, applied, chain} = admit(tarball, ports.maxBytes ?? MAX_SHARDFILE_BYTES, ports.migrations, ports.armed);
+  const record = ports.readsCopies === true ? ports.expected : undefined, cap = ports.maxBytes ?? MAX_SHARDFILE_BYTES;
+  if (ports.copyOf !== undefined && record === undefined) throw new Error('A cook from a copy needs the API record of it');
+  const {product, receipt, cooked, applied, chain} = ports.copyOf === undefined || record === undefined
+    ? admit(tarball, cap, ports.migrations, ports.armed) : admitCopy(tarball, cap, record, ports.armed);
   if (applied.length > 0) ports.warn?.(`cooking the migrated copy (${applied.join(', ')}); the original is unchanged`);
   // Match the transport's generic identity allowlist, without shard behavior branches.
   if (ports.expectedSlug !== undefined && !new Set([ports.expectedSlug]).has(product.index.identity.slug)) {
     throw new ShardfileRefusedError(`A shardfile for ${product.index.identity.slug} under ${ports.expectedSlug}`);
   }
   const rawShardVersion = product.index.shardVersion, shardVersion = rawShardVersion ?? ports.shardVersion;
-  const provenance = chainedProvenance(chain(), tarball);
+  const provenance = ports.copyOf !== undefined || vouched(record, tarball, applied)
+    ? recordProvenance(ports.migrations, tarball, ports.copyOf !== undefined) : chainedProvenance(chain(), tarball);
   const refused = provenanceRefusal(product.index.identity.slug, provenance, ports.expected, shardVersion);
   if (refused !== undefined) throw new ShardfileRefusedError(refused);
   phase('proof');
@@ -217,7 +253,7 @@ export async function runCookJob(tarball: Uint8Array, out: string, ports: CookJo
   const raw = ports.versionedOutput === true ? readTar(tarball) : undefined;
   const objects = raw === undefined ? undefined
     : classifyCookObjects(raw, out, shard.slug, cook.manifests.map(row => row.url), cook.server.index, shard.cook?.mounts ?? [], shard.read);
-  return {slug: product.index.identity.slug, hash: sha256(tarball), proof, check, cook, header, server: writeServerPack(shard, join(out, 'server')), seconds: (ports.now() - started) / 1000,
+  return {slug: product.index.identity.slug, hash: ports.copyOf ?? sha256(tarball), proof, check, cook, header, server: writeServerPack(shard, join(out, 'server')), seconds: (ports.now() - started) / 1000,
     ...(receipt === undefined ? {} : {receipt: {...receipt, indexHash: sha256(shard.header)}}), ...(provenance === undefined ? {} : {provenance}),
     ...(objects === undefined ? {} : {objects}), ...(rawShardVersion === undefined ? {} : {rawShardVersion})};
 }

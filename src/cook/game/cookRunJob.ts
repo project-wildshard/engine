@@ -38,7 +38,8 @@ export interface CookLimits {
 export const DEFAULT_LIMITS: CookLimits = {seconds: 1500, memoryMB: 6144, heapMB: 4096};
 
 export interface JobOutcomeOk {readonly kind: 'cooked'; readonly report: CookJobReport; readonly peakMB: number}
-export interface JobOutcomeRefused {readonly kind: 'refused'; readonly reason: string; readonly check?: CookJobReport['check']}
+/** `copy`: COOK-READS-MIGRATED CM1, the stored copy was refused, not the shard; the worker cooks the raw upload instead. */
+export interface JobOutcomeRefused {readonly kind: 'refused'; readonly reason: string; readonly check?: CookJobReport['check']; readonly copy?: true}
 export interface JobOutcomeKilled {readonly kind: 'killed'; readonly reason: string}
 export type JobOutcome = JobOutcomeOk | JobOutcomeRefused | JobOutcomeKilled;
 
@@ -82,7 +83,7 @@ const COOK_PHASE = /^phase (validation|proof|textures|client-packs|server-packs|
 
 /** One child. Its stdout is a report or a refusal; anything else, a crash or a limit, is `killed`. */
 /** FORMAT-PRUNE FP27c: `armed` is the catalogue's word for the shard, which the job passes to validation (`COOK_ARMED`). */
-export function runJob(launcher: JobLauncher, tarball: string, out: string, expectedSlug?: string, reportPhases?: (phases: string) => void, sidecar?: string, armed?: boolean, metadata?: Readonly<{shardVersion?: string | undefined; expected?: ExpectedCopy | undefined}>): Promise<JobOutcome> {
+export function runJob(launcher: JobLauncher, tarball: string, out: string, expectedSlug?: string, reportPhases?: (phases: string) => void, sidecar?: string, armed?: boolean, metadata?: Readonly<{shardVersion?: string | undefined; expected?: ExpectedCopy | undefined; readsCopies?: boolean | undefined; copyOf?: string | undefined}>): Promise<JobOutcome> {
   const {root, execPath, loader, script, wrap, limits} = launcher, work = dirname(out);
   const granted = process.env['WS_CPU_SLOTS'];
   const slots = [limits.cpuSlots, granted === undefined ? undefined : Number(granted)].filter((value): value is number => value !== undefined);
@@ -102,7 +103,7 @@ export function runJob(launcher: JobLauncher, tarball: string, out: string, expe
     // No credentials, no home: the cook's only inputs are its arguments. The encoders' caches survive jobs: a spawn part is
     // decoded against its hash before use, and a texture is read only as a whole KTX2 under a key naming its settings.
     const child = spawn(command, args, {cwd: work, env: {PATH: process.env['PATH'] ?? '', WILDSHARD_SPAWN_PART_CACHE: cache, COOK_ENCODE_CACHE: encodes, NODE_ENV: 'production', ...(launcher.versionedOutput === true ? {COOK_VERSIONED_OUTPUT: '1'} : {}), COOK_MAX_SHARDFILE_BYTES: String(limits.maxBytes ?? MAX_SHARDFILE_BYTES),
-      ...(cpuSlots === undefined ? {} : {COOK_CPU_SLOTS: String(cpuSlots)}), ...(launcher.renderer === undefined ? {} : {COOK_RENDERER: launcher.renderer}), ...(sidecar === undefined ? {} : {COOK_SIDECAR: sidecar}), ...(armed === undefined ? {} : {COOK_ARMED: String(armed)}), ...(metadata?.shardVersion === undefined ? {} : {COOK_SHARD_VERSION: metadata.shardVersion}), ...(metadata?.expected === undefined ? {} : {COOK_EXPECTED_CHAIN: metadata.expected.chainId, COOK_EXPECTED_DIGEST: metadata.expected.digest})}, stdio: ['ignore', 'pipe', 'pipe']});
+      ...(cpuSlots === undefined ? {} : {COOK_CPU_SLOTS: String(cpuSlots)}), ...(launcher.renderer === undefined ? {} : {COOK_RENDERER: launcher.renderer}), ...(sidecar === undefined ? {} : {COOK_SIDECAR: sidecar}), ...(armed === undefined ? {} : {COOK_ARMED: String(armed)}), ...(metadata?.shardVersion === undefined ? {} : {COOK_SHARD_VERSION: metadata.shardVersion}), ...(metadata?.expected === undefined ? {} : {COOK_EXPECTED_CHAIN: metadata.expected.chainId, COOK_EXPECTED_DIGEST: metadata.expected.digest}), ...(metadata?.readsCopies === true ? {COOK_READS_COPIES: '1'} : {}), ...(metadata?.copyOf === undefined ? {} : {COOK_COPY_OF: metadata.copyOf})}, stdio: ['ignore', 'pipe', 'pipe']});
     let stdout = '', stderr = '', peak = 0, why: string | undefined;
     const take = (text: string, kept: string): string => (kept + text).slice(-CAPTURE_BYTES);
     child.stdout.setEncoding('utf8').on('data', (text: string) => { stdout = take(text, stdout); });
@@ -142,8 +143,8 @@ export function runJob(launcher: JobLauncher, tarball: string, out: string, expe
 }
 function refusal(line: string): JobOutcomeRefused {
   try {
-    const value = JSON.parse(line) as {readonly refused?: unknown; readonly check?: CookJobReport['check']};
-    return {kind: 'refused', reason: typeof value.refused === 'string' ? value.refused : 'refused', ...(value.check === undefined ? {} : {check: value.check})};
+    const value = JSON.parse(line) as {readonly refused?: unknown; readonly check?: CookJobReport['check']; readonly copy?: unknown};
+    return {kind: 'refused', reason: typeof value.refused === 'string' ? value.refused : 'refused', ...(value.check === undefined ? {} : {check: value.check}), ...(value.copy === true ? {copy: true} : {})};
   } catch { return {kind: 'refused', reason: 'refused'}; }
 }
 

@@ -28,7 +28,7 @@ import {MAX_SHARDFILE_BYTES} from '@wildshard/format/uploadCaps';
 import type {CookJobReport} from './cookJob';
 import {hasUploadNumber, wireUploadFields} from './uploadFields';
 import {catalogueUpload, type UploadIdentity} from '../../shared/game/grid/uploadIdentity';
-import {expectedCopyOf, provenanceRefusal, type ExpectedCopy, type ListedCopy} from './cookProvenance';
+import {cookRoute, expectedCopyOf, provenanceRefusal, routeHolds, type CookProvenance, type ExpectedCopy, type ListedCopy} from './cookProvenance';
 import {stalePreparationLine, type PreparationState} from './shardCook';
 import {cookPreparedLine, sidecarPath} from './cookSidecar';
 import type {ImmutablePackStore, ObjectHeaders, PackStore, StoredObject} from './packStore';
@@ -428,6 +428,9 @@ export interface CookWorkerOptions {
   /** Meta FAST-ENGINE-RELEASE FER2c: run jobs side by side on a pool of CPU slots (the MacBook's prefill: half its cores).
    *  Without one the worker cooks one job at a time on the launcher's grant, as the box always has. */
   readonly pool?: SlotPool;
+  /** Meta COOK-READS-MIGRATED CM1: cook the API's stored migrated copy of a head (`cookRoute`) instead of running the format's
+   *  chain on its raw upload; the raw stays the fall-back. Off unless set, or `COOK_READS_COPIES=1` in the environment. */
+  readonly readsCopies?: boolean;
 }
 /** FER2c: `slots` CPU slots shared by the jobs; `estimate` is a head's last cook seconds (its newest index), when known. */
 export interface SlotPool {
@@ -448,6 +451,8 @@ export interface CookRow {
   readonly preparation?: CookJobReport['cook']['preparation'];
   readonly check?: CookJobReport['check'];
 }
+/** CM1: the job refused the API's stored copy, not the shard (`JobOutcomeRefused.copy`); the worker cooks the raw instead. */
+interface CopyRefused {readonly copyRefused: string}
 const TRANSIENT_TRIES = 3;
 /** SP6: a failed upload is tried again after this, doubling per failure up to FAILED_RETRY_MAX_MS. A failure past its retries
  *  is a real one (a broken file, a full store), so retrying each poll would only cook it again and again. */
@@ -499,6 +504,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const {build, store, source, serverPacks, scratch, versioned, pool} = options, budget = options.budgetBytes ?? PACK_BUDGET_BYTES;
   const launcher = versioned === undefined ? options.launcher : {...options.launcher, versionedOutput: true};
   const log = options.log ?? ((): void => undefined), clock = options.now ?? Date.now;
+  const readsCopies = options.readsCopies ?? process.env['COOK_READS_COPIES'] === '1';
   if (!/^[\w.-]{1,64}$/u.test(build)) throw new Error('A build id names a store folder');
   // SP7: an index carries only between builds of the same cook revision and the same validator (its verdict's revision).
   const carryKey = options.cook === undefined ? undefined : `${options.cook}${options.validator === undefined ? '' : `+${options.validator}`}`;
@@ -672,6 +678,27 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   /** FORMAT-PRUNE FP27c: the catalogue's armed word per hash, from the upload feed. A head without one (a recook) leaves the
    *  format to decide; a stored file's memory policy only reports there (CP10). */
   const armedWords = new Map<string, boolean>();
+  /** CM1: what a held index must be to stand for this head: the API's copy (CP2b2b) and, under the switch, a cook from the copy
+   *  when the head has one (D4: an index cooked from its raw cooks again, once). */
+  const holds = (head: CookHead, provenance: CookProvenance | undefined): boolean => {
+    const expected = expectedCopy(head.hash);
+    return provenanceRefusal(head.slug, provenance, expected, head.shardVersion) === undefined && routeHolds(readsCopies, head.hash, expected, provenance);
+  };
+  /** CM1: the API's stored copy of the head, downloaded (`source.download` checks its hash), when the switch is on and the head
+   *  has one; undefined cooks the raw, and the log line names why. */
+  const copyFor = async (head: CookHead, expected = expectedCopy(head.hash)): Promise<Uint8Array | undefined> => {
+    if (!readsCopies) return undefined;
+    const route = cookRoute(head.hash, expected), at = `cook ${head.slug} ${head.hash.slice(0, 12)}`;
+    if (route.kind === 'raw') { log(`${at}: from raw: ${route.why}`); return undefined; }
+    try {
+      const bytes = await source.download(route.hash);
+      log(`${at}: from copy ${route.hash.slice(0, 12)}`);
+      return bytes;
+    } catch (error) {
+      log(`${at}: from raw: the copy ${route.hash.slice(0, 12)} failed to download: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
+    }
+  };
   const versionedRef = (recipe: VersionedCook, head: CookHead, cookHash = recipe.cookHash): CookedShardRef => {
     if (head.shardVersion === undefined) throw new Error(`Missing raw shardVersion for ${head.slug}`);
     const ref = {slug: shardSlugOf(head.slug), shardVersion: head.shardVersion, cookVersion: recipe.cookVersion, cookHash};
@@ -720,14 +747,15 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     log(`published ${cookedIndexKey(ref)}: ${keys.length} objects, ${common.size} in common`);
   };
-  const attempt = async (head: CookHead, tarball: Uint8Array, work: string, slots: number | undefined): Promise<CookRow> => {
+  const attempt = async (head: CookHead, tarball: Uint8Array, work: string, slots: number | undefined, copyOf?: string): Promise<CookRow | CopyRefused> => {
     const file = join(work, 'shard.tar'), out = join(work, 'out');
     writeFileSync(file, tarball);
     if (versioned === undefined) prefetch();
     const job = slots === undefined ? launcher : {...launcher, limits: {...launcher.limits, cpuSlots: slots}};
     const outcome = await runJob(job, file, out, shardSlugOf(head.slug), phases => {
       log(`cook ${head.slug} ${head.hash.slice(0, 12)}: phases ${phases}`);
-    }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash)});
+    }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash), readsCopies, copyOf});
+    if (outcome.kind === 'refused' && outcome.copy === true) return {copyRefused: outcome.reason};
     if (outcome.kind === 'refused') return {...head, state: 'refused', detail: outcome.reason, ...(outcome.check === undefined ? {} : {check: outcome.check})};
     if (outcome.kind === 'killed') return {...head, state: 'failed', detail: outcome.reason};
     if (!outcome.report.check?.pass) return {...head, state: 'failed', detail: 'The job supplied no successful full check'};
@@ -772,7 +800,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       if (body === undefined) continue;
       const index = JSON.parse(new TextDecoder().decode(body)) as CookIndex;
       if (index.cook !== carryKey || index.check?.pass !== true || index.hash !== head.hash || !new Set([shardSlugOf(head.slug)]).has(index.slug)) continue;
-      if (provenanceRefusal(head.slug, index.provenance, expectedCopy(head.hash), head.shardVersion) !== undefined) continue;
+      if (!holds(head, index.provenance)) continue;
       if (!existsSync(join(serverPacks, index.slug, head.hash))) continue;
       if (index.loose !== undefined && !await store.has(index.loose + index.header)) continue;
       const {carried: _from, ...own} = index, copy: CookIndex = {...own, build, carried: donor};
@@ -804,9 +832,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       mkdirSync(scratch, {recursive: true});
       const work = mkdtempSync(join(scratch, 'canary-')), tar = join(work, 'input.tar'), out = join(work, 'out');
       try {
-        writeFileSync(tar, await source.download(row.head.hash));
+        // CM1: a canary cooks the way its head cooks, so a donor cooked from its copy proves against a cook from the copy.
+        const copy = await copyFor(row.head, row.head.expected);
+        writeFileSync(tar, copy ?? await source.download(row.head.hash));
         const outcome = await runJob(launcher, tar, out, shardSlugOf(slug), undefined,
-          sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, row.head);
+          sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, {...row.head, readsCopies, ...(copy === undefined ? {} : {copyOf: row.head.hash})});
         if (outcome.kind !== 'cooked') throw new Error(`Cook canary ${slug} ${outcome.kind}: ${outcome.reason}`);
         if (outcome.report.hash !== row.head.hash || !outcome.report.check.pass) throw new Error(`Cook canary ${slug} failed validation`);
         const disagrees = provenanceRefusal(slug, outcome.report.provenance, row.head.expected, row.head.shardVersion);
@@ -824,8 +854,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   };
   const versionedHit = async (recipe: VersionedCook, head: CookHead): Promise<CookRow | undefined> => {
     const ref = versionedRef(recipe, head), existing = await readVersionedCook(recipe.store, ref, head.hash);
-    const expected = expectedCopy(head.hash);
-    if (existing !== undefined && verdictAdmits(existing, options.validator) && provenanceRefusal(head.slug, existing.provenance, expected, head.shardVersion) === undefined)
+    if (existing !== undefined && verdictAdmits(existing, options.validator) && holds(head, existing.provenance))
       return {...head, state: 'present', check: existing.check};
     const named = recipe.sameOutputFrom;
     if (named === undefined) return undefined;
@@ -834,7 +863,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     try { others = await sameVersionCooks(recipe.store, ref); } catch { /* a store that can't list carries only the named donor */ }
     for (const donor of [named, ...others.filter(hash => hash !== named)]) {
       const heldDonor = await readVersionedCook(recipe.store, versionedRef(recipe, head, donor), head.hash).catch(() => undefined);
-      if (heldDonor === undefined || !verdictAdmits(heldDonor, options.validator) || provenanceRefusal(head.slug, heldDonor.provenance, expected, head.shardVersion) !== undefined) continue;
+      if (heldDonor === undefined || !verdictAdmits(heldDonor, options.validator) || !holds(head, heldDonor.provenance)) continue;
       let proof = reuseProofs.get(donor);
       if (proof === undefined) { proof = proveReuse(recipe, donor); reuseProofs.set(donor, proof); }
       if (!await proof) continue;
@@ -854,15 +883,25 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       if (held !== undefined) {
         const index = JSON.parse(new TextDecoder().decode(held)) as CookIndex;
         if (index.check?.pass && index.hash === head.hash && new Set([shardSlugOf(head.slug)]).has(index.slug)
-          && provenanceRefusal(head.slug, index.provenance, expectedCopy(head.hash), head.shardVersion) === undefined) return {...head, state: 'present', check: index.check};
+          && holds(head, index.provenance)) return {...head, state: 'present', check: index.check};
       }
       const carried = await carry(head);
       if (carried !== undefined) return carried;
     }
     mkdirSync(scratch, {recursive: true});
-    const work = mkdtempSync(join(scratch, 'job-'));
-    try { return await attempt(head, await source.download(head.hash), work, slots); }
-    finally { rmSync(work, {recursive: true, force: true}); }
+    // Each try is a job folder of its own in `scratch`, beside the part and encode caches every job shares.
+    const inJob = async (job: (work: string) => Promise<CookRow | CopyRefused>): Promise<CookRow | CopyRefused> => {
+      const work = mkdtempSync(join(scratch, 'job-'));
+      try { return await job(work); } finally { rmSync(work, {recursive: true, force: true}); }
+    };
+    const copy = await copyFor(head);
+    if (copy !== undefined) {
+      const row = await inJob(work => attempt(head, copy, work, slots, head.hash));
+      if (!('copyRefused' in row)) return row;
+      log(`cook ${head.slug} ${head.hash.slice(0, 12)}: from raw: ${row.copyRefused}`);
+    }
+    const row = await inJob(async work => attempt(head, await source.download(head.hash), work, slots));
+    return 'copyRefused' in row ? {...head, state: 'failed', detail: row.copyRefused} : row;
   };
   const cook = async (head: CookHead, slots?: number): Promise<CookRow> => {
     const expected = expectedCopy(head.hash);

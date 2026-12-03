@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 
-const { runCookJob, ShardfileRefusedError } = await import('../cook/game/cookJob.ts');
+const { runCookJob, ShardfileRefusedError, CopyRefusedError } = await import('../cook/game/cookJob.ts');
 const { servedAsIs } = await import('../cook/game/shardCook.ts');
 const { readSidecarTar } = await import('../cook/game/cookSidecar.ts');
 const { checkShardfile } = await import('../server/host/checkShardfile.ts');
@@ -19,6 +19,9 @@ try {
       expected: {chainId: process.env.COOK_EXPECTED_CHAIN, digest: process.env.COOK_EXPECTED_DIGEST},
     }),
     ...(process.env.COOK_SHARD_VERSION === undefined ? {} : {shardVersion: process.env.COOK_SHARD_VERSION}),
+    // COOK-READS-MIGRATED CM1: the worker's switch, and the raw upload when the tarball is the API's stored copy of it.
+    ...(process.env.COOK_READS_COPIES === '1' ? {readsCopies: true} : {}),
+    ...(process.env.COOK_COPY_OF === undefined || process.env.COOK_COPY_OF === '' ? {} : {copyOf: process.env.COOK_COPY_OF}),
     // SHARD-COMPAT CP10: the API judged this file at upload; the cook only measures what runs on its build.
     check: (shard, assets, sections) => checkShardfile(shard, assets, {sections, judged: 'stored'}),
     now: () => performance.now(),
@@ -40,6 +43,12 @@ try {
   console.log(JSON.stringify({ok: true}));
   process.exit(0);
 } catch (error) {
+  // CM1: a stored copy this cook can't take is not the shard's refusal; the worker cooks the raw upload instead.
+  if (error instanceof CopyRefusedError) {
+    writeFileSync(`${resolve(out)}.result.json`, JSON.stringify({refused: error.message, copy: true}));
+    console.log(JSON.stringify({refused: true}));
+    process.exit(3);
+  }
   if (!(error instanceof ShardfileRefusedError)) throw error;
   writeFileSync(`${resolve(out)}.result.json`, JSON.stringify({refused: error.message, ...(error.report === undefined ? {} : {check: error.report})}));
   console.log(JSON.stringify({refused: true}));
