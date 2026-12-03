@@ -3,11 +3,12 @@ import {join} from 'node:path';
 // oxlint-disable-next-line import/no-nodejs-modules -- A chain mismatch must leave no output directory.
 import {existsSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import {FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/format/formatMigrations';
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import {cookProvenance, provenanceRefusal} from '../src/cook/game/cookProvenance';
 import {checkShardfile} from '../src/server/host/checkShardfile';
-import {runCookJob, ShardfileRefusedError} from '../src/cook/game/cookJob';
+import {runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
 import {createCookWorker, indexKey, type CatalogueRow, type CookStage} from '../src/cook/game/cookWorker';
 import {hashOf, legacyMigrationFixture, useCookHarness} from './fixtures/cookWorkerHarness';
 
@@ -105,6 +106,26 @@ describe('the cook provenance', () => {
     await polling;
     expect(await worker.cook({slug,hash})).toMatchObject({state:'present'});
   }, 60_000);
+
+  // COOK-READS-MIGRATED CM6: the admission's copy and the provenance come from one run; a refused raw ran the chain twice.
+  it('runs the chain once per cook, for a refused raw and for a valid one', async () => {
+    const last = FORMAT_MIGRATIONS.at(-1);
+    if (last === undefined) throw new Error('the format ships no migration');
+    let runs = 0;
+    // An original below the step's format runs `apply`; one at it asks `repairs`: either way one call per chain run.
+    const counting: FormatMigration = {id: 'cm6-test-count', to: last.to, touches: 'data', affects: [],
+      apply: () => { runs++; }, repairs: () => { runs++; return false; }};
+    const ports: CookJobPorts = {migrations: [...FORMAT_MIGRATIONS, counting],
+      check: (shard, assets, sections) => checkShardfile(shard, assets, {sections}), wireBytes: () => 0, now: () => 0};
+    const refused = await runCookJob(h.real, join(h.scratch, 'cm6-refused'), ports);
+    expect(refused.provenance?.applied).toContain(counting.id);
+    expect(runs).toBe(1);
+    runs = 0;
+    const valid = writeTar(migrateShardfile(readTar(h.real), {hash: hashOf}).files);
+    const cooked = await runCookJob(valid, join(h.scratch, 'cm6-valid'), ports);
+    expect(cooked.provenance?.applied).toEqual([]);
+    expect(runs).toBe(1);
+  }, 120_000);
 
   it('gives nothing for bytes the chain cannot read, so the validator refusal stands', () => {
     expect(cookProvenance(new Uint8Array(512), hashOf)).toBeUndefined();

@@ -10,12 +10,20 @@ export interface CookProvenance {readonly formatIn: string; readonly chainId: st
 /** The API's record of the copy it serves for this original (`migrated_shardfiles`): its chain and digest. */
 export interface ExpectedCopy {readonly chainId: string; readonly digest: string}
 
+/** One chain run on an original, as `provenanceOf` reads it: what ran and, when a step applied, the copy's tar. */
+export interface ChainedCopy {readonly from: string; readonly chainId: string; readonly applied: readonly string[]; readonly tar: () => Uint8Array}
+
+/** COOK-READS-MIGRATED CM6: the provenance of a chain the cook already ran on `tarball`, so one cook runs it once. */
+export function provenanceOf(chained: ChainedCopy, tarball: Uint8Array, hash: (bytes: Uint8Array) => string): CookProvenance {
+  const digest = chained.applied.length === 0 ? hash(tarball) : hash(chained.tar());
+  return {formatIn: chained.from, chainId: chained.chainId, digest, applied: chained.applied};
+}
+
 /** The chain's provenance for `tarball`, or undefined when the chain can't read it (the validator's refusal then stands). */
 export function cookProvenance(tarball: Uint8Array, hash: (bytes: Uint8Array) => string, migrations?: readonly FormatMigration[]): CookProvenance | undefined {
   try {
     const chained = migrateShardfile(readTar(tarball), {hash, ...(migrations === undefined ? {} : {migrations})});
-    const digest = chained.applied.length === 0 ? hash(tarball) : hash(writeTar(chained.files));
-    return {formatIn: chained.from, chainId: chained.chainId, digest, applied: chained.applied};
+    return provenanceOf({...chained, tar: () => writeTar(chained.files)}, tarball, hash);
   } catch { return undefined; }
 }
 

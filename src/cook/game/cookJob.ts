@@ -25,7 +25,7 @@ import {cookShard, openShardfile, serverRows, type CookReport, type CookShardPha
 import type {PartEncoder} from './spawnParts';
 import type {CookSidecar} from './cookSidecar';
 import {classifyCookObjects, type CookObjectProvenance} from './cookObjectProvenance';
-import {cookProvenance, provenanceRefusal, type CookProvenance, type ExpectedCopy} from './cookProvenance';
+import {provenanceOf, provenanceRefusal, type ChainedCopy, type CookProvenance, type ExpectedCopy} from './cookProvenance';
 
 /** A shardfile the cook refuses for what it is. A retry can't change it, unlike a killed child or a lost network. */
 export class ShardfileRefusedError extends Error {
@@ -93,8 +93,21 @@ const STORED = {judged: 'stored'} as const;
 export const admission = (armed?: boolean): {readonly hash: typeof sha256; readonly judged: 'stored'; readonly armed?: boolean} =>
   ({hash: sha256, ...STORED, ...(armed === undefined ? {} : {armed})});
 
-/** What the cook admits: the validated product, the bytes it cooks, and the chain steps that made them. */
-interface Admitted {readonly product: ValidatedShardfile; readonly cooked: Uint8Array; readonly applied: readonly string[]; readonly receipt?: CookReceipt}
+/** What the cook admits: the validated product, the bytes it cooks, the chain steps that made them, and the chain's one run. */
+interface Admitted {readonly product: ValidatedShardfile; readonly cooked: Uint8Array; readonly applied: readonly string[]; readonly receipt?: CookReceipt; readonly chain: () => ChainRun}
+
+/** COOK-READS-MIGRATED CM6: the format's chain on one original, or why it can't read it. A refused raw cooks its copy and every
+ *  cook records its provenance from this one run; before CM6 a refused raw ran the whole chain twice. */
+interface ChainRun {readonly copy?: ChainedCopy & {readonly files: ReadonlyMap<string, Uint8Array>; readonly preparation: string}; readonly error?: unknown}
+const once = <T>(make: () => T): (() => T) => { let held: {readonly value: T} | undefined; return () => (held ??= {value: make()}).value; };
+function chainRun(files: ReadonlyMap<string, Uint8Array>, migrations?: readonly FormatMigration[]): () => ChainRun {
+  return once(() => {
+    try {
+      const chained = migrateShardfile(files, {hash: sha256, ...(migrations === undefined ? {} : {migrations})});
+      return {copy: {...chained, tar: once(() => writeTar(chained.files))}};
+    } catch (error) { return {error}; }
+  });
+}
 
 const folderOf = (files: ReadonlyMap<string, Uint8Array>): Parameters<typeof validateShardfileFolder>[0] => ({
   read: (path, maximum) => { const bytes = files.get(path); if (bytes === undefined || bytes.length > maximum) throw new Error(`No ${path} within ${maximum} bytes`); return bytes; },
@@ -102,13 +115,14 @@ const folderOf = (files: ReadonlyMap<string, Uint8Array>): Parameters<typeof val
 });
 
 /** CP1: the chain's copy of an original this validator refuses, validated as the API validates a migrated copy. */
-function chainedCopy(files: ReadonlyMap<string, Uint8Array>, refusal: unknown, migrations?: readonly FormatMigration[], armed?: boolean): Admitted {
-  const chained = migrateShardfile(files, {hash: sha256, ...(migrations === undefined ? {} : {migrations})});
+function chainedCopy(chain: () => ChainRun, refusal: unknown, armed?: boolean): Admitted {
+  const {copy: chained, error} = chain();
+  if (chained === undefined) throw error;
   if (chained.applied.length === 0) throw refusal;
   const preparation = chained.preparation === 'author' ? {preparation: 'author' as const} : {};
   const product = validateMigrated(chained.files, {...admission(armed), ...preparation});
   const receipt = cookReceipt(chained.files);
-  return {product, cooked: writeTar(chained.files), applied: chained.applied, ...(receipt === undefined ? {} : {receipt})};
+  return {product, cooked: chained.tar(), applied: chained.applied, chain, ...(receipt === undefined ? {} : {receipt})};
 }
 
 /**
@@ -121,13 +135,13 @@ function chainedCopy(files: ReadonlyMap<string, Uint8Array>, refusal: unknown, m
 function admit(tarball: Uint8Array, cap: number, migrations?: readonly FormatMigration[], armed?: boolean): Admitted {
   if (tarball.length > cap) throw new ShardfileRefusedError(`Shardfile is ${tarball.length} bytes, past the ${cap} cap`);
   try {
-    const files = readTar(tarball);
+    const files = readTar(tarball), chain = chainRun(files, migrations);
     let product: ValidatedShardfile;
     try {
       product = validateShardfileFolder(folderOf(files), admission(armed));
-    } catch (refusal) { return chainedCopy(files, refusal, migrations, armed); }
+    } catch (refusal) { return chainedCopy(chain, refusal, armed); }
     const receipt = cookReceipt(files);
-    return {product, cooked: tarball, applied: [], ...(receipt === undefined ? {} : {receipt})};
+    return {product, cooked: tarball, applied: [], chain, ...(receipt === undefined ? {} : {receipt})};
   } catch (error) { throw new ShardfileRefusedError(error instanceof Error ? error.message : 'Shardfile refused', {cause: error}); }
 }
 const object = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -144,6 +158,11 @@ export function cookReceipt(files: ReadonlyMap<string, Uint8Array>): CookReceipt
     if (typeof residentBytes !== 'number' || !Number.isSafeInteger(residentBytes) || residentBytes <= 0 || !object(postCost)) return undefined;
     return {sourceHash, indexHash, residentBytes, postCost, ...(worst === undefined ? {} : {worst})};
   } catch { return undefined; }
+}
+
+/** The provenance of the admission's own chain run; undefined when the chain can't read the original, as `cookProvenance`. */
+function chainedProvenance(run: ChainRun, tarball: Uint8Array): CookProvenance | undefined {
+  try { return run.copy === undefined ? undefined : provenanceOf(run.copy, tarball, sha256); } catch { return undefined; }
 }
 
 /** Only a complete shared check can admit new bytes. Infrastructure errors remain retryable. */
@@ -173,14 +192,14 @@ export async function runCookJob(tarball: Uint8Array, out: string, ports: CookJo
   const phase = (stage: CookJobPhase): void => { ports.onPhase?.(stage, Math.round(ports.now() - started)); };
   phase('validation');
   await prepareAssetDecoders();
-  const {product, receipt, cooked, applied} = admit(tarball, ports.maxBytes ?? MAX_SHARDFILE_BYTES, ports.migrations, ports.armed);
+  const {product, receipt, cooked, applied, chain} = admit(tarball, ports.maxBytes ?? MAX_SHARDFILE_BYTES, ports.migrations, ports.armed);
   if (applied.length > 0) ports.warn?.(`cooking the migrated copy (${applied.join(', ')}); the original is unchanged`);
   // Match the transport's generic identity allowlist, without shard behavior branches.
   if (ports.expectedSlug !== undefined && !new Set([ports.expectedSlug]).has(product.index.identity.slug)) {
     throw new ShardfileRefusedError(`A shardfile for ${product.index.identity.slug} under ${ports.expectedSlug}`);
   }
   const rawShardVersion = product.index.shardVersion, shardVersion = rawShardVersion ?? ports.shardVersion;
-  const provenance = cookProvenance(tarball, sha256, ports.migrations);
+  const provenance = chainedProvenance(chain(), tarball);
   const refused = provenanceRefusal(product.index.identity.slug, provenance, ports.expected, shardVersion);
   if (refused !== undefined) throw new ShardfileRefusedError(refused);
   phase('proof');
