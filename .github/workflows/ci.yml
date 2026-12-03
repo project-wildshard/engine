@@ -612,6 +612,17 @@ jobs:
           restore-keys: |
             ${{ steps.ledger-codec.outputs.prefix }}
             nightly-encodes-
+      # Engine main red bafa3dc980..6b1c046125 (run 47052236610): the restore above hit its key exactly, so the partial a
+      # timed-out try saved was never read and every retry encoded the same parts again. This restore's own key never
+      # exists, so it always falls through to the newest partial and adds it on top.
+      - name: Restore partial full-ledger encodes
+        if: steps.ledger-codec.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/wildshard/gen/spawn-parts-br
+          key: ${{ steps.ledger-codec.outputs.prefix }}partial-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.ledger-codec.outputs.prefix }}partial-
       # QA66: two images-only ledger builds hit 26 min despite restoring the same encode cache family.
       # Reserve 5 min for pin install/input generation before the build and 10 min outside the step
       # for setup and saving partial encodes or archiving/uploading the finished client.

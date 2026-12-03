@@ -98,8 +98,9 @@ test('FR-A1: every job that builds the full game restores ci\'s full-ledger spaw
 // Engine main red 7353a0fa94..74410ee704: nine-ring1-build saved its partial encodes when its build timed out, but its
 // one restore hit the full-ledger key exactly, so the partial was never read and the retry timed out the same way
 // (runs 47042579076, 47048671301). The job must restore its own partials through a key that never hits.
-test('nine-ring1-build restores the partial encodes it saves, through a key that never hits', () => {
-  const job = jobsOf(readFileSync(`${DIR}ci.yml`, 'utf8')).find(row => row.name === 'nine-ring1-build');
+// memory-client-build had the same gap (run 47052236610 timed out after an exact hit on a stale key).
+test.each(['nine-ring1-build', 'memory-client-build'])('%s restores the partial encodes it saves, through a key that never hits', name => {
+  const job = jobsOf(readFileSync(`${DIR}ci.yml`, 'utf8')).find(row => row.name === name);
   expect(job).toBeDefined();
   const body = job?.body ?? '';
   const saved = /actions\/cache\/save@[\s\S]*?\n {10}key: (.+partial-[a-z-]*)\$\{\{ github\.run_id \}\}/u.exec(body)?.[1]?.trim();
