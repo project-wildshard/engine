@@ -1,6 +1,6 @@
 # Publish the engine test candidates
 
-Status: done 2026-11-08: engine and seven source cleanups published.
+> **State:** done 2026-11-08: engine and seven source cleanups published.
 
 The 283 decisions in `test/engine-lift-disposition.json` resolve as
 43 migrated files and 240 J186 removals. Engine-only 9059d6ba175e
