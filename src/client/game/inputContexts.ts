@@ -17,7 +17,8 @@ export const INPUT_CONTEXTS: readonly InputContextDef[] = [
       ...slots.map((slot): Action => `swap.slot.${slot}`), 'lock', 'tab', 'pause', 'bag', 'map', 'journal', 'note', 'quickNote', 'hover', 'help', 'voice.talk'],
     keys: { ...footMoveKeys, ...slotKeys, jump: ['Space'], sprint: ['ShiftLeft', 'ShiftRight'],
       dodge: ['KeyV', 'AltLeft'], use: ['KeyE'], swap: ['KeyQ'], lock: ['Mouse1', 'KeyZ'], pause: ['Escape'], bag: ['KeyI'], tab: ['Tab'], map: ['KeyM'], journal: ['KeyJ'], note: ['KeyN'], quickNote: ['F8'], hover: ['KeyH'], help: ['F1', 'Slash'],
-      // VOICE-POLISH V11: voice chat's talk key (src/client/host/online/voiceUi.ts reads it); nothing else binds B
+      // VOICE-POLISH V11: voice chat's talk key (src/client/host/online/voiceUi.ts reads it); a shard binding B too (Pine's
+      // crossbow Bolts) takes it while its context is live, and voice leaves that press alone (QA 12-01 row 14)
       'voice.talk': ['KeyB'] } },
   { id: 'weapon.melee', actions: ['attack', 'heavy', 'lock'], keys: { attack: ['Mouse0', 'KeyF'], heavy: ['Mouse2'] }, touch: { mode: 'melee', lockable: true, relabel: { r0: { label: engineString('s_852b889c1d23'), tone: 'rest' } } } },
   { id: 'weapon.ranged', actions: ['attack', 'aim', 'reload'], keys: { attack: ['Mouse0', 'KeyF'], aim: ['Mouse2'], reload: ['KeyR'] }, touch: { mode: 'ranged', lockable: false, relabel: { r0: { label: engineString('s_8c1280a20004'), tone: 'rest' }, aim: { label: engineString('s_3c421fac5f36'), tone: 'rest' } } } },

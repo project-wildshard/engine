@@ -35,6 +35,8 @@ interface Hub {
   readonly readers: Set<() => VoiceSettings>;
   readonly writers: Set<(now: VoiceSettings) => void>;
   readonly keys: Set<() => readonly string[] | null>;
+  /** QA 12-01 row 14: the game's answer to "does another live binding take this key now" (absent on a hub made before it) */
+  owners?: Set<(code: string) => boolean>;
   readonly listeners: Set<(now: VoiceSettings) => void>;
 }
 const HUB = Symbol.for('wildshard.voiceSettings');
@@ -73,6 +75,17 @@ export const voiceSettings = {
   },
   on(listener: (now: VoiceSettings) => void): () => void { hub.listeners.add(listener); return () => { hub.listeners.delete(listener); }; },
 };
+
+/** QA 12-01 row 14 (B both cycled Pine's crossbow bolts and opened voice): the game lends whether another live binding takes a
+ *  key now (the crossbow's Bolts while the crossbow is up), so voice leaves that press alone. Returns the lend's undo. */
+export function lendVoiceKeyOwner(owns: (code: string) => boolean): () => void {
+  const owners = hub.owners ??= new Set(); owners.add(owns); return () => { owners.delete(owns); };
+}
+/** Whether a press of this code belongs to another live binding, so it is not a talk press. */
+export function voiceKeyTaken(code: string): boolean {
+  for (const owns of hub.owners ?? []) { try { if (owns(code)) return true; } catch { /* No input in this copy: ask the next. */ } }
+  return false;
+}
 
 /** The keys bound to talk now, as binding codes (`KeyB`, `Shift`, `Mouse3`); `B` where no copy's bindings name it. */
 export function voiceTalkKeys(): readonly string[] {

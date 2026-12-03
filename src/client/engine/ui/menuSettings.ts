@@ -16,11 +16,13 @@ import { foldCard } from './cards';
 import { buildDebugMenu, type DebugMenu } from './DebugMenu';
 import { buildSettingsTabs, touchRows, type SettingsGroup, type SettingsTabsView } from './settingsTabs';
 import type { GraphicsControl } from './graphicsControls';
-import { lendVoiceTalkKeys, voiceSettingsRows } from './voiceSettings';
+import { lendVoiceKeyOwner, lendVoiceTalkKeys, VOICE_TALK, voiceSettingsRows } from './voiceSettings';
 import { nameSettingRows } from './namePrompt';
 
 // The talk key the online shell's voice card reads comes from the game's own bindings (voiceSettings.ts lendVoiceTalkKeys)
 lendVoiceTalkKeys(() => app.input.bindings.entries());
+// QA 12-01 row 14: and whether another live binding takes a key now, so B with Pine's crossbow up cycles bolts and opens no mic
+lendVoiceKeyOwner(code => app.input.ownsOther(code, VOICE_TALK));
 
 export interface SettingsCtx { weapons: ReadonlySet<string>; melee: boolean; tracers: boolean; huntersEye: boolean; chunk: LevelSpec }
 /** a gated row's test: what you hold (no row reads the shard, so the title can ask it too) */

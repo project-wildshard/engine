@@ -5,11 +5,11 @@ import { firstPlayCardUp } from '@wildshard/engine/boot/firstPlayMark';
 import type { ChatBox } from './chatLines';
 import { cornerShown } from './chatCorner';
 import { voicePrefs, type VoiceChat, type VoicePeer, type VoiceState, FIRST_TIP_SHOWINGS } from './voice';
-import { voiceTalkKey, voiceTalkKeys } from '@wildshard/engine/ui/voiceSettings';
+import { voiceKeyTaken, voiceTalkKey, voiceTalkKeys } from '@wildshard/engine/ui/voiceSettings';
 import { showFailure, clearFailure } from '@wildshard/engine/telemetry/runtime';
 
 // J218: voice's controls live in the chat row, so the one mic button is both the phone's HUD toggle and the prompt "near the
-// chat". On a keyboard `B` toggles it (no binding uses B: `src/client/game/inputContexts.ts`). Over the row, one tip says
+// chat". On a keyboard `B` toggles it. Over the row, one tip says
 // what to do next. QA row 43 (Jake, 2026-11-10: "get rid of these icons for team members … just have chat and the little
 // microphone button"): the players on voice are no longer chips in the corner. They are a list in the open chat (chatLines.ts),
 // one row each, that glows as they talk and mutes on a tap, so per-player mute is never lost.
@@ -21,6 +21,9 @@ import { showFailure, clearFailure } from '@wildshard/engine/telemetry/runtime';
 // don't have to show a banner in single player about there being no voice chat … Just don't do that").
 // VOICE-POLISH V10, V11: the key is the `voice.talk` binding (B unless rebound in Controls ▸ Key bindings, a mouse side button
 // too), and in Settings' hold mode it opens the mic only while held: the button stays the tap toggle for joining and leaving.
+// QA 12-01 row 14 (staging v0.1.119: B cycled Pine's crossbow bolts and opened the mic, "No microphone was found"): a talk key
+// another live binding takes now (the crossbow's Bolts, while the crossbow is up) is that binding's press, not voice's; its
+// release still closes a held mic.
 
 const CYAN = '#8fe3ff', NAVY = 'rgba(9,22,36,.86)', RED = '#ff7a7a', AMBER = '#ffc56b';
 /** The first-time tip, the "you're on, alone" tip and the "voice off" tip go after this long. */
@@ -67,12 +70,14 @@ function deniedHelp(): string {
 }
 /** Whether a key is the talk key: its code, or a sided key bound either side (`Shift` for `ShiftLeft`). */
 const isTalkKey = (code: string): boolean => { const keys = voiceTalkKeys(); return keys.includes(code) || keys.includes(code.replace(/(?:Left|Right)$/u, '')); };
+/** A talk key press that is voice's: no other live binding takes the key now (row 14: B with the crossbow up cycles bolts). */
+const talkPress = (code: string): boolean => isTalkKey(code) && !voiceKeyTaken(code);
 /** A press of the talk key that is meant for voice: not typed into a field, not a repeat, not a shortcut, and only in play. */
 function voiceKey(event: KeyboardEvent): boolean {
   const target = event.target as HTMLElement | null;
   const self = event.code.replace(/(?:Left|Right)$/u, '');
   // A shortcut is not a press, unless the modifier held is the talk key itself (talk on Alt).
-  if (!isTalkKey(event.code) || event.repeat || (event.ctrlKey && self !== 'Control') || (event.metaKey && self !== 'Meta') || (event.altKey && self !== 'Alt')) return false;
+  if (!talkPress(event.code) || event.repeat || (event.ctrlKey && self !== 'Control') || (event.metaKey && self !== 'Meta') || (event.altKey && self !== 'Alt')) return false;
   if (target !== null && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/u.test(target.tagName))) return false;
   return cornerShown(document.documentElement.dataset);
 }
@@ -115,7 +120,7 @@ export function voiceUi(scope: Scope, voice: VoiceChat, chat: ChatBox): void {
   };
   listenPage(scope, 'keydown', event => { if (voiceKey(event)) press(); }, { capture: true });
   listenPage(scope, 'keyup', event => { if (isTalkKey(event.code)) voice.release(); }, { capture: true });
-  listenPage(scope, 'pointerdown', event => { if (event instanceof PointerEvent && event.pointerType === 'mouse' && isTalkKey(`Mouse${String(event.button)}`) && cornerShown(document.documentElement.dataset)) press(); }, { capture: true });
+  listenPage(scope, 'pointerdown', event => { if (event instanceof PointerEvent && event.pointerType === 'mouse' && talkPress(`Mouse${String(event.button)}`) && cornerShown(document.documentElement.dataset)) press(); }, { capture: true });
   listenPage(scope, 'pointerup', event => { if (event instanceof PointerEvent && event.pointerType === 'mouse' && isTalkKey(`Mouse${String(event.button)}`)) voice.release(); }, { capture: true });
   scope.listen(window, 'blur', () => { voice.release(); });
   scope.listen(document, 'visibilitychange', () => { if (document.visibilityState === 'hidden') voice.release(); });

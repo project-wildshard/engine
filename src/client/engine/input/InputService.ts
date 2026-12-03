@@ -233,6 +233,15 @@ export class InputService {
     }
     return false;
   }
+  /** QA 12-01 row 14: whether a live binding other than `action` takes this code now (an enabled context on the stack binds
+   *  it to an action the stack allows); voice asks it so B with the crossbow up cycles the bolts and opens no mic */
+  ownsOther(code: string, action: Action): boolean {
+    for (const entry of this.stack) {
+      if (entry.def.enabled?.() === false) continue;
+      for (const [other, codes] of this.bindings.keyEntries(entry.def.id)) if (other !== action && codes?.includes(code) === true && this.allowed(other as Action)) return true;
+    }
+    return false;
+  }
   private physicalCode(code: string): boolean {
     if (code !== '*') return this.physical.has(code);
     for (const key of this.physical) if (!WILDCARD_EXCLUDED.has(key)) return true;
