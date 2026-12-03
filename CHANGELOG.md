@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.119 (2026-12-03)
+
+- Release v0.1.119: 22 green commits since v0.1.118.
+- Check:paths trusts only what git has
+- Keep phone encodes a build read
+- Allow storage pins off a clean tree
+- Memory build restores partial encodes
+
 ## v0.1.118 (2026-12-02)
 
 - Release v0.1.118: 6 green commits since v0.1.117.
