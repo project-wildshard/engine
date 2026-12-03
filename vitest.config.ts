@@ -4,7 +4,7 @@ import { rapierAlias } from './vite/rapier.ts';
 import { assertVitestLane, vitestMaxWorkers, vitestNodeExecArgv } from './src/scripts/vitest-lane.ts';
 import { viteTmpRoot } from './src/scripts/.kit/vite-tmp.mjs';
 import { vitestModuleCache } from './src/scripts/vitest-module-cache.ts';
-import { setPriority } from 'node:os';
+import { getPriority, setPriority } from 'node:os';
 import { resolve } from 'node:path';
 import { activeQuarantineFiles } from './src/scripts/test-quarantine.mjs';
 import { withTestEnvironments } from './src/scripts/vitest-environments.ts';
@@ -23,7 +23,8 @@ const { WS_NIGHTLY_TEST_PHASE: nightlyPhase } = process.env;
 const exclusionAt = /^\d{13}$/u.test(process.env.WS_CI_EXCLUSION_AT ?? '') ? Number(process.env.WS_CI_EXCLUSION_AT) : Date.now();
 const quarantined = (ci || githubActions) && quarantine === 'blocking' ? activeQuarantineFiles(exclusionAt) : [];
 // BUILD-SPEED 1.2: lane test runs yield CPU to the measurement lane and the Simulator; workers inherit the nice value.
-if (!ci && !githubActions && pushProfile !== 'full-v1') setPriority(10);
+// A shell already niced past 10 (a loaded machine's lanes run at 20) keeps its nice: lowering it is EACCES for a user.
+if (!ci && !githubActions && pushProfile !== 'full-v1' && getPriority() < 10) setPriority(10);
 export default defineConfig(withTestEnvironments({
   define: { __TITLE_ASSET_URLS__: readFileSync('src/scripts/title-assets.generated.json', 'utf8') },
   plugins: [viteTmpRoot({ janitor: resolve('src/scripts/temp-janitor.mjs') }), vitestModuleCache()],
