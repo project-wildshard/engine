@@ -794,7 +794,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     const canaries = new Map(smallestCanaries([...held.values()]).map(row => [row.head.slug, row]));
     if (canaries.size !== 2) return false;
     const samples = [...canaries.values()].map(({head, index}) => ({slug: head.slug, outputDigest: index.outputDigest}));
-    await verifyCookReuse(samples, async slug => {
+    // v0.1.119 held at production go-live: the box's canary of driftwood-isle cooked other bytes than the MacBook's cook it
+    // held (the MacBook, v0.1.118 and v0.1.119 all cook 3ffcdfc7 locally), and the thrown proof failed the two production
+    // heads only the box carries, every retry, from this memo. A carry is only a shortcut: a refused proof alarms and the head
+    // cooks fresh at this cook hash, as a head with no donor does. `check:cook-record`'s golden cook guards a missed bump.
+    try { await verifyCookReuse(samples, async slug => {
       const row = canaries.get(slug);
       if (row === undefined) throw new Error(`Missing canary for ${slug}`);
       mkdirSync(scratch, {recursive: true});
@@ -809,7 +813,12 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
         if (disagrees !== undefined) throw new Error(disagrees);
         return cookOutputDigest(out);
       } finally { rmSync(work, {recursive: true, force: true}); }
-    });
+    }); } catch (error) {
+      const line = `ALARM cook hash reuse refused from ${donor.slice(0, 12)}: ${error instanceof Error ? error.message : String(error)}; cooking fresh`;
+      log(line);
+      try { options.alarm?.(line); } catch { /* an alarm never stops the cook */ }
+      return false;
+    }
     log(`cook hash reuse matched: ${samples.map(row => row.slug).join(', ')}`);
     return true;
   };

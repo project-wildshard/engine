@@ -47,13 +47,13 @@ async function storeWith(name: string, donorDigests: (slug: string) => Promise<s
       objects: {}, server: {url: '', index: '', wireBytes: 0, files: 0}, proof: 'unmeasured', check: {pass: true}, seconds: zone.seconds,
       verdict: {revision: validator}, outputDigest: await donorDigests(zone.slug)} as unknown as Parameters<typeof writeVersionedCook>[2]);
   }
-  const lines: string[] = [];
-  const worker = createCookWorker({build: 'new-build', store, launcher, validator, log: line => { lines.push(line); },
+  const lines: string[] = [], alarms: string[] = [];
+  const worker = createCookWorker({build: 'new-build', store, launcher, validator, log: line => { lines.push(line); }, alarm: line => { alarms.push(line); },
     serverPacks: join(at, 'server'), scratch: join(at, 'work'),
     source: {heads: () => Promise.resolve(zones.map(({slug, hash, shardVersion}, row) => ({slug, hash, shardVersion, revision: row + 1}))),
       download: hash => Promise.resolve(zones.find(zone => zone.hash === hash)?.bytes ?? new Uint8Array())},
     versioned: {store, cookVersion, cookHash: C, sameOutputFrom: B}});
-  return {store, worker, lines};
+  return {store, worker, lines, alarms};
 }
 
 test('a record declared same as an uncooked hash carries every zone from another cook of its version', {timeout: 60_000}, async () => {
@@ -70,11 +70,17 @@ test('a record declared same as an uncooked hash carries every zone from another
   }
 });
 
-test('a canary whose bytes differ from the donor refuses the carry', {timeout: 60_000}, async () => {
-  const {store, worker} = await storeWith('differs', async slug => slug === 'small-zone' ? 'd'.repeat(64) : digestOf(slug));
+// v0.1.119 held at production go-live: the box's canary disagreed with a donor the MacBook cooked, and the thrown proof failed
+// the two production heads only the box carries, on every retry. A refused carry alarms with both digests; each head cooks fresh.
+test('a canary whose bytes differ from the donor refuses the carry, alarms and cooks each head fresh', {timeout: 60_000}, async () => {
+  const {store, worker, lines, alarms} = await storeWith('differs', async slug => slug === 'small-zone' ? 'd'.repeat(64) : digestOf(slug));
   const rows = await worker.recook(['live']);
-  for (const row of rows) expect(row.detail ?? '').not.toMatch(/^carried/u);
-  expect(rows.some(row => row.state === 'failed' && /Cook output changed for small-zone/u.test(row.detail ?? ''))).toBe(true);
+  for (const row of rows) expect(row.detail ?? '').not.toMatch(/^carried|Cook output changed/u);
+  // The made-up job draws no map, so a fresh cook is refused at publish: proof the head went past the carry to its own cook.
+  expect(rows.map(row => [row.slug, row.detail])).toEqual(zones.map(zone => [zone.slug, 'The cook drew no map (J450): its index would list no cooked-map-v1']));
+  expect(alarms).toHaveLength(1);
+  expect(alarms[0]).toMatch(new RegExp(`^ALARM cook hash reuse refused from ${A.slice(0, 12)}: Cook output changed for small-zone \\(d{12} held, [a-f0-9]{12} cooked here\\)`, 'u'));
+  expect(lines).toContain(alarms[0]);
   expect(await readVersionedCook(store, {slug: 'tiny-zone', shardVersion: '0.1.0', cookVersion, cookHash: C}, zones[2]?.hash ?? '')).toBeUndefined();
 });
 

@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { jobSlots, verdictAdmits } from '../src/cook/game/cookWorker';
 import { readVersionedCook, writeVersionedCook } from '../src/cook/game/publishCooked';
 import { admittedRevisions } from '../src/shared/game/shardfile/cookedPackPaths';
-import { indexKeys, indexReader, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal } from '../src/scripts/cook-prefill.mjs';
+import { indexKeys, indexReader, lastSeconds, missingCooks, poolSlots, PREFILL_COMMAND, prefillHeads, prefillRefusal, productionOnlyHeads } from '../src/scripts/cook-prefill.mjs';
 
 // Meta QA 11-26 row 92: v0.1.103's train held at local QA because no pinned zone had an index at the moved cook hash.
 const hash = (c: string) => c.repeat(64);
@@ -45,6 +45,27 @@ describe('cook prefill', () => {
     expect(refusal).toContain('1 zone(s) have no index at cook 1.21.0 aaaaaaaaaaaa (brasscap-mesa)');
     expect(refusal).toContain('R2_COOKED_ACCESS_KEY_ID, R2_COOKED_SECRET_ACCESS_KEY are unset');
     expect(refusal).toContain(PREFILL_COMMAND);
+  });
+});
+
+// v0.1.119 held at production go-live (FR-A17): the open-plots re-seed left two production heads no pin named, the prefill never
+// carried them to cook c34ecd3e, and the box's own carry proof refused them. The prefill now carries every production head.
+describe('production heads no pin names', () => {
+  const thinIce = { slug: 'open-plot-thin-ice', hash: hash('6'), shardVersion: '0.0.2', uploadNumber: 3 };
+  test('join the pins, once each; a pinned head or one without a shard version does not', async () => {
+    const live = [{ ...pins[0]!, uploadNumber: 9 }, thinIce, { ...thinIce }, { slug: 'unversioned', hash: hash('7') }];
+    expect(productionOnlyHeads(pins, live)).toEqual([thinIce]);
+    await expect(missingCooks([...pins, ...productionOnlyHeads(pins, live)], recipe, async () => ({ status: 404 }), 'v2')).resolves.toHaveLength(3);
+  });
+
+  test('are cooked as the live head that names them', () => {
+    const extra = productionOnlyHeads(pins, [thinIce]);
+    expect(prefillHeads(extra, [[thinIce], [], []])).toEqual({ copies: [[thinIce], [], []], orphans: [] });
+  });
+
+  test('the prefill reads production before it counts what is missing', () => {
+    const prefill = readFileSync(join(import.meta.dirname, '../src/scripts/cook-prefill.mjs'), 'utf8');
+    expect(prefill).toMatch(/const shards = \[\.\.\.pins, \.\.\.production\];\n {2}let missing = await missingCooks\(shards,/u);
   });
 });
 

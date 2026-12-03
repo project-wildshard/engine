@@ -160,11 +160,26 @@ export function prefillHeads(missing, heads) {
   return {copies: copies.map((rows, at) => at === last ? [...rows, ...orphans] : rows), orphans};
 }
 
+/** v0.1.119 held at production go-live (FR-A17): the open-plots re-seed left two production heads (open-plot-desert-ruin
+ * 1f5b42894c06, open-plot-thin-ice dcf56eddafd4) that no pin names, so this prefill never carried them to the new cook hash,
+ * and the box's own carry proof refused. The production heads no pin names are prefilled beside the pins, so a release's
+ * production packs exist before its tag, never only at go-live.
+ * @param {readonly Pin[]} pins @param {readonly Head[]} live @returns {Pin[]} */
+export function productionOnlyHeads(pins, live) {
+  /** @type {Pin[]} */ const rows = [];
+  for (const head of live) {
+    if (head.shardVersion === undefined || pins.some(pin => pin.slug === head.slug && pin.hash === head.hash)) continue;
+    if (rows.some(row => row.slug === head.slug && row.hash === head.hash)) continue;
+    rows.push({slug: head.slug, hash: head.hash, shardVersion: head.shardVersion, ...(head.uploadNumber === undefined ? {} : {uploadNumber: head.uploadNumber})});
+  }
+  return rows;
+}
+
 /** @param {string} root @param {{check?: boolean, scratch?: string, store?: string, log?: (line: string) => void, env?: NodeJS.ProcessEnv}} [options] */
 export async function cookPrefill(root, {check = false, scratch, store: folder, log = console.log, env = process.env} = {}) {
   const mod = (/** @type {string} */ path) => import(pathToFileURL(resolve(root, path)).href);
   const tracked = (/** @type {string} */ path) => JSON.parse(execFileSync('git', ['show', `HEAD:${path}`], {cwd: root, encoding: 'utf8'}));
-  const {api, shards} = /** @type {{api: string, shards: Pin[]}} */ (tracked('test/pins/shardfiles.json'));
+  const {api, shards: pins} = /** @type {{api: string, shards: Pin[]}} */ (tracked('test/pins/shardfiles.json'));
   const recipe = /** @type {Recipe} */ (tracked('src/cook/game/cook-version.json'));
   const {agentFetch} = await mod('src/scripts/agent-requests.mjs');
   const {shardfileValidationRevision} = await mod('src/scripts/shardfile-validation-revision.mjs');
@@ -181,8 +196,13 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
     if (response.status !== 200) { await response.body?.cancel(); throw new Error(`${COOKED_ORIGIN}${key} answered ${response.status}`); }
     return new Uint8Array(await response.arrayBuffer());
   });
+  const {apiSource} = await mod('src/cook/game/cookWorker.ts');
+  const upstream = apiSource(api, agentFetch, undefined, true);
+  const production = productionOnlyHeads(pins, await upstream.heads('live'));
+  const shards = [...pins, ...production];
   let missing = await missingCooks(shards, recipe, read, validator);
   const at = `cook ${recipe.cookVersion} ${recipe.cookHash.slice(0, 12)}, validator ${validator.slice(0, 12)}`;
+  if (production.length > 0) log(`cook prefill: ${production.length} production head(s) no pin names join the pins: ${production.map(head => `${head.slug} ${head.hash.slice(0, 12)}`).join(', ')}`);
   log(`cook prefill: ${shards.length - missing.length} of ${shards.length} pinned zones have an index at ${at}`);
   if (missing.length === 0) return {cooked: []};
   if (check) throw new Error(`${missing.length} zone(s) have no index at ${at}: ${missing.map(pin => pin.slug).join(', ')}`);
@@ -206,11 +226,10 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   }
   const {cookHash} = await mod('src/scripts/cookHash.ts');
   if (cookHash(root).cookHash !== recipe.cookHash) throw new Error('This tree\'s cook inputs do not match its cook-version.json; prefill from a clean clone');
-  const {apiSource, createCookWorker, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
+  const {createCookWorker, PACK_BUDGET_BYTES, uncookedLiveRefusal} = await mod('src/cook/game/cookWorker.ts');
   const {DEFAULT_LIMITS} = await mod('src/cook/game/cookRunJob.ts');
   const {rendererRevision} = await mod('src/scripts/renderer-revision.mjs');
   const build = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
-  const upstream = apiSource(api, agentFetch, undefined, true);
   const stages = ['live', 'staging', 'preview'];
   /** @type {{slug: string, hash: string, shardVersion?: string}[][]} */
   const heads = await Promise.all(stages.map(stage => upstream.heads(stage)));

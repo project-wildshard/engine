@@ -111,6 +111,9 @@ export async function verifyCookReuse(samples: readonly {readonly slug: string; 
   cook: (slug: string) => Promise<string>): Promise<void> {
   if (samples.length !== 2 || new Set(samples.map(sample => sample.slug)).size !== 2) throw new Error('Cook reuse requires two different zones');
   for (const row of samples) {
-    if (await cook(row.slug) !== row.outputDigest) throw new Error(`Cook output changed for ${row.slug}; bump cookVersion`);
+    const cooked = await cook(row.slug);
+    if (cooked !== row.outputDigest) {
+      throw new Error(`Cook output changed for ${row.slug} (${row.outputDigest.slice(0, 12)} held, ${cooked.slice(0, 12)} cooked here); bump cookVersion`);
+    }
   }
 }
