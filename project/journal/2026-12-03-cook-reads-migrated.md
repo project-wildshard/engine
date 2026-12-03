@@ -18,3 +18,8 @@
 - Surprise: the live catalogue (12-03) lists only two real copies, both production-only open plots
   (desert-ruin 1f5b42894c06, thin-ice dcf56eddafd4). Every other non-identity record's copy is the
   raw itself; six zones are identity rows. So on staging most heads take the no-chain raw route.
+- CM4 (D2): a test-only row. `publishProduct` already keys by the head's raw hash and raw
+  shardVersion; a versioned worker cook from a copy, read through `apiSource` from a catalogue whose
+  migration row carries the `+migrated.1` label, publishes `shards/<slug>/<raw version>/cooks/...`
+  and content objects under `shards/<slug>/common/`, nothing named `migrat*`, and passes the raw
+  shardVersion check. The copy's own `shard.json` keeps the raw's `shardVersion` (the chain leaves it).

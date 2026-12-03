@@ -9,10 +9,13 @@ import {describe, expect, it} from 'vitest';
 import {chainIdOf, FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/format/formatMigrations';
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
+import {validationSourceBytes} from '@wildshard/format/validationReceipt';
+import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {CopyRefusedError, runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
 import {cookRoute, routeHolds, type ExpectedCopy} from '../src/cook/game/cookProvenance';
 import {apiSource, createCookWorker, indexKey, type CatalogueRow, type ShardfileSource} from '../src/cook/game/cookWorker';
 import {folderStore} from '../src/cook/game/packStore';
+import {readVersionedCook} from '../src/cook/game/publishCooked';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {hashOf, legacyMigrationFixture, useCookHarness} from './fixtures/cookWorkerHarness';
 
@@ -34,6 +37,15 @@ function tree(dir: string): Record<string, string> {
     if (entry.isFile()) { const path = join(entry.parentPath, entry.name); out[relative(dir, path)] = hashOf(readFileSync(path)); }
   }
   return out;
+}
+/** The tarball with `shardVersion` written into its index, as an author's upload carries it. */
+function withShardVersion(tarball: Uint8Array, shardVersion: string): Uint8Array {
+  const files = new Map(readTar(tarball)), bytes = files.get('shard.json');
+  if (bytes === undefined) throw new Error('Missing fixture index');
+  const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('Invalid fixture index');
+  files.set('shard.json', validationSourceBytes({...raw, shardVersion}));
+  return writeTar(files);
 }
 const indexOf = async (store: ReturnType<typeof folderStore>, build: string, hash: string): Promise<Record<string, unknown>> => {
   const body = await store.get(indexKey(build, hash));
@@ -148,5 +160,33 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     expect(await worker('bad-copy', true, {slug, hash: raw, uploadNumber: 1, expected: record}, api, lines).recook(['staging']))
       .toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: the copy ${record.digest.slice(0, 12)} failed to download: Shardfile differs from its hash`);
+  }, 120_000);
+
+  // CM4 (D2): cooked output is keyed by the raw, unmigrated revision. The catalogue labels the copy `<shard version>+migrated.N`
+  // (api-server CP15); the cook keys its cook from the copy by the raw's hash and the raw's shardVersion, and checks the job's.
+  it('keys a cook from a copy under the raw hash and the raw shardVersion, never the copy label', async () => {
+    const shardVersion = '2.3.4', original = withShardVersion(h.real, shardVersion), raw = hashOf(original);
+    const copy = writeTar(migrateShardfile(readTar(original), {hash: hashOf}).files), chainId = chainIdOf(FORMAT_MIGRATIONS, hashOf);
+    const block = {raw, shardVersion, uploadNumber: 4, formatVersion: SHARDFILE_VERSION, migrations: [{raw, format: SHARDFILE_VERSION, hash: hashOf(copy),
+      chainId, status: 'ok', version: `${shardVersion}-migration1`, shardVersion: `${shardVersion}+migrated.1`}]};
+    const served = new Map([[raw, original], [hashOf(copy), copy]]);
+    const api = apiSource('https://api.example', (async (url: string) => {
+      if (url.endsWith('/api/catalogue')) return Response.json({shards: [{slug, channels: {staging: block}}]});
+      const bytes = served.get(url.split('/').at(-1) ?? '');
+      return bytes === undefined ? new Response(null, {status: 404}) : new Response(new Uint8Array(bytes));
+    }) as unknown as typeof fetch, undefined, true);
+    const [head] = await api.heads('staging');
+    expect(head).toEqual({slug, hash: raw, uploadNumber: 4, shardVersion, expected: {chainId, digest: hashOf(copy)}});
+    const store = folderStore(join(h.scratch, 'store-versioned')), lines: string[] = [], recipe = {cookVersion: '1.37.0', cookHash: 'c'.repeat(64)};
+    const cook = createCookWorker({build: 'versioned', readsCopies: true, store, launcher: h.launcher(), source: api, versioned: {store, ...recipe},
+      serverPacks: join(h.scratch, 'server-versioned'), scratch: join(h.scratch, 'work-versioned'), log: line => { lines.push(line); }});
+    expect(await cook.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${hashOf(copy).slice(0, 12)}`);
+    const keys = (await store.list('shards/')).map(row => row.key);
+    // The version folder holds the index; the shard's content-named objects sit in its `common` folder.
+    expect(keys).toContain(`shards/${slug}/${shardVersion}/cooks/${recipe.cookVersion}/${recipe.cookHash}/index.json`);
+    for (const key of keys) expect([`shards/${slug}/${shardVersion}/`, `shards/${slug}/common/`].some(at => key.startsWith(at)) && !key.includes('migrat')).toBe(true);
+    expect(await readVersionedCook(store, {slug, shardVersion, ...recipe}, raw)).toMatchObject({hash: raw, provenance: {source: 'copy', digest: hashOf(copy)}});
+    // The unversioned store keys the same cook by the raw hash: `index/<build>/<raw hash>.json` (the worker test above).
   }, 120_000);
 });
