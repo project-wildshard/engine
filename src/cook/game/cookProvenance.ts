@@ -54,7 +54,7 @@ export function provenanceRefusal(slug: string, provenance: CookProvenance | und
 }
 
 
-/** COOK-READS-MIGRATED CM1: how a cook reads a head under `COOK_READS_COPIES`. `copy` downloads the API's stored copy and runs no
+/** COOK-READS-MIGRATED CM1: how a cook reads a head. `copy` downloads the API's stored copy and runs no
  *  chain; `raw` cooks the upload, with no chain run when the record vouches for its bytes and the validator reads them. */
 export type CookRoute = {readonly kind: 'copy'; readonly hash: string} | {readonly kind: 'raw'; readonly why: string};
 export function cookRoute(raw: string, expected: ExpectedCopy | undefined, rawBytes?: number, cap: number = COPY_CAP_BYTES): CookRoute {
@@ -63,10 +63,10 @@ export function cookRoute(raw: string, expected: ExpectedCopy | undefined, rawBy
   if (expected.digest === raw) return {kind: 'raw', why: 'the copy is the raw'};
   return {kind: 'copy', hash: expected.digest};
 }
-/** CM1, D4: under `COOK_READS_COPIES` a head with a stored copy is cooked from it, so an index cooked from its raw (before the
- *  switch) is cooked again, once. Any other head keeps what it holds. */
-export const routeHolds = (readsCopies: boolean, raw: string, expected: ExpectedCopy | undefined, held: CookProvenance | undefined): boolean =>
-  !readsCopies || cookRoute(raw, expected).kind !== 'copy' || held?.source === 'copy';
+/** CM1, D4: a head with a stored copy is cooked from it, so an index cooked from its raw (before the API listed the copy, or
+ *  when the copy failed) is cooked again, once. Any other head keeps what it holds. D9 removed the switch. */
+export const routeHolds = (raw: string, expected: ExpectedCopy | undefined, held: CookProvenance | undefined): boolean =>
+  cookRoute(raw, expected).kind !== 'copy' || held?.source === 'copy';
 
 /** One migrated copy the API lists in a channel block (`channels.<name>.migrations`). */
 export interface ListedCopy {readonly raw: string; readonly format: string; readonly hash?: string | undefined; readonly chainId: string; readonly status: string}

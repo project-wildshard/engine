@@ -1,4 +1,4 @@
-// Meta COOK-READS-MIGRATED CM1: under COOK_READS_COPIES the cook reads the API's stored migrated copy of a raw upload instead of
+// Meta COOK-READS-MIGRATED CM1, D9: the cook reads the API's stored migrated copy of a raw upload instead of
 // running the format's chain on the raw. The made-up old product is refused by today's validator, so its copy is the chain's
 // output; the API's record of it (chain id and digest) is what the catalogue lists beside the raw.
 // oxlint-disable-next-line import/no-nodejs-modules -- The cooks write trees this test compares.
@@ -13,7 +13,7 @@ import {validationSourceBytes} from '@wildshard/format/validationReceipt';
 import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {CopyRefusedError, runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
 import {cookRoute, routeHolds, type ExpectedCopy} from '../src/cook/game/cookProvenance';
-import {apiSource, COOK_READS_COPIES_DEFAULT, copyStagesOf, createCookWorker, indexKey, type CatalogueRow, type CookStage, type ShardfileSource} from '../src/cook/game/cookWorker';
+import {apiSource, createCookWorker, indexKey, type CatalogueRow, type ShardfileSource} from '../src/cook/game/cookWorker';
 import {folderStore} from '../src/cook/game/packStore';
 import {readVersionedCook} from '../src/cook/game/publishCooked';
 import {checkShardfile} from '../src/server/host/checkShardfile';
@@ -69,17 +69,17 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     expect(cookRoute(raw, {chainId: 'c'.repeat(64), digest: raw})).toEqual({kind: 'raw', why: 'the copy is the raw'});
     expect(cookRoute(raw, {chainId: 'c'.repeat(64), digest: copy})).toEqual({kind: 'copy', hash: copy});
     const expected = {chainId: 'c'.repeat(64), digest: copy}, fromRaw = {chainId: 'c'.repeat(64), digest: copy, applied: ['x']};
-    expect(routeHolds(false, raw, expected, fromRaw)).toBe(true);
-    expect(routeHolds(true, raw, expected, fromRaw)).toBe(false);
-    expect(routeHolds(true, raw, expected, {...fromRaw, source: 'copy'})).toBe(true);
-    expect(routeHolds(true, raw, {chainId: 'identity', digest: raw}, fromRaw)).toBe(true);
+    expect(routeHolds(raw, expected, fromRaw)).toBe(false);
+    expect(routeHolds(raw, expected, {...fromRaw, source: 'copy'})).toBe(true);
+    expect(routeHolds(raw, {chainId: 'identity', digest: raw}, fromRaw)).toBe(true);
+    expect(routeHolds(raw, undefined, fromRaw)).toBe(true);
   });
 
   it('cooks a listed copy with no chain run, keyed and vouched as the raw, the same tree as the raw cook', async () => {
     const {raw, copy, record} = made(), count = counted();
     const own = {...record, chainId: chainIdOf(count.migrations, hashOf)};
     const fromRaw = await runCookJob(h.real, join(h.scratch, 'raw'), ports({}));
-    const report = await runCookJob(copy, join(h.scratch, 'copy'), ports({migrations: count.migrations, readsCopies: true, copyOf: raw, expected: own}));
+    const report = await runCookJob(copy, join(h.scratch, 'copy'), ports({migrations: count.migrations, copyOf: raw, expected: own}));
     expect(count.runs()).toBe(0);
     expect(report.hash).toBe(raw);
     expect(report.provenance).toEqual({chainId: own.chainId, digest: record.digest, source: 'copy'});
@@ -88,21 +88,23 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     expect(tree(join(h.scratch, 'copy'))).toEqual(tree(join(h.scratch, 'raw')));
   }, 120_000);
 
-  it('cooks raw bytes the record vouches for with no chain run, and runs it with the switch off', async () => {
+  it('cooks raw bytes the record vouches for with no chain run, and runs it when the record does not vouch', async () => {
     const today = writeTar(migrateShardfile(readTar(h.real), {hash: hashOf}).files), count = counted();
     const same = {chainId: chainIdOf(count.migrations, hashOf), digest: hashOf(today)}, vouching = [{chainId: 'identity', digest: hashOf(today)}, same];
     for (const [at, expected] of vouching.entries()) {
-      const report = await runCookJob(today, join(h.scratch, `vouched-${at}`), ports({migrations: count.migrations, readsCopies: true, expected}));
+      const report = await runCookJob(today, join(h.scratch, `vouched-${at}`), ports({migrations: count.migrations, expected}));
       expect(report.provenance).toEqual({chainId: chainIdOf(count.migrations, hashOf), digest: hashOf(today), applied: []});
     }
     expect(count.runs()).toBe(0);
-    await runCookJob(today, join(h.scratch, 'switch-off'), ports({migrations: count.migrations, expected: same}));
+    // A record for other bytes vouches for nothing: the chain runs, and its digest refuses the record.
+    await expect(runCookJob(today, join(h.scratch, 'unvouched'), ports({migrations: count.migrations, expected: {...same, digest: '0'.repeat(64)}})))
+      .rejects.toThrow(ShardfileRefusedError);
     expect(count.runs()).toBe(1);
   }, 120_000);
 
   it('refuses a copy made by another chain, by slug, before any output', async () => {
     const {raw, copy, record} = made(), other = {...record, chainId: 'a'.repeat(64)};
-    await expect(runCookJob(copy, join(h.scratch, 'other-chain'), ports({readsCopies: true, copyOf: raw, expected: other, shardVersion: '1.2.3',
+    await expect(runCookJob(copy, join(h.scratch, 'other-chain'), ports({copyOf: raw, expected: other, shardVersion: '1.2.3',
       check: () => Promise.reject(new Error('the check ran'))})))
       .rejects.toThrow(`${slug} shardVersion 1.2.3: migration chain mismatch (cook ${record.chainId}, API ${other.chainId})`);
   }, 60_000);
@@ -110,15 +112,15 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
   it('hands a copy it cannot take back to the worker, not as the shard\'s refusal', async () => {
     const {raw, copy, record} = made(), junk = writeTar(new Map([['junk.txt', new Uint8Array([1])]]));
     const run = (bytes: Uint8Array, expected: ExpectedCopy): Promise<unknown> =>
-      runCookJob(bytes, join(h.scratch, 'refused-copy'), ports({readsCopies: true, copyOf: raw, expected}));
+      runCookJob(bytes, join(h.scratch, 'refused-copy'), ports({copyOf: raw, expected}));
     await expect(run(junk, {...record, digest: hashOf(junk)})).rejects.toThrow(CopyRefusedError);
     await expect(run(copy, {...record, digest: '0'.repeat(64)})).rejects.toThrow(CopyRefusedError);
     await expect(run(junk, {...record, digest: hashOf(junk)})).rejects.not.toThrow(ShardfileRefusedError);
   }, 60_000);
 
   /** A worker over a store of its own, its catalogue the one head, its log kept. */
-  function worker(build: string, readsCopies: boolean, head: CatalogueRow, source: Pick<ShardfileSource, 'download'>, lines: string[]): ReturnType<typeof createCookWorker> {
-    return createCookWorker({build, readsCopies, store: folderStore(join(h.scratch, `store-${build}`)), launcher: h.launcher(),
+  function worker(build: string, head: CatalogueRow, source: Pick<ShardfileSource, 'download'>, lines: string[]): ReturnType<typeof createCookWorker> {
+    return createCookWorker({build, store: folderStore(join(h.scratch, `store-${build}`)), launcher: h.launcher(),
       serverPacks: join(h.scratch, `server-${build}`), scratch: join(h.scratch, `work-${build}`), log: line => { lines.push(line); },
       source: {heads: () => Promise.resolve([head]), download: source.download}});
   }
@@ -131,22 +133,23 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     };
     const download = from(new Map([[raw, h.real], [record.digest, copy]]));
     const head = {slug, hash: raw, uploadNumber: 1, expected: record}, lines: string[] = [];
-    // Before the switch: the raw cook. With it: the same build cooks the head once more, from the copy (D4), then holds it.
-    expect(await worker('copies', false, head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
+    // Before the API listed the copy: the raw cook. Once it does, the same build cooks the head once more, from the copy (D4),
+    // then holds it.
+    expect(await worker('copies', {slug, hash: raw, uploadNumber: 1}, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(await indexOf(folderStore(join(h.scratch, 'store-copies')), 'copies', raw)).not.toHaveProperty('provenance.source');
-    expect(await worker('copies', true, head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(await worker('copies', head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
     expect(await indexOf(folderStore(join(h.scratch, 'store-copies')), 'copies', raw)).toMatchObject({hash: raw, provenance: {source: 'copy', digest: record.digest}});
-    expect(await worker('copies', true, head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'present'}]);
+    expect(await worker('copies', head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'present'}]);
 
     // An unlisted head and a copy the job can't take both cook the raw.
     lines.length = 0;
-    expect(await worker('unlisted', true, {slug, hash: raw, uploadNumber: 1}, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(await worker('unlisted', {slug, hash: raw, uploadNumber: 1}, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: no copy listed`);
     lines.length = 0;
     // A source that doesn't check hashes hands the job other bytes under the copy's hash: the job refuses them, not the shard.
     const unchecked = from(new Map([[raw, h.real], [record.digest, junk]]));
-    expect(await worker('refused', true, head, {download: unchecked}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(await worker('refused', head, {download: unchecked}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: The copy's bytes are not ${record.digest.slice(0, 12)}`);
   }, 240_000);
 
@@ -159,7 +162,7 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
       return bytes === undefined ? new Response(null, {status: 404}) : new Response(new Uint8Array(bytes));
     }) as unknown as typeof fetch);
     await expect(api.download(record.digest)).rejects.toThrow('Shardfile differs from its hash');
-    expect(await worker('bad-copy', true, {slug, hash: raw, uploadNumber: 1, expected: record}, api, lines).recook(['staging']))
+    expect(await worker('bad-copy', {slug, hash: raw, uploadNumber: 1, expected: record}, api, lines).recook(['staging']))
       .toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: the copy ${record.digest.slice(0, 12)} failed to download: Shardfile differs from its hash`);
   }, 120_000);
@@ -180,7 +183,7 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     const [head] = await api.heads('staging');
     expect(head).toEqual({slug, hash: raw, uploadNumber: 4, shardVersion, expected: {chainId, digest: hashOf(copy)}});
     const store = folderStore(join(h.scratch, 'store-versioned')), lines: string[] = [], recipe = {cookVersion: '1.37.0', cookHash: 'c'.repeat(64)};
-    const cook = createCookWorker({build: 'versioned', readsCopies: true, store, launcher: h.launcher(), source: api, versioned: {store, ...recipe},
+    const cook = createCookWorker({build: 'versioned', store, launcher: h.launcher(), source: api, versioned: {store, ...recipe},
       serverPacks: join(h.scratch, 'server-versioned'), scratch: join(h.scratch, 'work-versioned'), log: line => { lines.push(line); }});
     expect(await cook.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${hashOf(copy).slice(0, 12)}`);
@@ -220,43 +223,19 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
   // today's validator refuses it, the cook runs the chain itself; an identity record under the cap still refuses that (CM3).
   it('cooks an identity raw over the copy cap through the chain, and refuses one under it', async () => {
     const raw = hashOf(h.real), identity = {chainId: 'identity', digest: raw}, warned: string[] = [];
-    const over = await runCookJob(h.real, join(h.scratch, 'over-cap'), ports({readsCopies: true, expected: identity, copyCapBytes: 1000, warn: line => { warned.push(line); }}));
+    const over = await runCookJob(h.real, join(h.scratch, 'over-cap'), ports({expected: identity, copyCapBytes: 1000, warn: line => { warned.push(line); }}));
     expect(over.provenance?.overCopyCap).toBe(true);
     expect(over.provenance?.applied?.length).toBeGreaterThan(0);
     expect(warned.some(line => line.startsWith('from raw: over the copy cap'))).toBe(true);
-    await expect(runCookJob(h.real, join(h.scratch, 'under-cap'), ports({readsCopies: true, expected: identity, shardVersion: '1.2.3'})))
+    await expect(runCookJob(h.real, join(h.scratch, 'under-cap'), ports({expected: identity, shardVersion: '1.2.3'})))
       .rejects.toThrow(`${slug} shardVersion 1.2.3: migration chain mismatch (cook ${chainIdOf(FORMAT_MIGRATIONS, hashOf)}, API identity)`);
 
     const lines: string[] = [], download = (hash: string): Promise<Uint8Array> => hash === raw ? Promise.resolve(h.real) : Promise.reject(new Error('No such shardfile'));
-    const capped = createCookWorker({build: 'capped', readsCopies: true, copyCapBytes: 1000, store: folderStore(join(h.scratch, 'store-capped')), launcher: h.launcher(),
+    const capped = createCookWorker({build: 'capped', copyCapBytes: 1000, store: folderStore(join(h.scratch, 'store-capped')), launcher: h.launcher(),
       serverPacks: join(h.scratch, 'server-capped'), scratch: join(h.scratch, 'work-capped'), log: line => { lines.push(line); },
       source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, expected: identity}]), download}});
     expect(await capped.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: over the copy cap`);
     expect(await indexOf(folderStore(join(h.scratch, 'store-capped')), 'capped', raw)).toMatchObject({provenance: {overCopyCap: true}});
-  }, 120_000);
-
-  // CM5 (D8): staging first. The switch names stages; a head reads its copy only when every stage advertising it is on, so a
-  // head production also serves keeps its raw cook until production's release turns `live` on.
-  it('reads copies only for heads every advertising stage of which is on', async () => {
-    expect([...copyStagesOf(undefined)].sort()).toEqual([...COOK_READS_COPIES_DEFAULT].sort());
-    expect([...COOK_READS_COPIES_DEFAULT].sort()).toEqual(['live', 'preview', 'staging']);
-    expect([...copyStagesOf('1')].sort()).toEqual(['live', 'preview', 'staging']);
-    expect([...copyStagesOf('0')]).toEqual([]);
-    expect([...copyStagesOf('staging, preview')].sort()).toEqual(['preview', 'staging']);
-    expect(() => copyStagesOf('prod')).toThrow('COOK_READS_COPIES names no stage prod');
-
-    const {raw, copy, record} = made(), head = {slug, hash: raw, uploadNumber: 1, expected: record};
-    const download = (hash: string): Promise<Uint8Array> => Promise.resolve(hash === raw ? h.real : copy);
-    const staged = (build: string, at: readonly CookStage[], lines: string[]): ReturnType<typeof createCookWorker> => createCookWorker({
-      build, readsCopies: ['staging', 'preview'], store: folderStore(join(h.scratch, `store-${build}`)), launcher: h.launcher(),
-      serverPacks: join(h.scratch, `server-${build}`), scratch: join(h.scratch, `work-${build}`), log: line => { lines.push(line); },
-      source: {heads: stage => Promise.resolve(at.includes(stage) ? [head] : []), download}});
-    const stagingOnly: string[] = [], shared: string[] = [];
-    expect(await staged('staging-only', ['staging'], stagingOnly).recook(['live', 'staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(stagingOnly).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
-    expect(await staged('shared', ['staging', 'live'], shared).recook(['live', 'staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(shared.some(line => line.includes('from copy') || line.includes('from raw'))).toBe(false);
-    expect(await indexOf(folderStore(join(h.scratch, 'store-shared')), 'shared', raw)).not.toHaveProperty('provenance.source');
   }, 120_000);
 });

@@ -19,8 +19,7 @@ try {
       expected: {chainId: process.env.COOK_EXPECTED_CHAIN, digest: process.env.COOK_EXPECTED_DIGEST},
     }),
     ...(process.env.COOK_SHARD_VERSION === undefined ? {} : {shardVersion: process.env.COOK_SHARD_VERSION}),
-    // COOK-READS-MIGRATED CM1: the worker's switch, and the raw upload when the tarball is the API's stored copy of it.
-    ...(process.env.COOK_READS_COPIES === '1' ? {readsCopies: true} : {}),
+    // COOK-READS-MIGRATED CM1: the raw upload when the tarball is the API's stored copy of it.
     ...(process.env.COOK_COPY_OF === undefined || process.env.COOK_COPY_OF === '' ? {} : {copyOf: process.env.COOK_COPY_OF}),
     ...(process.env.COOK_COPY_CAP_BYTES === undefined ? {} : {copyCapBytes: Number(process.env.COOK_COPY_CAP_BYTES)}),
     // SHARD-COMPAT CP10: the API judged this file at upload; the cook only measures what runs on its build.

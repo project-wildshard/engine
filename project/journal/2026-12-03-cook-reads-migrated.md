@@ -48,3 +48,12 @@
   immutable index key the raw cook already held. A versioned raw cook now stands at its own key
   (present, "the copy cooks at the next one"); the next cook hash finds it no donor and cooks the
   copy. D9 moves the cook hash, so its release is where these two zones cook from their copies.
+- CM5, second half: v0.1.120 (cut b5d4371e6, staging 1f8e6556f, cook e430ccf3) carried every
+  staging head from cook 2e206326 (no staging-only head has a real copy; production heads kept
+  their raw cook), indexed under raw shardVersions (desert-ruin and thin-ice under 0.0.4), and
+  played twice on staging: driftwood-isle and sunscar-dunes, desktop and phone, second visit and a
+  second player. d6e141ce4 then turned `live` on; its release reads the two production copies.
+- D9: the switch is gone. `readsCopies`, `COOK_READS_COPIES` and the stage bookkeeping left the
+  worker, job and child; the job takes the API's record wherever it vouches for its bytes, and the
+  raw fall-back (no copy listed, identity, the copy is the raw, a failed download or a refused copy)
+  stays. The cook hash moves (cookJob, cookRunJob, cook-job.mjs).

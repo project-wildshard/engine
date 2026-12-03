@@ -68,9 +68,6 @@ export interface CookJobPorts {
   readonly migrations?: readonly FormatMigration[];
   /** FORMAT-PRUNE FP27c: the catalogue's armed word for this shard (the cook feed's `armed`), passed to validation. */
   readonly armed?: boolean;
-  /** COOK-READS-MIGRATED CM1 (`COOK_READS_COPIES`): the cook takes `expected`, the API's record, instead of running the chain
-   *  where the record vouches for the bytes it was handed. */
-  readonly readsCopies?: boolean;
   /** CM1: the bytes are the API's stored copy of this raw upload (`expected.digest`), cooked with no chain run. */
   readonly copyOf?: string;
   /** CM2: the API's copy cap (`COPY_CAP_BYTES` when unset); a test sets a small one. */
@@ -226,7 +223,8 @@ export async function runCookJob(tarball: Uint8Array, out: string, ports: CookJo
   const phase = (stage: CookJobPhase): void => { ports.onPhase?.(stage, Math.round(ports.now() - started)); };
   phase('validation');
   await prepareAssetDecoders();
-  const record = ports.readsCopies === true ? ports.expected : undefined, cap = ports.maxBytes ?? MAX_SHARDFILE_BYTES;
+  // COOK-READS-MIGRATED CM1, D9: the API's record stands in for the chain wherever it vouches for the bytes this job was handed.
+  const record = ports.expected, cap = ports.maxBytes ?? MAX_SHARDFILE_BYTES;
   if (ports.copyOf !== undefined && record === undefined) throw new Error('A cook from a copy needs the API record of it');
   const {product, receipt, cooked, applied, chain} = ports.copyOf === undefined || record === undefined
     ? admit(tarball, cap, ports.migrations, ports.armed) : admitCopy(tarball, cap, record, ports.armed);

@@ -46,22 +46,7 @@ export interface CatalogueRow extends Partial<UploadIdentity> {readonly slug: st
 /** A head the cook can be asked for. `live` is production and `preview` the preview channel (the old two stages); MS2.4:
  *  `staging` is the staging channel's pointer, which is where `upload --channel staging` puts a new author's shard. */
 export type CookStage = 'live' | 'preview' | 'staging';
-const COOK_STAGES: readonly CookStage[] = ['live', 'preview', 'staging'];
-/** Meta COOK-READS-MIGRATED CM5 (D8): the stages whose heads cook from the API's stored copies when nothing else says. Staging
- *  went first (ed436ad85) and played twice; production's release turns it on for every stage. D9 removes the switch after. */
-export const COOK_READS_COPIES_DEFAULT: readonly CookStage[] = COOK_STAGES;
-/** CM5: the stages `COOK_READS_COPIES` names: `1` every stage, `0` or empty none, else a comma list; unset, the default. */
-export function copyStagesOf(value: boolean | readonly CookStage[] | string | undefined): ReadonlySet<CookStage> {
-  if (value === undefined) return new Set(COOK_READS_COPIES_DEFAULT);
-  if (typeof value === 'boolean') return new Set(value ? COOK_STAGES : []);
-  if (typeof value !== 'string') return new Set(value);
-  if (value === '1') return new Set(COOK_STAGES);
-  const named = value.split(',').map(word => word.trim()).filter(word => word !== '' && word !== '0');
-  const unknown = named.filter(word => !(COOK_STAGES as readonly string[]).includes(word));
-  if (unknown.length > 0) throw new Error(`COOK_READS_COPIES names no stage ${unknown.join(', ')}`);
-  return new Set(COOK_STAGES.filter(stage => named.includes(stage)));
-}
-/** The shape `api-server` POSTs (its `ShardfileNoticeSchema`, J30). */
+
 export interface CookNotice extends UploadIdentity {
   readonly event: 'shardfile.new' | 'catalogue.flip';
   readonly stage: 'preview' | 'live';
@@ -443,11 +428,6 @@ export interface CookWorkerOptions {
   /** Meta FAST-ENGINE-RELEASE FER2c: run jobs side by side on a pool of CPU slots (the MacBook's prefill: half its cores).
    *  Without one the worker cooks one job at a time on the launcher's grant, as the box always has. */
   readonly pool?: SlotPool;
-  /** Meta COOK-READS-MIGRATED CM1: cook the API's stored migrated copy of a head (`cookRoute`) instead of running the format's
-   *  chain on its raw upload; the raw stays the fall-back. CM5: the stages it is on for (`true` every stage); unset,
-   *  `COOK_READS_COPIES` in the environment, else `COOK_READS_COPIES_DEFAULT`. A head is read from its copy only when every
-   *  stage that advertised it is on: production never reads bytes a staging-only switch cooked. */
-  readonly readsCopies?: boolean | readonly CookStage[];
   /** CM2: the API's copy cap (`COPY_CAP_BYTES` when unset); a test sets a small one. */
   readonly copyCapBytes?: number;
 }
@@ -523,15 +503,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const {build, store, source, serverPacks, scratch, versioned, pool} = options, budget = options.budgetBytes ?? PACK_BUDGET_BYTES;
   const launcher = versioned === undefined ? options.launcher : {...options.launcher, versionedOutput: true};
   const log = options.log ?? ((): void => undefined), clock = options.now ?? Date.now;
-  const copyStages = copyStagesOf(options.readsCopies ?? process.env['COOK_READS_COPIES']), {copyCapBytes} = options;
-  /** CM5: the stages each head was advertised at, from catalogue reads and notices, so a head on an off stage cooks its raw. */
-  const stagesOf = new Map<string, Set<CookStage>>();
-  const advertisedAt = (hash: string, stage: CookStage): void => { stagesOf.set(hash, (stagesOf.get(hash) ?? new Set()).add(stage)); };
-  const copiesFor = (hash: string): boolean => {
-    if (copyStages.size === COOK_STAGES.length) return true;
-    const stages = stagesOf.get(hash);
-    return stages !== undefined && stages.size > 0 && [...stages].every(stage => copyStages.has(stage));
-  };
+  const {copyCapBytes} = options;
   if (!/^[\w.-]{1,64}$/u.test(build)) throw new Error('A build id names a store folder');
   // SP7: an index carries only between builds of the same cook revision and the same validator (its verdict's revision).
   const carryKey = options.cook === undefined ? undefined : `${options.cook}${options.validator === undefined ? '' : `+${options.validator}`}`;
@@ -709,12 +681,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
    *  when the head has one (D4: an index cooked from its raw cooks again, once). */
   const holds = (head: CookHead, provenance: CookProvenance | undefined): boolean => {
     const expected = expectedCopy(head.hash);
-    return provenanceRefusal(head.slug, provenance, expected, head.shardVersion) === undefined && routeHolds(copiesFor(head.hash), head.hash, expected, provenance);
+    return provenanceRefusal(head.slug, provenance, expected, head.shardVersion) === undefined && routeHolds(head.hash, expected, provenance);
   };
   /** CM1: the API's stored copy of the head, downloaded (`source.download` checks its hash), when the switch is on and the head
    *  has one; undefined cooks the raw, and the log line names why. */
-  const copyFor = async (head: CookHead, expected = expectedCopy(head.hash), on = copiesFor(head.hash)): Promise<Uint8Array | undefined> => {
-    if (!on) return undefined;
+  const copyFor = async (head: CookHead, expected = expectedCopy(head.hash)): Promise<Uint8Array | undefined> => {
     const route = cookRoute(head.hash, expected), at = `cook ${head.slug} ${head.hash.slice(0, 12)}`;
     if (route.kind === 'raw') return undefined;
     try {
@@ -728,7 +699,6 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   };
   /** CM1, CM2: under the switch, the line that names why a head cooks its raw upload, once the raw's size is known. */
   const fromRaw = (head: CookHead, bytes: Uint8Array): void => {
-    if (!copiesFor(head.hash)) return;
     const route = cookRoute(head.hash, expectedCopy(head.hash), bytes.length, copyCapBytes);
     if (route.kind === 'raw') log(`cook ${head.slug} ${head.hash.slice(0, 12)}: from raw: ${route.why}`);
   };
@@ -787,7 +757,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     const job = slots === undefined ? launcher : {...launcher, limits: {...launcher.limits, cpuSlots: slots}};
     const outcome = await runJob(job, file, out, shardSlugOf(head.slug), phases => {
       log(`cook ${head.slug} ${head.hash.slice(0, 12)}: phases ${phases}`);
-    }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash), readsCopies: copiesFor(head.hash), copyOf, copyCapBytes});
+    }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash), copyOf, copyCapBytes});
     if (outcome.kind === 'refused' && outcome.copy === true) return {copyRefused: outcome.reason};
     if (outcome.kind === 'refused') return {...head, state: 'refused', detail: outcome.reason, ...(outcome.check === undefined ? {} : {check: outcome.check})};
     if (outcome.kind === 'killed') return {...head, state: 'failed', detail: outcome.reason};
@@ -866,10 +836,10 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       const work = mkdtempSync(join(scratch, 'canary-')), tar = join(work, 'input.tar'), out = join(work, 'out');
       try {
         // CM1: a canary cooks the way its head cooks, so a donor cooked from its copy proves against a cook from the copy.
-        const copy = await copyFor(row.head, row.head.expected, copyStages.has('live'));
+        const copy = await copyFor(row.head, row.head.expected);
         writeFileSync(tar, copy ?? await source.download(row.head.hash));
         const outcome = await runJob(launcher, tar, out, shardSlugOf(slug), undefined,
-          sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, {...row.head, readsCopies: copyStages.has('live'), copyCapBytes, ...(copy === undefined ? {} : {copyOf: row.head.hash})});
+          sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, {...row.head, copyCapBytes, ...(copy === undefined ? {} : {copyOf: row.head.hash})});
         if (outcome.kind !== 'cooked') throw new Error(`Cook canary ${slug} ${outcome.kind}: ${outcome.reason}`);
         if (outcome.report.hash !== row.head.hash || !outcome.report.check.pass) throw new Error(`Cook canary ${slug} failed validation`);
         const disagrees = provenanceRefusal(slug, outcome.report.provenance, row.head.expected, row.head.shardVersion);
@@ -1009,7 +979,6 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       const row = (await rows).find(candidate => Object.is(candidate.slug, head.slug) && candidate.hash === head.hash);
       if (row === undefined) return head;
       const {expected, ...identity} = row;
-      advertisedAt(head.hash, stage);
       if (expected !== undefined) rememberCopy(head.hash, expected, read);
       return {...head, ...identity};
     } catch (error) {
@@ -1073,7 +1042,6 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       for (const row of await rows) {
         const {expected, ...identity} = row;
         seen.set(row.hash, {...seen.get(row.hash), ...identity});
-        advertisedAt(row.hash, stage);
         if (expected !== undefined) rememberCopy(row.hash, expected, read);
       }
     }
@@ -1089,7 +1057,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       log(`recook ${build}: ${rows.length} heads in ${((clock() - started) / 1000).toFixed(1)} s`);
       return rows;
     },
-    enqueue: notice => { advertisedAt(notice.hash, notice.stage); void schedule({slug: notice.shard, hash: notice.hash, uploadNumber: notice.uploadNumber, shardVersion: notice.shardVersion}, true, notice.stage); },
+    enqueue: notice => { void schedule({slug: notice.shard, hash: notice.hash, uploadNumber: notice.uploadNumber, shardVersion: notice.shardVersion}, true, notice.stage); },
     idle: async () => { while (pending.size > 0) await Promise.all([...pending.values()].map(job => job.done)); },
     rows: () => [...verdicts.values()],
     maintain: storeExclusive,
