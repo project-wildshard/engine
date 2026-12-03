@@ -6,7 +6,7 @@
 // carries, and whose npm-final.mjs checks npm latest detached: meta FAST-ENGINE-RELEASE FER1, FER37). It refuses when a
 // release holds the lock, the last cut is under an hour old (release-due.mjs), it is outside 08:00 to 22:00 Cancún, or
 // main has nothing new. Jake may waive the hours for one release: ALLOW_OUTSIDE_RELEASE_HOURS="<his words, when>" (named
-// in the receipts; meta asks 12-02 row 34, Jake 12-02 23:10: "Waive it tonight"). A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold
+// in the receipts; meta asks 12-02 row 37, Jake 12-02 23:10: "Waive it tonight"). A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold
 // inside the release and runs this again, which resumes the prepared tag (Jake 11-30, FER26).
 //
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs [--dry-run]   the decision and the train's steps; runs nothing
