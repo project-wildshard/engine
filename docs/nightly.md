@@ -36,7 +36,7 @@ Ring 2's dependencies and immutable tarballs are public. Its built-in
 read-only `GITHUB_TOKEN` reads prior Actions reports. After Ring 2 is
 green, Ring 3 uses the dedicated nightly App described below. There is
 no deployment, nightly branch update or automatic tag. Promotion owns
-releases (J184).
+releases (Jake, 2026-11-07).
 
 ## Work and evidence
 
@@ -72,7 +72,7 @@ releases (J184).
   is fresh; WebKit never invokes Chromium-only CDP storage commands.
 - The hosted draw census records real full-frame calls, including post
   and shadow passes. Its 150-call comparison is **report-only**, not an
-  official GPU or iPhone performance qualification (J169). A missing
+  official GPU or iPhone performance qualification (Jake, 2026-11-07). A missing
   census is incomplete coverage; exceeding 150 is reported, not failed.
 
 The job summary and `nightly-verdict` artifact name each head, full pin
@@ -86,7 +86,7 @@ is stated plainly; current failures still hold the tag.
 ## Cook cache: TC28
 
 TC28's `cook-cache` job runs on scheduled nights and explicit
-`cook_cache_only=true` dispatches. It is report-only under J186; its
+`cook_cache_only=true` dispatches. It is report-only under Jake's 2026-11-07 decision; its
 artifact must say `complete:true` before anyone claims the proof passed.
 The dispatch skips the ordinary suite, head matrix, verdict and Ring3,
 uses its own concurrency group, and cannot qualify a full night/release.
@@ -99,13 +99,13 @@ cold Template2 cooks through the bounded worker and real simulation
 prover, checks unchanged encoder-cache inode/timestamp/body identities, and compares product keys and byte
 hashes plus every server file and the full index except elapsed time.
 It rejects retries, records time/RSS, verifies the quick receipt, and
-refuses a local invocation. J370 keeps unmeasured proof legal. New tests
+refuses a local invocation. Jake's 2026-11-16 decision keeps unmeasured proof legal. New tests
 need their own green week before an explicit admission decision.
 
 ## The release no longer reads the nightly (meta LEAN-RELEASE LR3)
 
 Until 2026-12-02 engine's pre-push read version tags through
-`release-nightly.ts` (TC22, J370) and held a tag on a red or stale
+`release-nightly.ts` (Jake, 2026-11-16; TC22) and held a tag on a red or stale
 nightly. Jake retired that gate (meta LEAN-RELEASE D4): the nightly proves
 last night's commit, not the one a release ships. A tag now pushes
 whatever the nightly says. A red nightly stays an Alarm: main-watch
@@ -113,11 +113,11 @@ writes `main NIGHTLY RED <sha> run <id>: <jobs>` once per run, meta's
 Alarms list shows it, and it is a fix row the same day (meta RULES §3).
 A stale one writes `main NIGHTLY STALE` the same way.
 
-## J167: a red nightly holds the tag
+## Jake, 2026-11-07: a red nightly holds the tag
 
 Read the **report job**, not one green matrix leg. Red or incomplete
 coverage means **HOLD**, including an otherwise successful test process
-that omitted a listed journey. Fix forward (J165/J179).
+that omitted a listed journey. Fix forward (Jake, 2026-11-07).
 
 Before promotion, download the green run's `nightly-verdict` artifact and
 run this from the exact release checkout:
@@ -144,7 +144,7 @@ commit cannot be cleared with an older green artifact. No new credential
 is created; unavailable history refuses promotion.
 
 The scheduled workflow's built-in token has no write permission and never
-calls that helper. This preserves J184's promotion ownership while making J167's
+calls that helper. This preserves the 2026-11-07 decision's promotion ownership while making the 2026-11-07 decision's
 refusal explicit. This workflow does not configure repository rulesets
 or claim to prevent a human from bypassing the documented release rule.
 
@@ -214,7 +214,7 @@ with observed hosted consumption after the first scheduled run.
 ## Local checks
 
 The quick refusal checks run explicitly in the nightly plan job and stay
-outside hooks and Vitest discovery (J186):
+outside hooks and Vitest discovery (Jake, 2026-11-07):
 
 ```sh
 node --test src/scripts/nightly.proof.ts

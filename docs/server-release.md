@@ -12,7 +12,7 @@ wakes the producer. A pending companion workflow leaves publication to
 its completion event. PR and fork events cannot enter the signing job.
 An unrelated or older completed build cannot displace a newer channel.
 
-**Every channel signs packs-first (J234).** Jake, 2026-11-10: "staging
+**Every channel signs packs-first (Jake, 2026-11-10).** Jake, 2026-11-10: "staging
 needs to be healthy. we can't show these half-assed, half-open,
 half-closed failure states," and then: "We should make sure that
 staging and prods have these checks, so we never switch a build whose
@@ -52,7 +52,7 @@ the bundle. Read the exact build and serial from health before aliasing.
 
 **A new build reads its own packs (meta odd-jobs 11-30 row 8, F15).** The
 poller used to preload the next build's packs with the running build's
-reader, so v0.1.104 refused v0.1.105's zone store (cook 1.33.0, J545:
+reader, so v0.1.104 refused v0.1.105's zone store (cook 1.33.0, Jake's 2026-11-29 decision:
 `release.failed` "Cook object outside its shard version") and production
 sat on serial 58 for 45 minutes. A bundle's `bundle.json` now carries
 `preload: 1`, and the poller runs that bundle's `main.mjs --preload
@@ -108,14 +108,14 @@ staging cook writes only at go-live, so a moved cook hash cooks (or, with
 first, with the keys in `~/.config/wildshard/cook.env`. Without them it
 refuses and names the command.
 The train starts npm next as soon as candidate QA and the signed staging
-alias agree. The live smoke and J451 continue during publication. It verifies
+alias agree. The live smoke and the zone-entry smoke (Jake, 2026-11-19) continue during publication. It verifies
 both immutable client archives and the public npm tarball. Delivery
 evidence is under `tmp/release-train-vX.Y.Z`. The local rig keeps its QA
 verdict in `tmp/qa-vX.Y.Z-<short-sha>` beside its short Unix socket path.
 
 Run the same command to continue a partial delivery from the same lane
 session. It reuses the published branch and any existing exact npm run.
-It resumes a held J451 tour from the failed crossings. Tag, production
+It resumes a held zone-entry tour (Jake, 2026-11-19) from the failed crossings. Tag, production
 and npm latest use their normal release gates.
 Production go-live starts npm latest: it dispatches `npm-publish.yml`
 `publish_final=vX.Y.Z` when npm is behind, records the run and returns
@@ -123,7 +123,7 @@ without waiting for it (the page step's 180 s budget). The merge-back
 starts a detached check that waits for that run until npm latest names
 the tag, then writes `DONE vX.Y.Z npm latest` or, after an hour, a `RED
 vX.Y.Z npm latest` receipt meta's Alarms list shows (QA 11-26 row 90,
-J505; meta FAST-ENGINE-RELEASE FER37). Alone, blocking:
+Jake's 2026-11-23 decision; meta FAST-ENGINE-RELEASE FER37). Alone, blocking:
 `node src/scripts/page-release/npm-final.mjs vX.Y.Z`.
 
 The channel pages ship with one committed script, in four phases, from
@@ -203,18 +203,18 @@ Each phase refuses until the one before it has run for the same SHA
 `check` and `go-live` also need the `v<version>` tag on origin at this
 SHA and `staging.wildshard.io` already serving it; `go-live` needs
 `--qa=<verdict.json>` from `staging go-live` for the exact build,
-including the J476 zone-entry result on the staging origin.
+including the zone-entry tour's result (Jake, 2026-11-19) on the staging origin.
 After aliasing, the domain check waits for both `version.json` and the
 HTML to name the new build and for the HTML to name its release URL.
 The staging verdict replaced `--after-staging-proofs` (Doctor and the live
 two-player proof), `verify-staging.sh`'s eight journeys and two zone
-sweeps, and `--smoke`: about 42 minutes a release (J427). Go-live
+sweeps, and `--smoke`: about 42 minutes a release (Jake, 2026-11-18). Go-live
 refuses without a verdict, for another build, a local or partial leg,
 a scenario that did not run, or a P0 or P1. `journey-proof.mjs
 --prime <dir>` starts from saved profiles (`<dir>/chromium`,
 `<dir>/webkit`), an old shell as a returning phone holds one, and
 `--throttle 4` slows Chromium's CPU like a Low Power phone; primed runs
-are reported but are not the gate's cold or warm. J205: the script opens no socket; production's own proof is
+are reported but are not the gate's cold or warm. Jake's 2026-11-09 decision: the script opens no socket; production's own proof is
 `e7-doctor-proof.mjs <origin> <sha> <key> --human-static`. After each
 staging tag, beside GC17's crossing walk, `node src/scripts/net-lag-proof.mjs`
 reads NET-LAG's "buttery" bar (B1 to B4) on staging, both engines and
@@ -222,13 +222,13 @@ layouts, every deck shard; it gates no release yet. The scratch
 scripts' `/api/*` 401 checks are gone: the page's API is
 `api.wildshard.io` (API-CLOUDFLARE AC11), not the page host.
 If go-live fails after an `ALIAS MOVED` line, the alias did move; fix
-forward (J179).
+forward (Jake, 2026-11-07).
 
 `--dry-run` prints every step with the token as `<token>`, reads the
 live signed file and `/health`, and lists what would refuse today. It
 builds, uploads and aliases nothing.
 
-Release from `release/vX.Y.Z` (meta RELEASE-BRANCHES, J360/J362).
+Release from `release/vX.Y.Z` (meta RELEASE-BRANCHES, Jake's decisions of 2026-11-15).
 Start with local QA on the exact green main commit chosen for the cut.
 The phone leg uses muted, headless WebKit at 402×874 and checks world
 draw and touch-stick movement. Keep the full verdict with the release. From main, run
@@ -244,7 +244,7 @@ The smoke checks world draw and continues through Play anyway if shown.
 If rooms request a reload, the MMO observer compiles the signed target
 client and redials with the same identities. MS9 reports its continuity
 result separately as a staging note. After the alias move
-the command reruns live M3. The J476 smoke walks 16 seeded crossings
+the command reruns live M3. The zone-entry smoke (Jake, 2026-11-19) walks 16 seeded crossings
 on phone-profile WebKit. Three sessions take the next crossing from one
 queue (FER35); a CI loopback batch keeps its 5, 5 and 6 split. Each
 featured shard is entered twice through live shared gates. Every arrival
@@ -302,8 +302,8 @@ separately. On P0 or P1, keep the verdict and board, write the
 `staging-qa HOLD` receipt, and add or update the STAGING-BUGBASH row
 with the fix-forward lane. Hold promotion of that build. Engine, SDK and
 format cuts continue. Any staging publish pause applies only to the
-colliding revision, for at most 30 minutes (J505). The live page stays
-in place (J426).
+colliding revision, for at most 30 minutes (Jake, 2026-11-23). The live page stays
+in place (Jake, 2026-11-18).
 
 **The production half (meta FAST-ENGINE-RELEASE FER9 to FER11)** is one
 command, the same for `release-now.mjs` and a lane: `src/scripts/release.sh
@@ -322,7 +322,7 @@ hand. In order:
    production-pointers job holds only when `production-pointers.mjs
    --check` finds the API's pointers differ;
 6. `production check,go-live --qa=<the staging go-live verdict.json>`;
-7. the static Doctor with `--human-static` (J205);
+7. the static Doctor with `--human-static` (Jake, 2026-11-09);
 8. the placed-zone flip, the cook and the merge-back, below.
 
 `--upload` runs only the steps before the tag, so the page uploads
@@ -341,7 +341,7 @@ A staging train rerun after the tag says so and names `--production`.
 Production go-live starts npm latest; merge-back's detached
 `npm-final.mjs` proves it, and no step waits on it (FER37). `--published`, `--merge-back` and `npm-final.mjs`
 refuse until production's page names the tag's build
-(`published-guard.mjs`; `ALLOW_PAGE_BEHIND=1` is the J381 hatch), so a
+(`published-guard.mjs`; `ALLOW_PAGE_BEHIND=1` is the escape hatch, Jake, 2026-11-16), so a
 release never moves the rooms without the page (v0.1.107). Never rerun
 the publish job while npm processes it.
 
@@ -360,7 +360,7 @@ each slug to the hash staging's signed placement file places, then fails
 unless production's placement file matches.
 
 The cook follows production: `node src/scripts/release-cook.mjs vX.Y.Z`
-moves it through `wildshard-agent` and `wildshard-config cook` (J355).
+moves it through `wildshard-agent` and `wildshard-config cook` (Jake, 2026-11-15).
 The merge-back step runs `src/scripts/release.sh vX.Y.Z --merge-back`
 from primary main. The wrapper hands `--prepare`, `--finish`, `--published`
 and `--merge-back` to repo-kit's helper (`../repo-kit/release.sh`).
@@ -434,14 +434,14 @@ versions view <id> --json` (its tag must be the build) and the SHA-256
 of each document from the version's own preview URL. `go-live` is
 `wrangler versions deploy <id>@100% --yes`, the alias move. The token
 is `CLOUDFLARE_API_TOKEN` from the environment (GitHub Actions), else
-wrangler's own login (production from the MacBook, J274); it is never
+wrangler's own login (production from the MacBook, Jake's 2026-11-11 decision); it is never
 in argv and child output is printed redacted.
 
 **Staging alignment.** Dispatch `server-release.yml` on main with
 `-f build=<sha>` only for a published exact green `release/vX.Y.Z`
 head whose packs are ready. The source selector verifies that branch
 and its own CI; ordinary main CI never advances staging. The build
-must descend from the current staging build (J234). Production is
+must descend from the current staging build (Jake, 2026-11-10). Production is
 selected by its version tag and cannot be aligned by hand.
 
 An abandoned, unmerged staging release may advance to a newer prepared
@@ -465,7 +465,7 @@ exact-head green CI for that source. The producer waits for that proof,
 then preserves the packs-first and fix-forward gates. Dry-run branches
 and tags never publish a channel.
 
-J205 reserves live production for humans. Agent proofs, bots and soaks
+Jake's 2026-11-09 decision reserves live production for humans. Agent proofs, bots and soaks
 use the signed staging channel, its exact matching client/server build,
 the separate staging page origin and `saves_staging`. Today's staging
 socket is `wss://rooms-staging.wildshard.io` (production's is
@@ -532,7 +532,7 @@ CI>` detached on the MacBook. It reads Pine's boot with `play30.mjs
 --measures` on the client that main CI built (WebKit first and return,
 Chromium CPU/4 first) and logs one `RED budget <key> over-hard: <ms> ms
 ... release vX.Y.Z` receipt per `boot/phone*` key over its 30 s cap
-(J546). Under the cap it logs nothing. It never holds the release (J444):
+(Jake, 2026-11-29). Under the cap it logs nothing. It never holds the release (Jake, 2026-11-18):
 nothing waits on it, and an over-cap read is a fix for the plan that owns
 boot time. Its log and measures are `release-boot.log` and
 `release-boot/` in the release's evidence folder. A client that no longer
@@ -556,7 +556,7 @@ After production go-live and the merge-back, every release checks:
 
 ### Rolling back (meta LEAN-RELEASE LR6, D2)
 
-One step back is kept (amends J514): the previous release's Workers page
+One step back is kept (amends Jake's 2026-11-25 rule): the previous release's Workers page
 version, its signed server bundle and its cook. An agent who reads a
 failure and decides production must go back runs
 

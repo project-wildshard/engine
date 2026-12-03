@@ -9,7 +9,7 @@ Build with `node src/scripts/build-server.mjs --build <id> --out <directory>`.
 Add `--tar <archive>` to emit a release bundle. The directory contains
 `main.mjs`, `cellWorker.mjs`, `rapier.wasm` and SQL migrations. A signed
 release names the build, channel, shards and bundle hash. Its save epoch
-must be at least 1: epoch 0 belongs to the pre-engine saves (J190).
+must be at least 1: epoch 0 belongs to the pre-engine saves (Jake, 2026-11-07).
 
 Every seated player has their own `PlayerStore`. The PlayerDoc carries
 inventory, purse, gear, quest progress and creature reward profiles.
@@ -39,4 +39,4 @@ porting them does not deploy anything.
 Jake owns the [VPS setup and private backup steps](vps-setup.md).
 The private `wildshard-backups` bucket and its scoped S3 token must be
 created before claiming an offsite backup. No source change creates them.
-E7 retains the current wire format; J197 wire v1 is separate.
+E7 retains the current wire format; wire v1 (Jake, 2026-11-08) is separate.

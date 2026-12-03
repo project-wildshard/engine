@@ -3,7 +3,7 @@
 The November 7 test-debt pass left 283 files in seven shard pending
 lists because they imported engine implementations. The follow-up
 review migrated 43 files here and removed 240 coupled internal tests
-under J186. `test/engine-lift-disposition.json` records every source
+under Jake's 2026-11-07 decision. `test/engine-lift-disposition.json` records every source
 file, its original test titles and its decision.
 
 The migrated tests drive real native hosts, physics, storage, codecs

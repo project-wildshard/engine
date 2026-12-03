@@ -104,7 +104,7 @@ in the producer-proof journal; it is not folded into these four greens.
 The native probe now independently observes the native sync handles
 and adds disposal before drain: seven paths per browser, all green.
 The coupled fake-GL unit file is replaced by this real browser proof
-under J186; it was green before replacement. No new hook is added.
+under Jake's 2026-11-07 decision; it was green before replacement. No new hook is added.
 
 ## Final integrated recheck
 

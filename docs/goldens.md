@@ -8,7 +8,7 @@ Agents should be recapturing golden images and comparing them against
 the known good golden images … the most basic thing you can do to check
 it."* On 11-02 lanes landed Nine render perf cuts checked only with
 pixel diffs; nobody re-ran the goldens, and Nine shipped with walls and
-floors missing on the iPhone. Jake, 2026-11-11 (J273, K9): goldens go
+floors missing on the iPhone. Jake, 2026-11-11 (Jake, 2026-11-11; K9): goldens go
 into each major shard, and each shard runs its own goldens.
 
 ## Where every set lives
@@ -54,7 +54,7 @@ pixel-identical.
   kits or the format layer re-captures **all six** (two browser lanes,
   three shards each). An open-plot change re-shoots that plot's 8 views.
 - **A plot scores only itself:** its NOW frame is the grid as played,
-  but neighbours are a layout choice (J305 moved them), so the plot
+  but neighbours are a layout choice (Jake's 2026-11-12 decision moved them), so the plot
   capture also shoots each view with other cells hidden and with every
   cell hidden. `board.py` scores SSIM and the colour guard only where
   those two differ (the plot's own pixels) and shows that mask in a

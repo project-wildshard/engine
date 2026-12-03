@@ -22,7 +22,7 @@ Run from the repo root.
 - `pnpm test`: `node:test` on `src/**/*.test.ts`, run as .ts by Node's type stripping.
 - `pnpm test` (it runs the `.githooks/` suite): the `.githooks/` suite (CI, and pre-commit when hooks change).
 - `pnpm dev`: the game on http://127.0.0.1:4402 with its server as a local Node process
-  (`src/scripts/dev.mjs`, MEMORY-STRUCTURE STR2/STR3, J414, J419): ring 1's pins, a
+  (`src/scripts/dev.mjs`, MEMORY-STRUCTURE STR2/STR3, Jake's decisions of 2026-11-18): ring 1's pins, a
   devserver client build, and the dedicated server on loopback with saves on disk
   in PGlite under `tmp/dev-world/`. The page port stamps each document with the
   world, so no dev page starts the in-page server worker; only the deployed
@@ -33,7 +33,7 @@ Run from the repo root.
   `tmp/dev-world/` with dev stopped for a fresh world.
 - `pnpm build`: builds the web app into `src/dist/web`.
 - `pnpm test:e2e`: the `engine serve` status page, then the Template 2
-  smoke (TEMPLATE-E2E, J233): the real title, a walk, the door, the
+  smoke (TEMPLATE-E2E, Jake's 2026-11-10 decision): the real title, a walk, the door, the
   guardian's quest and a reload, on one headless page. Template 2 comes
   from `@wildshard/format` (`pins.ts install --from-format`, beside the
   other pins), the client from a warm watcher (`scripts/e2e-watcher.mjs`,
@@ -82,7 +82,7 @@ goes in `tmp/<task>/` and is deleted when done.
 - `src/e2e/`: Playwright: the status page, and `smoke/`, the Template 2 smoke.
 - `src/cook/`: shardfile to runtime packs.
 - `src/scripts/check-sides.mjs`: the side rule (`pnpm check:sides`).
-- `src/scripts/.kit/`: repo tooling (asks, md-wrap, lint), plain JS (J329).
+- `src/scripts/.kit/`: repo tooling (asks, md-wrap, lint), plain JS (Jake, 2026-11-13).
 - `docs/`: living docs. `docs/plans-jake/` is the queue, `docs/tasks/asks/`
   the receipts.
 - `project/`: history. `journal/`, `origins/` (the meta-repo plans this
@@ -102,7 +102,7 @@ goes in `tmp/<task>/` and is deleted when done.
 
 ## Plan worktrees
 
-A plan works in its own worktree (J240, meta DEV-SPEED DS12):
+A plan works in its own worktree (Jake, 2026-11-10, meta DEV-SPEED DS12):
 
 ```sh
 node src/scripts/.kit/worktree.mjs new <slug>   # .worktrees/<slug> on plan/<slug>, from origin/main
@@ -120,7 +120,7 @@ its steps in `tmp/worktree-setup.json`. Every repo tool skips `.worktrees/`
 | Hook | Checks | Bypass |
 | --- | --- | --- |
 | commit-msg | Conventional Commits subject ≤ 50, body ≤ 72, one `Assisted-by: AGENT:MODEL` trailer, no AI `Co-Authored-By` | `SKIP_ATTRIB=1` (human-only commit) |
-| pre-commit | `main` in the main checkout, `plan/<slug>` in `.worktrees/<slug>` (D27, J240), staged set echo, whitespace, 1 MB cap, credentials, sh / mjs syntax, new-plan Status line, journal (D25) | `ALLOW_BRANCH=1`, `ALLOW_BIG=1`, `ALLOW_SECRET=1`, `SKIP_JOURNAL=1` |
+| pre-commit | `main` in the main checkout, `plan/<slug>` in `.worktrees/<slug>` (Jake, 2026-11-10; D27), staged set echo, whitespace, 1 MB cap, credentials, sh / mjs syntax, new-plan Status line, journal (D25) | `ALLOW_BRANCH=1`, `ALLOW_BIG=1`, `ALLOW_SECRET=1`, `SKIP_JOURNAL=1` |
 | pre-commit | Clean copy of the staged tree. Lint and format each have an 8 s budget. Typecheck has 45 s. | `SKIP_BUDGET=1` (time only), `SKIP_CHECK=1` |
 | pre-push | outgoing commits: size, credentials, syntax; then `pnpm check` (a push that only deletes `plan/*` branches skips it) | `ALLOW_BIG=1`, `ALLOW_SECRET=1`, `SKIP_CHECK=1` |
 

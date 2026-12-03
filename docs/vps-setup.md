@@ -114,7 +114,7 @@ one of Jake's inputs; it names each one, and a rerun picks up from there:
 Caddy's package would serve a page on port 80, so it is installed with
 its start refused, its default file is replaced by a comment, and it is
 disabled. VH9 writes the real file, which reruns leave alone; port 443
-opens by Jake's hand after VH16 (J179).
+opens by Jake's hand after VH16 (Jake, 2026-11-07).
 
 The cook worker runs from `/opt/wildshard/engine` at the tag and build a
 signed staging release names (CI's sparse set, `pnpm install
@@ -166,7 +166,7 @@ before Phase 2, and a rerun changes nothing. What it does:
   `ssh -t wildshard 'sudo bash ~/vps-build/scripts/vps/rebuild.sh'`.
 - **VH5:** unattended-upgrades for NodeSource, Tailscale, Caddy and
   Cloudflare, rebooting at 04:30 UTC. No Ubuntu Pro (D6).
-- **VH6, VH14 (J252):** fail2ban's `sshd` jail. Every SSH or console
+- **VH6, VH14 (Jake, 2026-11-10):** fail2ban's `sshd` jail. Every SSH or console
   login, `sudo` session and ban sends one Sentry event (logger
   `wildshard-auth`, DSN from `ops.env`'s `SENTRY_CRON_DSN`) for the
   agents' read. No `caddy` jail: behind Cloudflare a ban by address
@@ -175,7 +175,7 @@ before Phase 2, and a rerun changes nothing. What it does:
 - **VH7:** sandbox drop-ins for both servers (production `MemoryMax=18G`,
   staging `6G`), the cook (`4G`, keeps user and network namespaces) and
   Caddy. They take effect at each unit's next restart.
-- **VH9 (J264):** `harden-caddy.sh` writes Caddy for
+- **VH9 (Jake, 2026-11-11):** `harden-caddy.sh` writes Caddy for
   `rooms.wildshard.io` (8790) and `rooms-staging.wildshard.io` (8791),
   each with `/up`, a bare 200 while that channel's `/health` is (Sentry
   watches both; `test/vps-caddy.test.ts` pins them alike): a Cloudflare
@@ -224,7 +224,7 @@ game's own hosts by default; `*` allows any) or the upgrade gets 403.
 `setup.sh` sets both in `wildshard-server@.service`; an env-file line
 overrides them.
 
-## J205: live agent traffic is staging only
+## Jake, 2026-11-09: live agent traffic is staging only
 
 Production serves humans only. Every live agent proof, bot and soak uses
 `wss://rooms-staging.wildshard.io`, the staging channel and
@@ -252,7 +252,7 @@ shows what would go; add `--yes` to delete. Only test and bot names
 ## Bots (MMO-PLAN MP0.4)
 
 `node src/scripts/mmo-bots.mjs replica|staging` runs real-socket bots from
-this Mac (J202). Each bot is a phone's network end (`RoomBot`: `hello`,
+this Mac (Jake, 2026-11-09). Each bot is a phone's network end (`RoomBot`: `hello`,
 `resume`, `ready`, commands at 60 Hz) walking `headlessJourney`'s route
 cursor in rings around where it stands, steered by the feet the server
 sends back. Both modes read the signed staging release, check it
@@ -308,7 +308,7 @@ The CLI references are [Tailscale Funnel](https://tailscale.com/docs/reference/t
 [Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) and
 [systemd OnSuccess](https://www.freedesktop.org/software/systemd/man/255/systemd.unit.html#OnSuccess=).
 
-## J199: create the private backup destination
+## Jake, 2026-11-08: create the private backup destination
 
 Jake uses his Cloudflare account owner login for these steps. In R2
 Object Storage, create `wildshard-backups`. Keep public development
@@ -342,7 +342,7 @@ because the bucket-scoped object token cannot create/check a bucket.
 The blank default keeps dumps only on the VPS; it does not prove offsite
 backup. Do not enable a lifecycle rule shorter than the seven-day policy.
 
-`SENTRY_CRON_DSN` (J252) is the `wildshard-server` Sentry project's DSN.
+`SENTRY_CRON_DSN` (Jake, 2026-11-10) is the `wildshard-server` Sentry project's DSN.
 With it set, each dump checks in to the Sentry Crons monitor
 `wildshard-dump` on start and on finish (`ok` or `error`), and the
 agents' hourly read sees a failed or missed backup. All Sentry
@@ -370,7 +370,7 @@ Cloudflare's [bucket creation instructions](https://developers.cloudflare.com/r2
 [scoped S3 credentials](https://developers.cloudflare.com/r2/api/tokens/)
 and [rclone settings](https://developers.cloudflare.com/r2/examples/rclone/)
 are the operator reference. Only Jake creates or installs these secrets.
-E7 retains today's network wire; wire v1 is separate work under J197.
+E7 retains today's network wire; wire v1 is separate work under Jake's 2026-11-08 decision.
 
 ## Resident cell capacity (SERVER-CELLS SC9)
 

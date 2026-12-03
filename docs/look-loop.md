@@ -5,7 +5,7 @@
 > are in `src/scripts/look-loop/`.
 >
 > **State:** active method, 2026-11-13. The ΔE00 and learned-LUT
-> steps were cut on 2026-11-13 (meta J337, Jake: *"All the LUT
+> steps were cut on 2026-11-13 (Jake, 2026-11-13, Jake: *"All the LUT
 > fucking around sure feels like a waste of time to me"*), with
 > `palette-delta.py`, `fit-lut.py` and `regions/`; they live in git
 > history before that date. The LUT runtime
@@ -227,7 +227,7 @@ material is. Change that thing and judge it by eye on the board. A
 learned colour LUT once put every region's ΔE00 on target in a
 Driftwood frame that still looked empty (palette on target, parity
 ~70 %), and Mossgate's 2026-11-12 LUT cut its sky's ΔE00 26.3 → 6.1
-before Jake called the shard "mostly graphical trash" (meta J312).
+before Jake called the shard "mostly graphical trash" (Jake, 2026-11-12).
 
 ## Step 6: the rulers (every round, clean build vs clean build)
 
