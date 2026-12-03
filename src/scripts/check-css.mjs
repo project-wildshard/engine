@@ -48,13 +48,13 @@ const FILES = [
   { file: join(ROOT, 'src/client/engine/ui/styles/elite.css'), prefix: 'ws-elite-', strict: true }, // named elites (src/client/engine/ui/EliteBar.ts, src/client/game/Elite.ts): the named bar, the NEARBY banner, the edge chevron, the minimap skulls
   { file: join(ROOT, 'src/client/engine/ui/styles/explore.css'), prefix: 'ws-x-', strict: true }, // Explore World, the viewer (src/client/engine/explore/Explore.ts), imported by the lazy chunk
   { file: join(ROOT, 'src/client/engine/ui/styles/rotate.css'), prefix: 'ws-rotate-', strict: true }, // the portrait-only gate on landscape phones (index.html, src/client/engine/ui/RotateGate.ts)
-  { file: join(ROOT, 'src/client/engine/ui/styles/quest.css'), prefix: 'ws-quest-', strict: true }, // the adventure layer: objective line, NPC dialogue, reward caption (src/game/*/quest/*)
+  { file: join(ROOT, 'src/client/engine/ui/styles/quest.css'), prefix: 'ws-quest-', strict: true }, // the adventure layer: objective line, NPC dialogue, reward caption (src/{client,server,shared}/game/quest/*)
   { file: join(ROOT, 'src/client/game/complete/complete.css'), prefix: 'ws-complete-', strict: true }, // the "<shard> complete" card (src/client/game/complete/ShardComplete.ts, E132)
-  { file: join(ROOT, 'src/client/game/compendium/compendium.css'), prefix: 'ws-cmp-', strict: true }, // the Compendium: the book + its skins, the trophy wall's tip, the journal disc (src/ui/compendium/*)
+  { file: join(ROOT, 'src/client/game/compendium/compendium.css'), prefix: 'ws-cmp-', strict: true }, // the Compendium: the book + its skins, the trophy wall's tip, the journal disc (src/client/game/compendium/*)
   { file: join(ROOT, 'src/client/engine/ui/styles/debug.css'), prefix: 'ws-dbg-', strict: true }, // pause ▸ Settings ▸ Debug's groups (src/client/engine/ui/DebugMenu.ts, the registry src/client/engine/ui/debugOptions.ts; E162)
   { file: join(ROOT, 'src/client/engine/ui/styles/playgrounds.css'), prefix: 'ws-pg-', strict: true }, // the feature playgrounds' run chip (src/client/engine/practice/playground/hud.ts, E307)
   { file: join(ROOT, 'src/client/engine/ui/styles/hints.css'), prefix: 'ws-hint-', strict: true }, // first-time control hints on the touch controls (src/client/engine/ui/FirstHints.ts, E308)
-  { file: join(ROOT, 'src/client/game/loot/loot.css'), prefix: 'ws-loot-', strict: true }, // the purse on the HUD: the coin chip + the "+n" pop (src/game/loot/CoinChip.ts, E314)
+  { file: join(ROOT, 'src/client/game/loot/loot.css'), prefix: 'ws-loot-', strict: true }, // the purse on the HUD: the coin chip + the "+n" pop (src/client/game/loot/ui/CoinChip.ts, E314)
   { file: join(ROOT, 'src/client/engine/ui/styles/itemcard.css'), prefix: 'ws-icard-', strict: true }, // the big item card: shop tiles + the pickup card (src/client/engine/ui/ItemCard.ts, SF28 / G87)
   { file: join(ROOT, 'src/client/game/loot/ui/shop.css'), prefix: 'ws-shop-', strict: true }, // the trader's counter on Driftwood (src/shards/driftwood-isle/loot/ShopPanel.ts, E314 stage 2)
   { file: join(ROOT, 'src/client/game/saves.css'), prefix: 'ws-saves-', strict: true }, // pause ▸ Settings ▸ SAVES and the New game sheet (src/client/game/savesSettings.ts, SF33b / G83)
@@ -186,7 +186,7 @@ for (const file of tsFiles) {
   });
 }
 
-// A14: a selector names real elements only. A comment that closes early (a glob like `src/game/*/quest` in it) leaves its tail
+// A14: a selector names real elements only. A comment that closes early (a glob like `src/client/game/*/quest` in it) leaves its tail
 // as the next rule's first word: `quest .ws-quest-obj` matched nothing, and the quest chip fell unstyled under PAUSE.
 const ELEMENTS = new Set(['html', 'body', 'div', 'span', 'b', 'i', 'em', 'strong', 'small', 'p', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li',
   'pre', 'code', 'kbd', 'img', 'svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'g', 'text', 'use', 'canvas', 'video', 'button', 'input',

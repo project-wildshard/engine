@@ -75,77 +75,7 @@
     "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
   },
   {
-    "path": "src/ui/ident.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/slug.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/open.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/weapon.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/structures.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/active.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/level.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/literal.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/switch.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/url.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/dedup.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/members.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/all-a.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
     "path": "src/shards/sample/plugin.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/save.ts",
     "file": "test/fixtures/lint/cases.json",
     "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
   },
@@ -160,32 +90,7 @@
     "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
   },
   {
-    "path": "src/ui/random.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/computed.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/input.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/resize.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
     "path": "src/engine/input/listeners.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/render.ts",
     "file": "test/fixtures/lint/cases.json",
     "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
   },
@@ -226,16 +131,6 @@
   },
   {
     "path": "src/engine/ai/view/mesh.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/write.ts",
-    "file": "test/fixtures/lint/cases.json",
-    "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
-  },
-  {
-    "path": "src/ui/nested.ts",
     "file": "test/fixtures/lint/cases.json",
     "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
   },
@@ -310,11 +205,6 @@
     "why": "An output build-sdk.mjs wrote before P1-F4: a checkout may still hold it."
   },
   {
-    "path": "src/sharddev/dist/",
-    "file": "src/scripts/generated-source.mjs",
-    "why": "build-sdk.mjs's gitignored package output: the generated-source check names the folder to skip, so it exists only in a tree that built the SDK and never in a clean CI checkout."
-  },
-  {
     "path": "src/shards/*/bake/**/*.mjs",
     "file": ".oxlintrc.json",
     "why": "Left with sharddev or a shard at P3"
@@ -355,28 +245,8 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "src/client/app/shards.generated.ts",
-    "file": "src/scripts/check-graph.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
     "path": "src/shards",
     "file": "src/scripts/check-model-sources.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/sharddev/bake/kinds.ts",
-    "file": "src/scripts/check-models.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/sharddev/bake/glb.ts",
-    "file": "src/scripts/check-models.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/sharddev/sceneGraph.ts",
-    "file": "src/scripts/check-models.mjs",
     "why": "Left with sharddev or a shard at P3"
   },
   {
@@ -520,16 +390,6 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "src/shards",
-    "file": "src/scripts/sim-in-runtime.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards/",
-    "file": "src/scripts/sim-in-runtime.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
     "path": "src/**/package.json",
     "file": "src/scripts/source-generators.mjs",
     "why": "Left with sharddev or a shard at P3"
@@ -626,11 +486,6 @@
   },
   {
     "path": "test/boss-fight-platform.test.ts",
-    "file": "src/scripts/test-folders.json",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/sharddev/bake/whole-geometry-pacing.test.ts",
     "file": "src/scripts/test-folders.json",
     "why": "Left with sharddev or a shard at P3"
   },

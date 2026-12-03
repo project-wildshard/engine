@@ -181,7 +181,6 @@
   "test/platform-json-code.test.ts": [],
   "test/boss-fight-platform.test.ts": [],
   "src/client/engine/app/parked-viewmodels.test.ts": [],
-  "src/sharddev/bake/whole-geometry-pacing.test.ts": [],
   "test/hybrid-product-rows.test.ts": [
     "far-reach",
     "sunscar-dunes"

@@ -313,7 +313,6 @@
     "../../test/script-virgin-memory.test.ts",
     "../../test/seated-figure-file-only.test.ts",
     "../../test/shardfile-boundaries.test.ts",
-    "../../test/sim-in-runtime.test.ts",
     "../../test/sky-mill-scene.test.ts",
     "../../test/sky-vane-scene.test.ts",
     "../../test/slot-continuation.test.ts",

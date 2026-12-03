@@ -469,8 +469,9 @@ function sourceFiles(base, dir) {
     .map(path => join(dir, path)).sort();
 }
 /** HR8 (HA1): every module in engine `src/{client,shared,server,cook}/{engine,game,host,app}`, the pinned format
- * package's published `src/format/`, and sharddev's `src/sharddev/` (the sdk: build-time, never a runtime host): its
- * layer, lines, runtime users, register row and the entry table that names it.
+ * package's published `src/format/`, and, with `--sharddev <dir>` (the sharddev repo's `packages/sdk`), its
+ * `packages/sdk/src/sharddev/` (build-time, never a runtime host): its layer, lines, runtime users, register row and
+ * the entry table that names it.
  * @param {ReturnType<typeof rule>} report @param {{ sharddev?: string }} [options] */
 export function inventory(report, options = {}) {
   const { root, reader, tables, register } = report;

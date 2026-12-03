@@ -40,7 +40,7 @@ export const AGENTS_MARKER = '<!-- agents-below: everything under this line is a
 const SIDE_GROUP = String.raw`(?:(?:client|cook|server|shared)\/)?`;
 const MAX_TEXT = 8 * 1024 * 1024;
 export const GATE_PHASES = ['binary-json', 'storage', 'deleted-paths', 'ratchet', 'guards', 'fast-lint', 'census'];
-const CENSUS_CHECKS = [['src/scripts/check-engine-sides.mjs'], ['src/scripts/check-sim-players.mjs'], ['src/scripts/check-graph.mjs', '--source-only']];
+const CENSUS_CHECKS = [['src/scripts/check-engine-sides.mjs'], ['src/scripts/check-sim-players.mjs']];
 /** Divided folders named by a string that is not a path a tool opens: reviewed by hand, file:literal → new text. */
 const REVIEWED_LITERALS = { 'src/client/engine/explore/ModelExplorer.ts:src/engine/entities/species/': 'src/engine/*/entities/species/' };
 

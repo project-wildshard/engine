@@ -81,7 +81,8 @@ goes in `tmp/<task>/` and is deleted when done.
 - `src/tools/build-web.ts`: esbuild into `src/dist/web` (the kit status page; `--dev` watches and serves it).
 - `src/e2e/`: Playwright: the status page, and `smoke/`, the Template 2 smoke.
 - `src/cook/`: shardfile to runtime packs.
-- `src/scripts/check-sides.mjs`: the side rule (`pnpm check:sides`).
+- `src/scripts/check-sides.mjs`: the side rule (`pnpm check:sides`); every live law and its caller is in
+  `docs/laws.md`.
 - `src/scripts/.kit/`: repo tooling (asks, md-wrap, lint), plain JS (Jake, 2026-11-13).
 - `docs/`: living docs. `docs/plans-jake/` is the queue, `docs/tasks/asks/`
   the receipts.

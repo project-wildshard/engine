@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// E362 AG21: the public API surface, generated. The TypeScript compiler reads the engine / game / sdk / commons indexes and the
-// ShardContext / LevelContext interfaces; every export and member is listed with its kind and the first line of its
-// JSDoc in lint/api-surface.json (under lint/: an exported tree keeps it, it may drop docs/) and rendered to
-// docs/api/{ENGINE,GAME,SDK,COMMONS,SHARD-CONTEXT}.md, plus docs/api/EXPORTS.md (the export index that used to be ENGINE.md's
-// appendix) and docs/api/SHARDFILE.md. SF74 W13 (Jake, G281): all of them are build outputs, gitignored; `pnpm docs` writes
-// them (scripts/docs.mjs), so nobody commits them and no push regenerates them.
+// E362 AG21: the public API surface, generated. The TypeScript compiler reads each package with a package.json
+// `exports` (engine when it has one, the pinned format package) and the ShardContext / LevelContext interfaces; every
+// export and member is listed with its kind and the first line of its JSDoc in lint/api-surface.json (under lint/: an
+// exported tree keeps it, it may drop docs/) and rendered to docs/api/{ENGINE,FORMAT,SHARD-CONTEXT}.md, plus
+// docs/api/EXPORTS.md (the export index that used to be ENGINE.md's appendix) and docs/api/SHARDFILE.md.
+// SF74 W13 (Jake, G281): all of them are build outputs, gitignored; `pnpm docs` writes them (scripts/docs.mjs), so
+// nobody commits them and no push regenerates them.
 //   node src/scripts/gen-api.mjs           write them
 //   node src/scripts/gen-api.mjs --check   fail when more exports lack a doc line than lint/api-undocumented.json allows (a
 //                                      ceiling that may only fall)
@@ -16,8 +17,9 @@ import { APPENDIX_END, APPENDIX_START, engineAppendix } from './generated-policy
 import { layerFolder } from './format-package.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
-// E434: no index files; a package's public surface is every module its package.json `exports` lists
-const PACKAGES = ['engine', 'format', 'game', 'sdk', 'sharddev', 'commons'];
+// E434: no index files; a package's public surface is every module its package.json `exports` lists. The game, sdk,
+// sharddev and commons packages left with the lean layout and the sharddev repo (meta DEV-TOOLS DT2).
+const PACKAGES = ['engine', 'format'];
 const modulesOf = (root, layer) => Object.entries(JSON.parse(readFileSync(resolve(root, layerFolder(layer), 'package.json'), 'utf8')).exports ?? {})
   .filter(([subpath, target]) => typeof target === 'string' && !subpath.endsWith('.json')).map(([subpath, target]) => ({ specifier: `@wildshard/${layer}/${subpath.slice(2)}`, file: `${layerFolder(layer)}/${target.slice(2)}` }));
 const CONTEXTS = { LevelContext: 'src/server/engine/level/context.ts', ShardContext: 'src/client/game/plugin/context.ts' };
@@ -85,11 +87,7 @@ export function renderPage(title, intro, rows, withFrom = false) {
 export function pages(surface) {
   return {
     ...(surface.indexes.format === undefined ? {} : {'docs/api/FORMAT.md': renderPage('@wildshard/format', 'The pure Valibot wire contracts shared by authoring and admission.', surface.indexes.format, true)}),
-    'docs/api/ENGINE.md': renderPage('@wildshard/engine', 'The engine\'s public modules (src/engine/package.json `exports`; no index file). docs/ENGINE.md explains them by area; this is the full list, each with the module to import it from.', surface.indexes.engine, true),
-    'docs/api/GAME.md': renderPage('@wildshard/game', 'The game layer\'s public modules (src/game/package.json `exports`).', surface.indexes.game, true),
-    'docs/api/SDK.md': renderPage('@wildshard/sdk', 'The headless and standalone host (src/server/host/package.json `exports`), which leaves for the engine at P3.', surface.indexes.sdk, true),
-    'docs/api/SHARDDEV.md': `${renderPage('@wildshard/sharddev', 'The author SDK public modules (src/sharddev/package.json `exports`); shard projects use this surface.', surface.indexes.sharddev, true)}\n${authoringGuide()}`,
-    'docs/api/COMMONS.md': renderPage('@wildshard/commons', 'Build-time packs and catalogue (src/commons/package.json `exports`); no commons code executes in the game.', surface.indexes.commons, true),
+    ...(surface.indexes.engine === undefined ? {} : {'docs/api/ENGINE.md': renderPage('@wildshard/engine', 'The engine\'s public modules (src/engine/package.json `exports`; no index file). docs/ENGINE.md explains them by area; this is the full list, each with the module to import it from.', surface.indexes.engine, true)}),
     'docs/api/SHARD-CONTEXT.md': renderPage('ShardContext', 'What a shard\'s plugin receives (src/client/game/plugin/context.ts, over the engine\'s LevelContext).', surface.contexts.ShardContext, true),
   };
 }

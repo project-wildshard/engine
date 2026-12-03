@@ -28,21 +28,9 @@
       "src/client/engine/ui/perfLap.ts": "performance.now measures elapsed cost or diagnostic timing; never gameplay state.",
       "src/client/engine/ui/perfProbe.ts": "performance.now measures elapsed cost or diagnostic timing; never gameplay state.",
       "src/shared/engine/core/frameCost.ts": "performance.now measures elapsed cost or diagnostic timing; never gameplay state."
-    },
-    "shardfile/sim-in-runtime": {}
+    }
   },
   "budgets": {
-    "sim-in-runtime/_template": 0,
-    "sim-in-runtime/blender-template": 0,
-    "sim-in-runtime/driftwood-isle": 0,
-    "sim-in-runtime/far-reach": 0,
-    "sim-in-runtime/ink-cel-valley": 0,
-    "sim-in-runtime/nalati-grasslands": 0,
-    "sim-in-runtime/nine-dragon-stack": 0,
-    "sim-in-runtime/open-plots": 0,
-    "sim-in-runtime/pastel-plain": 0,
-    "sim-in-runtime/pine-hollow": 0,
-    "sim-in-runtime/sunscar-dunes": 0,
     "custom-sections/total": 0
   },
   "debugRows": {
@@ -126,14 +114,6 @@
   "wildshard/no-runtime-in-build": {
     "src/shards/nalati-grasslands/generators/bake-nalati-bodies.d.mts": 1,
     "src/shards/nalati-grasslands/generators/horseBody.ts": 1
-  },
-  "wildshard/sdk-no-facade": {
-    "src/sharddev/kit/bakedGeometry.ts": 7,
-    "src/sharddev/phasedBoss.ts": 9,
-    "src/sharddev/species/clips.ts": 11,
-    "src/sharddev/speciesBrains.ts": 3,
-    "src/sharddev/weapons/bowProfile.ts": 1,
-    "src/sharddev/weapons/meleeProfile.ts": 2
   },
   "wildshard/shard-engine-imports": {
     "src/shards/far-reach/generators/creatures.ts": 1,

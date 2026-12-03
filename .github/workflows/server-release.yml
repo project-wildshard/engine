@@ -200,7 +200,7 @@ jobs:
 
   # HOW-WE-BUILD ENG-16 (SHARD-AUTHORING SA15, J314): the devserver client an installed `wildshard dev` serves, on the same
   # release as the dedicated bundle (`server-staging-<sha>` or `vX.Y.Z`), so sharddev fetches it at its engine pin
-  # (sharddev src/sharddev/devClient.ts). After publish, which makes the release; a held or failed publish leaves the release
+  # (the sharddev repo, packages/dev/src/sharddev/devClient.ts). After publish, which makes the release; a held or failed publish leaves the release
   # in place, so the client still goes up (no release skips with a warning; any other read failure is red). The first upload wins: a rerun keeps the asset already there.
   # SHARD-AUTHORING SA43: the same job packs the preparation client `wildshard prepare` serves (`preparation-client.tar.gz`,
   # a WILDSHARD_PREPARATION_ONLY production build); a source from before SA43 has no `--kind` and packs only the first.

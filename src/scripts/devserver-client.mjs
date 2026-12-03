@@ -2,7 +2,7 @@
 // HOW-WE-BUILD ENG-16 (meta SHARD-AUTHORING SA15, J314): engine's devserver client, the page an installed `wildshard dev`
 // serves around an author's shard. sharddev can't build it (it is this repo's whole app build), so server-release.yml puts
 // it on the GitHub release of every tag it publishes (`server-staging-<sha>` for green main, `vX.Y.Z`), and sharddev's
-// `src/sharddev/devClient.ts` fetches it once per engine pin.
+// `packages/dev/src/sharddev/devClient.ts` (in the sharddev repo) fetches it once per engine pin.
 //
 // The archive is `build-app.mjs --mode devserver`, minus what only a first-party page reads: the pinned shards' folders
 // (their `discovery.json` stays, the title deck reads it, and so does the card art it names under `art`), their asset

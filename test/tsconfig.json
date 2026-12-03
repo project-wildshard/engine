@@ -218,7 +218,6 @@
     "proof/sunscar-dunes/witness.ts",
     "ranged-cycle.test.ts",
     "shardfile-boundaries.test.ts",
-    "sim-in-runtime.test.ts",
     "sky-mill-scene.test.ts",
     "sky-vane-scene.test.ts",
     "telemetry-cold-start.test.ts",
