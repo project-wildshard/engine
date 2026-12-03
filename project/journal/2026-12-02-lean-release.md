@@ -56,3 +56,8 @@
   and upload) and resumed with release-now. The production half took
   6.5 min, the tag step 3.9 of it. The report now also prints commit to
   the production tag: the audit's own measure ran to the release commit.
+- LR9, after Jake (grill Q19): the target judges commit to the
+  production tag, so that is the report's headline and its p50 and p90
+  are what the receipt and meta's Alarm read. The cut line (the 12-02
+  audit's measure) stays second, shown and not judged. Over the audit's
+  48 hours the judged numbers are p50 4.7 h, p90 9.5 h.

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // The weekly release report (meta LEAN-RELEASE LR9, D9). Jake judges release speed by the week, not by one clean run:
 // commit-to-production p50 and p90, releases, holds per release, versions burned, FLAKE receipts by leg (LR5) and
-// rollbacks (LR6). Target: p50 under 90 min, p90 under 6 h, under 0.5 holds per release, no version burned.
+// rollbacks (LR6). Target (Jake's numbers): p50 under 90 min, p90 under 6 h, under 0.5 holds per release, none burned.
 //
 //   node src/scripts/release-report.mjs [--from <iso>] [--to <iso>] [--json] [--receipt]
 //
 // The window is the last 7 days unless named. A commit is each first-parent main commit that landed in it (merges and
-// release commits left out); its lead time runs to the release commit of the first version tag that holds it (`git
-// merge-base --is-ancestor`), as the 12-02 audit measured; a second line runs to the tag itself. A cut version is one
-// with a START receipt or a stage clock (`release-qa/times/vX.Y.Z.jsonl`) in the window; its holds are its HOLD receipts; it is burned when it has no tag and
-// a newer version was cut. Receipt lines carry a time, not a date: the date comes from the log's order and its land
+// release commits left out); its lead time runs to the first version tag that holds it (`git merge-base --is-ancestor`),
+// the time the tag was pushed: that is what the target judges (Jake, 12-02, grill Q19). A second line runs to the tag's
+// release commit instead, the cut, as the 12-02 audit measured. A cut version is one with a START receipt or a stage
+// clock (`release-qa/times/vX.Y.Z.jsonl`) in the window; its holds are its HOLD receipts; it is burned when it has no tag
+// and a newer version was cut. Receipt lines carry a time, not a date: the date comes from the log's order and its land
 // receipts' `finished=` stamps. `--receipt` writes `RELEASE-REPORT <from>..<to>: ...; target met|MISSED (...)`, which
 // meta's Alarms list reads: a miss is a line there, and a report older than 7 days is one too.
 import {execFileSync, spawnSync} from 'node:child_process';
@@ -70,13 +71,14 @@ export function datedReceipts(text) {
 }
 
 /**
- * The week's numbers. `leads` are hours from landing to production for each commit that shipped; `unshipped` counts the
- * rest. `cuts` maps each version cut in the window to when; `tags` names every version tag.
- * @param {{from: number, to: number, leads: number[], unshipped: number, cuts: Map<string, number>, tags: Map<string, number>,
- *   receipts: {at: number, lane: string, text: string}[]}} input
+ * The week's numbers. `leads` are hours from landing to the production tag for each commit that shipped, which the target
+ * judges; `cutLeads` the same commits to their release commit (the audit's measure); `unshipped` counts the rest. `cuts`
+ * maps each version cut in the window to when; `tags` names every version tag.
+ * @param {{from: number, to: number, leads: number[], cutLeads?: number[], unshipped: number, cuts: Map<string, number>,
+ *   tags: Map<string, number>, receipts: {at: number, lane: string, text: string}[]}} input
  */
-export function summarise({from, to, leads, unshipped, cuts, tags, receipts}) {
-  const sorted = [...leads].sort((a, b) => a - b);
+export function summarise({from, to, leads, cutLeads = [], unshipped, cuts, tags, receipts}) {
+  const sorted = [...leads].sort((a, b) => a - b), cutSorted = [...cutLeads].sort((a, b) => a - b);
   const versions = [...cuts.keys()].sort(byVersion);
   const newest = [...cuts.keys(), ...tags.keys()].sort(byVersion).at(-1);
   const holds = new Map(versions.map(version => [version, 0]));
@@ -104,6 +106,8 @@ export function summarise({from, to, leads, unshipped, cuts, tags, receipts}) {
     from: new Date(from).toISOString(), to: new Date(to).toISOString(),
     commits: sorted.length + unshipped, shipped: sorted.length, unshipped,
     hours: {min: sorted[0], p25: quantile(sorted, 0.25), p50, p75: quantile(sorted, 0.75), p90, max: sorted.at(-1)},
+    cutHours: {min: cutSorted[0], p25: quantile(cutSorted, 0.25), p50: quantile(cutSorted, 0.5), p75: quantile(cutSorted, 0.75),
+      p90: quantile(cutSorted, 0.9), max: cutSorted.at(-1)},
     released, cut: versions, holds: holdCount, holdsBy: Object.fromEntries(holds), holdsPerRelease: perRelease, burned,
     flakes: Object.fromEntries(flakes), rollbacks, misses,
   };
@@ -114,10 +118,11 @@ const h = hours => (hours === undefined ? '-' : hours.toFixed(1));
 
 /** @param {ReturnType<typeof summarise>} report */
 export function reportLines(report) {
-  const {hours} = report;
+  const {hours, cutHours: cut} = report;
   return [
     `Release report ${report.from.slice(0, 16)}Z to ${report.to.slice(0, 16)}Z (meta LEAN-RELEASE LR9)`,
-    `  commit to the release commit (the audit's measure): p50 ${h(hours.p50)} h, p90 ${h(hours.p90)} h (p25 ${h(hours.p25)}, p75 ${h(hours.p75)}, min ${h(hours.min)}, max ${h(hours.max)}); ${report.commits} commits, ${report.unshipped} not shipped yet`,
+    `  commit to the production tag: p50 ${h(hours.p50)} h, p90 ${h(hours.p90)} h (p25 ${h(hours.p25)}, p75 ${h(hours.p75)}, min ${h(hours.min)}, max ${h(hours.max)}); ${report.commits} commits, ${report.unshipped} not shipped yet`,
+    `  commit to the release commit (the 12-02 audit's measure, not judged): p50 ${h(cut.p50)} h, p90 ${h(cut.p90)} h (p25 ${h(cut.p25)}, p75 ${h(cut.p75)}, max ${h(cut.max)})`,
     `  releases: ${report.released.length} (${report.released.join(', ') || 'none'}); cut ${report.cut.length} (${report.cut.join(', ') || 'none'})`,
     `  holds: ${report.holds}, ${report.holdsPerRelease.toFixed(1)} per cut (${Object.entries(report.holdsBy).filter(([, n]) => n > 0).map(([v, n]) => `${v} ${n}`).join(', ') || 'none'})`,
     `  burned: ${report.burned.length}${report.burned.length > 0 ? ` (${report.burned.join(', ')})` : ''}`,
@@ -162,14 +167,14 @@ async function main() {
   const commits = git(['log', '--first-parent', main, `--since=${new Date(from - DAY).toISOString()}`, '--format=%H %ct %s']).split('\n').filter(Boolean)
     .map(line => { const [sha = '', at = '0', ...subject] = line.split(' '); return {sha, at: Number(at) * 1000, subject: subject.join(' ')}; })
     .filter(row => row.at >= from && row.at < to && !/^Merge|release v0|chore\(release\)/iu.test(row.subject));
-  const leads = [], tagLeads = [];
+  const leads = [], cutLeads = [];
   let unshipped = 0;
   for (const commit of commits) {
     const tag = ordered.find(name => (tags.get(name) ?? 0) >= commit.at - HOUR && spawnSync('git', ['merge-base', '--is-ancestor', commit.sha, name], {cwd: root}).status === 0);
     if (tag === undefined) unshipped++;
     else {
-      leads.push(((tags.get(tag) ?? 0) - commit.at) / HOUR);
-      tagLeads.push(((tagged.get(tag) ?? 0) - commit.at) / HOUR);
+      leads.push(((tagged.get(tag) ?? 0) - commit.at) / HOUR);
+      cutLeads.push(((tags.get(tag) ?? 0) - commit.at) / HOUR);
     }
   }
   const receipts = datedReceipts(existsSync(receiptsFile) ? readFileSync(receiptsFile, 'utf8') : '');
@@ -185,12 +190,8 @@ async function main() {
     if (at >= from && at < to && !cuts.has(version)) cuts.set(version, at);
   }
   for (const [tag, at] of tagged) if (at >= from && at < to && !cuts.has(tag)) cuts.set(tag, at); // a tagged version was cut
-  const report = summarise({from, to, leads, unshipped, cuts, tags: tagged, receipts});
-  // The audit timed a commit to its release commit (the cut); the production tag comes after the staging half.
-  const toTag = tagLeads.sort((a, b) => a - b);
-  const lines = reportLines(report);
-  lines.splice(2, 0, `  commit to the production tag: p50 ${h(quantile(toTag, 0.5))} h, p90 ${h(quantile(toTag, 0.9))} h (the line above runs to the release commit, as the 12-02 audit did)`);
-  console.log(values.json === true ? JSON.stringify({...report, tagHours: {p50: quantile(toTag, 0.5), p90: quantile(toTag, 0.9)}}, null, 2) : lines.join('\n'));
+  const report = summarise({from, to, leads, cutLeads, unshipped, cuts, tags: tagged, receipts});
+  console.log(values.json === true ? JSON.stringify(report, null, 2) : reportLines(report).join('\n'));
   if (values.receipt === true) {
     mkdirSync(dirname(receiptsFile), {recursive: true});
     appendFileSync(receiptsFile, `${new Date().toISOString().slice(11, 16)} UTC ${process.env.WS_LANE_NAME || 'release-report'} ${reportReceipt(report)}\n`);

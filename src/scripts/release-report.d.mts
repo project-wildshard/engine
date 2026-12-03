@@ -10,6 +10,7 @@ export interface Report {
   shipped: number;
   unshipped: number;
   hours: {min?: number; p25?: number; p50?: number; p75?: number; p90?: number; max?: number};
+  cutHours: {min?: number; p25?: number; p50?: number; p75?: number; p90?: number; max?: number};
   released: string[];
   cut: string[];
   holds: number;
@@ -20,7 +21,7 @@ export interface Report {
   rollbacks: string[];
   misses: string[];
 }
-export function summarise(input: {from: number; to: number; leads: number[]; unshipped: number; cuts: Map<string, number>;
+export function summarise(input: {from: number; to: number; leads: number[]; cutLeads?: number[]; unshipped: number; cuts: Map<string, number>;
   tags: Map<string, number>; receipts: Receipt[]}): Report;
 export function reportLines(report: Report): string[];
 export function reportReceipt(report: Report): string;
