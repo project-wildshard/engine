@@ -62,9 +62,9 @@ test('FS30: every full-game build that restores spawn parts tries ci\'s full-led
 test('FS30: the full-ledger key action builds the key ci saves under', () => {
   const ci = readFileSync(`${DIR}ci.yml`, 'utf8');
   const action = readFileSync('.github/actions/full-ledger-key/action.yml', 'utf8');
-  expect(ci).toContain('prefix="full-ledger-spawn-parts-br-v2-$RUNNER_OS-$RUNNER_ARCH-$codec-$CODEC_INPUTS-"');
+  expect(ci).toContain('prefix="full-ledger-spawn-parts-br-v3-$RUNNER_OS-$RUNNER_ARCH-$codec-$CODEC_INPUTS-"');
   expect(ci).toContain(String.raw`printf 'prefix=%s\nkey=%s%s-parts-and-server\n' "$prefix" "$prefix" "$PART_INPUTS"`);
-  expect(action).toContain('prefix="full-ledger-spawn-parts-br-v2-$runner-$codec-$CODEC_INPUTS-"');
+  expect(action).toContain('prefix="full-ledger-spawn-parts-br-v3-$runner-$codec-$CODEC_INPUTS-"');
   expect(action).toContain('runner="$RUNNER_OS-$RUNNER_ARCH"');
   expect(action).toContain('"$out" "$prefix" "$PART_INPUTS"');
   // memory-client-build runs on ubuntu-latest (X64); the action's linux key is that runner's.

@@ -33,7 +33,7 @@ runs:
         if [[ "$codec" =~ ^[0-9]+(\.[0-9]+)+$ && "$CODEC_INPUTS" =~ ^[a-f0-9]{64}$ && "$PART_INPUTS" =~ ^[a-f0-9]{64}$ ]]; then
           for os in own linux; do
             if [[ "$os" == own ]]; then runner="$RUNNER_OS-$RUNNER_ARCH"; out=""; else runner="Linux-X64"; out="linux-"; fi
-            prefix="full-ledger-spawn-parts-br-v2-$runner-$codec-$CODEC_INPUTS-"
+            prefix="full-ledger-spawn-parts-br-v3-$runner-$codec-$CODEC_INPUTS-"
             printf '%sprefix=%s\n%skey=%s%s-parts-and-server\n' "$out" "$prefix" "$out" "$prefix" "$PART_INPUTS" >> "$GITHUB_OUTPUT"
           done
         fi

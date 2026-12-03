@@ -269,8 +269,9 @@ jobs:
             name=$(basename "$file")
             [ -f "dist/assets/spawn/parts/${name:0:16}.pack.br" ] || rm -f "$file"
           done
-          # S12d: phone 6x6 encodes no build read for three hours leave the cache (a hit refreshes the time).
-          find "${cache%/1}/astc6-1" -name '*.ktx2' -mmin +180 -delete 2>/dev/null || true
+          # S12d: phone 6x6 encodes no build read leave the cache. A hit refreshes only a day-old time (markKeptInUse),
+          # so the window is that day plus a job; test/cook-kept-touch.test.ts holds every age prune to it.
+          find "${cache%/1}/astc6-1" -name '*.ktx2' -mmin +1620 -delete 2>/dev/null || true
           du -sh "$cache" 2>/dev/null || true
       - if: steps.pack.outputs.products == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -599,7 +600,7 @@ jobs:
           codec=$(node -p 'process.versions.brotli')
           [[ "$codec" =~ ^[0-9]+(\.[0-9]+)+$ ]] || exit 1
           [[ "$CODEC_INPUTS" =~ ^[a-f0-9]{64}$ && "$PART_INPUTS" =~ ^[a-f0-9]{64}$ ]] || exit 1
-          prefix="full-ledger-spawn-parts-br-v2-$RUNNER_OS-$RUNNER_ARCH-$codec-$CODEC_INPUTS-"
+          prefix="full-ledger-spawn-parts-br-v3-$RUNNER_OS-$RUNNER_ARCH-$codec-$CODEC_INPUTS-"
           printf 'prefix=%s\nkey=%s%s-parts-and-server\n' "$prefix" "$prefix" "$PART_INPUTS" >> "$GITHUB_OUTPUT"
       - name: Restore full-ledger encodes
         id: ledger-parts
@@ -684,8 +685,11 @@ jobs:
             part="${name:0:16}.pack.br"
             [[ -f "$spawn/parts/$part" || -f "$spawn/server/$part" ]] || rm -- "$file"
           done
+          # Phone 6x6 encodes this build read stay: a hit refreshes only a day-old time (markKeptInUse), so the window is
+          # that day plus a job. At 180 minutes it deleted every encode read from a 4-hour-old nightly cache, and the v2
+          # exact key kept none (engine main red 7353a0fa94..6b1c046125); test/cook-kept-touch.test.ts holds the window.
           if [[ -d "${cache%/1}/astc6-1" ]]; then
-            find "${cache%/1}/astc6-1" -type f -name '*.ktx2' -mmin +180 -delete
+            find "${cache%/1}/astc6-1" -type f -name '*.ktx2' -mmin +1620 -delete
           fi
           kept=("$cache"/*.br)
           (( ${#kept[@]} > 0 ))

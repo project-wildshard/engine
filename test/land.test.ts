@@ -82,8 +82,8 @@ test('the memory ledger (budgets.yml since BUDGET-CAPS BC9) restores and saves i
   expect(unpack).toBeGreaterThan(0);
   expect(digest).toBeGreaterThan(unpack);
   expect(read).toBeGreaterThan(digest);
-  expect(producer.match(/path: ~\/\.cache\/wildshard\/gen\/spawn-parts-br$/gmu)).toHaveLength(3);
-  expect(producer).toContain('full-ledger-spawn-parts-br-v2-');
+  expect(producer.match(/path: ~\/\.cache\/wildshard\/gen\/spawn-parts-br$/gmu)).toHaveLength(4);
+  expect(producer).toContain('full-ledger-spawn-parts-br-v3-');
   expect(producer).toContain('$codec-$CODEC_INPUTS-');
   expect(producer).toContain('key=%s%s-parts-and-server');
   expect(producer).toContain('${{ steps.ledger-codec.outputs.prefix }}');
@@ -116,8 +116,11 @@ test('the ledger cache keeps current encodes and records both pack digests', () 
   const stale = 'c'.repeat(64);
   mkdirSync(cache, {recursive: true});
   mkdirSync(astc);
-  for (const name of ['used.ktx2','old.ktx2']) writeFileSync(join(astc, name), name);
-  const old = new Date(Date.now() - 240 * 60_000);
+  for (const name of ['used.ktx2','hit.ktx2','old.ktx2']) writeFileSync(join(astc, name), name);
+  // A hit refreshes only a day-old time (markKeptInUse): an encode this build read from a 4-hour-old nightly cache keeps
+  // its 4-hour time and must stay (engine main red 7353a0fa94..6b1c046125); one two days old was read by no build.
+  const hit = new Date(Date.now() - 240 * 60_000), old = new Date(Date.now() - 2 * 86_400_000);
+  utimesSync(join(astc, 'hit.ktx2'), hit, hit);
   utimesSync(join(astc, 'old.ktx2'), old, old);
   for (const hash of [browser, server, stale]) writeFileSync(join(cache, `${hash}.br`), hash);
   for (const [folder, hash] of [['parts', browser], ['server', server]] as const) {
@@ -140,7 +143,7 @@ test('the ledger cache keeps current encodes and records both pack digests', () 
   renameSync(serverFolder, hiddenServer);
   expect(run('memory-client-build', prune).status).toBe(1);
   expect(readdirSync(cache).sort()).toEqual([`${browser}.br`, `${server}.br`, `${stale}.br`]);
-  expect(readdirSync(astc).sort()).toEqual(['old.ktx2','used.ktx2']);
+  expect(readdirSync(astc).sort()).toEqual(['hit.ktx2','old.ktx2','used.ktx2']);
   const digestStep = 'Record the served ledger Brotli part digests';
   expect(run('budgets', digestStep).status).not.toBe(0);
   expect(readdirSync(join(root, 'tmp/memory-ledger'))).not.toContain('spawn-parts.sha256');
@@ -148,7 +151,7 @@ test('the ledger cache keeps current encodes and records both pack digests', () 
   const pruned = run('memory-client-build', prune);
   expect(pruned.status, pruned.stderr).toBe(0);
   expect(readdirSync(cache).sort()).toEqual([`${browser}.br`, `${server}.br`]);
-  expect(readdirSync(astc)).toEqual(['used.ktx2']);
+  expect(readdirSync(astc).sort()).toEqual(['hit.ktx2','used.ktx2']);
   const recorded = run('budgets', digestStep);
   expect(recorded.status, recorded.stderr).toBe(0);
   const manifest = readFileSync(join(root, 'tmp/memory-ledger/spawn-parts.sha256'), 'utf8');

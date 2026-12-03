@@ -4,7 +4,7 @@
 // only once it is a day old: a warm cook leaves the cache as it was, and the MacBook's 14-day prune still keeps what cooks
 // read. Made-up bodies in an owned ./tmp folder only.
 // oxlint-disable-next-line import/no-nodejs-modules -- The test owns its cache folders.
-import {mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join, resolve} from 'node:path';
 // oxlint-disable-next-line import/no-nodejs-modules -- Part hashes.
@@ -68,4 +68,24 @@ test('a file a cook keeps reading never reaches the prune; a missing one is no e
     expect(pruneCookCache(folder, now)).toBe(0);
   }
   expect(() => { markKeptInUse(join(folder, 'missing.br')); }).not.toThrow();
+});
+
+// Engine main red 7353a0fa94..6b1c046125 (runs 47042579076, 47048671301, 47052236610): ci pruned its kept phone 6x6
+// encodes by age (`find astc6-1 -mmin +180 -delete`), trusting a hit to refresh the time. Since 0a270d738 a hit
+// refreshes only a day-old file, so ef8974c0fa's memory-client-build deleted every encode it had just read from a
+// 4-hour-old nightly cache and saved its exact full-ledger key without them: each build that hit that key encoded the
+// phone textures again and ran past its timeout. Every workflow age prune must outlast the touch rule plus one job.
+const JOB_MS = 2 * 3_600_000; // the longest job that reads kept encodes and then prunes (memory-client-build: 65 min build)
+test('every workflow age prune keeps a kept encode the job read, however the touch rule left its time', () => {
+  const prunes = readdirSync('.github/workflows').filter(name => name.endsWith('.yml')).flatMap(name =>
+    readFileSync(join('.github/workflows', name), 'utf8').split('\n')
+      .filter(line => line.includes('-delete') && /-mmin \+\d+/u.test(line))
+      .map(line => ({name, ms: Number(/-mmin \+(\d+)/u.exec(line)?.[1]) * 60_000})));
+  expect(prunes.length).toBeGreaterThanOrEqual(2); // ci's ring1 job and memory-client-build
+  // A hit just short of a day old leaves the time as it was, and the job runs on before it prunes.
+  const folder = join(scratch, 'workflow-prune'), file = join(folder, 'read.ktx2'), now = Date.now();
+  mkdirSync(folder, {recursive: true}); writeFileSync(file, 'kept');
+  age(file, KEPT_TOUCH_AFTER_MS - 60_000); markKeptInUse(file, now);
+  const ageAtPrune = now + JOB_MS - statSync(file).mtimeMs;
+  for (const prune of prunes) expect(ageAtPrune, `${prune.name} prunes at ${prune.ms / 60_000} min`).toBeLessThan(prune.ms);
 });
