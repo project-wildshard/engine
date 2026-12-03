@@ -23,6 +23,7 @@ import { outputDescriptor } from '../../../shared/game/shardfile/outputDescripto
 import { DecisionHost, simDecisionRow, type DecisionContext, type DecisionScript, type DecisionWorld, type DecisionSnapshot,type DecisionExternalCommand } from '@wildshard/engine/script/decision';
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
 import type { SimHost, SimValue } from '@wildshard/engine/sim';
+import { questBooks } from '@wildshard/engine/quest/players';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { Rng } from '@wildshard/format/seededRng';
 import { DECISION_PLAYER_HANDLE, decisionBindingMap } from '@wildshard/format/decisionBindings';
@@ -811,10 +812,18 @@ export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock,
   // A quiet re-save preserves the validated input wire until the first simulation step.
   let restored: SimValue | undefined;
   const word = spawnCueWord(rows.step);
+  // meta QA 12-01 row 13: in a room the script deals with one seat at a time: the one nearest its standing body, else the one
+  // nearest the places it stands bodies (Pine's mill race), else the focus. It reads that seat's flags, and a personal flag it
+  // raises is that seat's own: the host's book holds only the lead's, so a second seat's errand never stood its race.
+  const fixed = rows.sites.flatMap(site => site.point === undefined ? [] : [site.point]);
+  const anchor = fixed.length === 0 ? null : { x: fixed.reduce((sum, at) => sum + at[0], 0) / fixed.length, y: 0, z: fixed.reduce((sum, at) => sum + at[1], 0) / fixed.length };
   host.onStep(rows.step, dt => {
     restored = undefined;
-    runner.advance(dt, host.nearestPlayer(runner.standing ?? host.playerFocus).position, day.night, rows.maximum, rows.flags.filter(flag => host.flags.has(flag)));
-    for (const flag of rows.flags) if (runner.hasFlag(flag) !== host.flags.has(flag)) host.flags.set(flag, runner.hasFlag(flag));
+    if (anchor !== null) anchor.y = host.playerFocus.y;
+    const player = host.nearestPlayer(runner.standing ?? anchor ?? host.playerFocus);
+    const books = host.players.size > 1 && rows.flags.length > 0 ? questBooks(host) : null, seen = books?.of(player.id).flags ?? host.flags;
+    runner.advance(dt, player.position, day.night, rows.maximum, rows.flags.filter(flag => seen.has(flag)));
+    for (const flag of rows.flags) if (runner.hasFlag(flag) !== seen.has(flag)) (books?.personal(flag) === true ? seen : host.flags).set(flag, runner.hasFlag(flag));
     // A page plays these: a thrall's call and its puff are this script's only voice.
     for (const effect of runner.drainEffects()) if (effect.kind === 'cue') sayFightView(host, word, [effect.id, effect.at.x, effect.at.y, effect.at.z]);
   }, { snapshot: () => restored ?? runner.snapshot(), restore: saved => {

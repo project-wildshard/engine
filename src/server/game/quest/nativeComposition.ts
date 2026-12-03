@@ -142,6 +142,8 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
     readonly body: PlayerSim; readonly board: ContractBoard | null; readonly trader: Exchange | null; readonly reward: QuestRewardController | null;
     readonly ammunition: ReturnType<typeof nativeHeldAmmunition> | null; readonly state: { iron: boolean; rewardOwned: boolean };
     readonly skins: ReadonlySet<string>; readonly claim: (value: number) => void; readonly riding: () => boolean; readonly seen: Flags;
+    /** What this traveller carries: the lead's is the composition's own pack. */
+    readonly pack: NativeInventory<string>;
   }
   /** One player's place at the composition. The lead's are the composition's own owners. */
   interface QuestSeat {
@@ -216,9 +218,10 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   // Every prompt with an act answers a client by name: a sword or a cable is a command too, not only the graph's rows.
   publishOwned(host, QUEST_OWNED, (player, out) => {
     for (const [good, count] of purchases.get(player) ?? []) out.set(`${OWNED_ROW.purchase}${String(good)}`, count);
-    if (player === books.lead.player) for (const [id, count] of Object.entries(pack.snapshot().counts)) out.set(`${OWNED_ROW.item}${id}`, count);
     const gear = seats.get(player)?.gear;
-    if (gear !== undefined) { for (const id of gear.skins) out.set(`${OWNED_ROW.finish}${id}`, 1); if (gear.state.rewardOwned && rows.board !== undefined) out.set(`${OWNED_ROW.finish}${rows.board.finish}`, 1); }
+    // meta QA 12-01 row 13: each seat is told its own pack (a second seat's errand pays into its own), the lead the composition's
+    if (gear !== undefined) { for (const [id, count] of Object.entries(gear.pack.snapshot().counts)) out.set(`${OWNED_ROW.item}${id}`, count);
+      for (const id of gear.skins) out.set(`${OWNED_ROW.finish}${id}`, 1); if (gear.state.rewardOwned && rows.board !== undefined) out.set(`${OWNED_ROW.finish}${rows.board.finish}`, 1); }
     const owner = gear?.board; if (owner !== null && owner !== undefined) boardLines(owner.current, out);
   });
   if (rows.board !== undefined) actRoutes(host).board = (player, op, slot) => {
@@ -379,7 +382,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
       ] } } : {}) };
   }
 
-  seats.set(books.lead.player, { rules: indexed, transitions, dialogue, talked: leadTalked, roster: promptRoster, gear: { body: traveller, board, trader, reward, ammunition, state, get skins() { return finishes; }, claim: useBoard, seen: flags,
+  seats.set(books.lead.player, { rules: indexed, transitions, dialogue, talked: leadTalked, roster: promptRoster, gear: { body: traveller, board, trader, reward, ammunition, state, get skins() { return finishes; }, claim: useBoard, seen: flags, pack,
     riding: () => cables.state(cableId).riding } });
   // E7.4: the lead's owners under the seats' own names, so what a player carries out of a room reads back on either kind of seat.
   const leadParts = books.lead;
@@ -417,7 +420,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
     const ride = cables.seat(cableId, body, seat.flags);
     if (rider !== null && body.hasMotor) holdCarried(body, ride, seat.flags);
     const held = rows.ammunition === undefined ? null : need(ammunition ?? undefined, 'ammunition').of(body), own = { iron: false, rewardOwned: false }, skins = new Set<string>();
-    const gear: SeatGear = { body, board: boardFor(), reward: rows.reward === undefined ? null : rewardFor(ride, undefined, seat.flags), ammunition: held, state: own, skins, seen: seat.flags,
+    const gear: SeatGear = { body, board: boardFor(), reward: rows.reward === undefined ? null : rewardFor(ride, undefined, seat.flags), ammunition: held, state: own, skins, seen: seat.flags, pack: seat.pack,
       trader: traderFor(seat.pack, skin => skin === rows.trade?.finish && own.rewardOwned || skins.has(skin), skin => { skins.add(skin); }, held, launcher?.kind === 'bolt' ? seatedBolt(launcher.item, body) : null),
       riding: () => cables.seatState(cableId, book.player).riding,
       claim: value => {
