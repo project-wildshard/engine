@@ -216,7 +216,7 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
   // head production also serves keeps its raw cook until production's release turns `live` on.
   it('reads copies only for heads every advertising stage of which is on', async () => {
     expect([...copyStagesOf(undefined)].sort()).toEqual([...COOK_READS_COPIES_DEFAULT].sort());
-    expect(COOK_READS_COPIES_DEFAULT).not.toContain('live');
+    expect([...COOK_READS_COPIES_DEFAULT].sort()).toEqual(['live', 'preview', 'staging']);
     expect([...copyStagesOf('1')].sort()).toEqual(['live', 'preview', 'staging']);
     expect([...copyStagesOf('0')]).toEqual([]);
     expect([...copyStagesOf('staging, preview')].sort()).toEqual(['preview', 'staging']);

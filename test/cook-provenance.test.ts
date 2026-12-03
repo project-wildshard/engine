@@ -78,6 +78,8 @@ describe('the cook provenance', () => {
     const provenance = cookProvenance(h.real, hashOf);
     if (provenance === undefined) throw new Error('the chain read nothing');
     const hash = hashOf(h.real), old = {slug, hash, uploadNumber:1, expected:{chainId:'identity',digest:hash}};
+    // CM5: with copies on at every stage the corrected record's copy is what cooks, so the API serves it beside the raw.
+    const copy = writeTar(migrateShardfile(readTar(h.real), {hash: hashOf}).files);
     const corrected = {...old, expected:{chainId:provenance.chainId,digest:provenance.digest}};
     let advertised: readonly CatalogueRow[] = [old];
     let finishOlderRead: (rows: readonly CatalogueRow[]) => void = () => undefined;
@@ -86,7 +88,7 @@ describe('the cook provenance', () => {
     const build = 'notify-provenance';
     const worker = createCookWorker({build,store:h.store,launcher:h.launcher(),
       serverPacks:join(h.scratch,'notify-server'),scratch:join(h.scratch,'notify-work'),
-      source:{...h.source(new Map([[hash,h.real]])), heads:stage=>{
+      source:{...h.source(new Map([[hash,h.real],[provenance.digest,copy]])), heads:stage=>{
         stages.push(stage);
         return stage==='live' ? olderRead : Promise.resolve(advertised);
       }},
@@ -100,7 +102,7 @@ describe('the cook provenance', () => {
     expect(stages).toEqual(['preview','live','preview']);
     expect(worker.rows()).toMatchObject([{slug,hash,state:'cooked'}]);
     const index = await h.store.get(indexKey(build,hash));
-    expect(JSON.parse(new TextDecoder().decode(index))).toMatchObject({hash,provenance});
+    expect(JSON.parse(new TextDecoder().decode(index))).toMatchObject({hash,provenance:{chainId:provenance.chainId,digest:provenance.digest,source:'copy'}});
 
     finishOlderRead([old]);
     await polling;

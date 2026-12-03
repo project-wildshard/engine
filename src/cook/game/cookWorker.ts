@@ -48,8 +48,8 @@ export interface CatalogueRow extends Partial<UploadIdentity> {readonly slug: st
 export type CookStage = 'live' | 'preview' | 'staging';
 const COOK_STAGES: readonly CookStage[] = ['live', 'preview', 'staging'];
 /** Meta COOK-READS-MIGRATED CM5 (D8): the stages whose heads cook from the API's stored copies when nothing else says. Staging
- *  first: every stage but production (`live`), whose next release turns it on there once staging plays twice. */
-export const COOK_READS_COPIES_DEFAULT: readonly CookStage[] = ['preview', 'staging'];
+ *  went first (ed436ad85) and played twice; production's release turns it on for every stage. D9 removes the switch after. */
+export const COOK_READS_COPIES_DEFAULT: readonly CookStage[] = COOK_STAGES;
 /** CM5: the stages `COOK_READS_COPIES` names: `1` every stage, `0` or empty none, else a comma list; unset, the default. */
 export function copyStagesOf(value: boolean | readonly CookStage[] | string | undefined): ReadonlySet<CookStage> {
   if (value === undefined) return new Set(COOK_READS_COPIES_DEFAULT);
