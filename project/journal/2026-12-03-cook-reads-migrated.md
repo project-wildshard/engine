@@ -29,3 +29,10 @@
   when today's validator refuses such a raw the job runs the chain itself and records
   `overCopyCap`, which `provenanceRefusal` takes in place of an API digest. Under the cap an identity
   record whose raw the chain changes still refuses (CM3): the API should have copied it.
+- CM5, first half (D8, staging first): the switch now names stages, and its default is every stage
+  but production (`COOK_READS_COPIES_DEFAULT`: preview, staging). The worker remembers which stages
+  advertised each head (catalogue reads, notices) and reads a head's copy only when all of them are
+  on, so a head production also serves keeps its raw cook: the cooked store is shared, one key per
+  raw revision and cook, so a staging-only copy cook of a production head would reach production.
+  `COOK_READS_COPIES` (`1`, `0` or a stage list) still overrides. The next release's staging cook
+  runs it; a later commit adds `live` once staging plays twice.

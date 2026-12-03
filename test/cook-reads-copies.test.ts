@@ -13,7 +13,7 @@ import {validationSourceBytes} from '@wildshard/format/validationReceipt';
 import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {CopyRefusedError, runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
 import {cookRoute, routeHolds, type ExpectedCopy} from '../src/cook/game/cookProvenance';
-import {apiSource, createCookWorker, indexKey, type CatalogueRow, type ShardfileSource} from '../src/cook/game/cookWorker';
+import {apiSource, COOK_READS_COPIES_DEFAULT, copyStagesOf, createCookWorker, indexKey, type CatalogueRow, type CookStage, type ShardfileSource} from '../src/cook/game/cookWorker';
 import {folderStore} from '../src/cook/game/packStore';
 import {readVersionedCook} from '../src/cook/game/publishCooked';
 import {checkShardfile} from '../src/server/host/checkShardfile';
@@ -210,5 +210,29 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     expect(await capped.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: over the copy cap`);
     expect(await indexOf(folderStore(join(h.scratch, 'store-capped')), 'capped', raw)).toMatchObject({provenance: {overCopyCap: true}});
+  }, 120_000);
+
+  // CM5 (D8): staging first. The switch names stages; a head reads its copy only when every stage advertising it is on, so a
+  // head production also serves keeps its raw cook until production's release turns `live` on.
+  it('reads copies only for heads every advertising stage of which is on', async () => {
+    expect([...copyStagesOf(undefined)].sort()).toEqual([...COOK_READS_COPIES_DEFAULT].sort());
+    expect(COOK_READS_COPIES_DEFAULT).not.toContain('live');
+    expect([...copyStagesOf('1')].sort()).toEqual(['live', 'preview', 'staging']);
+    expect([...copyStagesOf('0')]).toEqual([]);
+    expect([...copyStagesOf('staging, preview')].sort()).toEqual(['preview', 'staging']);
+    expect(() => copyStagesOf('prod')).toThrow('COOK_READS_COPIES names no stage prod');
+
+    const {raw, copy, record} = made(), head = {slug, hash: raw, uploadNumber: 1, expected: record};
+    const download = (hash: string): Promise<Uint8Array> => Promise.resolve(hash === raw ? h.real : copy);
+    const staged = (build: string, at: readonly CookStage[], lines: string[]): ReturnType<typeof createCookWorker> => createCookWorker({
+      build, readsCopies: ['staging', 'preview'], store: folderStore(join(h.scratch, `store-${build}`)), launcher: h.launcher(),
+      serverPacks: join(h.scratch, `server-${build}`), scratch: join(h.scratch, `work-${build}`), log: line => { lines.push(line); },
+      source: {heads: stage => Promise.resolve(at.includes(stage) ? [head] : []), download}});
+    const stagingOnly: string[] = [], shared: string[] = [];
+    expect(await staged('staging-only', ['staging'], stagingOnly).recook(['live', 'staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(stagingOnly).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
+    expect(await staged('shared', ['staging', 'live'], shared).recook(['live', 'staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(shared.some(line => line.includes('from copy') || line.includes('from raw'))).toBe(false);
+    expect(await indexOf(folderStore(join(h.scratch, 'store-shared')), 'shared', raw)).not.toHaveProperty('provenance.source');
   }, 120_000);
 });
