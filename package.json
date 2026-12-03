@@ -1467,6 +1467,9 @@
     "tsconfig*.json",
     "test/tsconfig.json",
     "test/pins/catalogue.json",
+    "test/fixtures/native-browser-drain.mjs",
+    "test/fixtures/native-process-inventory.mjs",
+    "test/fixtures/native-process-inventory.c",
     "index.html"
   ],
   "binDependenciesInstaller": "pnpm",
