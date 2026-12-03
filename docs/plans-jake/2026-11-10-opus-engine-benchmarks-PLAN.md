@@ -2,6 +2,10 @@
 
 > Written by: Claude
 
+> Handoff opus-eb-build 18:31 Cancún: done EB15 b8ce3bbbb, EB17 8b0d5ffb4, EB18 68ac5e790; EB16 built dcf74c71d, waits on
+> Jake's verdict-line pick (Results); EB19 waits on a green budgets.yml on main reading `save/*`; next EB19: `gh run list
+> --workflow budgets.yml` until one on main is green, then tick EB19 done with its run id.
+
 > **State:** in progress, 2026-12-03. Approved by Jake 16:07 Cancún (D3 to D6). Lane `opus-eb-build` owns it, rows in
 > order EB15 to EB19. Moved here from meta `docs/plans-jake/parked/` on 2026-12-03 (single-repo work); rows tick here.
 > Read against engine `c095c2fd1`.
