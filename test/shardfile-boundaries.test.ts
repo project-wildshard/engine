@@ -1,11 +1,5 @@
-// oxlint-disable-next-line import/no-nodejs-modules -- Run the real lint plugin against an owned policy fixture.
-import { spawnSync } from 'node:child_process';
-// oxlint-disable-next-line import/no-nodejs-modules -- Small fixtures live only under ./tmp and are removed after the test.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-// oxlint-disable-next-line import/no-nodejs-modules -- Resolve fixture and plugin paths.
-import { resolve } from 'node:path';
-// oxlint-disable-next-line import/no-nodejs-modules -- The child linter inherits this exact fixture process environment.
-import { cwd, env, execPath } from 'node:process';
+// oxlint-disable-next-line import/no-nodejs-modules -- The helper reads fixture paths against this checkout.
+import { cwd } from 'node:process';
 import { expect, test } from 'vitest';
 import { shardfileBoundaryViolations } from '../lint/shardfile-boundaries.mjs';
 
@@ -55,22 +49,4 @@ test('build bridges into runtime and legacy play code are measured, including ty
   const file = 'src/shards/sample/generators/a.ts';
   expect(violations(file, "import type {X} from '../runtime/a'; import '../world/b'; import '../plugin'; import.meta.glob('../models/*.ts'); new URL('../runtime/worker.ts',import.meta.url);", 'no-runtime-in-build')).toHaveLength(5);
   expect(violations(file, "import '../data/a'; import './other'; import '../shard.config';", 'no-runtime-in-build')).toEqual([]);
-});
-
-test('primary runtime refuses despite stale transition ceilings', () => {
-  mkdirSync(resolve(root, 'tmp'), { recursive: true });
-  const scratch = mkdtempSync(resolve(root, 'tmp/shardfile-lint-test-'));
-  const file = resolve(scratch, runtime), baseline = resolve(scratch, 'ratchet.json'), config = resolve(scratch, 'lint.json');
-  mkdirSync(resolve(file, '..'), { recursive: true });
-  writeFileSync(baseline, JSON.stringify({ 'wildshard/runtime-standalone': { [runtime]: 100 },
-    'wildshard/no-shard-runtime': { [runtime]: 100 } }));
-  writeFileSync(file, "import './local';");
-  writeFileSync(config, JSON.stringify({ jsPlugins: [resolve(root, 'lint/wildshard-plugin.js')],
-    categories: { correctness: 'off' }, rules: { 'wildshard/no-shard-runtime': 'error' } }));
-  try {
-    const result = spawnSync(execPath, [resolve(root, 'node_modules/oxlint/bin/oxlint'), '-c', config, '-f', 'json', '--no-ignore', file],
-      { cwd: root, env: { ...env, WILDSHARD_RATCHET_FILE: baseline }, encoding: 'utf8' });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain('no-shard-runtime');
-  } finally { rmSync(scratch, { recursive: true, force: true }); }
 });

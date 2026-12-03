@@ -40,7 +40,7 @@ export function pushGuards(changed) {
     // QA 11-24 row 28: a pin branch cut before c55668166 re-committed `releaseHash: null` in the staging export (8cc18bc68
     // broke main). The export is JSON, so `vitest related` never relates its reader's test: name it.
     ...(changed.includes('test/pins/staging.json') ? ['test/pins-staging.test.ts'] : []),
-    'test/host-callbacks.test.ts', 'test/shardfile-boundaries.test.ts',
+    'test/shardfile-boundaries.test.ts',
     'test/manifest-declarations.test.ts',
   ];
 }

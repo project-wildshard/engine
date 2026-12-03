@@ -124,7 +124,7 @@ export async function committedFastChecks(root,base,tip,phase,paths) {
           if(prefix===undefined)throw new Error('Explicit JS rule namespace required');
           for(const [name,rule]of Object.entries(imported.default.rules)) {
             const key=`${prefix}/${name}`,setting=debt.rules[key];
-            if(setting===undefined||setting==='off'||setting===0||['no-authored-html','no-shard-host-callback'].includes(name))continue;
+            if(setting===undefined||setting==='off'||setting===0||name==='no-authored-html')continue;
             const options=Array.isArray(setting)?setting.slice(1):[];
             v.parse(v.looseObject({create:v.function()}),rule);
             const selected=roots.filter(file=>file.startsWith('src/')&&!debt.ignorePatterns.some(pattern=>matchesGlob(file,pattern)));

@@ -416,7 +416,6 @@
  "test/frame-floor-worst.test.ts",
  "test/gate-related-tests.test.ts",
  "test/generated-input-reading.test.ts",
- "test/generator-import-paths.test.ts",
  "test/graph-fragment-identity.test.ts",
  "test/graph-runtime-param.test.ts",
  "test/grapple-font-preparation.test.ts",

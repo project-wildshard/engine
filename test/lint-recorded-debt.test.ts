@@ -10,12 +10,6 @@ import {hardRules,readLintConfig} from '../src/scripts/guard-counts.mjs';
 
 test.each([
   ['no-raw-random-time','src/engine/example.ts','Math.random();','Math.random();'],
-  ['shard-sandbox','src/shards/pine-hollow/runtime/example.ts','window.innerWidth;','window.innerHeight;'],
-  ['shard-game-imports','src/shards/pine-hollow/generators/example.ts',"import {a} from '@wildshard/engine/game/shard/context';","import {b} from '@wildshard/engine/game/shard/context';"],
-  ['shard-game-plugins','src/shards/pine-hollow/runtime/example.ts',"import {a} from '@wildshard/engine/game/shard/context';","import {b} from '@wildshard/engine/game/shard/context';"],
-  ['generator-imports','src/shards/pine-hollow/generators/example.ts',"import {a} from '@wildshard/engine/core/Game';","import {b} from '@wildshard/engine/core/Game';"],
-  ['shard-engine-imports','src/shards/pine-hollow/generators/example.ts',"import {a} from '@wildshard/engine/core/Game';","import {b} from '@wildshard/engine/core/Game';"],
-  ['sdk-no-facade','src/sharddev/example.ts',"export {a} from '@wildshard/engine/game/shard/context';","export {b} from '@wildshard/engine/game/shard/context';"],
 ])('%s preserves its recorded ceiling and the original raw detection', (name,file,first,second)=>{
   if(name===undefined||file===undefined||first===undefined||second===undefined)throw new Error('Incomplete rule fixture');
   mkdirSync('tmp',{recursive:true});const root=mkdtempSync(resolve('tmp/lint-debt-rule-'));
@@ -60,7 +54,8 @@ test('ordinary lint enforces exact recorded file counts while raw census still r
     for(const invalid of [-1,1.5,'1',null])expect(run(file,'Math.random();',true,invalid).status).not.toBe(0);
     const configData=v.parse(v.object({rules:v.record(v.string(),v.unknown()),overrides:v.array(v.object({files:v.optional(v.array(v.string())),rules:v.optional(v.record(v.string(),v.unknown()))}))}),
       readLintConfig(resolve('.oxlintrc.json'))),hard=hardRules(resolve('.oxlintrc.json'));
-    for(const name of ['no-raw-random-time','shard-sandbox','shard-game-imports','shard-game-plugins','generator-imports','shard-engine-imports','sdk-no-facade']) {
+    // DT3a: the shard rules with recorded ceilings moved to the SDK's author plugin.
+    for(const name of ['no-raw-random-time']) {
       const rule=`wildshard/${name}`;
       expect(configData.overrides.find(row=>row.files?.includes('src/**/*'))?.rules?.[rule]).toEqual(['error',{ratchet:true}]);
       expect(configData.rules[rule]).toBeUndefined();expect(hard.has(rule)).toBe(false);

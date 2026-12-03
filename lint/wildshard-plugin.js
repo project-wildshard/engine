@@ -8,7 +8,6 @@ import { FRAME_ALLOC_POLICY, noFrameAllocRule } from './no-frame-alloc.mjs';
 import { SIDES_FILE, SIDE_EDGES_FILE, engineSidesRule } from './engine-sides.mjs';
 import { clientPlanSchemaViolations } from './client-plan-boundary.mjs';
 import { explicitSchemaTypes } from './schema-types.mjs';
-import { declarationConfigProgram } from './declaration-config.mjs';
 // Wildshard's own oxlint rules (loaded by `jsPlugins` in .oxlintrc.json; oxlint's ESLint-compatible JS plugin API).
 //
 // wildshard/no-url-switch — Jake, 2026-09-25: "NO URL SWITCHES EVER, ALL VARIANTS IN THE DEBUG MENUS".
@@ -29,11 +28,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { simClosure, simRoot } from './sim-closure.mjs';
 import { authoredHtmlSites } from './authored-html.mjs';
-import { runtimePerformanceViolations } from './runtime-performance.mjs';
-import { shardGameImport, shardEngineImport, sharddevRuntimeImport, generatorImportViolation } from './shard-imports.mjs';
-import { shardfileBoundaryVisitors } from './shardfile-boundaries.mjs';
-import { hostCallbackSites } from './host-callback-syntax.mjs';
-import { hostPlayFile } from './host-files.mjs';
 import { lintFile } from './shard-source.mjs';
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
@@ -432,28 +426,6 @@ const layerWalk = (kind) => (context) => {
     },
   };
 };
-// G143: runtime/ never reaches build-time commons (SF54 retired every kit site and dissolved the kit; a hard rule since).
-const runtimeCommons = rule('Runtime cannot import build-time commons code (G143 / SF54)', (context) => {
-  if (!/^src\/shards\/[^/]+\/runtime\//u.test(pathOf(context))) return {};
-  return importsVisitor((node) => {
-    const source = importPrefix(node.source);
-    if (typeof source !== 'string') return;
-    const target = modulePath(context.filename, source);
-    if (/^@wildshard\/commons(?:\/|$)/u.test(source) || target.startsWith('src/commons/')) report(context, node, `Runtime imports cannot use commons code: ${source}`);
-  });
-});
-// SF62: only the reviewed exact predecessor sites remain during the first-party conversions.
-const runtimeDebt = JSON.parse(readFileSync(new URL('runtime-performance.json', import.meta.url), 'utf8')).sites;
-
-const runtimePerformance = rule('Custom runtime has bounded work and no frame allocations, raw rendering, DOM, timers or fetch', context => {
-  const filename = pathOf(context);
-  if (!/^src\/shards\/[^/]+\/runtime\/.*\.[jt]s$/u.test(filename)) return {};
-  return { Program(program) {
-    for (const site of runtimePerformanceViolations(context.sourceCode.text, filename, runtimeDebt, program)) {
-      context.report({ loc: { line: site.line, column: 0 }, message: `${site.kind}: ${site.message}` });
-    }
-  } };
-});
 const layer = rule('Layer direction: imports point down, shards never import shards, every src file has a layer (E357, E405)', layerWalk('layer'));
 const publicIndex = rule('Cross-layer imports use the public index (E357, E405 AG2)', layerWalk('public'));
 const engineWordsRule = rule('Engine code carries no Wildshard vocabulary (E357, E405 AG2)', layerWalk('words'));
@@ -588,23 +560,6 @@ const simNoRender = rule('Headless simulation checks its complete runtime import
       if (item.count > allowance) report(context, node, `Simulation closure: ${item.id} (${item.count} > ${allowance}); ${item.trace.join(' → ')}`);
     }
   } };
-});
-
-// DS1.3: generator code runs only at build time. The shard's author entry composes local generators; runtime never
-// imports them; check-chunks refuses a generator module in any built chunk, this catches the import that would put it there.
-const GENERATOR = /^src\/shards\/[^/]+\/generators(?:\/|$)/u;
-/** A shard's manual Node commands (lint/shard-layout.json bake/): offline like generators, and outside the map hash. */
-const BAKE_COMMAND = /^src\/shards\/[^/]+\/bake\/.+\.(?:mjs|d\.mts)$/u;
-const noRuntimeGenerator = rule('Generators are imported only by authoring entries, bakers and other generators (DS1.3)', (context) => {
-  if (GENERATOR.test(pathOf(context)) || BAKE_COMMAND.test(pathOf(context))) return {};
-  return importsVisitor((node) => {
-    const source = importPrefix(node.source);
-    if (source === null) return;
-    const target = modulePath(context.filename, source), author = /^src\/shards\/([^/]+)\/shard\.config\.ts$/u.exec(pathOf(context));
-    // The retained build entry may compose its own literal generators. Runtime/data/manifest imports still refuse.
-    if (author !== null && !computedSpecifier(node.source) && target.startsWith(`src/shards/${author[1]}/generators/`)) return;
-    if (GENERATOR.test(target)) report(context, node, 'Runtime code cannot import a generator: bake its output into data/ or public/assets/ instead');
-  });
 });
 
 // A chain saves a prior `onFoo` hook and installs its own over it (`const prev = x.onFoo; x.onFoo = (…) => { prev?.(…); … }`):
@@ -815,65 +770,6 @@ const noLevelIdentity = rule('Level identity and style dispatch belong in conten
   };
 });
 
-const GLOBAL_OBJECTS = new Set(['window', 'globalThis', 'self']);
-// E405 AG26 (Jake 2A): page-level document reach and bare window globals; building DOM (createElement) stays legal.
-const PAGE_DOCUMENT = new Set(['body', 'head', 'title', 'documentElement', 'getElementById', 'querySelector', 'querySelectorAll', 'pointerLockElement', 'exitPointerLock', 'dispatchEvent']);
-const BARE_GLOBALS = new Set(['innerWidth', 'innerHeight', 'devicePixelRatio', 'navigator', 'location']);
-const globalObject = (raw) => { const n = unwrap(raw); return n?.type === 'Identifier' && GLOBAL_OBJECTS.has(n.name); };
-const shardSandbox = rule('Shard services, globals, settings and assets stay inside their context (E362 AG11)', (context) => {
-  const own = layerOf(pathOf(context));
-  if (own?.name !== 'shards') return {};
-  // G298: a shard's Node bakers (generators/**/*.mjs) are build tooling that moved in from src/scripts/; they never ship to the
-  // client, so the sandbox (which guards what runs in a ShardContext) doesn't apply to them.
-  if (/^src\/shards\/[^/]+\/generators\/.+\.m?js$/u.test(pathOf(context)) || BAKE_COMMAND.test(pathOf(context))) return {};
-  const meta = shardWords.shards[own.slug] ?? { settings: [], assets: [] };
-  const settings = new Set(meta.settings), globals = new Set(), documents = new Set(), strings = new Map();
-  const text = (raw) => stringOf(raw) ?? (unwrap(raw)?.type === 'Identifier' ? strings.get(unwrap(raw).name) ?? null : null);
-  const isGlobal = (raw) => globalObject(raw) || (unwrap(raw)?.type === 'Identifier' && globals.has(unwrap(raw).name));
-  const isDocument = (raw) => nameOf(raw) === 'document' || documents.has(nameOf(raw));
-  // SF4 (meta standalone-shardfiles): a zone's art lives under its own name, so `/assets/<own slug>/` is always its own,
-  // even before shard-words.pin.json lists the folder; a re-pack can move there without an engine words bump.
-  const ownFolder = `public/assets/${own.slug}/**`;
-  const assetPatterns = [ownFolder, ...meta.assets, ...(shardWords.sharedAssets ?? [])].map((glob) => new RegExp(`^${glob.split('*').map(escapeRegex).join('.*')}$`, 'u'));
-  const hit = (node, what) => report(context, node, `Shard sandbox: ${what}; use the owning ShardContext service`);
-  return {
-    ImportDeclaration(node) {
-      for (const spec of node.specifiers) {
-        if (spec.type !== 'ImportSpecifier') continue;
-        const value = importedConst(context.filename, node.source.value, nameOf(spec.imported));
-        if (value !== null) strings.set(spec.local.name, value);
-      }
-    },
-    VariableDeclarator(node) {
-      if (node.id.type !== 'Identifier') return;
-      if (isGlobal(node.init)) globals.add(node.id.name);
-      if (isDocument(node.init)) documents.add(node.id.name);
-      const value = text(node.init);
-      if (value !== null) strings.set(node.id.name, value);
-    },
-    MemberExpression(node) {
-      if (isGlobal(node.object)) hit(node, 'global member access');
-      else if (unwrap(node.object)?.type === 'Identifier' && isDocument(node.object) && PAGE_DOCUMENT.has(propName(node) ?? stringOf(node.property))) hit(node, `page-level document.${propName(node) ?? stringOf(node.property)}`);
-    },
-    Identifier(node) { if (BARE_GLOBALS.has(node.name) && isReference(node)) hit(node, `bare global ${node.name}`); },
-    AssignmentExpression(node) { if (isGlobal(node.left)) hit(node, 'global write'); },
-    CallExpression(node) {
-      const name = calleeName(node.callee);
-      if (['assign', 'defineProperty', 'defineProperties', 'set', 'deleteProperty'].includes(name) && isGlobal(node.arguments[0])) hit(node, 'global write');
-      if (node.arguments.some((arg) => isGlobal(arg) || isDocument(arg)) && node.arguments.some((arg) => INPUT_EVENTS.has(text(arg)))) hit(node, 'global input listener');
-      if (name === 'addEventListener' && (isGlobal(node.callee.object) || isDocument(node.callee.object)) && INPUT_EVENTS.has(text(node.arguments[0]))) hit(node, 'global input listener');
-      if (name === 'setting' && !settings.has(text(node.arguments[0]))) hit(node, 'setting key is not owned by this shard');
-    },
-    Literal(node) {
-      if (typeof node.value === 'string' && node.value.startsWith('/assets/') && !assetPatterns.some((pattern) => pattern.test(`public${node.value}`))) hit(node, 'asset path is not owned by this shard or the shared kit');
-    },
-    TemplateLiteral(node) {
-      const prefix = node.quasis[0]?.value.cooked ?? '';
-      if (prefix.startsWith('/assets/') && (node.expressions.length > 0 || !assetPatterns.some((pattern) => pattern.test(`public${prefix}`)))) hit(node, 'asset path must be statically owned');
-    },
-  };
-});
-
 
 // E405 LP3 / LP4: the game knows shards exist and holds the shared content (SF54: the kit's, too); it names no particular shard. The names
 // come from the shards themselves (lint/shard-words.generated.json): slugs, display names, their camelCase forms, the
@@ -885,34 +781,6 @@ const SHARD_STEMS = [...new Set(shardWords.slugs.map((s) => s.split('-')[0] ?? '
 const SHARD_IDS = shardWords.words.filter((w) => w.includes('.') && !w.startsWith('weapon.'));
 const SHARD_NAME_TERMS = [...shardWords.slugs, ...shardWords.slugs.map((s) => s.replaceAll('-', ' ')), ...SHARD_DISPLAY, ...shardWords.slugs.map(camelOf), ...SHARD_DISPLAY.map(camelOf), ...SHARD_STEMS, ...SHARD_IDS];
 const SHARD_NAMES = new RegExp(`(?<![A-Za-z0-9])(?:${SHARD_NAME_TERMS.map(escapeRegex).join('|')})(?![A-Za-z0-9])`, 'iu');
-// E362 AG6: the @wildshard/engine exports for the game and the composition root only (lint/engine-internal.json): the
-// shards reach the engine's session, boot and installers through ShardContext, never by importing them.
-const engineInternalFile = new URL('engine-internal.json', import.meta.url);
-const engineInternal = new Set(existsSync(engineInternalFile) ? Object.keys(JSON.parse(readFileSync(engineInternalFile, 'utf8')).names) : []);
-const engineInternalRule = rule('Game-only engine exports stay out of the shards (E362 AG6)', (context) => {
-  if (!pathOf(context).startsWith('src/shards/')) return {};
-  return { ImportDeclaration(node) {
-    if (!(stringOf(node.source) ?? '').startsWith('@wildshard/engine/')) return; // any engine module (E434: no index)
-    for (const s of node.specifiers ?? []) {
-      const name = s.type === 'ImportSpecifier' ? nameOf(s.imported) : null;
-      if (name !== null && engineInternal.has(name)) report(context, s, `${name} is the game's (lint/engine-internal.json): ask for a ShardContext verb instead`);
-    }
-  } };
-});
-// E362 AG12: a shard reaches the engine's page services through its ShardContext (ctx.app, ctx.hud, ctx.game, …),
-// never by importing the singletons; types, classes, pure helpers and constants stay importable.
-const SHARD_SERVICES = new Set(['app', 'saves', 'hudSlots', 'practiceRoom', 'lockOn']);
-const shardServices = rule('Shards get engine services through ShardContext (E362 AG12)', (context) => {
-  const filename = pathOf(context);
-  if (!filename.startsWith('src/shards/')) return {};
-  return { ImportDeclaration(node) {
-    if (!(stringOf(node.source) ?? '').startsWith('@wildshard/engine/') || node.importKind === 'type') return; // any engine module (E434)
-    for (const s of node.specifiers ?? []) {
-      const name = s.type === 'ImportSpecifier' && s.importKind !== 'type' ? nameOf(s.imported) : null;
-      if (name !== null && SHARD_SERVICES.has(name)) report(context, s, `${name} is a page service: use the ShardContext (ctx.app, ctx.hud …) instead of importing it`);
-    }
-  } };
-});
 const shardNames = rule('The game names no particular shard (E405 LAYER-PURITY)', (context) => {
   const own = layerOf(pathOf(context));
   if (own?.name !== 'game') return {};
@@ -932,187 +800,10 @@ const shardNames = rule('The game names no particular shard (E405 LAYER-PURITY)'
 // defines the binding (`@wildshard/<layer>/<path>` across layers, a relative path within one); a package's public surface
 // is its package.json `exports`. A re-export of a third-party module (a bundler shim) is not a barrel and passes.
 const ownModule = (source) => typeof source === 'string' && (source.startsWith('.') || source.startsWith('@wildshard/'));
-// SF54/G136: the author boundary is the SDK; existing direct game imports are shrink-only transition debt.
-const shardGameImports = rule('Primary shards import the authoring SDK, not the game', (context) => {
-  const local = /^src\/shards\/[^/]+\/(.+)$/u.exec(pathOf(context))?.[1];
-  if (local === undefined) return {};
-  const check = (node, source) => {
-    if (shardGameImport(context.filename, source)) report(context, node, `Primary shards use SDK authoring imports, not game code: ${source}`);
-  };
-  return {
-    ...importsVisitor(node => { check(node, importPrefix(node.source)); }),
-    TSImportType(node) { check(node, importPrefix(node.source)); },
-  };
-});
-
-// G307: report-only during SF76; the standalone report enables this same rule without changing hard guards.
-const shardGamePlugins = rule('Trusted runtime imports only defining game plugin exports (G307)', (context) => {
-  if (!/^src\/shards\/[^/]+\//u.test(pathOf(context))) return {};
-  const check = (node, source, computed = false) => {
-    // Load the same package surface used by public-index; no second list to drift.
-    exported('@wildshard/game/shard/context');
-    const reason = computed && shardGameImport(context.filename, source) ? 'game plugin module must be a literal exported path'
-      : shardGameImport(context.filename, source) ? 'primary shards cannot import game plugins' : null;
-    if (reason !== null) report(context, node, `G307: ${reason}: ${source}`);
-  };
-  return {
-    ...importsVisitor(node => { check(node, importPrefix(node.source), computedSpecifier(node.source)); }),
-    TSImportType(node) { check(node, importPrefix(node.source), computedSpecifier(node.source)); },
-    TSExternalModuleReference(node) { check(node, importPrefix(node.expression)); },
-    CallExpression(node) {
-      if (node.callee.type === 'Identifier' && node.callee.name === 'require') check(node, importPrefix(node.arguments[0]), computedSpecifier(node.arguments[0]));
-    },
-  };
-});
-
-const boundaryVisitors = check => ({
-  ...importsVisitor(node => { check(node,importPrefix(node.source),computedSpecifier(node.source)); }),
-  TSImportType(node) { check(node,importPrefix(node.source),computedSpecifier(node.source)); },
-  TSExternalModuleReference(node) { check(node,importPrefix(node.expression)); },
-  CallExpression(node) {
-    if(node.callee.type==='Identifier' && node.callee.name==='require')check(node,importPrefix(node.arguments[0]),computedSpecifier(node.arguments[0]));
-  },
-});
 
 // G450: normal lint enforces today's file ceilings without the retired ratchet hook.
 // Count mode emits every site for lint/ratchet.mjs and the source/runtime copier.
 const shardfileDebt = existsSync(ratchetFile) ? JSON.parse(readFileSync(ratchetFile, 'utf8')) : {};
-const shardHostCallback = {
-  meta: { type: 'problem', docs: { description: 'Shard host APIs take data, not TS callbacks (G454)' },
-    schema: [{ type: 'object', properties: { count: { type: 'boolean' } }, additionalProperties: false }] },
-  create(context) {
-    const { root, file: real, path: file } = fileOf(context);
-    if (!file.startsWith('src/shards/')) return {};
-    if (!hostPlayFile(root, real)) return {};
-    const limit = context.options[0]?.count === true ? 0 : shardfileDebt['wildshard/no-shard-host-callback']?.[file] ?? 0;
-    return { 'Program:exit'(program) {
-      for (const issue of hostCallbackSites(root, real, program).slice(limit)) context.report({
-        loc: { start: context.sourceCode.getLocFromIndex(issue.start), end: context.sourceCode.getLocFromIndex(issue.end) }, message: issue.message,
-      });
-    } };
-  },
-};
-const shardfileBoundaryRule = name => ({
-  meta: { type: 'problem', docs: { description: `Shardfile source boundary: ${name} (G450)` },
-    schema: [{ type: 'object', properties: { count: { type: 'boolean' }, closedShards: { type: 'array', items: { type: 'string' }, uniqueItems: true } }, additionalProperties: false }] },
-  create(context) {
-    const { root, file: real, path: file } = fileOf(context);
-    if (name === 'runtime-standalone') return {};
-    const slug = /^src\/shards\/([^/]+)\//u.exec(file)?.[1];
-    const closed = context.options[0]?.closedShards?.includes(slug) === true;
-    const limit = closed || context.options[0]?.count === true ? 0 : shardfileDebt[`wildshard/${name}`]?.[file] ?? 0;
-    let count = 0;
-    return shardfileBoundaryVisitors(root, real, name, (node, message) => {
-      count += 1;
-      if (count > limit) report(context, node, message);
-    });
-  },
-});
-
-// Blender target sources are offline authoring, never app runtime. Keep the
-// same exact script/source/post identities as check-model-sources; a folder
-// named blender or an unregistered sibling grants no exemption.
-// Shard lint: blender sources left with the shards. A shard's manifest is src/blender/targets.json (meta QA 11-25 row
-// 126, the SDK's build.sh reads it there); the old scripts/blender/targets.json still counts for one SDK minor.
-const blenderTargetsFile = ['src/blender/targets.json', 'scripts/blender/targets.json'].map(file => resolve(process.cwd(), file)).find(existsSync) ?? ''; // script-paths: the old place, read as a fallback
-const blenderTargets = blenderTargetsFile !== '' ? JSON.parse(readFileSync(blenderTargetsFile, 'utf8')).targets : [];
-const blenderSources = new Set();
-for (const target of Object.values(blenderTargets)) for (const entry of [target.script, target.post, ...(target.sources ?? [])]) {
-  // SA45: an entry names the real file (`src/blender/…` in a single-shard repo) or already the source path.
-  const file = typeof entry !== 'string' ? null : entry.startsWith('src/shards/') ? entry : lintFile(resolve(process.cwd(), entry), REPO).path;
-  if (file !== null && /^src\/shards\/[^/]+\/blender\/.+\.[cm]?[jt]sx?$/u.test(file)) blenderSources.add(file);
-}
-
-// F3: hard structural boundary. No count option or debt allowance exists.
-const noShardRuntime = rule('Primary shards contain authoring and declarations only (G694 F3)', context => {
-  const file = pathOf(context), local = /^src\/shards\/[^/]+\/(.+)$/u.exec(file)?.[1];
-  if (local === undefined) return {};
-  const allowed = local.startsWith('generators/') || BAKE_COMMAND.test(file) || blenderSources.has(file) || /(?:\.d|\.d\.json|\.generated)\.ts$/u.test(local);
-  return {
-    Program(node) {
-      if (local === 'shard.config.ts' ? !declarationConfigProgram(node) : !allowed)
-        report(context, node, 'Primary shard runtime source is forbidden; use generators/, registered Blender sources or erased declarations; shard.config.ts must be declaration-only');
-    },
-    ...boundaryVisitors((node, source) => {
-      if (typeof source === 'string' && (/^@wildshard\/sharddev\/runtime(?:[/?#]|$)/u.test(source)
-        || modulePath(context.filename, source).startsWith('src/sharddev/runtime/') || sharddevRuntimeImport(context.filename, source)))
-        report(context, node, 'Primary shards cannot import trusted SDK runtime; emit admitted data or WASM instead');
-    }),
-  };
-});
-
-const generatorImports = rule('Generator and data imports stay on the authoring surface (DS0.3)', context => boundaryVisitors((node,source,computed)=>{
-  const reason=(computed || source===null) && generatorImportViolation(context.filename,'<computed>')!==null
-    ? 'author imports require a literal module path' : generatorImportViolation(context.filename,source);
-  if(reason!==null)report(context,node,`${reason}: ${source}`);
-}));
-
-const shardEngineImports = rule('Direct shard engine imports shrink during the plugin migration (DS0.3)', context => {
-  if(!pathOf(context).startsWith('src/shards/'))return {};
-  return boundaryVisitors((node,source)=>{
-    if(shardEngineImport(context.filename,source))report(context,node,`Direct engine import belongs to the plugin migration count: ${source}`);
-  });
-});
-
-const sdkNoFacade = rule('The authoring SDK never aliases a game or engine runtime binding (G307)', context => {
-  if(!/^src\/(?:sdk|sharddev)\//u.test(pathOf(context)))return {};
-  return { Program(node) {
-    const imported=new Map(), aliases=new Map(), candidates=[];
-    const external=source=>shardGameImport(context.filename,source) || shardEngineImport(context.filename,source);
-    const bindingNames=value=>{
-      if(value?.type==='Identifier')return [value.name];
-      if(value?.type==='RestElement')return bindingNames(value.argument);
-      if(value?.type==='AssignmentPattern')return bindingNames(value.left);
-      if(value?.type==='ArrayPattern')return value.elements.flatMap(bindingNames);
-      if(value?.type==='ObjectPattern')return value.properties.flatMap(item=>bindingNames(item.type==='Property'?item.value:item));
-      return [];
-    };
-    const reference=value=>{
-      const n=unwrap(value);
-      if(n?.type==='Identifier')return n.name;
-      if(n?.type==='MemberExpression' || n?.type==='TSQualifiedName')return reference(n.object ?? n.left);
-      if(n?.type==='TSTypeReference')return reference(n.typeName);
-      if(n?.type==='TSTypeQuery')return reference(n.exprName);
-      return null;
-    };
-    for(const statement of node.body) {
-      if(statement.type==='ImportDeclaration' && external(importPrefix(statement.source))) {
-        for(const item of statement.specifiers)imported.set(item.local.name,importPrefix(statement.source));
-      }
-      const declaration=statement.type==='ExportNamedDeclaration'?statement.declaration:statement;
-      if(declaration?.type==='TSImportEqualsDeclaration' && external(importPrefix(declaration.moduleReference?.expression))) {
-        imported.set(declaration.id.name,importPrefix(declaration.moduleReference.expression));
-        if(statement.type==='ExportNamedDeclaration')candidates.push({node:declaration,name:declaration.id.name,ref:declaration.id.name});
-      }
-      if(declaration?.type==='VariableDeclaration')for(const item of declaration.declarations) {
-        for(const name of bindingNames(item.id)) {
-          aliases.set(name,reference(item.init));
-          if(statement.type==='ExportNamedDeclaration')candidates.push({node:item,name,ref:reference(item.init)});
-        }
-      }
-      if(declaration?.type==='TSTypeAliasDeclaration') {
-        aliases.set(declaration.id.name,reference(declaration.typeAnnotation));
-        if(statement.type==='ExportNamedDeclaration')candidates.push({node:declaration,name:declaration.id.name,ref:reference(declaration.typeAnnotation),source:declaration.typeAnnotation.type==='TSImportType'?importPrefix(declaration.typeAnnotation.source):null});
-      }
-      if(statement.type==='ExportNamedDeclaration' && statement.source && external(importPrefix(statement.source))) {
-        candidates.push({node:statement,name:'re-export',source:importPrefix(statement.source)});
-      } else if(statement.type==='ExportNamedDeclaration')for(const item of statement.specifiers ?? [])candidates.push({node:item,name:item.exported.name,ref:item.local.name});
-      if(statement.type==='ExportAllDeclaration' && external(importPrefix(statement.source)))candidates.push({node:statement,name:'re-export',source:importPrefix(statement.source)});
-      if(statement.type==='ExportDefaultDeclaration')candidates.push({node:statement,name:'default',ref:reference(statement.declaration)});
-    }
-    for(const candidate of candidates) {
-      let ref=candidate.ref, source=candidate.source;
-      const seen=new Set();
-      while(typeof ref==='string' && !seen.has(ref)) {
-        seen.add(ref);
-        if(imported.has(ref)){source=imported.get(ref);break;}
-        ref=aliases.get(ref);
-      }
-      if(typeof source==='string' && external(source))report(context,candidate.node,`Delete SDK facade ${candidate.name}; import the defining runtime module directly: ${source}`);
-    }
-  } };
-});
-
 const noReexport = rule('No barrels: no module re-exports one of ours (E434)', (context) => {
   if (!pathOf(context).startsWith('src/')) return {};
   const imported = new Set();
@@ -1144,7 +835,7 @@ export const TEST_DOMAIN_RUNTIME_RULES = [
   'no-global-listener-patch', 'no-raw-hud', 'no-raw-shader-patch',
   'no-raw-animation-mixer', 'no-renderer-type', 'no-active-singleton',
   'no-active-chunk', 'no-hook-chain', 'no-level-identity', 'sim-no-render',
-  'runtime-performance', 'no-raw-random-time', 'no-runtime-generator',
+  'no-raw-random-time',
 ];
 /** @param {string} path */
 const testFixtures = path => /^(?:src\/(?:test\/(?:engine|game|sdk)|(?:engine|game|sdk|sharddev)\/test)|@wildshard\/(?:engine|game|sdk|sharddev)\/test)\//u.test(path);
@@ -1179,22 +870,9 @@ const plugin = {
     'no-generated-import': noGeneratedImportRule(REPO, resolve(import.meta.dirname,'generated-import-debt.json')),
     'no-generated-json-import': noGeneratedJsonImportRule(REPO, shardfileDebt['wildshard/no-generated-json-import'] ?? {}),
     'no-reexport': noReexport,
-    'shard-game-imports': shardGameImports,
-    'shard-game-plugins': shardGamePlugins,
-    'generator-imports': generatorImports,
-    'no-shard-runtime': noShardRuntime,
-    'shard-engine-imports': shardEngineImports,
-    'sdk-no-facade': sdkNoFacade,
-    'runtime-commons': runtimeCommons,
-    'runtime-standalone': shardfileBoundaryRule('runtime-standalone'),
-    'no-shard-host-callback': shardHostCallback,
-    'no-build-time-import': shardfileBoundaryRule('no-build-time-import'),
-    'no-runtime-in-build': shardfileBoundaryRule('no-runtime-in-build'),
-    'runtime-performance': runtimePerformance,
     'no-url-switch': noUrlSwitch, layer, 'public-index': publicIndex, 'engine-words': engineWordsRule, 'no-shard-branch': noShardBranch, 'no-raw-save': noRawSave,
     'no-raw-random-time': noRawRandomTime, 'no-raw-input': noRawInput,
     'no-renderer-type': noRendererType, 'no-webgpu': noWebgpu, 'no-raw-shader-patch': noRawShaderPatch, 'sim-no-render': simNoRender,
-    'no-runtime-generator': noRuntimeGenerator,
     'no-hook-chain': noHookChain,
     'no-active-singleton': noActiveSingleton, 'no-active-chunk': noActiveChunk,
     'no-global-listener-patch': noGlobalListenerPatch,
@@ -1204,17 +882,13 @@ const plugin = {
     'no-raw-animation-mixer': noRawAnimationMixer,
     'no-module-mock': noModuleMock,
     'no-level-identity': noLevelIdentity,
-    'shard-sandbox': shardSandbox,
     'shard-names': shardNames,
-    'engine-internal': engineInternalRule,
-    'shard-services': shardServices,
   },
 };
 // L1: these nonzero migration counts previously ran only in the standalone
 // census. Ordinary typed lint now enforces the same recorded file ceilings in
 // its existing AST pass. Default census behavior and hard rules stay intact.
-for(const name of ['no-raw-random-time','shard-sandbox','shard-game-imports','shard-game-plugins',
-  'generator-imports','shard-engine-imports','sdk-no-facade']) {
+for(const name of ['no-raw-random-time']) {
   plugin.rules[name]=recordedDebtRule(plugin.rules[name],`wildshard/${name}`,shardfileDebt,pathOf);
 }
 for (const name of TEST_DOMAIN_RUNTIME_RULES) {

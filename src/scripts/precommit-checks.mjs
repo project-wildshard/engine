@@ -41,7 +41,7 @@ export async function stagedRatchet(files, executable, repository) {
     /** @type {Record<string, Record<string, number>>} */
     const counts = {};
     const counted = JSON.parse(readFileSync('.oxlintrc.ratchet.json', 'utf8'));
-    counted.rules['wildshard/no-authored-html'] = 'off'; counted.rules['wildshard/no-shard-host-callback'] = 'off';
+    counted.rules['wildshard/no-authored-html'] = 'off';
     writeFileSync(resolve(directory, '.commit-ratchet-lint.json'), JSON.stringify(counted));
     const result = spawnSync(executable, [lintThreads, '-c', '.commit-ratchet-lint.json', '-f', 'json', ...paths], {
       cwd: directory, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,

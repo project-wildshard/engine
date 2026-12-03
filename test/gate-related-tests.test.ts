@@ -30,7 +30,7 @@ it('runs native contention rehearsals outside the full gate and keeps original f
 });
 
 it('requires guards and limits forced reruns to root configuration', () => {
-  const fixed = ['test/host-callbacks.test.ts', 'test/shardfile-boundaries.test.ts',
+  const fixed = ['test/shardfile-boundaries.test.ts',
     'test/manifest-declarations.test.ts'];
   expect(pushGuards([])).toEqual(fixed);
   expect(pushGuards(['src/game/world.ts'])).toEqual(fixed);

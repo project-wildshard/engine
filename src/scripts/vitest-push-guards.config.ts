@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 // runtime/species setup would make them depend on unrelated product bytes.
 const config = defineConfig({ ...base, test: { ...base.test,
   setupFiles: [],
-  include: ['test/schema-reference.test.ts', 'test/host-callbacks.test.ts',
+  include: ['test/schema-reference.test.ts',
     'test/shardfile-boundaries.test.ts',
     'test/manifest-declarations.test.ts'],
 } });
