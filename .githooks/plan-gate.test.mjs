@@ -1,7 +1,7 @@
-// The light plan gate in pre-commit: a NEW docs/plans/*.md needs a
-// State line that leads with a state (block) and a
-// [0review-]<date>-<model>-<slug>-PLAN.md name (block, A31). The State vocabulary (K2, meta's write-plan): draft,
-// ready for review, draft parked, in progress, held, done. Commits here
+// The plan gate in pre-commit: a NEW plan is in meta docs/flow/PLANS.md's format (.githooks/plans.mjs, meta
+// PLAN-FORMAT PFV4: a State line that leads with a state, rows in a | Row | Work | Done when | State | table, no hand
+// Progress line) and has a [0review-]<date>-<model>-<slug>-PLAN.md name (A31). A plan in the format stays in it; a
+// plan in an older shape may be edited but gains no older-shape row. Commits here
 // are real pathspec commits (`git commit -- <paths>`), the way agents
 // commit in a shared checkout: the hooks then read git's private index.
 import { test, describe } from 'node:test';
@@ -11,7 +11,9 @@ import { ok, sandbox } from './test-helpers.mjs';
 
 const MSG = ok('docs(plans): add a plan');
 const JOURNAL = 'project/journal/2026-11-04.md';
-const plan = (state) => `# Queue view\n\n> Written by: Claude\n\n${state}\n\n## Rows\n\n- [ ] build it\n`;
+const ROWS = '## Rows\n\n| Row | Work | Done when | State |\n|---|---|---|---|\n| QV1 | **Build it** | it runs | open |\n';
+const plan = (state) => `# Queue view\n\n> Written by: Claude\n\n${state}\n\n${ROWS}`;
+const REFUSED = /plans follow one format/;
 
 /** Write and add the files, then commit only them by pathspec (a private index). */
 function pathspecCommit(box, files, { journal = true, env = {}, message = MSG } = {}) {
@@ -41,7 +43,7 @@ describe('plan gate', () => {
   test('blocks a new plan whose State leads with no state', () => {
     const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan('> **State:** agreed in brainstorm') });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /new plan needs a State line[\s\S]*2026-11-04-opus-a-PLAN\.md[\s\S]*ready for review/);
+    assert.match(result.stderr, /plans follow one format[\s\S]*2026-11-04-opus-a-PLAN\.md:\d+: the State line leads with one of: draft, ready for review/);
   });
   test('blocks a new plan with no State line at all', () => {
     assert.notEqual(pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': '# A\n\nbody\n' }).status, 0);
@@ -50,7 +52,7 @@ describe('plan gate', () => {
     for (const line of ['Status: draft 2026-11-04', '**Status:** in progress', '> **State:** blocked on Jake', '> **State:** finished']) {
       const result = pathspecCommit(sandbox(), { 'docs/plans/2026-11-04-opus-a-PLAN.md': plan(line) });
       assert.notEqual(result.status, 0, line);
-      assert.match(result.stderr, /new plan needs a State line/, line);
+      assert.match(result.stderr, REFUSED, line);
     }
   });
   test('blocks a new plan without the date-model-slug-PLAN name (A31)', () => {
@@ -114,6 +116,55 @@ describe('plan gate', () => {
     const result = pathspecCommit(box, { 'docs/plans/2026-11-04-opus-mine-PLAN.md': plan('> **State:** ready for review, 2026-11-07.') });
     assert.equal(result.status, 0, result.stderr);
   });
+  test('refuses a new plan whose rows are a checklist, naming the line and the PLANS.md section', () => {
+    const result = pathspecCommit(sandbox(), { 'docs/plans-jake/2026-12-02-opus-a-PLAN.md': '# A\n\n> **State:** draft, 2026-12-02.\n\n## Rows\n\n- [ ] **A1 Build it.**\n' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /plans follow one format[\s\S]*2026-12-02-opus-a-PLAN\.md:7: a checklist item is a row in the old shape[\s\S]*PLANS\.md §Rows and progress[\s\S]*plans-cli\.mjs --fix --write/);
+  });
+  test('refuses a new plan with a hand Progress line or a bad State cell', () => {
+    const progress = pathspecCommit(sandbox(), { 'docs/plans-jake/2026-12-02-opus-a-PLAN.md': plan('> **State:** draft, 2026-12-02.\n>\n> **Progress:** 0 of 1') });
+    assert.match(progress.stderr, /a hand-written Progress line/);
+    const cell = pathspecCommit(sandbox(), { 'docs/plans-jake/2026-12-02-opus-a-PLAN.md': plan('> **State:** draft, 2026-12-02.').replace('| open |', '| shipped |') });
+    assert.match(cell.stderr, /a State cell leads with open, done <sha>/);
+  });
+  const legacy = (box, path, text) => {
+    // A plan from before PLAN-FORMAT: committed with no hooks, as history holds it.
+    box.write(path, text);
+    box.git(['add', '--', path]);
+    assert.equal(box.git(['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', MSG, '--', path]).status, 0);
+  };
+  const OLD = '# Old\n\n> **State:** in progress, 2026-11-20.\n\n## Rows\n\n- [x] **O1 Build it.**\n- [ ] **O2 Ship it.**\n';
+  test('accepts an edit to a plan in an older shape: ticking a row, rewording, renaming', () => {
+    const box = sandbox();
+    legacy(box, 'docs/plans-jake/0review-2026-11-20-opus-old-PLAN.md', OLD);
+    const ticked = pathspecCommit(box, { 'docs/plans-jake/0review-2026-11-20-opus-old-PLAN.md': OLD.replace('- [ ] **O2', '- [x] **O2') });
+    assert.equal(ticked.status, 0, ticked.stderr);
+    box.git(['mv', 'docs/plans-jake/0review-2026-11-20-opus-old-PLAN.md', 'docs/plans-jake/2026-11-20-opus-old-PLAN.md']);
+    box.write(JOURNAL, '- approve\n');
+    box.git(['add', '--', JOURNAL]);
+    const renamed = box.git(['commit', '-q', '-m', ok('docs(plans): approve'), '--', 'docs/plans-jake/0review-2026-11-20-opus-old-PLAN.md', 'docs/plans-jake/2026-11-20-opus-old-PLAN.md', JOURNAL]);
+    assert.equal(renamed.status, 0, renamed.stderr);
+  });
+  test('refuses a new older-shape row in an older plan, and takes it in a rows table', () => {
+    const box = sandbox();
+    legacy(box, 'docs/plans-jake/2026-11-20-opus-old-PLAN.md', OLD);
+    const added = pathspecCommit(box, { 'docs/plans-jake/2026-11-20-opus-old-PLAN.md': `${OLD}- [ ] **O3 Watch it.**\n` });
+    assert.notEqual(added.status, 0);
+    assert.match(added.stderr, /2026-11-20-opus-old-PLAN\.md:9: a new row in an older shape \(checklist\)/);
+    const table = pathspecCommit(box, { 'docs/plans-jake/2026-11-20-opus-old-PLAN.md': `${OLD}\n| Row | Work | Done when | State |\n|---|---|---|---|\n| O3 | **Watch it** | it is watched | open |\n` });
+    assert.equal(table.status, 0, table.stderr);
+  });
+  test('a plan in the format stays in it', () => {
+    const box = sandbox();
+    assert.equal(pathspecCommit(box, { 'docs/plans-jake/2026-12-02-opus-a-PLAN.md': plan('> **State:** draft, 2026-12-02.') }).status, 0);
+    const result = pathspecCommit(box, { 'docs/plans-jake/2026-12-02-opus-a-PLAN.md': `${plan('> **State:** draft, 2026-12-02.')}\n- [ ] **QV2 More.**\n` });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /a checklist item is a row in the old shape/);
+  });
+  test('ALLOW_PLAN_FORMAT=1 lets a plan in an older shape through', () => {
+    const result = pathspecCommit(sandbox(), { 'docs/plans-jake/2026-12-02-opus-a-PLAN.md': OLD }, { env: { ALLOW_PLAN_FORMAT: '1' }, message: ok('docs(plans): add a plan', 'ALLOW_PLAN_FORMAT=1: this test proves the escape hatch.') });
+    assert.equal(result.status, 0, result.stderr);
+  });
 });
 
 // K2 keeps the other index gates exactly as they were: D25's journal,
@@ -170,7 +221,7 @@ describe('plans by person', () => {
     }
     const stateless = pathspecCommit(box, { 'docs/plans-adam/2026-11-30-opus-c-PLAN.md': plan('agreed in a chat') });
     assert.notEqual(stateless.status, 0);
-    assert.match(stateless.stderr, /new plan needs a State line[\s\S]*plans-adam/);
+    assert.match(stateless.stderr, /plans follow one format[\s\S]*plans-adam\/2026-11-30-opus-c-PLAN\.md:\d+: a plan needs a State line/);
   });
   test('after the split a new file under docs/plans/ is refused, naming the person\'s folder; ALLOW_SHARED_PLANS=1 passes', () => {
     const box = split();

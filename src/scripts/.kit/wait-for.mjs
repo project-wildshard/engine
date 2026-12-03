@@ -3,8 +3,11 @@
 // LANE-TOKEN-EFFICIENCY LT1, J541). A lane starts it once, in the background, and ends its turn; the
 // finished task wakes the lane. Never a loop of tails, sleeps or `gh run view` calls.
 //
-//   node wait-for.mjs --log <file> --until <regex> [--fail <regex>] [--timeout <dur>]
-//       a land, push or gate log: exit 0 on a line matching --until, 1 on one matching --fail
+//   node wait-for.mjs --log <file> --until <regex> [--fail <regex>] [--timeout <dur>] [--new-only]
+//       a land, push or gate log: exit 0 on a line matching --until, 1 on one matching --fail. It reads the
+//       whole log, so a land that refused before the wait began is never missed; on a reused or appended
+//       log, --new-only reads only what is written after the wait starts, so an old STOP line never ends a
+//       fresh wait (12-02, lane opus-cookcache).
 //   node wait-for.mjs --gh-run <id> -R <owner/repo> [--timeout <dur>]
 //       a CI run: `gh run view --json status,conclusion` every 60 s inside this script
 //   node wait-for.mjs --gh-run <id> -R <owner/repo> --detach --row <row> --lane <lane>
@@ -17,7 +20,7 @@
 // `still waiting` line. Exit 0 done, 1 failed, 2 bad arguments, 3 still waiting.
 // --receipts <file> (or WS_RECEIPTS) moves the receipts file, for tests.
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +39,7 @@ export function seconds(text) {
 export function parseArgs(argv) {
   /** @type {Record<string, string|boolean>} */
   const o = {};
-  const flags = new Set(['--detach']);
+  const flags = new Set(['--detach', '--new-only']);
   const valued = new Set(['--log', '--until', '--fail', '--gh-run', '-R', '--repo', '--timeout', '--row', '--lane', '--receipts']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
@@ -48,6 +51,7 @@ export function parseArgs(argv) {
   if (o.log && !o.until) throw new Error('--log needs --until <regex>');
   if (o['gh-run'] && !o.repo) throw new Error('--gh-run needs -R <owner/repo>');
   if (o.detach && !(o['gh-run'] && o.row && o.lane)) throw new Error('--detach is for --gh-run, with --row and --lane');
+  if (o['new-only'] && !o.log) throw new Error('--new-only is for --log');
   const timeout = o.timeout === undefined ? (o.detach ? 3600 : 540) : seconds(String(o.timeout));
   if (!(timeout > 0)) throw new Error(`--timeout ${String(o.timeout)} is not a duration like 90s, 9m or 1h`);
   return { ...o, timeout };
@@ -64,8 +68,8 @@ export function cancunHM(now = new Date()) {
 
 /**
  * Wait on a growing log. Reads only the new bytes each poll; a line matching `fail` ends it red, one
- * matching `until` ends it green.
- * @param {{log:string, until:string, fail?:string, timeout:number}} o @returns {{code:number, out:string[]}}
+ * matching `until` ends it green. With `new-only`, the bytes already there at the start are skipped.
+ * @param {{log:string, until:string, fail?:string, timeout:number, 'new-only'?:boolean}} o @returns {{code:number, out:string[]}}
  */
 export function waitLog(o, pollMs = 500) {
   const until = new RegExp(o.until, 'u');
@@ -73,7 +77,7 @@ export function waitLog(o, pollMs = 500) {
   const end = Date.now() + o.timeout * 1000;
   /** @type {string[]} */
   const tail = [];
-  let offset = 0;
+  let offset = o['new-only'] && existsSync(o.log) ? statSync(o.log).size : 0;
   let partial = '';
   for (;;) {
     if (existsSync(o.log)) {

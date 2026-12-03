@@ -9,6 +9,8 @@
 //   4. Journal: 30+ changed lines need a project/journal/*.md entry
 //      staged (D25; SKIP_JOURNAL=1).
 //   5. Staged ask files pass src/scripts/.kit/asks.mjs check.
+//   5a. Staged plans follow meta docs/flow/PLANS.md (plans.mjs gateProblems;
+//       ALLOW_PLAN_FORMAT=1) and a new plan's name follows plan-name.mjs.
 //   5b. A new decision in a saga's decisions/ names who made it, someone
 //      meta's PEOPLE.md lets decide in this repo (decider.mjs; meta ONBOARDING
 //      ON10; ALLOW_DECIDER=1).
@@ -20,6 +22,7 @@ import { dirname } from 'node:path';
 import { DECISIONS_FILE, deciderProblems, readPeople, repoName } from './decider.mjs';
 import { blobSizes, checkBlob, git, peers, planWorktreeSlug, printPeers, rebaseHeadName, report } from './lib.mjs';
 import { badPlanNames } from './plan-name.mjs';
+import { gateProblems } from './plans.mjs';
 
 // 0. Main only (D27), relaxed by J221/J240 (DEV-SPEED DS6): the canonical
 //    checkout commits on `main` only; a linked worktree commits only when
@@ -90,18 +93,15 @@ if (files.some((path) => /^docs\/tasks\/asks\/[^/]+\.md$/.test(path)) && existsS
   if (spawnSync(process.execPath, [asksTool, 'check'], { stdio: 'inherit' }).status !== 0) process.exit(1);
 }
 
-// New plans (docs/plans-<name>/*.md or, before a repo splits, docs/plans/*.md, added in this commit) open with a State
-// line that leads with a state: HARD. The States (meta's write-plan,
-// Jake 2026-11-07, "we go from draft to review to build"): draft,
-// ready for review, draft parked, in progress, held, done. The old
-// Status: line and its blocked / finished words are refused on a new
-// plan. Editing or archiving an existing plan never trips it.
+// Plans follow one format, meta docs/flow/PLANS.md (meta PLAN-FORMAT PFV4, Jake 2026-12-02): .githooks/plans.mjs's
+// gateProblems, HARD. A new plan at any depth under a plans root is in the format (its State line, its rows table with
+// a State column, no hand Progress line); a plan in the format stays in it; a plan still in an older shape may be
+// edited or renamed but may not gain an older-shape row. `node .githooks/plans-cli.mjs --fix --write <plan>` converts
+// one. Escape hatch, named in the commit body: ALLOW_PLAN_FORMAT=1. It replaces the State-word gate of K2.
 // A new plan's file name, at any depth under a plans root and renames included, follows
 // .githooks/plan-name.mjs: HARD (A31). Escape hatch: ALLOW_PLAN_NAME=1.
 // Skill: .claude/skills/write-plan/.
-const STATE = /^(?:>[ \t]*)?(?:\*\*)?State:(?:\*\*)?[ \t]*`?(?:draft|ready for review|in progress|held|done)\b/im;
 const addedAll = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A']).split('\0').filter(Boolean);
-const added = addedAll.filter((path) => /^docs\/plans(?:-[a-z][a-z0-9]*)?\/[^/]+\.md$/.test(path) && !path.endsWith('/README.md') && !path.endsWith('/STATE.md'));
 // Meta PLANS-BY-PERSON PP8 (Jake, grill 2026-11-29): every person has their own plans folder, docs/plans-<name>/.
 // Once a repo has one, a new file under the shared docs/plans/ is refused: it goes in the author's own folder.
 const split = git(['ls-files', '-z', '--', 'docs']).split('\0').some((path) => /^docs\/plans-[a-z][a-z0-9]*\//.test(path));
@@ -110,11 +110,24 @@ if (process.env.ALLOW_SHARED_PLANS !== '1' && report('commit blocked: plans are 
   ...shared.map((path) => `${path}: write it in your own docs/plans-<you>/ (meta docs/flow/PEOPLE.md names your folder)`),
   ...(shared.length ? ['Escape hatch, named in the commit body: ALLOW_SHARED_PLANS=1.'] : []),
 ])) process.exit(1);
-const stateless = added.filter((path) => !STATE.test(git(['show', `:${path}`])));
-if (report('commit blocked: a new plan needs a State line that leads with its state', [
-  ...stateless.map((path) => `${path}: add e.g. "> **State:** ready for review, 2026-11-07."`),
-  ...(stateless.length ? ['States: draft · ready for review · draft, parked · in progress · held · done (write-plan skill).'] : []),
-])) process.exit(1);
+if (process.env.ALLOW_PLAN_FORMAT !== '1') {
+  const status = git(['diff', '--cached', '--name-status', '-z', '-M', '--diff-filter=AMR']).split('\0').filter(Boolean);
+  const changes = [];
+  for (let at = 0; at < status.length;) {
+    const kind = status[at];
+    const from = status[at + 1];
+    const path = kind.startsWith('R') ? status[at + 2] : from;
+    at += kind.startsWith('R') ? 3 : 2;
+    if (!/^docs\/plans(?:-[a-z][a-z0-9]*)?\/.+\.md$/.test(path)) continue;
+    const before = kind === 'A' ? null : git(['show', `HEAD:${from}`]);
+    changes.push({ path, before, after: git(['show', `:${path}`]) });
+  }
+  const formatProblems = gateProblems(changes);
+  if (report('commit blocked: plans follow one format (meta docs/flow/PLANS.md, .githooks/plans.mjs)', [
+    ...formatProblems,
+    ...(formatProblems.length ? ['Fix: node .githooks/plans-cli.mjs --fix --write <plan>, then read the diff. Escape hatch, named in the commit body: ALLOW_PLAN_FORMAT=1.'] : []),
+  ])) process.exit(1);
+}
 const addedPlans = git(['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=A']).split('\0')
   .filter((path) => /^docs\/plans(?:-[a-z][a-z0-9]*)?\/.+\.md$/.test(path))
   .map((path) => ({ path, text: git(['show', `:${path}`]) }));

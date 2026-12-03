@@ -5,7 +5,9 @@
 // Agents (Claude, Codex) edit only below the marker.
 //
 //   lint            the working tree: AGENTS.md exists and has the
-//                   shape; CLAUDE.md, if present, is `@AGENTS.md`.
+//                   shape, and cites no bare J-number below the marker
+//                   (meta RULES-GC D1); CLAUDE.md, if present, is
+//                   `@AGENTS.md`.
 //   commit <msg>    commit-msg: lint the staged files, then refuse an
 //                   AI commit (Assisted-by trailer) that changes a line
 //                   above the marker.
@@ -63,6 +65,50 @@ export function lintAgents(text) {
   for (let i = 0; i < at[0]; i++) {
     if (ATTRIBUTED.test(all[i])) {
       problems.push(`AGENTS.md line ${i + 1} is above the marker but agent-attributed (${quote(all[i])}). Jake's section holds only his words. ${HOW}`);
+    }
+  }
+  problems.push(...decisionCites(all.slice(at[0] + 1).join('\n'), at[0]));
+  return problems;
+}
+
+// Meta RULES-GC D1 (Jake, 2026-12-02): the agent section states each rule in plain words with its source beside it,
+// who and when, "(Jake, 2026-11-30)", or a plan decision, "(RETIRE-ODD-JOBS D1)". A bare J-number is refused, and so
+// is a cite whose paragraph, list item or table row holds no rule. The marker line, headings and fenced code are not
+// judged; a saga's own number (`ONBOARDING-SAGA J3`) is not bare.
+const BARE_J = /(?<![\w/#-])J(\d{1,4})\b(?!-)/gu;
+const SAGA_BEFORE = /[A-Z0-9][A-Z0-9-]*-SAGA\s+$/u;
+const PLAN_CITE = /\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\s+D\d+\b/gu;
+const WHO_CITE = /\((?:Jake|Adam)(?:'s)?[^)]*\d{4}-\d{2}-\d{2}[^)]*\)/gu;
+const FENCE = /^\s*(?:```|~~~)/u;
+export const RULE_WORDS = 4;
+
+/** @returns {string[]} RULES-GC problems in the text below the marker; `offset` is the marker's line index. */
+export function decisionCites(below, offset = 0) {
+  const problems = [];
+  const blocks = [];
+  let fenced = false;
+  below.split('\n').forEach((raw, i) => {
+    const line = bare(raw);
+    const at = i + offset + 2;
+    if (FENCE.test(line)) fenced = !fenced;
+    if (fenced || /^\s*$/u.test(line) || /^#/u.test(line)) {
+      blocks.push(null);
+      return;
+    }
+    for (const match of line.matchAll(BARE_J)) {
+      if (SAGA_BEFORE.test(line.slice(0, match.index))) continue;
+      problems.push(`AGENTS.md line ${at} cites a bare J${match[1]}. Write the rule in plain words with its source beside it, "(Jake, <date>)" or "(<PLAN> D<n>)" (meta RULES-GC D1).`);
+    }
+    const quoteGoesOn = /^\s*>\s*(?![-*+]\s)/u.test(line) && blocks.at(-1)?.quote;
+    const starts = !quoteGoesOn && (/^\s*(?:>\s*)?(?:[-*+]|\d+[.)])\s|^\s*[|>]/u.test(line) || !blocks.length || blocks.at(-1) === null);
+    if (starts) blocks.push({ at, text: line, quote: /^\s*>/u.test(line) });
+    else blocks.at(-1).text += ` ${line}`;
+  });
+  for (const block of blocks.filter(Boolean)) {
+    if (![...block.text.matchAll(PLAN_CITE), ...block.text.matchAll(WHO_CITE)].length) continue;
+    const rest = block.text.replace(WHO_CITE, ' ').replace(PLAN_CITE, ' ').replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1').replace(/[|*`_>#()[\],.;:-]/gu, ' ');
+    if (rest.split(/\s+/u).filter((word) => /[a-z]{2,}/iu.test(word)).length < RULE_WORDS) {
+      problems.push(`AGENTS.md line ${block.at} has a decision cite with no rule beside it; state the rule in plain words beside its source (meta RULES-GC D1).`);
     }
   }
   return problems;

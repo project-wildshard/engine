@@ -8,7 +8,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HEADING, MARKER, guard, guardMerge, isAiMessage, lintAgents, lintClaude } from './agents-md.mjs';
+import { HEADING, MARKER, decisionCites, guard, guardMerge, isAiMessage, lintAgents, lintClaude } from './agents-md.mjs';
 import { ENV, TRAILER, nameHatches, ok, roots, sandbox } from './test-helpers.mjs';
 
 const HOOKS = dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,19 @@ const shaped = (top = 'Jake writes this part.', below = '- Commit by pathspec.')
 const LEGACY = '# AGENTS.md\n\n> Written by: Claude\n\n## Version control\n\n- Commit early and often.\n- Push after each commit.\n';
 /** The first conversion of LEGACY: the old body moves below the marker unchanged. */
 const CONVERTED = `# AGENTS.md\n\n_Jake's section: empty until he writes it._\n\n${MARKER}\n\n${HEADING}\n\n${LEGACY.split('\n').slice(2).join('\n')}`;
+
+describe('lint: decision cites in the agent section (meta RULES-GC D1)', () => {
+  test('passes a rule with its source, a saga number and the marker', () => {
+    assert.deepEqual(lintAgents(shaped('Jake cites J1 up here.', '- Commit by pathspec, never a bare commit (Jake, 2026-11-13).\n- A saga cite, ONBOARDING-SAGA J3, in words.')), []);
+  });
+  test('refuses a bare J-number below the marker and names its line', () => {
+    const [problem] = lintAgents(shaped(undefined, '- Commit by pathspec (J348).'));
+    assert.match(problem, /line 11 cites a bare J348/);
+  });
+  test('refuses a cite with no rule beside it; fenced code and headings pass', () => {
+    assert.deepEqual(decisionCites('- (Jake, 2026-11-30)\n\n## Caps (Jake, 2026-11-24)\n\n```\nJ9\n```').map((p) => p.replace(/;.*/u, '')), ['AGENTS.md line 2 has a decision cite with no rule beside it']);
+  });
+});
 
 describe('lint: AGENTS.md shape', () => {
   test('passes the J241 shape', () => {

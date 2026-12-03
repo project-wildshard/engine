@@ -68,6 +68,28 @@ test('a log that ends in land STOP prints at most 31 lines and the path, exit 1'
   assert.equal(lines.at(-1), `wait-for: failed, log ${log}`);
 });
 
+// 12-02, lane opus-cookcache: a reused log's old STOP line ended a fresh wait at once. --new-only waits on what is
+// appended after the wait starts; the default still reads the whole log, so a land that refused before the wait began
+// is never missed.
+test('--new-only ignores the lines a reused log already holds', async () => {
+  const log = join(root, 'reused.log');
+  writeFileSync(log, 'land STOP: an old refusal\nland DONE an old landing\n');
+  const waiting = run(['--log', log, '--until', 'land DONE', '--fail', 'land STOP', '--new-only', '--timeout', '20s']);
+  await new Promise((r) => setTimeout(r, 1500));
+  appendFileSync(log, 'gate step\nland DONE pushed main def5678\n');
+  const { code, out } = await waiting;
+  assert.equal(code, 0);
+  assert.deepEqual(out.trim().split('\n'), ['wait-for: land DONE pushed main def5678']);
+  // A log truncated after the start is a fresh run, read from its top; a log made after the start is all new.
+  const fresh = join(root, 'fresh.log');
+  const later = run(['--log', fresh, '--until', 'land DONE', '--new-only', '--timeout', '20s']);
+  await new Promise((r) => setTimeout(r, 300));
+  writeFileSync(fresh, 'land DONE first line\n');
+  assert.deepEqual((await later).out.trim().split('\n'), ['wait-for: land DONE first line']);
+  assert.equal(parseArgs(['--log', 'x', '--until', 'D', '--new-only'])['new-only'], true);
+  assert.throws(() => parseArgs(['--gh-run', '1', '-R', 'o/r', '--new-only']), /--new-only is for --log/u);
+});
+
 test('a missing log that never matches times out with its own exit code', async () => {
   const { code, out } = await run(['--log', join(root, 'never.log'), '--until', 'DONE', '--timeout', '1s']);
   assert.equal(code, 3);
@@ -92,7 +114,8 @@ test('a detached red run prints nothing and writes one RED line to the receipts'
   });
   assert.equal(code, 0);
   assert.equal(out, '');
-  for (let i = 0; i < 200 && !existsSync(receipts); i++) await new Promise((r) => setTimeout(r, 25));
+  // Up to the run's own 20 s timeout: macOS's first exec of a freshly written stub takes seconds (12-02, 6 s).
+  for (let i = 0; i < 800 && !existsSync(receipts); i++) await new Promise((r) => setTimeout(r, 25));
   const lines = readFileSync(receipts, 'utf8').trim().split('\n');
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^\d\d:\d\d Cancún opus-x RED LT1 https:\/\/github\.com\/o\/r\/actions\/runs\/7 test \(shard\)$/u);
