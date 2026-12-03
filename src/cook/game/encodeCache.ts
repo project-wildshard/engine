@@ -16,7 +16,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
 import {createHash} from 'node:crypto';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
-import {existsSync, readFileSync, utimesSync} from 'node:fs';
+import {existsSync, readFileSync, statSync, utimesSync} from 'node:fs';
 import {isKtx2} from './tierTextures.ts';
 
 const LEVEL_INDEX = 80, LEVEL_ENTRY = 24;
@@ -45,13 +45,29 @@ export function wholeKtx2(bytes: Uint8Array): boolean {
   return true;
 }
 
-/** A kept encode, or undefined when there is none or it is not a whole KTX2. A hit marks the file in use, so a cache
- *  pruned by age keeps what cooks still read. */
+/** How old a kept file's timestamp must be before a hit refreshes it: one day. */
+export const KEPT_TOUCH_AFTER_MS = 86_400_000;
+
+/** Marks a kept cache file (a texture encode or a spawn part's Brotli) in use, for the MacBook's 14-day age prune
+ *  (`pruneCookCache` in `src/scripts/cook-prefill.mjs`). A hit refreshes the timestamp only once it is a day old, so a
+ *  warm cook rewrites no kept file's metadata: the nightly cook-cache proof (`src/scripts/cook-cache-hosted.proof.mjs`)
+ *  holds every kept body, inode and nanosecond timestamp across a warm cook, and a touch on every hit broke it (nightly
+ *  run 46810273745). The prune still keeps every file a cook read in the last 13 days. */
+export function markKeptInUse(path: string, now: number = Date.now()): void {
+  try {
+    if (now - statSync(path).mtimeMs < KEPT_TOUCH_AFTER_MS) return;
+    const at = new Date(now);
+    utimesSync(path, at, at);
+  } catch { /* A read-only or vanished cache file still serves this cook. */ }
+}
+
+/** A kept encode, or undefined when there is none or it is not a whole KTX2. A hit marks the file in use
+ *  (`markKeptInUse`), so a cache pruned by age keeps what cooks still read. */
 export function readKeptKtx2(path: string): Uint8Array | undefined {
   if (!existsSync(path)) return undefined;
   let bytes: Uint8Array;
   try { bytes = new Uint8Array(readFileSync(path)); } catch { return undefined; }
   if (!wholeKtx2(bytes)) return undefined;
-  try { const now = new Date(); utimesSync(path, now, now); } catch { /* A read-only cache still serves. */ }
+  markKeptInUse(path);
   return bytes;
 }

@@ -10,7 +10,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
 import {createHash, randomBytes} from 'node:crypto';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
-import {mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
 import {once} from 'node:events';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
@@ -23,6 +23,7 @@ import {Worker} from 'node:worker_threads';
 import {brotliDecompressSync} from 'node:zlib';
 import {SPAWN_PART_ALIGN, spawnCodeListPath, splitSpawnManifest, type SpawnCodeAddress, type SpawnFile, type SpawnManifest, type SpawnManifestAddress,
   type SpawnPart} from '../../shared/game/shardfile/spawnManifest';
+import {markKeptInUse} from './encodeCache.ts';
 
 export const PART_BYTES = 12_000_000, PART_TARGET = 10, OVER_FETCH = 0.1;
 /** A part's size rule: at most `max` raw unless one file alone is bigger, which then stands alone (never past
@@ -293,8 +294,9 @@ export function createPartEncoder(cacheDir: string = process.env['WILDSHARD_SPAW
       const kept = join(cacheDir, `${hash}.br`);
       let wire: Uint8Array | undefined;
       try { const saved = readFileSync(kept); if (sha256(brotliDecompressSync(saved, {maxOutputLength: body.length})) === hash) wire = saved; } catch { /* not kept yet */ }
-      // Meta FAST-ENGINE-RELEASE FER2b: a hit is touched, so the MacBook's 14-day prune keeps what cooks still read.
-      if (wire !== undefined) try { const now = new Date(); utimesSync(kept, now, now); } catch { /* a read-only cache still serves */ }
+      // Meta FAST-ENGINE-RELEASE FER2b: a hit is marked in use, so the MacBook's 14-day prune keeps what cooks still read;
+      // only a day-old timestamp is refreshed, so a warm cook leaves the kept files as they were (the nightly cook-cache proof).
+      if (wire !== undefined) markKeptInUse(kept);
       if (wire === undefined) {
         wire = await compress(body); encoded++;
         const temporary = `${kept}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;

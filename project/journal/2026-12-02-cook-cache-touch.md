@@ -1,0 +1,3 @@
+# Nightly cook-cache red (lane opus-cookcache)
+
+- Nightly 46810273745 (3057691764): the hosted cook-cache proof saw a warm production cook move the timestamp of every kept spawn part, bodies and inodes unchanged. 3f3fe66ad (FER2b) touched a kept part on every hit so the MacBook's 14-day prune keeps what cooks read. A hit now refreshes a kept file only once it is a day old (markKeptInUse in encodeCache.ts, shared by the part and texture caches): a warm cook writes nothing to the cache, and the prune still keeps every file read in the last 13 days. test/cook-kept-touch.test.ts fails on the old touch; the hosted proof reproduced the red locally and passes with the fix. Same-output record at cook 1.37.0.
