@@ -1,30 +1,61 @@
 name: bench
+run-name: bench ${{ inputs.mode || format('release {0}', github.ref_name) }}
 # ENGINE-BENCHMARKS (engine docs/plans-jake/2026-11-10-opus-engine-benchmarks-PLAN.md). The Node tick bench
 # (src/scripts/bench/tick.mjs) on GitHub-hosted macOS: engine is public, so the minutes are free and no timing verdict loads
 # Jake's MacBook or the mini (D2). Every run of every slug is on one host, one after another.
-#   smoke: `tick.mjs <slug> --smoke` per slug (two fresh runs of 60 ticks, same work).
-#   noise: `tick.mjs <slug> --runs <runs>` per slug: the median of run medians and the noise (relative MAD), one digest (EB15).
-# It never gates a push or a release (D4); the verdicts are in the job summary and the reports are kept 14 days.
+#   smoke:   `tick.mjs <slug> --smoke` per slug (two fresh runs of 60 ticks, same work).
+#   noise:   `tick.mjs <slug> --runs <runs>` per slug: the median of run medians and the noise (relative MAD), one digest (EB15).
+#   compare: `tick.mjs compare <a> <b> <first slug> --pairs <pairs> --repeat <repeat>` (EB16); `plant` builds B with
+#            test/fixtures/bench/plant-1ms.patch, a scratch commit that never leaves the runner, to prove the compare sees 1 ms;
+#            `b_patch` (base64 of a `git diff`) builds B as that scratch change on top of `b`, so an unpushed change is compared.
+#   A release tag (D3): compare the tag with the release tag before it on driftwood-isle.
+# It never gates a push or a release (D4): the verdicts are in the job summary and the reports are kept 14 days.
 on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       mode:
-        description: smoke or noise
+        description: smoke, noise or compare
         type: choice
-        options: [smoke, noise]
+        options: [smoke, noise, compare]
         default: noise
       slugs:
-        description: Pinned slugs, comma-separated
+        description: Pinned slugs, comma-separated (compare uses the first)
         type: string
-        default: sunscar-dunes,driftwood-isle,mossgate
+        default: sunscar-dunes,driftwood-isle
       runs:
         description: Runs per slug (noise)
         type: string
         default: '20'
+      a:
+        description: Compare A (commit, tag or branch)
+        type: string
+        default: ''
+      b:
+        description: Compare B (commit, tag or branch)
+        type: string
+        default: ''
+      pairs:
+        description: ABBA pairs per compare
+        type: string
+        default: '5'
+      repeat:
+        description: Compares in a row on this host
+        type: string
+        default: '1'
+      plant:
+        description: Build B with the planted 1 ms per tick (test/fixtures/bench/plant-1ms.patch)
+        type: boolean
+        default: false
+      b_patch:
+        description: Build B with this patch (base64 of a git diff; a scratch commit that never leaves the runner)
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: bench-${{ github.ref }}-${{ inputs.mode }}
+  group: bench-${{ github.ref }}-${{ inputs.mode || 'release' }}
   cancel-in-progress: false
 jobs:
   bench:
@@ -32,12 +63,20 @@ jobs:
     timeout-minutes: 180
     env:
       WS_LANE_NAME: bench
-      MODE: ${{ inputs.mode }}
-      SLUGS: ${{ inputs.slugs }}
-      RUNS: ${{ inputs.runs }}
+      MODE: ${{ inputs.mode || 'release' }}
+      SLUGS: ${{ inputs.slugs || 'driftwood-isle' }}
+      RUNS: ${{ inputs.runs || '20' }}
+      A: ${{ inputs.a }}
+      B: ${{ inputs.b }}
+      PAIRS: ${{ inputs.pairs || '5' }}
+      REPEAT: ${{ inputs.repeat || '1' }}
+      PLANT: ${{ inputs.plant && 'true' || 'false' }}
+      B_PATCH: ${{ inputs.b_patch }}
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/ring-setup
         with:
@@ -45,24 +84,44 @@ jobs:
       - name: Check the inputs
         run: |
           [[ "$SLUGS" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || { echo "::error::slugs is a comma-separated list of pinned slugs"; exit 1; }
-          [[ "$RUNS" =~ ^[0-9]{1,3}$ ]] || { echo "::error::runs is a number"; exit 1; }
+          [[ "$RUNS" =~ ^[0-9]{1,3}$ && "$PAIRS" =~ ^[0-9]{1,2}$ && "$REPEAT" =~ ^[0-9]{1,2}$ ]] || { echo "::error::runs, pairs and repeat are numbers"; exit 1; }
+          if [[ "$MODE" == release ]]; then
+            A=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -A1 -x "$TAG" | sed -n 2p)
+            [[ -n "$A" ]] || { echo "::error::no release tag before $TAG"; exit 1; }
+            printf 'A=%s\nB=%s\n' "$A" "$TAG" >> "$GITHUB_ENV"
+          elif [[ "$MODE" == compare ]]; then
+            [[ "$A" =~ ^[A-Za-z0-9._/-]+$ && "$B" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::compare needs a and b (commit, tag or branch)"; exit 1; }
+          fi
       - name: Install the pinned products
         run: node src/scripts/pins.ts install ${SLUGS//,/ }
       - name: Run the tick bench
         run: |
+          set -o pipefail
           mkdir -p tmp/bench-reports
           status=0
-          for slug in ${SLUGS//,/ }; do
-            if [[ "$MODE" == smoke ]]; then args=(--smoke); else args=(--runs "$RUNS"); fi
-            node src/scripts/bench/tick.mjs "$slug" "${args[@]}" --out "tmp/bench-reports/$slug.json" | tee "tmp/bench-reports/$slug.log" || status=1
-          done
+          if [[ "$MODE" == compare || "$MODE" == release ]]; then
+            slug=${SLUGS%%,*}
+            args=(--pairs "$PAIRS" --repeat "$REPEAT")
+            if [[ "$PLANT" == true ]]; then args+=(--patch-b test/fixtures/bench/plant-1ms.patch); fi
+            if [[ -n "$B_PATCH" ]]; then
+              [[ "$PLANT" != true && "$B_PATCH" =~ ^[A-Za-z0-9+/=]+$ ]] || { echo "::error::b_patch is base64, and not with plant"; exit 1; }
+              printf '%s' "$B_PATCH" | base64 --decode > tmp/bench-reports/b.patch
+              args+=(--patch-b tmp/bench-reports/b.patch)
+            fi
+            node src/scripts/bench/tick.mjs compare "$A" "$B" "$slug" "${args[@]}" --out "tmp/bench-reports/compare-$slug.json" | tee "tmp/bench-reports/compare-$slug.log" || status=1
+          else
+            for slug in ${SLUGS//,/ }; do
+              if [[ "$MODE" == smoke ]]; then args=(--smoke); else args=(--runs "$RUNS"); fi
+              node src/scripts/bench/tick.mjs "$slug" "${args[@]}" --out "tmp/bench-reports/$slug.json" | tee "tmp/bench-reports/$slug.log" || status=1
+            done
+          fi
           { echo "### tick bench, $MODE, $(sysctl -n hw.ncpu) cores, $(sysctl -n machdep.cpu.brand_string)"; echo
-            cat tmp/bench-reports/*.log | grep '^tick ' | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+            cat tmp/bench-reports/*.log | grep -E '^(tick|compare) ' | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bench-${{ inputs.mode }}
+          name: bench-${{ inputs.mode || 'release' }}
           path: tmp/bench-reports
           retention-days: 14
           if-no-files-found: ignore

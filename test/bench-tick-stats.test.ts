@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { across, median, relativeMad, summarize } from '../src/scripts/bench/tick-stats.mjs';
+import { VERDICT, abba, across, compareVerdict, median, relativeMad, summarize, verdictLine } from '../src/scripts/bench/tick-stats.mjs';
 
 // ENGINE-BENCHMARKS EB15: the Node tick bench's arithmetic on fixture arrays.
 test('one run: nearest-rank percentiles as the room proof reads them, and the mean', () => {
@@ -25,4 +25,55 @@ test('across runs: the same work is one digest and one byte count', () => {
   expect(across([run(2), run(4), run(3)])).toEqual({ runs: 3, median: 3, noise: 1 / 3, sameWork: true, digests: ['d'], wireBytes: [7] });
   expect(across([run(2), run(2, 'e')]).sameWork).toBe(false);
   expect(across([run(2), run(2, 'd', 8)]).sameWork).toBe(false);
+});
+
+// ENGINE-BENCHMARKS EB16: the compare's fixed verdict policy on fixture pairs.
+const side = (p50: number, digest = 'd', wireBytes = 7) => ({ p50, digest, wireBytes });
+const pairs = (a: readonly number[], b: readonly number[]) => a.map((value, index) => ({ a: side(value), b: side(b[index] ?? NaN) }));
+
+test('ABBA order: each pair adjacent, sides alternating first', () => {
+  expect(abba(5)).toEqual([['A', 'B'], ['B', 'A'], ['A', 'B'], ['B', 'A'], ['A', 'B']]);
+  expect(VERDICT).toEqual({ floor: 0.02, noiseTimes: 3, agree: 4, pairs: 5 });
+});
+
+test('the line is max(2 %, 3 x noise)', () => {
+  expect(verdictLine(0)).toBe(0.02);
+  expect(verdictLine(0.005)).toBe(0.02);
+  expect(verdictLine(0.01)).toBeCloseTo(0.03, 10);
+});
+
+test('A against A reads no change; 1 ms on a 2 ms tick reads slower 5 of 5', () => {
+  const a = [2.00, 2.01, 1.99, 2.00, 2.02];
+  expect(compareVerdict(pairs(a, [2.01, 1.99, 2.00, 2.02, 2.00])).verdict).toBe('no change');
+  const slow = compareVerdict(pairs(a, a.map(value => value + 1)));
+  expect(slow.verdict).toBe('slower');
+  expect(slow.agree).toBe(5);
+  expect(slow.ratio).toBeCloseTo(1.5, 2);
+  expect(compareVerdict(pairs(a.map(value => value + 1), a)).verdict).toBe('faster');
+});
+
+test('past the line but only 3 of 5 pairs agree: no change', () => {
+  const result = compareVerdict(pairs([2, 2, 2, 2, 2], [2.2, 2.2, 2.2, 1.9, 1.9]));
+  expect(result.ratio).toBeCloseTo(1.1, 10);
+  expect(result.verdict).toBe('no change');
+  expect(result.agree).toBe(3);
+});
+
+test('4 of 5 agree but the median ratio is inside the line: no change', () => {
+  expect(compareVerdict(pairs([2, 2, 2, 2, 2], [2.02, 2.02, 2.02, 2.02, 1.9])).verdict).toBe('no change');
+});
+
+test('a noisy host raises the line: 5 % slower with 2 % noise is no change', () => {
+  const a = [2.00, 2.04, 1.96, 2.00, 2.08], b = a.map(value => value * 1.05);
+  const result = compareVerdict(pairs(a, b));
+  expect(result.noise).toBeCloseTo(0.02, 10);
+  expect(result.line).toBeCloseTo(0.06, 10);
+  expect(result.verdict).toBe('no change');
+});
+
+test('different digests or wire bytes read not the same work, however fast', () => {
+  const a = [2, 2, 2, 2, 2];
+  expect(compareVerdict(a.map(value => ({ a: side(value), b: side(value / 2, 'other') }))).verdict).toBe('not the same work');
+  expect(compareVerdict(a.map(value => ({ a: side(value), b: side(value / 2, 'd', 8) }))).verdict).toBe('not the same work');
+  expect(() => compareVerdict([])).toThrow('no pairs');
 });

@@ -1,0 +1,8 @@
+diff --git a/src/server/engine/net/room.ts b/src/server/engine/net/room.ts
+index 6c4cc3f16..131ff8fc0 100644
+--- a/src/server/engine/net/room.ts
++++ b/src/server/engine/net/room.ts
+@@ -287,2 +287,3 @@ export class NetRoom {
+   tick(): void {
++    for (const until = performance.now() + 1; performance.now() < until;) { /* ENGINE-BENCHMARKS EB16: the planted 1 ms */ }
+     this.inputs.length = 0;

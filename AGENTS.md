@@ -99,6 +99,10 @@ One way onto main (Jake, 2026-11-18; it replaced the one land per plan and the m
    `route-bench`, `link-bench` and `bench.mjs` (`scripts/memory/iphone/`) without `--with-locks`; they submit and stream
    the log. Any other phone script: `node src/scripts/memory/iphone/phone-queue.mjs submit -- <script>`. Desktop runs take
    `desktop-gpu.lock`.
+ - **A server speed-up is proven by the tick compare (ENGINE-BENCHMARKS EB16, D4):** profile, make the change in a scratch
+   commit, run `bench.yml` on hosted macOS (`mode: compare`, `a` and `b` its parent, `b_patch` its `git diff | base64`),
+   and keep the change only on a **faster** verdict with the owning tests green. Locally only `--smoke` sizes (`src/scripts/bench/tick.mjs` header). It is
+   a tool, never a push gate.
  - Abandoned worktrees: `node src/scripts/.kit/worktree.mjs reap` (`--dry-run` first). It never touches an unlanded, dirty
    or busy one.
 
