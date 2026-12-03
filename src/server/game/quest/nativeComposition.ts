@@ -52,6 +52,16 @@ export function nativeQuestPromptRoster(host: SimHost, id: string): readonly Hea
 }
 /** Every quest's prompts on a host: what a room reads a seller from (E7.7). */
 export function nativeQuestPrompts(host: SimHost): readonly HeadlessPrompt[] { return [...promptLoans.get(host)?.values() ?? []].flat(); }
+/** Where a world's seller stands and how near a buyer must come (E7.7). */
+export interface NativeSeller { readonly position: { readonly x: number; readonly z: number }; readonly radius: number }
+/** A quest host's trader is a speaker, not an unnamed prompt: its talk prompt is the counter (meta QA 12-01 row 11). */
+const speakerSellers = new WeakMap<SimHost, NativeSeller>();
+/** The world's one seller: its one unnamed prompt, else the trader its quest host names. Two unnamed prompts name none. */
+export function nativeQuestSeller(host: SimHost): NativeSeller | undefined {
+  const unnamed = nativeQuestPrompts(host).filter(prompt => prompt.id === null);
+  if (unnamed.length > 1) return undefined;
+  return unnamed[0] ?? speakerSellers.get(host);
+}
 const finite = v.pipe(v.number(), v.finite()), xyz = { x: finite, y: finite, z: finite };
 const Row = v.strictObject({ id: v.string(), kind: v.string(), ...xyz, yaw: finite, prompt: v.optional(v.strictObject(xyz)),
   collider: v.optional(v.strictObject({ x: finite, z: finite, hw: finite, hd: finite, rot: finite, yTop: finite, yBottom: finite })) });
@@ -244,6 +254,8 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   };
   const dialogue = readingRoster(flags, leadTalked);
   if (ports.readings !== undefined) books.claim(Object.values(ports.readings.speakers).flatMap(npc => npc.dialogue.flatMap(line => line.sets ?? [])));
+  const counter = rows.trade === undefined ? undefined : spots.people?.find(person => person.kind === rows.trade?.speaker);
+  if (counter !== undefined) { speakerSellers.set(host, { position: counter.prompt, radius: counter.prompt.radius }); host.scope.onDispose(() => { speakerSellers.delete(host); }); }
   if (rows.reading !== undefined && ports.readings !== undefined) {
     acceptSpokenFlags(host, ports.readings.speakers, spots.people ?? []); // meta QA 12-01 row 4: a page's finished talk
     acceptFinishedTalks(host, spots.people ?? [], (player, kind) => { seatOf(player).talked(kind); }); // row 7: and its talk steps

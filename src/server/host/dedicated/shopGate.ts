@@ -1,5 +1,5 @@
 import type { NetTickInput } from '@wildshard/engine/net/room';
-import { nativeQuestPrompts } from '@wildshard/engine/game/quest/nativeComposition';
+import { nativeQuestSeller } from '@wildshard/engine/game/quest/nativeComposition';
 import type { SimHost } from '@wildshard/engine/sim';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 
@@ -11,7 +11,8 @@ const away = (a: { readonly x: number; readonly z: number }, b: { readonly x: nu
  * E7.7: a phone may buy only at a seller, with that seller's panel open, because `buy` alone names no seller and a client could spend from
  * anywhere (flip audit N8). A page opens its panel at the seller's prompt and shuts it on walking off, and neither is on the wire, so the
  * server keeps the same rule from the feet it holds. The seller is the shard's one unnamed prompt. A world with goods and no such prompt
- * sells nothing: every shard fails closed.
+ * sells nothing: every shard fails closed. A quest host's seller is its trader's talk prompt (meta QA 12-01 row 11: Pine
+ * Hollow's Mott sold nothing online).
  */
 export class ShopGate {
   private readonly host: SimHost;
@@ -23,8 +24,8 @@ export class ShopGate {
   }
   /** Before a tick's purchases: who has come to the seller, and who has walked off. */
   step(inputs: readonly NetTickInput[]): void {
-    const unnamed = nativeQuestPrompts(this.host).filter(prompt => prompt.id === null), [seller] = unnamed;
-    if (seller === undefined || unnamed.length !== 1) return;
+    const seller = nativeQuestSeller(this.host);
+    if (seller === undefined) return;
     for (const { player } of inputs) {
       const feet = this.host.players.get(player)?.position;
       if (feet === undefined) continue;
