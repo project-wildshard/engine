@@ -63,12 +63,23 @@ test('4 of 5 agree but the median ratio is inside the line: no change', () => {
   expect(compareVerdict(pairs([2, 2, 2, 2, 2], [2.02, 2.02, 2.02, 2.02, 1.9])).verdict).toBe('no change');
 });
 
-test('a noisy host raises the line: 5 % slower with 2 % noise is no change', () => {
-  const a = [2.00, 2.04, 1.96, 2.00, 2.08], b = a.map(value => value * 1.05);
+test('noisy pair ratios raise the line: 5 % slower with 2 % pair noise is no change', () => {
+  const a = [2, 2, 2, 2, 2], b = [2.10, 2.06, 2.14, 2.10, 2.18];
   const result = compareVerdict(pairs(a, b));
-  expect(result.noise).toBeCloseTo(0.02, 10);
-  expect(result.line).toBeCloseTo(0.06, 10);
+  expect(result.ratio).toBeCloseTo(1.05, 10);
+  expect(result.noise).toBeCloseTo(0.02 / 1.05, 10);
+  expect(result.line).toBeCloseTo(0.06 / 1.05, 10);
   expect(result.verdict).toBe('no change');
+});
+
+test('D7: a host that swings run medians 2x between pairs still reads a steady 25 % slower', () => {
+  const a = [3.7, 7.6, 4.2, 6.1, 5.0], b = a.map(value => value * 1.25);
+  const result = compareVerdict(pairs(a, b));
+  expect(result.runNoise).toBeGreaterThan(0.2);
+  expect(result.noise).toBeCloseTo(0, 10);
+  expect(result.line).toBe(0.02);
+  expect(result.verdict).toBe('slower');
+  expect(compareVerdict(pairs(a, a.map(value => value * 1.01))).verdict).toBe('no change');
 });
 
 test('different digests or wire bytes read not the same work, however fast', () => {

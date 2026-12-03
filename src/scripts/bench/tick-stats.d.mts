@@ -10,4 +10,4 @@ export const VERDICT: { readonly floor: 0.02; readonly noiseTimes: 3; readonly a
 export function verdictLine(noise: number): number;
 export function abba(pairs: number): ('A' | 'B')[][];
 export type Verdict = 'faster' | 'slower' | 'no change' | 'not the same work';
-export function compareVerdict(pairs: readonly { a: RunWork; b: RunWork }[]): { verdict: Verdict; ratio: number; line: number; noise: number; ratios: number[]; agree: number };
+export function compareVerdict(pairs: readonly { a: RunWork; b: RunWork }[]): { verdict: Verdict; ratio: number; line: number; noise: number; runNoise: number; ratios: number[]; agree: number };

@@ -2,10 +2,6 @@
 
 > Written by: Claude
 
-> Handoff opus-eb-build 18:31 Cancún: done EB15 b8ce3bbbb, EB17 8b0d5ffb4, EB18 68ac5e790; EB16 built dcf74c71d, waits on
-> Jake's verdict-line pick (Results); EB19 waits on a green budgets.yml on main reading `save/*`; next EB19: `gh run list
-> --workflow budgets.yml` until one on main is green, then tick EB19 done with its run id.
-
 > **State:** in progress, 2026-12-03. Approved by Jake 16:07 Cancún (D3 to D6). Lane `opus-eb-build` owns it, rows in
 > order EB15 to EB19. Moved here from meta `docs/plans-jake/parked/` on 2026-12-03 (single-repo work); rows tick here.
 > Read against engine `c095c2fd1`.
@@ -82,7 +78,7 @@ What that adds up to:
 | Row | Work | Done when | State |
 |---|---|---|---|
 | EB15 | Node tick runner and noise study | A/A noise, equal digests | done b8ce3bbbb |
-| EB16 | Commit A/B compare for server code | planted 1 ms reads slower | open, waiting on Jake: verdict line (Results) |
+| EB16 | Commit A/B compare for server code | planted 1 ms reads slower | open: D7 reruns on hosted macOS |
 | EB17 | Save snapshot cost | budgets.yml judges `save/*` | done 8b0d5ffb4 |
 | EB18 | Cook seconds trend | fixture test, one store read | done 68ac5e790 |
 | EB19 | **Ship and verify end to end** | release tags compared, below | open: waits on a green budgets.yml on main |
@@ -102,11 +98,13 @@ quoted in the commit body.
 
 `tick.mjs compare <shaA> <shaB> <slug>` exports both commits under `tmp/bench/` the way `--server-from` does, then runs
 them ABBA, five pairs, under one admission. Verdict: **faster** or **slower** when the median pair ratio is past
-`max(2 %, 3 × noise)` and 4 of 5 pairs agree, else **no change**; different digests read **not the same work**. Its
+`max(2 %, 3 × noise)` and 4 of 5 pairs agree, else **no change**; different digests read **not the same work**. The
+noise is the spread of the pair ratios (D7), not of the run medians. Its
 header says how a lane uses it: profile, change in a scratch commit, compare, keep only a faster verdict with the owning
-tests green. **Done when:** unit tests pin the verdict on fixture arrays; on one host A against A reads no change 9 of
-10, and a scratch commit adding 1 ms of busy-wait per tick (never pushed) reads slower 10 of 10, both through
-`bench.yml` on hosted macOS. `bench.yml` runs on `workflow_dispatch` and on each engine release tag, comparing it
+tests green. It is a coarse tool (D7). **Done when:** unit tests pin the paired-noise verdict on fixture arrays; through
+`bench.yml` on hosted macOS, on Driftwood and Sunscar, A against A reads no change at least 9 of 10, and a scratch commit
+adding 1 ms of busy-wait per tick (never pushed) is run 10 times with its slower rate recorded, whatever it is; the
+compare's header states the smallest change it reliably catches on hosted macOS per slug, measured from those runs. `bench.yml` runs on `workflow_dispatch` and on each engine release tag, comparing it
 with the tag before (D3). Engine `AGENTS.md` names the compare as the way a lane proves a server speed-up; it is a
 tool, not a push gate (D4).
 
@@ -201,6 +199,9 @@ on hosted CI. EB18 by its fixture test and a real store read.
 - **D5** `save/<slug>/chars` gets a soft line only, no hard cap (Jake, 16:07 Cancún, picked "Soft line only").
 - **D6** A cook 25% slower under a newer cook revision is a session-brief alarm (Jake, 16:07 Cancún, picked
   "Session-brief alarm").
+- **D7** EB16's compare is a coarse tool on hosted macOS, and its verdict judges the noise of the pair ratios, not of the
+  run medians (Jake, 2026-12-03 about 18:15 Cancún, "2+3": picked "Accept as a coarse tool" and "Judge on paired noise";
+  not the Mac mini). EB16 closes with its measured detection limit in the compare's header.
 
 ## Open decisions for Jake
 

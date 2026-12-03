@@ -20,8 +20,9 @@
 // `--server-from` does, copies this checkout's harness (HARNESS) into each so an older commit runs today's loop, installs and
 // builds each with its own build-server.mjs, then runs them ABBA (A B, B A, ...) for `--pairs` pairs under one admission, on
 // this checkout's products. The verdict (tick-stats.mjs `compareVerdict`): **faster** or **slower** when the median pair ratio
-// is past max(2 %, 3 x noise) and 4 of 5 pairs agree, else **no change**; different digests or wire bytes read **not the same
-// work**. `--patch-b` applies a patch to B's tree first: a scratch commit that never leaves the runner (EB16's planted 1 ms).
+// is past max(2 %, 3 x the pair ratios' noise) and 4 of 5 pairs agree, else **no change**; different digests or wire bytes read
+// **not the same work**. The noise is the spread of the pair ratios, not of the run medians (D7, Jake 2026-12-03 "2+3").
+// It is a coarse tool (D7): on hosted macOS it reliably catches only a change past the smallest change below, per slug. `--patch-b` applies a patch to B's tree first: a scratch commit that never leaves the runner (EB16's planted 1 ms).
 // How a lane proves a server speed-up with it (a tool, never a push gate, D4): profile, make the change in a scratch commit,
 // compare its parent against it on hosted macOS (bench.yml, `mode: compare`; `--smoke`-sized local runs only), and keep the
 // change only on a **faster** verdict with the owning tests green. bench.yml also compares every release tag with the one
@@ -202,7 +203,7 @@ export async function compare({ a, b, slug, pairs, repeat, patch, size, smoke, s
     const verdict = compareVerdict(done), save = Object.fromEntries(SAVE_STEPS.map(step => [step, round4(median(done.map(pair => pair.b.save[step] / pair.a.save[step])))]));
     compares.push({ ...verdict, save, pairs: done.map(pair => ({ a: brief(pair.a), b: brief(pair.b) })) });
     console.info(`compare ${slug} A ${a} (${shaA.slice(0, 9)}) B ${b} (${shaB.slice(0, 9)})${patch === undefined ? '' : ' + patch'}: ${verdict.verdict}, median ratio ${verdict.ratio.toFixed(4)} `
-      + `(line ${(verdict.line * 100).toFixed(2)} %, noise ${(verdict.noise * 100).toFixed(2)} %), ${String(verdict.agree)} of ${String(pairs)} pairs agree; `
+      + `(line ${(verdict.line * 100).toFixed(2)} %, pair noise ${(verdict.noise * 100).toFixed(2)} %, run noise ${(verdict.runNoise * 100).toFixed(2)} %), ${String(verdict.agree)} of ${String(pairs)} pairs agree; `
       + `save B/A ${SAVE_STEPS.map(step => `${step.replace('Ms', '')} ${String(save[step])}`).join(', ')}`);
   }
   if (repeat > 1) {

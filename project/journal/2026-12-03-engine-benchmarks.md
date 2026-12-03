@@ -65,3 +65,9 @@
   v0.1.119 to v0.1.120 compare read no change with equal digests; the train read 27 of 27 cooks.
 - EB17 recorded only the two save baselines from budgets run 47221077090; that run is red on other
   lanes' keys, which `record --run` would have laundered into the baselines.
+
+## EB16 after D7
+
+- Jake picked "2+3": the compare is a coarse tool, and its verdict judges the spread of the pair
+  ratios. Both runs of a pair swing together on hosted macOS, so the ratio stays steady while run
+  medians move 2x; the earlier runs, rescored this way, kept A/A at 10 of 10 no change.
