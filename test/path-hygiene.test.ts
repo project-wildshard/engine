@@ -104,6 +104,44 @@ test('a path under any top-level folder, live or left by the lean move, must exi
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('only what git tracks, or a committed .gitignore covers, counts as present (DT2f)', () => {
+  mkdirSync('tmp', { recursive: true });
+  const root = mkdtempSync(resolve('tmp', 'path-tracked-'));
+  const put = (path: string, content: string): void => {
+    mkdirSync(dirname(resolve(root, path)), { recursive: true });
+    writeFileSync(resolve(root, path), content);
+  };
+  const git = (...args: string[]): void => {
+    const done = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: root, encoding: 'utf8' });
+    expect(done.status, done.stderr).toBe(0);
+  };
+  const run = (): ReturnType<typeof spawnSync> => spawnSync(execPath, [resolve('src/scripts/check-paths.mjs')], { cwd: root, encoding: 'utf8' });
+  try {
+    put('budgets/live.json', '{}');
+    put('src/scripts/reader.mjs', "const pin = 'budgets/pin.bin';");
+    put('.gitignore', 'out/\n');
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-q', '-m', 'fixture');
+    // A stale untracked copy on this disk: a clean checkout, CI and the push gate's copy have no such file.
+    put('budgets/pin.bin', 'stale');
+    const untracked = run();
+    expect(untracked.status).toBe(1);
+    expect(untracked.stderr).toContain('src/scripts/reader.mjs:1: missing path budgets/pin.bin');
+    // Nor does this clone's own .git/info/exclude make it a build output: only a committed .gitignore does.
+    put('.git/info/exclude', '/budgets/pin.bin\n');
+    expect(run().status).toBe(1);
+    put('.gitignore', 'out/\n/budgets/pin.bin\n');
+    git('add', '.gitignore');
+    git('commit', '-q', '-m', 'ignore the pin');
+    expect(run().status).toBe(0);
+    put('.gitignore', 'out/\n');
+    git('add', '-f', '.gitignore', 'budgets/pin.bin');
+    git('commit', '-q', '-m', 'track the pin');
+    expect(run().status).toBe(0);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a -legacy folder suffix grants no layout exemption', () => {
   const config = { sourceLayout: { requiredFiles: [], allowedFiles: [], folders: [] } };
   expect(checkShardLayout({ 'sample-legacy': ['retired.ts'] }, config)).toEqual(['sample-legacy/retired.ts: outside the standalone source layout']);

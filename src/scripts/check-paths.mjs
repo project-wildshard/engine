@@ -58,6 +58,23 @@ function codeOnly(text, shell) {
 function strings(text) {
   return [...text.matchAll(STRINGS)].filter((m) => !(m[0].startsWith('`') && m[0].includes('${')));
 }
+// DT2f: a path is present only when git tracks it, as a file or as a folder holding tracked files. A stale untracked copy
+// on one disk (a storage pin left by an old build) never counts: a clean checkout, CI and the push gate's copy lack it
+// (engine run 47055592018). A path outside the checkout or under node_modules is an install (format's package) and is
+// judged on disk; a missing path .gitignore covers is a build output (below). A tree that is not a checkout's root (the
+// tests' fixtures) has no index, so there disk presence stands in.
+const tracked = existsSync(resolve(ROOT, '.git'))
+  ? new Set((spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout ?? '').split('\0').filter(Boolean))
+  : undefined;
+const trackedFolders = new Set();
+for (const file of tracked ?? []) for (let folder = dirname(file); folder !== '.' && !trackedFolders.has(folder); folder = dirname(folder)) trackedFolders.add(folder);
+/** @param {string} at an absolute path */
+function present(at) {
+  const path = relative(ROOT, at);
+  if (tracked === undefined || path.startsWith('..') || path.split('/').includes('node_modules')) return existsSync(at);
+  return tracked.has(path) || trackedFolders.has(path);
+}
+
 /** @param {string} file @param {string} text @param {string} path @param {number} index @param {string} [folder] */
 function check(file, text, path, index, folder = ROOT) {
   if (allowed.has(`${file}\0${path}`)) return;
@@ -65,7 +82,7 @@ function check(file, text, path, index, folder = ROOT) {
   const target = path.split('#')[0] ?? path;
   // Censuses and G571 approvals keep format's logical src/format/x.ts labels (format-package.mjs): check where they live.
   const at = onDisk(folder, target.replace(/^\.\//u, ''));
-  const found = GLOB.test(path) ? globSync(at).some((p) => statSync(p).isFile()) : existsSync(at);
+  const found = GLOB.test(path) ? globSync(at).some((p) => statSync(p).isFile() && present(p)) : present(at);
   if (!found) missing.set(`${file}:${text.slice(0, index).split('\n').length}: ${GLOB.test(path) ? 'empty glob' : 'missing path'} ${path}`, relative(ROOT, at));
 }
 
@@ -105,7 +122,16 @@ for (const file of globSync(['src/**/*.ts', 'test/**/*.ts'], { cwd: ROOT })) {
 // alike. A path is asked twice, as a file and as a folder (`public/assets/physics/` ignores only a folder). A tree that is
 // not a checkout's root (the tests' fixtures sit in the ignored tmp/) has nothing ignored.
 const paths = [...new Set(missing.values())].flatMap((path) => [path, `${path}/`]);
-const ignored = new Set(paths.length === 0 || !existsSync(resolve(ROOT, '.git')) ? [] :(spawnSync('git', ['check-ignore', '--stdin'], { cwd: ROOT, input: paths.join('\n'), encoding: 'utf8' }).stdout ?? '').split('\n'));
+// DT2f: only a committed .gitignore counts. `-v` names the pattern's source, and a match from this clone's
+// .git/info/exclude or a global excludes file (one Mac's stale storage pins sat there) or a `!` pattern is dropped.
+const ignoreLines = paths.length === 0 || tracked === undefined ? [] : (spawnSync('git', ['check-ignore', '-v', '--stdin'], { cwd: ROOT, input: paths.join('\n'), encoding: 'utf8' }).stdout ?? '').split('\n');
+const ignored = new Set(ignoreLines.flatMap((line) => {
+  const match = /^(.*?):\d+:(.*)\t(.*)$/u.exec(line);
+  if (match === null) return [];
+  const [, source = '', pattern = '', path = ''] = match;
+  const committed = source.endsWith('.gitignore') && tracked?.has(relative(ROOT, resolve(ROOT, source)));
+  return committed && !pattern.startsWith('!') ? [path] : [];
+}));
 for (const [failure, path] of missing) if (!ignored.has(path) && !ignored.has(`${path}/`)) failures.add(failure);
 
 // E362 AG9: the same policy also runs in pnpm test, beyond pre-commit and the Vitest CI check.
