@@ -827,6 +827,8 @@ export type QuestNpcTalkPorts<F extends QuestTalkFigure> = Pick<NpcInstallationP
   readonly figures: ReadonlyMap<string, QuestNpcTalkModel<F>>;
   readonly groundAt?: (x: number, z: number) => number;
   readonly calls: ReadonlyMap<string, () => void>;
+  /** A talk finished (its flags raised), by its speaker's id: a page tells its server, which runs the talk's steps (meta QA 12-01 row 7). */
+  readonly finished?: (speaker: string) => void;
 };
 /** Install posed NPCs in their declared order, retaining the caller's update clock and actual figure ownership. */
 export function installDeclaredNpcTalks<F extends QuestTalkFigure>(source: Pick<Shardfile, 'questNpcs'>, ports: QuestNpcTalkPorts<F>): (NpcTalkInstallation<F> & { readonly kind: string })[] {
@@ -844,7 +846,7 @@ export function installDeclaredNpcTalks<F extends QuestTalkFigure>(source: Pick<
   });
   const installed: (NpcTalkInstallation<F> & { readonly kind: string })[] = [];
   for (const { row, model, done, ground } of bound) {
-    const common = { ...ports, npc: row.npc, done: () => { if (done !== undefined && testFlags(ports.flags, row.done?.when)) done(); } };
+    const common = { ...ports, npc: row.npc, done: () => { ports.finished?.(row.npc.id); if (done !== undefined && testFlags(ports.flags, row.done?.when)) done(); } };
     let person: NpcTalkInstallation<F>;
     if (model.kind === 'borrowed') person = installNpcTalk(row.install, { ...common, ...model });
     else {

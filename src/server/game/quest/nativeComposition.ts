@@ -38,7 +38,7 @@ import { AchievementCounterBook, type AchievementCounters } from '../../../share
 import { landedBy } from '@wildshard/engine/combat/damageBook';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
-import { acceptSpokenFlags } from './spokenFlags';
+import { acceptFinishedTalks, acceptSpokenFlags } from './spokenFlags';
 import { boardLines, OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 
 const promptLoans = new WeakMap<SimHost, Map<string, readonly HeadlessPrompt[]>>();
@@ -137,6 +137,8 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   interface QuestSeat {
     readonly rules: ReadonlyMap<string, typeof rules[number]>; readonly transitions: ReturnType<typeof entry.transitions>;
     readonly dialogue: ReturnType<typeof readingRoster>; readonly roster: readonly HeadlessPrompt[] | undefined; readonly gear: SeatGear;
+    /** A talk with this speaker finished: its talk steps run for this player (the server's own reading, or a page's). */
+    readonly talked: (kind: string) => void;
   }
   const seats = new Map<string, QuestSeat>();
   const seatOf = (player: string): QuestSeat => { books.of(player); return need(seats.get(player), 'player seat'); };
@@ -236,12 +238,16 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   if (steps !== null) books.claim(steps.writes);
   const readingRoster = (book: Flags, completed: (kind: string) => void) => rows.reading === undefined ? null : createReadingRoster(need(ports.readings, 'readings'), spots.people ?? [],
     (npc, head, radius) => new NpcReading(npc, book, head, radius, need(rows.reading, 'reading').delay), completed);
-  const dialogue = readingRoster(flags, kind => {
+  const leadTalked = (kind: string): void => {
     commitQuestEffects(host, need(rows.effects, 'effects').pack, need(steps ?? undefined, 'steps').signal({ kind: 'talk', target: kind }, { flags: flags.all, inventory: pack.snapshot().counts }));
     if (kind === rows.trade?.speaker) trader?.open();
-  });
+  };
+  const dialogue = readingRoster(flags, leadTalked);
   if (ports.readings !== undefined) books.claim(Object.values(ports.readings.speakers).flatMap(npc => npc.dialogue.flatMap(line => line.sets ?? [])));
-  if (rows.reading !== undefined && ports.readings !== undefined) acceptSpokenFlags(host, ports.readings.speakers, spots.people ?? []); // meta QA 12-01 row 4: a page's finished talk
+  if (rows.reading !== undefined && ports.readings !== undefined) {
+    acceptSpokenFlags(host, ports.readings.speakers, spots.people ?? []); // meta QA 12-01 row 4: a page's finished talk
+    acceptFinishedTalks(host, spots.people ?? [], (player, kind) => { seatOf(player).talked(kind); }); // row 7: and its talk steps
+  }
   const transitions = entry.transitions(rows.transitions);
   const chapterClock = rows.chapter === undefined ? null : installNativeChapterDirector(host, need(ports.director, 'chapter director'), { id: `${rows.step}.chapter`, rows: rows.chapter });
   if (rows.chapter !== undefined && chapter === undefined) throw new Error('Story requires its chapter');
@@ -361,7 +367,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
       ] } } : {}) };
   }
 
-  seats.set(books.lead.player, { rules: indexed, transitions, dialogue, roster: promptRoster, gear: { body: traveller, board, trader, reward, ammunition, state, get skins() { return finishes; }, claim: useBoard, seen: flags,
+  seats.set(books.lead.player, { rules: indexed, transitions, dialogue, talked: leadTalked, roster: promptRoster, gear: { body: traveller, board, trader, reward, ammunition, state, get skins() { return finishes; }, claim: useBoard, seen: flags,
     riding: () => cables.state(cableId).riding } });
   // E7.4: the lead's owners under the seats' own names, so what a player carries out of a room reads back on either kind of seat.
   const leadParts = books.lead;
@@ -409,11 +415,12 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
         if (claim.reward.skin === rows.board?.finish) own.rewardOwned = true;
       } };
     if (gear.reward !== null) host.scope.onDispose(() => { gear.reward?.dispose(); });
-    const read = readingRoster(seat.flags, kind => {
+    const talked = (kind: string): void => {
       commitSeatEffects(need(steps ?? undefined, 'steps').signal({ kind: 'talk', target: kind }, { flags: seat.flags.all, inventory: seat.pack.snapshot().counts }), seat.flags, seat.pack);
       if (kind === rows.trade?.speaker) gear.trader?.open();
-    });
-    seats.set(book.player, { rules: seat.rules, transitions: seat.transitions, dialogue: read, roster: rows.prompts === undefined ? undefined : seatRoster?.([...seat.rules.values()], book.player), gear });
+    };
+    const read = readingRoster(seat.flags, talked);
+    seats.set(book.player, { rules: seat.rules, transitions: seat.transitions, dialogue: read, talked, roster: rows.prompts === undefined ? undefined : seatRoster?.([...seat.rules.values()], book.player), gear });
     book.part(`cable:${rows.step}`, { read: () => JSON.stringify(cables.snapshotSeat(cableId, book.player)), write: saved => { cables.restoreSeat(cableId, book.player, JSON.parse(saved)); } });
     book.part(`gear:${rows.step}`, { read: () => JSON.stringify({ ...own, skins: [...skins] }), write: saved => {
       const value = v.parse(SeatGearSaved, JSON.parse(saved)); own.iron = value.iron; own.rewardOwned = value.rewardOwned; skins.clear(); for (const skin of value.skins) skins.add(skin);

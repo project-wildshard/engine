@@ -3,6 +3,7 @@ import type { NpcDialogueRow } from '@wildshard/format/npcs';
 import { lineFor } from '@wildshard/engine/quest/core';
 import { questBooks } from '@wildshard/engine/quest/players';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
+import { TALKED_ACT } from '@wildshard/engine/net/acts';
 
 /** How far past a talk's own prompt a finished reading still counts: walking off closes it, a beat late (the chapters' slack). */
 const TALK_SLACK = 2;
@@ -36,4 +37,20 @@ export function acceptSpokenFlags(host: SimHost, speakers: Readonly<Record<strin
     }
     before?.(player, flag);
   };
+}
+
+/**
+ * meta QA 12-01 row 7: a quest host's talk steps (Pine Hollow's miller pays `errand:paid`, three ribbons and four resin) ran
+ * only when the server's own reading finished, and a page reads its talks itself: it pressed the prompt once, as
+ * `<speaker>.talk`, not the host's `talk.<speaker>`, and sent no press per line, so the server's reading never opened or
+ * finished. A page now says `<speaker>.talked` when its talk finishes, after the flags the talk raised; a player who stands
+ * at that speaker then has the talk's steps run on the server, as the server's own reading would.
+ */
+export function acceptFinishedTalks(host: SimHost, people: readonly SpokenPerson[], talked: (player: string, kind: string) => void): void {
+  const routes = actRoutes(host);
+  for (const person of people) routes.claims.set(`${person.kind}${TALKED_ACT}`, player => {
+    const body = host.players.get(player), reach = person.prompt.radius + TALK_SLACK;
+    if (body === undefined || Math.hypot(body.position.x - person.prompt.x, body.position.z - person.prompt.z) > reach) return;
+    talked(player, person.kind);
+  });
 }

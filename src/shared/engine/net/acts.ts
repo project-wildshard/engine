@@ -13,6 +13,9 @@ export interface NetChatReport { readonly kind: 'report'; readonly seq: number; 
 /** A lone player's word on the sky: their weather setting, or a dev's phase jump. A room shares its sky, so with others in it this does nothing. `at` is a phase's fraction, -1 for the mode's own. */
 /** How an `interact` names a story flag on a shard whose page runs its story. */
 export const STORY_ACT = 'story:';
+/** How an `interact` says a page finished its talk with a quest host's speaker, `<speaker>.talked` (meta QA 12-01 row 7). The
+ *  prompt's own `<speaker>.talk` goes when the talk opens; a quest host runs the talk's steps when this one comes. */
+export const TALKED_ACT = '.talked';
 /** The `interact` a page's DEV tab Unstuck sends (Jake, 2026-11-12): the server puts its player back where a fall would, with no fall. */
 export const UNSTUCK_ACT = 'unstuck';
 /** The `interact` the death card's Respawn now sends (QA 11-13, Jake: "It needs a button, a Respawn now button"): the server

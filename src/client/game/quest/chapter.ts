@@ -34,6 +34,8 @@ import type { QuestPageTalksRows } from '@wildshard/format/npcs';
 import { QuestStepRunner } from '../../../shared/game/quest/steps';
 import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { openQuestTrader, installQuestTrader, parseQuestTrader, type QuestTrader } from './trader';
+import { wirePage } from '../shardfile/wirePage';
+import { TALKED_ACT } from '@wildshard/engine/net/acts';
 import type { Animal } from '@wildshard/engine/entities/AnimalView';
 
 const finite = v.pipe(v.number(), v.finite());
@@ -198,7 +200,7 @@ export async function prepareQuestEntry(ctx: ShardContext, input: unknown): Prom
         if (row.after !== undefined && !paid && flags.has(row.after.flag)) services.run(row.after.service);
       }]));
       const talks = installStoryTalks(questViews(ctx), ctx.product.shardfile, { flags, scene: world.game.scene, registry: world.registry,
-        prompts: runtime.interactables, groundAt: placement.floorAt, figures, calls });
+        prompts: runtime.interactables, groundAt: placement.floorAt, figures, calls, finished: speaker => { wirePage.send(`${speaker}${TALKED_ACT}`); } });
       await Promise.all(immediate); requireLive(); return talks;
     },
     bench: (): void => {
