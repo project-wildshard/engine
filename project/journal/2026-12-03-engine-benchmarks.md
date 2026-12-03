@@ -57,3 +57,9 @@
 - The flag is an Alarm, not a row: `--receipt` writes `COOK-SLOWER` lines and a closing
   `COOK-SECONDS CHECKED`, which meta's scripts/alarms.mjs reads like billing-watch's run. The release
   train starts it detached right after its cook prefill, so each release reads its own cook.
+
+## Results
+
+- Hosted A/A noise: Sunscar 4.77 %, Driftwood 17.86 %, one digest each. The planted 1 ms read slower only
+  4 of 10 on Driftwood: the same code swings 3.7 to 7.6 ms between adjacent hosted macOS runs. The
+  v0.1.119 to v0.1.120 compare read no change with equal digests; the train read 27 of 27 cooks.

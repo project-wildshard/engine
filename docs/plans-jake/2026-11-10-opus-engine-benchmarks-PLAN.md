@@ -77,11 +77,11 @@ What that adds up to:
 
 | Row | Work | Done when | State |
 |---|---|---|---|
-| EB15 | Node tick runner and noise study | A/A noise, equal digests | open |
-| EB16 | Commit A/B compare for server code | planted 1 ms reads slower | open |
-| EB17 | Save snapshot cost | budgets.yml judges `save/*` | open |
-| EB18 | Cook seconds trend | fixture test, one store read | open |
-| EB19 | **Ship and verify end to end** | release tags compared, below | open |
+| EB15 | Node tick runner and noise study | A/A noise, equal digests | done b8ce3bbbb |
+| EB16 | Commit A/B compare for server code | planted 1 ms reads slower | open: built dcf74c71d, A/A 10 of 10; planted 4 of 10 |
+| EB17 | Save snapshot cost | budgets.yml judges `save/*` | open: built 8b0d5ffb4, waits on budgets run 47221077090 |
+| EB18 | Cook seconds trend | fixture test, one store read | done 68ac5e790 |
+| EB19 | **Ship and verify end to end** | release tags compared, below | open: v0.1.120 compare and cook read pass; waits on budgets `save/*` |
 
 ### EB15 Node tick runner and noise study
 
@@ -125,6 +125,26 @@ fixture indexes flags a slower revision and not a new shard version; one read of
 After the engine release that carries EB15 to EB18: `tick.mjs compare` of that release tag against the one before gives
 a verdict with equal digests on `driftwood-isle`; `budgets.yml` on main is green with `save/*`; `cook-seconds.mjs`
 reads that release's staging cook and lists every pinned shard.
+
+### Results (lane opus-eb-build, 2026-12-03)
+
+- **EB15** (b8ce3bbbb; bench.yml run 47209635954, hosted macOS, 3 cores, 20 runs of 1,800 ticks): Sunscar median of run
+  medians 3.784 ms, noise 4.77 %, one digest `8d16e82da811`; Driftwood 5.468 ms, noise 17.86 %, one digest `f2ef166f0313`.
+  Mossgate can't run headless (its product has no `sim/runtime-plan` section), so the bench's slugs are Sunscar and
+  Driftwood. Hosted macOS reads a 1-minute load of 37 to 40 on 3 cores with only the bench running (run 47205358424), so
+  the load line is recorded there, not applied (dcf74c71d).
+- **EB16** (dcf74c71d): A against A on Driftwood read no change 10 of 10 (run 47206551893). The planted 1 ms
+  (`test/fixtures/bench/plant-1ms.patch`, applied in the runner, never pushed) read slower only 4 of 10 (run 47206568023):
+  every pair pointed slower, but the same code's run medians swing 3.7 to 7.6 ms between adjacent runs on hosted macOS, so
+  the 3 x noise line sat at 8 to 35 %. Rerun on Sunscar (noise 4.8 %): run 47223194430.
+- **EB17** (8b0d5ffb4, red-main fix b5d4371e6): Sunscar saves 488,412 chars, Driftwood 7,437,078 (14 times
+  `SIM_REGION_SNAPSHOT_CHAR_BUDGET`, a soft line only, D5). Hosted save times, Driftwood: snapshot 68 ms, serialize
+  469 ms, decode 128 ms, restore 310 ms.
+- **EB18** (68ac5e790): the first store read listed 27 of 27 pins (Mossgate 0.1.23 and 0.1.25) and flagged
+  open-plot-starfall-observatory 0.0.4 (11.5 s against 8.3 s); meta alarms.mjs reads the receipts (meta 57daea23).
+- **EB19** (v0.1.120, cut b5d4371e6): bench.yml on the tag (run 47223549405) compared v0.1.119 with v0.1.120 on Driftwood:
+  no change, ratio 0.955, one digest `f2ef166f0313`. The train's cook-seconds read: `COOK-SECONDS CHECKED 27 of 27 pins,
+  0 slower (v0.1.120)`.
 
 ## Load on Jake's Mac
 
