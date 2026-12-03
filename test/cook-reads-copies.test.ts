@@ -64,6 +64,8 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     const raw = 'a'.repeat(64), copy = 'b'.repeat(64);
     expect(cookRoute(raw, undefined)).toEqual({kind: 'raw', why: 'no copy listed'});
     expect(cookRoute(raw, {chainId: 'identity', digest: raw})).toEqual({kind: 'raw', why: 'identity record'});
+    expect(cookRoute(raw, {chainId: 'identity', digest: raw}, 24_000_000)).toEqual({kind: 'raw', why: 'identity record'});
+    expect(cookRoute(raw, {chainId: 'identity', digest: raw}, 24_000_001)).toEqual({kind: 'raw', why: 'over the copy cap'});
     expect(cookRoute(raw, {chainId: 'c'.repeat(64), digest: raw})).toEqual({kind: 'raw', why: 'the copy is the raw'});
     expect(cookRoute(raw, {chainId: 'c'.repeat(64), digest: copy})).toEqual({kind: 'copy', hash: copy});
     const expected = {chainId: 'c'.repeat(64), digest: copy}, fromRaw = {chainId: 'c'.repeat(64), digest: copy, applied: ['x']};
@@ -188,5 +190,25 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     for (const key of keys) expect([`shards/${slug}/${shardVersion}/`, `shards/${slug}/common/`].some(at => key.startsWith(at)) && !key.includes('migrat')).toBe(true);
     expect(await readVersionedCook(store, {slug, shardVersion, ...recipe}, raw)).toMatchObject({hash: raw, provenance: {source: 'copy', digest: hashOf(copy)}});
     // The unversioned store keys the same cook by the raw hash: `index/<build>/<raw hash>.json` (the worker test above).
+  }, 120_000);
+
+  // CM2 (D5): an original over the API's copy cap (api-server ADDITIVE_BYTES, 24 MB) has an identity record and no copy. When
+  // today's validator refuses it, the cook runs the chain itself; an identity record under the cap still refuses that (CM3).
+  it('cooks an identity raw over the copy cap through the chain, and refuses one under it', async () => {
+    const raw = hashOf(h.real), identity = {chainId: 'identity', digest: raw}, warned: string[] = [];
+    const over = await runCookJob(h.real, join(h.scratch, 'over-cap'), ports({readsCopies: true, expected: identity, copyCapBytes: 1000, warn: line => { warned.push(line); }}));
+    expect(over.provenance?.overCopyCap).toBe(true);
+    expect(over.provenance?.applied?.length).toBeGreaterThan(0);
+    expect(warned.some(line => line.startsWith('from raw: over the copy cap'))).toBe(true);
+    await expect(runCookJob(h.real, join(h.scratch, 'under-cap'), ports({readsCopies: true, expected: identity, shardVersion: '1.2.3'})))
+      .rejects.toThrow(`${slug} shardVersion 1.2.3: migration chain mismatch (cook ${chainIdOf(FORMAT_MIGRATIONS, hashOf)}, API identity)`);
+
+    const lines: string[] = [], download = (hash: string): Promise<Uint8Array> => hash === raw ? Promise.resolve(h.real) : Promise.reject(new Error('No such shardfile'));
+    const capped = createCookWorker({build: 'capped', readsCopies: true, copyCapBytes: 1000, store: folderStore(join(h.scratch, 'store-capped')), launcher: h.launcher(),
+      serverPacks: join(h.scratch, 'server-capped'), scratch: join(h.scratch, 'work-capped'), log: line => { lines.push(line); },
+      source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, expected: identity}]), download}});
+    expect(await capped.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
+    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: over the copy cap`);
+    expect(await indexOf(folderStore(join(h.scratch, 'store-capped')), 'capped', raw)).toMatchObject({provenance: {overCopyCap: true}});
   }, 120_000);
 });

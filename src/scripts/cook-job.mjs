@@ -22,6 +22,7 @@ try {
     // COOK-READS-MIGRATED CM1: the worker's switch, and the raw upload when the tarball is the API's stored copy of it.
     ...(process.env.COOK_READS_COPIES === '1' ? {readsCopies: true} : {}),
     ...(process.env.COOK_COPY_OF === undefined || process.env.COOK_COPY_OF === '' ? {} : {copyOf: process.env.COOK_COPY_OF}),
+    ...(process.env.COOK_COPY_CAP_BYTES === undefined ? {} : {copyCapBytes: Number(process.env.COOK_COPY_CAP_BYTES)}),
     // SHARD-COMPAT CP10: the API judged this file at upload; the cook only measures what runs on its build.
     check: (shard, assets, sections) => checkShardfile(shard, assets, {sections, judged: 'stored'}),
     now: () => performance.now(),

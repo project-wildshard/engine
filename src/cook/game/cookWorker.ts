@@ -431,6 +431,8 @@ export interface CookWorkerOptions {
   /** Meta COOK-READS-MIGRATED CM1: cook the API's stored migrated copy of a head (`cookRoute`) instead of running the format's
    *  chain on its raw upload; the raw stays the fall-back. Off unless set, or `COOK_READS_COPIES=1` in the environment. */
   readonly readsCopies?: boolean;
+  /** CM2: the API's copy cap (`COPY_CAP_BYTES` when unset); a test sets a small one. */
+  readonly copyCapBytes?: number;
 }
 /** FER2c: `slots` CPU slots shared by the jobs; `estimate` is a head's last cook seconds (its newest index), when known. */
 export interface SlotPool {
@@ -504,7 +506,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const {build, store, source, serverPacks, scratch, versioned, pool} = options, budget = options.budgetBytes ?? PACK_BUDGET_BYTES;
   const launcher = versioned === undefined ? options.launcher : {...options.launcher, versionedOutput: true};
   const log = options.log ?? ((): void => undefined), clock = options.now ?? Date.now;
-  const readsCopies = options.readsCopies ?? process.env['COOK_READS_COPIES'] === '1';
+  const readsCopies = options.readsCopies ?? process.env['COOK_READS_COPIES'] === '1', {copyCapBytes} = options;
   if (!/^[\w.-]{1,64}$/u.test(build)) throw new Error('A build id names a store folder');
   // SP7: an index carries only between builds of the same cook revision and the same validator (its verdict's revision).
   const carryKey = options.cook === undefined ? undefined : `${options.cook}${options.validator === undefined ? '' : `+${options.validator}`}`;
@@ -689,7 +691,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const copyFor = async (head: CookHead, expected = expectedCopy(head.hash)): Promise<Uint8Array | undefined> => {
     if (!readsCopies) return undefined;
     const route = cookRoute(head.hash, expected), at = `cook ${head.slug} ${head.hash.slice(0, 12)}`;
-    if (route.kind === 'raw') { log(`${at}: from raw: ${route.why}`); return undefined; }
+    if (route.kind === 'raw') return undefined;
     try {
       const bytes = await source.download(route.hash);
       log(`${at}: from copy ${route.hash.slice(0, 12)}`);
@@ -698,6 +700,12 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       log(`${at}: from raw: the copy ${route.hash.slice(0, 12)} failed to download: ${error instanceof Error ? error.message : String(error)}`);
       return undefined;
     }
+  };
+  /** CM1, CM2: under the switch, the line that names why a head cooks its raw upload, once the raw's size is known. */
+  const fromRaw = (head: CookHead, bytes: Uint8Array): void => {
+    if (!readsCopies) return;
+    const route = cookRoute(head.hash, expectedCopy(head.hash), bytes.length, copyCapBytes);
+    if (route.kind === 'raw') log(`cook ${head.slug} ${head.hash.slice(0, 12)}: from raw: ${route.why}`);
   };
   const versionedRef = (recipe: VersionedCook, head: CookHead, cookHash = recipe.cookHash): CookedShardRef => {
     if (head.shardVersion === undefined) throw new Error(`Missing raw shardVersion for ${head.slug}`);
@@ -754,7 +762,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     const job = slots === undefined ? launcher : {...launcher, limits: {...launcher.limits, cpuSlots: slots}};
     const outcome = await runJob(job, file, out, shardSlugOf(head.slug), phases => {
       log(`cook ${head.slug} ${head.hash.slice(0, 12)}: phases ${phases}`);
-    }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash), readsCopies, copyOf});
+    }, sidecarPath(launcher.sidecars, head.hash, launcher.renderer), armedWords.get(head.hash), {...head, expected: expectedCopy(head.hash), readsCopies, copyOf, copyCapBytes});
     if (outcome.kind === 'refused' && outcome.copy === true) return {copyRefused: outcome.reason};
     if (outcome.kind === 'refused') return {...head, state: 'refused', detail: outcome.reason, ...(outcome.check === undefined ? {} : {check: outcome.check})};
     if (outcome.kind === 'killed') return {...head, state: 'failed', detail: outcome.reason};
@@ -836,7 +844,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
         const copy = await copyFor(row.head, row.head.expected);
         writeFileSync(tar, copy ?? await source.download(row.head.hash));
         const outcome = await runJob(launcher, tar, out, shardSlugOf(slug), undefined,
-          sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, {...row.head, readsCopies, ...(copy === undefined ? {} : {copyOf: row.head.hash})});
+          sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, {...row.head, readsCopies, copyCapBytes, ...(copy === undefined ? {} : {copyOf: row.head.hash})});
         if (outcome.kind !== 'cooked') throw new Error(`Cook canary ${slug} ${outcome.kind}: ${outcome.reason}`);
         if (outcome.report.hash !== row.head.hash || !outcome.report.check.pass) throw new Error(`Cook canary ${slug} failed validation`);
         const disagrees = provenanceRefusal(slug, outcome.report.provenance, row.head.expected, row.head.shardVersion);
@@ -900,7 +908,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       if (!('copyRefused' in row)) return row;
       log(`cook ${head.slug} ${head.hash.slice(0, 12)}: from raw: ${row.copyRefused}`);
     }
-    const row = await inJob(async work => attempt(head, await source.download(head.hash), work, slots));
+    const row = await inJob(async work => {
+      const bytes = await source.download(head.hash);
+      if (copy === undefined) fromRaw(head, bytes);
+      return attempt(head, bytes, work, slots);
+    });
     return 'copyRefused' in row ? {...head, state: 'failed', detail: row.copyRefused} : row;
   };
   const cook = async (head: CookHead, slots?: number): Promise<CookRow> => {

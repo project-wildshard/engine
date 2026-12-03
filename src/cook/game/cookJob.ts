@@ -25,7 +25,7 @@ import {cookShard, openShardfile, serverRows, type CookReport, type CookShardPha
 import type {PartEncoder} from './spawnParts';
 import type {CookSidecar} from './cookSidecar';
 import {classifyCookObjects, type CookObjectProvenance} from './cookObjectProvenance';
-import {IDENTITY, provenanceOf, provenanceRefusal, type ChainedCopy, type CookProvenance, type ExpectedCopy} from './cookProvenance';
+import {COPY_CAP_BYTES, IDENTITY, provenanceOf, provenanceRefusal, type ChainedCopy, type CookProvenance, type ExpectedCopy} from './cookProvenance';
 
 /** COOK-READS-MIGRATED CM1: the API's stored copy that this cook can't take (its validator refuses it, or its bytes aren't the
  *  record's). Not a refusal of the shard: the worker cooks the raw upload instead, as before the switch. */
@@ -73,6 +73,8 @@ export interface CookJobPorts {
   readonly readsCopies?: boolean;
   /** CM1: the bytes are the API's stored copy of this raw upload (`expected.digest`), cooked with no chain run. */
   readonly copyOf?: string;
+  /** CM2: the API's copy cap (`COPY_CAP_BYTES` when unset); a test sets a small one. */
+  readonly copyCapBytes?: number;
 }
 export interface ServerPackReport {readonly files: number; readonly bytes: number}
 export interface CookJobReport {
@@ -234,8 +236,13 @@ export async function runCookJob(tarball: Uint8Array, out: string, ports: CookJo
     throw new ShardfileRefusedError(`A shardfile for ${product.index.identity.slug} under ${ports.expectedSlug}`);
   }
   const rawShardVersion = product.index.shardVersion, shardVersion = rawShardVersion ?? ports.shardVersion;
-  const provenance = ports.copyOf !== undefined || vouched(record, tarball, applied)
-    ? recordProvenance(ports.migrations, tarball, ports.copyOf !== undefined) : chainedProvenance(chain(), tarball);
+  // CM2 (D5): an original over the API's copy cap has an identity record and no copy; when today's validator refuses it, the cook
+  // runs the chain itself, as before the switch, and records that no API digest stands for it.
+  const uncopied = record?.chainId === IDENTITY && applied.length > 0 && tarball.length > (ports.copyCapBytes ?? COPY_CAP_BYTES);
+  if (uncopied) ports.warn?.(`from raw: over the copy cap; the API keeps no copy, so the cook ran the chain`);
+  const chained = ports.copyOf !== undefined || vouched(record, tarball, applied) ? undefined : chainedProvenance(chain(), tarball);
+  const provenance = chained === undefined ? recordProvenance(ports.migrations, tarball, ports.copyOf !== undefined)
+    : uncopied ? {...chained, overCopyCap: true as const} : chained;
   const refused = provenanceRefusal(product.index.identity.slug, provenance, ports.expected, shardVersion);
   if (refused !== undefined) throw new ShardfileRefusedError(refused);
   phase('proof');

@@ -23,3 +23,9 @@
   migration row carries the `+migrated.1` label, publishes `shards/<slug>/<raw version>/cooks/...`
   and content objects under `shards/<slug>/common/`, nothing named `migrat*`, and passes the raw
   shardVersion check. The copy's own `shard.json` keeps the raw's `shardVersion` (the chain leaves it).
+- CM2 (D5): the live identity records (12-03) are exactly the six originals over 24 MB (mossgate
+  32.8 MB up to nalati 236 MB); api-server gives them no copy (`ADDITIVE_BYTES`). Under the switch the
+  worker now says `from raw: over the copy cap` for them (`COPY_CAP_BYTES`, the API's number), and
+  when today's validator refuses such a raw the job runs the chain itself and records
+  `overCopyCap`, which `provenanceRefusal` takes in place of an API digest. Under the cap an identity
+  record whose raw the chain changes still refuses (CM3): the API should have copied it.
