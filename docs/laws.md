@@ -41,9 +41,9 @@ imports `src/client`; no DOM or renderer in shared, server or cook. Three grains
 - **`test:checks` and `src/scripts/ci-checks.mjs`**, push CI's parallel runner of the census checks: no workflow or hook
   ran it. Its two checks run in `check:sides` and `check:sim-players` (meta DEV-TOOLS DT2b).
 - **The API doc ceiling** (`gen-api.mjs --check`, `lint/api-undocumented.json`, AG21): no caller, and 1529 exports
-  without a doc line against a ceiling of 1044. The surface reads engine at `src/engine/`, which the lean layout
-  removed, so it counted only the pinned `@wildshard/format` package, another repo's exports. Retired by the
-  reversible default (J505, meta DEV-TOOLS DT2b): wiring it back means pointing it at engine's own exports and
-  documenting the gap first, never raising the ceiling.
+  without a doc line against a ceiling of 1044, all of them the pinned `@wildshard/format` package's: the surface read
+  engine at `src/engine/`, which the lean layout removed. Retired by the reversible default (J505, meta DEV-TOOLS
+  DT2b). Since DT2c the docs read engine's root `package.json` exports (3128 without a doc line, engine and format
+  together); wiring a ceiling back means documenting that gap first, never raising the ceiling.
 - **`sim-in-runtime.mjs`**, the shard sim-in-runtime count: it scanned `src/shards/`, which engine no longer
   holds, and lost its only caller with the graph law.

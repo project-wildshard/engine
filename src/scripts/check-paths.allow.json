@@ -925,11 +925,6 @@
     "why": "DT2b: the scenario folder is empty since 746b4fc72; the selector stays (test/local-gate-scenarios.test.ts) and reads none"
   },
   {
-    "path": "src/scripts/*-gpu.mjs",
-    "file": "src/scripts/gpu-perf/timing.sh",
-    "why": "DT2b: optional rulers; the loop skips an empty glob"
-  },
-  {
     "path": "src/shared/game/grid/singleplayer.json",
     "file": "src/scripts/grid-crossing-tour.mjs",
     "why": "DT2b: read from an old build with git show; builds before OF31i3 kept the grid here"
@@ -938,11 +933,6 @@
     "path": "src/shared/game/grid/singleplayer.json",
     "file": "src/scripts/grid-spawn-proof.mjs",
     "why": "DT2b: read from an old build with git show; builds before OF31i3 kept the grid here"
-  },
-  {
-    "path": "src/scripts/e2e-watcher.mjs",
-    "file": "src/scripts/heavy-lane.py",
-    "why": "DT2b: the one command watch-service admits; nothing passes it since the watcher left in cff89a0c1"
   },
   {
     "path": "src/client/game/active.ts",

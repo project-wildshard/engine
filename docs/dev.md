@@ -32,16 +32,9 @@ Run from the repo root.
   `--port`, `--saves memory`, `--dist <built folder>`, `--no-watch`. Delete
   `tmp/dev-world/` with dev stopped for a fresh world.
 - `pnpm build`: builds the web app into `src/dist/web`.
-- `pnpm test:e2e`: the `engine serve` status page, then the Template 2
-  smoke (TEMPLATE-E2E, Jake's 2026-11-10 decision): the real title, a walk, the door, the
-  guardian's quest and a reload, on one headless page. Template 2 comes
-  from `@wildshard/format` (`pins.ts install --from-format`, beside the
-  other pins), the client from a warm watcher (`scripts/e2e-watcher.mjs`,
-  one per worktree under a build lease; `node scripts/e2e-client.mjs
-  stop` frees it, and it idles out after 10 min). A one-line client edit
-  is ready again in about 12 s. Each run's split is in
-  `tmp/e2e/receipt.json`. `bash scripts/e2e-offline.sh` runs it with outbound
-  networking denied by macOS.
+- `pnpm test:e2e`: the `engine serve` status page on one headless page
+  (`src/e2e/playwright.config.ts`). J434 retired the Template 2 smoke with
+  its warm watcher and client.
 - `pnpm fix` / `pnpm format`: the hooks only check; these fix.
 - `node src/cli/main.ts --help`: the CLI without installing it. `serve [--port n]` starts the server (default 4402).
   The npm bin is `src/cli/engine.mjs`: it loads the format hook so `main.ts` runs from `node_modules`.

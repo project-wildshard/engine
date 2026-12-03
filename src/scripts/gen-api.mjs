@@ -9,18 +9,26 @@
 //   node src/scripts/gen-api.mjs           write them
 // Its --check ceiling (lint/api-undocumented.json) is retired: docs/laws.md says why (meta DEV-TOOLS DT2b).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from '@typescript/typescript6';
 import { APPENDIX_END, APPENDIX_START, engineAppendix } from './generated-policy.mjs';
 import { layerFolder } from './format-package.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
-// E434: no index files; a package's public surface is every module its package.json `exports` lists. The game, sdk,
-// sharddev and commons packages left with the lean layout and the sharddev repo (meta DEV-TOOLS DT2).
+// E434: no index files; a package's public surface is every code module its package.json `exports` lists. The game,
+// sdk, sharddev and commons packages left with the lean layout and the sharddev repo (meta DEV-TOOLS DT2); engine's
+// package.json is the repo root's since the lean layout (DT2c), and a missing one is an error, never an empty index.
 const PACKAGES = ['engine', 'format'];
-const modulesOf = (root, layer) => Object.entries(JSON.parse(readFileSync(resolve(root, layerFolder(layer), 'package.json'), 'utf8')).exports ?? {})
-  .filter(([subpath, target]) => typeof target === 'string' && !subpath.endsWith('.json')).map(([subpath, target]) => ({ specifier: `@wildshard/${layer}/${subpath.slice(2)}`, file: `${layerFolder(layer)}/${target.slice(2)}` }));
+const CODE = /\.(?:[cm]?[jt]s|tsx)$/u;
+/** @param {string} root @param {string} layer */
+function modulesOf(root, layer) {
+  const manifest = resolve(root, layerFolder(layer), 'package.json');
+  if (!existsSync(manifest)) throw new Error(`gen-api: no @wildshard/${layer} package.json at ${posix.join(layerFolder(layer), 'package.json')}`);
+  return Object.entries(JSON.parse(readFileSync(manifest, 'utf8')).exports ?? {})
+    .filter(([subpath, target]) => typeof target === 'string' && !subpath.endsWith('.json') && CODE.test(target))
+    .map(([subpath, target]) => ({ specifier: `@wildshard/${layer}/${subpath.slice(2)}`, file: posix.join(layerFolder(layer), target) }));
+}
 const CONTEXTS = { LevelContext: 'src/server/engine/level/context.ts', ShardContext: 'src/client/game/plugin/context.ts' };
 const SURFACE = 'lint/api-surface.json';
 
@@ -43,7 +51,7 @@ export function apiSurface(root = ROOT) {
   const configPath = ts.findConfigFile(root, (f) => ts.sys.fileExists(f));
   const config = configPath ? ts.readConfigFile(configPath, (f) => ts.sys.readFile(f)).config : {};
   const { options } = ts.parseJsonConfigFileContent(config, ts.sys, root);
-  const modules = Object.fromEntries(PACKAGES.filter(layer => existsSync(resolve(root, layerFolder(layer), 'package.json'))).map((layer) => [layer, modulesOf(root, layer)]));
+  const modules = Object.fromEntries(PACKAGES.map((layer) => [layer, modulesOf(root, layer)]));
   const files = [...Object.values(modules).flat().map((m) => m.file), ...Object.values(CONTEXTS)].map((f) => resolve(root, f));
   const program = ts.createProgram(files, { ...options, noEmit: true });
   const checker = program.getTypeChecker();
@@ -86,7 +94,7 @@ export function renderPage(title, intro, rows, withFrom = false) {
 export function pages(surface) {
   return {
     ...(surface.indexes.format === undefined ? {} : {'docs/api/FORMAT.md': renderPage('@wildshard/format', 'The pure Valibot wire contracts shared by authoring and admission.', surface.indexes.format, true)}),
-    ...(surface.indexes.engine === undefined ? {} : {'docs/api/ENGINE.md': renderPage('@wildshard/engine', 'The engine\'s public modules (src/engine/package.json `exports`; no index file). docs/ENGINE.md explains them by area; this is the full list, each with the module to import it from.', surface.indexes.engine, true)}),
+    ...(surface.indexes.engine === undefined ? {} : {'docs/api/ENGINE.md': renderPage('@wildshard/engine', 'The engine\'s public modules (the root package.json `exports`; no index file). docs/ENGINE.md explains them by area; this is the full list, each with the module to import it from.', surface.indexes.engine, true)}),
     'docs/api/SHARD-CONTEXT.md': renderPage('ShardContext', 'What a shard\'s plugin receives (src/client/game/plugin/context.ts, over the engine\'s LevelContext).', surface.contexts.ShardContext, true),
   };
 }

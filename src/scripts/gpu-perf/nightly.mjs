@@ -5,14 +5,12 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync, readFileSync, writeFileSync, readdirSync, rmSync, openSync, closeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { desktopProjections, flakedFields, selectMemoryReference, MEMORY_PROTOCOL } from './report.mjs';
+import { flakedFields, selectMemoryReference, MEMORY_PROTOCOL } from './report.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback = '') => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const plant = flag('plant'), memoryOnly = args.includes('--memory-only'), requested = flag('sha');
 if (args.some((arg) => !/^(--plant=[a-z0-9-]+|--memory-only|--sha=[a-f0-9]{40})$/.test(arg)) || (memoryOnly && !requested) || (!memoryOnly && requested) || (plant && memoryOnly)) throw new Error('usage: nightly.sh [--plant=<id>] [--memory-only --sha=<40-hex>]');
-const desktopReference = JSON.parse(readFileSync(new URL('../../../budgets/desktop-reference.json', import.meta.url), 'utf8'));
-const desktopFrames = [];
 const reports = process.env.GPU_PERF_DIR ?? join(homedir(), '.wildshard/gpu-perf');
 const cache = join(homedir(), '.cache/wildshard-gpu-perf'), mirror = join(cache, 'repo.git');
 const node = process.env.GPU_PERF_NODE ?? process.execPath, pnpm = process.env.GPU_PERF_PNPM ?? 'pnpm', gh = process.env.GPU_PERF_GH ?? 'gh';
@@ -31,16 +29,7 @@ let memoryProtocol = '';
 /** @type {import('./report.mjs').MemoryReference} */
 let previousMemory = { path: '', sha: null, rejected: [] };
 const control = { abort: false };
-const steps = [], memory = [], measurements = [], artifacts = [], flakes = {};
-/** E388: the M5 ruler budget is derived, never typed in: budgets/ceiling-sources.json's gpuM5Ms for the shard and tier
- * (E357 S1.6, src/client/engine/render/budgets.ts: 1000 / fps / variability − the CPU share, ÷ the phone : M5 ratio of
- * budgets/calibration.json; docs/design/engine-fit-v2/budget-design.md §2 and §6.1). A missing entry fails the run. */
-const RULER_FORMULA = 'budgets/ceiling-sources.json derived.<shard>.<tier>.gpuM5Ms (1000 / fps / variability − cpuMs, ÷ the phone : M5 ratio)';
-const rulerBudget = (root, shard, tier) => {
-  const ms = JSON.parse(readFileSync(join(root, 'budgets/ceiling-sources.json'), 'utf8')).derived?.[shard]?.[tier]?.gpuM5Ms;
-  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) throw new Error(`no derived GPU ruler budget for ${shard}/${tier} in budgets/ceiling-sources.json`);
-  return ms;
-};
+const steps = [], memory = [], artifacts = [], flakes = {};
 const killGroup = (child) => { if (child?.pid) { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* exited */ } } };
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { control.abort = true; killGroup(active); });
 const run = async (command, argv, options = {}) => {
@@ -135,27 +124,8 @@ try {
     const previousPath = previousMemory.path;
     console.log(`gpu-perf: memory reference ${previousPath || 'none (first complete settled reading)'}`);
     if (!memoryOnly) {
-      // CHUNK-PARAM CP16 (J522): the parity run, its offline pass and the scorecard retired with the one-shard page they
-      // booted; the rulers remain.
-      // One <=30 minute machine-wide model lock for all timing work.
-      const timing = await step('rulers-scorecard', 'lockf', ['-k', join(homedir(), 'projects/localai/.model.lock'), 'bash', join(tree, 'src/scripts/gpu-perf/timing.sh'), url, `${stamp}-${sha.slice(0, 7)}`, node], 30);
-      artifacts.push({ name: 'rulers-scorecard', text: timing.stdout });
-      if (/\b[1-9]\d* of \d+ poses over/.test(timing.stdout)) steps.push({ name: 'Nine Dragon ruler over budget', code: 1, verdict: 'failure' });
-      const ndBudget = rulerBudget(tree, 'nine-dragon-stack', 'phone');
-      for (const match of timing.stdout.matchAll(/([^\n]+): GPU ([\d.]+) ms\/frame/g)) measurements.push({ pose: match[1].trim(), gpuMs: Number(match[2]), budgetMs: ndBudget, verdict: Number(match[2]) <= ndBudget ? 'success' : 'failure', formula: RULER_FORMULA });
-      if (measurements.length === 0) steps.push({ name: 'GPU ruler readings missing', verdict: 'failure', code: 1 });
-      for (const [dir, pattern] of [[join(tree, 'progress'), /-gpu-.*\.json$/]]) {
-        if (existsSync(dir)) for (const file of readdirSync(dir).filter((name) => pattern.test(name))) {
-          const text = readFileSync(join(dir, file), 'utf8'); artifacts.push({ name: file, text });
-          if (file.endsWith('.desktop.json')) desktopFrames.push(...desktopProjections(JSON.parse(text), desktopReference));
-          if (file.endsWith('.json') && file.includes('-gpu-')) {
-            // the ruler's own shard (pine-hollow-gpu-<tag>.json → pine-hollow, driftwood-gpu-<tag>.json → driftwood-isle) and tier
-            const prefix = file.slice(0, file.indexOf('-gpu-')), shard = shards.find((slug) => slug === prefix || slug.startsWith(`${prefix}-`)) ?? prefix;
-            const data = JSON.parse(text), budget = rulerBudget(tree, shard, data.tier ?? 'phone');
-            if (data.rows?.some((row) => row.gpu > budget) || data.errors?.length > 0) steps.push({ name: `${file} ruler over its ${budget.toFixed(3)} ms budget/error`, code: 1, verdict: 'failure' });
-          }
-        }
-      }
+      // CHUNK-PARAM CP16 (J522) retired the parity run and its scorecard; meta DEV-TOOLS DT2c retired the GPU rulers
+      // (their scripts left with the lean layout, so the step measured nothing). The flake tally remains.
       // Gate artifacts are read as data only. E388: the tally covers every gpu-gate run since the previous full nightly
       // (no invented window), and every flaked field is listed with its count (a flake is a band narrower than its noise).
       const previousNightly = Math.max(0, ...readdirSync(reports).filter((file) => /^\d.*-[0-9a-f]{7}\.json$/.test(file)).flatMap((file) => {
@@ -192,17 +162,16 @@ finally {
 if (sha) {
   const memoryComplete = memoryProtocol === MEMORY_PROTOCOL && steps.find((row) => row.name === 'memory')?.code === 0 && memory.length === measuredShards.length * 3 && measuredShards.length > 0;
   const memoryState = memoryComplete && memory.every((row) => row.verdict === 'success') ? 'success' : !memoryComplete || memory.some((row) => row.verdict === 'failure') ? 'failure' : 'pending';
-  const verdict = steps.every((row) => row.verdict === 'success') && measurements.every((row) => row.verdict === 'success') && memoryState === 'success' ? 'success' : 'failure';
+  const verdict = steps.every((row) => row.verdict === 'success') && memoryState === 'success' ? 'success' : 'failure';
   const description = `M5 ${verdict} · memory ${memoryState}`;
   const name = plant ? `plant-${plant}-${stamp}` : `${memoryOnly ? 'memory-' : ''}${stamp}-${sha.slice(0, 7)}`;
-  const report = { sha, harnessSha, shards: measuredShards, memoryProtocol, previousMemory, started: new Date(started).toISOString(), verdict, memoryState, memory, measurements, desktopFrames, flakes, artifacts, steps };
+  const report = { sha, harnessSha, shards: measuredShards, memoryProtocol, previousMemory, started: new Date(started).toISOString(), verdict, memoryState, memory, flakes, artifacts, steps };
   writeFileSync(join(reports, `${name}.json`), JSON.stringify(report, null, 2));
   const lines = [description, '', `SHA ${sha}; harness ${harnessSha}`, `Memory reference: ${previousMemory.path || 'none (first complete settled reading)'}; SHA ${previousMemory.sha ?? 'none'}`, ...previousMemory.rejected.map((row) => `Rejected reference ${row.path}: ${row.reason}`), '', '| shard | phase | native median GB | native peak GB | spread GB (min–max) | inspector GB | previous GB | limit GB | verdict | reason |', '|---|---|---:|---:|---|---:|---:|---:|---:|---|---|'];
   for (const row of memory) lines.push(`| ${row.shard} | ${row.phase} | ${row.nativeGB ?? 'missing'} | ${row.nativePeakGB ?? 'missing'} | ${row.settling ? `${row.settling.minGB.toFixed(3)}–${row.settling.maxGB.toFixed(3)} (${row.settling.spreadPercent.toFixed(1)}%)` : 'legacy peak'} | ${row.inspectorGB ?? 'missing'} | ${row.previousGB ?? 'first'} | ${row.limitGB} | ${row.verdict} | ${row.reason} |`);
   lines.push('', 'Memory: the median of three one-second samples after each phase\'s work, their spread beside it; growth against the previous reading is reported, not gated (E388). The only red is the device limit: loading 1.8 / play 1.0 / explorer 1.0 decimal GB.');
-  lines.push('', `GPU ruler budget: ${RULER_FORMULA}.`, ...measurements.map((row) => `${row.pose}: ${row.gpuMs} ms / ${row.budgetMs}: ${row.verdict}`), '', ...steps.map((row) => `${row.name}: ${row.verdict} (exit ${row.code})`));
-  lines.push('', 'Desktop: projected RTX 3060 drawn-frame interval (informational; includes capture pacing):', ...desktopFrames.map((row) => `${row.shard}/${row.pose}: M5 ${row.m5FrameMs ?? 'missing'} ms / ${desktopReference.k3060} = ${row.projected3060FrameMs ?? 'missing'} ms vs ${row.targetFrameMs.toFixed(2)} ms · ${row.verdict}`), desktopReference.source, desktopReference.assumption);
-  const textArtifacts = artifacts.filter((entry) => { if (entry.name === 'rulers-scorecard') return true; return entry.name.endsWith('.md'); });
+  lines.push('', ...steps.map((row) => `${row.name}: ${row.verdict} (exit ${row.code})`));
+  const textArtifacts = artifacts.filter((entry) => entry.name.endsWith('.md'));
   lines.push('', flakeWindow ? `Flaked fields in the gpu-gate runs since the previous full nightly (${flakeWindow}); each is a band narrower than its noise, for the lead to repair or quarantine:` : 'Flake tally: no previous full nightly, so it starts with the next one.', ...Object.entries(flakes).map(([id, count]) => `${id}: ${count}`), '', ...textArtifacts.map((entry) => `${entry.name}\n\n${entry.text}`));
   writeFileSync(join(reports, `${name}.md`), `${lines.join('\n')}\n`);
   if (!plant) { if (!memoryOnly) await status('gpu-perf', verdict, description); await status('gpu-perf/memory', memoryState, `Simulator memory ${memoryState}`); }

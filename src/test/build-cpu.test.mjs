@@ -7,6 +7,6 @@ import {resolve} from 'node:path';
 // The proof takes ~14 s on a hosted runner and passed 25 s on a loaded packed share (main run 45275610381): headroom, not a budget.
 test('actual app-build commands preserve admission, ownership and nested ordering',()=>{
  const report=JSON.parse(execFileSync(process.execPath,['src/scripts/build-cpu-proof.mjs',resolve(process.env.VITEST_TMP_ROOT??'tmp/vitest','build-cpu')],{encoding:'utf8',timeout:55000,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}}));
- expect(report.controls).toHaveLength(15);
+ expect(report.controls).toHaveLength(14);
  expect(report.allChildrenDrained).toBe(true);
 },60000);

@@ -13,6 +13,3 @@ export function selectMemoryReference(candidates: { path: string; report: Memory
 export function memoryVerdict(shard: string, phase: string, nativeGB: number | undefined, inspectorGB: number | undefined, previousGB: number | undefined, pending?: PendingMemory[]): MemoryResult;
 export function parseMemoryRun(nativeText: string, inspectorText: string, shard: string, previous?: Record<string, number>, pending?: PendingMemory[]): MemoryRow[];
 export function flakedFields(report: { flaked?: string[]; boot?: { shard: string; tier: string }; fields?: { field: string; verdict: string }[] }): string[];
-
-export interface DesktopProjection { shard: string; pose: string; m5FrameMs: number | null; projected3060FrameMs: number | null; targetFrameMs: number; verdict: string; source: string; assumption: string; formula: string }
-export function desktopProjections(report: { boot?: { shard?: string; tier?: string }; poses?: Record<string, { frameP95Ms?: number }> }, reference: { k3060: number; source: string; assumption: string }): DesktopProjection[];

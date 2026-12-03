@@ -8,5 +8,10 @@ export const formatSource = (root, file) => resolve(root, FORMAT_PACKAGE, 'src',
 /** Censuses keep format's logical `src/format/x.ts` paths: this is where such a path is on disk.
  * @param {string} root @param {string} path */
 export const onDisk = (root, path) => path.startsWith('src/format/') ? formatSource(root, path.slice('src/format/'.length)) : resolve(root, path);
-/** Where a layer's package.json and exports live. @param {string} layer */
-export const layerFolder = layer => layer === 'format' ? FORMAT_PACKAGE : `src/${layer}`;
+/** Where a layer's package.json and exports live: format's installed package, or engine's, the repo root since the lean
+ * layout (meta DEV-TOOLS DT2c). @param {string} layer */
+export const layerFolder = layer => {
+  if (layer === 'format') return FORMAT_PACKAGE;
+  if (layer === 'engine') return '.';
+  throw new Error(`no @wildshard/${layer} package in this repo`);
+};
