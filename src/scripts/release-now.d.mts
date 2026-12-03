@@ -4,7 +4,7 @@ export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
-  eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number,
+  eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, waiver?: string,
 }): { start: boolean, tag: string, why: string, resume?: boolean };
 export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
   { sha: string, newCommits: number } | null;

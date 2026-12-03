@@ -89,6 +89,15 @@ test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year 
   }
 });
 
+test('decide: the hours waiver (ALLOW_OUTSIDE_RELEASE_HOURS) lifts only the hours (meta asks 12-02 row 34)', () => {
+  const now = Date.parse('2026-12-03T04:10:00Z');
+  const cut = {...due('due'), cutAt: new Date(now - 5 * 3_600_000).toISOString()};
+  expect(decide({due: cut, green: true, now}).start).toBe(false);
+  expect(decide({due: cut, green: true, now, waiver: 'Jake 12-02 23:10'}).start).toBe(true);
+  expect(decide({due: cut, green: true, now, waiver: 'Jake 12-02 23:10', holder: {tag: 'v0.1.9', lane: 'x'}}).start).toBe(false);
+  expect(decide({due: {...cut, status: 'waiting'}, green: true, now, waiver: 'Jake 12-02 23:10'}).start).toBe(false);
+});
+
 test('the receipts: engine main green or red from main-watch (other repos ignored); who started a tag by hand', () => {
   const log = [
     '10:00 UTC main-watch MAIN RED aaaaaaaaaa..bbbbbbbbbb run 1: landers x; failed: t',

@@ -5,7 +5,8 @@
 // npm next), the tag, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans whose Ship rows it
 // carries, and whose npm-final.mjs checks npm latest detached: meta FAST-ENGINE-RELEASE FER1, FER37). It refuses when a
 // release holds the lock, the last cut is under an hour old (release-due.mjs), it is outside 08:00 to 22:00 Cancún, or
-// main has nothing new. A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold
+// main has nothing new. Jake may waive the hours for one release: ALLOW_OUTSIDE_RELEASE_HOURS="<his words, when>" (named
+// in the receipts; meta asks 12-02 row 34, Jake 12-02 23:10: "Waive it tonight"). A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold
 // inside the release and runs this again, which resumes the prepared tag (Jake 11-30, FER26).
 //
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs [--dry-run]   the decision and the train's steps; runs nothing
@@ -98,16 +99,16 @@ export function eligibleGreen(runs, build, readGit) {
  * reruns that tag, whatever the hour's cadence says. `started` is the lane that started the next tag, if any; `lane` is ours.
  * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
  *   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
- *   eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number }} input
+ *   eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, waiver?: string }} input
  * @returns {{ start: boolean, tag: string, why: string, resume?: boolean }}
  */
-export function decide({ due, holder, started, lane, green, eligible, resume, now }) {
+export function decide({ due, holder, started, lane, green, eligible, resume, now, waiver }) {
   const tag = due.next ?? nextTag(due.tag);
   const minutes = Math.floor((now - Date.parse(due.cutAt)) / 60_000);
   const age = minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
   if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}; one release at a time` };
   const hour = cancunHour(now);
-  if (hour < DAY_HOURS.from || hour >= DAY_HOURS.to) {
+  if ((hour < DAY_HOURS.from || hour >= DAY_HOURS.to) && !waiver) {
     return { start: false, tag: resume ?? tag, why: `it is ${String(hour).padStart(2, '0')}:00 Cancún; releases start from 08:00 to 22:00 (meta LEAN-RELEASE D1)` };
   }
   if (resume !== undefined) return { start: true, tag: resume, resume: true, why: `${resume} resumes: prepared and held (FER26); no release running` };
@@ -276,7 +277,7 @@ function decisionNow(root, lane) {
     eligible = eligibleGreen(runs, due.build, readGit);
   }
   const resume = resumable(refs, log, supersededTags(log), lane);
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now() }) };
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now(), waiver: process.env.ALLOW_OUTSIDE_RELEASE_HOURS?.trim() || undefined }) };
 }
 
 /**
