@@ -135,7 +135,7 @@
     "why": "E357 F6m: synthetic source path in an isolated test fixture/assertion; not a checkout path and must retain its spelling."
   },
   {
-    "path": "shared (src/world, src/player, src/entities, \u2026)",
+    "path": "shared (src/world, src/player, src/entities, …)",
     "file": "src/scripts/check-models.mjs",
     "why": "E357 F6m: human-readable report area label, not three repository paths; the actual model folder rules remain manual F6 edits."
   },
@@ -217,11 +217,6 @@
   {
     "path": "src/shards",
     "file": "src/scripts/check-custom-sections-zero.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards",
-    "file": "src/scripts/check-model-sources.mjs",
     "why": "Left with sharddev or a shard at P3"
   },
   {
@@ -870,11 +865,6 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "src/shards",
-    "file": "src/scripts/app-build-pipeline.mjs",
-    "why": "DT2b: an existence probe; engine holds no shard source since the lift (C3), so the branch reads false"
-  },
-  {
     "path": "src/client/game/boot/audio.generated.ts",
     "file": "src/scripts/boot-stamps.mjs",
     "why": "DT2b: gitignored boot tables that pnpm gen writes; a clean tree has none yet"
@@ -1040,11 +1030,6 @@
     "why": "a category label in the command classifier, not a path (DT2d)."
   },
   {
-    "path": "scripts/gen-shards.mjs",
-    "file": "src/scripts/app-build-pipeline.mjs",
-    "why": "runs only in a tree with src/shards, which engine no longer holds: the shardSource branch is dead code left for a follow-up row (DT2d)."
-  },
-  {
     "path": "vite/bin/vite\\.js",
     "file": "src/scripts/browser-lane.sh",
     "why": "a pgrep pattern for node_modules' vite binary, not a repo path (DT2d)."
@@ -1058,26 +1043,6 @@
     "path": "budgets/calibration/error.json",
     "file": "src/scripts/calibrate.mjs",
     "why": "an error report written under the run output folder (DT2d)."
-  },
-  {
-    "path": "scripts/blender/targets.json",
-    "file": "src/scripts/check-model-sources.mjs",
-    "why": "the shards' Blender manifest: engine holds no scripts/blender, so this check has no caller and is left for a follow-up row to retire or move to the shards (DT2d)."
-  },
-  {
-    "path": "scripts/blender/build.sh",
-    "file": "src/scripts/check-model-sources.mjs",
-    "why": "the shards' Blender build, as above: no caller in engine (DT2d)."
-  },
-  {
-    "path": "scripts/blender",
-    "file": "src/scripts/check-model-sources.mjs",
-    "why": "the shards' Blender folder, as above: no caller in engine (DT2d)."
-  },
-  {
-    "path": "scripts/blender/lib/",
-    "file": "src/scripts/check-model-sources.mjs",
-    "why": "the shards' Blender library, as above: no caller in engine (DT2d)."
   },
   {
     "path": "scripts/chunk-param-guard.mjs",
@@ -1183,11 +1148,6 @@
     "path": "scripts/parity.mjs",
     "file": "src/scripts/parity/serve.mjs",
     "why": "an exclusion from the build-input hash for trees from before the lean move; excluding a missing path is a no-op (DT2d)."
-  },
-  {
-    "path": "scripts/build-shardfiles.mjs",
-    "file": "src/scripts/physics-native.mjs",
-    "why": "the shardfile builder moved to sharddev (packages/dev/scripts/build-shardfiles.mjs); the --no-build path still runs, the build path is left for a follow-up row (DT2d)."
   },
   {
     "path": "scripts/copied-runtime-inputs.json",

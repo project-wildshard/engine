@@ -339,7 +339,6 @@
     "bench-load.mjs",
     "capture-main-menu-hero.mjs",
     "check-css.mjs",
-    "check-model-sources.mjs",
     "committed-fast-checks.mjs",
     "complete-at-control-snapshot.mjs",
     "complete-at-control.mjs",

@@ -77,23 +77,10 @@ export function prepareAppBuild() {
   assertHeavyLease("build");
   // before the bundle (was vite/genShards.ts): the shard list and discovery, the two optional bakes (a failed one keeps its
   // analytic fallback), the boot tables, then the shard list again (the tables can add static imports to a manifest's closure)
-  // C3: a tree with no shard source (the lifted engine) has no list or bake to run; it builds from a catalogue and its packs.
-  const shardSource = existsSync("src/shards");
+  // C3: engine holds no shard source since the lift, so there is no shard list or bake to run: it builds from a
+  // catalogue and its packs (DEV-TOOLS DT2e deleted the dead shard-source branch).
   checkBakedTextures(process.cwd(), resolve("public"));
-  // A shard-source tree rebuilds out/ from public/ below; only a tree that builds from placed products can hold a stale copy.
-  if (!shardSource) checkPublishedMounts(process.cwd());
-  if (shardSource) {
-    step(["scripts/gen-shards.mjs"]);
-    for (const baker of ["bake-chunk", "bake-sky"]) {
-      const run = spawnSync(
-        process.execPath,
-        ["--import", "./src/scripts/bake-loader.mjs", `src/scripts/${baker}.mjs`],
-        { stdio: "inherit" },
-      );
-      if (run.status !== 0)
-        console.warn(`[bake] ${baker} failed — launch retains its analytic fallback`);
-    }
-  }
+  checkPublishedMounts(process.cwd());
   step([
     "--import",
     "./src/scripts/bake-loader.mjs",
@@ -101,7 +88,6 @@ export function prepareAppBuild() {
     "-e",
     "(await import('./src/scripts/app-build/gen.ts')).generateBootTables();",
   ]);
-  if (shardSource) step(["scripts/gen-shards.mjs"]);
   // the certified grid seams over the generated catalogue (was vite/gridSeamPlans.ts): the config defines their address
   try {
     bakeGridSeams(process.cwd());

@@ -58,14 +58,8 @@ export function runNativePhysicsWalk(root,args){
   const route=resolve(root,flag(args,'route','src/scripts/physics-route.json'));
   const selection=nativeWalkSelection(JSON.parse(readFileSync(route,'utf8')),args);
   const files=nativeWalkTestFiles(selection.slugs);
-  if(!args.includes('--no-build')){
-    const products=JSON.parse(readFileSync(join(root,'src/scripts/test-folders.json'),'utf8'));
-    const slugs=[...new Set(files.flatMap(file=>products[file]??[]))];
-    if(slugs.length===0)throw new Error('Missing native physics product inventory');
-    const build=spawnSync('python3',[join(root,'src/scripts/heavy-lane.py'),'build','--',process.execPath,
-      join(root,'scripts/build-shardfiles.mjs'),'--reuse',`--shard=${slugs.join(',')}`],{cwd:root,stdio:'inherit'});
-    if(build.status!==0)return {status:build.status??1,legs:selection.count,report:null};
-  }
+  // DEV-TOOLS DT2e: the shard files are built in sharddev (packages/dev/scripts/build-shardfiles.mjs); this walk
+  // reads the built products and refuses missing ones. --no-build is still accepted and changes nothing.
   // Use the same strict reader as CI before the reporter can omit blocked suites.
   assertBuiltTestFolders(root,files);
   const out=resolve(root,flag(args,'out','tmp/physics'));mkdirSync(out,{recursive:true});

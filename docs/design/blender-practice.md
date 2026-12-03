@@ -238,8 +238,9 @@ job for a script. If a human artist ever works on the game:
 
 ## 5. Enforcement (with M8)
 
-One check script, `src/scripts/check-model-sources.mjs`, run by vitest or CI
-next to the M8 lint rules:
+One check script, `check-model-sources.mjs`, run by vitest or CI next to the
+M8 lint rules. Engine deleted its copy on 2026-12-03 (meta DEV-TOOLS DT2e):
+engine holds no `scripts/blender/` and nothing ran it. What it checked:
 
 1. Every `defineModel` with `pipeline: 'blender'` has a `source` that
    exists and is a script in `scripts/blender/targets.json`, or a
