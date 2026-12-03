@@ -12,10 +12,13 @@ lives, the rule (a look change re-captures its shards' 24 cameras on the
 candidate build and lands only with every camera green), the WebKit
 triggers and how a golden is updated. The harness is here in engine
 (`src/scripts/goldens/`); the frames are in each shard repo's
-`art/goldens/`, a sibling checkout. Each shard repo also has its own
-goldens skill for shard-only changes. Subagents: a capture is a long
-wait (~10 min a shard); commit what you have and hand the exact capture
-command back.
+`art/goldens/`, a sibling checkout. A shard-only change runs this skill
+from engine too (meta DEV-TOOLS D3 retired the seven per-shard copies):
+the change reaches the build only once engine pins it (the shard's
+`docs/dev.md`, J198 prepared publications, then the pin bump in an
+engine worktree); until then capture the pinned build and say so.
+Subagents: a capture is a long wait (~10 min a shard); commit what you
+have and hand the exact capture command back.
 
 ## 1. Find the set
 
@@ -55,6 +58,11 @@ src/scripts/browser-lane.sh --max 25 node src/scripts/goldens/capture.mjs --base
 - `--sha` must be the commit the preview was built from (capture refuses
   a mismatch). `--cams=11,12` re-captures some. Never `--mode=legacy`:
   the LEGACY goldens are frozen.
+- `--direct` boots a one-cell world of the shard alone (CHUNK-PARAM
+  CP17); without it the capture enters through the title's shard
+  select. shard-nine-dragon's own skill always passed `--direct` (J300:
+  ENTER WORLD lands in the platform grid); pass it for
+  `nine-dragon-stack` when the title entry refuses.
 - Engine-wide change: all six, two lanes in parallel, each `--max 40`,
   with `--cameras=src/scripts/perf/cameras24.json` (all six shards'
   cameras): `--shards=driftwood-isle,pine-hollow,nalati-grasslands` and
@@ -102,7 +110,43 @@ plus `--red 11,12`.
 
 ## Open plots
 
-The plot set and its capture belong to `shard-open-plots`
-(`art/goldens/<plot>/`); run its goldens skill from that checkout.
-`python3 src/scripts/goldens/board.py --goldens <shard-open-plots>/art/goldens --plot <plot>` builds
-the GOLDEN · NOW board.
+The plot set and its capture belong to `shard-open-plots`: frames in
+`art/goldens/<plot>/` (`<n>-<view>.jpg`, `cameras.json`, the scored
+`board.jpg`) for the 18 plots in `src/scripts/open-plots/plots.json`,
+and its own `src/scripts/goldens/capture.mjs` (the dome harness's free
+camera, real grid entry and settled residency reader). Its
+`art/goldens/README.md` is the source and update log. Run it from that
+checkout, with the board and the preview from this one:
+
+```bash
+PLOT=night-market ENGINE=~/projects/games/wildshard/engine   # in shard-open-plots
+ls art/goldens/$PLOT/                 # 1-road-entry.jpg … 8-far-corner.jpg, cameras.json, board.jpg
+URL=$(cd $ENGINE && SERVE_OWNER=goldens-$PLOT src/scripts/serve-build.sh --head --name goldens-$PLOT --hours 1)
+PORT=${URL##*:}; PORT=${PORT%/}
+RUN=tmp/goldens/$(date +%F)-$PLOT     # a new directory under ./tmp
+pnpm exec wildshard lane browser --max 20 -- node src/scripts/goldens/capture.mjs --plot=$PLOT --base=$URL --out=$RUN
+```
+
+It captures eight views (`$RUN/raw/$PLOT/<n>-<view>.png`), then runs
+engine's `src/scripts/goldens/board.py --goldens art/goldens --plot
+$PLOT` for the scored GOLDEN · NOW board in `$RUN/board/`
+(`--python=<interpreter>` for Pillow and NumPy, `--board=<path>` for
+another board.py). Plot-local poses follow the plot's served cell; the
+old and new grid origins are in `$RUN/capture.json`.
+
+The board scores the plot alone: each view also gets `-iso.png` (other
+cells hidden) and `-bare.png` (every cell hidden), and SSIM and colour
+are scored only where those two differ (the SCORED column). Neighbours,
+sky and road are the grid's layout (J305), so they never turn a view
+red; `--no-mask` scores whole frames. Open all 8
+`$RUN/board/<n>-<view>.jpg` with the Read tool; `UNREVIEWED` and SSIM
+never mean green. Burn the verdict in with `python3
+$ENGINE/src/scripts/goldens/board.py --goldens art/goldens --plot $PLOT
+--now $RUN/raw --out $RUN/board --red 3,4`. A red view a ruling accepts
+replaces that view's frame in `art/goldens/$PLOT/` from `$RUN/raw`,
+with a line (date, views, ruling) in `art/goldens/README.md`. Green:
+commit `$RUN/board/board-$PLOT.jpg` as
+`art/goldens/runs/<date>-<sha10>-$PLOT-board.jpg` with
+`Goldens: $PLOT 8/8 green on <build id>` in the body. Then
+`(cd $ENGINE && src/scripts/serve-build.sh stop $PORT)` and `rm -rf`
+the exact `$RUN` path.
