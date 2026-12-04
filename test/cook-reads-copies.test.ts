@@ -192,6 +192,30 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     // The unversioned store keys the same cook by the raw hash: `index/<build>/<raw hash>.json` (the worker test above).
   }, 120_000);
 
+  // CM5 (D4): a cook hash's index key is immutable. v0.1.121's box cooked two production heads from their copies at the cook hash
+  // their raw cooks already held, and every publish failed "Cook output differs". The raw cook stands there; a new cook hash
+  // cooks the copy.
+  it('keeps a raw cook at its own cook hash once a copy is listed, and cooks the copy at the next', async () => {
+    const shardVersion = '3.4.5', original = withShardVersion(h.real, shardVersion), raw = hashOf(original);
+    const copy = writeTar(migrateShardfile(readTar(original), {hash: hashOf}).files);
+    const record = {chainId: chainIdOf(FORMAT_MIGRATIONS, hashOf), digest: hashOf(copy)};
+    const download = (hash: string): Promise<Uint8Array> => hash === raw ? Promise.resolve(original) : hash === record.digest
+      ? Promise.resolve(copy) : Promise.reject(new Error('No such shardfile'));
+    const store = folderStore(join(h.scratch, 'store-same-key')), lines: string[] = [];
+    const at = (cookHash: string, listed: boolean, run: string): ReturnType<typeof createCookWorker> => createCookWorker({
+      build: run, store, launcher: h.launcher(), versioned: {store, cookVersion: '1.37.0', cookHash},
+      serverPacks: join(h.scratch, `server-${run}`), scratch: join(h.scratch, `work-${run}`), log: line => { lines.push(line); },
+      source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, shardVersion, ...(listed ? {expected: record} : {})}]), download}});
+    expect(await at('d'.repeat(64), false, 'same-key-raw').recook(['live'])).toMatchObject([{state: 'cooked'}]);
+    expect(await at('d'.repeat(64), true, 'same-key-listed').recook(['live']))
+      .toMatchObject([{state: 'present', detail: 'the raw cook holds this cook hash; the copy cooks at the next one'}]);
+    expect(lines.some(line => line.includes('from copy'))).toBe(false);
+    expect(await at('e'.repeat(64), true, 'next-key').recook(['live'])).toMatchObject([{state: 'cooked'}]);
+    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
+    expect(await readVersionedCook(store, {slug, shardVersion, cookVersion: '1.37.0', cookHash: 'e'.repeat(64)}, raw))
+      .toMatchObject({hash: raw, provenance: {source: 'copy', digest: record.digest}});
+  }, 180_000);
+
   // CM2 (D5): an original over the API's copy cap (api-server ADDITIVE_BYTES, 24 MB) has an identity record and no copy. When
   // today's validator refuses it, the cook runs the chain itself; an identity record under the cap still refuses that (CM3).
   it('cooks an identity raw over the copy cap through the chain, and refuses one under it', async () => {

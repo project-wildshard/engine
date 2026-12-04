@@ -887,8 +887,14 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   };
   const versionedHit = async (recipe: VersionedCook, head: CookHead): Promise<CookRow | undefined> => {
     const ref = versionedRef(recipe, head), existing = await readVersionedCook(recipe.store, ref, head.hash);
-    if (existing !== undefined && verdictAdmits(existing, options.validator) && holds(head, existing.provenance))
-      return {...head, state: 'present', check: existing.check};
+    if (existing !== undefined && verdictAdmits(existing, options.validator)
+      && provenanceRefusal(head.slug, existing.provenance, expectedCopy(head.hash), head.shardVersion) === undefined) {
+      if (holds(head, existing.provenance)) return {...head, state: 'present', check: existing.check};
+      // CM5 (D4): v0.1.121's box cooked open-plot-desert-ruin and thin-ice from their copies, and every publish failed "Cook
+      // output differs": a cook hash's index key is immutable, and the raw cook already held it. The raw cook stands at this
+      // cook hash; the next cook hash finds it no donor (`holds` below) and cooks the copy.
+      return {...head, state: 'present', detail: 'the raw cook holds this cook hash; the copy cooks at the next one', check: existing.check};
+    }
     const named = recipe.sameOutputFrom;
     if (named === undefined) return undefined;
     // FER2a: the hash the record names, else any other cook of this version, newest first; each proved by its own canaries.

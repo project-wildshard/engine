@@ -41,3 +41,10 @@
   (attempts/1/jobs) answered. release-train's runView now falls back to those REST answers
   (runFromRest), a failed command names its stderr, and gh reads get five tries over ~75 s.
   The D9 removal waits on branch crm-d9-hold until production proves the copies.
+- v0.1.121's box cook read both production copies (`from copy f528609632aa` for desert-ruin
+  1f5b42894c06, `from copy cd3d4d40ecc3` for thin-ice dcf56eddafd4) and cooked them, but every
+  publish failed "Cook output differs at shards/<slug>/<raw version>/cooks/1.37.0/e430ccf3.../
+  index.json": the worker sits outside the cook hash, so turning the switch on kept cook e430, whose
+  immutable index key the raw cook already held. A versioned raw cook now stands at its own key
+  (present, "the copy cooks at the next one"); the next cook hash finds it no donor and cooks the
+  copy. D9 moves the cook hash, so its release is where these two zones cook from their copies.
