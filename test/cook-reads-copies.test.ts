@@ -9,13 +9,8 @@ import {describe, expect, it} from 'vitest';
 import {chainIdOf, FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/format/formatMigrations';
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
-import {validationSourceBytes} from '@wildshard/format/validationReceipt';
-import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {CopyRefusedError, runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
 import {cookRoute, routeHolds, type ExpectedCopy} from '../src/cook/game/cookProvenance';
-import {apiSource, createCookWorker, indexKey, type CatalogueRow, type ShardfileSource} from '../src/cook/game/cookWorker';
-import {folderStore} from '../src/cook/game/packStore';
-import {readVersionedCook} from '../src/cook/game/publishCooked';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {hashOf, legacyMigrationFixture, useCookHarness} from './fixtures/cookWorkerHarness';
 
@@ -38,21 +33,6 @@ function tree(dir: string): Record<string, string> {
   }
   return out;
 }
-/** The tarball with `shardVersion` written into its index, as an author's upload carries it. */
-function withShardVersion(tarball: Uint8Array, shardVersion: string): Uint8Array {
-  const files = new Map(readTar(tarball)), bytes = files.get('shard.json');
-  if (bytes === undefined) throw new Error('Missing fixture index');
-  const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('Invalid fixture index');
-  files.set('shard.json', validationSourceBytes({...raw, shardVersion}));
-  return writeTar(files);
-}
-const indexOf = async (store: ReturnType<typeof folderStore>, build: string, hash: string): Promise<Record<string, unknown>> => {
-  const body = await store.get(indexKey(build, hash));
-  if (body === undefined) throw new Error(`no index for ${hash.slice(0, 12)}`);
-  return JSON.parse(new TextDecoder().decode(body)) as Record<string, unknown>;
-};
-
 describe('the cook reads the stored migrated copy (CM1)', () => {
   const h = useCookHarness(legacyMigrationFixture.folder), {slug} = legacyMigrationFixture;
   const made = (): {raw: string; copy: Uint8Array; record: ExpectedCopy} => {
@@ -118,107 +98,6 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     await expect(run(junk, {...record, digest: hashOf(junk)})).rejects.not.toThrow(ShardfileRefusedError);
   }, 60_000);
 
-  /** A worker over a store of its own, its catalogue the one head, its log kept. */
-  function worker(build: string, head: CatalogueRow, source: Pick<ShardfileSource, 'download'>, lines: string[]): ReturnType<typeof createCookWorker> {
-    return createCookWorker({build, store: folderStore(join(h.scratch, `store-${build}`)), launcher: h.launcher(),
-      serverPacks: join(h.scratch, `server-${build}`), scratch: join(h.scratch, `work-${build}`), log: line => { lines.push(line); },
-      source: {heads: () => Promise.resolve([head]), download: source.download}});
-  }
-
-  it('cooks a listed copy in the worker, recooks a raw cook of it once, and falls back to the raw', async () => {
-    const {raw, copy, record} = made(), junk = writeTar(new Map([['junk.txt', new Uint8Array([1])]]));
-    const from = (blobs: ReadonlyMap<string, Uint8Array>) => (hash: string): Promise<Uint8Array> => {
-      const bytes = blobs.get(hash);
-      return bytes === undefined ? Promise.reject(new Error('No such shardfile')) : Promise.resolve(bytes);
-    };
-    const download = from(new Map([[raw, h.real], [record.digest, copy]]));
-    const head = {slug, hash: raw, uploadNumber: 1, expected: record}, lines: string[] = [];
-    // Before the API listed the copy: the raw cook. Once it does, the same build cooks the head once more, from the copy (D4),
-    // then holds it.
-    expect(await worker('copies', {slug, hash: raw, uploadNumber: 1}, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(await indexOf(folderStore(join(h.scratch, 'store-copies')), 'copies', raw)).not.toHaveProperty('provenance.source');
-    expect(await worker('copies', head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
-    expect(await indexOf(folderStore(join(h.scratch, 'store-copies')), 'copies', raw)).toMatchObject({hash: raw, provenance: {source: 'copy', digest: record.digest}});
-    expect(await worker('copies', head, {download}, lines).recook(['staging'])).toMatchObject([{state: 'present'}]);
-
-    // An unlisted head and a copy the job can't take both cook the raw.
-    lines.length = 0;
-    expect(await worker('unlisted', {slug, hash: raw, uploadNumber: 1}, {download}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: no copy listed`);
-    lines.length = 0;
-    // A source that doesn't check hashes hands the job other bytes under the copy's hash: the job refuses them, not the shard.
-    const unchecked = from(new Map([[raw, h.real], [record.digest, junk]]));
-    expect(await worker('refused', head, {download: unchecked}, lines).recook(['staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: The copy's bytes are not ${record.digest.slice(0, 12)}`);
-  }, 240_000);
-
-  it('fails the download of a copy whose bytes are not its hash, and cooks the raw', async () => {
-    const {raw, copy, record} = made(), lines: string[] = [];
-    const bad = copy.slice(); bad[bad.length - 1] = 1;
-    const served = new Map([[raw, h.real], [record.digest, bad]]);
-    const api = apiSource('https://api.example', (async (url: string) => {
-      const bytes = served.get(url.split('/').at(-1) ?? '');
-      return bytes === undefined ? new Response(null, {status: 404}) : new Response(new Uint8Array(bytes));
-    }) as unknown as typeof fetch);
-    await expect(api.download(record.digest)).rejects.toThrow('Shardfile differs from its hash');
-    expect(await worker('bad-copy', {slug, hash: raw, uploadNumber: 1, expected: record}, api, lines).recook(['staging']))
-      .toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: the copy ${record.digest.slice(0, 12)} failed to download: Shardfile differs from its hash`);
-  }, 120_000);
-
-  // CM4 (D2): cooked output is keyed by the raw, unmigrated revision. The catalogue labels the copy `<shard version>+migrated.N`
-  // (api-server CP15); the cook keys its cook from the copy by the raw's hash and the raw's shardVersion, and checks the job's.
-  it('keys a cook from a copy under the raw hash and the raw shardVersion, never the copy label', async () => {
-    const shardVersion = '2.3.4', original = withShardVersion(h.real, shardVersion), raw = hashOf(original);
-    const copy = writeTar(migrateShardfile(readTar(original), {hash: hashOf}).files), chainId = chainIdOf(FORMAT_MIGRATIONS, hashOf);
-    const block = {raw, shardVersion, uploadNumber: 4, formatVersion: SHARDFILE_VERSION, migrations: [{raw, format: SHARDFILE_VERSION, hash: hashOf(copy),
-      chainId, status: 'ok', version: `${shardVersion}-migration1`, shardVersion: `${shardVersion}+migrated.1`}]};
-    const served = new Map([[raw, original], [hashOf(copy), copy]]);
-    const api = apiSource('https://api.example', (async (url: string) => {
-      if (url.endsWith('/api/catalogue')) return Response.json({shards: [{slug, channels: {staging: block}}]});
-      const bytes = served.get(url.split('/').at(-1) ?? '');
-      return bytes === undefined ? new Response(null, {status: 404}) : new Response(new Uint8Array(bytes));
-    }) as unknown as typeof fetch, undefined, true);
-    const [head] = await api.heads('staging');
-    expect(head).toEqual({slug, hash: raw, uploadNumber: 4, shardVersion, expected: {chainId, digest: hashOf(copy)}});
-    const store = folderStore(join(h.scratch, 'store-versioned')), lines: string[] = [], recipe = {cookVersion: '1.37.0', cookHash: 'c'.repeat(64)};
-    const cook = createCookWorker({build: 'versioned', store, launcher: h.launcher(), source: api, versioned: {store, ...recipe},
-      serverPacks: join(h.scratch, 'server-versioned'), scratch: join(h.scratch, 'work-versioned'), log: line => { lines.push(line); }});
-    expect(await cook.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${hashOf(copy).slice(0, 12)}`);
-    const keys = (await store.list('shards/')).map(row => row.key);
-    // The version folder holds the index; the shard's content-named objects sit in its `common` folder.
-    expect(keys).toContain(`shards/${slug}/${shardVersion}/cooks/${recipe.cookVersion}/${recipe.cookHash}/index.json`);
-    for (const key of keys) expect([`shards/${slug}/${shardVersion}/`, `shards/${slug}/common/`].some(at => key.startsWith(at)) && !key.includes('migrat')).toBe(true);
-    expect(await readVersionedCook(store, {slug, shardVersion, ...recipe}, raw)).toMatchObject({hash: raw, provenance: {source: 'copy', digest: hashOf(copy)}});
-    // The unversioned store keys the same cook by the raw hash: `index/<build>/<raw hash>.json` (the worker test above).
-  }, 120_000);
-
-  // CM5 (D4): a cook hash's index key is immutable. v0.1.121's box cooked two production heads from their copies at the cook hash
-  // their raw cooks already held, and every publish failed "Cook output differs". The raw cook stands there; a new cook hash
-  // cooks the copy.
-  it('keeps a raw cook at its own cook hash once a copy is listed, and cooks the copy at the next', async () => {
-    const shardVersion = '3.4.5', original = withShardVersion(h.real, shardVersion), raw = hashOf(original);
-    const copy = writeTar(migrateShardfile(readTar(original), {hash: hashOf}).files);
-    const record = {chainId: chainIdOf(FORMAT_MIGRATIONS, hashOf), digest: hashOf(copy)};
-    const download = (hash: string): Promise<Uint8Array> => hash === raw ? Promise.resolve(original) : hash === record.digest
-      ? Promise.resolve(copy) : Promise.reject(new Error('No such shardfile'));
-    const store = folderStore(join(h.scratch, 'store-same-key')), lines: string[] = [];
-    const at = (cookHash: string, listed: boolean, run: string): ReturnType<typeof createCookWorker> => createCookWorker({
-      build: run, store, launcher: h.launcher(), versioned: {store, cookVersion: '1.37.0', cookHash},
-      serverPacks: join(h.scratch, `server-${run}`), scratch: join(h.scratch, `work-${run}`), log: line => { lines.push(line); },
-      source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, shardVersion, ...(listed ? {expected: record} : {})}]), download}});
-    expect(await at('d'.repeat(64), false, 'same-key-raw').recook(['live'])).toMatchObject([{state: 'cooked'}]);
-    expect(await at('d'.repeat(64), true, 'same-key-listed').recook(['live']))
-      .toMatchObject([{state: 'present', detail: 'the raw cook holds this cook hash; the copy cooks at the next one'}]);
-    expect(lines.some(line => line.includes('from copy'))).toBe(false);
-    expect(await at('e'.repeat(64), true, 'next-key').recook(['live'])).toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
-    expect(await readVersionedCook(store, {slug, shardVersion, cookVersion: '1.37.0', cookHash: 'e'.repeat(64)}, raw))
-      .toMatchObject({hash: raw, provenance: {source: 'copy', digest: record.digest}});
-  }, 180_000);
-
   // CM2 (D5): an original over the API's copy cap (api-server ADDITIVE_BYTES, 24 MB) has an identity record and no copy. When
   // today's validator refuses it, the cook runs the chain itself; an identity record under the cap still refuses that (CM3).
   it('cooks an identity raw over the copy cap through the chain, and refuses one under it', async () => {
@@ -229,13 +108,5 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     expect(warned.some(line => line.startsWith('from raw: over the copy cap'))).toBe(true);
     await expect(runCookJob(h.real, join(h.scratch, 'under-cap'), ports({expected: identity, shardVersion: '1.2.3'})))
       .rejects.toThrow(`${slug} shardVersion 1.2.3: migration chain mismatch (cook ${chainIdOf(FORMAT_MIGRATIONS, hashOf)}, API identity)`);
-
-    const lines: string[] = [], download = (hash: string): Promise<Uint8Array> => hash === raw ? Promise.resolve(h.real) : Promise.reject(new Error('No such shardfile'));
-    const capped = createCookWorker({build: 'capped', copyCapBytes: 1000, store: folderStore(join(h.scratch, 'store-capped')), launcher: h.launcher(),
-      serverPacks: join(h.scratch, 'server-capped'), scratch: join(h.scratch, 'work-capped'), log: line => { lines.push(line); },
-      source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, expected: identity}]), download}});
-    expect(await capped.recook(['staging'])).toMatchObject([{state: 'cooked'}]);
-    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: over the copy cap`);
-    expect(await indexOf(folderStore(join(h.scratch, 'store-capped')), 'capped', raw)).toMatchObject({provenance: {overCopyCap: true}});
   }, 120_000);
 });

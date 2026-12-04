@@ -57,3 +57,8 @@
   worker, job and child; the job takes the API's record wherever it vouches for its bytes, and the
   raw fall-back (no copy listed, identity, the copy is the raw, a failed download or a refused copy)
   stays. The cook hash moves (cookJob, cookRunJob, cook-job.mjs).
+- Main went red at 4d5621710 on the CI file budget: cook-reads-copies.test.ts ran 129 s against
+  60 s. The job's tests stay there; the worker's copy route and same-key tests moved to
+  cook-reads-copies-worker.test.ts and its raw fall-backs to cook-reads-copies-fallback.test.ts,
+  with three fewer cooks (no raw-first or unlisted cook in the copy test, no cook in the label
+  test). Locally 9 s, 9 s and 5 s.
