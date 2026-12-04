@@ -71,3 +71,10 @@
 - Jake picked "2+3": the compare is a coarse tool, and its verdict judges the spread of the pair
   ratios. Both runs of a pair swing together on hosted macOS, so the ratio stays steady while run
   medians move 2x; the earlier runs, rescored this way, kept A/A at 10 of 10 no change.
+
+## EB16 and EB19 closed
+
+- Under paired noise the planted 1 ms read slower 10 of 10 on Driftwood and 9 of 10 on Sunscar;
+  A/A stayed at no change 9 and 10 of 10. The smallest change caught 9 times in 10 is about 17 % and
+  22 %. bench.yml queued every compare in one group, so two of four dispatches were replaced; it now
+  keys the queue on the compare. EB19 closed on budgets run 47229856094: save keys ok.

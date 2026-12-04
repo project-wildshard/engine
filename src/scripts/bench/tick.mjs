@@ -22,7 +22,11 @@
 // this checkout's products. The verdict (tick-stats.mjs `compareVerdict`): **faster** or **slower** when the median pair ratio
 // is past max(2 %, 3 x the pair ratios' noise) and 4 of 5 pairs agree, else **no change**; different digests or wire bytes read
 // **not the same work**. The noise is the spread of the pair ratios, not of the run medians (D7, Jake 2026-12-03 "2+3").
-// It is a coarse tool (D7): on hosted macOS it reliably catches only a change past the smallest change below, per slug. `--patch-b` applies a patch to B's tree first: a scratch commit that never leaves the runner (EB16's planted 1 ms).
+// It is a coarse tool (D7). The smallest change it reliably catches on hosted macOS, measured as the line 9 of 10 compares
+// stay under (20 compares a slug, 10 A against A and 10 with the planted 1 ms, runs 47228843977, 47235505856, 47235651014
+// and 47235655614, 2026-12-03): driftwood-isle about 17 %, sunscar-dunes about 22 %. A smaller change can read slower,
+// but a no change verdict does not rule it out. The planted 1 ms per tick (about 30 to 45 % on these hosts) read slower
+// 10 of 10 on Driftwood and 9 of 10 on Sunscar; A against A read no change 9 of 10 and 10 of 10. `--patch-b` applies a patch to B's tree first: a scratch commit that never leaves the runner (EB16's planted 1 ms).
 // How a lane proves a server speed-up with it (a tool, never a push gate, D4): profile, make the change in a scratch commit,
 // compare its parent against it on hosted macOS (bench.yml, `mode: compare`; `--smoke`-sized local runs only), and keep the
 // change only on a **faster** verdict with the owning tests green. bench.yml also compares every release tag with the one

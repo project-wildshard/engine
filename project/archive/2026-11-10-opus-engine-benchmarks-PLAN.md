@@ -2,8 +2,8 @@
 
 > Written by: Claude
 
-> **State:** in progress, 2026-12-03. Approved by Jake 16:07 Cancún (D3 to D6). Lane `opus-eb-build` owns it, rows in
-> order EB15 to EB19. Moved here from meta `docs/plans-jake/parked/` on 2026-12-03 (single-repo work); rows tick here.
+> **State:** done, 2026-12-03. Approved by Jake 16:07 Cancún (D3 to D6, D7 at 18:15). Lane `opus-eb-build` built EB15 to
+> EB19; archived. Moved here from meta `docs/plans-jake/parked/` on 2026-12-03 (single-repo work); rows tick here.
 > Read against engine `c095c2fd1`.
 
 ## Why
@@ -78,10 +78,10 @@ What that adds up to:
 | Row | Work | Done when | State |
 |---|---|---|---|
 | EB15 | Node tick runner and noise study | A/A noise, equal digests | done b8ce3bbbb |
-| EB16 | Commit A/B compare for server code | planted 1 ms reads slower | open: D7 reruns on hosted macOS |
+| EB16 | Commit A/B compare for server code | planted 1 ms reads slower | done 4dd082cdf |
 | EB17 | Save snapshot cost | budgets.yml judges `save/*` | done 8b0d5ffb4 |
 | EB18 | Cook seconds trend | fixture test, one store read | done 68ac5e790 |
-| EB19 | **Ship and verify end to end** | release tags compared, below | open: waits on a green budgets.yml on main |
+| EB19 | **Ship and verify end to end** | release tags compared, below | done v0.1.120 |
 
 ### EB15 Node tick runner and noise study
 
@@ -139,9 +139,11 @@ reads that release's staging cook and lists every pinned shard.
   (`test/fixtures/bench/plant-1ms.patch`, applied in the runner, never pushed) read slower only 4 of 10 (run 47206568023):
   every pair pointed slower, but the same code's run medians swing 3.7 to 7.6 ms between adjacent runs on hosted macOS, so
   the 3 x noise line sat at 8 to 35 %. On Sunscar (noise 4.8 %, run 47223194430) it read slower 8 of 10; all 50 planted
-  pairs pointed slower. The fixed policy (max(2 %, 3 x run noise), 4 of 5) never false-alarms on hosted macOS but can't
-  promise 1 ms. **Waiting on Jake** to pick: keep it (a tool that sees about 25 % and up), judge the noise of the pair
-  ratios instead (A/A stays 10 of 10 no change; planted reads 6 of 10 on Driftwood), or a quieter runner than D2's.
+  pairs pointed slower. Jake picked "2+3" (D7): a coarse tool, judged on the pair ratios' noise (4dd082cdf). Reruns at
+  4dd082cdf, 10 compares each: Driftwood A/A no change 9 of 10 (47228843977), planted slower 10 of 10 (47235505856);
+  Sunscar A/A no change 10 of 10 (47235651014), planted slower 9 of 10 (47235655614). The smallest change caught 9
+  times in 10 is about 17 % on Driftwood and 22 % on Sunscar, stated in `tick.mjs`'s header. bench.yml now queues each
+  distinct compare apart (f75e91c10): two of the first four reruns were replaced in one shared queue.
 - **EB17** (8b0d5ffb4, red-main fix b5d4371e6): Sunscar saves 488,412 chars, Driftwood 7,437,078 (14 times
   `SIM_REGION_SNAPSHOT_CHAR_BUDGET`, a soft line only, D5). Hosted save times, Driftwood: snapshot 68 ms, serialize
   469 ms, decode 128 ms, restore 310 ms. Budgets run 47221077090 on main read both keys as new (`raised`), and
@@ -150,8 +152,10 @@ reads that release's staging cook and lists every pinned shard.
   open-plot-starfall-observatory 0.0.4 (11.5 s against 8.3 s); meta alarms.mjs reads the receipts (meta 57daea23).
 - **EB19** (v0.1.120, cut b5d4371e6): bench.yml on the tag (run 47223549405) compared v0.1.119 with v0.1.120 on Driftwood:
   no change, ratio 0.955, one digest `f2ef166f0313`. The train's cook-seconds read: `COOK-SECONDS CHECKED 27 of 27 pins,
-  0 slower (v0.1.120)`. Open until a budgets.yml run on main is green with `save/*` (47221077090 read them but is red on
-  other keys).
+  0 slower (v0.1.120)`. Budgets run 47229856094 on main (ci 47228051409) judged `save/sunscar-dunes/chars` 488,412 and
+  `save/driftwood-isle/chars` 7,437,078 ok against their baselines. It is red only on other lanes' keys:
+  `render/phone-low/*/far-reach` (1,415,144 triangles against 86,059, first at d6e141ce4) and Pine Hollow's hosted boot
+  (23 to 52 % over, missing since before this plan); main-watch tracks both.
 
 ## Load on Jake's Mac
 
