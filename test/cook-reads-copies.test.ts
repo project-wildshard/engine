@@ -10,7 +10,7 @@ import {chainIdOf, FORMAT_MIGRATIONS, type FormatMigration} from '@wildshard/for
 import {migrateShardfile} from '@wildshard/format/migrate';
 import {readTar, writeTar} from '@wildshard/format/tar';
 import {CopyRefusedError, runCookJob, ShardfileRefusedError, type CookJobPorts} from '../src/cook/game/cookJob';
-import {cookRoute, routeHolds, type ExpectedCopy} from '../src/cook/game/cookProvenance';
+import {cookRoute, type ExpectedCopy} from '../src/cook/game/cookProvenance';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {hashOf, legacyMigrationFixture, useCookHarness} from './fixtures/cookWorkerHarness';
 
@@ -48,11 +48,6 @@ describe('the cook reads the stored migrated copy (CM1)', () => {
     expect(cookRoute(raw, {chainId: 'identity', digest: raw}, 24_000_001)).toEqual({kind: 'raw', why: 'over the copy cap'});
     expect(cookRoute(raw, {chainId: 'c'.repeat(64), digest: raw})).toEqual({kind: 'raw', why: 'the copy is the raw'});
     expect(cookRoute(raw, {chainId: 'c'.repeat(64), digest: copy})).toEqual({kind: 'copy', hash: copy});
-    const expected = {chainId: 'c'.repeat(64), digest: copy}, fromRaw = {chainId: 'c'.repeat(64), digest: copy, applied: ['x']};
-    expect(routeHolds(raw, expected, fromRaw)).toBe(false);
-    expect(routeHolds(raw, expected, {...fromRaw, source: 'copy'})).toBe(true);
-    expect(routeHolds(raw, {chainId: 'identity', digest: raw}, fromRaw)).toBe(true);
-    expect(routeHolds(raw, undefined, fromRaw)).toBe(true);
   });
 
   it('cooks a listed copy with no chain run, keyed and vouched as the raw, the same tree as the raw cook', async () => {

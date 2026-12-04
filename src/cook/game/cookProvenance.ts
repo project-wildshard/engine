@@ -63,10 +63,6 @@ export function cookRoute(raw: string, expected: ExpectedCopy | undefined, rawBy
   if (expected.digest === raw) return {kind: 'raw', why: 'the copy is the raw'};
   return {kind: 'copy', hash: expected.digest};
 }
-/** CM1, D4: a head with a stored copy is cooked from it, so an index cooked from its raw (before the API listed the copy, or
- *  when the copy failed) is cooked again, once. Any other head keeps what it holds. D9 removed the switch. */
-export const routeHolds = (raw: string, expected: ExpectedCopy | undefined, held: CookProvenance | undefined): boolean =>
-  cookRoute(raw, expected).kind !== 'copy' || held?.source === 'copy';
 
 /** One migrated copy the API lists in a channel block (`channels.<name>.migrations`). */
 export interface ListedCopy {readonly raw: string; readonly format: string; readonly hash?: string | undefined; readonly chainId: string; readonly status: string}

@@ -28,7 +28,7 @@ import {MAX_SHARDFILE_BYTES} from '@wildshard/format/uploadCaps';
 import type {CookJobReport} from './cookJob';
 import {hasUploadNumber, wireUploadFields} from './uploadFields';
 import {catalogueUpload, type UploadIdentity} from '../../shared/game/grid/uploadIdentity';
-import {cookRoute, expectedCopyOf, provenanceRefusal, routeHolds, type CookProvenance, type ExpectedCopy, type ListedCopy} from './cookProvenance';
+import {cookRoute, expectedCopyOf, provenanceRefusal, type CookProvenance, type ExpectedCopy, type ListedCopy} from './cookProvenance';
 import {stalePreparationLine, type PreparationState} from './shardCook';
 import {cookPreparedLine, sidecarPath} from './cookSidecar';
 import type {ImmutablePackStore, ObjectHeaders, PackStore, StoredObject} from './packStore';
@@ -677,12 +677,13 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   /** FORMAT-PRUNE FP27c: the catalogue's armed word per hash, from the upload feed. A head without one (a recook) leaves the
    *  format to decide; a stored file's memory policy only reports there (CP10). */
   const armedWords = new Map<string, boolean>();
-  /** CM1: what a held index must be to stand for this head: the API's copy (CP2b2b) and, under the switch, a cook from the copy
-   *  when the head has one (D4: an index cooked from its raw cooks again, once). */
-  const holds = (head: CookHead, provenance: CookProvenance | undefined): boolean => {
-    const expected = expectedCopy(head.hash);
-    return provenanceRefusal(head.slug, provenance, expected, head.shardVersion) === undefined && routeHolds(head.hash, expected, provenance);
-  };
+  /** CM1: what a held index must be to stand for this head: the API's copy (CP2b2b). A raw cook whose own chain made the listed
+   *  copy (same chain, same digest) is that copy's cook and holds, with the raw's verdict; a cook from the copy carries none,
+   *  since the chain drops the author's validation receipt. v0.1.122's prefill recooked open-plot-desert-ruin and thin-ice
+   *  from their copies under the old rule (a held raw cook never stood for a head with a copy), and both new indexes had no
+   *  verdict, so the page would have left both zones out. A raw the validator reads holds only when it is the copy (D4). */
+  const holds = (head: CookHead, provenance: CookProvenance | undefined): boolean =>
+    provenanceRefusal(head.slug, provenance, expectedCopy(head.hash), head.shardVersion) === undefined;
   /** CM1: the API's stored copy of the head, downloaded (`source.download` checks its hash), when the switch is on and the head
    *  has one; undefined cooks the raw, and the log line names why. */
   const copyFor = async (head: CookHead, expected = expectedCopy(head.hash)): Promise<Uint8Array | undefined> => {
@@ -857,14 +858,8 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   };
   const versionedHit = async (recipe: VersionedCook, head: CookHead): Promise<CookRow | undefined> => {
     const ref = versionedRef(recipe, head), existing = await readVersionedCook(recipe.store, ref, head.hash);
-    if (existing !== undefined && verdictAdmits(existing, options.validator)
-      && provenanceRefusal(head.slug, existing.provenance, expectedCopy(head.hash), head.shardVersion) === undefined) {
-      if (holds(head, existing.provenance)) return {...head, state: 'present', check: existing.check};
-      // CM5 (D4): v0.1.121's box cooked open-plot-desert-ruin and thin-ice from their copies, and every publish failed "Cook
-      // output differs": a cook hash's index key is immutable, and the raw cook already held it. The raw cook stands at this
-      // cook hash; the next cook hash finds it no donor (`holds` below) and cooks the copy.
-      return {...head, state: 'present', detail: 'the raw cook holds this cook hash; the copy cooks at the next one', check: existing.check};
-    }
+    if (existing !== undefined && verdictAdmits(existing, options.validator) && holds(head, existing.provenance))
+      return {...head, state: 'present', check: existing.check};
     const named = recipe.sameOutputFrom;
     if (named === undefined) return undefined;
     // FER2a: the hash the record names, else any other cook of this version, newest first; each proved by its own canaries.

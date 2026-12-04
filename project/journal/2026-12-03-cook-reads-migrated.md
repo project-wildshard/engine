@@ -62,3 +62,14 @@
   cook-reads-copies-worker.test.ts and its raw fall-backs to cook-reads-copies-fallback.test.ts,
   with three fewer cooks (no raw-first or unlisted cook in the copy test, no cook in the label
   test). Locally 9 s, 9 s and 5 s.
+- v0.1.122's prefill (cook 1cde64d6) cooked open-plot-desert-ruin and thin-ice from their copies
+  and published them under 0.0.2 and 0.0.3, then held: neither index had a verdict. The API's
+  copy carries no validation.json (the chain drops the author's receipt; shard.json changes too),
+  so a cook from it has no admission row and the page would leave both zones out. Their raw cooks
+  (chain ran, digest f528609632aa and cd3d4d40ecc3, the copies' own) carry the raw's verdict, but
+  the D4 rule refused them as donors because they were not cooked from the copy. `holds` is now
+  the API record check alone: a raw cook whose chain made the listed copy is that copy's cook. A
+  raw the validator reads never matches a copy unlike it (its digest is its own), so D4 still
+  holds. `routeHolds` and the same-key branch are gone; the cook moves to 828bb2a7, so the two
+  verdict-less 1cde indexes stay unread. A fresh cook of any migrated product still has no
+  verdict, from either route; that is a format question, outside this plan.

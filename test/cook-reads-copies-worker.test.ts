@@ -75,10 +75,10 @@ describe('the cook worker reads the stored migrated copy', () => {
     expect(await api.heads('staging')).toEqual([{slug, hash: raw, uploadNumber: 4, shardVersion, expected: {chainId, digest: hashOf(copy)}}]);
   });
 
-  // CM5 (D4): a cook hash's index key is immutable. v0.1.121's box cooked two production heads from their copies at the cook hash
-  // their raw cooks already held, and every publish failed "Cook output differs". The raw cook stands there; a new cook hash
-  // cooks the copy.
-  it('keeps a raw cook at its own cook hash once a copy is listed, and cooks the copy at the next', async () => {
+  // CM5: a raw cook whose own chain made the listed copy is that copy's cook, with the raw's verdict (a copy carries no
+  // validation receipt; the chain drops it). v0.1.121's box recooked two such production heads from their copies at the key
+  // the raw cooks held ("Cook output differs"), and v0.1.122's prefill made verdict-less indexes of them at a new cook hash.
+  it('keeps a raw cook whose chain made the listed copy, and cooks the copy where nothing is held', async () => {
     const shardVersion = '3.4.5', original = withShardVersion(h.real, shardVersion), raw = hashOf(original);
     const copy = writeTar(migrateShardfile(readTar(original), {hash: hashOf}).files);
     const record = {chainId: chainIdOf(FORMAT_MIGRATIONS, hashOf), digest: hashOf(copy)};
@@ -91,8 +91,8 @@ describe('the cook worker reads the stored migrated copy', () => {
       source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, shardVersion, ...(listed ? {expected: record} : {})}]), download}});
     expect(await at('d'.repeat(64), false, 'same-key-raw').recook(['live'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: no copy listed`);
-    expect(await at('d'.repeat(64), true, 'same-key-listed').recook(['live']))
-      .toMatchObject([{state: 'present', detail: 'the raw cook holds this cook hash; the copy cooks at the next one'}]);
+    // The raw cook's chain made the listed copy: it is that copy's cook, and it keeps the raw's verdict.
+    expect(await at('d'.repeat(64), true, 'same-key-listed').recook(['live'])).toMatchObject([{state: 'present'}]);
     expect(lines.some(line => line.includes('from copy'))).toBe(false);
     expect(await at('e'.repeat(64), true, 'next-key').recook(['live'])).toMatchObject([{state: 'cooked'}]);
     expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from copy ${record.digest.slice(0, 12)}`);
