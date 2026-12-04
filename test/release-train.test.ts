@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -165,18 +165,30 @@ describe('attribution before local QA', () => {
   });
 });
 
-// Meta QA 11-25 row 7: one failed `gh run` read held v0.1.91's train at 15:48 UTC; a read now gets three tries.
+// COOK-READS-MIGRATED CM5: v0.1.121's cut run 502'd on its jobs list; its attempt's REST answer reads as `gh run view`.
+describe('runFromRest', () => {
+  test('maps a run and its attempt jobs to gh run view fields', () => {
+    expect(runFromRest({id: 7, head_sha: 'a'.repeat(40), status: 'completed', conclusion: 'success', name: 'ci', event: 'push',
+      head_branch: 'main', display_title: 'fix'}, {jobs: [{name: 'tests (1)', status: 'completed', conclusion: 'success'},
+      {name: 'lint', status: 'in_progress', conclusion: null}]})).toEqual({databaseId: 7, headSha: 'a'.repeat(40), status: 'completed',
+      conclusion: 'success', workflowName: 'ci', event: 'push', headBranch: 'main', displayTitle: 'fix',
+      jobs: [{name: 'tests (1)', status: 'completed', conclusion: 'success'}, {name: 'lint', status: 'in_progress', conclusion: ''}]});
+  });
+});
+
+// Meta QA 11-25 row 7: one failed `gh run` read held v0.1.91's train at 15:48 UTC; COOK-READS-MIGRATED CM5: three tries in ten
+// seconds held v0.1.121's. A read now gets five tries over about 75 s.
 describe('retryRead', () => {
   test('a passing hiccup is read again, not a hold', () => {
     let calls = 0; const pauses: number[] = [];
     expect(retryRead(() => { calls++; if (calls < 3) throw new Error('gh run'); return 'ok'; }, { pause: ms => { pauses.push(ms); } })).toBe('ok');
     expect(calls).toBe(3);
-    expect(pauses).toEqual([5000, 5000]);
+    expect(pauses).toEqual([5000, 10000]);
   });
   test('a failure on every try still holds', () => {
     let calls = 0;
     expect(() => retryRead(() => { calls++; throw new Error('gh run'); }, { pause: () => undefined })).toThrow('gh run');
-    expect(calls).toBe(3);
+    expect(calls).toBe(5);
   });
 });
 

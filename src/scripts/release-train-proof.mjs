@@ -87,18 +87,19 @@ export function attributionGap(env, prepared) {
 
 /**
  * Meta QA 11-25 row 7 (J505): v0.1.91's train held at 15:48 UTC on one `gh run` call that failed once (quota at 2,756
- * of 5,000, release CI queued), and the whole staging leg had to be rerun. A read-only `gh` call now gets three tries,
- * five seconds apart, before it holds the train.
+ * of 5,000, release CI queued), and the whole staging leg had to be rerun. A read-only `gh` call now gets more tries
+ * before it holds the train. Meta COOK-READS-MIGRATED CM5: v0.1.121 held at 00:49 UTC 12-04 on three tries in ten seconds
+ * (gh answered again two minutes later), so five tries now wait 5, 10, 20 and 40 s: about 75 s of outage rides through.
  * @template T @param {() => T} read @param {{tries?: number, pauseMs?: number, pause?: (ms: number) => void}} [opts]
  * @returns {T}
  */
-export function retryRead(read, {tries = 3, pauseMs = 5000, pause = ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }} = {}) {
+export function retryRead(read, {tries = 5, pauseMs = 5000, pause = ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }} = {}) {
   for (let attempt = 1; ; attempt++) {
     try {
       return read();
     } catch (error) {
       if (attempt >= tries) throw error;
-      pause(pauseMs);
+      pause(pauseMs * 2 ** (attempt - 1));
     }
   }
 }
@@ -261,4 +262,23 @@ export function treeDirt(tree, step) {
     .split('\n').filter(line => line !== '');
   if (lines.length === 0) return undefined;
   return `${step} left the train's clone at ${tree} dirty (${String(lines.length)}): ${lines.slice(0, 20).join('; ')}`;
+}
+
+/**
+ * Meta COOK-READS-MIGRATED CM5: v0.1.121's cut run 47228051409 answered `gh run view --json jobs` with HTTP 502 on every try
+ * (GitHub's `runs/<id>/jobs` list), while `runs/<id>/attempts/<n>/jobs` answered. A run read through those two REST
+ * answers, in `gh run view`'s shape.
+ * @param {{id: number, head_sha: string, status: string, conclusion: string | null, name?: string, event?: string,
+ *   head_branch?: string, display_title?: string}} run
+ * @param {{jobs: {name: string, status: string, conclusion: string | null}[]}} jobs
+ * @returns {Run}
+ */
+export function runFromRest(run, jobs) {
+  return {
+    databaseId: run.id, headSha: run.head_sha, status: run.status, conclusion: run.conclusion ?? '',
+    jobs: jobs.jobs.map(job => ({ name: job.name, status: job.status, conclusion: job.conclusion ?? '' })),
+    ...(run.name === undefined ? {} : { workflowName: run.name }), ...(run.event === undefined ? {} : { event: run.event }),
+    ...(run.head_branch === undefined ? {} : { headBranch: run.head_branch }),
+    ...(run.display_title === undefined ? {} : { displayTitle: run.display_title }),
+  };
 }

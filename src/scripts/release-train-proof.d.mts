@@ -17,6 +17,8 @@ export function provesTrainCi(run: Run, build: string): boolean;
 export function provesTrainSource(run: Run, build: string): boolean;
 export function provesReleaseReuse(run: Run, build: string, tag: string, cut: string, cwd: string): boolean;
 export function attributionGap(env: Record<string, string | undefined>, prepared: boolean): string | undefined;
+export function runFromRest(run: {id: number, head_sha: string, status: string, conclusion: string | null, name?: string,
+  event?: string, head_branch?: string, display_title?: string}, jobs: {jobs: {name: string, status: string, conclusion: string | null}[]}): Run;
 export function retryRead<T>(read: () => T, opts?: {tries?: number, pauseMs?: number, pause?: (ms: number) => void}): T;
 export function fullCommitArgs(args: readonly string[]): readonly string[];
 export function localAttemptDir(saved: string, held: (dir: string) => boolean): string;

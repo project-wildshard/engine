@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -41,9 +41,11 @@ interface Room { build?: string; serial?: number }
 function command(cwd: string, file: string, args: string[], input?: string): string {
   try {
     return execFileSync(file, args, { cwd, input, encoding: 'utf8', timeout: 30_000, maxBuffer: 8 << 20,
-      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'] }).trim();
-  } catch {
-    throw new Error(`Could not run ${file} ${args[0] ?? ''} from the release checkout`);
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] }).trim();
+  } catch (error) {
+    // The hold names the tool's own last words (CM5: v0.1.121's hold said only "Could not run gh run").
+    const stderr = error instanceof Error && 'stderr' in error ? String(error.stderr ?? '').trim().split('\n').at(-1) ?? '' : '';
+    throw new Error(`Could not run ${file} ${args[0] ?? ''} from the release checkout${stderr === '' ? '' : `: ${stderr.slice(0, 200)}`}`);
   }
 }
 
@@ -188,8 +190,18 @@ async function main(args: string[]) {
   // A `--commit` is a full SHA (fullCommitArgs): gh matches no run on a short one.
   const gh = (cmd: string[], input?: string) => input === undefined && ['list', 'view'].includes(fullCommitArgs(cmd)[1] ?? '')
     ? retryRead(() => command(root, 'gh', cmd)) : command(root, 'gh', cmd, input);
-  const runView = (id: number) => JSON.parse(gh(['run', 'view', String(id), '-R', repo,
-    '--json', 'databaseId,headSha,status,conclusion,jobs,workflowName,event,headBranch,displayTitle'])) as Run;
+  const runView = (id: number): Run => {
+    try {
+      return JSON.parse(gh(['run', 'view', String(id), '-R', repo,
+        '--json', 'databaseId,headSha,status,conclusion,jobs,workflowName,event,headBranch,displayTitle'])) as Run;
+    } catch (error) {
+      // CM5 (runFromRest): GitHub's run-jobs list can fail for one run while its attempt's list answers.
+      const api = (path: string) => JSON.parse(retryRead(() => command(root, 'gh', ['api', path]))) as unknown;
+      const run = api(`repos/${repo}/actions/runs/${id}`) as Parameters<typeof runFromRest>[0] & {run_attempt?: number};
+      if (run.id !== id) throw error;
+      return runFromRest(run, api(`repos/${repo}/actions/runs/${id}/attempts/${run.run_attempt ?? 1}/jobs?per_page=100`) as Parameters<typeof runFromRest>[1]);
+    }
+  };
   const watchRun = (id: number, log: string) => watchTrainRun(id,
     () => runLogged(root, log, 'gh', ['run', 'watch', String(id), '-R', repo, '--exit-status', '--interval', '20']),
     runId => {

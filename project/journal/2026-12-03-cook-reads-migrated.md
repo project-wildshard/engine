@@ -36,3 +36,8 @@
   raw revision and cook, so a staging-only copy cook of a production head would reach production.
   `COOK_READS_COPIES` (`1`, `0` or a stage list) still overrides. The next release's staging cook
   runs it; a later commit adds `live` once staging plays twice.
+- v0.1.121 held twice in its staging train on "Could not run gh run": GitHub answered the cut run's
+  jobs list (runs/47228051409/jobs) with HTTP 502 on every try, while the attempt's jobs list
+  (attempts/1/jobs) answered. release-train's runView now falls back to those REST answers
+  (runFromRest), a failed command names its stderr, and gh reads get five tries over ~75 s.
+  The D9 removal waits on branch crm-d9-hold until production proves the copies.
