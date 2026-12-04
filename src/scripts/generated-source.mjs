@@ -199,6 +199,11 @@ export function generatedSourceFiles(root) {
   }
   return [...outputs].sort((a, b) => a.localeCompare(b));
 }
+// Gitignored outputs a CI job writes before its static checks: a tree that ran them must not fail this, and none can
+// be committed. build-sdk.mjs's package (src/server/host/dist/); the app build's page (src/dist/, engine run
+// 47289660832); Playwright's results (src/e2e/test-results/). src/scripts/ is tooling, outside src until the lean layout
+// (f928fdae2); its records are not product outputs.
+const BUILD_OUTPUTS = ['src/server/host/dist/', 'src/dist/', 'src/e2e/test-results/', 'src/scripts/'];
 /** Post-generation check: no ignored or newly declared src output gets an implicit allowance.
  * @param {string} root */
 export function checkGeneratedSourceTree(root) {
@@ -209,7 +214,5 @@ export function checkGeneratedSourceTree(root) {
   if (lstatSync(policyFile).isSymbolicLink()) throw new Error(`GENERATED-SOURCE ${GENERATED_SOURCE_POLICY}: symlink policy`);
   const policy = generatedSourcePolicy(JSON.parse(readFileSync(policyFile, 'utf8')));
   const read = (/** @type {string} */ file) => existsSync(resolve(root, file)) ? readFileSync(resolve(root, file), 'utf8') : undefined;
-  // build-sdk.mjs's gitignored package output: a tree that ran it must not fail this. It can never be committed.
-  // src/scripts/ is tooling, outside src until the lean layout (f928fdae2); its records are not product outputs.
-  return failures(generatedSourceFiles(root).filter(file => !file.startsWith('src/server/host/dist/') && !file.startsWith('src/scripts/')), policy, exemptSources(read));
+  return failures(generatedSourceFiles(root).filter(file => !BUILD_OUTPUTS.some(prefix => file.startsWith(prefix))), policy, exemptSources(read));
 }
