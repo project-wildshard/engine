@@ -20,10 +20,16 @@ export function frozenDecisionWorkerFolder(input:Shardfile,moduleBytes:Uint8Arra
   if(sha256(bytes)!==hash)throw new Error('Frozen worker fixture bytes differ');
   return [hash,bytes] as const;
  }));
- const original=assets.get(sha256(moduleBytes));
- if(original===undefined||original.length!==moduleBytes.length)throw new Error('Frozen worker fixture module differs');
+ // WASM-HOST H13: the frozen product's one guest was an ABI 1 decision module. The engine runs ABI v2 only, so the product
+ // carries the caller's module (the same commands, built for v2) in its place, under its own content address.
+ const wasm=[...assets.keys()].filter(hash=>{const bytes=assets.get(hash);return bytes!==undefined&&bytes[0]===0&&bytes[1]===0x61&&bytes[2]===0x73&&bytes[3]===0x6d;});
+ if(wasm.length!==1||wasm[0]===undefined)throw new Error('Frozen worker fixture module differs');
+ const legacy=wasm[0],modern=sha256(moduleBytes);assets.delete(legacy);assets.set(modern,Uint8Array.from(moduleBytes));
  // FP33: the frozen product still carries requires.sdk, which the schema no longer knows
- const frozen=structuredClone(pin.shard) as {requires?:Record<string,unknown>};
+ const frozen=JSON.parse(JSON.stringify(pin.shard).replaceAll(legacy,modern)) as {requires?:Record<string,unknown>;files?:{hash:string;compressed:number;decoded:number}[]};
+ for(const file of frozen.files??[])if(file.hash===modern){const before=file.compressed;file.compressed=moduleBytes.length;file.decoded=moduleBytes.length;
+  // the sim budget the product declared covered its one guest exactly; it covers the v2 guest the same way
+  const sim=(frozen as {budgets?:{sim?:{resident:number;compressed:number}}}).budgets?.sim;if(sim!==undefined){sim.resident+=moduleBytes.length-before;sim.compressed+=moduleBytes.length-before;}}
  if(frozen.requires!==undefined)Reflect.deleteProperty(frozen.requires,'sdk');
  return {shard:parseShardfile(frozen),assets};
 }

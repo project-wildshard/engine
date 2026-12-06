@@ -4,7 +4,7 @@
 // refusal reached its caller, and from there the worker's `failed`, which ends the process (Q77).
 import { expect, test, vi } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
-import { DecisionModule } from '../src/shared/engine/script/decisionModule';
+import { ScriptModuleV2 } from '../src/shared/engine/script/moduleV2';
 import { ScriptFaultError, SCRIPT_STRIKES } from '../src/shared/engine/script/scriptFault';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { OwnedSimBatchV2 } from '../src/server/engine/script/ownedSimBatchV2';
@@ -15,7 +15,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { BAD_LAYOUT, badModuleBytes, badOwner, retiringSpawn, type BadMode } from './fixtures/badModules';
-import { liveRiding, liveRidingWitness } from './fixtures/liveNalati';
+import { lendLiveNalati, liveRiding } from './fixtures/liveNalati';
 
 const REASONS: Record<BadMode, RegExp> = { trap: /unreachable/u, invalid: /Invalid native v2 state candidate/u, fuel: /unreachable/u, retired: /Stale v2 input event subject/u };
 
@@ -63,21 +63,19 @@ test('an owned v2 module whose native event names a retired actor strikes out in
   expect(owned.failure?.message).toBe('Missing native v2 binding'); expect(enabled).toHaveBeenCalledWith(1, false);
 });
 
-/** A v1 return program that runs in a stateless DecisionModule: the riding guest's own witness, without its ABI-2 module. */
-function legacyApproach(): unknown {
-  const { v2: _v2, ...row } = liveRiding.approach;
-  return { ...row, bytes: Buffer.from(liveRidingWitness).toString('base64') };
-}
+/** WASM-HOST H13: the live riding guest on its ABI v2 module, lent from the pin to the test's scope. */
+function legacyApproach(scope: Scope): unknown { lendLiveNalati(scope); return liveRiding.approach; }
 
 test('a return program counts its refusals as strikes and, once disabled, is refused without entering its guest', () => {
-  const scope = new Scope('h24-return'), invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+  const scope = new Scope('h24-return'), invoke = vi.spyOn(ScriptModuleV2.prototype, 'project');
   try {
-    const program = ReturnProgram.page(legacyApproach(), scope);
+    const program = ReturnProgram.page(legacyApproach(scope), scope);
     // An observation the guest reads and nobody sent: its read port refuses inside the guest
     const faults = Array.from({ length: SCRIPT_STRIKES }, () => { try { program.project('select', {}); } catch (error) { return error; } return undefined; });
     expect(faults.every(fault => fault instanceof ScriptFaultError)).toBe(true);
     expect(faults.map(fault => (fault as ScriptFaultError).disabling)).toEqual([false, false, true]);
-    expect((faults[0] as ScriptFaultError).message).toBe('Undeclared return observation');
+    // ABI v1 refused the read at its port; a v2 guest finds the observation missing from its frame and traps
+    expect((faults[0] as ScriptFaultError).message).toBe('unreachable');
     expect(program.strikes).toBe(SCRIPT_STRIKES); expect(program.disabled).toBe(true);
     invoke.mockClear();
     const later = ((): unknown => { try { program.project('select', { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 }); } catch (error) { return error; } return undefined; })();
@@ -89,9 +87,9 @@ test('a return program counts its refusals as strikes and, once disabled, is ref
 // H24b: a caller reads a channel its module never wrote. The select signal writes `index` and `active`, never `attempts`:
 // before H24b the riding caller's v.parse threw a plain error into the cell's tick.
 test('a channel the module never wrote is its strike, and a disabled module is refused before its guest runs', () => {
-  const scope = new Scope('h24b-channel'), invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+  const scope = new Scope('h24b-channel'), invoke = vi.spyOn(ScriptModuleV2.prototype, 'project');
   try {
-    const program = ReturnProgram.page(legacyApproach(), scope), observed = { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 };
+    const program = ReturnProgram.page(legacyApproach(scope), scope), observed = { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 };
     const read = (): unknown => { try { return program.need(program.project('select', observed, undefined, []), 'attempts'); } catch (error) { return error; } };
     expect(program.need(program.project('select', observed, undefined, []), 'index')).toBe(-1);
     const faults = Array.from({ length: SCRIPT_STRIKES }, read);

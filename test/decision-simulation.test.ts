@@ -4,17 +4,16 @@ import { DecisionHost } from '../src/server/engine/script/decision';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { emptyShardfile } from '../src/shared/host/author';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import {frozenLegacyGuest as compileScript} from './fixtures/sdk-built/scriptGuests';
+import { decisionGuest } from './fixtures/decisionHarness';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { buildDecisionRegistries } from '@wildshard/format/decisionBindings';
 import { parseActorMoves } from '@wildshard/format/actorMoves';
-import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
 import { createShardfileSim, bindShardfileSim, prepareShardfileSimRestore, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { DecisionModule } from '../src/shared/engine/script/decisionModule';
+import { DecisionModuleV2 } from '../src/shared/engine/script/decisionModuleV2';
 import { createSimHost, type SimSpawn } from '../src/server/engine/sim';
 import { borrowedDecisionAuthority } from '../src/server/game/shardfile/borrowedDecisions';
 import { ShardDecisions, type DecisionRuntime } from '../src/server/game/shardfile/decisions';
@@ -30,15 +29,14 @@ import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { saveRevision } from '../src/shared/game/shardfile/saveRevision';
 
 const rapier = loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
-const io = scriptV1Layout(1, 0), state = 16384 + io.state * 8, out = 16384 + io.outbox * 8;
 let bytes: Uint8Array = new Uint8Array(), refused: Uint8Array = new Uint8Array();
-function command(at: number, op: number, target: number, a: number, b: number): string {
-  return [op, target, a, b, 0].map((value, slot) => `store<f64>(${out + (at * 5 + slot) * 8},${value});`).join('');
-}
-function module(body: string) { return compileScript(`@external("env","ws_list") declare function list(op:i32,a:f64,b:f64,out:i32,cap:i32):i32; export function ws_abi():i32{return 1;} export function ws_init(lo:i32,hi:i32):void{} export function ws_io():i32{return 16384;} export function ws_handle():i32 { if(load<f64>(${state})>0)return 0;store<f64>(${state},1);${body}}`, { abi: 1 }); }
+// WASM-HOST H13: each guest is the decision harness's ABI v2 guest (decisionGuest); `command` emits one command
+function command(_at: number, op: number, target: number, a: number, b: number): string { return `emit(${op},${target},${a},${b},0);`; }
+/** A guest that issues `body` on its first call only (its one state slot marks it run). */
+function module(body: string) { return decisionGuest(`if(state(0)>0)return;setState(0,1);${body}`); }
 beforeAll(async () => {
-  bytes = await module(`${command(0, 1, 1, 1, 2)}${command(1, 2, 1, 1, 2)}${command(2, 4, 1, 89, 1)}${command(3, 7, 0, 1, 1)}return 4;`);
-  refused = await module(`${command(0, 1, 1, 1, 2)}${command(1, 4, 1, 89, 99)}return 2;`);
+  bytes = await module(`${command(0, 1, 1, 1, 2)}${command(1, 2, 1, 1, 2)}${command(2, 4, 1, 89, 1)}${command(3, 7, 0, 1, 1)}`);
+  refused = await module(`${command(0, 1, 1, 1, 2)}${command(1, 4, 1, 89, 99)}`);
 });
 function fixture(wasm = bytes, binding?: { shard: true } | { encounter: string }) {
   const source = emptyShardfile({ slug: 'decision-sim', name: 'Decision Sim', author: 'Test', seed: 2, revision: 1 });
@@ -51,7 +49,7 @@ function fixture(wasm = bytes, binding?: { shard: true } | { encounter: string }
   source.state.shared = [{ id: 89, name: 'phase', type: 'i32', privacy: 'public', default: 0, min: 0, max: 3 }];
   source.quests.flags = ['done'];
   const moves = parseActorMoves([{ id: 'approach', kind: 'stalk', speed: 1, turn: 2, ground: true, altitude: 0, standOff: 0, ready: { kind: 'band', tolerance: 0.05 } }]);
-  const hash = hashImmutableBytes(wasm), scripts = parseDecisionScripts([{ id: 'controller', abi: '1.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/controller.as', binding: binding ?? { shard: true }, onFail: 'hold',
+  const hash = hashImmutableBytes(wasm), scripts = parseDecisionScripts([{ id: 'controller', abi: '2.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/controller.as', binding: binding ?? { shard: true }, onFail: 'hold',
     on: ['start', 'move.done', 'strike.done', 'hit', 'death'], reads: [], commands: ['move', 'strike', 'field', 'flag'], stateVersion: 1, state: [{ name: 'calls', type: 'i32', default: 0, scope: 'binding' }], params: {},
     actors: { a: 'actor.a', b: 'actor.b' }, moves: { approach: 'approach' }, strikes: { bump: 'bump' }, fields: { phase: 'phase' }, flags: { done: 'done' } }]);
   const sections = new Map<string, unknown>([['sim/scripts', scripts], ['actors/moves', moves]]), assets = new Map([[hash, wasm]]);
@@ -59,7 +57,7 @@ function fixture(wasm = bytes, binding?: { shard: true } | { encounter: string }
 }
 
 test('region observations retain ordered enter/leave events and exact continuation membership', async () => {
-  const f = fixture(await module('return 0;')), row = f.scripts[0];
+  const f = fixture(await module('')), row = f.scripts[0];
   if (row === undefined) throw new Error('Missing zone decision');
   row.on = ['start', 'zone.enter', 'zone.leave'];
   f.source.quests.flags.push('hut');
@@ -86,7 +84,7 @@ test('region observations retain ordered enter/leave events and exact continuati
 });
 
 test('region key reuse preserves renamed trigger order and exact silent continuation', async () => {
-  const f = fixture(await module('return 0;')), row = f.scripts[0];
+  const f = fixture(await module('')), row = f.scripts[0];
   if (row === undefined) throw new Error('Missing native region decision');
   row.on = ['start', 'zone.enter', 'zone.leave'];
   f.source.quests.flags.push('hut', 'meadow');
@@ -132,7 +130,7 @@ test('achievement display rows preserve a pre-catalogue decision continuation si
     f.source.quests.achievements = [{ id: 'traveller', name: 'Traveller', goal: 'Find the crossing', count: 1,
       event: 'crossing', title: 'Across the water', icon: 'poi' }];
     restored = createShardfileSim(f.source, f.assets, { ...f.options, rapier: await rapier });
-    const invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+    const invoke = vi.spyOn(DecisionModuleV2.prototype, 'invoke');
     try {
       restored.decisions?.restore(saved);
       expect(restored.decisions?.snapshot()).toBe(saved);
@@ -149,7 +147,7 @@ test('source provenance preserves native continuation while executable row chang
     for (let i = 0; i < 9; i++) first.host.step();
     for (const sourceHash of ['a'.repeat(64), 'b'.repeat(64), undefined]) {
       if (sourceHash === undefined) delete row.sourceHash; else row.sourceHash = sourceHash;
-      const saved = snapshotSimHost(first.host), invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+      const saved = snapshotSimHost(first.host), invoke = vi.spyOn(DecisionModuleV2.prototype, 'invoke');
       let resumed: ShardfileSimulation | undefined;
       try {
         const restored = restoreSimHost(first.host.level, { rapier: R }, saved, host => {
@@ -197,9 +195,7 @@ test('spawnGroupAlive counts the whole declared pack across death and return', a
   row.spawns = { pack: 'test.pack' }; row.state = [{ name: 'calls', type: 'i32', default: 0, scope: 'actor' }];
   const group = buildDecisionRegistries(f.source, [], undefined, [], f.scripts).spawns?.get('test.pack');
   if (group === undefined) throw new Error('Missing declared group handle');
-  const wasm = await compileScript(`@external("env","ws_read") declare function read(op:i32,a:f64,b:f64):f64;
-    export function ws_abi():i32{return 1;} export function ws_init(lo:i32,hi:i32):void{}
-    export function ws_io():i32{return 16384;} export function ws_handle():i32{store<f64>(${state},read(18,${group},0));return 0;}`, { abi: 1 });
+  const wasm = await decisionGuest(`setState(0,read(18,${group},0));`);
   const hash = hashImmutableBytes(wasm); row.module = `blobs/wasm/${hash}.wasm`; f.assets.clear(); f.assets.set(hash, wasm);
   const native = SIM_LEVEL.entities[0]; if (native === undefined) throw new Error('Missing native body');
   const recipes: SimSpawn[] = [];
@@ -237,7 +233,7 @@ test('spawnGroupAlive counts the whole declared pack across death and return', a
 });
 
 test('a guest relocates its retained body once from admitted fields without replay on restore', async () => {
-  const wasm = await module(`${command(0, 1, 1, 1, 2)}return 1;`), f = fixture(wasm), R = await rapier;
+  const wasm = await module(`${command(0, 1, 1, 1, 2)}`), f = fixture(wasm), R = await rapier;
   f.source.state.shared.push(
     { id: 90, name: 'relocate.x', type: 'f64', privacy: 'public', default: 12, min: -100, max: 100 },
     { id: 91, name: 'relocate.z', type: 'f64', privacy: 'public', default: 16, min: -100, max: 100 });
@@ -277,7 +273,7 @@ test('fresh-host restore retains a staged strike catalogue and logical decision 
     for (let i = 0; i < 6; i++) sim.host.step();
     const saved = snapshotSimHost(sim.host);
     const restored = restoreSimHost(sim.host.level, { rapier: R }, saved, host => { resumed = bindShardfileSim(host, f.source, f.assets, { ...f.options, rapier: R, restoring: true }); });
-    const invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+    const invoke = vi.spyOn(DecisionModuleV2.prototype, 'invoke');
     try { const adapter = restored.adapters.get('decision.declared'); const value = adapter?.snapshot(); if (adapter === undefined || value === undefined) throw new Error('Missing adapter'); adapter.restore(value); expect(invoke).not.toHaveBeenCalled(); }
     finally { invoke.mockRestore(); }
     for (let i = 0; i < 30; i++) { sim.host.step(); restored.step(); }
@@ -312,9 +308,12 @@ test('author proof admits the declared v1 section only when given the sections, 
   f.source.version = '0.1.0.1';
   const product = frozenDecisionWorkerFolder(f.source, bytes);
   const plan = { version: 1 as const, tape: Array.from({ length: 8 }, () => []), checkpointTick: 4, requiredFacts: ['tc-ne5b.never-filed'] };
-  await expect(proveAuthorSimulation(product.shard, product.assets, plan)).rejects.toThrow(/Import signature outside ABI|wrong ABI export/u);
+  // WASM-HOST H13: without its section the decision module is admitted as a numeric script and refused; an ABI v2 decision
+  // module lacks the numeric lane's instrumentation, as the v1 one lacked its imports and exports
+  const refusal = /Import signature outside ABI|wrong ABI export|Missing instrumentation/u;
+  await expect(proveAuthorSimulation(product.shard, product.assets, plan)).rejects.toThrow(refusal);
   const reached = await proveAuthorSimulation(product.shard, product.assets, plan, f.sections).then(() => 'passed', (error: unknown) => String(error));
-  expect(reached).not.toMatch(/Import signature outside ABI|wrong ABI export/u);
+  expect(reached).not.toMatch(refusal);
   expect(reached).toContain('tc-ne5b.never-filed');
 }, 60_000);
 
@@ -348,7 +347,7 @@ test('forged auxiliary restore refuses before changing the logical decision or p
 });
 
 test('ground queries use the authoritative height and failure reset uses the existing encounter owner', async () => {
-  const ground = await module(`if(list(3,0,0,32768,1)!=1 || load<f64>(32768)!=0)unreachable();return 0;`);
+  const ground = await module(`if(list(3,0,0)!=1 || listAt(0)!=0)unreachable();`);
   const f = fixture(ground), row = f.scripts[0]; if (row === undefined) throw new Error('Missing script'); row.reads = ['groundHeight'];
   const sim = createShardfileSim(f.source, f.assets, { ...f.options, rapier: await rapier });
   try { for (let i = 0; i < 7; i++) sim.host.step(); expect(sim.decisions?.host.state(1)).toEqual({ calls: 1 }); expect(sim.decisions?.host.metrics()[0]?.refusals).toBe(0); }
@@ -371,8 +370,7 @@ test('a v1 boss does not consume an unrelated legacy interaction prompt', async 
 });
 
 test('stop cancels movement and windup without cutting an already active strike', async () => {
-  const wasm = await compileScript(`export function ws_abi():i32{return 1;} export function ws_init(lo:i32,hi:i32):void{} export function ws_io():i32{return 16384;}
-  export function ws_handle():i32 { let count=load<f64>(${state});store<f64>(${state},count+1);if(count==0){${command(0, 2, 1, 1, 2)}return 1;}if(count==1){${command(0, 3, 1, 0, 0)}return 1;}return 0;}`, { abi: 1 });
+  const wasm = await decisionGuest(`const count=state(0);setState(0,count+1);if(count==0){${command(0, 2, 1, 1, 2)}return;}if(count==1){${command(0, 3, 1, 0, 0)}return;}`);
   const f = fixture(wasm), script = f.scripts[0], strike = f.source.rows.strikes[0]; if (script === undefined || strike === undefined) throw new Error('Missing stop fixture');
   script.on.push('tick'); script.tick = 10; script.commands.push('stop'); strike.active = 0.5;
   const sim = createShardfileSim(f.source, f.assets, { ...f.options, rapier: await rapier });
@@ -449,7 +447,7 @@ test('retained actors lend their actual body, public memory and strike owner wit
     expect(decisions.host.snapshot().bindings[0]?.pending.some(event => event[0] === 7 && event[1] === 2 && event[2] === 1)).toBe(true);
     actor.mem['phase'] = 3;
     expect(decisions.publication().fields).toContainEqual({ actor: 1, field: 89, value: 3 });
-    const saved = decisions.snapshot(), invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+    const saved = decisions.snapshot(), invoke = vi.spyOn(DecisionModuleV2.prototype, 'invoke');
     try {
       actor.mem['phase'] = 0; decisions.restore(saved);
       expect(actor.mem['phase']).toBe(3); expect(decisions.snapshot()).toBe(saved); expect(invoke).not.toHaveBeenCalled();
@@ -521,7 +519,7 @@ test('a refused asynchronous strike acknowledges completion instead of stranding
 
 
 test('retained pose and eased depth read one admitted body and refuse a bad frame atomically', async () => {
-  const f=fixture(await module('return 0;')),sim=createShardfileSim(f.source,f.assets,{rapier:await rapier});
+  const f=fixture(await module('')),sim=createShardfileSim(f.source,f.assets,{rapier:await rapier});
   try{
     const actor=sim.host.entities.get('actor.a');if(actor===undefined)throw new Error('Missing retained pose body');
     const source=structuredClone(f.source);source.creatures.spawns=[];
@@ -549,7 +547,7 @@ test('retained pose and eased depth read one admitted body and refuse a bad fram
 
 
 test('a yielded spawn-group build publishes its step only after every declared body binds', async () => {
-  const f = fixture(await module('return 0;')), sim = createShardfileSim(f.source, f.assets, { rapier: await rapier });
+  const f = fixture(await module('')), sim = createShardfileSim(f.source, f.assets, { rapier: await rapier });
   try {
     const source = structuredClone(f.source); source.creatures.spawns = [];
     source.runtime = { kind: 'client-plan', cost: FIXTURE_RUNTIME_COST, binds: ['spawns'], spawns: { homes: [], actors: [], bosses: [
@@ -620,7 +618,7 @@ test('an unpublished installed decision owner restores without rebinding or reru
   const f=fixture(),R=await rapier,first=createShardfileSim(f.source,f.assets,{...f.options,rapier:R});
   for(let tick=0;tick<9;tick++)first.host.step();const saved=snapshotSimHost(first.host);
   const target=prepareShardfileSimRestore(f.source,f.assets,{...f.options,rapier:R}),decisions=target.simulation.decisions;
-  const invoke=vi.spyOn(DecisionModule.prototype,'invoke');
+  const invoke=vi.spyOn(DecisionModuleV2.prototype,'invoke');
   try{
     expect(decisions).toBeDefined();target.restore(saved);expect(invoke).not.toHaveBeenCalled();
     expect(target.simulation.decisions).toBe(decisions);expect(snapshotSimHost(target.host)).toEqual(saved);
@@ -652,7 +650,7 @@ test("the plain decision roster refuses native and duplicate decision controller
     },
   ];
   spawn.brain = "roster.pursue";
-  const invoke = vi.spyOn(DecisionModule.prototype, "invoke");
+  const invoke = vi.spyOn(DecisionModuleV2.prototype, "invoke");
   try {
     expect(() => createShardfileSim(f.source, f.assets, { ...f.options, rapier: R })).toThrow(
       "Decision actor has two controllers",

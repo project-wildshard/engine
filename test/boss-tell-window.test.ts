@@ -13,8 +13,11 @@ import { SIM_LEVEL } from './fixtures/sim-level/level';
 // TE-ENG1: a boss built only from rows and its decision (test/fixtures/boss-tell, built by its build.mjs). The decision
 // raises scene field 110 (the tell) with its slam, then drops it and opens scene field 111 (the core) with a declared
 // damage window, then shuts both. Panels read those fields; the encounter's guard decides which hits land.
+import { bossTellDecision, bossTellScene } from './fixtures/boss-tell/guests';
 const rapier = loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
-const fixtureBytes = (name: string): Uint8Array => Uint8Array.from(readFileSync(`test/fixtures/boss-tell/${name}.wasm`));
+// WASM-HOST H13: the boss-tell guests on ABI v2 (fixtures/boss-tell/guests.ts)
+const GUESTS: Readonly<Record<string, Uint8Array>> = { scene: await bossTellScene(), 'decision-melee': await bossTellDecision('melee'), 'decision-open': await bossTellDecision('open') };
+const fixtureBytes = (name: string): Uint8Array => { const bytes = GUESTS[name]; if (bytes === undefined) throw new Error(`Missing boss-tell guest ${name}`); return bytes; };
 function warden(guard: 'melee' | 'open') {
   const source = emptyShardfile({ slug: 'boss-tell', name: 'Boss tell', author: 'Test', seed: 7, revision: 1 });
   const native = SIM_LEVEL.entities[0]; if (native === undefined) throw new Error('Missing creature fixture');
@@ -28,7 +31,7 @@ function warden(guard: 'melee' | 'open') {
     { id: 111, name: 'warden.open', type: 'bool', privacy: 'public', default: 0, min: 0, max: 1 }];
   const scene = fixtureBytes('scene'), sceneHash = hashImmutableBytes(scene), decision = fixtureBytes(`decision-${guard}`), hash = hashImmutableBytes(decision);
   source.sim.scripts = [sceneHash]; source.sim.bindings = [{ module: sceneHash, entity: 1, actorId: null, kind: 'server' }];
-  const scripts = parseDecisionScripts([{ id: 'warden.decision', abi: '1.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/warden.as',
+  const scripts = parseDecisionScripts([{ id: 'warden.decision', abi: '2.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/warden.as',
     binding: { encounter: 'warden.fight' }, onFail: 'hold', on: ['start', 'player.join', 'timer', 'strike.done', 'stop'], reads: [], commands: ['strike', 'field', 'timer', 'encounter'],
     stateVersion: 1, state: [{ name: 'step', type: 'i32', default: 0, scope: 'binding' }], params: {}, timers: ['window'],
     actors: { boss: 'warden' }, strikes: { slam: 'slam' }, fields: { tell: 'warden.tell', open: 'warden.open' } }]);

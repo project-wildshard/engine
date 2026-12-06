@@ -136,3 +136,13 @@ step the same.
   row is abi '2.0'. The freeze tool gains `compileDecisionGuestV2`.
   Every harness test (verbs, hooks, channels, targets, adds, despawn,
   outputs, strike abilities) passes unchanged on v2 guests.
+- More test ports to v2 guests: decision-simulation's raw guests are
+  harness guests (the frozen SDK worker product now carries the v2
+  guest in its v1 one's place, its sim budget grown by the difference);
+  the boss-tell decision and scene are rebuilt as v2 guests in
+  `fixtures/boss-tell/guests.ts` (the raw v1/v0 fixture bytes go); the
+  compiled body-ops row is abi '2.0'; the return-program strike tests
+  run the live riding module on v2. Two refusal texts are ABI-specific
+  and now name the v2 refusal (a missing observation traps
+  `unreachable`; a decision module without its section lacks the
+  numeric lane's instrumentation).

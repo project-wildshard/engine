@@ -10,7 +10,7 @@
  * - `events()`: inbox events this call; `ev(i, slot)`: slot 0..5 of event i (kind, subject, a, b, c, d).
  * - `emit(op, target, a, b, c)`: append one command (ids from `SCRIPT_V1_COMMANDS`).
  * - `state(i)` / `setState(i, value)`: script state slot i; `self()`: the binding's own actor; `tick()`.
- * - `read(op, a, b)`: `ws_read` (ids from `SCRIPT_V1_READS`; the row must list the read).
+ * - `read(op, a, b)`: a read (ids from `SCRIPT_V1_READS`; the row must list the read); `list(op, a, b)` and `listAt(i)` (v2).
  */
 // oxlint-disable-next-line import/no-nodejs-modules -- the harness reads the shipped physics bytes and pins guests locally.
 import { execFileSync } from 'node:child_process';
@@ -57,6 +57,8 @@ export function guestSourceV2(body: string): string {
   return `import * as core from './sdk/as/wsDecisionV2';
 import * as v2 from './sdk/as/wsV2';
 function read(op:i32,a:f64,b:f64):f64{return core.read(op,a,b);}
+function list(op:i32,a:f64,b:f64):i32{return core.list(op,a,b);}
+function listAt(i:i32):f64{return core.listAt(i);}
 function tick():f64{return core.header(0);}
 function self():i32{return i32(core.header(3));}
 function events():i32{return core.events();}

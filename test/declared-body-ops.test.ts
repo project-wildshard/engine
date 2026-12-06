@@ -116,7 +116,7 @@ test('page actors are real native rigs, excluded from target lists and retired e
 });
 
 test.each([true, false])('compiled AS body queries require granted floor capability: %s', async allowedFloor => {
-  const { frozenDecisionGuest } = await import('./fixtures/sdk-built/scriptGuests');
+  const { pinnedDecisionRows } = await import('./fixtures/sdk-built/scriptGuests');
   const { decisionBindingMap } = await import('@wildshard/format/decisionBindings');
   const { DecisionHost } = await import('../src/server/engine/script/decision');
   const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
@@ -124,10 +124,10 @@ test.each([true, false])('compiled AS body queries require granted floor capabil
   try {
     const ops = await DeclaredBodyOps.install(host, { ...rows, floors: [{ x: 2, z: 3, step: 1, width: 1, height: 1, values: [6] }] });
     ops.setPlayerIntent({ x: 5, z: 7 });
-    const input = { id: 'test.native-body', abi: '1.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/body.as',
+    const input = { id: 'test.native-body', abi: '2.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/body.as',
       binding: { shard: true }, onFail: 'hold', on: ['start'], reads: ['bodyAlive', 'playerIntent', 'declaredFloor'], commands: ['body.spawn', 'body.teleport'],
       bodies: { crate: 'crate' }, params: {}, state: [], stateVersion: 1 };
-    const built = await frozenDecisionGuest([input], ops.registries, new Map([['behaviour/body.as',
+    const built = await pinnedDecisionRows([input], ops.registries, new Map([['behaviour/body.as',
       "import {Body,Read,List,Do} from './generated/testNativeBody';\nexport function onStart():void{if(!Read.bodyAlive(Body.crate))Do.bodySpawn(Body.crate);Read.declaredFloor(2,3);const y=List.at(0);Do.bodyTeleport(Body.crate,Read.playerIntent(0),y,Read.playerIntent(1));}"]]), { asLineCeiling: 10 });
     const script = built.rows[0], blob = built.blobs[0]; if (script === undefined || blob === undefined) throw new Error('Missing compiled body program');
     if (script.side !== 'sim') throw new Error('Frozen body guest must be a sim script');
