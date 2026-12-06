@@ -1,5 +1,5 @@
-// WASM-HOST H13: each ported numeric script (fixtures/numeric-ports: the pastel-plain and ink-cel-valley door, item
-// hook and idle client script, from sharddev) makes the same effect records on ABI v2 as its ABI v0 source did, call
+// WASM-HOST H13: each ported numeric script (fixtures/numeric-ports: a sample shard's door, item hook and idle client
+// script, from sharddev) makes the same effect records on ABI v2 as its ABI v0 source did, call
 // for call, over the same inputs, events and parameter answers.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';

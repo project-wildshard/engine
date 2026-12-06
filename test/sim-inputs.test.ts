@@ -28,6 +28,7 @@ const ALLOWED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 const NOT_CALLERS: Readonly<Record<string, string>> = {
   'src/client/app/entry.ts': 'the page boot: it imports moduleV2 only to reserve script memory (prepareScriptMemoryBank)',
   'src/client/engine/debug/probe.ts': 'the Developer probe: it reads the script memory bank census (fixedMemoryCensus)',
+  'src/client/game/shardfile/clientLibrary.ts': 'the library memory claim: it imports numericModuleV2 only to size a v2 module (numericModuleIsV2)',
 };
 
 /** The sim-lane hosts: every script host file but the view lane and the meters. */
