@@ -25,7 +25,8 @@ const argv = process.argv.slice(2);
 /** @typedef {{ origin: number, at: number[], ms: number[], tags: Record<string, number[]> }} Thread */
 /** @typedef {{ out: string, base: string, shard: string, warm: number, read: number }} Opts */
 /** @typedef {(expression: string, fallback?: unknown) => Promise<any>} Evaluate */
-/** @typedef {{ isolated: boolean, timerStepMs: number | null, rafHz: number | null, page: Thread, worker: Thread | null, userAgent: string | null }} Sample */
+/** @typedef {{ frames: number, update: number, render: number, buckets: Record<string, number>, subs: Record<string, number> }} Split */
+/** @typedef {{ isolated: boolean, timerStepMs: number | null, rafHz: number | null, page: Thread, worker: Thread | null, split: Split | null, userAgent: string | null }} Sample */
 /** @param {string} name @param {string} d */
 const flag = (name, d) => { const a = argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : d; };
 /** @param {string} name */
@@ -88,9 +89,31 @@ function join2(chunks) {
   return out;
 }
 
+/** Sum the page's frame splits over the read (null when the fps panel owned frameCost for any of it). @param {(Split | null)[]} splits @returns {Split | null} */
+export function joinSplits(splits) {
+  if (splits.length === 0 || splits.some((split) => split === null)) return null;
+  /** @type {Split} */
+  const out = { frames: 0, update: 0, render: 0, buckets: {}, subs: {} };
+  for (const split of /** @type {Split[]} */ (splits)) {
+    out.frames += split.frames; out.update += split.update; out.render += split.render;
+    for (const [name, ms] of Object.entries(split.buckets)) out.buckets[name] = (out.buckets[name] ?? 0) + ms;
+    for (const [name, ms] of Object.entries(split.subs)) out.subs[name] = (out.subs[name] ?? 0) + ms;
+  }
+  return out;
+}
+/** A split's means, ms per frame (H10 reads physics, H11 the animals' pose). @param {Split | null} split */
+export function splitMeans(split) {
+  if (split === null || split.frames === 0) return null;
+  /** @param {number} ms */
+  const per = (ms) => Math.round(ms / split.frames * 1000) / 1000;
+  /** @param {Record<string, number>} row */
+  const each = (row) => Object.fromEntries(Object.entries(row).map(([name, ms]) => [name, per(ms)]));
+  return { frames: split.frames, update: per(split.update), render: per(split.render), buckets: each(split.buckets), subs: each(split.subs) };
+}
+
 /** Drain the page's script frames: the page keeps the answer in a global and this polls it (no promise crosses Web
  *  Inspector). */
-/** @param {Evaluate} evaluate @returns {Promise<{ page: Thread, worker: Thread | null }>} */
+/** @param {Evaluate} evaluate @returns {Promise<{ page: Thread, worker: Thread | null, split: Split | null }>} */
 async function drainFrames(evaluate) {
   await evaluate('window.__w12Drained = null; window.__scriptFrames().then((d) => { window.__w12Drained = JSON.stringify(d); }, (e) => { window.__w12Drained = JSON.stringify({ error: String(e) }); }); 1');
   for (let i = 0; i < 100; i++) {
@@ -142,7 +165,7 @@ async function reading(evaluate, base, opts, say) {
   const workers = chunks.flatMap((c) => c.worker === null ? [] : [c.worker]);
   const page = join2(chunks.map((c) => c.page)), worker = workers.length === chunks.length ? join2(workers) : null;
   return { isolated, timerStepMs: step, rafHz: raf === null ? null : Math.round(raf.frames / ((raf.at - rafStart) / 1000) * 10) / 10, page, worker,
-    userAgent: await evaluate('navigator.userAgent', null) };
+    split: joinSplits(chunks.map((c) => c.split ?? null)), userAgent: await evaluate('navigator.userAgent', null) };
 }
 
 /** Write the samples and the summary of every group. */
@@ -151,7 +174,7 @@ function report(out, label, sample, groups, extra) {
   writeFileSync(join(out, `${label}.json`), JSON.stringify(sample));
   const modules = [...new Set([...Object.keys(sample.page.tags), ...Object.keys(sample.worker?.tags ?? {})])].sort();
   const result = { label, ...extra, isolated: sample.isolated, timerStepMs: sample.timerStepMs, rafHz: sample.rafHz, userAgent: sample.userAgent,
-    ticks: sample.worker?.at.length ?? 0, modules, all: summarize(frameTotals(sample.page, sample.worker, null)), groups: /** @type {Record<string, ReturnType<typeof summarize>>} */ ({}) };
+    ticks: sample.worker?.at.length ?? 0, modules, split: splitMeans(sample.split), all: summarize(frameTotals(sample.page, sample.worker, null)), groups: /** @type {Record<string, ReturnType<typeof summarize>>} */ ({}) };
   for (const [name, tags] of groups) result.groups[name] = summarize(frameTotals(sample.page, sample.worker, tags));
   return result;
 }

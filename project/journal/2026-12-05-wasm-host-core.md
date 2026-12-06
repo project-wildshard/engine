@@ -134,3 +134,13 @@ checkpoint; the declared-columns after waits on H13's director port.
   state row, not guest memory, and a doc saved with it seats again with
   the same slots and no restart. The shipped Driftwood moves to it with
   H13's cutover.
+
+## H10, H11: the frame split beside the W12 reading (2026-12-06)
+
+- W25 has H14's phone profile decide the Rapier batch wrapper (H10)
+  and the SIMD animation sampler (H11). The script meter alone cannot:
+  the page drain now also sums frameCost's update buckets and subs over
+  the same frames (physics is the page's Rapier steps, the animals'
+  pose sub their animation sampling), and `script-frames-sim.mjs`
+  reports them as ms per frame. It stays off while the fps panel or the
+  perf lap owns frameCost's recorder.

@@ -29,6 +29,7 @@ import { countedWait } from '@wildshard/engine/boot/waits';
 import { contentURL } from '@wildshard/engine/boot/contentBase';
 import { diagnosticNow } from '@wildshard/engine/core/clock';
 import { ScriptSamples } from '@wildshard/engine/script/scriptClock';
+import { BUCKETS, SUBS, frameCost, type FrameRecord } from '@wildshard/engine/core/frameCost';
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 import type { NetClient } from '@wildshard/engine/net/client';
 import type { NetCombatEvent } from '@wildshard/engine/net/messages';
@@ -415,8 +416,12 @@ function overlay({ scope }: Pick<WorkerClientPorts, 'scope'>): (text: string) =>
 
 /** H14 (W12): one thread's samples, stamped from its own time origin (the worker's are the harness's `ScriptTicks`). */
 interface ScriptTicks { readonly origin: number; readonly at: readonly number[]; readonly ms: readonly number[]; readonly tags: Readonly<Record<string, readonly number[]>> }
-/** What a bench drains: the page's frames and the in-page server's ticks. */
-export interface ScriptFrames { readonly page: ScriptTicks; readonly worker: ScriptTicks | null }
+/** H10, H11 (W25): the page's whole frame split over the same frames, summed (frameCost's update buckets and subs: physics
+ *  is Rapier's steps, the animals' pose sub their animation sampling). Null while the fps panel's recorder owns it. */
+interface FrameSplit { frames: number; update: number; render: number; readonly buckets: Record<string, number>; readonly subs: Record<string, number> }
+/** What a bench drains: the page's frames, the in-page server's ticks and the frames' split. */
+export interface ScriptFrames { readonly page: ScriptTicks; readonly worker: ScriptTicks | null; readonly split: FrameSplit | null }
+const emptySplit = (): FrameSplit => ({ frames: 0, update: 0, render: 0, buckets: Object.fromEntries(BUCKETS.map(name => [name, 0])), subs: Object.fromEntries(SUBS.map(name => [name, 0])) });
 async function readWorker(shell: Shell, report: WorkerClientReport): Promise<void> { report.workerTickMs = (await shell.probe()).tickMs; }
 
 /** Boot the server in its worker and put this page on it. */
@@ -887,15 +892,27 @@ async function startWorkerClient(ports: WorkerClientPorts, card: ReturnType<type
   // WASM-HOST H14 (W12): the page's script time per displayed frame (view programs, their samples and landed channels) and
   // the in-page server's per tick, drained together by a bench (src/scripts/script-frames-sim.mjs). The first drain starts
   // the page's frame recorder; until a bench asks, nothing records.
-  let frames: ScriptSamples | null = null;
+  let frames: ScriptSamples | null = null, split: FrameSplit | null = null;
   const drain = async (): Promise<ScriptFrames> => {
     if (frames === null) {
       const recorder = new ScriptSamples(65536);
       frames = recorder;
       const each = (): void => { recorder.record(diagnosticNow()); scope.raf(each); };
       scope.raf(each);
+      if (frameCost.onFrame === null) {
+        split = emptySplit(); frameCost.on = true;
+        const add = (frame: FrameRecord): void => {
+          const into = split; if (into === null) return;
+          into.frames++; into.update += frame.update; into.render += frame.render;
+          for (const [index, name] of BUCKETS.entries()) into.buckets[name] = (into.buckets[name] ?? 0) + (frame.buckets[index] ?? 0);
+          for (const [index, name] of SUBS.entries()) into.subs[name] = (into.subs[name] ?? 0) + (frame.subs[index] ?? 0);
+        };
+        frameCost.onFrame = add;
+        scope.onDispose(() => { if (frameCost.onFrame === add) { frameCost.onFrame = null; frameCost.on = false; } });
+      }
     }
-    return { page: { origin: performance.timeOrigin, ...frames.drain() }, worker: await shell.scriptTicks?.() ?? null };
+    const taken = split; if (split !== null) split = emptySplit();
+    return { page: { origin: performance.timeOrigin, ...frames.drain() }, worker: await shell.scriptTicks?.() ?? null, split: taken };
   };
   window.__scriptFrames = drain;
   scope.onDispose(() => { if (window.__scriptFrames === drain) delete window.__scriptFrames; });
