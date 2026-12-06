@@ -418,10 +418,10 @@ function overlay({ scope }: Pick<WorkerClientPorts, 'scope'>): (text: string) =>
 interface ScriptTicks { readonly origin: number; readonly at: readonly number[]; readonly ms: readonly number[]; readonly tags: Readonly<Record<string, readonly number[]>> }
 /** H10, H11 (W25): the page's whole frame split over the same frames, summed (frameCost's update buckets and subs: physics
  *  is Rapier's steps, the animals' pose sub their animation sampling). Null while the fps panel's recorder owns it. */
-interface FrameSplit { frames: number; update: number; render: number; readonly buckets: Record<string, number>; readonly subs: Record<string, number> }
+interface FrameSplit { frames: number; update: number; render: number; readonly buckets: Record<string, number>; readonly subs: Record<string, number>; readonly other: Record<string, number> }
 /** What a bench drains: the page's frames, the in-page server's ticks and the frames' split. */
 export interface ScriptFrames { readonly page: ScriptTicks; readonly worker: ScriptTicks | null; readonly split: FrameSplit | null }
-const emptySplit = (): FrameSplit => ({ frames: 0, update: 0, render: 0, buckets: Object.fromEntries(BUCKETS.map(name => [name, 0])), subs: Object.fromEntries(SUBS.map(name => [name, 0])) });
+const emptySplit = (): FrameSplit => ({ frames: 0, update: 0, render: 0, buckets: Object.fromEntries(BUCKETS.map(name => [name, 0])), subs: Object.fromEntries(SUBS.map(name => [name, 0])), other: {} });
 async function readWorker(shell: Shell, report: WorkerClientReport): Promise<void> { report.workerTickMs = (await shell.probe()).tickMs; }
 
 /** Boot the server in its worker and put this page on it. */
@@ -906,6 +906,7 @@ async function startWorkerClient(ports: WorkerClientPorts, card: ReturnType<type
           into.frames++; into.update += frame.update; into.render += frame.render;
           for (const [index, name] of BUCKETS.entries()) into.buckets[name] = (into.buckets[name] ?? 0) + (frame.buckets[index] ?? 0);
           for (const [index, name] of SUBS.entries()) into.subs[name] = (into.subs[name] ?? 0) + (frame.subs[index] ?? 0);
+          for (const [name, ms] of frame.otherParts) into.other[name] = (into.other[name] ?? 0) + ms;
         };
         frameCost.onFrame = add;
         scope.onDispose(() => { if (frameCost.onFrame === add) { frameCost.onFrame = null; frameCost.on = false; } });

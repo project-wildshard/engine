@@ -24,9 +24,9 @@ test('quantiles are nearest-rank and the summary counts frames over 1 ms', () =>
 });
 
 test('the frame split sums its drains and reads as ms per frame, and none when the panel owned it', () => {
-  const a = { frames: 2, update: 6, render: 4, buckets: { physics: 3, animals: 1 }, subs: { pose: 0.5 } };
-  const b = { frames: 2, update: 2, render: 4, buckets: { physics: 1, animals: 1 }, subs: { pose: 0.5 } };
-  expect(splitMeans(joinSplits([a, b]))).toEqual({ frames: 4, update: 2, render: 2, buckets: { physics: 1, animals: 0.5 }, subs: { pose: 0.25 } });
+  const a = { frames: 2, update: 6, render: 4, buckets: { physics: 3, animals: 1 }, subs: { pose: 0.5 }, other: { mixer: 2 } };
+  const b = { frames: 2, update: 2, render: 4, buckets: { physics: 1, animals: 1 }, subs: { pose: 0.5 }, other: { mixer: 2, sky: 1 } };
+  expect(splitMeans(joinSplits([a, b]))).toEqual({ frames: 4, update: 2, render: 2, buckets: { physics: 1, animals: 0.5 }, subs: { pose: 0.25 }, other: { mixer: 1, sky: 0.25 } });
   expect(joinSplits([a, null])).toBeNull();
   expect(splitMeans(null)).toBeNull();
 });

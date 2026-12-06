@@ -27,7 +27,7 @@ const argv = process.argv.slice(2);
 /** @typedef {{ origin: number, at: number[], ms: number[], tags: Record<string, number[]> }} Thread */
 /** @typedef {{ out: string, base: string, shard: string, warm: number, read: number, dist?: string }} Opts */
 /** @typedef {(expression: string, fallback?: unknown) => Promise<any>} Evaluate */
-/** @typedef {{ frames: number, update: number, render: number, buckets: Record<string, number>, subs: Record<string, number> }} Split */
+/** @typedef {{ frames: number, update: number, render: number, buckets: Record<string, number>, subs: Record<string, number>, other?: Record<string, number> }} Split */
 /** @typedef {{ isolated: boolean, timerStepMs: number | null, rafHz: number | null, page: Thread, worker: Thread | null, split: Split | null, userAgent: string | null }} Sample */
 /** @param {string} name @param {string} d */
 const flag = (name, d) => { const a = argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : d; };
@@ -95,11 +95,13 @@ function join2(chunks) {
 export function joinSplits(splits) {
   if (splits.length === 0 || splits.some((split) => split === null)) return null;
   /** @type {Split} */
-  const out = { frames: 0, update: 0, render: 0, buckets: {}, subs: {} };
+  const out = { frames: 0, update: 0, render: 0, buckets: {}, subs: {}, other: {} };
   for (const split of /** @type {Split[]} */ (splits)) {
     out.frames += split.frames; out.update += split.update; out.render += split.render;
     for (const [name, ms] of Object.entries(split.buckets)) out.buckets[name] = (out.buckets[name] ?? 0) + ms;
     for (const [name, ms] of Object.entries(split.subs)) out.subs[name] = (out.subs[name] ?? 0) + ms;
+    const other = out.other ?? {};
+    for (const [name, ms] of Object.entries(split.other ?? {})) other[name] = (other[name] ?? 0) + ms;
   }
   return out;
 }
@@ -110,7 +112,9 @@ export function splitMeans(split) {
   const per = (ms) => Math.round(ms / split.frames * 1000) / 1000;
   /** @param {Record<string, number>} row */
   const each = (row) => Object.fromEntries(Object.entries(row).map(([name, ms]) => [name, per(ms)]));
-  return { frames: split.frames, update: per(split.update), render: per(split.render), buckets: each(split.buckets), subs: each(split.subs) };
+  // the update time outside the buckets, by part: its ten largest
+  const other = Object.fromEntries(Object.entries(each(split.other ?? {})).sort((a, b) => b[1] - a[1]).slice(0, 10));
+  return { frames: split.frames, update: per(split.update), render: per(split.render), buckets: each(split.buckets), subs: each(split.subs), other };
 }
 
 /** Drain the page's script frames: the page keeps the answer in a global and this polls it (no promise crosses Web
