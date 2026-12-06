@@ -119,3 +119,13 @@ step the same.
   `actors/return-scripts` row, and any blob exporting `on_tick`. Today
   that is 33 lines over 10 pins, held exactly in KNOWN; ports delete
   lines as they re-pin, and an empty KNOWN means the deletion can land.
+- v1 families on v2 (H13): every engine caller already has a v2 path.
+  DecisionHost runs an abi '2.0' row through DecisionModuleV2 for
+  sim/scripts, brain hooks and spawn scripts; ReturnProgram sends every
+  request of a row with `v2` to ReturnProjectionV2 (its v1 bytes are
+  only admitted as a witness). What had no v2 proof were ONE-FORMAT's
+  later verbs: `decision-v2-verbs.test.ts` runs lockable, heal, pull,
+  root, actorChannel and a brain hook (ability swap, hit tags, broken
+  part) on abi '2.0' rows compiled by sharddev, with its v1 twins'
+  assertions. The one v1-only seam left is the witness admission,
+  which goes with the deletion.
