@@ -36,10 +36,11 @@ if (sharddev === undefined || !existsSync(resolve(sharddev, 'packages/sdk/src/sh
   throw new Error('Set WS_SHARDDEV to a sharddev checkout');
 }
 const request = JSON.parse(readFileSync(0, 'utf8'));
-const compilers = { compileScript: ['bake/compileScript.ts', 'test/fixtures/decisionHarness.ts'], compileSimV2: ['test/compileSimV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest'] };
+// Compilers by their path under sharddev's packages/sdk/src, and the engine harness that reads their pins.
+const compilers = { compileScript: ['sharddev/bake/compileScript.ts', 'test/fixtures/decisionHarness.ts'], compileSimV2: ['sharddev/test/compileSimV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest'] };
 if (!Array.isArray(request) || !Object.hasOwn(compilers, request[0]) || !Array.isArray(request[1])) throw new Error('Expected ["compileScript" or "compileSimV2", [source, options]]');
 const [method, args] = request, [file, harness] = compilers[/** @type {keyof typeof compilers} */ (method)];
-const compile = (await import(pathToFileURL(resolve(sharddev, 'packages/sdk/src/sharddev', file)).href))[method];
+const compile = (await import(pathToFileURL(resolve(sharddev, 'packages/sdk/src', file)).href))[method];
 const bytes = await compile(...args);
 const key = createHash('sha256').update(JSON.stringify([method, args])).digest('hex');
 const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -51,7 +52,7 @@ writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ method, argume
 const manifestPath = resolve(folder, 'manifest.json'), manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 let extension = manifest.extensions.find((/** @type {{ harness?: string }} */ row) => row.harness === harness);
 if (extension === undefined) {
-  extension = { harness, sourceRepository: 'project-wildshard/sharddev', compiler: `sharddev packages/sdk ${file} (AssemblyScript 0.28.20 plus structural fuel metering)`,
+  extension = { harness, sourceRepository: 'project-wildshard/sharddev', compiler: `sharddev packages/sdk/src/${file} (AssemblyScript 0.28.20 plus structural fuel metering)`,
     capture: 'WS_FREEZE_GUESTS=1 WS_SHARDDEV=<checkouts>/sharddev runs src/scripts/freeze-script-guest.mjs per missing guest', files: [] };
   manifest.extensions.push(extension);
 }
