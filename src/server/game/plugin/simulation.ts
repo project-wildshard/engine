@@ -87,7 +87,7 @@ import { installLadders, type LadderClientPorts } from '../../../shared/game/sha
 import { vehicleHulls } from '@wildshard/format/vehicleHulls';
 import { shardVehicles } from '../../../shared/game/shardfile/shardVehicles';
 import { hostVehicles, installVehicles, type VehicleRuntime } from './vehicleRuntime';
-import { MoverScriptDriver, playerGrounds, verifiedMoverModules, proveTerrainEntries, type TerrainEntryWalk, type DeclaredMoverComposition, type MoverRuntime } from "./mover";
+import { MoverScriptDriver, playerGrounds, proveTerrainEntries, type TerrainEntryWalk, type DeclaredMoverComposition, type MoverRuntime } from "./mover";
 import { socketLiftEntries } from "@wildshard/format/socketLiftAssets";
 import { createClientChannels } from "../../../shared/game/plugin/channels";
 import type { MoverPose } from "@wildshard/format/moverPose";
@@ -219,7 +219,8 @@ export async function prepareRuntimeWorld(shard: Shardfile, assets: ReadonlyMap<
   const player = { at: at === undefined ? { x: shard.spawn.x, y: heightAt(shard.spawn.x, shard.spawn.z) + (recipe.player.lift ?? 0), z: shard.spawn.z }
     : { x: at[0], y: at[1], z: at[2] }, yaw: recipe.player.yaw ?? shard.spawn.yaw, speed: recipe.player.speed };
   const row = recipe.motion, data = row === undefined ? [] : shard.movers.filter(value => row.skipPrefix === undefined || !value.id.startsWith(row.skipPrefix));
-  const modules = row === undefined ? new Map<string, Uint8Array>() : new Map(await verifiedMoverModules(assets, data));
+  // WASM-HOST H13: movers are native, so the only modules here are the item role's
+  const modules = new Map<string, Uint8Array>();
   if (row?.itemRole !== undefined) for (const [name, bytes] of await declaredItemScriptBindings(shard.items, 'actor.player').modules(assets)) modules.set(name, bytes);
   if (row !== undefined && (row.permissions.length > 64
     || row.permissions.some(value => !data.some(declaration => declaration.id === value.mover)))) throw new Error('Unbound native world motion rows');

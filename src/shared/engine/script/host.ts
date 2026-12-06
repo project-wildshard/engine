@@ -207,7 +207,7 @@ export class ScriptHost {
       const state = this.modules.get(entry.name);
       // W17: a v0 module's saved memory and globals restart its v2 port's slots at zero (restoreSlots)
       if (state === undefined || !integer(entry.failures, 0, Number.MAX_SAFE_INTEGER) || entry.disabled !== (entry.failures >= this.limits.failures)
-        || entry.memory.some((n) => !integer(n, 0, 255))) throw new Error('Invalid script checkpoint');
+        || entry.memory.some((n) => !integer(n, 0, 255))) throw new Error('Invalid module checkpoint');
       slots.push({ state, memory: Uint8Array.from(entry.memory), failures: entry.failures, disabled: entry.disabled });
     }
     for (const entry of slots) if (entry.state.v2 !== undefined) {

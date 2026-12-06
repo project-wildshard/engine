@@ -49,3 +49,10 @@ What clears them:
    `restoreSlots` (a v0 checkpoint restarts its port's slots). Both must
    stay green once (1) and (2) are done.
 - Dropped the two v0 instance-lease tests in script-virgin-memory (the v2 host leases no instance).
+- Guest movers deleted: core retired the v0 mover kernels (sharddev
+  74de3eae) and every shard's movers are native. `admitMovers` refuses a
+  mover whose execution is not 'native'; the runtime, driver and
+  composed host run native motion only and verify no mover modules
+  (`verifiedMoverModules` and the lift-only transient modules go). The
+  v2 mover-kernel test in script-hosts-v2 goes with the path. The v2
+  checkpoint refusal keeps main's text, 'Invalid module checkpoint'.

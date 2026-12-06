@@ -2,7 +2,6 @@
 // guest (fixtures/numeric-ports) built for each ABI makes the same world, the same calls and the same continuation.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { parseMovers } from '@wildshard/format/movers';
 import { expect, test } from 'vitest';
 import { ScriptLane, ScriptDriver } from '../src/server/engine/script/lane';
 import { ScriptComposition } from '../src/server/engine/script/composition';
@@ -12,7 +11,6 @@ import { ScriptWorld, type ScriptEffect, type EffectTransaction } from '../src/s
 import { scriptItemHook } from '../src/shared/engine/combat/items';
 import { ClientScriptLane } from '../src/client/engine/script/client';
 import { SpeciesScriptLane, SPECIES_SCRIPT_PHASE } from '../src/server/game/plugin/brain';
-import { createMoverHost } from '../src/server/game/plugin/mover';
 import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 const source = (name: string): string => readFileSync(new URL(`./fixtures/numeric-ports/${name}.as`, import.meta.url), 'utf8');
@@ -24,7 +22,6 @@ const V0_RECORDED = {
   items: '6e204d3b2266d7ffabf755dc67dee5fa71e13e5de3545a03e2a747177e149044',
   client: '83d8a6af4328d6ad89b654615cc98449673b61ad3f1bbd9545659dea69e53880',
   brain: 'a65d3518af6246f5d9abc7b494f7bf608f24c2c15e5b50ee5a93661df1847b6d',
-  mover: '2f0f92ad66a72556c5960548af44c3378c9dc604e2498639f056423d6a708fae',
   elite: 'd666819c655254c1647c423e4ac06aba39661a59a885b5b24710e0f0d8e50a43',
 } as const;
 /** The sha256 of the value's JSON, numbers to 10 digits so a last-place difference between platforms cannot move it. */
@@ -151,28 +148,7 @@ test('a species brain answers the same decisions on a v2 module', async () => {
   expect(modern.some(row => (row as { strike: string | null } | null)?.strike === 'bite')).toBe(true);
 });
 
-test('a mover kernel moves its mover the same on a v2 module', async () => {
-  const travel = async (bytes: Uint8Array) => {
-    const module = createHash('sha256').update(bytes).digest('hex');
-    const data = parseMovers([{ id: 'test.lift', entity: 9001, module, kind: 'platform', at: { x: 0, y: 0, z: 0 }, euler: { x: 0, y: 0, z: 0 },
-      enabled: true, boxes: [{ x: 0, y: 0, z: 0, hx: 1, hy: 0.1, hz: 1, rot: { x: 0, y: 0, z: 0, w: 1 } }], input: [0, 0, 0, 0, 6, 2, 1.5, 0, 0.5] }]);
-    const host = await createMoverHost(data, new Map([[module, bytes]]), () => { throw new Error('No physics query'); });
-    const out: unknown[] = [];
-    for (let tick = 0; tick < 300; tick++) {
-      host.beginTick(tick);
-      const fields = host.world.entity(9001)?.fields ?? {}, action = tick === 5 || tick === 200 ? 1 : 0;
-      const call = host.call(module, 9001, [tick, 1 / 60, action, 9001, 0, 9, fields[1] ?? 0, fields[2] ?? 0, fields[3] ?? 0, fields[4] ?? 0, fields[5] ?? 0, fields[6] ?? 0]);
-      expect(call.ok).toBe(true);
-      out.push(host.world.entity(9001));
-    }
-    return out;
-  };
-  const modern = await travel(await v2('ride'));
-  expect(recorded(modern)).toBe(V0_RECORDED.mover);
-  // it rose, dwelt at the top, came down and rose again
-  const raising = new Set(modern.map(row => (row as { fields: Record<number, number> }).fields[6]));
-  for (const state of [0, 1, 0.2, 0.5]) expect(raising.has(state)).toBe(true);
-});
+// WASM-HOST H13: guest mover kernels were retired (sharddev 74de3eae); every mover runs its native motion
 
 /** The elite-script call: every effect accepted and recorded, as the elite core consumed them. */
 class EliteWorld extends ScriptWorld {

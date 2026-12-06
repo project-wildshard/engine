@@ -138,11 +138,15 @@ export function proveTerrainEntries(physics: Physics, entryways: readonly Terrai
 }
 
 /** Transitional standalone composition; a full session injects its existing host and merges entities/rules/queries instead. */
-export async function createMoverHost(data: MoverData, assets: ReadonlyMap<string, Uint8Array>, physicsQueries: ScriptQuery): Promise<ScriptHost> {
-  const checked = parseMovers(data), modules = await verifiedMoverModules(assets, checked);
-  const host = new ScriptHost({ world: new ScriptWorld({ fields: MOVER_FIELD_RANGES, archetypes: [], events: [], maxEntities: 32 }, moverScriptEntities(checked)), query: moverQueries(checked, physicsQueries) });
-  for (const [hash, bytes] of modules) host.install(hash, bytes);
-  return host;
+/** WASM-HOST H13: guest (non-native) mover kernels were retired (sharddev 74de3eae); every mover runs its native motion. */
+export function admitMovers(data: MoverData): MoverData {
+  const rows = parseMovers(data);
+  for (const row of rows) if (row.execution !== 'native') throw new Error(`Mover ${row.id} runs a guest kernel: guest movers were retired (WASM-HOST H13); declare execution 'native'`);
+  return rows;
+}
+export function createMoverHost(data: MoverData, _assets: ReadonlyMap<string, Uint8Array>, physicsQueries: ScriptQuery): Promise<ScriptHost> {
+  const checked = admitMovers(data);
+  return Promise.resolve(new ScriptHost({ world: new ScriptWorld({ fields: MOVER_FIELD_RANGES, archetypes: [], events: [], maxEntities: 32 }, moverScriptEntities(checked)), query: moverQueries(checked, physicsQueries) }));
 }
 
 /** Verified extra author modules and host-owned roles share the existing 32-entity mover host. */
@@ -253,10 +257,10 @@ export class MoverRuntime {
   private readonly mechanics = new Map<string, MoverMechanic>();
   private readonly hulls: ReadonlyMap<string, readonly MoverBox[]>;
   constructor(data: MoverData, ports: MoverPorts) {
-    this.data = parseMovers(data); this.flags = ports.flags; this.riderFlags = ports.riderFlags; this.hulls = ports.hulls ?? new Map();
+    this.data = admitMovers(data); this.flags = ports.flags; this.riderFlags = ports.riderFlags; this.hulls = ports.hulls ?? new Map();
     for (const row of this.data) if (row.carry?.arrival !== undefined && this.flags === undefined) throw new Error('Mover arrival requires the actual flags owner');
     this.host = ports.host; this.composed = ports.lane; this.activation = ports.activation ?? {};
-    for (const row of this.data) if (row.execution === 'native') this.mechanics.set(row.id, new MoverMechanic(nativeMotion(row)));
+    for (const row of this.data) this.mechanics.set(row.id, new MoverMechanic(nativeMotion(row)));
     this.lifecycle = new MoverLifecycle(this.data.map(row => ({ id: row.id,
       ...(row.atEnd === undefined ? {} : { atEnd: row.atEnd }), ...(row.restoreFrom === undefined ? {} : { restoreFrom: row.restoreFrom }) })));
     if (ports.restoring !== true && this.data.some(row => row.restoreFrom !== undefined) && ports.restoreFlags === undefined) throw new Error('Mover restore requires saved flag data');
@@ -441,12 +445,9 @@ export class MoverRuntime {
   step(tick: number, permissions: ReadonlyMap<string, number> = new Map()): void {
     for (const m of this.data) {
       const input = this.scriptInput(m.id, tick, permissions.get(m.id) ?? 0), mechanic = this.mechanics.get(m.id);
-      if (mechanic === undefined) { const call = this.host.call(m.module, m.entity, input); this.publish(m.id, call.ok); }
-      else {
-        const entity = this.host.world.entity(m.entity); if (entity === undefined) throw new Error('Missing native mover');
-        const next = mechanic.step(entity, { tick, dt: 1 / 60, action: input[2] ?? 0, permission: input[4] ?? 0, ...steerFrame(input) });
-        this.host.world.prepare(next.effects, m.entity, 0, 0).commit(); this.publish(m.id, true);
-      }
+      const entity = this.host.world.entity(m.entity); if (entity === undefined || mechanic === undefined) throw new Error('Missing native mover');
+      const next = mechanic.step(entity, { tick, dt: 1 / 60, action: input[2] ?? 0, permission: input[4] ?? 0, ...steerFrame(input) });
+      this.host.world.prepare(next.effects, m.entity, 0, 0).commit(); this.publish(m.id, true);
     }
   }
   /** Read the admitted committed endpoint without consulting a render pose. */
@@ -551,17 +552,13 @@ export class MoverScriptDriver {
   private readonly query: ScriptQuery;
   private readonly resetIds: ReadonlySet<string>;
   private runtime: MoverRuntime | undefined;
-  /** Lift-only modules reset on load; sharing their memory with persistent movers is refused. */
-  readonly transientModules: readonly string[];
   constructor(input: MoverData, physicsQueries: ScriptQuery | Pick<SimHost, 'physics'>, resetIds: readonly string[] = []) {
     const query: ScriptQuery = typeof physicsQueries === 'function' ? physicsQueries : (kind, values, entity) =>
       scriptPhysicsQueries({ physics: physicsQueries.physics, navigation: { closestWalkable: () => null, findPath: () => null }, handle: () => undefined })(kind, values, entity);
-    this.data = parseMovers(input); this.query = moverQueries(this.data, query);
+    this.data = admitMovers(input); this.query = moverQueries(this.data, query);
     this.resetIds = new Set(resetIds);
     if (this.resetIds.size !== resetIds.length || resetIds.some(id => !this.data.some(row => row.id === id))) throw new Error('Invalid transient mover identity');
-    this.nativeMotions = this.data.filter(row => row.execution === 'native').map(nativeMotion);
-    this.transientModules = [...new Set(this.data.filter(row => row.execution !== 'native' && this.resetIds.has(row.id)).map(row => row.module))].sort();
-    if (this.data.some(row => !this.resetIds.has(row.id) && this.transientModules.includes(row.module))) throw new Error('Lift module cannot own persistent movers');
+    this.nativeMotions = this.data.map(nativeMotion);
     const savedRows = continuationRows(this.data);
     this.contract = JSON.stringify(resetIds.length === 0 ? savedRows : { data: savedRows, resetIds: [...resetIds].sort() });
     this.world = new ScriptWorld({ fields: MOVER_FIELD_RANGES, archetypes: [], events: [], maxEntities: 32 }, moverScriptEntities(this.data));
@@ -571,8 +568,7 @@ export class MoverScriptDriver {
   /** Every due call runs under the existing one beginTick; the runtime only publishes admitted collision poses. */
   schedule(runtime: () => MoverRuntime, permissions: () => ReadonlyMap<string, number> = () => new Map()): ScriptSchedule {
     const rows = new Map(this.data.map(row => [row.entity, row]));
-    return { id: 'mover', role: 'mover', bindings: this.data.map(row => ({ module: row.module, entity: row.entity, divisor: 1,
-      ...(row.execution === 'native' ? { motion: nativeMotion(row) } : {}) })),
+    return { id: 'mover', role: 'mover', bindings: this.data.map(row => ({ module: row.module, entity: row.entity, divisor: 1, motion: nativeMotion(row) })),
       input: (binding, tick) => {
         const row = rows.get(binding.entity); if (row === undefined) throw new Error('Missing mover binding');
         return runtime().scriptInput(row.id, tick, permissions().get(row.id) ?? 0);
@@ -587,7 +583,7 @@ export class MoverScriptDriver {
   compose(content: ShardScriptContent, assets: ReadonlyMap<string, Uint8Array>, ports: ShardScriptPorts,
     brains?: DeclaredScriptBrainPorts, permissions: () => ReadonlyMap<string, number> = () => new Map(),
     extra?: { roles: readonly ScriptRole[]; declarations?: readonly DeclaredScriptRoleBinding[]; schedules?: readonly ScriptSchedule[] }): ReturnType<typeof createShardfileComposedLane> {
-    return createShardfileComposedLane(content, assets, ports, brains, { roles: [this.role(), ...(extra?.roles ?? [])], transientModules: this.transientModules, nativeMotions: this.nativeMotions, ...(extra?.declarations === undefined ? {} : { declarations: extra.declarations }),
+    return createShardfileComposedLane(content, assets, ports, brains, { roles: [this.role(), ...(extra?.roles ?? [])], nativeMotions: this.nativeMotions, ...(extra?.declarations === undefined ? {} : { declarations: extra.declarations }),
       schedules: [this.schedule(() => { if (this.runtime === undefined) throw new Error('Missing mover runtime'); return this.runtime; }, permissions), ...(extra?.schedules ?? [])] });
   }
   /** Attach native handles to the same host; an explicit drive owns one fixed tick, never another script host. */
@@ -641,17 +637,12 @@ export class MoverScriptDriver {
 }
 
 /** Prepare one page composition; mover calls still run in their original fixed.pre phase. */
-export async function createComposedMoverHost(data: MoverData, assets: ReadonlyMap<string, Uint8Array>, physicsQueries: ScriptQuery,
+export async function createComposedMoverHost(data: MoverData, _assets: ReadonlyMap<string, Uint8Array>, physicsQueries: ScriptQuery,
   extra: MoverRoleComposition): Promise<ReturnType<typeof createShardfileComposedLane>> {
   if (!Number.isSafeInteger(extra.seed) || extra.seed < 0) throw new Error('Invalid composed mover seed');
-  const driver = new MoverScriptDriver(data, physicsQueries), modules = new Map(await verifiedMoverModules(assets, driver.data));
+  const driver = new MoverScriptDriver(data, physicsQueries), modules = new Map<string, Uint8Array>();
   for (const [hash, bytes] of await verifiedScriptModules(extra.modules, [...extra.modules.keys()])) modules.set(hash, bytes);
   return createShardfileComposedLane({ identity: { seed: extra.seed }, sim: { scripts: [...modules.keys()], bindings: [], scriptTickDivisor: 1 },
     state: { shared: [], player: [] } }, modules, { rules: { fields: {}, archetypes: [], events: [], maxEntities: 32 }, entities: [], actors: new Map(), query: () => [] },
-  undefined, { roles: [driver.role(), ...extra.roles], schedules: extra.schedules ?? [], transientModules: driver.transientModules, nativeMotions: driver.nativeMotions, ...(extra.declarations === undefined ? {} : { declarations: extra.declarations }) });
-}
-
-/** Copy and SHA-256-check each declared module before constructing a headless host. */
-export function verifiedMoverModules(assets: ReadonlyMap<string, Uint8Array>, rows: MoverData): Promise<ReadonlyMap<string, Uint8Array>> {
-  return verifiedScriptModules(assets, parseMovers(rows).filter(row => row.execution !== 'native').map(row => row.module));
+  undefined, { roles: [driver.role(), ...extra.roles], schedules: extra.schedules ?? [], nativeMotions: driver.nativeMotions, ...(extra.declarations === undefined ? {} : { declarations: extra.declarations }) });
 }
