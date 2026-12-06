@@ -1,7 +1,7 @@
 import type {GroupGuestBindingsV2} from '@wildshard/engine/ai/GroupBrain';
 /** Synchronous stateless numeric projection. This installs no clock, query or
  * body owner; callers retain their existing continuation and decision slots. */
-import { parseReturnProjectionV2,returnProjectionV2Layout } from '@wildshard/format/returnProjectionV2';
+import { parseReturnProjectionV2,returnProjectionV2Layout,RETURN_PROJECTION_V2_QUERIES } from '@wildshard/format/returnProjectionV2';
 import { prepareV2Rng } from '@wildshard/format/scriptRngV2';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import { createV2FrameWriter,validateV2Frame,type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
@@ -13,6 +13,9 @@ import { prepareV2Observations } from '@wildshard/engine/script/observationsV2';
 import {readV2WorldActions,type V2WorldAction,type V2ActionBinding} from '@wildshard/format/scriptActionsV2';
 import type { Scope } from '@wildshard/engine/app/scope';
 
+/** A miss's key: the query kind and its seven inputs. */
+const KEY = RETURN_PROJECTION_V2_QUERIES.key;
+interface GroundAnswer { readonly key: readonly number[]; readonly height: number }
 export interface PreparedProjectionV2 { readonly values: Readonly<Record<string,number>>; readonly actions:readonly V2WorldAction[]; readonly accept: () => void }
 function sameRng(a: RngState,b: RngState): boolean {
   return a.version === b.version && a.state === b.state && a.initial === b.initial && a.scrambledFork === b.scrambledFork;
@@ -54,7 +57,7 @@ interface ObservationShape {
 /** The same detached byte, hash and layout admission for preparation and use. */
 function projectionSource(input: unknown, owner?: Scope, raw?: Uint8Array) {
   if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
-  const row = parseReturnProjectionV2(input), layout = returnProjectionV2Layout(row.fields.length,row.artifact.pages,row.outputCapacity,row.groups);
+  const row = parseReturnProjectionV2(input), layout = returnProjectionV2Layout(row.fields.length,row.artifact.pages,row.outputCapacity,row.groups,row.queries);
   if(raw!==undefined&&(row.bytes!==''||owner===undefined))throw new Error('Raw return module requires its original owner');
   if(row.bytes===''&&raw===undefined)throw new Error('Missing admitted raw return module loan');
   const bytes = raw===undefined?Uint8Array.from(atob(row.bytes),byte => byte.codePointAt(0) ?? 0):Uint8Array.from(raw);
@@ -86,8 +89,10 @@ export class ReturnProjectionV2 {
     return prepareScriptMemory(bytes, owner);
   }
   private readonly owner: Scope | undefined;
-  constructor(input: unknown,owner?: Scope,raw?:Uint8Array, prepared?: PreparedScriptMemory) {
-    this.owner = owner;
+  /** H13: the owner host's ground, for a row that declares ground-height queries (R2-12: never the global terrain port). */
+  private readonly floor: ((x: number,z: number) => number) | undefined;
+  constructor(input: unknown,owner?: Scope,raw?:Uint8Array, prepared?: PreparedScriptMemory,floor?: (x: number,z: number) => number) {
+    this.owner = owner;this.floor = floor;
     const { row, layout, bytes } = projectionSource(input, owner, raw);
     this.row = row; this.layout = layout;
     if (prepared !== undefined && owner === undefined) throw new Error('Prepared return memory requires its original owner');
@@ -145,9 +150,15 @@ export class ReturnProjectionV2 {
     let authority: V2FrameAuthority | undefined;
     this.busy = true;
     try {
+      // H13: a round that missed ground heights is answered by the owner host and run again from the rewound image
+      const answers: GroundAnswer[] = [];
+      for (let round = 1; ; round++) {
       const answer = this.module.project(400000,view => {
-        const key = candidates.length*2+(rng.count === 0 ? 0 : 1), framed = this.frames[key];
-        if (framed === undefined) {
+        const key = candidates.length*2+(rng.count === 0 ? 0 : 1), framed = answers.length > 0 ? undefined : this.frames[key];
+        if (answers.length > 0) {
+          authority = this.writeFrame(view,{ lane: 2,module: 1,sequence: 0,tick: 0,due: 1 },new Map([...counts,[12,answers.length],[13,answers.length*(KEY+1)]]));
+          input.write(view);this.writeAnswers(view,answers);
+        } else if (framed === undefined) {
           authority = this.writeFrame(view,{ lane: 2,module: 1,sequence: 0,tick: 0,due: 1 },counts);input.write(view);
           this.frames[key] = { bytes: new Uint8Array(view.buffer,view.byteOffset+layout.io,layout.bytes).slice(),authority };
         } else { new Uint8Array(view.buffer,view.byteOffset+layout.io,framed.bytes.length).set(framed.bytes);authority = framed.authority; }
@@ -169,7 +180,9 @@ export class ReturnProjectionV2 {
         if (authority === undefined) throw new Error('Missing projection authority');
         const actual = validateV2Frame(view,layout,authority),bank = layout.regions[9],values: Record<string,number> = {};
         if (bank === undefined) throw new Error('Missing projection output bank');
-        if(actual[2]!==0||(actual[10]??0)!==0)throw new Error('Unexpected numeric projection state or queries');
+        const missed = actual[10] ?? 0;
+        if (missed > 0 && this.row.queries !== undefined) return { misses: this.misses(view,missed) };
+        if(actual[2]!==0||missed!==0)throw new Error('Unexpected numeric projection state or queries');
         if((actual[9]??0)>(this.row.outputCapacity??32))throw new Error('Return projection output quota');
         const world=this.worldIndices;world.length=0;
         for (let index = 0; index < (actual[9] ?? 0); index++) {
@@ -185,6 +198,11 @@ export class ReturnProjectionV2 {
         return { values,next,actions };
       }).value;
       this.live();
+      if ('misses' in answer) {
+        if (round >= RETURN_PROJECTION_V2_QUERIES.rounds) throw new Error('Return projection query rounds');
+        for (const miss of answer.misses) answers.push({ key: miss,height: this.ground(miss) });
+        continue;
+      }
       let accepted = false;
       return { values: Object.freeze(answer.values),actions:answer.actions,accept: () => {
         this.live();
@@ -196,7 +214,39 @@ export class ReturnProjectionV2 {
         }
         accepted = true;
       } };
+      }
     } finally { this.worldIndices.length=0;this.busy = false; }
+  }
+  /** The ground under one miss (query kind 3, x and z inside the terrain's 250 m reach, as v1's groundHeight list). */
+  private ground(key: readonly number[]): number {
+    const [kind,x = Number.NaN,z = Number.NaN,...rest] = key, floor = this.floor;
+    if (kind !== 3 || Math.abs(x) > 250 || Math.abs(z) > 250 || rest.some(value => value !== 0)) throw new Error('Unsupported return query');
+    if (floor === undefined) throw new Error('Return projection has no ground owner');
+    const height = floor(x,z);this.live();
+    if (!Number.isFinite(height)) throw new Error('Unsupported return query');
+    return height;
+  }
+  private misses(view: DataView,count: number): number[][] {
+    const region = this.layout.regions[10],out: number[][] = [];
+    if (region === undefined || count > region.capacity) throw new Error('Return projection misses');
+    for (let index = 0; index < count; index++) {
+      const at = this.layout.io+region.offset+index*region.stride,key = [view.getInt32(at+8,true)];
+      for (let input = 0; input < KEY-1; input++) key.push(view.getFloat64(at+24+input*8,true));
+      if (view.getUint32(at,true) !== 1 || !key.every(Number.isFinite)) throw new Error('Return projection miss record');
+      out.push(key);
+    }
+    return out;
+  }
+  private writeAnswers(view: DataView,answers: readonly GroundAnswer[]): void {
+    const replies = this.layout.regions[11],data = this.layout.regions[12];
+    if (replies === undefined || data === undefined || answers.length > replies.capacity || answers.length*(KEY+1) > data.capacity) throw new Error('Return projection answers exceed the frame');
+    for (const [index,row] of answers.entries()) {
+      const at = this.layout.io+replies.offset+index*replies.stride,base = index*(KEY+1);
+      view.setUint32(at,1,true);view.setUint32(at+4,index+1,true);view.setUint32(at+8,1,true);view.setUint32(at+12,KEY+1,true);
+      view.setInt32(at+16,0,true);view.setUint32(at+20,base,true);
+      for (let word = 0; word < 5; word++) view.setFloat64(at+24+word*8,0,true);
+      [...row.key,row.height].forEach((value,offset) => { view.setFloat64(this.layout.io+data.offset+(base+offset)*8,value,true); });
+    }
   }
   /** Borrow the SAME selected instance. Group bodies, bank, RNG and operation
    * application remain with the original native owner at its original slot. */

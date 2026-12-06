@@ -12,7 +12,8 @@
 // runs with WS_FREEZE_GUESTS=1 and a pin is missing. WASM-HOST H24: `["compileSimV2", [program, { io, ioBytes }]]`
 // pins an ABI-2 sim guest the same way, for `frozenSimGuest`. WASM-HOST H13: `["compileDecisionScripts", [rows,
 // registries, authored, options]]` (Maps as {map: [...entries]}) pins a whole decision compile, rows under abi '1.0' or
-// '2.0', rows and blobs in one JSON, for `pinnedDecisionRows`; `["compileNumericScriptV2", [entry, sources, options]]` pins
+// '2.0', rows and blobs in one JSON, for `pinnedDecisionRows`; `["compileReturnProjectionV2", [row, registries, authored,
+// options]]` pins a return projection's dual compile for `pinnedReturnProjection`; `["compileNumericScriptV2", [entry, sources, options]]` pins
 // a numeric script (script lane, item hook, director) on ABI v2 for `numericGuest`.
 import { registerHooks } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -42,7 +43,8 @@ const request = JSON.parse(readFileSync(0, 'utf8'));
 // Compilers by their path under sharddev's packages/sdk/src, and the engine harness that reads their pins.
 const compilers = { compileScript: ['sharddev/bake/compileScript.ts', 'test/fixtures/decisionHarness.ts'], compileSimV2: ['sharddev/test/compileSimV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest'],
   compileDecisionScripts: ['sharddev/buildDecisionScripts.ts', 'test/fixtures/decisionHarness.ts'],
-  compileNumericScriptV2: ['sharddev/numericScriptV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#numericGuest'] };
+  compileNumericScriptV2: ['sharddev/numericScriptV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#numericGuest'],
+  compileReturnProjectionV2: ['sharddev/returnProjectionV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#pinnedReturnProjection'] };
 if (!Array.isArray(request) || !Object.hasOwn(compilers, request[0]) || !Array.isArray(request[1])) throw new Error(`Expected [${Object.keys(compilers).join(' | ')}, [arguments]]`);
 const [method, args] = request, [file, harness] = compilers[/** @type {keyof typeof compilers} */ (method)];
 const compile = (await import(pathToFileURL(resolve(sharddev, 'packages/sdk/src', file)).href))[method];
@@ -50,7 +52,7 @@ const key = createHash('sha256').update(JSON.stringify([method, args])).digest('
 const folder = resolve(fileURLToPath(new URL('../../test/fixtures/sdk-built/script-guests', import.meta.url)));
 const commit = execFileSync('git', ['-C', sharddev, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const pinned = { method, arguments: args, sourceRepository: 'project-wildshard/sharddev', sourceCommit: commit };
-if (method === 'compileDecisionScripts') {
+if (method === 'compileDecisionScripts' || method === 'compileReturnProjectionV2') {
   // Whole decision compiles take Maps, which the request carries as {map: [...entries]} (scriptGuests.ts keys them so).
   /** @type {(value: unknown) => unknown} */
   const revive = value => Array.isArray(value) ? value.map(revive) : value !== null && typeof value === 'object'
@@ -59,7 +61,9 @@ if (method === 'compileDecisionScripts') {
   /** @param {Uint8Array} bytes */
   const base64 = bytes => Buffer.from(bytes).toString('base64');
   const built = await compile(.../** @type {unknown[]} */ (revive(args)));
-  const pin = { rows: built.rows, blobs: built.blobs.map((/** @type {{ bytes: Uint8Array }} */ blob) => ({ bytes: base64(blob.bytes) })) };
+  // H13: a return projection's dual compile keeps its v1 row and witness beside its v2 candidate and module
+  const pin = method === 'compileReturnProjectionV2' ? { legacy: built.legacy, candidate: built.candidate, binary: base64(built.binary), witness: base64(built.witness) }
+    : { rows: built.rows, blobs: built.blobs.map((/** @type {{ bytes: Uint8Array }} */ blob) => ({ bytes: base64(blob.bytes) })) };
   writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ ...pinned, ...pin })}\n`);
 } else {
   const bytes = await compile(...args), sha256 = createHash('sha256').update(bytes).digest('hex');

@@ -78,7 +78,7 @@ function admitProgram(input: unknown): Omit<v.InferOutput<typeof ReturnProgramSc
     checkReturnProjectionV2Rows(v2);
     // A v2 candidate carries its row's params as literals (sharddev compileReturnProjectionV2), so params stay the
     // declaration's and never reach the project frame.
-    if (script.reads.some(read => read !== 'field' && read !== 'random' && read !== 'radial')
+    if (script.reads.some(read => read !== 'field' && read !== 'random' && read !== 'radial' && !(read === 'groundHeight' && v2.queries !== undefined))
       || (['fields','signals','channels'] as const).some(kind => JSON.stringify([...Object.values(script[kind]).sort(),...(v2.additional?.[kind]??[])]) !== JSON.stringify(v2[kind]))) throw new Error('Mismatched return projection declaration');
   }
   return {...row,script};
@@ -179,7 +179,7 @@ export class ReturnProgram {
     this.pure = script.reads.every(name => name === 'field' || name === 'radial');
     const fields = Object.values(script.fields).sort();
     if (row.v2 !== undefined) {
-      const projection = this.projection = new ReturnProjectionV2(row.v2,owner,raw,prepared);
+      const projection = this.projection = new ReturnProjectionV2(row.v2,owner,raw,prepared,floor);
       this.prepare = (signal,observations,random,candidates)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[]));
       if(projection.groupBindings!==undefined)this.groupBindings=projection.groupBindings;
       if(row.v2.groups!==undefined&&owner!==undefined)this.prepareGroup=input=>this.guard(()=>projection.prepareGroup(input));

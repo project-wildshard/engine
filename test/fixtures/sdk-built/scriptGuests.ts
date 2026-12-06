@@ -6,7 +6,8 @@ import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { parse, object, string, unknown, optional, array } from 'valibot';
 
 const entrySchema = object({file: optional(string()), sha256: optional(string()), text: optional(string()),
-  rows: optional(unknown()), blobs: optional(array(object({bytes: string()})))});
+  rows: optional(unknown()), blobs: optional(array(object({bytes: string()}))),
+  legacy: optional(object({script: unknown(), bytes: string()})), candidate: optional(unknown()), binary: optional(string()), witness: optional(string())});
 function entry(method: string, args: readonly unknown[]) {
   const wire = JSON.stringify([method, args], (_key, value: unknown) => value instanceof Map ? {map: [...value]} : value);
   const key = sha256(new TextEncoder().encode(wire));
@@ -45,6 +46,21 @@ export async function pinnedDecisionRows(...args: readonly unknown[]): ReturnTyp
     const wire = JSON.stringify(['compileDecisionScripts', args], (_key, value: unknown) => value instanceof Map ? {map: [...value]} : value);
     execFileSync(process.execPath, ['--import', './src/scripts/format-hook.mjs', 'src/scripts/freeze-script-guest.mjs'], {input: wire, stdio: ['pipe', 'pipe', 'inherit']});
     return frozenDecisionGuest(...args);
+  }
+}
+/** WASM-HOST H13: a return projection's dual compile (its v1 row and witness, its v2 candidate and module); pins it first
+ * under WS_FREEZE_GUESTS=1 with sharddev's real compiler. */
+export async function pinnedReturnProjection(...args: readonly unknown[]): Promise<{legacy: {script: unknown; bytes: string}; candidate: unknown; binary: Uint8Array; witness: Uint8Array}> {
+  const read = () => {
+    const pin = entry('compileReturnProjectionV2', args);
+    if (pin.legacy === undefined || pin.candidate === undefined || pin.binary === undefined || pin.witness === undefined) throw new Error('Missing frozen return projection');
+    return {legacy: pin.legacy, candidate: pin.candidate, binary: Uint8Array.from(Buffer.from(pin.binary, 'base64')), witness: Uint8Array.from(Buffer.from(pin.witness, 'base64'))};
+  };
+  try { return read(); } catch (error) {
+    if (process.env['WS_FREEZE_GUESTS'] !== '1') throw error;
+    const wire = JSON.stringify(['compileReturnProjectionV2', args], (_key, value: unknown) => value instanceof Map ? {map: [...value]} : value);
+    execFileSync(process.execPath, ['--import', './src/scripts/format-hook.mjs', 'src/scripts/freeze-script-guest.mjs'], {input: wire, stdio: ['pipe', 'pipe', 'inherit']});
+    return read();
   }
 }
 function text(method: string, args: readonly number[]): string {
