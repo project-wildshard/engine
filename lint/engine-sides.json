@@ -1047,6 +1047,7 @@
     "src/client/game/shardfile/bakedKinds.ts": "client",
     "src/client/game/shardfile/bakedTiles.ts": "client",
     "src/client/game/shardfile/buildingCloud.ts": "client",
+    "src/client/game/shardfile/calibrationRows.ts": "client",
     "src/client/game/shardfile/calibrationScripts.ts": "client",
     "src/client/game/shardfile/caveInterior.ts": "client",
     "src/client/game/shardfile/client.ts": "client",

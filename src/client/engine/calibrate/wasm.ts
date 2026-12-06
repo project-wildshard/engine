@@ -7,16 +7,24 @@
  * warm-up, then adaptive batches (each ≥ 5 ms) repeated until ≥ 50 ms elapse, reported as ns per operation.
  */
 import { admitScript } from '@wildshard/format/scriptAdmission';
+import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
 import { calibrationQueries } from '../physics/calibration';
 import { diagnosticNow } from '../../../shared/engine/core/clock';
 
 /** One shipped decision module and the IO dimensions of a script that binds it (handed in by the page, as data). */
 export interface CalibrationScript { readonly product: string; readonly script: string; readonly module: string; readonly bytes: Uint8Array; readonly states: number; readonly params: number;
+  /** an ABI v2 module's admitted lane (its row runs that lane's one entry); absent for a v1 decision module */
+  readonly lane?: 'sim' | 'project' | 'view';
+  /** the engine's own host call for this module (the app layer builds it, e.g. a ReturnProjectionV2 over the shipped
+   *  projection row): when present, its time is the row's `callNs` instead of the raw entry's; `label` names its inputs */
+  readonly host?: { readonly label: string; readonly call: (i: number) => void };
   /** why the page could not hand in this product's modules (the row is reported, not measured) */
   readonly error?: string }
 export interface ScriptCalibration {
   product: string; script: string; module: string; bytes: number; pages: number; callNs: number; resetNs: number;
+  /** 'v1' for a decision module, else the v2 lane whose entry was timed */
+  abi: 'v1' | 'sim' | 'project' | 'view';
   /** imports per call, by kind, and the charge the module pays per function entry / loop iteration */
   imports: Record<'enter' | 'leave' | 'fuel' | 'finite' | 'read', number>; fuel: number; charge: number;
   /** the share of a call spent crossing imports (imports × the measured import round trip) and rewinding the image */
@@ -80,7 +88,7 @@ function benchModule(): Uint8Array {
 }
 
 type Loop = (n: number) => number;
-type Export = (a?: number, b?: number) => unknown;
+type Export = (...args: number[]) => unknown;
 const exported = (exports: WebAssembly.Exports, name: string): Export => {
   const value = exports[name]; if (typeof value !== 'function') throw new Error(`Calibration export missing: ${name}`);
   return value as Export;
@@ -90,11 +98,42 @@ async function hash(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes)))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** v2 fuel handed to each timed entry: the default decision call budget, so `fuel` is what one empty-input call spends. */
+const V2_FUEL = 400_000;
+/** A shipped v2 module's one work entry with the host's empty IO (no bindings, rows or samples): the floor every call
+ *  pays, entry plus the whole-image rewind (sim and project) that the host runs before it. No imports exist to count;
+ *  `fuel` is the in-Wasm fuel the entry spent. A view keeps its memory between frames, so it has no rewind. A row with a
+ *  `host` call times that instead (frame write, rewind, entry and output validation; `fuel` stays 0 there). */
+function scriptRowV2(row: CalibrationScript, lane: 'sim' | 'project' | 'view', out: ScriptCalibration): void {
+  const admission = admitScriptV2(row.bytes), memory = new WebAssembly.Memory({ initial: admission.initialPages, maximum: admission.maximumPages });
+  if (admission.lane !== lane) throw new Error(`Calibration v2 lane ${lane} differs from the admitted ${admission.lane}`);
+  out.pages = admission.initialPages;
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(row.bytes)), { env: { memory } });
+  const call = (name: string, args: readonly number[]): number => {
+    const result = exported(instance.exports, name)(...args); if (typeof result !== 'number') throw new Error(`Calibration v2 ${name} returned no fuel`); return result;
+  };
+  call('ws_init', [1, 2, V2_FUEL]);
+  const bytes = new Uint8Array(memory.buffer, 0, memory.buffer.byteLength), image = bytes.slice(); // a view of the module's own memory
+  const globals = admission.globals.flatMap(name => { const g = instance.exports[name]; if (!(g instanceof WebAssembly.Global)) return []; const value: unknown = g.value; return [{ g, value }]; });
+  const rewind = (): void => { bytes.set(image); for (const { g, value } of globals) g.value = value; };
+  const entry = lane === 'view' ? (): number => call('ws_view', [1 / 60, 0, V2_FUEL])
+    : lane === 'sim' ? (): number => { rewind(); return call('ws_step', [0, V2_FUEL]); } : (): number => { rewind(); return call('ws_project', [V2_FUEL]); };
+  const host = row.host;
+  if (host === undefined) { out.fuel = V2_FUEL - entry(); out.callNs = nsPerOp(n => { for (let i = 0; i < n; i++) entry(); }); }
+  else { out.script = host.label; out.callNs = nsPerOp(n => { for (let i = 0; i < n; i++) host.call(i); }); }
+  out.resetNs = lane === 'view' ? 0 : nsPerOp(n => { for (let i = 0; i < n; i++) rewind(); });
+  out.resetShare = out.resetNs / out.callNs;
+}
+
 /** A shipped module's real tick call under counting imports (the DecisionHost.call shape: rewind, IO, one tick event). */
 function scriptRow(row: CalibrationScript, importNs: number): ScriptCalibration {
   const imports = { enter: 0, leave: 0, fuel: 0, finite: 0, read: 0 };
-  const out: ScriptCalibration = { product: row.product, script: row.script, module: row.module, bytes: row.bytes.length, pages: 0, callNs: 0, resetNs: 0, imports, fuel: 0, charge: 0, importShare: 0, resetShare: 0, error: null };
+  const out: ScriptCalibration = { product: row.product, script: row.script, module: row.module, bytes: row.bytes.length, pages: 0, callNs: 0, resetNs: 0, abi: row.lane ?? 'v1', imports, fuel: 0, charge: 0, importShare: 0, resetShare: 0, error: null };
   if (row.error !== undefined) { out.error = row.error; return out; }
+  if (row.lane !== undefined) {
+    try { scriptRowV2(row, row.lane, out); } catch (error) { out.error = error instanceof Error ? error.message : String(error); }
+    return out;
+  }
   try {
     const admission = admitScript(row.bytes, 1), memory = new WebAssembly.Memory({ initial: admission.initialPages, maximum: admission.maximumPages });
     out.pages = admission.initialPages;
@@ -107,7 +146,7 @@ function scriptRow(row: CalibrationScript, importNs: number): ScriptCalibration 
       abort: () => { throw new Error('Calibration script abort'); },
       ws_read: () => { tally('read', 256); return 0; }, ws_list: () => { tally('read', 256); return 0; } } });
     const call = (name: string, a?: number, b?: number): number => {
-      const value = exported(instance.exports, name), result = a === undefined ? value() : value(a, b); return typeof result === 'number' ? result : 0;
+      const value = exported(instance.exports, name), result = a === undefined || b === undefined ? value() : value(a, b); return typeof result === 'number' ? result : 0;
     };
     if (typeof instance.exports['__start'] === 'function') call('__start');
     call('ws_init', 0, 0);

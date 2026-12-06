@@ -1036,6 +1036,7 @@
     "./game/shardfile/outputDescriptor": "./src/shared/game/shardfile/outputDescriptor.ts",
     "./game/shardfile/serverSkinRigs": "./src/shared/game/shardfile/serverSkinRigs.ts",
     "./game/shardfile/outputChecksNode": "./src/shared/game/shardfile/outputChecksNode.ts",
+    "./game/shardfile/calibrationRows": "./src/client/game/shardfile/calibrationRows.ts",
     "./game/shardfile/calibrationScripts": "./src/client/game/shardfile/calibrationScripts.ts",
     "./game/shardfile/folderData": "./src/shared/game/shardfile/folderData.ts",
     "./game/shardfile/contentHash": "./src/shared/game/shardfile/contentHash.ts",
