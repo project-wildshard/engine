@@ -3,6 +3,7 @@ import type { SimHost } from '../../../server/engine/sim';
 import { Flags, type FlagListener } from '../world/interact/flags';
 import { QuestState, type QuestDef } from './core';
 import type { QuestProgress } from './progress';
+import { ScriptStateMismatchError } from '../script/scriptFault';
 
 /** SB34 (J106, J105, Q-CC36): a death is kill credit, each helper's own. The world keeps its own record of the body under the
  *  same name for world rules (a brain's `until`, a decision's flag read); no player's book reads that record. */
@@ -59,7 +60,11 @@ export class LeadFlags extends Flags {
 }
 
 /** One player's continuation beside its flags; `read` and `write` carry detached JSON text. */
-export interface QuestBookPart { readonly read: () => string; readonly write: (saved: string) => void }
+export interface QuestBookPart {
+  readonly read: () => string; readonly write: (saved: string) => void;
+  /** W17: put the part at its declared start when an older script contract wrote its saved text. */
+  readonly restart?: () => void;
+}
 /** What a saved book holds. */
 export interface QuestBookSaved {
   player: string; flags: string[]; quests: ReturnType<QuestState['snapshot']>[]; parts: Record<string, string>;
@@ -72,6 +77,8 @@ export class QuestBook {
   readonly flags: Flags;
   readonly quests: QuestState[];
   private readonly parts = new Map<string, QuestBookPart>();
+  /** The parts the last restore left at their declared start, because an older script contract wrote them (W17). */
+  restarted: string[] = [];
   /** Rises whenever these flags change: what a replication view compares. */
   version = 0;
   /** Silent document restores invalidate derived owners until they rebind. */
@@ -98,7 +105,12 @@ export class QuestBook {
     if (saved.quests.length !== this.quests.length || Object.keys(saved.parts).some(id => !this.parts.has(id))) throw new RangeError('Snapshot quest book does not match');
     this.flags.restore(saved.flags);
     for (const quest of this.quests) { const state = saved.quests.find(row => row.id === quest.def.id); if (state === undefined) throw new RangeError('Snapshot quest book does not match'); quest.restore(state); }
-    for (const [id, part] of this.parts) { const value = saved.parts[id]; if (value !== undefined) part.write(value); }
+    this.restarted = [];
+    for (const [id, part] of this.parts) {
+      const value = saved.parts[id]; if (value === undefined) continue;
+      // W17: a part an older script contract wrote keeps its declared start; every other refusal still refuses the book
+      try { part.write(value); } catch (error) { if (!(error instanceof ScriptStateMismatchError)) throw error; part.restart?.(); this.restarted.push(id); }
+    }
     this.version++; this.restoreVersion++;
   }
   dispose(): void { this.unwatch(); for (const quest of this.quests) quest.dispose(); }

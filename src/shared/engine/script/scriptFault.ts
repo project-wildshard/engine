@@ -22,3 +22,12 @@ export class ScriptFaultError extends Error {
   }
 }
 export function isScriptFault(error: unknown): error is ScriptFaultError { return error instanceof ScriptFaultError; }
+
+/**
+ * WASM-HOST H7, Jake's W17 ("old script state restarts, no migration"): saved script state that names another contract
+ * than the one installed (an older build's module, inputs or ABI) is not this script's. Its owner throws this, and the
+ * save's owner restarts that one script from its declared start and keeps the rest of the save.
+ */
+export class ScriptStateMismatchError extends Error {
+  constructor(what: string) { super(`Incompatible ${what} snapshot`); this.name = 'ScriptStateMismatchError'; }
+}

@@ -36,3 +36,22 @@ event-driven; W9 lets the sim lane run at 10 or 30 Hz and views per
 frame, so the row says that. dedicated.md gains what a cell runs of a
 shard's scripts: where, how often, with what fuel, what sleep does and
 what is saved. The final pass follows the cutover, H7, H25 and H8.
+
+## H7: script saves as declared state, old script state restarts
+
+A v2 sim binding already saves only declared state (slots, timers, RNG,
+pending events, staged commands, its input inbox and query ring): the
+module rewinds its whole image before every call, so its memory is never
+state. A new test in spawn-script-v2-queries proves it through the sim
+snapshot the in-page server saves, and that another world restores it
+with no guest call.
+
+W17 (old script state restarts, no migration) was not true for a seat:
+a book part an older chapter script wrote threw "Incompatible director
+snapshot" and the room refused the player. Now a lane that sees another
+contract throws ScriptStateMismatchError, the quest book restarts that
+one part from its declared start (begin(), the start a fresh lane runs)
+and seats the player with the rest of their doc. Any other refusal still
+refuses. Before: a Driftwood seat's chapter part is 65,510 characters of
+JSON a few ticks in, almost all of it the v0 director's memory
+checkpoint; the declared-columns after waits on H13's director port.

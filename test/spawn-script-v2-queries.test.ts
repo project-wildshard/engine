@@ -7,6 +7,7 @@ import { installPopulationRoster } from '../src/server/game/population/roster';
 import { sdkBuiltJson } from './fixtures/sdk-built/snapshots';
 import { readSpeciesPrograms, SpeciesSchema } from '@wildshard/format/speciesPrograms';
 import { createSimHost } from '../src/server/engine/sim';
+import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
@@ -84,6 +85,41 @@ test('native installation uses one original afterBodies callback and no second s
     expect(runner.channel(1)).toBe(2);expect(runner.host.state(1)).toEqual({ calls: 2,distance: 4 });expect(runner.body('first')).toBe(f.first);
     const saved = runner.snapshot();runner.prepareRestore(saved)();expect(runner.snapshot()).toBe(saved);remove();expect(f.host.hasStep('script.v2.queries')).toBe(false);
   } finally { f.host.dispose(); }
+});
+
+/** Every string and number array in a saved value, so a test can bound what could carry raw bytes. */
+function leaves(value: unknown, found?: { strings: number[]; arrays: number[] }): { strings: number[]; arrays: number[] } {
+  const out = found ?? { strings: [],arrays: [] };
+  if (typeof value === 'string') { out.strings.push(value.length);try { leaves(JSON.parse(value),out); } catch { /* plain text */ } }
+  else if (Array.isArray(value)) { if (value.every(item => typeof item === 'number')) out.arrays.push(value.length);for (const item of value) leaves(item,out); }
+  else if (typeof value === 'object' && value !== null) for (const item of Object.values(value)) leaves(item,out);
+  return out;
+}
+
+test('WASM-HOST H7: a v2 sim continuation saves declared columns through the sim snapshot, never guest memory', async () => {
+  const f = await fixture(),g = await fixture();try {
+    const runner = installNativeSpawnScript(f.host,{ night: 0 },f.rows,f.owners,undefined,f.queries);runner.adopt('first',f.first.entityId);runner.adopt('second',f.second.entityId);
+    const remove = SpawnScript.installQueries(f.host,[runner]);
+    for (let tick = 1; tick <= 13; tick++) f.host.advance(1/60);
+    // the in-page save is a SimSnapshot: the spawn step's adapter row is the whole of this script's saved state
+    const saved = snapshotSimHost(f.host).adapters.find(row => row.id === f.rows.step)?.state;
+    expect(typeof saved).toBe('string');if (typeof saved !== 'string') throw new Error('No v2 continuation saved');
+    const record = v.parse(v.object({ v2Input: SpawnInputV2Schema,decision: v.object({ bindings: v.array(v.object({ slots: v.record(v.string(),v.union([v.number(),v.boolean()])) })) }) }),JSON.parse(saved));
+    expect(record.decision.bindings[0]?.slots).toMatchObject({ calls: 2 });
+    // the guest's memory is one 64 KiB page; nothing saved is long enough to hold even a tenth of it
+    const sizes = leaves(JSON.parse(saved)),page = 65_536;
+    expect(Math.max(0,...sizes.strings.slice(1)),'longest nested string').toBeLessThan(page / 10);
+    expect(Math.max(0,...sizes.arrays),'longest number array').toBeLessThan(page / 10);
+    expect(saved.length).toBeLessThan(page / 10);
+    expect(saved).not.toMatch(/"(memory|globals|image|pages)"/u);
+    // a second world restores that text through the same adapter and reads the same declared state, with no guest call
+    const other = installNativeSpawnScript(g.host,{ night: 0 },g.rows,g.owners,undefined,g.queries);other.adopt('first',g.first.entityId);other.adopt('second',g.second.entityId);
+    const instantiate = vi.spyOn(WebAssembly,'Instance');
+    try { g.host.adapters.get(g.rows.step)?.restore(saved); } finally { instantiate.mockRestore(); }
+    expect(instantiate).not.toHaveBeenCalled();
+    expect(other.snapshot()).toBe(saved);expect(other.host.state(1)).toEqual(runner.host.state(1));
+    remove();
+  } finally { f.host.dispose();g.host.dispose(); }
 });
 
 test('admission rejects missing rights, duplicate operations and incomplete fixed-memory banks', async () => {

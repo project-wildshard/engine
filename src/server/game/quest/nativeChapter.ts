@@ -65,9 +65,9 @@ export function installNativeChapterDirector(host: SimHost, director: Awaited<Re
       if (effect.kind === 'cue' && declaredWake !== null) declaredWake(effect.id, cues);
     }, books.restoring);
     seats.set(book.player, { clock, book, scope });
-    book.part(`chapter:${policy.id}`, { read: () => clock.lane.snapshot(), write: saved => { clock.lane.restore(saved); } });
+    book.part(`chapter:${policy.id}`, { read: () => clock.lane.snapshot(), write: saved => { clock.lane.restore(saved); }, restart: () => { if (!clock.lane.begun) clock.lane.begin(); } });
   });
-  books.lead.part(`chapter:${policy.id}`, { read: () => timeline.lane.snapshot(), write: saved => { timeline.lane.restore(saved); } });
+  books.lead.part(`chapter:${policy.id}`, { read: () => timeline.lane.snapshot(), write: saved => { timeline.lane.restore(saved); }, restart: () => { if (!timeline.lane.begun) timeline.lane.begin(); } });
   return { clock: timeline.lane, fast: timeline.fast, update: (dt, step, quest) => {
     timeline.update(dt, step);
     for (const [player, seat] of seats) {

@@ -3,6 +3,7 @@ import { flagValue } from '@wildshard/engine/world/interact/flags';
 import * as v from "valibot";
 import { BossBrain, type BossContinuation, type BossDefinition, type BossPorts, type BossPresentation, type BossSaved, type BossScript } from '@wildshard/engine/ai/BossBrain';
 import { ScriptHost, type ScriptQuery } from "@wildshard/engine/script/host";
+import { ScriptStateMismatchError } from '@wildshard/engine/script/scriptFault';
 import { SCRIPT_PARAMETER_QUERY } from '@wildshard/format/scriptAbi';
 import { ScriptWorld, type EffectTransaction, type ScriptEffect } from "@wildshard/engine/script/effects";
 import { parseDirector, type DirectorData, type DirectorEvent } from "@wildshard/format/director";
@@ -36,7 +37,7 @@ function restoredStageContract(input: unknown, definition: DirectorStagesData): 
   const saved = parseDirectorStages(input);
   if (JSON.stringify({ ...saved, inputs: definition.inputs }) !== JSON.stringify(definition)
     || Object.keys(saved.inputs).length !== Object.keys(definition.inputs).length
-    || Object.entries(saved.inputs).some(([key, value]) => definition.inputs[key] !== value)) throw new Error('Incompatible stage director contract');
+    || Object.entries(saved.inputs).some(([key, value]) => definition.inputs[key] !== value)) throw new ScriptStateMismatchError('stage director contract');
   return saved;
 }
 
@@ -101,7 +102,7 @@ export class DirectorLane {
   restore(text: string): void {
     const raw: unknown = JSON.parse(text);
     if (typeof raw !== 'object' || raw === null || !('contract' in raw) || !('host' in raw) || !('world' in raw) || !('pending' in raw)
-      || JSON.stringify(raw.contract) !== JSON.stringify(this.data)) throw new Error('Incompatible director snapshot');
+      || JSON.stringify(raw.contract) !== JSON.stringify(this.data)) throw new ScriptStateMismatchError('director');
     const pending = v.parse(pendingSchema, raw.pending);
     if (pending.length > this.host.limits.events || pending.some((row) => {
       const event = this.data.events.find((entry) => entry.id === row.type && entry.direction === 'input');
@@ -344,12 +345,18 @@ export class DirectorScriptStageLane {
       this.emits = { source: emits.source, actions, ...(emits.value === undefined ? {} : { value: emits.value }) };
     } else if (typeof ports.publish !== 'function') throw new Error('Missing director publication owner');
     this.stages = new DirectorStageLane({ ...this.definition, script: null });
-    this.script = script; this.ports = ports;
-    if (!restoring) {
-      if (script.tick !== -1) throw new Error('Stage escape handler already initialized');
-      this.publish(this.stages.step(0, this.observation()));
-      this.deliver(script.step(0, ports.observe(), initialDt));
-    }
+    this.script = script; this.ports = ports; this.initialDt = initialDt;
+    if (!restoring) this.begin();
+  }
+  private readonly initialDt: number;
+  /** Run the declared start: stage 0 and the script's first step. A lane built quietly for a restore whose saved text an older
+   *  contract wrote (W17) begins here instead, as a fresh lane would have. */
+  /** Whether the declared start has run, in the constructor or by `begin`. */
+  get begun(): boolean { return this.script.tick !== -1; }
+  begin(): void {
+    if (this.begun) throw new Error('Stage escape handler already initialized');
+    this.publish(this.stages.step(0, this.observation()));
+    this.deliver(this.script.step(0, this.ports.observe(), this.initialDt));
   }
   /** Deliver real flag/request edges at zero dt within the existing native tick's remaining allowance. */
   changed(): void { if (this.ports.scope?.disposed !== true) this.deliver(this.script.dispatch(this.ports.observe())); }
@@ -364,7 +371,10 @@ export class DirectorScriptStageLane {
   snapshot(): string { return JSON.stringify({ version: 3, contract: this.definition, stages: this.stages.snapshot(), script: this.script.snapshot() }); }
   /** Restore both owners quietly and atomically; pre-row snapshots require an explicit migration and are refused. */
   restore(text: string): void {
-    const saved = v.parse(v.strictObject({ version: v.literal(3), contract: v.unknown(), stages: v.string(), script: v.string() }), JSON.parse(text));
+    const raw: unknown = JSON.parse(text);
+    // W17: another version's continuation is an older build's script state, which restarts rather than migrating
+    if (typeof raw !== 'object' || raw === null || !('version' in raw) || raw.version !== 3) throw new ScriptStateMismatchError('script stage director');
+    const saved = v.parse(v.strictObject({ version: v.literal(3), contract: v.unknown(), stages: v.string(), script: v.string() }), raw);
     const contract = restoredStageContract(saved.contract, this.definition);
     const stages = this.stages.snapshot(), script = this.script.snapshot();
     try { this.stages.restore(saved.stages); this.script.restore(saved.script); }
