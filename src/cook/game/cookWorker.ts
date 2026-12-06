@@ -836,8 +836,8 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       mkdirSync(scratch, {recursive: true});
       const work = mkdtempSync(join(scratch, 'canary-')), tar = join(work, 'input.tar'), out = join(work, 'out');
       try {
-        // CM1: a canary cooks the way its head cooks, so a donor cooked from its copy proves against a cook from the copy.
-        const copy = await copyFor(row.head, row.head.expected);
+        // CM1: a canary cooks the way its donor was cooked, from the copy or the raw (CM5 holds both for a head with a copy).
+        const copy = row.index.provenance?.source === 'copy' ? await copyFor(row.head, row.head.expected) : undefined;
         writeFileSync(tar, copy ?? await source.download(row.head.hash));
         const outcome = await runJob(launcher, tar, out, shardSlugOf(slug), undefined,
           sidecarPath(launcher.sidecars, row.head.hash, launcher.renderer), undefined, {...row.head, copyCapBytes, ...(copy === undefined ? {} : {copyOf: row.head.hash})});
@@ -855,6 +855,16 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     log(`cook hash reuse matched: ${samples.map(row => row.slug).join(', ')}`);
     return true;
+  };
+  /** Cook-ahead red at 3cba0871a8 (12-05): an index held at this key that stands for the head but lacks this validator's
+   *  admission row is judged again by cooking the head again, and the key takes only the output it holds. Its provenance names
+   *  the way it was cooked (`source: 'copy'`, else the raw), so the head cooks that way again: under CM5 the raw cooks of
+   *  open-plot-desert-ruin and thin-ice held the key, a validator move recooked both from their copies, and a copy cooks
+   *  other cook.json, discovery.json and packs than the raw whose chain made it. Undefined with nothing held: the copy rule. */
+  const heldRoute = async (recipe: VersionedCook, head: CookHead): Promise<'raw' | 'copy' | undefined> => {
+    const existing = await readVersionedCook(recipe.store, versionedRef(recipe, head), head.hash);
+    if (existing === undefined || !holds(head, existing.provenance)) return undefined;
+    return existing.provenance?.source === 'copy' ? 'copy' : 'raw';
   };
   const versionedHit = async (recipe: VersionedCook, head: CookHead): Promise<CookRow | undefined> => {
     const ref = versionedRef(recipe, head), existing = await readVersionedCook(recipe.store, ref, head.hash);
@@ -879,9 +889,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const cookOnce = async (head: CookHead, slots: number | undefined): Promise<CookRow> => {
     const known = verdicts.get(head.hash);
     if (known?.state === 'refused' && new Set([head.slug]).has(known.slug)) return known;
+    let route: 'raw' | 'copy' | undefined;
     if (versioned !== undefined) {
       const held = head.shardVersion === undefined ? undefined : await storeExclusive(() => versionedHit(versioned, head));
       if (held !== undefined) return held;
+      if (head.shardVersion !== undefined) route = await heldRoute(versioned, head);
     } else {
       const held = await store.get(indexKey(build, head.hash));
       if (held !== undefined) {
@@ -898,7 +910,9 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       const work = mkdtempSync(join(scratch, 'job-'));
       try { return await job(work); } finally { rmSync(work, {recursive: true, force: true}); }
     };
-    const copy = await copyFor(head);
+    const asHeld = route === 'raw' && cookRoute(head.hash, expectedCopy(head.hash)).kind === 'copy';
+    if (asHeld) log(`cook ${head.slug} ${head.hash.slice(0, 12)}: from raw: the cook held at this key is the raw's`);
+    const copy = asHeld ? undefined : await copyFor(head);
     if (copy !== undefined) {
       const row = await inJob(work => attempt(head, copy, work, slots, head.hash));
       if (!('copyRefused' in row)) return row;

@@ -104,4 +104,26 @@ describe('the cook worker reads the stored migrated copy', () => {
     for (const key of keys) expect([`shards/${slug}/${shardVersion}/`, `shards/${slug}/common/`].some(at => key.startsWith(at)) && !key.includes('migrat')).toBe(true);
   }, 180_000);
 
+  // Cook-ahead red at 3cba0871a8 (12-05): a validator move re-judges a held index by cooking its head again, and the key takes
+  // only the output it holds. The raw cook CM5 holds for a head with a copy is re-judged from the raw, never the copy.
+  it('re-judges a held raw cook from the raw when the head lists a copy', async () => {
+    const shardVersion = '4.5.6', original = withShardVersion(h.real, shardVersion), raw = hashOf(original);
+    const copy = writeTar(migrateShardfile(readTar(original), {hash: hashOf}).files);
+    const record = {chainId: chainIdOf(FORMAT_MIGRATIONS, hashOf), digest: hashOf(copy)};
+    const download = (hash: string): Promise<Uint8Array> => hash === raw ? Promise.resolve(original) : hash === record.digest
+      ? Promise.resolve(copy) : Promise.reject(new Error('No such shardfile'));
+    const store = folderStore(join(h.scratch, 'store-rejudge')), lines: string[] = [], cookHash = 'f'.repeat(64);
+    const at = (validator: string, listed: boolean, run: string): ReturnType<typeof createCookWorker> => createCookWorker({
+      build: run, store, launcher: h.launcher(), versioned: {store, cookVersion: '1.37.0', cookHash}, validator,
+      serverPacks: join(h.scratch, `server-${run}`), scratch: join(h.scratch, `work-${run}`), log: line => { lines.push(line); },
+      source: {heads: () => Promise.resolve([{slug, hash: raw, uploadNumber: 1, shardVersion, ...(listed ? {expected: record} : {})}]), download}});
+    expect(await at('a'.repeat(64), false, 'rejudge-raw').recook(['live'])).toMatchObject([{state: 'cooked'}]);
+    lines.length = 0;
+    expect(await at('b'.repeat(64), true, 'rejudge-new-validator').recook(['live'])).toMatchObject([{state: 'cooked'}]);
+    expect(lines).toContain(`cook ${slug} ${raw.slice(0, 12)}: from raw: the cook held at this key is the raw's`);
+    expect(lines.some(line => line.includes('from copy') || line.includes('differs'))).toBe(false);
+    const held = await readVersionedCook(store, {slug, shardVersion, cookVersion: '1.37.0', cookHash}, raw);
+    expect(held?.provenance?.source).toBeUndefined();
+  }, 180_000);
+
 });
