@@ -18,6 +18,7 @@ import {pathToFileURL} from 'node:url';
 import {MANIFEST as PINS_MANIFEST,stalePinFolders,verifiedPinsOutputs} from '../pins-reuse.mjs';
 import {checkedTreeDirt} from '../push-proof-cache.mjs';
 import {installLag} from '../install-lag.mjs';
+import {nodeMajorRefusal} from '../node-major.mjs';
 import {canonicalRoot,followMain,withStoreUse} from './worktree.mjs';
 import {stopWorktreeProcesses} from './worktree-reap.mjs';
 import {assertNoLocalCandidates} from '../local-candidates.ts';
@@ -276,6 +277,8 @@ class Landing{
   const inside=tryGit(cwd,['rev-parse','--show-toplevel']);
   if(inside.status!==0)throw new StopError('not inside a git checkout');
   this.root=inside.stdout.trim();
+  // The push gate must run on the Node CI runs (.node-version), or its local reads mislead (2026-12-06).
+  const node=nodeMajorRefusal(this.root,process.versions.node);if(node!=='')throw new StopError(node);
   this.branch=git(this.root,['branch','--show-current']);
   if(!PLAN_BRANCH.test(this.branch))throw new StopError(`land runs on a plan/<slug> branch (J240); this checkout is on ${this.branch===''?'a detached HEAD':this.branch}`);
   const gitDir=resolve(this.root,git(this.root,['rev-parse','--git-dir'])),common=resolve(this.root,git(this.root,['rev-parse','--git-common-dir']));

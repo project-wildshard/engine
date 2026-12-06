@@ -201,3 +201,8 @@ step the same.
   v0 build), the Warden decision from its retired boss.as (sourceHash
   matches the row) through sharddev's v2 decision compiler; shard.json
   section hashes and file sizes follow. All 25 slice test files pass.
+- Land refuses a shell on another Node major than `.node-version`
+  (26, what CI runs). specimen-product-atlas failed here on nvm Node
+  24 and passed on 26: a local read on the wrong runtime nearly became
+  a main-red claim. `src/scripts/node-major.mjs`, checked in land, is
+  tested in src/test/node-major.test.mjs.
