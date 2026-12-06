@@ -91,6 +91,7 @@ export const SECTION_HOSTS = Object.freeze({
   'sim/scripts': ['src/server/engine/script/decision.ts#DecisionHost', '@wildshard/format/decisionScripts#parseDecisionScripts'],
   'sim/modules': ['src/shared/engine/script/numericModuleV2.ts#NumericModuleV2', '@wildshard/format/numericFrameV2#SimModulesSchema'],
   'sim/bodies': ['src/server/game/quest/bodyOps.ts#DeclaredBodyOps', '@wildshard/format/bodySlots#DeclaredBodyOpsSchema'],
+  'sim/reads': ['src/server/game/shardfile/simReads.ts#installSimReads'],
   'sim/sim': ['src/server/game/shardfile/scripts.ts#createShardfileScriptLane'],
   'sim/hooks': ['src/server/game/shardfile/scripts.ts#createShardfileScriptLane'],
   'sim/client-scripts': ['src/client/game/shardfile/clientScripts.ts#createShardfileClientScripts'],
