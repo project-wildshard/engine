@@ -72,3 +72,25 @@ modules the server still runs (H18) plus `practice.course`, a cosmetic
 sim row only the page runs (H13). SS7's side check now also runs in
 `prepareNativeRuntime`, so a cell refuses a wrong-side product before
 its runtime plan reads a row.
+
+## H17: the headless sim proof
+
+A v2 module is stateless between calls: each entry rewinds to its
+initialized image, so one call is named by the module, its init, the
+IO frame the host wrote and the call's arguments. `scriptTrace.ts`
+records exactly that in `ScriptModuleV2` (a no-op unless armed), with
+SHA-256 of the whole memory before and after each entry and the fuel
+left; `scriptTraceReplay.ts` replays it from the admitted bytes alone,
+self-contained so vite can bundle it for a WebKit page. A cell worker
+arms it under `SCRIPT_TRACE=<dir>`, which only `mmo-bots.mjs replica
+--script-trace` sets. `test/script-trace-replay.test.ts` records two
+seats on Nalati in a dedicated room and replays in Node and headless
+WebKit; `WS_SCRIPT_TRACE` replays a replica's files instead.
+`test/sim-inputs.test.ts` is W13's check: no sim-lane host, nothing it
+imports and no file that calls it reads a wall clock, `Math.random`,
+frame or display state, the device or the page, or imports a renderer,
+camera, tier, settings or Debug module.
+
+The replica had stopped booting: main's rooms read only the cooked
+store at the release's cook (RP5), and `mmo-bots.mjs` wrote the
+replica's release without it. It now carries the cook.

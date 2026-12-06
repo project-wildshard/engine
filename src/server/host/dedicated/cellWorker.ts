@@ -4,10 +4,11 @@ import '@wildshard/engine/core/portableMathFirst';
 // oxlint-disable-next-line import/no-nodejs-modules -- Each boot of a cell gets its own id.
 import { randomBytes } from 'node:crypto';
 // oxlint-disable-next-line import/no-nodejs-modules -- Rapier's wasm sits beside the bundle.
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 // oxlint-disable-next-line import/no-nodejs-modules -- A worker is one row of the table (J182).
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort, threadId, workerData } from 'node:worker_threads';
 import { loadRapier } from '@wildshard/engine/physics/rapier';
+import { armScriptTrace } from '@wildshard/engine/script/scriptTrace';
 import { readPackGrid, readPackFolder, releaseCookedPack, type PackReads } from './packReader';
 import { loadCookedFolder } from '../headlessFolder';
 import { runCells, type CellPort } from './cellHost';
@@ -36,6 +37,14 @@ export interface CellWorkerData { readonly slugs: readonly string[]; readonly bu
 
 const { slugs, build, origin, cache, holdMs, emptyMs, playtest, crossing, placed, metrics, metricEvents, catalogue, authorProduct, release } = workerData as CellWorkerData, port = parentPort;
 if (port === null) throw new Error('A cell runs in a worker');
+// WASM-HOST H17 (W22): `SCRIPT_TRACE=<dir>`, a local replica's reading (mmo-bots --script-trace) and never set on a box,
+// records this worker's v2 guest calls (written every 64 calls) for the headless replay proof (test/script-trace-replay.test.ts)
+const traceTo = process.env['SCRIPT_TRACE'];
+if (traceTo !== undefined && traceTo !== '') {
+  await mkdir(traceTo, { recursive: true });
+  const file = `${traceTo}/${slugs.join('+')}-${String(threadId)}.json`;
+  armScriptTrace(120, trace => { void writeFile(file, JSON.stringify(trace)); });
+}
 // QA 12-01 row 2: a dev product's worker reads the same one-cell world as the main thread and the page
 if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__ && authorProduct !== undefined && slugs.length === 1 && slugs[0] !== undefined) installAuthorWorld(slugs[0]);
 for (const row of placed ?? []) placeCell(row);

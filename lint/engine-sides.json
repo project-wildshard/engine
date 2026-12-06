@@ -1846,6 +1846,7 @@
     "src/shared/engine/script/moduleV2.ts": "shared",
     "src/shared/engine/script/scriptClock.ts": "shared",
     "src/shared/engine/script/scriptCensus.ts": "shared",
+    "src/shared/engine/script/scriptTrace.ts": "shared",
     "src/shared/engine/script/observationColumnsV2.ts": "shared",
     "src/shared/engine/script/observationsV2.ts": "shared",
     "src/shared/engine/script/scriptFault.ts": "shared",

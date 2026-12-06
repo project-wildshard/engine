@@ -5,6 +5,7 @@
 //   node src/scripts/mmo-bots.mjs replica --spread --cells driftwood-isle,nalati-grasslands   (MP1.7: local cell distribution)
 //   node src/scripts/mmo-bots.mjs replica --remote wildshard [--cpus 9-13] ...   (MP1.2: the replica on the box's cores, bots on this Mac)
 //   node src/scripts/mmo-bots.mjs replica [--remote wildshard] --server-from <main commit> ...   (MP1.2: that commit's server code)
+//   node src/scripts/mmo-bots.mjs replica --bots 2 --seats 2 --cells nalati-grasslands --script-trace ...   (WASM-HOST H17: v2 guest calls to <work>/trace/)
 //   node src/scripts/mmo-bots.mjs replica --remote wildshard-agent --bots-on-host [--bot-cpus 14-15] ...   (MP1.2: bots on the box too)
 //   node src/scripts/mmo-bots.mjs replica --box [--seconds 1800] ...   (MP1.2.d: the replica on the box's staging CPUs through the
 //     allowlisted `wildshard-config replica`, bots on this Mac over the tailnet; no other command reaches the box)
@@ -80,8 +81,11 @@ const { values } = parseArgs({ args: rest, options: { bots: { type: 'string' }, 
   'work-dir': { type: 'string' }, spread: { type: 'boolean', default: false }, 'outside-proof': { type: 'boolean', default: false }, 'restart-proof': { type: 'boolean', default: false },
   'release-proof': { type: 'boolean', default: false },
   box: { type: 'boolean', default: false }, 'box-saves': { type: 'string', default: 'memory' }, 'pg-restart-at': { type: 'string' },
-  'pg-restart-checkpoint': { type: 'boolean', default: false } } });
+  'pg-restart-checkpoint': { type: 'boolean', default: false }, 'script-trace': { type: 'boolean', default: false } } });
 const outsideProof = values['outside-proof'];
+// WASM-HOST H17 (W22): `--script-trace` has each cell worker of a local replica write its v2 guest calls to <work>/trace/,
+// which test/script-trace-replay.test.ts replays in Node and headless WebKit (WS_SCRIPT_TRACE=<file>).
+if (values['script-trace'] && (mode !== 'replica' || values.remote !== undefined || values.box)) throw new Error('--script-trace is for a local replica');
 if (outsideProof && (mode !== 'staging' || values.tailnet || values.remote !== undefined || values['bots-on-host']))
   throw new Error('--outside-proof is one public staging client, without tailnet, SSH or a replica');
 // MW5 (J504 signs off one staging restart under bots): the restart is staging's own workflow, asked for once the bots sit.
@@ -147,7 +151,7 @@ const key = /^EXPECTED_RELEASE_PUBLIC_KEY=([0-9a-f]+)$/mu.exec(readFileSync(join
 if (key === undefined) throw new Error('No pinned release key in src/scripts/vps/setup.sh');
 const signed = await (await fetch(`${RELEASES}/staging.json`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) })).json();
 if (!verify(null, Buffer.from(signed.body), createPublicKey({ key: Buffer.from(key, 'hex'), format: 'der', type: 'spki' }), Buffer.from(signed.signature, 'hex'))) throw new Error('The staging release file has a bad signature');
-/** @type {{ channel: string, serial: number, engineBuild: string, saveEpoch: number, shards: { slug: string, revision: number }[], bundle: { name: string, sha256: string }, socket: string }} */
+/** @type {{ channel: string, serial: number, engineBuild: string, saveEpoch: number, shards: { slug: string, revision: number }[], bundle: { name: string, sha256: string }, socket: string, cook?: unknown }} */
 const release = JSON.parse(signed.body);
 if (release.channel !== 'staging' || !/^[0-9a-f]{40}$/u.test(release.engineBuild)) throw new Error('Unexpected staging release');
 if (outsideProof && release.socket.replace(/\/$/u, '') !== STAGING_SOCKETS[0]) throw new Error('Outside proof requires the signed public staging Tunnel socket');
@@ -255,12 +259,14 @@ if (mode === 'replica') {
   if (!box && serverBundle === null && createHash('sha256').update(bytes).digest('hex') !== release.bundle.sha256) throw new Error('The release bundle differs from its SHA-256');
   if (!box) { writeFileSync(tarball, bytes); mkdirSync(served, { recursive: true }); execFileSync('tar', ['-xzf', tarball, '-C', served]); }
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const body = JSON.stringify({ channel: 'production', serial: 1, engineBuild: release.engineBuild, saveEpoch: release.saveEpoch, shards: release.shards });
+  // RP5: a room reads only the cooked store at the cook the release names, so the replica's release carries it
+  const body = JSON.stringify({ channel: 'production', serial: 1, engineBuild: release.engineBuild, saveEpoch: release.saveEpoch, shards: release.shards,
+    ...(release.cook === undefined ? {} : { cook: release.cook }) });
   writeFileSync(join(work, 'release.json'), JSON.stringify({ body, signature: sign(null, Buffer.from(body), privateKey).toString('hex') }));
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', PACK_ORIGIN: ORIGIN, PACK_CACHE: join(work, 'packs'), DATABASE_URL: values.database, SEAT_SECRET: randomBytes(32).toString('hex'),
     HOST: '127.0.0.1', PORT: String(REPLICA_PORT), RELEASE_CHANNEL: 'production', RELEASE_URL: pathToFileURL(join(work, 'release.json')).href,
     RELEASE_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'der' }).toString('hex'), WORLD_CELLS: values.cells, WORLD_WORKERS: values.workers, WORLD_SEATS: values.seats,
-    TELEMETRY_URL: '', ERRORS_URL: '', SENTRY_DSN: '', RECORD_TAG: '' };
+    TELEMETRY_URL: '', ERRORS_URL: '', SENTRY_DSN: '', RECORD_TAG: '', ...(values['script-trace'] ? { SCRIPT_TRACE: join(work, 'trace') } : {}) };
   const log = join(work, 'server.jsonl');
   /** `--box`: the replica's own first line names the build it runs, which must be the bots'. */
   let boxBuild = '';

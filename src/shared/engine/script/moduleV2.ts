@@ -7,6 +7,7 @@ import type { Scope } from '../app/scope';
 import { FixedMemory, prewarmFixedMemories, fixedMemoryCensus } from './fixedMemory';
 import { scriptEnter,scriptLeave } from './scriptClock';
 import { noteScriptModule } from './scriptCensus';
+import { traceCall, traceFrame, traceInitialized, traceModuleV2, type TracedModuleV2 } from './scriptTrace';
 
 /** Explicit loading-screen preparation: fixed sizes 1..4 and optional virgin
  * growable descriptors. Each memory stays isolated; growables are never reused. */
@@ -74,6 +75,8 @@ export class ScriptModuleV2 {
   private readonly columns: readonly FloatColumnV2[];
   private busy = false;
   private readonly lane: 'sim' | 'project';
+  /** H17: this module's calls while a trace is armed (null otherwise) */
+  private readonly traced: TracedModuleV2 | null;
   constructor(bytes: Uint8Array,options: {
     readonly seed: readonly [number,number]; readonly initFuel: number;
     readonly output: readonly FloatColumnV2[]; readonly ioBytes?: number;
@@ -102,7 +105,9 @@ export class ScriptModuleV2 {
       this.instance = new WebAssembly.Instance(new WebAssembly.Module(source),{ env: { memory: this.storage.value } });
       this.columns = options.output.map(column => Object.freeze({ ...column }));
       options.initialize?.(new DataView(this.storage.value.buffer),this.io);
+      const initialized = options.initialize === undefined ? null : traceInitialized(this.storage.value,this.io,this.ioBytes);
       this.invoke('ws_init',[options.seed[0],options.seed[1]],options.initFuel);
+      this.traced = traceModuleV2(source,this.storage.value,{ lane: this.lane,io: this.io,ioBytes: this.ioBytes,seed: options.seed,initFuel: options.initFuel,initialized });
       validateV2FloatColumns(new DataView(this.storage.value.buffer),this.columns);
       const image = new Uint8Array(this.storage.value.buffer);
       let first = 0, end = image.length;
@@ -146,7 +151,10 @@ export class ScriptModuleV2 {
     budget(fuel); if (this.busy) throw new Error('V2 module re-entry'); this.busy = true;scriptEnter();
     try {
       this.rewind(); const view = new DataView(this.storage.value.buffer); write(view);
-      const remaining = this.invoke(name,args,fuel); validateV2FloatColumns(view,this.columns);
+      const traced = traceFrame(this.traced,this.storage.value);
+      const remaining = this.invoke(name,args,fuel);
+      traceCall(this.traced,traced,this.storage.value,{ name,args,fuel,remaining });
+      validateV2FloatColumns(view,this.columns);
       return { value: read(view),remaining };
     } finally { scriptLeave();this.busy = false; if (this.ended) this.retire(); }
   }
