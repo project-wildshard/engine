@@ -77,3 +77,11 @@ No batching for the weather broadcast: its program and the carried
 round's are v1, one signal per call and a rewind before each, so one
 reset for 34 listeners is not safe until they are v2 with a group
 declaration (H13's port, then H6b's group bank).
+
+Ring 1 then refused the push: Nalati's step digest hashes the whole
+snapshot, the seat's saved cadence clocks with it, and a hashed turn
+starts that seat's clocks part-way (the round-robin turn happened to
+give the one ring seat a start of 0). Re-recorded on the Mac
+(d88ef4a32f7f5c7e, stable over two runs) and for linux-x64 too: every
+Ring 1 row was equal across the two platforms. The other six zones
+step the same.
