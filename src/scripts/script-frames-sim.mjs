@@ -18,7 +18,7 @@ import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { resolve as resolvePath, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { saveFixtureCode } from './debug-settings.mjs';
+import { fixtureStorageCode, saveFixtureCode } from './debug-settings.mjs';
 import { oneCellPage } from './zone-entry.mjs';
 import { KEYCHAIN_ARGS } from './.kit/chromium-keychain.mjs';
 
@@ -133,6 +133,9 @@ async function drainFrames(evaluate) {
 /** The pins a measurement page carries (G386, as frame-floor's Simulator helper): the seed, and KTX2 textures with the
  *  capability probe skipped, since the iOS Simulator samples the transcoder's ASTC / ETC2 mips wrong where a phone does not. */
 const HARNESS_PINS = { seed: 357, capture: null, textures: 'ktx2', ktx2Probe: 'skip' };
+/** A cold launch, as frame-floor's helper starts: a page the last run left mid-session would open on the title's "ended
+ *  unexpectedly" notice and wait for a tap. */
+const COLD_LAUNCH = `try{${fixtureStorageCode('session')}.removeItem('life.alive');${fixtureStorageCode('device')}.removeItem('life.alive.once');}catch{}`;
 /** On a preview this machine serves (`serve-build.sh`'s registry names its folder), write a copy of the entry page that
  *  boots `shard` alone, one cell, with the harness pins: Safari's inspector cannot run a script before the page's own.
  *  `served` names the folder outright (`--dist`: an isolated preview-server over a build's dist). Null when the base is not
@@ -144,7 +147,10 @@ export function helperPage(base, shard, served) {
   const folder = served ?? readFileSync(registry, 'utf8').trim().split(' ')[2];
   if (folder === undefined) return null;
   const dist = existsSync(join(folder, 'dist', 'index.html')) ? join(folder, 'dist') : folder, name = `w12-${shard}.html`;
-  const html = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', `<head><script>window.__wildshardHarness=${JSON.stringify(HARNESS_PINS)};</script>`);
+  // the title enters the one cell the arrival names (CHUNK-PARAM CP17), as the hosted path's written arrival does
+  const arrival = { slug: shard, mode: 'enter', at: Date.now() };
+  const enter = `${saveFixtureCode({ scope: 'session', key: 'titleArrival', data: arrival })};${saveFixtureCode({ scope: 'device', key: 'titleArrival.once', data: arrival })}`;
+  const html = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', `<head><script>${COLD_LAUNCH};${enter};window.__wildshardHarness=${JSON.stringify(HARNESS_PINS)};</script>`);
   writeFileSync(join(dist, name), oneCellPage(html, shard));
   return name;
 }
@@ -161,7 +167,18 @@ async function reading(evaluate, base, opts, say) {
     if (tries === 20) throw new Error('the page never took the shard\'s arrival');
     await sleep(1000);
   }
-  if (helper !== null) say(`entering through ${helper} (one cell, harness pins ${JSON.stringify(HARNESS_PINS)})`);
+  if (helper !== null) {
+    // a local preview's origin is the bench's own: start it empty, so an earlier run the lane killed mid-session (an
+    // unexpected end, its grid recovery) cannot hold this boot on the title
+    for (let tries = 0; tries < 30 && (await evaluate('1', 0)) !== 1; tries++) await sleep(1000); // Web Inspector knows its page
+    await evaluate('window.__w12Fresh = 0; localStorage.clear(); sessionStorage.clear(); Promise.all(['
+      + '(indexedDB.databases ? indexedDB.databases() : Promise.resolve([])).then((all) => Promise.all(all.map((db) => new Promise((done) => { const r = indexedDB.deleteDatabase(db.name); r.onsuccess = r.onerror = r.onblocked = done; })))), '
+      + '(globalThis.caches ? caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))) : null), '
+      + '(navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then((all) => Promise.all(all.map((r) => r.unregister()))) : null)'
+      + ']).then(() => { window.__w12Fresh = 1; }, () => { window.__w12Fresh = 1; }); 1');
+    for (let tries = 0; tries < 50 && (await evaluate('window.__w12Fresh', 0)) !== 1; tries++) await sleep(200);
+    say(`entering through ${helper} (one cell, an emptied origin, harness pins ${JSON.stringify(HARNESS_PINS)})`);
+  }
   // Web Inspector's first commands can land before its page target is known: navigate until the page has left version.json
   for (let tries = 0; ; tries++) {
     const went = await evaluate(`location.pathname.endsWith('version.json') ? (location.href = ${JSON.stringify(agentUrl(`${base}${helper ?? ''}?skipintro=1&nolock=1&mute=1`))}, 0) : 1`, 0);
@@ -194,10 +211,14 @@ async function reading(evaluate, base, opts, say) {
     say(`read ${opts.read - left + Math.min(left, DRAIN_EVERY_S)} of ${opts.read} s: ${drained.page.at.length} frames, ${drained.worker?.at.length ?? 0} ticks`);
   }
   const raf = JSON.parse(await evaluate('JSON.stringify({ frames: window.__w12Raf, at: performance.now() })', 'null') ?? 'null');
+  const userAgent = await evaluate('navigator.userAgent', null);
+  // leave the world the way a player does, so the next run's boot does not read an unexpected end
+  await evaluate(`location.href = ${JSON.stringify(agentUrl(`${base}version.json`))}; 1`);
+  await sleep(3000);
   const workers = chunks.flatMap((c) => c.worker === null ? [] : [c.worker]);
   const page = join2(chunks.map((c) => c.page)), worker = workers.length === chunks.length ? join2(workers) : null;
   return { isolated, timerStepMs: step, rafHz: raf === null ? null : Math.round(raf.frames / ((raf.at - rafStart) / 1000) * 10) / 10, page, worker,
-    split: joinSplits(chunks.map((c) => c.split ?? null)), userAgent: await evaluate('navigator.userAgent', null) };
+    split: joinSplits(chunks.map((c) => c.split ?? null)), userAgent };
 }
 
 /** Write the samples and the summary of every group. */
