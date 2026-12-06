@@ -28,6 +28,8 @@ import { installStatusEffects } from './statusEffects';
 import { ABSENT_Y } from './declaredSpawnWhen';
 import type { EncounterAdds } from './encounterAdds';
 import { SCRIPT_LIMITS } from '@wildshard/format/scriptLimits';
+import { declareStandingLooks, sayFightView } from '@wildshard/engine/sim/shardRows';
+import { decisionChannelWord, decisionCueWord } from '../../../shared/game/shardfile/wirePrompts';
 import { abilityPush } from './abilityPush';
 
 interface Motion { move: number; target: number; runner: ActorMoveRunner; binding: number }
@@ -78,6 +80,9 @@ export interface DecisionRuntime extends Pick<SimHost, 'scope' | 'events' | 'phy
    *  (an embedded host): there the commands refuse. */
   /** CC59c: the encounter adds a decision's `spawn` may call out early; absent when no phase lists adds. */
   readonly adds?: EncounterAdds;
+  /** WASM-HOST H22: tell the pages a view call (a cue, a channel's value); `standing` names the calls a late page still hears. */
+  readonly say?: (name: string, args: readonly number[]) => void;
+  readonly standing?: (names: readonly string[]) => void;
   readonly playerVerbs?: {
     /** Draw `player` up to `metres` toward (x, z), never past it: a knockback aimed at the creature. */
     readonly pull: (player: string, x: number, z: number, metres: number) => void;
@@ -100,7 +105,8 @@ export function decisionRuntime(host: SimHost, scene?: DecisionRuntime['scene'],
     nearestPlayer: point => host.nearestPlayer(point), isPlayer: id => host.players.has(id),
     state: host.state, slots: host.slots, entities: host.entities, strikes: host.strikes,
     registerStrikeCatalogue: (id, specs) => { host.registerStrikeCatalogue(id, specs); }, startDeclaredStrike: (source, target, strike) => host.startDeclaredStrike(source, target, strike),
-    onStep: (id, run, adapter, phase) => host.onStep(id, run, adapter, phase) };
+    onStep: (id, run, adapter, phase) => host.onStep(id, run, adapter, phase),
+    say: (name, args) => { sayFightView(host, name, args); }, standing: names => { declareStandingLooks(host, names.map(name => ({ name }))); } };
 }
 /** Existing encounter authority; a retained encounter can lend its real BossBrain without a replacement encounter. */
 export type DecisionEncounter = Pick<PhaseEncounter, 'boss' | 'retry' | 'validateDecision' | 'applyDecision'>;
@@ -201,6 +207,8 @@ export class ShardDecisions {
     this.registries = bodyOps === undefined ? registries : { ...registries, bodies: bodyOps.registries.bodies, colliders: bodyOps.registries.colliders };
     this.names = new Map([...this.registries.actors ?? [], [sim.player.id, DECISION_PLAYER_HANDLE] as const]); this.actors = inverse(this.names);
     this.actorHandles = [...this.names.values()];
+    // H22: a global channel's last value stands, so a page that joins later hears it
+    if (this.rows.some(row => row.commands.includes('channel'))) sim.standing?.([...this.registries.channels?.keys() ?? []].map(decisionChannelWord));
     this.strikes = new Map(simStrikes(source.rows));
     for (const { weight: _weight, ...row } of nativeStrikes) this.strikes.set(row.id, { ...row, range: row.range ?? Infinity });
     const moveErrors = actorMoveRules(this.moves, { spots: new Set(this.registries.spots?.keys()), fields: new Set(this.registries.fields?.keys()), strikes: new Set(this.strikes.keys()) });
@@ -469,10 +477,11 @@ export class ShardDecisions {
         const player = this.player.id;
         apply.push(() => { const key = `decision:${context.binding.id}:${target}:${fact}`; if (!this.sim.slots.ledgerDedupe.includes(key)) { this.sim.slots.ledgerDedupe.push(key); grant(fact, player); } });
       } else if (op === 12) {
-        this.name('cues', a); if (target > 0) this.position(target);
-        apply.push(() => { this.events.push({ kind: 'cue', actor: target, id: a, target: 0 }); });
+        const cue = this.name('cues', a); if (target > 0) this.position(target);
+        // H22: the cue reaches the pages as a view call where its actor stands (nowhere for 0)
+        apply.push(() => { this.events.push({ kind: 'cue', actor: target, id: a, target: 0 }); const at = target > 0 ? this.position(target) : null; this.sim.say?.(decisionCueWord(cue), at === null ? [] : [at.x, at.y, at.z]); });
       } else if (op === 13) {
-        this.name('channels', a); apply.push(() => { this.channels.set(a, b); });
+        const channel = this.name('channels', a); apply.push(() => { this.channels.set(a, b); this.sim.say?.(decisionChannelWord(channel), [b]); });
       } else if (op === SCRIPT_V1_COMMANDS.lockable) {
         const actor = requireValue(this.sim.entities.get(this.owned(target, context)), 'lockable actor');
         apply.push(() => { this.locks.set(target, a === 1); actor.lockOverride = a === 1; });

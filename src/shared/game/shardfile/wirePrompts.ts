@@ -67,6 +67,16 @@ export const ROAMING_HAZARD_EVENTS = ['drop', 'fall', 'land', 'burn', 'out', 'pl
 /** The view calls an elite's ground tells go by. */
 /** The word a server's spawn script says its cues under: a cue's id, then where it landed. */
 export const spawnCueWord = (script: string): string => `spawn.cue:${script}`;
+const DECISION_CUE = 'decision.cue:', DECISION_CHANNEL = 'decision.channel:';
+/** WASM-HOST H22: a decision's `cue` on the wire, by its `audio.cues` id, then where (x, y, z) or nothing: a page plays it. */
+export const decisionCueWord = (cue: string): string => `${DECISION_CUE}${cue}`;
+/** A decision cue word's cue id, or null for any other call. */
+export const parseDecisionCueWord = (name: string): string | null => name.startsWith(DECISION_CUE) && name.length > DECISION_CUE.length ? name.slice(DECISION_CUE.length) : null;
+/** WASM-HOST H22: a decision's global `channel`, by its `clientChannels` id, then its value. It stands, so a page that
+ *  joins later hears the last value. */
+export const decisionChannelWord = (channel: string): string => `${DECISION_CHANNEL}${channel}`;
+/** A decision channel word's channel id, or null for any other call. */
+export const parseDecisionChannelWord = (name: string): string | null => name.startsWith(DECISION_CHANNEL) && name.length > DECISION_CHANNEL.length ? name.slice(DECISION_CHANNEL.length) : null;
 export const ELITE_TELL = { lane: 'elite.tell.lane', ring: 'elite.tell.ring', cue: 'elite.cue', hit: 'elite.hit' } as const;
 /** The arrow a patrol's rider looses: where it leaves, then its velocity. */
 export const PATROL_SHOT = 'patrol.shot';

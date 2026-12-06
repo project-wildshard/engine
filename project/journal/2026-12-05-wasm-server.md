@@ -40,3 +40,20 @@ H22, H23, H17, H19.
   reading carries `scriptMs` {mean, p99, max} per awake cell, and
   `/metrics` `wildshard_cell_script_seconds{cell,stat}`.
 - H20 and H21 share one commit: the stagger lives in the same owner edits.
+
+## H22: decision cues and channels reach pages
+
+A v1 decision's `cue` and global `channel` only landed in
+`publication()`, which only the bake reads, so a page on a cell never
+heard either. Both now go out as view calls through `sayFightView`:
+`decision.cue:<id>` with where its actor stood, and a standing
+`decision.channel:<id>` so a late joiner hears the last value. No new
+wire field. No pin page presents either yet (no pin emits `cue`, and
+Driftwood's one `channel` user runs in its keeper bake), so the page
+side is the NetClient hearing it; the table of every output's path is
+in shard-format `docs/SCRIPT-ABI.md`. I first hooked the cue director
+on the page, then backed it out: its rows are `cue.*` ids, a decision
+names `audio.cues` ids.
+
+The H21 clock test spun the wall clock and went red on a loaded CI
+runner (engine run 47603772020); it now steps a mocked clock.
