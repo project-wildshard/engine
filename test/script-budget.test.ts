@@ -72,15 +72,20 @@ test('the clock counts outermost guest entries, and a reading their spread and i
 });
 
 test('seats that start together take turns over the six steps of a 10 Hz cadence', () => {
-  const host = {}, firstFires: number[] = [];
-  for (let seat = 0; seat < 12; seat++) {
+  const firstFires: number[] = [];
+  for (let seat = 0; seat < 60; seat++) {
     // a 100 ms gate stepped at 60 Hz, as the per-seat hosts run it, from the tick the seat starts on
-    let elapsed = seatCadenceStart(host, 'gate', 1000), tick = 1000;
+    let elapsed = seatCadenceStart(`gate:player-${String(seat)}`, 1000), tick = 1000;
     for (;;) { tick++; elapsed += 1 / 60; if (elapsed >= 0.1 - 1e-9) break; }
     firstFires.push(tick % 6);
     expect(tick - 1000).toBeGreaterThanOrEqual(1); expect(tick - 1000).toBeLessThanOrEqual(6);
   }
-  expect(firstFires.toSorted()).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-  // another host, or another cadence on this one, keeps its own turns
-  expect(seatCadenceStart({}, 'gate', 1000)).toBe(seatCadenceStart(host, 'other', 1000));
+  // every step takes some seats, none takes most of them
+  const perStep = [0, 1, 2, 3, 4, 5].map(step => firstFires.filter(fire => fire === step).length);
+  expect(Math.min(...perStep)).toBeGreaterThan(3); expect(Math.max(...perStep)).toBeLessThan(20);
+  // a seat's start is its identity and the tick alone: a resumed room starts it where the live one would
+  expect(seatCadenceStart('gate:player-7', 1003)).toBe(seatCadenceStart('gate:player-7', 1003));
+  // and it keeps its turn whatever tick it starts on: its first projection lands on the same step
+  const fire = (start: number): number => { let elapsed = seatCadenceStart('gate:player-7', start), tick = start; for (;;) { tick++; elapsed += 1 / 60; if (elapsed >= 0.1 - 1e-9) return tick % 6; } };
+  expect(fire(2000)).toBe(fire(2003));
 });

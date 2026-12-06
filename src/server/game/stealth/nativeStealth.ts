@@ -54,7 +54,7 @@ export function prepareNativeStealth(product: Pick<ShardFolder, 'section'>): ((h
       if (mount === undefined) throw new Error('Native stealth requires actual native riding');
       const law = new StealthCrouch(rows, first ? host.scope : host.scope.child(`stealth:${player.id}`));
       // H21: seats take turns over the six steps of a 10 Hz decision
-      law.law.restore({ ...law.law.snapshot(), elapsed: seatCadenceStart(host, 'stealth', host.state.tick) });
+      law.law.restore({ ...law.law.snapshot(), elapsed: seatCadenceStart(`stealth:${player.id}`, host.state.tick) });
       const trust = (): number | null => (first ? taming : controls.sessionOf(player.id))?.view.trust ?? null;
       return {
         noteShot: () => { law.noteShot(); }, sneakMultiplier: () => law.sneakMultiplier(), state: () => law.state,

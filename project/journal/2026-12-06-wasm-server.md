@@ -61,3 +61,19 @@ Nalati, calls per step after it: stealth and weapons 5,5,5,5,5,7; boss
 from 160 to 142. Weather's 34 are one broadcast loop (`reachOthers`, one
 projection per other listener on the decision tick) inside the weather
 host, HOST-AUDIT HA9's: left as is.
+
+## The stagger's red (engine run 47619638670)
+
+Round-robin turns per host broke a resumed room: a seat the resumed room
+started later took a different turn than in the live room, so
+`net-chapters-continuation` saw the two diverge. A seat's turn is now the
+FNV hash of its cadence and player id, against the absolute tick: a
+function of those alone, the same in both rooms. Balance over 60 made-up
+seats stays between 4 and 19 per step. `room-frame-bytes`' armed digest
+hashes the seats' saved cadence clocks, which the stagger moves on
+purpose; it is re-taken, and the wire and bodies digest holds.
+
+No batching for the weather broadcast: its program and the carried
+round's are v1, one signal per call and a rewind before each, so one
+reset for 34 listeners is not safe until they are v2 with a group
+declaration (H13's port, then H6b's group bank).

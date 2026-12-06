@@ -145,7 +145,7 @@ export function installMountedPlayer(host: SimHost, profile: unknown, pondBlock?
   const body = new MountedBody(rows.speeds), rider: MountedRider = { position: player.position, velocity: new Vector3(),
     onGround: true, sprinting: false, crouching: false, speedFactor: 1 };
   // H21: seats take turns over the six steps of a 10 Hz decision
-  let decisionClock = seatCadenceStart(host, 'riding.walk', host.state.tick);
+  let decisionClock = seatCadenceStart(`riding.walk:${player.id}`, host.state.tick);
   const previousFoot = player.position.clone();
   let horse: AnimalSim | null = null, savedMotor: v.InferOutput<typeof MotorState> | null = null;
   /** The horse under them walks free where it stands. */

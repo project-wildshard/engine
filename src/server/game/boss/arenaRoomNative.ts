@@ -114,9 +114,9 @@ export function installArenaRoom<A extends ArenaRoomBody>(host: SimHost, rows: A
   const { portal } = rows;
   const put = (player: PlayerSim, x: number, y: number, z: number, yaw: number): void => { player.position.set(x, y, z); player.motor.resetAt(player.position); player.yaw = yaw; ports.returned?.(player); };
   /** H21: a new door's seats take turns over the six steps of its 10 Hz projection */
-  const staggered = (law: ArenaPortalLaw): ArenaPortalLaw => { law.restore({ ...law.snapshot(), elapsed: seatCadenceStart(host, `${rows.step}.door`, host.state.tick) }); return law; };
+  const staggered = (law: ArenaPortalLaw, player: PlayerSim): ArenaPortalLaw => { law.restore({ ...law.snapshot(), elapsed: seatCadenceStart(`${rows.step}.door:${player.id}`, host.state.tick) }); return law; };
   const through = (player: PlayerSim, door: ArenaRoomDoorRows, dt: number): void => {
-    const law = doors.get(player.id) ?? staggered(new ArenaPortalLaw(door.program, door.rows, door.entrance)), p = player.position; doors.set(player.id, law);
+    const law = doors.get(player.id) ?? staggered(new ArenaPortalLaw(door.program, door.rows, door.entrance), player), p = player.position; doors.set(player.id, law);
     const step = law.step(dt, () => ({ px: p.x, py: p.y, pz: p.z, floor: ground.floorAt(p.x, p.z), volume: ground.inVolume(p), engaged: row.boss.engaged,
       sand: ground.inChamber(p) ? ground.sandAt(p.x - at.x, p.z - at.z) : 0, originY: at.y, originZ: at.z }));
     const out = (): void => { const { x, y, z, facing } = door.entrance, back = door.rows.exitOffset; put(player, x - Math.sin(facing) * back, y, z - Math.cos(facing) * back, facing); law.inside = false; player.moveScale = 1; };

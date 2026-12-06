@@ -100,5 +100,7 @@ const EXPECTED = 'd2074fab0ba6e12400d4437018b00ab8ed988ae1f239aba7aeb374c2b3eae7
  *  Restored cell positions and distance tiers as above (old: 3c9036b7). Re-taken for CC11a2c as above (old: e8e25c9d).
  *  Re-taken for NL14b1 as above (old law: c1823a44), and for CC18c as above (old: 35acd7ed). Re-taken for bb47b6afb's
  *  lip jump as above (old law: 91d1e6ce). Re-taken for the Nalati r5 pin (ONE-FORMAT OF24, shard main a1d9787): the wire
- *  and bodies hold; the seats' armed state is the new revision's (old: 603a6bb5). */
-const EXPECTED_ROOM = '1f43baf30ca11257304cf1a67b2b96d40c31735e4cbe8221b18e457cac709272';
+ *  and bodies hold; the seats' armed state is the new revision's (old: 603a6bb5). Re-taken for WASM-HOST H21's seat
+ *  turns (`seatCadenceStart`): each seat's 10 Hz riding, polearm and stealth cadence starts part-way through its 100 ms,
+ *  so the saved cadence clocks differ; the wire and bodies above hold (old: 1f43baf3). */
+const EXPECTED_ROOM = 'b91cff2965072940511aadf523fd9029c988efa23364b238f860b8c8ed465e88';

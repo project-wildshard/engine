@@ -11,17 +11,14 @@ export function scriptOrdinalV2(identity: string): number {
 }
 
 
-const turns = new WeakMap<object, Map<string, number>>();
-/** H21 (W26): where one seat's 100 ms projection cadence starts, so a host's seats take turns over the six 60 Hz steps
- * instead of every seat projecting on one (seats that arrive together start their cadences together). Returns the seconds
- * the cadence has already run: its first projection falls on a tick whose `tick % every` is the seat's turn, round robin
- * over the seats `host` has started under `name`. Only when the call happens moves: the cadence stays 10 Hz, and every
- * projection still gets its own elapsed time as dt. */
-export function seatCadenceStart(host: object, name: string, tick: number): number {
-  const every = 6, step = 1 / 60;
-  let named = turns.get(host);
-  if (named === undefined) { named = new Map(); turns.set(host, named); }
-  const turn = named.get(name) ?? 0; named.set(name, turn + 1);
+/** H21 (W26): where one seat's 100 ms projection cadence starts, so seats take turns over the six 60 Hz steps instead
+ * of every seat projecting on one (seats that arrive together start their cadences together). Returns the seconds the
+ * cadence has already run: its first projection falls on a tick whose `tick % 6` is the seat's turn, its `identity`
+ * (the host's cadence and the seat's player) hashed. A function of the identity and the tick alone, so a room resumed
+ * from a snapshot starts a new seat where the live room would. Only when the call happens moves: the cadence stays
+ * 10 Hz, and every projection still gets its own elapsed time as dt. */
+export function seatCadenceStart(identity: string, tick: number): number {
+  const every = 6, step = 1 / 60, turn = scriptOrdinalV2(identity) % every;
   const wait = ((((turn - tick) % every) + every) % every) || every;
   return (every - wait) * step;
 }
