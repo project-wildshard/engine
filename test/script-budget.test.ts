@@ -1,6 +1,6 @@
 // WASM-HOST H21 (W26): the server's script budget. Modules of one divisor run on their own ticks, and every guest
 // entry is metered, so a cell's reading carries its script time per tick.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { scriptOrdinalV2 } from '../src/server/engine/script/scriptStagger';
 import { inScript, scriptEnter, scriptLeave, takeScriptMs } from '../src/shared/engine/script/scriptClock';
 import { scriptReading } from '../src/server/host/dedicated/cellHost';
@@ -29,13 +29,19 @@ test('the ordinal is the declared identity, not a load order', () => {
 });
 
 test('the script clock counts nested guest entries once and resets on each take', () => {
-  takeScriptMs();
-  const spin = (ms: number): void => { const end = performance.now() + ms; while (performance.now() < end); };
-  inScript(() => { spin(2); scriptEnter(); spin(2); scriptLeave(); });
-  spin(3); // host time between entries is not script time
-  const ms = takeScriptMs();
-  expect(ms).toBeGreaterThanOrEqual(4); expect(ms).toBeLessThan(7);
-  expect(takeScriptMs()).toBe(0);
+  // a stepped clock: CI's loaded runners made a spun wall clock overshoot its bound (engine run 47603772020)
+  let now = 0;
+  const clock = vi.spyOn(globalThis.performance, 'now').mockImplementation(() => now);
+  try {
+    takeScriptMs();
+    inScript(() => { now += 2; scriptEnter(); now += 2; scriptLeave(); now += 1; });
+    now += 3; // host time between entries is not script time
+    expect(takeScriptMs()).toBe(5);
+    expect(takeScriptMs()).toBe(0);
+    // an entry still open counts up to the take, and the rest after it
+    scriptEnter(); now += 4; expect(takeScriptMs()).toBe(4); now += 1; scriptLeave();
+    expect(takeScriptMs()).toBe(1);
+  } finally { clock.mockRestore(); }
 });
 
 test('a guest step on a real host is metered', async () => {
