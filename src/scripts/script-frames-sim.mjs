@@ -140,8 +140,8 @@ async function reading(evaluate, base, opts, say) {
   await sleep(2000);
   const loadStart = Date.now();
   for (;;) {
-    const v = JSON.parse(await evaluate('JSON.stringify({ world: Boolean(window.__wildshard?.world), frames: typeof window.__scriptFrames === "function", loading: Boolean(document.querySelector(".ws-load")), err: document.querySelector("#wserr .msg")?.textContent ?? null })', 'null') ?? 'null');
-    if (v?.err) throw new Error(`the game's error screen: ${v.err}`);
+    const v = JSON.parse(await evaluate('JSON.stringify({ world: Boolean(window.__wildshard?.world), frames: typeof window.__scriptFrames === "function", loading: Boolean(document.querySelector(".ws-load")), err: document.querySelector("#wserr .msg")?.textContent ?? null, stack: document.querySelector("#wserr .stack")?.textContent?.slice(0, 2000) ?? null })', 'null') ?? 'null');
+    if (v?.err) throw new Error(`the game's error screen: ${v.err}\n${v.stack ?? ''}`);
     if (v?.world && v.frames && !v.loading) break;
     if (Date.now() - loadStart > 300_000) throw new Error(`the load did not finish in 300 s: ${JSON.stringify(v)}`);
     await sleep(500);

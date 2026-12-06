@@ -134,11 +134,26 @@ export function innerErrors(reason: unknown): { message: string; stack: string }
   return { message: ` [${named.join(' | ')}]`, stack: stacks.map((t) => `\nCaused by: ${t}`).join('') };
 }
 
-/** `{ message, stack }` of anything thrown; an AggregateError names its inner errors (OB10) */
+function causeText(cause: unknown): string {
+  if (typeof cause === 'string') return cause;
+  try { return JSON.stringify(cause) ?? typeof cause; } catch { return typeof cause; }
+}
+/** An error's `cause` chain, at most three deep: a wrapper such as "Crowd rig failed" names what failed under it. */
+function causes(reason: Error): { message: string; stack: string } {
+  let message = '', stack = '', cause: unknown = reason.cause;
+  for (let depth = 0; depth < 3 && cause !== undefined && cause !== null; depth++) {
+    const text = cause instanceof Error ? `${cause.name}: ${cause.message}` : causeText(cause);
+    message += ` <- ${text.slice(0, 200)}`;
+    if (cause instanceof Error && cause.stack !== undefined && cause.stack !== '') stack += `\nCaused by: ${cause.stack}`;
+    cause = cause instanceof Error ? cause.cause : undefined;
+  }
+  return { message, stack };
+}
+/** `{ message, stack }` of anything thrown; an AggregateError names its inner errors (OB10), any other its causes */
 export function describeError(reason: unknown): { message: string; stack: string } {
   if (reason instanceof DescribedError) return { message: reason.message, stack: reason.stack };
   if (reason instanceof Error) {
-    const inner = innerErrors(reason);
+    const inner = reason instanceof AggregateError ? innerErrors(reason) : causes(reason);
     return { message: `${reason.name}: ${reason.message}${inner.message}`, stack: (reason.stack ?? '') + inner.stack };
   }
   if (typeof reason === 'object' && reason !== null) { try { return { message: JSON.stringify(reason).slice(0, 400), stack: '' }; } catch { /* fall through */ } }

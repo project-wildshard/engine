@@ -50,3 +50,11 @@ test('an AggregateError names its inner errors on the error card; other errors a
   const many=new AggregateError(['a','b','c','d'],'x');
   expect(describeError(many).message).toBe('AggregateError: x [1/4 a | 2/4 b | 3/4 c]');
 });
+
+test('a wrapped error names its causes, so a fatal card says what failed under the wrapper', () => {
+  const root = new TypeError('Load failed'), wrapped = new Error('Crowd rig failed', { cause: new Error('rig sheep.phone.rigged.glb answered 404', { cause: root }) });
+  const card = describeError(wrapped);
+  expect(card.message).toBe('Error: Crowd rig failed <- Error: rig sheep.phone.rigged.glb answered 404 <- TypeError: Load failed');
+  expect(card.stack).toContain('Caused by: TypeError: Load failed');
+  expect(describeError(new Error('x', { cause: 'plain' })).message).toBe('Error: x <- plain');
+});

@@ -144,3 +144,12 @@ checkpoint; the declared-columns after waits on H13's director port.
   pose sub their animation sampling), and `script-frames-sim.mjs`
   reports them as ms per frame. It stays off while the fps panel or the
   perf lap owns frameCost's recorder.
+
+## The fatal card names causes (2026-12-06)
+
+- H14's Nalati run on the iOS Simulator (an isolated `--shard` preview)
+  stopped on "Crowd rig failed" with no reason. `describeError` now
+  appends an error's cause chain, so the card and its report read:
+  the phone tier's `sheep.phone.rigged.glb` answered 404. The preview
+  serves only hashed rigs (`sheep.phone.rigged.t512-*.glb`); next, find
+  why `crowdRig`'s phone twin misses the tier table there.
