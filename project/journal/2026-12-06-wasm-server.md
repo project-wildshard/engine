@@ -85,3 +85,19 @@ give the one ring seat a start of 0). Re-recorded on the Mac
 (d88ef4a32f7f5c7e, stable over two runs) and for linux-x64 too: every
 Ring 1 row was equal across the two platforms. The other six zones
 step the same.
+
+## Numeric hosts on v2 (H13, opus-wasm-server)
+
+- Every v0 numeric host already takes a v2 module through ScriptHost
+  (numeric v2, d7f73db7d). `script-hosts-v2.test.ts` proves it host by
+  host through the real classes: the script lane (across a save and
+  restore), the composition (a v0 and a v2 role side by side), an item
+  hook, the client script lane, a species brain (math query) and a
+  mover kernel (sharddev's `ride`, ported line for line, through
+  `createMoverHost`). Each matches its v0 twin call for call; only fuel
+  differs, as each ABI meters its own way.
+- A numeric v2 call that asked its declared parameters missed them on
+  every call and stepped twice. NumericModuleV2 now answers them up
+  front for an entity that asked before (through the host's query port,
+  counted as v0 counted them): the ride kernel went from 10.1 to 4.2 us
+  a call (v0 2.0). The rest is the whole-image rewind, which stays.

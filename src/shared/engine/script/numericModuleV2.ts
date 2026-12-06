@@ -8,6 +8,7 @@
  * miss, trapped or not, is answered by the host's own query port (kind 12 replies; kind 13 holds each reply's request,
  * its kind and seven inputs, then the answer) and stepped again from the rewound image. A round with no miss is final. */
 import { admitScriptContract } from '@wildshard/format/scriptContract';
+import { SCRIPT_PARAMETER_QUERY } from '@wildshard/format/scriptAbi';
 import { numericContract, numericLayoutV2 } from '@wildshard/format/numericFrameV2';
 import { writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
 import type { ScriptEffect } from './effects';
@@ -19,6 +20,8 @@ export const NUMERIC_V2_STATE = 16;
 export const NUMERIC_V2_ROUNDS = 8;
 /** A request is its kind and seven inputs; replies carry them ahead of the answer so the guest matches by value. */
 const KEY = 8;
+/** The parameter query's request: the declared constants of the calling entity, no inputs. */
+const PARAMETERS: readonly number[] = Object.freeze([SCRIPT_PARAMETER_QUERY, 0, 0, 0, 0, 0, 0, 0]);
 
 /** One numeric call: the host's input row (at most 32 values), its event rows (six values each) and its state. */
 export interface NumericCallV2 {
@@ -41,6 +44,9 @@ export class NumericModuleV2 {
   private readonly module: ScriptModuleV2;
   private readonly layout: V2Layout;
   private authority: V2FrameAuthority | null = null;
+  /** Entities whose calls have asked their declared parameters: each later call is answered them up front, from the
+   *  host's query port as any reply, so it takes one round, not a miss and a second step. */
+  private readonly asksParameters = new Set<number>();
   constructor(bytes: Uint8Array, pages: number) {
     const admitted = admitScriptContract(bytes, numericContract(pages));
     if (admitted.io !== 0) throw new Error('Numeric v2 I/O is not at 0');
@@ -50,7 +56,7 @@ export class NumericModuleV2 {
   /** Run one call; return its effect records and the fuel the final round spent. Throws as the v0 call trapped. */
   call(call: NumericCallV2): { effects: readonly ScriptEffect[]; fuel: number } {
     if (call.input.length > 32 || call.events.length % 6 !== 0 || call.events.length / 6 > 32 || call.state.length !== NUMERIC_V2_STATE) throw new Error('Numeric v2 call shape');
-    const answers: Answer[] = [];
+    const answers: Answer[] = this.asksParameters.has(call.entity) ? [answer(call, PARAMETERS)] : [];
     for (let round = 1; round <= NUMERIC_V2_ROUNDS; round++) {
       let result: Outcome | undefined, trapped: unknown, fuel = 0;
       this.authority = null;
@@ -65,6 +71,7 @@ export class NumericModuleV2 {
         return { effects: result.effects, fuel };
       }
       for (const key of misses) {
+        if (key.every((value, i) => value === PARAMETERS[i])) this.asksParameters.add(call.entity);
         if (answers.some(row => row.key.every((value, i) => value === key[i]))) continue;
         answers.push(answer(call, key));
       }
