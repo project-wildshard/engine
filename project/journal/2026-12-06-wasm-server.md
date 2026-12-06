@@ -206,3 +206,8 @@ step the same.
   24 and passed on 26: a local read on the wrong runtime nearly became
   a main-red claim. `src/scripts/node-major.mjs`, checked in land, is
   tested in src/test/node-major.test.mjs.
+- The two made-up marsh return programs (native-roster-returns,
+  respawn-queue-returns) are witness-free v2 projections now, compiled
+  from their export-more-guests.mjs sources; the v2 bytes ride inline.
+  freeze-script-guest takes the witness-free compile sharddev d8709480
+  ships (its script stands as the legacy row, the witness is empty).

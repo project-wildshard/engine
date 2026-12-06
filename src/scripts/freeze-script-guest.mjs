@@ -72,8 +72,10 @@ if (method === 'compileDecisionScripts' || method === 'compileReturnProjectionV2
   /** @param {Uint8Array} bytes */
   const base64 = bytes => Buffer.from(bytes).toString('base64');
   const built = await compile(.../** @type {unknown[]} */ (revive(args)));
-  // H13: a return projection's dual compile keeps its v1 row and witness beside its v2 candidate and module
-  const pin = method === 'compileReturnProjectionV2' ? { legacy: built.legacy, candidate: built.candidate, binary: base64(built.binary), witness: base64(built.witness) }
+  // H13: a return projection's dual compile keeps its v1 row and witness beside its v2 candidate and module. Since sharddev
+  // d8709480 the compile ships no witness: its `script` (the row, named) stands as the legacy row and the witness is empty.
+  const pin = method === 'compileReturnProjectionV2' ? { legacy: built.legacy ?? { script: built.script, bytes: '' }, candidate: built.candidate, binary: base64(built.binary),
+    witness: built.witness === undefined ? '' : base64(built.witness) }
     : { rows: built.rows, blobs: built.blobs.map((/** @type {{ bytes: Uint8Array }} */ blob) => ({ bytes: base64(blob.bytes) })) };
   writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ ...pinned, ...pin })}\n`);
 } else {

@@ -88,9 +88,10 @@ test('v1 placement retries preserve spawn-stream order and saved queue objects',
 });
 
 test('independent salt-marsh projection refuses atomically after borrowing a draw', async () => {
-  const {script} = madeUpSaltmarsh, blob = {bytes: Uint8Array.from(Buffer.from(madeUpSaltmarsh.bytes, 'base64'))};
-  expect(() => ReturnProgram.page({ script: { ...script, module: `blobs/wasm/${'0'.repeat(64)}.wasm` }, bytes: btoa(String.fromCodePoint(...blob.bytes)) })).toThrow('Return module hash mismatch');
-  const program = ReturnProgram.page({ script, bytes: btoa(String.fromCodePoint(...blob.bytes)) }), rng = new Rng(13), control = new Rng(13);
+  // WASM-HOST H13: the witness-free v2 program; a script naming another module than its v2 one asks for a loan it lacks
+  const {script} = madeUpSaltmarsh;
+  expect(() => ReturnProgram.page({ ...madeUpSaltmarsh, script: { ...script, module: `blobs/wasm/${'0'.repeat(64)}.wasm` } })).toThrow('Missing admitted raw return module');
+  const program = ReturnProgram.page(madeUpSaltmarsh), rng = new Rng(13), control = new Rng(13);
   expect(program.project('schedule', {}, rng)).toEqual({ due: 7 + control.next() });
   expect(rng.snapshot()).toEqual(control.snapshot());
   const before = rng.snapshot();
