@@ -48,3 +48,4 @@ What clears them:
    contract restarts that script and seats the player) and by
    `restoreSlots` (a v0 checkpoint restarts its port's slots). Both must
    stay green once (1) and (2) are done.
+- Dropped the two v0 instance-lease tests in script-virgin-memory (the v2 host leases no instance).
