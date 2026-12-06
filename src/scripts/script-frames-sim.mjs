@@ -105,7 +105,14 @@ async function drainFrames(evaluate) {
 /** @param {Evaluate} evaluate @param {string} base @param {Opts} opts @param {(line: string) => void} say @returns {Promise<Sample>} */
 async function reading(evaluate, base, opts, say) {
   const arrival = { slug: opts.shard, mode: 'enter', at: Date.now() };
-  await evaluate(`${saveFixtureCode({ scope: 'session', key: 'titleArrival', data: arrival })};${saveFixtureCode({ scope: 'device', key: 'titleArrival.once', data: arrival })};1`);
+  // the title enters the shard the tap names (CHUNK-PARAM CP17): write it until the page says it took (Web Inspector's
+  // first commands can land before its page target is known)
+  for (let tries = 0; ; tries++) {
+    const wrote = await evaluate(`${saveFixtureCode({ scope: 'session', key: 'titleArrival', data: arrival })};${saveFixtureCode({ scope: 'device', key: 'titleArrival.once', data: arrival })};1`, null);
+    if (wrote === 1) break;
+    if (tries === 20) throw new Error('the page never took the shard\'s arrival');
+    await sleep(1000);
+  }
   await evaluate(`location.href = ${JSON.stringify(agentUrl(`${base}?skipintro=1&nolock=1&mute=1`))}; 1`);
   await sleep(2000);
   const loadStart = Date.now();
