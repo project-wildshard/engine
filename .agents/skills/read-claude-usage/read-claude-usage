@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// Read Claude's plan usage by running an ephemeral Sonnet buddy in herdr-core
+// (`hc`): open claude in a fresh temp dir, accept the folder-trust dialog, type
+// /usage as raw keys, read the screen, then always kill and remove the terminal.
+//   node read-claude-usage [--raw | --json] [--timeout <seconds>]
+// Exit 0 ok, 1 a step failed (message on stderr), 2 usage.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const raw = args.includes('--raw');
+const json = args.includes('--json');
+const ti = args.indexOf('--timeout');
+const timeoutS = ti >= 0 ? Number(args[ti + 1]) : 90;
+if (args.includes('--help') || !Number.isFinite(timeoutS) || args.some((a) => !['--raw', '--json', '--timeout', '--help'].includes(a) && a !== args[ti + 1])) {
+  console.error('usage: read-claude-usage [--raw | --json] [--timeout <seconds>]');
+  process.exit(2);
+}
+
+const hc = (...a) => spawnSync('hc', a, { encoding: 'utf8' });
+const sleep = (s) => spawnSync('sleep', [String(s)]);
+const name = `usage-read-${process.pid}`;
+const dir = realpathSync(mkdtempSync(join(tmpdir(), 'read-claude-usage-')));
+let started = false;
+
+const cleanup = () => {
+  if (started) {
+    hc('kill', name);
+    sleep(1);
+    hc('rm', name);
+  }
+  rmSync(dir, { recursive: true, force: true });
+};
+const fail = (msg) => {
+  cleanup();
+  console.error(`read-claude-usage: ${msg}`);
+  process.exit(1);
+};
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => fail(`stopped by ${sig}`));
+
+const run = hc('run', '--bg', '--no-notify', '--name', name, '--cwd', dir, 'claude', '--model', 'sonnet');
+if (run.status !== 0) fail(`hc run failed: ${(run.stderr || run.stdout || 'no output').trim() || 'is hc on PATH?'}`);
+started = true;
+
+const state = () => {
+  try { return JSON.parse(hc('get', name, '--json').stdout).status?.state ?? ''; } catch { return ''; }
+};
+const deadline = Date.now() + timeoutS * 1000;
+let idle = false;
+while (Date.now() < deadline) {
+  const s = state();
+  if (s === 'blocked' && /trust this folder/u.test(hc('read', '--lines', '0', name).stdout)) {
+    hc('keys', name, 'down', 'enter');
+    sleep(3);
+  }
+  if (s === 'idle') { idle = true; break; }
+  sleep(2);
+}
+if (!idle) fail(`claude did not reach idle within ${timeoutS}s`);
+
+// hc send would wrap the text as a message; slash commands need raw keys.
+hc('keys', name, ...'/usage'.split(''));
+sleep(1);
+hc('keys', name, 'enter');
+let screen = '';
+while (Date.now() < deadline + 30000) {
+  sleep(2);
+  screen = hc('read', '--lines', '200', name).stdout;
+  if (/\d+% used/u.test(screen)) break;
+}
+if (!/\d+% used/u.test(screen)) fail('no "% used" line on the /usage screen (is claude logged in?)');
+
+// Sections: a heading ("Current session", "Current week (X)"), then "N% used" and "Resets ...".
+const lines = screen.split('\n');
+const limits = [];
+for (let i = 0; i < lines.length; i++) {
+  const h = /^\s*(Current (?:session|week(?: \(([^)]+)\))?))\s*$/u.exec(lines[i]);
+  if (!h) continue;
+  const label = h[1] === 'Current session' ? 'session' : h[2] === 'all models' ? 'all-models week' : `${h[2]} week`;
+  let used = null;
+  let resets = null;
+  for (const l of lines.slice(i + 1, i + 6)) {
+    used ??= /(\d+)% used/u.exec(l)?.[1] ?? null;
+    resets ??= /Resets (.+?)\s*$/u.exec(l)?.[1] ?? null;
+  }
+  if (used !== null) limits.push({ label, used: Number(used), resets });
+}
+cleanup();
+if (raw) { process.stdout.write(screen); process.exit(0); }
+if (limits.length === 0) { console.error('read-claude-usage: no limits parsed; rerun with --raw'); process.exit(1); }
+if (json) { console.log(JSON.stringify(limits)); process.exit(0); }
+console.log(limits.map((l) => `${l.label} ${l.used}% used${l.resets && l.label !== 'Fable week' ? ` (resets ${l.resets.replace(/ at /u, ' ').replace(/\s*\(.*\)$/u, '')})` : ''}`).join(' | '));
