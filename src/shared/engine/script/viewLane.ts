@@ -14,6 +14,7 @@ import { readV2Module } from '@wildshard/format/scriptModuleV2';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import type { Scope } from '../app/scope';
 import { FixedMemory } from './fixedMemory';
+import { scriptEnter, scriptLeave } from './scriptClock';
 import { prepareScriptMemory, consumeScriptStorage } from './moduleV2';
 
 /** A native reservation kept opaque until its original view slot binds. */
@@ -410,7 +411,8 @@ export class ViewLane {
   private region(kind: number): number { const at = this.offsets.get(kind); if (at === undefined) throw new Error(`View region ${String(kind)} missing`); return this.io + at; }
   private call(name: string, ...args: number[]): number {
     const value = this.instance?.exports[name]; if (typeof value !== 'function') throw new Error(`View module lacks ${name}`);
-    const result: unknown = (value as (...a: number[]) => unknown)(...args);
+    scriptEnter(); let result: unknown;
+    try { result = (value as (...a: number[]) => unknown)(...args); } finally { scriptLeave(); }
     if (typeof result !== 'number' || !Number.isFinite(result)) throw new Error(`View ${name} returned no number`);
     return result;
   }

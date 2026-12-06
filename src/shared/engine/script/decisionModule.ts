@@ -9,6 +9,7 @@ import type { Scope } from '../app/scope';
 import { nextDrawnFrame, presenting } from '../core/framePacing';
 import { yieldTask } from '../core/workSlice';
 import { freshScriptMemory } from './fixedMemory';
+import { scriptEnter, scriptLeave } from './scriptClock';
 
 interface PreparedMemories { pages: readonly number[]; available: WebAssembly.Memory[]; ready: Promise<void> }
 const prepared = new Map<Scope, PreparedMemories>();
@@ -146,6 +147,10 @@ export class DecisionModule {
     this.charge(1); if (!Number.isFinite(value)) throw new Error('Non-finite decision value'); return value;
   }
   invoke(name: string, a?: number, b?: number): number {
+    scriptEnter();
+    try { return this.invokeGuest(name, a, b); } finally { scriptLeave(); }
+  }
+  private invokeGuest(name: string, a?: number, b?: number): number {
     const fn = this.instance.exports[name];
     if (typeof fn !== 'function') throw new Error(`Missing decision function ${name}`);
     const call = fn as (a?: number, b?: number) => unknown;
@@ -156,7 +161,10 @@ export class DecisionModule {
   }
   /** Reset scratch and every mutable global before each binding call, including after a trap. */
   rewind(): void {
-    this.bytes.set(this.image);
-    for (const entry of this.globals) entry.global.value = entry.value;
+    scriptEnter();
+    try {
+      this.bytes.set(this.image);
+      for (const entry of this.globals) entry.global.value = entry.value;
+    } finally { scriptLeave(); }
   }
 }

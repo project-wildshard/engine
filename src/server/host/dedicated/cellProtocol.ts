@@ -80,7 +80,12 @@ export interface WorkerReading {
   readonly gc?: GcReading;
   /** SERVER-CELLS SC8: each cell that ticked in this reading, its mean ms per tick (its awake cost; `workerTable`'s weights come from these). */
   readonly cellMs?: Readonly<Record<string, number>>;
+  /** WASM-HOST H21 (W26): each cell that ticked, the ms its shard scripts took per tick (mean, p99, max): the server's
+   * script budget is p99 ≤ 1 ms per awake cell with 32 players. */
+  readonly scriptMs?: Readonly<Record<string, ScriptReading>>;
 }
+/** One cell's script time per tick over a reading, in ms. */
+export interface ScriptReading { readonly mean: number; readonly p99: number; readonly max: number }
 /** What a cell tells the worker it runs on. */
 export type RoomNews =
   | { readonly kind: 'metric-event'; readonly device: string; readonly metric: RoomGameEvent }

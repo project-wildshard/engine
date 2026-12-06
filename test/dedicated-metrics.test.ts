@@ -17,7 +17,7 @@ const FAMILIES = [
   // The metrics client's defaults: the process monitor's.
   'process_cpu_seconds_total', 'process_resident_memory_bytes', 'nodejs_heap_size_used_bytes', 'nodejs_eventloop_lag_p99_seconds',
   // The server's own.
-  'wildshard_eventloop_lag_seconds', 'wildshard_thread_memory_bytes', 'wildshard_tick_seconds', 'wildshard_cell_tick_seconds', 'wildshard_ticks_per_second', 'wildshard_tick_drops_total',
+  'wildshard_eventloop_lag_seconds', 'wildshard_thread_memory_bytes', 'wildshard_tick_seconds', 'wildshard_cell_tick_seconds', 'wildshard_cell_script_seconds', 'wildshard_ticks_per_second', 'wildshard_tick_drops_total',
   'wildshard_cells_resident', 'wildshard_cells_awake', 'wildshard_players', 'wildshard_players_held', 'wildshard_cell_boot_seconds', 'wildshard_crossing_seconds',
   // MMO-OBSERVABILITY OB4/OB5: every thread's GC, and the door's links.
   'wildshard_gc_pauses_total', 'wildshard_gc_pause_seconds_total', 'wildshard_gc_pause_max_seconds', 'wildshard_sockets_open', 'wildshard_socket_closes_total',
@@ -67,6 +67,8 @@ test('a two-cell world serves every family on 127.0.0.1 only, from boot to a cro
   expect(value((await scrape(at)).rows, 'wildshard_socket_bytes_total')).toBeGreaterThan(0);
   // SC8: the awake cell's own tick time, by name (what the worker table's weights are read from).
   expect((await scrape(at)).rows.get(`wildshard_cell_tick_seconds{cell="${HOME}"}`)).toBeGreaterThan(0);
+  // WASM-HOST H21: and its shard scripts' share of it, per tick
+  for (const stat of ['mean', 'p99', 'max']) expect((await scrape(at)).rows.get(`wildshard_cell_script_seconds{cell="${HOME}",stat="${stat}"}`)).toBeGreaterThanOrEqual(0);
   // Off Driftwood's south edge onto the road: one crossing, timed by the door.
   const home = bench.room(HOME), body = home?.bodyOf('device:a');
   if (body === undefined) throw new Error('A stands in Driftwood');

@@ -9,6 +9,7 @@ import { constructionOwner, currentOwner, ownerOr } from '../app/ownership';
 import type { Scope } from '../app/scope';
 import { nextDrawnFrame, presenting } from '../core/framePacing';
 import { checkpointByteText } from './checkpointBytes';
+import { scriptEnter, scriptLeave } from './scriptClock';
 
 /** Existing host limit type is defined by pure format admission. */
 export type ScriptLimits = scriptLimits.ScriptLimits;
@@ -401,6 +402,7 @@ export class ScriptHost {
     if (this.active || this.tick < 0) throw new Error('Reentrant call or missing fixed tick');
     state.remaining = this.limits.fuelPerCall; state.depth = 0; state.entity = entity; state.busy = true; this.active = true;
     const currentRunning = currentInstance(state);
+    scriptEnter(); // WASM-HOST H21: guest time, its checks and snapshot included
     try {
       if (input.length > 32 || input[0] !== this.tick || !finiteAll(input) || events.length % 6 !== 0 || events.length / 6 + this.used.events > this.limits.events || !finiteAll(events)) throw new Error('Invalid input/events');
       this.used.events += events.length / 6;
@@ -441,6 +443,6 @@ export class ScriptHost {
       // a disabled module never reaches this call, so this is its one crossing
       if (state.disabled) this.options.onDisabled?.({ module: name, entity: this.world.entity(entity)?.name ?? String(entity), reason, failures: state.failures });
       return retain ? { ok: false, effects: [], events: [], fuel, reason, disabled: state.disabled } : undefined;
-    } finally { state.busy = false; this.active = false; }
+    } finally { scriptLeave(); state.busy = false; this.active = false; }
   }
 }

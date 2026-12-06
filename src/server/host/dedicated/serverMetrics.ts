@@ -55,6 +55,7 @@ export class ServerMetrics {
   private readonly memory: Gauge<'thread' | 'kind'>;
   private readonly tick: Gauge<'worker' | 'quantile'>;
   private readonly cellTick: Gauge<'cell'>;
+  private readonly cellScript: Gauge<'cell' | 'stat'>;
   /** Each worker's cells awake in its last reading. */
   private readonly ticking = new Map<number, ReadonlySet<string>>();
   private readonly rate: Gauge<'worker'>;
@@ -89,6 +90,7 @@ export class ServerMetrics {
       collect() { const own = process.memoryUsage(); this.set({ thread: 'main', kind: 'heap' }, own.heapUsed); this.set({ thread: 'main', kind: 'external' }, own.external); this.set({ thread: 'main', kind: 'arrayBuffers' }, own.arrayBuffers); } });
     this.tick = new Gauge({ name: 'wildshard_tick_seconds', help: 'Tick time per worker over its last 10 s reading.', labelNames: ['worker', 'quantile'], registers });
     this.cellTick = new Gauge({ name: 'wildshard_cell_tick_seconds', help: 'SC8: each awake cell\'s mean tick time over its worker\'s last 10 s reading (its awake cost).', labelNames: ['cell'], registers });
+    this.cellScript = new Gauge({ name: 'wildshard_cell_script_seconds', help: 'WASM-HOST H21: each awake cell\'s shard script time per tick over its worker\'s last 10 s reading (stat: mean, p99, max; the budget is p99 1 ms).', labelNames: ['cell', 'stat'], registers });
     this.rate = new Gauge({ name: 'wildshard_ticks_per_second', help: 'Ticks per second per worker over its last 10 s reading.', labelNames: ['worker'], registers });
     this.drops = new Counter({ name: 'wildshard_tick_drops_total', help: 'Ticks a worker\'s clock dropped to catch up.', labelNames: ['worker'], registers });
     this.registry.registerMetric(new Gauge({ name: 'wildshard_cells_resident', help: 'Cells open in memory, per worker (from /health\'s table).', labelNames: ['worker'], registers: [],
@@ -166,9 +168,10 @@ export class ServerMetrics {
     this.rate.set({ worker }, row.ticksPerSecond);
     // a cell gone back to sleep stops reporting its last awake cost (review SHOULD)
     const awake = new Set(Object.keys(row.cellMs ?? {}));
-    for (const cell of this.ticking.get(index) ?? []) if (!awake.has(cell)) this.cellTick.remove({ cell });
+    for (const cell of this.ticking.get(index) ?? []) if (!awake.has(cell)) { this.cellTick.remove({ cell }); for (const stat of ['mean', 'p99', 'max']) this.cellScript.remove({ cell, stat }); }
     this.ticking.set(index, awake);
     for (const [cell, ms] of Object.entries(row.cellMs ?? {})) this.cellTick.set({ cell }, ms / 1000);
+    for (const [cell, script] of Object.entries(row.scriptMs ?? {})) for (const stat of ['mean', 'p99', 'max'] as const) this.cellScript.set({ cell, stat }, script[stat] / 1000);
     this.drops.inc({ worker }, Math.max(0, row.drops));
     this.awake.set({ worker }, row.awake);
     this.players.set({ worker }, row.players);

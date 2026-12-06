@@ -1,0 +1,53 @@
+// WASM-HOST H21 (W26): the server's script budget. Modules of one divisor run on their own ticks, and every guest
+// entry is metered, so a cell's reading carries its script time per tick.
+import { expect, test } from 'vitest';
+import { scriptOrdinalV2 } from '../src/server/engine/script/scriptStagger';
+import { inScript, scriptEnter, scriptLeave, takeScriptMs } from '../src/shared/engine/script/scriptClock';
+import { scriptReading } from '../src/server/host/dedicated/cellHost';
+import { spawnV2Cell } from './fixtures/spawnV2Cell';
+
+// state: 0 the absolute tick of its last call, 1 its calls
+const PROGRAM = `import * as ws from './sdk/as/wsV2';export function onBinding():void{ws.setState(0,ws.absoluteTick(ws.currentTick()));ws.setState(1,ws.state(1)+1.0);}`;
+
+test('two modules of one divisor run on different ticks, each on its own ordinal', async () => {
+  const steps = ['c', 'a'], phases = steps.map(step => scriptOrdinalV2(step) % 6);
+  expect(phases[0]).not.toBe(phases[1]);
+  const { host, state } = await spawnV2Cell(PROGRAM, ['at', 'calls'] as const, steps);
+  try {
+    for (let tick = 0; tick < 61; tick++) host.step();
+    const [first, second] = [state(0), state(1)];
+    expect(first.calls).toBeGreaterThanOrEqual(9); expect(second.calls).toBeGreaterThanOrEqual(9);
+    expect(first.at % 6).toBe(phases[0]); expect(second.at % 6).toBe(phases[1]);
+    expect(first.at).not.toBe(second.at);
+  } finally { host.dispose(); }
+});
+
+test('the ordinal is the declared identity, not a load order', () => {
+  expect(scriptOrdinalV2('nalati.herd')).toBe(scriptOrdinalV2('nalati.herd'));
+  const spread = new Set(Array.from({ length: 60 }, (_, i) => scriptOrdinalV2(`step.${String(i)}`) % 6));
+  expect(spread.size).toBe(6);
+});
+
+test('the script clock counts nested guest entries once and resets on each take', () => {
+  takeScriptMs();
+  const spin = (ms: number): void => { const end = performance.now() + ms; while (performance.now() < end); };
+  inScript(() => { spin(2); scriptEnter(); spin(2); scriptLeave(); });
+  spin(3); // host time between entries is not script time
+  const ms = takeScriptMs();
+  expect(ms).toBeGreaterThanOrEqual(4); expect(ms).toBeLessThan(7);
+  expect(takeScriptMs()).toBe(0);
+});
+
+test('a guest step on a real host is metered', async () => {
+  const { host } = await spawnV2Cell(PROGRAM, ['at', 'calls'] as const, ['c']);
+  try {
+    takeScriptMs(); for (let tick = 0; tick < 12; tick++) host.step();
+    expect(takeScriptMs()).toBeGreaterThan(0);
+  } finally { host.dispose(); }
+});
+
+test('a cell reading reports mean, p99 and max script ms per tick', () => {
+  const ticks = Array.from({ length: 100 }, (_, i) => (i === 99 ? 5 : 0.1));
+  expect(scriptReading(ticks)).toEqual({ mean: expect.closeTo(0.149, 3), p99: 5, max: 5 });
+  expect(scriptReading([])).toEqual({ mean: 0, p99: 0, max: 0 });
+});

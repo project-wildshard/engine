@@ -12,6 +12,7 @@ import type { DecisionHost,DecisionBinding,DecisionScript,DecisionSnapshot,Decis
 import { InputInboxV2,type V2InputBinding } from './inputInboxV2';
 import { SimBatchV2,type V2BatchResult } from './simBatchV2';
 import type { V2BindingInput,V2PlayerInput } from '../../../shared/engine/script/observationsV2';
+import { SCRIPT_INPUT_ACTIONS_V2,SCRIPT_INPUT_LAG_TICKS,type ScriptEdgeV2 } from './scriptSeatsV2';
 
 export interface OwnedV2Binding { readonly binding: DecisionBinding; readonly script: DecisionScript }
 export interface OwnedV2Sample {
@@ -27,6 +28,9 @@ function withoutEvents(native: DecisionSnapshot): DecisionSnapshot {
   for (const row of native.bindings) bindings.push({ ...row,pending: [] });
   return { ...native,bindings };
 }
+/** H20: the input actions every owned module may read, by name and id. */
+const ACTIONS: ReadonlyMap<string,number> = new Map(Object.entries(SCRIPT_INPUT_ACTIONS_V2));
+const ACTION_IDS: ReadonlySet<number> = new Set(ACTIONS.values());
 function required<T>(value: T | undefined): T { if (value === undefined) throw new Error('Missing native v2 binding');return value; }
 export class OwnedSimBatchV2 {
   private readonly inbox: InputInboxV2;
@@ -36,6 +40,7 @@ export class OwnedSimBatchV2 {
   private readonly host: DecisionHost;
   private readonly seed: readonly [number,number];
   private readonly divisor: 2 | 6;
+  private readonly ordinal: number;
   private readonly fuel: number;
   private readonly kinds: ReadonlySet<number>;
   private readonly externalCommands: boolean;
@@ -47,13 +52,17 @@ export class OwnedSimBatchV2 {
     readonly divisor: 2 | 6; readonly fuel: number; readonly initFuel: number;
     readonly seed: readonly [number,number]; readonly eventKinds: ReadonlySet<number>;
     readonly externalCommands?: boolean; readonly queries?: OwnedV2Queries;
+    /** H21: the module's stagger ordinal; it runs on ticks where `tick % divisor == ordinal % divisor`. Its host must
+     * be built with `externalPhase: ordinal % divisor`. */
+    readonly ordinal?: number;
   }) {
     this.host = options.host;this.rows = [...options.bindings].sort((a,b) => String(a.binding.id) < String(b.binding.id) ? -1 : String(a.binding.id) > String(b.binding.id) ? 1 : 0);
     this.layout = options.layout;this.divisor = options.divisor;this.seed = options.seed;this.fuel = options.fuel;this.kinds = new Set(options.eventKinds);this.externalCommands = options.externalCommands === true;
     this.queryRights = options.queries === undefined ? undefined : { pending: options.queries.pending,operations: new Map(options.queries.operations) };
     this.queryRing = this.queryRights === undefined ? undefined : this.newQueryRing();
-    this.inbox = new InputInboxV2(options.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: new Map(),eventKinds: this.kinds,lagTicks: 0 });
-    this.batch = new SimBatchV2(bytes,{ layout: options.layout,ordinal: 0,handle: 1,divisor: options.divisor,
+    this.inbox = new InputInboxV2(options.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: ACTIONS,eventKinds: this.kinds,lagTicks: SCRIPT_INPUT_LAG_TICKS });
+    this.ordinal = options.ordinal ?? 0;
+    this.batch = new SimBatchV2(bytes,{ layout: options.layout,ordinal: this.ordinal,handle: 1,divisor: options.divisor,
       bindings: this.rows.map(row => ({ identity: String(row.binding.id),handle: row.binding.id })),fuel: options.fuel,initFuel: options.initFuel,seed: options.seed,output: [] });
     this.batch.resumeAt(this.host.snapshot().tick,0);
   }
@@ -70,6 +79,25 @@ export class OwnedSimBatchV2 {
     if (queries !== undefined) this.queryRing?.restore({ phase: queries.phase,highWater: queries.highWater.map(row => ({ binding: row.binding,id: restart ? 0 : row.id })),entries: [] },new Map());
     this.batch.resumeAt(tick,restart ? 0 : this.batch.failures);
   }
+  /** H20: the player rows this module's bank holds, and the edges it can hold. */
+  get playerCapacity(): number { return this.layout.regions[6]?.capacity ?? 0; }
+  get edgeCapacity(): number { return this.layout.regions[7]?.capacity ?? 0; }
+  /** H20: the seats this module sees this tick, by stable identity. A seat
+   * that left loses its pending edges; nothing throws. */
+  seats(identities: ReadonlySet<string>): void { this.inbox.seat(identities);this.seen = new Set(identities); }
+  private seen: ReadonlySet<string> = new Set();
+  /** H20: queue this tick's input edges of the seen seats. A module with no
+   * edge bank hears none; a full bank drops the newest, never throws. */
+  input(edges: readonly ScriptEdgeV2[]): number {
+    if (this.batch.disabled || this.edgeCapacity === 0) return 0;
+    let dropped = 0;
+    for (const edge of edges) {
+      if (!this.inbox.seated(edge.player)) continue;
+      if (this.inbox.edgeRoom === 0) { dropped++;continue; }
+      this.inbox.edge(edge.receiptTick,{ player: edge.player,action: edge.action,phase: edge.phase,x: edge.x,y: edge.y },edge.claimedTick);
+    }
+    return dropped;
+  }
   get failure(): Error | null { return this.batch.disabled ? this.batch.lastRefusal : null; }
   snapshot(): OwnedV2Input { return { input: this.inbox.snapshot(),failures: this.batch.failures,...(this.queryRing === undefined ? {} : { queries: this.queryRing.snapshot() }) }; }
   /** Event subjects are resolved at their original receipt, not at a later
@@ -82,9 +110,9 @@ export class OwnedSimBatchV2 {
   /** Old six-scalar events have no timestamp. The original saved tick is their
    * explicit migration fallback. Validate on a detached inbox before publishing. */
   validateRestore(native: DecisionSnapshot,saved: OwnedV2Input | undefined,observed: ReadonlyMap<number,string>): OwnedV2Input {
-    const next = new InputInboxV2(this.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: new Map(),eventKinds: this.kinds,lagTicks: 0 });
+    const next = new InputInboxV2(this.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: ACTIONS,eventKinds: this.kinds,lagTicks: SCRIPT_INPUT_LAG_TICKS });
     if (saved !== undefined) {
-      next.restore(saved.input);
+      next.restore({ ...saved.input,edges: [] }); // H20: a seat's edges never outlive its session
       const identities = new Set(observed.values());
       if (saved.input.events.some(row => row.subject !== null && !identities.has(row.subject))) throw new Error('Stale restored v2 actor subject');
       if (saved.input.receiptTick > native.tick || saved.input.deliveryTick > native.tick || native.bindings.some(row => row.pending.length > 0)) throw new Error('Mixed v2/native input continuation');
@@ -121,26 +149,26 @@ export class OwnedSimBatchV2 {
    * events retain that native tick; failed guest calls never consume them. */
   advance(tick: number,frame: (due: ReadonlySet<number>) => OwnedV2Frame,observed: ReadonlyMap<number,string>): V2BatchResult {
     if (this.host.externalTick !== tick) throw new Error('V2 owner tick mismatch');
-    if (this.batch.disabled || (!this.host.pendingExternal && tick%this.divisor !== 0)) return this.batch.advance(tick,() => { throw new Error('Idle capture'); },() => { throw new Error('Idle publication'); });
+    if (this.batch.disabled || (!this.host.pendingExternal && tick%this.divisor !== this.ordinal%this.divisor)) return this.batch.advance(tick,() => { throw new Error('Idle capture'); },() => { throw new Error('Idle publication'); });
     const native = this.host.snapshot();
     if (native.tick !== tick) throw new Error('V2 owner tick mismatch');
     if (native.bindings.some(row => row.pending.length > 0)) {
       // H24 (M10): an event naming a subject that has since retired is refused as this module's strike, never thrown into the tick
       let clone: InputInboxV2;
       try {
-        clone = new InputInboxV2(this.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: new Map(),eventKinds: this.kinds,lagTicks: 0 });
-        clone.restore(this.snapshot().input);
+        clone = new InputInboxV2(this.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: ACTIONS,eventKinds: this.kinds,lagTicks: SCRIPT_INPUT_LAG_TICKS });
+        clone.seat(this.seen);clone.restore(this.snapshot().input);
         for (const row of native.bindings) for (const event of row.pending) clone.event(tick,{ binding: String(row.id),kind: event[0],subject: event[1] === 0 ? null : required(observed.get(event[1])),player: null,values: [event[2],event[3],event[4],event[5]] });
       } catch (error) { return this.settle(this.batch.refuse(tick,error)); }
       const publish = this.host.prepareRestore(withoutEvents(native));publish();this.inbox.restore(clone.snapshot());
     }
     const before = this.host.snapshot();
     let queryDelivery: ReturnType<QueryRingV2['delivery']> | undefined;
-    let prepared: { readonly bindings: readonly V2BindingInput[]; readonly inputBindings: ReadonlyMap<string,V2InputBinding>; readonly rng: ReturnType<typeof prepareV2Rng> } | undefined;
+    let prepared: { readonly bindings: readonly V2BindingInput[]; readonly inputBindings: ReadonlyMap<string,V2InputBinding>; readonly rng: ReturnType<typeof prepareV2Rng>; readonly seen: ReadonlyMap<string,number> } | undefined;
     const result = this.batch.advance(tick,() => {
       const pending = this.inbox.snapshot().events;
       const active = new Set(before.bindings.filter(row => !row.disabled && row.enabled !== false && pending.some(event => event.binding === String(row.id))).map(row => row.id));
-      const captured = frame(active), samples = new Map(captured.bindings.map(row => [row.id,row]));
+      const captured = frame(active), seen = new Map(captured.players.filter(row => this.inbox.seated(row.identity)).map(row => [row.identity,row.handle])), samples = new Map(captured.bindings.map(row => [row.id,row]));
       if (samples.size !== this.rows.length || captured.bindings.length !== this.rows.length) throw new Error('Changed native v2 samples');
       const bindings = this.rows.map(({ binding,script }): V2BindingInput => {
         const saved = required(before.bindings.find(row => row.id === binding.id)), sample = required(samples.get(binding.id));
@@ -151,15 +179,15 @@ export class OwnedSimBatchV2 {
           parameters: Object.entries(script.params).map(([name,value]) => ({ name,value })),fields: sample.fields,sample: sample.sample };
       });
       const inputBindings = new Map(bindings.map(row => [row.identity,{ handle: row.handle,due: row.due,observed: required(samples.get(row.handle)).observed }]));
-      const input = this.inbox.capture(tick,inputBindings,new Map());
+      const input = this.inbox.capture(tick,inputBindings,seen);
       const rng = prepareV2Rng(this.layout,this.rows.map(({ binding }) => ({ binding: binding.id,stream: 1,algorithm: 2 as const,
         state: [this.seed[0],this.seed[1],required(before.bindings.find(row => row.id === binding.id)).rng,binding.id,binding.instance,0] as const })));
-      prepared = { bindings,inputBindings,rng };
+      prepared = { bindings,inputBindings,rng,seen };
       const queryBindings = this.queryBindings(inputBindings);
       queryDelivery = this.queryRing?.delivery(tick,new Map([...queryBindings.values()].map(row => [row.identity,row])),new Set(bindings.filter(row => row.due).map(row => row.identity)));
-      return { observations: { bindings,players: captured.players,edges: input.edges,events: input.events,actions: new Set(),eventKinds: this.kinds },extra: [{ kind: 21,count: rng.count,bytes: rng.bytes },...(queryDelivery?.banks ?? [])] };
+      return { observations: { bindings,players: captured.players,edges: input.edges,events: input.events,actions: ACTION_IDS,eventKinds: this.kinds },extra: [{ kind: 21,count: rng.count,bytes: rng.bytes },...(queryDelivery?.banks ?? [])] };
     },candidate => {
-      const { bindings,inputBindings,rng } = required(prepared);
+      const { bindings,inputBindings,rng,seen } = required(prepared);
       if (this.queryRing === undefined && candidate.counts[10] !== 0) throw new Error('Undeclared native v2 query output');
       for (const kind of [17,18,20]) if (candidate.counts[kind-1] !== 0) throw new Error('Unsupported native v2 output bank');
       const due = new Set(bindings.filter(row => row.due && row.handle !== candidate.excluded).map(row => row.handle));
@@ -197,7 +225,7 @@ export class OwnedSimBatchV2 {
       }
       const publish = this.host.prepareRestore({ ...before,staged });
       const accepted = new Map([...inputBindings].map(([key,row]) => [key,{ handle: row.handle,observed: row.observed,due: row.due && row.handle !== candidate.excluded }]));
-      const input = this.inbox.capture(tick,accepted,new Map());
+      const input = this.inbox.capture(tick,accepted,seen);
       const queryBindings = this.queryBindings(accepted),queryRegion = required(this.layout.regions[10]);
       for (let i = 0; i < (candidate.counts[10] ?? 0); i++) if (!due.has(candidate.view.getUint32(this.layout.io+queryRegion.offset+i*80,true))) throw new Error('Inactive native v2 query binding');
       const queries = this.queryRing?.prepareFrame(candidate.view,candidate.counts[10] ?? 0,tick,queryBindings,queryDelivery?.consumed ?? [],candidate.excluded);

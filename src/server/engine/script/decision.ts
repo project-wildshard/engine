@@ -69,6 +69,9 @@ export interface DecisionHostOptions {
   limits?: { fuelPerCall?: number; fuelPerTick?: number };
   /** A v2 runner borrows this SAME logical continuation/command authority. */
   externalDivisor?: 2 | 6;
+  /** WASM-HOST H21: the v2 runner's stagger, `ordinal % externalDivisor`: its calls and tick events fall on
+   * ticks where `(tick - externalPhase) % divisor == 0`, so modules of one divisor spread over its ticks. */
+  externalPhase?: number;
 }
 type Command = [number, number, number, number, number];
 type Slots = Record<string, number | boolean>;
@@ -155,6 +158,7 @@ export class DecisionHost {
   private committing = false;
   constructor(options: DecisionHostOptions) {
     check(options.externalDivisor === undefined || [2,6].includes(options.externalDivisor), 'external schedule');
+    check(options.externalPhase === undefined || (options.externalDivisor !== undefined && Number.isInteger(options.externalPhase) && options.externalPhase >= 0 && options.externalPhase < options.externalDivisor), 'external phase');
     this.options = { ...options, seed: [options.seed[0], options.seed[1]] };
     this.callFuel = options.limits?.fuelPerCall ?? 400_000;
     this.tickFuel = options.limits?.fuelPerTick ?? 2_000_000;
@@ -300,12 +304,13 @@ export class DecisionHost {
           }
         }
       }
-      if (tick % (this.options.externalDivisor ?? SCRIPT_V1_LAYOUT.decisionDivisor) !== 0) return;
+      const phase = this.options.externalPhase ?? 0;
+      if ((tick - phase) % (this.options.externalDivisor ?? SCRIPT_V1_LAYOUT.decisionDivisor) !== 0) return;
       this.remainingFuel = this.tickFuel; this.usedCommands = 0;
       let calls = 0;
       for (const row of this.rows) {
         if (row.disabled) continue;
-        if (row.enabled !== false && row.script.tick !== null && tick % (60 / row.script.tick) === 0) row.queue.push(2, 0, 0, 0, 0, 0);
+        if (row.enabled !== false && row.script.tick !== null && (tick - phase) % (60 / row.script.tick) === 0) row.queue.push(2, 0, 0, 0, 0, 0);
         if (external) continue;
         if (row.queue.size > 0 && calls < 64 && this.remainingFuel > 0) { calls++; this.call(row); }
         row.metric.carried = row.queue.size;
@@ -516,7 +521,7 @@ export class DecisionHost {
       const pending = staged.get(row.binding.id);
       let transaction: DecisionCommit | null = null, next = values, nextTimers = timers;
       if (pending) {
-        check(!saved.disabled && snapshot.tick % (this.options.externalDivisor ?? 6) === 0 && pending.tick === snapshot.tick && pending.lastCall === snapshot.tick
+        check(!saved.disabled && (snapshot.tick - (this.options.externalPhase ?? 0)) % (this.options.externalDivisor ?? 6) === 0 && pending.tick === snapshot.tick && pending.lastCall === snapshot.tick
           && integer(pending.rng) && pending.commands.length <= 32, 'snapshot staged tick');
         next = decodeSlots(pending.slots); nextTimers = decodeTimers(pending.timers);
         const observed = new Set(pending.observed); for (const actor of observed) check(integer(actor, 1), 'snapshot observed actor');

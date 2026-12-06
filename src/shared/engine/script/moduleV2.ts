@@ -5,6 +5,7 @@ import { validateV2FloatColumns,type FloatColumnV2 } from '@wildshard/format/scr
 import { observeWasmMemory } from '../core/memoryResources';
 import type { Scope } from '../app/scope';
 import { FixedMemory, prewarmFixedMemories, fixedMemoryCensus } from './fixedMemory';
+import { scriptEnter,scriptLeave } from './scriptClock';
 
 /** Explicit loading-screen preparation: fixed sizes 1..4 and optional virgin
  * growable descriptors. Each memory stays isolated; growables are never reused. */
@@ -140,12 +141,12 @@ export class ScriptModuleV2 {
   private run<T>(name: string,args: number[],fuel: number,write: (view: DataView) => void,read: (view: DataView) => T): { value: T; remaining: number } {
     if (this.closed) throw new Error('Script memory owner has ended');
     if (name !== (this.lane === 'sim' ? 'ws_step' : 'ws_project')) throw new Error('V2 module does not admit this lane');
-    budget(fuel); if (this.busy) throw new Error('V2 module re-entry'); this.busy = true;
+    budget(fuel); if (this.busy) throw new Error('V2 module re-entry'); this.busy = true;scriptEnter();
     try {
       this.rewind(); const view = new DataView(this.storage.value.buffer); write(view);
       const remaining = this.invoke(name,args,fuel); validateV2FloatColumns(view,this.columns);
       return { value: read(view),remaining };
-    } finally { this.busy = false; if (this.ended) this.retire(); }
+    } finally { scriptLeave();this.busy = false; if (this.ended) this.retire(); }
   }
   /** `read` copies the validated candidate into host-owned storage. It must not
    * publish effects or return borrowed Wasm views; the next entry rewinds the image. */

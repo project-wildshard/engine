@@ -102,6 +102,22 @@ export class InputInboxV2 {
       this.state.deliveryTick = atTick;this.generation++;
     } };
   }
+  /** H20: whether `id` may stamp edges now. */
+  seated(id: string): boolean { return this.rights.players.has(id); }
+  /** H20: the seats that may stamp edges, replaced whole each tick by the
+   * owner. A seat that left loses its pending edges, discarded and never
+   * thrown; at most 64 seats, as the wire allows. */
+  seat(players: ReadonlySet<string>): void {
+    if (players.size > 64 || [...players].some(id => id.length === 0 || id.length > 256)) throw new Error('Invalid v2 input seats');
+    const rights = this.rights.players as Set<string>;
+    for (const id of rights) if (!players.has(id)) rights.delete(id);
+    for (const id of players) rights.add(id);
+    const before = this.state.edges.length;
+    this.state.edges = this.state.edges.filter(row => rights.has(row.player));
+    if (this.state.edges.length !== before) this.generation++;
+  }
+  /** Room left in the edge bank: an owner drops a new edge, never throws, when it is full. */
+  get edgeRoom(): number { return this.edgeLimit-this.state.edges.length; }
   snapshot(): ScriptInputStateV2 { return structuredClone(this.state); }
   /** Existing native save authority restores this continuation without entering
    * Wasm, replaying an input or saving any transient actor/player handles. */

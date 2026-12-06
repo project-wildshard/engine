@@ -18,11 +18,12 @@ import { applyMotion } from '@wildshard/engine/game/grid/simulation';
 import { placedStrips } from '@wildshard/engine/game/grid/voidFloor';
 import { openRoad } from '../standalone/roadWorld';
 import type { HeadlessRuntimeInput } from '../headlessRuntime';
-import type { CellOrder, WorkerNews, WorkerReading, WorkerResident } from './cellProtocol';
+import type { CellOrder, ScriptReading, WorkerNews, WorkerReading, WorkerResident } from './cellProtocol';
 import { SeatTransport } from './socketPump';
 import { allowDeveloperBoost } from '@wildshard/engine/sim/playerSim';
 import { separateStatelessMemories } from '@wildshard/engine/script/decisionModule';
 import { isScriptFault } from '@wildshard/engine/script/scriptFault';
+import { takeScriptMs } from '@wildshard/engine/script/scriptClock';
 
 /** How often a worker reads itself (E7.8). */
 export const READING_MS = 10_000;
@@ -85,6 +86,11 @@ export interface CellHostOptions {
  */
 interface Cell { readonly slug: string; room: DedicatedRoom; emptySince: number; used: boolean; waking: Promise<void> | null }
 const percentile = (sorted: readonly number[], at: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * at))] ?? 0;
+/** H21: one cell's script ms per tick over a reading. */
+export function scriptReading(perTick: readonly number[]): ScriptReading {
+  const sorted = perTick.slice().sort((a, b) => a - b);
+  return { mean: sorted.reduce((sum, ms) => sum + ms, 0) / Math.max(1, sorted.length), p99: percentile(sorted, 0.99), max: sorted.at(-1) ?? 0 };
+}
 
 /** A worker has no page, so no app identity: all it needs of one is the save prefix. */
 function installCellIdentity(): void {
@@ -104,7 +110,7 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
   const devStates = new Map<DedicatedRoom, DevCellState>();
   let clock: ServerClock | undefined, disposed = false, ready = false, ticks: number[] = [], ticked = 0, readAt = started, dropsAt = 0;
   /** SC8: each awake cell's own tick time since the last reading (ms summed, ticks counted), so a bench can weigh cells by awake cost. */
-  let spent = new Map<string, { ms: number; ticks: number }>();
+  let spent = new Map<string, { ms: number; ticks: number; script: number[] }>();
   const post = (news: WorkerNews): void => { port.postMessage(news); };
   const fail = (error: unknown): void => { clock?.pause(); post({ kind: 'failed', reason: error instanceof Error ? error.message : String(error) }); };
   // GC15: the road this worker hosts, once its cells are open, and what its cells need of it.
@@ -198,15 +204,16 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
       for (const cell of revised) later.renew(cell);
       for (const { slug, room } of cells.values()) {
         if (room.taken === 0) continue;
-        const at = diagnosticNow();
+        const at = diagnosticNow(); takeScriptMs(); // H21: what ran before this cell is not its script time
         if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__) { const held = devStates.get(room); if (held !== undefined) holdStill(room.host, held); }
         // H24 (M10): a guest module's refusal that got past its sim host's steps ends only this cell's tick, never the worker
         try { room.tick(); } catch (error) {
           if (!isScriptFault(error)) throw error;
           if (error.disabling) console.warn(JSON.stringify({ at: 'script.disabled', slug, module: error.module, reason: error.message }));
         }
-        const own = spent.get(slug) ?? { ms: 0, ticks: 0 };
-        own.ms += diagnosticNow() - at; own.ticks++; spent.set(slug, own);
+        const own = spent.get(slug) ?? { ms: 0, ticks: 0, script: [] };
+        own.ms += diagnosticNow() - at; own.ticks++; own.script.push(takeScriptMs()); spent.set(slug, own);
+        if (own.script.length > TICKS_KEPT) own.script.shift();
       }
       if (road !== undefined && road.taken > 0) road.tick();
       if (road !== undefined && ++edgeTicks % EDGE_EVERY === 0) refreshEdges(road);
@@ -222,7 +229,7 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
     const row: WorkerReading = { cells: rooms.length, awake: rooms.filter(room => room.taken > 0).length, players: sum(room => room.taken - room.holding) + onRoad, held: sum(room => room.holding) + heldOnRoad, ticks: ticked, ticksPerSecond: ticks.length / ((now - readAt) / 1000),
       p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95), p99: percentile(sorted, 0.99), max: sorted.at(-1) ?? 0, drops: (clock?.drops ?? 0) - dropsAt, rss: memory.rss, heap: memory.heapUsed,
       refused: sum(room => room.net.stats.refused), dropped: sum(room => room.net.stats.dropped), frameBytes: sum(room => room.net.stats.frameBytes), eventBytes: sum(room => room.net.stats.eventBytes),
-      ...(spent.size === 0 ? {} : { cellMs: Object.fromEntries([...spent].map(([slug, own]) => [slug, own.ms / own.ticks])) }),
+      ...(spent.size === 0 ? {} : { cellMs: Object.fromEntries([...spent].map(([slug, own]) => [slug, own.ms / own.ticks])), scriptMs: Object.fromEntries([...spent].map(([slug, own]) => [slug, scriptReading(own.script)])) }),
       ...(memory.external === undefined ? {} : { external: memory.external }), ...(memory.arrayBuffers === undefined ? {} : { arrayBuffers: memory.arrayBuffers }), ...(options.lag === undefined ? {} : { lag: options.lag() }),
       ...(options.gc === undefined ? {} : { gc: options.gc() }) };
     readAt = now; dropsAt = clock?.drops ?? 0; ticks = []; spent = new Map();

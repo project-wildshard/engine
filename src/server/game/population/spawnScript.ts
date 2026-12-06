@@ -9,6 +9,8 @@ import * as v from 'valibot';
 import { sayFightView } from '@wildshard/engine/sim/shardRows';
 import { spawnCueWord } from '../../../shared/game/shardfile/wirePrompts';
 import { OwnedSimBatchV2,type OwnedV2Binding,type OwnedV2Frame } from '@wildshard/engine/script/ownedSimBatchV2';
+import { SCRIPT_SEATS_V2,ScriptSeatEdgesV2,nearestSeatsV2,type ScriptEdgeV2,type ScriptSeatV2 } from '@wildshard/engine/script/scriptSeatsV2';
+import { scriptOrdinalV2 } from '@wildshard/engine/script/scriptStagger';
 import { ObservationColumnsV2,type V2ColumnOwners } from '@wildshard/engine/script/observationColumnsV2';
 import { layoutV2 } from '@wildshard/format/scriptWireV2';
 import { SpawnInputV2Schema } from '@wildshard/format/spawnScriptV2';
@@ -22,7 +24,7 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { DecisionHost, simDecisionRow, type DecisionContext, type DecisionScript, type DecisionWorld, type DecisionSnapshot,type DecisionExternalCommand } from '@wildshard/engine/script/decision';
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
-import type { SimHost, SimValue } from '@wildshard/engine/sim';
+import type { SimHost, SimTickCommand, SimValue } from '@wildshard/engine/sim';
 import { questBooks } from '@wildshard/engine/quest/players';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { Rng } from '@wildshard/format/seededRng';
@@ -110,6 +112,13 @@ export class SpawnScript {
   private readonly observedFields: ReadonlySet<string>;
   private readonly columnFields: ReadonlySet<string>;
   private readonly frameFlags: string[] = [];
+  /** H20 (W28): the seats this tick, nearest first, and the commands they sent. Empty: the frame's one point, as before. */
+  private seatRows: readonly ScriptSeatV2[] = [];
+  private seatCommands: ReadonlyMap<string,SimTickCommand | undefined> | null = null;
+  private seatServerTick = 0;
+  private readonly seatEdges = new ScriptSeatEdgesV2();
+  /** A seen seat's guest handle while it stays seen; the nearest is always DECISION_PLAYER_HANDLE. */
+  private readonly seatHandles = new Map<string,number>();
   private point: Point = { x: 0, y: 0, z: 0 };
   private night = 0;
   private playerYaw = 0;
@@ -177,12 +186,12 @@ export class SpawnScript {
       this.queryWorlds = new Map([...queryLoans.worlds].map(([id,loan]) => [id,{ physics: loan.physics,navmesh: loan.navmesh,bodies: loan.bodies,sees: [...loan.sees],as: loan.as,...(loan.rosters === undefined ? {} : { rosters: loan.rosters }) }]));
     }
     this.host = new DecisionHost({ scripts, bindings, modules: new Map([[rows.script.module, bytes]]), seed: [rows.seed >>> 0, 0],
-      world, ...(selected === undefined ? {} : { externalDivisor: selected.divisor }),limits: { fuelPerCall: 2000000, fuelPerTick: 8000000 } });
+      world, ...(selected === undefined ? {} : { externalDivisor: selected.divisor, externalPhase: scriptOrdinalV2(rows.step) % selected.divisor }),limits: { fuelPerCall: 2000000, fuelPerTick: 8000000 } });
     this.v2Bindings = bindings.map(binding => ({ binding: { ...binding,self: selected?.self === undefined ? binding.self : value(rows.slots.find(slot => slot.id === selected.self), 'v2 self').handle },script: value(scripts.find(script => script.id === binding.script), 'v2 declaration') }));
     if (selected !== undefined) {
       const modern = Uint8Array.from(atob(selected.bytes), byte => byte.codePointAt(0) ?? 0);
       admitScriptContract(modern,{ abi: 2,lane: 'sim',pages: selected.artifact.pages,ioBytes: selected.artifact.ioBytes,compilerRevision: selected.artifact.compilerRevision,admissionRevision: selected.artifact.admissionRevision });
-      this.v2 = new OwnedSimBatchV2(modern,{ host: this.host,bindings: this.v2Bindings,layout: layoutV2(selected.io,selected.artifact.pages,new Map(selected.capacities.map(row => [row.kind,row.capacity]))),
+      this.v2 = new OwnedSimBatchV2(modern,{ ordinal: scriptOrdinalV2(rows.step),host: this.host,bindings: this.v2Bindings,layout: layoutV2(selected.io,selected.artifact.pages,new Map(selected.capacities.map(row => [row.kind,row.capacity]))),
         divisor: selected.divisor,fuel: selected.fuel,initFuel: selected.initFuel,seed: [rows.seed >>> 0,0],eventKinds: new Set(rows.script.on.map(name => SCRIPT_V1_EVENTS[name])),externalCommands: selected.effects !== undefined,...(selected.queries === undefined ? {} : { queries: { pending: selected.queries.pending,operations: new Map(selected.queries.operations.map(row => [row.op,row.scalars])) } }) });
     }
     if ('shard' in rows.script.binding) for (const binding of bindings) {
@@ -298,7 +307,8 @@ export class SpawnScript {
     const owners = value(this.v2Owners,'entered v2 owners'), columns = value(this.v2Columns,'v2 columns');
     if (owners.scope.disposed || owners.scope.disposing) throw new Error('Retired v2 actor scope');
     const player = DECISION_PLAYER_HANDLE, observed = new Map(this.handles), identities = new Map(this.v2Identities());identities.set(player,`${this.rows.step}:player`);
-    return { players: [{ identity: `${this.rows.step}:player`,handle: player,atTick: this.tick,pose: { ...this.point,yaw: this.playerYaw } }],
+    const players = this.seatPlayers();for (const row of players) identities.set(row.handle,row.identity);
+    return { players,
       bindings: this.v2Bindings.map(({ binding }) => {
         const self = this.actor(binding.self), slot = this.rows.slots.findIndex(row => row.handle === binding.self);
         const values = new Map((due.has(binding.id) ? columns.capture({ ...owners,self: { group: this.rows.roster,slot: Math.max(0,slot),identity: self?.entityId ?? '',actor: self ?? null },observed,player: { position: this.point },t: this.tick/60,dt: 1/60 }) : []).map(row => [row.name,row.value]));
@@ -308,6 +318,49 @@ export class SpawnScript {
         }),sample: { atTick: this.tick,target: player,...(self === undefined ? {} : { pose: { x: self.position.x,y: self.position.y,z: self.position.z,yaw: self.yaw },hpShare: self.hp/self.maxHp }) } };
       }) };
   }
+  /** H20: the bank's player rows. The nearest seat is the target, posed at the frame's point as before; with no seats the
+   * one synthetic row stands for the frame's player. Other seats keep their handle while they stay seen. */
+  private seatPlayers(): OwnedV2Frame['players'] {
+    const target = { handle: DECISION_PLAYER_HANDLE,atTick: this.tick,pose: { ...this.point,yaw: this.playerYaw } };
+    const bank = this.seatBank();
+    if (bank.length === 0) return [{ identity: `${this.rows.step}:player`,...target }];
+    const rows: OwnedV2Frame['players'][number][] = [];
+    for (const [index,seat] of bank.entries()) {
+      const { position: at } = seat;
+      rows.push(index === 0 ? { identity: seat.identity,handle: target.handle,atTick: target.atTick,pose: target.pose }
+        : { identity: seat.identity,handle: value(this.seatHandles.get(seat.identity),'seat handle'),atTick: this.tick,pose: { x: at.x,y: at.y,z: at.z,yaw: seat.yaw } });
+    }
+    return rows;
+  }
+  private seatBank(): readonly ScriptSeatV2[] {
+    const v2 = this.v2;return v2 === undefined ? [] : this.seatRows.slice(0,Math.min(SCRIPT_SEATS_V2,v2.playerCapacity));
+  }
+  /** H20: before a step, tell the module who it sees and queue their edges on its own tick. */
+  private seatStep(): void {
+    const v2 = this.v2;if (v2 === undefined) return;
+    const bank = this.seatBank(), seen = new Set(bank.map(seat => seat.identity));
+    for (const id of this.seatHandles.keys()) if (!seen.has(id)) this.seatHandles.delete(id);
+    const used = new Set(this.seatHandles.values());
+    for (const seat of bank.slice(1)) if (!this.seatHandles.has(seat.identity)) {
+      let handle = DECISION_PLAYER_HANDLE-1;while (used.has(handle)) handle--;
+      this.seatHandles.set(seat.identity,handle);used.add(handle);
+    }
+    // the target's handle is DECISION_PLAYER_HANDLE, never a held one
+    const target = bank[0];if (target !== undefined) this.seatHandles.delete(target.identity);
+    v2.seats(seen);this.seatEdges.keep(seen);
+    const commands = this.seatCommands;this.seatCommands = null;
+    if (commands === null) return;
+    const edges: ScriptEdgeV2[] = [];
+    for (const seat of bank) this.seatEdges.read(this.tick,seat.identity,commands.get(seat.identity),edges,this.seatServerTick);
+    v2.input(edges);
+  }
+  /** H20 (W28): the seats of the zone, nearest the script first, and the command each sent this tick. A room calls this
+   * before each step; a script that is never told keeps its one synthetic player. */
+  seats(rows: readonly ScriptSeatV2[],commands: ReadonlyMap<string,SimTickCommand | undefined>,serverTick: number): void {
+    this.seatRows = rows.slice(0,SCRIPT_SEATS_V2);this.seatCommands = commands;this.seatServerTick = serverTick;
+  }
+  /** H20: whether this script has a v2 module, so a room tells it its seats. */
+  get seesSeats(): boolean { return this.v2 !== undefined; }
   private observational(handle: number): boolean { return this.observingSlots.has(handle); }
   private actor(handle: number): ControlledBody | undefined { return this.handles.get(handle); }
   /** The player `body` deals with: in a room the one nearest it; alone, the frame's point. */
@@ -535,7 +588,8 @@ export class SpawnScript {
       this.elapsed = Math.max(0, this.elapsed - 1 / 60);
       if (this.v2 === undefined) this.host.step(++this.tick);
       else {
-        this.host.stepExternal(++this.tick);
+        this.tick++;this.seatStep();
+        this.host.stepExternal(this.tick);
         this.v2.advance(this.tick,due => this.captureV2(due),this.v2Identities());
         this.disabledReason = this.v2.failure?.message ?? null;
       }
@@ -817,11 +871,21 @@ export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock,
   // raises is that seat's own: the host's book holds only the lead's, so a second seat's errand never stood its race.
   const fixed = rows.sites.flatMap(site => site.point === undefined ? [] : [site.point]);
   const anchor = fixed.length === 0 ? null : { x: fixed.reduce((sum, at) => sum + at[0], 0) / fixed.length, y: 0, z: fixed.reduce((sum, at) => sum + at[1], 0) / fixed.length };
+  // H20 (W28): the seats it sees, the target first, and the command each stepped this tick
+  const scriptCommands = new Map<string, SimTickCommand | undefined>();
+  const scriptSeats = (on: SimHost, target: ReturnType<SimHost['nearestPlayer']>, at: Point): ScriptSeatV2[] => {
+    scriptCommands.clear();
+    const others = [...on.players.values()].filter(row => row !== target && !on.parked.has(row.id));
+    const bank = [target, ...nearestSeatsV2(others, at, SCRIPT_SEATS_V2 - 1).map((seat: ScriptSeatV2) => value(on.players.get(seat.identity), 'seat'))];
+    for (const row of bank) scriptCommands.set(row.id, on.tickInput(row.id));
+    return bank.map(row => ({ identity: row.id, position: { x: row.position.x, y: row.position.y, z: row.position.z }, yaw: row.yaw }));
+  };
   host.onStep(rows.step, dt => {
     restored = undefined;
     if (anchor !== null) anchor.y = host.playerFocus.y;
-    const player = host.nearestPlayer(runner.standing ?? anchor ?? host.playerFocus);
+    const near = runner.standing ?? anchor ?? host.playerFocus, player = host.nearestPlayer(near);
     const books = host.players.size > 1 && rows.flags.length > 0 ? questBooks(host) : null, seen = books?.of(player.id).flags ?? host.flags;
+    if (runner.seesSeats) runner.seats(scriptSeats(host, player, near), scriptCommands, host.state.tick);
     runner.advance(dt, player.position, day.night, rows.maximum, rows.flags.filter(flag => seen.has(flag)));
     for (const flag of rows.flags) if (runner.hasFlag(flag) !== seen.has(flag)) (books?.personal(flag) === true ? seen : host.flags).set(flag, runner.hasFlag(flag));
     // A page plays these: a thrall's call and its puff are this script's only voice.

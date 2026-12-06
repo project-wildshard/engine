@@ -744,6 +744,8 @@ export class SimHost {
   tickCommand(player: string): ReturnType<typeof simCommandOf> | undefined {
     const input = this.tickCommands?.get(player); return input === undefined ? undefined : simCommandOf(input);
   }
+  /** WASM-HOST H20: the raw command `player` gave this tick (a NetCommand keeps its `viewTick`), for a script's input edges. */
+  tickInput(player: string): SimTickCommand | undefined { return this.tickCommands?.get(player); }
   /** One simulation tick, with at most one command per player. No wall clock, renderer, active app or device input is
    *  consulted. Every player's input lands, then the world steps, then every player moves, in join order. */
   step(commands?: ReadonlyMap<string, SimTickCommand>): void {

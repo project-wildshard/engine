@@ -80,7 +80,9 @@
       "compiler": "sharddev packages/sdk/src/sharddev/test/compileSimV2.ts (AssemblyScript 0.28.20 plus structural fuel metering)",
       "capture": "WS_FREEZE_GUESTS=1 WS_SHARDDEV=<checkouts>/sharddev runs node --import ./src/scripts/format-hook.mjs src/scripts/freeze-script-guest.mjs per missing guest",
       "files": [
-        "3a754d00605525c7099797de1dbcc945018190516e1ce7661b73ac41231049fe.json"
+        "3a754d00605525c7099797de1dbcc945018190516e1ce7661b73ac41231049fe.json",
+        "cb614ffdb8b305b1ef153a897c1558e6a6463691871b62b5a3e83ad365fd26dc.json",
+        "0d8577cee4adb008e86491473cb9689645c41fc422b9bc22442abb4962fe9b6b.json"
       ]
     }
   ],
