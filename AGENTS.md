@@ -12,6 +12,17 @@
  - Every request for work from Jake -> src/scripts/.kit/ask-new.sh "<his words>", rules in docs/tasks/asks/README.md
  - Follow-up work is a row in a live plan, never a new ask.
 
+Zone-generic code
+
+ - No new zone noun (a shard's slug or name: pine, driftwood, nalati, nine-dragon, far-reach, sunscar, glowfen,
+   brasscap ...) in code or comments, and no new kind, host, section, file family or field that exists for one zone
+   (Jake, 2026-12-05, HOST-AUDIT grill).
+ - A mechanic a second zone would want is a generic host named for the mechanic (mount, boss.arena, weather, stealth);
+   one zone's quirk goes in that shard's own WASM. Contact, movers, physics, saves and authority stay engine
+   primitives, never shard WASM.
+ - What is already silly, and the plan that fixes it: meta `docs/plans-jake/0review-2026-10-22-opus-host-audit-PLAN.md`
+   and `docs/plans-jake/support/host-audit/SILLY-LIST.md` (`~/projects/games/project-wildshard-meta`).
+
 Git hygiene
 
  - Small Commit early & often.
