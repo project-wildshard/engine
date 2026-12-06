@@ -26,23 +26,27 @@ function host(floor:(x:number,z:number)=>number):{host:SimHost;asked:number[][]}
   return {asked,host:{scope,groundHeightAt:(x:number,z:number)=>{asked.push([x,z]);return floor(x,z);}} as unknown as SimHost};
 }
 const slope=(x:number,z:number)=>x*.5-z*.25+3;
+/** WASM-HOST H13: the program as a witness-free sdk writes it, its script naming the v2 module. */
+const program={script:{...(built.legacy.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate};
+/** What the v1 witness answered for each frame, and the ground points it read, recorded before ABI 1 was deleted. */
+const WITNESS={answers:[{a:3,b:4,c:3.5,d:7},{a:19.25,b:20.25,c:7.5625,d:21.21875},{a:-142,b:-141,c:-32.75,d:-119.875}],
+  asked:[[0,0],[1,-2],[3,4],[0,0],[3.5,3],[12.5,-40],[13.5,-42],[19.25,20.25],[12.5,-40],[7.5625,19.25],[-200,180],[-199,178],[-142,-141],[-200,180],[-32.75,-142]]};
 
 test('a projection reads ground heights from its owner host, as its v1 witness does',()=>{
   expect(candidate.queries).toEqual(['groundHeight']);
-  const v1=host(slope),v2=host(slope);
+  const v2=host(slope);
   try {
-    const legacy=ReturnProgram.native(v1.host,{script:built.legacy.script,bytes:built.legacy.bytes});
     ReturnProgram.lendModules(v2.host.scope,new Map([[hash,built.binary]]),[{id:'ground.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
       pages:1,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
-    const program=ReturnProgram.native(v2.host,{script:built.legacy.script,bytes:built.legacy.bytes,v2:candidate});
-    for(const frame of [{x:0,z:0},{x:12.5,z:-40},{x:-200,z:180}]){
-      const want=legacy.project('step',frame),got=program.project('step',frame);
+    const projected=ReturnProgram.native(v2.host,program);
+    for(const [index,frame] of [{x:0,z:0},{x:12.5,z:-40},{x:-200,z:180}].entries()){
+      const want=WITNESS.answers[index],got=projected.project('step',frame);
       expect(got).toEqual(want);
     }
     // every point the witness read was answered (a miss's placeholder zero may ask a few more on the way)
     const answered=new Set(v2.asked.map(point=>point.join()));
-    expect(v1.asked.every(point=>answered.has(point.join()))).toBe(true);
-  } finally { v1.host.scope.dispose();v2.host.scope.dispose(); }
+    expect(WITNESS.asked.every(point=>answered.has(point.join()))).toBe(true);
+  } finally { v2.host.scope.dispose(); }
 });
 
 test('a ground the host cannot give refuses the request',()=>{
@@ -50,7 +54,7 @@ test('a ground the host cannot give refuses the request',()=>{
   try {
     ReturnProgram.lendModules(v2.host.scope,new Map([[hash,built.binary]]),[{id:'ground.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
       pages:1,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
-    const program=ReturnProgram.native(v2.host,{script:built.legacy.script,bytes:built.legacy.bytes,v2:candidate});
-    expect(()=>program.project('step',{x:1,z:1})).toThrow();
+    const projected=ReturnProgram.native(v2.host,program);
+    expect(()=>projected.project('step',{x:1,z:1})).toThrow();
   } finally { v2.host.scope.dispose(); }
 });

@@ -186,3 +186,11 @@ step the same.
   run as before. test/return-program-witness-free.test.ts runs both
   shapes against their witnessed twins, on the page (lent and inline)
   and on the server.
+- Batch 6: script-call-results and custom-brain-roster run v2 numeric
+  guests (their raw v0 fixture modules go); the return-projection
+  batch and ground tests run witness-free programs, ground's v1
+  comparison pinned to the witness's recorded answers and reads;
+  dedicated-bad-module lends the live riding v2 module. The v2 numeric
+  call now reads its transaction's events once whether or not the
+  caller keeps the result, as the v0 call did (script-call-results
+  caught the difference).

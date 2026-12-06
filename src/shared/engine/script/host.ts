@@ -506,7 +506,9 @@ export class ScriptHost {
     const tx = this.world.prepare(effects, entity, this.limits.spawns - this.used.spawns, eventAllowance);
     tx.commit(); v2.state.set(candidate); state.good = stateSnapshot(v2.state);
     this.used.effects += count; this.used.spawns += tx.spawns; this.used.events += tx.events.length; if (tx.events.length > 0) this.pending.push(...tx.events);
-    return retain ? { ok: true, effects, events: tx.events, fuel: result.fuel, reason: undefined, disabled: false } : undefined;
+    // read once whether or not the caller keeps the result, as the v0 call does: a discarded result reads what a kept one does
+    const publishedEvents = tx.events;
+    return retain ? { ok: true, effects, events: publishedEvents, fuel: result.fuel, reason: undefined, disabled: false } : undefined;
   }
 
 }

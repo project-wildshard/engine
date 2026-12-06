@@ -16,17 +16,15 @@ import { directLoopback, type DirectLoopback } from '../src/test/engine/netLoopb
 import { BAD_MODES, badModuleBytes, badOwner, retiringSpawn, type BadMode, type BadOwner } from './fixtures/badModules';
 import { folderInput } from './fixtures/dedicated/roomBench';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';
-import { liveRiding, liveRidingWitness } from './fixtures/liveNalati';
+import { lendLiveNalati, liveRiding } from './fixtures/liveNalati';
+import type { Scope } from '../src/shared/engine/app/scope';
 
 const A = 'driftwood-isle', B = 'nalati-grasslands';
 const stops: (() => void)[] = [];
 afterEach(() => { for (const stop of stops.splice(0)) stop(); });
 
-/** The riding guest's own v1 witness as a stateless return program: the kind a page's shared memory pool holds. */
-function legacyApproach(): unknown {
-  const { v2: _v2, ...row } = liveRiding.approach;
-  return { ...row, bytes: Buffer.from(liveRidingWitness).toString('base64') };
-}
+/** WASM-HOST H13: the riding guest on its ABI v2 module, lent from the pin to the cell that runs it. */
+function legacyApproach(scope: Scope): unknown { lendLiveNalati(scope); return liveRiding.approach; }
 
 test('one bad module in one cell is disabled after three strikes while both cells and their worker play on', { timeout: 150_000 }, async () => {
   const bytes = await badModuleBytes(), news: WorkerNews[] = [], rooms = new Map<string, DedicatedRoom>(), links: DirectLoopback[] = [];
@@ -42,7 +40,7 @@ test('one bad module in one cell is disabled after three strikes while both cell
   if (a === undefined || b === undefined) throw new Error('A cell did not open');
 
   // W2: the same stateless module in two shards' cells on one worker holds two memories
-  const program = ReturnProgram.native(a.host, legacyApproach()), twin = ReturnProgram.native(b.host, legacyApproach());
+  const program = ReturnProgram.native(a.host, legacyApproach(a.host.scope)), twin = ReturnProgram.native(b.host, legacyApproach(b.host.scope));
   expect(program).not.toBe(twin); expect(program.memory).not.toBe(twin.memory);
 
   const owners = new Map<BadMode, BadOwner>();
@@ -54,7 +52,7 @@ test('one bad module in one cell is disabled after three strikes while both cell
   a.host.onStep('h24.return', () => { program.project('select', {}); });
   // H24b: a caller reads a channel the module never wrote (select writes index and active, never attempts), as the riding
   // population reads `attempts` of its begin signal
-  const quiet = ReturnProgram.native(a.host, legacyApproach()), observed = { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 };
+  const quiet = ReturnProgram.native(a.host, legacyApproach(a.host.scope)), observed = { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 };
   a.host.onStep('h24b.channel', () => { quiet.need(quiet.project('select', observed, undefined, []), 'attempts'); });
   // H24b: a v2 spawn script whose actor its roster retires, stepped from inside cell A's tick
   const spawn = await retiringSpawn(); stops.push(() => { spawn.host.dispose(); });

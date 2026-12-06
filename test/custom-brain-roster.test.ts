@@ -15,7 +15,6 @@ import { hashImmutableBytes } from "../src/shared/host/immutable";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { groundFixture } from "./fixtures/plain-ground";
 import nativeRows from "./fixtures/plain-brain-roster.json";
-import manifest from "./fixtures/wasm/plain-brain-roster.json";
 
 // Exhaustive over defining types: adding a family or pattern requires an owner/proof here.
 type OriginalName<B> = B extends { archetype: "grazer"; data: { pattern: infer P extends string } }
@@ -61,8 +60,18 @@ const owners = {
   "stalker/skirmish": "SkirmisherBrain",
   script: "ScriptBrainDriver",
 } satisfies Record<DeclaredName<ShardCreatures["brains"][number]>, string>;
+import { numericGuest } from "./fixtures/sdk-built/scriptGuests";
 const rapier = loadRapier(readFileSync("public/assets/physics/rapier.wasm"));
-const wasm = new Uint8Array(readFileSync("test/fixtures/wasm/plain-brain-roster.wasm"));
+// WASM-HOST H13: the brain on ABI v2 (a raw v0 module before): it counts its calls in a
+// state slot, turns to 0, walks, sets speed 6 and raises event 9 (the bite) at the target in input 3.
+const wasm = await numericGuest("brain", {
+  "brain.ts": `import * as n from './sdk/as/wsNumeric';
+export function onTick(): void {
+  n.setState(0, n.state(0) + 1);
+  n.effect(1, 1, 0, 0, 0); n.effect(1, 2, 1, 0, 0); n.effect(1, 4, 6, 0, 0);
+  n.effect(3, 9, n.input(3), 0, 0);
+}`,
+});
 const hash = hashImmutableBytes(wasm);
 function fixture() {
   const source = groundFixture();
@@ -111,7 +120,6 @@ test("the defining eleven entries and complete declared names have explicit nati
   expect(Object.keys(original)).toHaveLength(11);
   expect(Object.keys(owners)).toHaveLength(18);
   for (const row of nativeRows) expect(owners).toHaveProperty(row.kind);
-  expect(hash).toBe(manifest.sha256);
   expect(original.decision).toBe("sim/scripts"); // not a new creatures.brains callback or kind
 });
 

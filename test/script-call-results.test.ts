@@ -1,9 +1,17 @@
 import { expect, test } from 'vitest';
-import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
+import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 import { ScriptHost, type ScriptDisabled } from '../src/shared/engine/script/host';
 import { ScriptWorld, type ScriptEffect, type EffectTransaction } from '../src/shared/engine/script/effects';
 
-const bytes=fixtureBytes(new URL('./fixtures/wasm/script-call-results.wasm',import.meta.url));
+// WASM-HOST H13: the guest on ABI v2 (it was a raw v0 module): it counts
+// its calls in a state slot, sets field 1 to input 4 (99 traps) and raises event 9 at the tick.
+const bytes = await numericGuest('call-results', { 'call-results.ts': `import * as n from './sdk/as/wsNumeric';
+export function onTick(): void {
+  n.setState(0, n.state(0) + 1);
+  const value = n.input(4); if (value == 99) unreachable();
+  n.effect(1, 1, value, 0, 0);
+  n.effect(3, 9, 1, n.input(0), 0);
+}` });
 class RecordingWorld extends ScriptWorld {
   readonly reads: string[] = [];
   constructor() { super({ fields: { 1: [-10, 10] }, archetypes: [], events: [9], maxEntities: 1 },

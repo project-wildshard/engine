@@ -5,6 +5,7 @@ import {parseReturnProjectionV2} from '@wildshard/format/returnProjectionV2';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
+import {liveTitanInline as titan} from './fixtures/liveNalati';
 
 // WASM-HOST H13 (R1-17): a projection that declares a batch answers independent requests (Nalati's weather broadcast,
 // one per listener; the carried chapter rounds, one per seat) in one call per batch: the same answers as one call each,
@@ -26,7 +27,8 @@ function program(floor:(x:number,z:number)=>number):{program:ReturnProgram;scope
   const scope=new Scope('batch-projection'),host={scope,groundHeightAt:floor} as unknown as SimHost;
   ReturnProgram.lendModules(scope,new Map([[hash,built.binary]]),[{id:'batch.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
     pages:candidate.artifact.pages,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
-  return {scope,program:ReturnProgram.native(host,{script:built.legacy.script,bytes:built.legacy.bytes,v2:candidate})};
+  // WASM-HOST H13: witness-free, as sdk 0.9.19 writes it: the script names the v2 module and no ABI 1 witness ships
+  return {scope,program:ReturnProgram.native(host,{script:{...(built.legacy.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate})};
 }
 
 test('a batch answers as one call per request, in as few calls as its declaration allows',()=>{
@@ -51,6 +53,7 @@ test('a request larger than its batch rows is refused, and a row without a batch
   try {
     expect(()=>batched.prepareBatch?.([{signal:'near',observations:{count:8},candidates:Array.from({length:8},()=>({top:1,x:1,z:1}))}])).toThrow();
   } finally { scope.dispose(); }
-  const plain=ReturnProgram.page({script:built.legacy.script,bytes:built.legacy.bytes});
+  // a v2 program declared without a batch (the titan's attack, inline and witness-free)
+  const plain=ReturnProgram.page({...titan.attack,bytes:'',script:{...titan.attack.script,module:`blobs/wasm/${titan.attack.v2.artifact.hash}.wasm`}});
   expect(plain.prepareBatch).toBeUndefined();
 });
