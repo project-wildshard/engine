@@ -82,7 +82,9 @@ same hosts, until the cutover deletes them (W5, W16).
   the frame cannot answer is a miss: the host answers it from its own
   port and steps the call again from the rewound image, up to 16 rounds
   for a decision row, 8 for a numeric module or a projection's ground
-  height.
+  height. A decision call's rounds share its one budget: each runs on
+  what the earlier ones left, the tick is charged their sum, and a call
+  whose rounds use it all fails.
 - **Batching.** A return projection that declares `batch` answers many
   independent requests in one call, one reset and one crossing:
   `ReturnProgram.prepareBatch` (the chapter round in

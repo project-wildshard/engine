@@ -46,6 +46,8 @@ export class DecisionModuleV2 {
   fuel = 0;
   draws = 0;
   private limit = 0;
+  /** This round's budget: what the call's earlier rounds left, and the binding's fuel slice. */
+  private slice = 0;
   private call: DecisionCallV2 | null = null;
   private authority: V2FrameAuthority | null = null;
   private readonly module: ScriptModuleV2;
@@ -75,15 +77,23 @@ export class DecisionModuleV2 {
     const events = Math.trunc(io[4] ?? 0);
     if (!Number.isInteger(events) || events < 0 || events > 16) throw new Error('Decision v2 inbox');
     const answers: Answer[] = [];
+    // The call's fuel is every round's, summed: each round runs on what the earlier ones left, so a call never runs past
+    // its budget however many rounds its reads take. A trapped round's spend is unknown (the fuel global is private), so
+    // it is charged all it was given.
+    let spent = 0;
     for (let round = 1; round <= DECISION_V2_ROUNDS; round++) {
       let result: Outcome | undefined;
       let trapped: unknown;
       this.authority = null;
+      const left = this.limit - spent;
+      if (left <= 0) throw new Error('Decision v2 fuel: its read rounds spent the call budget');
+      this.slice = left;
       try {
-        const step = this.module.step(relativeTickV2(call.tick, Math.floor(call.tick / 2 ** 30) * 2 ** 30), this.limit, view => { this.write(view, call, io, v1, events, answers); },
+        const step = this.module.step(relativeTickV2(call.tick, Math.floor(call.tick / 2 ** 30) * 2 ** 30), left, view => { this.write(view, call, io, v1, events, answers); },
           view => this.read(view, call));
-        result = step.value; this.fuel = this.limit - step.remaining;
-      } catch (error) { trapped = error; }
+        result = step.value; spent += left - step.remaining;
+      } catch (error) { trapped = error; spent += left; }
+      this.fuel = spent;
       const misses = result?.misses ?? this.trappedMisses(call);
       if (misses.length === 0) {
         if (result === undefined) throw trapped instanceof Error ? trapped : new Error('Decision v2 trap');
@@ -118,7 +128,7 @@ export class DecisionModuleV2 {
     const binding = at(1);
     if (this.inputs) this.writeInputs(view, at, origin, call.tick, seats, edges);
     [call.binding, call.self, seats[0]?.handle ?? 0, 3, 0, call.states, 0, call.params, 0, 0, 0, call.divisor ?? 6].forEach((value, i) => { view.setUint32(binding + i * 4, value, true); });
-    view.setInt32(binding + 48, relativeTickV2(call.lastCall, origin), true); view.setInt32(binding + 52, relativeTickV2(call.tick, origin), true); view.setUint32(binding + 56, this.limit, true);
+    view.setInt32(binding + 48, relativeTickV2(call.lastCall, origin), true); view.setInt32(binding + 52, relativeTickV2(call.tick, origin), true); view.setUint32(binding + 56, this.slice, true);
     for (let i = 0; i < call.states; i++) view.setFloat64(at(2) + i * 8, io[v1.state + i] ?? Number.NaN, true);
     for (let i = 0; i < call.params; i++) view.setFloat64(at(4) + i * 8, io[v1.params + i] ?? Number.NaN, true);
     for (let i = 0; i < events; i++) {
