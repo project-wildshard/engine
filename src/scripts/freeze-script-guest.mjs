@@ -10,7 +10,9 @@
 //
 // request.json is the JSON `["compileScript", [source, options]]`. The harness writes it for you when a test
 // runs with WS_FREEZE_GUESTS=1 and a pin is missing. WASM-HOST H24: `["compileSimV2", [program, { io, ioBytes }]]`
-// pins an ABI-2 sim guest the same way, for `frozenSimGuest`.
+// pins an ABI-2 sim guest the same way, for `frozenSimGuest`. WASM-HOST H13: `["compileDecisionScripts" |
+// "compileDecisionScriptsV2", [rows, registries, authored, options]]` (Maps as {map: [...entries]}) pins a whole decision
+// compile under ABI 1 or ABI 2, rows and blobs in one JSON, for `frozenDecisionGuest` and `frozenDecisionGuestV2`.
 import { registerHooks } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -37,17 +39,36 @@ if (sharddev === undefined || !existsSync(resolve(sharddev, 'packages/sdk/src/sh
 }
 const request = JSON.parse(readFileSync(0, 'utf8'));
 // Compilers by their path under sharddev's packages/sdk/src, and the engine harness that reads their pins.
-const compilers = { compileScript: ['sharddev/bake/compileScript.ts', 'test/fixtures/decisionHarness.ts'], compileSimV2: ['sharddev/test/compileSimV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest'] };
-if (!Array.isArray(request) || !Object.hasOwn(compilers, request[0]) || !Array.isArray(request[1])) throw new Error('Expected ["compileScript" or "compileSimV2", [source, options]]');
+const compilers = { compileScript: ['sharddev/bake/compileScript.ts', 'test/fixtures/decisionHarness.ts'], compileSimV2: ['sharddev/test/compileSimV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest'],
+  compileDecisionScripts: ['sharddev/buildDecisionScripts.ts', 'test/fixtures/decisionHarness.ts'],
+  compileDecisionScriptsV2: ['sharddev/decisionScriptBindingsV2.ts', 'test/fixtures/decisionHarness.ts'] };
+if (!Array.isArray(request) || !Object.hasOwn(compilers, request[0]) || !Array.isArray(request[1])) throw new Error(`Expected [${Object.keys(compilers).join(' | ')}, [arguments]]`);
 const [method, args] = request, [file, harness] = compilers[/** @type {keyof typeof compilers} */ (method)];
 const compile = (await import(pathToFileURL(resolve(sharddev, 'packages/sdk/src', file)).href))[method];
-const bytes = await compile(...args);
 const key = createHash('sha256').update(JSON.stringify([method, args])).digest('hex');
-const sha256 = createHash('sha256').update(bytes).digest('hex');
 const folder = resolve(fileURLToPath(new URL('../../test/fixtures/sdk-built/script-guests', import.meta.url)));
 const commit = execFileSync('git', ['-C', sharddev, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-writeFileSync(resolve(folder, `${key}.wasm`), bytes);
-writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ method, arguments: args, sourceRepository: 'project-wildshard/sharddev', sourceCommit: commit, file: `${key}.wasm`, sha256 })}\n`);
+const pinned = { method, arguments: args, sourceRepository: 'project-wildshard/sharddev', sourceCommit: commit };
+if (method === 'compileDecisionScripts' || method === 'compileDecisionScriptsV2') {
+  // Whole decision compiles take Maps, which the request carries as {map: [...entries]} (scriptGuests.ts keys them so).
+  /** @type {(value: unknown) => unknown} */
+  const revive = value => Array.isArray(value) ? value.map(revive) : value !== null && typeof value === 'object'
+    ? (Object.keys(value).length === 1 && 'map' in value && Array.isArray(value.map) ? new Map(/** @type {[unknown, unknown][]} */ (value.map.map(revive)))
+      : Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, revive(inner)]))) : value;
+  /** @param {Uint8Array} bytes */
+  const base64 = bytes => Buffer.from(bytes).toString('base64');
+  const built = await compile(.../** @type {unknown[]} */ (revive(args)));
+  /** @typedef {{ row: unknown; bytes: Uint8Array; artifact: unknown }} BuiltV2 */
+  const pin = method === 'compileDecisionScripts'
+    ? { rows: built.rows, blobs: built.blobs.map((/** @type {{ bytes: Uint8Array }} */ blob) => ({ bytes: base64(blob.bytes) })) }
+    : { rows: built.rows.map((/** @type {BuiltV2} */ row) => row.row), blobs: built.rows.map((/** @type {BuiltV2} */ row) => ({ bytes: base64(row.bytes) })),
+      artifacts: built.rows.map((/** @type {BuiltV2} */ row) => row.artifact) };
+  writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ ...pinned, ...pin })}\n`);
+} else {
+  const bytes = await compile(...args), sha256 = createHash('sha256').update(bytes).digest('hex');
+  writeFileSync(resolve(folder, `${key}.wasm`), bytes);
+  writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ ...pinned, file: `${key}.wasm`, sha256 })}\n`);
+}
 // The manifest names every pinned file; harness pins share one extension entry.
 const manifestPath = resolve(folder, 'manifest.json'), manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 let extension = manifest.extensions.find((/** @type {{ harness?: string }} */ row) => row.harness === harness);

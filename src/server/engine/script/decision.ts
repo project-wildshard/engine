@@ -1,5 +1,6 @@
 import { SCRIPT_V1_COMMANDS, SCRIPT_V1_EVENTS, SCRIPT_V1_LAYOUT, SCRIPT_V1_LISTS, SCRIPT_V1_READS, scriptV1Layout, type ScriptV1Command, type ScriptV1CommandName, type ScriptV1Event, type ScriptV1EventName, type ScriptV1ListName, type ScriptV1ReadName } from '@wildshard/format/scriptAbiV1';
 import { DecisionModule } from '../../../shared/engine/script/decisionModule';
+import { DecisionModuleV2 } from '../../../shared/engine/script/decisionModuleV2';
 
 /** Resolved ids are produced from admitted rows, never looked up through a shard runtime module. */
 export type DecisionIdKind = 'actors' | 'moves' | 'strikes' | 'timers' | 'cues' | 'fields' | 'flags' | 'zones' | 'spots' | 'targets' | 'spawns' | 'signals' | 'facts' | 'rewards' | 'channels' | 'impulses' | 'weather' | 'bodies' | 'colliders';
@@ -129,7 +130,7 @@ class EventQueue {
   }
 }
 interface BindingState {
-  binding: DecisionBinding; script: DecisionScript; module: DecisionModule; context: DecisionContext;
+  binding: DecisionBinding; script: DecisionScript; module: DecisionModule | DecisionModuleV2; context: DecisionContext;
   ids: ReadonlyMap<DecisionIdKind, ReadonlySet<number>>; timerIds: number[]; timerNames: string[];
   values: Float64Array; next: Float64Array; timers: Float64Array; nextTimers: Float64Array;
   io: Float64Array; layout: ReturnType<typeof scriptV1Layout>; params: number[];
@@ -144,7 +145,7 @@ export class DecisionHost {
   private readonly options: DecisionHostOptions;
   private readonly rows: BindingState[] = [];
   private readonly bindings = new Map<number, BindingState>();
-  private readonly modules = new Map<string, DecisionModule>();
+  private readonly modules = new Map<string, DecisionModule | DecisionModuleV2>();
   private readonly listScratch = new Float64Array(96);
   private readonly listViews = Array.from({ length: 97 }, (_, length) => new Float64Array(this.listScratch.buffer, 0, length));
   private readonly callFuel: number;
@@ -208,7 +209,9 @@ export class DecisionHost {
       if (module === undefined) {
         check(this.modules.size < 8, 'module count');
         const bytes = options.modules.get(script.module); check(bytes !== undefined, 'module bytes missing');
-        module = new DecisionModule(bytes, options.seed, { read: (op, a, b) => this.read(op, a, b), list: (op, a, b, out, cap) => this.list(op, a, b, out, cap) });
+        // WASM-HOST H13: a v2 module (ws_step) runs the same row through DecisionModuleV2; the rest of this host is unchanged.
+        const ports = { read: (op: number, a: number, b: number) => this.read(op, a, b), list: (op: number, a: number, b: number, out: number, cap: number) => this.list(op, a, b, out, cap) };
+        module = DecisionModuleV2.is(bytes) ? new DecisionModuleV2(bytes, options.seed, ports) : new DecisionModule(bytes, options.seed, ports);
         this.modules.set(script.module, module);
       }
       const params = Object.keys(script.params).sort().map(key => script.params[key] ?? 0), layout = scriptV1Layout(script.state.length, params.length);
@@ -344,7 +347,14 @@ export class DecisionHost {
         if (argumentActors.has(kind)) this.observe(row, a, kind === 6 || kind === 14);
         if (kind === 13) this.observe(row, row.queue.at(i, 3));
       }
+      if (row.module instanceof DecisionModuleV2) row.module.prepare({ binding: row.binding.id, self: row.binding.self, instance: row.binding.instance, rng: row.rng,
+        lastCall: row.lastCall ?? 0, tick: this.tick, states: row.script.state.length, params: row.params.length });
       const commands = row.module.invoke('ws_handle');
+      if (row.module instanceof DecisionModuleV2 && row.module.draws > 0) {
+        // v1 counts each random read on the host; a v2 guest draws in Wasm and reports how many.
+        check(row.script.reads.includes('random'), 'read capability');
+        row.nextRng = row.rng + row.module.draws;
+      }
       check(integer(commands, 0, 32) && this.usedCommands + commands <= 128, 'command quota');
       for (let i = 0; i < row.values.length; i++) {
         const slot = row.script.state[i]; check(slot !== undefined, 'missing slot');

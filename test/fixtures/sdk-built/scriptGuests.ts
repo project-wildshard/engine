@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { sha256 } from '../../../src/shared/game/plugin/moduleHash';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { parse, object, string, unknown, optional, array } from 'valibot';
 
 const entrySchema = object({file: optional(string()), sha256: optional(string()), text: optional(string()),
-  rows: optional(unknown()), blobs: optional(array(object({bytes: string()})))});
+  rows: optional(unknown()), blobs: optional(array(object({bytes: string()}))), artifacts: optional(unknown())});
 function entry(method: string, args: readonly unknown[]) {
   const wire = JSON.stringify([method, args], (_key, value: unknown) => value instanceof Map ? {map: [...value]} : value);
   const key = sha256(new TextEncoder().encode(wire));
@@ -35,6 +36,17 @@ export async function frozenDecisionGuest(...args: readonly unknown[]) {
   const hashes = new Set(blobs.map(blob => `blobs/wasm/${sha256(blob.bytes)}.wasm`));
   if (rows.some(row => !hashes.has(row.module))) throw new Error('Frozen decision guest module differs');
   return {rows, blobs};
+}
+/** WASM-HOST H13: the same decision rows compiled as ABI v2 modules, one blob per row in row order. */
+export async function frozenDecisionGuestV2(...args: readonly unknown[]) {
+  const pin = entry('compileDecisionScriptsV2', args);
+  if (pin.blobs === undefined) throw new Error('Missing frozen v2 decision guest');
+  return {rows: parseDecisionScripts(pin.rows), blobs: pin.blobs.map(blob => ({bytes: Uint8Array.from(Buffer.from(blob.bytes, 'base64'))}))};
+}
+/** Pin a whole decision compile with sharddev's real compiler when WS_FREEZE_GUESTS=1 (see freeze-script-guest.mjs). */
+export function freezeDecisionGuests(method: 'compileDecisionScripts' | 'compileDecisionScriptsV2', args: readonly unknown[]): void {
+  const wire = JSON.stringify([method, args], (_key, value: unknown) => value instanceof Map ? {map: [...value]} : value);
+  execFileSync(process.execPath, ['--import', './src/scripts/format-hook.mjs', 'src/scripts/freeze-script-guest.mjs'], {input: wire, stdio: ['pipe', 'pipe', 'inherit']});
 }
 function text(method: string, args: readonly number[]): string {
   const value = entry(method, args).text;
