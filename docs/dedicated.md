@@ -58,12 +58,20 @@ on the page; their outputs never reach the sim.
   `tick % divisor == ordinal % divisor`, so modules spread over ticks.
 - **Fuel.** Every call carries fuel; v1 decisions get 400,000 a call and
   2,000,000 a tick, v2 modules their declared fuel. Running out refuses
-  the call, never the cell (WASM-HOST H24).
+  the call, never the cell (WASM-HOST H24). A v2 module precharges each
+  region (its body, each loop body) on entry; from the cutover a region
+  costs its longest path, not every instruction it holds (H2c).
 - **Sleep.** A cell with nobody in it takes no ticks, so script timers
   stop; on the next seat the cell emits `world.slept` with the seconds
-  slept, which native respawns, refills and bosses use.
+  slept, which native respawns, refills and bosses use. A decision or
+  sim script that subscribes `wake` hears it too, once, as event 20 with
+  the seconds; its timers count sim ticks and it decides its own
+  catch-up (WASM-HOST H25).
 - **Saves.** The dedicated server saves no world state (C7): a process
   restart, a release or a new upload restarts every cell-owned script.
+  A v2 sim binding saves declared columns, never guest memory, and a
+  saved script from an older contract restarts from its declared start
+  (`ScriptStateMismatchError`, WASM-HOST H7).
   Each seat's player doc holds its book, whose parts carry each chapter
   lane's checkpoint. The in-page server alone saves its region
   (`grid/durability.ts`).

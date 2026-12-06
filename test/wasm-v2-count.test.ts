@@ -5,6 +5,7 @@ import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import { countingBuildV2 } from './fixtures/v2Count';
 import { meterV2 } from './fixtures/v2Meter';
 import { v2SplitCosts } from './fixtures/v2Split';
+import { v2LaneCosts } from './fixtures/v2Path';
 import { builtFolder } from './fixtures/engine-lift/folder';
 
 // WASM-HOST H2b: src/scripts/wasm-fuel-ratio.ts reads v2's over-billing (fuel charged / instructions executed) by running
@@ -30,7 +31,7 @@ test('every shipped v2 module has a counting build that charges what it charges 
       if (typeof init !== 'function') throw new Error(`${name}: no ws_init`);
       return { charged: FUEL - Number(init(1, 2, FUEL)), counter: instance.exports['__count'] };
     };
-    const original = run(bytes), counted = run(countingBuildV2(bytes)), split = run(countingBuildV2(bytes, { costs: v2SplitCosts }));
+    const original = run(bytes), counted = run(countingBuildV2(bytes)), split = run(countingBuildV2(bytes, { costs: v2SplitCosts })), path = run(countingBuildV2(bytes, { costs: v2LaneCosts(admitted.lane) }));
     expect(counted.charged, name).toBe(original.charged);
     expect(counted.counter, name).toBeInstanceOf(WebAssembly.Global);
     const executed = Number((counted.counter as WebAssembly.Global).value);
@@ -40,6 +41,10 @@ test('every shipped v2 module has a counting build that charges what it charges 
     expect(Number((split.counter as WebAssembly.Global).value), name).toBe(executed);
     expect(split.charged, `${name}: the split never under-bills`).toBeGreaterThanOrEqual(executed);
     expect(split.charged, `${name}: the split never bills more than regions`).toBeLessThanOrEqual(counted.charged);
+    // WASM-HOST H2c: longest paths and lane splits re-price the module, so it counts the same and never under-bills
+    expect(Number((path.counter as WebAssembly.Global).value), name).toBe(executed);
+    expect(path.charged, `${name}: the longest path never under-bills`).toBeGreaterThanOrEqual(executed);
+    expect(path.charged, `${name}: the longest path never bills more than regions`).toBeLessThanOrEqual(counted.charged);
   }
 });
 

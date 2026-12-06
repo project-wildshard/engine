@@ -4,18 +4,21 @@
  *  `ws_view`) record, per call, the fuel charged (budget minus the remainder the admitted bytes would return too) and the
  *  instructions executed. Hosts admit the original bytes and see the same fuel, outputs and globals; `restore` puts the
  *  two constructors back. Test and measurement code only. */
-import { countingBuildV2 } from './v2Count';
-import { v2SplitCosts } from './v2Split';
+import { countingBuildV2, type V2Costs } from './v2Count';
+/** The page reading bundles this file alone, so it carries the prices too. */
+export { v2SplitCosts } from './v2Split';
+export { v2LaneCosts } from './v2Path';
 
 export interface V2Call { readonly entry: string; readonly charged: number; readonly executed: number; readonly charges: number; readonly trapped: boolean }
 const ENTRIES = new Set(['ws_init', 'ws_step', 'ws_project', 'ws_view']);
 const same = (a: Uint8Array, b: Uint8Array): boolean => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 
-/** `split`: re-bill each module with the H2c candidate split (./v2Split.ts) instead of its admitted charges. */
-export function meterV2(modules: ReadonlyMap<string, Uint8Array>, split = false): { readonly calls: ReadonlyMap<string, V2Call[]>; restore: () => void } {
+/** `costs`: re-bill each module (by its key) with other prices instead of its admitted charges (./v2Split.ts,
+ *  ./v2Path.ts); undefined keeps them. */
+export function meterV2(modules: ReadonlyMap<string, Uint8Array>, costs?: (key: string) => V2Costs | undefined): { readonly calls: ReadonlyMap<string, V2Call[]>; restore: () => void } {
   const Module = WebAssembly.Module, Instance = WebAssembly.Instance, builds = new Map<string, Uint8Array<ArrayBuffer>>(), owners = new WeakMap<WebAssembly.Module, string>();
   const calls = new Map<string, V2Call[]>();
-  for (const [hash, bytes] of modules) { builds.set(hash, countingBuildV2(bytes, split ? { costs: v2SplitCosts } : {})); calls.set(hash, []); }
+  for (const [hash, bytes] of modules) { builds.set(hash, countingBuildV2(bytes, ((prices: V2Costs | undefined) => prices === undefined ? {} : { costs: prices })(costs?.(hash)))); calls.set(hash, []); }
   const bySize = new Map<number, [string, Uint8Array][]>();
   for (const [hash, bytes] of modules) bySize.set(bytes.length, [...bySize.get(bytes.length) ?? [], [hash, bytes]]);
   function MeteredModule(source: BufferSource): WebAssembly.Module {

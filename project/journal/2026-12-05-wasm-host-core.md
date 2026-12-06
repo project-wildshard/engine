@@ -70,3 +70,22 @@ checkpoint; the declared-columns after waits on H13's director port.
   so a page-run region hears no wake: page sims never sleep a cell.
 - shard-format 7c80da5 names `wake: 20`; the engine matches the name
   until it takes that format, and a test pins the number.
+
+## H2c: longest-path prices (reading)
+
+- shard-format 2fd0b96 prices each v2 region at its longest path, not
+  every instruction it holds; admission takes any charge at least that.
+- `test/fixtures/v2Path.ts` mirrors it until engine takes that format;
+  `wasm-fuel-ratio --costs=path` (cell and page) re-bills each shipped
+  module with it, and `test/wasm-v2-count.test.ts` checks it counts the
+  same instructions, never under-bills and never bills past regions.
+- Longest paths alone left two Nalati views at 12.6x and 6.2x: loops
+  of many `if` arms a frame skips. shard-format 3823bf1 lets a split
+  point (an arm, after a `br_if`, a join) carry its own charge, and
+  sharddev splits where the own path reaches its lane's floor: 128 for
+  views, 512 for sims and projections. Lower floors (64) put charges
+  per 1,000 instructions past twice today's; no splits left the views
+  over 2x. `v2LaneCosts` in the fixture applies that.
+- Read 2026-12-06, p99 ratio (charges/1k): cell projections 1.09-1.51
+  (2.5-5.2, today 2.3-4.4); views 1.01-1.60 (12-41, today 12-41, one
+  at 25.6 vs 14.2). No module under-bills.

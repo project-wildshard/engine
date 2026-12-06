@@ -394,6 +394,7 @@
     "../../src/test/game/builtFolder.ts",
     "../../test/fixtures/v2Count.ts",
     "../../test/fixtures/v2Meter.ts",
+    "../../test/fixtures/v2Path.ts",
     "../../test/fixtures/v2Split.ts",
     "../../vite/rapier.ts"
   ]

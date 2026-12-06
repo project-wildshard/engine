@@ -5,7 +5,7 @@
 //
 //   node src/scripts/dev.mjs --shard nalati-grasslands --saves memory --no-watch --port 4462   (in the background)
 //   node --import ./src/scripts/bake-loader.mjs src/scripts/wasm-fuel-ratio-page.ts --base=http://127.0.0.1:4462 \
-//     --zones=nalati-grasslands,driftwood-isle,nine-dragon-stack [--seconds=60] [--out=<file.json>]
+//     --zones=nalati-grasslands,driftwood-isle,nine-dragon-stack [--seconds=60] [--costs=split|path] [--out=<file.json>]
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -17,7 +17,7 @@ import { enterZone } from './zone-entry.mjs';
 import type { V2Call } from '../../test/fixtures/v2Meter.ts';
 
 const root = resolve(import.meta.dirname, '..', '..');
-const args = Object.fromEntries(process.argv.slice(2).map((s) => { const m = /^--(base|zones|seconds|out|split)=(.+)$/u.exec(s); if (!m?.[1] || m[2] === undefined) throw new Error(`Unknown argument ${s}`); return [m[1], m[2]]; }));
+const args = Object.fromEntries(process.argv.slice(2).map((s) => { const m = /^--(base|zones|seconds|out|split|costs)=(.+)$/u.exec(s); if (!m?.[1] || m[2] === undefined) throw new Error(`Unknown argument ${s}`); return [m[1], m[2]]; }));
 const base = args['base'] ?? 'http://127.0.0.1:4462', zones = (args['zones'] ?? 'nalati-grasslands').split(','), seconds = Number(args['seconds'] ?? 60);
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
@@ -37,7 +37,9 @@ mkdirSync(dist, { recursive: true });
 await build({ configFile: false, root, publicDir: false, logLevel: 'warn', build: { outDir: dist, emptyOutDir: true, minify: false, target: 'es2022',
   lib: { entry: join(root, 'test/fixtures/v2Meter.ts'), formats: ['iife'], name: 'WasmMeter', fileName: () => 'meter.js' } } });
 const init = `${readFileSync(join(dist, 'meter.js'), 'utf8')}
-globalThis.__v2meter = WasmMeter.meterV2(new Map(Object.entries(${JSON.stringify(modules)}).map(([k, v]) => [k, Uint8Array.from(v)])), ${args['split'] === '1' ? 'true' : 'false'});`;
+const lanes = ${JSON.stringify(Object.fromEntries([...rows].map(([hash, row]) => [hash, row.lane])))}, costs = ${JSON.stringify(args['costs'] ?? (args['split'] === '1' ? 'split' : ''))};
+globalThis.__v2meter = WasmMeter.meterV2(new Map(Object.entries(${JSON.stringify(modules)}).map(([k, v]) => [k, Uint8Array.from(v)])),
+  costs === 'split' ? () => WasmMeter.v2SplitCosts : costs === 'path' ? key => WasmMeter.v2LaneCosts(lanes[key]) : undefined);`;
 
 const browser = await chromium.launch({ args: [...KEYCHAIN_ARGS, '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const calls = new Map<string, V2Call[]>();
@@ -64,12 +66,12 @@ const table = [...rows].map(([hash, row]) => {
   const log = calls.get(hash) ?? [], work = log.filter(call => call.entry !== 'ws_init' && !call.trapped && call.executed > 0);
   const ratios = work.map(call => call.charged / call.executed), charged = work.reduce((sum, call) => sum + call.charged, 0), executed = work.reduce((sum, call) => sum + call.executed, 0);
   return { product: row.product, module: hash.slice(0, 8), lane: row.lane, calls: work.length, traps: log.filter(call => call.trapped).length,
-    ratio: executed > 0 ? charged / executed : null, p50: pct(ratios, 0.5), p99: pct(ratios, 0.99), max: ratios.length > 0 ? Math.max(...ratios) : 0,
+    ratio: executed > 0 ? charged / executed : null, min: ratios.length > 0 ? Math.min(...ratios) : 0, p50: pct(ratios, 0.5), p99: pct(ratios, 0.99), max: ratios.length > 0 ? Math.max(...ratios) : 0,
     chargedP99: pct(work.map(call => call.charged), 0.99), executedP99: pct(work.map(call => call.executed), 0.99),
     /** fuel charges run per 1,000 instructions executed: what a finer split would add to */
     chargesPerK: executed > 0 ? work.reduce((sum, call) => sum + call.charges, 0) / executed * 1000 : 0 };
 });
 for (const row of table) console.info([row.product.padEnd(18), row.module, row.lane.padEnd(7), String(row.calls).padStart(6), String(row.traps).padStart(3),
-  row.ratio === null ? '   -  ' : row.ratio.toFixed(2).padStart(6), row.p50.toFixed(2).padStart(6), row.p99.toFixed(2).padStart(6), row.max.toFixed(2).padStart(6),
+  row.ratio === null ? '   -  ' : row.ratio.toFixed(2).padStart(6), row.min.toFixed(2).padStart(6), row.p50.toFixed(2).padStart(6), row.p99.toFixed(2).padStart(6), row.max.toFixed(2).padStart(6),
   String(row.chargedP99).padStart(8), String(row.executedP99).padStart(8), row.chargesPerK.toFixed(1).padStart(6)].join(' '));
 if (args['out'] !== undefined) writeFileSync(resolve(args['out']), `${JSON.stringify({ zones, seconds, table }, null, 2)}\n`);
