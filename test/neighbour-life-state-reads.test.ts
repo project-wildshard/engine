@@ -9,25 +9,13 @@ import { Scope } from '@wildshard/engine/app/scope';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { GridCell } from '../src/shared/game/grid/assembly';
 import { NeighbourLife } from '../src/client/game/grid/neighbourLife';
-import { frozenLegacyGuest } from './fixtures/sdk-built/scriptGuests';
+import { clientReadGuest } from './fixtures/clientReadGuests';
 
 let bytes: Uint8Array = new Uint8Array();
 const moduleId = 'a'.repeat(64);
 beforeAll(async () => {
-  // the same frozen guest as client-script-bridge-values: two output rows from the reads it is given
-  bytes = await frozenLegacyGuest(`
-export function abi_version():i32{return 0;}
-export function init(lo:i32,hi:i32):void{}
-export function in_ptr():i32{return 16384;}
-export function in_cap():i32{return 4096;}
-export function out_ptr():i32{return 24576;}
-export function out_cap():i32{return 32;}
-export function out_count():i32{return 2;}
-export function on_tick():void{
-  let count=i32(load<f64>(16440));
-  store<f64>(24576,101);store<f64>(24584,count==0?0:load<f64>(16448));
-  store<f64>(24616,102);store<f64>(24624,load<f64>(16416)/10);
-}`, { maximumPages: 1 });
+  // the same guest as client-script-bridge-values: two effects from the reads it is given
+  bytes = await clientReadGuest();
 });
 
 const cell: GridCell = { instance: 'brasscap-mesa', slug: 'brasscap-mesa', cell: [-1, -1], origin: { x: -500, z: -500 } as GridCell['origin'] };

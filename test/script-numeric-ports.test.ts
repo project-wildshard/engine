@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { ScriptHost } from '../src/shared/engine/script/host';
 import { ScriptWorld, type ScriptEffect, type EffectTransaction } from '../src/shared/engine/script/effects';
-import { frozenLegacyGuest, numericGuest } from './fixtures/sdk-built/scriptGuests';
+import { numericGuest } from './fixtures/sdk-built/scriptGuests';
+import { sha256 } from '../src/shared/game/plugin/moduleHash';
 
 class RecordingWorld extends ScriptWorld {
   readonly calls: ScriptEffect[][] = [];
@@ -25,6 +26,15 @@ async function run(bytes: Uint8Array, inputs: readonly (readonly number[])[], ev
   for (const [tick, input] of inputs.entries()) { world.handle = input[3] ?? 1; host.beginTick(tick); expect(host.call('script', 1, input, events(tick)).ok).toBe(true); }
   return world.calls;
 }
+/** WASM-HOST H13: the sha256 of each ABI v0 source's effect records over these inputs, recorded before the engine stopped
+ * running ABI v0 (keyed by script and its parameter answers). */
+const V0_RECORDED: Readonly<Record<string, string>> = {
+  'door:': 'b6fe358e9fc3fb6ac8191eb1a6f7b40f786880ca496c9fe97c5afeedbe3310c3',
+  'items:': '393d96a557d3211996b62a8e9b9a8257c70282ad005902c7c691a284b3ffc3d1',
+  'idle:0,0.06,1.6,0': '6f32fb1ae0d4d2504d280cd48ef5daf610450d29a8fde248c3552a3de339fb90',
+  'idle:1,0.06,1.6,7': '21d58948dcaaf358631aa11cca6701be0cfdf047e22e838f691261bd1a7f990c',
+  'idle:2,0.06,1.6,0': '3959a74d2bcdfa7680799db23bcea32873caa2bdc69d9e5fef87e9d121be188d',
+};
 const ticks = (row: (tick: number) => number[]): number[][] => Array.from({ length: 240 }, (_, tick) => row(tick));
 
 test.each([
@@ -32,9 +42,8 @@ test.each([
   { name: 'items', pages: 64, parameters: [], inputs: ticks(tick => [tick, 1 / 60, tick % 5, tick % 2 === 0 ? 1001 : 1002, tick % 3, 0]), events: () => [] },
   ...[0, 1, 2].map(style => ({ name: 'idle', pages: 2, parameters: [style, 0.06, 1.6, style === 1 ? 7 : 0],
     inputs: ticks(tick => [tick, 2 / 60, tick < 200 ? 1 : 0, 1, 3.5, 0, -2.25, 0]), events: () => [] })),
-])('$name makes the same effects on ABI v2 as on ABI v0', async ({ name, pages, parameters, inputs, events }) => {
-  const v0 = await run(await frozenLegacyGuest(source(`${name}.v0`), { maximumPages: pages }), inputs, events, parameters);
+])('$name makes the same effects on ABI v2 as on ABI v0', async ({ name, parameters, inputs, events }) => {
   const v2 = await run(await numericGuest(name, { [`${name}.ts`]: source(`${name}.v2`) }), inputs, events, parameters);
-  expect(v2).toEqual(v0);
-  expect(v0.some(call => call.length > 0)).toBe(true);
+  expect(sha256(new TextEncoder().encode(JSON.stringify(v2)))).toBe(V0_RECORDED[`${name}:${parameters.join(',')}`]);
+  expect(v2.some(call => call.length > 0)).toBe(true);
 });

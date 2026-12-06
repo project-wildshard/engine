@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'vitest';
-import { frozenLegacyGuest } from './fixtures/sdk-built/scriptGuests';
+import { clientReadGuest } from './fixtures/clientReadGuests';
 import { createShardfileClientScripts as current, captureClientScriptPosition, type ShardfileClientScriptPorts } from '../src/client/game/shardfile/clientScripts';
 import { createShardfileClientScripts as before } from './fixtures/client-script-bridge-before';
 import { DeclaredScriptWorld } from '../src/shared/engine/script/state';
@@ -8,19 +8,7 @@ import type { ClientScriptContent } from '@wildshard/format/clientScripts';
 let bytes: Uint8Array = new Uint8Array();
 const moduleId = 'a'.repeat(64);
 beforeAll(async () => {
-  bytes = await frozenLegacyGuest(`
-export function abi_version():i32{return 0;}
-export function init(lo:i32,hi:i32):void{}
-export function in_ptr():i32{return 16384;}
-export function in_cap():i32{return 4096;}
-export function out_ptr():i32{return 24576;}
-export function out_cap():i32{return 32;}
-export function out_count():i32{return 2;}
-export function on_tick():void{
-  let count=i32(load<f64>(16440));
-  store<f64>(24576,101);store<f64>(24584,count==0?0:load<f64>(16448));
-  store<f64>(24616,102);store<f64>(24624,load<f64>(16416)/10);
-}`, { maximumPages: 1 });
+  bytes = await clientReadGuest();
 });
 
 function fixture(make: typeof current, count = 2, divisor = 1): {

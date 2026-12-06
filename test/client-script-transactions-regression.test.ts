@@ -1,28 +1,11 @@
 import { beforeAll, expect, test } from 'vitest';
 import { ClientScriptLane, type ClientScriptObservation } from '../src/client/engine/script/client';
 import { ScriptWorld } from '../src/shared/engine/script/effects';
-import { frozenLegacyGuest } from './fixtures/sdk-built/scriptGuests';
+import { clientPoseGuest } from './fixtures/clientReadGuests';
 
 let bytes: Uint8Array = new Uint8Array();
 beforeAll(async () => {
-  bytes = await frozenLegacyGuest(`
-let calls:i32=0;
-export function abi_version():i32{return 0;}
-export function init(lo:i32,hi:i32):void{calls=lo;}
-export function in_ptr():i32{return 16384;}
-export function in_cap():i32{return 4096;}
-export function out_ptr():i32{return 24576;}
-export function out_cap():i32{return 32;}
-export function out_count():i32{return 3;}
-export function on_tick():void{
-  calls++; let count=i32(load<f64>(16440));
-  let offset=count==0?0:load<f64>(16448);
-  let scale=count==0?1:load<f64>(16384+(7+count)*8);
-  store<f64>(24576,101);store<f64>(24584,offset);
-  store<f64>(24616,102);store<f64>(24624,load<f64>(16416)/10);
-  store<f64>(24656,103);store<f64>(24664,scale);store<f64>(24672,1);store<f64>(24680,1);
-}
-`, { maximumPages: 1 });
+  bytes = await clientPoseGuest();
 });
 function fixture(readCount = 2, divisor = 1): ClientScriptLane {
   return new ClientScriptLane({ divisor, modules: [{ name: 'visual', bytes, seedLo: 3, seedHi: 5 }],

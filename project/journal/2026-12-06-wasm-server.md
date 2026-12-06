@@ -155,3 +155,9 @@ step the same.
   v2 runs no init code), the v1 continuation import (the saved
   continuation is written out, not run), and the skitterer parity test
   (the v1 trace is pinned by its sha256, recorded before deletion).
+- Numeric v0 test guests to v2: the v0-vs-v2 parity tests
+  (script-numeric-ports, script-hosts-v2, script-director-v2) now pin
+  what the v0 build made by the sha256 of its JSON, recorded on main
+  before deletion, and run the v2 build only; the client-lane tests
+  share two v2 guests (`fixtures/clientReadGuests.ts`); the state
+  revision and lane-results guests are v2 numeric guests.

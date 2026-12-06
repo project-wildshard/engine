@@ -13,10 +13,21 @@ import { scriptItemHook } from '../src/shared/engine/combat/items';
 import { ClientScriptLane } from '../src/client/engine/script/client';
 import { SpeciesScriptLane, SPECIES_SCRIPT_PHASE } from '../src/server/game/plugin/brain';
 import { createMoverHost } from '../src/server/game/plugin/mover';
-import { frozenLegacyGuest, numericGuest } from './fixtures/sdk-built/scriptGuests';
+import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 const source = (name: string): string => readFileSync(new URL(`./fixtures/numeric-ports/${name}.as`, import.meta.url), 'utf8');
-const v0 = (name: string, pages: number): Promise<Uint8Array> => frozenLegacyGuest(source(`${name}.v0`), { maximumPages: pages });
+/** WASM-HOST H13: what each host made from the ABI v0 build of the same guest, recorded (sha256 of its JSON) before the
+ * engine stopped running ABI v0. */
+const V0_RECORDED = {
+  lane: 'cccb7ccb80e0902d528f9ffa5f703b2c8fe35acabc639f70b5b8b20bfe37bc1c',
+  composition: '55ba2273ec043fdfe946dac20ef974881813af4ddbac6d7f586f5b2df9c22369',
+  items: '6e204d3b2266d7ffabf755dc67dee5fa71e13e5de3545a03e2a747177e149044',
+  client: '04b1d36dfdca481e427a268a25578aa6fba0f3454a191d6ef072f0bf027bdd98',
+  brain: '17fc5f83ebeaecb12607dd5cf2400ddbe4e07d6cf1ba0b9a90a40ac294ceeddf',
+  mover: '4e103b306305d9f05e36f6afbd743a08e85506ebd17544fbac7efeba87ca9c92',
+  elite: 'c99bde84732bb0c970ca0da3ab1a62135b0d64317f2774d92be6f7c5868a2b66',
+} as const;
+const recorded = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const v2 = (name: string): Promise<Uint8Array> => numericGuest(name, { [`${name}.ts`]: source(`${name}.v2`) });
 /** The continuation minus the module's own bytes (a v0 module saves its memory, a v2 one its 16 slots) and its fuel
  *  (each ABI meters its own way). */
@@ -47,13 +58,13 @@ function driveLane(lane: ScriptLane): { open: number[]; snapshots: unknown[] } {
 test('the script lane runs a v2 module as it ran the v0 one, across a save and restore', async () => {
   const run = (bytes: Uint8Array): ReturnType<typeof driveLane> => driveLane(new ScriptLane({ world: doorWorld(), query: () => [], divisor: 1,
     modules: [{ name: 'door', bytes, seedLo: 0, seedHi: 0 }], bindings: [{ module: 'door', entity: 1, actorId: null, kind: 'server' }] }));
-  const legacy = run(await v0('door', 2)), modern = run(await v2('door'));
-  expect(modern).toEqual(legacy);
-  expect(new Set(legacy.open)).toEqual(new Set([0, 1]));
+  const modern = run(await v2('door'));
+  expect(recorded(modern)).toBe(V0_RECORDED.lane);
+  expect(new Set(modern.open)).toEqual(new Set([0, 1]));
 });
 
-test('the composition runs v2 and v0 modules side by side on its one host', async () => {
-  const door0 = await v0('door', 2), door2 = await v2('door');
+test('the composition runs v2 modules on its one host as it ran v0 ones', async () => {
+  const door2 = await v2('door');
   /** Two roles on one host: a door each, the second at half rate. */
   const compose = (first: Uint8Array, second: Uint8Array) => {
     const drivers = [first, second].map((bytes, i) => new ScriptDriver({ divisor: 1 + i, query: () => [],
@@ -76,8 +87,9 @@ test('the composition runs v2 and v0 modules side by side on its one host', asyn
     }
     return shared;
   };
-  const mixed = drive(compose(door0, door2)), legacy = drive(compose(door0, door0));
-  expect(mixed).toEqual(legacy);
+  // two v0 doors made V0_RECORDED.composition; two v2 doors make the same
+  const mixed = drive(compose(door2, door2));
+  expect(recorded(mixed)).toBe(V0_RECORDED.composition);
   expect(new Set(mixed.map(row => row.join()))).toEqual(new Set(['0,0', '1,0', '0,1', '1,1']));
 });
 
@@ -96,9 +108,9 @@ test('an item hook answers the same actions on a v2 module', async () => {
     }
     return out;
   };
-  const legacy = await answers(await v0('items', 64)), modern = await answers(await v2('items'));
-  expect(modern).toEqual(legacy);
-  expect(legacy.filter(row => row !== null).length).toBeGreaterThan(5);
+  const modern = await answers(await v2('items'));
+  expect(recorded(modern)).toBe(V0_RECORDED.items);
+  expect(modern.filter(row => row !== null).length).toBeGreaterThan(5);
 });
 
 test('the client script lane draws the same frames from a v2 module, across a save and restore', async () => {
@@ -117,8 +129,8 @@ test('the client script lane draws the same frames from a v2 module, across a sa
     }
     return out;
   };
-  const legacy = frames(await v0('idle', 2)), modern = frames(await v2('idle'));
-  expect(modern).toEqual(legacy);
+  const modern = frames(await v2('idle'));
+  expect(recorded(modern)).toBe(V0_RECORDED.client);
 });
 
 test('a species brain answers the same decisions on a v2 module', async () => {
@@ -133,9 +145,9 @@ test('a species brain answers the same decisions on a v2 module', async () => {
     }
     return out;
   };
-  const legacy = decide(await v0('brain', 1)), modern = decide(await v2('brain'));
-  expect(modern).toEqual(legacy);
-  expect(legacy.some(row => (row as { strike: string | null } | null)?.strike === 'bite')).toBe(true);
+  const modern = decide(await v2('brain'));
+  expect(recorded(modern)).toBe(V0_RECORDED.brain);
+  expect(modern.some(row => (row as { strike: string | null } | null)?.strike === 'bite')).toBe(true);
 });
 
 test('a mover kernel moves its mover the same on a v2 module', async () => {
@@ -154,10 +166,10 @@ test('a mover kernel moves its mover the same on a v2 module', async () => {
     }
     return out;
   };
-  const legacy = await travel(await v0('ride', 1)), modern = await travel(await v2('ride'));
-  expect(modern).toEqual(legacy);
+  const modern = await travel(await v2('ride'));
+  expect(recorded(modern)).toBe(V0_RECORDED.mover);
   // it rose, dwelt at the top, came down and rose again
-  const raising = new Set(legacy.map(row => (row as { fields: Record<number, number> }).fields[6]));
+  const raising = new Set(modern.map(row => (row as { fields: Record<number, number> }).fields[6]));
   for (const state of [0, 1, 0.2, 0.5]) expect(raising.has(state)).toBe(true);
 });
 
@@ -200,9 +212,9 @@ test('an elite charge script runs its whole fight the same on a v2 module', asyn
     }
     return world.calls;
   };
-  const legacy = fight(await v0('elite-charge', 1)), modern = fight(await v2('elite-charge'));
-  expect(modern).toEqual(legacy);
+  const modern = fight(await v2('elite-charge'));
+  expect(recorded(modern)).toBe(V0_RECORDED.elite);
   // every mode ran: wait, circle, wheel, charge, open, home
-  const modes = new Set(legacy.flatMap(call => call.filter(row => row.op === 3 && row.a === 1).map(row => row.c)));
+  const modes = new Set(modern.flatMap(call => call.filter(row => row.op === 3 && row.a === 1).map(row => row.c)));
   expect([...modes].sort()).toEqual([0, 1, 2, 3, 4]);
 });

@@ -1,27 +1,18 @@
 import { beforeAll, expect, test } from 'vitest';
 import { ScriptHost } from '../src/shared/engine/script/host';
 import { ScriptWorld } from '../src/shared/engine/script/effects';
-import { frozenLegacyGuest } from './fixtures/sdk-built/scriptGuests';
+import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
-// The same ABI regions as the Template's scene hooks; `witness` keeps door.as's tick counter outside them.
-const module = (witness: boolean): string => `
-let count: i32 = 0;
-let ticks: i32 = 0;
-export function abi_version(): i32 { return 0; }
-export function init(lo: i32, hi: i32): void {}
-export function in_ptr(): i32 { return 16384; }
-export function in_cap(): i32 { return 4096; }
-export function out_ptr(): i32 { return 24576; }
-export function out_cap(): i32 { return 1; }
-export function out_count(): i32 { return count; }
-export function on_tick(): void {
-  count = 0;
-  if (load<f64>(16384 + 16) === 1) ticks += 1;
-  ${witness ? 'ticks += 1; store<i32>(30000, ticks);' : ''}
+// WASM-HOST H13: the Template scene hook's shape on ABI v2: the action (input 2) bumps a state slot; `witness` keeps
+// door.as's tick counter in a second slot.
+const module = (witness: boolean): string => `import * as n from './sdk/as/wsNumeric';
+export function onTick(): void {
+  if (n.input(2) == 1) n.setState(0, n.state(0) + 1);
+  ${witness ? 'n.setState(1, n.state(1) + 1);' : ''}
 }`;
 let atRest: Uint8Array = new Uint8Array(), counting: Uint8Array = new Uint8Array();
 beforeAll(async () => {
-  [atRest, counting] = await Promise.all([frozenLegacyGuest(module(false), { maximumPages: 1 }), frozenLegacyGuest(module(true), { maximumPages: 1 })]);
+  [atRest, counting] = await Promise.all([numericGuest('rest', { 'rest.ts': module(false) }), numericGuest('counting', { 'counting.ts': module(true) })]);
 });
 function lane(bytes: Uint8Array): { host: ScriptHost; tick: (tick: number, action?: number) => void } {
   const host = new ScriptHost({ world: new ScriptWorld({ fields: {}, archetypes: [], events: [], maxEntities: 1 }, [{ id: 1, name: 'door', position: [0, 0, 0], fields: {}, frozen: false, interactive: true }]), query: () => [] });
@@ -32,7 +23,7 @@ function lane(bytes: Uint8Array): { host: ScriptHost; tick: (tick: number, actio
 test('an at-rest lane keeps its state revision while only the clock and the ABI rows move', () => {
   const { host, tick } = lane(atRest);
   tick(0); const rest = host.stateRevision();
-  // Every call rewrites the input row (the tick included) and clears the output row; neither is state.
+  // Every call rewrites the input frame (the tick included) and clears the effects; neither is state.
   for (let t = 1; t <= 600; t++) tick(t);
   expect(host.stateRevision()).toBe(rest);
   // A real change (the action bumps the guest counter) advances it once, then it rests again.
