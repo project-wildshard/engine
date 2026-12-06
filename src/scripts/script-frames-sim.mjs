@@ -52,8 +52,15 @@ export function quantile(values, p) {
  * @returns {{ totals: number[], pageOnly: number[], workerOnly: number[] }}
  */
 export function frameTotals(page, worker, tags) {
+  // a tag names a module or every module under it: a decision row's bindings are `<row>.actor.<name>` (the demo's rings)
+  /** @param {Thread} thread @returns {string[]} */
+  const named = (thread) => tags === null ? [] : Object.keys(thread.tags).filter((key) => tags.some((tag) => key === tag || key.startsWith(`${tag}.`)));
+  /** @type {Map<Thread, string[]>} */
+  const keys = new Map();
+  keys.set(page, named(page));
+  if (worker !== null) keys.set(worker, named(worker));
   /** @param {Thread} thread @param {number} index @returns {number} */
-  const pick = (thread, index) => tags === null ? thread.ms[index] ?? 0 : tags.reduce((sum, tag) => sum + (thread.tags[tag]?.[index] ?? 0), 0);
+  const pick =(thread, index) => tags === null ? thread.ms[index] ?? 0 : (keys.get(thread) ?? []).reduce((sum, key) => sum + (thread.tags[key]?.[index] ?? 0), 0);
   const totals = [], pageOnly = [], workerOnly = [];
   let tick = 0;
   const ticks = worker === null ? [] : worker.at.map((at) => worker.origin + at);
@@ -151,7 +158,8 @@ export function helperPage(base, shard, served) {
   const arrival = { slug: shard, mode: 'enter', at: Date.now() };
   const enter = `${saveFixtureCode({ scope: 'session', key: 'titleArrival', data: arrival })};${saveFixtureCode({ scope: 'device', key: 'titleArrival.once', data: arrival })}`;
   const html = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', `<head><script>${COLD_LAUNCH};${enter};window.__wildshardHarness=${JSON.stringify(HARNESS_PINS)};</script>`);
-  writeFileSync(join(dist, name), oneCellPage(html, shard));
+  // a proof shard on a test channel has no grid cell (H14's demo): it sits at the origin, as `wildshard dev` seats one
+  writeFileSync(join(dist, name), oneCellPage(html, shard, { unplaced: true }));
   return name;
 }
 

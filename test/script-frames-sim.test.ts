@@ -15,6 +15,12 @@ test("a frame's total is its own script time and the ticks that ended inside it"
   expect(frameTotals(page, null, null).workerOnly).toEqual([0, 0, 0]);
 });
 
+test("a group's tag takes every module under it: a decision row's bindings, never a sibling row's", () => {
+  const page = { origin: 0, at: [0, 16, 32], ms: [0, 0.3, 0.3], tags: { 'ring-a.view': [0, 0.1, 0.1], 'ring-ab.view': [0, 0.2, 0.2] } };
+  const worker = { origin: 0, at: [10, 20], ms: [0.6, 0.6], tags: { 'ring-a.decision.actor.body0': [0.1, 0.1], 'ring-a.decision.actor.body1': [0.2, 0.2], 'ring-b.decision.actor.body0': [0.3, 0.3] } };
+  expect(frameTotals(page, worker, ['ring-a.decision', 'ring-a.view']).totals.map((v: number) => Math.round(v * 10) / 10)).toEqual([0.4, 0.4]);
+});
+
 test('quantiles are nearest-rank and the summary counts frames over 1 ms', () => {
   expect(quantile([5, 1, 4, 2, 3], 0.5)).toBe(3);
   expect(quantile(Array.from({ length: 100 }, (_, i) => i + 1), 0.99)).toBe(99);
