@@ -28,6 +28,26 @@ export async function watchTrainRun(id, watch, readRun, settle = {}) {
   return run;
 }
 
+/** v0.1.124's train held on "Could not verify the uploaded devserver-client.tar.gz": the release CI's hosted uploader had
+ * published that archive first, so the train's own upload was refused and the CI's bytes were judged against the train's
+ * local build, which is not byte-identical. An archive the train uploaded must match its local bytes. One it did not
+ * upload stands only when GitHub Actions uploaded it and its own version.json names this release: the exact build
+ * commit, the tag's client version and the archive's kind (the release CI checks the same before its upload). A leftover
+ * from any other run or commit, or another uploader, still refuses.
+ * @param {{ digest: string } | undefined} ready the archive once uploaded, sized and digested, or undefined
+ * @param {boolean} uploadedHere whether the train's own upload was accepted
+ * @param {string} localDigest `sha256:<hex>` of the train's local build
+ * @param {{ uploader?: string, version?: unknown } | undefined} published who uploaded the asset and its version.json
+ * @param {{ build: string, version: string, preparation: boolean }} expected this release */
+export function archiveAccepted(ready, uploadedHere, localDigest, published, expected) {
+  if (ready === undefined) return false;
+  if (uploadedHere) return ready.digest === localDigest;
+  const version = published?.version;
+  if (published?.uploader !== 'github-actions[bot]' || typeof version !== 'object' || version === null) return false;
+  const row = /** @type {{ build?: unknown, clientVersion?: unknown, preparationOnly?: unknown }} */ (version);
+  return row.build === expected.build && row.clientVersion === expected.version && (row.preparationOnly ?? false) === expected.preparation;
+}
+
 /** @param {import('./release-train-proof.mjs').Run} run @param {string} build */
 export function provesNpmNext(run, build) {
   return run.workflowName === 'npm-publish' && run.event === 'workflow_dispatch' &&

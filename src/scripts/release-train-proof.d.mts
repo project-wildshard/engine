@@ -10,6 +10,8 @@ export const trainSha: RegExp;
 export const trainTag: RegExp;
 export function watchTrainRun(id: number, watch: () => Promise<void>, readRun: (id: number) => Run,
   settle?: { tries?: number, pause?: () => Promise<void> }): Promise<Run>;
+export function archiveAccepted(ready: { digest: string } | undefined, uploadedHere: boolean, localDigest: string,
+  published: { uploader?: string; version?: unknown } | undefined, expected: { build: string; version: string; preparation: boolean }): boolean;
 export function provesNpmNext(run: Run, build: string): boolean;
 export function nextAdmission(build: string, tag: string, ci: number, alias?: Alias, candidate?: Leg):
   { staging_build: string; staging_qualification: string } | undefined;

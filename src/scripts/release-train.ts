@@ -3,14 +3,14 @@
 import './agent-fetch.mjs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve as absolute } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { archiveAccepted, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -586,6 +586,17 @@ async function main(args: string[]) {
     // Install the rejection handler before waiting on the early npm handoff.
     const pageResult = failure(runPage());
 
+    // An archive the release CI published first: its uploader and the version.json it carries (archiveAccepted).
+    const publishedArchive = (name: string): { uploader?: string; version?: unknown } => {
+      const release = JSON.parse(gh(['api', `repos/${repo}/releases/tags/${stageTag}`])) as { assets?: { name?: string; uploader?: { login?: string } }[] };
+      const uploader = release.assets?.find(asset => asset.name === name)?.uploader?.login;
+      const dir = mkdtempSync(join(out, 'published-'));
+      try {
+        gh(['release', 'download', stageTag, '-R', repo, '-p', name, '-D', dir]);
+        const version: unknown = JSON.parse(execFileSync('tar', ['-xOzf', join(dir, name), './version.json'], { encoding: 'utf8' }));
+        return { ...(uploader === undefined ? {} : { uploader }), version };
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    };
     const clientArchives = async () => {
       const bundle = `engine-server-${build}.tar.gz`;
       let assets: Asset[] = [];
@@ -607,13 +618,18 @@ async function main(args: string[]) {
         if (!existsSync(archive)) throw new Error(`${name} was not built beside the exact release CI`);
         assets = assetList();
         if (!readyAsset(assets, name)) {
+          let uploadedHere = true;
           try { gh(['release', 'upload', stageTag, archive, '-R', repo]); }
-          catch { /* A hosted uploader may have published this same archive. */ }
+          catch { uploadedHere = false; /* The exact release CI's hosted uploader published this archive first. */ }
           // v0.1.123's train held here: GitHub lists a 400 MB asset before its digest, so the first read had none. Wait for a
           // ready asset (uploaded, sized, digested) before judging its bytes.
           assets = assetList();
           for (let poll = 0; poll < 20 && !readyAsset(assets, name); poll++) { await wait(15_000); assets = assetList(); }
-          if (readyAsset(assets, name)?.digest !== await sha256(archive)) throw new Error(`Could not verify the uploaded ${name}`);
+          const ready = readyAsset(assets, name);
+          const published = ready === undefined || uploadedHere ? undefined : publishedArchive(name);
+          if (!archiveAccepted(ready, uploadedHere, await sha256(archive), published, { build, version: tag.slice(1), preparation: name === archiveNames[1] })) {
+            throw new Error(`Could not verify the uploaded ${name}`);
+          }
         }
       }
       const verified = archiveNames.map(name => readyAsset(assets, name));

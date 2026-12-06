@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { archiveAccepted, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -494,4 +494,21 @@ describe('FER36: local QA beside prepare and the CI', () => {
     expect(TRAIN_ORDER[0]).toMatch(/^local QA: .*beside prepare, the staging page build and the exact CI/u);
     expect(train).toContain("beside.stage('local QA');");
   });
+});
+
+test('a client archive the release CI published first stands only for this release; one the train uploaded must match its bytes (v0.1.124 hold)', () => {
+  const build = 'a'.repeat(40), ci = { digest: `sha256:${'c'.repeat(64)}` }, local = `sha256:${'b'.repeat(64)}`;
+  const expected = { build, version: '0.1.124', preparation: false };
+  const actions = (version: unknown) => ({ uploader: 'github-actions[bot]', version });
+  expect(archiveAccepted(ci, false, local, actions({ build, clientVersion: '0.1.124' }), expected)).toBe(true);
+  // a leftover from another run's commit, another release, the other archive kind or another uploader refuses
+  expect(archiveAccepted(ci, false, local, actions({ build: 'd'.repeat(40), clientVersion: '0.1.124' }), expected)).toBe(false);
+  expect(archiveAccepted(ci, false, local, actions({ build, clientVersion: '0.1.123' }), expected)).toBe(false);
+  expect(archiveAccepted(ci, false, local, actions({ build, clientVersion: '0.1.124', preparationOnly: true }), expected)).toBe(false);
+  expect(archiveAccepted(ci, false, local, { uploader: 'raynos', version: { build, clientVersion: '0.1.124' } }, expected)).toBe(false);
+  expect(archiveAccepted(ci, false, local, actions(undefined), expected)).toBe(false);
+  // the train's own upload is judged by its bytes; a missing archive refuses
+  expect(archiveAccepted(ci, true, local, undefined, expected)).toBe(false);
+  expect(archiveAccepted({ digest: local }, true, local, undefined, expected)).toBe(true);
+  expect(archiveAccepted(undefined, false, local, actions({ build, clientVersion: '0.1.124' }), expected)).toBe(false);
 });
