@@ -17,7 +17,7 @@ singleplayer's `docs/plans/decisions.md`; J decisions are meta's `docs/plans/MUL
 | **Engine** (`src/<side>/engine`) | Rendering, physics, input, audio, boot, levels in general | Knows nothing of the game, Wildshard, shards or content. Engine words only (E405) |
 | **Game** (`src/<side>/game`, rows in `@wildshard/format`) | Wildshard concepts two or more shards use, driven by rows | Knows it is Wildshard; never names a shard |
 | **Shard data** | JSON, sections, GLB, look-graph JSON, generator output | No runtime code |
-| **Shard AssemblyScript** | Rules, decisions, sims, projections and views only this shard has | Script ABI v2 lanes: sim at a fixed 10 or 30 Hz (W9), views per frame; within 10 % of legacy lines (G463) |
+| **Shard AssemblyScript** | Rules, decisions, sims, projections and views only this shard has | Script ABI v2 only: sim at a fixed 10 or 30 Hz (W9) on the server, projections on request, views per frame on the page (shard-format `docs/SCRIPT-ABI.md`); within 10 % of legacy lines (G463) |
 | **Shard view code** (TS that stays) | Per-frame drawing or page wiring only this shard has and not worth a host | Listed with a reason; counted as custom |
 | **Delete** | Dead code, finished Debug rows, legacy paths | Nothing reaches it |
 
