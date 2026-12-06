@@ -159,6 +159,31 @@ test('a recook under another validator adds its admission row to the same-output
   expect(await rows()).toEqual(['4f8ad4ee', '4076dcca', '5ccb4fc1']);
 });
 
+// CM5, v0.1.123's prefill HOLD: open-plot-desert-ruin and thin-ice held verdict-less copy cooks at the new cook hash, and the
+// raw cook that carries the verdict was refused as other output. An index no validator admitted gives way to one with a verdict;
+// an admitted index never does.
+test('a cook with a verdict replaces an index no validator admitted, never an admitted one', async () => {
+  const objects = new Map<string, Uint8Array>();
+  const store = {
+    has: async (key: string) => objects.has(key), get: async (key: string) => objects.get(key),
+    put: async (key: string, body: Uint8Array) => { objects.set(key, body); },
+    putImmutable: async (key: string, body: Uint8Array) => { if (!objects.has(key)) objects.set(key, body); },
+    list: async () => [], remove: async (key: string) => { objects.delete(key); },
+  };
+  const ref = { slug: 'open-plot-thin-ice', shardVersion: '0.0.3', cookVersion: '1.37.0', cookHash: hash('a') };
+  const index = (outputDigest: string, revision?: string) => ({
+    version: 2, ...ref, hash: hash('2'), objects: {}, keys: [], outputDigest, check: { pass: true }, ...(revision === undefined ? {} : { verdict: { revision } }),
+  }) as unknown as Parameters<typeof writeVersionedCook>[2];
+  const purged: string[][] = [];
+  const purge = async (keys: readonly string[]) => { purged.push([...keys]); };
+  await writeVersionedCook(store, ref, index(hash('c')), purge);
+  await expect(writeVersionedCook(store, ref, index(hash('d')), purge)).rejects.toThrow(/Cook output differs/u);
+  await writeVersionedCook(store, ref, index(hash('d'), '1db6ae01'), purge);
+  expect((await readVersionedCook(store, ref, hash('2')))?.outputDigest).toBe(hash('d'));
+  expect(purged).toHaveLength(1);
+  await expect(writeVersionedCook(store, ref, index(hash('e'), '1db6ae01'), purge)).rejects.toThrow(/Cook output differs/u);
+});
+
 // Meta FAST-ENGINE-RELEASE FER2c: the prefill cooks zones side by side on half the cores, biggest first by last cook seconds.
 describe('the prefill\'s slot pool', () => {
   test('is half this machine\'s cores, at least one', () => {

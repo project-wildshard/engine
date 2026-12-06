@@ -14,3 +14,10 @@
   cook hash is unchanged (worker code only).
 - `cook-copy-receipt.test.ts` lists a receipt-less copy for a raw that
   carries a receipt and asserts the worker cooks the raw, which holds.
+- The second prefill (ce052be) cooked both raws, but each key already
+  held the verdict-less copy cook from the first run, and a key takes
+  only the output it holds ("Cook output differs"). An index that no
+  validator admitted holds nothing a page will take, so a cook of the
+  same upload that carries a verdict now replaces it (purged as FER16
+  purges a re-judged index). An admitted index never gives way.
+  `cook-prefill.test.ts` holds both rules.

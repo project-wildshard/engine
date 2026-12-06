@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync, statSync} from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- The client's output tree supplies the staged objects.
 import {join} from 'node:path';
-import {admissionRow, cookedContentKey, cookedIndexKey, readCookedIndexAddress, type CookedIndexAddress, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
+import {admissionRow, admittedRevisions, cookedContentKey, cookedIndexKey, readCookedIndexAddress, type CookedIndexAddress, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import type {CookIndex} from './cookWorker';
 import type {IndexPurge} from './indexPurge';
 import type {ImmutablePackStore, ObjectHeaders} from './packStore';
@@ -86,7 +86,15 @@ export async function publishCooked(options: PublishCookedOptions, ref: CookedSh
 export async function writeVersionedCook(store: ImmutablePackStore, ref: CookedShardRef, index: VersionedCookIndex, purge?: IndexPurge): Promise<void> {
   const existing = await readVersionedCook(store, ref, index.hash);
   if (existing !== undefined) {
-    if (existing.outputDigest !== index.outputDigest) throw new Error(`Cook output differs at ${cookedIndexKey(ref)}`);
+    if (existing.outputDigest !== index.outputDigest) {
+      // CM5 (v0.1.123's prefill): an index no validator admitted (a cook from the API's copy, which carries no receipt) holds
+      // nothing a page will take, so a cook of the same upload that carries a verdict replaces it (the raw whose chain made
+      // that copy). An index with any admission row stays: its output is what pages already read.
+      if (admittedRevisions(existing).length > 0 || index.verdict === undefined) throw new Error(`Cook output differs at ${cookedIndexKey(ref)}`);
+      await store.put(cookedIndexKey(ref), encode.encode(JSON.stringify(index)), INDEX_HEADERS);
+      await purge?.([cookedIndexKey(ref)]);
+      return;
+    }
     // Meta QA 11-26 row 93: the same bytes, judged again by another validator. FER14 (v0.1.108): the index gains that validator's
     // admission row and keeps every row it had: cook-ahead re-judged 27 indexes under a newer main's validator while v0.1.108
     // was in flight, and replacing the row made v0.1.108's page refuse 26 of 27 zones.
