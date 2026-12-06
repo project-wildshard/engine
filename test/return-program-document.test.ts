@@ -22,7 +22,7 @@ test('complete return documents retain original native script admission without 
 });
 
 test('complete return documents refuse partial scripts and the native ABI, source, range and unsafe-name negatives', () => {
-  for (const value of [{ ...good, script: {} }, { ...good, script: null }, { ...good, script: { ...script, abi: '2.0' } },
+  for (const value of [{ ...good, script: {} }, { ...good, script: null }, { ...good, script: { ...script, abi: '3.0' } },
     { ...good, script: { ...script, module: 'private.wasm' } }, { ...good, script: { ...script, source: 'behaviour/generated/return.as' } },
     { ...good, script: { ...script, pages: 5 } }, { ...good, script: { ...script, on: ['start', 'start'] } },
     { ...good, script: { ...script, timers: ['timer', 'timer'] } }, { ...good, script: { ...script, params: { constructor: 1 } } },

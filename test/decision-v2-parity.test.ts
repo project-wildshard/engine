@@ -7,7 +7,8 @@ import { decisionBindingMap, type DecisionRegistries } from '@wildshard/format/d
 import { SCRIPT_V1_LISTS, SCRIPT_V1_READS, type ScriptV1Command } from '@wildshard/format/scriptAbiV1';
 import type { DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import { DecisionHost, SCRIPT_WAKE_EVENT, type DecisionScript } from '../src/server/engine/script/decision';
-import { frozenDecisionGuest, frozenDecisionGuestV2, freezeDecisionGuests } from './fixtures/sdk-built/scriptGuests';
+import { decisionGuest, decisionWorld, runDecisionWorld, HARNESS_IDS } from './fixtures/decisionHarness';
+import { pinnedDecisionRows } from './fixtures/sdk-built/scriptGuests';
 
 const SOURCE = `import { Clock, Move, Strike, Field, State, Params, Do, Read } from './generated/sunscarSkittererDecision';
 function ringMove(): i32 {
@@ -56,16 +57,9 @@ const AUTHORED = new Map([['behaviour/skitterer-decision.as', SOURCE]]);
 const PLAYER = 0x7fffffff;
 
 async function built(v2: boolean): Promise<{ row: DecisionScriptRow; bytes: Uint8Array }> {
-  const args = [[ROW], REGISTRIES, AUTHORED, { asLineCeiling: 100 }] as const;
-  const load = async () => {
-    const out = v2 ? await frozenDecisionGuestV2(...args) : await frozenDecisionGuest(...args), row = out.rows[0], blob = out.blobs[0];
-    if (row === undefined || blob === undefined) throw new Error('Missing frozen skitterer');
-    return { row, bytes: blob.bytes };
-  };
-  try { return await load(); } catch (error) {
-    if (process.env['WS_FREEZE_GUESTS'] !== '1') throw error;
-    freezeDecisionGuests(v2 ? 'compileDecisionScriptsV2' : 'compileDecisionScripts', args); return await load();
-  }
+  const out = await pinnedDecisionRows([{ ...ROW, abi: v2 ? '2.0' : '1.0' }], REGISTRIES, AUTHORED, { asLineCeiling: 100 }), row = out.rows[0], blob = out.blobs[0];
+  if (row === undefined || blob === undefined) throw new Error('Missing frozen skitterer');
+  return { row, bytes: blob.bytes };
 }
 let v1: { row: DecisionScriptRow; bytes: Uint8Array }, v2: { row: DecisionScriptRow; bytes: Uint8Array };
 beforeAll(async () => { v1 = await built(false); v2 = await built(true); });
@@ -109,9 +103,28 @@ test('the skitterer pack stages the same commands, state and random stream under
   expect(b.states).toEqual(a.states);
 });
 test('a v2 decision module imports only its memory and runs no v1 ABI', () => {
+  expect([v1.row.abi, v2.row.abi]).toEqual(['1.0', '2.0']);
   const imports = WebAssembly.Module.imports(new WebAssembly.Module(Uint8Array.from(v2.bytes)));
   expect(imports.map(row => `${row.module}.${row.name}`)).toEqual(['env.memory']);
   expect(WebAssembly.Module.exports(new WebAssembly.Module(Uint8Array.from(v2.bytes))).map(row => row.name)).toContain('ws_step');
+});
+
+// The same path on the real shardfile host: ShardDecisions admits an abi '2.0' row by its v2 contract and runs it.
+test('the shardfile decision host admits and runs an abi 2.0 row', async () => {
+  const probe = await runDecisionWorld(decisionWorld(await decisionGuest('')));
+  const registries = probe.decisions.registries; probe.dispose();
+  const row = { id: 'controller', abi: '2.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/controller.as', binding: { shard: true }, onFail: 'hold',
+    on: ['start'], reads: [], commands: ['field', 'flag'], stateVersion: 1, state: [], params: {}, actors: { a: 'actor.a', b: 'actor.b' }, fields: { phase: 'phase' }, flags: { done: 'done' } };
+  const source = "import { Do, Actor, Field, Flag } from './generated/controller';\nexport function onStart(): void { Do.field(Actor.a, Field.phase, 2); Do.flag(Flag.done, true); }";
+  const built = await pinnedDecisionRows([row], registries, new Map([['behaviour/controller.as', source]]), { asLineCeiling: 10 }), script = built.rows[0], blob = built.blobs[0];
+  if (script === undefined || blob === undefined) throw new Error('Missing frozen controller');
+  const world = decisionWorld(blob.bytes); world.script = { ...script, module: world.script.module };
+  const run = await runDecisionWorld(world);
+  try {
+    run.decide();
+    expect(run.decisions.publication().fields).toContainEqual({ actor: HARNESS_IDS.a, field: HARNESS_IDS.phase, value: 2 });
+    expect(run.decisions.host.metrics()[0]).toMatchObject({ calls: 1, commands: 2, refusals: 0, disabled: false });
+  } finally { run.dispose(); }
 });
 
 /** WASM-HOST H25 (Jake's W27): a v1 decision that subscribes `wake` hears the seconds its cell slept, once; one that

@@ -33,6 +33,7 @@ import { parseSpawnScript, SpawnScriptsSchema, spawnScriptRegistries, type Spawn
 import { SCRIPT_V1_EVENTS, SCRIPT_V1_READS, SCRIPT_V1_LISTS, type ScriptV1Command, type ScriptV1ReadName, type ScriptV1ListName } from '@wildshard/format/scriptAbiV1';
 import { sha256 } from '../../../shared/game/plugin/moduleHash';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
+import { decisionContract } from '@wildshard/format/decisionFrameV2';
 import { populationRoster } from './roster';
 import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
 import { nativePopulationOf } from '../riding/nativePopulation';
@@ -153,7 +154,7 @@ export class SpawnScript {
     const lentModule = v2Owners?.module ?? rawModule;
     const bytes = lentModule ?? Uint8Array.from(atob(rows.bytes), byte => byte.codePointAt(0) ?? 0);
     if (lentModule !== undefined && (rows.bytes !== '' || !(bytes instanceof Uint8Array) || rows.script.module !== `blobs/wasm/${sha256(bytes)}.wasm`)) throw new Error('Invalid raw spawn module');
-    admitScriptContract(bytes, { abi: 1, pages: rows.script.pages });
+    admitScriptContract(bytes, decisionContract(rows.script));
     const { v2: selected,...originalRows } = rows;
     this.contract = JSON.stringify({ ...originalRows, script: decisionScriptContract(rows.script), bytes: undefined });
     this.v2Contract = selected === undefined ? undefined : JSON.stringify({ ...selected,bytes: undefined });

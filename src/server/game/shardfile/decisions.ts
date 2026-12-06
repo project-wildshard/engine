@@ -9,6 +9,7 @@ import { parseWorldTargets, worldTargetSpots } from '@wildshard/format/worldTarg
 import { SCRIPT_V1_COMMANDS, SCRIPT_V1_READS, SCRIPT_V1_LISTS, type ScriptV1Event, type ScriptV1Command, type ScriptV1ReadName, type ScriptV1ListName } from '@wildshard/format/scriptAbiV1';
 import type { DeclaredBodyOps } from '../quest/bodyOps';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
+import { decisionContract } from '@wildshard/format/decisionFrameV2';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { DecisionHost, simDecisionRow, type DecisionWorld, type DecisionContext, type DecisionSnapshot, type DecisionScript } from '@wildshard/engine/script/decision';
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
@@ -255,7 +256,7 @@ export class ShardDecisions {
         : requireValue(this.names.get(encounter.entity), 'encounter actor');
       if (self > 0 && !actorIds.includes(self)) throw new Error('Decision encounter does not own its actor');
       const bytes = requireValue(assets.get(row.module.slice('blobs/wasm/'.length, -'.wasm'.length)), 'module bytes');
-      admitScriptContract(bytes, { abi: 1, pages: row.pages }); modules.set(row.module, bytes);
+      admitScriptContract(bytes, decisionContract(row)); modules.set(row.module, bytes);
       scripts.push({ ...simDecisionRow(row), state: [...row.state], ids: map.ids, reads: row.reads.filter(readName), lists: row.reads.filter(listName) });
       return { id: index + 1, script: row.id, self, actors: actorIds, instance: 0 };
     });

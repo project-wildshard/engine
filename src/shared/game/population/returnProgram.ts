@@ -15,6 +15,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import * as v from 'valibot';
 import { ReturnModulesSchema, type ReturnModuleRow, admitScriptContract } from '@wildshard/format/scriptContract';
+import { decisionContract } from '@wildshard/format/decisionFrameV2';
 import { loanedSha256, sha256 } from '../plugin/moduleHash';
 import { isJsonData } from '@wildshard/format/json';
 import { checkReturnProjectionV2Rows } from '@wildshard/format/returnProjectionV2';
@@ -90,7 +91,7 @@ function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope, witness
   const bytes = witness ?? Uint8Array.from(atob(row.bytes), byte => byte.codePointAt(0) ?? 0);
   if (`blobs/wasm/${witness === undefined ? sha256(bytes) : loanedSha256(bytes)}.wasm` !== row.script.module) throw new Error('Return module hash mismatch');
   if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
-  admitScriptContract(bytes, { abi: 1, pages: row.script.pages });
+  admitScriptContract(bytes, decisionContract(row.script));
   return bytes;
 }
 function returnIdentity(row: ReturnType<typeof readProgram>) {

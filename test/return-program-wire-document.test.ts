@@ -24,7 +24,7 @@ test('wire admission preserves omitted defaults and explicit empty namespaces ex
 });
 
 test('wire structure and the unchanged full native admission refuse malformed scripts',()=>{
- for(const input of [{...script,abi:'2.0'},{...script,source:'behaviour/generated/return.as'},
+ for(const input of [{...script,abi:'3.0'},{...script,source:'behaviour/generated/return.as'},
   {...script,pages:5},{...script,on:['start','start']},{...script,tick:1},{...script,params:{constructor:1}},
   {...script,state:[{name:'value',type:'i32',default:0.5,scope:'binding'}]},
   {...script,fields:{'two.words':'one','twoWords':'two'}}, {...script,foreign:true},

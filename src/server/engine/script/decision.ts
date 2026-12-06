@@ -13,6 +13,8 @@ export interface DecisionScript {
   ids: Readonly<Partial<Record<DecisionIdKind, Readonly<Record<string, number>>>>>;
   reads: readonly ScriptV1ReadName[]; lists: readonly ScriptV1ListName[]; commands: readonly ScriptV1CommandName[];
   onFail: 'hold' | 'reset' | 'skip';
+  /** WASM-HOST H13: '2.0' runs the row's ABI v2 module (DecisionModuleV2) over `pages` fixed pages; absent is '1.0'. */
+  abi?: '1.0' | '2.0'; pages?: number;
 }
 /** SS7: `sim/scripts` and spawn rows are always `sim` (format refuses a `view` row there); narrow before spreading. */
 export function simDecisionRow<T extends { id: string; side: 'sim' | 'view' }>(row: T): T & { side: 'sim' } {
@@ -218,9 +220,9 @@ export class DecisionHost {
       if (module === undefined) {
         check(this.modules.size < 8, 'module count');
         const bytes = options.modules.get(script.module); check(bytes !== undefined, 'module bytes missing');
-        // WASM-HOST H13: a v2 module (ws_step) runs the same row through DecisionModuleV2; the rest of this host is unchanged.
+        // WASM-HOST H13: an abi '2.0' row runs its v2 module through DecisionModuleV2; the rest of this host is unchanged.
         const ports = { read: (op: number, a: number, b: number) => this.read(op, a, b), list: (op: number, a: number, b: number, out: number, cap: number) => this.list(op, a, b, out, cap) };
-        module = DecisionModuleV2.is(bytes) ? new DecisionModuleV2(bytes, options.seed, ports) : new DecisionModule(bytes, options.seed, ports);
+        module = script.abi === '2.0' ? new DecisionModuleV2(bytes, script.pages ?? 1, options.seed, ports) : new DecisionModule(bytes, options.seed, ports);
         this.modules.set(script.module, module);
       }
       const params = Object.keys(script.params).sort().map(key => script.params[key] ?? 0), layout = scriptV1Layout(script.state.length, params.length);

@@ -8,22 +8,17 @@
  * A round with no miss is final: its outputs publish, or its trap is the call's failure. */
 import { ownedBuffer } from '../core/ownedBuffer';
 import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
-import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
-import { layoutV2, writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
+import { admitScriptContract } from '@wildshard/format/scriptContract';
+import { decisionContract, decisionLayoutV2, DECISION_V2_LIST_KEY } from '@wildshard/format/decisionFrameV2';
+import { writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
 import { ScriptModuleV2 } from './moduleV2';
 
-/** The decision lane's fixed bank capacities, shared with sharddev's decision compiler (decisionScriptBindingsV2). */
-export const DECISION_V2_CAPACITIES: ReadonlyMap<number, number> = new Map([[1, 1], [2, 16], [3, 16], [4, 32], [9, 16], [10, 32], [11, 32], [12, 128], [13, 512], [21, 1], [22, 1]]);
-/** List replies are keyed apart from reads: read ops and list ops share small numbers. */
-export const DECISION_V2_LIST_KEY = 1000;
 /** Rounds a call may take to answer its reads before it fails. */
 export const DECISION_V2_ROUNDS = 16;
 /** v1's list buffer: no list answers more values. */
 const LIST_CAP = 96;
 const v1Max = scriptV1Layout(16, 32);
 
-/** The frame a decision module at `io` with `pages` admits under. */
-export function decisionLayoutV2(io: number, pages: number): V2Layout { return layoutV2(io, pages, DECISION_V2_CAPACITIES); }
 
 interface Answer { readonly op: number; readonly a: number; readonly b: number; readonly ok: boolean; readonly value: number; readonly list: readonly number[] }
 type Miss = readonly [number, number, number];
@@ -47,15 +42,13 @@ export class DecisionModuleV2 {
   private readonly layout: V2Layout;
   private readonly seed: readonly [number, number];
   private readonly ports: { read: (op: number, a: number, b: number) => number; list: (op: number, a: number, b: number, out: number, cap: number) => number };
-  constructor(bytes: Uint8Array, seed: readonly [number, number], ports: DecisionModuleV2['ports']) {
-    const admitted = admitScriptV2(bytes, { lane: 'sim' });
-    this.layout = decisionLayoutV2(admitted.io, admitted.initialPages);
+  constructor(bytes: Uint8Array, pages: number, seed: readonly [number, number], ports: DecisionModuleV2['ports']) {
+    // The fixed decision frame (format decision-frame-v2.ts): I/O at 0, its size from the pages alone.
+    const admitted = admitScriptContract(bytes, decisionContract({ abi: '2.0', pages }));
+    if (!('io' in admitted) || admitted.io !== 0) throw new Error('Decision v2 I/O is not at 0');
+    this.layout = decisionLayoutV2(pages);
     this.seed = [seed[0], seed[1]]; this.ports = ports;
     this.module = new ScriptModuleV2(bytes, { seed: this.seed, initFuel: 1_000_000, ioBytes: this.layout.bytes, output: [] });
-  }
-  /** Is `bytes` an admitted v2 sim module (ws_abi 2, ws_step) rather than a v1 one (ws_handle)? */
-  static is(bytes: Uint8Array): boolean {
-    try { admitScriptV2(bytes, { lane: 'sim' }); return true; } catch { return false; }
   }
   rewind(): void { new Uint8Array(this.memory.buffer, 0).fill(0); }
   begin(limit: number): void { this.limit = limit; this.fuel = 0; this.draws = 0; }
