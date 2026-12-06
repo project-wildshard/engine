@@ -580,7 +580,9 @@ export class SpawnScript {
     if (!Number.isFinite(dt) || dt < 0 || dt > 1) throw new Error('Invalid population elapsed time');
     if (this.v2Owners?.scope.disposed || this.v2Owners?.scope.disposing) throw new Error('Retired v2 actor scope');
     if (this.v2 !== undefined && ![point.x,point.y,point.z,night,maximum].every(Number.isFinite)) throw new Error('Invalid v2 actor frame');
-    if (this.v2 !== undefined && [...this.handles.values()].some(body => this.bodies.actor(body.entityId) !== body)) throw new Error('Retired v2 actor identity');
+    // H24b (M10): an actor this v2 module holds that has since retired is the module's strike, three then disabled, never a
+    // throw into the cell's tick (where it ended the worker, Q77)
+    const refused = this.v2 !== undefined && [...this.handles.values()].some(body => this.bodies.actor(body.entityId) !== body) ? new Error('Retired v2 actor identity') : undefined;
     this.point = point; this.night = night; this.maximum = maximum;
     this.flags.clear(); for (const flag of flags) this.flags.add(flag);
     this.elapsed += dt;
@@ -590,7 +592,8 @@ export class SpawnScript {
       else {
         this.tick++;this.seatStep();
         this.host.stepExternal(this.tick);
-        this.v2.advance(this.tick,due => this.captureV2(due),this.v2Identities());
+        if (refused === undefined) this.v2.advance(this.tick,due => this.captureV2(due),this.v2Identities());
+        else this.v2.refuse(this.tick,refused);
         this.disabledReason = this.v2.failure?.message ?? null;
       }
       for (const [handle, motion] of this.motions) {

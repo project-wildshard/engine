@@ -374,7 +374,8 @@ export class NativeWildlifeFrame {
     const elapsed = this.host.clock.now-(state.at ?? 0);
     if (elapsed < .1-1e-9) return;
     Object.assign(this.fields, { x: player.x, z: player.z, px: state.x, pz: state.z, dt: elapsed, speed: state.v });
-    const speed = this.author.project(this.rows.speed, this.fields)['speed']; if (speed === undefined || !Number.isFinite(speed)) throw new Error('Invalid native wildlife speed');
+    // H24b: a speed the guest never wrote is its strike (ScriptFaultError), not a plain throw that ends the worker
+    const speed = this.author.need(this.author.project(this.rows.speed, this.fields), 'speed');
     state.v = speed; state.x = player.x; state.z = player.z; state.at = this.host.clock.now;
   }
   scare(x: number, z: number, radius: number = this.rows.scareRadius): void { this.relations.scare(x, z, radius); this.host.events.emit('creature.signal', { name: 'scare', x, z }); }
@@ -415,7 +416,8 @@ export abstract class WildSenses {
   visibility(x: number, z: number, player: Vector3, speed: number, now: number): number {
     const dx = x-player.x, dz = z-player.z, distance = Math.hypot(dx,dz) || 1;
     const samples = [1.5,3,5].filter(step => step <= distance).map(step => ({ height: this.grassHeightAt(player.x+dx/distance*step,player.z+dz/distance*step) }));
-    return v.parse(v.number(), this.senses()?.project('visibility', { height: this.grassStandingAt(player.x,player.z), crouched: Number(this.playerCrouched), speed, elapsed: now-this.lastShotT, light: this.light, count: samples.length }, undefined, samples)['fraction']);
+    const senses = this.senses(); if (senses === null) return v.parse(v.number(), undefined);
+    return senses.need(senses.project('visibility', { height: this.grassStandingAt(player.x,player.z), crouched: Number(this.playerCrouched), speed, elapsed: now-this.lastShotT, light: this.light, count: samples.length }, undefined, samples), 'fraction');
   }
   downwind(x: number, z: number, player: Vector3): boolean {
     const dx = x-player.x, dz = z-player.z;
@@ -425,7 +427,8 @@ export abstract class WildSenses {
     // Every member of a herd asks this of one player in one tick, and the answer depends on nothing else: a program call each is 15 for one reading.
     const senses = this.senses(), { x, z } = player, { storm } = this, last = this.heard;
     if (last !== undefined && last.senses === senses && last.x === x && last.z === z && last.speed === speed && last.storm === storm && last.radii.every((radius, index) => radius === radii[index])) return last.value;
-    const value = v.parse(v.number(), senses?.project('hearing', { speed, height: this.grassStandingAt(x,z), storm: Number(storm) }, undefined, radii.map(radius => ({ radius })))['radius']);
+    if (senses === null) return v.parse(v.number(), undefined);
+    const value = senses.need(senses.project('hearing', { speed, height: this.grassStandingAt(x,z), storm: Number(storm) }, undefined, radii.map(radius => ({ radius }))), 'radius');
     this.heard = { senses, x, z, speed, storm, radii: [...radii], value };
     return value;
   }

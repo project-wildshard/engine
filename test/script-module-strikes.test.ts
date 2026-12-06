@@ -13,7 +13,7 @@ import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
-import { BAD_LAYOUT, badModuleBytes, badOwner, type BadMode } from './fixtures/badModules';
+import { BAD_LAYOUT, badModuleBytes, badOwner, retiringSpawn, type BadMode } from './fixtures/badModules';
 import { liveRiding, liveRidingWitness } from './fixtures/liveNalati';
 
 const REASONS: Record<BadMode, RegExp> = { trap: /unreachable/u, invalid: /Invalid native v2 state candidate/u, fuel: /unreachable/u, retired: /Stale v2 input event subject/u };
@@ -83,6 +83,39 @@ test('a return program counts its refusals as strikes and, once disabled, is ref
     expect(later).toBeInstanceOf(ScriptFaultError); expect((later as ScriptFaultError).disabling).toBe(false);
     expect(invoke).not.toHaveBeenCalled();
   } finally { scope.dispose(); }
+});
+
+// H24b: a caller reads a channel its module never wrote. The select signal writes `index` and `active`, never `attempts`:
+// before H24b the riding caller's v.parse threw a plain error into the cell's tick.
+test('a channel the module never wrote is its strike, and a disabled module is refused before its guest runs', () => {
+  const scope = new Scope('h24b-channel'), invoke = vi.spyOn(DecisionModule.prototype, 'invoke');
+  try {
+    const program = ReturnProgram.page(legacyApproach(), scope), observed = { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 };
+    const read = (): unknown => { try { return program.need(program.project('select', observed, undefined, []), 'attempts'); } catch (error) { return error; } };
+    expect(program.need(program.project('select', observed, undefined, []), 'index')).toBe(-1);
+    const faults = Array.from({ length: SCRIPT_STRIKES }, read);
+    expect(faults.every(fault => fault instanceof ScriptFaultError)).toBe(true);
+    expect(faults.map(fault => (fault as ScriptFaultError).disabling)).toEqual([false, false, true]);
+    expect((faults[0] as ScriptFaultError).message).toBe('Missing return channel attempts');
+    expect(program.disabled).toBe(true); invoke.mockClear();
+    expect(read()).toBeInstanceOf(ScriptFaultError); expect(invoke).not.toHaveBeenCalled();
+  } finally { invoke.mockRestore(); scope.dispose(); }
+});
+
+// H24b: a v2 spawn script holds an actor its roster then retires. Before H24b SpawnScript.advance threw "Retired v2 actor
+// identity" on every tick after, out of its host step.
+test('a v2 spawn script whose actor retired under it strikes out instead of throwing', { timeout: 30_000 }, async () => {
+  const spawn = await retiringSpawn();
+  try {
+    for (let tick = 0; tick < 12; tick++) spawn.host.advance(1/60);
+    expect(spawn.calls()).toBeGreaterThan(0); expect(spawn.failures()).toBe(0);
+    spawn.retire();
+    expect(() => { for (let tick = 0; tick < 12; tick++) spawn.host.advance(1/60); }).not.toThrow();
+    expect(spawn.failures()).toBe(SCRIPT_STRIKES); expect(spawn.runner.failure).toBe('Retired v2 actor identity');
+    // disabled: the guest is not called again (the last good tick's call committed on the tick after it)
+    const calls = spawn.calls(); for (let tick = 0; tick < 12; tick++) spawn.host.advance(1/60);
+    expect(spawn.calls()).toBe(calls); expect(spawn.failures()).toBe(SCRIPT_STRIKES);
+  } finally { spawn.host.dispose(); }
 });
 
 test('the sim host skips only the step whose module refused; any other throw still ends the tick', async () => {

@@ -283,7 +283,7 @@ export function installNativeGroupRows(host: SimHost, input: unknown, grid: Bake
   let firstRaid = 0;
   for (const id of rows.owned) actor(id).mem['owned'] = 1;
   for (const step of rows.steps) {
-    if (step.kind === 'delay') { firstRaid = v.parse(v.number(), ReturnProgram.native(host,step.program).project(step.signal,{},host.rng.stream('ai'))[step.channel]); continue; }
+    if (step.kind === 'delay') { const delay = ReturnProgram.native(host,step.program); firstRaid = delay.need(delay.project(step.signal,{},host.rng.stream('ai')),step.channel); continue; }
     const row = nativeGroupBrain(step.row), bodies = row.members.map(actor);
     if (row.kind === 'pack') {
       const pack = new PackBrain(bodies,row.home[0],row.home[1],row,{ ...shared,

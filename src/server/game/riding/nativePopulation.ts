@@ -308,9 +308,10 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
   };
   const rollBody = deferred.roll.bind(deferred);
   const freeSpot = (x: number, z: number, radius: number): { x: number; z: number } => {
-    const attempts = v.parse(finite, author.project('begin', {})['attempts']);
+    // H24b: a channel the module never wrote is its strike (ReturnProgram.need), never a plain throw out of the cell's tick
+    const attempts = author.need(author.project('begin', {}), 'attempts');
     for (let i = 0; i < Math.min(attempts, 1024); i++) {
-      const at = v.parse(v.object({ x: finite, z: finite }), author.project('spot', { x, z, radius }, placement));
+      const spot = author.project('spot', { x, z, radius }, placement), at = { x: author.need(spot, 'x'), z: author.need(spot, 'z') };
       const clash = bodies.some(a => Math.abs(a.position.x - at.x) < 2 && Math.abs(a.position.z - at.z) < 2);
       if (author.project('accept', { ...at, normal: ground.normalY(at.x, at.z), height: ground.heightAt(at.x, at.z), water: ground.waterLevel(),
         wet: Number(ground.wetAt(at.x, at.z)), clash: Number(clash) })['accept'] === 1) return at;
@@ -322,9 +323,9 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
     for (let i = 0; i < 5; i++) { const variant = variants[i]; if (variant === undefined) break; deferredSpec(cfg.packKind, variant); }
     const herd = hunt.herds.length; hunt.addHerd(cfg.packKind, x, z);
     const record: v.InferOutput<typeof PopulationPack> = { x, z, herd, bodies: [] };
-    const radius = v.parse(finite, author.project('packPlan', {})['radius']);
+    const radius = author.need(author.project('packPlan', {}), 'radius');
     const members = variants.map(variant => {
-      const at = freeSpot(x, z, radius), yaw = v.parse(finite, author.project('yaw', {}, placement)['yaw']);
+      const at = freeSpot(x, z, radius), yaw = author.need(author.project('yaw', {}, placement), 'yaw');
       const saved = rollBody(cfg.packKind, variant, at.x, at.z, yaw); record.bodies.push(saved); return makeBody(saved, cfg.packKind, herd);
     });
     return finishPack(record, members, elite);
@@ -390,7 +391,7 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
       if (author.project('restoreBody', { id: Number(row.body.id.slice(9)), initial: nextId(), nextId: saved.nextId, retired: Number(retired.has(row.body.id)) })['accept'] !== 1) throw new Error('Invalid native population active spawn id');
       const actor = row.kind === cfg.companion.kind ? mountRoster.materialize(row.body) : makeBody(row.body, row.kind, row.herd);
       const bond = saved.bonded?.find(b => b.body.id === row.body.id);
-      if (bond?.upgraded === true) actor.scale = v.parse(finite, author.project('bond', { x: row.body.at[0], z: row.body.at[2], bonds: 0, elite: 1 })['scale']);
+      if (bond?.upgraded === true) actor.scale = author.need(author.project('bond', { x: row.body.at[0], z: row.body.at[2], bonds: 0, elite: 1 }), 'scale');
     }
     if (saved.nextId < nextId()) throw new Error('Invalid native population next spawn identity');
     continueIds(saved.nextId);

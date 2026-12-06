@@ -339,6 +339,13 @@ export class ReturnProgram {
       throw new ScriptFaultError(this.identity, this.failures, this.failures === SCRIPT_STRIKES, error);
     }
   }
+  /** H24b: a channel this caller cannot go on without. One the module never wrote is its refusal, a strike like any other
+   *  (`ScriptFaultError`), so a caller never throws a plain error over what its module left out; a disabled module is refused. */
+  need(values: Readonly<Record<string, number>>, channel: string): number {
+    const value = values[channel];
+    if (value !== undefined && Number.isFinite(value)) return value;
+    return this.guard(() => { throw new Error(`Missing return channel ${channel}`); });
+  }
   /** A request is atomic with its borrowed stream. Refusals publish no channel
    * and restore the stream, including traps after one or more terrain retries. */
   project(signal: string, observations: Readonly<Record<string, number>>, random?: Rng, candidates: readonly Readonly<Record<string, number>>[] = []): Readonly<Record<string, number>> {

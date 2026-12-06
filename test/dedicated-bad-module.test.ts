@@ -3,7 +3,8 @@
 // different way: it traps, it writes invalid output, it names a retired actor, it spends its whole fuel. It also asks a
 // return program that refuses every request. Each is disabled after three strikes; both cells tick on and the worker
 // never says `failed`. Before H24 the retired actor and the return program each ended the worker, and with it the process
-// (Q77). W2: the two cells' return programs hold separate memories, where a page's stateless modules share one.
+// (Q77). W2: the two cells' return programs hold separate memories, where a page's stateless modules share one. H24b adds
+// the last two: a caller reading a channel its module never wrote, and a v2 spawn script whose actor retired under it.
 import { afterEach, expect, test, vi } from 'vitest';
 import { NetClient } from '../src/client/engine/net/client';
 import { runCells } from '../src/server/host/dedicated/cellHost';
@@ -12,7 +13,7 @@ import type { DedicatedRoom } from '../src/server/host/dedicated/dedicatedRoom';
 import { SCRIPT_STRIKES } from '../src/shared/engine/script/scriptFault';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { directLoopback, type DirectLoopback } from '../src/test/engine/netLoopback';
-import { BAD_MODES, badModuleBytes, badOwner, type BadMode, type BadOwner } from './fixtures/badModules';
+import { BAD_MODES, badModuleBytes, badOwner, retiringSpawn, type BadMode, type BadOwner } from './fixtures/badModules';
 import { folderInput } from './fixtures/dedicated/roomBench';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';
 import { liveRiding, liveRidingWitness } from './fixtures/liveNalati';
@@ -51,6 +52,14 @@ test('one bad module in one cell is disabled after three strikes while both cell
   }
   // An observation the guest reads and nobody sends: refused inside the guest, every tick
   a.host.onStep('h24.return', () => { program.project('select', {}); });
+  // H24b: a caller reads a channel the module never wrote (select writes index and active, never attempts), as the riding
+  // population reads `attempts` of its begin signal
+  const quiet = ReturnProgram.native(a.host, legacyApproach()), observed = { count: 0, px: 0, py: 0, pz: 0, bonded: 0, argymaq: 0 };
+  a.host.onStep('h24b.channel', () => { quiet.need(quiet.project('select', observed, undefined, []), 'attempts'); });
+  // H24b: a v2 spawn script whose actor its roster retires, stepped from inside cell A's tick
+  const spawn = await retiringSpawn(); stops.push(() => { spawn.host.dispose(); });
+  let spawnTicks = 0;
+  a.host.onStep('h24b.spawn', () => { spawn.host.advance(1/60); if (++spawnTicks === 30) spawn.retire(); });
 
   // A seat in each cell wakes it: a cell with nobody in it takes no ticks
   for (const [slug, room] of [[A, a], [B, b]] as const) {
@@ -63,7 +72,7 @@ test('one bad module in one cell is disabled after three strikes while both cell
 
   await vi.waitFor(() => {
     for (const owner of owners.values()) expect(owner.batch.disabled).toBe(true);
-    expect(program.disabled).toBe(true);
+    expect(program.disabled).toBe(true); expect(quiet.disabled).toBe(true); expect(spawn.failures()).toBe(SCRIPT_STRIKES);
   }, { timeout: 10_000, interval: 20 });
   // A second of play after the last strike
   const disabledAt = { a: a.host.state.tick, b: b.host.state.tick };
@@ -71,7 +80,8 @@ test('one bad module in one cell is disabled after three strikes while both cell
 
   expect(news.filter(row => row.kind === 'failed')).toEqual([]);
   for (const [mode, owner] of owners) expect({ mode, failures: owner.batch.failures }).toEqual({ mode, failures: SCRIPT_STRIKES });
-  expect(program.strikes).toBe(SCRIPT_STRIKES);
+  expect(program.strikes).toBe(SCRIPT_STRIKES); expect(quiet.strikes).toBe(SCRIPT_STRIKES);
+  expect(spawn.runner.failure).toBe('Retired v2 actor identity'); expect(spawn.calls()).toBeGreaterThan(0);
   expect(a.host.state.tick - from.a).toBeGreaterThan(60); expect(b.host.state.tick - from.b).toBeGreaterThan(60);
   // B never heard of A's module; A's other steps ran every tick
   expect(b.host.scriptFaults).toBe(0); expect(a.host.scriptFaults).toBeGreaterThanOrEqual(SCRIPT_STRIKES);

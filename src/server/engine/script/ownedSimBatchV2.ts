@@ -233,6 +233,12 @@ export class OwnedSimBatchV2 {
     });
     return this.settle(result);
   }
+  /** H24b: the owner refused this tick before its capture (an actor it holds has retired, a non-finite frame): the tick
+   *  passes as this module's strike, as `advance` would count it, never a throw into the cell's tick. */
+  refuse(tick: number,error: unknown): V2BatchResult {
+    if (this.host.externalTick !== tick) throw new Error('V2 owner tick mismatch');
+    return this.settle(this.batch.refuse(tick,error));
+  }
   private settle(result: V2BatchResult): V2BatchResult {
     if (result.status === 'disabled') for (const { binding } of this.rows) this.host.setEnabled(binding.id,false);
     return result;
