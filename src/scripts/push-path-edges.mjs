@@ -4,6 +4,7 @@
 // sends all but its native files to hosted CI. Each such reader is declared here and runs at push:
 //   - every code push: check-css (CI static, ~1 s), agent-markers (~0.1 s) and the host-ruler and section-host tables (three Vitest files, ~1.2 s);
 //   - a changed path in PATH_EDGES: the files that read it (a static check named by `static` already runs every push);
+//   - a changed test fixture: every test importing it, directly or through other fixtures;
 //   - a shard pin or Ring 1 digest change: ring-step.ts for the Ring 1 slugs it moves (~4 s each), not all seven (17 s).
 // test/push-path-edges.test.ts holds a push for each row that would have gone red, and fails if the gate skips its run.
 import { execFileSync } from 'node:child_process';
@@ -92,6 +93,43 @@ export function urlReaderTests(changed, cwd = process.cwd()) {
   return [...tests].sort((a, b) => a.localeCompare(b));
 }
 
+/** A relative import specifier: `from '...'`, `import('...')` or a bare `import '...'`. */
+const RELATIVE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]+)\1/gu;
+/** A module path without its script extension, for matching a specifier written with or without one. */
+const bare = (/** @type {string} */ file) => normalize(file).replace(/\.(?:d\.)?(?:[cm]?[jt]sx?)$/u, '');
+
+/**
+ * Main red 47682958374 (WASM-HOST H13's f320566d1): test/fixtures/decisionHarness.ts changed, and the split gate's local
+ * run picked none of the 11 tests importing it, so main's eight CI shards found them unpinned. Every test that imports a
+ * changed file under test/fixtures/, directly or through other fixtures, is found here.
+ * @param {readonly string[]} changed repo-relative paths @param {string} [cwd] @returns {string[]}
+ */
+export function fixtureImporterTests(changed, cwd = process.cwd()) {
+  const wanted = new Set(changed.filter(file => /^test\/fixtures\/.+\.(?:[cm]?[jt]sx?)$/u.test(file)).map(bare));
+  if (wanted.size === 0) return [];
+  let listed = '';
+  try {
+    listed = execFileSync('git', ['ls-files', '--', 'test', 'src'],
+      { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch { return []; }
+  /** @type {Map<string, string[]>} each file to the module paths it imports relatively */
+  const imports = new Map();
+  // fixtures and helpers under test/, and every test file anywhere
+  for (const file of listed.split('\n').filter(file => /\.[cm]?[jt]sx?$/u.test(file) && (file.startsWith('test/') || /\.test\.[cm]?[jt]sx?$/u.test(file)))) {
+    let text = '';
+    try { text = readFileSync(join(cwd, file), 'utf8'); } catch { continue; }
+    imports.set(file, [...text.matchAll(RELATIVE_IMPORT)].map(match => bare(join(dirname(file), match[2] ?? ''))));
+  }
+  // Close over fixtures that import a wanted fixture (boss-tell/guests.ts imports decisionHarness.ts)
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [file, targets] of imports) if (file.startsWith('test/fixtures/') && !wanted.has(bare(file)) && targets.some(target => wanted.has(target))) { wanted.add(bare(file)); grew = true; }
+  }
+  const tests = new Set();
+  for (const [file, targets] of imports) if (/\.test\.[cm]?[jt]sx?$/u.test(file) && targets.some(target => wanted.has(target))) tests.add(file);
+  return [...tests].sort((a, b) => a.localeCompare(b));
+}
+
 /** @param {string} sha @param {string} file @param {string} cwd @returns {any} */
 function readAt(sha, file, cwd) {
   try { return JSON.parse(execFileSync('git', ['show', `${sha}:${file}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch { return {}; }
@@ -141,7 +179,7 @@ export function pinChanges(refs, cwd, platform = `${process.platform}-${process.
 export function fs27Plan(selection, options) {
   if (selection.mode === 'docs') return { tasks: [], tests: [] };
   // A non-split full gate runs the whole suite already.
-  const tests = !options.split && selection.mode === 'full' ? [] : [...new Set([...TABLE_TESTS, ...edgeTests(selection.files), ...urlReaderTests(selection.files, options.cwd)])].sort((a, b) => a.localeCompare(b));
+  const tests = !options.split && selection.mode === 'full' ? [] : [...new Set([...TABLE_TESTS, ...edgeTests(selection.files), ...urlReaderTests(selection.files, options.cwd), ...fixtureImporterTests(selection.files, options.cwd)])].sort((a, b) => a.localeCompare(b));
   const ring = options.slugs.length === 0 ? [] : [{ name: `ring1 digests (${options.slugs.join(', ')})`,
     commands: [
       [process.execPath, 'src/scripts/pins.ts', 'install', '--ring-slices', '1'],

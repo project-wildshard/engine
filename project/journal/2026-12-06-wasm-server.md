@@ -167,3 +167,8 @@ step the same.
   memory.grow, so the grown case is the same guest on two pages. The
   two virgin-memory lease tests exercise only the v0 instance lease
   and go with it on the deletion branch.
+- Push gate: the split local run now also runs every test that imports
+  a changed file under test/fixtures/, directly or through another
+  fixture (`fixtureImporterTests` in push-path-edges.mjs). f320566d1's
+  harness change picked none of its 11 importers, and main went red on
+  run 47682958374. A harness change now selects its 15 importers.

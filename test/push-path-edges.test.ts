@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 // oxlint-disable-next-line import/no-nodejs-modules -- A real owned Git fixture for the Ring 1 slug read.
 import { join, resolve } from 'node:path';
-import { FS27_STATIC, PATH_EDGES, TABLE_TESTS, fs27Plan, movedRingSlugs, pinChanges, simRingSlugs, urlReaderTests } from '../src/scripts/push-path-edges.mjs';
+import { FS27_STATIC, PATH_EDGES, TABLE_TESTS, fs27Plan, movedRingSlugs, pinChanges, simRingSlugs, urlReaderTests, fixtureImporterTests } from '../src/scripts/push-path-edges.mjs';
 import { shardPinTests } from '../src/scripts/gate-related-tests.mjs';
 import { staticChecks } from '../.githooks/push-checks.mjs';
 
@@ -52,6 +52,18 @@ it('runs every test that reads a changed file by new URL(..., import.meta.url)',
   expect(urlReaderTests(['src/client/engine/render/precompile.ts'])).toContain('src/client/engine/render/precompile-first-view.test.ts');
   expect(urlReaderTests(['src/client/engine/ui/hud.ts'])).toEqual([]);
   expect(urlReaderTests([])).toEqual([]);
+});
+
+// Main red 47682958374: the decision harness changed and the split gate's local run picked none of its importers.
+it('runs every test that imports a changed fixture, directly or through another fixture', () => {
+  const tests = fixtureImporterTests(['test/fixtures/decisionHarness.ts']);
+  expect(tests).toContain('test/decision-harness.test.ts');
+  expect(tests).toContain('test/brain-hooks.test.ts');
+  // boss-tell-window imports fixtures/boss-tell/guests.ts, which imports the harness
+  expect(tests).toContain('test/boss-tell-window.test.ts');
+  expect(fs27Plan({ mode: 'related', files: ['test/fixtures/decisionHarness.ts'] }, { split: true, slugs: [] }).tests).toEqual(expect.arrayContaining(tests));
+  expect(fixtureImporterTests(['src/client/engine/ui/hud.ts'])).toEqual([]);
+  expect(fixtureImporterTests([])).toEqual([]);
 });
 
 it('names only reader files that exist', () => {
