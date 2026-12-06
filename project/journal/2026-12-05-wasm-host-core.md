@@ -166,3 +166,19 @@ checkpoint; the declared-columns after waits on H13's director port.
   helper copy of the entry page with those harness pins and enters
   through it (`--dist` names the folder behind an isolated
   preview-server). The image-mode 404 is a finding for the coordinator.
+
+## H8 proved on the demo's combo (2026-12-06)
+
+- `test/decision-combo-cells.test.ts` runs shard-script-demo's
+  ring-a.as (fixture copy, 6e35006) as an abi 2.0 inputs row on four
+  dummies, frozen from sharddev's real v2 build. It opens the world
+  twice through `openCellWorld`: as a dedicated room (whole solids, no
+  page) and as the in-page server. Three aimed attacks count the combo
+  0, 1, 2, 3 and the dummy flees; both hosts give the same positions
+  and public fields on every one of 120 ticks.
+- The row writes only on its 10 Hz ticks (every sixth step), and its
+  saved state is H7's declared columns (heading, combo, idle, flee per
+  dummy), never guest memory.
+- The dummies' combo field is not in `mem`: an owned actor's public
+  fields live in the decision owner's continuation; the test reads
+  them there.
