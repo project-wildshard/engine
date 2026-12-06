@@ -182,3 +182,11 @@ checkpoint; the declared-columns after waits on H13's director port.
 - The dummies' combo field is not in `mem`: an owned actor's public
   fields live in the decision owner's continuation; the test reads
   them there.
+
+## H12 second pass: dedicated.md (2026-12-06)
+
+- "What a cell runs of a shard's scripts" now says what landed since
+  the first pass: H8's 30 Hz rows, H21's hashed module ordinal and
+  hashed seat turns, H20's seats and edges, H24's strikes and
+  containment, the per-cell script metric, and H7's slot-only book
+  parts. The final pass follows H13.

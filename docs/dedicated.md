@@ -43,8 +43,8 @@ E7 retains the current wire format; wire v1 (Jake, 2026-11-08) is separate.
 
 ## What a cell runs of a shard's scripts
 
-> WASM-HOST H12, first pass 2026-12-05; the final pass follows H13, H7,
-> H25 and H8.
+> WASM-HOST H12, second pass 2026-12-06 (H7, H8, H20, H21, H24, H25 as
+> landed); the final pass follows H13's cutover.
 
 A dedicated cell (`cellHost.ts` → `dedicatedRoom.ts` → `openWorld.ts`)
 and the page's in-page server worker (`gridServer.ts`) open the same
@@ -53,14 +53,38 @@ in server code. Only view programs and `.page` return projections run
 on the page; their outputs never reach the sim.
 
 - **Rate.** One 60 Hz clock per worker steps each awake cell in turn.
-  v1 decisions run every sixth tick (10 Hz). A v2 sim module declares a
-  divisor of 6 or 2 (10 or 30 Hz, Jake's W9) and runs on ticks where
-  `tick % divisor == ordinal % divisor`, so modules spread over ticks.
+  Decision rows run every sixth tick (10 Hz); an abi '2.0' row may run
+  every second tick (30 Hz) with its written `tickReason` (WASM-HOST
+  H8, Jake's W9). A v2 sim module declares a divisor of 6 or 2 and runs
+  on ticks where `tick % divisor == ordinal % divisor`; the ordinal is
+  its declared identity hashed (`scriptOrdinalV2`, H21), so modules
+  spread over ticks and a cell and the in-page server give a module the
+  same ticks. Per-seat 10 Hz projections (riding, polearm, stealth,
+  doors) start each seat on its own hashed turn of the six steps
+  (`seatCadenceStart`), so seats that arrive together do not all
+  project on one step.
+- **Seats and input.** A decision row with `inputs: true` (or a v2
+  server script) sees up to eight seats of its cell, nearest first, the
+  nearest as its target, and their input edges from the commands the
+  room stepped: presses, hold starts and ends, and attacks with their
+  aim. Each edge is stamped by receipt and by its claimed tick within a
+  six-tick window; a seat that leaves drops its pending edges
+  (`scriptSeatsV2.ts`, H20 and H8).
 - **Fuel.** Every call carries fuel; v1 decisions get 400,000 a call and
   2,000,000 a tick, v2 modules their declared fuel. Running out refuses
   the call, never the cell (WASM-HOST H24). A v2 module precharges each
   region (its body, each loop body) on entry; from the cutover a region
   costs its longest path, not every instruction it holds (H2c).
+- **Faults.** A refusal around a guest (a refused capture, a native
+  event naming a retired actor, a refused return request, a channel its
+  module never wrote) is a strike on that module; three disable it
+  (`SCRIPT_STRIKES`). Such a refusal is a `ScriptFaultError`: the sim
+  host contains it around each step, body and player, and the worker
+  around each cell, so one bad module stops only itself; any other
+  throw still ends the process (H24, H24b).
+- **Budget.** Each cell's reading and `/metrics` carry its script time
+  per tick (`wildshard_cell_script_seconds`: mean, p99, max and
+  steady_p99 over ticks that stayed on their core, H21).
 - **Sleep.** A cell with nobody in it takes no ticks, so script timers
   stop; on the next seat the cell emits `world.slept` with the seconds
   slept, which native respawns, refills and bosses use. A decision or
@@ -73,5 +97,6 @@ on the page; their outputs never reach the sim.
   saved script from an older contract restarts from its declared start
   (`ScriptStateMismatchError`, WASM-HOST H7).
   Each seat's player doc holds its book, whose parts carry each chapter
-  lane's checkpoint. The in-page server alone saves its region
-  (`grid/durability.ts`).
+  lane's checkpoint; a v2 lane's part is its declared state slots (the
+  Driftwood director's: 136,976 characters to 5,797, H7). The in-page
+  server alone saves its region (`grid/durability.ts`).
