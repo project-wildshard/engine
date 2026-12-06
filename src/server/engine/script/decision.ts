@@ -1,6 +1,6 @@
 import { SCRIPT_V1_COMMANDS, SCRIPT_V1_EVENTS, SCRIPT_V1_LAYOUT, SCRIPT_V1_LISTS, SCRIPT_V1_READS, scriptV1Layout, type ScriptV1Command, type ScriptV1CommandName, type ScriptV1Event, type ScriptV1EventName, type ScriptV1ListName, type ScriptV1ReadName } from '@wildshard/format/scriptAbiV1';
 import { DecisionModule } from '../../../shared/engine/script/decisionModule';
-import { DecisionModuleV2 } from '../../../shared/engine/script/decisionModuleV2';
+import { DecisionModuleV2, type DecisionEdgeV2, type DecisionSeatV2 } from '../../../shared/engine/script/decisionModuleV2';
 
 /** Resolved ids are produced from admitted rows, never looked up through a shard runtime module. */
 export type DecisionIdKind = 'actors' | 'moves' | 'strikes' | 'timers' | 'cues' | 'fields' | 'flags' | 'zones' | 'spots' | 'targets' | 'spawns' | 'signals' | 'facts' | 'rewards' | 'channels' | 'impulses' | 'weather' | 'bodies' | 'colliders';
@@ -15,6 +15,10 @@ export interface DecisionScript {
   onFail: 'hold' | 'reset' | 'skip';
   /** WASM-HOST H13: '2.0' runs the row's ABI v2 module (DecisionModuleV2) over `pages` fixed pages; absent is '1.0'. */
   abi?: '1.0' | '2.0'; pages?: number;
+  /** WASM-HOST H8 (W9): an abi '2.0' row may run at 30 Hz (`tick: 30`) with its written reason. */
+  tickReason?: string;
+  /** WASM-HOST H8 (W28): an abi '2.0' row that reads its seats and their input edges in its frame. */
+  inputs?: true;
 }
 /** SS7: `sim/scripts` and spawn rows are always `sim` (format refuses a `view` row there); narrow before spreading. */
 export function simDecisionRow<T extends { id: string; side: 'sim' | 'view' }>(row: T): T & { side: 'sim' } {
@@ -149,6 +153,8 @@ interface BindingState {
   pool: Command[]; commands: Command[]; external: DecisionExternalCommand[] | null; staged: DecisionCommit | null;
   rng: number; nextRng: number; lastCall: number | null; nextLastCall: number;
   failures: number; disabled: boolean; enabled?: boolean; metric: DecisionMetrics;
+  /** H8 (W28): an `inputs` row's seats this tick and the edges waiting for its next call; never saved. */
+  seats: DecisionSeatV2[]; edges: DecisionEdgeV2[];
 }
 
 /** Event-driven, renderer-free decision scheduler. Module memory is scratch, never save state. */
@@ -168,6 +174,8 @@ export class DecisionHost {
   private active: BindingState | null = null;
   private busy = false;
   private committing = false;
+  /** H8: a 30 Hz row is bound, so the host also steps on fast ticks. */
+  private readonly fast: boolean;
   constructor(options: DecisionHostOptions) {
     check(options.externalDivisor === undefined || [2,6].includes(options.externalDivisor), 'external schedule');
     check(options.externalPhase === undefined || (options.externalDivisor !== undefined && Number.isInteger(options.externalPhase) && options.externalPhase >= 0 && options.externalPhase < options.externalDivisor), 'external phase');
@@ -183,7 +191,10 @@ export class DecisionHost {
       check(!scripts.has(input.id) && input.id.length > 0, 'duplicate script');
       const script = structuredClone(input);
       check(integer(script.stateVersion, 1) && script.state.length <= 16 && Object.keys(script.params).length <= 32, 'declaration limits');
-      check(script.tick === null || [1, 2, 5, 10].includes(script.tick), 'tick subscription');
+      check(script.tick === null || [1, 2, 5, 10, 30].includes(script.tick), 'tick subscription');
+      // H8 (W9): 30 Hz is an ABI 2 row's, with its reason, on a host that owns its own clock
+      check((script.tick === 30) === (script.tickReason !== undefined) && (script.tick !== 30 || (script.abi === '2.0' && options.externalDivisor === undefined)), 'fast sim rate');
+      check(script.inputs === undefined || script.abi === '2.0', 'input edges');
       check((script.tick !== null) === script.on.includes('tick'), 'tick event/rate mismatch');
       check(['hold', 'reset', 'skip'].includes(script.onFail), 'fallback');
       const seen = new Set<string>();
@@ -222,9 +233,10 @@ export class DecisionHost {
         const bytes = options.modules.get(script.module); check(bytes !== undefined, 'module bytes missing');
         // WASM-HOST H13: an abi '2.0' row runs its v2 module through DecisionModuleV2; the rest of this host is unchanged.
         const ports = { read: (op: number, a: number, b: number) => this.read(op, a, b), list: (op: number, a: number, b: number, out: number, cap: number) => this.list(op, a, b, out, cap) };
-        module = script.abi === '2.0' ? new DecisionModuleV2(bytes, script.pages ?? 1, options.seed, ports) : new DecisionModule(bytes, options.seed, ports);
+        module = script.abi === '2.0' ? new DecisionModuleV2(bytes, script.pages ?? 1, options.seed, ports, script.inputs === true) : new DecisionModule(bytes, options.seed, ports);
         this.modules.set(script.module, module);
       }
+      check(!(module instanceof DecisionModuleV2) || module.inputs === (script.inputs === true), 'one frame per module');
       const params = Object.keys(script.params).sort().map(key => script.params[key] ?? 0), layout = scriptV1Layout(script.state.length, params.length);
       check(module.io + layout.bytes <= module.memory.buffer.byteLength, 'IO range');
       const observed = new Set<number>(), owners = new Set(binding.actors), ids = new Map<DecisionIdKind, ReadonlySet<number>>();
@@ -238,12 +250,13 @@ export class DecisionHost {
         io: new Float64Array(module.memory.buffer, module.io, layout.bytes / 8), layout, params,
         queue: new EventQueue(), observed, players: new Set(), owners,
         pool: Array.from({ length: 32 }, () => [0, 0, 0, 0, 0]), commands: [], external: null, staged: null,
-        rng: 0, nextRng: 0, lastCall: null, nextLastCall: 0, failures: 0, disabled: false,
+        rng: 0, nextRng: 0, lastCall: null, nextLastCall: 0, failures: 0, disabled: false, seats: [], edges: [],
         metric: { binding: binding.id, calls: 0, fuel: 0, maxFuel: 0, commands: 0, refusals: 0, carried: 0, disabled: false },
       };
       this.rows.push(row); this.bindings.set(binding.id, row);
     }
     this.rows.sort((a, b) => a.binding.id - b.binding.id);
+    this.fast = this.rows.some(row => row.script.tick === 30);
   }
   private row(id: number): BindingState { const row = this.bindings.get(id); check(row !== undefined, 'unknown binding'); return row; }
   /** Platform binding lifetime: inactive bindings receive no periodic ticks or timer events.
@@ -253,7 +266,7 @@ export class DecisionHost {
     check(!this.busy && typeof enabled === 'boolean', 'binding lifetime');
     const row = this.row(binding);
     this.revision++; row.enabled = enabled;
-    if (!enabled) { row.staged = null; row.timers.fill(0); }
+    if (!enabled) { row.staged = null; row.timers.fill(0); row.edges.length = 0; }
   }
   /** Reset a replaced actor's durable slots and stream without executing or resetting its module. */
   restart(binding: number): void {
@@ -262,12 +275,34 @@ export class DecisionHost {
     this.revision++; row.enabled = false; row.staged = null; row.queue.clear(); row.timers.fill(0); row.nextTimers.fill(0);
     row.rng = 0; row.nextRng = 0; row.lastCall = null; row.failures = 0; row.disabled = false;
     for (const [index, slot] of row.script.state.entries()) row.values[index] = slotNumber(slot, slot.default);
-    row.next.set(row.values); row.commands.length = 0; row.external = null; row.observed.clear(); row.players.clear();
+    row.next.set(row.values); row.commands.length = 0; row.external = null; row.observed.clear(); row.players.clear(); row.seats = []; row.edges.length = 0;
   }
   /** H25: every live binding that subscribes `wake` hears the seconds its cell slept, once, at its next call. */
   wake(seconds: number): void {
     check(!this.busy && Number.isFinite(seconds) && seconds > 0, 'wake');
     for (const row of this.rows) if (!row.disabled && row.enabled !== false && subscribesWake(row.script)) { row.queue.push(SCRIPT_WAKE_EVENT, 0, seconds, 0, 0, 0); this.revision++; }
+  }
+  /** WASM-HOST H8 (W28): the seats an `inputs` row sees this tick, its target first, by this host's handles.
+   *  A seat that left takes its waiting edges with it. */
+  seat(binding: number, seats: readonly DecisionSeatV2[]): void {
+    check(!this.busy, 'reentrant seats');
+    const row = this.row(binding);
+    check(row.script.inputs === true && seats.length <= 8, 'input edges');
+    row.seats = [...seats]; const seen = new Set(seats.map(seat => seat.handle));
+    if (row.edges.some(edge => !seen.has(edge.player))) row.edges = row.edges.filter(edge => seen.has(edge.player));
+  }
+  /** WASM-HOST H8 (W28): queue input edges for an active `inputs` row's next call, which they also wake. An edge of an
+   *  unseen seat, or past the frame's 32, is dropped, never thrown (H24); returns how many were. */
+  input(binding: number, edges: readonly DecisionEdgeV2[]): number {
+    check(!this.busy, 'reentrant input');
+    const row = this.row(binding);
+    check(row.script.inputs === true, 'input edges');
+    if (row.disabled || row.enabled === false) return edges.length;
+    const seen = new Set(row.seats.map(seat => seat.handle));
+    let dropped = 0;
+    for (const edge of edges) { if (!seen.has(edge.player) || row.edges.length >= 32) dropped++; else row.edges.push(edge); }
+    if (edges.length > dropped) this.revision++;
+    return dropped;
   }
   enqueue(binding: number, event: ScriptV1Event): void {
     check(!this.busy || this.committing, 'reentrant enqueue');
@@ -324,14 +359,16 @@ export class DecisionHost {
         }
       }
       const phase = this.options.externalPhase ?? 0;
-      if ((tick - phase) % (this.options.externalDivisor ?? SCRIPT_V1_LAYOUT.decisionDivisor) !== 0) return;
+      // H8 (W9): every row steps at 10 Hz; a 30 Hz row also steps on the two fast ticks between
+      const slow = (tick - phase) % (this.options.externalDivisor ?? SCRIPT_V1_LAYOUT.decisionDivisor) === 0, fast = (tick - phase) % 2 === 0;
+      if (!slow && !(fast && this.fast)) return;
       this.remainingFuel = this.tickFuel; this.usedCommands = 0;
       let calls = 0;
       for (const row of this.rows) {
-        if (row.disabled) continue;
+        if (row.disabled || !(slow || row.script.tick === 30)) continue;
         if (row.enabled !== false && row.script.tick !== null && (tick - phase) % (60 / row.script.tick) === 0) row.queue.push(2, 0, 0, 0, 0, 0);
         if (external) continue;
-        if (row.queue.size > 0 && calls < 64 && this.remainingFuel > 0) { calls++; this.call(row); }
+        if ((row.queue.size > 0 || row.edges.length > 0) && calls < 64 && this.remainingFuel > 0) { calls++; this.call(row); }
         row.metric.carried = row.queue.size;
       }
     } finally { this.active = null; this.busy = false; }
@@ -364,7 +401,8 @@ export class DecisionHost {
         if (kind === 13) this.observe(row, row.queue.at(i, 3));
       }
       if (row.module instanceof DecisionModuleV2) row.module.prepare({ binding: row.binding.id, self: row.binding.self, instance: row.binding.instance, rng: row.rng,
-        lastCall: row.lastCall ?? 0, tick: this.tick, states: row.script.state.length, params: row.params.length });
+        lastCall: row.lastCall ?? 0, tick: this.tick, states: row.script.state.length, params: row.params.length, divisor: row.script.tick === 30 ? 2 : 6,
+        ...(row.module.inputs ? { seats: row.seats, edges: row.edges.splice(0) } : {}) });
       const commands = row.module.invoke('ws_handle');
       if (row.module instanceof DecisionModuleV2 && row.module.draws > 0) {
         // v1 counts each random read on the host; a v2 guest draws in Wasm and reports how many.
@@ -594,6 +632,8 @@ export class DecisionHost {
     for (const value of prepared) {
       const { row, saved, pending } = value;
       row.values.set(value.values); row.timers.set(value.timers); row.queue = value.queue;
+      // H8: seats and waiting input edges are this tick's, never saved; the room seats the row again before its next step
+      row.seats = []; row.edges.length = 0;
       row.rng = saved.rng; row.failures = saved.failures; row.disabled = saved.disabled; row.lastCall = saved.lastCall;
       if (saved.enabled === undefined) delete row.enabled; else row.enabled = saved.enabled;
       row.next.set(value.next); row.nextTimers.set(value.nextTimers); row.staged = value.transaction;

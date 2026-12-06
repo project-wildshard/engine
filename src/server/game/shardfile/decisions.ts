@@ -15,7 +15,7 @@ import { DecisionHost, simDecisionRow, type DecisionWorld, type DecisionContext,
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
 import { canReach } from '@wildshard/engine/ai/reach';
 import type { PhaseEncounter } from '@wildshard/engine/ai/phases';
-import type { SimHost, SimStrike, SimValue, SimStateAdapter } from '@wildshard/engine/sim';
+import type { SimHost, SimStrike, SimValue, SimStateAdapter, SimTickCommand } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { StrikeRunner, StrikeSpec, StrikePhase } from '@wildshard/engine/ai/strikes';
 import type { Navmesh } from '@wildshard/engine/physics/navmesh';
@@ -24,6 +24,7 @@ import type { MoverRuntime } from '../plugin/mover';
 import { simStrikes } from '../plugin/brain';
 import type { ShardScriptPorts } from './scripts';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
+import { SCRIPT_INPUT_ACTIONS_V2, SCRIPT_SEATS_V2, ScriptSeatEdgesV2, nearestSeatsV2, type ScriptEdgeV2 } from '@wildshard/engine/script/scriptSeatsV2';
 import type { Actor } from '@wildshard/engine/combat/pipeline';
 import { installStatusEffects } from './statusEffects';
 import { ABSENT_Y } from './declaredSpawnWhen';
@@ -63,6 +64,9 @@ export interface DecisionRuntime extends Pick<SimHost, 'scope' | 'events' | 'phy
   readonly nearestPlayer?: (point: { readonly x: number; readonly y: number; readonly z: number }) => DecisionRuntime['player'];
   /** OF25a: whether `id` is any player of this host: each one's blows reach a script as the one player handle. */
   readonly isPlayer?: (id: string) => boolean;
+  /** WASM-HOST H8 (W28): every seat of the cell but parked ones, and the command each stepped this tick. Absent: no seats. */
+  readonly seats?: () => readonly Pick<PlayerSim, 'id' | 'position' | 'yaw'>[];
+  readonly seatInput?: (id: string) => SimTickCommand | undefined;
   readonly state: Pick<SimHost['state'], 'tick'>;
   readonly slots: Pick<SimHost['slots'], 'ledgerDedupe'>;
   readonly entities: ReadonlyMap<string, AnimalSim>;
@@ -104,6 +108,7 @@ export function decisionRuntime(host: SimHost, scene?: DecisionRuntime['scene'],
   };
   return { ...(scene === undefined ? {} : { scene }), ...(playerVerbs === undefined ? {} : { playerVerbs }), ...(adds === undefined ? {} : { adds }), scope: host.scope, events: host.events, flags: host.flags, get physics() { return host.physics; }, groundHeightAt: (x, z) => host.groundHeightAt(x, z), player: focusPlayer(host),
     nearestPlayer: point => host.nearestPlayer(point), isPlayer: id => host.players.has(id),
+    seats: () => [...host.players.values()].filter(row => !host.parked.has(row.id)), seatInput: id => host.tickInput(id),
     state: host.state, slots: host.slots, entities: host.entities, strikes: host.strikes,
     registerStrikeCatalogue: (id, specs) => { host.registerStrikeCatalogue(id, specs); }, startDeclaredStrike: (source, target, strike) => host.startDeclaredStrike(source, target, strike),
     onStep: (id, run, adapter, phase) => host.onStep(id, run, adapter, phase),
@@ -171,6 +176,11 @@ export class ShardDecisions {
   private readonly playerFlags = new Set<number>();
   /** OF25a: the player nearest the running binding's creature (`enter`), cleared around each step and restore. */
   private dealing: DecisionRuntime['player'] | undefined;
+  /** WASM-HOST H8 (W28): the bindings of `inputs` rows, each seat's held buttons, and the handle each non-target seat
+   *  keeps while it stays (the target is the player handle). */
+  private readonly inputBindings: { readonly id: number; readonly self: number; readonly actors: readonly number[] }[] = [];
+  private readonly seatEdges = new ScriptSeatEdgesV2();
+  private readonly seatHandles = new Map<string, number>();
   private readonly zones = new Set<string>();
   // Keys contain only private scalar handles, never a live actor or host.
   // Weak source ownership drops retired trigger rows; a renamed zone refreshes
@@ -258,6 +268,8 @@ export class ShardDecisions {
       const bytes = requireValue(assets.get(row.module.slice('blobs/wasm/'.length, -'.wasm'.length)), 'module bytes');
       admitScriptContract(bytes, decisionContract(row)); modules.set(row.module, bytes);
       scripts.push({ ...simDecisionRow(row), state: [...row.state], ids: map.ids, reads: row.reads.filter(readName), lists: row.reads.filter(listName) });
+      // H8: format 0.85 carries `inputs`; until engine takes it, a row parsed by the older format has none
+      if ((row as { readonly inputs?: true }).inputs === true) this.inputBindings.push({ id: index + 1, self, actors: actorIds });
       return { id: index + 1, script: row.id, self, actors: actorIds, instance: 0 };
     });
     const world: DecisionWorld = { player: DECISION_PLAYER_HANDLE, enter: context => { this.enter(context); }, read: (op, a, b, context) => this.read(op, a, b, context), list: (op, a, b, out) => this.list(op, a, b, out),
@@ -291,11 +303,38 @@ export class ShardDecisions {
     // H25 (W27): a cell that slept tells every decision how long, once; timers keep counting sim ticks
     sim.events.on('world.slept', ({ seconds }) => { this.host.wake(seconds); }, sim.scope);
     sim.events.on('actor.died', ({ actor, req }) => { const handle = this.combatHandle(actor.id); if (handle !== undefined) this.publish([9, handle, req.source === 'env' ? 0 : this.combatHandle(req.source.id) ?? 0, 0, 0, 0]); }, sim.scope);
-    sim.onStep('decision.declared', () => { this.events = []; this.dealing = undefined; this.lifecycle(); this.host.step(sim.state.tick); this.dealing = undefined; this.stepMoves(); }, {
+    sim.onStep('decision.declared', () => { this.events = []; this.dealing = undefined; this.lifecycle(); this.seatInputs(sim.state.tick); this.host.step(sim.state.tick); this.dealing = undefined; this.stepMoves(); }, {
       snapshot: () => this.snapshot(), restore: value => this.restore(value),
     });
     sim.onStep('decision.observations', () => this.observe(), undefined, 'afterBodies');
     if (!restoring) this.lifecycle();
+  }
+  /** WASM-HOST H8 (W28): before a step, each active `inputs` binding sees up to eight seats nearest its body, the nearest
+   *  first as its target (the player handle), and their input edges this tick; a seat that left keeps no handle. */
+  private seatInputs(tick: number): void {
+    if (this.inputBindings.length === 0) return;
+    const players = this.sim.seats?.() ?? [], present = new Set(players.map(row => row.id)), edges = new Map<string, ScriptEdgeV2[]>();
+    for (const id of this.seatHandles.keys()) if (!present.has(id)) this.seatHandles.delete(id);
+    this.seatEdges.keep(present);
+    for (const row of players) { const out: ScriptEdgeV2[] = []; this.seatEdges.read(tick, row.id, this.sim.seatInput?.(row.id), out); edges.set(row.id, out); }
+    for (const binding of this.inputBindings) {
+      if (this.enabled.get(binding.id) !== true) continue;
+      const handle = binding.self > 0 ? binding.self : binding.actors[0], at = handle === undefined || handle === DECISION_PLAYER_HANDLE ? this.sim.player.position : this.position(handle);
+      const seen = nearestSeatsV2(players, at, SCRIPT_SEATS_V2), handles = new Map<string, number>();
+      for (const [index, seat] of seen.entries()) handles.set(seat.identity, index === 0 ? DECISION_PLAYER_HANDLE : this.seatHandle(seat.identity));
+      const seats: Parameters<DecisionHost['seat']>[1][number][] = seen.map(seat => ({ handle: handles.get(seat.identity) ?? 0, x: seat.position.x, y: seat.position.y, z: seat.position.z, yaw: seat.yaw, atTick: tick }));
+      const rows: Parameters<DecisionHost['input']>[1][number][] = seen.flatMap(seat => (edges.get(seat.identity) ?? []).map(edge => ({ player: handles.get(seat.identity) ?? 0,
+        action: SCRIPT_INPUT_ACTIONS_V2[edge.action], phase: edge.phase, x: edge.x, y: edge.y, atTick: edge.claimedTick })));
+      this.host.seat(binding.id, seats);
+      if (rows.length > 0) this.host.input(binding.id, rows);
+    }
+  }
+  /** A non-target seat's handle, below the player handle, kept while the seat stays. */
+  private seatHandle(id: string): number {
+    const held = this.seatHandles.get(id); if (held !== undefined) return held;
+    const used = new Set(this.seatHandles.values());
+    let handle = DECISION_PLAYER_HANDLE - 1; while (used.has(handle) || this.actors.has(handle)) handle--;
+    this.seatHandles.set(id, handle); return handle;
   }
   private actor(handle: number) { const name = requireValue(this.actors.get(handle), 'unknown actor'); return handle === DECISION_PLAYER_HANDLE ? undefined : requireValue(this.sim.entities.get(name), 'absent actor'); }
   /** OF25a: a binding's script deals with the player nearest its own creature (an encounter's boss, else its first actor). */

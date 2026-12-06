@@ -83,9 +83,24 @@ checkpoint; the declared-columns after waits on H13's director port.
   of many `if` arms a frame skips. shard-format 3823bf1 lets a split
   point (an arm, after a `br_if`, a join) carry its own charge, and
   sharddev splits where the own path reaches its lane's floor: 136 for
-  views (d3c1839; 128 left Nine's view at 2.2x today's charges), 512 for sims and projections. Lower floors (64) put charges
+  views (7aef411; 128 left Nine's view at 2.2x today's charges), 512 for sims and projections. Lower floors (64) put charges
   per 1,000 instructions past twice today's; no splits left the views
   over 2x. `v2LaneCosts` in the fixture applies that.
 - Read 2026-12-06, p99 ratio (charges/1k): cell projections 1.09-1.51
   (2.5-5.2, today 2.3-4.4); views 1.01-1.60 (12-41, today 12-41, one
   at 25.6 vs 14.2). No module under-bills.
+
+## H8: the decision row is the sim row (engine part)
+
+- Coordinator's ruling (2026-12-06): H8 builds on the decision row as
+  the shard-owned sim row, 10 Hz by default, 30 Hz only with a written
+  reason (W9), with input edges in its v2 frame.
+- DecisionHost steps every row at 10 Hz and a `tick: 30` row (abi 2.0,
+  with `tickReason`, on a host that owns its clock) also on the fast
+  ticks between; the binding row's divisor word says 2 or 6.
+- An `inputs` row gets the seat and edge banks (format a4479cc; engine
+  mirrors the wider frame until it takes format 0.85). The decisions
+  owner seats each active binding with up to 8 seats nearest its body,
+  the nearest first as the player handle, and queues their edges from
+  the commands the room stepped; edges wake the row, wait at most until
+  its next call, drop with a seat that leaves, and are never saved.

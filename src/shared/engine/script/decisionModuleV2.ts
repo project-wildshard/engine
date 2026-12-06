@@ -9,8 +9,9 @@
 import { ownedBuffer } from '../core/ownedBuffer';
 import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
-import { decisionContract, decisionLayoutV2, DECISION_V2_LIST_KEY } from '@wildshard/format/decisionFrameV2';
-import { writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
+import { decisionContract, decisionLayoutV2, DECISION_V2_CAPACITIES, DECISION_V2_LIST_KEY } from '@wildshard/format/decisionFrameV2';
+import { SCRIPT_V2_REVISIONS } from '@wildshard/format/scriptAdmissionV2';
+import { layoutV2, writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
 import { ScriptModuleV2 } from './moduleV2';
 
 /** Rounds a call may take to answer its reads before it fails. */
@@ -18,13 +19,27 @@ export const DECISION_V2_ROUNDS = 16;
 /** v1's list buffer: no list answers more values. */
 const LIST_CAP = 96;
 const v1Max = scriptV1Layout(16, 32);
+/** WASM-HOST H8 (W28): a row with `inputs` adds 8 seats (bank 7) and 32 input edges (bank 8) to the decision frame.
+ *  shard-format a4479cc's decisionLayoutV2(pages, true); this mirror goes when engine takes that format (W16). */
+export const DECISION_V2_INPUT_CAPACITIES: ReadonlyMap<number, number> = new Map([...DECISION_V2_CAPACITIES, [7, 8], [8, 32]]);
+function inputsLayoutV2(pages: number): V2Layout { return layoutV2(0, pages, DECISION_V2_INPUT_CAPACITIES); }
 
 
 interface Answer { readonly op: number; readonly a: number; readonly b: number; readonly ok: boolean; readonly value: number; readonly list: readonly number[] }
 type Miss = readonly [number, number, number];
 interface Outcome { readonly misses: readonly Miss[]; readonly commands: readonly (readonly number[])[]; readonly state: readonly number[]; readonly draws: number }
 /** The call's identity the v1 IO block does not carry. */
-export interface DecisionCallV2 { readonly binding: number; readonly self: number; readonly instance: number; readonly rng: number; readonly lastCall: number; readonly tick: number; readonly states: number; readonly params: number }
+export interface DecisionCallV2 {
+  readonly binding: number; readonly self: number; readonly instance: number; readonly rng: number; readonly lastCall: number; readonly tick: number; readonly states: number; readonly params: number;
+  /** H8 (W9): the row's sim rate as a divisor of 60 Hz, 6 (10 Hz) unless it runs at 30 Hz (2). */
+  readonly divisor?: 2 | 6;
+  /** H8 (W28): an `inputs` row's seats, its target first, and their input edges since its last call. */
+  readonly seats?: readonly DecisionSeatV2[]; readonly edges?: readonly DecisionEdgeV2[];
+}
+/** One seat a decision row sees: its handle for this binding, where it stands and faces, as the room last stepped it. */
+export interface DecisionSeatV2 { readonly handle: number; readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly atTick: number }
+/** One input edge of a seen seat (scriptSeatsV2's action ids and phases), on the tick the room stepped it. */
+export interface DecisionEdgeV2 { readonly player: number; readonly action: number; readonly phase: 1 | 2; readonly x: number; readonly y: number; readonly atTick: number }
 
 export class DecisionModuleV2 {
   /** Host-owned scratch in the v1 IO shape: the owner writes header, state, params and inbox, and reads
@@ -42,11 +57,16 @@ export class DecisionModuleV2 {
   private readonly layout: V2Layout;
   private readonly seed: readonly [number, number];
   private readonly ports: { read: (op: number, a: number, b: number) => number; list: (op: number, a: number, b: number, out: number, cap: number) => number };
-  constructor(bytes: Uint8Array, pages: number, seed: readonly [number, number], ports: DecisionModuleV2['ports']) {
-    // The fixed decision frame (format decision-frame-v2.ts): I/O at 0, its size from the pages alone.
-    const admitted = admitScriptContract(bytes, decisionContract({ abi: '2.0', pages }));
+  /** H8: whether the frame carries seats and input edges. */
+  readonly inputs: boolean;
+  constructor(bytes: Uint8Array, pages: number, seed: readonly [number, number], ports: DecisionModuleV2['ports'], inputs = false) {
+    // The fixed decision frame (format decision-frame-v2.ts): I/O at 0, its size from the pages alone (and `inputs`).
+    this.inputs = inputs; this.layout = inputs ? inputsLayoutV2(pages) : decisionLayoutV2(pages);
+    const contract = inputs
+      ? { abi: 2 as const, lane: 'sim' as const, pages, ioBytes: this.layout.bytes, compilerRevision: SCRIPT_V2_REVISIONS.compiler, admissionRevision: SCRIPT_V2_REVISIONS.admission }
+      : decisionContract({ abi: '2.0', pages });
+    const admitted = admitScriptContract(bytes, contract);
     if (!('io' in admitted) || admitted.io !== 0) throw new Error('Decision v2 I/O is not at 0');
-    this.layout = decisionLayoutV2(pages);
     this.seed = [seed[0], seed[1]]; this.ports = ports;
     this.module = new ScriptModuleV2(bytes, { seed: this.seed, initFuel: 1_000_000, ioBytes: this.layout.bytes, output: [] });
   }
@@ -97,10 +117,13 @@ export class DecisionModuleV2 {
     const data = answers.reduce((sum, row) => sum + row.list.length, 0);
     if (answers.length > (layout.regions[11]?.capacity ?? 0) || data > (layout.regions[12]?.capacity ?? 0)) throw new Error('Decision v2 answers exceed the frame');
     const origin = Math.floor(call.tick / 2 ** 30) * 2 ** 30;
+    const seats = this.inputs ? call.seats ?? [] : [], edges = this.inputs ? call.edges ?? [] : [];
+    if (!this.inputs && (call.seats !== undefined || call.edges !== undefined)) throw new Error('Decision v2 inputs undeclared');
     this.authority = writeV2Frame(view, layout, { lane: 1, module: 1, sequence: 1, tick: call.tick, due: 1 },
-      new Map([[1, 1], [2, call.states], [4, call.params], [9, events], [12, answers.length], [13, data], [21, 1]]));
+      new Map([[1, 1], [2, call.states], [4, call.params], ...(this.inputs ? [[7, seats.length], [8, edges.length]] as const : []), [9, events], [12, answers.length], [13, data], [21, 1]]));
     const binding = at(1);
-    [call.binding, call.self, 0, 3, 0, call.states, 0, call.params, 0, 0, 0, 6].forEach((value, i) => { view.setUint32(binding + i * 4, value, true); });
+    if (this.inputs) this.writeInputs(view, at, origin, call.tick, seats, edges);
+    [call.binding, call.self, seats[0]?.handle ?? 0, 3, 0, call.states, 0, call.params, 0, 0, 0, call.divisor ?? 6].forEach((value, i) => { view.setUint32(binding + i * 4, value, true); });
     view.setInt32(binding + 48, relativeTickV2(call.lastCall, origin), true); view.setInt32(binding + 52, relativeTickV2(call.tick, origin), true); view.setUint32(binding + 56, this.limit, true);
     for (let i = 0; i < call.states; i++) view.setFloat64(at(2) + i * 8, io[v1.state + i] ?? Number.NaN, true);
     for (let i = 0; i < call.params; i++) view.setFloat64(at(4) + i * 8, io[v1.params + i] ?? Number.NaN, true);
@@ -122,6 +145,26 @@ export class DecisionModuleV2 {
     const rng = at(21);
     view.setUint32(rng, call.binding, true); view.setUint32(rng + 4, 1, true); view.setUint32(rng + 8, 2, true);
     [this.seed[0], this.seed[1], call.rng, call.binding, call.instance, 0].forEach((value, j) => { view.setFloat64(rng + 16 + j * 8, value, true); });
+  }
+  /** H8 (W28): seat rows (handle, pose bit, stamp, x y z yaw) and edge rows (player, action, stamp, phase, x, y),
+   *  edges in stamp order; a seat or edge stamped after the call's tick, or an edge of an unseen seat, is refused. */
+  private writeInputs(view: DataView, at: (kind: number) => number, origin: number, tick: number, seats: readonly DecisionSeatV2[], edges: readonly DecisionEdgeV2[]): void {
+    const stamp = (value: number): number => { if (!Number.isInteger(value) || value > tick) throw new Error('Decision v2 input stamp'); return relativeTickV2(value, origin); };
+    const handles = new Set<number>();
+    for (const [i, seat] of seats.entries()) {
+      if (!Number.isInteger(seat.handle) || seat.handle < 1 || seat.handle > 0xffffffff || handles.has(seat.handle)) throw new Error('Decision v2 seat handle');
+      handles.add(seat.handle);
+      const row = at(7) + i * 80;
+      view.setUint32(row, seat.handle, true); view.setUint32(row + 4, 1, true); view.setInt32(row + 8, stamp(seat.atTick), true);
+      [seat.x, seat.y, seat.z, seat.yaw].forEach((value, j) => { if (!Number.isFinite(value)) throw new Error('Decision v2 seat pose'); view.setFloat64(row + 16 + j * 8, value, true); });
+    }
+    const ordered = edges.map((edge, sequence) => ({ edge, sequence })).sort((a, b) => a.edge.atTick - b.edge.atTick || a.sequence - b.sequence);
+    for (const [i, { edge }] of ordered.entries()) {
+      if (!handles.has(edge.player) || !Number.isInteger(edge.action) || edge.action < 1 || ![1, 2].includes(edge.phase) || !Number.isFinite(edge.x) || !Number.isFinite(edge.y)) throw new Error('Decision v2 input edge');
+      const row = at(8) + i * 32;
+      view.setUint32(row, edge.player, true); view.setUint32(row + 4, edge.action, true); view.setInt32(row + 8, stamp(edge.atTick), true); view.setUint32(row + 12, edge.phase, true);
+      view.setFloat64(row + 16, edge.x, true); view.setFloat64(row + 24, edge.y, true);
+    }
   }
   private misses(view: DataView, call: DecisionCallV2, count: number): Miss[] {
     const out: Miss[] = [], region = this.layout.regions[10];
