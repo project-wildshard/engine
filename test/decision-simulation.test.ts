@@ -1,5 +1,6 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The actual host consumes the shipped native physics bytes.
 import { readFileSync } from 'node:fs';
+import { DecisionHost } from '../src/server/engine/script/decision';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { emptyShardfile } from '../src/shared/host/author';
 import type { Shardfile } from '@wildshard/format/shardSchema';
@@ -669,4 +670,13 @@ test("the plain decision roster refuses native and duplicate decision controller
   } finally {
     invoke.mockRestore();
   }
+});
+
+test('WASM-HOST H25: a cell\'s world.slept reaches its decision host, which wakes only bindings that subscribe', async () => {
+  const f = fixture(), R = await rapier, sim = createShardfileSim(f.source, f.assets, { ...f.options, rapier: R }), wake = vi.spyOn(DecisionHost.prototype, 'wake');
+  try {
+    for (let i = 0; i < 6; i++) sim.host.step();
+    sim.host.events.emit('world.slept', { seconds: 42 }); sim.host.step();
+    expect(wake).toHaveBeenCalledWith(42);
+  } finally { wake.mockRestore(); sim.dispose(); }
 });

@@ -287,6 +287,8 @@ export class ShardDecisions {
       if (by > 0) { const strike = this.striking.get(by); if (strike !== undefined) strike.hit = true; }
     }, sim.scope);
     sim.events.on('creature.part-broken', ({ actor, index }) => { const handle = this.combatHandle(actor.id); if (handle !== undefined) this.publish([19, handle, index, 0, 0, 0]); }, sim.scope);
+    // H25 (W27): a cell that slept tells every decision how long, once; timers keep counting sim ticks
+    sim.events.on('world.slept', ({ seconds }) => { this.host.wake(seconds); }, sim.scope);
     sim.events.on('actor.died', ({ actor, req }) => { const handle = this.combatHandle(actor.id); if (handle !== undefined) this.publish([9, handle, req.source === 'env' ? 0 : this.combatHandle(req.source.id) ?? 0, 0, 0, 0]); }, sim.scope);
     sim.onStep('decision.declared', () => { this.events = []; this.dealing = undefined; this.lifecycle(); this.host.step(sim.state.tick); this.dealing = undefined; this.stepMoves(); }, {
       snapshot: () => this.snapshot(), restore: value => this.restore(value),

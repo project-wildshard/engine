@@ -25,15 +25,16 @@ import type { V2QueryWorld } from '../src/shared/engine/physics/queryBatchV2';
 
 const capacities = [...new Map([[1,1],[2,2],[3,2],[5,1],[6,1],[7,1],[9,32],[10,32],[11,2],[12,2],[13,4],[21,1],[22,1]])].map(([kind,capacity]) => ({ kind,capacity }));
 const layout = layoutV2(2048,1,new Map(capacities.map(row => [row.kind,row.capacity])));
-let compiled: ReturnType<typeof programs> | undefined;
-async function programs() {
-  const old = await compileScript(`export function ws_abi():i32{return 1;}export function ws_io():i32{return 16384;}
-export function ws_init(lo:i32,hi:i32):void{}export function ws_handle():i32{return 0;}`,{ abi: 1 });
-  const modern = await compileSimV2(`import * as ws from './sdk/as/wsV2';export function onBinding():void{
+const QUERY_GUEST = `import * as ws from './sdk/as/wsV2';export function onBinding():void{
     const n=ws.state(0)+1;ws.setState(0,n);
     for(let i=0;i<ws.count(12);i++)if(ws.replyBinding(i)==ws.handle()&&ws.replyStatus(i)==1){ws.setState(1,ws.replyValue(i,4));ws.actorCommand(13,0,1,ws.replyValue(i,0),0);}
     ws.query(10,u32(n),0,0,0,0,10,7,0,0);
-  }`,{ io: 2048,ioBytes: layout.bytes });
+  }`;
+const compiled = new Map<string,ReturnType<typeof programs>>();
+async function programs(guest = QUERY_GUEST) {
+  const old = await compileScript(`export function ws_abi():i32{return 1;}export function ws_io():i32{return 16384;}
+export function ws_init(lo:i32,hi:i32):void{}export function ws_handle():i32{return 0;}`,{ abi: 1 });
+  const modern = await compileSimV2(guest,{ io: 2048,ioBytes: layout.bytes });
   return parseSpawnScript({ step: 'watch',roster: 'fixture.roster',seed: 3,maximum: 2,controlState: 'sidestep',bytes: btoa(String.fromCodePoint(...old)),
     slots: [{ id: 'first',handle: 1,authority: 'observe' },{ id: 'second',handle: 2,authority: 'observe' }],species: [{ id: 'boar',kind: 'boar',variant: 'boar' }],
     sites: [{ id: 'first',slot: 'first',point: [3,4],face: 'player' },{ id: 'second',slot: 'second',point: [1,0],face: 'player' }],spawns: [{ id: 'first',species: 'boar',site: 'first' },{ id: 'second',species: 'boar',site: 'second' }],
@@ -41,8 +42,8 @@ export function ws_init(lo:i32,hi:i32):void{}export function ws_handle():i32{ret
       state: [{ name: 'calls',type: 'i32',default: 0,scope: 'binding',min: 0,max: 100 },{ name: 'distance',type: 'f64',default: -1,scope: 'binding',min: -1,max: 100 }],params: {},actors: { first: 'first',second: 'second' },channels: { nearest: 'nearest' } },
     v2: { version: 1,artifact: { abi: 2,minor: SCRIPT_V2_REVISIONS.minor,compilerRevision: SCRIPT_V2_REVISIONS.compiler,admissionRevision: SCRIPT_V2_REVISIONS.admission,hash: sha256(modern),lane: 'sim',pages: 1,ioBytes: layout.bytes },bytes: btoa(String.fromCodePoint(...modern)),io: 2048,capacities,divisor: 6,fuel: 100000,initFuel: 10000,self: 'first',columns: [],queries: { pending: 1,operations: [{ op: 10,scalars: 0 }] } } });
 }
-async function fixture() {
-  compiled ??= programs();const rows = await compiled;
+async function fixture(guest = QUERY_GUEST) {
+  const pending = compiled.get(guest) ?? programs(guest);compiled.set(guest,pending);const rows = await pending;
   const rapier = await loadRapier(Uint8Array.from(fixtureBytes(new URL('../public/assets/physics/rapier.wasm',import.meta.url))));
   const host = createSimHost({ ...SIM_LEVEL,quests: [],entities: [] },{ rapier });
   const sample = SIM_LEVEL.entities[0];if (sample === undefined) throw new Error('Missing native recipe');
@@ -122,8 +123,16 @@ test('WASM-HOST H7: a v2 sim continuation saves declared columns through the sim
   } finally { f.host.dispose();g.host.dispose(); }
 });
 
+test('WASM-HOST H25: a cell\'s world.slept reaches its spawn script, which a module that does not subscribe wake ignores', async () => {
+  const f = await fixture(),wake = vi.spyOn(SpawnScript.prototype,'wake');try {
+    const runner = installNativeSpawnScript(f.host,{ night: 0 },f.rows,f.owners,undefined,f.queries);runner.adopt('first',f.first.entityId);runner.adopt('second',f.second.entityId);
+    f.host.events.emit('world.slept',{ seconds: 42 });f.host.advance(1/60);
+    expect(wake).toHaveBeenCalledWith(42);expect(input(runner).input.events.filter(row => row.kind === 20)).toEqual([]);
+  } finally { wake.mockRestore();f.host.dispose(); }
+});
+
 test('admission rejects missing rights, duplicate operations and incomplete fixed-memory banks', async () => {
-  compiled ??= programs();const rows = await compiled;if (rows.v2 === undefined) throw new Error('No modern fixture');
+  const made = await fixture();made.host.dispose();const rows = made.rows;if (rows.v2 === undefined) throw new Error('No modern fixture');
   for (const queries of [{ pending: 0,operations: [{ op: 10,scalars: 0 }] },{ pending: 1,operations: [{ op: 10,scalars: 0 },{ op: 10,scalars: 0 }] },{ pending: 3,operations: [{ op: 10,scalars: 0 }] },{ pending: 1,operations: [{ op: 8,scalars: 3 }] }]) {
     expect(() => parseSpawnScript({ ...rows,v2: { ...rows.v2,queries } })).toThrow();
   }

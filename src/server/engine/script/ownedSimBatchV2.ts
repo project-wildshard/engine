@@ -8,7 +8,7 @@ import { QueryRingV2 } from './queriesV2';
 import type { ScriptInputStateV2 } from '@wildshard/format/scriptInputStateV2';
 import { prepareV2Rng } from '@wildshard/format/scriptRngV2';
 import type { V2Layout } from '@wildshard/format/scriptWireV2';
-import type { DecisionHost,DecisionBinding,DecisionScript,DecisionSnapshot,DecisionExternalCommand } from './decision';
+import { SCRIPT_WAKE_EVENT,type DecisionHost,type DecisionBinding,type DecisionScript,type DecisionSnapshot,type DecisionExternalCommand } from './decision';
 import { InputInboxV2,type V2InputBinding } from './inputInboxV2';
 import { SimBatchV2,type V2BatchResult } from './simBatchV2';
 import type { V2BindingInput,V2PlayerInput } from '../../../shared/engine/script/observationsV2';
@@ -106,6 +106,17 @@ export class OwnedSimBatchV2 {
     if (this.batch.disabled) return;
     const subject = event[1] === 0 ? null : required(observed.get(event[1]));
     this.inbox.event(tick,{ binding: String(binding),kind: event[0],subject,player: null,values: [event[2],event[3],event[4],event[5]] });
+  }
+  /** H25 (W27): when the module subscribes `wake`, each binding hears the seconds its cell slept as one event at `tick`.
+   *  A full event bank drops it, never throws (H24); a disabled module hears nothing. */
+  wake(tick: number,seconds: number): number {
+    if (this.batch.disabled || !this.kinds.has(SCRIPT_WAKE_EVENT)) return 0;
+    let dropped = 0;
+    for (const row of this.rows) {
+      if (this.inbox.eventRoom === 0) { dropped++;continue; }
+      this.inbox.event(tick,{ binding: String(row.binding.id),kind: SCRIPT_WAKE_EVENT,subject: null,player: null,values: [seconds,0,0,0] });
+    }
+    return dropped;
   }
   /** Old six-scalar events have no timestamp. The original saved tick is their
    * explicit migration fallback. Validate on a detached inbox before publishing. */

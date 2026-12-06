@@ -118,6 +118,7 @@ export class InputInboxV2 {
   }
   /** Room left in the edge bank: an owner drops a new edge, never throws, when it is full. */
   get edgeRoom(): number { return this.edgeLimit-this.state.edges.length; }
+  get eventRoom(): number { return this.eventLimit-this.state.events.length; }
   snapshot(): ScriptInputStateV2 { return structuredClone(this.state); }
   /** Existing native save authority restores this continuation without entering
    * Wasm, replaying an input or saving any transient actor/player handles. */

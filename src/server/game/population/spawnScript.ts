@@ -22,7 +22,7 @@ import { canReach } from '@wildshard/engine/ai/reach';
 import type { Physics } from '@wildshard/engine/physics/Physics';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
-import { DecisionHost, simDecisionRow, type DecisionContext, type DecisionScript, type DecisionWorld, type DecisionSnapshot,type DecisionExternalCommand } from '@wildshard/engine/script/decision';
+import { DecisionHost, SCRIPT_WAKE_EVENT, simDecisionRow, type DecisionContext, type DecisionScript, type DecisionWorld, type DecisionSnapshot,type DecisionExternalCommand } from '@wildshard/engine/script/decision';
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
 import type { SimHost, SimTickCommand, SimValue } from '@wildshard/engine/sim';
 import { questBooks } from '@wildshard/engine/quest/players';
@@ -192,7 +192,7 @@ export class SpawnScript {
       const modern = Uint8Array.from(atob(selected.bytes), byte => byte.codePointAt(0) ?? 0);
       admitScriptContract(modern,{ abi: 2,lane: 'sim',pages: selected.artifact.pages,ioBytes: selected.artifact.ioBytes,compilerRevision: selected.artifact.compilerRevision,admissionRevision: selected.artifact.admissionRevision });
       this.v2 = new OwnedSimBatchV2(modern,{ ordinal: scriptOrdinalV2(rows.step),host: this.host,bindings: this.v2Bindings,layout: layoutV2(selected.io,selected.artifact.pages,new Map(selected.capacities.map(row => [row.kind,row.capacity]))),
-        divisor: selected.divisor,fuel: selected.fuel,initFuel: selected.initFuel,seed: [rows.seed >>> 0,0],eventKinds: new Set(rows.script.on.map(name => SCRIPT_V1_EVENTS[name])),externalCommands: selected.effects !== undefined,...(selected.queries === undefined ? {} : { queries: { pending: selected.queries.pending,operations: new Map(selected.queries.operations.map(row => [row.op,row.scalars])) } }) });
+        divisor: selected.divisor,fuel: selected.fuel,initFuel: selected.initFuel,seed: [rows.seed >>> 0,0],eventKinds: new Set(rows.script.on.map(name => (name as string) === 'wake' ? SCRIPT_WAKE_EVENT : SCRIPT_V1_EVENTS[name])),externalCommands: selected.effects !== undefined,...(selected.queries === undefined ? {} : { queries: { pending: selected.queries.pending,operations: new Map(selected.queries.operations.map(row => [row.op,row.scalars])) } }) });
     }
     if ('shard' in rows.script.binding) for (const binding of bindings) {
       if (this.v2 === undefined) this.host.enqueue(binding.id,[1,0,0,0,0,0]);
@@ -300,6 +300,8 @@ export class SpawnScript {
     const modules = [...runners];
     return host.onStep('script.v2.queries',() => { SpawnScript.answerQueries(modules); },undefined,'afterBodies');
   }
+  /** H25 (W27): the seconds this cell slept, heard once by every binding at its next call. Timers keep counting ticks. */
+  wake(seconds: number): void { if (this.v2 === undefined) this.host.wake(seconds); else this.v2.wake(this.tick,seconds); }
   private v2Identities(): ReadonlyMap<number,string> {
     const rows = new Map([...this.handles].map(([handle,body]) => [handle,body.entityId]));rows.set(DECISION_PLAYER_HANDLE,`${this.rows.step}:player`);return rows;
   }
@@ -883,6 +885,7 @@ export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock,
     for (const row of bank) scriptCommands.set(row.id, on.tickInput(row.id));
     return bank.map(row => ({ identity: row.id, position: { x: row.position.x, y: row.position.y, z: row.position.z }, yaw: row.yaw }));
   };
+  host.events.on('world.slept', ({ seconds }) => { runner.wake(seconds); }, host.scope);
   host.onStep(rows.step, dt => {
     restored = undefined;
     if (anchor !== null) anchor.y = host.playerFocus.y;

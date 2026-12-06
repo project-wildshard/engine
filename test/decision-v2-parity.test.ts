@@ -6,7 +6,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { decisionBindingMap, type DecisionRegistries } from '@wildshard/format/decisionBindings';
 import { SCRIPT_V1_LISTS, SCRIPT_V1_READS, type ScriptV1Command } from '@wildshard/format/scriptAbiV1';
 import type { DecisionScriptRow } from '@wildshard/format/decisionScripts';
-import { DecisionHost, type DecisionScript } from '../src/server/engine/script/decision';
+import { DecisionHost, SCRIPT_WAKE_EVENT, type DecisionScript } from '../src/server/engine/script/decision';
 import { frozenDecisionGuest, frozenDecisionGuestV2, freezeDecisionGuests } from './fixtures/sdk-built/scriptGuests';
 
 const SOURCE = `import { Clock, Move, Strike, Field, State, Params, Do, Read } from './generated/sunscarSkittererDecision';
@@ -112,4 +112,28 @@ test('a v2 decision module imports only its memory and runs no v1 ABI', () => {
   const imports = WebAssembly.Module.imports(new WebAssembly.Module(Uint8Array.from(v2.bytes)));
   expect(imports.map(row => `${row.module}.${row.name}`)).toEqual(['env.memory']);
   expect(WebAssembly.Module.exports(new WebAssembly.Module(Uint8Array.from(v2.bytes))).map(row => row.name)).toContain('ws_step');
+});
+
+/** WASM-HOST H25 (Jake's W27): a v1 decision that subscribes `wake` hears the seconds its cell slept, once; one that
+ * does not hears nothing (its glue traps on a kind it does not handle). The guest is not called here: until sharddev's
+ * glue gains `onWake` (with the cutover's release, W16) the event is proven at the host's queue. */
+test('WASM-HOST H25: only a subscribed v1 binding queues the wake event, and its timers and tick stay put', () => {
+  const map = decisionBindingMap(v1.row, REGISTRIES), module = 'blobs/wasm/skitterer.wasm', actors = Object.values(map.ids.actors ?? {});
+  const host = (on: readonly string[]): DecisionHost => {
+    const script = { ...v1.row, on, side: 'sim', module, state: [...v1.row.state], ids: map.ids, reads: v1.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_READS, name)),
+      lists: v1.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_LISTS, name)) } as unknown as DecisionScript;
+    const made = new DecisionHost({ scripts: [script], bindings: actors.map((actor, index) => ({ id: index + 1, script: script.id, self: actor, actors: [actor], instance: 0 })),
+      modules: new Map([[module, v1.bytes]]), seed: [7, 11], world: { player: PLAYER, read: () => 0, list: () => 0, prepare: () => ({ commit: () => undefined }),
+        failed: (_mode, _context, reason) => { throw new Error(`Skitterer failed: ${reason}`); } } });
+    for (const [index] of actors.entries()) { made.setEnabled(index + 1, true); made.enqueue(index + 1, [1, 0, 0, 0, 0, 0]); }
+    for (let tick = 1; tick <= 12; tick++) made.step(tick);
+    return made;
+  };
+  const waking = host([...v1.row.on, 'wake']), before = waking.snapshot();
+  waking.wake(42);
+  const after = waking.snapshot();
+  expect(after.bindings.map(row => row.pending)).toEqual(before.bindings.map(row => [...row.pending, [SCRIPT_WAKE_EVENT, 0, 42, 0, 0, 0]]));
+  expect(after.bindings.map(row => [row.timers, row.slots, row.rng, row.lastCall])).toEqual(before.bindings.map(row => [row.timers, row.slots, row.rng, row.lastCall]));
+  expect(after.tick).toBe(before.tick);
+  const deaf = host(v1.row.on), quiet = deaf.snapshot(); deaf.wake(42); expect(deaf.snapshot()).toEqual(quiet);
 });

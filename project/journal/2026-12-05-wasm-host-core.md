@@ -55,3 +55,18 @@ and seats the player with the rest of their doc. Any other refusal still
 refuses. Before: a Driftwood seat's chapter part is 65,510 characters of
 JSON a few ticks in, almost all of it the v0 director's memory
 checkpoint; the declared-columns after waits on H13's director port.
+
+## H25: the wake event (W27)
+
+- A cell's `world.slept {seconds}` now reaches decision and spawn
+  scripts: `DecisionHost.wake` queues `[20, 0, seconds, 0, 0, 0]` for
+  each live binding that subscribes `wake`; `OwnedSimBatchV2.wake` puts
+  one kind-20 event per binding in the v2 inbox, stamped at the tick it
+  woke, dropped (never thrown) when the bank is full.
+- Opt-in, because sharddev's v1 glue ends its switch in `unreachable()`:
+  a kind nobody subscribed would trap an old guest.
+- Timers, tick and rng do not move; the script decides its catch-up.
+- The page grid freezes unoccupied regions and emits no `world.slept`,
+  so a page-run region hears no wake: page sims never sleep a cell.
+- shard-format 7c80da5 names `wake: 20`; the engine matches the name
+  until it takes that format, and a test pins the number.

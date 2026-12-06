@@ -8,7 +8,8 @@ import { DecisionModule } from '../src/shared/engine/script/decisionModule';
 import { ScriptFaultError, SCRIPT_STRIKES } from '../src/shared/engine/script/scriptFault';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { OwnedSimBatchV2 } from '../src/server/engine/script/ownedSimBatchV2';
-import type { DecisionHost, DecisionSnapshot } from '../src/server/engine/script/decision';
+import { SCRIPT_WAKE_EVENT, type DecisionHost, type DecisionSnapshot } from '../src/server/engine/script/decision';
+import { SCRIPT_V1_EVENTS } from '@wildshard/format/scriptAbiV1';
 import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
@@ -134,4 +135,26 @@ test('the sim host skips only the step whose module refused; any other throw sti
     host.onStep('h24.bug', () => { throw new Error('an engine bug'); });
     expect(() => { host.step(); }).toThrow('an engine bug');
   } finally { host.dispose(); }
+});
+
+/** WASM-HOST H25 (Jake's W27): an owned v2 module that subscribes `wake` gets one event per binding with the seconds its
+ * cell slept, stamped at the tick it woke; one that does not gets none, and a full event bank drops it, never throws. */
+test('an owned v2 module hears the wake event once per binding only when it subscribes', async () => {
+  const tick = 7, bytes = await badModuleBytes();
+  const snapshot = (): DecisionSnapshot => ({ version: 1, tick, staged: [], bindings: [1].map(id => ({ id, script: 'w', stateVersion: 1, slots: { n: 0 }, timers: {}, rng: 0, failures: 0, disabled: false, pending: [], lastCall: null })) });
+  const host = { get externalTick() { return tick; }, pendingExternal: false, snapshot, setEnabled: () => undefined,
+    prepareRestore: () => Object.assign(() => undefined, { validate: () => undefined }) } as unknown as DecisionHost;
+  const owned = (kinds: readonly number[]): OwnedSimBatchV2 => new OwnedSimBatchV2(bytes, { host, bindings: [1].map(id => ({ binding: { id, script: 'w', self: 0, actors: [], instance: 0 },
+    script: { id: 'w', state: [{ name: 'n', type: 'number' }], params: {}, reads: [] } as never })), layout: BAD_LAYOUT, divisor: 2, fuel: 50_000, initFuel: 10_000, seed: [1, 2], eventKinds: new Set(kinds) });
+  const waking = owned([5, SCRIPT_WAKE_EVENT]);
+  expect(waking.wake(tick, 42)).toBe(0);
+  expect(waking.snapshot().input.events.map(row => [row.binding, row.kind, row.atTick, row.values[0]])).toEqual([['1', SCRIPT_WAKE_EVENT, tick, 42]]);
+  expect(waking.wake(tick, 5)).toBe(0);
+  expect(waking.wake(tick, 1)).toBe(1); // the bank holds two events: a third is dropped, not thrown
+  const deaf = owned([5]); expect(deaf.wake(tick, 42)).toBe(0); expect(deaf.snapshot().input.events).toEqual([]);
+});
+// shard-format main names kind 20 `wake`; the engine's constant must be that number once it takes that format
+test('the wake kind matches shard-format whenever the format names it', () => {
+  expect((SCRIPT_V1_EVENTS as Readonly<Record<string, number>>)['wake'] ?? SCRIPT_WAKE_EVENT).toBe(SCRIPT_WAKE_EVENT);
+  expect(Object.entries(SCRIPT_V1_EVENTS as Readonly<Record<string, number>>).filter(([name, kind]) => kind === SCRIPT_WAKE_EVENT && name !== 'wake')).toEqual([]);
 });

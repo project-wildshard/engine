@@ -81,6 +81,15 @@ const readNames = new Map<number, ScriptV1ReadName>(Object.entries(SCRIPT_V1_REA
 const listNames = new Map<number, ScriptV1ListName>(Object.entries(SCRIPT_V1_LISTS).map(([key, value]) => [value, key as ScriptV1ListName]));
 const commandNames = new Map<number, ScriptV1CommandName>(Object.entries(SCRIPT_V1_COMMANDS).map(([key, value]) => [value, key as ScriptV1CommandName]));
 const eventNames = new Map<number, ScriptV1EventName>(Object.entries(SCRIPT_V1_EVENTS).map(([key, value]) => [value, key as ScriptV1EventName]));
+/**
+ * WASM-HOST H25, Jake's W27: a cell nobody stood in took no ticks; on its next seat every sim binding that subscribes
+ * `wake` hears it once, `[SCRIPT_WAKE_EVENT, 0, secondsSlept, 0, 0, 0]`, stamped like any other event. Timers keep
+ * counting sim ticks and each script decides its own catch-up; the guest still reads no clock (W13). It is opt-in: v1
+ * glue traps on a kind it does not handle. shard-format main names it `wake` (20, beside `part.broken`) and sharddev's
+ * glue calls `onWake(seconds)`; both ship with the cutover's release (W16), so until then the name is matched here.
+ */
+export const SCRIPT_WAKE_EVENT = 20;
+export const subscribesWake = (script: { readonly on: readonly string[] }): boolean => script.on.includes('wake');
 const subjectActors = new Set([7, 8, 9, 10, 11, 15, 16, 17, SCRIPT_V1_EVENTS['part.broken']]);
 const argumentActors = new Set([4, 5, 6, 7, 9, 14]);
 // CC32: `lockable` and `heal` act on the binding's own creature; `pull` and `root` on a player it observed.
@@ -188,7 +197,7 @@ export class DecisionHost {
         check(idKinds.includes(kind as DecisionIdKind), 'id kind');
         for (const [key, value] of Object.entries(ids)) check(name(key) && integer(value, 1), 'declared id');
       }
-      for (const event of script.on) check(Object.hasOwn(SCRIPT_V1_EVENTS, event) && SCRIPT_V1_EVENTS[event] < 30, 'event capability');
+      for (const event of script.on) check((event as string) === 'wake' || Object.hasOwn(SCRIPT_V1_EVENTS, event) && SCRIPT_V1_EVENTS[event] < 30, 'event capability');
       for (const read of script.reads) check(Object.hasOwn(SCRIPT_V1_READS, read), 'read capability');
       for (const list of script.lists) check(Object.hasOwn(SCRIPT_V1_LISTS, list), 'list capability');
       for (const command of script.commands) check(Object.hasOwn(SCRIPT_V1_COMMANDS, command) && SCRIPT_V1_COMMANDS[command] < 100, 'command capability');
@@ -252,6 +261,11 @@ export class DecisionHost {
     row.rng = 0; row.nextRng = 0; row.lastCall = null; row.failures = 0; row.disabled = false;
     for (const [index, slot] of row.script.state.entries()) row.values[index] = slotNumber(slot, slot.default);
     row.next.set(row.values); row.commands.length = 0; row.external = null; row.observed.clear(); row.players.clear();
+  }
+  /** H25: every live binding that subscribes `wake` hears the seconds its cell slept, once, at its next call. */
+  wake(seconds: number): void {
+    check(!this.busy && Number.isFinite(seconds) && seconds > 0, 'wake');
+    for (const row of this.rows) if (!row.disabled && row.enabled !== false && subscribesWake(row.script)) { row.queue.push(SCRIPT_WAKE_EVENT, 0, seconds, 0, 0, 0); this.revision++; }
   }
   enqueue(binding: number, event: ScriptV1Event): void {
     check(!this.busy || this.committing, 'reentrant enqueue');
@@ -527,7 +541,7 @@ export class DecisionHost {
         return Float64Array.from(row.timerNames.map(key => Object.hasOwn(timers, key) ? snapshot.tick + (timers[key] ?? 0) * 60 : 0));
       };
       const values = decodeSlots(saved.slots), timers = decodeTimers(saved.timers), queue = new EventQueue();
-      for (const event of saved.pending) { const eventName = eventNames.get(event[0]); check(width(event, 6) && event.every(Number.isFinite) && eventName !== undefined && row.script.on.includes(eventName), 'snapshot event'); queue.push(...event); }
+      for (const event of saved.pending) { const eventName = eventNames.get(event[0]); check(width(event, 6) && event.every(Number.isFinite) && (event[0] === SCRIPT_WAKE_EVENT ? subscribesWake(row.script) : eventName !== undefined && row.script.on.includes(eventName)), 'snapshot event'); queue.push(...event); }
       const pending = staged.get(row.binding.id);
       let transaction: DecisionCommit | null = null, next = values, nextTimers = timers;
       if (pending) {
