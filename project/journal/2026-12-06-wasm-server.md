@@ -172,3 +172,8 @@ step the same.
   fixture (`fixtureImporterTests` in push-path-edges.mjs). f320566d1's
   harness change picked none of its 11 importers, and main went red on
   run 47682958374. A harness change now selects its 15 importers.
+- Fix forward, main red 47683923344: the elite-charge digest pinned on
+  macOS differed on Linux CI. The host answers its Math queries with
+  the platform's Math, which may differ in the last place. The answers
+  are now rounded to 12 digits and every script-hosts-v2 digest reads
+  numbers to 10 digits; the v0 digests were re-recorded that way.

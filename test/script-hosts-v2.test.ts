@@ -17,17 +17,18 @@ import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 const source = (name: string): string => readFileSync(new URL(`./fixtures/numeric-ports/${name}.as`, import.meta.url), 'utf8');
 /** WASM-HOST H13: what each host made from the ABI v0 build of the same guest, recorded (sha256 of its JSON) before the
- * engine stopped running ABI v0. */
+ * engine stopped running ABI v0, numbers to 10 digits. */
 const V0_RECORDED = {
   lane: 'cccb7ccb80e0902d528f9ffa5f703b2c8fe35acabc639f70b5b8b20bfe37bc1c',
   composition: '55ba2273ec043fdfe946dac20ef974881813af4ddbac6d7f586f5b2df9c22369',
   items: '6e204d3b2266d7ffabf755dc67dee5fa71e13e5de3545a03e2a747177e149044',
-  client: '04b1d36dfdca481e427a268a25578aa6fba0f3454a191d6ef072f0bf027bdd98',
-  brain: '17fc5f83ebeaecb12607dd5cf2400ddbe4e07d6cf1ba0b9a90a40ac294ceeddf',
-  mover: '4e103b306305d9f05e36f6afbd743a08e85506ebd17544fbac7efeba87ca9c92',
-  elite: 'c99bde84732bb0c970ca0da3ab1a62135b0d64317f2774d92be6f7c5868a2b66',
+  client: '83d8a6af4328d6ad89b654615cc98449673b61ad3f1bbd9545659dea69e53880',
+  brain: 'a65d3518af6246f5d9abc7b494f7bf608f24c2c15e5b50ee5a93661df1847b6d',
+  mover: '2f0f92ad66a72556c5960548af44c3378c9dc604e2498639f056423d6a708fae',
+  elite: 'd666819c655254c1647c423e4ac06aba39661a59a885b5b24710e0f0d8e50a43',
 } as const;
-const recorded = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+/** The sha256 of the value's JSON, numbers to 10 digits so a last-place difference between platforms cannot move it. */
+const recorded = (value: unknown): string => createHash('sha256').update(JSON.stringify(value, (_key, item: unknown) => typeof item === 'number' ? Number(item.toPrecision(10)) : item)).digest('hex');
 const v2 = (name: string): Promise<Uint8Array> => numericGuest(name, { [`${name}.ts`]: source(`${name}.v2`) });
 /** The continuation minus the module's own bytes (a v0 module saves its memory, a v2 one its 16 slots) and its fuel
  *  (each ABI meters its own way). */
@@ -182,7 +183,9 @@ class EliteWorld extends ScriptWorld {
 /** Its exact Math query (kind 1): [op, kx, x, ky, y] answers f(kx * 8192 + x, ky * 8192 + y). */
 function eliteMath(request: readonly number[]): number {
   const [op, kx = 0, x = 0, ky = 0, y = 0] = request, a = kx * 8192 + x, b = ky * 8192 + y;
-  return op === 1 ? Math.sin(a) : op === 2 ? Math.cos(a) : op === 3 ? Math.atan2(a, b) : op === 4 ? Math.hypot(a, b) : Number.NaN;
+  // rounded to 12 digits: the host's Math may differ in the last place between platforms (main red 47683923344)
+  const value = op === 1 ? Math.sin(a) : op === 2 ? Math.cos(a) : op === 3 ? Math.atan2(a, b) : op === 4 ? Math.hypot(a, b) : Number.NaN;
+  return Number(value.toPrecision(12));
 }
 const ELITE_PARAMETERS = [0.5, 3, 2, 1.5, 8, 0.6, 4, 2, 2, 3, 20, 0.2, 0.6, 1.5, 2, 12, 1, 0.9, 3, 2, 38, 0.95, 4, 2, 1, 0.3, 5, 3, 10, -10, 1.5];
 
