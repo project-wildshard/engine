@@ -26,18 +26,18 @@ function play(director: DirectorLane, from: number, to: number): DirectorEvent[]
   }
   return out;
 }
-const v0Bytes = async (): Promise<Uint8Array> => frozenLegacyGuest(read('director.v0.as'), { maximumPages: 1, sources: { 'wildshard-director.ts': read('wildshard-director.ts') } });
+const v0Bytes = async (): Promise<Uint8Array> => frozenLegacyGuest(read('director.v0.as'), { maximumPages: 1, sources: { 'wildshard-director.ts': read('wildshard-director.as') } });
 const v2Bytes = async (): Promise<Uint8Array> => numericGuest('director', { 'director.ts': read('director.v2.as') });
 
 test('the v2 director publishes the same events as v0, through a snapshot and restore', async () => {
   const [a, b] = [lane(await v0Bytes()), lane(await v2Bytes())];
-  const first = [play(a, 0, 100), play(b, 0, 100)];
-  expect(first[1]).toEqual(first[0]);
+  const first = play(a, 0, 100);
+  expect(play(b, 0, 100)).toEqual(first);
   const [c, d] = [lane(await v0Bytes()), lane(await v2Bytes())];
   c.restore(a.snapshot()); d.restore(b.snapshot());
-  const rest = [play(c, 100, 260), play(d, 100, 260)];
-  expect(rest[1]).toEqual(rest[0]);
-  expect([...first[0], ...rest[0]].map(row => row.key)).toEqual(['captain.wake', 'captain.dead', 'reward.start', 'reward.finish']);
+  const rest = play(c, 100, 260);
+  expect(play(d, 100, 260)).toEqual(rest);
+  expect([...first, ...rest].map(row => row.key)).toEqual(['captain.wake', 'captain.dead', 'reward.start', 'reward.finish']);
 });
 
 test('the v2 director save holds its state slots, not guest memory', async () => {
