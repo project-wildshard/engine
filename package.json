@@ -859,6 +859,7 @@
     "./script/scriptSeatsV2": "./src/server/engine/script/scriptSeatsV2.ts",
     "./script/scriptStagger": "./src/server/engine/script/scriptStagger.ts",
     "./script/scriptClock": "./src/shared/engine/script/scriptClock.ts",
+    "./script/scriptCensus": "./src/shared/engine/script/scriptCensus.ts",
     "./script/groupBankV2": "./src/shared/engine/script/groupBankV2.ts",
     "./script/groupStepV2": "./src/shared/engine/script/groupStepV2.ts",
     "./world/tileStreamer": "./src/client/engine/world/tileStreamer.ts",

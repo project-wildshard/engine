@@ -43,6 +43,8 @@ import { vehicleHulls } from '@wildshard/format/vehicleHulls';
 import { folderVehicles, shardVehicles } from '@wildshard/engine/game/shardfile/shardVehicles';
 import { installVehicles } from '@wildshard/engine/game/plugin/vehicleRuntime';
 import { saveRevision } from '@wildshard/engine/game/shardfile/saveRevision';
+import { outputDescriptor } from '@wildshard/engine/game/shardfile/outputDescriptor';
+import { refuseWrongScriptSides } from './scriptSidesAtLoad';
 
 /** The same admitted bytes and native physics implementation used by the ordinary headless worker. */
 export interface HeadlessRuntimePreparation { shard: Shardfile; assets: ReadonlyMap<string, Uint8Array>; rapier: Rapier; readonly product: ShardFolder }
@@ -179,6 +181,14 @@ export function headlessAssemblyPorts(rapier: Rapier, room?: boolean): NativeAss
     grappleTick: context => ({ emit: context.emit, commands: () => context.commands().map(grappleCommand), commandsOf: id => context.playerCommands?.(id).map(grappleCommand) ?? [] }),
     heldTick: context => ({ commands: context.commands, commandsOf: id => context.playerCommands?.(id) ?? [] }) };
 }
+/** WASM-HOST H23: SS7's side check where a cell loads its product, before anything of it runs: a product that slipped past
+ *  cook, pin and release is refused here, never run half on the server. */
+async function refuseWrongSides(source: Shardfile, sections: ReadonlyMap<string, unknown>, folder?: ShardFolder): Promise<void> {
+  const descriptor = outputDescriptor(source);
+  await refuseWrongScriptSides(sections, { slug: source.identity.slug, sourceHash: descriptor?.index.build.sourceHash ?? '' },
+    folder === undefined || descriptor === undefined ? undefined
+      : { names: descriptor.index.files.flatMap(file => file.kind === 'json' && file.name !== undefined ? [file.name] : []), read: name => folder.json(name) });
+}
 /** Resolve only the admitted native data plan. Missing declarations never
  * fall back to a shard source path; product and level identities must agree. */
 export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?: boolean): Promise<HeadlessRuntimePlan> {
@@ -187,6 +197,7 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
   // NL5: rope decks come from the product's `client/plan`; a sections-only input (a shard) has none to build
   let plan: HeadlessRuntimePlan, source = provided.shard, places: readonly PlaceArea[] = [], decks = provided.product;
   if (provided.sections !== undefined) {
+    await refuseWrongSides(source, provided.sections);
     const declaration = parseNativeRuntimePlan(provided.sections.get('sim/runtime-plan'));
     plan = await prepareRuntimePlan(source, provided.assets, declaration.baked, declaration.recipe, provided.sections);
     plan = { ...plan, economy: provided.sections.get('economy/loot') };
@@ -199,6 +210,7 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
     const { slug: actualIdentity } = product, { slug: expectedIdentity } = provided.shard.identity;
     if (actualIdentity !== expectedIdentity || product.revision !== saveRevision(provided.shard.identity)) throw new Error('Native product and admitted identity differ');
     source = product.shardfile; decks = product;
+    await refuseWrongSides(source, outputDescriptor(source)?.sections ?? new Map(), product);
     plan = await prepareFolderRuntimePlan(product, provided.assets, headlessAssemblyPorts(provided.rapier, room));
     if (product.has('economy/loot')) plan = { ...plan, economy: product.section('economy/loot') };
     places = await serverPlaces(product);

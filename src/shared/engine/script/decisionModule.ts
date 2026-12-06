@@ -10,6 +10,7 @@ import { nextDrawnFrame, presenting } from '../core/framePacing';
 import { yieldTask } from '../core/workSlice';
 import { freshScriptMemory } from './fixedMemory';
 import { scriptEnter, scriptLeave } from './scriptClock';
+import { noteScriptModule } from './scriptCensus';
 
 interface PreparedMemories { pages: readonly number[]; available: WebAssembly.Memory[]; ready: Promise<void> }
 const prepared = new Map<Scope, PreparedMemories>();
@@ -110,7 +111,8 @@ export class DecisionModule {
       observeWasmMemory(this.memory, { owner: 'engine/script', asset: 'decision/module' });
     }
     this.begin(2_000_000);
-    this.instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(bytes)), { env: {
+    const owned = new Uint8Array(bytes); noteScriptModule(owned, 'v1');
+    this.instance = new WebAssembly.Instance(new WebAssembly.Module(owned), { env: {
       memory: this.memory,
       enter: () => { this.charge(1); if (++this.depth > SCRIPT_ABI.callDepth) throw new Error('Decision depth limit'); },
       leave: () => { if (--this.depth < 0) throw new Error('Decision depth underflow'); },

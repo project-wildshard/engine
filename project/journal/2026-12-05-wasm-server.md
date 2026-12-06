@@ -57,3 +57,18 @@ names `audio.cues` ids.
 
 The H21 clock test spun the wall clock and went red on a loaded CI
 runner (engine run 47603772020); it now steps a mocked clock.
+
+## H23: the script parity guard
+
+`test/script-parity.test.ts` boots every pin as a cell does
+(`openCellWorld`, whole solids, no page) with a census armed:
+`scriptCensus.ts` hashes each guest module a script owner instantiates
+(v0 host, v1 decision, v2 sim, project and view), a no-op unless a test
+arms it. Four rules read the census against the product's script rows
+and the page collider record, each with a made-up fixture that goes red.
+What the boot does not reach is listed: two rows whose owner binds them
+on a spawn (the roaming king, the Qara captain), and Nalati's two view
+modules the server still runs (H18) plus `practice.course`, a cosmetic
+sim row only the page runs (H13). SS7's side check now also runs in
+`prepareNativeRuntime`, so a cell refuses a wrong-side product before
+its runtime plan reads a row.

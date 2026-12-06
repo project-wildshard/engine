@@ -10,6 +10,7 @@ import type { Scope } from '../app/scope';
 import { nextDrawnFrame, presenting } from '../core/framePacing';
 import { checkpointByteText } from './checkpointBytes';
 import { scriptEnter, scriptLeave } from './scriptClock';
+import { noteScriptModule } from './scriptCensus';
 
 /** Existing host limit type is defined by pure format admission. */
 export type ScriptLimits = scriptLimits.ScriptLimits;
@@ -190,7 +191,8 @@ export class ScriptHost {
     const memory = (saved === undefined ? takePreparedMemory(initial, state.maximumPages) : undefined)
       ?? freshScriptMemory(initial, state.maximumPages);
     observeWasmMemory(memory, { owner: scriptOwner()?.name ?? 'engine/script', asset: `script/entity:${state.entity}` });
-    const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(state.bytes)), { env: {
+    const owned = new Uint8Array(state.bytes); noteScriptModule(owned, 'v0');
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(owned), { env: {
       memory,
       enter: () => { this.charge(state, 1); if (++state.depth > SCRIPT_ABI.callDepth) throw new Error('Script call-depth exhausted'); },
       leave: () => { if (--state.depth < 0) throw new Error('Invalid call depth'); },

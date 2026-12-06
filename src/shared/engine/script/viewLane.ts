@@ -15,6 +15,7 @@ import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import type { Scope } from '../app/scope';
 import { FixedMemory } from './fixedMemory';
 import { scriptEnter, scriptLeave } from './scriptClock';
+import { noteScriptModule } from './scriptCensus';
 import { prepareScriptMemory, consumeScriptStorage } from './moduleV2';
 
 /** A native reservation kept opaque until its original view slot binds. */
@@ -173,7 +174,8 @@ export class ViewLane {
     const read = readV2Module(bytes);
     for (const name of ['ws_abi', 'ws_io', 'ws_init', 'ws_view']) if (read.exports.get(name)?.kind !== 0) throw new Error(`View module lacks ${name}`);
     if (read.pages !== pages || pages < 1 || pages > 4) throw new Error('View memory is its declared 1-4 fixed pages');
-    const module = new WebAssembly.Module(Uint8Array.from(bytes));
+    const owned = Uint8Array.from(bytes); noteScriptModule(owned, 'view');
+    const module = new WebAssembly.Module(owned);
     this.storage = prepared === undefined ? new FixedMemory(pages, owner !== undefined)
       : consumeScriptStorage(prepared.memory, bytes, pages, prepared.scope);
     if (owner === undefined) this.storage.expose();

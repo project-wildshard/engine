@@ -6,6 +6,7 @@ import { observeWasmMemory } from '../core/memoryResources';
 import type { Scope } from '../app/scope';
 import { FixedMemory, prewarmFixedMemories, fixedMemoryCensus } from './fixedMemory';
 import { scriptEnter,scriptLeave } from './scriptClock';
+import { noteScriptModule } from './scriptCensus';
 
 /** Explicit loading-screen preparation: fixed sizes 1..4 and optional virgin
  * growable descriptors. Each memory stays isolated; growables are never reused. */
@@ -97,6 +98,7 @@ export class ScriptModuleV2 {
     if (owner === undefined || options.initialize !== undefined) this.storage.expose();
     observeWasmMemory(this.storage.value,{ owner: 'engine/script',asset: 'v2/module' });
     try {
+      noteScriptModule(source,this.lane);
       this.instance = new WebAssembly.Instance(new WebAssembly.Module(source),{ env: { memory: this.storage.value } });
       this.columns = options.output.map(column => Object.freeze({ ...column }));
       options.initialize?.(new DataView(this.storage.value.buffer),this.io);
