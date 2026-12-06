@@ -28,6 +28,7 @@ const ALLOWED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 const NOT_CALLERS: Readonly<Record<string, string>> = {
   'src/client/app/entry.ts': 'the page boot: it imports moduleV2 only to reserve script memory (prepareScriptMemoryBank)',
   'src/client/engine/debug/probe.ts': 'the Developer probe: it reads the script memory bank census (fixedMemoryCensus)',
+  'src/client/game/shardfile/clientWorker.ts': 'the page frame meter: it imports scriptClock only to sample script time per frame (ScriptSamples, H14)',
   'src/client/game/shardfile/clientLibrary.ts': 'the library memory claim: it imports numericModuleV2 only to size a v2 module (numericModuleIsV2)',
 };
 
