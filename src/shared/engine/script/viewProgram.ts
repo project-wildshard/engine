@@ -14,6 +14,7 @@ import { Color, Matrix4, Quaternion, Vector3, type BufferAttribute, type BufferG
 import { viewTellShape, type ViewProgramRows, type ViewTargetRef, type ViewTellShape } from '@wildshard/format/viewProgram';
 import type { Scope } from '../app/scope';
 import { ViewLane, type PreparedViewMemory } from './viewLane';
+import { inScript } from './scriptClock';
 import { diagnosticNow } from '../core/clock';
 
 /** The actor bound to one slot: its identity (a new one starts uninterpolated), pose, life, the ground under it, its
@@ -265,7 +266,9 @@ export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: Vie
   }, [0, 0], ports.preparedMemory === undefined ? undefined : { memory: ports.preparedMemory, scope }, scope);
   const camera = ports.camera, player = ports.player;
   let tick = 0;
-  return { get frozen() { return lane.isFrozen; }, frame: (dt, time): boolean => {
+  // H14 (W12): a frame is script time from its samples to its channels landed (the renderer adapter), not only the guest
+  const tag = rows.system ?? rows.slot;
+  return { get frozen() { return lane.isFrozen; }, frame: (dt, time): boolean => inScript(() => {
     if (!live()) return false;
     const p = player.position;
     for (const pool of pools.values()) pool.slots.refresh?.();
@@ -311,5 +314,5 @@ export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: Vie
       else if (row.field === 'yaw') camera.rotation.y += value; else camera.position[row.field] += value;
     }
     return ran;
-  } };
+  }, tag) };
 }

@@ -1,6 +1,7 @@
 import { SCRIPT_V1_COMMANDS, SCRIPT_V1_EVENTS, SCRIPT_V1_LAYOUT, SCRIPT_V1_LISTS, SCRIPT_V1_READS, scriptV1Layout, type ScriptV1Command, type ScriptV1CommandName, type ScriptV1Event, type ScriptV1EventName, type ScriptV1ListName, type ScriptV1ReadName } from '@wildshard/format/scriptAbiV1';
 import { DecisionModule } from '../../../shared/engine/script/decisionModule';
 import { DecisionModuleV2, type DecisionEdgeV2, type DecisionSeatV2 } from '../../../shared/engine/script/decisionModuleV2';
+import { inScript } from '../../../shared/engine/script/scriptClock';
 
 /** Resolved ids are produced from admitted rows, never looked up through a shard runtime module. */
 export type DecisionIdKind = 'actors' | 'moves' | 'strikes' | 'timers' | 'cues' | 'fields' | 'flags' | 'zones' | 'spots' | 'targets' | 'spawns' | 'signals' | 'facts' | 'rewards' | 'channels' | 'impulses' | 'weather' | 'bodies' | 'colliders';
@@ -344,7 +345,8 @@ export class DecisionHost {
         if (row.staged !== null) {
           // An engine transaction promises a non-throwing commit; no script executes here.
           this.committing = true;
-          try { row.staged.commit(); } finally { this.committing = false; }
+          // H14 (W12): a call's commit is script time, as its call is
+          try { const staged = row.staged; inScript(() => { staged.commit(); }, row.script.id); } finally { this.committing = false; }
           row.staged = null;
           row.values.set(row.next); row.timers.set(row.nextTimers); row.rng = row.nextRng; row.lastCall = row.nextLastCall;
         }
@@ -368,7 +370,8 @@ export class DecisionHost {
         if (row.disabled || !(slow || row.script.tick === 30)) continue;
         if (row.enabled !== false && row.script.tick !== null && (tick - phase) % (60 / row.script.tick) === 0) row.queue.push(2, 0, 0, 0, 0, 0);
         if (external) continue;
-        if ((row.queue.size > 0 || row.edges.length > 0) && calls < 64 && this.remainingFuel > 0) { calls++; this.call(row); }
+        // H14 (W12): the whole call is script time: its frame written and checked, the guest, its commands staged
+        if ((row.queue.size > 0 || row.edges.length > 0) && calls < 64 && this.remainingFuel > 0) { calls++; inScript(() => { this.call(row); }, row.script.id); }
         row.metric.carried = row.queue.size;
       }
     } finally { this.active = null; this.busy = false; }

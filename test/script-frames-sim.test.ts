@@ -1,0 +1,24 @@
+// WASM-HOST H14 (W12): the bench lines a page's frames up with its worker's ticks by time, whole or by module.
+import { expect, test } from 'vitest';
+// @ts-expect-error -- a script module with no declarations
+import { frameTotals, quantile, summarize } from '../src/scripts/script-frames-sim.mjs';
+
+test("a frame's total is its own script time and the ticks that ended inside it", () => {
+  const page = { origin: 1000, at: [0, 16, 32, 48], ms: [9, 0.2, 0.3, 0.1], tags: { 'view.a': [9, 0.1, 0.2, 0], 'view.b': [0, 0.1, 0.1, 0.1] } };
+  const worker = { origin: 990, at: [5, 20, 25, 40, 70], ms: [7, 0.4, 0.5, 0.6, 9], tags: { 'sim.a': [7, 0.4, 0, 0.6, 9], 'sim.b': [0, 0, 0.5, 0, 0] } };
+  // frames end at 1016, 1032, 1048; ticks at 995 (before the first interval), 1010, 1015 | 1030 | 1060 (after)
+  const all = frameTotals(page, worker, null);
+  expect(all.pageOnly).toEqual([0.2, 0.3, 0.1]);
+  expect(all.workerOnly.map((v: number) => Number(v.toFixed(3)))).toEqual([0.9, 0.6, 0]);
+  const a = frameTotals(page, worker, ['view.a', 'sim.a']);
+  expect(a.totals.map((v: number) => Number(v.toFixed(3)))).toEqual([0.5, 0.8, 0]);
+  expect(frameTotals(page, null, null).workerOnly).toEqual([0, 0, 0]);
+});
+
+test('quantiles are nearest-rank and the summary counts frames over 1 ms', () => {
+  expect(quantile([5, 1, 4, 2, 3], 0.5)).toBe(3);
+  expect(quantile(Array.from({ length: 100 }, (_, i) => i + 1), 0.99)).toBe(99);
+  expect(quantile([], 0.5)).toBe(null);
+  const s = summarize({ totals: [0.5, 1.5, 0.2], pageOnly: [0.1, 1, 0.1], workerOnly: [0.4, 0.5, 0.1] });
+  expect(s.total).toMatchObject({ frames: 3, max: 1.5, over1ms: 1 });
+});

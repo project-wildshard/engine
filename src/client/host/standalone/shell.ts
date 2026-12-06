@@ -14,7 +14,7 @@ import type { SaveStorage } from '@wildshard/engine/saves/store';
 import { ServerMessageSchema, ShellMessageSchema, type ProbedRow, type ServerMessage, type ShellMessage } from '@wildshard/format/standaloneControl';
 import { answerHeldReads, type HeldListed, type HeldRead } from '../../../shared/host/standalone/heldReads';
 import { compiledRapier } from '@wildshard/engine/physics/rapierModule';
-import type { HarnessFlag, HarnessGod, HarnessHits, HarnessJoin, HarnessMove, HarnessPlace, HarnessStill } from '../../../shared/host/standalone/harnessPlace';
+import type { HarnessFlag, HarnessGod, HarnessHits, HarnessJoin, HarnessMove, HarnessPlace, HarnessScriptTicks, HarnessStill, ScriptTicks } from '../../../shared/host/standalone/harnessPlace';
 import type { DevBox, DevCollidersMessage, DevGround, DevGroundMessage } from '@wildshard/engine/game/devColliders';
 import { isDevRestart, type DevGameplay, type DevPlace, type DevRestarted, type DevRestartMessage } from '@wildshard/engine/game/devGameplay';
 import type { ServerWorkerStart } from '../../../server/host/standalone/serverRuntime';
@@ -85,6 +85,8 @@ export interface StandaloneShell {
   still: () => void;
   /** A harness's word that one of this player's flags is up. */
   raise: (flag: string) => void;
+  /** WASM-HOST H14 (W12): the in-page server's script time per tick since the last ask. */
+  scriptTicks: () => Promise<ScriptTicks>;
   /** A proof's second client, a real one on its own link: it stands at this point in this cell, and `move` puts its body elsewhere. */
   join: (id: string, x: number, y: number, z: number) => { readonly client: NetClient; readonly move: (x: number, y: number, z: number) => void };
   /** SHARD-SOURCE AP5: a watched part's solid boxes for the server's world (DEVSERVER pages only; elsewhere it does nothing). */
@@ -188,6 +190,12 @@ export function connectStandalone(config: StandaloneConfig, control: MessagePort
     bossGod: () => { harness?.postMessage({ god: true } satisfies HarnessGod, []); },
     still: () => { harness?.postMessage({ still: true } satisfies HarnessStill, []); },
     raise: flag => { harness?.postMessage({ flag } satisfies HarnessFlag, []); },
+    scriptTicks: () => new Promise<ScriptTicks>((resolve, reject) => {
+      if (harness === undefined) { reject(new Error('no in-page server harness')); return; }
+      const line = new MessageChannel();
+      line.port1.onmessage = (event: MessageEvent<ScriptTicks>): void => { line.port1.close(); resolve(event.data); };
+      harness.postMessage({ scriptTicks: true } satisfies HarnessScriptTicks, [line.port2]);
+    }),
     devColliders: (name, boxes) => { if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__) harness?.postMessage({ wildshardDevColliders: name, boxes } satisfies DevCollidersMessage, []); },
     devRestart,
     join: (id, x, y, z) => {

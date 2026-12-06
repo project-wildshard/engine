@@ -28,6 +28,7 @@ import { dropTabArrival, setTitleArrival } from '@wildshard/engine/boot/titleArr
 import { countedWait } from '@wildshard/engine/boot/waits';
 import { contentURL } from '@wildshard/engine/boot/contentBase';
 import { diagnosticNow } from '@wildshard/engine/core/clock';
+import { ScriptSamples } from '@wildshard/engine/script/scriptClock';
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 import type { NetClient } from '@wildshard/engine/net/client';
 import type { NetCombatEvent } from '@wildshard/engine/net/messages';
@@ -172,7 +173,7 @@ interface OnlineSession {
 interface OnlineModule { readonly startOnline: (config: BuildWorld & { keep: ReleaseKeep; leaving: OnlineLeaving; loaded: string; build: string; identity: (name?: string) => NetIdentity; grid?: OnlineGrid; session?: OnlineSession }) => Promise<Shell>;
   /** TR-4b: the release read, begun at the boot's data step (shell.ts `readReleaseEarly`) */
   readonly readReleaseEarly?: (config: BuildWorld & { keep: ReleaseKeep; leaving: OnlineLeaving }) => void }
-interface Shell { readonly redials?: true; readonly roomSaves?: RoomSaves; devColliders?: (name: string, boxes: readonly DevBox[]) => void; devGround?: (ground: DevGround) => void; pause: () => void; hold: (on: boolean) => void; bossGod: () => void; still: () => void; raise: (flag: string) => void; join: (id: string, x: number, y: number, z: number) => { readonly client: NetClient; readonly move: (x: number, y: number, z: number) => void }; readonly client: NetClient; readonly booted: Promise<{ readonly restored: boolean }>; place: (x: number, y: number, z: number, yaw: number) => void; hardHits: (by: number) => void; ready: () => void; leave?: () => Promise<void>; save: () => Promise<{ readonly tick: number; readonly ok: boolean }>; probe: () => Promise<{ readonly tickMs: number }>; dispose: () => void;
+interface Shell { scriptTicks?: () => Promise<ScriptTicks>; readonly redials?: true; readonly roomSaves?: RoomSaves; devColliders?: (name: string, boxes: readonly DevBox[]) => void; devGround?: (ground: DevGround) => void; pause: () => void; hold: (on: boolean) => void; bossGod: () => void; still: () => void; raise: (flag: string) => void; join: (id: string, x: number, y: number, z: number) => { readonly client: NetClient; readonly move: (x: number, y: number, z: number) => void }; readonly client: NetClient; readonly booted: Promise<{ readonly restored: boolean }>; place: (x: number, y: number, z: number, yaw: number) => void; hardHits: (by: number) => void; ready: () => void; leave?: () => Promise<void>; save: () => Promise<{ readonly tick: number; readonly ok: boolean }>; probe: () => Promise<{ readonly tickMs: number }>; dispose: () => void;
   /** ZE10d2: an online shell's gate word and its adoption by the next session on this page (`shell.ts` `StartedOnline`) */
   enter?: (cell: string) => Promise<{ readonly x: number; readonly z: number; readonly yaw: number } | null>;
   adopt?: (next: { readonly loaded: string; readonly grid: OnlineGrid }) => void }
@@ -259,7 +260,7 @@ function inScene(object: Object3D): boolean {
   for (let at: Object3D | null = object; at !== null; at = at.parent) { if (!at.visible) return false; if (at instanceof Scene) return true; }
   return false;
 }
-declare global { interface Window { __workerClientNet?: () => { readonly client: NetClient; readonly predictor: NetPlayer['predictor'] }; __onlinePlayers?: () => OtherPlayers['shown']; __softCollide?: () => OtherPlayers['soft']['report'] | null; __workerClientFights?: () => readonly WorkerClientFight[]; __workerClientHits?: (by: number) => void; __workerClientStill?: () => void; __workerClientTravel?: (to: ShardSlug) => void;__workerClientSky?: (name: string) => void; __workerClientTime?: (pick: OptionValue<'time'>) => void; __workerClientRow?: (name: string) => number | undefined; __workerClientFlag?: (flag: string) => void; __workerClientDevColliders?: (name: string, boxes: readonly DevBox[]) => void; __workerClientRows?: (kind: string) => readonly { readonly x: number; readonly y: number; readonly z: number }[]; __workerClientGate?: (flag: string) => boolean; __workerClientBot?: (id: string, x: number, y: number, z: number) => { readonly move: (x: number, y: number, z: number) => void; readonly press: (id: string) => void; readonly end: () => void }; __workerClient?: () => WorkerClientReport; __workerClientSave?: () => Promise<void> } }
+declare global { interface Window { __scriptFrames?: () => Promise<ScriptFrames>; __workerClientNet?: () => { readonly client: NetClient; readonly predictor: NetPlayer['predictor'] }; __onlinePlayers?: () => OtherPlayers['shown']; __softCollide?: () => OtherPlayers['soft']['report'] | null; __workerClientFights?: () => readonly WorkerClientFight[]; __workerClientHits?: (by: number) => void; __workerClientStill?: () => void; __workerClientTravel?: (to: ShardSlug) => void;__workerClientSky?: (name: string) => void; __workerClientTime?: (pick: OptionValue<'time'>) => void; __workerClientRow?: (name: string) => number | undefined; __workerClientFlag?: (flag: string) => void; __workerClientDevColliders?: (name: string, boxes: readonly DevBox[]) => void; __workerClientRows?: (kind: string) => readonly { readonly x: number; readonly y: number; readonly z: number }[]; __workerClientGate?: (flag: string) => boolean; __workerClientBot?: (id: string, x: number, y: number, z: number) => { readonly move: (x: number, y: number, z: number) => void; readonly press: (id: string) => void; readonly end: () => void }; __workerClient?: () => WorkerClientReport; __workerClientSave?: () => Promise<void> } }
 
 /** The page's pose inputs, as acts short enough to go. */
 function poseActs(names: ReadonlySet<string>): readonly string[] {
@@ -412,6 +413,10 @@ function overlay({ scope }: Pick<WorkerClientPorts, 'scope'>): (text: string) =>
   return text => { if (block.textContent !== text) block.textContent = text; };
 }
 
+/** H14 (W12): one thread's samples, stamped from its own time origin (the worker's are the harness's `ScriptTicks`). */
+interface ScriptTicks { readonly origin: number; readonly at: readonly number[]; readonly ms: readonly number[]; readonly tags: Readonly<Record<string, readonly number[]>> }
+/** What a bench drains: the page's frames and the in-page server's ticks. */
+export interface ScriptFrames { readonly page: ScriptTicks; readonly worker: ScriptTicks | null }
 async function readWorker(shell: Shell, report: WorkerClientReport): Promise<void> { report.workerTickMs = (await shell.probe()).tickMs; }
 
 /** Boot the server in its worker and put this page on it. */
@@ -879,6 +884,21 @@ async function startWorkerClient(ports: WorkerClientPorts, card: ReturnType<type
     sample(now);
   });
   window.__workerClient = () => ({ ...report });
+  // WASM-HOST H14 (W12): the page's script time per displayed frame (view programs, their samples and landed channels) and
+  // the in-page server's per tick, drained together by a bench (src/scripts/script-frames-sim.mjs). The first drain starts
+  // the page's frame recorder; until a bench asks, nothing records.
+  let frames: ScriptSamples | null = null;
+  const drain = async (): Promise<ScriptFrames> => {
+    if (frames === null) {
+      const recorder = new ScriptSamples(65536);
+      frames = recorder;
+      const each = (): void => { recorder.record(diagnosticNow()); scope.raf(each); };
+      scope.raf(each);
+    }
+    return { page: { origin: performance.timeOrigin, ...frames.drain() }, worker: await shell.scriptTicks?.() ?? null };
+  };
+  window.__scriptFrames = drain;
+  scope.onDispose(() => { if (window.__scriptFrames === drain) delete window.__scriptFrames; });
   // NET-LAG: observe the real external-room client without creating a second player.
   if (isDev()) {
     const observed = (): { readonly client: NetClient; readonly predictor: NetPlayer['predictor'] } => ({ client, predictor: net.predictor });

@@ -18,7 +18,8 @@ import type { GridPoint } from '@wildshard/engine/game/grid/assembly';
 import type { GridCollisionStrip } from '@wildshard/engine/game/grid/gridCollision';
 import type { HeadlessRuntimeInput } from '../headlessRuntime';
 import { StandaloneGrid } from './gridServer';
-import { isHarnessFlag, isHarnessGod, isHarnessHits, isHarnessJoin, isHarnessMove, isHarnessPlace, isHarnessStill } from '../../../shared/host/standalone/harnessPlace';
+import { isHarnessFlag, isHarnessGod, isHarnessHits, isHarnessJoin, isHarnessMove, isHarnessPlace, isHarnessScriptTicks, isHarnessStill, type ScriptTicks } from '../../../shared/host/standalone/harnessPlace';
+import { ScriptSamples } from '@wildshard/engine/script/scriptClock';
 import { WorkerLoopback } from '../../../shared/host/standalone/workerLoopback';
 import { isDevColliders, isDevGround, swapDevBoxes, swapDevGround } from '@wildshard/engine/game/devColliders';
 import { isDevRestart, withDevGameplay, type DevGameplay, type DevPlace, type DevRestarted } from '@wildshard/engine/game/devGameplay';
@@ -65,7 +66,10 @@ export function runStandaloneServer(options: StandaloneServerOptions): { dispose
   let grid: StandaloneGrid | undefined, clock: ServerClock | undefined, storage: ForwardedStorage | undefined, probing: number | null = null, booting = false, refused = 0;
   const post = (message: ServerMessage): void => { control.postMessage(v.parse(ServerMessageSchema, message), []); };
   const fail = (error: unknown): void => { clock?.pause(); post({ kind: 'failed', reason: error instanceof Error ? error.message : String(error) }); };
+  // H14 (W12): this worker's script time per tick, for a bench's harness ask (nothing else takes the clock here)
+  const scriptTicks = new ScriptSamples();
   const stepped = (host: SimHost, tickMs: number): void => {
+    scriptTicks.record(diagnosticNow());
     options.proof?.ticked?.(tickMs);
     if (probing !== null && host.state.tick % 2 === 0) { post({ kind: 'probed', id: probing, tick: host.state.tick, tickMs, rows: probeRows(host) }); probing = null; }
   };
@@ -146,6 +150,7 @@ export function runStandaloneServer(options: StandaloneServerOptions): { dispose
     if (options.harness !== undefined) options.harness.onmessage = (event: MessageEvent<unknown>): void => {
       const [port, reply] = event.ports, live = grid;
       if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__ && restart !== null && isDevRestart(event.data) && port !== undefined && reply !== undefined) { void restart(event.data.wildshardDevRestart, event.data.at, port, reply); return; }
+      if (isHarnessScriptTicks(event.data) && port !== undefined) { port.postMessage({ origin: performance.timeOrigin, ...scriptTicks.drain() } satisfies ScriptTicks); port.close(); return; }
       // while a restart runs there is no world: the page sends its boxes and ground again once it answers
       if (live === undefined) return;
       if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__ && isDevColliders(event.data)) swapDevBoxes(live.host.physics, live.host.scope, devBoxes, event.data.wildshardDevColliders, event.data.boxes);

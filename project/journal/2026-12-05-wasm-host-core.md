@@ -104,3 +104,20 @@ checkpoint; the declared-columns after waits on H13's director port.
   the nearest first as the player handle, and queues their edges from
   the commands the room stepped; edges wake the row, wait at most until
   its next call, drop with a seat that leaves, and are never saved.
+
+## H14: the page's script time per frame (2026-12-06)
+
+- W12 reads total script time per displayed frame on the iOS Simulator:
+  sim, view, marshalling and the renderer adapter. The clock already
+  counted guest entries; a view program's whole frame (samples, guest,
+  landed channels) and a decision's whole call and commit now count too,
+  each booked to its module's id as a tag.
+- `ScriptSamples` keeps a thread's time per frame or tick with each
+  tag's share. The page records its per frame once a bench first
+  calls `window.__scriptFrames` (no URL switch); the in-page server
+  records its per tick and answers a harness ask
+  (`scriptTicks`), so no format schema changes.
+- `src/scripts/script-frames-sim.mjs` enters a shard, warms up five
+  minutes, drains both every 30 s, and lines ticks up with the frames
+  they ended in. `--group` reads a subset of modules: the demo's ring A
+  is the 20-binding bar, both rings the 40 stress case.

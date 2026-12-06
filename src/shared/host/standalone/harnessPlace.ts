@@ -25,3 +25,9 @@ export const isHarnessPlace = (value: unknown): value is HarnessPlace => typeof 
   && 'x' in value && typeof value.x === 'number' && 'y' in value && typeof value.y === 'number'
   && 'z' in value && typeof value.z === 'number' && 'yaw' in value && typeof value.yaw === 'number';
 export const isHarnessMove = (value: unknown): value is HarnessMove => typeof value === 'object' && value !== null && 'move' in value && typeof value.move === 'string' && isHarnessPlace(value);
+/** WASM-HOST H14 (W12): a bench's ask for the in-page server's script time per tick since its last ask, answered on the
+ *  port that comes with it as `ScriptTicks`. */
+export interface HarnessScriptTicks { readonly scriptTicks: true }
+export const isHarnessScriptTicks = (value: unknown): value is HarnessScriptTicks => typeof value === 'object' && value !== null && 'scriptTicks' in value && value.scriptTicks === true;
+/** Each tick's end (ms since the worker's time origin), its script ms and each module's share (by its id). */
+export interface ScriptTicks { readonly origin: number; readonly at: readonly number[]; readonly ms: readonly number[]; readonly tags: Readonly<Record<string, readonly number[]>> }

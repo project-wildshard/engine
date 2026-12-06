@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+// WASM-HOST H14 (W12, W21): the script time a page spends per displayed frame, on the iOS Simulator's Safari (the bar) or
+// headless WebKit or Chromium (a lane's check before it). Once asked (`window.__scriptFrames`, clientWorker.ts) the page
+// records its own script time each frame (every view program from its samples to its landed channels) and the in-page
+// server records its per tick (every decision call, its frame and commit), each split by module. After the warm-up this
+// drains both for the reading and lines them up by time: a frame's total is its own script time plus the ticks that
+// ended inside it. `--group <label>=<module id>,…` reads a subset as well (the demo's ring A: the 20-binding bar).
+//
+//   node src/scripts/script-frames-sim.mjs --base=http://127.0.0.1:4400/ --shard=script-demo --out=tmp/<lane>/w12 \
+//        [--warm=300] [--read=120] [--browser=simulator|webkit|chromium] [--group=20=script-demo.ring-a.decision,shard.script-demo.ring-a-view]
+// The Simulator run holds src/scripts/sim-lane.sh (one booted device machine-wide, muted, shut down after) and reads the
+// page through Web Inspector (ios_webkit_debug_proxy), as crossroads-rig/sim-probe.mjs does. Writes <out>/<label>.json
+// (every sample) and <out>/summary.json (per group: frames, p50, p95, p99, max ms, frames over 1 ms).
+// A Simulator reading runs on the Mac's CPU: it is the plan's bar (W21), not phone evidence.
+import { agentUrl } from './agent-marker.mjs';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { resolve as resolvePath, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { saveFixtureCode } from './debug-settings.mjs';
+import { KEYCHAIN_ARGS } from './.kit/chromium-keychain.mjs';
+
+const ROOT = resolvePath(new URL('../..', import.meta.url).pathname);
+const argv = process.argv.slice(2);
+/** @typedef {{ origin: number, at: number[], ms: number[], tags: Record<string, number[]> }} Thread */
+/** @typedef {{ out: string, base: string, shard: string, warm: number, read: number }} Opts */
+/** @typedef {(expression: string, fallback?: unknown) => Promise<any>} Evaluate */
+/** @typedef {{ isolated: boolean, timerStepMs: number | null, rafHz: number | null, page: Thread, worker: Thread | null, userAgent: string | null }} Sample */
+/** @param {string} name @param {string} d */
+const flag = (name, d) => { const a = argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : d; };
+/** @param {string} name */
+const flags = (name) => argv.filter((x) => x.startsWith(`--${name}=`)).map((x) => x.slice(name.length + 3));
+const DEVICE = 'wildshard-iphone';
+const DRAIN_EVERY_S = 30;
+
+/** The quantile `p` of `values` (nearest rank). @param {readonly number[]} values @param {number} p @returns {number | null} */
+export function quantile(values, p) {
+  if (values.length === 0) return null;
+  const s = [...values].sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.max(0, Math.ceil(s.length * p) - 1))] ?? null;
+}
+
+/**
+ * Line up a page's frames and its worker's ticks: each frame's own script ms plus every tick that ended after the frame
+ * before it and by it (absolute times, from each thread's origin). `tags` (null: every module) limits both to some modules.
+ * @param {Thread} page
+ * @param {Thread | null} worker
+ * @param {readonly string[] | null} tags
+ * @returns {{ totals: number[], pageOnly: number[], workerOnly: number[] }}
+ */
+export function frameTotals(page, worker, tags) {
+  /** @param {Thread} thread @param {number} index @returns {number} */
+  const pick = (thread, index) => tags === null ? thread.ms[index] ?? 0 : tags.reduce((sum, tag) => sum + (thread.tags[tag]?.[index] ?? 0), 0);
+  const totals = [], pageOnly = [], workerOnly = [];
+  let tick = 0;
+  const ticks = worker === null ? [] : worker.at.map((at) => worker.origin + at);
+  for (let i = 0; i < page.at.length; i++) {
+    const end = page.origin + (page.at[i] ?? 0);
+    let sim = 0;
+    while (worker !== null && tick < ticks.length && (ticks[tick] ?? 0) <= end) { if (i > 0) sim += pick(worker, tick); tick++; }
+    if (i === 0) continue; // the first frame's interval starts before the drain
+    const own = pick(page, i);
+    totals.push(own + sim); pageOnly.push(own); workerOnly.push(sim);
+  }
+  return { totals, pageOnly, workerOnly };
+}
+
+/** p50, p95, p99, max and frames over 1 ms of each series. @param {{ totals: number[], pageOnly: number[], workerOnly: number[] }} series */
+export function summarize(series) {
+  /** @param {number[]} values */
+  const one = (values) => ({ frames: values.length, p50: quantile(values, 0.5), p95: quantile(values, 0.95), p99: quantile(values, 0.99),
+    max: values.length === 0 ? null : Math.max(...values), over1ms: values.filter((v) => v > 1).length });
+  return { total: one(series.totals), page: one(series.pageOnly), worker: one(series.workerOnly) };
+}
+
+/** Concatenate drained chunks of one thread (each chunk's tags padded to its length). @param {Thread[]} chunks @returns {Thread} */
+function join2(chunks) {
+  /** @type {Thread} */
+  const out = { origin: chunks[0]?.origin ?? 0, at: [], ms: [], tags: {} };
+  for (const chunk of chunks) {
+    const base = out.at.length, shift = chunk.origin - out.origin;
+    for (const tag of Object.keys(chunk.tags)) out.tags[tag] ??= new Array(base).fill(0);
+    for (let i = 0; i < chunk.at.length; i++) {
+      out.at.push((chunk.at[i] ?? 0) + shift); out.ms.push(chunk.ms[i] ?? 0);
+      for (const [tag, column] of Object.entries(out.tags)) column.push(chunk.tags[tag]?.[i] ?? 0);
+    }
+  }
+  return out;
+}
+
+/** Drain the page's script frames: the page keeps the answer in a global and this polls it (no promise crosses Web
+ *  Inspector). */
+/** @param {Evaluate} evaluate @returns {Promise<{ page: Thread, worker: Thread | null }>} */
+async function drainFrames(evaluate) {
+  await evaluate('window.__w12Drained = null; window.__scriptFrames().then((d) => { window.__w12Drained = JSON.stringify(d); }, (e) => { window.__w12Drained = JSON.stringify({ error: String(e) }); }); 1');
+  for (let i = 0; i < 100; i++) {
+    const text = await evaluate('window.__w12Drained', null);
+    if (typeof text === 'string') { const drained = JSON.parse(text); if (drained.error) throw new Error(`the page's drain failed: ${drained.error}`); return drained; }
+    await sleep(100);
+  }
+  throw new Error('the page did not drain its script frames in 10 s');
+}
+
+/** Enter the shard, warm up, read: the page's `evaluate` is Web Inspector's (Simulator) or Playwright's. */
+/** @param {Evaluate} evaluate @param {string} base @param {Opts} opts @param {(line: string) => void} say @returns {Promise<Sample>} */
+async function reading(evaluate, base, opts, say) {
+  const arrival = { slug: opts.shard, mode: 'enter', at: Date.now() };
+  await evaluate(`${saveFixtureCode({ scope: 'session', key: 'titleArrival', data: arrival })};${saveFixtureCode({ scope: 'device', key: 'titleArrival.once', data: arrival })};1`);
+  await evaluate(`location.href = ${JSON.stringify(agentUrl(`${base}?skipintro=1&nolock=1&mute=1`))}; 1`);
+  await sleep(2000);
+  const loadStart = Date.now();
+  for (;;) {
+    const v = JSON.parse(await evaluate('JSON.stringify({ world: Boolean(window.__wildshard?.world), frames: typeof window.__scriptFrames === "function", loading: Boolean(document.querySelector(".ws-load")), err: document.querySelector("#wserr .msg")?.textContent ?? null })', 'null') ?? 'null');
+    if (v?.err) throw new Error(`the game's error screen: ${v.err}`);
+    if (v?.world && v.frames && !v.loading) break;
+    if (Date.now() - loadStart > 300_000) throw new Error('the load did not finish in 300 s');
+    await sleep(500);
+  }
+  if ((await evaluate('document.querySelector("#hud")?.classList.contains("intro") === true')) === true) await evaluate('document.querySelector(".ws-menu-play")?.click(); 1');
+  const isolated = await evaluate('globalThis.crossOriginIsolated === true', false);
+  // the timer's step: the smallest non-zero difference between successive reads
+  const step = await evaluate('(() => { let best = Infinity, last = performance.now(); for (let i = 0; i < 20000; i++) { const t = performance.now(); if (t > last) best = Math.min(best, t - last); last = t; } return best; })()', null);
+  say(`entered in ${((Date.now() - loadStart) / 1000).toFixed(1)} s; cross-origin isolated ${isolated}; timer step ${step} ms; warm-up ${opts.warm} s`);
+  // the warm-up drains too (the worker keeps 8192 ticks), and throws its samples away
+  for (let left = opts.warm; left > 0; left -= DRAIN_EVERY_S) { await sleep(Math.min(left, DRAIN_EVERY_S) * 1000); await drainFrames(evaluate); }
+  const chunks = [];
+  const rafStart = await evaluate('(() => { window.__w12Raf = 0; (function tick() { window.__w12Raf++; requestAnimationFrame(tick); })(); return performance.now(); })()', 0);
+  for (let left = opts.read; left > 0; left -= DRAIN_EVERY_S) {
+    await sleep(Math.min(left, DRAIN_EVERY_S) * 1000);
+    const drained = await drainFrames(evaluate);
+    chunks.push(drained);
+    say(`read ${opts.read - left + Math.min(left, DRAIN_EVERY_S)} of ${opts.read} s: ${drained.page.at.length} frames, ${drained.worker?.at.length ?? 0} ticks`);
+  }
+  const raf = JSON.parse(await evaluate('JSON.stringify({ frames: window.__w12Raf, at: performance.now() })', 'null') ?? 'null');
+  const workers = chunks.flatMap((c) => c.worker === null ? [] : [c.worker]);
+  const page = join2(chunks.map((c) => c.page)), worker = workers.length === chunks.length ? join2(workers) : null;
+  return { isolated, timerStepMs: step, rafHz: raf === null ? null : Math.round(raf.frames / ((raf.at - rafStart) / 1000) * 10) / 10, page, worker,
+    userAgent: await evaluate('navigator.userAgent', null) };
+}
+
+/** Write the samples and the summary of every group. */
+/** @param {string} out @param {string} label @param {Sample} sample @param {[string, string[]][]} groups @param {Record<string, unknown>} extra */
+function report(out, label, sample, groups, extra) {
+  writeFileSync(join(out, `${label}.json`), JSON.stringify(sample));
+  const modules = [...new Set([...Object.keys(sample.page.tags), ...Object.keys(sample.worker?.tags ?? {})])].sort();
+  const result = { label, ...extra, isolated: sample.isolated, timerStepMs: sample.timerStepMs, rafHz: sample.rafHz, userAgent: sample.userAgent,
+    ticks: sample.worker?.at.length ?? 0, modules, all: summarize(frameTotals(sample.page, sample.worker, null)), groups: /** @type {Record<string, ReturnType<typeof summarize>>} */ ({}) };
+  for (const [name, tags] of groups) result.groups[name] = summarize(frameTotals(sample.page, sample.worker, tags));
+  return result;
+}
+
+/** @param {string} base @returns {Promise<string>} */
+async function inspectorPage(base) {
+  for (let i = 0; i < 30; i++) {
+    try {
+      const pages = await (await fetch('http://127.0.0.1:9232/json')).json();
+      const page = /** @type {{ url?: unknown, webSocketDebuggerUrl: string }[]} */ (pages).find((p) => typeof p.url === 'string' && p.url.startsWith(base));
+      if (page) return page.webSocketDebuggerUrl;
+    } catch { /* the proxy is still starting */ }
+    await sleep(1000);
+  }
+  throw new Error(`no Safari page on ${base} in the Web Inspector list`);
+}
+/** Web Inspector's Runtime.evaluate over ios_webkit_debug_proxy, through its Target multiplexing (sim-probe.mjs). */
+/** @param {string} wsUrl */
+function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let seq = 0;
+  /** @type {string | null} */
+  let target = null;
+  /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
+  const pending = new Map();
+  /** @param {string} method @param {Record<string, unknown>} params @returns {Promise<any>} */
+  const send = (method, params = {}) => {
+    const id = ++seq;
+    const p = new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); });
+    const message = { id, method, params };
+    ws.send(JSON.stringify(target ? { id: ++seq, method: 'Target.sendMessageToTarget', params: { targetId: target, message: JSON.stringify(message) } } : message));
+    return p;
+  };
+  /** @param {any} m */
+  const inner = (m) => { const p = m.id ? pending.get(m.id) : undefined; if (p) { pending.delete(m.id); if (m.error) p.reject(new Error(m.error.message)); else p.resolve(m.result); } };
+  ws.addEventListener('message', (e) => {
+    const m = JSON.parse(String(e.data));
+    if (m.method === 'Target.targetCreated' && m.params.targetInfo.type === 'page') { target = m.params.targetInfo.targetId; return; }
+    if (m.method === 'Target.didCommitProvisionalTarget') { target = m.params.newTargetId; return; }
+    if (m.method === 'Target.dispatchMessageFromTarget') { inner(JSON.parse(m.params.message)); return; }
+    inner(m);
+  });
+  const opened = new Promise((resolve, reject) => { ws.addEventListener('open', resolve); ws.addEventListener('error', reject); });
+  /** @type {Evaluate} */
+  const evaluate = async (expression, fallback = null) => {
+    try {
+      const r = await Promise.race([send('Runtime.evaluate', { expression, returnByValue: true }), sleep(20_000).then(() => null)]);
+      return r?.result?.value ?? fallback;
+    } catch { return fallback; }
+  };
+  return { opened, evaluate, close: () => { ws.close(); } };
+}
+
+/** @param {{ opts: Opts }} plan */
+async function driveSimulator(plan) {
+  const udid = process.env.SIM_UDID;
+  if (!udid) throw new Error('--drive runs inside src/scripts/sim-lane.sh run (SIM_UDID)');
+  const { opts } = plan, say = (/** @type {string} */ s) => { console.log(`[simulator] ${s}`); };
+  await sleep(20_000); // a freshly booted device settles first
+  spawnSync('xcrun', ['simctl', 'terminate', udid, 'com.apple.mobilesafari']);
+  await sleep(3000);
+  execFileSync('xcrun', ['simctl', 'openurl', udid, agentUrl(`${opts.base}version.json`)]);
+  await sleep(6000);
+  const sock = execFileSync('xcrun', ['simctl', 'getenv', udid, 'RWI_LISTEN_SOCKET'], { encoding: 'utf8' }).trim();
+  const proxy = spawn('ios_webkit_debug_proxy', ['-s', `unix:${sock}`, '-c', 'null:9221,:9232-9240', '-F'], { stdio: 'ignore' });
+  let page = null;
+  try {
+    page = connect(await inspectorPage(opts.base));
+    await page.opened;
+    const sample = await reading(page.evaluate, opts.base, opts, say);
+    writeFileSync(join(opts.out, 'simulator.sample.json'), JSON.stringify(sample));
+  } finally {
+    page?.close(); proxy.kill();
+    const png = join(opts.out, 'simulator.png');
+    spawnSync('xcrun', ['simctl', 'io', udid, 'screenshot', png]);
+    spawnSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '70', '-Z', '900', png, '--out', join(opts.out, 'simulator.jpg')]);
+    spawnSync('rm', ['-f', png]);
+  }
+}
+
+/** @param {string} browserName @param {Opts} opts @returns {Promise<Sample>} */
+async function runPlaywright(browserName, opts) {
+  const { chromium, webkit } = await import('./browser-playwright.mjs');
+  const say = (/** @type {string} */ s) => { console.log(`[${browserName}] ${s}`); };
+  const browser = browserName === 'chromium'
+    ? await chromium.launch({ headless: true, args: [...KEYCHAIN_ARGS, '--use-angle=metal', '--enable-gpu'] })
+    : await webkit.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: browserName === 'chromium', hasTouch: true });
+    const tab = await context.newPage();
+    await tab.goto(agentUrl(`${opts.base}version.json`));
+    /** @type {Evaluate} */
+    const evaluate = async (expression, fallback = null) => {
+      try { return await tab.evaluate(expression) ?? fallback; } catch { return fallback; }
+    };
+    return await reading(evaluate, opts.base, opts, say);
+  } finally { await browser.close(); }
+}
+
+async function main() {
+  if (argv.includes('--drive')) { await driveSimulator(JSON.parse(readFileSync(flag('plan', ''), 'utf8'))); return; }
+  if (!flag('out', '') || !flag('shard', '')) throw new Error('--out=<dir> and --shard=<slug> are required');
+  const out = resolvePath(flag('out', ''));
+  mkdirSync(out, { recursive: true });
+  const opts = { out, base: flag('base', 'http://127.0.0.1:4400/'), shard: flag('shard', ''), warm: Number(flag('warm', '300')), read: Number(flag('read', '120')) };
+  const groups = flags('group').map((g) => { const at = g.indexOf('='); return /** @type {[string, string[]]} */ ([g.slice(0, at), g.slice(at + 1).split(',')]); });
+  const browserName = flag('browser', 'simulator');
+  let sample;
+  if (browserName === 'simulator') {
+    writeFileSync(join(out, 'plan.json'), JSON.stringify({ opts }, null, 1));
+    const max = Math.ceil((opts.warm + opts.read) / 60) + 10;
+    spawnSync('bash', [join(ROOT, 'src/scripts/sim-lane.sh'), 'run', '--max', String(max), DEVICE, process.execPath, join(ROOT, 'src/scripts/script-frames-sim.mjs'), '--drive', `--plan=${join(out, 'plan.json')}`], { stdio: 'inherit' });
+    const file = join(out, 'simulator.sample.json');
+    if (!existsSync(file)) throw new Error('the Simulator run wrote no sample');
+    sample = JSON.parse(readFileSync(file, 'utf8'));
+  } else sample = await runPlaywright(browserName, opts);
+  const summary = report(out, browserName, sample, groups, { tool: 'src/scripts/script-frames-sim.mjs', date: new Date().toISOString(), base: opts.base, shard: opts.shard, warmS: opts.warm, readS: opts.read });
+  writeFileSync(join(out, 'summary.json'), `${JSON.stringify(summary, null, 1)}\n`);
+  console.log(JSON.stringify(summary, null, 1).slice(0, 4000));
+}
+
+if (process.argv[1] === new URL(import.meta.url).pathname) await main();
