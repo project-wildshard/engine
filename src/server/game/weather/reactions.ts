@@ -222,7 +222,9 @@ export function applyWeatherCover(air: { hold: boolean }, inputs: Record<string,
 }
 
 export function installWeatherReactions(air: WeatherContinuation, rows: WeatherReactionRows, owner: { readonly host: SimHost } | { readonly scope: Scope }): WeatherReactions {
-  return new WeatherReactions(air, rows, 'host' in owner ? ReturnProgram.native(owner.host, { script: rows.script, bytes: rows.bytes }) : ReturnProgram.page({ script: rows.script, bytes: rows.bytes }, owner.scope));
+  // H13: a v2 candidate rides beside the witness; the return program admits both
+  const program = { script: rows.script, bytes: rows.bytes, ...(rows.v2 === undefined ? {} : { v2: rows.v2 }) };
+  return new WeatherReactions(air, rows, 'host' in owner ? ReturnProgram.native(owner.host, program) : ReturnProgram.page(program, owner.scope));
 }
 
 /** Admit a phase program and its reaction guest as one data-only native bundle. */
