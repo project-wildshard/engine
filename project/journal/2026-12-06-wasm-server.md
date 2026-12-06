@@ -101,3 +101,14 @@ step the same.
   front for an entity that asked before (through the host's query port,
   counted as v0 counted them): the ride kernel went from 10.1 to 4.2 us
   a call (v0 2.0). The rest is the whole-image rewind, which stays.
+- H21 closed on main `f2373e9ad`: a 32-bot replica per pin reads
+  Nalati's steady p99 at 0.41 to 0.61 ms and Pine's at 0.20 to 0.35 over
+  fifteen 10 s windows (meta H21-PROFILE, closing section).
+- shard-nalati's `qara.as`, its last ABI-v0 source, is ported to the
+  numeric frame (shard `c53ee1e`). Nothing runs it now (the native elite
+  core and the qaraCharge decision do), but the cutover wants no ABI-0
+  source. `elite-charge.v0.as` and `.v2.as` are verbatim copies; the new
+  test feeds each one's mode verb and slots back for 1,500 ticks through
+  every mode and the effects match. The port reads parameters through
+  the query at each use: a StaticArray copy made the compiler emit
+  `memory.grow`, which v2 admission refuses.

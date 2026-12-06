@@ -8,7 +8,7 @@ import { ScriptLane, ScriptDriver } from '../src/server/engine/script/lane';
 import { ScriptComposition } from '../src/server/engine/script/composition';
 import { DeclaredScriptWorld } from '../src/shared/engine/script/state';
 import { ScriptHost } from '../src/shared/engine/script/host';
-import { ScriptWorld } from '../src/shared/engine/script/effects';
+import { ScriptWorld, type ScriptEffect, type EffectTransaction } from '../src/shared/engine/script/effects';
 import { scriptItemHook } from '../src/shared/engine/combat/items';
 import { ClientScriptLane } from '../src/client/engine/script/client';
 import { SpeciesScriptLane, SPECIES_SCRIPT_PHASE } from '../src/server/game/plugin/brain';
@@ -159,4 +159,50 @@ test('a mover kernel moves its mover the same on a v2 module', async () => {
   // it rose, dwelt at the top, came down and rose again
   const raising = new Set(legacy.map(row => (row as { fields: Record<number, number> }).fields[6]));
   for (const state of [0, 1, 0.2, 0.5]) expect(raising.has(state)).toBe(true);
+});
+
+/** The elite-script call: every effect accepted and recorded, as the elite core consumed them. */
+class EliteWorld extends ScriptWorld {
+  readonly calls: ScriptEffect[][] = [];
+  constructor() { super({ fields: {}, archetypes: [], events: [], maxEntities: 1 }, [{ id: 1, name: 'elite', position: [0, 0, 0], fields: {}, frozen: false, interactive: true }]); }
+  override prepare(effects: readonly ScriptEffect[]): EffectTransaction { this.calls.push(effects.map(row => ({ ...row }))); return { spawns: 0, events: [], commit: () => {} }; }
+}
+/** Its exact Math query (kind 1): [op, kx, x, ky, y] answers f(kx * 8192 + x, ky * 8192 + y). */
+function eliteMath(request: readonly number[]): number {
+  const [op, kx = 0, x = 0, ky = 0, y = 0] = request, a = kx * 8192 + x, b = ky * 8192 + y;
+  return op === 1 ? Math.sin(a) : op === 2 ? Math.cos(a) : op === 3 ? Math.atan2(a, b) : op === 4 ? Math.hypot(a, b) : Number.NaN;
+}
+const ELITE_PARAMETERS = [0.5, 3, 2, 1.5, 8, 0.6, 4, 2, 2, 3, 20, 0.2, 0.6, 1.5, 2, 12, 1, 0.9, 3, 2, 38, 0.95, 4, 2, 1, 0.3, 5, 3, 10, -10, 1.5];
+
+test('an elite charge script runs its whole fight the same on a v2 module', async () => {
+  const fight = (bytes: Uint8Array): ScriptEffect[][] => {
+    const world = new EliteWorld();
+    const host = new ScriptHost({ world, query: (kind, request) => kind === 410 ? ELITE_PARAMETERS : kind === 1 ? [eliteMath(request)] : [] });
+    host.install('elite', bytes);
+    // The loop the elite core closed: the script's mode verb (event 1) and its four slots come back as its next inputs.
+    let mode = 0, slots = [0, 0, 0, 0], along = 0;
+    for (let tick = 0; tick < 1500; tick++) {
+      if (tick === 30) mode = 1;
+      if (tick === 1200) mode = 5;
+      along = mode === 3 ? along + 0.01 : 0;
+      const px = Math.sin(tick / 90) * 6, pz = Math.cos(tick / 70) * 6;
+      // after the fight it walks home (10, -10) and waits there
+      const x = tick < 1200 ? Math.sin(tick / 130) * 3 : 10 + (1500 - tick) / 50, z = tick < 1200 ? -Math.cos(tick / 110) * 3 : -10;
+      host.beginTick(tick);
+      const call = host.call('elite', 1, [tick, 1 / 60, 0, 1, mode, 0, tick > 700 ? 1 : 0, Math.hypot(px - x, pz - z), 0, px, pz, x, z,
+        0, 0, 0, 0, 0, 0, along, tick % 50 < 25 ? 1 : 3, ...slots]);
+      expect(call.ok).toBe(true);
+      for (const effect of call.effects) {
+        if (effect.op === 3 && effect.a === 1) mode = effect.c;
+        if (effect.op === 1 && effect.a >= 1 && effect.a <= 4) slots[effect.a - 1] = effect.b;
+      }
+      slots = [...slots];
+    }
+    return world.calls;
+  };
+  const legacy = fight(await v0('elite-charge', 1)), modern = fight(await v2('elite-charge'));
+  expect(modern).toEqual(legacy);
+  // every mode ran: wait, circle, wheel, charge, open, home
+  const modes = new Set(legacy.flatMap(call => call.filter(row => row.op === 3 && row.a === 1).map(row => row.c)));
+  expect([...modes].sort()).toEqual([0, 1, 2, 3, 4]);
 });
