@@ -112,3 +112,10 @@ step the same.
   every mode and the effects match. The port reads parameters through
   the query at each use: a StaticArray copy made the compiler emit
   `memory.grow`, which v2 admission refuses.
+- The deletion check (H13): `script-abi-census.test.ts` reads every
+  pin's written sections and Wasm blobs and lists what still runs on
+  ABI 0 or 1: a program row with no `v2` in any section (ports found a
+  section writer that dropped one), a v1 `sim/scripts` or
+  `actors/return-scripts` row, and any blob exporting `on_tick`. Today
+  that is 33 lines over 10 pins, held exactly in KNOWN; ports delete
+  lines as they re-pin, and an empty KNOWN means the deletion can land.
