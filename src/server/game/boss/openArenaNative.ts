@@ -33,6 +33,8 @@ import { prepareChapterRecords, type ChapterRecords } from '../quest/chapterReco
 import { heldArmsOf, type HeldArrowTargets, type HeldCommand } from '../weapons/nativeHeld';
 import { bindHeldArrowTarget, heldArrowTargets } from '../weapons/nativeHeldTargets';
 import { serverPlan } from '../shardfile/serverPlan';
+import { lendSimReadSlot, simReadsCover } from '../shardfile/simReads';
+import { ARENA_VIEW } from '@wildshard/format/arenaView';
 
 /** The original tape adapter uses the same registered encounter target. */
 export const openArenaArrows: HeldArrowTargets = heldArrowTargets;
@@ -103,7 +105,10 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
           const site=data.supportSites.findIndex(place=>place.x===at.x&&place.z===at.z);
           if(site===-1)throw new Error('Arena support spawned outside its admitted site');support.set(site,body);return rider(body);
         }})},data,ports.presentation.views(host,data));
-      ports.presentation.pose(fight,module,view.rows,{scope:host.scope,player:{get position(){return room.near.position;},velocity:mount.rider.velocity,get yaw(){return room.near.yaw;}},camera});
+      // WASM-HOST H18 (W18): a shard whose sim reads cover the fight's frame slot eases its pose there, a project module the
+      // server runs; the view module that did it on the server binds only until then
+      if(simReadsCover(host,'slot',ARENA_VIEW.slot))lendArenaSlot(host,fight);
+      else ports.presentation.pose(fight,module,view.rows,{scope:host.scope,player:{get position(){return room.near.position;},velocity:mount.rider.velocity,get yaw(){return room.near.yaw;}},camera});
       const ui:BossPresentation={update:()=>undefined,get barShown(){return bar;},hideBar:()=>{bar=false;},hideNameCard:()=>undefined,
         hideReward:()=>undefined,showRetry:()=>undefined,showNameCard:()=>undefined,setSkip:()=>undefined,showBar:()=>{bar=true;},
         setHp:()=>undefined,setShield:()=>undefined,setPhase:()=>undefined};
@@ -238,4 +243,14 @@ export async function prepareOpenArena(product: Parameters<typeof prepareOpenAre
     cover: host => { tape(host).cover(); },
     install: (host, ports) => { tape(host).install(ports); },
   };
+}
+
+/** H18: lend the fight's frame slot to its sim read for the host's life: `source:<source>/<field>` reads the fight's view
+ *  sources (format/arenaView), `cell:<name>` writes its pose cells, which the fight copies back every frame. */
+function lendArenaSlot(host:SimHost,fight:Pick<OpenArenaFight<ArenaDraw>,'viewSource'|'poseCells'|'adoptView'>):void{
+  const cells=fight.poseCells(),byName=new Map<string,{value:number}>(Object.entries(cells));
+  fight.adoptView(host.scope,{frame:()=>undefined,cells});
+  host.scope.onDispose(lendSimReadSlot(host,ARENA_VIEW.slot,{
+    source:name=>{const at=name.lastIndexOf('/');if(at<=0)throw new Error(`Arena slot source ${name} names no field`);return fight.viewSource(name.slice(0,at))(name.slice(at+1));},
+    cell:name=>{const cell=byName.get(name);if(cell===undefined)throw new Error(`Arena slot lends no cell ${name}`);return cell;}}));
 }

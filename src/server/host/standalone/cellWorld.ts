@@ -48,6 +48,7 @@ import { stepResident } from '../../../shared/host/standalone/netInput';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
 import { saveRevision } from '@wildshard/engine/game/shardfile/saveRevision';
 import { hasServerPlan, serverPlanFeatures } from '@wildshard/engine/game/shardfile/serverPlan';
+import { installSimReads, simReadsSection } from '@wildshard/engine/game/shardfile/simReads';
 
 /** The host's own player: the seat its systems are bound to. */
 export const LEAD_SEAT = 'actor.player';
@@ -117,7 +118,8 @@ async function openDataCell(input: HeadlessRuntimeInput, snapshot: string | SimS
   const { shard, assets, rapier } = input;
   // A shard's decisions, moves and targets ride its product sections (TE-ENG1's boss rows): without them the
   // encounter runs no decision and the boss falls back to its native phase chase.
-  const sections = input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product));
+  const carried = input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product)), reads = simReadsSection(carried, input.product);
+  const sections = reads === undefined || carried?.has('sim/reads') === true ? carried : new Map([...carried ?? [], ['sim/reads', reads]]);
   // OF41b: a plain upload's portal rides from its `client/plan` `portal.ride` rows, as the page does.
   const portalRide = hasServerPlan(input.product) ? planPortalRide(serverPlanFeatures(input.product)) : null;
   const ports: ShardfileSimPorts = { rapier, ...(sections === undefined ? {} : { sections }), portalRide,
@@ -189,7 +191,11 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
     const seeded = snapshot === undefined && options.pageless !== true;
     const page = seeded ? { flags: [...new Set([...new Set([input.shard.identity.slug, cell.instance])].flatMap(level => pageSavedFlags(level)).concat(refused?.flags ?? []))], state: pageRuntimeState(options.saves, cell.instance) } : undefined;
     const chapters = await prepareServerChapters(input.product, input.shard);
-    const installed = chapters === undefined ? around : { ...around, install: (host: SimHost, record: (name: string, entity: string) => void): void => { chapters(host, record); } };
+    // H18: a native world's sim reads install with it, so a restore finds their continuations
+    const reads = simReadsSection(input.sections, input.product);
+    // H18: sim reads install first, so the fight and slot owners the plan installs know what they cover
+    const installed = { ...around, first: (host: SimHost): void => { installSimReads(host, reads); },
+      ...(chapters === undefined ? {} : { install: (host: SimHost, record: (name: string, entity: string) => void): void => { chapters(host, record); } }) };
     const resident = await bootTask(snapshot === undefined ? 'server:simulation-and-collision-create' : 'server:continuation-restore', () => createNativeHeadlessResident(input, snapshot, page === undefined ? installed : { ...installed, page })), { host } = resident;
     if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
     bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product)); bindCompletionSeen(host, completionCardRows(input.product, input.shard)); await installServerDoors(host, input.product, seeded ? pageOpenDoors(options.saves, placed) : undefined, snapshot !== undefined);

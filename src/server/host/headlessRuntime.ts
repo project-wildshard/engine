@@ -256,7 +256,9 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
 }
 /** Install the selected plan into one fresh or strictly restored native host.
  * A failed install disposes its world; installation may emit no gameplay effects. */
-export async function createNativeHeadlessResident(preparation: HeadlessRuntimeInput, snapshot?: string | Readonly<SimSnapshot | SimSnapshotBytes>, world?: { readonly room?: boolean; readonly grid?: boolean; readonly near?: NearColliders; readonly page?: PageProgress; readonly install?: (host: SimHost, fact: (name: string, entity: string) => void) => void }): Promise<NativeHeadlessResident> {
+export async function createNativeHeadlessResident(preparation: HeadlessRuntimeInput, snapshot?: string | Readonly<SimSnapshot | SimSnapshotBytes>, world?: { readonly room?: boolean; readonly grid?: boolean; readonly near?: NearColliders; readonly page?: PageProgress; readonly install?: (host: SimHost, fact: (name: string, entity: string) => void) => void;
+  /** Runs before the native plan installs: owners it installs ask what this put (WASM-HOST H18's sim reads). */
+  readonly first?: (host: SimHost) => void }): Promise<NativeHeadlessResident> {
   // The roster rolls its herds while this installs, so a room opened afterwards is too late: a save from a native-Math boot
   // would hold recipes its restore on the portable table can't reproduce.
   installPortableMath();
@@ -269,7 +271,7 @@ export async function createNativeHeadlessResident(preparation: HeadlessRuntimeI
   const otherCommands = new Map<string, readonly HeadlessCommand[]>();
   const context: HeadlessRuntimeInstallation = { combat, ...(world?.room === true ? { room: true } : {}), restoring: saved !== undefined, ...(saved === undefined ? {} : { snapshot: saved }), commands: () => commands, playerCommands: id => otherCommands.get(id) ?? [], emit: effect => { effects.push(effect); } };
   const ports = { ...plan.ports, rapier: preparation.rapier };
-  const install = (target: SimHost): void => { plan.install(target, context); if (world?.grid === true) installCellHome(target); world?.install?.(target, ledgerPorts(context.emit).fact); };
+  const install = (target: SimHost): void => { world?.first?.(target); plan.install(target, context); if (world?.grid === true) installCellHome(target); world?.install?.(target, ledgerPorts(context.emit).fact); };
   let installing: SimHost | undefined;
   let host: SimHost;
   try {

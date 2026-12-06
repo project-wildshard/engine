@@ -1,0 +1,8 @@
+{
+  "source": "import * as core from './core';\nexport function ws_abi():i32{return 2;}export function ws_io():i32{return 0;}\nexport function ws_init(lo:i32,hi:i32,fuel:i32):i32{return fuel;}\nexport function ws_project(fuel:i32):i32{\n  core.beginState();assert(core.beginBinding(0));\n  const dt=core.field(0), bend=core.field(1), target=core.field(2);\n  core.pageOutput(1,bend+(target-bend)*Math.min(1.0,dt*6.0));\n  core.endBinding();return fuel;\n}",
+  "fixture": "sim-read-ease.wasm",
+  "ioBytes": 1456,
+  "fields": 3,
+  "channels": 1,
+  "compiler": "sharddev compileScriptV2 (WASM-HOST H18)"
+}

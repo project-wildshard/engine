@@ -1531,6 +1531,7 @@
     "src/server/game/shardfile/declaredHolds.ts": "server",
     "src/server/game/shardfile/declaredTalks.ts": "server",
     "src/server/game/shardfile/encounterAdds.ts": "server",
+    "src/server/game/shardfile/simReads.ts": "server",
     "src/server/game/shardfile/talkPress.ts": "server",
     "src/server/game/shardfile/groupRuntime.ts": "server",
     "src/server/game/shardfile/homeKeeper.ts": "server",

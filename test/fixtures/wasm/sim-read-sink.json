@@ -1,0 +1,8 @@
+{
+  "source": "import * as core from './core';\nexport function ws_abi():i32{return 2;}export function ws_io():i32{return 0;}\nexport function ws_init(lo:i32,hi:i32,fuel:i32):i32{return fuel;}\nexport function ws_project(fuel:i32):i32{\n  core.beginState();assert(core.beginBinding(0));\n  const alive=core.field(0)>0.5, carried=core.field(1), dt=core.field(2), rise=core.fieldPresent(4)?core.field(4):0.0;\n  const sunk:f64=alive?0.0:carried+dt;\n  core.pageOutput(1,sunk);core.pageOutput(2,rise-sunk*1.1);\n  core.endBinding();return fuel;\n}",
+  "fixture": "sim-read-sink.wasm",
+  "ioBytes": 1808,
+  "fields": 5,
+  "channels": 2,
+  "compiler": "sharddev compileScriptV2 (WASM-HOST H18)"
+}

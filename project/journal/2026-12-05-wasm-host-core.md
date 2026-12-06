@@ -190,3 +190,23 @@ checkpoint; the declared-columns after waits on H13's director port.
   hashed seat turns, H20's seats and edges, H24's strikes and
   containment, the per-cell script metric, and H7's slot-only book
   parts. The final pass follows H13.
+
+## H18 engine part: sim reads (2026-12-06)
+
+- Nalati's creature heights and the Titan's pose ran as view modules
+  on the server (slotHeights.ts, headlessArenaPose.ts), which W18
+  forbids: whatever the sim reads runs on the server as sim work.
+- `game/shardfile/simReads.ts` is the generic owner HOST-AUDIT asked
+  for: a stateless v2 project module per species (a request per body,
+  writing its yOffset) or per lent slot (writing its cells), at 10 Hz
+  or 30 Hz with a reason, staggered by its hashed id. Carries are
+  named columns it saves; a refusal is a strike, three disable it.
+- It installs on both cell paths: the data simulation, and a native
+  world through a new `first` hook that runs before the native plan,
+  so the slot and arena owners the plan installs know what is covered
+  and skip their view module (the Nalati test failed without it).
+- Rows come from the product until engine takes the format release
+  that lists `sim/reads` (shard-format c060609..823b6b0, H13's
+  cutover release); the engine checks the same names meanwhile.
+- Fixtures: two real sharddev v2 project builds (sink, ease); their
+  fields and channels are declared sorted, as a projection row must.

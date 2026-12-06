@@ -8,6 +8,7 @@ import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { adoptBuffer } from '@wildshard/engine/core/ownedBuffer';
 import { parseNativeLoadoutRow, type NativeLoadoutRowSchema } from '@wildshard/format/nativeItems';
 import { decisionRuntime, ShardDecisions, type DecisionRuntime } from '../shardfile/decisions';
+import { installSimReads } from '../shardfile/simReads';
 import { WorldTargetHost } from '../../../shared/game/shardfile/worldTargets';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { parseWorldTargets, worldTargetRules } from '@wildshard/format/worldTargets';
@@ -781,6 +782,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const encounters = installDeclaredEncounters(host, shard.encounters, ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined })), ports.hud, decisionEncounters);
     const adds = installEncounterAdds(host, shard.encounters, creatures.spawns, encounters, ports.restoring === true); // CC59c: phase adds wait for their phase
     const decisions = decisionRows.length === 0 ? undefined : new ShardDecisions(decisionRuntime(host, sceneFields(lane), adds ?? undefined), shard, assets, ports.sections ?? new Map(), encounters, quest, movers, ports.quest?.fact, ports.restoring ?? false, ports.navigation, ports.scriptDisabled);
+    installSimReads(host, ports.sections?.get('sim/reads')); // H18: what the sim reads of a body or a slot, as project modules
     // All individual/custom aliases and encounter recipes have admitted successfully before setup draws or group work.
     const groups = preparedGroups.install(ports.restoring ?? false);
     // MIRROR-SALT-ZONE MSZ9b: the docks' vehicles, on the wire and in the saves, before the first physics step
