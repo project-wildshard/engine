@@ -39,8 +39,13 @@ function ownerBook(owner:Scope):ReturnOwnerBook {
   owner.onDispose(()=>{book.instances.clear();book.memories.clear();book.preflights.clear();delete book.loan;scoped.delete(owner);});
   return book;
 }
+/** WASM-HOST H13: a witness-free program (sdk 0.9.19): its v2 candidate is its only module. It carries no ABI 1 witness
+ *  (`bytes` is empty and no witness file ships), and its script, kept for its names, names the v2 module. */
+function witnessFree(row:ReturnType<typeof readProgram>):boolean {
+  return row.v2!==undefined&&row.bytes===''&&row.script.module===`blobs/wasm/${row.v2.artifact.hash}.wasm`;
+}
 function rawModule(owner:Scope|undefined,row:ReturnType<typeof readProgram>,witness=false):Uint8Array|undefined {
-  if((witness?row.bytes:row.v2?.bytes)!=='')return undefined;
+  if((witness?row.bytes:row.v2?.bytes)!==''||(witness&&witnessFree(row)))return undefined;
   if(owner===undefined||owner.disposed||owner.disposing)throw new Error('Raw return module requires a living owner');
   let lender:Scope|undefined,book:ReturnOwnerBook|undefined;
   for(const [scope,candidate]of scoped)if(candidate.loan!==undefined&&owner.belongsTo(scope)
@@ -84,11 +89,17 @@ function admitProgram(input: unknown): Omit<v.InferOutput<typeof ReturnProgramSc
   return {...row,script};
 }
 
-function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope, witness?: Uint8Array): Uint8Array {
+/** The program's ABI 1 witness, hashed and admitted; none for a witness-free v2 program (its candidate admits its own). */
+function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope, witness?: Uint8Array): Uint8Array | undefined {
   if (row.script.state.length > 0 || row.script.tick !== null
     || row.script.timers.length > 0 || row.script.on.length !== 1 || row.script.on[0] !== 'signal'
     || row.script.commands.some(command => command !== 'channel')
     || row.script.reads.some(read => !['field', 'random', 'groundHeight', 'radial'].includes(read))) throw new Error('Invalid return projection');
+  if (row.v2 !== undefined && row.script.abi === '2.0' && !witnessFree(row)) throw new Error('A 2.0 return script must name its v2 module and carry no witness');
+  if (witnessFree(row)) {
+    if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
+    return undefined;
+  }
   if(row.bytes===''&&witness===undefined)throw new Error('Missing admitted raw return module loan');
   const bytes = witness ?? Uint8Array.from(atob(row.bytes), byte => byte.codePointAt(0) ?? 0);
   if (`blobs/wasm/${witness === undefined ? sha256(bytes) : loanedSha256(bytes)}.wasm` !== row.script.module) throw new Error('Return module hash mismatch');
@@ -190,6 +201,7 @@ export class ReturnProgram {
       this.prepareWorld=(signal,observations,bindings,candidates,random)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[],bindings));
       return;
     }
+    if (bytes === undefined) throw new Error('Missing return witness');
     const module: DecisionModule = new DecisionModule(bytes, [0, 0], {
       read: (op, a, b) => {
         if (!this.active) throw new Error('Return read outside a request');

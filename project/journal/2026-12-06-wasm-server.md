@@ -177,3 +177,12 @@ step the same.
   the platform's Math, which may differ in the last place. The answers
   are now rounded to 12 digits and every script-hosts-v2 digest reads
   numbers to 10 digits; the v0 digests were re-recorded that way.
+- Witness-free return programs (for sdk 0.9.19, coordinator option B):
+  a program with a v2 candidate, `bytes: ''` and a script naming the
+  v2 module (`blobs/wasm/<v2 hash>.wasm`, script abi '1.0' or '2.0')
+  is admitted with no ABI 1 witness: nothing looks for, lends or
+  hash-checks one, and the v2 candidate admits its own module. A 2.0
+  script that names anything else is refused. Programs with a witness
+  run as before. test/return-program-witness-free.test.ts runs both
+  shapes against their witnessed twins, on the page (lent and inline)
+  and on the server.
