@@ -1,3 +1,4 @@
+import { sha256 } from '../src/shared/game/plugin/moduleHash';
 /** WASM-HOST H13: an event decision row ported to ABI v2 behaves exactly as its v1 build. The same authored
  * AssemblyScript (shard-dunes' skitterer pack, a spawn-group row with actor state, reads, random draws and
  * move/strike/stop/field commands) is compiled by sharddev under both ABIs; two DecisionHosts run it against one
@@ -61,8 +62,13 @@ async function built(v2: boolean): Promise<{ row: DecisionScriptRow; bytes: Uint
   if (row === undefined || blob === undefined) throw new Error('Missing frozen skitterer');
   return { row, bytes: blob.bytes };
 }
-let v1: { row: DecisionScriptRow; bytes: Uint8Array }, v2: { row: DecisionScriptRow; bytes: Uint8Array };
-beforeAll(async () => { v1 = await built(false); v2 = await built(true); });
+let v2: { row: DecisionScriptRow; bytes: Uint8Array };
+beforeAll(async () => { v2 = await built(true); });
+/** WASM-HOST H13: what the ABI 1 build of this pack staged over 1200 ticks (600 calls), recorded before the engine stopped
+ * running ABI 1: the sha256 of its trace and of its sampled states. */
+const V1_RECORDED = { calls: 600, trace: '3bf708f19f15d4087d959347a57a01f8f528a6d5286b66dadfc9de866f48f1af',
+  states: '0607f4bce94a434b41ddc850dba59346f601ae1e83e398c292a3ca45780ce490' };
+const digest = (value: unknown): string => sha256(new TextEncoder().encode(JSON.stringify(value)));
 
 interface Trace { tick: number; binding: number; commands: ScriptV1Command[] }
 /** One host over a scripted world: every read is a pure function of the tick and its arguments. */
@@ -96,14 +102,13 @@ function run(bytes: Uint8Array, row: DecisionScriptRow, ticks: number): { trace:
 }
 
 test('the skitterer pack stages the same commands, state and random stream under ABI v1 and v2', () => {
-  const a = run(v1.bytes, v1.row, 1200), b = run(v2.bytes, v2.row, 1200);
-  expect(a.trace.length).toBeGreaterThan(50);
-  expect(a.trace.some(row => row.commands.some(command => command[0] === 2))).toBe(true);
-  expect(b.trace).toEqual(a.trace);
-  expect(b.states).toEqual(a.states);
+  const b = run(v2.bytes, v2.row, 1200);
+  expect(b.trace.length).toBeGreaterThan(50);
+  expect(b.trace.some(row => row.commands.some(command => command[0] === 2))).toBe(true);
+  expect({ calls: b.trace.length, trace: digest(b.trace), states: digest(b.states) }).toEqual(V1_RECORDED);
 });
 test('a v2 decision module imports only its memory and runs no v1 ABI', () => {
-  expect([v1.row.abi, v2.row.abi]).toEqual(['1.0', '2.0']);
+  expect(v2.row.abi).toBe('2.0');
   const imports = WebAssembly.Module.imports(new WebAssembly.Module(Uint8Array.from(v2.bytes)));
   expect(imports.map(row => `${row.module}.${row.name}`)).toEqual(['env.memory']);
   expect(WebAssembly.Module.exports(new WebAssembly.Module(Uint8Array.from(v2.bytes))).map(row => row.name)).toContain('ws_step');
@@ -130,23 +135,24 @@ test('the shardfile decision host admits and runs an abi 2.0 row', async () => {
 /** WASM-HOST H25 (Jake's W27): a v1 decision that subscribes `wake` hears the seconds its cell slept, once; one that
  * does not hears nothing (its glue traps on a kind it does not handle). The guest is not called here: until sharddev's
  * glue gains `onWake` (with the cutover's release, W16) the event is proven at the host's queue. */
+// WASM-HOST H13: the binding runs the pack's ABI v2 build
 test('WASM-HOST H25: only a subscribed v1 binding queues the wake event, and its timers and tick stay put', () => {
-  const map = decisionBindingMap(v1.row, REGISTRIES), module = 'blobs/wasm/skitterer.wasm', actors = Object.values(map.ids.actors ?? {});
+  const map = decisionBindingMap(v2.row, REGISTRIES), module = 'blobs/wasm/skitterer.wasm', actors = Object.values(map.ids.actors ?? {});
   const host = (on: readonly string[]): DecisionHost => {
-    const script = { ...v1.row, on, side: 'sim', module, state: [...v1.row.state], ids: map.ids, reads: v1.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_READS, name)),
-      lists: v1.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_LISTS, name)) } as unknown as DecisionScript;
+    const script = { ...v2.row, on, side: 'sim', module, state: [...v2.row.state], ids: map.ids, reads: v2.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_READS, name)),
+      lists: v2.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_LISTS, name)) } as unknown as DecisionScript;
     const made = new DecisionHost({ scripts: [script], bindings: actors.map((actor, index) => ({ id: index + 1, script: script.id, self: actor, actors: [actor], instance: 0 })),
-      modules: new Map([[module, v1.bytes]]), seed: [7, 11], world: { player: PLAYER, read: () => 0, list: () => 0, prepare: () => ({ commit: () => undefined }),
+      modules: new Map([[module, v2.bytes]]), seed: [7, 11], world: { player: PLAYER, read: () => 0, list: () => 0, prepare: () => ({ commit: () => undefined }),
         failed: (_mode, _context, reason) => { throw new Error(`Skitterer failed: ${reason}`); } } });
     for (const [index] of actors.entries()) { made.setEnabled(index + 1, true); made.enqueue(index + 1, [1, 0, 0, 0, 0, 0]); }
     for (let tick = 1; tick <= 12; tick++) made.step(tick);
     return made;
   };
-  const waking = host([...v1.row.on, 'wake']), before = waking.snapshot();
+  const waking = host([...v2.row.on, 'wake']), before = waking.snapshot();
   waking.wake(42);
   const after = waking.snapshot();
   expect(after.bindings.map(row => row.pending)).toEqual(before.bindings.map(row => [...row.pending, [SCRIPT_WAKE_EVENT, 0, 42, 0, 0, 0]]));
   expect(after.bindings.map(row => [row.timers, row.slots, row.rng, row.lastCall])).toEqual(before.bindings.map(row => [row.timers, row.slots, row.rng, row.lastCall]));
   expect(after.tick).toBe(before.tick);
-  const deaf = host(v1.row.on), quiet = deaf.snapshot(); deaf.wake(42); expect(deaf.snapshot()).toEqual(quiet);
+  const deaf = host(v2.row.on), quiet = deaf.snapshot(); deaf.wake(42); expect(deaf.snapshot()).toEqual(quiet);
 });

@@ -152,9 +152,12 @@ test('admission rejects missing rights, duplicate operations and incomplete fixe
 test('an original v1 continuation imports with an empty query ring and no guest or query replay', async () => {
   const f = await fixture();try {
     const { v2,...original } = f.rows,slots = original.slots.map(slot => ({ id: slot.id,handle: slot.handle }));
-    const old = SpawnScript.page(f.animals,{ ...original,slots },f.host.physics);
-    for (let tick = 1; tick <= 5; tick++) old.advance(1/60,{ x: 0,y: 0,z: 0 },0,2,[]);
-    const saved = old.snapshot(),modern = SpawnScript.page(f.animals,{ ...original,slots,v2 },f.host.physics,f.owners,undefined,undefined,f.pageQueries);
+    const modern = SpawnScript.page(f.animals,{ ...original,slots,v2 },f.host.physics,f.owners,undefined,undefined,f.pageQueries);
+    // WASM-HOST H13: the engine no longer runs the ABI 1 original, so its continuation is the one it saved after five
+    // ticks (no v2Input), under the contract both runners share
+    const saved = JSON.stringify({ version: 2,contract: (JSON.parse(modern.snapshot()) as { contract: string }).contract,
+      decision: { version: 1,tick: 5,bindings: [{ id: 1,script: 'watch',stateVersion: 1,slots: { calls: 0,distance: -1 },timers: {},rng: 0,failures: 0,disabled: false,pending: [],lastCall: null }],staged: [] },
+      actors: [],fields: [],channels: [],force: 0,elapsed: 0,moves: [] });
     const instantiate = vi.spyOn(WebAssembly,'Instance');
     try { modern.prepareRestore(saved)();expect(instantiate).not.toHaveBeenCalled(); } finally { instantiate.mockRestore(); }
     expect(input(modern).queries?.entries).toEqual([]);expect(input(modern).queries?.highWater).toEqual([{ binding: '1',id: 0 }]);

@@ -53,12 +53,12 @@ return i32(load<f64>(${scratch}));}`;
 /** WASM-HOST H13: the same helpers over sharddev's ABI v2 decision core (the core the shipped decision glue runs on), so
  * `body` is written once and runs once per due binding, exactly as it ran in `ws_handle`. Reads the frame cannot answer
  * miss and are answered on the host's next round, as every v2 decision read is. */
+// The list helpers join the prelude only for a body that lists, so every other guest's source (its frozen key) stays put
+const LIST_HELPERS = '\nfunction list(op:i32,a:f64,b:f64):i32{return core.list(op,a,b);}\nfunction listAt(i:i32):f64{return core.listAt(i);}';
 export function guestSourceV2(body: string): string {
   return `import * as core from './sdk/as/wsDecisionV2';
 import * as v2 from './sdk/as/wsV2';
-function read(op:i32,a:f64,b:f64):f64{return core.read(op,a,b);}
-function list(op:i32,a:f64,b:f64):i32{return core.list(op,a,b);}
-function listAt(i:i32):f64{return core.listAt(i);}
+function read(op:i32,a:f64,b:f64):f64{return core.read(op,a,b);}${/\blist(?:At)?\(/u.test(body) ? LIST_HELPERS : ''}
 function tick():f64{return core.header(0);}
 function self():i32{return i32(core.header(3));}
 function events():i32{return core.events();}

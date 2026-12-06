@@ -146,3 +146,12 @@ step the same.
   and now name the v2 refusal (a missing observation traps
   `unreachable`; a decision module without its section lacks the
   numeric lane's instrumentation).
+- Fix forward: f320566d1 added the list helpers to every harness guest's
+  source, which moved every frozen guest key, so the 11 harness test
+  files lost their pins (the land's split run did not pick them). The
+  helpers now join only a body that lists; the guests frozen with them
+  are dropped. Also ported: whole-creature-wasm (a v2 numeric brain;
+  the over-fuel brain is refused on its calls, not at admission, since
+  v2 runs no init code), the v1 continuation import (the saved
+  continuation is written out, not run), and the skitterer parity test
+  (the v1 trace is pinned by its sha256, recorded before deletion).

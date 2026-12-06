@@ -6,27 +6,26 @@ import { createShardfileSim } from '../src/server/game/plugin/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { groundFixture } from './fixtures/plain-ground';
-import { pinnedGuest } from './fixtures/decisionHarness';
+import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 // ONE-FORMAT CC60 (C-Q2): a whole-creature WASM brain from any upload, on the engine's data port and the shared fuel
 // caps. The guest reads the nearest player's offset (input slots 10 and 11) and turns and walks toward it.
 const rapier = loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
-const HEADER = `export function abi_version():i32{return 0;}
-export function in_ptr():i32{return 16384;}export function in_cap():i32{return 4096;}
-export function out_ptr():i32{return 24576;}export function out_cap():i32{return 32;}
-export function out_count():i32{return 3;}
-export function on_tick():void{
- const dx=load<f64>(16384+80), dz=load<f64>(16384+88);
- store<f64>(24576,1);store<f64>(24584,1);store<f64>(24592,Math.atan2(dx,dz));
- store<f64>(24616,1);store<f64>(24624,2);store<f64>(24632,load<f64>(16384+104)>0?1.0:0.0);
- store<f64>(24656,1);store<f64>(24664,4);store<f64>(24672,6);
+// WASM-HOST H13: the brain is an ABI v2 numeric guest; its three effects are the turn, the walk and the speed.
+const BRAIN = `import * as n from './sdk/as/wsNumeric';
+export function onTick(): void {
+  GREED
+  const dx = n.input(10), dz = n.input(11);
+  n.effect(1, 1, Math.atan2(dx, dz), 0, 0);
+  n.effect(1, 2, n.input(13) > 0 ? 1.0 : 0.0, 0, 0);
+  n.effect(1, 4, 6, 0, 0);
 }
 `;
-const chaser = `${HEADER}export function init(lo:i32,hi:i32):void{}`;
-const greedy = `${HEADER}export function init(lo:i32,hi:i32):void{let n:i32=0;while(n>=0){n++;}}`;
+const chaser = BRAIN.replace('GREED', '');
+const greedy = BRAIN.replace('GREED', 'let k: i32 = 0; while (k >= 0) { k++; }');
 
 async function upload(source: string) {
-  const wasm = await pinnedGuest(source, { maximumPages: 1 }), hash = hashImmutableBytes(wasm);
+  const wasm = await numericGuest('brain', { 'brain.ts': source }), hash = hashImmutableBytes(wasm);
   const shard = groundFixture();
   shard.spawn.z = 20;
   shard.creatures = parse(CreaturesSchema, { ...shard.creatures, brains: [{ id: 'fixture.brain', kind: 'script', module: hash, thinkDivisor: 3,
@@ -50,7 +49,15 @@ test('a plain-JSON upload runs its whole-creature WASM brain on the server', asy
   } finally { sim.dispose(); }
 });
 
+// WASM-HOST H13: an ABI v2 guest runs no code at admission (v0 ran its init there), so the over-fuel brain is refused on
+// every call it overruns instead: its body never takes a step, while the chaser above closes in.
 test('the same upload with an over-fuel script is refused at admission', async () => {
-  const { shard, assets } = await upload(greedy), physics = await rapier;
-  expect(() => createShardfileSim(shard, assets, { rapier: physics })).toThrow(/fuel/i);
+  const { shard, assets } = await upload(greedy);
+  const sim = createShardfileSim(shard, assets, { rapier: await rapier });
+  try {
+    const actor = sim.host.entities.get('fixture.actor'); if (actor === undefined) throw new Error('Missing brain body');
+    const start = actor.position.clone();
+    for (let tick = 0; tick < 120; tick++) sim.host.step();
+    expect(Math.hypot(actor.position.x - start.x, actor.position.z - start.z)).toBeLessThan(0.05);
+  } finally { sim.dispose(); }
 });
