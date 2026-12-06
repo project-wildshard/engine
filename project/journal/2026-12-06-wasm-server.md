@@ -161,3 +161,9 @@ step the same.
   before deletion, and run the v2 build only; the client-lane tests
   share two v2 guests (`fixtures/clientReadGuests.ts`); the state
   revision and lane-results guests are v2 numeric guests.
+- regional-exact-restore and script-checkpoint-regression run v2
+  numeric guests. Their memory assertions now read the v2 continuation
+  (16 state slots, 128 bytes, no globals); ABI v2 admits no
+  memory.grow, so the grown case is the same guest on two pages. The
+  two virgin-memory lease tests exercise only the v0 instance lease
+  and go with it on the deletion branch.

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {beforeAll,expect,test,vi} from 'vitest';
 import {emptyShardfile} from '../src/shared/host/author';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import {frozenLegacyGuest} from './fixtures/sdk-built/scriptGuests';
+import {numericGuest} from './fixtures/sdk-built/scriptGuests';
 import {hashImmutableBytes} from '../src/shared/host/immutable';
 import {createShardfileSim,bindShardfileSim,prepareShardfileSimRestore} from '../src/server/game/plugin/simulation';
 import { snapshotSimHost, onSimHostRestored, isSimHostRestoring, serializeSimSnapshot } from '../src/shared/engine/sim/snapshot';
@@ -28,15 +28,12 @@ import { saveRevision } from '../src/shared/game/shardfile/saveRevision';
 const rapier=loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
 let fixed:Uint8Array=new Uint8Array(),grown:Uint8Array=new Uint8Array();
 beforeAll(async()=>{
-  const source=(grow:boolean)=>`let counter:i32=0;
-export function abi_version():i32{return 0;}
-export function init(lo:i32,hi:i32):void{counter=lo;store<i32>(32768,counter);}
-export function in_ptr():i32{return 16384;}export function in_cap():i32{return 4096;}
-export function out_ptr():i32{return 24576;}export function out_cap():i32{return 32;}
-export function out_count():i32{return 0;}
-export function on_tick():void{${grow?'if(memory.size()==1)memory.grow(1);':''}counter++;store<i32>(32768,counter);}`;
-  fixed=await frozenLegacyGuest(source(false),{maximumPages:1});
-  grown=await frozenLegacyGuest(source(true),{maximumPages:2});
+  // WASM-HOST H13: the counting guest on ABI v2: its counter is a state slot. ABI v2 admits no memory.grow, so the grown
+  // case is the same guest declared with two pages (v0 grew into its second page on the first call)
+  const source=`import * as n from './sdk/as/wsNumeric';
+export function onTick():void{n.setState(0,n.state(0)+1);}`;
+  fixed=await numericGuest('counter',{'counter.ts':source});
+  grown=await numericGuest('counter',{'counter.ts':source},{maximumPages:2});
 },30000);
 function fixture(bytes=fixed,mesh=false){
   const source=emptyShardfile({slug:'restore-contract',name:'Restore',author:'Test',seed:37,revision:1}),hash=hashImmutableBytes(bytes);
@@ -85,8 +82,9 @@ test.each([false,true])('exact restore installs once and preserves complete stat
     expect(target.restore(saved)).toBe(target.host);expect(checks).toBe(1);
     expect(target.simulation.lane?.host).toBe(scriptHost);expect(install).toHaveBeenCalledTimes(1);
     expect(serializeSimSnapshot(snapshotSimHost(target.host))).toBe(serializeSimSnapshot(saved));
-    expect(lane.host.checkpoint().modules[0]?.memory.length).toBe(grow?131072:65536);
-    expect(checkpoint.modules[0]?.memory.length).toBe(65536);
+    // a v2 module's continuation is its 16 state slots (128 bytes), grown memory or not; v0 saved its whole memory
+    expect(lane.host.checkpoint().modules[0]?.memory.length).toBe(128);
+    expect(checkpoint.modules[0]?.memory.length).toBe(128);
     for(let tick=0;tick<6;tick++){const command={moveX:0,moveZ:.25,yaw:1};original.host.step(leadCommands(original.host, command));target.host.step(leadCommands(target.host, command));}
     expect(serializeSimSnapshot(snapshotSimHost(target.host))).toBe(serializeSimSnapshot(snapshotSimHost(original.host)));
     expect(()=>target.restore(saved)).toThrow('consumed');
