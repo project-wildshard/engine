@@ -393,7 +393,11 @@ export class ReturnProgram {
       if (keys !== null) this.last.set(signalId, { keys, values: keys.map(key => observations[key] ?? Number.NaN), channels: Object.entries(result) });
       return result;
     } catch (error) { if (before !== undefined) random?.restore(before); throw error; }
-    finally { this.active = false; this.observations = {}; this.candidates = []; this.random = undefined; module.rewind(); }
+    finally {
+      this.active = false; this.observations = {}; this.candidates = []; this.random = undefined;
+      // H21: a module in its own memory (the server's, H24) rewinds before its next call; only a shared memory is left clean for the next module
+      if (module.shared) module.rewind();
+    }
   }
 }
 

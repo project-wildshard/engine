@@ -81,11 +81,14 @@ const { values } = parseArgs({ args: rest, options: { bots: { type: 'string' }, 
   'work-dir': { type: 'string' }, spread: { type: 'boolean', default: false }, 'outside-proof': { type: 'boolean', default: false }, 'restart-proof': { type: 'boolean', default: false },
   'release-proof': { type: 'boolean', default: false },
   box: { type: 'boolean', default: false }, 'box-saves': { type: 'string', default: 'memory' }, 'pg-restart-at': { type: 'string' },
-  'pg-restart-checkpoint': { type: 'boolean', default: false }, 'script-trace': { type: 'boolean', default: false } } });
+  'pg-restart-checkpoint': { type: 'boolean', default: false }, 'script-trace': { type: 'boolean', default: false }, 'cpu-prof': { type: 'boolean', default: false } } });
 const outsideProof = values['outside-proof'];
 // WASM-HOST H17 (W22): `--script-trace` has each cell worker of a local replica write its v2 guest calls to <work>/trace/,
 // which test/script-trace-replay.test.ts replays in Node and headless WebKit (WS_SCRIPT_TRACE=<file>).
 if (values['script-trace'] && (mode !== 'replica' || values.remote !== undefined || values.box)) throw new Error('--script-trace is for a local replica');
+// WASM-HOST H21: `--cpu-prof` runs a local replica's server under V8's sampling profiler (every thread, written at exit to
+// <work>/prof/), for src/scripts/cell-profile.mjs to split a cell's tick by source module.
+if (values['cpu-prof'] && (mode !== 'replica' || values.remote !== undefined || values.box)) throw new Error('--cpu-prof is for a local replica');
 if (outsideProof && (mode !== 'staging' || values.tailnet || values.remote !== undefined || values['bots-on-host']))
   throw new Error('--outside-proof is one public staging client, without tailnet, SSH or a replica');
 // MW5 (J504 signs off one staging restart under bots): the restart is staging's own workflow, asked for once the bots sit.
@@ -277,7 +280,7 @@ if (mode === 'replica') {
       + ` --workers ${values.workers} --seats ${values.seats} --cells ${values.cells} --saves ${boxSaves}`], { stdio: ['ignore', 'pipe', 'pipe'] });
     note({ step: 'box', host: BOX, via: 'wildshard-config replica' });
   }
-  else if (remote === undefined) room = spawn(process.execPath, [join(served, 'main.mjs')], { cwd: served, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  else if (remote === undefined) room = spawn(process.execPath, [...(values['cpu-prof'] ? ['--cpu-prof', `--cpu-prof-dir=${join(work, 'prof')}`, '--cpu-prof-interval=250'] : []), join(served, 'main.mjs')], { cwd: served, env, stdio: ['ignore', 'pipe', 'pipe'] });
   else {
     // The same bundle on the host: it fetches it itself and checks the same SHA-256, and the release file goes over ssh.
     away = `mmo-bench/${stamp}`;

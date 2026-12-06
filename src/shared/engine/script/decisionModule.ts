@@ -91,6 +91,8 @@ export class DecisionModule {
   readonly instance: WebAssembly.Instance;
   readonly io: number;
   readonly view: DataView;
+  /** H21: this module takes turns in the page's shared memory, so its caller leaves the image as it found it after a call */
+  readonly shared: boolean;
   fuel = 0;
   private remaining = 0;
   private depth = 0;
@@ -104,7 +106,8 @@ export class DecisionModule {
     list: (op: number, a: number, b: number, out: number, cap: number) => number;
   }, stateless = false) {
     const admission = admitScript(bytes, 1);
-    if (stateless && shareStateless && admission.initialPages === admission.maximumPages) this.memory = sharedMemory(admission.initialPages);
+    this.shared = stateless && shareStateless && admission.initialPages === admission.maximumPages;
+    if (this.shared) this.memory = sharedMemory(admission.initialPages);
     else {
       this.memory = preparedMemory(admission.initialPages, admission.maximumPages)
         ?? freshScriptMemory(admission.initialPages, admission.maximumPages);

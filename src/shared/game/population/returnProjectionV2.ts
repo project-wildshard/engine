@@ -77,6 +77,9 @@ export class ReturnProjectionV2 {
   private readonly groups:GroupStepV2|null=null;
   /** Only fixed ABI bytes are retained. Every call still captures its own numeric values. */
   private readonly columns: (ObservationShape | undefined)[] = [];
+  /** H21: each shape's IO bytes once its frame header and empty observation banks are written over the rewound image (both
+   * the same on every call), with the frame's authority: a call copies them back in one go instead of writing them again. */
+  private readonly frames: ({ readonly bytes: Uint8Array; readonly authority: V2FrameAuthority } | undefined)[] = [];
   /** Reserve no instance or guest state, only this exact consumer's memory. */
   static prepareMemory(input: unknown, owner: Scope, raw?: Uint8Array): PreparedScriptMemory {
     const { bytes } = projectionSource(input, owner, raw);
@@ -143,7 +146,11 @@ export class ReturnProjectionV2 {
     this.busy = true;
     try {
       const answer = this.module.project(400000,view => {
-        authority = this.writeFrame(view,{ lane: 2,module: 1,sequence: 0,tick: 0,due: 1 },counts);input.write(view);
+        const key = candidates.length*2+(rng.count === 0 ? 0 : 1), framed = this.frames[key];
+        if (framed === undefined) {
+          authority = this.writeFrame(view,{ lane: 2,module: 1,sequence: 0,tick: 0,due: 1 },counts);input.write(view);
+          this.frames[key] = { bytes: new Uint8Array(view.buffer,view.byteOffset+layout.io,layout.bytes).slice(),authority };
+        } else { new Uint8Array(view.buffer,view.byteOffset+layout.io,framed.bytes.length).set(framed.bytes);authority = framed.authority; }
         view.setFloat64(shape.signalAt,signalId,true);
         // FC CPU cut: the observation bank just written holds every declared column absent (flag 0, value +0), so only the
         // fields a frame carries are written over it: the same bytes as writing every column, absent ones as (0, 0)

@@ -1,0 +1,48 @@
+# WASM-HOST server rows, 12-06 (lane opus-wasm-server)
+
+Meta plan `docs/plans-jake/2026-10-20-opus-wasm-host-PLAN.md`, row H21
+reopened: the first reading missed p99 <= 1 ms (Pine 1.14, Nalati 6.5).
+
+## Where a cell's tick goes
+
+- `mmo-bots.mjs replica --cpu-prof` profiles the replica's server (main
+  and each cell worker) and writes `.cpuprofile` files on exit.
+- `src/scripts/cell-profile.mjs` splits a worker profile into guest Wasm,
+  the script host's parts (host-port reads, observation fill, batch
+  marshalling, reset copies, the meter), each native host family by
+  folder, physics, the net, GC and the rest. A sample's weight is capped
+  at twice the median gap: on the loaded MacBook a niced worker was off
+  its core 20 s of 55 s, and V8 charges the gap to the current frame.
+- `test/script-budget-profile.test.ts` is the in-process reading
+  (`WS_SCRIPT_PROFILE=<pin>`, `WS_SCRIPT_PROFILE_OFF=1` for no sampler).
+
+Nalati, capped, ms per tick: Rapier 5.05, wire 0.64, net 0.63,
+population 0.63, riding 0.43, stealth 0.28; script about 0.85.
+
+## The reading tells steady ticks
+
+The reading now carries guest entries per tick (mean, p99) and the p99
+over steady ticks only: a tick whose thread was on its core for 90% of
+its wall time (`process.threadCpuUsage`, `threadCpu` in the cell host).
+`/metrics` gets `stat="steady_p99"`.
+
+## Cheaper calls
+
+- v1 return requests rewind once: a module in its own memory (every
+  server module, H24) is rewound before its next call, so only a
+  shared page memory is rewound after one.
+- v2 return projections copy each shape's written frame header and
+  empty observation banks back in one go instead of writing them again.
+
+Microbench per call (us), before -> after: riding 7.4 -> 7.1, elite
+5.8 -> 4.3, boss 7.7 -> 6.6, weapons 19.4 -> 16.2, stealth 14.4 -> 14.2.
+The rest of a weapons or stealth call is its frame capture
+(own-descriptor reads, pinned by return-projection-template), about 40%.
+
+## What is left over the bar
+
+Nalati's p99 tick is the 10 Hz one where every seat's native hosts
+project together (32 bots seat within a few ticks): weapons 0.23 ms,
+stealth 0.20, riding 0.19, weather 0.13, boss 0.10, elite 0.08,
+chapters 0.05 on the top 5% of ticks. Those hosts are HOST-AUDIT's
+(HA9, HA17, HA18, HA19, the senses host); they are not rewritten here.

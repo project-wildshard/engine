@@ -2,7 +2,7 @@
 // entry is metered, so a cell's reading carries its script time per tick.
 import { expect, test, vi } from 'vitest';
 import { scriptOrdinalV2 } from '../src/server/engine/script/scriptStagger';
-import { inScript, scriptEnter, scriptLeave, takeScriptMs } from '../src/shared/engine/script/scriptClock';
+import { inScript, scriptEnter, scriptLeave, takeScriptEntries, takeScriptMs } from '../src/shared/engine/script/scriptClock';
 import { scriptReading } from '../src/server/host/dedicated/cellHost';
 import { spawnV2Cell } from './fixtures/spawnV2Cell';
 
@@ -56,4 +56,17 @@ test('a cell reading reports mean, p99 and max script ms per tick', () => {
   const ticks = Array.from({ length: 100 }, (_, i) => (i === 99 ? 5 : 0.1));
   expect(scriptReading(ticks)).toEqual({ mean: expect.closeTo(0.149, 3), p99: 5, max: 5 });
   expect(scriptReading([])).toEqual({ mean: 0, p99: 0, max: 0 });
+});
+
+test('the clock counts outermost guest entries, and a reading their spread and its steady ticks', () => {
+  takeScriptEntries();
+  scriptEnter(); scriptEnter(); scriptLeave(); scriptLeave(); inScript(() => undefined);
+  expect(takeScriptEntries()).toBe(2);
+  expect(takeScriptEntries()).toBe(0);
+  takeScriptMs();
+  // a tick its thread spent off its core (not steady) leaves the steady p99: the box's cores are its own
+  const ticks = Array.from({ length: 100 }, (_, i) => (i === 99 ? 5 : 0.1)), calls = ticks.map((_, i) => (i % 6 === 0 ? 30 : 10));
+  const steady = ticks.map((_, i) => i !== 99);
+  expect(scriptReading(ticks, calls, steady)).toEqual({ mean: expect.closeTo(0.149, 3), p99: 5, max: 5, calls: expect.closeTo(13.4, 3), callsP99: 30,
+    steadyP99: 0.1, steadyShare: 0.99 });
 });

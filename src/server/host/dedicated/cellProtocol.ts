@@ -85,7 +85,12 @@ export interface WorkerReading {
   readonly scriptMs?: Readonly<Record<string, ScriptReading>>;
 }
 /** One cell's script time per tick over a reading, in ms. */
-export interface ScriptReading { readonly mean: number; readonly p99: number; readonly max: number }
+export interface ScriptReading { readonly mean: number; readonly p99: number; readonly max: number;
+  /** guest entries per tick, mean and p99: the calls the script time is spread over */
+  readonly calls?: number; readonly callsP99?: number;
+  /** the p99 over steady ticks only, and their share: a tick whose thread was on its core for at least 90% of its wall time.
+   * On a loaded machine a thread off its core mid-call charges the wait to the script; the box's cores are its own. */
+  readonly steadyP99?: number; readonly steadyShare?: number }
 /** What a cell tells the worker it runs on. */
 export type RoomNews =
   | { readonly kind: 'metric-event'; readonly device: string; readonly metric: RoomGameEvent }

@@ -168,10 +168,13 @@ export class ServerMetrics {
     this.rate.set({ worker }, row.ticksPerSecond);
     // a cell gone back to sleep stops reporting its last awake cost (review SHOULD)
     const awake = new Set(Object.keys(row.cellMs ?? {}));
-    for (const cell of this.ticking.get(index) ?? []) if (!awake.has(cell)) { this.cellTick.remove({ cell }); for (const stat of ['mean', 'p99', 'max']) this.cellScript.remove({ cell, stat }); }
+    for (const cell of this.ticking.get(index) ?? []) if (!awake.has(cell)) { this.cellTick.remove({ cell }); for (const stat of ['mean', 'p99', 'max', 'steady_p99']) this.cellScript.remove({ cell, stat }); }
     this.ticking.set(index, awake);
     for (const [cell, ms] of Object.entries(row.cellMs ?? {})) this.cellTick.set({ cell }, ms / 1000);
-    for (const [cell, script] of Object.entries(row.scriptMs ?? {})) for (const stat of ['mean', 'p99', 'max'] as const) this.cellScript.set({ cell, stat }, script[stat] / 1000);
+    for (const [cell, script] of Object.entries(row.scriptMs ?? {})) {
+      for (const stat of ['mean', 'p99', 'max'] as const) this.cellScript.set({ cell, stat }, script[stat] / 1000);
+      if (script.steadyP99 !== undefined) this.cellScript.set({ cell, stat: 'steady_p99' }, script.steadyP99 / 1000);
+    }
     this.drops.inc({ worker }, Math.max(0, row.drops));
     this.awake.set({ worker }, row.awake);
     this.players.set({ worker }, row.players);
