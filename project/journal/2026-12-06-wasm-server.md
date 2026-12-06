@@ -194,3 +194,10 @@ step the same.
   call now reads its transaction's events once whether or not the
   caller keeps the result, as the v0 call did (script-call-results
   caught the difference).
+- The frozen gameplay slice (Template rev 10, 26 test importers) ran
+  three ABI v0 modules and one ABI 1 decision, so the deletion branch
+  failed every test that loads it. Re-cut on ABI v2: door, item hook and
+  idle from fixtures/numeric-ports (each pinned effect-for-effect to its
+  v0 build), the Warden decision from its retired boss.as (sourceHash
+  matches the row) through sharddev's v2 decision compiler; shard.json
+  section hashes and file sizes follow. All 25 slice test files pass.
