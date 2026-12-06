@@ -10,7 +10,19 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CANONICAL = dirname(spawnSync('git', ['-C', ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {encoding: 'utf8'}).stdout.trim());
+const IDENTITY = /^(?:HC_|HERDR_)|^CLAUDE_CODE_SESSION_ID$/;
+// Every git these tests run. No GIT_* from a hook running this suite: its GIT_DIR or GIT_INDEX_FILE would point a
+// fixture's git at the outer repo. No user or system config. No auto maintenance: from Git 2.54 every commit starts a
+// detached `git maintenance run --auto`, whose geometric repack (--cruft -d) runs in the fixture from its first commit.
+// The repacks overlap the next commits and drop the newest commit's loose object, so the following commit dies with
+// "fatal: could not parse HEAD" (shard-format's push gate, 12-06, three times in a row; sharddev's, 12-02).
+const sandboxEnv = () => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') && !IDENTITY.test(key))),
+  GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'maintenance.auto', GIT_CONFIG_VALUE_0: 'false', GIT_CONFIG_KEY_1: 'gc.auto', GIT_CONFIG_VALUE_1: '0',
+  GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+});
+const CANONICAL = dirname(spawnSync('git', ['-C', ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {encoding: 'utf8', env: sandboxEnv()}).stdout.trim());
 const BRIEF = join(ROOT, '.agents', 'hooks', 'session-brief.sh');
 // A commit hook runs these tests with git's own GIT_DIR and GIT_INDEX_FILE set: a temp repo's `git init` would then
 // re-init the real checkout and the brief would read it (meta QA 11-25 row 29, "could not parse HEAD" in a commit).
@@ -33,9 +45,8 @@ writeFileSync(TERMINALS, JSON.stringify([
 writeFileSync(join(bin, 'hc'), `#!/usr/bin/env bash\ncase "$1" in\n  ls) jq -c '{terminals: [.[] | {address, agent, state}]}' "${TERMINALS}" ;;\n  get) jq -c --arg t "$2" '.[] | select(.address == $t)' "${TERMINALS}" ;;\nesac\n`);
 chmodSync(join(bin, 'hc'), 0o755);
 
-const IDENTITY = /^(?:HC_|HERDR_)|^CLAUDE_CODE_SESSION_ID$/;
 const brief = (env, input = '') => {
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !IDENTITY.test(key)));
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') && !IDENTITY.test(key)));
   const result = spawnSync('bash', [BRIEF], { input, encoding: 'utf8', env: { ...clean, PATH: `${bin}:${process.env.PATH}`, ...env } });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.split('-- live plans')[0];
@@ -102,11 +113,7 @@ describe('session brief: line cap', () => {
   test('a busy repo still gets at most 40 lines, each cut section saying so', () => {
     const repo = realpathSync(fixtureScratch('repo-brief'));
     after(() => rmSync(repo, { recursive: true, force: true }));
-    const env = {
-      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') && !IDENTITY.test(key))),
-      GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
-    };
+    const env = sandboxEnv();
     const git = (...args) => assert.equal(spawnSync('git', args, { cwd: repo, env }).status, 0, args.join(' '));
     const write = (path, text) => {
       mkdirSync(dirname(join(repo, path)), { recursive: true });
@@ -148,6 +155,33 @@ describe('session brief: line cap', () => {
     assert.match(out, /-- uncommitted in this checkout .*, first 2 of 6 --/);
     assert.match(out, /-- recent commits --\n {2}[0-9a-f]+ commit 10\n/);
     assert.match(out, /^-- \.\/tmp is 40\.0 GiB in 7 folders; 2 over 3 days; 7 without an owner .* !! over 30 GiB/m);
+  });
+  // The guard for the fixture's git (sandboxEnv): a hook's GIT_DIR and GIT_INDEX_FILE never reach it, and its commits
+  // start no auto maintenance, which Git 2.54 runs after every commit unless told not to.
+  test('the fixture git ignores a hook\'s GIT_DIR and starts no auto maintenance', () => {
+    const repo = realpathSync(fixtureScratch('repo-brief-git'));
+    after(() => rmSync(repo, { recursive: true, force: true }));
+    const leak = { GIT_DIR: join(repo, 'leaked.git'), GIT_INDEX_FILE: join(repo, 'leaked-index') };
+    const saved = Object.fromEntries(Object.keys(leak).map((key) => [key, process.env[key]]));
+    Object.assign(process.env, leak);
+    try {
+      const trace = join(repo, 'trace.json');
+      const env = { ...sandboxEnv(), GIT_TRACE2_EVENT: trace };
+      for (const args of [['init', '-q', '-b', 'main'], ['commit', '-q', '--allow-empty', '-m', 'one']]) {
+        const ran = spawnSync('git', args, { cwd: repo, env, encoding: 'utf8' });
+        assert.equal(ran.status, 0, `${args.join(' ')}: ${ran.error?.message ?? ran.stderr}`);
+      }
+      assert.equal(existsSync(leak.GIT_DIR), false);
+      assert.equal(existsSync(leak.GIT_INDEX_FILE), false);
+      const started = readFileSync(trace, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).filter((event) => event.event === 'start').map((event) => event.argv.slice(1).join(' '));
+      assert.ok(started.some((command) => command.startsWith('commit')), started.join('\n'));
+      assert.deepEqual(started.filter((command) => /^(?:maintenance|gc|repack)\b/u.test(command)), []);
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) Reflect.deleteProperty(process.env, key);
+        else process.env[key] = value;
+      }
+    }
   });
 });
 
@@ -240,7 +274,7 @@ describe('session brief: ./tmp line', () => {
 
 describe('session brief: last 10 decisions from meta', () => {
   const run = (env) => {
-    const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:HC_|HERDR_)/u.test(key) && key !== 'WS_META_DIR'));
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') && !/^(?:HC_|HERDR_)/u.test(key) && key !== 'WS_META_DIR'));
     const result = spawnSync('bash', [BRIEF], { input: '', encoding: 'utf8', env: { ...clean, ...env } });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
