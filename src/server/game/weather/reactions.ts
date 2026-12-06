@@ -5,6 +5,7 @@ import { TreeGrid } from '@wildshard/engine/world/forest/placement';
 import type { WeatherHUD } from '@wildshard/engine/ui/HUD';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import type { ProjectionRequestV2 } from '../../../shared/game/population/returnProjectionV2';
 import { weatherHud, weatherHudKey } from '../../../shared/game/weather/feed';
 import * as v from 'valibot';
 import type { WeatherContinuation } from '@wildshard/engine/world/weatherContinuation';
@@ -120,6 +121,11 @@ export class WeatherReactions {
     return value;
   }
   private project(row: WeatherReactionRows['steps'][number], dt: number, random: boolean): Readonly<Record<string, number>> {
+    const request = this.request(row, dt);
+    return this.program.project(request.signal, request.observations, random ? this.weather.random : undefined, request.candidates);
+  }
+  /** One step's request on the numbers `inputs` and the registers hold now. */
+  private request(row: WeatherReactionRows['steps'][number], dt: number): ProjectionRequestV2 & { readonly candidates: readonly Readonly<Record<string, number>>[] } {
     const observed = Object.fromEntries(row.observe.map(([field, ref]) => [field, this.read(ref, dt, {})]));
     const probe = row.probe, candidates: Record<string, number>[] = [];
     if (probe !== undefined) {
@@ -128,7 +134,7 @@ export class WeatherReactions {
       candidates.sort((a, b) => ((a['x'] ?? 0) - x) ** 2 + ((a['z'] ?? 0) - z) ** 2 - (((b['x'] ?? 0) - x) ** 2 + ((b['z'] ?? 0) - z) ** 2) || (a['index'] ?? 0) - (b['index'] ?? 0));
       candidates.length = Math.min(candidates.length, 8); observed['count'] = candidates.length;
     }
-    return this.program.project(row.signal, observed, random ? this.weather.random : undefined, candidates);
+    return { signal: row.signal, observations: observed, candidates };
   }
   private run(row: WeatherReactionRows['steps'][number], dt: number): void {
     const output = this.project(row, dt, row.random);
@@ -151,12 +157,22 @@ export class WeatherReactions {
     if (audience === undefined || row.random || !keeps && !row.emit.some(emit => emit.event === audience.event)) return;
     const inputs = this.inputs, own = LISTENER_INPUTS.map(name => inputs[name] ?? 0), registers = this.weather.registers;
     const stood = mine.map(name => registers[name] ?? 0), present = new Set<string>();
+    // H13 (R1-17): every listener's request first, then one batch when the program declares one (else a call each), then
+    // each answer applied on that listener's own numbers, as one call each did
+    const heard: { readonly listener: WeatherListener; readonly request: ProjectionRequestV2; readonly at: readonly number[]; readonly kept: readonly number[] }[] = [];
     for (const listener of audience.others()) {
       listener.read(inputs); this.shelter(); present.add(listener.id);
       const kept = this.kept.get(listener.id);
       if (keeps) mine.forEach(name => { registers[name] = kept?.[name] ?? 0; });
-      const output = this.project(row, dt, false);
+      heard.push({ listener, request: this.request(row, dt), at: LISTENER_INPUTS.map(name => inputs[name] ?? 0), kept: mine.map(name => registers[name] ?? 0) });
+    }
+    const outputs = this.program.prepareBatch?.(heard.map(({ request }) => request))
+      ?? heard.map(({ request }) => this.program.project(request.signal, request.observations, undefined, request.candidates));
+    for (const [index, { listener, at, kept }] of heard.entries()) {
+      const output = outputs[index]; if (output === undefined) throw new Error('Missing weather reaction answer');
+      LISTENER_INPUTS.forEach((name, input) => { inputs[name] = at[input] ?? 0; });
       if (keeps) {
+        mine.forEach((name, register) => { registers[name] = kept[register] ?? 0; });
         const after: Record<string, number> = {};
         for (const name of mine) {
           const channel = row.write.find(([, target]) => target.slice(9) === name)?.[0];

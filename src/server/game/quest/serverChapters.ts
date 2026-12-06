@@ -20,6 +20,7 @@ import type { ObservationRef } from '@wildshard/format/sceneRefs';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import type { ProjectionRequestV2 } from '../../../shared/game/population/returnProjectionV2';
 import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { chapterFlow } from '../../../shared/game/quest/chapterFlow';
 import { carriedRound, carriedRoundCarrying, carriedRoundDue, carriedRoundFrame, carriedRoundGoal, carriedRoundHome, carriedRoundOutputs, type CarriedRound } from '../../../shared/game/quest/carriedRound';
@@ -131,11 +132,15 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
       return Object.fromEntries(Object.entries(view.observations).map(([field, source]) => [field, Number(read[source] === true)]));
     };
     /** One beat of a player's round: the same projection a page ran, on the server's numbers. */
-    const carry = (seat: ChapterSeat, dt: number, signal: string = carried.signals.step): void => {
+    const carryRequest = (seat: ChapterSeat, dt: number, signal: string = carried.signals.step): ProjectionRequestV2 | null => {
       const body = host.players.get(seat.book.player), mount = mountedPlayerOf(host, seat.book.player);
-      if (body === undefined || mount === undefined) return;
+      if (body === undefined || mount === undefined) return null;
       const carrier = mount.horse, gait = mount.body.gait, state = seat.round;
-      const out = round.project(signal, carriedRoundFrame(carried, state, dt, { playerX: body.position.x, playerZ: body.position.z, mounted: mount.mounted, carrier: carrier !== null, fast: gait === 'canter' || gait === 'gallop', practice: false, carrierX: carrier?.position.x ?? 0, carrierZ: carrier?.position.z ?? 0 }));
+      return { signal, observations: carriedRoundFrame(carried, state, dt, { playerX: body.position.x, playerZ: body.position.z, mounted: mount.mounted, carrier: carrier !== null, fast: gait === 'canter' || gait === 'gallop', practice: false, carrierX: carrier?.position.x ?? 0, carrierZ: carrier?.position.z ?? 0 }) };
+    };
+    /** Apply one beat's outputs to its player's round. */
+    const carryApply = (seat: ChapterSeat, out: Readonly<Record<string, number>>): void => {
+      const state = seat.round;
       const step = carriedRoundOutputs(carried, state, out), held = records();
       if (step.warning) commit(seat, carried.warning, 'carried.warning', held);
       if (step.reset) { carriedRoundHome(carried, state); seat.prop = 0; } else if (step.carry) seat.prop = 1;
@@ -231,7 +236,14 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
       if (legacyReconcile) { legacyReconcile = false; for (const seat of all) seat.reconcilePending = true; }
       for (const seat of all) if (seat.reconcilePending) { seat.reconcilePending = false; seat.reconcile(); }
       for (const [name, key] of owed.splice(0)) file(name, key);
-      for (const seat of all) { const elapsed = carriedRoundDue(carried, seat.round, dt); if (elapsed !== null) carry(seat, elapsed); }
+      // H13 (R1-17): every due seat's round in one batch when the round program declares one, else one call per seat
+      const due: (readonly [ChapterSeat, ProjectionRequestV2])[] = [];
+      for (const seat of all) {
+        const elapsed = carriedRoundDue(carried, seat.round, dt), request = elapsed === null ? null : carryRequest(seat, elapsed);
+        if (request !== null) due.push([seat, request]);
+      }
+      const outs = round.prepareBatch?.(due.map(([, request]) => request)) ?? due.map(([, request]) => round.project(request.signal, request.observations));
+      due.forEach(([seat], index) => { const out = outs[index]; if (out === undefined) throw new Error('Missing carried round answer'); carryApply(seat, out); });
       if (now - slow <= view.interval) return;
       slow = now;
       const held = records(), beat = now - pulse > view.pulse.interval;
