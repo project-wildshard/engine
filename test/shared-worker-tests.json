@@ -308,7 +308,6 @@
  "src/shared/engine/physics/query-groups-values.test.ts",
  "src/shared/engine/physics/script-v2-physics-queries.test.ts",
  "src/shared/engine/physics/transfer-wall-sync.test.ts",
- "src/shared/engine/script/decision-memory-plan.test.ts",
  "src/shared/engine/script/script-v2-observations.test.ts",
  "src/shared/engine/sim/body-wake-phase.test.ts",
  "src/shared/engine/sim/edgeProfiles.test.ts",

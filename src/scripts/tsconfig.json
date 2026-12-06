@@ -294,7 +294,6 @@
     "../../test/return-memory-preparation.test.ts",
     "../../test/return-program-group-v2.test.ts",
     "../../test/return-program-raw-modules.test.ts",
-    "../../test/return-program-shared-memory.test.ts",
     "../../test/return-projection-template.test.ts",
     "../../test/rigged-hull-transport-lifetime.test.ts",
     "../../test/schema-code-memory.test.ts",

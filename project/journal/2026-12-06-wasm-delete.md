@@ -19,3 +19,32 @@ ports lane lands it in its single cutover release (W16).
   the format drops them; the engine ignores them.
 - The shared stateless memory pool (`separateStatelessMemories`), a v1
   return idea, goes too.
+
+## What still fails here, and why (vitest related, 2026-12-06)
+
+On today's pins, 332 of 589 related test files fail: 731 tests. Every
+failure read is one of the deletion's own refusals, never a crash:
+
+- "Decision ABI 1 decision rows were deleted" (97): pinned `sim/scripts`
+  rows and the harness's hand-written v1 guests.
+- "ABI 0 script modules were deleted" (92): the v0 director, gate,
+  sand and mover modules in pins, plus the v0 twins in the H13 tests.
+- "Return program ... has no v2 candidate" (about 110), including
+  "Invalid perch return": Pine, Driftwood and fixture programs.
+- "Invalid script memory preparation" (2): a v0 chapter director.
+
+What clears them:
+1. Re-pin every zone on v2, until the census KNOWN list is empty. That
+   clears the pin-booting files (dedicated, net, standalone, online,
+   parity and the rest).
+2. Port the tests built on v0/v1 guests (`decisionGuest`,
+   `frozenLegacyGuest`, abi '1.0' rows): about 35 files. Each v0/v1
+   twin comparison in the H13 tests (script-hosts-v2,
+   script-numeric-ports, decision-v2-parity) loses its legacy half. The
+   decision harness needs a v2 raw prelude or generated-binding guests.
+   `decision-v2-verbs.test.ts` probes its registries with a v1 guest,
+   so that probe needs a v2 guest.
+3. W17 is proven by `dedicated-script-restart.test.ts` (a changed script
+   contract restarts that script and seats the player) and by
+   `restoreSlots` (a v0 checkpoint restarts its port's slots). Both must
+   stay green once (1) and (2) are done.
