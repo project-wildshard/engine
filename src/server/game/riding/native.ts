@@ -12,6 +12,7 @@ import { CharacterMotor } from '@wildshard/engine/physics/CharacterMotor';
 import { tagOf } from '@wildshard/engine/physics/surface';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
+import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 
 type MountedWorldSpeeds = ConstructorParameters<typeof MountedBody>[0];
 
@@ -143,7 +144,8 @@ export function installMountedPlayer(host: SimHost, profile: unknown, pondBlock?
   player.modes.register({ id: 'ride', hud: 'ride' }, host.scope);
   const body = new MountedBody(rows.speeds), rider: MountedRider = { position: player.position, velocity: new Vector3(),
     onGround: true, sprinting: false, crouching: false, speedFactor: 1 };
-  let decisionClock = 0;
+  // H21: seats take turns over the six steps of a 10 Hz decision
+  let decisionClock = seatCadenceStart(host, 'riding.walk', host.state.tick);
   const previousFoot = player.position.clone();
   let horse: AnimalSim | null = null, savedMotor: v.InferOutput<typeof MotorState> | null = null;
   /** The horse under them walks free where it stands. */

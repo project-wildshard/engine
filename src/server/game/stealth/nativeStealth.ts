@@ -7,6 +7,7 @@ import { StealthRowsSchema } from '@wildshard/format/stealth';
 import { ClientPlanSchema } from '@wildshard/format/clientPlan';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
+import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import { StealthCrouch, sampleStealthSources } from '../../../shared/game/stealth/stealthLaw';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { playerSeats, type PlayerSeat, type PlayerSeats } from '../plugin/playerSeats';
@@ -52,6 +53,8 @@ export function prepareNativeStealth(product: Pick<ShardFolder, 'section'>): ((h
       const mount = mountedPlayerOf(host, first ? undefined : player.id);
       if (mount === undefined) throw new Error('Native stealth requires actual native riding');
       const law = new StealthCrouch(rows, first ? host.scope : host.scope.child(`stealth:${player.id}`));
+      // H21: seats take turns over the six steps of a 10 Hz decision
+      law.law.restore({ ...law.law.snapshot(), elapsed: seatCadenceStart(host, 'stealth', host.state.tick) });
       const trust = (): number | null => (first ? taming : controls.sessionOf(player.id))?.view.trust ?? null;
       return {
         noteShot: () => { law.noteShot(); }, sneakMultiplier: () => law.sneakMultiplier(), state: () => law.state,

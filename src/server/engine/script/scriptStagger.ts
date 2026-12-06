@@ -9,3 +9,19 @@ export function scriptOrdinalV2(identity: string): number {
   for (let i = 0; i < identity.length; i++) { hash ^= identity.codePointAt(i) ?? 0; hash = Math.imul(hash, 0x01000193) >>> 0; }
   return hash & 0x7fffffff;
 }
+
+
+const turns = new WeakMap<object, Map<string, number>>();
+/** H21 (W26): where one seat's 100 ms projection cadence starts, so a host's seats take turns over the six 60 Hz steps
+ * instead of every seat projecting on one (seats that arrive together start their cadences together). Returns the seconds
+ * the cadence has already run: its first projection falls on a tick whose `tick % every` is the seat's turn, round robin
+ * over the seats `host` has started under `name`. Only when the call happens moves: the cadence stays 10 Hz, and every
+ * projection still gets its own elapsed time as dt. */
+export function seatCadenceStart(host: object, name: string, tick: number): number {
+  const every = 6, step = 1 / 60;
+  let named = turns.get(host);
+  if (named === undefined) { named = new Map(); turns.set(host, named); }
+  const turn = named.get(name) ?? 0; named.set(name, turn + 1);
+  const wait = ((((turn - tick) % every) + every) % every) || every;
+  return (every - wait) * step;
+}

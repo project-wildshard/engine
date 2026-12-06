@@ -23,6 +23,7 @@ import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { TargetAnimal, TargetHit } from '@wildshard/engine/combat/types';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
+import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import { declaredAimExclusions, filterCombatAimTargets } from '../../../shared/game/shardfile/aimTargetFilter';
@@ -135,6 +136,7 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
     let shots=0,letdowns=0,fullDraws=0,aimOn=false,aimBlend=0,passes=0,passDamage=melee.damage,thrusts=0,throws=0,recovered=0;
     const scope=first?host.scope:host.scope.child(`held:${player.id}`),moves:string[]=[],draw=new BowDraw(bow.base.draw),decision=new HeldDecision(blade.program,scope),pass=new MountedPassLaw(decision);
     const polearm=new PolearmDecision<AnimalSim>(spear.program,scope),wind=new Wind({value:1});
+    polearm.decisionT=seatCadenceStart(host,'weapons.polearm',host.state.tick); // H21: seats take turns over the six steps of a 10 Hz decision
     const foot=bowMount(bow.base,0,null);if(foot===null)throw new Error('Missing on-foot bow state');let saddle:BowMountState=foot;
     const body=(id:string):AnimalSim=>{const actor=host.entities.get(id);if(actor===undefined)throw new Error(`Missing native weapon target ${id}`);return actor;};
     const knownContacts=new WeakMap<TargetAnimal,string>(),retiredContacts=new Map<number,string>();

@@ -1,7 +1,7 @@
 // WASM-HOST H21 (W26): the server's script budget. Modules of one divisor run on their own ticks, and every guest
 // entry is metered, so a cell's reading carries its script time per tick.
 import { expect, test, vi } from 'vitest';
-import { scriptOrdinalV2 } from '../src/server/engine/script/scriptStagger';
+import { scriptOrdinalV2, seatCadenceStart } from '../src/server/engine/script/scriptStagger';
 import { inScript, scriptEnter, scriptLeave, takeScriptEntries, takeScriptMs } from '../src/shared/engine/script/scriptClock';
 import { scriptReading } from '../src/server/host/dedicated/cellHost';
 import { spawnV2Cell } from './fixtures/spawnV2Cell';
@@ -69,4 +69,18 @@ test('the clock counts outermost guest entries, and a reading their spread and i
   const steady = ticks.map((_, i) => i !== 99);
   expect(scriptReading(ticks, calls, steady)).toEqual({ mean: expect.closeTo(0.149, 3), p99: 5, max: 5, calls: expect.closeTo(13.4, 3), callsP99: 30,
     steadyP99: 0.1, steadyShare: 0.99 });
+});
+
+test('seats that start together take turns over the six steps of a 10 Hz cadence', () => {
+  const host = {}, firstFires: number[] = [];
+  for (let seat = 0; seat < 12; seat++) {
+    // a 100 ms gate stepped at 60 Hz, as the per-seat hosts run it, from the tick the seat starts on
+    let elapsed = seatCadenceStart(host, 'gate', 1000), tick = 1000;
+    for (;;) { tick++; elapsed += 1 / 60; if (elapsed >= 0.1 - 1e-9) break; }
+    firstFires.push(tick % 6);
+    expect(tick - 1000).toBeGreaterThanOrEqual(1); expect(tick - 1000).toBeLessThanOrEqual(6);
+  }
+  expect(firstFires.toSorted()).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  // another host, or another cadence on this one, keeps its own turns
+  expect(seatCadenceStart({}, 'gate', 1000)).toBe(seatCadenceStart(host, 'other', 1000));
 });

@@ -46,3 +46,18 @@ project together (32 bots seat within a few ticks): weapons 0.23 ms,
 stealth 0.20, riding 0.19, weather 0.13, boss 0.10, elite 0.08,
 chapters 0.05 on the top 5% of ticks. Those hosts are HOST-AUDIT's
 (HA9, HA17, HA18, HA19, the senses host); they are not rewritten here.
+
+## Seats take turns (coordinator, after the first pass)
+
+`seatCadenceStart` (scriptStagger.ts) gives each new seat of a per-seat
+10 Hz host a starting cadence phase, round robin per host and name and
+counted from the absolute tick, so seats that arrive together spread over
+the six 60 Hz steps. Call timing only: riding's walk clock, the polearm
+decision, stealth detection and the arena door start part-way through
+their 100 ms instead of at 0; their logic and outputs are unchanged.
+
+Nalati, calls per step after it: stealth and weapons 5,5,5,5,5,7; boss
+5,5,5,5,6,10; weather 0,0,0,0,0,34. Guest entries on the p99 tick fell
+from 160 to 142. Weather's 34 are one broadcast loop (`reachOthers`, one
+projection per other listener on the decision tick) inside the weather
+host, HOST-AUDIT HA9's: left as is.
