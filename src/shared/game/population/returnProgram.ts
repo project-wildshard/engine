@@ -19,7 +19,7 @@ import { decisionContract } from '@wildshard/format/decisionFrameV2';
 import { loanedSha256, sha256 } from '../plugin/moduleHash';
 import { isJsonData } from '@wildshard/format/json';
 import { checkReturnProjectionV2Rows } from '@wildshard/format/returnProjectionV2';
-import { ReturnProjectionV2,type PreparedProjectionV2 } from './returnProjectionV2';
+import { ReturnProjectionV2,type PreparedProjectionV2,type ProjectionRequestV2 } from './returnProjectionV2';
 import type {ShardFolder} from '../shardfile/shardFolder';
 import { outputDescriptor } from '../shardfile/outputDescriptor';
 
@@ -162,6 +162,9 @@ export class ReturnProgram {
   /** The same immutable admitted descriptor used by this selected instance. */
   readonly groupBindings?:GroupGuestBindingsV2;
   readonly prepareGroup?:NonNullable<NumericProjection['prepareGroup']>;
+  /** H13 (R1-17): independent requests answered in one call per declared batch, beside prepareGroup; a row without a batch
+   * has none, and its callers project one request at a time. */
+  readonly prepareBatch?:(requests:readonly ProjectionRequestV2[])=>Readonly<Record<string,number>>[];
   private readonly owner: Scope | undefined;
   /** H24 (M10): this module's content address, and its refusals: three disable it, and a disabled one is refused without its guest. */
   readonly identity: string;
@@ -183,6 +186,7 @@ export class ReturnProgram {
       this.prepare = (signal,observations,random,candidates)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[]));
       if(projection.groupBindings!==undefined)this.groupBindings=projection.groupBindings;
       if(row.v2.groups!==undefined&&owner!==undefined)this.prepareGroup=input=>this.guard(()=>projection.prepareGroup(input));
+      if(row.v2.batch!==undefined)this.prepareBatch=requests=>this.guard(()=>projection.batch(requests));
       this.prepareWorld=(signal,observations,bindings,candidates,random)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[],bindings));
       return;
     }

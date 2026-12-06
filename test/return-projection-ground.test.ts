@@ -3,7 +3,7 @@ import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {SCRIPT_V2_REVISIONS} from '@wildshard/format/scriptAdmissionV2';
 import {parseReturnProjectionV2} from '@wildshard/format/returnProjectionV2';
 import {Scope} from '../src/shared/engine/app/scope';
-import type {SimHost} from '../src/shared/engine/sim';
+import type {SimHost} from '@wildshard/engine/sim';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 
 // WASM-HOST H13: a v2 projection asks its owner host for ground heights (Nalati's weather, Pine's perch). A height the

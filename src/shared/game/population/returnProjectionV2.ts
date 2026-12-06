@@ -15,6 +15,8 @@ import type { Scope } from '@wildshard/engine/app/scope';
 
 /** A miss's key: the query kind and its seven inputs. */
 const KEY = RETURN_PROJECTION_V2_QUERIES.key;
+/** One independent request of a batch: its signal, its observations and up to eight candidates. */
+export interface ProjectionRequestV2 { readonly signal: string; readonly observations: Readonly<Record<string,number>>; readonly candidates?: readonly Readonly<Record<string,number>>[] }
 interface GroundAnswer { readonly key: readonly number[]; readonly height: number }
 export interface PreparedProjectionV2 { readonly values: Readonly<Record<string,number>>; readonly actions:readonly V2WorldAction[]; readonly accept: () => void }
 function sameRng(a: RngState,b: RngState): boolean {
@@ -57,7 +59,7 @@ interface ObservationShape {
 /** The same detached byte, hash and layout admission for preparation and use. */
 function projectionSource(input: unknown, owner?: Scope, raw?: Uint8Array) {
   if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
-  const row = parseReturnProjectionV2(input), layout = returnProjectionV2Layout(row.fields.length,row.artifact.pages,row.outputCapacity,row.groups,row.queries);
+  const row = parseReturnProjectionV2(input), layout = returnProjectionV2Layout(row.fields.length,row.artifact.pages,row.outputCapacity,row.groups,row.queries,row.batch);
   if(raw!==undefined&&(row.bytes!==''||owner===undefined))throw new Error('Raw return module requires its original owner');
   if(row.bytes===''&&raw===undefined)throw new Error('Missing admitted raw return module loan');
   const bytes = raw===undefined?Uint8Array.from(atob(row.bytes),byte => byte.codePointAt(0) ?? 0):Uint8Array.from(raw);
@@ -216,6 +218,88 @@ export class ReturnProjectionV2 {
       } };
       }
     } finally { this.worldIndices.length=0;this.busy = false; }
+  }
+  private batchInput: ReturnType<typeof prepareV2Observations> | undefined;
+  private fieldIndex: ReadonlyMap<string,number> | undefined;
+  /** H13 (R1-17): answer independent requests (each its own signal, observations and up to eight candidates) in as few
+   * calls as the row's declared batch allows: one reset and one crossing per batch. Never with a random stream. */
+  batch(requests: readonly ProjectionRequestV2[]): Readonly<Record<string,number>>[] {
+    this.live();
+    if (this.busy) throw new Error('Reentrant return projection');
+    const declared = this.row.batch;
+    if (declared === undefined) throw new Error('Undeclared projection batch');
+    const fields = this.row.fields.length,index = this.fieldIndex ??= new Map(this.row.fields.map((name,at) => [name,at]));
+    const out: Readonly<Record<string,number>>[] = [];
+    let start = 0;
+    while (start < requests.length) {
+      const chunk: { signal: number; rows: (readonly [number,number])[] }[] = [];
+      let rows = 0;
+      for (let at = start; at < requests.length && chunk.length < declared.requests; at++) {
+        const request = requests[at];if (request === undefined) throw new Error('Missing projection request');
+        const signal = this.row.signals.indexOf(request.signal)+1,candidates = request.candidates ?? [];
+        if (signal === 0 || candidates.length > 8) throw new Error('Invalid return request');
+        const sparse: (readonly [number,number])[] = [];
+        [request.observations,...candidates].forEach((frame,actor) => {
+          const values = snapshotFrame(frame);
+          for (const [name,value] of Object.entries(values)) { const field = index.get(name);if (field !== undefined) sparse.push([actor*fields+field+1,value]); }
+        });
+        sparse.sort((a,b) => a[0]-b[0]);
+        if (sparse.length > declared.rows) throw new Error('Return projection request exceeds its batch rows');
+        if (rows+sparse.length > declared.rows) break;
+        chunk.push({ signal,rows: sparse });rows += sparse.length;
+      }
+      out.push(...this.runBatch(chunk,rows));start += chunk.length;
+    }
+    return out;
+  }
+  private runBatch(chunk: readonly { signal: number; rows: readonly (readonly [number,number])[] }[],rows: number): Readonly<Record<string,number>>[] {
+    const layout = this.layout,input = this.batchInput ??= prepareV2Observations(layout,0,{bindings:[{identity:'projection',handle:1,self:1,player:0,observed:new Set([1]),
+      enabled:true,due:true,divisor:6,fuel:400000,previousTick:0,currentTick:0,state:[],parameters:[{name:'signal',value:0}],fields:[],sample:{atTick:0,target:0}}],
+    players:[],edges:[],events:[],actions:new Set(),eventKinds:new Set()});
+    const parameters = layout.regions[3],columns = layout.regions[5],outputs = layout.regions[9];
+    if (parameters === undefined || columns === undefined || outputs === undefined) throw new Error('Missing projection batch banks');
+    const answers: GroundAnswer[] = [];
+    let authority: V2FrameAuthority | undefined;
+    this.busy = true;
+    try {
+      for (let round = 1; ; round++) {
+        const answer = this.module.project(400000,view => {
+          const counts = new Map(input.counts);counts.set(21,0);counts.set(4,chunk.length*3);counts.set(6,rows);
+          if (answers.length > 0) { counts.set(12,answers.length);counts.set(13,answers.length*(KEY+1)); }
+          authority = this.writeFrame(view,{ lane: 2,module: 1,sequence: 0,tick: 0,due: 1 },counts);input.write(view);
+          let row = 0;
+          for (const [at,request] of chunk.entries()) {
+            const parameter = layout.io+parameters.offset+at*3*8;
+            view.setFloat64(parameter,request.signal,true);view.setFloat64(parameter+8,row,true);view.setFloat64(parameter+16,request.rows.length,true);
+            for (const [id,value] of request.rows) {
+              const column = layout.io+columns.offset+row*columns.stride;
+              view.setUint32(column,id,true);view.setUint32(column+4,1,true);view.setFloat64(column+8,value,true);row++;
+            }
+          }
+          if (answers.length > 0) this.writeAnswers(view,answers);
+        },view => {
+          if (authority === undefined) throw new Error('Missing projection authority');
+          const actual = validateV2Frame(view,layout,authority),missed = actual[10] ?? 0;
+          if (missed > 0 && this.row.queries !== undefined) return { misses: this.misses(view,missed) };
+          if (actual[2] !== 0 || missed !== 0) throw new Error('Unexpected numeric projection state or queries');
+          const values: Record<string,number>[] = chunk.map(() => ({}));
+          for (let at = 0; at < (actual[9] ?? 0); at++) {
+            const row = layout.io+outputs.offset+at*64,owner = values[view.getUint32(row+12,true)],name = this.row.channels[view.getUint32(row+8,true)-1],value = view.getFloat64(row+16,true);
+            if (view.getUint32(row,true) !== 1 || view.getUint32(row+4,true) !== 25 || owner === undefined || name === undefined || Object.hasOwn(owner,name) || !Number.isFinite(value)
+              || [24,32,40,48,56].some(offset => view.getFloat64(row+offset,true) !== 0)) throw new Error('Invalid return output');
+            owner[name] = value;
+          }
+          return { values };
+        }).value;
+        this.live();
+        if ('misses' in answer) {
+          if (round >= RETURN_PROJECTION_V2_QUERIES.rounds) throw new Error('Return projection query rounds');
+          for (const miss of answer.misses) answers.push({ key: miss,height: this.ground(miss) });
+          continue;
+        }
+        return answer.values.map(values => Object.freeze(values));
+      }
+    } finally { this.busy = false; }
   }
   /** The ground under one miss (query kind 3, x and z inside the terrain's 250 m reach, as v1's groundHeight list). */
   private ground(key: readonly number[]): number {

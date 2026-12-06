@@ -115,7 +115,8 @@
       "compiler": "sharddev packages/sdk/src/sharddev/returnProjectionV2.ts (AssemblyScript 0.28.20 plus structural fuel metering)",
       "capture": "WS_FREEZE_GUESTS=1 WS_SHARDDEV=<checkouts>/sharddev runs src/scripts/freeze-script-guest.mjs per missing guest",
       "files": [
-        "2e76c5ab1d34e6b62e786c2c2a6b72f7fb0819f654301a7d4f29d7258b633522.json"
+        "2e76c5ab1d34e6b62e786c2c2a6b72f7fb0819f654301a7d4f29d7258b633522.json",
+        "ac6344e7140f8688f35c36c5fef773a2fbecbb16fb1bb1f46006f26ff1fcd9d8.json"
       ]
     }
   ],
