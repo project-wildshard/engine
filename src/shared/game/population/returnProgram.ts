@@ -1,8 +1,6 @@
 import type {GroupGuestBindingsV2} from '@wildshard/engine/ai/GroupBrain';
 import { ReturnProgramSchema } from '@wildshard/format/namedJsonContracts';
 import { SCRIPT_LIMITS } from '@wildshard/format/scriptLimits';
-import { DecisionModule } from '@wildshard/engine/script/decisionModule';
-import { scriptV1Layout, SCRIPT_V1_EVENTS, SCRIPT_V1_COMMANDS } from '@wildshard/format/scriptAbiV1';
 import { decisionScriptContract, parseDecisionScripts, SCRIPT_V1_REFERENCE_KINDS, type DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import type {V2ActionBinding} from '@wildshard/format/scriptActionsV2';
 import type { Rng } from '@wildshard/format/seededRng';
@@ -15,7 +13,6 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import * as v from 'valibot';
 import { ReturnModulesSchema, type ReturnModuleRow, admitScriptContract } from '@wildshard/format/scriptContract';
-import { decisionContract } from '@wildshard/format/decisionFrameV2';
 import { loanedSha256, sha256 } from '../plugin/moduleHash';
 import { isJsonData } from '@wildshard/format/json';
 import { checkReturnProjectionV2Rows } from '@wildshard/format/returnProjectionV2';
@@ -39,27 +36,19 @@ function ownerBook(owner:Scope):ReturnOwnerBook {
   owner.onDispose(()=>{book.instances.clear();book.memories.clear();book.preflights.clear();delete book.loan;scoped.delete(owner);});
   return book;
 }
-/** WASM-HOST H13: a witness-free program (sdk 0.9.19): its v2 candidate is its only module. It carries no ABI 1 witness
- *  (`bytes` is empty and no witness file ships), and its script, kept for its names, names the v2 module. */
-function witnessFree(row:ReturnType<typeof readProgram>):boolean {
-  return row.v2!==undefined&&row.bytes===''&&row.script.module===`blobs/wasm/${row.v2.artifact.hash}.wasm`;
-}
-function rawModule(owner:Scope|undefined,row:ReturnType<typeof readProgram>,witness=false):Uint8Array|undefined {
-  if((witness?row.bytes:row.v2?.bytes)!==''||(witness&&witnessFree(row)))return undefined;
+function rawModule(owner:Scope|undefined,row:ReturnType<typeof readProgram>):Uint8Array|undefined {
+  const artifact=row.v2?.artifact;
+  if(row.v2?.bytes!==''||artifact===undefined)return undefined;
   if(owner===undefined||owner.disposed||owner.disposing)throw new Error('Raw return module requires a living owner');
   let lender:Scope|undefined,book:ReturnOwnerBook|undefined;
   for(const [scope,candidate]of scoped)if(candidate.loan!==undefined&&owner.belongsTo(scope)
     &&!scope.disposed&&!scope.disposing&&(lender===undefined||scope.belongsTo(lender))){lender=scope;book=candidate;}
-  const loan=book?.loan,artifact=row.v2?.artifact;
-  const hash=witness?row.script.module.slice('blobs/wasm/'.length,-'.wasm'.length):artifact?.hash;
-  const contract=hash===undefined?undefined:loan?.rows.get(artifact?.hash??hash);
-  if(loan===undefined||hash===undefined||contract===undefined)throw new Error('Missing admitted raw return module loan');
-  if(artifact===undefined){
-    if(contract.abi===2||contract.pages!==row.script.pages)throw new Error('Raw return module contract mismatch');
-  }else if(contract.abi!==2||contract.pages!==artifact.pages||contract.ioBytes!==artifact.ioBytes)throw new Error('Raw return module contract mismatch');
-  const bytes:unknown=Map.prototype.get.call(loan.assets,hash);
+  const loan=book?.loan,contract=loan?.rows.get(artifact.hash);
+  if(loan===undefined||contract===undefined)throw new Error('Missing admitted raw return module loan');
+  if(contract.abi!==2||contract.pages!==artifact.pages||contract.ioBytes!==artifact.ioBytes)throw new Error('Raw return module contract mismatch');
+  const bytes:unknown=Map.prototype.get.call(loan.assets,artifact.hash);
   // T10: the loan's immutable bytes are verified once per byte source (loanedSha256), not again in every admission path
-  if(!(bytes instanceof Uint8Array)||loanedSha256(bytes)!==hash)throw new Error('Raw return module hash mismatch');
+  if(!(bytes instanceof Uint8Array)||loanedSha256(bytes)!==artifact.hash)throw new Error('Raw return module hash mismatch');
   return bytes;
 }
 
@@ -89,23 +78,16 @@ function admitProgram(input: unknown): Omit<v.InferOutput<typeof ReturnProgramSc
   return {...row,script};
 }
 
-/** The program's ABI 1 witness, hashed and admitted; none for a witness-free v2 program (its candidate admits its own). */
-function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope, witness?: Uint8Array): Uint8Array | undefined {
+function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope): void {
   if (row.script.state.length > 0 || row.script.tick !== null
     || row.script.timers.length > 0 || row.script.on.length !== 1 || row.script.on[0] !== 'signal'
     || row.script.commands.some(command => command !== 'channel')
     || row.script.reads.some(read => !['field', 'random', 'groundHeight', 'radial'].includes(read))) throw new Error('Invalid return projection');
-  if (row.v2 !== undefined && row.script.abi === '2.0' && !witnessFree(row)) throw new Error('A 2.0 return script must name its v2 module and carry no witness');
-  if (witnessFree(row)) {
-    if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
-    return undefined;
-  }
-  if(row.bytes===''&&witness===undefined)throw new Error('Missing admitted raw return module loan');
-  const bytes = witness ?? Uint8Array.from(atob(row.bytes), byte => byte.codePointAt(0) ?? 0);
-  if (`blobs/wasm/${witness === undefined ? sha256(bytes) : loanedSha256(bytes)}.wasm` !== row.script.module) throw new Error('Return module hash mismatch');
+  // WASM-HOST H13 (W5): ABI 1 was deleted. A program runs its v2 candidate; its v1 `bytes` are never admitted or run.
+  if (row.v2 === undefined) throw new Error(`Return program ${row.script.id} has no v2 candidate: ABI 1 return programs were deleted`);
+  // a witness-free program's script (sdk 0.9.19) names its v2 module; a 2.0 script that names another is refused
+  if (row.script.abi === '2.0' && row.script.module !== `blobs/wasm/${row.v2.artifact.hash}.wasm`) throw new Error('A 2.0 return script must name its v2 module and carry no witness');
   if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
-  admitScriptContract(bytes, decisionContract(row.script));
-  return bytes;
 }
 function returnIdentity(row: ReturnType<typeof readProgram>) {
   const script = row.script;
@@ -125,10 +107,11 @@ function returnIdentity(row: ReturnType<typeof readProgram>) {
  *  frame); a replaced array is verified again, and every program hashes and admits its bytes again when it is built */
 const lentBytes = new WeakMap<Uint8Array, string>();
 function rawAdmission(row:ReturnModuleRow) {
-  return row.abi===2
-    ? {abi:2 as const,lane:row.lane,pages:row.pages,ioBytes:row.ioBytes,compilerRevision:row.compilerRevision,admissionRevision:row.admissionRevision}
-    : {abi:1 as const,pages:row.pages};
+  if(row.abi!==2)throw new Error('ABI 1 return modules were deleted');
+  return {abi:2 as const,lane:row.lane,pages:row.pages,ioBytes:row.ioBytes,compilerRevision:row.compilerRevision,admissionRevision:row.admissionRevision};
 }
+/** WASM-HOST H13: an ABI 1 return module row is a v1 witness the engine no longer admits or lends. */
+const modern=(row:ReturnModuleRow):boolean=>row.abi===2;
 /** Row ids and projection bindings belong to consumers. The loan covers byte admission. */
 function incompatibleRawField(previous:ReturnModuleRow,row:ReturnModuleRow):string|undefined {
   const expected:Readonly<Record<string,string|number>>={side:row.side,...rawAdmission(row)};
@@ -142,34 +125,12 @@ function admitRawModule(bytes:Uint8Array,hash:string,row:ReturnModuleRow):void {
   if(sha256(bytes)!==hash)throw new Error('Raw return module hash mismatch');
   admitScriptContract(bytes,contract);lentBytes.set(bytes,declared);
 }
-/** A plain record's own field names, or null when a field could change unseen by them (an inherited field, an accessor). */
-function plainFields(record: Readonly<Record<string, number>>): string[] | null {
-  const proto: unknown = Object.getPrototypeOf(record);
-  if (proto !== Object.prototype && proto !== null) return null;
-  const keys = Object.getOwnPropertyNames(record);
-  for (const key of keys) { const field = Object.getOwnPropertyDescriptor(record, key); if (field === undefined || !Object.hasOwn(field, 'value')) return null; }
-  return keys;
-}
 export class ReturnProgram {
   /** The same frozen admitted rows, for a native binding over this owner. */
   readonly declaration:ReturnType<typeof readProgram>;
-  private readonly module: DecisionModule | null = null;
-  private readonly script: DecisionScriptRow;
   private readonly signalNames:readonly string[];
-  private readonly parameterNames:readonly string[];
-  private readonly channelNames:readonly string[];
-  private readonly layout: ReturnType<typeof scriptV1Layout>;
-  private observations: Readonly<Record<string, number>> = {};
-  private candidates: readonly Readonly<Record<string, number>>[] = [];
-  private random: Rng | undefined;
-  private active = false;
-  /** Each signal's last successful request and its channels, when the guest reads only its fields (and radial
-   *  arithmetic): a rewound pure guest answers the same inputs with the same channels, so a repeat runs no guest
-   *  (Pine's shelter clock repeated 244,249 of 244,250 steps). Never with a random stream, candidates or terrain. */
-  private readonly pure: boolean = false;
-  private readonly last = new Map<number, { readonly keys: readonly string[]; readonly values: readonly number[]; readonly channels: readonly (readonly [string, number])[] }>();
-  readonly prepareWorld?: (signal:string,observations:Readonly<Record<string,number>>,bindings:ReadonlyMap<number,V2ActionBinding>,candidates?:readonly Readonly<Record<string,number>>[],random?:Rng)=>PreparedProjectionV2;
-  readonly prepare?: NonNullable<NumericProjection['prepare']>;
+  readonly prepareWorld: (signal:string,observations:Readonly<Record<string,number>>,bindings:ReadonlyMap<number,V2ActionBinding>,candidates?:readonly Readonly<Record<string,number>>[],random?:Rng)=>PreparedProjectionV2;
+  readonly prepare: NonNullable<NumericProjection['prepare']>;
   /** The same immutable admitted descriptor used by this selected instance. */
   readonly groupBindings?:GroupGuestBindingsV2;
   readonly prepareGroup?:NonNullable<NumericProjection['prepareGroup']>;
@@ -181,49 +142,20 @@ export class ReturnProgram {
   readonly identity: string;
   private failures = 0;
   private refusal: unknown;
-  private readonly projection: ReturnProjectionV2 | undefined;
-  private constructor(row: ReturnType<typeof readProgram>, floor: (x: number, z: number) => number,owner?: Scope,raw?:Uint8Array,witness?:Uint8Array,prepared?:PreparedScriptMemory) {
+  private readonly projection: ReturnProjectionV2;
+  private constructor(row: ReturnType<typeof readProgram>, floor: (x: number, z: number) => number,owner?: Scope,raw?:Uint8Array,prepared?:PreparedScriptMemory) {
     this.owner = owner;this.identity = returnIdentity(row).key;
-    const script = row.script;
     const freeze=(value:unknown):void=>{if(typeof value!=='object'||value===null||Object.isFrozen(value))return;for(const child of Object.values(value))freeze(child);Object.freeze(value);};
     freeze(row);this.declaration=row;
-    const bytes = admitReturn(row, owner, witness);
-    this.script = script;this.signalNames=row.v2?.signals??Object.values(script.signals).sort(); this.layout = scriptV1Layout(0, Object.keys(script.params).length);
-    this.parameterNames=Object.keys(script.params).sort();this.channelNames=Object.values(script.channels).sort();
-    this.pure = script.reads.every(name => name === 'field' || name === 'radial');
-    const fields = Object.values(script.fields).sort();
-    if (row.v2 !== undefined) {
-      const projection = this.projection = new ReturnProjectionV2(row.v2,owner,raw,prepared,floor);
-      this.prepare = (signal,observations,random,candidates)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[]));
-      if(projection.groupBindings!==undefined)this.groupBindings=projection.groupBindings;
-      if(row.v2.groups!==undefined&&owner!==undefined)this.prepareGroup=input=>this.guard(()=>projection.prepareGroup(input));
-      if(row.v2.batch!==undefined)this.prepareBatch=requests=>this.guard(()=>projection.batch(requests));
-      this.prepareWorld=(signal,observations,bindings,candidates,random)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[],bindings));
-      return;
-    }
-    if (bytes === undefined) throw new Error('Missing return witness');
-    const module: DecisionModule = new DecisionModule(bytes, [0, 0], {
-      read: (op, a, b) => {
-        if (!this.active) throw new Error('Return read outside a request');
-        if (op === 12 && script.reads.includes('random') && a === 0 && b === 0 && this.random !== undefined) return this.random.next();
-        const observed = a === 0 ? this.observations : Number.isSafeInteger(a) && a > 0 ? this.candidates[a - 1] : undefined;
-        const name = fields[b - 1], value = name === undefined ? undefined : observed?.[name];
-        if (op !== 7 || !script.reads.includes('field') || !Number.isInteger(b) || value === undefined || !Number.isFinite(value)) throw new Error('Undeclared return observation');
-        return value;
-      },
-      list: (op, a, b, out, cap) => {
-        if (!this.active || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isSafeInteger(out) || out < 0 || out % 8 !== 0
-          || !Number.isSafeInteger(cap) || cap < 0 || cap > 96 || out + cap * 8 > module.memory.buffer.byteLength) throw new Error('Invalid return query');
-        const values = op === 3 && script.reads.includes('groundHeight') && Math.abs(a) <= 250 && Math.abs(b) <= 250 ? [floor(a, b)]
-          : op === 6 && script.reads.includes('radial') && b >= 0 && b <= 10000 ? [Math.sin(a) * b, Math.cos(a) * b] : null;
-        if (values === null || values.some(value => !Number.isFinite(value))) throw new Error('Unsupported return query');
-        const count = Math.min(cap, values.length);
-        for (let i = 0; i < count; i++) module.view.setFloat64(out + i * 8, values[i] ?? 0, true);
-        return count;
-      },
-    }, true); // stateless: rewound around every request, so it shares the page's memory for its page count
-    this.module = module;
-    if (module.io + this.layout.bytes > module.memory.buffer.byteLength) throw new Error('Return IO outside module');
+    admitReturn(row, owner);
+    const v2 = row.v2; if (v2 === undefined) throw new Error('Missing return v2 candidate');
+    this.signalNames=v2.signals;
+    const projection = this.projection = new ReturnProjectionV2(v2,owner,raw,prepared,floor);
+    this.prepare = (signal,observations,random,candidates)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[]));
+    if(projection.groupBindings!==undefined)this.groupBindings=projection.groupBindings;
+    if(v2.groups!==undefined&&owner!==undefined)this.prepareGroup=input=>this.guard(()=>projection.prepareGroup(input));
+    if(v2.batch!==undefined)this.prepareBatch=requests=>this.guard(()=>projection.batch(requests));
+    this.prepareWorld=(signal,observations,bindings,candidates,random)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[],bindings));
   }
   private static owned(owner: Scope, input: unknown, floor: (x: number, z: number) => number): ReturnProgram {
     if (owner.disposed || owner.disposing) throw new Error('Return owner disposed');
@@ -231,7 +163,7 @@ export class ReturnProgram {
     const {key, declaration} = returnIdentity(row), book = ownerBook(owner), modules = book.instances;
     const checked = book.preflights.get(key);
     if (checked !== undefined && checked !== declaration) throw new Error('Shared return declaration changed');
-    const raw=rawModule(owner,row),witness=rawModule(owner,row,true);
+    const raw=rawModule(owner,row);
     const previous = modules.get(key);
     if (previous !== undefined) {
       if (previous.declaration !== declaration) throw new Error('Shared return declaration changed');
@@ -243,7 +175,7 @@ export class ReturnProgram {
     // Admission already detached and checked this descriptor. Each new owner still
     // receives its own frozen snapshot; admitting that snapshot a second time
     // repeated the JSON/schema walks for every first pack and herd.
-    const program = owner.run(() => new ReturnProgram(structuredClone(row), floor,owner,raw,witness,prepared?.memory));
+    const program = owner.run(() => new ReturnProgram(structuredClone(row), floor,owner,raw,prepared?.memory));
     modules.set(key, { declaration, program });
     return program;
   }
@@ -253,9 +185,9 @@ export class ReturnProgram {
     const row = readProgram(input), book = ownerBook(owner), {key, declaration} = returnIdentity(row);
     const checked = book.preflights.get(key);
     if (checked !== undefined && checked !== declaration) throw new Error('Shared return declaration changed');
+    admitReturn(row, owner);
     if (row.v2 === undefined) return false;
-    const raw = rawModule(owner, row), witness = rawModule(owner, row, true);
-    admitReturn(row, owner, witness);
+    const raw = rawModule(owner, row);
     const previous = book.instances.get(key) ?? book.memories.get(key);
     if (previous !== undefined) {
       if (previous.declaration !== declaration) throw new Error('Shared return declaration changed');
@@ -273,8 +205,8 @@ export class ReturnProgram {
     if (previous !== undefined && previous !== declaration) throw new Error('Shared return declaration changed');
     const keys = new Set([...book.preflights.keys(), ...book.instances.keys(), ...book.memories.keys(), key]);
     if (keys.size > SCRIPT_LIMITS.instances) throw new Error('Return preflight exceeds the native instance limit');
-    const raw = rawModule(owner, row), witness = rawModule(owner, row, true);
-    admitReturn(row, owner, witness);
+    admitReturn(row, owner);
+    const raw = rawModule(owner, row);
     if (row.v2 !== undefined && previous === undefined) {
       const memory = ReturnProjectionV2.prepareMemory(row.v2, owner, raw);
       book.memories.set(key, {declaration, memory});
@@ -289,7 +221,8 @@ export class ReturnProgram {
     for(const row of rows){
       const hash=row.module.slice('blobs/wasm/'.length,-'.wasm'.length);
       const root=files?.find(file=>file.kind==='wasm'&&file.hash===hash);
-      if(root?.name===undefined){if(row.abi===2)throw new Error('Return module needs its admitted logical file');continue;}
+      if(!modern(row))continue;
+      if(root?.name===undefined)throw new Error('Return module needs its admitted logical file');
       for(const key of [hash,...root.dependencies]){
         if(Map.prototype.has.call(assets,key))continue;
         const file=files?.find(candidate=>candidate.hash===key);
@@ -302,6 +235,7 @@ export class ReturnProgram {
    *  admitted: in one task they were ~106 ms of a cold Nine Dragon crossing's world step at phone 4x. */
   static async admitModules(assets:ReadonlyMap<string,Uint8Array>,input:readonly ReturnModuleRow[],pause:()=>Promise<void>):Promise<void> {
     for(const row of v.parse(ReturnModulesSchema,input)){
+      if(!modern(row))continue;
       const hash=row.module.slice('blobs/wasm/'.length,-'.wasm'.length),bytes:unknown=Map.prototype.get.call(assets,hash);
       if(!(bytes instanceof Uint8Array))continue;
       admitRawModule(bytes,hash,row);await pause();
@@ -316,8 +250,8 @@ export class ReturnProgram {
     if(loan!==undefined&&loan.assets!==assets)throw new Error('Raw return module loan changed asset maps in the same scope');
     const selected=new Map(loan?.rows);
     for(const row of rows){
+      if(!modern(row))continue;
       const hash=row.module.slice('blobs/wasm/'.length,-'.wasm'.length),previous=selected.get(hash);
-      if(row.abi!==2&&!Map.prototype.has.call(assets,hash))continue;
       if(previous!==undefined){
         const field=incompatibleRawField(previous,row);
         if(field!==undefined)throw new Error(`Conflicting raw return module contracts for ${row.module}: rows ${previous.id} and ${row.id} disagree on ${field}`);
@@ -346,8 +280,8 @@ export class ReturnProgram {
   /** H24: refusals so far, and whether three have disabled this module. */
   get strikes(): number { return this.failures; }
   get disabled(): boolean { return this.failures >= SCRIPT_STRIKES; }
-  /** H24 (W2): the memory this module runs in. On a server each module holds its own (`separateStatelessMemories`). */
-  get memory(): WebAssembly.Memory { const memory = this.module?.memory ?? this.projection?.memory;if (memory === undefined) throw new Error('Missing return transport');return memory; }
+  /** H24 (W2): the memory this module runs in. */
+  get memory(): WebAssembly.Memory { const memory = this.projection.memory;if (memory === undefined) throw new Error('Missing return transport');return memory; }
   /** H24 (M10): one request of this module, its refusal counted as a strike and thrown as the module's (`ScriptFaultError`), so
    *  the host that asked can skip it and play on; a disabled module is refused before anything runs. */
   private guard<T>(run: () => T): T {
@@ -369,55 +303,9 @@ export class ReturnProgram {
    * and restore the stream, including traps after one or more terrain retries. */
   project(signal: string, observations: Readonly<Record<string, number>>, random?: Rng, candidates: readonly Readonly<Record<string, number>>[] = []): Readonly<Record<string, number>> {
     this.validateOwner();
-    const prepare = this.prepare;
-    if (prepare !== undefined) { const result = prepare(signal,observations,random,candidates);this.guard(() => { result.accept(); });return result.values; }
-    return this.guard(() => this.request(signal, observations, random, candidates));
+    const result = this.prepare(signal,observations,random,candidates);this.guard(() => { result.accept(); });return result.values;
   }
-  private request(signal: string, observations: Readonly<Record<string, number>>, random: Rng | undefined, candidates: readonly Readonly<Record<string, number>>[]): Readonly<Record<string, number>> {
-    if (this.active) throw new Error('Reentrant return request');
-    const signalId = this.signalNames.indexOf(signal) + 1;
-    if (signalId === 0 || Object.values(observations).some(value => !Number.isFinite(value))
-      || candidates.length > 8 || candidates.some(candidate => Object.values(candidate).some(value => !Number.isFinite(value)))) throw new Error('Invalid return request');
-    const { module, layout } = this;
-    if (module === null) throw new Error('Missing return transport');
-    const keys = this.pure && random === undefined && candidates.length === 0 ? plainFields(observations) : null;
-    if (keys !== null) {
-      const last = this.last.get(signalId);
-      if (last !== undefined && last.keys.length === keys.length && keys.every((key, i) => key === last.keys[i] && Object.is(observations[key], last.values[i]))) {
-        const result: Record<string, number> = {};
-        for (const [name, value] of last.channels) result[name] = value;
-        this.validateOwner();
-        return result;
-      }
-    }
-    const before = random?.snapshot(),base = module.io;
-    module.rewind(); module.begin(400000); this.observations = observations; this.candidates = candidates; this.random = random; this.active = true;
-    try {
-      const set = (slot: number, value: number): void => { module.view.setFloat64(base + slot * 8, value, true); };
-      set(0, 0); set(1, 0); set(2, 1); set(3, 0); set(4, 1);
-      for(let i=0;i<this.parameterNames.length;i++){const name=this.parameterNames[i];if(name===undefined)throw new Error('Missing return parameter');set(layout.params+i,this.script.params[name]??0);}
-      set(layout.inbox,SCRIPT_V1_EVENTS.signal);set(layout.inbox+1,signalId);
-      set(layout.inbox+2,0);set(layout.inbox+3,0);set(layout.inbox+4,0);set(layout.inbox+5,0);
-      const count = module.invoke('ws_handle'), result: Record<string, number> = {}, channels = this.channelNames;
-      if (!Number.isSafeInteger(count) || count < 0 || count > 32) throw new Error('Return output bound');
-      for (let i = 0; i < count; i++) {
-        const at=base+(layout.outbox+i*5)*8;
-        const op=module.view.getFloat64(at,true),target=module.view.getFloat64(at+8,true),id=module.view.getFloat64(at+16,true),
-          value=module.view.getFloat64(at+24,true),reserved=module.view.getFloat64(at+32,true),name=channels[id-1];
-        if (op !== SCRIPT_V1_COMMANDS.channel || target !== 0 || reserved !== 0 || !Number.isInteger(id) || name === undefined
-          || value === undefined || !Number.isFinite(value) || Object.hasOwn(result, name)) throw new Error('Invalid return output');
-        result[name] = value;
-      }
-      this.validateOwner();
-      if (keys !== null) this.last.set(signalId, { keys, values: keys.map(key => observations[key] ?? Number.NaN), channels: Object.entries(result) });
-      return result;
-    } catch (error) { if (before !== undefined) random?.restore(before); throw error; }
-    finally {
-      this.active = false; this.observations = {}; this.candidates = []; this.random = undefined;
-      // H21: a module in its own memory (the server's, H24) rewinds before its next call; only a shared memory is left clean for the next module
-      if (module.shared) module.rewind();
-    }
-  }
+
 }
 
 /** Ten-Hz motion observation with a reused frame. The guest owns velocity caps

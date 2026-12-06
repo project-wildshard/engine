@@ -1,5 +1,4 @@
 import { SCRIPT_V1_COMMANDS, SCRIPT_V1_EVENTS, SCRIPT_V1_LAYOUT, SCRIPT_V1_LISTS, SCRIPT_V1_READS, scriptV1Layout, type ScriptV1Command, type ScriptV1CommandName, type ScriptV1Event, type ScriptV1EventName, type ScriptV1ListName, type ScriptV1ReadName } from '@wildshard/format/scriptAbiV1';
-import { DecisionModule } from '../../../shared/engine/script/decisionModule';
 import { DecisionModuleV2, type DecisionEdgeV2, type DecisionSeatV2 } from '../../../shared/engine/script/decisionModuleV2';
 import { inScript } from '../../../shared/engine/script/scriptClock';
 
@@ -14,7 +13,8 @@ export interface DecisionScript {
   ids: Readonly<Partial<Record<DecisionIdKind, Readonly<Record<string, number>>>>>;
   reads: readonly ScriptV1ReadName[]; lists: readonly ScriptV1ListName[]; commands: readonly ScriptV1CommandName[];
   onFail: 'hold' | 'reset' | 'skip';
-  /** WASM-HOST H13: '2.0' runs the row's ABI v2 module (DecisionModuleV2) over `pages` fixed pages; absent is '1.0'. */
+  /** WASM-HOST H13: '2.0' runs the row's ABI v2 module (DecisionModuleV2) over `pages` fixed pages. ABI 1 was deleted:
+   *  a '1.0' row runs only under an external v2 runner (a spawn script's v2 candidate), which never calls its module. */
   abi?: '1.0' | '2.0'; pages?: number;
   /** WASM-HOST H8 (W9): an abi '2.0' row may run at 30 Hz (`tick: 30`) with its written reason. */
   tickReason?: string;
@@ -146,7 +146,7 @@ class EventQueue {
   }
 }
 interface BindingState {
-  binding: DecisionBinding; script: DecisionScript; module: DecisionModule | DecisionModuleV2; context: DecisionContext;
+  binding: DecisionBinding; script: DecisionScript; module: DecisionModuleV2 | null; context: DecisionContext;
   ids: ReadonlyMap<DecisionIdKind, ReadonlySet<number>>; timerIds: number[]; timerNames: string[];
   values: Float64Array; next: Float64Array; timers: Float64Array; nextTimers: Float64Array;
   io: Float64Array; layout: ReturnType<typeof scriptV1Layout>; params: number[];
@@ -163,7 +163,7 @@ export class DecisionHost {
   private readonly options: DecisionHostOptions;
   private readonly rows: BindingState[] = [];
   private readonly bindings = new Map<number, BindingState>();
-  private readonly modules = new Map<string, DecisionModule | DecisionModuleV2>();
+  private readonly modules = new Map<string, DecisionModuleV2>();
   private readonly listScratch = new Float64Array(96);
   private readonly listViews = Array.from({ length: 97 }, (_, length) => new Float64Array(this.listScratch.buffer, 0, length));
   private readonly callFuel: number;
@@ -228,18 +228,21 @@ export class DecisionHost {
       }
       const actors = new Set(Object.values(script.ids.actors ?? {}));
       check(binding.actors.every(actor => integer(actor, 1) && actors.has(actor)) && (binding.self === 0 || binding.actors.includes(binding.self)), 'binding ownership');
-      let module = this.modules.get(script.module);
-      if (module === undefined) {
+      // WASM-HOST H13: ABI 1 was deleted. Under an external runner the v2 candidate runs; this host keeps the row's
+      // scheduler, state and validation and instantiates nothing.
+      check(script.abi === '2.0' || options.externalDivisor !== undefined, 'ABI 1 decision rows were deleted; port the row to abi 2.0');
+      let module = options.externalDivisor !== undefined && script.abi !== '2.0' ? null : this.modules.get(script.module) ?? null;
+      if (module === null && script.abi === '2.0') {
         check(this.modules.size < 8, 'module count');
         const bytes = options.modules.get(script.module); check(bytes !== undefined, 'module bytes missing');
         // WASM-HOST H13: an abi '2.0' row runs its v2 module through DecisionModuleV2; the rest of this host is unchanged.
         const ports = { read: (op: number, a: number, b: number) => this.read(op, a, b), list: (op: number, a: number, b: number, out: number, cap: number) => this.list(op, a, b, out, cap) };
-        module = script.abi === '2.0' ? new DecisionModuleV2(bytes, script.pages ?? 1, options.seed, ports, script.inputs === true) : new DecisionModule(bytes, options.seed, ports);
+        module = new DecisionModuleV2(bytes, script.pages ?? 1, options.seed, ports, script.inputs === true);
         this.modules.set(script.module, module);
       }
-      check(!(module instanceof DecisionModuleV2) || module.inputs === (script.inputs === true), 'one frame per module');
+      check(module === null || module.inputs === (script.inputs === true), 'one frame per module');
       const params = Object.keys(script.params).sort().map(key => script.params[key] ?? 0), layout = scriptV1Layout(script.state.length, params.length);
-      check(module.io + layout.bytes <= module.memory.buffer.byteLength, 'IO range');
+      check(module === null || module.io + layout.bytes <= module.memory.buffer.byteLength, 'IO range');
       const observed = new Set<number>(), owners = new Set(binding.actors), ids = new Map<DecisionIdKind, ReadonlySet<number>>();
       for (const kind of idKinds) ids.set(kind, new Set(Object.values(script.ids[kind] ?? {})));
       const timerNames = Object.keys(script.ids.timers ?? {}).sort(), timerIds = timerNames.map(key => script.ids.timers?.[key] ?? 0);
@@ -248,7 +251,7 @@ export class DecisionHost {
         binding, script, module, ids, timerNames, timerIds, context: { tick: 0, binding, script, observed },
         values: Float64Array.from(script.state.map(slot => slotNumber(slot, slot.default))), next: new Float64Array(script.state.length),
         timers: new Float64Array(timerIds.length), nextTimers: new Float64Array(timerIds.length),
-        io: new Float64Array(module.memory.buffer, module.io, layout.bytes / 8), layout, params,
+        io: module === null ? new Float64Array(layout.bytes / 8) : new Float64Array(module.memory.buffer, module.io, layout.bytes / 8), layout, params,
         queue: new EventQueue(), observed, players: new Set(), owners,
         pool: Array.from({ length: 32 }, () => [0, 0, 0, 0, 0]), commands: [], external: null, staged: null,
         rng: 0, nextRng: 0, lastCall: null, nextLastCall: 0, failures: 0, disabled: false, seats: [], edges: [],
@@ -382,7 +385,8 @@ export class DecisionHost {
   }
   private call(row: BindingState): void {
     this.active = row;
-    row.module.rewind(); row.module.begin(Math.min(this.callFuel, this.remainingFuel));
+    const module = row.module; check(module !== null, 'an external row has no module to call');
+    module.rewind(); module.begin(Math.min(this.callFuel, this.remainingFuel));
     row.io.fill(0); row.io[0] = this.tick; row.io[1] = (this.tick - (row.lastCall ?? 0)) / 60;
     row.io[2] = row.binding.id; row.io[3] = row.binding.self;
     row.io.set(row.values, row.layout.state); row.io.set(row.params, row.layout.params);
@@ -403,14 +407,14 @@ export class DecisionHost {
         if (argumentActors.has(kind)) this.observe(row, a, kind === 6 || kind === 14);
         if (kind === 13) this.observe(row, row.queue.at(i, 3));
       }
-      if (row.module instanceof DecisionModuleV2) row.module.prepare({ binding: row.binding.id, self: row.binding.self, instance: row.binding.instance, rng: row.rng,
+      module.prepare({ binding: row.binding.id, self: row.binding.self, instance: row.binding.instance, rng: row.rng,
         lastCall: row.lastCall ?? 0, tick: this.tick, states: row.script.state.length, params: row.params.length, divisor: row.script.tick === 30 ? 2 : 6,
-        ...(row.module.inputs ? { seats: row.seats, edges: row.edges.splice(0) } : {}) });
-      const commands = row.module.invoke('ws_handle');
-      if (row.module instanceof DecisionModuleV2 && row.module.draws > 0) {
-        // v1 counts each random read on the host; a v2 guest draws in Wasm and reports how many.
+        ...(module.inputs ? { seats: row.seats, edges: row.edges.splice(0) } : {}) });
+      const commands = module.invoke('ws_handle');
+      if (module.draws > 0) {
+        // a v2 guest draws in Wasm and reports how many; the stream is the binding's, counted here
         check(row.script.reads.includes('random'), 'read capability');
-        row.nextRng = row.rng + row.module.draws;
+        row.nextRng = row.rng + module.draws;
       }
       check(integer(commands, 0, 32) && this.usedCommands + commands <= 128, 'command quota');
       for (let i = 0; i < row.values.length; i++) {
@@ -432,16 +436,16 @@ export class DecisionHost {
       check(spawns <= 4 && timers <= 8, 'spawn/timer quota');
       row.staged = this.options.world.prepare(row.commands, row.context);
       this.usedCommands += commands; row.metric.commands += commands;
-      if (before) this.trace({ kind: 'call', tick: this.tick, binding: row.binding.id, ok: true, fuel: row.module.fuel, reason: null, before, after: this.named(row, row.next), commands: row.commands.map(command => [...command]) });
+      if (before) this.trace({ kind: 'call', tick: this.tick, binding: row.binding.id, ok: true, fuel: module.fuel, reason: null, before, after: this.named(row, row.next), commands: row.commands.map(command => [...command]) });
     } catch (error) {
       row.staged = null; row.failures++; row.metric.refusals++;
       const reason = error instanceof Error ? error.message : 'Decision refused';
       if (row.failures >= 3) { row.disabled = true; this.options.world.failed(row.script.onFail, row.context, reason); }
-      if (before) this.trace({ kind: 'call', tick: this.tick, binding: row.binding.id, ok: false, fuel: row.module.fuel, reason, before, after: this.named(row, row.values), commands: [] });
+      if (before) this.trace({ kind: 'call', tick: this.tick, binding: row.binding.id, ok: false, fuel: module.fuel, reason, before, after: this.named(row, row.values), commands: [] });
     } finally {
-      row.queue.consume(count); row.metric.calls++; row.metric.fuel += row.module.fuel;
-      row.metric.maxFuel = Math.max(row.metric.maxFuel, row.module.fuel); row.metric.disabled = row.disabled;
-      this.remainingFuel = Math.max(0, this.remainingFuel - row.module.fuel); this.active = null;
+      row.queue.consume(count); row.metric.calls++; row.metric.fuel += module.fuel;
+      row.metric.maxFuel = Math.max(row.metric.maxFuel, module.fuel); row.metric.disabled = row.disabled;
+      this.remainingFuel = Math.max(0, this.remainingFuel - module.fuel); this.active = null;
     }
   }
   private current(): BindingState { check(this.active !== null, 'query outside handle'); return this.active; }
@@ -480,14 +484,14 @@ export class DecisionHost {
   private list(op: number, a: number, b: number, out: number, cap: number): number {
     const row = this.current(), capability = listNames.get(op), view = this.listViews[cap];
     check(capability !== undefined && row.script.lists.includes(capability) && Number.isFinite(a) && Number.isFinite(b), 'list capability');
-    check(integer(cap, 0, 96) && view !== undefined && integer(out) && out % 8 === 0 && out + cap * 8 <= row.module.memory.buffer.byteLength, 'list range');
+    check(integer(cap, 0, 96) && view !== undefined && integer(out) && out % 8 === 0 && row.module !== null && out + cap * 8 <= row.module.memory.buffer.byteLength, 'list range');
     if (op === 1) this.id(row, 'zones', a);
     if (op === 2 || op === 5) this.actor(row, a);
     if (op === 2) check(b >= 0, 'list radius');
     if (op === 5) this.actor(row, b);
     view.fill(0); const count = this.options.world.list(op, a, b, view, row.context);
     check(integer(count, 0, cap), 'list count');
-    const memory = row.module.view;
+    const memory = row.module?.view; check(memory !== undefined, 'list without a module');
     for (let i = 0; i < count; i++) { const value = view[i] ?? Number.NaN; check(Number.isFinite(value), 'nonfinite list'); memory.setFloat64(out + i * 8, value, true); if (op === 1 || op === 2) this.observe(row, value, op === 2); }
     if (this.options.trace) this.trace({ kind: 'list', tick: this.tick, binding: row.binding.id, op, a, b, result: Array.from(view.subarray(0, count)) });
     return count;

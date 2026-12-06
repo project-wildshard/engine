@@ -21,7 +21,6 @@ import type { HeadlessRuntimeInput } from '../headlessRuntime';
 import type { CellOrder, ScriptReading, WorkerNews, WorkerReading, WorkerResident } from './cellProtocol';
 import { SeatTransport } from './socketPump';
 import { allowDeveloperBoost } from '@wildshard/engine/sim/playerSim';
-import { separateStatelessMemories } from '@wildshard/engine/script/decisionModule';
 import { isScriptFault } from '@wildshard/engine/script/scriptFault';
 import { takeScriptEntries, takeScriptMs } from '@wildshard/engine/script/scriptClock';
 
@@ -110,8 +109,6 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
   // law's 56 m/s in a shard and 120 on the road (4x, Jake 11-15), so the page's prediction and this authority agree. Replaces E7.7's "never installed";
   // `WORLD_BOOST=off` on a box turns it back off. The server can't tell a Developer page from another, so this trusts the bit.
   allowDeveloperBoost(options.developerBoost !== false);
-  // WASM-HOST H24 (W2): this worker hosts several shards' cells, so no two of their return programs take turns in one memory
-  separateStatelessMemories();
   const scope = new Scope('dedicated.worker'), started = diagnosticNow(), cells = new Map<string, Cell>();
   /** MEMORY-STRUCTURE STR4: each room's dev state (DEVSERVER builds only). */
   const devStates = new Map<DedicatedRoom, DevCellState>();

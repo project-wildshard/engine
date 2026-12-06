@@ -1,17 +1,12 @@
 import * as scriptLimits from '@wildshard/format/scriptLimits';
-import { SCRIPT_ABI, SCRIPT_PARAMETER_QUERY } from '@wildshard/format/scriptAbi';
-import { admitScript, type ScriptAdmission } from '@wildshard/format/scriptAdmission';
+import { SCRIPT_PARAMETER_QUERY } from '@wildshard/format/scriptAbi';
+import type { ScriptAdmission } from '@wildshard/format/scriptAdmission';
 import { SCRIPT_OP, type ScriptEffect, type ScriptEvent, type ScriptWorld } from './effects';
 import { scriptFailure } from './strings';
-import { observeWasmMemory } from '../core/memoryResources';
-import { freshScriptMemory } from './fixedMemory';
-import { constructionOwner, currentOwner, ownerOr } from '../app/ownership';
 import type { Scope } from '../app/scope';
-import { nextDrawnFrame, presenting } from '../core/framePacing';
 import { checkpointByteText } from './checkpointBytes';
 import { scriptEnter, scriptLeave } from './scriptClock';
 import { ownedArray } from '../core/ownedBuffer';
-import { noteScriptModule } from './scriptCensus';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import { NumericModuleV2, NUMERIC_V2_STATE, numericModuleIsV2 } from './numericModuleV2';
 
@@ -56,118 +51,19 @@ function restoreSlots(target: Float64Array, memory: Uint8Array): void {
   new Uint8Array(target.buffer, target.byteOffset, V2_STATE_BYTES).set(memory);
   if (!target.every(Number.isFinite)) target.fill(0);
 }
+/** Every installed module is ABI v2 (WASM-HOST H13 deleted ABI 0). */
+function installed(state: ModuleState): NonNullable<ModuleState['v2']> { if (state.v2 === undefined) throw new Error('Missing v2 module'); return state.v2; }
 function integer(n: number, min: number, max: number): boolean { return Number.isSafeInteger(n) && n >= min && n <= max; }
-interface PreparedMemory { initial: number; maximum: number; memory: WebAssembly.Memory }
-const preparedMemories = new Map<Scope, PreparedMemory[]>();
-const preparingOwners = new WeakSet<Scope>();
-function requirePreparationOwner(owner: Scope): void {
-  if (owner.disposed) throw new Error('Script memory preparation owner disposed');
-}
-function scriptOwner(): Scope | null {
-  const construction = constructionOwner();
-  return construction === null ? currentOwner() : ownerOr(construction);
-}
-async function preparationWait<T>(owner: Scope, work: () => T | Promise<T>): Promise<T> {
-  requirePreparationOwner(owner);
-  let cancel = (): void => { /* The promise installs its rejection synchronously. */ };
-  const retired = new Promise<never>((_resolve, reject) => { cancel = () => { reject(new Error('Script memory preparation owner disposed')); }; });
-  const forget = owner.capture('disposers', cancel);
-  try {
-    return await Promise.race([Promise.resolve().then(() => { requirePreparationOwner(owner); return work(); }), retired]);
-  } finally { forget(); }
-}
-function takePreparedMemory(initial: number, maximum: number): WebAssembly.Memory | undefined {
-  const owner = scriptOwner();
-  if (owner === null || owner.disposed) return undefined;
-  for (const [scope, memories] of preparedMemories) {
-    if (!owner.belongsTo(scope)) continue;
-    const index = memories.findIndex(entry => entry.initial === initial && entry.maximum === maximum);
-    if (index !== -1) return memories.splice(index, 1)[0]?.memory;
-  }
-  return undefined;
-}
-/**
- * Allocate fresh, never-used script memories between caller-supplied frame yields (null uses the standard
- * owned macrotask yield), then consume them only during
- * the owned installer. Async installers carry their owner across awaits as usual. Each module describes one default-limit host; custom limits use a fresh allocation
- * when their descriptor differs. No seed, initialization, call or snapshot runs before the installer. Unused references
- * are dropped on return, failure or owner disposal; allocation attribution includes every prepared memory.
- */
-async function preparedMemoryLease(modules: readonly Uint8Array[], owner: Scope, wait: () => Promise<void>): Promise<() => void> {
-  requirePreparationOwner(owner);
-  if (modules.length > SCRIPT_LIMITS.instances) throw new Error('Invalid script memory preparation');
-  if (preparingOwners.has(owner)) throw new Error('Script memory preparation already active');
-  // WASM-HOST H13: an ABI v2 numeric module owns its own fixed memory (ScriptModuleV2); only v0 memory is leased.
-  const plans = modules.filter(bytes => !numericModuleIsV2(bytes)).map(bytes => {
-    const admission = admitScript(bytes);
-    const maximum = Math.min(admission.maximumPages, Math.floor(SCRIPT_LIMITS.memoryBytes / (3 * 65536)));
-    if (maximum < admission.initialPages) throw new Error('Aggregate script memory allowance');
-    return { initial: admission.initialPages, maximum };
-  });
-  if (plans.reduce((sum, plan) => sum + plan.initial * 65536, 0) > SCRIPT_LIMITS.memoryBytes) throw new Error('Prepared script memory allowance');
-  preparingOwners.add(owner);
-  const memories: PreparedMemory[] = []; let active = true;
-  const clear = (): void => { if (!active) return; active = false; preparedMemories.delete(owner); preparingOwners.delete(owner); memories.length = 0; };
-  const forget = owner.capture('disposers', clear);
-  try {
-    for (const plan of plans) {
-      await preparationWait(owner, wait);
-      requirePreparationOwner(owner);
-      const memory = owner.run(() => {
-        const allocated = freshScriptMemory(plan.initial, plan.maximum);
-        observeWasmMemory(allocated, { owner: owner.name, asset: 'script/prepared' });
-        return allocated;
-      });
-      memories.push({ ...plan, memory });
-    }
-    await preparationWait(owner, wait);
-    requirePreparationOwner(owner);
-    if (preparedMemories.has(owner)) throw new Error('Script memory preparation owner unavailable');
-    preparedMemories.set(owner, memories);
-    return () => { clear(); forget(); };
-  } catch (error) { clear(); forget(); throw error; }
-}
-/** Allocate an owner-scoped lease using declared task/frame yields. The caller
- * releases unused memories in finally; no installer callback enters this API. */
-export function prepareScriptMemoryLease(modules: readonly Uint8Array[], owner: Scope, yieldMode: 'frame' | 'task'): Promise<() => void> {
-  return preparedMemoryLease(modules, owner, () => yieldMode === 'frame' && presenting() ? nextDrawnFrame(owner) : new Promise<void>(resolve => { owner.timeout(0, resolve); }));
+/** WASM-HOST H13: v0 leased fresh memories ahead of install; an ABI v2 module owns its fixed memory (ScriptModuleV2), so
+ * a lease only checks that every module is ABI v2 and holds nothing. The owner and yield mode stay the callers' contract. */
+export function prepareScriptMemoryLease(modules: readonly Uint8Array[], owner: Scope, _yieldMode: 'frame' | 'task'): Promise<() => void> {
+  if (owner.disposed) return Promise.reject(new Error('Script memory preparation owner disposed'));
+  if (modules.length > SCRIPT_LIMITS.instances || modules.some(bytes => !numericModuleIsV2(bytes))) return Promise.reject(new Error('Invalid script memory preparation'));
+  return Promise.resolve(() => { /* nothing leased */ });
 }
 
-function bounds(ptr: number, bytes: number, memory: WebAssembly.Memory): void {
-  if (!integer(ptr, 0, memory.buffer.byteLength) || ptr % 8 !== 0 || !integer(bytes, 0, memory.buffer.byteLength) || ptr + bytes > memory.buffer.byteLength) throw new Error('ABI buffer outside memory');
-}
-function invoke(running: Running, name: string, args?: readonly number[]): number {
-  const fn = running.instance.exports[name]; if (typeof fn !== 'function') throw new Error(`Missing callable ${name}`);
-  const call = fn as (...values: number[]) => unknown, value = args === undefined ? call() : call(...args); if (value === undefined) return 0; if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Non-finite ABI result'); return value;
-}
-function currentInstance(state: ModuleState): Running { if (!state.running) throw new Error('Uninitialized script'); return state.running; }
-// One whole-memory view per live buffer (a grow replaces the buffer), so per-tick ABI reads, writes and
-// snapshot copies allocate no typed-array wrapper.
-const float64Views = new WeakMap<ArrayBuffer, Float64Array>(), byteViews = new WeakMap<ArrayBuffer, Uint8Array>();
-function float64(memory: WebAssembly.Memory): Float64Array {
-  const buffer = memory.buffer; let view = float64Views.get(buffer);
-  if (view === undefined) { view = new Float64Array(buffer); float64Views.set(buffer, view); }
-  return view;
-}
-function byteView(memory: WebAssembly.Memory): Uint8Array {
-  const buffer = memory.buffer; let view = byteViews.get(buffer);
-  if (view === undefined) { view = new Uint8Array(buffer); byteViews.set(buffer, view); }
-  return view;
-}
 function finiteAll(values: readonly number[]): boolean { for (let i = 0; i < values.length; i++) if (!Number.isFinite(values[i])) return false; return true; }
-const NO_NUMBERS: readonly number[] = Object.freeze([]), NO_EVENTS: readonly ScriptEvent[] = Object.freeze([]), NO_EFFECTS: readonly ScriptEffect[] = Object.freeze([]);
-function snapshot(state: ModuleState, reuse?: OwnedSnapshot): OwnedSnapshot {
-  const current = currentInstance(state), globals = reuse?.globals ?? new Map<string, number | bigint>(), names = state.admission.globals;
-  for (let i = 0; i < names.length; i++) {
-    const name = names[i] ?? '';
-    const global = current.instance.exports[name]; if (!(global instanceof WebAssembly.Global)) throw new Error('Missing state global');
-    const value: unknown = global.value; if (typeof value !== 'number' && typeof value !== 'bigint') throw new Error('Non-numeric global'); globals.set(name, value);
-  }
-  const memory = reuse?.memory.length === current.memory.buffer.byteLength ? reuse.memory : new Uint8Array(current.memory.buffer.byteLength);
-  memory.set(byteView(current.memory));
-  // The retired snapshot is refilled in place: the caller makes it the module's good state and nothing else holds it.
-  return reuse !== undefined && reuse.memory === memory ? reuse : { memory, globals };
-}
+const NO_NUMBERS: readonly number[] = Object.freeze([]), NO_EVENTS: readonly ScriptEvent[] = Object.freeze([]);
 function clone(s: ScriptSnapshot): OwnedSnapshot { return { memory: s.memory.slice(), globals: new Map(s.globals) }; }
 /** Keep the JSON byte array detached without allocating a typed-array iterator
  * result per byte or repeatedly growing the output backing store. */
@@ -196,64 +92,14 @@ export class ScriptHost {
   }
   /** Read the authoritative tick without copying module memories or checkpoint data. */
   get currentTick(): number { return this.tick; }
-  private charge(state: ModuleState, cost: number): void {
-    if (!integer(cost, 1, 0x7fffffff)) throw new Error('Invalid fuel cost');
-    state.remaining -= cost; if (state.remaining < 0) throw new Error('Script fuel exhausted');
-    if (state.busy) { this.used.fuel += cost; if (this.used.fuel > this.limits.fuelPerTick) throw new Error('Script tick fuel exhausted'); }
-  }
-  private instantiate(state: ModuleState, saved?: ScriptSnapshot): Running {
-    const initial = saved ? saved.memory.length / 65536 : state.admission.initialPages;
-    const memory = (saved === undefined ? takePreparedMemory(initial, state.maximumPages) : undefined)
-      ?? freshScriptMemory(initial, state.maximumPages);
-    observeWasmMemory(memory, { owner: scriptOwner()?.name ?? 'engine/script', asset: `script/entity:${state.entity}` });
-    const owned = new Uint8Array(state.bytes); noteScriptModule(owned, 'v0');
-    const instance = new WebAssembly.Instance(new WebAssembly.Module(owned), { env: {
-      memory,
-      enter: () => { this.charge(state, 1); if (++state.depth > SCRIPT_ABI.callDepth) throw new Error('Script call-depth exhausted'); },
-      leave: () => { if (--state.depth < 0) throw new Error('Invalid call depth'); },
-      fuel: (cost: number) => this.charge(state, cost),
-      finite32: (value: number) => { this.charge(state, 1); if (!Number.isFinite(value)) throw new Error('Non-finite script number'); return value; },
-      finite64: (value: number) => { this.charge(state, 1); if (!Number.isFinite(value)) throw new Error('Non-finite script number'); return value; },
-      abort: () => { throw new Error('Script abort'); },
-      query: (kind: number, request: number, response: number) => {
-        if (!state.busy || (!integer(kind, 1, 4) && kind !== SCRIPT_PARAMETER_QUERY)) throw new Error('Query outside a tick');
-        this.charge(state, 256); if (++this.used.queries > this.limits.queries) throw new Error('Query allowance');
-        bounds(request, 64, memory); bounds(response, 768, memory);
-        const view = float64(memory), at = request / 8, input: number[] = this.options.transientCallData === true ? (state.query ??= []) : [];
-        for (let i = 0; i < 8; i++) { const n = view[at + i] ?? Number.NaN; if (!Number.isFinite(n) || Math.abs(n) > 10000) throw new Error('Invalid query input'); input[i] = n; }
-        const answer = this.options.query(kind, input, state.entity);
-        if (answer.length > 96 || !finiteAll(answer)) throw new Error('Invalid query response');
-        // The answer may have grown memory; write through the current buffer.
-        const out = float64(memory), base = response / 8; out.fill(0, base, base + 96);
-        for (let i = 0; i < answer.length; i++) out[base + i] = answer[i] ?? 0;
-        return answer.length;
-      },
-    } });
-    if (saved) {
-      new Uint8Array(memory.buffer).set(saved.memory);
-      for (const [name, value] of saved.globals) { const global = instance.exports[name]; if (!(global instanceof WebAssembly.Global)) throw new Error('Missing saved global'); global.value = value; }
-    }
-    return { memory, instance };
-  }
-  /** Admit before instantiation; one instance is shared by all handles invoking this module. */
+
+  /** Admit before installing. WASM-HOST H13 (W5): ABI 0 was deleted, so a module is ABI v2 or refused. */
   install(name: string, bytes: Uint8Array, seedLo = 0, seedHi = 0): void {
     if (this.active || this.modules.has(name) || this.modules.size >= this.limits.instances) throw new Error('Instance allowance or duplicate module');
     if (!integer(seedLo, -0x80000000, 0x7fffffff) || !integer(seedHi, -0x80000000, 0x7fffffff)) throw new Error('Invalid seed');
     const owned = new Uint8Array(bytes);
-    if (numericModuleIsV2(owned)) { this.installV2(name, owned); return; }
-    const admission = admitScript(owned);
-    // Reserve three full copies: live memory, last-good snapshot and an in-flight snapshot/restore copy.
-    const maximumPages = Math.min(admission.maximumPages, Math.floor((this.limits.memoryBytes - this.reservedMemory) / (3 * 65536)));
-    if (maximumPages < admission.initialPages) throw new Error('Aggregate script memory allowance');
-    // Imports cannot run until instance construction has completed: admission forbids a start section.
-    const state: ModuleState = { bytes: owned, admission, maximumPages, running: undefined, layout: { input: 0, inputBytes: 0, output: 0, outputRecords: 0 }, good: { memory: new Uint8Array(), globals: new Map() }, failures: 0, disabled: false, remaining: this.limits.fuelPerCall, depth: 0, entity: 0, busy: false };
-    state.running = this.instantiate(state);
-    invoke(state.running, '__start'); if (invoke(state.running, 'abi_version') !== SCRIPT_ABI.version) throw new Error('Wrong script ABI version');
-    invoke(state.running, 'init', [seedLo, seedHi]);
-    const input = invoke(state.running, 'in_ptr'), inputBytes = invoke(state.running, 'in_cap'), output = invoke(state.running, 'out_ptr'), outputRecords = invoke(state.running, 'out_cap');
-    bounds(input, inputBytes, state.running.memory); bounds(output, outputRecords * 40, state.running.memory);
-    if (inputBytes < 33 * 8 || inputBytes % 8 !== 0 || !integer(outputRecords, 1, SCRIPT_LIMITS.effects) || !(input + inputBytes <= output || output + outputRecords * 40 <= input)) throw new Error('Invalid/overlapping ABI regions');
-    state.layout = { input, inputBytes, output, outputRecords }; state.good = snapshot(state); this.modules.set(name, state); this.reservedMemory += maximumPages * 3 * 65536;
+    if (!numericModuleIsV2(owned)) throw new Error('ABI 0 script modules were deleted (WASM-HOST H13): port the module to ABI v2');
+    this.installV2(name, owned);
   }
   /** WASM-HOST H13: an ABI v2 numeric module keeps no instance between calls; its 16 state slots are its continuation. */
   private installV2(name: string, owned: Uint8Array): void {
@@ -356,47 +202,14 @@ export class ScriptHost {
     if (this.active || !integer(saved.tick, -1, Number.MAX_SAFE_INTEGER) || saved.modules.length !== this.modules.size
       || new Set(saved.modules.map((m) => m.name)).size !== saved.modules.length || Object.values(saved.used).some((n) => !integer(n, 0, Number.MAX_SAFE_INTEGER))
       || saved.pending.length > this.limits.events || saved.pending.some((e) => !integer(e.type, 1, 0x7fffffff) || !integer(e.target, 1, 0x7fffffff) || !Number.isFinite(e.value))) throw new Error('Invalid host checkpoint');
-    const staged: { state: ModuleState; good: OwnedSnapshot; running: Running; writes: { memory: Uint8Array; globals: readonly { global: WebAssembly.Global; value: number | bigint }[] } | undefined; failures: number; disabled: boolean }[] = [];
     const slots: { state: ModuleState; memory: Uint8Array; failures: number; disabled: boolean }[] = [];
     for (const entry of saved.modules) {
       const state = this.modules.get(entry.name);
-      if (state?.v2 !== undefined) {
-        if (!integer(entry.failures, 0, Number.MAX_SAFE_INTEGER) || entry.disabled !== (entry.failures >= this.limits.failures) || entry.memory.some((n) => !integer(n, 0, 255))) throw new Error('Invalid module checkpoint');
-        slots.push({ state, memory: Uint8Array.from(entry.memory), failures: entry.failures, disabled: entry.disabled }); continue;
-      }
-      if (!state || !integer(entry.failures, 0, Number.MAX_SAFE_INTEGER) || entry.disabled !== (entry.failures >= this.limits.failures)
-        || entry.memory.length < state.admission.initialPages * 65536 || entry.memory.length > state.maximumPages * 65536 || entry.memory.length % 65536 !== 0
-        || entry.memory.some((n) => !integer(n, 0, 255)) || entry.globals.length !== state.admission.globals.length || new Set(entry.globals.map((g) => g.name)).size !== entry.globals.length) throw new Error('Invalid module checkpoint');
-      const globals = new Map<string, number | bigint>();
-      for (const global of entry.globals) {
-        const value = global.type === 'bigint' ? BigInt(global.value) : Number(global.value);
-        const live = currentInstance(state).instance.exports[global.name];
-        if (!state.admission.globals.includes(global.name) || !(live instanceof WebAssembly.Global) || typeof live.value !== typeof value
-          || (typeof value === 'number' && !Number.isFinite(value))) throw new Error('Invalid saved global');
-        globals.set(global.name, value);
-      }
-      const good = { memory: Uint8Array.from(entry.memory), globals };
-      const current = currentInstance(state);
-      let writes: { memory: Uint8Array; globals: { global: WebAssembly.Global; value: number | bigint }[] } | undefined;
-      let running = current;
-      if (current.memory.buffer.byteLength === good.memory.length) {
-        const globalWrites: { global: WebAssembly.Global; value: number | bigint }[] = [];
-        for (const [name, value] of good.globals) {
-          const global = current.instance.exports[name];
-          if (!(global instanceof WebAssembly.Global)) throw new Error('Missing saved global');
-          globalWrites.push({ global, value });
-        }
-        writes = { memory: new Uint8Array(current.memory.buffer), globals: globalWrites };
-      } else running = this.instantiate(state, good);
-      staged.push({ state, good, running, writes, failures: entry.failures, disabled: entry.disabled });
+      // W17: a v0 module's saved memory and globals restart its v2 port's slots at zero (restoreSlots)
+      if (state === undefined || !integer(entry.failures, 0, Number.MAX_SAFE_INTEGER) || entry.disabled !== (entry.failures >= this.limits.failures)
+        || entry.memory.some((n) => !integer(n, 0, 255))) throw new Error('Invalid script checkpoint');
+      slots.push({ state, memory: Uint8Array.from(entry.memory), failures: entry.failures, disabled: entry.disabled });
     }
-    // Admission forbids tables/start/passive data and exposes every mutable global. After staging, these
-    // complete memory copies and type-checked mutable-global writes cannot invoke guest code or allocate.
-    for (const entry of staged) if (entry.writes) {
-      entry.writes.memory.set(entry.good.memory);
-      for (const { global, value } of entry.writes.globals) global.value = value;
-    }
-    for (const entry of staged) { entry.state.good = entry.good; entry.state.running = entry.running; entry.state.failures = entry.failures; entry.state.disabled = entry.disabled; entry.state.depth = 0; entry.state.busy = false; }
     for (const entry of slots) if (entry.state.v2 !== undefined) {
       restoreSlots(entry.state.v2.state, entry.memory); entry.state.good = stateSnapshot(entry.state.v2.state);
       entry.state.failures = entry.failures; entry.state.disabled = entry.disabled; entry.state.busy = false;
@@ -409,18 +222,12 @@ export class ScriptHost {
    */
   rewind(name: string, saved: ScriptSnapshot): void {
     const state = this.modules.get(name); if (!state || this.active) throw new Error('Unknown or active module');
-    if (state.v2 !== undefined) { restoreSlots(state.v2.state, saved.memory); state.good = stateSnapshot(state.v2.state); state.remaining = this.limits.fuelPerCall; return; }
-    const running = currentInstance(state);
-    if (running.memory.buffer.byteLength !== saved.memory.length || saved.globals.size !== state.admission.globals.length) { this.restore(name, saved); return; }
-    for (const [global, value] of saved.globals) { const live = running.instance.exports[global]; if (!(live instanceof WebAssembly.Global)) throw new Error('Missing saved global'); live.value = value; }
-    new Uint8Array(running.memory.buffer).set(saved.memory); state.good = clone(saved); state.remaining = this.limits.fuelPerCall; state.depth = 0;
+    const v2 = installed(state); restoreSlots(v2.state, saved.memory); state.good = stateSnapshot(v2.state); state.remaining = this.limits.fuelPerCall;
   }
   /** Restore complete state into a new instance without running initialization again. */
   restore(name: string, saved: ScriptSnapshot): void {
     const state = this.modules.get(name); if (!state || this.active) throw new Error('Unknown or active module');
-    if (state.v2 !== undefined) { restoreSlots(state.v2.state, saved.memory); state.good = stateSnapshot(state.v2.state); state.remaining = this.limits.fuelPerCall; return; }
-    if (saved.memory.length % 65536 !== 0 || saved.memory.length < state.admission.initialPages * 65536 || saved.memory.length > state.maximumPages * 65536 || saved.globals.size !== state.admission.globals.length || state.admission.globals.some((n) => !saved.globals.has(n)) || [...saved.globals.values()].some((v) => typeof v === 'number' && !Number.isFinite(v))) throw new Error('Invalid script snapshot');
-    const owned = clone(saved); state.remaining = this.limits.fuelPerCall; state.depth = 0; state.running = this.instantiate(state, owned); state.good = owned;
+    const v2 = installed(state); restoreSlots(v2.state, saved.memory); state.good = stateSnapshot(v2.state); state.remaining = this.limits.fuelPerCall;
   }
   /** Resume only by an explicit host action; repeated offenders remain disabled. */
   resume(name: string, entity: number): void { const state = this.modules.get(name); if (!state || state.disabled || this.active) throw new Error('Disabled or active module'); this.world.freeze(entity, false); }
@@ -445,40 +252,11 @@ export class ScriptHost {
     try {
       if (input.length > 32 || input[0] !== this.tick || !finiteAll(input) || events.length % 6 !== 0 || events.length / 6 + this.used.events > this.limits.events || !finiteAll(events)) throw new Error('Invalid input/events');
       this.used.events += events.length / 6;
-      if (state.v2 !== undefined) return this.runV2(state, state.v2, entity, input, events, retain);
-      const currentRunning = currentInstance(state);
-      const { input: ptr, inputBytes, output, outputRecords } = state.layout;
-      bounds(ptr, inputBytes, currentRunning.memory); if (33 * 8 + events.length * 8 > inputBytes) throw new Error('Input/event capacity');
-      const slots = float64(currentRunning.memory), at = ptr / 8, out = output / 8;
-      slots.fill(0, at, at + inputBytes / 8);
-      for (let i = 0; i < input.length; i++) slots[at + i] = input[i] ?? 0;
-      slots[at + 3] = this.world.contentHandle(entity); slots[at + 32] = events.length / 6;
-      for (let i = 0; i < events.length; i++) slots[at + 33 + i] = events[i] ?? 0;
-      slots.fill(0, out, out + outputRecords * 5);
-      invoke(currentRunning, 'on_tick'); const count = invoke(currentRunning, 'out_count');
-      if (!integer(count, 0, outputRecords) || count + this.used.effects > this.limits.effects) throw new Error('Effect allowance');
-      // on_tick may have grown memory: read the records through the current buffer.
-      const view = float64(currentRunning.memory); let effects = NO_EFFECTS;
-      if (count > 0) {
-        const records: ScriptEffect[] = this.options.transientCallData === true ? (state.records ??= []) : [];
-        for (let i = 0; i < count; i++) {
-          const record = out + i * 5, op = view[record] ?? Number.NaN, a = view[record + 1] ?? Number.NaN, b = view[record + 2] ?? Number.NaN, c = view[record + 3] ?? Number.NaN, d = view[record + 4] ?? Number.NaN;
-          const kept = records[i];
-          if (kept === undefined) records[i] = { op, a, b, c, d }; else { kept.op = op; kept.a = a; kept.b = b; kept.c = c; kept.d = d; }
-        }
-        records.length = count; effects = records;
-      }
-      const eventAllowance = Math.min(this.limits.events - this.used.events, this.limits.events - this.pending.length);
-      const tx = this.world.prepare(effects, entity, this.limits.spawns - this.used.spawns, eventAllowance);
-      const good = snapshot(state, state.spare); tx.commit(); state.spare = state.good; state.good = good;
-      this.used.effects += count; this.used.spawns += tx.spawns; this.used.events += tx.events.length; if (tx.events.length > 0) this.pending.push(...tx.events);
-      const publishedEvents = tx.events, fuel = this.limits.fuelPerCall - state.remaining;
-      return retain ? { ok: true, effects, events: publishedEvents, fuel, reason: undefined, disabled: false } : undefined;
+      return this.runV2(state, installed(state), entity, input, events, retain);
     } catch (error) {
       const fuel = this.limits.fuelPerCall - state.remaining;
       state.failures++; state.disabled = state.failures >= this.limits.failures;
       state.remaining = this.limits.fuelPerCall; state.depth = 0;
-      if (state.v2 === undefined) state.running = this.instantiate(state, state.good);
       this.world.freeze(entity, true);
       const reason = error instanceof Error ? error.message : 'Script trap';
       if (this.options.development) this.options.toast?.(scriptFailure(this.world.entity(entity)?.name ?? String(entity), name, reason, state.disabled));
@@ -488,7 +266,7 @@ export class ScriptHost {
     } finally { scriptLeave(); state.busy = false; this.active = false; }
   }
   /** One numeric call on an ABI v2 module: the same input row (its entity slot the content handle), events, queries,
-   *  allowances and transaction as v0; its state slots commit with the world transaction. Throws as a v0 trap does. */
+   *  allowances and transaction v0 had; its state slots commit with the world transaction. A throw is the call's trap. */
   private runV2(state: ModuleState, v2: NonNullable<ModuleState['v2']>, entity: number, input: readonly number[], events: readonly number[], retain: boolean): ScriptCall | undefined {
     const row = [...input]; row[3] = this.world.contentHandle(entity);
     const candidate = Float64Array.from(v2.state);
