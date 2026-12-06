@@ -82,8 +82,8 @@ checkpoint; the declared-columns after waits on H13's director port.
 - Longest paths alone left two Nalati views at 12.6x and 6.2x: loops
   of many `if` arms a frame skips. shard-format 3823bf1 lets a split
   point (an arm, after a `br_if`, a join) carry its own charge, and
-  sharddev splits where the own path reaches its lane's floor: 128 for
-  views, 512 for sims and projections. Lower floors (64) put charges
+  sharddev splits where the own path reaches its lane's floor: 136 for
+  views (d3c1839; 128 left Nine's view at 2.2x today's charges), 512 for sims and projections. Lower floors (64) put charges
   per 1,000 instructions past twice today's; no splits left the views
   over 2x. `v2LaneCosts` in the fixture applies that.
 - Read 2026-12-06, p99 ratio (charges/1k): cell projections 1.09-1.51

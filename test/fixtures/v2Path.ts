@@ -23,7 +23,7 @@ export const V2_SPLIT_FLOORS: Readonly<{
   sim: number
   project: number
   view: number
-}> = Object.freeze({ sim: 512, project: 512, view: 128 })
+}> = Object.freeze({ sim: 512, project: 512, view: 136 })
 
 /** Each instruction's successors (EXIT for a return, `unreachable`, a branch to a loop or to the body's own label), the
  * close of each instruction's structural level, the loop bodies, and each instruction's price. */
