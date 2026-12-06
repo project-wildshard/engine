@@ -47,7 +47,10 @@ test('the pool is never exceeded, the biggest starts first, and a failed job fre
   expect(rows.find(row => row.slug === 'broken')?.state).toBe('failed');
   const events = readFileSync(trace, 'utf8').trim().split('\n').map(line => JSON.parse(line) as {at: number; slug: string; event: string; slots?: number});
   const starts = events.filter(event => event.event === 'start');
-  expect(starts[0]).toMatchObject({slug: 'huge', slots: 7});
+  // The trace is written by each job's own wrapper process, so jobs launched together log in whatever order their processes
+  // boot (main CI saw warm-c first, run 47628512121): the biggest-first order is the first 7-slot start, which large can only
+  // take after huge ends.
+  expect(starts.find(event => event.slots === MAX_JOB_SLOTS)).toMatchObject({slug: 'huge', slots: 7});
   let used = 0, peak = 0;
   const granted = new Map<string, number>();
   for (const event of events) {
