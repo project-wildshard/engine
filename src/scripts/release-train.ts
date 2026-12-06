@@ -609,7 +609,10 @@ async function main(args: string[]) {
         if (!readyAsset(assets, name)) {
           try { gh(['release', 'upload', stageTag, archive, '-R', repo]); }
           catch { /* A hosted uploader may have published this same archive. */ }
+          // v0.1.123's train held here: GitHub lists a 400 MB asset before its digest, so the first read had none. Wait for a
+          // ready asset (uploaded, sized, digested) before judging its bytes.
           assets = assetList();
+          for (let poll = 0; poll < 20 && !readyAsset(assets, name); poll++) { await wait(15_000); assets = assetList(); }
           if (readyAsset(assets, name)?.digest !== await sha256(archive)) throw new Error(`Could not verify the uploaded ${name}`);
         }
       }
