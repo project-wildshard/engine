@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.123 (2026-12-06)
+
+- Release v0.1.123: 61 green commits since v0.1.122.
+- A verdict replaces an unadmitted index
+- A receipt-less copy cooks its raw
+- Sim reads run what the sim reads
+- Weather programs run their v2
+
 ## v0.1.122 (2026-12-04)
 
 - Release v0.1.122: 8 green commits since v0.1.121.
