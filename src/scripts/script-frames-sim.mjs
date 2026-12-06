@@ -158,7 +158,13 @@ async function reading(evaluate, base, opts, say) {
     await sleep(1000);
   }
   if (helper !== null) say(`entering through ${helper} (one cell, harness pins ${JSON.stringify(HARNESS_PINS)})`);
-  await evaluate(`location.href = ${JSON.stringify(agentUrl(`${base}${helper ?? ''}?skipintro=1&nolock=1&mute=1`))}; 1`);
+  // Web Inspector's first commands can land before its page target is known: navigate until the page has left version.json
+  for (let tries = 0; ; tries++) {
+    const went = await evaluate(`location.pathname.endsWith('version.json') ? (location.href = ${JSON.stringify(agentUrl(`${base}${helper ?? ''}?skipintro=1&nolock=1&mute=1`))}, 0) : 1`, 0);
+    if (went === 1) break;
+    if (tries === 30) throw new Error('the page never left version.json');
+    await sleep(1000);
+  }
   await sleep(2000);
   const loadStart = Date.now();
   for (;;) {
