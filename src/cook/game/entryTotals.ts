@@ -10,9 +10,9 @@ import {parseOutputIndex} from '@wildshard/format/outputIndex';
 import {createHash} from 'node:crypto';
 import {readSpawnManifest, type SpawnFile, type SpawnManifest, type SpawnManifestAddress} from '../../shared/game/shardfile/spawnManifest';
 import {assetIdentities, audioTableRefs, bundlerSources as manifestSources, identityFiles, joinRefs, standInRefs, packMembers, readFenceReads, resolveFenceReads, sectionRefs, type PackPart} from './fenceReads';
-import {createPartEncoder, packable, writeSpawnManifestFiles, writeSpawnParts, type CookedMember, type SpawnPartEncoding} from './spawnParts';
+import {createPartEncoder, writeSpawnManifestFiles, writeSpawnParts, type CookedMember, type SpawnPartEncoding} from './spawnParts';
 import {cookPreparedLine, sidecarIn} from './cookSidecar';
-import {cookParts, cookShardServerPack, openShardfile, preparedShardHalf, servedAsIs, stalePreparationLine, type CookTiers, type PreparationState, type ShardHalf} from './shardCook';
+import {cookParts, cookShardServerPack, looseMount, openShardfile, preparedShardHalf, servedAsIs, stalePreparationLine, type CookTiers, type PreparationState, type ShardHalf} from './shardCook';
 import type {ServerPack} from '../../shared/game/shardfile/serverPack';
 import {contentNamed} from './contentNamed';
 // oxlint-disable-next-line import/no-nodejs-modules -- The cook is a Node process (J28).
@@ -293,9 +293,10 @@ export async function writeSpawnManifests(outDir: string, input: unknown,
     const shardRows = {phone: {entry: zoneRows('phone', 'entry'), whole: zoneRows('phone', 'whole')},
       desktop: {entry: zoneRows('desktop', 'entry'), whole: zoneRows('desktop', 'whole')}};
     for (const table of [shardRows.phone, shardRows.desktop]) for (const row of [...table.entry, ...table.whole]) if (!sources.has(row.url)) sources.set(row.url, () => half.read(row.url));
-    // DL14: `<img>` and module loads pass any fetch layer, so a mount no part may hold is written at its URL
+    // DL14: `<img>` and module loads pass any fetch layer, so a mount no part may hold is written at its URL, and so is one
+    // a set names by its cooked form alone, which a page that reads images fetches as itself (`looseMount`)
     for (const row of half.shard.cook?.mounts ?? []) {
-      if (packable(row.url) && row.url.startsWith('/assets/')) continue;
+      if (!looseMount(row.url, half)) continue;
       const file = join(output, row.url.slice(1)); mkdirSync(dirname(file), {recursive: true}); writeFileSync(file, half.mountBytes(row));
     }
     if (build.filesOnly !== true) {

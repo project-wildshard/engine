@@ -240,6 +240,18 @@ export interface ShardHalf {
   readonly mountBytes: (row: CookMount) => Uint8Array;
   /** SF15: the KTX2 table this cook serves, as the cooked index carries it (`cookedKtx2Table.ts`). */
   readonly ktx2Table: CookedKtx2Table;
+  /** The mounts a set may name by a cooked form alone: a mount with the cook's KTX2 (ZL14: an image, or a GLB holding
+   *  images), or a phone target the phone tier cooked its own file of (S12d). A page that reads images (a GPU the KTX2
+   *  probe vetoed) reads each one as itself, at its URL (`looseMount`). */
+  readonly imageForms: ReadonlySet<string>;
+}
+
+/** DL14: whether a build writes `url`, one of a product's mounts, loose at its URL: what no part may hold, and a mount a
+ *  set may name by a cooked form alone (`imageForms`), which a page that reads images fetches as itself. QA 12-06 row 1:
+ *  Nalati's sets named its crowd rig `sheep.phone.rigged.glb` by its `.t512-` KTX2 GLB alone, and a phone whose GPU
+ *  vetoed KTX2 died on "Crowd rig failed" when the raw rig 404ed. */
+export function looseMount(url: string, half: Pick<ShardHalf, 'imageForms'>): boolean {
+  return !(packable(url) && url.startsWith('/assets/')) || half.imageForms.has(url);
 }
 
 /** S12b: what the cook does with a shard's textures per tier. `phone`: give each phone row of the KTX2 table its own
@@ -469,7 +481,8 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   })();
   const coverFiles = (tier: CookTier, set: CookSet): ReadonlySet<string> => wholeSet(tier, set) ? NO_FILES : coverClosure;
   const ktx2Table = documentBytes === undefined ? EMPTY_COOKED_KTX2_TABLE : cookedKtx2TableOf(JSON.parse(new TextDecoder().decode(documentBytes)));
-  return {shard, header, ktx2Table, tierFiles: [...cookedRows.values(), ...[...tierRows.values()].flat(), ...layerRows.values()], discovery: discovery[0] === undefined || documentBytes === undefined ? undefined : {row: discovery[0], bytes: documentBytes},
+  const imageForms = new Set([...images?.desktopTargets.keys() ?? [], ...images?.phoneTargets.keys() ?? [], ...tierRows.keys()].filter(url => mountUrls.has(url)));
+  return {shard, header, ktx2Table, imageForms, tierFiles: [...cookedRows.values(), ...[...tierRows.values()].flat(), ...layerRows.values()], discovery: discovery[0] === undefined || documentBytes === undefined ? undefined : {row: discovery[0], bytes: documentBytes},
     read: url => { const read = sources.get(url); if (read === undefined) throw new Error(`Spawn file has no source: ${url}`); return read(); },
     stableKey: url => stableKeys.get(url),
     publishedMount: url => mountRow.get(url)?.(),

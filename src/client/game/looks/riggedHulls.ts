@@ -37,10 +37,14 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
  *  desktop rig (`<hull>.rigged.glb`); the phone tier reads its `<hull>.phone.rigged.glb` twin, as a family's tiers did.
  *  It loads exactly as a family's rig does (vertex colours, its own atlas, no coats), once per file. */
 export function isCrowdRigFile(hull: string): boolean { return hull.endsWith('.rigged.glb'); }
+/** The rig file a tier reads for a crowd's desktop rig `file` (before `tierUrl` maps it to the page's texture form). */
+export function crowdRigFile(file: string, tier: 'phone' | 'desktop'): string {
+  if (!isCrowdRigFile(file) || file.endsWith('.phone.rigged.glb')) throw new Error(`Crowd rig ${file} is not a desktop rigged hull file`);
+  return tier === 'phone' ? file.replace(/\.rigged\.glb$/u, '.phone.rigged.glb') : file;
+}
 const crowdRigs = new Map<string, Promise<RiggedHullAsset>>();
 export function crowdRig(file: string): Promise<RiggedHullAsset> {
-  if (!isCrowdRigFile(file) || file.endsWith('.phone.rigged.glb')) throw new Error(`Crowd rig ${file} is not a desktop rigged hull file`);
-  const url = TIER === 'phone' ? file.replace(/\.rigged\.glb$/u, '.phone.rigged.glb') : file;
+  const url = crowdRigFile(file, TIER);
   let loading = crowdRigs.get(url);
   if (loading === undefined) {
     const name = file.slice(file.lastIndexOf('/') + 1).replace(/\.rigged\.glb$/u, '');
