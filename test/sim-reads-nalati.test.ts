@@ -1,8 +1,8 @@
 // WASM-HOST H18 (W18): once a product's sim reads cover Nalati's balbals and the Titan fight's frame slot, the server admits
 // neither view module (nalati.creature-views, nalati.titan-view) and runs the project modules instead. The Nalati pin
-// boots as a cell does (whole solids, no page) with two made-up sim reads beside its own sections; the guests are
-// test/sim-reads.test.ts's. Until Nalati ships its own (H13's format release, H19), test/script-parity.test.ts keeps the
-// two view modules as known lines.
+// boots as a cell does (whole solids, no page) with Nalati's own two sim reads beside its own sections, compiled from
+// its sources (test/fixtures/wasm/nalati-*.json). Until the pinned product lists them (H13's format release, H19),
+// test/script-parity.test.ts keeps the two view modules as known lines.
 // oxlint-disable-next-line import/no-nodejs-modules -- The cell boots the shipped product bytes and physics module.
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -53,28 +53,59 @@ function projection(
     bytes: btoa(Array.from(bytes, byte => String.fromCodePoint(byte)).join('')),
   }
 }
-const pose = ARENA_VIEW.sources.pose
+const { sources, cells } = ARENA_VIEW
+const life = (field: string): string => `source:${sources.life}/tell${field}`,
+  pose = (field: string): string => `source:${sources.pose}/${field}`
+// Nalati's own rows (shard-nalati src/generators/simReads.ts), over its modules as sharddev compiles them
 const READS: readonly SimReadRow[] = [
   {
-    id: 'balbal.heights',
+    id: 'nalati.balbal-heights',
     target: { kind: 'species', species: 'balbal', count: 16 },
     tick: 10,
-    carry: ['sink'],
+    carry: ['dead'],
     projection: projection(
-      'sim-read-sink',
-      ['alive', 'carry:sink', 'dt', 'ground', 'mem:rise'],
-      ['carry:sink', 'yOffset'],
+      'nalati-balbal-heights',
+      [
+        'alive',
+        'carry:dead',
+        'dt',
+        'ground',
+        'mem:field',
+        'mem:floorY',
+        'mem:rise',
+        'scale',
+      ],
+      ['carry:dead', 'yOffset'],
     ),
   },
   {
-    id: 'titan.pose',
+    id: 'nalati.titan-pose',
     target: { kind: 'slot', slot: ARENA_VIEW.slot },
-    tick: 10,
+    tick: 30,
+    tickReason: 'the eased pose feeds the next fight decisions',
     carry: [],
     projection: projection(
-      'sim-read-ease',
-      ['dt', `source:${pose}/bend`, `source:${pose}/raise`],
-      ['cell:bend'],
+      'nalati-titan-pose',
+      [
+        'dt',
+        life('alpha'),
+        life('bend'),
+        life('bendRate'),
+        life('castL'),
+        life('raise'),
+        life('raiseRate'),
+        life('struck'),
+        pose('bend'),
+        pose('castL'),
+        pose('raise'),
+      ],
+      [
+        `cell:${cells.alpha}`,
+        `cell:${cells.struck}`,
+        `cell:${cells.bend}`,
+        `cell:${cells.castL}`,
+        `cell:${cells.raise}`,
+      ],
     ),
   },
 ]

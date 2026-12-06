@@ -1,0 +1,9 @@
+{
+  "source": "// WASM-HOST H18 (W18): the Storm Titan's pose as a sim read, the server's own: a stateless SCRIPT-ABI v2 project module\n// the server runs at the fight's frame slot at 30 Hz (generators/simReads.ts), because the eased pose feeds the fight's\n// next decisions. It is the pose half of titanView.as, whose ground rings stay a view. Its fields, sorted as the row\n// declares them: dt; the tell snapshot's alpha, bend, bendRate, castL, raise, raiseRate and struck (source arena.life);\n// the pose's bend, castL and raise (source arena.pose). Its channels, the cells the fight reads: the aim's alpha (1)\n// and struck (2), then the eased bend (3), castL (4) and raise (5).\nimport * as core from './core';\n\nexport function ws_abi(): i32 { return 2; }\nexport function ws_io(): i32 { return 0; }\nexport function ws_init(lo: i32, hi: i32, fuel: i32): i32 { return fuel; }\n\nfunction at(index: i32): f64 { return core.fieldPresent(index) ? core.field(index) : 0; }\nfunction ease(current: f64, target: f64, rate: f64, dt: f64): f64 { return current + (target - current) * Math.min(1, dt * rate); }\n\nexport function ws_project(fuel: i32): i32 {\n  core.beginState(); assert(core.beginBinding(0));\n  const dt = at(0);\n  core.pageOutput(1, at(1)); core.pageOutput(2, at(7));\n  // the pose eases toward the tell's targets at its rates (castL at a fixed 4 / s)\n  core.pageOutput(3, ease(at(8), at(2), at(3), dt));\n  core.pageOutput(4, ease(at(9), at(4), 4, dt));\n  core.pageOutput(5, ease(at(10), at(5), at(6), dt));\n  core.endBinding(); return fuel;\n}\n",
+  "fixture": "nalati-titan-pose.wasm",
+  "ioBytes": 2864,
+  "fields": 11,
+  "channels": 5,
+  "compiler": "sharddev compileScriptV2 (WASM-HOST H18)",
+  "from": "shard-nalati src/behaviour (nalati-titan-pose)"
+}

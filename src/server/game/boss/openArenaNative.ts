@@ -248,7 +248,8 @@ export async function prepareOpenArena(product: Parameters<typeof prepareOpenAre
 /** H18: lend the fight's frame slot to its sim read for the host's life: `source:<source>/<field>` reads the fight's view
  *  sources (format/arenaView), `cell:<name>` writes its pose cells, which the fight copies back every frame. */
 function lendArenaSlot(host:SimHost,fight:Pick<OpenArenaFight<ArenaDraw>,'viewSource'|'poseCells'|'adoptView'>):void{
-  const cells=fight.poseCells(),byName=new Map<string,{value:number}>(Object.entries(cells));
+  // the cells by the ids the arena's view names them (format/arenaView), as the page's lent slot does
+  const cells=fight.poseCells(),ids=ARENA_VIEW.cells,byName=new Map<string,{value:number}>([[ids.bend,cells.bend],[ids.raise,cells.raise],[ids.castL,cells.castL],[ids.struck,cells.struck],[ids.alpha,cells.alpha]]);
   fight.adoptView(host.scope,{frame:()=>undefined,cells});
   host.scope.onDispose(lendSimReadSlot(host,ARENA_VIEW.slot,{
     source:name=>{const at=name.lastIndexOf('/');if(at<=0)throw new Error(`Arena slot source ${name} names no field`);return fight.viewSource(name.slice(0,at))(name.slice(at+1));},

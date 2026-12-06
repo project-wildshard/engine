@@ -210,3 +210,16 @@ checkpoint; the declared-columns after waits on H13's director port.
   cutover release); the engine checks the same names meanwhile.
 - Fixtures: two real sharddev v2 project builds (sink, ease); their
   fields and channels are declared sorted, as a projection row must.
+
+## H18: Nalati's own sim reads (2026-12-06, later)
+
+- shard-nalati gains balbalHeights.as (10 Hz per balbal: yOffset, a
+  carried time dead) and titanPose.as (30 Hz at the arena frame slot,
+  with a reason: the eased pose feeds the fight's next decisions),
+  each the height or pose half of the view module the server ran.
+- Engine fixtures compile those sources with sharddev; tests check
+  them against the view modules' math (rise, floor, sink after 0.9 s;
+  the pose's ease and the aim's cells) and boot the Nalati pin with
+  them: the server admits neither view module.
+- The test caught the arena lender naming its cells by short name;
+  it lends them by ARENA_VIEW's ids now, as the page's slot does.

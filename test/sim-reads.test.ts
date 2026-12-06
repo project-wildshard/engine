@@ -225,6 +225,152 @@ test(
   },
 )
 
+// Nalati's own two sim reads (shard-nalati src/behaviour/balbalHeights.as and titanPose.as, compiled by sharddev), on the
+// made-up cell: each writes what the view module it replaces on the server wrote (creatureViews.as, titanView.as).
+const smooth01 = (x: number): number =>
+  x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
+const BALBALS: SimReadRow = {
+  id: 'nalati.balbal-heights',
+  target: { kind: 'species', species: 'dummy', count: 16 },
+  tick: 10,
+  carry: ['dead'],
+  projection: projection(
+    'nalati-balbal-heights',
+    [
+      'alive',
+      'carry:dead',
+      'dt',
+      'ground',
+      'mem:field',
+      'mem:floorY',
+      'mem:rise',
+      'scale',
+    ],
+    ['carry:dead', 'yOffset'],
+  ),
+}
+const life = (field: string): string => `source:arena.life/tell${field}`
+const TITAN: SimReadRow = {
+  id: 'nalati.titan-pose',
+  target: { kind: 'slot', slot: 'arena.frame' },
+  tick: 30,
+  tickReason: 'the eased pose feeds the next fight decisions',
+  carry: [],
+  projection: projection(
+    'nalati-titan-pose',
+    [
+      'dt',
+      life('alpha'),
+      life('bend'),
+      life('bendRate'),
+      life('castL'),
+      life('raise'),
+      life('raiseRate'),
+      life('struck'),
+      'source:arena.pose/bend',
+      'source:arena.pose/castL',
+      'source:arena.pose/raise',
+    ],
+    [
+      'cell:arena.aim.alpha',
+      'cell:arena.aim.struck',
+      'cell:arena.pose.bend',
+      'cell:arena.pose.castL',
+      'cell:arena.pose.raise',
+    ],
+  ),
+}
+
+test(
+  "Nalati's balbal heights: a risen one climbs, one on a floor stands on it, a dead one sinks after 0.9 s",
+  { timeout: 30_000 },
+  async () => {
+    const world = await cell()
+    try {
+      installSimReads(world.host, [BALBALS])
+      const risen = body(world, 0),
+        floored = body(world, 1),
+        ground = world.host.groundHeightAt(
+          floored.position.x,
+          floored.position.z,
+        )
+      risen.mem['field'] = 1
+      risen.mem['rise'] = 0.25
+      floored.mem['floorY'] = ground + 0.7
+      for (let tick = 0; tick < 12; tick++) world.host.step(new Map())
+      expect(risen.yOffset).toBeCloseTo(-(1 - smooth01(0.25)) * 2.5, 9)
+      expect(floored.yOffset).toBeCloseTo(0.7, 9)
+      floored.alive = false
+      for (let tick = 0; tick < 36; tick++) world.host.step(new Map())
+      // six calls dead: 0.6 s, before the sink starts
+      expect(floored.yOffset).toBeCloseTo(0.7, 9)
+      for (let tick = 0; tick < 60; tick++) world.host.step(new Map())
+      // sixteen calls dead: 1.6 s, 0.7 s of sinking at 1.1 m a second
+      expect(floored.yOffset).toBeCloseTo(0.7 - 0.7 * 1.1, 9)
+    } finally {
+      world.dispose()
+    }
+  },
+)
+
+test(
+  "Nalati's Titan pose: the lent pose eases toward the tell at 30 Hz and the aim's cells take the tell's",
+  { timeout: 30_000 },
+  async () => {
+    const world = await cell()
+    try {
+      installSimReads(world.host, [TITAN])
+      const tell: Record<string, number> = {
+        bend: 1,
+        bendRate: 6,
+        castL: 1,
+        raise: 0.5,
+        raiseRate: 3,
+        struck: 1,
+        alpha: 0.25,
+      }
+      const cells = new Map(
+        [
+          'arena.aim.alpha',
+          'arena.aim.struck',
+          'arena.pose.bend',
+          'arena.pose.castL',
+          'arena.pose.raise',
+        ].map(name => [name, { value: 0 }]),
+      )
+      const cellOf = (name: string): { value: number } => {
+        const found = cells.get(name)
+        if (found === undefined) throw new Error(name)
+        return found
+      }
+      lendSimReadSlot(world.host, 'arena.frame', {
+        source: name => {
+          const [source, field = ''] = name.split('/')
+          if (source === 'arena.life')
+            return tell[field.replace(/^tell/u, '')] ?? Number.NaN
+          if (source === 'arena.pose')
+            return cellOf(`arena.pose.${field}`).value
+          throw new Error(name)
+        },
+        cell: cellOf,
+      })
+      for (let tick = 0; tick < 60; tick++) world.host.step(new Map())
+      // thirty calls of a thirtieth of a second each: each closes rate / 30 of what is left
+      const eased = (target: number, rate: number): number =>
+        target * (1 - (1 - rate / 30) ** 30)
+      expect(cellOf('arena.pose.bend').value).toBeCloseTo(eased(1, 6), 9)
+      expect(cellOf('arena.pose.raise').value).toBeCloseTo(eased(0.5, 3), 9)
+      expect(cellOf('arena.pose.castL').value).toBeCloseTo(eased(1, 4), 9)
+      expect([
+        cellOf('arena.aim.struck').value,
+        cellOf('arena.aim.alpha').value,
+      ]).toEqual([1, 0.25])
+    } finally {
+      world.dispose()
+    }
+  },
+)
+
 test('a read is refused when it writes what the sim does not read; covers names what it replaces', () => {
   expect(() =>
     simReadRows([
