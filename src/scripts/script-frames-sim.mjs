@@ -8,6 +8,7 @@
 //
 //   node src/scripts/script-frames-sim.mjs --base=http://127.0.0.1:4400/ --shard=script-demo --out=tmp/<lane>/w12 \
 //        [--warm=300] [--read=120] [--browser=simulator|webkit|chromium] [--group=20=script-demo.ring-a.decision,shard.script-demo.ring-a-view]
+//        [--dist=<the served folder, when the base is a preview-server the registry does not list>]
 // The Simulator run holds src/scripts/sim-lane.sh (one booted device machine-wide, muted, shut down after) and reads the
 // page through Web Inspector (ios_webkit_debug_proxy), as crossroads-rig/sim-probe.mjs does. Writes <out>/<label>.json
 // (every sample) and <out>/summary.json (per group: frames, p50, p95, p99, max ms, frames over 1 ms).
@@ -18,12 +19,13 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { resolve as resolvePath, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { saveFixtureCode } from './debug-settings.mjs';
+import { oneCellPage } from './zone-entry.mjs';
 import { KEYCHAIN_ARGS } from './.kit/chromium-keychain.mjs';
 
 const ROOT = resolvePath(new URL('../..', import.meta.url).pathname);
 const argv = process.argv.slice(2);
 /** @typedef {{ origin: number, at: number[], ms: number[], tags: Record<string, number[]> }} Thread */
-/** @typedef {{ out: string, base: string, shard: string, warm: number, read: number }} Opts */
+/** @typedef {{ out: string, base: string, shard: string, warm: number, read: number, dist?: string }} Opts */
 /** @typedef {(expression: string, fallback?: unknown) => Promise<any>} Evaluate */
 /** @typedef {{ frames: number, update: number, render: number, buckets: Record<string, number>, subs: Record<string, number> }} Split */
 /** @typedef {{ isolated: boolean, timerStepMs: number | null, rafHz: number | null, page: Thread, worker: Thread | null, split: Split | null, userAgent: string | null }} Sample */
@@ -124,19 +126,39 @@ async function drainFrames(evaluate) {
   throw new Error('the page did not drain its script frames in 10 s');
 }
 
+/** The pins a measurement page carries (G386, as frame-floor's Simulator helper): the seed, and KTX2 textures with the
+ *  capability probe skipped, since the iOS Simulator samples the transcoder's ASTC / ETC2 mips wrong where a phone does not. */
+const HARNESS_PINS = { seed: 357, capture: null, textures: 'ktx2', ktx2Probe: 'skip' };
+/** On a preview this machine serves (`serve-build.sh`'s registry names its folder), write a copy of the entry page that
+ *  boots `shard` alone, one cell, with the harness pins: Safari's inspector cannot run a script before the page's own.
+ *  `served` names the folder outright (`--dist`: an isolated preview-server over a build's dist). Null when the base is not
+ *  a local preview (the title's arrival enters the shard instead).
+ *  @param {string} base @param {string} shard @param {string} [served] @returns {string | null} the helper's path under the base */
+export function helperPage(base, shard, served) {
+  const url = new URL(base), registry = join(process.env.HOME ?? '', '.dev-servers', url.port);
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname) || (served === undefined && !existsSync(registry))) return null;
+  const folder = served ?? readFileSync(registry, 'utf8').trim().split(' ')[2];
+  if (folder === undefined) return null;
+  const dist = existsSync(join(folder, 'dist', 'index.html')) ? join(folder, 'dist') : folder, name = `w12-${shard}.html`;
+  const html = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', `<head><script>window.__wildshardHarness=${JSON.stringify(HARNESS_PINS)};</script>`);
+  writeFileSync(join(dist, name), oneCellPage(html, shard));
+  return name;
+}
+
 /** Enter the shard, warm up, read: the page's `evaluate` is Web Inspector's (Simulator) or Playwright's. */
 /** @param {Evaluate} evaluate @param {string} base @param {Opts} opts @param {(line: string) => void} say @returns {Promise<Sample>} */
 async function reading(evaluate, base, opts, say) {
-  const arrival = { slug: opts.shard, mode: 'enter', at: Date.now() };
+  const helper = helperPage(base, opts.shard, opts.dist), arrival = { slug: opts.shard, mode: 'enter', at: Date.now() };
   // the title enters the shard the tap names (CHUNK-PARAM CP17): write it until the page says it took (Web Inspector's
   // first commands can land before its page target is known)
-  for (let tries = 0; ; tries++) {
+  for (let tries = 0; helper === null; tries++) {
     const wrote = await evaluate(`${saveFixtureCode({ scope: 'session', key: 'titleArrival', data: arrival })};${saveFixtureCode({ scope: 'device', key: 'titleArrival.once', data: arrival })};1`, null);
     if (wrote === 1) break;
     if (tries === 20) throw new Error('the page never took the shard\'s arrival');
     await sleep(1000);
   }
-  await evaluate(`location.href = ${JSON.stringify(agentUrl(`${base}?skipintro=1&nolock=1&mute=1`))}; 1`);
+  if (helper !== null) say(`entering through ${helper} (one cell, harness pins ${JSON.stringify(HARNESS_PINS)})`);
+  await evaluate(`location.href = ${JSON.stringify(agentUrl(`${base}${helper ?? ''}?skipintro=1&nolock=1&mute=1`))}; 1`);
   await sleep(2000);
   const loadStart = Date.now();
   for (;;) {
@@ -279,7 +301,7 @@ async function main() {
   if (!flag('out', '') || !flag('shard', '')) throw new Error('--out=<dir> and --shard=<slug> are required');
   const out = resolvePath(flag('out', ''));
   mkdirSync(out, { recursive: true });
-  const opts = { out, base: flag('base', 'http://127.0.0.1:4400/'), shard: flag('shard', ''), warm: Number(flag('warm', '300')), read: Number(flag('read', '120')) };
+  const opts = { out, base: flag('base', 'http://127.0.0.1:4400/'), shard: flag('shard', ''), warm: Number(flag('warm', '300')), read: Number(flag('read', '120')), ...(flag('dist', '') === '' ? {} : { dist: resolvePath(flag('dist', '')) }) };
   const groups = flags('group').map((g) => { const at = g.indexOf('='); return /** @type {[string, string[]]} */ ([g.slice(0, at), g.slice(at + 1).split(',')]); });
   const browserName = flag('browser', 'simulator');
   let sample;

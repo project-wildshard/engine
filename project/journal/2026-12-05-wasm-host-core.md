@@ -153,3 +153,16 @@ checkpoint; the declared-columns after waits on H13's director port.
   the phone tier's `sheep.phone.rigged.glb` answered 404. The preview
   serves only hashed rigs (`sheep.phone.rigged.t512-*.glb`); next, find
   why `crowdRig`'s phone twin misses the tier table there.
+
+## The bench enters as frame-floor does (2026-12-06)
+
+- With the cause chain, the Simulator's "Crowd rig failed" read as the
+  phone tier's `sheep.phone.rigged.glb` answering 404: the iOS
+  Simulator vetoes KTX2 (its zeroed sRGB ASTC / ETC2 mips), so the page
+  loads images, and that twin is not in the image tables of this
+  preview. A phone samples ASTC and loads KTX2, so frame-floor's
+  Simulator runs pin `textures: ktx2` and skip the probe (G386). The
+  W12 bench now does the same: on a local preview it writes a one-cell
+  helper copy of the entry page with those harness pins and enters
+  through it (`--dist` names the folder behind an isolated
+  preview-server). The image-mode 404 is a finding for the coordinator.
