@@ -121,3 +121,16 @@ checkpoint; the declared-columns after waits on H13's director port.
   minutes, drains both every 30 s, and lines ticks up with the frames
   they ended in. `--group` reads a subset of modules: the demo's ring A
   is the 20-binding bar, both rings the 40 stress case.
+
+## H7: the player doc's chapter part (2026-12-06)
+
+- The last part waited on the Driftwood director's ABI v2 port (ports'
+  `7975ad625`). `test/player-doc-director-v2.test.ts` runs Driftwood's
+  room with its shipped v0 director, then with the v2 port swapped into
+  its product, and reads a seat's chapter part from the book and the
+  doc. Raw: 136,976 characters with v0 (its guest memory checkpoint),
+  5,797 with v2. Stored (compressed): 2,758 to 1,848.
+- The v2 part keeps the port's four f64 state slots in one 128-byte
+  state row, not guest memory, and a doc saved with it seats again with
+  the same slots and no restart. The shipped Driftwood moves to it with
+  H13's cutover.
