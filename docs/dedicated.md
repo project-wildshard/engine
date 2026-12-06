@@ -40,3 +40,30 @@ Jake owns the [VPS setup and private backup steps](vps-setup.md).
 The private `wildshard-backups` bucket and its scoped S3 token must be
 created before claiming an offsite backup. No source change creates them.
 E7 retains the current wire format; wire v1 (Jake, 2026-11-08) is separate.
+
+## What a cell runs of a shard's scripts
+
+> WASM-HOST H12, first pass 2026-12-05; the final pass follows H13, H7,
+> H25 and H8.
+
+A dedicated cell (`cellHost.ts` → `dedicatedRoom.ts` → `openWorld.ts`)
+and the page's in-page server worker (`gridServer.ts`) open the same
+world through `openCellWorld`, so every script that feeds the sim runs
+in server code. Only view programs and `.page` return projections run
+on the page; their outputs never reach the sim.
+
+- **Rate.** One 60 Hz clock per worker steps each awake cell in turn.
+  v1 decisions run every sixth tick (10 Hz). A v2 sim module declares a
+  divisor of 6 or 2 (10 or 30 Hz, Jake's W9) and runs on ticks where
+  `tick % divisor == ordinal % divisor`, so modules spread over ticks.
+- **Fuel.** Every call carries fuel; v1 decisions get 400,000 a call and
+  2,000,000 a tick, v2 modules their declared fuel. Running out refuses
+  the call, never the cell (WASM-HOST H24).
+- **Sleep.** A cell with nobody in it takes no ticks, so script timers
+  stop; on the next seat the cell emits `world.slept` with the seconds
+  slept, which native respawns, refills and bosses use.
+- **Saves.** The dedicated server saves no world state (C7): a process
+  restart, a release or a new upload restarts every cell-owned script.
+  Each seat's player doc holds its book, whose parts carry each chapter
+  lane's checkpoint. The in-page server alone saves its region
+  (`grid/durability.ts`).

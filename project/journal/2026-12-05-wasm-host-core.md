@@ -28,3 +28,11 @@ split re-bills every module at 1.00-1.02 but runs ~100 charges per
 1,000 instructions against ~3 today, each charge 10 instructions: about
 twice the work. So the fix (H2c) is not the full split; it refunds on
 taken early exits or splits only big arms.
+
+## H12 first pass: docs as built
+
+HOST-BAR.md's AssemblyScript row still capped shard scripts at 10 Hz,
+event-driven; W9 lets the sim lane run at 10 or 30 Hz and views per
+frame, so the row says that. dedicated.md gains what a cell runs of a
+shard's scripts: where, how often, with what fuel, what sleep does and
+what is saved. The final pass follows the cutover, H7, H25 and H8.
