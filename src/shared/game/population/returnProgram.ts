@@ -7,6 +7,7 @@ import { decisionScriptContract, parseDecisionScripts, SCRIPT_V1_REFERENCE_KINDS
 import type {V2ActionBinding} from '@wildshard/format/scriptActionsV2';
 import type { Rng } from '@wildshard/format/seededRng';
 import { emitFault } from '@wildshard/engine/core/faults';
+import { SCRIPT_STRIKES, ScriptFaultError } from '@wildshard/engine/script/scriptFault';
 import type { GroupStepV2 } from '@wildshard/engine/script/groupStepV2';
 import type { PreparedScriptMemory } from '@wildshard/engine/script/moduleV2';
 import type { Scope } from '@wildshard/engine/app/scope';
@@ -159,8 +160,13 @@ export class ReturnProgram {
   readonly groupBindings?:GroupGuestBindingsV2;
   readonly prepareGroup?:NonNullable<NumericProjection['prepareGroup']>;
   private readonly owner: Scope | undefined;
+  /** H24 (M10): this module's content address, and its refusals: three disable it, and a disabled one is refused without its guest. */
+  readonly identity: string;
+  private failures = 0;
+  private refusal: unknown;
+  private readonly projection: ReturnProjectionV2 | undefined;
   private constructor(row: ReturnType<typeof readProgram>, floor: (x: number, z: number) => number,owner?: Scope,raw?:Uint8Array,witness?:Uint8Array,prepared?:PreparedScriptMemory) {
-    this.owner = owner;
+    this.owner = owner;this.identity = returnIdentity(row).key;
     const script = row.script;
     const freeze=(value:unknown):void=>{if(typeof value!=='object'||value===null||Object.isFrozen(value))return;for(const child of Object.values(value))freeze(child);Object.freeze(value);};
     freeze(row);this.declaration=row;
@@ -170,11 +176,11 @@ export class ReturnProgram {
     this.pure = script.reads.every(name => name === 'field' || name === 'radial');
     const fields = Object.values(script.fields).sort();
     if (row.v2 !== undefined) {
-      const projection = new ReturnProjectionV2(row.v2,owner,raw,prepared);
-      this.prepare = projection.prepare.bind(projection);
+      const projection = this.projection = new ReturnProjectionV2(row.v2,owner,raw,prepared);
+      this.prepare = (signal,observations,random,candidates)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[]));
       if(projection.groupBindings!==undefined)this.groupBindings=projection.groupBindings;
-      if(row.v2.groups!==undefined&&owner!==undefined)this.prepareGroup=projection.prepareGroup.bind(projection);
-      this.prepareWorld=(signal,observations,bindings,candidates,random)=>projection.prepare(signal,observations,random,candidates??[],bindings);
+      if(row.v2.groups!==undefined&&owner!==undefined)this.prepareGroup=input=>this.guard(()=>projection.prepareGroup(input));
+      this.prepareWorld=(signal,observations,bindings,candidates,random)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[],bindings));
       return;
     }
     const module: DecisionModule = new DecisionModule(bytes, [0, 0], {
@@ -318,11 +324,30 @@ export class ReturnProgram {
   /** Resolve only the admitted signal table for a same-call native barrier. */
   signalName(id:number):string{const name=Number.isInteger(id)?this.signalNames[id-1]:undefined;if(name===undefined)throw new Error('Unknown return signal');return name;}
 
+  /** H24: refusals so far, and whether three have disabled this module. */
+  get strikes(): number { return this.failures; }
+  get disabled(): boolean { return this.failures >= SCRIPT_STRIKES; }
+  /** H24 (W2): the memory this module runs in. On a server each module holds its own (`separateStatelessMemories`). */
+  get memory(): WebAssembly.Memory { const memory = this.module?.memory ?? this.projection?.memory;if (memory === undefined) throw new Error('Missing return transport');return memory; }
+  /** H24 (M10): one request of this module, its refusal counted as a strike and thrown as the module's (`ScriptFaultError`), so
+   *  the host that asked can skip it and play on; a disabled module is refused before anything runs. */
+  private guard<T>(run: () => T): T {
+    if (this.failures >= SCRIPT_STRIKES) throw new ScriptFaultError(this.identity, this.failures, false, this.refusal);
+    try { return run(); } catch (error) {
+      this.validateOwner();
+      this.refusal = error; this.failures++;
+      throw new ScriptFaultError(this.identity, this.failures, this.failures === SCRIPT_STRIKES, error);
+    }
+  }
   /** A request is atomic with its borrowed stream. Refusals publish no channel
    * and restore the stream, including traps after one or more terrain retries. */
   project(signal: string, observations: Readonly<Record<string, number>>, random?: Rng, candidates: readonly Readonly<Record<string, number>>[] = []): Readonly<Record<string, number>> {
     this.validateOwner();
-    if (this.prepare !== undefined) { const result = this.prepare(signal,observations,random,candidates);result.accept();return result.values; }
+    const prepare = this.prepare;
+    if (prepare !== undefined) { const result = prepare(signal,observations,random,candidates);this.guard(() => { result.accept(); });return result.values; }
+    return this.guard(() => this.request(signal, observations, random, candidates));
+  }
+  private request(signal: string, observations: Readonly<Record<string, number>>, random: Rng | undefined, candidates: readonly Readonly<Record<string, number>>[]): Readonly<Record<string, number>> {
     if (this.active) throw new Error('Reentrant return request');
     const signalId = this.signalNames.indexOf(signal) + 1;
     if (signalId === 0 || Object.values(observations).some(value => !Number.isFinite(value))

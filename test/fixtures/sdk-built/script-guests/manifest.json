@@ -73,6 +73,15 @@
         "ff519fb2b627a1fad6fca56a26191f7fd8dc3717f1c23a830bac04c4123a2715.json",
         "915bc07d65600375499b18fa4d870c0936e4c33c4d89a2e5c4d10fcfb82bf324.json"
       ]
+    },
+    {
+      "harness": "test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest",
+      "sourceRepository": "project-wildshard/sharddev",
+      "compiler": "sharddev packages/sdk test/compileSimV2.ts (AssemblyScript 0.28.20 plus structural fuel metering)",
+      "capture": "WS_FREEZE_GUESTS=1 WS_SHARDDEV=<checkouts>/sharddev runs src/scripts/freeze-script-guest.mjs per missing guest",
+      "files": [
+        "3a754d00605525c7099797de1dbcc945018190516e1ce7661b73ac41231049fe.json"
+      ]
     }
   ],
   "recipePathConvention": "Recorded local checkout prefixes are replaced with <checkouts>; expand before replay."

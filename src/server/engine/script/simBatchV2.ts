@@ -6,6 +6,7 @@ import { writeV2Frame,validateV2Frame,relativeTickV2,type V2Layout,type V2FrameA
 import type { FloatColumnV2 } from '@wildshard/format/scriptMemoryV2';
 import { ScriptModuleV2 } from '../../../shared/engine/script/moduleV2';
 import { prepareV2Observations,type V2ObservationBatch } from '../../../shared/engine/script/observationsV2';
+import { SCRIPT_STRIKES } from '../../../shared/engine/script/scriptFault';
 
 export interface V2BatchCapture {
   readonly observations: V2ObservationBatch;
@@ -71,27 +72,30 @@ export class SimBatchV2 {
    * eligible active module tick. It must not drain a saved inbox; the prepared
    * transaction consumes input and stages all state/commands/RNG together. */
   advance(tick: number,capture: () => V2BatchCapture,prepare: (candidate: V2BatchCandidate) => V2PreparedTransaction): V2BatchResult {
-    if (this.busy) throw new Error('V2 batch re-entry');
-    if (!Number.isSafeInteger(tick) || tick < 0 || tick !== this.tick+1) throw new Error('V2 batch requires consecutive ticks');
-    this.busy = true;
+    this.enter(tick);
     try {
-      this.pending?.commit();this.pending = null;this.tick = tick;
       if (this.stopped) return { status: 'disabled',attempts: 0,remaining: 0,excluded: 0 };
       if (tick%this.divisor !== this.ordinal%this.divisor) return { status: 'idle',attempts: 0,remaining: 0,excluded: 0 };
-      const input = capture(), observations = prepareV2Observations(this.layout,tick,input.observations);
-      if (observations.bindings.length !== this.registry.length || observations.bindings.some((row,i) => { const declared = this.registry[i];return declared === undefined || row.identity !== declared.identity || row.handle !== declared.handle; })
-        || input.observations.bindings.some(row => row.divisor !== this.divisor)) throw new Error('V2 capture changed the declared registry');
+      // H24 (M10): the capture is this module's too. A refused one (a retired subject, a changed registry, a bad bank)
+      // is a strike, never a throw into the cell's tick: before, it ended the worker and every cell on it.
+      let input: V2BatchCapture, observations: ReturnType<typeof prepareV2Observations>;
+      const extra: { readonly offset: number; readonly bytes: Uint8Array }[] = [];let counts: Map<number,number>;
+      try {
+        input = capture();observations = prepareV2Observations(this.layout,tick,input.observations);
+        if (observations.bindings.length !== this.registry.length || observations.bindings.some((row,i) => { const declared = this.registry[i];return declared === undefined || row.identity !== declared.identity || row.handle !== declared.handle; })
+          || input.observations.bindings.some(row => row.divisor !== this.divisor)) throw new Error('V2 capture changed the declared registry');
+        counts = new Map(observations.counts);
+        // Capture extra data once too, outside the guest, so a re-step cannot
+        // resample the world or advance a borrowed RNG. Copy only active banks.
+        for (const { kind,count,bytes } of input.extra ?? []) {
+          if (![12,13,14,21].includes(kind) || counts.has(kind)) throw new Error('Unexpected or duplicate v2 sim input bank');
+          const region = this.layout.regions[kind-1];if (region === undefined || !Number.isSafeInteger(count) || count < 0 || count > region.capacity || bytes.length !== count*region.stride) throw new Error('Invalid v2 extra input capacity');
+          counts.set(kind,count);extra.push({ offset: this.layout.io+region.offset,bytes: bytes.slice() });
+        }
+      } catch (error) { return this.strike(error,0,0); }
       if (observations.due === 0) return { status: 'idle',attempts: 0,remaining: 0,excluded: 0 };
       if (this.sequence === 0xffffffff) throw new Error('V2 call sequence requires a quiescent epoch');
-      const sequence = ++this.sequence, counts = new Map(observations.counts);
-      // Capture extra data once too, outside the guest, so a re-step cannot
-      // resample the world or advance a borrowed RNG. Copy only active banks.
-      const extra: { readonly offset: number; readonly bytes: Uint8Array }[] = [];
-      for (const { kind,count,bytes } of input.extra ?? []) {
-        if (![12,13,14,21].includes(kind) || counts.has(kind)) throw new Error('Unexpected or duplicate v2 sim input bank');
-        const region = this.layout.regions[kind-1];if (region === undefined || !Number.isSafeInteger(count) || count < 0 || count > region.capacity || bytes.length !== count*region.stride) throw new Error('Invalid v2 extra input capacity');
-        counts.set(kind,count);extra.push({ offset: this.layout.io+region.offset,bytes: bytes.slice() });
-      }
+      const sequence = ++this.sequence;
       const due = new Set(input.observations.bindings.filter(row => row.enabled && row.due).map(row => row.handle));
       const origin = Math.floor(tick/2**30)*2**30;let excluded = 0;
       for (let attempt = 1; attempt <= 2; attempt++) {
@@ -111,15 +115,33 @@ export class SimBatchV2 {
           });
           result.value.accept?.();this.pending = result.value;return { status: 'staged',attempts: attempt,remaining: result.remaining,excluded };
         } catch (error) {
-          if (!call.entered) throw error;
-          this.refusal = error instanceof Error ? error : new Error('V2 candidate refused');
-          this.failureCount++;if (this.failureCount >= 3) this.stopped = true;
+          // H24: a frame the host could not write is refused as the module's, but no guest ran to name a binding to retry without
+          const refused = this.strike(error,attempt,excluded);
+          if (!call.entered) return refused;
           const hint = new DataView(this.module.memory.buffer).getUint32(this.layout.io+64,true);
-          if (attempt === 2 || this.stopped || !due.has(hint)) return { status: this.stopped ? 'disabled' : 'refused',attempts: attempt,remaining: 0,excluded };
+          if (attempt === 2 || this.stopped || !due.has(hint)) return refused;
           excluded = hint;
         }
       }
       throw new Error('Unreachable v2 retry state');
     } finally { this.busy = false; }
+  }
+  /** H24: the owner refused this tick around the guest (its own capture, before `advance`'s): the tick passes as a strike.
+   *  Its staged transaction still commits, as at every tick. */
+  refuse(tick: number,error: unknown): V2BatchResult {
+    this.enter(tick);
+    try { return this.stopped ? { status: 'disabled',attempts: 0,remaining: 0,excluded: 0 } : this.strike(error,0,0); }
+    finally { this.busy = false; }
+  }
+  private enter(tick: number): void {
+    if (this.busy) throw new Error('V2 batch re-entry');
+    if (!Number.isSafeInteger(tick) || tick < 0 || tick !== this.tick+1) throw new Error('V2 batch requires consecutive ticks');
+    this.busy = true;
+    try { this.pending?.commit();this.pending = null;this.tick = tick; } catch (error) { this.busy = false;throw error; }
+  }
+  private strike(error: unknown,attempts: number,excluded: number): V2BatchResult {
+    this.refusal = error instanceof Error ? error : new Error('V2 candidate refused');
+    this.failureCount++;if (this.failureCount >= SCRIPT_STRIKES) this.stopped = true;
+    return { status: this.stopped ? 'disabled' : 'refused',attempts,remaining: 0,excluded };
   }
 }

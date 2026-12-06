@@ -94,6 +94,8 @@ export class ReturnProjectionV2 {
     this.writeFrame = createV2FrameWriter(this.layout);
     freezeGroups(this.row.groups);this.live();
   }
+  /** H24 (W2): this module's own memory, for the proof that two modules never share one. */
+  get memory(): WebAssembly.Memory { return this.module.memory; }
   /** Original admitted group rows; reading adds no module or continuation. */
   get groupBindings():GroupGuestBindingsV2|undefined { this.live();return this.row.groups; }
   private live(): void { if (this.owner?.disposed === true || this.owner?.disposing === true) throw new Error('Return owner disposed'); }

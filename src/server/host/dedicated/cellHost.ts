@@ -21,6 +21,8 @@ import type { HeadlessRuntimeInput } from '../headlessRuntime';
 import type { CellOrder, WorkerNews, WorkerReading, WorkerResident } from './cellProtocol';
 import { SeatTransport } from './socketPump';
 import { allowDeveloperBoost } from '@wildshard/engine/sim/playerSim';
+import { separateStatelessMemories } from '@wildshard/engine/script/decisionModule';
+import { isScriptFault } from '@wildshard/engine/script/scriptFault';
 
 /** How often a worker reads itself (E7.8). */
 export const READING_MS = 10_000;
@@ -95,6 +97,8 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
   // law's 56 m/s in a shard and 120 on the road (4x, Jake 11-15), so the page's prediction and this authority agree. Replaces E7.7's "never installed";
   // `WORLD_BOOST=off` on a box turns it back off. The server can't tell a Developer page from another, so this trusts the bit.
   allowDeveloperBoost(options.developerBoost !== false);
+  // WASM-HOST H24 (W2): this worker hosts several shards' cells, so no two of their return programs take turns in one memory
+  separateStatelessMemories();
   const scope = new Scope('dedicated.worker'), started = diagnosticNow(), cells = new Map<string, Cell>();
   /** MEMORY-STRUCTURE STR4: each room's dev state (DEVSERVER builds only). */
   const devStates = new Map<DedicatedRoom, DevCellState>();
@@ -196,7 +200,11 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
         if (room.taken === 0) continue;
         const at = diagnosticNow();
         if (typeof __DEVSERVER__ === 'boolean' && __DEVSERVER__) { const held = devStates.get(room); if (held !== undefined) holdStill(room.host, held); }
-        room.tick();
+        // H24 (M10): a guest module's refusal that got past its sim host's steps ends only this cell's tick, never the worker
+        try { room.tick(); } catch (error) {
+          if (!isScriptFault(error)) throw error;
+          if (error.disabling) console.warn(JSON.stringify({ at: 'script.disabled', slug, module: error.module, reason: error.message }));
+        }
         const own = spent.get(slug) ?? { ms: 0, ticks: 0 };
         own.ms += diagnosticNow() - at; own.ticks++; spent.set(slug, own);
       }

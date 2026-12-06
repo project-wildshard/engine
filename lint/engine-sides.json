@@ -1842,6 +1842,7 @@
     "src/shared/engine/script/moduleV2.ts": "shared",
     "src/shared/engine/script/observationColumnsV2.ts": "shared",
     "src/shared/engine/script/observationsV2.ts": "shared",
+    "src/shared/engine/script/scriptFault.ts": "shared",
     "src/shared/engine/script/state.ts": "shared",
     "src/shared/engine/script/strings.ts": "shared",
     "src/shared/engine/script/viewLane.ts": "shared",

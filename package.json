@@ -280,6 +280,7 @@
     "./script/decision": "./src/server/engine/script/decision.ts",
     "./script/decisionModule": "./src/shared/engine/script/decisionModule.ts",
     "./script/moduleV2": "./src/shared/engine/script/moduleV2.ts",
+    "./script/scriptFault": "./src/shared/engine/script/scriptFault.ts",
     "./script/viewLane": "./src/shared/engine/script/viewLane.ts",
     "./script/viewProgram": "./src/shared/engine/script/viewProgram.ts",
     "./script/simBatchV2": "./src/server/engine/script/simBatchV2.ts",

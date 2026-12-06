@@ -67,6 +67,10 @@ function preparedMemory(initial: number, maximum: number): WebAssembly.Memory | 
  *  synchronous full GC for each new Memory past its fast-memory cap (40-80 ms a Nalati entry paid per return program);
  *  a stateless module rewinds its own image before and after every call, so sharing changes no output. */
 const sharedMemories = new Map<number, WebAssembly.Memory>();
+/** WASM-HOST H24 (W2): the shared pool is the page's iOS fix. A server worker hosts several shards' cells, so each stateless
+ *  module there keeps its own memory, as every other module does; the worker says so once, as it starts (`runCells`). */
+let shareStateless = true;
+export function separateStatelessMemories(): void { shareStateless = false; }
 function sharedMemory(pages: number): WebAssembly.Memory {
   let memory = sharedMemories.get(pages);
   if (memory === undefined) {
@@ -98,7 +102,7 @@ export class DecisionModule {
     list: (op: number, a: number, b: number, out: number, cap: number) => number;
   }, stateless = false) {
     const admission = admitScript(bytes, 1);
-    if (stateless && admission.initialPages === admission.maximumPages) this.memory = sharedMemory(admission.initialPages);
+    if (stateless && shareStateless && admission.initialPages === admission.maximumPages) this.memory = sharedMemory(admission.initialPages);
     else {
       this.memory = preparedMemory(admission.initialPages, admission.maximumPages)
         ?? freshScriptMemory(admission.initialPages, admission.maximumPages);

@@ -33,6 +33,8 @@ import { QuestState, type QuestDef } from '../../shared/engine/quest/core';
 import type { DayCycle, DayCycleClock, DayCycleSpec } from '../../shared/engine/world/dayCycle';
 import { clockDayPhase, clockPeriod, wrapClock, type DayClockState } from '../../shared/engine/sim/dayClock';
 import { SIM_API_VERSION } from '../../shared/engine/sim/apiVersion';
+import { isScriptFault } from '../../shared/engine/script/scriptFault';
+import { emitFault } from '../../shared/engine/core/faults';
 import type { SimValue as SnapshotValue, SimStateAdapter as StateAdapter } from './sim/stateAdapter';
 
 /** Serializable F1 extension values, defined without a live host. */
@@ -755,10 +757,10 @@ export class SimHost {
     this.commanded = null;
     for (const player of present.values()) player.take(commands?.get(player.id), commanded?.still.has(player.id) === true);
     this.settleCredit(); this.events.beginFrame(); this.clock.tick(FIXED_STEP);
-    for (const player of present.values()) player.input();
+    for (const player of present.values()) try { player.input(); } catch (error) { this.contain(error, `player.input:${player.id}`); }
     if (this.boardHandles.length > 0) this.syncBoardColliders();
     this.physics.step();
-    for (const player of present.values()) player.move();
+    for (const player of present.values()) try { player.move(); } catch (error) { this.contain(error, `player.move:${player.id}`); }
     if (commanded !== null) for (const [id, command] of commanded.extra) present.get(id)?.catchUp(command);
     this.stepSystems();
     for (const player of present.values()) player.health.update(FIXED_STEP);
@@ -785,7 +787,20 @@ export class SimHost {
     finally { this.visitingBodyBands = previousBands; this.visitingBodyHooks = previousHooks; }
     this.afterCallbacks.forEach(this.visitStepCallback);
   }
-  private readonly visitStepCallback = (run: (dt: number, host: SimHost) => void): void => { run(FIXED_STEP, this); };
+  /** WASM-HOST H24 (MMO audit M10): a guest module's refusal (a `ScriptFaultError`, counted as its strike) stops only the step,
+   *  body or player that asked: the rest of the tick runs, and the worker never hears it. Any other throw still ends it (Q77).
+   *  The refusal that disables a module is told once. */
+  scriptFaults = 0;
+  private contain(error: unknown, at: string): void {
+    if (!isScriptFault(error)) throw error;
+    this.scriptFaults++;
+    if (!error.disabling) return;
+    console.warn(JSON.stringify({ at: 'script.disabled', step: at, module: error.module, reason: error.message }));
+    emitFault({ system: `script:${at}`, error, verdict: 'retry' });
+  }
+  private readonly visitStepCallback = (run: (dt: number, host: SimHost) => void, id: string): void => {
+    try { run(FIXED_STEP, this); } catch (error) { this.contain(error, id); }
+  };
   private readonly visitStrike = (runner: StrikeRunner, id: string): void => {
     if (this.parked.has(id) || (this.entities.has(id) && !this.bodyPresent(id))) return;
     this.updateStrike(id, runner);
@@ -795,9 +810,11 @@ export class SimHost {
     this.focusOn(entity.position);
     const dt = this.visitingBodyBands ? this.entityBodyDt(id, entity) : FIXED_STEP, hooks = this.visitingBodyHooks;
     if (dt <= 0) return;
-    hooks?.before?.(id, entity, dt);
-    entity.step(dt);
-    hooks?.after?.(id, entity, dt);
+    try {
+      hooks?.before?.(id, entity, dt);
+      entity.step(dt);
+      hooks?.after?.(id, entity, dt);
+    } catch (error) { this.contain(error, id); }
   };
   /** Accumulate elapsed simulation seconds; a caller can submit exactly the same command tape after restoration. */
   advance(seconds: number, commands?: ReadonlyMap<string, SimTickCommand>): number {

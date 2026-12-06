@@ -125,9 +125,13 @@ export class OwnedSimBatchV2 {
     const native = this.host.snapshot();
     if (native.tick !== tick) throw new Error('V2 owner tick mismatch');
     if (native.bindings.some(row => row.pending.length > 0)) {
-      const next = this.snapshot(), clone = new InputInboxV2(this.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: new Map(),eventKinds: this.kinds,lagTicks: 0 });
-      clone.restore(next.input);
-      for (const row of native.bindings) for (const event of row.pending) clone.event(tick,{ binding: String(row.id),kind: event[0],subject: event[1] === 0 ? null : required(observed.get(event[1])),player: null,values: [event[2],event[3],event[4],event[5]] });
+      // H24 (M10): an event naming a subject that has since retired is refused as this module's strike, never thrown into the tick
+      let clone: InputInboxV2;
+      try {
+        clone = new InputInboxV2(this.layout,{ bindings: new Set(this.rows.map(row => String(row.binding.id))),players: new Set(),actions: new Map(),eventKinds: this.kinds,lagTicks: 0 });
+        clone.restore(this.snapshot().input);
+        for (const row of native.bindings) for (const event of row.pending) clone.event(tick,{ binding: String(row.id),kind: event[0],subject: event[1] === 0 ? null : required(observed.get(event[1])),player: null,values: [event[2],event[3],event[4],event[5]] });
+      } catch (error) { return this.settle(this.batch.refuse(tick,error)); }
       const publish = this.host.prepareRestore(withoutEvents(native));publish();this.inbox.restore(clone.snapshot());
     }
     const before = this.host.snapshot();
@@ -199,6 +203,9 @@ export class OwnedSimBatchV2 {
       const queries = this.queryRing?.prepareFrame(candidate.view,candidate.counts[10] ?? 0,tick,queryBindings,queryDelivery?.consumed ?? [],candidate.excluded);
       return { accept: () => { publish.validate();input.validate();queries?.validate();publish();input.accept();queries?.(); },commit: () => undefined };
     });
+    return this.settle(result);
+  }
+  private settle(result: V2BatchResult): V2BatchResult {
     if (result.status === 'disabled') for (const { binding } of this.rows) this.host.setEnabled(binding.id,false);
     return result;
   }
