@@ -268,8 +268,7 @@ export class ShardDecisions {
       const bytes = requireValue(assets.get(row.module.slice('blobs/wasm/'.length, -'.wasm'.length)), 'module bytes');
       admitScriptContract(bytes, decisionContract(row)); modules.set(row.module, bytes);
       scripts.push({ ...simDecisionRow(row), state: [...row.state], ids: map.ids, reads: row.reads.filter(readName), lists: row.reads.filter(listName) });
-      // H8: format 0.85 carries `inputs`; until engine takes it, a row parsed by the older format has none
-      if ((row as { readonly inputs?: true }).inputs === true) this.inputBindings.push({ id: index + 1, self, actors: actorIds });
+      if (row.inputs === true) this.inputBindings.push({ id: index + 1, self, actors: actorIds });
       return { id: index + 1, script: row.id, self, actors: actorIds, instance: 0 };
     });
     const world: DecisionWorld = { player: DECISION_PLAYER_HANDLE, enter: context => { this.enter(context); }, read: (op, a, b, context) => this.read(op, a, b, context), list: (op, a, b, out) => this.list(op, a, b, out),

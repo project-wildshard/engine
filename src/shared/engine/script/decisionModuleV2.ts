@@ -9,9 +9,8 @@
 import { ownedBuffer } from '../core/ownedBuffer';
 import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
-import { decisionContract, decisionLayoutV2, DECISION_V2_CAPACITIES, DECISION_V2_LIST_KEY } from '@wildshard/format/decisionFrameV2';
-import { SCRIPT_V2_REVISIONS } from '@wildshard/format/scriptAdmissionV2';
-import { layoutV2, writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
+import { decisionContract, decisionLayoutV2, DECISION_V2_LIST_KEY } from '@wildshard/format/decisionFrameV2';
+import { writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
 import { ScriptModuleV2 } from './moduleV2';
 
 /** Rounds a call may take to answer its reads before it fails. */
@@ -19,10 +18,6 @@ export const DECISION_V2_ROUNDS = 16;
 /** v1's list buffer: no list answers more values. */
 const LIST_CAP = 96;
 const v1Max = scriptV1Layout(16, 32);
-/** WASM-HOST H8 (W28): a row with `inputs` adds 8 seats (bank 7) and 32 input edges (bank 8) to the decision frame.
- *  shard-format a4479cc's decisionLayoutV2(pages, true); this mirror goes when engine takes that format (W16). */
-export const DECISION_V2_INPUT_CAPACITIES: ReadonlyMap<number, number> = new Map([...DECISION_V2_CAPACITIES, [7, 8], [8, 32]]);
-function inputsLayoutV2(pages: number): V2Layout { return layoutV2(0, pages, DECISION_V2_INPUT_CAPACITIES); }
 
 
 interface Answer { readonly op: number; readonly a: number; readonly b: number; readonly ok: boolean; readonly value: number; readonly list: readonly number[] }
@@ -61,10 +56,9 @@ export class DecisionModuleV2 {
   readonly inputs: boolean;
   constructor(bytes: Uint8Array, pages: number, seed: readonly [number, number], ports: DecisionModuleV2['ports'], inputs = false) {
     // The fixed decision frame (format decision-frame-v2.ts): I/O at 0, its size from the pages alone (and `inputs`).
-    this.inputs = inputs; this.layout = inputs ? inputsLayoutV2(pages) : decisionLayoutV2(pages);
-    const contract = inputs
-      ? { abi: 2 as const, lane: 'sim' as const, pages, ioBytes: this.layout.bytes, compilerRevision: SCRIPT_V2_REVISIONS.compiler, admissionRevision: SCRIPT_V2_REVISIONS.admission }
-      : decisionContract({ abi: '2.0', pages });
+    // H8 (W28): a row with `inputs` adds 8 seats (bank 7) and 32 input edges (bank 8) to the frame
+    this.inputs = inputs; this.layout = decisionLayoutV2(pages, inputs);
+    const contract = decisionContract({ abi: '2.0', pages, ...(inputs ? { inputs: true as const } : {}) });
     const admitted = admitScriptContract(bytes, contract);
     if (!('io' in admitted) || admitted.io !== 0) throw new Error('Decision v2 I/O is not at 0');
     this.seed = [seed[0], seed[1]]; this.ports = ports;
