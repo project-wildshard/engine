@@ -76,7 +76,9 @@ function admitProgram(input: unknown): Omit<v.InferOutput<typeof ReturnProgramSc
   if (row.v2 !== undefined) {
     const v2 = row.v2;
     checkReturnProjectionV2Rows(v2);
-    if (Object.keys(script.params).length > 0 || script.reads.some(read => read !== 'field' && read !== 'random' && read !== 'radial')
+    // A v2 candidate carries its row's params as literals (sharddev compileReturnProjectionV2), so params stay the
+    // declaration's and never reach the project frame.
+    if (script.reads.some(read => read !== 'field' && read !== 'random' && read !== 'radial')
       || (['fields','signals','channels'] as const).some(kind => JSON.stringify([...Object.values(script[kind]).sort(),...(v2.additional?.[kind]??[])]) !== JSON.stringify(v2[kind]))) throw new Error('Mismatched return projection declaration');
   }
   return {...row,script};
