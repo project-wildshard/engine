@@ -25,7 +25,8 @@ import {shardSlugOf} from '@wildshard/format/standaloneCatalogue';
 import {ShardfileHashSchema, ShardSlugSchema} from '@wildshard/format/uploadWire';
 import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {MAX_SHARDFILE_BYTES} from '@wildshard/format/uploadCaps';
-import type {CookJobReport} from './cookJob';
+import {readTar} from '@wildshard/format/tar';
+import {cookReceipt, type CookJobReport} from './cookJob';
 import {hasUploadNumber, wireUploadFields} from './uploadFields';
 import {catalogueUpload, type UploadIdentity} from '../../shared/game/grid/uploadIdentity';
 import {cookRoute, expectedCopyOf, provenanceRefusal, type CookProvenance, type ExpectedCopy, type ListedCopy} from './cookProvenance';
@@ -751,6 +752,10 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     }
     log(`published ${cookedIndexKey(ref)}: ${keys.length} objects, ${common.size} in common`);
   };
+  /** Whether the head's raw upload carries the author's validation receipt (`cookReceipt`); a raw that won't download has none. */
+  const rawHasReceipt = async (head: CookHead): Promise<boolean> => {
+    try { return cookReceipt(readTar(await source.download(head.hash))) !== undefined; } catch { return false; }
+  };
   const attempt = async (head: CookHead, tarball: Uint8Array, work: string, slots: number | undefined, copyOf?: string): Promise<CookRow | CopyRefused> => {
     const file = join(work, 'shard.tar'), out = join(work, 'out');
     writeFileSync(file, tarball);
@@ -768,6 +773,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     // CP2b2b: the cook and the API ran one chain on one original; a different digest under the same chain is never published.
     const disagrees = provenanceRefusal(head.slug, outcome.report.provenance, expectedCopy(head.hash), head.shardVersion);
     if (disagrees !== undefined) return {...head, state: 'refused', detail: disagrees};
+    // CM5: the API's copy carries no validation.json (the chain drops the author's receipt), so its cook's index has no
+    // admission row and a page leaves the zone out. Where the raw, whose chain made the copy, carries a receipt, its cook is
+    // that copy's cook (CM5) and carries the verdict: cook the raw. A held raw cook re-judges from the raw for the same reason
+    // (7181cea15); a new cook hash holds nothing, so without this v0.1.123's prefill left desert-ruin and thin-ice unadmitted.
+    if (copyOf !== undefined && outcome.report.receipt === undefined && await rawHasReceipt(head)) return {copyRefused: 'the copy has no validation receipt and its raw has one'};
     // MAP-NEXT MN5 (J450): a cook always draws both maps (`cookedMapPngs` falls back rather than throw), so a report without one
     // is a job from before it or a broken one: its index would list no cooked-map-v1, and the page would draw the olive plot.
     const client = join(work, 'out/client'), report = outcome.report;
