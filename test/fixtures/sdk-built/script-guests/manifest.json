@@ -75,7 +75,10 @@
         "eabb912f952f346a9bab739dae07cbe30508ca4561140ee668f9c0d42ebdfa16.json",
         "2a028f1e02cf81a25df72b5c982f2d089998aba2291113c8a191a2a4eaef1b02.json",
         "7cf75857d650e5bf1965cbb061ffe9343c89a083c609a47ca4062897361beccb.json",
-        "4dba4dde51259d70835b5c94c9f0b55c00ab2eaa8ea75bad1606a2de31019540.json"
+        "4dba4dde51259d70835b5c94c9f0b55c00ab2eaa8ea75bad1606a2de31019540.json",
+        "3527a0cf00ee85908b112c77935aa8c8c9894ae58fa9d4575e7aec8076375409.json",
+        "84d5d473aca4c486ea9d883259ceb3ebd3db6e8204c9645439bd858e08e0f5f5.json",
+        "efd5b6ff033ae73c13fe27fecd3b5a42bb4b2a534a9f35167efbb855de876dac.json"
       ]
     },
     {
@@ -88,6 +91,18 @@
         "cb614ffdb8b305b1ef153a897c1558e6a6463691871b62b5a3e83ad365fd26dc.json",
         "0d8577cee4adb008e86491473cb9689645c41fc422b9bc22442abb4962fe9b6b.json",
         "85b89fb81c8d0487b6fb98b3dcd6ca6a0aaa2209a025708dead047ef5e726672.json"
+      ]
+    },
+    {
+      "harness": "test/fixtures/sdk-built/scriptGuests.ts#numericGuest",
+      "sourceRepository": "project-wildshard/sharddev",
+      "compiler": "sharddev packages/sdk/src/sharddev/numericScriptV2.ts (AssemblyScript 0.28.20 plus structural fuel metering)",
+      "capture": "WS_FREEZE_GUESTS=1 WS_SHARDDEV=<checkouts>/sharddev runs src/scripts/freeze-script-guest.mjs per missing guest",
+      "files": [
+        "8e2e12d0a8c53e6119b826780c89eae87f489b27fd9f93235aa39893fded2c12.json",
+        "6401a6cfac94c73661f62ccc6661490aa7be648ef3421e7c818f9678ebeb8707.json",
+        "1d61ce08c6dd8fc5d263e36134b626425d55d5c6ca1214684f19e07266e14496.json",
+        "41bdfec92b1e97c17276e4f0105a8fa1de531b49f7aff016a923f21987957729.json"
       ]
     }
   ],

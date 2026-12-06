@@ -3,6 +3,8 @@ import type { ShardContext } from "../plugin/context";
 import type { ResidencyAllocator, ResidencyClaim } from '../../../shared/game/grid/allocator';
 import { parseKtx2, ktx2DeviceGpu } from '@wildshard/format/ktx2Cost';
 import { admitScript } from '@wildshard/format/scriptAdmission';
+import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
+import { numericModuleIsV2 } from '@wildshard/engine/script/numericModuleV2';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { clientScriptViewCost } from '@wildshard/format/clientScripts';
 import { compendiumSketches } from '@wildshard/format/compendiumSketches';
@@ -54,7 +56,7 @@ export async function leaseClientLibrary(source: Shardfile, assets: ReadonlyMap<
   for (const module of new Set(source.clientScripts.bindings.map((binding) => binding.module))) {
     const bytes = assets.get(module) ?? await ports.read?.(module); if (bytes === undefined) throw new Error('Missing admitted client script');
     // Guest memory is per instance, unlike shared immutable library bytes.
-    claims.push({ id: `library:${ports.owner}:client-memory:${module}`, category: 'library', bytes: admitScript(bytes).maximumPages * 65536 * 3, owner: ports.owner, distance: 0, needed: true });
+    claims.push({ id: `library:${ports.owner}:client-memory:${module}`, category: 'library', bytes: (numericModuleIsV2(bytes) ? admitScriptV2(bytes, { lane: 'sim' }).maximumPages : admitScript(bytes).maximumPages) * 65536 * 3, owner: ports.owner, distance: 0, needed: true });
   }
   const views = clientScriptViewCost(source.clientScripts);
   if (views.capacity > 0) claims.push({ id: `library:${ports.owner}:client-views`, category: 'library', bytes: views.decoded + views.gpu, owner: ports.owner, distance: 0, needed: true });

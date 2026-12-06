@@ -10,7 +10,10 @@ import type { Scope } from '../app/scope';
 import { nextDrawnFrame, presenting } from '../core/framePacing';
 import { checkpointByteText } from './checkpointBytes';
 import { scriptEnter, scriptLeave } from './scriptClock';
+import { ownedArray } from '../core/ownedBuffer';
 import { noteScriptModule } from './scriptCensus';
+import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
+import { NumericModuleV2, NUMERIC_V2_STATE, numericModuleIsV2 } from './numericModuleV2';
 
 /** Existing host limit type is defined by pure format admission. */
 export type ScriptLimits = scriptLimits.ScriptLimits;
@@ -41,7 +44,18 @@ export interface ScriptDisabled { module: string; entity: string; reason: string
 interface Layout { input: number; inputBytes: number; output: number; outputRecords: number }
 interface Running { memory: WebAssembly.Memory; instance: WebAssembly.Instance }
 interface OwnedSnapshot { memory: Uint8Array; globals: Map<string, number | bigint> }
-interface ModuleState { bytes: Uint8Array; admission: ScriptAdmission; maximumPages: number; running: Running | undefined; layout: Layout; good: OwnedSnapshot; spare?: OwnedSnapshot; records?: ScriptEffect[]; query?: number[]; failures: number; disabled: boolean; remaining: number; depth: number; entity: number; busy: boolean }
+interface ModuleState { bytes: Uint8Array; admission: ScriptAdmission; maximumPages: number; running: Running | undefined; layout: Layout; good: OwnedSnapshot; spare?: OwnedSnapshot; records?: ScriptEffect[]; query?: number[]; failures: number; disabled: boolean; remaining: number; depth: number; entity: number; busy: boolean;
+  /** WASM-HOST H13: an ABI v2 numeric module and its committed state slots; its `good` snapshot is those slots' bytes. */
+  v2?: { module: NumericModuleV2; state: Float64Array } }
+const V2_STATE_BYTES = NUMERIC_V2_STATE * 8;
+/** A v2 module's committed state as a snapshot: its slots' bytes, no globals. */
+function stateSnapshot(state: Float64Array): OwnedSnapshot { return { memory: Uint8Array.from(new Uint8Array(state.buffer, state.byteOffset, V2_STATE_BYTES)), globals: new Map() }; }
+/** Saved slots back into live state; any other shape (a v0 module's memory, W17) restarts the module's state at zero. */
+function restoreSlots(target: Float64Array, memory: Uint8Array): void {
+  if (memory.length !== V2_STATE_BYTES) { target.fill(0); return; }
+  new Uint8Array(target.buffer, target.byteOffset, V2_STATE_BYTES).set(memory);
+  if (!target.every(Number.isFinite)) target.fill(0);
+}
 function integer(n: number, min: number, max: number): boolean { return Number.isSafeInteger(n) && n >= min && n <= max; }
 interface PreparedMemory { initial: number; maximum: number; memory: WebAssembly.Memory }
 const preparedMemories = new Map<Scope, PreparedMemory[]>();
@@ -83,7 +97,8 @@ async function preparedMemoryLease(modules: readonly Uint8Array[], owner: Scope,
   requirePreparationOwner(owner);
   if (modules.length > SCRIPT_LIMITS.instances) throw new Error('Invalid script memory preparation');
   if (preparingOwners.has(owner)) throw new Error('Script memory preparation already active');
-  const plans = modules.map(bytes => {
+  // WASM-HOST H13: an ABI v2 numeric module owns its own fixed memory (ScriptModuleV2); only v0 memory is leased.
+  const plans = modules.filter(bytes => !numericModuleIsV2(bytes)).map(bytes => {
     const admission = admitScript(bytes);
     const maximum = Math.min(admission.maximumPages, Math.floor(SCRIPT_LIMITS.memoryBytes / (3 * 65536)));
     if (maximum < admission.initialPages) throw new Error('Aggregate script memory allowance');
@@ -224,7 +239,9 @@ export class ScriptHost {
   install(name: string, bytes: Uint8Array, seedLo = 0, seedHi = 0): void {
     if (this.active || this.modules.has(name) || this.modules.size >= this.limits.instances) throw new Error('Instance allowance or duplicate module');
     if (!integer(seedLo, -0x80000000, 0x7fffffff) || !integer(seedHi, -0x80000000, 0x7fffffff)) throw new Error('Invalid seed');
-    const owned = new Uint8Array(bytes), admission = admitScript(owned);
+    const owned = new Uint8Array(bytes);
+    if (numericModuleIsV2(owned)) { this.installV2(name, owned); return; }
+    const admission = admitScript(owned);
     // Reserve three full copies: live memory, last-good snapshot and an in-flight snapshot/restore copy.
     const maximumPages = Math.min(admission.maximumPages, Math.floor((this.limits.memoryBytes - this.reservedMemory) / (3 * 65536)));
     if (maximumPages < admission.initialPages) throw new Error('Aggregate script memory allowance');
@@ -237,6 +254,16 @@ export class ScriptHost {
     bounds(input, inputBytes, state.running.memory); bounds(output, outputRecords * 40, state.running.memory);
     if (inputBytes < 33 * 8 || inputBytes % 8 !== 0 || !integer(outputRecords, 1, SCRIPT_LIMITS.effects) || !(input + inputBytes <= output || output + outputRecords * 40 <= input)) throw new Error('Invalid/overlapping ABI regions');
     state.layout = { input, inputBytes, output, outputRecords }; state.good = snapshot(state); this.modules.set(name, state); this.reservedMemory += maximumPages * 3 * 65536;
+  }
+  /** WASM-HOST H13: an ABI v2 numeric module keeps no instance between calls; its 16 state slots are its continuation. */
+  private installV2(name: string, owned: Uint8Array): void {
+    const pages = admitScriptV2(owned, { lane: 'sim' }).initialPages;
+    if (pages * 65536 > this.limits.memoryBytes - this.reservedMemory) throw new Error('Aggregate script memory allowance');
+    const slots = ownedArray(Float64Array, NUMERIC_V2_STATE, { owner: 'script-host-v2', kind: 'scratch' });
+    const state: ModuleState = { bytes: owned, admission: { initialPages: 0, maximumPages: 0, globals: [], functions: 0 }, maximumPages: 0, running: undefined,
+      layout: { input: -1, inputBytes: 0, output: -1, outputRecords: 0 }, good: stateSnapshot(slots), failures: 0, disabled: false, remaining: this.limits.fuelPerCall,
+      depth: 0, entity: 0, busy: false, v2: { module: new NumericModuleV2(owned, pages), state: slots } };
+    this.modules.set(name, state); this.reservedMemory += pages * 65536;
   }
   /** Reset shared allowances only for a strictly later fixed tick; return prior queued events in insertion order. */
   beginTick(tick: number, delivery?: ScriptEventDelivery): readonly ScriptEvent[] {
@@ -330,8 +357,13 @@ export class ScriptHost {
       || new Set(saved.modules.map((m) => m.name)).size !== saved.modules.length || Object.values(saved.used).some((n) => !integer(n, 0, Number.MAX_SAFE_INTEGER))
       || saved.pending.length > this.limits.events || saved.pending.some((e) => !integer(e.type, 1, 0x7fffffff) || !integer(e.target, 1, 0x7fffffff) || !Number.isFinite(e.value))) throw new Error('Invalid host checkpoint');
     const staged: { state: ModuleState; good: OwnedSnapshot; running: Running; writes: { memory: Uint8Array; globals: readonly { global: WebAssembly.Global; value: number | bigint }[] } | undefined; failures: number; disabled: boolean }[] = [];
+    const slots: { state: ModuleState; memory: Uint8Array; failures: number; disabled: boolean }[] = [];
     for (const entry of saved.modules) {
       const state = this.modules.get(entry.name);
+      if (state?.v2 !== undefined) {
+        if (!integer(entry.failures, 0, Number.MAX_SAFE_INTEGER) || entry.disabled !== (entry.failures >= this.limits.failures) || entry.memory.some((n) => !integer(n, 0, 255))) throw new Error('Invalid module checkpoint');
+        slots.push({ state, memory: Uint8Array.from(entry.memory), failures: entry.failures, disabled: entry.disabled }); continue;
+      }
       if (!state || !integer(entry.failures, 0, Number.MAX_SAFE_INTEGER) || entry.disabled !== (entry.failures >= this.limits.failures)
         || entry.memory.length < state.admission.initialPages * 65536 || entry.memory.length > state.maximumPages * 65536 || entry.memory.length % 65536 !== 0
         || entry.memory.some((n) => !integer(n, 0, 255)) || entry.globals.length !== state.admission.globals.length || new Set(entry.globals.map((g) => g.name)).size !== entry.globals.length) throw new Error('Invalid module checkpoint');
@@ -365,6 +397,10 @@ export class ScriptHost {
       for (const { global, value } of entry.writes.globals) global.value = value;
     }
     for (const entry of staged) { entry.state.good = entry.good; entry.state.running = entry.running; entry.state.failures = entry.failures; entry.state.disabled = entry.disabled; entry.state.depth = 0; entry.state.busy = false; }
+    for (const entry of slots) if (entry.state.v2 !== undefined) {
+      restoreSlots(entry.state.v2.state, entry.memory); entry.state.good = stateSnapshot(entry.state.v2.state);
+      entry.state.failures = entry.failures; entry.state.disabled = entry.disabled; entry.state.busy = false;
+    }
     this.tick = saved.tick; this.used = { ...saved.used }; this.pending = saved.pending.map((e) => ({ ...e }));
   }
   /**
@@ -373,6 +409,7 @@ export class ScriptHost {
    */
   rewind(name: string, saved: ScriptSnapshot): void {
     const state = this.modules.get(name); if (!state || this.active) throw new Error('Unknown or active module');
+    if (state.v2 !== undefined) { restoreSlots(state.v2.state, saved.memory); state.good = stateSnapshot(state.v2.state); state.remaining = this.limits.fuelPerCall; return; }
     const running = currentInstance(state);
     if (running.memory.buffer.byteLength !== saved.memory.length || saved.globals.size !== state.admission.globals.length) { this.restore(name, saved); return; }
     for (const [global, value] of saved.globals) { const live = running.instance.exports[global]; if (!(live instanceof WebAssembly.Global)) throw new Error('Missing saved global'); live.value = value; }
@@ -381,6 +418,7 @@ export class ScriptHost {
   /** Restore complete state into a new instance without running initialization again. */
   restore(name: string, saved: ScriptSnapshot): void {
     const state = this.modules.get(name); if (!state || this.active) throw new Error('Unknown or active module');
+    if (state.v2 !== undefined) { restoreSlots(state.v2.state, saved.memory); state.good = stateSnapshot(state.v2.state); state.remaining = this.limits.fuelPerCall; return; }
     if (saved.memory.length % 65536 !== 0 || saved.memory.length < state.admission.initialPages * 65536 || saved.memory.length > state.maximumPages * 65536 || saved.globals.size !== state.admission.globals.length || state.admission.globals.some((n) => !saved.globals.has(n)) || [...saved.globals.values()].some((v) => typeof v === 'number' && !Number.isFinite(v))) throw new Error('Invalid script snapshot');
     const owned = clone(saved); state.remaining = this.limits.fuelPerCall; state.depth = 0; state.running = this.instantiate(state, owned); state.good = owned;
   }
@@ -403,11 +441,12 @@ export class ScriptHost {
     if (this.used.fuel >= this.limits.fuelPerTick) return retain ? { ok: false, effects: [], events: [], fuel: 0, reason: 'Script tick fuel allowance', disabled: false } : undefined;
     if (this.active || this.tick < 0) throw new Error('Reentrant call or missing fixed tick');
     state.remaining = this.limits.fuelPerCall; state.depth = 0; state.entity = entity; state.busy = true; this.active = true;
-    const currentRunning = currentInstance(state);
     scriptEnter(); // WASM-HOST H21: guest time, its checks and snapshot included
     try {
       if (input.length > 32 || input[0] !== this.tick || !finiteAll(input) || events.length % 6 !== 0 || events.length / 6 + this.used.events > this.limits.events || !finiteAll(events)) throw new Error('Invalid input/events');
       this.used.events += events.length / 6;
+      if (state.v2 !== undefined) return this.runV2(state, state.v2, entity, input, events, retain);
+      const currentRunning = currentInstance(state);
       const { input: ptr, inputBytes, output, outputRecords } = state.layout;
       bounds(ptr, inputBytes, currentRunning.memory); if (33 * 8 + events.length * 8 > inputBytes) throw new Error('Input/event capacity');
       const slots = float64(currentRunning.memory), at = ptr / 8, out = output / 8;
@@ -438,7 +477,8 @@ export class ScriptHost {
     } catch (error) {
       const fuel = this.limits.fuelPerCall - state.remaining;
       state.failures++; state.disabled = state.failures >= this.limits.failures;
-      state.remaining = this.limits.fuelPerCall; state.depth = 0; state.running = this.instantiate(state, state.good);
+      state.remaining = this.limits.fuelPerCall; state.depth = 0;
+      if (state.v2 === undefined) state.running = this.instantiate(state, state.good);
       this.world.freeze(entity, true);
       const reason = error instanceof Error ? error.message : 'Script trap';
       if (this.options.development) this.options.toast?.(scriptFailure(this.world.entity(entity)?.name ?? String(entity), name, reason, state.disabled));
@@ -447,4 +487,26 @@ export class ScriptHost {
       return retain ? { ok: false, effects: [], events: [], fuel, reason, disabled: state.disabled } : undefined;
     } finally { scriptLeave(); state.busy = false; this.active = false; }
   }
+  /** One numeric call on an ABI v2 module: the same input row (its entity slot the content handle), events, queries,
+   *  allowances and transaction as v0; its state slots commit with the world transaction. Throws as a v0 trap does. */
+  private runV2(state: ModuleState, v2: NonNullable<ModuleState['v2']>, entity: number, input: readonly number[], events: readonly number[], retain: boolean): ScriptCall | undefined {
+    const row = [...input]; row[3] = this.world.contentHandle(entity);
+    const candidate = Float64Array.from(v2.state);
+    const result = v2.module.call({ tick: this.tick, entity, input: row, events, state: candidate, fuel: Math.min(this.limits.fuelPerCall, this.limits.fuelPerTick - this.used.fuel),
+      query: (kind, request) => {
+        if (!integer(kind, 1, 4) && kind !== SCRIPT_PARAMETER_QUERY) throw new Error('Unknown query');
+        if (++this.used.queries > this.limits.queries || !request.every(n => Number.isFinite(n) && Math.abs(n) <= 10000)) throw new Error('Query allowance or input');
+        return this.options.query(kind, request, entity);
+      } });
+    state.remaining = this.limits.fuelPerCall - result.fuel; this.used.fuel += result.fuel;
+    if (this.used.fuel > this.limits.fuelPerTick) throw new Error('Script tick fuel exhausted');
+    const effects = result.effects, count = effects.length;
+    if (count + this.used.effects > this.limits.effects) throw new Error('Effect allowance');
+    const eventAllowance = Math.min(this.limits.events - this.used.events, this.limits.events - this.pending.length);
+    const tx = this.world.prepare(effects, entity, this.limits.spawns - this.used.spawns, eventAllowance);
+    tx.commit(); v2.state.set(candidate); state.good = stateSnapshot(v2.state);
+    this.used.effects += count; this.used.spawns += tx.spawns; this.used.events += tx.events.length; if (tx.events.length > 0) this.pending.push(...tx.events);
+    return retain ? { ok: true, effects, events: tx.events, fuel: result.fuel, reason: undefined, disabled: false } : undefined;
+  }
+
 }

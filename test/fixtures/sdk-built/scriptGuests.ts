@@ -54,3 +54,13 @@ function text(method: string, args: readonly number[]): string {
 }
 export const frozenV2CoreSource = (io: number): string => text('v2CoreSource', [io]);
 export const frozenGroupBankSource = (io: number, width: number): string => text('groupBankSourceV2', [io, width]);
+/** WASM-HOST H13: a numeric script (script lane, item hook, director) compiled for ABI v2 from AssemblyScript `sources`
+ * whose `entry` exports onTick; pins it first under WS_FREEZE_GUESTS=1 with sharddev's real compiler. */
+export async function numericGuest(entry: string, sources: Readonly<Record<string, string>>, options: Readonly<Record<string, unknown>> = {}): Promise<Uint8Array<ArrayBuffer>> {
+  const args = [entry, sources, options];
+  try { return bytes('compileNumericScriptV2', args); } catch (error) {
+    if (process.env['WS_FREEZE_GUESTS'] !== '1') throw error;
+    execFileSync(process.execPath, ['--import', './src/scripts/format-hook.mjs', 'src/scripts/freeze-script-guest.mjs'], {input: JSON.stringify(['compileNumericScriptV2', args]), stdio: ['pipe', 'pipe', 'inherit']});
+    return bytes('compileNumericScriptV2', args);
+  }
+}
