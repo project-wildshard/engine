@@ -390,6 +390,11 @@
     "../../vitest.config.ts",
     "../../test/fixtures/dedicated/mmoBotsGuard.ts",
     "../../test/fixtures/dedicated/releaseObserver.ts",
+    "../../test/fixtures/engine-lift/folder.ts",
+    "../../src/test/game/builtFolder.ts",
+    "../../test/fixtures/v2Count.ts",
+    "../../test/fixtures/v2Meter.ts",
+    "../../test/fixtures/v2Split.ts",
     "../../vite/rapier.ts"
   ]
 }
