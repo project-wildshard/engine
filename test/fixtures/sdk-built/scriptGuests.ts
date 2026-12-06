@@ -24,6 +24,10 @@ function bytes(method: string, args: readonly unknown[]): Uint8Array<ArrayBuffer
 export async function frozenLegacyGuest(source: string, options: Readonly<Record<string, unknown>>): Promise<Uint8Array<ArrayBuffer>> {
   return bytes('compileScript', [source, options]);
 }
+/** WASM-HOST H13: a hand-written ABI v2 decision guest (decisionHarness.ts `guestSourceV2`). */
+export async function frozenDecisionGuestV2(source: string, options: Readonly<Record<string, unknown>>): Promise<Uint8Array<ArrayBuffer>> {
+  return bytes('compileDecisionGuestV2', [source, options]);
+}
 export async function frozenV2Guest(source: string, options: Readonly<Record<string, unknown>>): Promise<Uint8Array<ArrayBuffer>> {
   return bytes('compileScriptV2', [source, options]);
 }

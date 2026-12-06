@@ -129,3 +129,10 @@ step the same.
   part) on abi '2.0' rows compiled by sharddev, with its v1 twins'
   assertions. The one v1-only seam left is the witness admission,
   which goes with the deletion.
+- The decision harness on v2 (H13 test ports): `decisionGuest(body)`
+  now compiles the same hand-written body over sharddev's ABI v2
+  decision core (`guestSourceV2`: the same events/ev/emit/state/read
+  helpers, the body run once per due binding), and `decisionWorld`'s
+  row is abi '2.0'. The freeze tool gains `compileDecisionGuestV2`.
+  Every harness test (verbs, hooks, channels, targets, adds, despawn,
+  outputs, strike abilities) passes unchanged on v2 guests.

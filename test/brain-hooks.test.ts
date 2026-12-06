@@ -26,7 +26,7 @@ async function hooked(body: string, row: Partial<DecisionScriptRow> = {}, script
   species.abilities = [{ use: 'fixture.bite', range: 2, cooldown: 3, weight: 1 }, { use: 'fixture.claw', range: 2, cooldown: 3, weight: 1 }];
   source.rows = parseRows({ ...source.rows, strikes: [{ ...bite, recover: 0.1 }, { ...bite, id: 'fixture.claw' }] });
   const wasm = await decisionGuest(body), hash = hashImmutableBytes(wasm);
-  const scripts = parseDecisionScripts([{ id: 'hook', abi: '1.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/hook.as', binding: { brain: ACTOR },
+  const scripts = parseDecisionScripts([{ id: 'hook', abi: '2.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/hook.as', binding: { brain: ACTOR },
     onFail: 'hold', on: ['hit', 'part.broken'], reads: [], commands: ['ability'], stateVersion: 1, state: [{ name: 'seen', type: 'f64', default: -1, scope: 'binding' }], params: {},
     actors: { self: ACTOR }, strikes: { claw: 'fixture.claw' }, tags: { fire: 'dmg.fire', ice: 'dmg.ice' }, ...row }]);
   const sim = createShardfileSim(source, new Map([[hash, wasm]]), { rapier: await rapier, sections: new Map([['sim/scripts', scripts]]), ...(scriptDisabled === undefined ? {} : { scriptDisabled }) });
@@ -98,7 +98,7 @@ test('a brain hook may not take a creature no brain drives', async () => {
   const wasm = await decisionGuest(swapBelowHalf), hash = hashImmutableBytes(wasm);
   const spawn = source.creatures.spawns[0]; if (spawn === undefined) throw new Error('Missing spawn');
   spawn.brain = null;
-  const scripts = parseDecisionScripts([{ id: 'hook', abi: '1.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/hook.as', binding: { brain: ACTOR },
+  const scripts = parseDecisionScripts([{ id: 'hook', abi: '2.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/hook.as', binding: { brain: ACTOR },
     onFail: 'hold', on: ['hit'], reads: [], commands: ['ability'], stateVersion: 1, state: [{ name: 'seen', type: 'f64', default: -1, scope: 'binding' }], params: {},
     actors: { self: ACTOR }, strikes: { claw: 'fixture.bite' } }]);
   const physics = await rapier;

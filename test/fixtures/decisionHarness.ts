@@ -26,7 +26,7 @@ import { createShardfileSim, type ShardfileSimulation, type ShardfileSimPorts } 
 import { loadRapier } from '../../src/shared/engine/physics/rapier';
 import type { ShardDecisions } from '../../src/server/game/shardfile/decisions';
 import { SIM_LEVEL } from './sim-level/level';
-import { frozenLegacyGuest } from './sdk-built/scriptGuests';
+import { frozenDecisionGuestV2, frozenLegacyGuest } from './sdk-built/scriptGuests';
 
 /** The guest's I/O base address, the one every existing ABI-1 test guest uses. */
 export const GUEST_IO = 16384;
@@ -50,9 +50,35 @@ export function ws_handle():i32{store<f64>(${scratch},0);${body}
 return i32(load<f64>(${scratch}));}`;
 }
 
-/** The pinned bytes of one guest; pins it first under WS_FREEZE_GUESTS=1. */
-export async function decisionGuest(body: string, shape: { states?: number; params?: number } = {}): Promise<Uint8Array> {
-  return pinnedGuest(guestSource(body, shape), { abi: 1 });
+/** WASM-HOST H13: the same helpers over sharddev's ABI v2 decision core (the core the shipped decision glue runs on), so
+ * `body` is written once and runs once per due binding, exactly as it ran in `ws_handle`. Reads the frame cannot answer
+ * miss and are answered on the host's next round, as every v2 decision read is. */
+export function guestSourceV2(body: string): string {
+  return `import * as core from './sdk/as/wsDecisionV2';
+import * as v2 from './sdk/as/wsV2';
+function read(op:i32,a:f64,b:f64):f64{return core.read(op,a,b);}
+function tick():f64{return core.header(0);}
+function self():i32{return i32(core.header(3));}
+function events():i32{return core.events();}
+function ev(i:i32,slot:i32):f64{core.selectEvent(i);return core.event(slot);}
+function state(i:i32):f64{return core.state(i);}
+function setState(i:i32,value:f64):void{core.setState(i,value);}
+function emit(op:i32,target:f64,a:f64,b:f64,c:f64):void{core.command(op,i32(target),a,b,c);}
+function body():void{${body}
+}
+export function ws_abi():i32{return 2;} export function ws_io():i32{return 0;}
+export function ws_init(lo:i32,hi:i32,fuel:i32):i32{return 0;}
+export function ws_step(at:i32,fuel:i32):i32{v2.beginState();for(let b:i32=0;b<v2.count(1);b++){if(!v2.beginBinding(b))continue;core.begin();body();v2.endBinding();}return 0;}`;
+}
+/** The pinned ABI v2 bytes of one guest (`guestSourceV2`); pins it first under WS_FREEZE_GUESTS=1. Rows that run it are
+ * abi '2.0' (`decisionWorld` writes its row so). */
+export async function decisionGuest(body: string, _shape: { states?: number; params?: number } = {}): Promise<Uint8Array> {
+  const source = guestSourceV2(body), options = { pages: 1 };
+  try { return await frozenDecisionGuestV2(source, options); } catch (error) {
+    if (process.env['WS_FREEZE_GUESTS'] !== '1') throw new Error(`Unpinned decision guest: rerun with WS_FREEZE_GUESTS=1 WS_SHARDDEV=<sharddev> to pin it (${String(error)})`);
+    execFileSync(process.execPath, ['--import', './src/scripts/format-hook.mjs', 'src/scripts/freeze-script-guest.mjs'], { input: JSON.stringify(['compileDecisionGuestV2', [source, options]]), stdio: ['pipe', 'pipe', 'inherit'] });
+    return frozenDecisionGuestV2(source, options);
+  }
 }
 /** Any `compileScript` guest's pinned bytes (a legacy whole-creature brain, say); pins it first under WS_FREEZE_GUESTS=1. */
 export async function pinnedGuest(source: string, options: Readonly<Record<string, unknown>>): Promise<Uint8Array> {
@@ -84,7 +110,7 @@ export function decisionWorld(wasm: Uint8Array, script: ScriptInput = {}): Decis
   source.quests.flags = ['done'];
   const moves = parseActorMoves([{ id: 'approach', kind: 'stalk', speed: 1, turn: 2, ground: true, altitude: 0, standOff: 0, ready: { kind: 'band', tolerance: 0.05 } }]);
   const hash = hashImmutableBytes(wasm);
-  const [row] = parseDecisionScripts([{ id: 'controller', abi: '1.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/controller.as', binding: { shard: true }, onFail: 'hold',
+  const [row] = parseDecisionScripts([{ id: 'controller', abi: '2.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/controller.as', binding: { shard: true }, onFail: 'hold',
     on: ['start', 'move.done', 'strike.done', 'hit', 'death'], reads: [], commands: ['move', 'strike', 'field', 'flag'], stateVersion: 1, state: [{ name: 'calls', type: 'i32', default: 0, scope: 'binding' }], params: {},
     actors: { a: 'actor.a', b: 'actor.b' }, moves: { approach: 'approach' }, strikes: { bump: 'bump' }, fields: { phase: 'phase' }, flags: { done: 'done' }, ...script }]);
   if (row === undefined) throw new Error('Missing harness script row');

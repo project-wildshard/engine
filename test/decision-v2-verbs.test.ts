@@ -129,7 +129,7 @@ async function hooked(body: string) {
     const scripts = parseDecisionScripts([{ ...row, ...script, abi, module: `blobs/wasm/${hash}.wasm` }]);
     return createShardfileSim(source, new Map([[hash, wasm]]), { rapier: await rapier, sections: new Map([['sim/scripts', scripts]]) });
   };
-  const probe = await boot('1.0', await decisionGuest('')), registries = probe.decisions?.registries; probe.dispose();
+  const probe = await boot('2.0', await decisionGuest('')), registries = probe.decisions?.registries; probe.dispose();
   if (registries === undefined) throw new Error('Missing hook registries');
   const built = await v2Row({ ...row, module: `blobs/wasm/${'0'.repeat(64)}.wasm` }, registries, body);
   if (built.script.abi !== '2.0') throw new Error('The hook lost its abi');

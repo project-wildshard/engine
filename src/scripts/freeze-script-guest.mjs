@@ -44,10 +44,21 @@ const request = JSON.parse(readFileSync(0, 'utf8'));
 const compilers = { compileScript: ['sharddev/bake/compileScript.ts', 'test/fixtures/decisionHarness.ts'], compileSimV2: ['sharddev/test/compileSimV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#frozenSimGuest'],
   compileDecisionScripts: ['sharddev/buildDecisionScripts.ts', 'test/fixtures/decisionHarness.ts'],
   compileNumericScriptV2: ['sharddev/numericScriptV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#numericGuest'],
-  compileReturnProjectionV2: ['sharddev/returnProjectionV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#pinnedReturnProjection'] };
+  compileReturnProjectionV2: ['sharddev/returnProjectionV2.ts', 'test/fixtures/sdk-built/scriptGuests.ts#pinnedReturnProjection'],
+  compileDecisionGuestV2: ['sharddev/bake/compileScriptV2.ts', 'test/fixtures/decisionHarness.ts'] };
 if (!Array.isArray(request) || !Object.hasOwn(compilers, request[0]) || !Array.isArray(request[1])) throw new Error(`Expected [${Object.keys(compilers).join(' | ')}, [arguments]]`);
 const [method, args] = request, [file, harness] = compilers[/** @type {keyof typeof compilers} */ (method)];
-const compile = (await import(pathToFileURL(resolve(sharddev, 'packages/sdk/src', file)).href))[method];
+const sdk = (/** @type {string} */ path) => import(pathToFileURL(resolve(sharddev, 'packages/sdk/src', path)).href);
+// WASM-HOST H13: `["compileDecisionGuestV2", [source, { pages }]]` compiles a hand-written ABI v2 decision guest (the
+// decision harness's `guestSourceV2`) over sharddev's own decision core and v2 frame, the cores the shipped glue uses.
+const compile = method === 'compileDecisionGuestV2'
+  ? async (/** @type {string} */ source, /** @type {{ pages: number }} */ options) => {
+    const [{ compileScriptV2 }, { decisionCoreV2Source, decisionLayoutV2, DECISION_V2_IO }, { v2CoreSource }] = await Promise.all([
+      sdk('sharddev/bake/compileScriptV2.ts'), sdk('sharddev/decisionScriptBindingsV2.ts'), sdk('sharddev/as/wsV2.ts')]);
+    return compileScriptV2(source, { maximumPages: options.pages, ioBytes: decisionLayoutV2(options.pages).bytes, lane: 'sim',
+      sources: { 'sdk/as/wsDecisionV2.ts': decisionCoreV2Source(), 'sdk/as/wsV2.ts': v2CoreSource(DECISION_V2_IO) } });
+  }
+  : (await sdk(file))[method];
 const key = createHash('sha256').update(JSON.stringify([method, args])).digest('hex');
 const folder = resolve(fileURLToPath(new URL('../../test/fixtures/sdk-built/script-guests', import.meta.url)));
 const commit = execFileSync('git', ['-C', sharddev, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
