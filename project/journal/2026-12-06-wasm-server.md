@@ -211,3 +211,10 @@ step the same.
   from their export-more-guests.mjs sources; the v2 bytes ride inline.
   freeze-script-guest takes the witness-free compile sharddev d8709480
   ships (its script stands as the legacy row, the witness is empty).
+- Pin fixtures read both pin shapes ahead of the re-pin: Driftwood
+  returns (v2 candidate kept through the parse, v2 bytes inline, the
+  pin's own return-scripts rows lent), Pine contracts (v2 inline; raw
+  catalogue and loan from the pin), engine-lift inlineProgram keeps a
+  witness-free program witness-free, the Pine offers test lends the
+  pin's return-scripts rows, and the director test compares with the
+  recorded v0 sizes. 78 importers pass on the current pins.

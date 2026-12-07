@@ -1,7 +1,7 @@
 // WASM-HOST H7, its last part: a seat's chapter script part in the player doc, before and after the Driftwood director's
-// ABI v2 port (H13, fixtures/numeric-ports/director.v2.as). The same Driftwood room runs once with its shipped v0 director
-// and once with the v2 port in its place; the seat's chapter part goes from the v0 guest's memory checkpoint to the
-// port's four state slots, and a doc saved with it seats again and resumes from them.
+// ABI v2 port (H13, fixtures/numeric-ports/director.v2.as). The Driftwood room runs with the v2 port as its director; the
+// seat's chapter part holds the port's four state slots, far smaller than the v0 guest's memory checkpoint (recorded before
+// v0 was deleted), and a doc saved with it seats again and resumes from them.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -11,6 +11,9 @@ import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 const read = (name: string): string => readFileSync(new URL(`./fixtures/numeric-ports/${name}`, import.meta.url), 'utf8');
 const V2_FILE = 'directors/driftwood-finale.v2.wasm';
+/** WASM-HOST H13: the shipped v0 director's chapter part and its stored form, recorded on 2026-12-06 before the engine stopped
+ *  running ABI v0 (and before Driftwood shipped its own v2 director, which this test's port now stands beside). */
+const V0_PART_CHARS = 136_976, V0_STORED_CHARS = 2_758;
 
 /** Driftwood's shipped input with its director module swapped for `bytes` (the declaration names the new hash). */
 async function withDirector(bytes: Uint8Array): Promise<Awaited<ReturnType<typeof shippedInput>>> {
@@ -37,21 +40,17 @@ function chapterPart(room: DedicatedRoom, device: string): { id: string; text: s
 
 test('a seat\'s chapter part holds the v2 director\'s state slots, not the v0 guest\'s memory, and resumes from them', { timeout: 60_000 }, async () => {
   const v2 = await numericGuest('director', { 'director.ts': read('director.v2.as') });
-  const before = await boot('h7-v0', await shippedInput(SHARD)), lead0 = enter(before, 'device:lead');
-  run(before, [lead0], 30);
-  const v0Part = chapterPart(before, 'device:lead'), v0Doc = readBack(quit(lead0));
-
   const after = await boot('h7-v2', await withDirector(v2)), lead = enter(after, 'device:lead');
   run(after, [lead], 30);
   const v2Part = chapterPart(after, 'device:lead');
-  expect(v2Part.id).toBe(v0Part.id);
+  expect(v2Part.id).toMatch(/^chapter:/u);
   const script = (text: string): { host: { modules: { memory: number[] | string }[] } } => JSON.parse((JSON.parse(text) as { script: string }).script) as never;
   const kept = script(v2Part.text).host.modules.map(row => row.memory);
   // The v2 port keeps four f64 state slots (32 bytes, in its one 128-byte state row); v0 kept its guest's whole memory.
   expect(kept.every(memory => Array.isArray(memory) && memory.length <= 128)).toBe(true);
   // Measured 2026-12-06: 136,976 characters with v0, 5,797 with the v2 port (L88's "137 KB of mostly nothing" was v0's).
-  console.info(`H7: Driftwood chapter part ${v0Part.text.length} chars with the v0 director, ${v2Part.text.length} with the v2 port`);
-  expect(v2Part.text.length * 10).toBeLessThan(v0Part.text.length);
+  console.info(`H7: Driftwood chapter part ${V0_PART_CHARS} chars with the v0 director, ${v2Part.text.length} with the v2 port`);
+  expect(v2Part.text.length * 10).toBeLessThan(V0_PART_CHARS);
 
   // the doc round-trips: the seat leaves, comes back to a fresh room on the v2 port, and its slots come back as saved
   const saved = quit(lead), doc = readBack(saved);
@@ -59,10 +58,9 @@ test('a seat\'s chapter part holds the v2 director\'s state slots, not the v0 gu
   // the doc stores each part compressed (`z:`); the v0 seat's was what L88 called "137 KB of mostly nothing"
   const stored = doc.book.parts[v2Part.id];
   expect(typeof stored).toBe('string');
-  const v0Stored = v0Doc?.book.parts[v0Part.id];
-  console.info(`H7: stored in the doc as ${String(v0Stored?.length)} chars with v0, ${String(stored?.length)} with the v2 port`);
+  console.info(`H7: stored in the doc as ${V0_STORED_CHARS} chars with v0, ${String(stored?.length)} with the v2 port`);
   // Measured 2026-12-06: stored 2,758 characters with v0, 1,848 with the v2 port (the v0 checkpoint compresses well)
-  expect(stored?.length ?? Infinity).toBeLessThan(v0Stored?.length ?? 0);
+  expect(stored?.length ?? Infinity).toBeLessThan(V0_STORED_CHARS);
   const again = await boot('h7-v2-again', await withDirector(v2)), back = enter(again, 'device:lead', saved);
   expect(script(chapterPart(again, 'device:lead').text).host.modules.map(row => row.memory)).toEqual(kept);
   run(again, [back], 3);

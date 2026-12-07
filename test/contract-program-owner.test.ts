@@ -3,23 +3,21 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { realGc } from '@wildshard/engine/test/realGc';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
-import { liveContracts as CONTRACTS } from './fixtures/liveContracts';
+import { liveContracts as CONTRACTS, liveContractsLoan as LOAN, liveContractsRaw } from './fixtures/liveContracts';
 import { contractKill, draw, loadBoard, ownContractCatalogue, saveBoard } from '../src/shared/game/quest/contracts';
 
 const original = CONTRACTS;
-const declaration = original.program;
-if (declaration === undefined) throw new Error('Missing original contract programme');
+if (original.program === undefined) throw new Error('Missing original contract programme');
 function originalScript() {
   const row = parseDecisionScripts([original.program?.script])[0];
   if (row === undefined) throw new Error('Missing contract script');
   return row;
 }
 const script = originalScript();
-const hash = script.module.slice('blobs/wasm/'.length, -'.wasm'.length);
-const bytes = Uint8Array.from(atob(declaration.bytes), value => value.codePointAt(0) ?? 0);
-const raw = { ...original, program: { script, bytes: '' } };
-function lend(owner: Scope, input = bytes): void {
-  ReturnProgram.lendModules(owner, new Map([[hash, input]]), [script]);
+// WASM-HOST H13: the loan is the pin's own (its ABI 1 row, or since sdk 0.9.19 its witness-free v2 projection row)
+const raw = liveContractsRaw;
+function lend(owner: Scope, input: Uint8Array = LOAN.bytes): void {
+  ReturnProgram.lendModules(owner, new Map([[LOAN.hash, input]]), [LOAN.row]);
 }
 
 test('owned raw catalogues retain every offer, predicate and board save', () => {
@@ -48,7 +46,7 @@ test('raw catalogues require the exact live scope loan and never rescue corrupt 
     expect(() => lend(root, new Uint8Array([0]))).toThrow('hash mismatch');
     lend(root);
     expect(() => ownContractCatalogue(raw, other)).toThrow('loan');
-    expect(() => ownContractCatalogue({ ...raw, program: { script: { ...script, pages: 2 }, bytes: '' } }, root)).toThrow('contract mismatch');
+    expect(() => ownContractCatalogue({ ...raw, program: { ...raw.program, script: { ...script, pages: 2 } } }, root)).toThrow('contract mismatch');
     root.dispose();
     expect(() => ownContractCatalogue(raw, root)).toThrow('disposed');
   } finally { root.dispose(); other.dispose(); }

@@ -4,6 +4,8 @@ import { builtFolder } from '../src/test/game/builtFolder';
 import { claim, contractKill, loadBoard, ownContractCatalogue, recordKill, saveBoard } from '../src/shared/game/quest/contracts';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
+import { ReturnModulesSchema } from '@wildshard/format/scriptContract';
+import * as v from 'valibot';
 import { Scope } from '../src/shared/engine/app/scope';
 import { ContractBoard, CONTRACT_ACTION } from '../src/shared/game/quest/contractBoard';
 import { parseContractCatalogue, type ContractCatalogue } from '@wildshard/format/contracts';
@@ -16,11 +18,13 @@ beforeAll(async () => {
   const loaded = await loadHeadlessFolder(builtFolder('pine-hollow'));
   const bytes = await loaded.file('quests/contracts.json');
   const parsed = parseContractCatalogue(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-  // GR8 (B5): the file carries the guest's row with no bytes; the board borrows the named Wasm's loan.
+  // GR8 (B5): the file carries the guest's row with no bytes; the board borrows the pin's own loan, its lent return rows
+  // (`actors/return-scripts`: the ABI 1 row, or since sdk 0.9.19 the witness-free v2 projection row, WASM-HOST H13).
   const row = parseDecisionScripts([parsed.program?.script])[0];
   if (row === undefined || parsed.program?.bytes !== '') throw new Error('The contract file names its guest without bytes');
-  const owner = new Scope('contracts');
-  ReturnProgram.lendModules(owner, new Map([[row.module.slice('blobs/wasm/'.length, -'.wasm'.length), await loaded.file('behaviour/pine.contracts.wasm')]]), [row]);
+  const owner = new Scope('contracts'), modules = v.parse(ReturnModulesSchema, loaded.section('actors/return-scripts')), assets = new Map<string, Uint8Array>();
+  await ReturnProgram.prepareModules(loaded, assets, modules);
+  ReturnProgram.lendModules(owner, assets, modules);
   admitted = ownContractCatalogue(parsed, owner);
 }, 30_000);
 function catalogue(): ContractCatalogue {

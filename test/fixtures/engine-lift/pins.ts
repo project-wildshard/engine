@@ -33,7 +33,10 @@ export const titanPrograms = { attack: inlineProgram(titan.programs.attack, nala
 export const NALATI_PASTURE = titanPrograms.wind;
 function inlineProgram(input: unknown, assets: ReadonlyMap<string, Uint8Array>) {
   const row = v.parse(ReturnProgramSchema, input), script = v.parse(v.looseObject({ module: v.string() }), row.script), hash = script.module.slice('blobs/wasm/'.length, -'.wasm'.length);
-  const witness = assets.get(hash); if (witness === undefined) throw new Error('Missing pinned return witness');
+  // WASM-HOST H13: a witness-free program (sdk 0.9.19) names its v2 module in its script and ships no ABI 1 witness, so it
+  // stays witness-free here; an older pin's program inlines its witness (until the re-pin).
+  const witnessFree = row.v2 !== undefined && row.bytes === '' && hash === row.v2.artifact.hash;
+  const witness = witnessFree ? new Uint8Array(0) : assets.get(hash); if (witness === undefined) throw new Error('Missing pinned return witness');
   return { ...row, bytes: Buffer.from(witness).toString('base64'), ...(row.v2 === undefined ? {} : { v2: { ...row.v2, bytes: Buffer.from(assets.get(row.v2.artifact.hash) ?? []).toString('base64') } }) };
 }
 export const pineLife = inlineProgram(v.parse(v.object({ program: v.unknown() }), await pinePin.product.json('actors/page-life.json')).program, pinePin.assets);
