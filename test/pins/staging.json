@@ -2,8 +2,8 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "c2e022c02b9f208a8e70986e3702da829fc45ac4036b8c1805624c03cd83b085",
-  "releaseHash": "f101de8f352dc3082f57aa374b28dbde7e2e2e80b9f25f09591c58765319e222",
+  "catalogueHash": "27336c6a21b9c4f322d63d5ed180f094480010f2a0662b70ae21cdb4b8c1eb1a",
+  "releaseHash": "9a4ae1566587fd0c339e4659d3d1ba5557273f05afce2f9caa7071003a1a843a",
   "catalogue": {
     "version": 0,
     "placements": [
@@ -621,9 +621,9 @@
       {
         "slug": "mossgate",
         "name": "Mossgate Hollow",
-        "uploadNumber": 30,
-        "shardVersion": "0.1.26",
-        "hash": "e2fce82ab335eecbbc8253eaee7b685e0e49200a9ce355c40989fc2614ae2e69"
+        "uploadNumber": 32,
+        "shardVersion": "0.1.28",
+        "hash": "06883bebf94048285963e249ee5f6766e9b552ad2774de849933f74e844b34df"
       },
       {
         "slug": "nalati-grasslands",
@@ -799,10 +799,10 @@
     },
     {
       "slug": "mossgate",
-      "uploadNumber": 30,
-      "shardVersion": "0.1.26",
-      "hash": "e2fce82ab335eecbbc8253eaee7b685e0e49200a9ce355c40989fc2614ae2e69",
-      "bytes": 17355264
+      "uploadNumber": 32,
+      "shardVersion": "0.1.28",
+      "hash": "06883bebf94048285963e249ee5f6766e9b552ad2774de849933f74e844b34df",
+      "bytes": 17354752
     },
     {
       "slug": "nalati-grasslands",
