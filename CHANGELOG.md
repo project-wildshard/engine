@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.127 (2026-12-07)
+
+- Release v0.1.127: 15 green commits since v0.1.126.
+- R2 reads give the stored bytes
+- A re-cook keeps the held encodings
+- A held step says why it stopped
+- Release-now --cut names the commit
+
 ## v0.1.126 (2026-12-07)
 
 - Release v0.1.126: 22 green commits since v0.1.125.
