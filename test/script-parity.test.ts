@@ -17,7 +17,7 @@ import { builtFolder, runtimeAssets } from './fixtures/engine-lift/folder';
 // 2. a server owner admitted a `view` module (a `view/modules` row, a `view` return row, or the view lane);
 // 3. a page view program moves an object the page stands the player on (a collider owner in test/side-parity.page.json);
 // 4. a `.page` return-program family that computes a gameplay number (a `sim` or `project` row of
-//    `actors/return-scripts`) has no `.native` twin the server instantiated.
+//    `actors/return-scripts`, not a `view` one) has no `.native` twin the server instantiated.
 // A shard with an open gap lists each exact line under KNOWN with the row that owns it, so CI stays green while the row is
 // open and goes red when the gap changes or closes unrecorded.
 const KNOWN: Readonly<Record<string, { readonly row: string; readonly lines: readonly string[] }>> = {
@@ -56,7 +56,8 @@ const touches = (owner: string, target: string): boolean => owner === target || 
 export function parityFindings(input: ParityInput): string[] {
   const lines: string[] = [];
   for (const row of input.rows) {
-    const gameplay = row.lane === undefined ? row.side === 'sim' : row.lane === 'sim' || row.lane === 'project';
+    // a view row (a page-only projection) is never gameplay, whatever its lane: the server drops it at load
+    const gameplay = row.side !== 'view' && (row.lane === undefined ? row.side === 'sim' : row.lane === 'sim' || row.lane === 'project');
     if (!gameplay || ran(input, row.hash)) continue;
     if (row.section === 'actors/return-scripts') lines.push(`page program ${row.id} has no .native twin on the server`);
     else lines.push(`sim script ${row.id} (${row.section}) has no server owner`);
@@ -113,6 +114,8 @@ describe('each rule goes red on its fixture', () => {
     expect(parityFindings({ ...clean, census: new Map([lane('a', 'v1')]) })).toEqual(['page program herd has no .native twin on the server']);
     const projected = row('actors/return-scripts', 'mounts', 'sim', 'e', { lane: 'project' });
     expect(parityFindings({ ...clean, rows: [...clean.rows, projected] })).toEqual(['page program mounts has no .native twin on the server']);
+    const page = row('actors/return-scripts', 'ambient', 'view', 'f', { lane: 'project' });
+    expect(parityFindings({ ...clean, rows: [...clean.rows, page] })).toEqual([]);
   });
 });
 
