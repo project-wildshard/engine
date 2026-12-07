@@ -38,6 +38,7 @@ import { AchievementCounterBook, type AchievementCounters } from '../../../share
 import { landedBy } from '@wildshard/engine/combat/damageBook';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
+import { ScriptStateMismatchError } from '@wildshard/engine/script/scriptFault';
 import { acceptFinishedTalks, acceptSpokenFlags } from './spokenFlags';
 import { boardLines, OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 
@@ -479,7 +480,14 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   if (rows.pickup !== undefined) part('pickup', () => state.pickup, value => { const saved = v.parse(v.boolean(), value); return () => { state.pickup = saved; }; });
   if (lead !== null) part('lead', lead.snapshot, lead.prepareRestore);
   if (chapterClock !== null) {
-    part('clock', () => chapterClock.clock.snapshot(), value => { const saved = v.parse(v.pipe(v.string(), v.maxLength(1000000)), value); return () => { chapterClock.clock.restore(saved); }; });
+    // W17: a clock an older script contract saved restarts rather than migrating; the lane built here has begun at its
+    // declared start, so the world keeps that fresh lane and every other part restores its own bytes
+    part('clock', () => chapterClock.clock.snapshot(), value => { const saved = v.parse(v.pipe(v.string(), v.maxLength(1000000)), value); return () => {
+      try { chapterClock.clock.restore(saved); } catch (error) {
+        if (!(error instanceof ScriptStateMismatchError)) throw error;
+        if (!chapterClock.clock.begun) chapterClock.clock.begin();
+      }
+    }; });
     part('fast', () => chapterClock.fast.on === null ? null : { ...chapterClock.fast.on }, value => { const saved = v.parse(v.nullable(Fast), value); return () => { chapterClock.fast.on = saved; }; });
   }
   if (dialogue !== null) part('dialogue', () => dialogue.active ? dialogue.snapshot() : undefined, value => dialogue.prepareRestore(value ?? null));
