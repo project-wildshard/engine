@@ -103,7 +103,8 @@ export class SimRead {
     if (this.disabled || tick % this.divisor !== this.phase) return;
     const dt = this.divisor / SIM_HZ, { target } = this.row;
     if (target.kind === 'slot') { const slot = slots.get(this.host)?.get(target.slot); if (slot !== undefined) this.slot(slot, dt); return; }
-    const bodies = [...this.host.entities.values()].filter(body => body.species === target.species)
+    // a declared body names its species; a native one (a slot's statue) has none, and its kind is the species it reads as
+    const bodies = [...this.host.entities.values()].filter(body => (body.species === '' ? body.kind : body.species) === target.species)
       .sort((a, b) => a.entityId < b.entityId ? -1 : a.entityId > b.entityId ? 1 : 0).slice(0, target.count);
     const present = new Set(bodies.map(body => body.entityId));
     for (const id of this.carries.keys()) if (!present.has(id)) this.carries.delete(id);

@@ -10,13 +10,10 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { onSimHostRestored } from '@wildshard/engine/sim/snapshot';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
-import { parseClientPlan } from '@wildshard/format/clientPlan';
 import type { Wind } from '@wildshard/engine/world/steppeWind';
 import { OpenArenaFight, readArenaScriptData, type ArenaDraw, type ArenaSupportRider, type OpenArenaViews } from '../../../shared/game/boss/openArenaFight';
 import type { ViewCamera } from '@wildshard/engine/script/viewProgram';
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
-import type { ViewProgramRows } from '@wildshard/format/viewProgram';
-import type { Scope } from '@wildshard/engine/app/scope';
 import { arenaTie, arenaTieWord, arenaBoundary } from '../../../shared/game/boss/arenaAnswers';
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 import { publishOwned, sayFightView } from '@wildshard/engine/sim/shardRows';
@@ -32,7 +29,6 @@ import { applyWeatherCover, type WeatherReactions } from '../weather/reactions';
 import { prepareChapterRecords, type ChapterRecords } from '../quest/chapterRecords';
 import { heldArmsOf, type HeldArrowTargets, type HeldCommand } from '../weapons/nativeHeld';
 import { bindHeldArrowTarget, heldArrowTargets } from '../weapons/nativeHeldTargets';
-import { serverPlan } from '../shardfile/serverPlan';
 import { lendSimReadSlot, simReadsCover } from '../shardfile/simReads';
 import { ARENA_VIEW } from '@wildshard/format/arenaView';
 
@@ -49,8 +45,6 @@ export interface NativeOpenArena { readonly fight: OpenArenaFight<ArenaDraw>; re
 /** The drawing side's stand-ins, which a headless host lends: a server draws nothing, but the fight reads its body and its eased pose. */
 export interface OpenArenaPresentation {
   readonly views: (host: SimHost, data: ArenaScriptData) => OpenArenaViews<ArenaDraw>;
-  readonly pose: (fight: Pick<OpenArenaFight<ArenaDraw>, 'viewSource' | 'poseCells' | 'adoptView' | 'viewLoan'>, module: Uint8Array, rows: ViewProgramRows,
-    ports: { readonly scope: Scope; readonly player: { readonly position: Vector3; readonly velocity: Vector3; readonly yaw: number }; readonly camera: ViewCamera }) => void;
   readonly camera: () => ViewCamera;
 }
 /** What one install borrows. `grantItem` files a taken reward; a tape's wrapper leaves it out. */
@@ -71,10 +65,8 @@ export interface OpenArenaRuntime {
 /** Read the arena's rows now, then bind each install to its own host. */
 export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | 'section' | 'file' | 'shardfile'>, row: OpenArenaRow): Promise<(host: SimHost) => OpenArenaRuntime> {
   const data = await readArenaScriptData(product, { fight: row.fight, geometry: row.geometry });
-  const plan = parseClientPlan(serverPlan(product)), view = plan.features.find(entry => entry.kind === 'view.program' && entry.id === row.view);
-  if (view?.kind !== 'view.program') throw new Error('Open arena requires its admitted pose view');
   const [prefix] = row.id.split('.');
-  const module = await product.file(view.module), installRecords = await prepareChapterRecords(product, { step: `${prefix ?? row.id}.chapter-records`, elites: `${prefix ?? row.id}.elites` });
+  const installRecords = await prepareChapterRecords(product, { step: `${prefix ?? row.id}.chapter-records`, elites: `${prefix ?? row.id}.elites` });
   return host => {
     let weather: Parameters<OpenArenaRuntime['observeWeather']>[0] | undefined;
     let advance: ((dt: number) => void) | undefined;
@@ -105,10 +97,10 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
           const site=data.supportSites.findIndex(place=>place.x===at.x&&place.z===at.z);
           if(site===-1)throw new Error('Arena support spawned outside its admitted site');support.set(site,body);return rider(body);
         }})},data,ports.presentation.views(host,data));
-      // WASM-HOST H18 (W18): a shard whose sim reads cover the fight's frame slot eases its pose there, a project module the
-      // server runs; the view module that did it on the server binds only until then
-      if(simReadsCover(host,'slot',ARENA_VIEW.slot))lendArenaSlot(host,fight);
-      else ports.presentation.pose(fight,module,view.rows,{scope:host.scope,player:{get position(){return room.near.position;},velocity:mount.rider.velocity,get yaw(){return room.near.yaw;}},camera});
+      // WASM-HOST H18 (W18): the fight's pose eases in its frame slot's sim read, a project module the server runs; the server
+      // runs no view module, so a shard whose reads leave the slot uncovered is refused
+      if(!simReadsCover(host,'slot',ARENA_VIEW.slot))throw new Error(`Open arena ${row.id} needs a sim read covering ${ARENA_VIEW.slot}: the server runs no view module`);
+      lendArenaSlot(host,fight);
       const ui:BossPresentation={update:()=>undefined,get barShown(){return bar;},hideBar:()=>{bar=false;},hideNameCard:()=>undefined,
         hideReward:()=>undefined,showRetry:()=>undefined,showNameCard:()=>undefined,setSkip:()=>undefined,showBar:()=>{bar=true;},
         setHp:()=>undefined,setShield:()=>undefined,setPhase:()=>undefined};

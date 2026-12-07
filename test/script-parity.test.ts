@@ -1,5 +1,5 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- The room half boots the shipped product bytes and physics module.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
@@ -125,6 +125,20 @@ test('a cell refuses a product that fails SS7', async () => {
     .rejects.toThrow('Script side refused at load: view script sway is in sim/scripts');
   await expect(refuseWrongScriptSides(sections, { slug: 'made-up', sourceHash: '0'.repeat(64) })).rejects.toThrow('Script side refused at load: view script sway is in sim/scripts');
   await expect(refuseWrongScriptSides(new Map([['sim/scripts', []]]), { slug: 'made-up', sourceHash: '0'.repeat(64) })).resolves.toBeUndefined();
+});
+
+// WASM-HOST H18 (W18): the server runs no view module. Slot heights and the Titan's pose come from sim reads (project
+// modules); nothing under src/server binds a view lane, so rule 2 can only ever find a module some shared owner admitted.
+test('the server tree binds no view lane', () => {
+  const found: string[] = [];
+  for (const name of readdirSync('src/server', { recursive: true, encoding: 'utf8' })) {
+    if (!name.endsWith('.ts')) continue;
+    for (const line of readFileSync(`src/server/${name}`, 'utf8').split('\n')) {
+      const binds = /^import (?!type )[^;]*from '[^']*script\/view(?:Program|Lane)'/u.test(line) || /admitScriptV2\([^)]*lane: *'view'/u.test(line);
+      if (binds) found.push(`${name}: ${line.trim()}`);
+    }
+  }
+  expect(found).toEqual([]);
 });
 
 describe('script parity: every pin booted as a cell', { concurrent: false }, () => {

@@ -1,5 +1,4 @@
 import {Euler,Vector3} from 'three';
-import {bindArenaPoseView} from './headlessArenaPose';
 import type {OpenArenaPresentation} from './openArenaNative';
 import type {ArenaScriptData} from '@wildshard/format/arenaScriptRows';
 import type {SimHost} from '@wildshard/engine/sim';
@@ -50,5 +49,6 @@ export function openArenaNativeViews(host:SimHost,data:ArenaScriptData):OpenAren
   };
 }
 
-/** What a server lends an open arena: its silent views, its pose lane and a camera nothing draws through. */
-export const HEADLESS_ARENA:OpenArenaPresentation={views:openArenaNativeViews,pose:bindArenaPoseView,camera:()=>({position:new Vector3(),rotation:new Euler()})};
+/** What a server lends an open arena: its silent views and a camera nothing draws through. The pose eases in the
+ *  fight's sim read (openArenaNative.ts), never in a view module. */
+export const HEADLESS_ARENA:OpenArenaPresentation={views:openArenaNativeViews,camera:()=>({position:new Vector3(),rotation:new Euler()})};

@@ -27,7 +27,6 @@ import { readEncounterIntake, readEncounterPoses } from '../population/encounter
 import type { EncounterIntake } from '../population/encounterIntake';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { heldArmsOf } from '../weapons/nativeHeld';
-import { SlotHeights } from './slotHeights';
 import { simReadsCover } from '../shardfile/simReads';
 import { serverPlan } from '../shardfile/serverPlan';
 
@@ -73,11 +72,11 @@ export interface SlotPlan {
 export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section' | 'file'> & Partial<Pick<ShardFolder, 'shardfile'>>, files: SlotFiles): Promise<SlotPlan | null> {
   const timing = v.parse(TimedEncountersSchema, await product.json<unknown>(files.rows)), declared = timing.slots.actors;
   if (declared === undefined) return null;
-  const plan = parseClientPlan(serverPlan(product)), timed = plan.features.find(row => row.kind === 'timed.encounters'), view = plan.features.find(row => row.kind === 'view.program' && row.id === 'creature-views');
-  if (timed?.kind !== 'timed.encounters' || view?.kind !== 'view.program') throw new Error('Slots require their timed encounter and creature view');
+  const plan = parseClientPlan(serverPlan(product)), timed = plan.features.find(row => row.kind === 'timed.encounters');
+  if (timed?.kind !== 'timed.encounters') throw new Error('Slots require their timed encounter');
   const scenes = v.parse(v.object({ dressing: v.object({ phone: v.string() }) }), product.section('world/scenes'));
-  const [poses, actors, dressing, module] = await Promise.all([readEncounterPoses(product, [declared.kind], files),
-    product.json<unknown>(files.actors).then(input => v.parse(SpeciesActorsFileSchema, input)), product.json<unknown>(scenes.dressing.phone).then(input => v.parse(SceneDressingSchema, input)), product.file(view.module)]);
+  const [poses, actors, dressing] = await Promise.all([readEncounterPoses(product, [declared.kind], files),
+    product.json<unknown>(files.actors).then(input => v.parse(SpeciesActorsFileSchema, input)), product.json<unknown>(scenes.dressing.phone).then(input => v.parse(SceneDressingSchema, input))]);
   // ONE-FORMAT OF30: the guest's declared species row carries its projection; the look book's stays the fallback
   const entry = actors.species.lookBook.rows.find(row => row.metadata.kind === declared.kind), sites = dressing.sites.find(row => row.name === timed.sites)?.rows;
   const rows = declaredProjections(product.shardfile?.rows.species ?? []).get(declared.kind) ?? entry?.projection;
@@ -123,7 +122,7 @@ export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section'
         };
       };
       const count = placed.sites.length, standing = Array.from({ length: count }, () => false);
-      const solids = new Map<number, Solid>(), bodies = (): readonly HuntBody[] => population.bodies, near = (a: number, b: number): boolean => Math.abs(a - b) < EXACT;
+      const solids = new Map<number, Solid>(), near = (a: number, b: number): boolean => Math.abs(a - b) < EXACT;
       /** A statue's box, by where its site stands: the bake keeps no name on it. */
       const solidAt = (index: number): Solid => {
         const known = solids.get(index), site = placed.sites[index];
@@ -153,26 +152,27 @@ export async function prepareSlots(product: Pick<ShardFolder, 'json' | 'section'
         retire });
       for (const body of population.bodies) if (body.kind === declared.kind) bind(body);
       if (restoring) onSimHostRestored(host, () => { for (const [actor, bound] of ownedBrains) elite.brains.set(actor, bound); });
-      // WASM-HOST H18 (W18): a shard whose sim reads cover this species runs no view module on the server; until it does,
-      // the creature view module still sets its heights here, admitted on first use
-      let sinks: SlotHeights | null = null;
-      const heights = (): SlotHeights | null => {
-        if (simReadsCover(host, 'species', declared.kind)) return null;
-        sinks ??= new SlotHeights(module, view.rows, declared.kind, host.scope, bodies, (x, z) => host.groundHeightAt(x, z));
-        return sinks;
+      // WASM-HOST H18 (W18): the species' sim read sets each body's height, a project module the server runs; the server runs
+      // no view module, so a shard whose reads leave the species uncovered is refused on the first step that needs it
+      let covered = false;
+      const heights = (): void => {
+        if (covered) return;
+        if (!simReadsCover(host, 'species', declared.kind)) throw new Error(`Slots of ${declared.kind} need a sim read covering the species: the server runs no view module`);
+        covered = true;
       };
       updates.set(host, dt => { for (const change of law.update(dt, { kind: Number(timing.phases.slots.includes(clock.dayPhase)) })) stand(change.index, change.awake === 1); });
-      host.onStep(`${files.step}.slots`, () => undefined, { snapshot: () => { const sinking = heights()?.snapshot() ?? null; return JSON.stringify({ version: 1, law: law.snapshot(body => body.entityId), sites: [...standing], poses: [...presented].map(([id, pose]) => [id, pose.snapshot()]), ...(sinking === null ? {} : { heights: sinking }) }); }, restore: value => {
+      host.onStep(`${files.step}.slots`, () => undefined, { snapshot: () => { heights(); return JSON.stringify({ version: 1, law: law.snapshot(body => body.entityId), sites: [...standing], poses: [...presented].map(([id, pose]) => [id, pose.snapshot()]) }); }, restore: value => {
         if (typeof value !== 'string') throw new Error('A slot continuation is a string');
         const parsed: unknown = JSON.parse(value), saved = v.parse(Saved, parsed);
         if (saved.sites.length !== count || saved.poses.length !== population.bodies.filter(body => body.kind === declared.kind).length) throw new Error('A slot continuation lost its roster');
         for (const [id, wire] of saved.poses) { const pose = presented.get(id); if (pose === undefined) throw new Error('Missing a restored slot pose'); pose.restore(wire); }
         law.restore(saved.law, id => population.bodies.find(body => body.entityId === id && body.kind === declared.kind) ?? null);
         saved.sites.forEach((awake, index) => { standing[index] = awake; });
-        if (saved.heights !== undefined) heights()?.restore(saved.heights);
+        // a save from before H18 carries the view module's heights: the sim read's own carries hold them now
+        heights();
       }, physicsRestored: () => { solids.clear(); standing.forEach((awake, index) => { const solid = solidAt(index); if (solid.isEnabled() !== !awake) solid.setEnabled(!awake); }); } });
-      host.onStep(`${files.step}.slot-poses`, dt => {
-        heights()?.frame(dt);
+      host.onStep(`${files.step}.slot-poses`, () => {
+        heights();
         for (const [id, pose] of presented) {
           const body = host.entities.get(id), step = host.bodyDt(id);
           if (body === undefined) throw new Error('A slot body retired unexpectedly');

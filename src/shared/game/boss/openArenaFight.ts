@@ -246,7 +246,7 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
       bindFire: (scope, frame) => { this.fireFrame = frame; scope.onDispose(() => { if (this.fireFrame === frame) this.fireFrame = null; }); } };
   }
   /** What the view module samples from `source` (format/arenaView `sources`: the life and clock state, the pose, the spear
-   *  on the ground), one finite field at a time; the page lends these, a native proof's lane reads the same (boss/headlessArenaPose.ts). */
+   *  on the ground), one finite field at a time; the page lends these, and a server's sim read samples the same (boss/openArenaNative.ts lendArenaSlot). */
   viewSource(source: string): (field: string) => number {
     const { sources } = ARENA_VIEW, pose = this.pose;
     if (source === sources.life) return field => this.life.value(field);
@@ -260,8 +260,8 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
     const pose = this.pose;
     return { bend: { value: pose.bend }, raise: { value: pose.raise }, castL: { value: pose.castL }, struck: { value: 0 }, alpha: { value: 0 } };
   }
-  /** The fight's frame slot runs `view` (its module writing `cells`) for `scope`'s life: the page's lent slot, or a native
-   *  host's own lane over the same sources (boss/headlessArenaPose.ts). */
+  /** The fight's frame slot runs `view` (its module writing `cells`) for `scope`'s life: the page's lent slot, or a server's
+   *  sim read over the same sources (boss/openArenaNative.ts lendArenaSlot). */
   adoptView(scope: Scope, view: { readonly frame: (dt: number, time: number) => void; readonly cells: ArenaPoseCells }): void {
     if (this.view !== null) throw new Error('Arena view is already bound');
     this.view = view; scope.onDispose(() => { if (this.view === view) this.view = null; });

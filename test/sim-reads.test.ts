@@ -197,6 +197,28 @@ test(
 )
 
 test(
+  'a species read takes a native body (no species id) by its kind, and no declared body of another species',
+  { timeout: 30_000 },
+  async () => {
+    const world = await cell()
+    try {
+      // a slot's statue is a native body: its species id is '' and its kind is what the read names (H18, Nalati's balbals)
+      installSimReads(world.host, [
+        { ...SINK, target: { kind: 'species', species: 'boar', count: 4 } },
+      ])
+      body(world, 0).species = ''
+      body(world, 0).mem['rise'] = 0.5
+      body(world, 1).mem['rise'] = 0.5
+      for (let tick = 0; tick < 12; tick++) world.host.step(new Map())
+      expect(body(world, 0).yOffset).toBe(0.5)
+      expect(body(world, 1).yOffset).toBe(0)
+    } finally {
+      world.dispose()
+    }
+  },
+)
+
+test(
   'a slot read eases the cell its owner lends, and nothing while none is lent',
   { timeout: 30_000 },
   async () => {
