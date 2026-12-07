@@ -1335,6 +1335,7 @@
     "src/cook/game/indexPurge.ts": "cook",
     "src/cook/game/packStore.ts": "cook",
     "src/cook/game/publishCooked.ts": "cook",
+    "src/cook/game/heldEncodings.ts": "cook",
     "src/cook/game/portableEncode.ts": "cook",
     "src/cook/game/folderTarball.ts": "cook",
     "src/cook/game/shardCook.ts": "cook",

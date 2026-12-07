@@ -39,7 +39,8 @@ import {cookedMapPath} from '../../shared/game/shardfile/cookedMapPath';
 import {admissionRow, cookedIndexKey, cookedVersionPrefix, type CookedShardRef} from '../../shared/game/shardfile/cookedPackPaths';
 import {publishCooked, readVersionedCook, verifyCookReuse, writeVersionedCook, type VersionedCookIndex} from './publishCooked';
 import type {IndexPurge} from './indexPurge';
-import {encodeFolder, runJob, type JobLauncher} from './cookRunJob';
+import {encodeFolder, partFolder, runJob, type JobLauncher} from './cookRunJob';
+import {keepHeldEncodings} from './heldEncodings';
 // FER2h: the job's supervisor lives in cookRunJob.ts, inside the cook hash; this file (the queue, store, publish and sweep) is not.
 
 /** `expected`: the API's migrated copy of this head at the engine's format (CP2b2b), which the cook's own copy must match. */
@@ -874,6 +875,11 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   const heldRoute = async (recipe: VersionedCook, head: CookHead): Promise<'raw' | 'copy' | undefined> => {
     const existing = await readVersionedCook(recipe.store, versionedRef(recipe, head), head.hash);
     if (existing === undefined || !holds(head, existing.provenance)) return undefined;
+    // Meta WASM-HOST H19: and its part encodings, so a host on another Brotli writes the bytes the key holds.
+    try {
+      const held = await keepHeldEncodings(recipe.store, existing, partFolder(scratch));
+      if (held > 0) log(`cook ${head.slug} ${head.hash.slice(0, 12)}: ${held} held part encodings kept for the re-cook`);
+    } catch (error) { log(`cook ${head.slug} ${head.hash.slice(0, 12)}: held part encodings not kept: ${error instanceof Error ? error.message : String(error)}`); }
     return existing.provenance?.source === 'copy' ? 'copy' : 'raw';
   };
   const versionedHit = async (recipe: VersionedCook, head: CookHead): Promise<CookRow | undefined> => {
