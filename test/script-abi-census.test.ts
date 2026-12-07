@@ -21,18 +21,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     'return module nalati.weather (actors/return-scripts) is ABI 1',
     'return module practice.course (actors/return-scripts) is ABI 1',
   ],
-  'pine-hollow': [
-    'ABI 0 module 4bca3aaa1d0e (shard.json)',
-    'decision pine.king.decision (sim/scripts) is ABI 1',
-    'program pine.elite.blackpaw (actors/spawn-scripts) is ABI 1 with no v2',
-    'program pine.elite.ghost-stag (actors/spawn-scripts) is ABI 1 with no v2',
-    'program pine.elite.imperial-bull (actors/spawn-scripts) is ABI 1 with no v2',
-    'program pine.elite.ironhide (actors/spawn-scripts) is ABI 1 with no v2',
-    'program pine.night (actors/spawn-scripts) is ABI 1 with no v2',
-    'return module pine.ambient (actors/return-scripts) is ABI 1',
-    'return module pine.contracts (actors/return-scripts) is ABI 1',
-    'return module pine.life (actors/return-scripts) is ABI 1',
-  ],
 };
 
 const WASM_NAME = /^(?:blobs\/wasm\/)?([0-9a-f]{64})(?:\.wasm)?$/u;
