@@ -21,7 +21,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     'return module nalati.weather (actors/return-scripts) is ABI 1',
     'return module practice.course (actors/return-scripts) is ABI 1',
   ],
-  'nine-dragon-stack': ['return module practice.course (actors/return-scripts) is ABI 1'],
   'pine-hollow': [
     'ABI 0 module 4bca3aaa1d0e (shard.json)',
     'decision pine.king.decision (sim/scripts) is ABI 1',
