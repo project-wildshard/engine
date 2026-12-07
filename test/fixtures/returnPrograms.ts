@@ -45,6 +45,13 @@ export const madeUpSaltmarsh = await madeUp('saltmarsh-returns.json', SALTMARSH)
 // The pin's own lent rows (`actors/return-scripts`): a witness-free pin lends only its v2 projection row.
 const lent: readonly ReturnModuleRow[] = witnessFree ? parse(ReturnModulesSchema, liveSection('driftwood-isle', 'actors/return-scripts')) : [liveReturnProgram.script];
 const assets = new Map(lent.map(row => [row.module.slice('blobs/wasm/'.length, -'.wasm'.length), livePath('driftwood-isle', row.module)] as const));
+/** The module the live program runs (its v2 module once witness-free, else the ABI 1 witness), the pin's lent row for it, and
+ *  whether the pin is witness-free (WASM-HOST H13). */
+export const liveReturnWitnessFree = witnessFree;
+export const liveReturnModule = livePath('driftwood-isle', liveReturnProgram.script.module);
+const ownRow = lent.find(row => row.module === liveReturnProgram.script.module);
+if (ownRow === undefined) throw new Error('Driftwood lends no row for its return module');
+export const liveReturnRow: ReturnModuleRow = ownRow;
 export function lendLiveReturns(owner: Scope): Scope {
   ReturnProgram.lendModules(owner, assets, lent);
   return owner;

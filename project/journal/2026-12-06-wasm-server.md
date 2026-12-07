@@ -227,3 +227,11 @@ step the same.
   authored home and goals (a v2 guest bakes its params in). 64
   importers pass on the current pins and on a local Nalati 069cf8b
   candidate (3 skipped there: ABI 1-only cases).
+- The last Driftwood, Pine and made-up return cases read both pin
+  shapes: the perch preflight faults land on the inline v2 bytes of a
+  witness-free program and lend the pin's own projection row (the v1
+  params alias case skips there); the contract, salt-marsh and Titan
+  memory refusals forge the v2 artifact or v2 bytes when the program
+  is witness-free. 77 importers pass on main's pins and on local
+  Nalati, Driftwood and Pine candidates; the deletion branch's rerun
+  now fails only the re-pin and rebase cases.

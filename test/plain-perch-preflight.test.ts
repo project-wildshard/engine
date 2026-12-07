@@ -17,9 +17,15 @@ import { loadRapier } from '../src/shared/engine/physics/rapier'
 import { sha256 } from '../src/shared/game/plugin/moduleHash'
 import { ReturnProgram } from '../src/shared/game/population/returnProgram'
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder'
+import * as descriptors from '../src/shared/game/shardfile/outputDescriptor'
+import type { OutputDescriptor } from '../src/shared/game/shardfile/outputDescriptor'
+import { legacyDouble } from '@wildshard/engine/test/FakeGame'
 import {
   lendLiveReturns,
   liveReturnInline,
+  liveReturnModule,
+  liveReturnRow,
+  liveReturnWitnessFree,
 } from './fixtures/returnPrograms'
 import { liveTitanInline as frozenTitanInline } from './fixtures/liveNalati';
 import { perchFixture } from './fixtures/plain-perch'
@@ -72,11 +78,18 @@ for (const fault of faults)
     if (fault === 'score') body.policy.score = 'missing.score'
     if (fault === 'height') body.policy.height = 'missing.height'
     if (fault === 'channel') body.policy.heightChannel = 'missing.channel'
-    if (fault === 'bytes') body.program.bytes = 'AGFzbQEAAAA='
+    // WASM-HOST H13: a witness-free program (sdk 0.9.19) runs its inline v2 bytes, so the faults land there
+    const v2 = liveReturnWitnessFree ? body.program.v2 : undefined
+    if (fault === 'bytes') {
+      if (v2 === undefined) body.program.bytes = 'AGFzbQEAAAA='
+      else v2.bytes = 'AGFzbQEAAAA='
+    }
     if (fault === 'abi') {
       const bytes = Uint8Array.from(Buffer.from('AGFzbQEAAAA=', 'base64'))
-      body.program.bytes = Buffer.from(bytes).toString('base64')
-      body.program.script.module = `blobs/wasm/${sha256(bytes)}.wasm`
+      const module = `blobs/wasm/${sha256(bytes)}.wasm`
+      if (v2 === undefined) body.program.bytes = Buffer.from(bytes).toString('base64')
+      else { v2.bytes = Buffer.from(bytes).toString('base64'); v2.artifact.hash = sha256(bytes) }
+      body.program.script.module = module
     }
     if (fault === 'home') Reflect.deleteProperty(spawn, 'home')
     if (fault === 'return') body.program.script.on = ['start']
@@ -151,6 +164,7 @@ test('a valid parent loan survives partial local assets and unrelated unloaded r
     body = shard.creatures.perchBodies?.[0]
   if (body === undefined) throw new Error('Missing fixture body')
   body.program.bytes = ''
+  if (body.program.v2 !== undefined) body.program.v2.bytes = ''
   const artifact = frozenTitanInline.attack.v2.artifact
   const unrelated = {
     id: 'unrelated.projection',
@@ -164,12 +178,12 @@ test('a valid parent loan survives partial local assets and unrelated unloaded r
     admissionRevision: artifact.admissionRevision,
   }
   const sections = new Map([
-    ['actors/return-scripts', [liveReturnInline.script, unrelated]],
+    ['actors/return-scripts', [liveReturnRow, unrelated]],
   ])
   const local = new Map([
     [
       body.program.script.module.slice('blobs/wasm/'.length, -'.wasm'.length),
-      Uint8Array.from(Buffer.from(liveReturnInline.bytes, 'base64')),
+      liveReturnModule,
     ],
   ])
   const before = scope.census
@@ -212,6 +226,7 @@ test('raw native bytes use the real parent loan and leave its scope census uncha
     body = shard.creatures.perchBodies?.[0]
   if (body === undefined) throw new Error('Missing fixture body')
   body.program.bytes = ''
+  if (body.program.v2 !== undefined) body.program.v2.bytes = ''
   const before = scope.census
   try {
     expect(preflightPlainPerches(shard, assets(), { scope }).size).toBe(1)
@@ -262,7 +277,8 @@ test('a conflicting existing return consumer refuses before default creation or 
   const shard = perchFixture(),
     body = shard.creatures.perchBodies?.[0]
   if (body === undefined) throw Error('Missing actual perch')
-  const other = structuredClone(body.program.script)
+  // the pin's own consumer row for the module: the ABI 1 script, or its v2 projection row once witness-free
+  const other = liveReturnWitnessFree ? { ...liveReturnRow, ioBytes: ('ioBytes' in liveReturnRow ? liveReturnRow.ioBytes : 0) + 64 } : structuredClone(body.program.script)
   other.id = 'fixture.other.consumer'
   const sections = new Map<string, unknown>([
     ['actors/return-scripts', [other]],
@@ -279,7 +295,7 @@ test('a conflicting existing return consumer refuses before default creation or 
         opened.push(
           construct(shard, assets(), { rapier, ground: false, sections }),
         )
-      }).toThrow(/return declaration/i)
+      }).toThrow(liveReturnWitnessFree ? /module contracts/i : /return declaration/i)
     expect(callbacks).not.toHaveBeenCalled()
     expect(random).not.toHaveBeenCalled()
   } finally {
@@ -296,7 +312,7 @@ test('canonical perch inventory rows and an identical actual return consumer sha
   const sections = new Map<string, unknown>([
     [
       'actors/return-scripts',
-      [...creaturePerchAdmissionRows([body]), body.program.script],
+      [...creaturePerchAdmissionRows([body]), liveReturnWitnessFree ? liveReturnRow : body.program.script],
     ],
   ])
   const before = JSON.stringify(shard),
@@ -319,17 +335,21 @@ test('a declared perch borrows the module already lent by the native return inve
   const shard = perchFixture(), body = shard.creatures.perchBodies?.[0]
   if (body === undefined) throw Error('Missing fixture perch')
   const hash = body.program.script.module.slice('blobs/wasm/'.length, -'.wasm'.length)
-  const table = new Map([[hash, Uint8Array.from(Buffer.from(body.program.bytes, 'base64'))]])
+  const table = new Map([[hash, liveReturnWitnessFree ? liveReturnModule : Uint8Array.from(Buffer.from(body.program.bytes, 'base64'))]])
   body.program.bytes = ''
+  if (body.program.v2 !== undefined) body.program.v2.bytes = ''
   const [alias] = creaturePerchAdmissionRows([body])
   expect(alias?.module).toBe(body.program.script.module)
   expect(alias?.id).not.toBe(body.program.script.id)
   const product = createShardFolder({
     slug: shard.identity.slug, revision: 1, shardfile: shard,
-    sections: new Map([['actors/return-scripts', [body.program.script]]]),
+    sections: new Map([['actors/return-scripts', [liveReturnWitnessFree ? liveReturnRow : body.program.script]]]),
     files: new Map(), read: () => Promise.reject(new Error('Unexpected asset read')),
   })
-  const lend = await prepareReturns({ product, assets: table })
+  // a v2 row (witness-free pin) names its module's admitted logical file, as a built product's descriptor lists it
+  const descriptor = liveReturnWitnessFree ? vi.spyOn(descriptors, 'outputDescriptor').mockReturnValue(legacyDouble<OutputDescriptor>({
+    index: legacyDouble<OutputDescriptor['index']>({ files: [legacyDouble<OutputDescriptor['index']['files'][number]>({ kind: 'wasm', hash, name: 'behaviour/perch.wasm', dependencies: [] })] }) })) : undefined
+  const lend = await prepareReturns({ product, assets: table }).finally(() => descriptor?.mockRestore())
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'))
   const sim = createShardfileSim(groundFixture(), assets(), { rapier, ground: false })
   try {
@@ -345,7 +365,8 @@ test('a declared perch borrows the module already lent by the native return inve
   }
 })
 
-test('canonical inventory aliases cannot change a selected return parameter', () => {
+// WASM-HOST H13: only an ABI 1 inventory row carries params; a witness-free pin's perch row is a v2 projection row
+test.skipIf(liveReturnWitnessFree)('canonical inventory aliases cannot change a selected return parameter', () => {
   const shard = perchFixture(),
     body = shard.creatures.perchBodies?.[0]
   if (body === undefined) throw Error('Missing actual perch')

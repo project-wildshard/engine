@@ -81,7 +81,9 @@ test('preparation keeps full raw loan, descriptor, witness and retirement refusa
     lendNalatiTitan(owner);
     const changed = structuredClone(titanRawPrograms.attack); changed.v2.artifact.hash = '0'.repeat(64);
     expect(() => ReturnProgram.prepareMemory(changed, owner)).toThrow(); expect(memory).not.toHaveBeenCalled();
-    expect(() => ReturnProgram.prepareMemory({...titanRawPrograms.attack, bytes: 'AA=='}, owner)).toThrow('hash mismatch'); expect(memory).not.toHaveBeenCalled();
+    // a raw program's inline module bytes are refused by hash: its v2 bytes, or its ABI 1 witness while the pin ships one (WASM-HOST H13)
+    const forged = titanRawPrograms.attack.bytes === '' ? {...titanRawPrograms.attack, v2: {...titanRawPrograms.attack.v2, bytes: 'AA=='}} : {...titanRawPrograms.attack, bytes: 'AA=='};
+    expect(() => ReturnProgram.prepareMemory(forged, owner)).toThrow('hash mismatch'); expect(memory).not.toHaveBeenCalled();
     let reads = 0;
     expect(() => ReturnProgram.prepareMemory({...titanRawPrograms.attack, get v2() { reads++; return titanRawPrograms.attack.v2; }}, owner)).toThrow('JSON data');
     expect(reads).toBe(0); expect(memory).not.toHaveBeenCalled();
@@ -93,7 +95,8 @@ test('preparation keeps full raw loan, descriptor, witness and retirement refusa
     expect(() => ReturnProgram.prepareMemory(different, owner)).toThrow('declaration changed');
     expect(() => ReturnProgram.page(different, owner)).toThrow('declaration changed');
     expect(() => ReturnProgram.page(titanRawPrograms.attack, foreign)).toThrow('raw return module loan'); expect(memory).toHaveBeenCalledTimes(allocated);
-    expect(ReturnProgram.prepareMemory({script: titanPrograms.attack.script, bytes: titanPrograms.attack.bytes}, owner)).toBe(false);
+    // an ABI 1 program has no memory to prepare; a witness-free pin (sdk 0.9.19, WASM-HOST H13) ships no ABI 1 program
+    if (titanPrograms.attack.bytes !== '') expect(ReturnProgram.prepareMemory({script: titanPrograms.attack.script, bytes: titanPrograms.attack.bytes}, owner)).toBe(false);
     owner.dispose();
     expect(() => ReturnProgram.prepareMemory(titanRawPrograms.attack, owner)).toThrow('owner disposed');
     expect(() => ReturnProgram.page(titanRawPrograms.attack, owner)).toThrow('owner disposed'); expect(memory).toHaveBeenCalledTimes(allocated);

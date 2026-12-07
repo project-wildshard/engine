@@ -46,7 +46,10 @@ test('raw catalogues require the exact live scope loan and never rescue corrupt 
     expect(() => lend(root, new Uint8Array([0]))).toThrow('hash mismatch');
     lend(root);
     expect(() => ownContractCatalogue(raw, other)).toThrow('loan');
-    expect(() => ownContractCatalogue({ ...raw, program: { ...raw.program, script: { ...script, pages: 2 } } }, root)).toThrow('contract mismatch');
+    // WASM-HOST H13: a witness-free program (sdk 0.9.19) declares its contract in its v2 artifact, an ABI 1 one in its script
+    const program = raw.program, v2 = program !== undefined && 'v2' in program ? program.v2 : undefined;
+    expect(() => ownContractCatalogue({ ...raw, program: v2 === undefined ? { ...program, script: { ...script, pages: 2 } }
+      : { ...program, v2: { ...v2, artifact: { ...v2.artifact, pages: v2.artifact.pages + 1 } } } }, root)).toThrow('contract mismatch');
     root.dispose();
     expect(() => ownContractCatalogue(raw, root)).toThrow('disposed');
   } finally { root.dispose(); other.dispose(); }
