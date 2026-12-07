@@ -44,10 +44,9 @@ E7 retains the current wire format; wire v1 (Jake, 2026-11-08) is separate.
 
 ## What a cell runs of a shard's scripts
 
-> WASM-HOST H12, third pass 2026-12-06: written as the ABI v2 end state.
-> A sentence marked *Until H13:* goes at the cutover, and the final pass
-> deletes only those. The full contract is shard-format
-> `docs/SCRIPT-ABI.md`.
+> WASM-HOST H12: written as the ABI v2 end state on 2026-12-06 and
+> checked after the H13 cutover on 2026-12-07 (engine `46669905e`). The
+> full contract is shard-format `docs/SCRIPT-ABI.md`.
 
 A dedicated cell (`cellHost.ts` → `dedicatedRoom.ts` → `openWorld.ts`)
 and the page's in-page server worker (`gridServer.ts`) open the same
@@ -56,8 +55,8 @@ in server code. Every module is ABI v2 and runs in one lane: `sim`
 (decision rows, numeric modules, spawn scripts) and `project` (return
 projections, group steps, sim reads) run here; `view` runs only on the
 page, as do `.page` return projections, and their outputs never reach
-the sim. *Until H13:* ABI 0 and 1 modules still run beside v2 on the
-same hosts, until the cutover deletes them (W5, W16).
+the sim. H13 deleted ABI 0 and 1 (W5, W16): a module without `ws_step`
+or a `1.0` decision row no external v2 runner takes refuses.
 
 - **Rate.** One 60 Hz clock per worker steps each awake cell in turn and
   drops its backlog after 3 late steps. A sim module runs every sixth
@@ -93,18 +92,16 @@ same hosts, until the cutover deletes them (W5, W16).
 - **Sim reads.** What the sim reads of a body or a slot (a body's
   `yOffset`, a fight slot's cells) runs here as a `sim/reads` project
   module at the sim rate, its carries saved as named columns
-  (`game/shardfile/simReads.ts`, H18). The server admits no view module.
-  *Until H13:* `boss/slotHeights.ts` and `boss/headlessArenaPose.ts`
-  still run Nalati's creature and Titan view modules here, until
-  Nalati's sim reads ship with the cutover's release.
+  (`game/shardfile/simReads.ts`, H18). The server admits no view module:
+  a fight slot or arena no sim read covers refuses.
 - **Fuel.** Every call carries fuel: a decision row 400,000 a call and
   2,000,000 a tick, a spawn script or a numeric module 2,000,000 a call
   and 8,000,000 a tick, a projection 400,000 a call, a view, group step
   or owned batch its declared fuel. A module precharges each block (its
   body, each loop body) on entry at the block's longest path, not every
   instruction it holds (H2c). Running out refuses the call, never the
-  cell. *Until H13:* sharddev still charges each block its whole
-  instruction count; the cutover's recompile adopts the H2c prices.
+  cell. sharddev's build meter still charges each block its whole
+  instruction count, which admission takes as at least the price.
 - **Faults.** A trap, running out of fuel, or a refusal around a guest
   (a refused capture, a native event naming a retired actor, a refused
   return request, a channel its module never wrote) is a strike on that
@@ -127,8 +124,8 @@ same hosts, until the cutover deletes them (W5, W16).
   projection has no `.native` twin (H23); the load path also refuses a
   script on the wrong side (`scriptSidesAtLoad.ts`).
   `test/script-abi-census.test.ts` fails on any pin's module that is not
-  ABI 2 (H13). *Until H13:* its `KNOWN` list names each pin's remaining
-  ABI 0 and 1 lines; ports delete theirs as they re-pin.
+  ABI 2 (H13); its `KNOWN` list has been empty since the cutover's
+  re-pins.
 - **Sleep.** A cell with nobody in it takes no ticks, so script timers
   stop; on the next seat the cell emits `world.slept` with the seconds
   slept, which native respawns, refills and bosses use. A sim script
