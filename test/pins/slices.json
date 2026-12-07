@@ -2,9 +2,9 @@
   "slices": [
     {
       "slug": "far-reach",
-      "from": "845f773a4c8f4ed7dc5c3f89e5be3f8d92b5364ff7243857fb8c275d2a6c7cba",
-      "hash": "f324a36ab1c6e1d829d075ed38d4b269e4e0d55617fb646f434ce442deb7a540",
-      "bytes": 3905536,
+      "from": "985a52b7a8a6fcecb0b14a7d0a0b5b4cf5eef1a1964dfe59d1dc17b607a70ca5",
+      "hash": "a97ff35c3fcaf3206073d69181eac973f842ed44abd4d0be305bbfb291d1c4bd",
+      "bytes": 3916288,
       "files": 118
     },
     {

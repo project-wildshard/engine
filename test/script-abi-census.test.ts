@@ -15,7 +15,6 @@ import { builtFolder } from '../src/test/game/builtFolder';
 // lines, and a line that goes away unrecorded or appears new fails, so the list stays exact. Empty everywhere is the
 // signal that the deletion can land.
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  'far-reach': ['decision far.roc.decision (sim/scripts) is ABI 1'],
   'nalati-grasslands': [
     'program nalati.qara-charge (actors/spawn-scripts) is ABI 1 with no v2',
     'return module nalati.kokpar (actors/return-scripts) is ABI 1',
