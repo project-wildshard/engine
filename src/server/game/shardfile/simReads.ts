@@ -181,7 +181,8 @@ export function installSimReads(host: SimHost, section: unknown): readonly SimRe
   if (rows.length > 0) installed.set(host, rows);
   return rows.map(row => {
     const read = new SimRead(row, host);
-    host.onStep(`sim-read.${row.id}`, () => { read.step(host.state.tick); }, { snapshot: () => read.snapshot(), restore: value => { read.restore(value); } }, 'afterBodies');
+    // joined: a save from before its world installed this read (a released save, before H18) still restores; the read starts empty
+    host.onStep(`sim-read.${row.id}`, () => { read.step(host.state.tick); }, { snapshot: () => read.snapshot(), restore: value => { read.restore(value); }, joined: true }, 'afterBodies');
     return read;
   });
 }

@@ -248,3 +248,13 @@ step the same.
   cell profile and the budget profile's guest entry now name
   decisionModuleV2.ts, the module DecisionHost runs. Old receipts read
   as stale, which is right: the host changed.
+- 12-07: main went red on 46669905e (H18 over H13), three files.
+  package-exports-source: package.json still exported the deleted
+  ./script/decisionModule (H13); that export and its lint entries go.
+  released-save-play: H18's resident installs the product's sim reads
+  by default, and their `sim-read.*` adapters were not `joined`, so a
+  released save without them failed the registration check. They are
+  joined now, as rope decks and movers are: an old save resumes and
+  the read starts empty. room-frame-bytes (armed) hashes every
+  adapter's state; with the sim-read adapters left out it is the old
+  b91cff29, so the wire and bodies hold. Re-taken as a8e4fa25.

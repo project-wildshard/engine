@@ -102,5 +102,7 @@ const EXPECTED = 'd2074fab0ba6e12400d4437018b00ab8ed988ae1f239aba7aeb374c2b3eae7
  *  lip jump as above (old law: 91d1e6ce). Re-taken for the Nalati r5 pin (ONE-FORMAT OF24, shard main a1d9787): the wire
  *  and bodies hold; the seats' armed state is the new revision's (old: 603a6bb5). Re-taken for WASM-HOST H21's seat
  *  turns (`seatCadenceStart`): each seat's 10 Hz riding, polearm and stealth cadence starts part-way through its 100 ms,
- *  so the saved cadence clocks differ; the wire and bodies above hold (old: 1f43baf3). */
-const EXPECTED_ROOM = 'b91cff2965072940511aadf523fd9029c988efa23364b238f860b8c8ed465e88';
+ *  so the saved cadence clocks differ; the wire and bodies above hold (old: 1f43baf3). Re-taken for WASM-HOST H18: a
+ *  resident installs its product's sim reads, whose `sim-read.*` states the digest now hashes; without them it is the old
+ *  digest, so the wire and bodies hold (old: b91cff29). */
+const EXPECTED_ROOM = 'a8e4fa2570c74f4368c9af79cead7f9cafd958206cfba44004af30d748a15a3c';

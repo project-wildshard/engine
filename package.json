@@ -278,7 +278,6 @@
     "./sim/vehicleHull": "./src/shared/engine/sim/vehicleHull.ts",
     "./ai/moves": "./src/server/engine/ai/moves.ts",
     "./script/decision": "./src/server/engine/script/decision.ts",
-    "./script/decisionModule": "./src/shared/engine/script/decisionModule.ts",
     "./script/moduleV2": "./src/shared/engine/script/moduleV2.ts",
     "./script/numericModuleV2": "./src/shared/engine/script/numericModuleV2.ts",
     "./script/scriptFault": "./src/shared/engine/script/scriptFault.ts",

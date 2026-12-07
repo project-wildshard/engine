@@ -209,7 +209,6 @@
     "src/shared/engine/physics/rapierWarm.ts": 3,
     "src/shared/engine/physics/ropeChain.ts": 2,
     "src/shared/engine/physics/terrain.ts": 2,
-    "src/shared/engine/script/decisionModule.ts": 3,
     "src/shared/engine/script/fixedMemory.ts": 2,
     "src/shared/engine/script/groupBankV2.ts": 4,
     "src/shared/engine/script/groupStepV2.ts": 8,

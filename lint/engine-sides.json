@@ -1837,7 +1837,6 @@
     "src/shared/engine/saves/shape.ts": "shared",
     "src/shared/engine/saves/store.ts": "shared",
     "src/shared/engine/script/checkpointBytes.ts": "shared",
-    "src/shared/engine/script/decisionModule.ts": "shared",
     "src/shared/engine/script/decisionModuleV2.ts": "shared",
     "src/shared/engine/script/numericModuleV2.ts": "shared",
     "src/shared/engine/script/effects.ts": "shared",
