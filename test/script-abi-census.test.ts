@@ -15,12 +15,6 @@ import { builtFolder } from '../src/test/game/builtFolder';
 // lines, and a line that goes away unrecorded or appears new fails, so the list stays exact. Empty everywhere is the
 // signal that the deletion can land.
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  'nalati-grasslands': [
-    'program nalati.qara-charge (actors/spawn-scripts) is ABI 1 with no v2',
-    'return module nalati.kokpar (actors/return-scripts) is ABI 1',
-    'return module nalati.weather (actors/return-scripts) is ABI 1',
-    'return module practice.course (actors/return-scripts) is ABI 1',
-  ],
 };
 
 const WASM_NAME = /^(?:blobs\/wasm\/)?([0-9a-f]{64})(?:\.wasm)?$/u;

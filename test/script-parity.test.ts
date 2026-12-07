@@ -21,11 +21,9 @@ import { builtFolder, runtimeAssets } from './fixtures/engine-lift/folder';
 // A shard with an open gap lists each exact line under KNOWN with the row that owns it, so CI stays green while the row is
 // open and goes red when the gap changes or closes unrecorded.
 const KNOWN: Readonly<Record<string, { readonly row: string; readonly lines: readonly string[] }>> = {
-  'nalati-grasslands': { row: 'H18 moves the slot-height and Titan-pose view guests to sim or project modules; H13 ports or re-declares '
-    + 'practice.course, a cosmetic sim row only the page runs (shard-format script-sides.ts)', lines: [
-    'page program practice.course has no .native twin on the server',
-    'server admitted view module nalati.creature-views',
-    'server admitted view module nalati.titan-view',
+  'nalati-grasslands': { row: 'H13 ports or re-declares practice.course.projection, a cosmetic page-only projection the '
+    + 'server need not run (shard-format script-sides.ts); from r13 no server owner admits a view module', lines: [
+    'page program practice.course.projection has no .native twin on the server',
   ] },
   'nine-dragon-stack': { row: 'H13 ports or re-declares practice.course, a cosmetic sim row only the page runs', lines: ['page program practice.course has no .native twin on the server'] },
 };
