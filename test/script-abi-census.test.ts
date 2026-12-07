@@ -15,18 +15,6 @@ import { builtFolder } from '../src/test/game/builtFolder';
 // lines, and a line that goes away unrecorded or appears new fails, so the list stays exact. Empty everywhere is the
 // signal that the deletion can land.
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  'brasscap-mesa': [
-    'ABI 0 module 24a4d4c12926 (shard.json, sim/client-scripts)',
-    'ABI 0 module 67966ad7ae6f (shard.json, sim/sim)',
-    'decision brasscap.wyrm.decision (sim/scripts) is ABI 1',
-  ],
-  'driftwood-isle': [
-    'ABI 0 module 25121a861658 (shard.json)',
-    'decision driftwood.barrels (sim/scripts) is ABI 1',
-    'decision driftwood.captain.decision (sim/scripts) is ABI 1',
-    'program driftwood.returns (actors/creatures) is ABI 1 with no v2',
-    'return module driftwood.returns (actors/return-scripts) is ABI 1',
-  ],
   'far-reach': ['decision far.roc.decision (sim/scripts) is ABI 1'],
   'nalati-grasslands': [
     'program nalati.qara-charge (actors/spawn-scripts) is ABI 1 with no v2',
@@ -47,18 +35,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     'return module pine.contracts (actors/return-scripts) is ABI 1',
     'return module pine.life (actors/return-scripts) is ABI 1',
   ],
-  'sunscar-dunes': ['decision sunscar.matriarch.decision (sim/scripts) is ABI 1', 'decision sunscar.skitterer.decision (sim/scripts) is ABI 1'],
-  mossgate: [
-    'ABI 0 module 6f38f7e46861 (shard.json, sim/sim)',
-    'decision mossgate.gritmaw.decision (sim/scripts) is ABI 1',
-    'decision mossgate.warden.decision (sim/scripts) is ABI 1',
-  ],
-  'mirror-salt': [
-    'ABI 0 module c297e4aa9df2 (shard.json, sim/sim)',
-    'decision mirror.brineking.decision (sim/scripts) is ABI 1',
-    'decision mirror.colossus.decision (sim/scripts) is ABI 1',
-  ],
-  glowfen: ['ABI 0 module db2b75ede801 (shard.json, sim/sim)'],
 };
 
 const WASM_NAME = /^(?:blobs\/wasm\/)?([0-9a-f]{64})(?:\.wasm)?$/u;

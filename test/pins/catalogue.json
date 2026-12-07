@@ -586,16 +586,16 @@
     {
       "slug": "brasscap-mesa",
       "name": "Brasscap Mesa",
-      "uploadNumber": 19,
-      "hash": "4c7f53c597ed3a9dfdffbddf48785da52c25e2f9fd9487b7748769aabbc9f851",
-      "shardVersion": "0.5.21"
+      "uploadNumber": 20,
+      "hash": "0acbbdc9f190f5ed101d25cd182266e8e253405bb4f6f17218dabce4a7d3c66c",
+      "shardVersion": "0.5.22"
     },
     {
       "slug": "driftwood-isle",
       "name": "Driftwood Isle",
-      "uploadNumber": 14,
-      "hash": "50bb372fe0817758e06ce57225028581ef2f9c1c55485a13a97c021264689a33",
-      "shardVersion": "0.0.13"
+      "uploadNumber": 15,
+      "hash": "573becf5d02b8b5a20725cae22113d3b5ed54bb9acf0dcdb2df94127395f5347",
+      "shardVersion": "0.0.14"
     },
     {
       "slug": "far-reach",
@@ -747,30 +747,30 @@
     {
       "slug": "sunscar-dunes",
       "name": "Signal Dunes",
-      "uploadNumber": 10,
-      "hash": "724d296da9faa1cb4099e8cfcdd518b7efd9e2561bf85ed8a9a7ce0b452f6529",
-      "shardVersion": "0.0.9"
+      "uploadNumber": 11,
+      "hash": "ff6700c9ff8ce2bfd73dd2173b401f8c5b6dbb6e988426987843976a52b66067",
+      "shardVersion": "0.0.10"
     },
     {
       "slug": "mossgate",
       "name": "Mossgate Hollow",
-      "uploadNumber": 27,
-      "hash": "0236e0f219cffcf35a7c7906bd03fbbefe3d9708625e68c8f755e92ad8d9c7c0",
-      "shardVersion": "0.1.23"
+      "uploadNumber": 30,
+      "hash": "e2fce82ab335eecbbc8253eaee7b685e0e49200a9ce355c40989fc2614ae2e69",
+      "shardVersion": "0.1.26"
     },
     {
       "slug": "mirror-salt",
       "name": "Mirror Salt",
-      "uploadNumber": 9,
-      "hash": "7a2c1c34e79beaac7f4684575c8b9d15cdfb86a91a6428f854689b17857264bf",
-      "shardVersion": "0.0.9"
+      "uploadNumber": 10,
+      "hash": "76566ca8f1205ac3ca78a2d12c56d7a07392f7810f921dc0ffa3a4324c34267a",
+      "shardVersion": "0.0.10"
     },
     {
       "slug": "glowfen",
       "name": "Glowfen",
-      "uploadNumber": 8,
-      "hash": "d0343bc7c50446381464c84a0c5803fb2ce228e5867038bb70eeaf0f6cc2da3e",
-      "shardVersion": "0.0.8"
+      "uploadNumber": 10,
+      "hash": "71fdc7555535798d872afe3d120d1e3a7c149807552cbfe3a0da73f6c0c4e894",
+      "shardVersion": "0.0.10"
     }
   ],
   "missing": []
