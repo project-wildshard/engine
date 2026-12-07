@@ -11,6 +11,7 @@
 //
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs [--dry-run]   the decision and the train's steps; runs nothing
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live        decide, and when it may, run the train
+//   ... --cut=<full sha>   cut that green main commit instead of the newest (a bridge release; parseCut)
 //
 // Production needs inputs the train leaves behind or the Mac holds: the staging go-live verdict (newest verdict.json
 // under the train's proof folder), the release signing key for the production page build (E7_RELEASE_SIGNING_KEY, else
@@ -252,6 +253,27 @@ export function signingKey(env = process.env, file = join(homedir(), '.config/wi
  * refuses its version-stamp commit and the release holds at the cut (FER1).
  * @param {NodeJS.ProcessEnv} base @param {Record<string, string>} step @param {string} lane
  */
+/**
+ * `--cut=<full sha>`: release a named green main commit instead of the newest (meta WASM-HOST H19, 2026-12-07: the bridge
+ * v0.1.126 is cut at the last commit before ABI 1's deletion, so production's live heads reach ABI v2 on an engine that still
+ * runs ABI 1, and the cutover follows from main). Only runs on that commit are eligible, and the train takes it as its
+ * intended source (WS_RELEASE_CUT, release-train-proof.mjs trainCut). Undefined when not given.
+ * @param {readonly string[]} argv @returns {string | undefined}
+ */
+export function parseCut(argv) {
+  const given = argv.find(arg => arg.startsWith('--cut='));
+  if (given === undefined) return undefined;
+  const sha = given.slice('--cut='.length);
+  if (!/^[0-9a-f]{40}$/u.test(sha)) throw new Error('--cut takes a full 40-character commit SHA');
+  return sha;
+}
+
+/** The CI runs a cut may use: every run, or with `--cut` only that commit's. @template {{ headSha: string }} Run
+ * @param {readonly Run[]} runs @param {string | undefined} cut @returns {Run[]} */
+export function cutRuns(runs, cut) {
+  return cut === undefined ? [...runs] : runs.filter(run => run.headSha === cut);
+}
+
 export function stepEnv(base, step, lane) {
   return { ...base, ...step, WS_LANE_NAME: lane, ...(base.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) };
 }
@@ -263,7 +285,7 @@ const RECEIPTS = join(homedir(), '.cache/wildshard/lane-receipts.log');
 const receipt = (lane, text) => { mkdirSync(dirname(RECEIPTS), { recursive: true }); appendFileSync(RECEIPTS, `${stamp()} UTC ${lane} ${text}\n`); };
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 25_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
 
-function decisionNow(root, lane) {
+function decisionNow(root, lane, cut) {
   refreshReminderRefs(root);
   const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release']).split('\n');
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
@@ -272,9 +294,9 @@ function decisionNow(root, lane) {
   /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
   if (due.status === 'due') {
     const runs = JSON.parse(execFileSync('gh', ['run', 'list', '-R', 'project-wildshard/engine', '--workflow', 'ci.yml', '--branch', 'main',
-      '--status', 'success', '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
+      '--status', 'success', ...(cut === undefined ? [] : ['--commit', cut]), '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
     const readGit = (/** @type {string[]} */ args) => git(root, args);
-    eligible = eligibleGreen(runs, due.build, readGit);
+    eligible = eligibleGreen(cutRuns(runs, cut), due.build, readGit);
   }
   const resume = resumable(refs, log, supersededTags(log), lane);
   return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now(), waiver: process.env.ALLOW_OUTSIDE_RELEASE_HOURS?.trim() || undefined }) };
@@ -342,7 +364,10 @@ async function main(argv) {
   const live = argv.includes('--live');
   const lane = process.env.WS_LANE_NAME ?? '';
   if (live && !/^[a-z0-9][a-z0-9_-]*$/u.test(lane)) throw new Error('Set WS_LANE_NAME to your lane: its receipts and any HOLD are yours to fix (meta LEAN-RELEASE D1)');
-  const { decision } = decisionNow(root, lane || 'unnamed');
+  const cut = parseCut(argv);
+  // The train reads the same cut (release-train-proof.mjs trainCut); every step inherits this process's environment.
+  if (cut !== undefined) process.env.WS_RELEASE_CUT = cut;
+  const { decision } = decisionNow(root, lane || 'unnamed', cut);
   console.log(`${new Date().toISOString()} release-now ${live ? 'live' : 'dry run'}: ${decision.start ? 'START' : 'no release'} ${decision.tag}: ${decision.why}`);
   if (!decision.start && live) return 1;
   const { tag } = decision;

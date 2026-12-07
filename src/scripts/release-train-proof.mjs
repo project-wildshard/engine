@@ -318,3 +318,12 @@ export function runFromRest(run, jobs) {
     ...(run.display_title === undefined ? {} : { displayTitle: run.display_title }),
   };
 }
+
+/** release-now.mjs `--cut=<sha>` (meta WASM-HOST H19): the named green main commit an unprepared train must cut, or undefined
+ *  for the newest. A prepared tag's own commit always wins over it. @param {NodeJS.ProcessEnv} env @returns {string | undefined} */
+export function trainCut(env) {
+  const cut = env.WS_RELEASE_CUT?.trim();
+  if (cut === undefined || cut === '') return undefined;
+  if (!/^[0-9a-f]{40}$/u.test(cut)) throw new Error('WS_RELEASE_CUT is a full 40-character commit SHA');
+  return cut;
+}

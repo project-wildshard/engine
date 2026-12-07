@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {cancunHour, decide, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
+import {cancunHour, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -295,4 +295,19 @@ test('LR2: a cut of a green main with no rehearsal receipt proceeds', () => {
     expect(readFileSync(join(import.meta.dirname, '../src/scripts', file), 'utf8')).not.toMatch(/rehears|RELEASE-FIX|ALLOW_UNREHEARSED/iu);
   }
   expect(existsSync(join(import.meta.dirname, '../src/scripts/release-rehearsal.mjs'))).toBe(false);
+});
+
+test('--cut names one green main commit: only its runs are eligible, and a short or odd SHA is refused (WASM-HOST H19)', () => {
+  const bridge = '7'.repeat(40), newest = '8'.repeat(40);
+  expect(parseCut(['--live'])).toBeUndefined();
+  expect(parseCut(['--live', `--cut=${bridge}`])).toBe(bridge);
+  expect(() => parseCut(['--cut=7ff6ebf33'])).toThrow(/full 40-character/u);
+  expect(() => parseCut([`--cut=${'X'.repeat(40)}`])).toThrow(/full 40-character/u);
+  const runs = [{ headSha: newest, conclusion: 'success' }, { headSha: bridge, conclusion: 'success' }];
+  expect(cutRuns(runs, undefined)).toEqual(runs);
+  expect(cutRuns(runs, bridge)).toEqual([{ headSha: bridge, conclusion: 'success' }]);
+  // eligibleGreen on the cut's runs picks the cut even though a newer green commit carries more.
+  const readGit = (args: string[]) => (args[0] === 'rev-list' ? (args[3]?.endsWith(newest) ? '30' : '19') : '');
+  expect(eligibleGreen(cutRuns(runs, bridge), 'b'.repeat(40), readGit)).toEqual({ sha: bridge, newCommits: 19 });
+  expect(eligibleGreen(cutRuns(runs, undefined), 'b'.repeat(40), readGit)).toEqual({ sha: newest, newCommits: 30 });
 });

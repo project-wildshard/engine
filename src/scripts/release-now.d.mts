@@ -26,3 +26,5 @@ export function runGroup<S extends { name: string, after?: string }>(group: S[],
   sleep: (ms: number) => Promise<unknown>, pollMs?: number,
 }): Promise<{ hold?: string, ran: string[] }>;
 export function stageEnded(tag: string, name: string, since: string, file?: string): boolean;
+export function parseCut(argv: readonly string[]): string | undefined;
+export function cutRuns<Run extends { headSha: string }>(runs: readonly Run[], cut: string | undefined): Run[];

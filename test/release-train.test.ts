@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { archiveAccepted, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { archiveAccepted, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -525,4 +525,11 @@ test('a refused client archive says why, so the hold names it (v0.1.125 held on 
   expect(archiveRefusal(ci, false, local, actions({ build, clientVersion: '0.1.124', preparationOnly: true }), expected))
     .toBe('GitHub Actions published it for another release: clientVersion 0.1.124 (want 0.1.125), preparationOnly true (want false)');
   expect(readFileSync('src/scripts/release-train.ts', 'utf8')).toContain('throw new Error(`Could not verify the uploaded ${name}: ${refused}`)');
+});
+
+test('an unprepared train cuts the commit release-now --cut names, and only a full SHA (WASM-HOST H19)', () => {
+  expect(trainCut({})).toBeUndefined();
+  expect(trainCut({ WS_RELEASE_CUT: '  ' })).toBeUndefined();
+  expect(trainCut({ WS_RELEASE_CUT: '7'.repeat(40) })).toBe('7'.repeat(40));
+  expect(() => trainCut({ WS_RELEASE_CUT: '7ff6ebf33' })).toThrow(/full 40-character/u);
 });

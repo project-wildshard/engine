@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
-  type Alias, type Leg, type Run } from './release-train-proof.mjs';
+  trainCut, type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
 import { latestReleaseRef, releaseDueFromRefs, reminderLine, supersededTags } from './release-due.mjs';
@@ -249,7 +249,7 @@ async function main(args: string[]) {
   const unattributed = attributionGap(process.env, prepared !== undefined);
   if (unattributed !== undefined) throw new Error(unattributed);
 
-  const intended = prepared ? git(['rev-parse', `${prepared}^`]) : undefined;
+  const intended = prepared ? git(['rev-parse', `${prepared}^`]) : trainCut(process.env);
   const candidates = JSON.parse(gh(['run', 'list', '-R', repo, '--workflow', 'ci.yml', '--branch', 'main',
     '--status', 'success', ...(intended ? ['--commit', intended] : []), '--limit', '100',
     '--json', 'databaseId,headSha,status,conclusion'])) as Run[];
