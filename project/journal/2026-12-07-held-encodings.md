@@ -34,3 +34,11 @@ bytes the key holds. Guard: test/held-encodings.test.ts holds a
 lower-quality encoding (standing in for another Brotli) and proves
 the encoder returns it with no encode, and that a tampered object is
 not kept.
+
+The first prefill with the fix still refused: R2's GET of a part came
+back as its 3048336-byte body, not its 728082-byte encoding. The part
+is put with `content-encoding: br`, and fetch decodes such a body, so
+r2Store.get never gave the stored bytes that folderStore gives. The
+read now asks R2 for `response-content-encoding=identity`; seeding
+against the live store then kept 35 of Driftwood's encodings. Guard:
+the second test in test/held-encodings.test.ts.

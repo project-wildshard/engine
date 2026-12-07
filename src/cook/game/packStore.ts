@@ -124,7 +124,9 @@ export function r2Store(config: R2Config): ImmutablePackStore {
       return true;
     },
     get: async key => {
-      const response = await send('GET', key, {}, EMPTY, {});
+      // The stored bytes, as folderStore gives them: fetch would decode an object put with `content-encoding: br` (a spawn
+      // part), so the answer names none (meta WASM-HOST H19: the held part encodings came back as their bodies).
+      const response = await send('GET', key, {'response-content-encoding': 'identity'}, EMPTY, {});
       if (response.status === 404) { await response.body?.cancel(); return undefined; }
       if (!response.ok) { await response.body?.cancel(); throw failed('GET', key, response.status); }
       return new Uint8Array(await response.arrayBuffer());

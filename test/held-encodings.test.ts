@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {brotliCompressSync, constants} from 'node:zlib';
 import {afterAll, expect, test} from 'vitest';
 import {keepHeldEncodings} from '../src/cook/game/heldEncodings';
-import {folderStore} from '../src/cook/game/packStore';
+import {folderStore, r2Store} from '../src/cook/game/packStore';
 import {createPartEncoder} from '../src/cook/game/spawnParts';
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -45,4 +45,13 @@ test('a held part encoding is what the re-cook writes, and a tampered one is lef
     expect(sha256(await encoder.encode(tampered, tamperedHash))).not.toBe(sha256(tamperedWire));
     expect(encoder.stats().encoded).toBe(1);
   } finally { await encoder.close(); }
+});
+
+test('R2 answers a stored object as it was put, never decoded', async () => {
+  const asked: URL[] = [];
+  const store = r2Store({endpoint: 'https://r2.invalid', bucket: 'cooked', accessKeyId: 'key', secretAccessKey: 'secret',
+    fetch: async (input: string | URL | Request) => { asked.push(new URL(input instanceof Request ? input.url : input)); return new Response(new Uint8Array([1, 2, 3])); }});
+  expect(await store.get('shards/z/common/part.pack.br')).toEqual(new Uint8Array([1, 2, 3]));
+  // fetch decodes a body served with `content-encoding: br`, so the read names none and gets the part's stored encoding.
+  expect(asked[0]?.searchParams.get('response-content-encoding')).toBe('identity');
 });
