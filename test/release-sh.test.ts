@@ -57,6 +57,20 @@ test("repo-kit's other phases go to repo-kit alone; the train keeps every other 
   expect(run('v0.1.106', '--notes', 'n.md', '--require', 'abc').calls).toEqual(['train v0.1.106 --notes n.md --require abc']);
 });
 
+// The kit handoff runs the kit as a child while the run holds release.lock (8eb72a4a7); the bare kit line after it is
+// --merge-back's alone, so no phase reaches the kit twice, even when the kit fails.
+test('with the lock held, each kit phase reaches repo-kit once, and a failing kit is not run again', () => {
+  const {run, lock} = rig();
+  for (const phase of ['--prepare', '--finish', '--published', '--merge-back']) {
+    expect(run('v0.1.108', phase).calls.filter(call => call.startsWith('kit '))).toEqual([`kit v0.1.108 ${phase}`]);
+    expect(existsSync(lock)).toBe(false);
+  }
+  const failing = rig(3);
+  const result = failing.run('v0.1.108', '--finish');
+  expect(result.status).toBe(3);
+  expect(result.calls).toEqual(['kit v0.1.108 --finish']);
+});
+
 // Meta FAST-ENGINE-RELEASE FER1: v0.1.107's lane waited 58 minutes in --published before production; it now refuses.
 test('--published refuses before production serves the tag, and never reaches repo-kit', () => {
   const {run} = rig(0, 1);

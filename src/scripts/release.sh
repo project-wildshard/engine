@@ -51,7 +51,9 @@ for arg in "$@"; do
       case "$arg" in --published|--merge-back)
         if [ "${ALLOW_PAGE_BEHIND:-}" != 1 ]; then node "$here/published-guard.mjs" "$1" "--step=${arg#--}" || exit 1; fi;;
       esac
+      # Every phase but --merge-back ends in the kit: run never returns (it execs, or exits with the kit's status).
       [ "$arg" = --merge-back ] || run "$kit" "$@"
+      # --merge-back alone gets here: the kit, then the prune, npm latest and the Ship nudge below.
       "$kit" "$@"
       node "$here/release-prune.mjs" "$1"
       node "$here/page-release/npm-final.mjs" "$1" --detach

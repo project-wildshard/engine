@@ -19,8 +19,10 @@ test('--published refuses until production serves the tag, naming production go-
 
 test('the engine wrapper runs the guard before it hands --published to repo-kit, and the runbook says so', () => {
   const wrapper = readFileSync('src/scripts/release.sh', 'utf8');
-  const guard = wrapper.indexOf('published-guard.mjs'), kit = wrapper.indexOf('exec "$kit" "$@"');
+  // The kit handoff is `run "$kit" "$@"` since the release-lock drop (8eb72a4a7): run execs, or runs the kit and exits.
+  const guard = wrapper.indexOf('published-guard.mjs'), kit = wrapper.indexOf('run "$kit" "$@"');
   expect(guard).toBeGreaterThan(0);
+  expect(kit).toBeGreaterThan(0);
   expect(guard).toBeLessThan(kit);
   const runbook = readFileSync('docs/server-release.md', 'utf8');
   expect(runbook).not.toMatch(/`--published` waits for npm's listing;/u);
