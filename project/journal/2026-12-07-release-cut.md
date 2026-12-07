@@ -17,3 +17,14 @@ and the train takes it as its intended source through WS_RELEASE_CUT
 (release-train-proof.mjs trainCut). A prepared tag's own commit still
 wins, so a held release resumes where it was cut. Tests in
 test/release-now.test.ts and test/release-train.test.ts.
+
+## A hold says why a step stopped
+
+v0.1.126's first hold read "cook prefill: node did not finish", which
+looked like the train giving up early, and its cook.lock pid was gone.
+It was not: the prefill re-cooked 36 heads for 39 minutes (H13 moved the
+validator) and exited 1 on the ABI 1 refusal; hold.txt kept the log's
+tail, and the lock's pid was gone because the cook had ended. A failed
+step's error now names its exit code or signal and its log's last error
+line (release-train-proof.mjs stepFailure), so the HOLD line and its
+receipt say why. writeHold still finds the log by `See <path>.log`.

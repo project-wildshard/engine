@@ -41,3 +41,4 @@ export const TRAIN_ORDER: readonly string[];
 export const TRAIN_BESIDE: readonly string[];
 export function taggedRefusal(tag: string): string;
 export function trainCut(env: NodeJS.ProcessEnv): string | undefined;
+export function stepFailure(file: string, log: string, code: number | null, signal: string | null, text: string): string;

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { archiveAccepted, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { archiveAccepted, stepFailure, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -532,4 +532,14 @@ test('an unprepared train cuts the commit release-now --cut names, and only a fu
   expect(trainCut({ WS_RELEASE_CUT: '  ' })).toBeUndefined();
   expect(trainCut({ WS_RELEASE_CUT: '7'.repeat(40) })).toBe('7'.repeat(40));
   expect(() => trainCut({ WS_RELEASE_CUT: '7ff6ebf33' })).toThrow(/full 40-character/u);
+});
+
+test('a failed step names its exit and its last error line, not "did not finish" (v0.1.126 cook prefill)', () => {
+  const log = '/tmp/train/cook-prefill.log', node = '/Users/x/.nvm/versions/node/v26.13.1/bin/node';
+  const text = 'cook prefill: cooking 3 zones\nrecook 808892d0: 36 heads in 2323.9 s\n    if (failed) throw new Error(failed);\n\nError: Promotion refused: far-reach (refused: Decision ABI 1 decision rows were deleted)\n    at cookPrefill (cook-prefill.mjs:269:23)\n\nNode.js v26.13.1\n';
+  expect(stepFailure(node, log, 1, null, text)).toBe(`node exited 1: Error: Promotion refused: far-reach (refused: Decision ABI 1 decision rows were deleted). See ${log}`);
+  expect(stepFailure(node, log, null, 'SIGTERM', 'cook pine-hollow: phases validation@0ms\n')).toBe(`node was stopped by SIGTERM: cook pine-hollow: phases validation@0ms. See ${log}`);
+  expect(stepFailure(node, log, 2, null, '')).toBe(`node exited 2. See ${log}`);
+  // writeHold still finds the log by its `See <path>.log` and keeps its tail.
+  expect(stepFailure(node, log, 1, null, text)).toMatch(/See (\/\S+\.log)\b/u);
 });

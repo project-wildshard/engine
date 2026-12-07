@@ -1,7 +1,7 @@
 // FS28: staging npm admission uses only exact CI and alias evidence.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { provesCode } from './ci-proof-jobs.mjs';
 import { releaseOnlyParent } from './release-gate.mjs';
 
@@ -326,4 +326,15 @@ export function trainCut(env) {
   if (cut === undefined || cut === '') return undefined;
   if (!/^[0-9a-f]{40}$/u.test(cut)) throw new Error('WS_RELEASE_CUT is a full 40-character commit SHA');
   return cut;
+}
+
+/** Why a logged train step stopped, for the HOLD line and receipt. v0.1.126's hold said only "node did not finish", which read as
+ *  a timeout: its cook prefill had cooked 36 heads for 39 minutes and exited 1 on a refusal, which only hold.txt held. The
+ *  line names the exit code or signal and the log's last error line. @param {string} file @param {string} log
+ *  @param {number | null} code @param {string | null} signal @param {string} text the log's contents @returns {string} */
+export function stepFailure(file, log, code, signal, text) {
+  const how = signal !== null ? `was stopped by ${signal}` : `exited ${String(code)}`;
+  const lines = text.split('\n').map(line => line.trim()).filter(line => line !== '');
+  const said = [...lines].reverse().find(line => /^(?:[A-Za-z]*Error|HOLD|FAIL)\b/u.test(line)) ?? lines.at(-1);
+  return `${basename(file)} ${how}${said === undefined ? '' : `: ${said.slice(0, 300)}`}. See ${log}`;
 }

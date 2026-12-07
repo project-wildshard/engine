@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
-  trainCut, type Alias, type Leg, type Run } from './release-train-proof.mjs';
+  stepFailure, trainCut, type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
 import { latestReleaseRef, releaseDueFromRefs, reminderLine, supersededTags } from './release-due.mjs';
@@ -63,10 +63,12 @@ function runLogged(cwd: string, log: string, file: string, args: string[], env: 
     };
     stopping.signal.addEventListener('abort', stop, { once: true });
     child.once('error', reject);
-    child.once('close', code => {
+    child.once('close', (code, signal) => {
       stopping.signal.removeEventListener('abort', stop);
-      if (code === 0) resolve();
-      else reject(new Error(`${file} did not finish. See ${log}`));
+      if (code === 0) { resolve(); return; }
+      let text = '';
+      try { text = readFileSync(log, 'utf8'); } catch { /* a step that never wrote its log still names its exit */ }
+      reject(new Error(stepFailure(file, log, code, signal, text)));
     });
   });
 }
