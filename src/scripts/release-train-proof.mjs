@@ -40,12 +40,28 @@ export async function watchTrainRun(id, watch, readRun, settle = {}) {
  * @param {{ uploader?: string, version?: unknown } | undefined} published who uploaded the asset and its version.json
  * @param {{ build: string, version: string, preparation: boolean }} expected this release */
 export function archiveAccepted(ready, uploadedHere, localDigest, published, expected) {
-  if (ready === undefined) return false;
-  if (uploadedHere) return ready.digest === localDigest;
+  return archiveRefusal(ready, uploadedHere, localDigest, published, expected) === undefined;
+}
+
+/** Why `archiveAccepted` refuses, or undefined when it accepts. v0.1.125's train held on "Could not verify the uploaded
+ * devserver-client.tar.gz" with no reason, while the asset on the staging tag was GitHub Actions' and named that release;
+ * the hold now says which check failed and what it read. Same arguments as `archiveAccepted`.
+ * @param {{ digest: string } | undefined} ready @param {boolean} uploadedHere @param {string} localDigest
+ * @param {{ uploader?: string, version?: unknown } | undefined} published
+ * @param {{ build: string, version: string, preparation: boolean }} expected @returns {string | undefined} */
+export function archiveRefusal(ready, uploadedHere, localDigest, published, expected) {
+  if (ready === undefined) return 'the asset never became ready (uploaded, sized and digested) on the staging tag';
+  if (uploadedHere) return ready.digest === localDigest ? undefined : `the train uploaded it, but the tag holds ${ready.digest}, not the local build's ${localDigest}`;
   const version = published?.version;
-  if (published?.uploader !== 'github-actions[bot]' || typeof version !== 'object' || version === null) return false;
+  if (published?.uploader !== 'github-actions[bot]') return `another uploader published it first (${published?.uploader ?? 'unknown'}), not GitHub Actions`;
+  if (typeof version !== 'object' || version === null) return 'its version.json could not be read';
   const row = /** @type {{ build?: unknown, clientVersion?: unknown, preparationOnly?: unknown }} */ (version);
-  return row.build === expected.build && row.clientVersion === expected.version && (row.preparationOnly ?? false) === expected.preparation;
+  const wrong = [
+    row.build === expected.build ? '' : `build ${String(row.build)} (want ${expected.build})`,
+    row.clientVersion === expected.version ? '' : `clientVersion ${String(row.clientVersion)} (want ${expected.version})`,
+    (row.preparationOnly ?? false) === expected.preparation ? '' : `preparationOnly ${String(row.preparationOnly ?? false)} (want ${String(expected.preparation)})`,
+  ].filter(Boolean);
+  return wrong.length === 0 ? undefined : `GitHub Actions published it for another release: ${wrong.join(', ')}`;
 }
 
 /** @param {import('./release-train-proof.mjs').Run} run @param {string} build */

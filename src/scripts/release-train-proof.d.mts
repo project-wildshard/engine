@@ -12,6 +12,8 @@ export function watchTrainRun(id: number, watch: () => Promise<void>, readRun: (
   settle?: { tries?: number, pause?: () => Promise<void> }): Promise<Run>;
 export function archiveAccepted(ready: { digest: string } | undefined, uploadedHere: boolean, localDigest: string,
   published: { uploader?: string; version?: unknown } | undefined, expected: { build: string; version: string; preparation: boolean }): boolean;
+export function archiveRefusal(ready: { digest: string } | undefined, uploadedHere: boolean, localDigest: string,
+  published: { uploader?: string; version?: unknown } | undefined, expected: { build: string; version: string; preparation: boolean }): string | undefined;
 export function provesNpmNext(run: Run, build: string): boolean;
 export function nextAdmission(build: string, tag: string, ci: number, alias?: Alias, candidate?: Leg):
   { staging_build: string; staging_qualification: string } | undefined;

@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { archiveAccepted, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -627,9 +627,8 @@ async function main(args: string[]) {
           for (let poll = 0; poll < 20 && !readyAsset(assets, name); poll++) { await wait(15_000); assets = assetList(); }
           const ready = readyAsset(assets, name);
           const published = ready === undefined || uploadedHere ? undefined : publishedArchive(name);
-          if (!archiveAccepted(ready, uploadedHere, await sha256(archive), published, { build, version: tag.slice(1), preparation: name === archiveNames[1] })) {
-            throw new Error(`Could not verify the uploaded ${name}`);
-          }
+          const refused = archiveRefusal(ready, uploadedHere, await sha256(archive), published, { build, version: tag.slice(1), preparation: name === archiveNames[1] });
+          if (refused !== undefined) throw new Error(`Could not verify the uploaded ${name}: ${refused}`);
         }
       }
       const verified = archiveNames.map(name => readyAsset(assets, name));

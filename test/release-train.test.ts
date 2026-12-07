@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { archiveAccepted, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { archiveAccepted, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -511,4 +511,18 @@ test('a client archive the release CI published first stands only for this relea
   expect(archiveAccepted(ci, true, local, undefined, expected)).toBe(false);
   expect(archiveAccepted({ digest: local }, true, local, undefined, expected)).toBe(true);
   expect(archiveAccepted(undefined, false, local, actions({ build, clientVersion: '0.1.124' }), expected)).toBe(false);
+});
+
+test('a refused client archive says why, so the hold names it (v0.1.125 held on "Could not verify" alone)', () => {
+  const build = 'a'.repeat(40), ci = { digest: `sha256:${'c'.repeat(64)}` }, local = `sha256:${'b'.repeat(64)}`;
+  const expected = { build, version: '0.1.125', preparation: false };
+  const actions = (version: unknown) => ({ uploader: 'github-actions[bot]', version });
+  expect(archiveRefusal(ci, false, local, actions({ build, clientVersion: '0.1.125' }), expected)).toBeUndefined();
+  expect(archiveRefusal(undefined, false, local, undefined, expected)).toMatch(/never became ready/u);
+  expect(archiveRefusal(ci, true, local, undefined, expected)).toMatch(/tag holds sha256:c+, not the local build's sha256:b+/u);
+  expect(archiveRefusal(ci, false, local, { uploader: 'raynos', version: {} }, expected)).toMatch(/another uploader published it first \(raynos\)/u);
+  expect(archiveRefusal(ci, false, local, actions(undefined), expected)).toMatch(/version\.json could not be read/u);
+  expect(archiveRefusal(ci, false, local, actions({ build, clientVersion: '0.1.124', preparationOnly: true }), expected))
+    .toBe('GitHub Actions published it for another release: clientVersion 0.1.124 (want 0.1.125), preparationOnly true (want false)');
+  expect(readFileSync('src/scripts/release-train.ts', 'utf8')).toContain('throw new Error(`Could not verify the uploaded ${name}: ${refused}`)');
 });
