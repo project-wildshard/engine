@@ -208,6 +208,8 @@ test('the real whole-host module cap includes decision modules beside the perch 
       const binary = new Uint8Array([...bytes, 0, 2, 1, 65 + index])
       return {
         ...liveReturnInline.script,
+        // WASM-HOST H26: a sim/scripts row is abi '2.0'; the cap counts its module either way
+        abi: '2.0',
         id: `other.${index}`,
         module: `blobs/wasm/${sha256(binary)}.wasm`,
       }

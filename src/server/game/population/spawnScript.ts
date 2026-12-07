@@ -154,7 +154,8 @@ export class SpawnScript {
     const lentModule = v2Owners?.module ?? rawModule;
     const bytes = lentModule ?? Uint8Array.from(atob(rows.bytes), byte => byte.codePointAt(0) ?? 0);
     if (lentModule !== undefined && (rows.bytes !== '' || !(bytes instanceof Uint8Array) || rows.script.module !== `blobs/wasm/${sha256(bytes)}.wasm`)) throw new Error('Invalid raw spawn module');
-    admitScriptContract(bytes, decisionContract(rows.script));
+    // WASM-HOST H26: a v2 program's '1.0' descriptor names its rows only; its v2 artifact is the module admitted below.
+    if (rows.v2 === undefined) admitScriptContract(bytes, decisionContract(rows.script));
     const { v2: selected,...originalRows } = rows;
     this.contract = JSON.stringify({ ...originalRows, script: decisionScriptContract(rows.script), bytes: undefined });
     this.v2Contract = selected === undefined ? undefined : JSON.stringify({ ...selected,bytes: undefined });

@@ -300,17 +300,17 @@ test('SDK worker executes the declared v1 section and reports its real fuel rath
 });
 
 /** TC-NE5b (QA 11-16 row 18): `wildshard prove` gave the worker no sections, so a shard with no engine output descriptor
- * admitted its v1 decision as ABI 0 and refused it before the tape ran. With the checked sections it reaches the tape. */
-test('author proof admits the declared v1 section only when given the sections, then runs the tape', async () => {
+ * admitted its decision module as a numeric script and refused it before the tape ran. With the checked sections it
+ * reaches the tape. */
+test('author proof admits the declared decision section only when given the sections, then runs the tape', async () => {
   const { proveAuthorSimulation } = await import('../src/server/host/headless');
   const f = fixture(); f.source.budgets.sim.resident = 1_000_000;
-  // The same frozen ABI-1 SDK product retains its captured input versions.
+  // The frozen SDK product retains its captured input versions.
   f.source.version = '0.1.0.1';
   const product = frozenDecisionWorkerFolder(f.source, bytes);
   const plan = { version: 1 as const, tape: Array.from({ length: 8 }, () => []), checkpointTick: 4, requiredFacts: ['tc-ne5b.never-filed'] };
-  // WASM-HOST H13: without its section the decision module is admitted as a numeric script and refused; an ABI v2 decision
-  // module lacks the numeric lane's instrumentation, as the v1 one lacked its imports and exports
-  const refusal = /Import signature outside ABI|wrong ABI export|Missing instrumentation/u;
+  // WASM-HOST H26: without its section the ABI v2 decision module has no numeric contract, so admission refuses it
+  const refusal = /has no ABI v2 contract|Missing instrumentation/u;
   await expect(proveAuthorSimulation(product.shard, product.assets, plan)).rejects.toThrow(refusal);
   const reached = await proveAuthorSimulation(product.shard, product.assets, plan, f.sections).then(() => 'passed', (error: unknown) => String(error));
   expect(reached).not.toMatch(refusal);
