@@ -235,3 +235,10 @@ step the same.
   is witness-free. 77 importers pass on main's pins and on local
   Nalati, Driftwood and Pine candidates; the deletion branch's rerun
   now fails only the re-pin and rebase cases.
+- pin-local's local candidate (test/fixtures/pin-local-brasscap.tar.br)
+  is rebuilt from sharddev 1b19113b, whose Brasscap seed now runs on
+  ABI v2 (gate and sand ring as numeric v2 modules in sim/modules, the
+  Wyrm as an abi 2.0 decision). The old seed's ABI 0 modules were what
+  failed pin-local on the deletion branch. Regenerate it the way
+  2026-11-26-format-upload-test-fixtures.md says, from that commit or
+  later. pin-local passes on main and on plan/wasm-delete.
