@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.125 (2026-12-06)
+
+- Release v0.1.125: 13 green commits since v0.1.124.
+- Restart a clock saved by older script
+- Drop the release lock on exit
+- Trust a CI-published client archive
+- Refuse a Node major off .node-version
+
 ## v0.1.124 (2026-12-06)
 
 - Release v0.1.124: 19 green commits since v0.1.123.
