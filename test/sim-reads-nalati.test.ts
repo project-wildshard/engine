@@ -46,9 +46,9 @@ function projection(
       pages: 1,
       ioBytes: layout.bytes,
     },
-    fields,
+    fields: [...fields],
     signals: ['step'],
-    channels,
+    channels: [...channels],
     outputCapacity: channels.length,
     bytes: btoa(Array.from(bytes, byte => String.fromCodePoint(byte)).join('')),
   }

@@ -52,9 +52,9 @@ function projection(
       pages: 1,
       ioBytes: layout.bytes,
     },
-    fields,
+    fields: [...fields],
     signals: ['step'],
-    channels,
+    channels: [...channels],
     outputCapacity: channels.length,
     bytes: btoa(Array.from(bytes, byte => String.fromCodePoint(byte)).join('')),
   }
@@ -407,9 +407,11 @@ test('a read is refused when it writes what the sim does not read; covers names 
   expect(() => simReadRows([{ ...SINK, tick: 30 }])).toThrow(
     'needs a written reason',
   )
+  // WASM-HOST H26: shard-format's SimReadsV2Schema refuses it, in its own words.
   expect(() => simReadRows([SINK, { ...SINK, id: 'again' }])).toThrow(
-    'repeats an id or a target',
+    'one sim read per species or slot',
   )
+  expect(() => simReadRows([SINK, SINK])).toThrow('unique sim read ids')
   const rows = simReadRows([SINK, EASE])
   expect([
     simReadCovers(rows, 'species', 'dummy'),

@@ -2,7 +2,6 @@ import type { TextureTranscodeSupport } from '@wildshard/format/contentBounds';
 import type { ShardContext } from "../plugin/context";
 import type { ResidencyAllocator, ResidencyClaim } from '../../../shared/game/grid/allocator';
 import { parseKtx2, ktx2DeviceGpu } from '@wildshard/format/ktx2Cost';
-import { admitScript } from '@wildshard/format/scriptAdmission';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import { numericModuleIsV2 } from '@wildshard/engine/script/numericModuleV2';
 import type { Shardfile } from '@wildshard/format/shardSchema';
@@ -20,6 +19,10 @@ import { TIER } from '@wildshard/engine/core/tier';
  * use admitted pixel/GPU metadata; their consumers own body reads. Costing
  * must not eagerly fetch URL-only card/Explorer pictures omitted by admission.
  * Reserve only library and commons bytes in the session's one allocator; render rings and the sim registry own their claims. */
+/** WASM-HOST H26: a client script module is ABI v2; an ABI 0 one is retired, here and in the format. */
+function retiredClientScript(module: string): never {
+  throw new Error(`Client script ${module} is not an ABI v2 module: ABI 0 is retired (WASM-HOST H26)`);
+}
 export async function leaseClientLibrary(source: Shardfile, assets: ReadonlyMap<string, Uint8Array>, ports: { allocator: ResidencyAllocator; scope: Pick<ShardContext['scope'], 'onDispose' | 'disposed'>; owner: string; textures?: TextureTranscodeSupport; read?: (ref: string) => Promise<Uint8Array>;
   /** Exact original before host row projections; only its receipt and identical file objects authorize metadata-only costing. */
   validatedSource?: Shardfile }): Promise<void> {
@@ -56,7 +59,7 @@ export async function leaseClientLibrary(source: Shardfile, assets: ReadonlyMap<
   for (const module of new Set(source.clientScripts.bindings.map((binding) => binding.module))) {
     const bytes = assets.get(module) ?? await ports.read?.(module); if (bytes === undefined) throw new Error('Missing admitted client script');
     // Guest memory is per instance, unlike shared immutable library bytes.
-    claims.push({ id: `library:${ports.owner}:client-memory:${module}`, category: 'library', bytes: (numericModuleIsV2(bytes) ? admitScriptV2(bytes, { lane: 'sim' }).maximumPages : admitScript(bytes).maximumPages) * 65536 * 3, owner: ports.owner, distance: 0, needed: true });
+    claims.push({ id: `library:${ports.owner}:client-memory:${module}`, category: 'library', bytes: (numericModuleIsV2(bytes) ? admitScriptV2(bytes, { lane: 'sim' }).maximumPages : retiredClientScript(module)) * 65536 * 3, owner: ports.owner, distance: 0, needed: true });
   }
   const views = clientScriptViewCost(source.clientScripts);
   if (views.capacity > 0) claims.push({ id: `library:${ports.owner}:client-views`, category: 'library', bytes: views.decoded + views.gpu, owner: ports.owner, distance: 0, needed: true });

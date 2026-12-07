@@ -1,6 +1,5 @@
 import * as scriptLimits from '@wildshard/format/scriptLimits';
 import { SCRIPT_PARAMETER_QUERY } from '@wildshard/format/scriptAbi';
-import type { ScriptAdmission } from '@wildshard/format/scriptAdmission';
 import { SCRIPT_OP, type ScriptEffect, type ScriptEvent, type ScriptWorld } from './effects';
 import { scriptFailure } from './strings';
 import type { Scope } from '../app/scope';
@@ -37,6 +36,8 @@ export interface ScriptHostOptions {
 /** A module crossed its failure limit and stays switched off (G168): told once per module, never on a restored checkpoint. */
 export interface ScriptDisabled { module: string; entity: string; reason: string; failures: number }
 interface Layout { input: number; inputBytes: number; output: number; outputRecords: number }
+/** What a module's admission fixed (WASM-HOST H26: v2 modules keep it empty; their state is the numeric slots). */
+interface ScriptAdmission { initialPages: number; maximumPages: number; globals: readonly string[]; functions: number }
 interface Running { memory: WebAssembly.Memory; instance: WebAssembly.Instance }
 interface OwnedSnapshot { memory: Uint8Array; globals: Map<string, number | bigint> }
 interface ModuleState { bytes: Uint8Array; admission: ScriptAdmission; maximumPages: number; running: Running | undefined; layout: Layout; good: OwnedSnapshot; spare?: OwnedSnapshot; records?: ScriptEffect[]; query?: number[]; failures: number; disabled: boolean; remaining: number; depth: number; entity: number; busy: boolean;

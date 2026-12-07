@@ -6,9 +6,7 @@
  * pose syncs; and each shipped decision module runs its real tick call under counting imports. Every timing is a JIT
  * warm-up, then adaptive batches (each ≥ 5 ms) repeated until ≥ 50 ms elapse, reported as ns per operation.
  */
-import { admitScript } from '@wildshard/format/scriptAdmission';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
-import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
 import { calibrationQueries } from '../physics/calibration';
 import { diagnosticNow } from '../../../shared/engine/core/clock';
 
@@ -126,7 +124,7 @@ function scriptRowV2(row: CalibrationScript, lane: 'sim' | 'project' | 'view', o
 }
 
 /** A shipped module's real tick call under counting imports (the DecisionHost.call shape: rewind, IO, one tick event). */
-function scriptRow(row: CalibrationScript, importNs: number): ScriptCalibration {
+function scriptRow(row: CalibrationScript): ScriptCalibration {
   const imports = { enter: 0, leave: 0, fuel: 0, finite: 0, read: 0 };
   const out: ScriptCalibration = { product: row.product, script: row.script, module: row.module, bytes: row.bytes.length, pages: 0, callNs: 0, resetNs: 0, abi: row.lane ?? 'v1', imports, fuel: 0, charge: 0, importShare: 0, resetShare: 0, error: null };
   if (row.error !== undefined) { out.error = row.error; return out; }
@@ -134,33 +132,8 @@ function scriptRow(row: CalibrationScript, importNs: number): ScriptCalibration 
     try { scriptRowV2(row, row.lane, out); } catch (error) { out.error = error instanceof Error ? error.message : String(error); }
     return out;
   }
-  try {
-    const admission = admitScript(row.bytes, 1), memory = new WebAssembly.Memory({ initial: admission.initialPages, maximum: admission.maximumPages });
-    out.pages = admission.initialPages;
-    let counting = false;
-    const tally = (kind: keyof typeof imports, cost = 0): void => { if (counting) { imports[kind]++; out.fuel += cost; } };
-    const instance = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(row.bytes)), { env: { memory,
-      enter: () => { tally('enter', 1); }, leave: () => { tally('leave'); },
-      fuel: (cost: number) => { tally('fuel', cost); if (cost > out.charge) out.charge = cost; },
-      finite32: (value: number) => { tally('finite', 1); return value; }, finite64: (value: number) => { tally('finite', 1); return value; },
-      abort: () => { throw new Error('Calibration script abort'); },
-      ws_read: () => { tally('read', 256); return 0; }, ws_list: () => { tally('read', 256); return 0; } } });
-    const call = (name: string, a?: number, b?: number): number => {
-      const value = exported(instance.exports, name), result = a === undefined || b === undefined ? value() : value(a, b); return typeof result === 'number' ? result : 0;
-    };
-    if (typeof instance.exports['__start'] === 'function') call('__start');
-    call('ws_init', 0, 0);
-    const layout = scriptV1Layout(row.states, row.params), bytes = new Uint8Array(memory.buffer), image = bytes.slice();
-    const io = new Float64Array(memory.buffer, call('ws_io'), layout.bytes / 8);
-    const globals = admission.globals.flatMap(name => { const g = instance.exports[name]; if (!(g instanceof WebAssembly.Global)) return []; const value: unknown = g.value; return [{ g, value }]; });
-    const rewind = (): void => { bytes.set(image); for (const { g, value } of globals) g.value = value; };
-    const tick = (): void => { rewind(); io.fill(0); io[0] = 6; io[1] = 0.1; io[4] = 1; io[layout.inbox] = 2; call('ws_handle'); };
-    counting = true; tick(); counting = false;
-    out.callNs = nsPerOp(n => { for (let i = 0; i < n; i++) tick(); });
-    out.resetNs = nsPerOp(n => { for (let i = 0; i < n; i++) rewind(); });
-    const crossings = imports.enter + imports.leave + imports.fuel + imports.finite + imports.read;
-    out.importShare = crossings * importNs / out.callNs; out.resetShare = out.resetNs / out.callNs;
-  } catch (error) { out.error = error instanceof Error ? error.message : String(error); }
+  // WASM-HOST H26: ABI v1 is retired, in the engine (H13) and the format; a row without a v2 lane has nothing to time.
+  out.error = 'ABI v1 scripts are retired (WASM-HOST H26)';
   return out;
 }
 
@@ -188,6 +161,6 @@ export async function measureWasm(scripts: readonly CalibrationScript[], progres
     fuelOverheadPct, coarserFuel: fuelOverheadPct.internal > 15, finiteImportNs: (loopNs.floatImport - loopNs.floatPlain) / 2, finiteInlineNs: (loopNs.floatInline - loopNs.floatPlain) / 2,
     resetNs: { '64KiB': reset(65536), '256KiB': reset(262144) }, globalRestoreNs, rapier, scripts: [],
   };
-  for (const row of scripts) { progress(`Wasm · ${row.product} · ${row.script}`); result.scripts.push(scriptRow(row, importCallNs)); }
+  for (const row of scripts) { progress(`Wasm · ${row.product} · ${row.script}`); result.scripts.push(scriptRow(row)); }
   return result;
 }

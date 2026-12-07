@@ -19,49 +19,29 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { SCRIPT_STRIKES } from '@wildshard/engine/script/scriptFault';
 import { scriptOrdinalV2 } from '@wildshard/engine/script/scriptStagger';
 import { ReturnProjectionV2 } from '@wildshard/engine/game/population/returnProjectionV2';
+import { SimReadsV2Schema, simReadProblems, type SimReadV2Row } from '@wildshard/format/sim-reads-v2';
 
-/** One sim read row. The engine reads the section itself until it takes shard-format's `SimReadsV2Schema` with the H13
- *  cutover's format release; `simReadRows` checks the same names. */
-export interface SimReadRow {
-  readonly id: string;
-  readonly target: { readonly kind: 'species'; readonly species: string; readonly count: number } | { readonly kind: 'slot'; readonly slot: string };
-  readonly tick: 10 | 30;
-  readonly tickReason?: string;
-  readonly carry: readonly string[];
-  readonly projection: { readonly fields: readonly string[]; readonly channels: readonly string[] } & Readonly<Record<string, unknown>>;
-}
+/** One sim read row, as shard-format's `SimReadsV2Schema` admits it (WASM-HOST H26: the engine reads `sim/reads` with the
+ *  format's schema, not its own copy of the rules). */
+export type SimReadRow = SimReadV2Row;
 /** What a native owner lends a slot read: the values it reads and the cells it writes. */
 export interface SimReadSlot {
   readonly source: (name: string) => number;
   readonly cell: (name: string) => { value: number };
 }
 
-const BODY_FIELDS = new Set(['dt', 'alive', 'ground', 'x', 'y', 'z', 'yaw', 'seed', 'scale', 'attackPhase']);
-const MEMORY = /^(?:mem|has):[\w.-]+$/u;
 const SIM_HZ = 60;
 const SIGNAL = 'step';
 
-function rowProblems(row: SimReadRow): string[] {
-  const problems: string[] = [], { fields, channels } = row.projection, slot = row.target.kind === 'slot';
-  const carried = (name: string): boolean => name.startsWith('carry:') && row.carry.includes(name.slice('carry:'.length));
-  for (const field of fields) if (!carried(field) && !(slot ? field === 'dt' || /^source:.+/u.test(field) : BODY_FIELDS.has(field) || MEMORY.test(field))) problems.push(`${row.id} reads no field ${field}`);
-  for (const channel of channels) if (!carried(channel) && !(slot ? /^cell:.+/u.test(channel) : channel === 'yOffset')) problems.push(`${row.id} writes no output ${channel}`);
-  for (const carry of row.carry) if (!fields.includes(`carry:${carry}`) || !channels.includes(`carry:${carry}`)) problems.push(`${row.id} carries ${carry} without its field and channel`);
-  if ((row.tick === 30) !== (row.tickReason !== undefined)) problems.push(`${row.id} needs a written reason exactly when it runs at 30 Hz`);
-  return problems;
-}
-/** The `sim/reads` section's rows, refused whole when any row reads or writes a name its target has not. */
+/** The `sim/reads` section's rows, refused whole when any row reads or writes a name its target has not, or two rows
+ *  share an id or a target (shard-format `SimReadsV2Schema`). */
 export function simReadRows(input: unknown): readonly SimReadRow[] {
   if (input === undefined) return [];
-  if (!Array.isArray(input) || input.length > 16) throw new Error('Invalid sim reads');
-  const rows = input as SimReadRow[], keys = new Set<string>(), ids = new Set<string>();
-  for (const row of rows) {
-    const problems = rowProblems(row), key = row.target.kind === 'slot' ? `slot:${row.target.slot}` : `species:${row.target.species}`;
-    if (problems.length > 0) throw new Error(problems.join('; '));
-    if (ids.has(row.id) || keys.has(key)) throw new Error(`Sim read ${row.id} repeats an id or a target`);
-    ids.add(row.id); keys.add(key);
-  }
-  return rows;
+  const parsed = v.safeParse(SimReadsV2Schema, input);
+  if (parsed.success) return parsed.output;
+  // Name each row's own problem (the schema's check says only that one exists), then the schema's other issues.
+  const named = Array.isArray(input) ? input.flatMap(row => { try { return simReadProblems(row as SimReadRow); } catch { return []; } }) : [];
+  throw new Error(`Invalid sim reads: ${[...named, ...parsed.issues.map(issue => issue.message)].join('; ')}`);
 }
 
 const slots = new WeakMap<SimHost, Map<string, SimReadSlot>>();
