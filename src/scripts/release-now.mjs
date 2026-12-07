@@ -23,7 +23,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
-import { running, takeLock } from './release-lock.mjs';
+import { dropOnExit, running, takeLock } from './release-lock.mjs';
 import { noteProblem } from './changelog.mjs';
 import { readTimes, timesFile } from './release-times.mjs';
 
@@ -360,6 +360,7 @@ async function main(argv) {
   }
   const lock = takeLock({ pid: process.pid, tag, lane });
   if (!lock.ok) { console.log(lock.message); return 1; }
+  dropOnExit(); // a finished or failed train leaves no lock behind (2026-12-06)
   process.env.WS_RELEASE_LOCK_PID = String(process.pid);
   // Meta LEAN-RELEASE LR4 (D5): the train's prepare, tag and merge-back commits skip the agent-only hooks under this lock.
   process.env.WS_RELEASE_BOT = '1';

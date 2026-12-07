@@ -6,6 +6,7 @@
 // "release vX.Y.Z running, lane L".
 //
 //   node src/scripts/release-lock.mjs take vX.Y.Z --pid <pid>     exit 0 taken (or already ours), 1 held by another run
+//   node src/scripts/release-lock.mjs drop --pid <pid>            removes the lock only when <pid> holds it
 //   node src/scripts/release-lock.mjs show                        prints the live holder, nothing when none
 //
 // The file is ~/.cache/wildshard/release.lock (WS_RELEASE_LOCK names another), a JSON line {pid, tag, lane, started}.
@@ -85,6 +86,28 @@ export function takeLock({ file = lockPath(), pid, tag, lane, parent, now = () =
   } finally { rmSync(mine, { force: true }); }
 }
 
+/**
+ * Drop the lock when `pid` holds it, so a finished run leaves none behind. v0.1.124's done release left its lock for
+ * hours and meta's brief went on naming it whenever that pid was alive or reused (2026-12-06). Another holder's lock,
+ * a parent release's included, stays. @param {{ file?: string, pid: number }} input @returns {boolean} dropped
+ */
+export function dropLock({ file = lockPath(), pid }) {
+  if (readHolder(file)?.pid !== pid) return false;
+  const taken = `${file}.drop.${pid}`;
+  try { renameSync(file, taken); } catch { return false; }
+  const was = readHolder(taken);
+  // Taken over between the read and the rename: put the new holder's lock back.
+  if (was?.pid !== pid) { try { linkSync(taken, file); } catch { /* a third run holds it now */ } }
+  rmSync(taken, { force: true });
+  return was?.pid === pid;
+}
+
+/** Drop this process's lock however it exits; 'exit' runs synchronous work only, which dropLock is. @param {string} [file] */
+export function dropOnExit(file = lockPath()) {
+  const pid = process.pid;
+  process.on('exit', () => { dropLock({ file, pid }); });
+}
+
 function main(argv) {
   const [verb, tag] = argv;
   const file = lockPath();
@@ -95,8 +118,9 @@ function main(argv) {
   }
   const at = argv.indexOf('--pid');
   const pid = Number(at > -1 ? argv[at + 1] : process.ppid);
+  if (verb === 'drop' && Number.isSafeInteger(pid)) { dropLock({ file, pid }); return 0; }
   if (verb !== 'take' || !/^v\d+\.\d+\.\d+$/u.test(tag ?? '') || !Number.isSafeInteger(pid)) {
-    console.error('usage: release-lock.mjs take vX.Y.Z --pid <pid> | show');
+    console.error('usage: release-lock.mjs take vX.Y.Z --pid <pid> | drop --pid <pid> | show');
     return 2;
   }
   const parent = Number(process.env.WS_RELEASE_LOCK_PID) || undefined;

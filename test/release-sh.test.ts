@@ -3,8 +3,8 @@
 // but the wrapper handed every argument to release-train.ts, which refused `--merge-back` as an unknown option. The
 // wrapper now sends repo-kit's phases to repo-kit's helper; after a merge-back it prunes the superseded release branches
 // (row 12) and proves npm latest (row 11). Stubs stand in for every script it runs: nothing merges, prunes or publishes.
-import {spawnSync} from 'node:child_process';
-import {chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {spawn, spawnSync} from 'node:child_process';
+import {chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
@@ -41,7 +41,7 @@ function rig(kitExit = 0, guardExit = 0) {
     return {status: result.status, stderr: result.stderr, calls};
   };
   spawnSync('git', ['init', '--quiet', engine], {env});
-  return {run, lock};
+  return {run, lock, env, engine, script: join(scripts, 'release.sh'), scripts};
 }
 
 test('the documented merge-back reaches repo-kit, prunes superseded release branches, proves npm latest, then nudges the Ship rows (meta OJ7)', () => {
@@ -98,9 +98,61 @@ test('a stale lock is taken over; the run holds the lock under its own pid', () 
   expect(result.status).toBe(0);
   expect(result.stderr).toContain('took over a stale lock from v0.1.105, lane gone');
   expect(result.calls).toEqual(['train v0.1.107 --notes n.md']);
-  expect(JSON.parse(readFileSync(lock, 'utf8'))).toMatchObject({tag: 'v0.1.107', lane: 'sonnet-rel-test'});
-  // That run's process has exited, so its lock is stale now: the next start takes it.
+  expect(existsSync(lock), 'a finished run drops its lock').toBe(false);
   expect(run('v0.1.108', '--finish')).toMatchObject({status: 0, calls: ['kit v0.1.108 --finish']});
+  expect(existsSync(lock)).toBe(false);
+});
+
+// 2026-12-06: v0.1.124 finished but its lock stayed (release.sh exec'd into its phase, so nothing dropped it), and meta's
+// brief named a done release as running. A locked run now waits on its phase, drops its own lock and passes a stop on.
+test('a run holds the lock under its own pid while its phase runs, and drops it after, whatever the phase exits', () => {
+  const {run, lock, scripts} = rig();
+  writeFileSync(join(scripts, 'release-train.ts'), `const fs = await import('node:fs');
+fs.writeFileSync(${JSON.stringify(`${lock}.seen`)}, fs.readFileSync(${JSON.stringify(lock)}, 'utf8'));
+process.exitCode = 3;\n`);
+  const result = run('v0.1.109', '--notes', 'n.md');
+  expect(result.status, 'the phase status passes through').toBe(3);
+  const seen = JSON.parse(readFileSync(`${lock}.seen`, 'utf8'));
+  expect(seen).toMatchObject({tag: 'v0.1.109', lane: 'sonnet-rel-test'});
+  expect(seen.pid, 'held by the shell, not the phase').not.toBe(process.pid);
+  expect(existsSync(lock)).toBe(false);
+});
+
+test("a nested run under a live parent's lock leaves that lock in place", () => {
+  const {lock, env, engine, script} = rig();
+  writeFileSync(lock, `${JSON.stringify({pid: process.pid, tag: 'v0.1.110', lane: 'parent', started: '2026-12-06T23:00:00.000Z'})}\n`);
+  const result = spawnSync('bash', [script, 'v0.1.110', '--finish'], {cwd: engine, encoding: 'utf8', env: {...env, WS_RELEASE_LOCK_PID: String(process.pid)}});
+  expect(result.status).toBe(0);
+  expect(JSON.parse(readFileSync(lock, 'utf8'))).toMatchObject({pid: process.pid, lane: 'parent'});
+});
+
+test('a stop sent to the run reaches its phase, and the lock drops', async () => {
+  const {lock, env, engine, script, scripts} = rig();
+  const ready = `${lock}.ready`, stopped = `${lock}.stopped`;
+  writeFileSync(join(scripts, 'release-train.ts'), `const fs = await import('node:fs');
+process.on('SIGTERM', () => { fs.writeFileSync(${JSON.stringify(stopped)}, 'term'); process.exit(143); });
+fs.writeFileSync(${JSON.stringify(ready)}, '1'); setTimeout(() => {}, 20_000);\n`);
+  const child = spawn('bash', [script, 'v0.1.111', '--notes', 'n.md'], {cwd: engine, env, stdio: 'ignore'});
+  for (let tries = 0; !existsSync(ready) && tries < 200; tries++) await new Promise(done => setTimeout(done, 25));
+  expect(existsSync(ready)).toBe(true);
+  const status = new Promise<number | null>(done => child.on('close', done));
+  child.kill('SIGTERM');
+  expect(await status).toBe(143);
+  expect(readFileSync(stopped, 'utf8')).toBe('term');
+  expect(existsSync(lock)).toBe(false);
+});
+
+test('dropLock removes only its own pid\'s lock', async () => {
+  const {dropLock, takeLock} = await import('../src/scripts/release-lock.mjs');
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'release-lock-')));
+  roots.push(root);
+  const file = join(root, 'release.lock');
+  expect(dropLock({file, pid: process.pid}), 'no lock').toBe(false);
+  takeLock({file, pid: process.pid, tag: 'v1.0.0', lane: 'a'});
+  expect(dropLock({file, pid: process.pid + 100_000}), 'another pid').toBe(false);
+  expect(existsSync(file)).toBe(true);
+  expect(dropLock({file, pid: process.pid})).toBe(true);
+  expect(existsSync(file)).toBe(false);
 });
 
 test('takeLock: a live holder refuses others, passes itself and its child; running() reads only a live holder', async () => {

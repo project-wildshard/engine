@@ -22,7 +22,7 @@ import {CHANNELS, RELEASE_PUBLIC_KEY} from './page-release/flow.mjs';
 import {CONFIG, WORKERS} from './page-release/hosts/workers.mjs';
 import {serverPacksReady} from './server-release/publish.mjs';
 import {publication, readPublication, releaseCook, releaseShards, signRelease} from './server-release/sign.mjs';
-import {takeLock} from './release-lock.mjs';
+import {dropOnExit, takeLock} from './release-lock.mjs';
 
 const HOUR = 3_600_000;
 const VERSION = /^v\d+\.\d+\.\d+$/u;
@@ -167,6 +167,7 @@ async function main(argv) {
 
   const lock = takeLock({pid: process.pid, tag: to, lane});
   if (!lock.ok) { console.error(lock.message); return 1; }
+  dropOnExit(); // a finished rollback leaves no lock behind (2026-12-06)
   const word = rollingForward(from, to) ? 'ROLLFORWARD' : 'ROLLBACK';
   // 1. The signed file, with the serial read again under the lock; a resumed run signed it already.
   if (!resume) await signTarget(channel, current, target, toBuild);
