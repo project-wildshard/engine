@@ -1,3 +1,6 @@
+import { existsSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
 import { openRig } from '../scripts/online-rig.mjs';
 import { rigOptions, rigSocketPath } from '../scripts/online-rig-options.mjs';
@@ -31,4 +34,19 @@ test('the rig socket fits a Unix socket path however deep the work folder is', (
   expect(path).toMatch(/\/ws-pg-[a-f0-9]{16}\.sock$/u);
   expect(rigSocketPath(deep, '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T')).toBe(path);
   expect(rigSocketPath(`${deep}-2`, '/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T')).not.toBe(path);
+});
+
+// main 0a49cdda7's local push gate: under Vitest the temp folder is `<checkout>/tmp/vitest/<pid>/<pid>`, too deep itself
+test('a temp folder too deep for the socket gives way to a short fallback folder, made on demand', () => {
+  const deep = `/Users/someone/projects/games/wildshard/engine/.worktrees/some-lane/tmp/rig-ports/run-abcdef/rig-0`;
+  const vitestTemp = '/Users/someone/projects/games/wildshard/engine/.worktrees/some-lane/tmp/vitest/65184/65186';
+  // the real fallback's parent, ~/.cache/wildshard, with a folder of this run's own
+  const fallback = join(homedir(), '.cache', 'wildshard', `rig-socket-test-${String(process.pid)}`, 'sockets');
+  try {
+    const path = rigSocketPath(deep, vitestTemp, fallback);
+    expect(path.startsWith(`${fallback}/ws-pg-`)).toBe(true);
+    expect(Buffer.byteLength(path)).toBeLessThanOrEqual(103);
+    expect(existsSync(fallback)).toBe(true);
+    expect(() => rigSocketPath(deep, vitestTemp, `${vitestTemp}/even/deeper`)).toThrow('No rig socket folder fits');
+  } finally { rmSync(dirname(fallback), { recursive: true, force: true }); }
 });
