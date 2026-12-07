@@ -242,3 +242,9 @@ step the same.
   failed pin-local on the deletion branch. Regenerate it the way
   2026-11-26-format-upload-test-fixtures.md says, from that commit or
   later. pin-local passes on main and on plan/wasm-delete.
+- 12-07: the first land of plan/wasm-delete stopped on check:paths.
+  script-scenario-metrics fingerprinted the deleted decisionModule.ts,
+  so every scenario host hash would read null. The fingerprint, the
+  cell profile and the budget profile's guest entry now name
+  decisionModuleV2.ts, the module DecisionHost runs. Old receipts read
+  as stale, which is right: the host changed.

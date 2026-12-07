@@ -29,7 +29,7 @@ const sourceOf = frame => frame.url.endsWith(bundle) ? moduleAt(frame.lineNumber
 
 /** A guest entry, as the H21 meter wraps it. */
 /** @param {string} file @param {string} name */
-const entry = (file, name) => (file.endsWith('/script/moduleV2.ts') && /run$/u.test(name)) || (file.endsWith('/script/decisionModule.ts') && /^(?:invoke|rewind)$/u.test(name))
+const entry = (file, name) => (file.endsWith('/script/moduleV2.ts') && /run$/u.test(name)) || (file.endsWith('/script/decisionModuleV2.ts') && /^(?:invoke|rewind)$/u.test(name))
   || (file.endsWith('/script/host.ts') && name === 'runCall') || (file.endsWith('/script/viewLane.ts') && name === 'call');
 /** @param {Frame} frame */
 function bucket(frame) {

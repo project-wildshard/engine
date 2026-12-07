@@ -16,7 +16,7 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
  * @param {string} root */
 export function scenarioHostHash(root) {
   const fingerprint=createHash('sha256');
-  for(const path of ['src/server/engine/script/decision.ts','src/shared/engine/script/decisionModule.ts','src/format/scriptAbiV1.ts']) {
+  for(const path of ['src/server/engine/script/decision.ts','src/shared/engine/script/decisionModuleV2.ts','src/format/scriptAbiV1.ts']) {
     // The fingerprint keeps format's old path: same bytes, same receipts.
     const file=path.startsWith('src/format/')?formatSource(root,path.slice('src/format/'.length)):resolve(root,path);if(!existsSync(file))return null;
     fingerprint.update(`${path}\0`);fingerprint.update(readFileSync(file));fingerprint.update('\0');

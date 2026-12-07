@@ -21,7 +21,7 @@ interface Profile { nodes: Node[]; samples: number[]; timeDeltas: number[]; star
 /** A guest entry: every sample under one of these is script time, as the H21 meter counts it. */
 const ENTRY = (frame: Node['callFrame']): boolean =>
   (frame.url.endsWith('/script/moduleV2.ts') && frame.functionName.endsWith('run'))
-  || (frame.url.endsWith('/script/decisionModule.ts') && /(?:invoke|rewind)$/u.test(frame.functionName))
+  || (frame.url.endsWith('/script/decisionModuleV2.ts') && /(?:invoke|rewind)$/u.test(frame.functionName))
   || (frame.url.endsWith('/script/host.ts') && frame.functionName.endsWith('runCall'))
   || (frame.url.endsWith('/script/viewLane.ts') && frame.functionName.endsWith('call'));
 const path = (url: string): string => { const at = url.indexOf('/src/'); return at === -1 ? url.replace(/^file:\/\/.*\/node_modules\//u, 'node_modules/') : url.slice(at + 1); };
