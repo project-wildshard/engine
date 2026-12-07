@@ -20,18 +20,21 @@ function fixture(){
   lendNalatiKokpar(scope);
   Reflect.set(sky,'csm',{lights:[]});Reflect.set(sky,'sunDir',new THREE.Vector3(0,1,0));vi.spyOn(sky,'setupMaterial').mockImplementation(()=>undefined);
   vi.spyOn(terrain,'terrainHeight').mockImplementation((x,z)=>x*.001+z*.002);
-  const player={position:new THREE.Vector3(4,0,6),velocity:new THREE.Vector3(2,0,0),yaw:.4},events:string[]=[],flags=new Flags('orchard-delivery');
+  const script=parseDecisionScripts([carriedQuestRows.program.script])[0];
+  if(script===undefined)throw new Error('Missing fixture script');
+  // WASM-HOST H13: a v2 guest bakes its row's params in as literals, so the fixture plays on the authored home and goals
+  const param=(name:string):number=>{const value=script.params[name];if(typeof value!=='number')throw new Error(`Missing ${name}`);return value;};
+  const home={x:param('homeX'),z:param('homeZ')},goals=[{x:param('goal0X'),z:param('goal0Z')},{x:param('goal1X'),z:param('goal1Z')}];
+  const player={position:new THREE.Vector3(home.x,0,home.z),velocity:new THREE.Vector3(2,0,0),yaw:.4},events:string[]=[],flags=new Flags('orchard-delivery');
   Object.assign(quest,{flags,def:{id:'orchard'}});publishBoundQuest(scope,quest);
   const world={sky,registry:new WorldRegistry(),player},play={hud:{toast:(text:string)=>{events.push(text);}},music:{sting:()=>undefined}},runtime={world,play};
   // Concrete fixture services, with no application construction or asynchronous boot.
   const ctx={} as ShardContext;Object.assign(ctx,{scope,game:{runtime}});
-  const script=parseDecisionScripts([carriedQuestRows.program.script])[0];
-  if(script===undefined)throw new Error('Missing fixture script');
-  const rows={...carriedQuestRows,quest:'orchard',objectName:'delivery-crate',carrier:{kind:'player',minimumSpeed:1},home:{x:4,z:6},goals:[{x:12,z:6},{x:-4,z:6}],
-    program:{...carriedQuestRows.program,script:{...script,id:'orchard.delivery',params:{...script.params,homeX:4,homeZ:6,goal0X:12,goal0Z:6,goal1X:-4,goal1Z:6}}},
+  const rows={...carriedQuestRows,quest:'orchard',objectName:'delivery-crate',carrier:{kind:'player',minimumSpeed:1},home,goals,
+    program:{...carriedQuestRows.program,script:{...script,id:'orchard.delivery'}},
     warning:[],events:[{value:1,effects:[{kind:'toast',text:'Loaded'}]},{value:5,effects:[{kind:'toast',text:'Too slow'}]},{value:7,effects:[{kind:'toast',text:'Delivered'},{kind:'flag',flag:'delivery:won'}]}]};
   const create=()=>construction.run(()=>new CarriedQuestProp(ctx,rows,carriedPropFiles));
-  return {construction,scope,ctx,world,play,runtime,quest,flags,player,events,rows,create,dispose:()=>{scope.dispose();construction.dispose();vi.restoreAllMocks();}};
+  return {home,goals,construction,scope,ctx,world,play,runtime,quest,flags,player,events,rows,create,dispose:()=>{scope.dispose();construction.dispose();vi.restoreAllMocks();}};
 }
 
 it('delivers a player-carried crate without a riding owner and keeps the AS cadence/effect order',()=>{
@@ -39,10 +42,11 @@ it('delivers a player-carried crate without a riding owner and keeps the AS cade
   try{
     const prop=f.create();
     prop.update(.05);expect(prop.carrying).toBe(false);prop.update(.05);expect(prop.carrying).toBe(true);expect(f.events).toEqual(['Loaded']);
-    f.player.position.set(6,3,6);f.player.yaw=.8;prop.update(.01);
-    expect(prop.object.position.x).toBe(6+Math.cos(.8)*f.rows.poses.attached.out);expect(prop.object.rotation.y).toBe(.8+f.rows.poses.attached.yaw);
-    f.player.position.set(12,3,6);prop.update(.1);expect(prop.carrying).toBe(false);expect(f.events).toEqual(['Loaded','Delivered']);expect(f.flags.has('delivery:won')).toBe(true);
-    expect(prop.object.position.x).toBe(12);expect(prop.object.position.y).toBe(12*.001+6*.002+f.rows.poses.delivered.height);
+    f.player.position.set(f.home.x+2,3,f.home.z);f.player.yaw=.8;prop.update(.01);
+    expect(prop.object.position.x).toBe(f.home.x+2+Math.cos(.8)*f.rows.poses.attached.out);expect(prop.object.rotation.y).toBe(.8+f.rows.poses.attached.yaw);
+    const goal=f.goals[0];if(goal===undefined)throw new Error('Missing goal');
+    f.player.position.set(goal.x,3,goal.z);prop.update(.1);expect(prop.carrying).toBe(false);expect(f.events).toEqual(['Loaded','Delivered']);expect(f.flags.has('delivery:won')).toBe(true);
+    expect(prop.object.position.x).toBe(goal.x);expect(prop.object.position.y).toBe(goal.x*.001+goal.z*.002+f.rows.poses.delivered.height);
     expect(mount).not.toHaveBeenCalled();
   }finally{f.dispose();}
 });
@@ -51,7 +55,7 @@ it('uses declared player movement eligibility and never reads a rendered pose as
   const f=fixture();try{
     const prop=f.create();prop.object.position.set(999,999,999);prop.update(.1);expect(prop.carrying).toBe(true);
     f.player.velocity.set(0,0,0);prop.update(2.5);expect(prop.carrying).toBe(true);prop.update(.1);
-    expect(prop.carrying).toBe(false);expect(f.events).toEqual(['Loaded','Too slow']);expect(prop.object.position.x).toBe(4);
+    expect(prop.carrying).toBe(false);expect(f.events).toEqual(['Loaded','Too slow']);expect(prop.object.position.x).toBe(f.home.x);
   }finally{f.dispose();}
 });
 

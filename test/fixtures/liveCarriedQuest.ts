@@ -4,15 +4,21 @@ import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { parseCarriedQuest } from '@wildshard/format/questSteps';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
-import { liveBytes, liveJson, livePath } from './livePin';
+import { ReturnModulesSchema, type ReturnModuleRow } from '@wildshard/format/scriptContract';
+import { parse } from 'valibot';
+import { liveBytes, liveJson, livePath, liveSection } from './livePin';
 const NALATI = 'nalati-grasslands';
 export const carriedQuestRows = parseCarriedQuest(liveJson(NALATI, 'quests/carried.json'));
 export const carriedPropFiles = new Map([['models/specimens/quest-prop.bin', liveBytes(NALATI, 'models/specimens/quest-prop.bin')]]);
 const script = parseDecisionScripts([carriedQuestRows.program.script])[0];
 if (script === undefined) throw new Error('Missing live carried quest script');
 const modules = new Map([[script.module.slice('blobs/wasm/'.length, -'.wasm'.length), livePath(NALATI, script.module)]]);
+// WASM-HOST H13: the pin's own lent row for the module: its v2 projection row once the pin is witness-free (sdk 0.9.19),
+// else the ABI 1 script row
+const lentRow = parse(ReturnModulesSchema, liveSection(NALATI, 'actors/return-scripts')).find(row => row.module === script.module && row.abi === 2);
+const lent: readonly ReturnModuleRow[] = lentRow === undefined ? parseDecisionScripts([carriedQuestRows.program.script]) : [lentRow];
 export function lendLiveKokpar(owner: Scope): void {
-  ReturnProgram.lendModules(owner, modules, parseDecisionScripts([carriedQuestRows.program.script]));
+  ReturnProgram.lendModules(owner, modules, lent);
 }
 /** Nalati's Kokpar oval as authored (centre, radii and turn), written down by hand as the test's independent oracle. */
 export const KOKPAR = { x: -61, z: 36, rx: 34, rz: 22, rot: 0.25 } as const;

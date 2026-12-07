@@ -29,11 +29,12 @@ test('return programs share one memory per page count and answer exactly as alon
   }finally{for(const scope of scopes)scope.dispose();}
 });
 
-test('stateless decision modules take turns in one memory; stateful modules keep their own', () => {
+// WASM-HOST H13: this runs the ABI 1 riding witness, which a witness-free pin (sdk 0.9.19) no longer ships
+test.skipIf(ridingWitnessBytes === undefined)('stateless decision modules take turns in one memory; stateful modules keep their own', () => {
   const bytes = (row: { bytes: string }): Uint8Array => Uint8Array.from(atob(row.bytes), byte => byte.codePointAt(0) ?? 0);
   const ports = { read: () => 0, list: () => 0 };
   const legacy=structuredClone([programs.approach,programs.breaking]);
-  for(const row of legacy)row.bytes=Buffer.from(ridingWitnessBytes).toString('base64');
+  for(const row of legacy)row.bytes=Buffer.from(ridingWitnessBytes ?? []).toString('base64');
   const [a, b] = legacy.map(row => new DecisionModule(bytes(row), [0, 0], ports, true));
   const [c, d] = legacy.map(row => new DecisionModule(bytes(row), [0, 0], ports));
   expect(a?.memory).toBe(b?.memory);

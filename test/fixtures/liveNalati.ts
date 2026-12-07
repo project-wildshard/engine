@@ -12,7 +12,7 @@ import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
 import type { SimHost } from '../../src/server/engine/sim';
 import { nalatiPin, NALATI_RIDING_PROGRAMS, admission } from './engine-lift/pins';
-import { liveBytes, liveJson, livePath, liveSection } from './livePin';
+import { liveBytes, liveJson, liveNames, livePath, liveSection } from './livePin';
 
 const NALATI = 'nalati-grasslands';
 const program = v.object({...ReturnProgramSchema.entries, script: DecisionScriptsSchema.pipe[2].item, v2: ReturnProjectionV2Schema});
@@ -22,16 +22,19 @@ export const liveAdmissionProgram = admission;
 export function liveAdmissionNative(host: SimHost): ReturnProgram { lendLiveNalati(host.scope); return ReturnProgram.native(host, admission); }
 export function liveAdmissionPage(owner: Scope): ReturnProgram { lendLiveNalati(owner); return ReturnProgram.page(admission, owner); }
 export const liveRiding = v.parse(v.object({initial: v.record(v.string(), v.number()), approach: program, breaking: program, riding: program}), NALATI_RIDING_PROGRAMS);
-export const liveRidingWitness = liveBytes(NALATI, 'behaviour/riding-witness.bin');
+/** The riding guests' ABI 1 witness, or undefined once the pin ships none (sdk 0.9.19 is witness-free, WASM-HOST H13). */
+export const liveRidingWitness: Uint8Array | undefined = liveNames(NALATI).includes('behaviour/riding-witness.bin') ? liveBytes(NALATI, 'behaviour/riding-witness.bin') : undefined;
 const titan = v.parse(v.object({programs: v.object({attack: program, wind: program})}), liveJson(NALATI, 'combat/titan-fight.json')).programs;
 /** The titan fight's attack and wind guests; `fire` is the pasture wind and `rules` the attack, as the fight lends them. */
 export const liveTitanPrograms = {attack: titan.attack, wind: titan.wind, fire: titan.wind, rules: titan.attack};
 export const liveTitanModule = livePath(NALATI, `blobs/wasm/${titan.attack.v2.artifact.hash}.wasm`);
 type Guest = v.InferOutput<typeof program>;
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
-/** A guest with its witness and ABI2 module inline, as a raw return program carries them. */
+/** A guest with its ABI2 module inline, as a raw return program carries it, and its witness while the pin ships one (a
+ *  witness-free program names its v2 module in its script and stays witness-free, WASM-HOST H13). */
 function inline(row: Guest) {
-  return {...row, bytes: base64(livePath(NALATI, row.script.module)), v2: {...row.v2, bytes: base64(livePath(NALATI, `blobs/wasm/${row.v2.artifact.hash}.wasm`))}};
+  const v2Module = `blobs/wasm/${row.v2.artifact.hash}.wasm`, witnessFree = row.bytes === '' && row.script.module === v2Module;
+  return {...row, bytes: witnessFree ? '' : base64(livePath(NALATI, row.script.module)), v2: {...row.v2, bytes: base64(livePath(NALATI, v2Module))}};
 }
 export const liveTitanInline = {attack: inline(titan.attack), wind: inline(titan.wind), fire: inline(titan.wind), rules: inline(titan.attack)};
 export const liveWildlife = v.parse(WildlifePopulationSchema, liveJson(NALATI, 'actors/wildlife.json'));
@@ -47,13 +50,17 @@ export const liveHeld = {program: heldGuest};
 /** Nalati's live night encounter (combat/timed-encounters.json) with the audio cues its client plan declares. */
 const cues = v.parse(v.object({features: v.array(v.looseObject({kind: v.string()}))}), liveSection(NALATI, 'client/plan')).features.find(row => row.kind === 'audio.cues');
 if (cues === undefined) throw new Error('Nalati declares no audio cues');
-export const liveNight = v.parse(v.object({
+const nightJson = v.parse(v.looseObject({}), liveJson(NALATI, 'combat/timed-encounters.json'));
+/** WASM-HOST H13: the night program's v2 candidate, which the script-only parse below drops (a witness-free pin needs it). */
+const nightV2 = v.parse(v.object({program: v.looseObject({v2: v.optional(ReturnProjectionV2Schema)})}), nightJson).program.v2;
+const nightRows = v.parse(v.object({
   program: v.object({...ReturnProgramSchema.entries, script: DecisionScriptsSchema.pipe[2].item}), cues: v.unknown(),
   slots: EncounterSlotsSchema, view: SlotViewSchema, patrol: EncounterPatrolSchema, motion: EncounterScheduleSchema, ride: PatrolViewSchema,
   phases: v.object({slots: v.array(v.string()), patrol: v.array(v.string())}),
   parameters: v.record(v.string(), v.number()), respawn: v.number(), lightFloor: v.number(),
   tell: v.object({cone: v.number(), reach: v.number(), wind: v.number(), strike: v.number()}),
-}), {...v.parse(v.looseObject({}), liveJson(NALATI, 'combat/timed-encounters.json')), cues: cues['rows']});
+}), {...nightJson, cues: cues['rows']});
+export const liveNight = nightV2 === undefined ? nightRows : {...nightRows, program: {...nightRows.program, v2: nightV2}};
 const titanFight = v.parse(v.looseObject({king: v.looseObject({page: v.looseObject({cuts: v.unknown(), hazards: v.record(v.string(), v.unknown())})}),
   arenaScript: v.looseObject({contacts: v.record(v.string(), v.unknown())})}), liveJson(NALATI, 'combat/titan-fight.json'));
 /** The Golden King as the titan fight declares him (client, portal, page, encounter, reward, tuning). */

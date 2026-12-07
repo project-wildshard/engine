@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { ReturnModulesSchema } from '@wildshard/format/scriptContract';
 import { WeatherReactionsSchema } from '@wildshard/format/weatherProgram';
 import { ReturnProgramSchema } from '@wildshard/format/namedJsonContracts';
+import { ReturnProjectionV2Schema } from '@wildshard/format/returnProjectionV2';
 import { loadHeadlessFolder } from '../../../src/server/host/headlessFolder';
 import { ReturnProgram } from '../../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../../src/shared/engine/app/scope';
@@ -27,7 +28,12 @@ export function lendNalatiAdmission(scope: Scope): void { nalatiPin.lend(scope);
 export function lendNalatiPasture(scope: Scope): void { nalatiPin.lend(scope); }
 export function lendNalatiRiding(scope: Scope): void { nalatiPin.lend(scope); }
 export function admissionNative(host: SimHost): ReturnProgram { nalatiPin.lend(host.scope); return ReturnProgram.native(host, admission); }
-export const weatherWitness = v.parse(v.object({ reactions: WeatherReactionsSchema }), await nalatiPin.product.json('world/weather.json')).reactions;
+const weatherJson = await nalatiPin.product.json('world/weather.json');
+const weatherRows = v.parse(v.object({ reactions: WeatherReactionsSchema }), weatherJson).reactions;
+// WASM-HOST H13: the reactions parse drops the v2 candidate; a witness-free pin (sdk 0.9.19) needs it, its module inline
+const weatherV2 = v.parse(v.object({ reactions: v.looseObject({ v2: v.optional(ReturnProjectionV2Schema) }) }), weatherJson).reactions.v2;
+export const weatherWitness = weatherV2 === undefined ? weatherRows
+  : { ...weatherRows, v2: { ...weatherV2, bytes: Buffer.from(nalatiPin.assets.get(weatherV2.artifact.hash) ?? []).toString('base64') } };
 const titan = v.parse(v.object({ programs: v.object({ attack: ReturnProgramSchema, wind: ReturnProgramSchema }) }), await nalatiPin.product.json('combat/titan-fight.json'));
 export const titanPrograms = { attack: inlineProgram(titan.programs.attack, nalatiPin.assets), wind: inlineProgram(titan.programs.wind, nalatiPin.assets), rules: inlineProgram(titan.programs.attack, nalatiPin.assets) };
 export const NALATI_PASTURE = titanPrograms.wind;

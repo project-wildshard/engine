@@ -218,3 +218,12 @@ step the same.
   witness-free program witness-free, the Pine offers test lends the
   pin's return-scripts rows, and the director test compares with the
   recorded v0 sizes. 78 importers pass on the current pins.
+- Nalati fixtures read both pin shapes ahead of the re-pin: the riding
+  witness is optional (the legacy taming replay and the shared-memory
+  witness case skip without it), Titan inline programs stay
+  witness-free, the night and weather programs keep their v2 candidate
+  through the script-only parse, the weather fixture lends the pin's
+  own return-scripts row, and the carried-quest test plays on the
+  authored home and goals (a v2 guest bakes its params in). 64
+  importers pass on the current pins and on a local Nalati 069cf8b
+  candidate (3 skipped there: ABI 1-only cases).

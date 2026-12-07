@@ -36,7 +36,9 @@ export function tamingRig(saved: string | null = null, actorId='wild',companionI
     hurt: value => { events.push(`hurt:${String(value)}`); }, toast: value => { events.push(`notice:${value}`); },
   };
   lendNalatiRiding(scope);
-  const bytes=Buffer.from(ridingWitnessBytes).toString('base64');
+  // The legacy binding runs the riding guests' ABI 1 witness, which only a pre-0.9.19 pin ships (WASM-HOST H13)
+  const witness=(): string => { if (ridingWitnessBytes === undefined) throw new Error('The legacy taming binding needs a pin that ships its riding witness'); return Buffer.from(ridingWitnessBytes).toString('base64'); };
+  const bytes=legacy?witness():'';
   const binding = legacy?new LegacyTamingBinding({...opts,programs:{...programs,approach:{script:programs.approach.script,bytes},breaking:{script:programs.breaking.script,bytes},riding:{script:programs.riding.script,bytes}}}):new TamingBinding(opts,scope);
   binding.onBreaking = on => { events.push(`breaking:${String(on)}`); };
   binding.onBonded = actor => { events.push(`bonded:${actor.entityId}`); };
