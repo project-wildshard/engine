@@ -18,3 +18,16 @@ loadScaledMs keeps the base on a hosted runner, so a 10 s base left
 The four tests prove what a fight tells its views, not its speed, so
 the base fence is 30 s (FENCE_MS): 6x a normal CI run, 20x the
 MacBook. It still stretches with load as row 12b set up.
+
+## The Playwright install gets a time limit
+
+The dispatched main CI on 950b84bf2 (run 47905707773), right after a
+GitHub Actions outage, lost explore-e2e to its 10-minute job timeout:
+the Explore tests ran fine (24 s for the first), but `playwright
+install --with-deps` took 6 minutes because the Ubuntu mirror served
+35 MB at 99 kB/s. ci-playwright-install.sh already fell back to the
+browser alone when apt failed; a slow apt never failed. The
+--with-deps half now gets WS_PLAYWRIGHT_DEPS_SECONDS (default 120 s),
+its process group stopped by a watchdog, then the same fallback.
+src/test/ci-playwright-install.test.mjs proves the fast, failed and
+slow cases with a fake pnpm.
