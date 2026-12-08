@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {cancunHour, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
+import {publishedRefs, cancunHour, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -316,4 +316,11 @@ test('--cut names one green main commit: only its runs are eligible, and a short
 test('a step never carries the release-hours waiver', () => {
   const env = stepEnv({PATH: '/bin', ASSISTED_BY: 'Claude:claude-opus-5-5', ALLOW_OUTSIDE_RELEASE_HOURS: 'Jake: overnight'}, {}, 'opus-x');
   expect(env).toEqual({PATH: '/bin', ASSISTED_BY: 'Claude:claude-opus-5-5', WS_LANE_NAME: 'opus-x'});
+});
+
+// v0.1.129: the production tag step tagged locally and its push was refused; release-now then read the version as released.
+test('a version tag only origin lacks is no release, so the prepared release resumes', () => {
+  const refs = ['refs/tags/v0.1.128', 'refs/tags/v0.1.129', 'refs/tags/server-staging-abc', 'refs/remotes/origin/release/v0.1.129'];
+  expect(publishedRefs(refs, ['refs/tags/v0.1.128'])).toEqual(['refs/tags/v0.1.128', 'refs/tags/server-staging-abc', 'refs/remotes/origin/release/v0.1.129']);
+  expect(resumable(publishedRefs(refs, ['refs/tags/v0.1.128']), '00:00 UTC opus-x START v0.1.129 cut\n', [], 'opus-x')).toBe('v0.1.129');
 });

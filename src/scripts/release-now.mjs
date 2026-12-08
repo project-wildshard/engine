@@ -274,6 +274,16 @@ export function cutRuns(runs, cut) {
   return cut === undefined ? [...runs] : runs.filter(run => run.headSha === cut);
 }
 
+/** v0.1.129's production tag step made its annotated tag, then its push was refused: the local tag stayed, and the next
+ * release-now read v0.1.129 as released ("no release v0.1.130") instead of resuming it (FER26). A version tag counts only
+ * once origin holds it; the kit's tag step reuses a local one on the rerun.
+ * @param {readonly string[]} refs local `refs/tags/*`, `refs/heads/release/*`, `refs/remotes/origin/release/*`
+ * @param {readonly string[]} remote origin's `refs/tags/*` @returns {string[]} */
+export function publishedRefs(refs, remote) {
+  const held = new Set(remote);
+  return refs.filter(ref => !/^refs\/tags\/v\d+\.\d+\.\d+$/u.test(ref) || held.has(ref));
+}
+
 export function stepEnv(base, step, lane) {
   // v0.1.129's production tag push was refused: ALLOW_OUTSIDE_RELEASE_HOURS reached the push hook, which wants every set
   // ALLOW_* named in an outgoing commit or tag (J381). The waiver is this command's own gate, decided before any step and
@@ -291,7 +301,8 @@ const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'ut
 
 function decisionNow(root, lane, cut) {
   refreshReminderRefs(root);
-  const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release']).split('\n');
+  const local = git(root, ['for-each-ref', '--format=%(refname)', 'refs/tags', 'refs/heads/release', 'refs/remotes/origin/release']).split('\n');
+  const refs = publishedRefs(local, git(root, ['ls-remote', '--tags', '--refs', 'origin', 'v*']).split('\n').map(line => line.split(/\s+/u)[1] ?? ''));
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
   // FER18: a superseded cut is no release; the clock reads the one before it, and the next version comes after both.
   const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now(), supersededTags(log));
