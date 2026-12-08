@@ -3,8 +3,10 @@
 // Cancún, after a lane booted the iOS Simulator for a Driftwood fps run and its WebKit played game audio on his
 // speakers: "NO FUCKING SOUND IN HEADLESS CHROME", "NEVER FUCKING SOUND SOUND OFF". No agent run makes a sound. This
 // refuses:
-//   - booting or driving the iOS Simulator: `simctl boot|launch|openurl`, `open -a Simulator`, `open …/Simulator.app`,
-//     `idb boot|launch|open` (the Simulator has no command-line mute; phone proof is headless, muted Playwright);
+//   - booting or driving the iOS Simulator (`simctl boot|launch|openurl`, `open -a Simulator`, `open …/Simulator.app`,
+//     `idb boot|launch|open`) while the Mac's output is NOT muted. The Simulator has no mute of its own; engine's
+//     `src/scripts/sim-lane.sh lease|run` mutes the Mac while a Simulator is booted and restores the earlier state on
+//     release or reap. Jake, 2026-12-08: "you're supposed to be able to use the iOS simulator", so a muted Mac passes;
 //   - a Chromium or Chrome binary run by hand without `--mute-audio`;
 //   - `playwright open|codegen|cr|wk|ff|…` (a headed browser with sound on);
 //   - agent-browser `--args` / `AGENT_BROWSER_ARGS` that replace the config's `--mute-audio` and lack it;
@@ -17,6 +19,7 @@
 // launch through its repo's marker (engine's own, or the kit's), so only the marker itself is read here.
 // Escape hatch (J381): ALLOW_AGENT_SOUND=1 in the command, only on Jake's word. Bad input prints nothing and exits 0: a
 // hook must never break a session.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -46,11 +49,30 @@ function unquote(command) {
 /** @param {string} text @param {string[]} quoted */
 const requote = (text, quoted) => text.replace(/__Q(\d+)__/gu, (_, index) => quoted[Number(index)] ?? '');
 
+const SIMULATOR = 'the Mac\'s output is not muted and the iOS Simulator plays its audio there';
+
+/**
+ * Whether the Mac's output is muted now (read only when a Simulator command is seen). NO_SOUND_GUARD_MUTED=1|0 in the
+ * hook's own environment stands in for the reading in tests. Unreadable (no osascript, no output device): not muted.
+ * @returns {boolean}
+ */
+export function macMuted() {
+  const fake = process.env['NO_SOUND_GUARD_MUTED'];
+  if (fake === '1' || fake === '0') return fake === '1';
+  try {
+    const out = execFileSync('osascript', ['-e', 'output muted of (get volume settings)'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.trim() === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Why a shell command would make a sound on Jake's Mac, or null when it would not.
- * @param {string} command @returns {string | null}
+ * @param {string} command @param {{ muted?: () => boolean }} [options] reads the Mac's mute (default macMuted)
+ * @returns {string | null}
  */
-export function makesSound(command) {
+export function makesSound(command, { muted = macMuted } = {}) {
   if (/(?:^|\s)ALLOW_AGENT_SOUND=1(?:\s|$)/u.test(command)) return null;
   const { bare, quoted } = unquote(command);
   // A command word also starts after $( ( or a backtick.
@@ -66,13 +88,14 @@ export function makesSound(command) {
     const argText = args.join(' ');
     if (name === 'simctl' || (name === 'xcrun' && args[0] === 'simctl')) {
       const verb = name === 'simctl' ? args[0] : args[1];
-      if (/^(?:boot|launch|openurl)$/u.test(verb ?? '')) return 'the iOS Simulator plays game audio on the Mac\'s speakers and has no mute';
+      if (/^(?:boot|launch|openurl)$/u.test(verb ?? '') && !muted()) return SIMULATOR;
     }
-    if (name === 'idb' && /^(?:boot|launch|open)$/u.test(args[0] ?? '')) return 'the iOS Simulator plays game audio on the Mac\'s speakers and has no mute';
+    if (name === 'idb' && /^(?:boot|launch|open)$/u.test(args[0] ?? '') && !muted()) return SIMULATOR;
     if (name === 'open') {
       const app = args.findIndex((arg) => arg === '-a');
       if ((app >= 0 && /(?:^|\/)Simulator(?:\.app)?$/u.test(args[app + 1] ?? '')) || args.some((arg) => /Simulator\.app\/?$/u.test(arg))) {
-        return 'the iOS Simulator plays game audio on the Mac\'s speakers and has no mute';
+        if (!muted()) return SIMULATOR;
+        continue;
       }
       if (args.some((arg) => GAME_URL.test(arg))) return '`open` of a game page plays its audio in a desktop browser';
       continue;
@@ -154,9 +177,11 @@ export function refusal(reason) {
   return [
     `BLOCKED by .agents/hooks/no-sound-guard.mjs: ${reason}.`,
     '',
-    'No sound from agent runs, ever (Jake, 2026-11-24: "NEVER FUCKING SOUND SOUND OFF"). Never boot the iOS',
-    'Simulator; prove phone layouts on headless Playwright WebKit or Chromium at 402 x 874. Every Chromium launch',
-    'passes --mute-audio (with --use-mock-keychain --password-store=basic), headless.',
+    'No sound from agent runs, ever (Jake, 2026-11-24: "NEVER FUCKING SOUND SOUND OFF"). The iOS Simulator is',
+    'allowed while the Mac is muted: lease it with engine\'s src/scripts/sim-lane.sh lease <device> [min] (or run),',
+    'which mutes the Mac while a Simulator is booted and restores the earlier state on release or reap; then drive',
+    'it (simctl openurl, idb). Every Chromium launch passes --mute-audio (with --use-mock-keychain',
+    '--password-store=basic), headless.',
     'Escape hatch, only on Jake\'s word: put ALLOW_AGENT_SOUND=1 in front of the command.',
   ].join('\n');
 }

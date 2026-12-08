@@ -18,3 +18,6 @@ through while the Mac is muted, so a leased device can be driven with
 `simctl openurl` and `idb`. Tests: `src/scripts/test_sim_lane.py`
 fakes `osascript` and covers lease/release, run, an already-muted Mac,
 a mute that will not take, and a reap restore.
+
+The guard itself is stamped from repo-kit `1ef3461` in its own commit
+(`.agents/hooks/no-sound-guard.mjs` and its test), the kit copy only.

@@ -10,23 +10,46 @@ import { test } from 'node:test';
 import { makesSound, staleSilence } from '../no-sound-guard.mjs';
 
 const HOOK = fileURLToPath(new URL('../no-sound-guard.mjs', import.meta.url));
-const run = (payload) => spawnSync(process.execPath, [HOOK], { input: JSON.stringify(payload), encoding: 'utf8' });
+// NO_SOUND_GUARD_MUTED stands in for the hook's osascript reading of the Mac's mute (unmuted unless a test says so).
+const run = (payload, muted = '0') => spawnSync(process.execPath, [HOOK], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, NO_SOUND_GUARD_MUTED: muted } });
+const unmuted = { muted: () => false };
+const muted = { muted: () => true };
 
-test('booting or driving the iOS Simulator is refused', () => {
-  for (const command of [
-    'xcrun simctl boot "iPhone 17 Pro"',
-    'xcrun simctl boot wildshard-iphone && xcrun simctl openurl booted http://localhost:5173',
-    'simctl launch booted com.apple.mobilesafari',
-    'open -a Simulator',
-    'open -g -a Simulator',
-    'open -a /Applications/Xcode.app/Contents/Developer/Applications/Simulator.app',
-    'open "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"',
-    'idb boot ABC',
-    'cd engine; xcrun simctl boot X',
-    'echo $(xcrun simctl boot X)',
-  ]) {
-    assert.match(makesSound(command) ?? '', /iOS Simulator/u, command);
+const SIMULATOR_COMMANDS = [
+  'xcrun simctl boot "iPhone 17 Pro"',
+  'xcrun simctl boot wildshard-iphone && xcrun simctl openurl booted http://localhost:5173',
+  'simctl launch booted com.apple.mobilesafari',
+  'open -a Simulator',
+  'open -g -a Simulator',
+  'open -a /Applications/Xcode.app/Contents/Developer/Applications/Simulator.app',
+  'open "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"',
+  'idb boot ABC',
+  'cd engine; xcrun simctl boot X',
+  'echo $(xcrun simctl boot X)',
+  'xcrun simctl openurl 0204D232 https://example.com',
+  'idb launch com.apple.mobilesafari',
+];
+
+test('booting or driving the iOS Simulator is refused while the Mac is not muted', () => {
+  for (const command of SIMULATOR_COMMANDS) {
+    assert.match(makesSound(command, unmuted) ?? '', /not muted and the iOS Simulator/u, command);
   }
+});
+
+// Jake, 2026-12-08: "you're supposed to be able to use the iOS simulator". sim-lane.sh mutes the Mac while one is booted.
+test('booting or driving the iOS Simulator passes while the Mac is muted', () => {
+  for (const command of SIMULATOR_COMMANDS) assert.equal(makesSound(command, muted), null, command);
+  assert.equal(makesSound('xcrun simctl openurl booted http://x && afplay a.aiff', muted)?.includes('afplay'), true, 'other sounds still refused');
+});
+
+test('the mute is read only for a Simulator command', () => {
+  let reads = 0;
+  const counting = { muted: () => { reads += 1; return false; } };
+  makesSound('agent-browser open http://localhost:5173', counting);
+  makesSound('xcrun simctl io booted screenshot x.png', counting);
+  assert.equal(reads, 0);
+  makesSound('xcrun simctl openurl booted http://x', counting);
+  assert.equal(reads, 1);
 });
 
 test('an unmuted Chromium, a headed Playwright, a game page in a desktop browser and speakers are refused', () => {
@@ -45,7 +68,7 @@ test('an unmuted Chromium, a headed Playwright, a game page in a desktop browser
     'afplay /System/Library/Sounds/Glass.aiff',
     'say done',
   ]) {
-    assert.notEqual(makesSound(command), null, command);
+    assert.notEqual(makesSound(command, muted), null, command);
   }
 });
 
@@ -67,19 +90,21 @@ test('muted launches, reads, text, shutdowns, artifacts and the escape hatch pas
     'open project/evidence/board.png',
     'node scripts/fps/table.mjs --profiles phone-high',
     'ls ~/Library/Caches/ms-playwright',
+    'xcrun simctl io booted screenshot shot.png',
     'ALLOW_AGENT_SOUND=1 xcrun simctl boot X',
     '',
   ]) {
-    assert.equal(makesSound(command), null, command);
+    assert.equal(makesSound(command, unmuted), null, command);
   }
 });
 
 test('the hook exits 2 with the way through and the escape hatch; other commands and tools pass silently', () => {
   const blocked = run({ tool_name: 'Bash', tool_input: { command: 'xcrun simctl boot wildshard-iphone' } });
   assert.equal(blocked.status, 2);
-  assert.match(blocked.stderr, /BLOCKED by \.agents\/hooks\/no-sound-guard\.mjs: the iOS Simulator/u);
-  assert.match(blocked.stderr, /headless Playwright WebKit/u);
+  assert.match(blocked.stderr, /BLOCKED by \.agents\/hooks\/no-sound-guard\.mjs: the Mac's output is not muted/u);
+  assert.match(blocked.stderr, /sim-lane\.sh lease/u);
   assert.match(blocked.stderr, /ALLOW_AGENT_SOUND=1/u);
+  assert.equal(run({ tool_name: 'Bash', tool_input: { command: 'xcrun simctl openurl booted https://example.com' } }, '1').status, 0, 'muted: allowed');
   for (const payload of [{ tool_name: 'Bash', tool_input: { command: 'xcrun simctl shutdown all' } }, { tool_name: 'Edit', tool_input: { file_path: 'x' } }, {}]) {
     const passed = run(payload);
     assert.equal(passed.status, 0);
