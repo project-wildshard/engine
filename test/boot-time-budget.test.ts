@@ -43,7 +43,7 @@ test('a software-drawn host is refused, whatever its CPU; a GPU host is read', (
   }
   for (const gpu of ['Apple GPU', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)']) {
     expect(softwareGpu(gpu), gpu).toBe(false);
-    expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: reference.probeMs.webkit}, reference).ok).toBe(true);
+    expect(hostVerdict({browser: 'webkit', throttle: 1, gpu, probeMs: reference.probeMs.webkit, platform: 'darwin'}, reference).ok).toBe(true);
   }
 });
 
@@ -134,4 +134,14 @@ test('the release train reads the phone boot on the MacBook once per release, de
   expect(launch).toContain('.unref()');
   expect(launch).not.toMatch(/await /u);
   expect(readFileSync('docs/server-release.md', 'utf8')).toContain('release-boot.mjs');
+});
+
+// Budgets run 47953887299: an ubuntu runner's WebKit named its software renderer "Apple GPU" and ran the probe 1.40x the
+// reference, so its 50 s Pine boot was judged against the phone's 30 s cap. WebKit off macOS is never a phone's read.
+test('WebKit off macOS is no phone, whatever GPU name it gives', () => {
+  for (const platform of ['linux', 'win32']) {
+    const verdict = hostVerdict({browser: 'webkit', throttle: 1, gpu: 'Apple GPU', probeMs: reference.probeMs.webkit, platform}, reference);
+    expect(verdict.ok, platform).toBe(false);
+    expect(verdict.why).toContain(platform);
+  }
 });

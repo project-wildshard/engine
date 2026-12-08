@@ -35,10 +35,15 @@ export function calibratedThrottle(throttle, probeMs, referenceMs) {
 }
 
 /** Whether this run's host reads a phone's boot, and why not.
- * @param {{browser: string, throttle: number, gpu: string, probeMs: number}} run the probe at the rate the boot ran at
+ * WebKit names every renderer "Apple GPU", whatever draws it, so off macOS its GPU can't be judged: budgets run 47953887299's
+ * ubuntu runner drew WebKit in software, read "Apple GPU" and a 1.40x probe, and its 50 s Pine boot was judged against the
+ * phone's 30 s cap. A WebKit read is a phone's only on macOS.
+ * @param {{browser: string, throttle: number, gpu: string, probeMs: number, platform?: string}} run the probe at the rate the
+ *   boot ran at, on `platform` (default this process's)
  * @param {BootReference} reference */
-export function hostVerdict({browser, throttle, gpu, probeMs}, reference) {
+export function hostVerdict({browser, throttle, gpu, probeMs, platform = process.platform}, reference) {
   if (softwareGpu(gpu)) return {ok: false, why: `WebGL draws in software or a virtual GPU here (${gpu}), not a phone's GPU, so the read is no phone's`};
+  if (browser === 'webkit' && platform !== 'darwin') return {ok: false, why: `WebKit on ${platform} names its renderer "${gpu}" whatever draws it, so the read is no phone's`};
   const base = browser === 'webkit' ? reference.probeMs.webkit : reference.probeMs.chromium;
   if (browser === 'webkit') {
     const slower = probeMs / base;
