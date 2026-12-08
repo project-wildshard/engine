@@ -11,6 +11,8 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {cookedIndexProblem, ensurePlacedHeads} from './page-release/placed-ready.mjs';
+import {withCookCpu} from './cook-cpu.mjs';
+import {availableParallelism} from 'node:os';
 
 async function main() {
   if (process.argv[2] !== 'staging' || process.argv.length !== 3) throw new Error('usage: node --import ./src/scripts/bake-loader.mjs src/scripts/release-placed-ready.mjs staging');
@@ -101,7 +103,8 @@ async function main() {
     },
     cook: async head => {
       refOf(head);
-      const row = await (await workerOf()).cook(head);
+      // Meta WASM-HOST H19: the cook holds a CPU grant (cook-cpu.mjs), leaving a browser's cores beside it.
+      const row = await withCookCpu(availableParallelism(), line => { console.log(line); }, async () => (await workerOf()).cook(head));
       if (!['cooked', 'present'].includes(row.state)) throw new Error(`Placed ${head.slug}: ${row.detail ?? row.state}`);
       // Bound public propagation retries after the publisher's index-last PUT.
       published.add(head.hash);

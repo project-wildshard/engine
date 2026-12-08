@@ -18,6 +18,7 @@ const {apiSource} = await import('../cook/game/cookWorker.ts');
 const {DEFAULT_LIMITS, runJob} = await import('../cook/game/cookRunJob.ts');
 const {agentFetch} = await import('./agent-requests.mjs');
 const {rendererRevision} = await import('./renderer-revision.mjs');
+const {withCookCpu} = await import('./cook-cpu.mjs');
 const {api, shards} = /** @type {{api: string, shards: {slug: string, hash: string, shardVersion: string}[]}} */ (
   JSON.parse(await (await import('node:fs/promises')).readFile(join(root, 'test/pins/shardfiles.json'), 'utf8')));
 const found = shards.find(row => row.slug === slug);
@@ -50,7 +51,8 @@ async function cook(tree, name) {
   return row;
 }
 
-const first = await cook(treeA, 'a'), second = await cook(treeB, 'b');
+// Meta WASM-HOST H19: both cooks run on one CPU grant (cook-cpu.mjs), so a proof can't starve release QA.
+const [first, second] = await withCookCpu(4, line => { console.log(line); }, async () => [await cook(treeA, 'a'), await cook(treeB, 'b')]);
 const pass = second.seconds < 15 && second.newEncodes === 0;
 console.log(`cook-cache-proof ${slug}: ${pass ? 'PASS' : 'FAIL'}: tree B cooked in ${second.seconds} s with ${second.newEncodes} new encodes`
   + ` (tree A ${first.seconds} s, ${first.newEncodes} encodes kept)`);

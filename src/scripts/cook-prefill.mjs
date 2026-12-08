@@ -15,6 +15,7 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {admittedRevisions, COOKED_ORIGIN, cookedIndexKey, cookedShardPrefix} from '../shared/game/shardfile/cookedPackPaths.ts';
+import {withCookCpu} from './cook-cpu.mjs';
 
 /** @typedef {{slug: string, shardVersion: string, hash: string, uploadNumber?: number, bytes?: number}} Pin */
 /** @typedef {{slug: string, hash: string, shardVersion?: string, uploadNumber?: number}} Head */
@@ -251,26 +252,29 @@ export async function cookPrefill(root, {check = false, scratch, store: folder, 
   for (const folder of Object.values(kept)) { mkdirSync(folder, {recursive: true}); const gone = pruneCookCache(folder, Date.now()); if (gone > 0) log(`cook prefill: pruned ${gone} cache files untouched for ${COOK_CACHE_DAYS} days from ${folder}`); }
   Object.assign(process.env, kept);
   try {
-    const slots = poolSlots(), seconds = await lastSeconds(store, missing);
-    log(`cook prefill: cooking ${missing.map(pin => pin.slug).join(', ')} at ${at}${recipe.sameOutputFrom === undefined ? '' : ` (same output as ${recipe.sameOutputFrom.slice(0, 12)})`}, on ${slots} slots`);
-    /** One worker per pass (a fresh one forgets the last pass's refusals); `only` limits a pass to those heads. */
-    const recook = (/** @type {ReadonlySet<string> | undefined} */ only) => createCookWorker({
-      build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => (copies[stages.indexOf(stage)] ?? []).filter(head => only === undefined || only.has(head.hash))},
-      scratch: join(work, 'jobs'), serverPacks: join(work, 'server'), log,
-      cook: recipe.cookHash, validator,
-      versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(purge === undefined ? {} : {purge}),
-        ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
-      pool: {slots, estimate: (/** @type {{slug: string}} */ head) => seconds.get(head.slug)},
-      launcher: {root, renderer: rendererRevision(root), execPath: process.execPath, loader: resolve(root, 'src/scripts/bake-loader.mjs'),
-        script: resolve(root, 'src/scripts/cook-job.mjs'), wrap: [], limits: {...DEFAULT_LIMITS, cpuSlots: 4}},
-    }).recook(stages);
-    const proof = await cookWithRoom({used, sweep, recook, budget: PACK_BUDGET_BYTES, log});
-    const failed = uncookedLiveRefusal(build, proof);
-    if (failed) throw new Error(failed);
-    const still = await missingCooks(shards, recipe, read, validator);
-    if (still.length > 0) throw new Error(`After the cook, ${still.length} zone(s) still have no index at ${at}: ${still.map(pin => pin.slug).join(', ')}`);
-    log(`cook prefill: ${shards.length} of ${shards.length} pinned zones have an index at ${at}`);
-    return {cooked: missing.map(pin => pin.slug)};
+    // Meta WASM-HOST H19: the cook holds a CPU grant (cook-cpu.mjs), so it can't starve release QA's browsers.
+    return await withCookCpu(poolSlots(), log, async slots => {
+      const seconds = await lastSeconds(store, missing);
+      log(`cook prefill: cooking ${missing.map(pin => pin.slug).join(', ')} at ${at}${recipe.sameOutputFrom === undefined ? '' : ` (same output as ${recipe.sameOutputFrom.slice(0, 12)})`}, on ${slots} slots`);
+      /** One worker per pass (a fresh one forgets the last pass's refusals); `only` limits a pass to those heads. */
+      const recook = (/** @type {ReadonlySet<string> | undefined} */ only) => createCookWorker({
+        build, store, source: {...upstream, heads: async (/** @type {string} */ stage) => (copies[stages.indexOf(stage)] ?? []).filter(head => only === undefined || only.has(head.hash))},
+        scratch: join(work, 'jobs'), serverPacks: join(work, 'server'), log,
+        cook: recipe.cookHash, validator,
+        versioned: {cookVersion: recipe.cookVersion, cookHash: recipe.cookHash, store, ...(purge === undefined ? {} : {purge}),
+          ...(recipe.sameOutputFrom === undefined ? {} : {sameOutputFrom: recipe.sameOutputFrom})},
+        pool: {slots, estimate: (/** @type {{slug: string}} */ head) => seconds.get(head.slug)},
+        launcher: {root, renderer: rendererRevision(root), execPath: process.execPath, loader: resolve(root, 'src/scripts/bake-loader.mjs'),
+          script: resolve(root, 'src/scripts/cook-job.mjs'), wrap: [], limits: {...DEFAULT_LIMITS, cpuSlots: 4}},
+      }).recook(stages);
+      const proof = await cookWithRoom({used, sweep, recook, budget: PACK_BUDGET_BYTES, log});
+      const failed = uncookedLiveRefusal(build, proof);
+      if (failed) throw new Error(failed);
+      const still = await missingCooks(shards, recipe, read, validator);
+      if (still.length > 0) throw new Error(`After the cook, ${still.length} zone(s) still have no index at ${at}: ${still.map(pin => pin.slug).join(', ')}`);
+      log(`cook prefill: ${shards.length} of ${shards.length} pinned zones have an index at ${at}`);
+      return {cooked: missing.map(pin => pin.slug)};
+    });
   } finally {
     if (scratch === undefined) rmSync(work, {recursive: true, force: true});
   }

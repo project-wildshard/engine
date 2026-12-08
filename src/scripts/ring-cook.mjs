@@ -15,6 +15,7 @@ const { ringCookInputs } = await import('./ring-cook-inputs.ts');
 const { rendererRevision } = await import('./renderer-revision.mjs');
 const { shardfileValidationRevision } = await import('./shardfile-validation-revision.mjs');
 const { recordedCookVersion } = await import('./cookVersion.ts');
+const { withCookCpu } = await import('./cook-cpu.mjs');
 const { values } = parseArgs({ options: { out: {type:'string',default:'tmp/ring-cook'}, build: {type:'string',default:'ring-local'},
   only: {type:'string'}, pins: {type:'string',default:'test/pins/shardfiles.json'}, ring2: {type:'boolean',default:false}, versioned: {type:'boolean',default:false}, 'timeout-ms': {type:'string',default:'120000'} } });
 const timeout = Number(values['timeout-ms']);
@@ -55,7 +56,9 @@ const worker = createCookWorker({ build: values.build, store, serverPacks: join(
     wrap:[], limits, renderer: rendererRevision(root) },
   ...(record === undefined || cooked === undefined ? {} : {versioned: {store: cooked, cookVersion: record.cookVersion, cookHash: record.cookHash}}),
   log: line => console.log(line) });
-const recipe = cookHash(), indexes = [];
+const recipe = cookHash(), indexes = /** @type {unknown[]} */ ([]);
+// Meta WASM-HOST H19: a local ring cook holds a CPU grant (cook-cpu.mjs); a hosted runner cooks on its own cores.
+await withCookCpu(limits.cpuSlots ?? 4, line => { console.log(line); }, async () => {
 for (const head of heads) {
   const started = performance.now(), row = await worker.cook(head);
   if (row.state !== 'cooked') throw new Error(`${head.slug}: ${row.state}: ${row.detail ?? 'no cook result'}`);
@@ -67,6 +70,7 @@ for (const head of heads) {
   console.log(`${head.slug}: ${index.proof}, ${index.keys.length} stored objects, ${((performance.now()-started)/1000).toFixed(1)}s${index.preparation === undefined || index.preparation === 'none' ? '' : `, ${index.preparation} preparation`}`);
   if (index.preparation === 'stale') console.warn(`stale preparation: ${head.slug}`);
 }
+});
 if (cookHash().cookHash !== recipe.cookHash) throw new Error('Cook source changed during the batch');
 const receipt = { build:values.build, cook:recipe, store:join(out,'store'), ...(cooked === undefined ? {} : {cooked:join(out,'cooked')}), heads, indexes };
 writeFileSync(join(out,'receipt.json'),JSON.stringify(receipt));
