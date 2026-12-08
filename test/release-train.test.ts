@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { archiveAccepted, stepFailure, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { assetWaitPolls, archiveAccepted, stepFailure, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -549,4 +549,11 @@ test('a failed step names its exit and its last error line, not "did not finish"
   expect(stepFailure(node, log, 2, null, '')).toBe(`node exited 2. See ${log}`);
   // writeHold still finds the log by its `See <path>.log` and keeps its tail.
   expect(stepFailure(node, log, 1, null, text)).toMatch(/See (\/\S+\.log)\b/u);
+});
+
+// v0.1.127 to v0.1.129 held on "the asset never became ready": the release CI owned the devserver-client upload and finished
+// it after the train's five minutes. The CI's own upload gets forty.
+test('an archive the CI uploads is waited on for forty minutes, the train\'s own for five', () => {
+  expect(assetWaitPolls(true) * 15).toBe(5 * 60);
+  expect(assetWaitPolls(false) * 15).toBe(40 * 60);
 });

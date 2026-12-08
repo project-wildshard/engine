@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
-  stepFailure, trainCut, type Alias, type Leg, type Run } from './release-train-proof.mjs';
+  stepFailure, trainCut, assetWaitPolls, type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
 import { latestReleaseRef, releaseDueFromRefs, reminderLine, supersededTags } from './release-due.mjs';
@@ -626,7 +626,7 @@ async function main(args: string[]) {
           // v0.1.123's train held here: GitHub lists a 400 MB asset before its digest, so the first read had none. Wait for a
           // ready asset (uploaded, sized, digested) before judging its bytes.
           assets = assetList();
-          for (let poll = 0; poll < 20 && !readyAsset(assets, name); poll++) { await wait(15_000); assets = assetList(); }
+          for (let poll = 0; poll < assetWaitPolls(uploadedHere) && !readyAsset(assets, name); poll++) { await wait(15_000); assets = assetList(); }
           const ready = readyAsset(assets, name);
           const published = ready === undefined || uploadedHere ? undefined : publishedArchive(name);
           const refused = archiveRefusal(ready, uploadedHere, await sha256(archive), published, { build, version: tag.slice(1), preparation: name === archiveNames[1] });

@@ -28,6 +28,13 @@ export async function watchTrainRun(id, watch, readRun, settle = {}) {
   return run;
 }
 
+/** v0.1.127, v0.1.128 and v0.1.129 held on "the asset never became ready": the train's upload was refused because the exact
+ * release CI's hosted uploader was already publishing the 400 MB archive, and the train judged it after five minutes of
+ * polls (every 15 s), while GitHub Actions finished it later (v0.1.129: ready at 20:52 Cancun, digested, its own). An
+ * archive the train uploaded itself is waited on for five minutes; one the CI owns, for forty.
+ * @param {boolean} uploadedHere whether the train's own upload was accepted @returns {number} polls, 15 s apart */
+export function assetWaitPolls(uploadedHere) { return uploadedHere ? 20 : 160; }
+
 /** v0.1.124's train held on "Could not verify the uploaded devserver-client.tar.gz": the release CI's hosted uploader had
  * published that archive first, so the train's own upload was refused and the CI's bytes were judged against the train's
  * local build, which is not byte-identical. An archive the train uploaded must match its local bytes. One it did not
