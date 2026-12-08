@@ -140,7 +140,16 @@ sys.exit(int(os.environ.get('SIM_PRESENTATION_RC','0')))
 """)
         self.command('lockf', 'pass\n')
         self.command('pgrep', 'import sys\nsys.exit(1)\n')
-        self.command('osascript', "raise RuntimeError('No app should be touched')\n")
+        # The Mac's output mute (sim-lane mutes it while a Simulator is booted); every other script is refused.
+        self.command('osascript', """import os,pathlib,sys
+state=pathlib.Path(os.environ['SIM_FIXTURE'])/'mac-muted';script=sys.argv[-1]
+with (state.parent/'osascript-calls').open('a') as output: output.write(script+'\\n')
+if script=='output muted of (get volume settings)': print(os.environ.get('SIM_MUTE_READ') or (state.read_text() if state.exists() else 'false'))
+elif script=='set volume output muted true':
+    if not os.environ.get('SIM_MUTE_STUCK'): state.write_text('true')
+elif script=='set volume output muted false': state.write_text('false')
+else: raise RuntimeError('No app should be touched')
+""")
         self.child = self.root / 'child.py'
         self.child.write_text("import os,pathlib\nr=pathlib.Path(os.environ['SIM_FIXTURE']);assert (r/'safari-rendered').exists();(r/'child-ran').write_text((r/'attempts').read_text())\n")
         self.addCleanup(self.release_output_holder)
@@ -346,6 +355,55 @@ sys.exit(int(os.environ.get('SIM_PRESENTATION_RC','0')))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(any(row[1] == 'runtime' for row in self.calls()))
         self.assertIn('owned launch and owned two-frame callback confirmed', result.stderr)
+
+    # Jake 2026-11-24 "NEVER FUCKING SOUND SOUND OFF", 2026-12-08 "you're supposed to be able to use the iOS simulator".
+    def mute_state(self):
+        return (self.root / 'mac-muted').read_text() if (self.root / 'mac-muted').exists() else 'false'
+
+    def test_lease_mutes_the_mac_while_booted_and_release_restores_it(self):
+        result = self.lane(mode='lease')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.mute_state(), 'true')
+        self.assertEqual((self.root / 'lane' / 'mac-mute.saved').read_text().strip(), 'false')
+        result = self.lane(mode='release')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / 'booted').exists())
+        self.assertEqual(self.mute_state(), 'false')
+        self.assertFalse((self.root / 'lane' / 'mac-mute.saved').exists())
+
+    def test_run_restores_the_mac_after_its_device_shuts_down(self):
+        result = self.lane()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / 'child-ran').exists())
+        calls = (self.root / 'osascript-calls').read_text().splitlines()
+        self.assertLess(calls.index('set volume output muted true'), calls.index('set volume output muted false'))
+        self.assertEqual(self.mute_state(), 'false')
+
+    def test_a_mac_muted_before_stays_muted_after_release(self):
+        (self.root / 'mac-muted').write_text('true')
+        self.assertEqual(self.lane(mode='lease').returncode, 0)
+        self.assertEqual(self.lane(mode='release').returncode, 0)
+        self.assertEqual(self.mute_state(), 'true')
+        self.assertNotIn('set volume output muted false', (self.root / 'osascript-calls').read_text())
+
+    def test_a_mac_that_will_not_mute_never_boots(self):
+        for env in ({'SIM_MUTE_STUCK': '1'}, {'SIM_MUTE_READ': 'missing value'}):
+            result = self.lane(mode='lease', **env)
+            self.assertEqual(result.returncode, 69, result.stderr)
+            self.assertIn('refusing to boot a Simulator that could play sound', result.stderr)
+            self.assertFalse((self.root / 'calls').exists() and any(row[1] == 'boot' for row in self.calls()))
+            self.assertFalse((self.root / 'lane' / 'mac-mute.saved').exists())
+            self.assert_not_handed_over()
+
+    def test_reap_restores_the_mac_once_nothing_is_booted(self):
+        (self.root / 'lane').mkdir(exist_ok=True)
+        (self.root / 'lane' / 'mac-mute.saved').write_text('false\n')
+        (self.root / 'mac-muted').write_text('true')
+        result = subprocess.run(['/bin/bash', str(ROOT / 'src/scripts/sim-lane.sh'), 'reap'], env=self.env, text=True,
+            capture_output=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.mute_state(), 'false')
+        self.assertFalse((self.root / 'lane' / 'mac-mute.saved').exists())
 
     def test_actual_startup_program_counts_imports_and_refuses_late_success(self):
         source = (ROOT / 'src/scripts/sim-lane.sh').read_text()

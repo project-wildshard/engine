@@ -22,6 +22,13 @@
 # a booted device is shut down when its lease expired, or when it has no lease and has been up SIM_IDLE_MIN (default 30)
 # minutes — unless a process outside the Simulator is driving it (its UDID or name on a command line: simctl io
 # recordVideo, xcodebuild, a node script …), or a `run` is in progress on it. Log: ~/.sim-lane/reap.log.
+#
+# Silence (Jake 2026-11-24: "NEVER FUCKING SOUND SOUND OFF"; 2026-12-08: "you're supposed to be able to use the iOS
+# simulator"). The Simulator plays its audio on the Mac's output and has no mute of its own, so `lease` and `run` mute
+# the Mac's output before a device boots and refuse to boot when it will not mute. The state from before is kept in
+# $DIR/mac-mute.saved and restored when the last booted device shuts down (release, the end of a run, or a reap).
+# The agents' no-sound guards let Simulator commands (simctl openurl, idb …) through while the Mac is muted.
+# SIM_LANE_MUTE=0 skips this (GitHub Actions runners skip it too: they have no speakers).
 
 set -uo pipefail
 
@@ -125,10 +132,40 @@ lock_device() {
 
 is_booted() { booted | cut -f1 | grep -qx "$1"; }
 
+# The Mac's output mute while a Simulator is booted (header: Silence).
+MUTE_SAVED="$DIR/mac-mute.saved"
+mute_skipped() { [ "${SIM_LANE_MUTE:-1}" = 0 ] || [ "${GITHUB_ACTIONS:-}" = true ]; }
+mac_muted() { osascript -e 'output muted of (get volume settings)' 2>/dev/null; }
+mute_mac() {
+  mute_skipped && return 0
+  local was
+  if [ ! -f "$MUTE_SAVED" ]; then
+    was="$(mac_muted)"
+    case "$was" in true|false) ;; *) echo "sim-lane: cannot read the Mac's output mute; refusing to boot a Simulator that could play sound" >&2; return 1;; esac
+    echo "$was" > "$MUTE_SAVED"
+    log "muted the Mac's output for a Simulator (was muted: $was)"
+  fi
+  osascript -e 'set volume output muted true' >/dev/null 2>&1
+  [ "$(mac_muted)" = true ] && return 0
+  echo "sim-lane: could not mute the Mac's output; refusing to boot a Simulator that could play sound" >&2
+  restore_mac_if_idle
+  return 1
+}
+restore_mac_if_idle() { [ -f "$MUTE_SAVED" ] && [ "$(booted_count)" -eq 0 ] && restore_mac; return 0; }
+restore_mac() {  # call only once nothing is booted
+  [ -f "$MUTE_SAVED" ] || return 0
+  local was
+  read -r was < "$MUTE_SAVED"
+  [ "$was" = false ] && osascript -e 'set volume output muted false' >/dev/null 2>&1
+  rm -f "$MUTE_SAVED"
+  log "restored the Mac's output mute (muted: ${was:-?}), no Simulator booted"
+  return 0
+}
+
 shutdown_dev() {
   xcrun simctl shutdown "$1" >/dev/null 2>&1
   rm -f "$(lease_file "$1")"
-  [ "$(booted_count)" -eq 0 ] && quit_app
+  if [ "$(booted_count)" -eq 0 ]; then quit_app; restore_mac; fi
   return 0
 }
 
@@ -172,7 +209,7 @@ reap() {
     [ "$?" -eq 2 ] && n=$((n + 1))
   done < <(booted)
   [ "$dry" = "--dry-run" ] && [ $n -eq 0 ] && echo "no idle simulator"
-  [ "$dry" != "--dry-run" ] && [ "$(booted_count)" -eq 0 ] && quit_app
+  if [ "$dry" != "--dry-run" ] && [ "$(booted_count)" -eq 0 ]; then quit_app; restore_mac; fi
   return 0
 }
 
@@ -266,7 +303,8 @@ boot_in_lane() {
     remaining=$(wait_remaining) || { exec 9>&-; return 75; }
     lockf -s -t "$remaining" 9 || { exec 9>&-; wait_failed; return 75; }
     if is_booted "$1" || [ "$(booted_count)" -lt "$LANES" ]; then
-      boot "$1" "${2:-}"; rc=$?; exec 9>&-; return "$rc"
+      mute_mac || { exec 9>&-; return 69; }
+      boot "$1" "${2:-}"; rc=$?; exec 9>&-; [ "$rc" -eq 0 ] || restore_mac_if_idle; return "$rc"
     fi
     exec 9>&- # someone admitted another device between the capacity check and the lock
   done
