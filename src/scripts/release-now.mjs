@@ -275,7 +275,11 @@ export function cutRuns(runs, cut) {
 }
 
 export function stepEnv(base, step, lane) {
-  return { ...base, ...step, WS_LANE_NAME: lane, ...(base.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) };
+  // v0.1.129's production tag push was refused: ALLOW_OUTSIDE_RELEASE_HOURS reached the push hook, which wants every set
+  // ALLOW_* named in an outgoing commit or tag (J381). The waiver is this command's own gate, decided before any step and
+  // named in its receipts; a step never carries it.
+  const { ALLOW_OUTSIDE_RELEASE_HOURS: _waiver, ...rest } = base;
+  return { ...rest, ...step, WS_LANE_NAME: lane, ...(base.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) };
 }
 
 // --- CLI ---

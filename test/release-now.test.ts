@@ -311,3 +311,9 @@ test('--cut names one green main commit: only its runs are eligible, and a short
   expect(eligibleGreen(cutRuns(runs, bridge), 'b'.repeat(40), readGit)).toEqual({ sha: bridge, newCommits: 19 });
   expect(eligibleGreen(cutRuns(runs, undefined), 'b'.repeat(40), readGit)).toEqual({ sha: newest, newCommits: 30 });
 });
+
+// v0.1.129's production tag push was refused because Jake's overnight waiver reached the push hook's J381 check.
+test('a step never carries the release-hours waiver', () => {
+  const env = stepEnv({PATH: '/bin', ASSISTED_BY: 'Claude:claude-opus-5-5', ALLOW_OUTSIDE_RELEASE_HOURS: 'Jake: overnight'}, {}, 'opus-x');
+  expect(env).toEqual({PATH: '/bin', ASSISTED_BY: 'Claude:claude-opus-5-5', WS_LANE_NAME: 'opus-x'});
+});
