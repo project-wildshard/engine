@@ -54,6 +54,8 @@ const poseVector=v.tuple([finite,finite,finite,finite,finite,finite,finite]);
 const OWNER_WIND=v.object({wind:WindStateSchema});
 const BladeSaved=v.strictObject({pose:v.strictObject({from:poseVector,base:poseVector,chargeBlend:finite,sprintBlend:finite}),
   grip:vector,tip:vector,have:v.boolean(),struck:v.array(v.string()),contacts:count});
+/** Only the stuck arrows' bodies, read to drop those a doc's old world held (`here`); the slots' own owner checks the rest. */
+const StuckBodies=v.looseObject({stuck:v.array(v.looseObject({body:v.nullable(v.string())}))});
 const Saved=v.strictObject({version:v.literal(1),enabled:v.optional(v.boolean(),true),slot:v.string(),queued:v.boolean(),aim:finite,pitch:finite,ammo:count,
   draw:DrawSaved,bolts:count,shots:count,letdowns:count,fullDraws:count,aimOn:v.boolean(),aimBlend:finite,
   moves:v.pipe(v.array(v.string()),v.maxLength(64)),passes:count,passDamage:finite,swing:v.unknown(),pass:v.unknown(),cadence:finite,
@@ -151,7 +153,7 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
     // the real population, never a replacement body or a new combat target.
     const bladeContactKey=(actor:TargetAnimal|null,index:number):string=>{
       if(actor===null){const id=retiredContacts.get(index);
-        if(id===undefined||host.entities.has(id)||!retired().has(id))throw new Error('Missing retired blade contact');return id;}
+        if(id===undefined||host.entities.has(id))throw new Error('Missing retired blade contact');return id;}
       const id=knownContacts.get(actor);
       if(id!==undefined&&host.entities.get(id)!==actor){
         if(actor.alive||host.entities.has(id)||!retired().has(id))throw new Error('Foreign retired blade contact');return id;
@@ -169,6 +171,12 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
       if(target===null||arrowTargets.key(host,target)!==id)throw new Error('Missing encounter arrow target');
       return target;
     };
+    // A player's doc enters a world that has been running without them (a restart, a release, new content): a body its weapon
+    // remembers (a blade's or a lance's contact, an arrow stuck in it) that this world doesn't hold is gone with that world. It
+    // is kept as retired, or the arrow dropped, never a refused join: v0.1.128 staging refused a returning player 19 times on a
+    // Nalati creature the cutover's content no longer spawns, and the page showed "Server updating" for good.
+    const here=(stopped:unknown):unknown=>{const held=v.safeParse(StuckBodies,stopped);if(!held.success)return stopped;
+      return {...held.output,stuck:held.output.stuck.filter(row=>row.body===null||host.entities.has(row.body)||arrowTargets.resolve(host,row.body)!==null)};};
     const bodies=():AnimalSim[]=>[...host.entities.values()].filter(actor=>actor.alive&&actor!==mount.horse);
     const targets=():AnimalSim[]=>filterCombatAimTargets(bodies(),aimRows.exclude);
     const basePose=new SweptBasePose(),sweep=new BladeSweep(melee.sweep);basePose.rest(bladeMoves.rest);let bladeContacts=0;
@@ -311,13 +319,13 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
           ||new Set(saved.blade.struck).size!==saved.blade.struck.length)throw new Error('Invalid native weapon continuation');
         const missing=new Map<number,string>();
         const struck=saved.blade.struck.map((id,index)=>{const actor=host.entities.get(id);if(actor!==undefined){knownContacts.set(actor,id);return actor;}
-          if(!retired().has(id))throw new Error(`Missing native weapon target ${id}`);missing.set(index,id);return null;});
+          missing.set(index,id);return null;});
         basePose.restore(saved.blade.pose);sweep.reset();retiredContacts.clear();for(const [index,id]of missing)retiredContacts.set(index,id);
         sweep.grip.fromArray(saved.blade.grip);sweep.tip.fromArray(saved.blade.tip);sweep.have=saved.blade.have;
         struck.forEach((actor,index)=>{sweep.struck[index]=actor;});sweep.struckN=struck.length;bladeContacts=saved.blade.contacts;
         clock.restore(v.parse(SwingSaved,saved.swing),extra);pass.restore(saved.pass);decision.restore(saved.cadence);
-        polearm.restore(saved.polearm,body,id=>!host.entities.has(id)&&retired().has(id));draw.load(saved.draw);
-        arrows.stopped.restore(saved.stopped,arrowBody);
+        polearm.restore(saved.polearm,body,id=>!host.entities.has(id));draw.load(saved.draw);
+        arrows.stopped.restore(here(saved.stopped),arrowBody);
         saved.flying.forEach((row,index)=>{const target=arrows.pool.slots[index];if(target===undefined)throw new Error('Missing native arrow slot');
           target.active=row.active;target.age=row.age;target.glanced=row.glanced;target.pos.fromArray(row.pos);target.vel.fromArray(row.vel);target.origin.fromArray(row.origin);target.scale=row.scale;target.hitScale=sneak;});
         saved.javelins.forEach((row,index)=>{const target=javelins[index];if(target===undefined)throw new Error('Missing native javelin slot');

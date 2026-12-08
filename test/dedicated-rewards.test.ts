@@ -87,3 +87,29 @@ test('a checkpoint leaves a live rider mounted and restores on foot', async () =
     expect(back.modes.current()).toBe('foot'); expect(mountedPlayerOf(fresh.host)?.mounted).toBe(false);
   } finally { fresh.dispose(); room.dispose(); }
 });
+
+// v0.1.128 staging: a returning player's doc remembered a Nalati creature in their weapon seat (a blade contact, a lance's
+// history, an arrow stuck in it) that the cutover's content no longer spawns; the join threw "Missing native weapon target"
+// 19 times and the page said "Server updating" for good. A body the doc's old world held and this one doesn't is gone with it.
+test('a doc whose weapon remembers a body this world never had still joins, and saves again', async () => {
+  const input = await serverInput('nalati-grasslands');
+  const boot = (): Promise<DedicatedRoom> => DedicatedRoom.boot({ slug: 'nalati-grasslands', build: '', bootId: 'gone', input, now: () => 0, post: () => undefined });
+  const room = await boot(), fresh = await boot();
+  try {
+    const player = room.host.players.get('actor.player'), back = fresh.host.players.get('actor.player');
+    if (player === undefined || back === undefined) throw new Error('No player');
+    const saved = exportPlayer(room.host, player, { store: {}, ledger: { serial: 0, rows: [] } }), gone = 'creature:99999';
+    const index = saved.seats.findIndex(seat => typeof seat === 'string' && seat.includes('"blade"'));
+    const held = saved.seats[index];
+    if (typeof held !== 'string') throw new Error('No native weapon seat');
+    const seat = JSON.parse(held) as { blade: { struck: string[] }; polearm: { rehit: [string, number][]; previous: [string, { x: number; y: number; z: number }][] };
+      stopped: { stuck: Record<string, unknown>[] } };
+    seat.blade.struck = [gone];
+    seat.polearm.rehit = [[gone, 0]]; seat.polearm.previous = [[gone, { x: 0, y: 0, z: 0 }]];
+    seat.stopped.stuck = [{ position: [0, 0, 0], direction: [0, 0, 1], body: gone, local: [0, 0, 0], localDirection: [0, 0, 1], recoverable: true }];
+    const seats = [...saved.seats]; seats[index] = JSON.stringify(seat);
+    expect(() => { importPlayer(fresh.host, back, { ...saved, seats }); }).not.toThrow();
+    const again = exportPlayer(fresh.host, back, { store: {}, ledger: { serial: 0, rows: [] } }).seats[index];
+    expect(typeof again === 'string' && again.includes('"stuck":[]')).toBe(true);
+  } finally { fresh.dispose(); room.dispose(); }
+});
