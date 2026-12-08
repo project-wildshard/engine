@@ -1,4 +1,4 @@
-# 2026-12-07: engine on shard-format 0.88.2 (WASM-HOST H26)
+# 2026-12-07: engine on shard-format 0.88.3 (WASM-HOST H26)
 
 > Written by: Claude (opus-wasm-ports). State: done, 2026-12-07.
 
@@ -9,7 +9,7 @@ corpus gate until production stopped placing v1 revisions (v0.1.126).
 
 ## Engine changes
 
-- `package.json`: `@wildshard/format` is `npm:@wildshard/shard-format@0.88.2`.
+- `package.json`: `@wildshard/format` is `npm:@wildshard/shard-format@0.88.3` (0.88.3 carries the r20 Brasscap corpus export api-server needs to move first).
 - `spawnScript.ts`: a spawn program that carries a `v2` artifact admits
   that artifact (as before); its '1.0' descriptor names rows only, so it
   is no longer admitted as a decision module. A program without `v2`
