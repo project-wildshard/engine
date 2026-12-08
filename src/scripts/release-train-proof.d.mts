@@ -31,6 +31,7 @@ export function heldStagingAttempt(proofs: string, folder: string, held: (file: 
 export function releaseCiAdmission(build: string, ci: number): { staging_build: string; staging_qualification: string };
 export function gateInputsMoved(log: string): boolean;
 export function cutTree(root: string, sha: string, dir: string): string;
+export const HOLD_LOG_BYTES: number;
 export function writeHold(dir: string, reason: string): string;
 export function treeDirt(tree: string, step: string): string | undefined;
 export function holdLine(input: { tag: string, stage: string, error: string, pair?: string, evidence?: string,

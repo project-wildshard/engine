@@ -279,6 +279,13 @@ test('a HOLD writes its reason and the failed leg log into the folder it names, 
     const text = readFileSync(writeHold(evidence, `bash did not finish. See ${log}`), 'utf8');
     expect(text).toContain(`bash did not finish. See ${log}`);
     expect(text).toContain('listen EINVAL');
+    // Meta WASM-HOST H19: the whole log stays beside hold.txt once the train removes its scratch (v0.1.126 kept 11 lines).
+    const long = Array.from({ length: 500 }, (_, at) => `line ${String(at)}`).join('\n');
+    writeFileSync(log, long);
+    const whole = readFileSync(writeHold(evidence, `bash exited 1: ETIMEDOUT. See ${log}`), 'utf8');
+    rmSync(log);
+    expect(whole).toContain(`whole in ${join(evidence, 'log-1-local.log')}`);
+    expect(readFileSync(join(evidence, 'log-1-local.log'), 'utf8')).toBe(long);
   } finally {
     repo.cleanup();
     rmSync(work, { recursive: true, force: true });

@@ -275,15 +275,23 @@ export const TRAIN_ORDER = Object.freeze([
 export const taggedRefusal = tag => `${tag} is already tagged, so its staging train is done: run the production half with `
   + `\`src/scripts/release.sh ${tag} --production\` (it resumes from its ledger), then nothing else; it ends with the merge-back`;
 
+/** Past this a held log keeps only its last HOLD_LOG_BYTES in the copy beside hold.txt (a runaway log, not a whole disk). */
+export const HOLD_LOG_BYTES = 32 << 20;
+
 /** J505: a HOLD writes its reason into the folder it points at, with the last lines of each log the reason names; the
  * run's scratch, where those logs live, is removed on exit. v0.1.94's first HOLD pointed at an empty folder and a deleted
- * local.log. @param {string} dir @param {string} reason @returns {string} the hold file */
+ * local.log. Meta WASM-HOST H19: each named log is also copied whole beside hold.txt (`log-<n>-<name>`), since v0.1.126's
+ * local QA hold kept 11 lines and the train deleted the rest. @param {string} dir @param {string} reason
+ * @returns {string} the hold file */
 export function writeHold(dir, reason) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  let text = `${reason}\n`;
+  let text = `${reason}\n`, n = 0;
   for (const [, log] of reason.matchAll(/See (\/\S+\.log)\b/gu)) {
-    try { text += `\n--- ${log}, last 200 lines\n${readFileSync(log, 'utf8').split('\n').slice(-200).join('\n')}\n`; }
-    catch { text += `\n--- ${log} could not be read\n`; }
+    try {
+      const bytes = readFileSync(log), copy = join(dir, `log-${String(++n)}-${basename(log)}`);
+      writeFileSync(copy, bytes.length > HOLD_LOG_BYTES ? bytes.subarray(bytes.length - HOLD_LOG_BYTES) : bytes, { mode: 0o600 });
+      text += `\n--- ${log}, whole in ${copy}, last 200 lines\n${bytes.toString('utf8').split('\n').slice(-200).join('\n')}\n`;
+    } catch { text += `\n--- ${log} could not be read\n`; }
   }
   const file = join(dir, 'hold.txt');
   writeFileSync(file, text, { mode: 0o600 });
