@@ -67,13 +67,25 @@ export async function cookedZone(table: ZoneTable, row: ZoneTableRow, ports: Coo
     const ref = zoneRef(table, row), product = row.slug, at = (key: string): string => new URL(key, ports.origin ?? table.origin ?? COOKED_ORIGIN).href;
     // a detached call: `ports.fetch(…)` would run the browser's fetch with `ports` as its receiver (Illegal invocation)
     const read = ports.fetch, init: RequestInit = { credentials: 'omit', redirect: 'error', signal: ports.signal };
-    const body = decode(await bounded(await read(at(row.index), init), INDEX_BYTES));
-    const address = readCookedIndexAddress(body), rest = v.parse(IndexRest, body);
+    const index = async (url: string, how: RequestInit) => {
+      const body = decode(await bounded(await read(url, how), INDEX_BYTES));
+      return { address: readCookedIndexAddress(body), rest: v.parse(IndexRest, body) };
+    };
+    let { address, rest } = await index(at(row.index), init);
+    // FER14: the admission row this page's validator made, whether the index's first or a later one.
+    let verdict = ports.validator === null ? rest.verdict : admissionRow(rest, ports.validator);
+    if (ports.validator !== null && verdict === undefined) {
+      // A re-judge adds its row to an index whose key stays, so a copy a service worker or the HTTP cache kept from before it
+      // lacks the row (v0.1.127's held go-live: a v0.1.126 visit's indexes refused 20 zones). Read it once more past every
+      // cache: a query no cache holds yet, and no stored answer.
+      const fresh = new URL(at(row.index));
+      fresh.searchParams.set('admission', ports.validator.slice(0, 16));
+      ({ address, rest } = await index(fresh.href, { ...init, cache: 'no-cache' }));
+      verdict = admissionRow(rest, ports.validator);
+      if (verdict === undefined) return undefined;
+    }
     if (!same(address, ref)) return undefined;
     if (ports.rawHash !== undefined && address.hash !== ports.rawHash) return undefined;
-    // FER14: the admission row this page's validator made, whether the index's first or a later one.
-    const verdict = ports.validator === null ? rest.verdict : admissionRow(rest, ports.validator);
-    if (ports.validator !== null && verdict === undefined) return undefined;
     const objects = new Map<string, string>();
     for (const path of Object.keys(address.objects)) {
       const key = cookedObjectKey(ref, address.objects, path);

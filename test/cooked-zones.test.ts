@@ -151,3 +151,27 @@ test('the page admits an index by its own validator\'s row, first or later, and 
   expect(await cookedZone(table, row, { ...ports(store(judged)), validator: 'newer' })).toBeDefined();
   expect(await cookedZone(table, row, { ...ports(store(judged)), validator: 'other' })).toBeUndefined();
 });
+
+// v0.1.127's held go-live: a re-judge added the new validator's row to indexes a v0.1.126 visit had cached under the same key, and
+// the new page refused 20 zones from the stale copies. A copy without this page's row is read once more past every cache.
+test('an index cached before its re-judge is read once more past the cache, and admitted by the fresh row', async () => {
+  const row = table.zones[0];
+  if (row === undefined) throw new Error('no zone');
+  const key = cookedIndexKey(ref), stale = served();
+  stale.set(key, { ...INDEX, verdict: { revision: 'old', pass: true } });
+  stale.set(`${key}?admission=page`, { ...INDEX, verdict: { revision: 'old', pass: true }, verdicts: { page: { revision: 'page', pass: true } } });
+  const inits: (RequestInit | undefined)[] = [], plain = store(stale);
+  const read = Object.assign(async function (input: string | URL | Request, init?: RequestInit): Promise<Response> {
+    inits.push(init);
+    return await plain(input, init);
+  } as typeof fetch, { asked: plain.asked });
+  const zone = await cookedZone(table, row, { ...ports(read), validator: 'page' });
+  expect(zone?.content.verdict).toMatchObject({ revision: 'page' });
+  expect(plain.asked.filter(url => url.includes('/index.json'))).toEqual([`${ORIGIN}${key}`, `${ORIGIN}${key}?admission=page`]);
+  expect(inits[1]?.cache).toBe('no-cache');
+  // A row that is fresh the first time costs one read.
+  plain.asked.length = 0;
+  stale.set(key, { ...INDEX, verdicts: { page: { revision: 'page', pass: true } } });
+  expect(await cookedZone(table, row, { ...ports(read), validator: 'page' })).toBeDefined();
+  expect(plain.asked.filter(url => url.includes('/index.json'))).toEqual([`${ORIGIN}${key}`]);
+});
