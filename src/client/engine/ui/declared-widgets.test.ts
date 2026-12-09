@@ -5,6 +5,7 @@ import type { UiWidget } from '@wildshard/format/uiWidgets';
 import { Scope } from '../../../shared/engine/app/scope';
 import type { SystemSpec } from '../app/systems';
 import { formatReadout, mountDeclaredWidgets } from './widgets';
+import { engineRead } from './engineReads';
 
 let scope = new Scope('declared-widgets-test');
 afterEach(() => { scope.dispose(); scope = new Scope('declared-widgets-test'); document.body.replaceChildren(); });
@@ -133,4 +134,18 @@ test('HA28: a slotbar shows each declared slot, and the item in hand on the slot
   expect([main?.textContent, main?.hidden, saddle?.textContent, gone?.hidden]).toEqual(['Hand', false, 'Saddle', true]);
   held = 'Whip'; frame();
   expect(main?.textContent).toBe('HandWhip'); expect(main?.dataset['active']).toBe('true');
+});
+
+test('HA28: the map layers name the band the feet stand in as the place.layer read', () => {
+  let y = -4;
+  const own = new Scope('layers-test');
+  const handles = mountDeclaredWidgets([
+    { kind: 'mapLayer', id: 'deck', label: 'Upper deck', from: 5, to: 20, fog: false, order: 1 },
+    { kind: 'mapLayer', id: 'hold', label: 'Hold', from: -10, to: 5, fog: true, order: 0 },
+  ], { hud: { widget: () => undefined }, system: () => undefined, scope: own, read: () => undefined, height: () => y });
+  expect(handles.waiting).toEqual([]);
+  expect(engineRead('place.layer')).toBe('Hold');
+  y = 7; expect(engineRead('place.layer')).toBe('Upper deck');
+  y = 40; expect(engineRead('place.layer')).toBeUndefined();
+  own.dispose(); y = 7; expect(engineRead('place.layer')).toBeUndefined();
 });

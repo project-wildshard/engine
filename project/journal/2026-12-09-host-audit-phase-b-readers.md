@@ -467,3 +467,12 @@ have none of.
 - This is the first reader of `slots`/`equip`. Bag counts on the
   cells, and equip rules (a slot's `max`, one hand item at a time),
   are not built yet.
+
+## HA28: map layers as place.layer
+
+- The `mapLayer` rows serve the `place.layer` read. It gives the label
+  of the band the player's feet stand in (`from` <= y < `to`), taken
+  from the page player through `pageMode`. A readout can show which
+  deck or cave level the player is on.
+- The map's own drawing of the layers isn't built yet: a band per
+  floor, and fog. That stays in the map.

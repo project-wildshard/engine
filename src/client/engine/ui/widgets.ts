@@ -1,7 +1,7 @@
-import type { Badge, Banner, Binding, Chip, HudSlot, Meter, ModeVerbs, Purse, Readout, ShowRule, Slotbar, Theme, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Banner, Binding, Chip, HudSlot, MapLayer, Meter, ModeVerbs, Purse, Readout, ShowRule, Slotbar, Theme, UiWidget } from '@wildshard/format/uiWidgets';
 import { modeVerbsContext } from '../input/gameplay';
 import { app } from '../app/runtime';
-import { engineBanner } from './engineReads';
+import { engineBanner, serveRead } from './engineReads';
 import type { Scope } from '../../../shared/engine/app/scope';
 import { engineString } from '../../../shared/engine/strings';
 import type { SystemSpec } from '../app/systems';
@@ -31,6 +31,8 @@ export interface DeclaredWidgetPorts {
   readonly say?: (key: string) => string | undefined;
   /** the banner lane (the HUD's, `engineBanner`, by default) */
   readonly banner?: (text: string) => void;
+  /** the player's feet height now (m), for the map layers' `place.layer` read; none, when absent */
+  readonly height?: () => number | undefined;
   /** the player's movement mode now (`foot`, `ride`, ...), for a mode's `verbs` row; none, when absent */
   readonly mode?: () => string;
   /** a declared equip slot's label and icon, and the name of the item in hand when that item equips to it; undefined:
@@ -254,10 +256,16 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
   }
   const modes = widgets.filter((d): d is ModeVerbs => d.kind === 'verbs');
   if (modes.length > 0 && ports.mode !== undefined) modeVerbsContext(modes, ports.mode, ports.scope);
+  // HA28: the map layers name the band the feet stand in, as the `place.layer` read (the map's own drawing of them waits)
+  const layers = widgets.filter((d): d is MapLayer => d.kind === 'mapLayer').sort((a, b) => a.order - b.order);
+  const height = ports.height;
+  if (layers.length > 0 && height !== undefined) serveRead('place.layer', () => {
+    const y = height(); return y === undefined ? undefined : layers.find(layer => y >= layer.from && y < layer.to)?.label;
+  }, ports.scope);
   const theme = widgets.find((d): d is Theme => d.kind === 'theme');
   if (theme !== undefined) applyTheme(theme, ports.scope);
   for (const d of widgets) {
-    if (d.kind === 'banner' || d.kind === 'theme' || (d.kind === 'verbs' && ports.mode !== undefined)) continue;
+    if (d.kind === 'banner' || d.kind === 'theme' || (d.kind === 'verbs' && ports.mode !== undefined) || (d.kind === 'mapLayer' && height !== undefined)) continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere; everything else draws in a later step

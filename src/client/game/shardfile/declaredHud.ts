@@ -67,12 +67,14 @@ export interface DeclaredHudInstall extends DeclaredUiPorts {
   readonly assets?: ReadonlyMap<string, Uint8Array>;
   /** HOST-AUDIT HA28: the player's movement mode now, for a mode's declared touch verbs; none on a page without a player */
   readonly mode?: () => string;
+  /** HOST-AUDIT HA28: the page player's feet height, for the declared map layers */
+  readonly height?: () => number;
 }
 
 /** Mount `source.ui` for the ports' scope. C10: a declared boss panel has one driver, its encounter's row (J130), as every
  *  native bar does: its bar, name card and retry. */
 export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows' | 'state' | 'items'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
-  const { encounters, boss, assets, mode, ...hud } = ports;
+  const { encounters, boss, assets, mode, height, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
   // HOST-AUDIT HA28: a widget reads a numeric declared field by name, or an engine read its owner serves (engineReads);
@@ -99,7 +101,7 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
     const holding = app.equipment?.current.row.id, held = holding === undefined ? undefined : equips.get(holding);
     return { label: row.label, ...(row.icon === undefined ? {} : { icon: row.icon }), held: held?.slot === id ? held.name : null };
   };
-  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency, slot, ...(mode === undefined ? {} : { mode }) });
+  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency, slot, ...(mode === undefined ? {} : { mode }), ...(height === undefined ? {} : { height }) });
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);
@@ -126,8 +128,9 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
   return handles;
 }
 
-/** HOST-AUDIT HA28: the page player's movement mode, for a mode's declared touch verbs; none before the world has a player. */
-export function pageMode(ctx: Pick<ShardContext, 'game'>): { mode?: () => string } {
+/** HOST-AUDIT HA28: the page player's movement mode and feet height, for a mode's declared touch verbs and the map layers;
+ *  none before the world has a player. */
+export function pageMode(ctx: Pick<ShardContext, 'game'>): { mode?: () => string; height?: () => number } {
   const player = ctx.game.runtime?.world?.player;
-  return player === undefined ? {} : { mode: () => playerModes(player).current() };
+  return player === undefined ? {} : { mode: () => playerModes(player).current(), height: () => player.position.y };
 }
