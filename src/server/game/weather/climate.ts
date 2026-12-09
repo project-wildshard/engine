@@ -104,9 +104,14 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
         if (along < speed) player.addImpulse(impulse.set(dirX * (speed - along), 0, dirZ * (speed - along)));
       }
     }
+    // a lift's air also holds the fall: gravity (walking or a board's flight) would spend the rise in a second or two,
+    // so a lifted player's falling speed is cancelled each step and the lift carries them up at its speed
     if (climate.lifts !== undefined) for (const player of standing) {
       const rise = model.liftAt(player.position);
-      if (rise > 0 && rise > player.impulse.y) player.addImpulse(impulse.set(0, rise - player.impulse.y, 0));
+      if (rise <= 0) continue;
+      const before = player.impulse.y;
+      if (rise > before) player.addImpulse(impulse.set(0, rise - before, 0));
+      if (player.impulse.y >= rise && player.velocity.y < 0) player.velocity.y = 0; // a ridden or carried player keeps its own
     }
   };
   const cellRows = model.cells.map(cell => ({ cell, x: { name: CLIMATE_ROW.cellX(cell.row.id), value: 0 }, z: { name: CLIMATE_ROW.cellZ(cell.row.id), value: 0 }, s: { name: CLIMATE_ROW.cellState(cell.row.id), value: -1 } }));

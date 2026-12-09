@@ -193,3 +193,15 @@ test('the server runs the climate: weather:state, weather:strike with its hit, d
     expect(published.get(CLIMATE_ROW.cellX('squall'))).toBe(40);
   } finally { sim.dispose(); }
 });
+
+test('a lift carries a standing player up its column, not a metre and back', () => {
+  const climate: WeatherClimate = { lifts: [{ id: 'thermal', at: [0, 0], radius: 50, height: [-50, 200], speed: 4 }] };
+  const rows = parseRows({ weather: [weatherRow(climate)], days: [], compendiums: [], loot: [], looks: [], species: [], strikes: [] });
+  const sim = createShardfileSim({ ...emptyShardfile({ slug: 'climate-lift', name: 'Climate lift', author: 'Test', revision: 1, seed: 9 }), rows }, new Map(), { rapier });
+  try {
+    installDeclaredClimate(sim.host, rows);
+    const player = sim.host.focusedPlayer, start = player.position.y;
+    for (let i = 0; i < 60 * 3; i++) sim.host.step();
+    expect(player.position.y - start).toBeGreaterThan(8);
+  } finally { sim.dispose(); }
+});

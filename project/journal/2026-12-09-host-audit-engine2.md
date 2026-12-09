@@ -183,10 +183,6 @@ Fixed:
 - wind push ignores cover (cover is for rain and sheltered strikes).
 
 Left open, for the next E pass on HA9:
-- a lift tops up the impulse, but board gravity still pulls the
-  board's own velocity, so a 6 m/s column lifts a still board about a
-  metre. A lift needs a movement-step input, like the updraft mode's
-  acceleration, not an impulse;
 - a hold on a kit-owned public field (`lit`, `taken`) reads the
   script record, not the kit's live value;
 - strikes reach the page as snapshot rows, so two strike rows with the
@@ -201,3 +197,7 @@ Left open, for the next E pass on HA9:
   phase. A mode chosen during the hold pins its own state;
 - parked seats' quest books no longer satisfy a quest hold, and with
   no one standing a quest hold reads the world's flags.
+- a lift now also cancels a lifted player's falling speed each step.
+  Before, gravity spent the rise: a test player standing in a 4 m/s
+  column fell 1.7 m in 3 s, and now rises more than 8 m. A ridden,
+  carried or locked player keeps its own velocity.
