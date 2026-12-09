@@ -680,7 +680,7 @@ export class ShardfileClient {
     const climateRow = source.rows.weather.find(row => !('program' in row) && row.climate !== undefined);
     if (climateRow !== undefined && !('program' in climateRow) && climateRow.climate !== undefined) {
       const frame = installClimateView({ id: climateRow.id, climate: climateRow.climate, states: climateRow.states },
-        { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); } });
+        { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); }, at: () => world.game.camera.position });
       ctx.system({ id: 'game.weather.climate', phase: 'update', run: frame });
     }
     // SF25 / G66: presentation-only client scripts; live creatures keep their sim pose and clips, a frozen home (the

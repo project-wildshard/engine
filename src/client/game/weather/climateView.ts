@@ -18,7 +18,7 @@ import type { EventMap } from '@wildshard/engine/events/maps';
 import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
 import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WEATHER_ROW } from '../../../shared/game/weather/feed';
-import { BUILT_IN_CHANNELS, CLIMATE_ROW, STRIKE_RING } from '../../../shared/game/weather/climate';
+import { BUILT_IN_CHANNELS, CLIMATE_ROW, STRIKE_RING, climateCellWeight, type ClimateCellNow, type ClimatePoint } from '../../../shared/game/weather/climate';
 
 /** A curtain's height when its row gives none (metres). */
 const CURTAIN_HEIGHT = 60;
@@ -35,6 +35,8 @@ export interface ClimateViewPorts {
   readonly root: THREE.Object3D;
   readonly scope: Scope;
   readonly emit: <K extends 'weather:state' | 'weather:strike'>(name: K, payload: EventMap[K]) => void;
+  /** Where the page looks from (its camera): channels and the state are read there, inside a cell its own. */
+  readonly at?: () => ClimatePoint;
 }
 
 /** One cell's curtain: its rings, placed and faded each frame. */
@@ -50,18 +52,27 @@ function curtainGeometry(shape: WeatherClimate['cells'] extends (infer C)[] | un
 export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts): (dt: number) => void {
   const { rows, scope } = ports, states = row.states.map(state => state.id);
   const declared = (row.climate.channels ?? []).map(channel => channel.id);
-  const values: Record<string, number> = {};
-  for (const id of BUILT_IN_CHANNELS) values[id] = 0;
-  for (const channel of row.climate.channels ?? []) values[channel.id] = channel.rest;
-  let state = states[0] ?? '', serial = -1, seeded = false;
+  // `global` is what the rows send; `values` what the page serves, blended toward the cell its camera stands in
+  const global: Record<string, number> = {}, values: Record<string, number> = {};
+  for (const id of BUILT_IN_CHANNELS) global[id] = 0;
+  for (const channel of row.climate.channels ?? []) global[channel.id] = channel.rest;
+  Object.assign(values, global);
+  const channelIds = Object.keys(global);
+  let state = states[0] ?? '', here = state, serial = -1, seeded = false;
   const cellStates = new Map<string, string | undefined>();
   serveWeatherChannels(channel => values[channel], scope);
-  serveRead('weather.state', () => state, scope);
+  serveRead('weather.state', () => here, scope);
   serveRead('weather.intensity', () => values['rain'] ?? 0, scope);
+  // the cells as the rows place them, for the shared edge and height rules
+  const cellsNow: ClimateCellNow[] = (row.climate.cells ?? []).map(cell => ({ row: cell, x: cell.at[0], z: cell.at[1], active: false, state: cell.state }));
+  // a channel's value in a state, as the server's model reads it: the climate's own value, else the state's number or the channel's rest
+  const own = (of: string, channel: string): number | undefined => { const table = row.climate.values; return table !== undefined && Object.hasOwn(table, of) && Object.hasOwn(table[of] ?? {}, channel) ? table[of]?.[channel] : undefined; };
+  const numbers = new Map(row.states.map(each => [each.id, each.numbers]));
+  const rest = new Map((row.climate.channels ?? []).map(channel => [channel.id, channel.rest]));
+  const stateValue = (of: string, channel: string): number => own(of, channel)
+    ?? (BUILT_IN_CHANNELS.includes(channel) ? numbers.get(of)?.[channel] ?? global[channel] ?? 0 : rest.get(channel) ?? 0);
 
-  // a state's rain: the climate's own value for it first, else the state's number
-  const ownRain = (id: string): number | undefined => { const table = row.climate.values; return table !== undefined && Object.hasOwn(table, id) && Object.hasOwn(table[id] ?? {}, 'rain') ? table[id]?.['rain'] : undefined; };
-  const rainOf = new Map(row.states.map(each => [each.id, ownRain(each.id) ?? each.numbers['rain'] ?? 0]));
+  const rainOf = new Map(row.states.map(each => [each.id, stateValue(each.id, 'rain')]));
   const curtains: Curtain[] = [];
   for (const cell of row.climate.cells ?? []) {
     if (cell.curtain === undefined) continue;
@@ -90,8 +101,8 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
     // the first rows are where things stand, not news: a page joining a running storm raises nothing
     if (next !== undefined && next !== state) { state = next; if (seeded) ports.emit('weather:state', { row: row.id, state }); }
     seeded = true;
-    for (const id of BUILT_IN_CHANNELS) values[id] = read(WEATHER_ROW.number(id)) ?? values[id] ?? 0;
-    for (const id of declared) values[id] = read(WEATHER_ROW.register(id)) ?? values[id] ?? 0;
+    for (const id of BUILT_IN_CHANNELS) global[id] = read(WEATHER_ROW.number(id)) ?? global[id] ?? 0;
+    for (const id of declared) global[id] = read(WEATHER_ROW.register(id)) ?? global[id] ?? 0;
     const heard = read(CLIMATE_ROW.strikeSerial);
     if (heard !== undefined && heard !== serial) {
       // every strike since the last frame the ring still holds, oldest first (the first frame is where things stand)
@@ -106,6 +117,20 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
       if (cellStates.has(cell.id) && cellStates.get(cell.id) !== inside) ports.emit('weather:state', { row: row.id, state: inside ?? state, cell: cell.id });
       cellStates.set(cell.id, inside);
     }
+    // what the camera sees: the heaviest standing cell there pulls each channel toward its state by its weight, and names
+    // the state at half weight or more (the server's `channelAt` and `stateAt`)
+    let best: ClimateCellNow | undefined, weight = 0;
+    const at = ports.at?.();
+    if (at !== undefined) for (const cell of cellsNow) {
+      const inside = cellStates.get(cell.row.id);
+      cell.active = inside !== undefined;
+      if (!cell.active || inside === undefined) continue;
+      cell.state = inside; cell.x = read(CLIMATE_ROW.cellX(cell.row.id)) ?? cell.x; cell.z = read(CLIMATE_ROW.cellZ(cell.row.id)) ?? cell.z;
+      const w = climateCellWeight(cell, at);
+      if (w > weight) { weight = w; best = cell; }
+    }
+    for (const id of channelIds) { const value = global[id] ?? 0; values[id] = best === undefined ? value : value + (stateValue(best.state, id) - value) * weight; }
+    here = best !== undefined && weight >= 0.5 ? best.state : state;
     for (const curtain of curtains) {
       const inside = cellStates.get(curtain.id), rain = inside === undefined ? 0 : rainOf.get(inside) ?? 0;
       curtain.group.visible = rain > 0;

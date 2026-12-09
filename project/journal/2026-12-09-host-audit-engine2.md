@@ -206,3 +206,9 @@ Left open, for the next E pass on HA9:
 - the wind row is the server's gusted speed, and the page's world wind
   takes it with no gusts of its own, so `gust.every` steers what the
   page shows as well as the push.
+- the page reads channels and the state where its camera stands: the
+  heaviest standing cell there pulls each channel toward its state by
+  its weight (the shared edge and height rules, as the server's
+  `channelAt`), and names the state at half weight or more. Graphs and
+  the HUD see the squall the camera is in. Sky keys (`channel.sky`)
+  are still unbound.
