@@ -75,11 +75,12 @@ export const HeadlessTapePartReportSchema:v.GenericSchema<HeadlessTapePartReport
 /** Identical tick/effect/fuel/decision guards when no intermediate save escapes. */
 export const TickObservationSchema: v.GenericSchema<Omit<HeadlessTickCommit, 'snapshot'>> = v.omit(tickCommit, ['snapshot']);
 export type HeadlessTickObservation = v.InferOutput<typeof TickObservationSchema>;
-/** A finite author tape: no host modules, synthetic facts or configurable physics ports. */
+/** A finite author tape: no host modules, synthetic facts or configurable physics ports. With no required facts it is a walk tape. */
 export const AuthorProofPlanSchema: v.GenericSchema<BoundedAuthorProofPlanInput, BoundedAuthorProofPlan> = v.pipe(v.strictObject({ version: v.literal(1),
   tape: v.pipe(v.array(v.pipe(v.array(TickCommandSchema), v.maxLength(1024))), v.minLength(1), v.maxLength(4096)),
   checkpointTick: v.pipe(natural, v.minValue(1)),
-  requiredFacts: v.pipe(v.array(text), v.minLength(1), v.maxLength(128)),
+  // HOST-AUDIT: a walk tape asks none (proveWalkSimulation); a data-only grid proof with none still proves its checkpoint
+  requiredFacts: v.pipe(v.array(text), v.maxLength(128)),
   // F27: stacks the players' packs must hold when the tape ends (item id to at least this many, summed over packs)
   requiredItems: v.exactOptional(v.pipe(v.record(text, v.pipe(natural, v.minValue(1))), v.check(rows => Object.keys(rows).length <= 128, 'At most 128 required items'))),
 }), v.check(plan => plan.checkpointTick <= plan.tape.length && new Set(plan.requiredFacts).size === plan.requiredFacts.length, 'Checkpoint inside tape and distinct required facts'));

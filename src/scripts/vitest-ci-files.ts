@@ -26,6 +26,8 @@ export const CI_NATIVE_GROUPS = {
   'native-restores': [
     'test/pinned-restore-play.test.ts',
   ],
+  // HOST-AUDIT walk tapes: real SDK worker pairs (a straight run and a replay from its save) on shipped products.
+  'native-walk-tape': ['test/walk-proof-tape.test.ts'],
   'native-cook': [
     'test/cook-worker.test.ts',
   ],

@@ -138,9 +138,80 @@ export async function validateSimulation(shard: Shardfile, assets: ReadonlyMap<s
  * engine output descriptor has none otherwise, and its decision Wasm is not admitted. */
 export async function proveAuthorSimulation(shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, input: AuthorProofPlan, sections?: ReadonlyMap<string, unknown>): Promise<AuthorProofReport> {
   const plan = v.parse(AuthorProofPlanSchema, input);
-  if (shard.runtime !== null) throw new Error('Author proof requires data-only gameplay');
+  if (shard.runtime !== null) throw new Error('Author proof requires data-only gameplay; a native shard proves a walk tape (proveWalkSimulation)');
   const sim = await HeadlessSimulation.create(shard, assets, undefined, { deadline: 'advisory', ...(sections === undefined ? {} : { sections }) });
   try { return await sim.prove(plan); } finally { await sim.dispose(); }
+}
+
+/** Where two decoded worlds first differ, as a path (`entities.3.1.position`), so a refused walk names what moved. */
+function firstDifference(a: unknown, b: unknown, path: string): string | null {
+  if (JSON.stringify(a) === JSON.stringify(b)) return null;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return `${path || '(root)'}: ${JSON.stringify(a)?.slice(0, 120) ?? 'undefined'} vs ${JSON.stringify(b)?.slice(0, 120) ?? 'undefined'}`;
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const found = firstDifference(Reflect.get(a, key), Reflect.get(b, key), path === '' ? key : `${path}.${key}`);
+    if (found !== null) return found;
+  }
+  return path;
+}
+/** What a walk tape proved: the tape ran, the checkpoint restored, and the suffix replayed from it to the same world. */
+export interface WalkProofReport {
+  version: 1; walk: true; ticks: number; checkpointTick: number;
+  /** The suffix replayed from the checkpoint in a fresh worker: the same continuation and the same effects. */
+  replay: { suffixTicks: number; exact: true };
+  /** Metres the lead player stands from where the tape started. */
+  moved: number;
+  /** Facts the world emitted on the way; a walk tape asks none. */
+  facts: { name: string; actorId: string; tick: number }[];
+}
+/** HOST-AUDIT walk tape: a proof tape that asks no facts or items, for any shard, native runtime included (a native
+ * shard walks from its built product folder). It runs the tape to its checkpoint, saves, runs on to the end, then
+ * restores the save in a fresh worker, replays the same suffix and refuses unless both reach the same continuation
+ * and the same effects. A quest or race tape proves its facts with proveAuthorSimulation instead. */
+export async function proveWalkSimulation(shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, input: AuthorProofPlan,
+  options: { sections?: ReadonlyMap<string, unknown>; product?: string } = {}): Promise<WalkProofReport> {
+  const plan = v.parse(AuthorProofPlanSchema, input);
+  if (plan.requiredFacts.length > 0 || plan.requiredItems !== undefined) throw new Error('A walk tape asks no facts or items; prove a quest tape with proveAuthorSimulation');
+  if (plan.checkpointTick >= plan.tape.length) throw new Error('A walk tape replays at least one tick after its checkpoint');
+  // A native world walks in the room's world, opened from its built folder; a data-only one on its own simulation, so the
+  // folder is passed on only for a native one (an SDK may lend it for every shard).
+  const planned = (options.sections ?? outputDescriptor(shard)?.sections)?.has('sim/runtime-plan') === true;
+  if (shard.runtime !== null && options.product === undefined && !planned) throw new Error('A native shard walks from its built product folder');
+  const product = shard.runtime !== null || planned ? options.product : undefined;
+  const open = (snapshot?: string): Promise<HeadlessSimulation> => HeadlessSimulation.create(shard, assets, snapshot,
+    { deadline: 'advisory', ...(options.sections === undefined ? {} : { sections: options.sections }), ...(product === undefined ? {} : { product }) });
+  const leg = (sim: HeadlessSimulation, id: string, frames: HeadlessCommand[][]): Promise<HeadlessTapePartReport> =>
+    sim.verbTapePart({ version: 1, observe: [], segments: [{ id, ticks: frames.length, commands: [], frames }] });
+  const prefix = plan.tape.slice(0, plan.checkpointTick), suffix = plan.tape.slice(plan.checkpointTick);
+  const facts: WalkProofReport['facts'] = [];
+  const filed = (part: HeadlessTapePartReport): void => {
+    for (const effect of part.report.observations.flatMap(row => row.effects)) if (effect.kind === 'fact') facts.push({ name: effect.name, actorId: effect.actorId, tick: part.commit.tick });
+  };
+  let start: readonly number[], saved: HeadlessTapePartReport, ended: HeadlessTapePartReport;
+  const straight = await open();
+  try {
+    const first = straight.checkpoint; if (first === undefined) throw new Error('Walk proof: missing initial checkpoint');
+    start = leadSnapshot(decodeSimSnapshot(first.snapshot)).position;
+    saved = await leg(straight, 'prefix', prefix); filed(saved);
+    ended = await leg(straight, 'suffix', suffix); filed(ended);
+  } finally { await straight.dispose(); }
+  const restored = await open(saved.commit.snapshot);
+  let replayed: HeadlessTapePartReport;
+  try {
+    const resumed = restored.checkpoint;
+    if (resumed?.tick !== saved.commit.tick) throw new Error('Walk proof: the checkpoint restored at another tick');
+    replayed = await leg(restored, 'suffix', suffix);
+  } finally { await restored.dispose(); }
+  if (replayed.commit.snapshot !== ended.commit.snapshot) {
+    // Byte arrays (physics worlds) are named by their digest, so the first difference reads as a path.
+    const readable = (snapshot: string): string => JSON.stringify(decodeSimSnapshot(snapshot), (_key, value: unknown) =>
+      value instanceof Uint8Array ? `bytes:${createHash('sha256').update(value).digest('hex').slice(0, 12)}` : value);
+    throw new Error(`Walk proof: the replay from tick ${String(plan.checkpointTick)} reached another world, first in ${firstDifference(JSON.parse(readable(replayed.commit.snapshot)), JSON.parse(readable(ended.commit.snapshot)), '') ?? '(none)'}`);
+  }
+  const effects = (part: HeadlessTapePartReport): string => JSON.stringify(part.report.observations.map(row => row.effects));
+  if (effects(replayed) !== effects(ended)) throw new Error('Walk proof: the replay emitted other effects');
+  const end = leadSnapshot(decodeSimSnapshot(ended.commit.snapshot)).position;
+  return { version: 1, walk: true, ticks: plan.tape.length, checkpointTick: plan.checkpointTick, replay: { suffixTicks: suffix.length, exact: true },
+    moved: Math.hypot(...end.map((value, index) => value - (start[index] ?? 0))), facts };
 }
 
 /** Minimal browser port: Playwright Page satisfies this without author game or engine imports. */

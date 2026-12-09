@@ -7,6 +7,7 @@ import type { Bounds } from '@wildshard/engine/level/spec';
 import { declaredPlayArea } from '@wildshard/engine/game/shardfile/playArea';
 import type { PlayArea } from '@wildshard/format/playArea';
 import type { ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';
+import type { SimValue } from '@wildshard/engine/sim/stateAdapter';
 
 /** Below this a player has left a cell's world (half a chunk down): what recovery falls back to where a shard declares no floor. */
 export const FALL_FLOOR: number = -CHUNK_HALF;
@@ -43,6 +44,16 @@ export class FallFloor {
   private readonly grace: number;
   /** `grace`: seconds a player may be off every collider under the floor before it counts (0, the page's: at once). */
   constructor(floor: number | PlayArea, soft: boolean, start: { readonly x: number; readonly y: number; readonly z: number }, grace = 0) { this.area = typeof floor === 'number' ? flatArea(floor) : floor; this.soft = soft; this.start = start; this.grace = grace; }
+  /** What it has counted and the last safe spot, for a continuation. */
+  save(): SimValue { return [this.since, this.air, this.spot === null ? null : [this.spot.x, this.spot.y, this.spot.z]]; }
+  /** Back to a saved count and spot. */
+  load(value: SimValue): void {
+    if (!Array.isArray(value) || typeof value[0] !== 'number' || typeof value[1] !== 'number') throw new RangeError('Invalid fall net state');
+    const spot = value[2];
+    if (spot !== null && (!Array.isArray(spot) || spot.length !== 3 || spot.some(axis => typeof axis !== 'number'))) throw new RangeError('Invalid fall net spot');
+    this.since = value[0]; this.air = value[1];
+    this.spot = spot === null ? null : { x: spot[0] as number, y: spot[1] as number, z: spot[2] as number };
+  }
   /** One tick for this player. */
   step(player: Body, die: () => void): void {
     if (player.led) { this.since = 0; this.air = 0; return; }
@@ -69,16 +80,45 @@ export class FallFloor {
  * as a lone room's seats and the page do: below `floor` each goes back to the last firm ground they stood on, else `start`.
  * Call it after each world step; a room's seats keep their own `FallFloor`s instead.
  */
-export function residentFallNet(host: Pick<SimHost, 'players' | 'parked' | 'embedded'>, floor: number | PlayArea, start: { readonly x: number; readonly y: number; readonly z: number }): () => void {
-  const nets = new Map<string, FallFloor>();
+export function residentFallNet(host: Pick<SimHost, 'players' | 'parked' | 'embedded'>, floor: number | PlayArea, start: { readonly x: number; readonly y: number; readonly z: number }, kept?: ResidentFallNets): () => void {
+  const nets = kept?.nets ?? new Map<string, FallFloor>();
   return () => {
     if (host.embedded) return;
     for (const id of nets.keys()) if (!host.players.has(id)) nets.delete(id);
     for (const player of host.players.values()) {
       if (!player.hasMotor || player.borrowed || host.parked.has(player.id)) continue;
       let net = nets.get(player.id);
-      if (net === undefined) { net = new FallFloor(floor, true, start, RESIDENT_FALL_GRACE); nets.set(player.id, net); }
+      if (net === undefined) { net = new FallFloor(floor, true, start, RESIDENT_FALL_GRACE); kept?.adopt(player.id, net); nets.set(player.id, net); }
       net.step(player, () => { throw new Error('A soft fall floor never kills'); });
     }
   };
+}
+
+/** The continuation id of a tick adapter's fall nets. */
+export const RESIDENT_FALL_NETS = 'host.fall-nets';
+/** A tick adapter's fall nets, kept in its world's continuation: without them a world restored from a save forgot each
+ * player's last firm ground, and its first fall stood the player at the start where the world that never stopped stood
+ * them on that ground (HOST-AUDIT walk tapes found it). Made while the world installs, so a restore fills it; joined, so
+ * a save made before it restores. */
+export class ResidentFallNets {
+  readonly nets: Map<string, FallFloor> = new Map<string, FallFloor>();
+  private readonly saved = new Map<string, SimValue>();
+  constructor(host: Pick<SimHost, 'adapters'>) {
+    host.adapters.set(RESIDENT_FALL_NETS, { joined: true,
+      snapshot: () => [...new Set([...this.nets.keys(), ...this.saved.keys()])].sort().map(id => [id, this.nets.get(id)?.save() ?? this.saved.get(id) ?? null]),
+      restore: value => {
+        if (!Array.isArray(value)) throw new RangeError('Invalid fall nets');
+        this.nets.clear(); this.saved.clear();
+        for (const row of value) {
+          if (!Array.isArray(row) || typeof row[0] !== 'string') throw new RangeError('Invalid fall net row');
+          this.saved.set(row[0], row[1] ?? null);
+        }
+      } });
+  }
+  /** A player's net is made at its first tick: it takes what the save held for that player. */
+  adopt(id: string, net: FallFloor): void {
+    const value = this.saved.get(id);
+    if (value === undefined) return;
+    this.saved.delete(id); net.load(value);
+  }
 }

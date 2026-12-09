@@ -12,7 +12,7 @@ import { MAX_TICK_SNAPSHOT_CHARS, type HeadlessCommand } from '../../shared/host
 import type { HeadlessRuntimeInput } from './headlessRuntime';
 import type { TickWorkerAdapter } from './tickWorkerLoop';
 import { nativeCell, openCellWorld, type CellWorld, type CellWorldOptions } from './standalone/cellWorld';
-import { residentFallNet, shardPlayArea } from './standalone/fallFloor';
+import { ResidentFallNets, residentFallNet, shardPlayArea } from './standalone/fallFloor';
 
 /** How a world opens. `room`: every solid held and no page's save seeds it (a dedicated room, a CI journey). */
 export interface OpenWorldOptions extends Partial<Omit<CellWorldOptions, 'wholeSolids' | 'pageless'>> {
@@ -35,11 +35,12 @@ export type WorldAdapter = TickWorkerAdapter & { readonly host: SimHost };
  *  resident to tick: the bake worker runs a shard on its own simulation. */
 export async function openWorldAdapter(input: HeadlessRuntimeInput, snapshot?: string): Promise<WorldAdapter> {
   if (!nativeCell(input)) throw new Error('A tick adapter runs a native world');
-  const world = await openWorld(input, { room: true, ...(snapshot === undefined ? {} : { snapshot }) }), { host, resident } = world;
+  let nets: ResidentFallNets | undefined;
+  const world = await openWorld(input, { room: true, install: installing => { nets = new ResidentFallNets(installing); }, ...(snapshot === undefined ? {} : { snapshot }) }), { host, resident } = world;
   if (resident === undefined) { world.dispose(); throw new Error('A tick adapter runs a native world'); }
   // a room's resident leaves falls to its seats (ENG-18). With no seats here, every player keeps the resident's own net: the
-  // page's play area, and its grace for an edge dock under the floor (Sky Reach's)
-  const caught = residentFallNet(host, shardPlayArea(input.shard.manifest?.bounds, input.product), host.level.player.at);
+  // page's play area, and its grace for an edge dock under the floor (Sky Reach's). The nets are in the world's continuation.
+  const caught = residentFallNet(host, shardPlayArea(input.shard.manifest?.bounds, input.product), host.level.player.at, nets);
   const step = (commands: readonly HeadlessCommand[]): void => { resident.step(commands); caught(); };
   let tape: ReturnType<typeof createNativeHeadlessTape>, serializer: ReturnType<typeof createSimSnapshotSerializer>;
   try { tape = createNativeHeadlessTape(host, step, () => resident.effects); serializer = createSimSnapshotSerializer(); } catch (error) { world.dispose(); throw error; }

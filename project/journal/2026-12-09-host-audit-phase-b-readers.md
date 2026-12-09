@@ -264,3 +264,39 @@ Commits: the pin; the action aliases (InputService); the atlas icons (icons, dec
 - The second land stopped at lint: `IconId` now includes atlas refs, so the
   achievements row's icon name counts as authored text in its markup.
   The name now joins the class list instead.
+
+## Walk tapes: a proof tape that asks no fact, on every shard
+
+The coordinator's call: prove refused the old zones. A native-runtime
+shard (three of ours) threw "Author proof requires data-only gameplay",
+and a tape had to ask a quest or race fact, which three data shards
+have none of.
+
+- `requiredFacts` may be empty now. A data-only shard's grid proof
+  takes such a tape as it is: residency, the refused save, the restore
+  and the suffix replay all still run.
+- `proveWalkSimulation` (host/headless.ts) is the walk tape for any
+  shard. It runs the tape to its checkpoint in the real worker and
+  takes the commit, then runs on to the end. A fresh worker restores
+  that commit and replays the suffix. The proof refuses unless both
+  runs reach the same continuation byte for byte and emit the same
+  effects; on a refusal it names the first path that differs. A
+  native shard walks from its built folder (`product`), in the room's
+  world. The folder is passed on only for a native shard, so the SDK
+  can lend it for every shard. It reports the ticks, the suffix, how
+  far the player got and any facts on the way.
+- I walked all seven pinned zones and an open plot, 600 ticks with the
+  save at 250. Two failed at first. The tick adapter's fall net kept
+  each player's last firm ground in a closure, outside the save. The
+  straight run caught a fall on that ground, but the replay stood the
+  player at the start. The nets are now a continuation
+  (`ResidentFallNets`, `host.fall-nets`), joined, so older saves still
+  restore. They are made while the world installs (a new `install`
+  option on the cell world), so a restore fills them. The deprecated
+  bare resident (`createNativeHeadlessAdapter`) keeps its unsaved net,
+  because the recorded proof witness checkpoints would move. A shard
+  whose sections carry `sim/runtime-plan` should walk with its folder.
+- Left for ha-sdk: `wildshard check` skips prove for a native shard.
+  For a tape with no `requiredFacts` it should call
+  `proveWalkSimulation(shard, assets, plan, { sections, product })`
+  with the built folder, and print `moved`.

@@ -92,6 +92,8 @@ export interface CellWorldOptions {
   readonly facts?: (name: string, entity: string, player: string, input: HeadlessRuntimeInput) => FactReceipt | null;
   /** A room has no page, so no page's save seeds a fresh world. */
   readonly pageless?: boolean;
+  /** Runs as a native world installs, a restore's too, before its save is applied: a continuation its opener keeps. */
+  readonly install?: (host: SimHost) => void;
 }
 
 /** The seat a cell's tick reads as the lead, which a host always has. */
@@ -198,7 +200,7 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
     const reads = simReadsSection(input.sections, input.product);
     // H18: sim reads install first, so the fight and slot owners the plan installs know what they cover
     const installed = { ...around, first: (host: SimHost): void => { installSimReads(host, reads); },
-      ...(chapters === undefined ? {} : { install: (host: SimHost, record: (name: string, entity: string) => void): void => { chapters(host, record); } }) };
+      ...(chapters === undefined && options.install === undefined ? {} : { install: (host: SimHost, record: (name: string, entity: string) => void): void => { chapters?.(host, record); options.install?.(host); } }) };
     const resident = await bootTask(snapshot === undefined ? 'server:simulation-and-collision-create' : 'server:continuation-restore', () => createNativeHeadlessResident(input, snapshot, page === undefined ? installed : { ...installed, page })), { host } = resident;
     if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
     bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product)); bindCompletionSeen(host, completionCardRows(input.product, input.shard)); await installServerDoors(host, input.product, seeded ? pageOpenDoors(options.saves, placed) : undefined, snapshot !== undefined);
