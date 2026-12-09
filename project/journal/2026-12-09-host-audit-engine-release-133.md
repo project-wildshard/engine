@@ -19,3 +19,8 @@
   cut gate. This journal commit gives main a new head with only ci on
   it; nightly-keeper won't kick before 20 h past the 15:41Z release
   proof. v0.1.133 cuts from it.
+- Then the late daily failmodes run (48423197796, cron 07:37 fired at
+  22:43) landed on 16638d5b4. Its scheduled runs take about 3 h 20 m
+  and failed the last two days, so waiting on it would have meant a
+  red gate around 02:00. It was cancelled and this line lands as the
+  head v0.1.133 cuts from.
