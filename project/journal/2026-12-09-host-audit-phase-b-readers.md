@@ -580,3 +580,16 @@ have none of.
   budget, leash modes, conditions, least wind-up, burrow and breach
   (the named population files stay the fallback); HA12/13
   `world/pages`; HA30 `player/levels`.
+
+## Pin shard-format 0.95.0, and the release race
+
+- The 13:00 train held at the cook prefill: "migration chain
+  mismatch" for brasscap-mesa, because the API had moved to 0.94.0
+  and main was on 0.93.0. The cook's chain must match the API's, so
+  every API format bump holds the train until engine pins it.
+- 0.94.0 landed (363289f06) and turned main red: its runner sweeps
+  the repairs again after an apply, so `cook-provenance` counted two
+  asks. Fixed forward in 01a8fa614.
+- Then the API moved to 0.95.0, so 0.95.0 is pinned too. Its HA20
+  and HA17 steps are `affects: []`: a same-output cook record at
+  1.39.0. `actors/senses` joins the section table unhosted.
