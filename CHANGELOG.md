@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.130 (2026-12-09)
+
+- Release v0.1.130: 83 green commits since v0.1.129.
+- HA30 player/levels reader
+- HA9 weather.<id> graph keys
+- HA11 admit library files by name
+- HA28 look up blob atlas icons
+
 ## v0.1.129 (2026-12-07)
 
 - Release v0.1.129: 20 green commits since v0.1.126.
