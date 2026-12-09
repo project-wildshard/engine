@@ -1,5 +1,5 @@
 // SF1b: immutable predecessor lists, never the candidate's own allowance, set the limit.
-import { compareCoupling, compareWeaponTransfers, WEAPON_TRANSFER_BOOTSTRAP, WEAPON_TRANSFER_LIST, CLASS_MOVE_LIST, classMoveSites } from './shard-coupling.mjs';
+import { compareWeaponTransfers, WEAPON_TRANSFER_BOOTSTRAP, WEAPON_TRANSFER_LIST, CLASS_MOVE_LIST, classMoveSites } from './shard-coupling.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -9,7 +9,7 @@ import { compareRuntimeFiles, RUNTIME_FILES_LIST } from '../../lint/runtime-file
 import { zeroPolicyFailures } from './check-custom-sections-zero.mjs';
 import { SIDE_EDGES_LIST, compareSideEdges } from '../../lint/engine-sides.mjs';
 
-export const PLATFORM_LISTS = ['lint/row-functions.json', 'lint/edge-exemptions.json', 'lint/shard-platform.json', 'lint/ratchet.json', 'lint/sim-closure.json', 'lint/sim-schema-leaves.json', 'lint/shard-coupling.json', WEAPON_TRANSFER_LIST, CLASS_MOVE_LIST, 'lint/runtime-performance.json', RUNTIME_FILES_LIST, SIDE_EDGES_LIST];
+export const PLATFORM_LISTS = ['lint/row-functions.json', 'lint/edge-exemptions.json', 'lint/ratchet.json', 'lint/sim-closure.json', 'lint/sim-schema-leaves.json', WEAPON_TRANSFER_LIST, CLASS_MOVE_LIST, 'lint/runtime-performance.json', RUNTIME_FILES_LIST, SIDE_EDGES_LIST];
 
 const RUNTIME_REKEY_ABOUT = 'SF62 reviewed transition debt. Re-key an edited or moved function only to a lint-confirmed site by retiring real predecessor allowance of the same kind and row; total count per kind and row never grows. Deleted sites drop; no new allowances.';
 
@@ -92,57 +92,6 @@ function rekeyedRuntimeSites(before, after, trees) {
     credit.set(key, available - item.count); admitted.add(site);
   }
   return admitted;
-}
-
-// Retiring an exact relocation stops discounting that existing class. It cannot fund any
-// new/changed inheritance: compare the whole shard's resolved class roster in immutable trees.
-function retiredClassCeilings(trees) {
-  const credit = {};
-  if (trees === undefined) return credit;
-  const readMoves = root => {
-    const file = join(root, CLASS_MOVE_LIST);
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).moves : {};
-  };
-  const before = readMoves(trees.baselineRoot), after = readMoves(trees.candidateRoot);
-  // A descendant still resolves to the same moved file after its exact record
-  // retires. Compare both complete rosters using that proven file identity;
-  // changed imports, heritage and additional classes still change the roster.
-  const ancestryMoves = { ...before, ...after };
-  const normalized = site => ({ name: site.name, heritage: site.heritage,
-    baseFile: Object.values(ancestryMoves).find(move => move.to === site.baseFile)?.from ?? site.baseFile });
-  const roster = (root, slug) => {
-    const rows = {};
-    const walk = directory => {
-      if (!existsSync(join(root, directory))) return;
-      for (const item of readdirSync(join(root, directory), { withFileTypes: true })) {
-        const file = `${directory}/${item.name}`;
-        if (item.isDirectory()) walk(file);
-        else if (item.isFile() && /\.tsx?$/u.test(file) && !file.endsWith('.d.ts')) {
-          const sites = classMoveSites(readFileSync(join(root, file), 'utf8'), file, root).filter(site => site.heritage.length > 0);
-          if (sites.length > 0) rows[file] = sites.map(site => normalized(site));
-        }
-      }
-    };
-    walk(`src/shards/${slug}`);
-    return JSON.stringify(Object.fromEntries(Object.entries(rows).sort(([a], [b]) => a.localeCompare(b))));
-  };
-  const unchanged = new Map();
-  for (const [key, move] of Object.entries(before)) {
-    if (Object.hasOwn(after, key) || move.name === '<anonymous>' || move.base !== 'Weapon' || key !== `${move.to}:${move.hash}`) continue;
-    const match = /^src\/shards\/([^/]+)\/runtime\/[^:]+\.ts$/u.exec(move.to);
-    if (match === null || move.to.split('/').includes('..')) continue;
-    const slug = match[1], originalFile = join(trees.baselineRoot, move.to), nextFile = join(trees.candidateRoot, move.to);
-    if (!existsSync(originalFile) || !existsSync(nextFile)) continue;
-    const original = classMoveSites(readFileSync(originalFile, 'utf8'), move.to, trees.baselineRoot).filter(site => site.hash === move.hash && site.name === move.name);
-    const next = classMoveSites(readFileSync(nextFile, 'utf8'), move.to, trees.candidateRoot).filter(site => site.name === move.name);
-    if (original.length !== 1 || next.length !== 1 || next[0].hash === move.hash || normalized(original[0]).baseFile !== move.baseFile ||
-      JSON.stringify(normalized(original[0])) !== JSON.stringify(normalized(next[0]))) continue;
-    if (!unchanged.has(slug)) unchanged.set(slug, roster(trees.baselineRoot, slug) === roster(trees.candidateRoot, slug));
-    if (!unchanged.get(slug)) continue;
-    const row = credit[slug] ??= { engineSubclasses: 0, 'subclass.Weapon': 0 };
-    row.engineSubclasses++; row['subclass.Weapon']++;
-  }
-  return credit;
 }
 
 /** Explicit immutable trees permit proven verbatim moves; every other policy allowance remains shrink-only.
@@ -239,31 +188,6 @@ export function comparePlatformList(list, baselineFile, candidateFile, trees, so
     for (const field of after.fields) if (!before.fields.includes(field)) failures.push(`${list}: new function allowance ${field}`);
   } else if (list === 'lint/edge-exemptions.json') {
     for (const slug of Object.keys(after.levels)) if (!Object.hasOwn(before.levels, slug)) failures.push(`${list}: new edge exemption ${slug}`);
-  } else if (list === 'lint/shard-platform.json') {
-    // G291 changes the measured conversion ratio, not these historical no-copy policies.
-    // G291/G294 is report-only until reviewed; never rewrite or relax the predecessor baselines.
-    for (const [slug, lines] of Object.entries(before.baseline)) {
-      if (after.baseline[slug] !== lines) failures.push(`${list}: ${slug} baseline must stay ${lines}`);
-    }
-    for (const [slug, lines] of Object.entries(after.baseline)) {
-      if (!Object.hasOwn(before.baseline, slug) && !['thin-ice', 'blender-template', 'open-plots'].includes(slug)) failures.push(`${list}: unknown shard ${slug}`);
-      if (!Number.isSafeInteger(lines) || lines <= 0) failures.push(`${list}: invalid baseline for ${slug}`);
-      if (['blender-template', 'open-plots'].includes(slug) && after.enforced[slug] !== 0) failures.push(`${list}: ${slug} needs its zero runtime ceiling from its first commit`);
-      if (slug === 'thin-ice' && !Object.hasOwn(after.enforced, slug)) failures.push(`${list}: thin-ice needs its 20 % ceiling from its first commit`);
-    }
-    for (const [slug, ceiling] of Object.entries(before.enforced)) {
-      if (!Object.hasOwn(after.enforced, slug) || after.enforced[slug] > ceiling) failures.push(`${list}: ${slug} ceiling rose or was removed (was ${ceiling})`);
-    }
-    for (const [slug, ceiling] of Object.entries(after.enforced)) {
-      if (!Object.hasOwn(after.baseline, slug)) failures.push(`${list}: unknown enforced shard ${slug}`);
-      if (!Number.isSafeInteger(ceiling) || ceiling < 0 || ceiling > Math.floor(after.baseline[slug] * 0.2)) failures.push(`${list}: ${slug} ceiling exceeds 20 % of its baseline`);
-    }
-  } else if (list === 'lint/shard-coupling.json') {
-    const retired = retiredClassCeilings(trees), baseline = structuredClone(before.shards);
-    for (const [slug, counts] of Object.entries(retired)) for (const [metric, count] of Object.entries(counts)) {
-      if (baseline[slug] !== undefined) baseline[slug].counts[metric] = (baseline[slug].counts[metric] ?? 0) + count;
-    }
-    failures.push(...compareCoupling(baseline, after.shards).map((failure) => `${list}: ${failure}`));
   } else if (list === 'lint/sim-schema-leaves.json') {
     for (const [path, item] of Object.entries(after)) {
       const previous = before[path];

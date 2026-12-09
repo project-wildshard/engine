@@ -215,11 +215,6 @@
     "why": "Left with sharddev or a shard at P3"
   },
   {
-    "path": "src/shards",
-    "file": "src/scripts/check-custom-sections-zero.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
     "path": "src/shards/*/blender/**/*.{mjs,py}",
     "file": "src/scripts/check-paths.mjs",
     "why": "Left with sharddev or a shard at P3"
@@ -327,16 +322,6 @@
   {
     "path": "src/shards",
     "file": "src/scripts/record-fence-reads.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/engine/",
-    "file": "src/scripts/shard-coupling.mjs",
-    "why": "Left with sharddev or a shard at P3"
-  },
-  {
-    "path": "src/shards/**/*.{ts,tsx}",
-    "file": "src/scripts/shard-coupling.mjs",
     "why": "Left with sharddev or a shard at P3"
   },
   {

@@ -48,3 +48,6 @@ custom-section census and the python helper only its own test called
 went too; the zero policy stays, `check-platform-ratchets` reads it.
 `lint/engine-words.json` stays: shard-format HA1 reads it as its
 zone-noun seed.
+
+The sediment went in its own commit after the register one, so the
+ratchet diff and the register diff stay readable on their own.

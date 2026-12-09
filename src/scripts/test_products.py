@@ -10,11 +10,3 @@ def required_test_products(tests, registry):
             raise ValueError('Register disk scenario products before gating: ' + test)
         products.update(registry.get(test, []))
     return sorted(products)
-
-
-def custom_sections_zero_command(tree):
-    """Only the immutable carrier's checker can vouch for its products."""
-    guard = tree / 'src/scripts/check-custom-sections-zero.mjs'
-    if not guard.is_file():
-        raise ValueError('Missing zero custom-section guard')
-    return ['node', str(guard), str(tree)]
