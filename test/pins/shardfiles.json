@@ -157,10 +157,10 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 20,
-      "shardVersion": "0.0.19",
-      "hash": "d3a9e6d3f3648e220e8099c82e4e1214f3e25690e767c4bd424842efec3fe8d8",
-      "bytes": 159007744
+      "uploadNumber": 21,
+      "shardVersion": "0.0.20",
+      "hash": "b792d334cdae72312db418a6b42e0d085c80dc10b9150b5fcae63af56b253d5e",
+      "bytes": 159010816
     },
     {
       "slug": "sunscar-dunes",
