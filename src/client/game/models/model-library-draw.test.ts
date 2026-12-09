@@ -108,6 +108,17 @@ describe('models/library rows draw as models', () => {
     expect(proxied.map(part => part.castShadow)).toEqual([false, true]);
   });
 
+  test('a mirrored node keeps its faces outward; a part toggle reads the file\'s own names', () => {
+    const scene = new Group(), mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    mesh.name = 'Panel001'; mesh.userData['glbName'] = 'Panel.001'; mesh.scale.x = -1; scene.add(mesh);
+    const first = mesh.geometry.getIndex()?.getX(1);
+    const src: LibrarySources = { meshes: () => [mesh], image: () => undefined, tier: 'desktop', load: () => Promise.resolve() };
+    const def = libraryModelDef({ id: 'm', file: 'm.glb', variants: [{ id: 'bare', parts: { 'Panel.001': false } }] }, src);
+    const parts = def.build(modelContext(null), { variant: '' }, new Rng(1)) as readonly ModelPart[];
+    expect(parts[0]?.geometry.getIndex()?.getX(2)).toBe(first);
+    expect(def.build(modelContext(null), { variant: 'bare' }, new Rng(1))).toEqual([]);
+  });
+
   test('a row reaches as far as its widest level or far form', () => {
     const def = libraryModelDef(ROW, sources());
     expect(libraryReach(def)).toBeGreaterThan(Math.hypot(1.5, 4) - 1e-6);

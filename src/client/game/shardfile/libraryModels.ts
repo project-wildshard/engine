@@ -2,10 +2,11 @@ import { Mesh, SRGBColorSpace, Texture, type Material, type Object3D } from 'thr
 import type { GLTFReference } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ModelLibrary } from '@wildshard/format/modelLibrary';
 import type { ModelDef } from '@wildshard/engine/models/model';
-import type { Scope } from '@wildshard/engine/app/scope';
+import type { Disposable3, Scope } from '@wildshard/engine/app/scope';
 import { parseRigFile } from '@wildshard/engine/anim/rig';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { libraryModelDef, libraryReach, type LibraryParams, type LibrarySources } from '../models/modelLibraryDraw';
+import { GLB_NAME, libraryModelDef, libraryReach, type LibraryParams, type LibrarySources } from '../models/modelLibraryDraw';
+import { ownSceneResource } from '@wildshard/engine/app/sceneOwnership';
 import { glbPick, type GlbDocument } from '../../../shared/game/models/libraryGlb';
 
 /**
@@ -46,18 +47,26 @@ export interface LoadedGlb {
 export function loadedMeshes(file: LoadedGlb, name: string | undefined): Mesh[] {
   const nodes = new Map<number, Object3D>();
   const primitives: Mesh[] = [];
+  const names = (file.parser.json as GlbDocument).nodes ?? [];
   file.scene.traverse(object => {
     const reference = file.parser.associations.get(object);
-    if (reference?.nodes !== undefined) nodes.set(reference.nodes, object);
+    if (reference?.nodes === undefined) return;
+    nodes.set(reference.nodes, object);
+    // the file's own name, for a variant's part toggles (three renames `Panel.001` to `Panel001`)
+    const authored = names[reference.nodes]?.name;
+    if (authored !== undefined) object.userData[GLB_NAME] = authored;
   });
-  for (const index of glbPick(file.parser.json as GlbDocument, name)) {
+  // the primitives a node's mesh became hang under its object, down to the next node's object (a camera or light on the
+  // same node puts them a level lower)
+  const attached = (object: Object3D): void => {
+    if (isMesh(object)) primitives.push(object);
+    for (const child of object.children) if (file.parser.associations.get(child)?.nodes === undefined) attached(child);
+  };
+  const json = file.parser.json as GlbDocument;
+  for (const index of glbPick(json, name)) {
     const object = nodes.get(index);
-    if (object === undefined) continue;
-    if (isMesh(object)) { primitives.push(object); continue; }
-    for (const child of object.children) {
-      const reference = file.parser.associations.get(child);
-      if (isMesh(child) && reference?.primitives !== undefined && reference.nodes === undefined) primitives.push(child);
-    }
+    if (object === undefined) throw new Error(`GLB node ${json.nodes?.[index]?.name ?? String(index)} has no loaded object`);
+    attached(object);
   }
   return primitives;
 }
@@ -75,7 +84,6 @@ export function shardLibraryModels(ports: LibraryModelPorts): ShardLibraryModels
   const library: ModelLibrary = product.section('models/library');
   const rows = new Map(library.models.map(row => [row.id, row]));
   const scenes = new Map<string, LoadedGlb>(), images = new Map<string, Texture>(), loading = new Map<string, Promise<void>>();
-  const owned = new Set<{ dispose: () => void }>();
   const live = (): boolean => !owner.disposed && !owner.disposing;
   const readGlb: (bytes: Uint8Array, url: string) => Promise<LoadedGlb> = ports.glb ?? parseRigFile, readImage = ports.image ?? bitmapTexture;
   const once = (file: string, load: () => Promise<void>): Promise<void> => {
@@ -94,23 +102,37 @@ export function shardLibraryModels(ports: LibraryModelPorts): ShardLibraryModels
       }
     });
   };
+  /** an image's texture and its bitmap */
+  const releaseImage = (texture: Texture): void => { texture.dispose(); const image: unknown = texture.image; if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close(); };
+  /** a loaded GLB's geometries, materials and textures, each once, owned by the scene's resident scope: no single drawn
+   *  object adopts (and so retires) what every copy shares */
+  const adopt = (file: LoadedGlb): void => {
+    const seen = new Set<Disposable3>();
+    file.scene.traverse(node => {
+      if (!isMesh(node)) return;
+      const resources: Disposable3[] = [node.geometry];
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        resources.push(material);
+        for (const value of Object.values(material)) if (value instanceof Texture) resources.push(value);
+      }
+      for (const resource of resources) if (!seen.has(resource)) { seen.add(resource); ownSceneResource(resource, owner); }
+    });
+  };
   owner.onDispose(() => {
-    for (const texture of images.values()) { texture.dispose(); const image: unknown = texture.image; if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close(); }
-    for (const file of scenes.values()) release(file);
-    for (const resource of owned) resource.dispose();
-    scenes.clear(); images.clear(); owned.clear(); loading.clear();
+    for (const texture of images.values()) { const image: unknown = texture.image; if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close(); }
+    scenes.clear(); images.clear(); loading.clear();
   });
   const sources: LibrarySources = {
     tier: ports.tier,
     meshes: (file, name) => { const loaded = scenes.get(file); return loaded === undefined ? undefined : loadedMeshes(loaded, name); },
-    own: resource => { if (live()) owned.add(resource); else resource.dispose(); },
+    own: resource => { if (live()) ownSceneResource(resource, owner); else resource.dispose(); },
     image: file => images.get(file),
     ...(ports.material === undefined ? {} : { material: ports.material }),
     load: async (glbs, imageFiles) => {
       await Promise.all([
         // a load that lands after the library ended is let go at once, never cached
-        ...glbs.map(file => once(file, async () => { const loaded = await readGlb(await product.file(file), product.url(file)); if (live()) scenes.set(file, loaded); else release(loaded); })),
-        ...imageFiles.map(file => once(file, async () => { const texture = await readImage(await product.file(file)); if (live()) images.set(file, texture); else texture.dispose(); })),
+        ...glbs.map(file => once(file, async () => { const loaded = await readGlb(await product.file(file), product.url(file)); if (live()) { adopt(loaded); scenes.set(file, loaded); } else release(loaded); })),
+        ...imageFiles.map(file => once(file, async () => { const texture = await readImage(await product.file(file)); if (live()) { ownSceneResource(texture, owner); images.set(file, texture); } else releaseImage(texture); })),
       ]);
     },
   };

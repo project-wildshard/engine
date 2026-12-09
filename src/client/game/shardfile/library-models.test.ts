@@ -22,3 +22,13 @@ test('a node name picks its mesh and the primitives a multi-primitive mesh becam
   expect(loadedMeshes(file, 'body001')).toEqual([]);
   expect(loadedMeshes(file, undefined)).toEqual([a, b, roof]);
 });
+
+test('a node with a camera keeps its primitives a level down; its authored name rides userData', () => {
+  const material = new MeshBasicMaterial(), scene = new Group(), associations = new Map<unknown, GLTFReference>();
+  const node = new Group(), held = new Group(), a = new Mesh(new BoxGeometry(), material), b = new Mesh(new BoxGeometry(), material);
+  held.add(a, b); node.add(held); scene.add(node);
+  associations.set(node, { nodes: 0 }); associations.set(held, { meshes: 0 }); associations.set(a, { meshes: 0, primitives: 0 }); associations.set(b, { meshes: 0, primitives: 1 });
+  const file: LoadedGlb = { scene, parser: { json: { scenes: [{ nodes: [0] }], nodes: [{ name: 'Panel.001', mesh: 0, camera: 0 }], meshes: [{}] }, associations } };
+  expect(loadedMeshes(file, 'Panel.001')).toEqual([a, b]);
+  expect(node.userData['glbName']).toBe('Panel.001');
+});

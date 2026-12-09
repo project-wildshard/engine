@@ -4,7 +4,6 @@ import type { TextureTranscodeSupport } from '@wildshard/format/contentBounds';
 import type { preflightDeclaredCosts } from '@wildshard/format/assetAdmission';
 import type { ModelLibrary } from '@wildshard/format/modelLibrary';
 import { isBuildValidatedOutput, outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
-import { modelLibraryGlbErrors } from '../../../shared/game/models/libraryGlb';
 
 /** Node/CI parses unproved models; browser authority comes only from the exact build proof. */
 export async function parseCheckedFolder(input: unknown, sections?: ReadonlyMap<string, unknown>): Promise<Shardfile> {
@@ -39,13 +38,14 @@ export async function validateCheckedFolderAssets(source: Shardfile, assets: Rea
   const { validateShardfileAssets } = await import('@wildshard/format/assetAdmission');
   const { scriptAdmissionRows } = await import('@wildshard/format/scriptContract');
   validateShardfileAssets(source, assets, hash, memory, textures, scriptAdmissionRows(sections), sections);
-  checkLibraryGlbs(source, assets, sections);
+  await checkLibraryGlbs(source, assets, sections);
 }
 
 /** HOST-AUDIT HA11: a `models/library` row's GLBs hold the meshes, vertex channels and socket bones it names. */
-export function checkLibraryGlbs(source: Shardfile, assets: ReadonlyMap<string, Uint8Array>, sections: ReadonlyMap<string, unknown> | undefined): void {
+export async function checkLibraryGlbs(source: Shardfile, assets: ReadonlyMap<string, Uint8Array>, sections: ReadonlyMap<string, unknown> | undefined): Promise<void> {
   const library = sections?.get('models/library') as Pick<ModelLibrary, 'models'> | undefined;
   if (library === undefined) return;
+  const { modelLibraryGlbErrors } = await import('../../../shared/game/models/libraryGlb');
   const refs = new Map((outputDescriptor(source)?.index.files ?? []).flatMap(file => file.name === undefined ? [] : [[file.name, file.commons === true ? `commons:${file.hash}` : file.hash] as const]));
   const errors = modelLibraryGlbErrors(library, name => { const ref = refs.get(name); return ref === undefined ? undefined : assets.get(ref); });
   if (errors.length > 0) throw new Error(`Model library files differ from their rows: ${errors.slice(0, 8).join('; ')}${errors.length > 8 ? ` (+${String(errors.length - 8)} more)` : ''}`);

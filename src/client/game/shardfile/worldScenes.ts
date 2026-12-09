@@ -297,7 +297,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       const model = declaredModels.get(row.model);
       if (model === undefined && !specimenKeys.has(row.model) && libraryModels?.has(row.model) !== true) throw new Error(`Missing scene placement model: ${row.model}`);
       // a library row's geometry is shared by its copies, and its far form turns per copy: it draws single or instanced
-      if (model === undefined && libraryModels?.has(row.model) === true && row.draw !== 'single' && row.draw !== 'instanced') throw new Error(`Scene placement ${row.id} draws library row ${row.model} ${row.draw}; a library row places single or instanced`);
+      if (model === undefined && !specimenKeys.has(row.model) && libraryModels?.has(row.model) === true && row.draw !== 'single' && row.draw !== 'instanced') throw new Error(`Scene placement ${row.id} draws library row ${row.model} ${row.draw}; a library row places single or instanced`);
       if (row.batch !== undefined) {
         const batch = batches.get(row.batch);
         if (batch === undefined || row.draw !== 'batched' || model === undefined || model.choices.some(choice => [choice.draws, ...choice.lods.map(level => level.draws)].some(draws => draws.length !== 1 || draws.some(draw => draw.material !== batch.material)))) throw new Error('Scene placement cannot share the declared batch');
@@ -717,11 +717,12 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       bindWorldSceneModelSources(sharedModelContext(sky), product.shardfile.identity.slug, { catalogue, geometries, materials, plumbing: product.shardfile.plumbing, scenes: modelScenes }, owner);
       // G3: a placement names a site model, or one of the section's code-built specimens (the specimen catalogue host)
       const sites = defineWorldSceneCatalogue(catalogue), specimens = section.specimens === undefined ? null : defineSpecimenCatalogue<Record<string, Record<string, unknown>>>(section.specimens,undefined,{},specimenFiles);
-      const definitions = { model: (key: string) => libraryModels?.has(key) === true ? libraryModels.model(key) as unknown as ModelDef<Record<string, unknown>>
+      const fromLibrary = (key: string): boolean => libraryModels?.has(key) === true && !declaredModels.has(key) && !specimenKeys.has(key);
+      const definitions = { model: (key: string) => libraryModels !== undefined && fromLibrary(key) ? libraryModels.model(key) as unknown as ModelDef<Record<string, unknown>>
         : specimens !== null && section.specimens?.some(model => model.key === key) === true ? specimens.model(key) : sites.model(key),
         // NT6: a site model's horizontal reach from its origin (its widest choice's diagonal: any origin inside its box)
-        reach: (key: string) => libraryModels?.has(key) === true ? libraryModels.reach(key) : Math.max(0, ...(catalogue?.models.find(model => model.key === key)?.choices.map(choice => Math.hypot(choice.size[0], choice.size[2])) ?? [])) };
-      if (libraryModels !== undefined) await libraryModels.prepare(placements.flatMap(row => (libraryModels.has(row.model) ? [row.model] : [])));
+        reach: (key: string) => libraryModels !== undefined && fromLibrary(key) ? libraryModels.reach(key) : Math.max(0, ...(catalogue?.models.find(model => model.key === key)?.choices.map(choice => Math.hypot(choice.size[0], choice.size[2])) ?? [])) };
+      if (libraryModels !== undefined) await libraryModels.prepare(placements.flatMap(row => (fromLibrary(row.model) ? [row.model] : [])));
       for (const row of placements) {
         const model = catalogue.models.find(entry => entry.key === row.model);
         const needed = new Set(model?.choices.flatMap(choice => choice.draws.concat(choice.lods.flatMap(level => level.draws)).map(draw => draw.material)));

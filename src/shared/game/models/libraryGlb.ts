@@ -10,6 +10,8 @@ import type { ModelLibrary, ModelRow } from '@wildshard/format/modelLibrary';
  * custom attribute to start with an underscore, and `_SWAY` is the channel the format's sway already names.
  */
 
+/** glTF primitive mode 4; modes below it are points and lines. */
+const TRIANGLES = 4;
 const GLB_MAGIC = 0x46546c67, GLB_VERSION = 2, JSON_CHUNK = 0x4e4f534a, HEADER = 20;
 /** glTF accessor types by their component count. */
 const WIDTHS: Readonly<Record<string, number>> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -19,7 +21,7 @@ export interface GlbDocument {
   readonly scene?: number;
   readonly scenes?: readonly { readonly nodes?: readonly number[] }[];
   readonly nodes?: readonly { readonly name?: string; readonly mesh?: number; readonly children?: readonly number[]; readonly skin?: number; readonly extensions?: Readonly<Record<string, unknown>> }[];
-  readonly meshes?: readonly { readonly name?: string; readonly primitives?: readonly { readonly attributes?: Readonly<Record<string, number>> }[] }[];
+  readonly meshes?: readonly { readonly name?: string; readonly primitives?: readonly { readonly attributes?: Readonly<Record<string, number>>; readonly mode?: number }[] }[];
   readonly accessors?: readonly { readonly type?: string; readonly count?: number }[];
   readonly skins?: readonly { readonly joints?: readonly number[] }[];
 }
@@ -81,6 +83,9 @@ function nodeRefusal(doc: GlbDocument, index: number): string | undefined {
   const node = doc.nodes?.[index];
   if (node?.skin !== undefined) return 'is skinned';
   if (node?.extensions?.['EXT_mesh_gpu_instancing'] !== undefined) return 'is GPU-instanced';
+  // triangles, strips and fans draw as triangles; points and lines are not a model's surface
+  const mesh = typeof node?.mesh === 'number' ? doc.meshes?.[node.mesh] : undefined;
+  if ((mesh?.primitives ?? []).some(primitive => (primitive.mode ?? TRIANGLES) < TRIANGLES)) return 'draws points or lines';
   return undefined;
 }
 
@@ -139,6 +144,8 @@ export function modelLibraryGlbErrors(library: Pick<ModelLibrary, 'models'>, byt
       const doc = read(file);
       if (doc === undefined) return undefined;
       if (typeof doc === 'string') { errors.push(`${at(part)}: ${file} ${doc}`); return undefined; }
+      // one scene: the loader keeps a node's object mapping for one scene only, so a second would draw nothing
+      if ((doc.scenes?.length ?? 0) > 1) { errors.push(`${at(part)}: ${file} holds ${String(doc.scenes?.length)} scenes; a library file holds one`); return undefined; }
       const meshes = glbPick(doc, mesh);
       if (meshes.length === 0) { errors.push(mesh === undefined ? `${at(part)}: ${file} holds no mesh` : `${at(part)}: ${file} holds no mesh named ${mesh}`); return undefined; }
       for (const index of meshes) {

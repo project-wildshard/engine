@@ -4,6 +4,7 @@ import type { ColliderSpec, ModelDef, ModelPart } from '@wildshard/engine/models
 import type { ModelCategory } from '@wildshard/engine/world/registry';
 import { patchShader, PATCH_ORDER } from '@wildshard/engine/render/shaderPatches';
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
+import { NO_VIEW_MERGE } from '../grid/staticViewMerge';
 import { libraryChannelAttribute } from '../../../shared/game/models/libraryGlb';
 
 /**
@@ -42,7 +43,7 @@ export interface LibrarySources {
   readonly load: (glbs: readonly string[], images: readonly string[]) => Promise<void>;
   readonly tier: 'phone' | 'desktop';
   /** keep a resource the library made (a moved geometry, a tinted material, a far form) until the library ends */
-  readonly own?: (resource: { dispose: () => void }) => void;
+  readonly own?: (resource: BufferGeometry | Material) => void;
 }
 
 const CATEGORY: Readonly<Record<NonNullable<ModelRow['category']>, ModelCategory>> = {
@@ -65,11 +66,34 @@ export function libraryRowFiles(row: ModelRow): { readonly glbs: string[]; reado
   return { glbs: [...glbs], images: [...images] };
 }
 
-/** Whether a mesh, or an object it hangs under, is a part the variant hides. */
+/** Where the loader leaves an object's name as the file wrote it (three renames `Panel.001` to `Panel001`). */
+export const GLB_NAME = 'glbName';
+
+/** Whether a mesh, or an object it hangs under, is a part the variant hides, by the file's own names. */
 function hidden(mesh: Object3D, parts: Readonly<Record<string, boolean>> | undefined): boolean {
   if (parts === undefined) return false;
-  for (let node: Object3D | null = mesh; node !== null; node = node.parent) if (parts[node.name] === false) return true;
+  for (let node: Object3D | null = mesh; node !== null; node = node.parent) {
+    const authored: unknown = node.userData[GLB_NAME];
+    if (parts[typeof authored === 'string' ? authored : node.name] === false) return true;
+  }
   return false;
+}
+
+/** Turn a geometry's triangles round (a mirrored node's move reverses them; three flips culling by the object's own
+ *  transform, which a moved geometry no longer has). */
+function reverseWinding(geometry: BufferGeometry): void {
+  const index = geometry.getIndex();
+  if (index !== null) {
+    for (let i = 0; i + 2 < index.count; i += 3) { const b = index.getX(i + 1); index.setX(i + 1, index.getX(i + 2)); index.setX(i + 2, b); }
+    index.needsUpdate = true;
+    return;
+  }
+  for (const attribute of Object.values(geometry.attributes)) {
+    for (let i = 0; i + 2 < attribute.count; i += 3) for (let c = 0; c < attribute.itemSize; c++) {
+      const b = attribute.getComponent(i + 1, c); attribute.setComponent(i + 1, c, attribute.getComponent(i + 2, c)); attribute.setComponent(i + 2, c, b);
+    }
+    attribute.needsUpdate = true;
+  }
 }
 
 /** A copy of an attribute in floats (a quantized or normalized GLB attribute moves exactly only as floats). */
@@ -94,7 +118,7 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
   const shadow = row.shadow ?? { cast: 'self' as const };
   const variants = new Map((row.variants ?? []).map(variant => [variant.id, variant]));
   const geometries = new Map<Mesh, BufferGeometry>();
-  const own = <T extends { dispose: () => void }>(resource: T): T => { sources.own?.(resource); return resource; };
+  const own = <T extends BufferGeometry | Material>(resource: T): T => { sources.own?.(resource); return resource; };
   const tinted = new Map<string, Material>();
   let shadowOnly: Material | undefined;
   let far: { readonly geometry: BufferGeometry; readonly material: Material } | undefined;
@@ -108,6 +132,7 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
       geometry = own(mesh.geometry.clone());
       for (const name of ['position', 'normal', 'tangent']) floats(geometry, name);
       geometry.applyMatrix4(mesh.matrixWorld);
+      if (mesh.matrixWorld.determinant() < 0) reverseWinding(geometry);
       for (const channel of row.channels ?? []) {
         const name = libraryChannelAttribute(channel.name).toLowerCase(), attribute = geometry.getAttribute(name);
         if (attribute !== undefined) { geometry.setAttribute(channel.name, attribute); geometry.deleteAttribute(name); }
@@ -207,7 +232,8 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
     // the placement's own `colliders` (the cook writes them from the row, `libraryCollider`), the one set both sides read
   };
   reaches.set(def, () => {
-    if (row.file !== undefined && sources.meshes(row.file, row.mesh) !== undefined) for (const mesh of meshesOf(row.file, row.mesh, 'file')) geometryOf(mesh);
+    const levels: [string | undefined, string | undefined][] = [[row.file, row.mesh], ...(row.lods ?? []).map(lod => [lod.file ?? row.file, lod.mesh ?? (lod.file === undefined ? row.mesh : undefined)] as [string | undefined, string | undefined])];
+    for (const [file, mesh] of levels) if (file !== undefined && sources.meshes(file, mesh) !== undefined) for (const node of meshesOf(file, mesh, 'reach')) geometryOf(node);
     let reach = Math.max(row.far === undefined ? 0 : Math.hypot(row.far.size[0] / 2, row.far.size[1]), row.card === undefined ? 0 : Math.hypot(row.card.size[0] / 2, row.card.size[1]));
     for (const geometry of geometries.values()) reach = Math.max(reach, (geometry.boundingSphere?.radius ?? 0) + Math.hypot(geometry.boundingSphere?.center.x ?? 0, geometry.boundingSphere?.center.z ?? 0));
     return reach;
@@ -224,6 +250,8 @@ function cardGeometry(size: readonly [number, number]): BufferGeometry {
 function farMaterial(image: Texture, far: { readonly kind: 'card' | 'impostor'; readonly facing?: 'camera' | 'upright' | undefined; readonly views?: 'ring' | 'hemisphere' | 'sphere'; readonly grid?: readonly [number, number] }, id: string): Material {
   const material = new MeshStandardMaterial({ map: image, alphaTest: 0.5, roughness: 1, metalness: 0, name: `library ${id} far` });
   const facing = far.kind === 'impostor' ? (far.views === 'ring' ? 'upright' : 'camera') : far.facing;
+  // a turned quad keeps its copy's own frame: a regional static merge would fold the copies' origins away
+  if (facing !== undefined) material.userData[NO_VIEW_MERGE] = true;
   if (facing !== undefined) faceCamera(material, facing, far.kind === 'impostor' ? { views: far.views ?? 'ring', grid: far.grid ?? [1, 1] } : undefined);
   return material;
 }
@@ -240,7 +268,8 @@ function faceCamera(material: Material, facing: 'camera' | 'upright', impostor: 
   const key = `library-face|${facing}|${impostor === undefined ? '-' : `${impostor.views}|${String(columns)}x${String(rows)}`}`;
   patchShader(material, 'library.face', PATCH_ORDER.decorate, shader => {
     const cell = impostor === undefined ? '' : `
-      vec3 wsLocal = transpose(mat3(normalize(wsWorld[0].xyz), normalize(wsWorld[1].xyz), normalize(wsWorld[2].xyz))) * normalize(cameraPosition - wsCentre);
+      mat3 wsLinear = mat3(wsWorld);
+      vec3 wsLocal = abs(determinant(wsLinear)) > 1e-12 ? normalize(inverse(wsLinear) * wsView) : vec3(0.0, 0.0, 1.0);
       float wsColumn = mod(floor(atan(wsLocal.x, wsLocal.z) / ${TURN.toFixed(7)} * ${columns.toFixed(1)} + 0.5), ${columns.toFixed(1)});
       float wsRow = floor(${elevation} * ${(rows - 1).toFixed(1)} + 0.5);
       #ifdef USE_MAP
@@ -252,7 +281,7 @@ function faceCamera(material: Material, facing: 'camera' | 'upright', impostor: 
       #ifndef FLAT_SHADED
         vNormal = vec3(0.0, 0.0, 1.0);
       #endif` : `
-      vec3 wsToCamera = cameraPosition - wsCentre; wsToCamera.y = 0.0;
+      vec3 wsToCamera = wsView; wsToCamera.y = 0.0;
       wsToCamera = length(wsToCamera) > 1e-5 ? normalize(wsToCamera) : vec3(0.0, 0.0, 1.0);
       vec3 wsAt = wsCentre + vec3(wsToCamera.z, 0.0, -wsToCamera.x) * transformed.x * wsScale.x + vec3(0.0, transformed.y * wsScale.y, 0.0);
       vec4 mvPosition = viewMatrix * vec4(wsAt, 1.0);
@@ -269,7 +298,9 @@ function faceCamera(material: Material, facing: 'camera' | 'upright', impostor: 
       #endif
       mat4 wsWorld = modelMatrix * wsCopy;
       vec3 wsCentre = (wsWorld * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-      vec2 wsScale = vec2(length(wsWorld[0].xyz), length(wsWorld[1].xyz));${cell}${turn}
+      vec2 wsScale = vec2(length(wsWorld[0].xyz), length(wsWorld[1].xyz));
+      // towards the camera: from the copy to its eye, or the view's own axis for an orthographic camera
+      vec3 wsView = isOrthographic ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) : normalize(cameraPosition - wsCentre);${cell}${turn}
       gl_Position = projectionMatrix * mvPosition;`);
   }, { key: prior => `${prior}|${key}`, pureKey: true });
 }

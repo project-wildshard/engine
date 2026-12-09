@@ -94,6 +94,38 @@ Left, said here:
 - a far image is one for every variant; the format says nothing of
   per-variant far forms.
 
+### Codex round 2 (NO, ten findings)
+
+Fixed:
+- a GLB with a second scene is refused at admission (the loader keeps
+  node mappings for one scene), and a picked node with no loaded object
+  throws instead of drawing nothing;
+- the primitives a node's mesh became are found down to the next node's
+  object, so a node carrying a camera too keeps them; admission refuses
+  point and line primitives;
+- a key the catalogue or the specimens hold stays theirs: the library
+  answers only keys neither has, the same choice for admission, the
+  draw-mode refusal, preparation, reach and drawing;
+- turned far forms carry `NO_VIEW_MERGE`, so a phone's regional static
+  merge never folds their copies' origins together;
+- the impostor reads its view through the inverse of the copy's linear
+  transform (a sheared pose), and an orthographic camera turns cards by
+  its own axis;
+- reach covers every level, not just the near one;
+- shared resources (the GLB's geometries, materials and textures, each
+  once, and what the library makes) are owned through `ownSceneResource`
+  on the scene's resident scope, so no one drawn object adopts and
+  retires them;
+- part toggles read the file's own node names (the loader leaves them
+  in `userData.glbName`; three renames `Panel.001` to `Panel001`);
+- a mirrored node's move turns its triangles round, so its faces stay
+  outward;
+- the byte checker loads only for a folder with a library.
+
+Left: the instanced culler still bounds a copy by its near level (a
+far form wider than it could cull early at a frustum edge); `place`
+owns that bound for every model.
+
 ## HA28: tab and panel rows
 
 - `tab` rows replace the manifest's `bag.tabs`. With any declared, an

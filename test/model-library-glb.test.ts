@@ -76,6 +76,15 @@ describe('model library GLB checks', () => {
       .toBe('models/library g file: vertex channels aSway and aSWAY both ride _SWAY');
   });
 
+  test('a second scene, or a primitive of points or lines, is refused', () => {
+    files.set('two.glb', glb({ scenes: [{ nodes: [0] }, { nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [] }] }));
+    files.set('lines.glb', glb({ scenes: [{ nodes: [0] }], nodes: [{ name: 'l', mesh: 0 }], meshes: [{ primitives: [{ mode: 1 }] }] }));
+    expect(errors([{ id: 'a', file: 'two.glb' }, { id: 'b', file: 'lines.glb' }])).toEqual([
+      'models/library a file: two.glb holds 2 scenes; a library file holds one',
+      'models/library b file: lines.glb node l draws points or lines; a library mesh is a plain mesh',
+    ]);
+  });
+
   test('a socket bone must be a skin joint', () => {
     expect(errors([{ id: 'a', file: 'hut.glb', sockets: [{ id: 's', at: [0, 0, 0], bone: 'Root' }] }]))
       .toEqual(['models/library a socket s: hut.glb has no skin joint named Root']);
