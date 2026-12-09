@@ -12,7 +12,11 @@ export interface MoverFrame { readonly tick: number; readonly dt: number; readon
   /** The ground height under a steer vehicle that follows the ground, when the caller found one. */
   readonly ground?: number;
   /** SS-GP5c: a wall stands at the steer vehicle's bow (`steerGround`): it does not move on, though it still turns. */
-  readonly blocked?: boolean }
+  readonly blocked?: boolean;
+  /** HOST-AUDIT HA17: a follow platform's body this tick (its position and yaw); none while the body is absent. */
+  readonly follow?: MoverBodyPose }
+/** Where a followed body stands and faces. */
+export interface MoverBodyPose { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 /** A rider's stick for a steer vehicle. */
 export interface MoverSteer { readonly throttle: number; readonly turn: number; readonly boost: boolean }
 /** Fields a steer vehicle publishes: heading (as every mover), speed as a share of its boosted top speed (fields are 0 to 1),
@@ -58,6 +62,15 @@ export function steerFrame(input: readonly number[]): Pick<MoverFrame, 'steer' |
   if (input.length < STEER_INPUT + 5) return {};
   const [throttle = 0, turn = 0, boost = 0, grounded = 0, ground = 0, blocked = 0] = input.slice(STEER_INPUT);
   return { steer: { throttle, turn, boost: boost === 1 }, ...(grounded === 1 ? { ground } : {}), ...(blocked === 1 ? { blocked: true } : {}) };
+}
+/** HA17: a follow platform's input after the common twelve: whether its body is there, then its x, y, z and yaw. */
+export function followBodyInput(body: MoverBodyPose | undefined): number[] {
+  return body === undefined ? [0, 0, 0, 0, 0] : [1, body.x, body.y, body.z, body.yaw];
+}
+/** The body `followBodyInput` wrote, or none. Read only by a follow driver. */
+export function followFrame(input: readonly number[]): Pick<MoverFrame, 'follow'> {
+  const [there = 0, x = 0, y = 0, z = 0, yaw = 0] = input.slice(STEER_INPUT);
+  return there === 1 && [x, y, z, yaw].every(Number.isFinite) ? { follow: { x, y, z, yaw } } : {};
 }
 /** A detached next state; the existing world validates and commits it before publishing collision or views. */
 export interface MoverAdvance { readonly entity: ScriptEntity; readonly effects: readonly ScriptEffect[] }
@@ -122,6 +135,16 @@ export class MoverMechanic {
       const y = !driver.ground ? motion.at.y : frame.ground !== undefined && Number.isFinite(frame.ground) ? Math.max(-COORD, Math.min(COORD, frame.ground)) : y0;
       position(x, y, z); field(1, 0); field(STEER_FIELDS.yaw, yaw); field(3, 0); field(4, 1);
       field(STEER_FIELDS.speed, Math.min(1, speed / top)); field(STEER_FIELDS.ridden, ridden); return { entity, effects };
+    }
+    if (driver.kind === 'follow') {
+      // HOST-AUDIT HA17: posed from its body each tick, `offset` in the body's frame (turned with its yaw, three.js's
+      // y rotation) and facing the body's yaw plus its own; with no body it holds where it was. It keeps no state.
+      const body = frame.follow;
+      if (body === undefined) { field(4, 0); return { entity, effects }; }
+      const yaw = wrap(body.yaw + (driver.yaw ?? 0)), cos = Math.cos(body.yaw), sin = Math.sin(body.yaw), [ox, oy, oz] = driver.offset;
+      const inWorld = (value: number): number => Math.max(-COORD, Math.min(COORD, value));
+      position(inWorld(body.x + ox * cos + oz * sin), inWorld(body.y + oy), inWorld(body.z - ox * sin + oz * cos));
+      field(1, 0); field(2, yaw); field(3, 0); field(4, 1); return { entity, effects };
     }
     if (driver.kind === 'winch' && driver.mode === 'hinge') {
       let angle = fields[1] ?? 0, raised = fields[5] ?? 0, raising = fields[6] ?? 0;

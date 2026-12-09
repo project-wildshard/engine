@@ -100,3 +100,25 @@ test('HA19: a quest with a giver waits for the talk: its start needs the given f
   expect(questTableFlags(lowered, worlds)).toContain('#given:q');
   expect(questTableFlags(lowered, worlds)).not.toContain('#given:r');
 });
+
+test('HA9: a weather trigger raises its flag on every player at a row turn, and at a cell turn only inside it; a strike on the players it lands on', () => {
+  const run = sim([quest('wet', [step('s', { done: { all: ['f.rain'] } })])], { triggers: [
+    { id: 't.rain', kind: 'weather', weather: 'sky', state: 'storm', flag: 'f.rain' },
+    { id: 't.squall', kind: 'weather', weather: 'sky', state: 'storm', cell: 'squall', flag: 'f.squall' },
+    { id: 't.bolt', kind: 'weather.strike', weather: 'sky', strike: 'bolt', flag: 'f.bolt' }] });
+  try {
+    const player = [...run.host.players.keys()][0] ?? '', has = (flag: string): boolean => run.host.flags.has(flag);
+    steps(run, 1);
+    run.host.events.emit('weather:state', { row: 'sky', state: 'storm', cell: 'squall', players: [] });
+    run.host.events.emit('weather:strike', { row: 'sky', strike: 'bolt', at: [0, 0], players: [] });
+    steps(run, 1);
+    expect([has('f.rain'), has('f.squall'), has('f.bolt')], 'a cell and a strike that missed everyone').toEqual([false, false, false]);
+    run.host.events.emit('weather:state', { row: 'sky', state: 'storm', cell: 'squall', players: [player] });
+    run.host.events.emit('weather:strike', { row: 'sky', strike: 'bolt', at: [0, 0], players: [player] });
+    steps(run, 1);
+    expect([has('f.rain'), has('f.squall'), has('f.bolt')], 'inside the squall, under the bolt').toEqual([false, true, true]);
+    run.host.events.emit('weather:state', { row: 'sky', state: 'storm' });
+    steps(run, 1);
+    expect(has('f.rain'), 'the whole sky turned').toBe(true);
+  } finally { run.dispose(); }
+});

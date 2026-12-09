@@ -182,7 +182,7 @@ test('the server runs the climate: weather:state, weather:strike with its hit, d
     expect(hostWeatherChannel(sim.host, 'dust')).toBeCloseTo(0.2, 5);
     for (let i = 0; i < 60 * 3; i++) sim.host.step();
     expect(states).toContainEqual({ row: 'sky', state: 'storm' });
-    expect(states).toContainEqual({ row: 'sky', state: 'storm', cell: 'squall' });
+    expect(states).toContainEqual({ row: 'sky', state: 'storm', cell: 'squall', players: [] });
     expect(hostWeatherChannel(sim.host, 'dust')).toBeCloseTo(0.9, 5);
     expect(strikes.length).toBeGreaterThan(0);
     expect(strikes[0]).toMatchObject({ row: 'sky', strike: 'bolt' });

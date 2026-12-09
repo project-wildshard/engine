@@ -41,7 +41,7 @@ import { abilityPush } from './abilityPush';
 interface Motion { move: number; target: number; runner: ActorMoveRunner; binding: number }
 interface Strike { strike: number; target: number; binding: number; hit: boolean }
 /** The decision binding variants this reader keeps. */
-const DECISION_BINDINGS = ['encounter', 'quest', 'zone', 'shard', 'spawnGroup', 'brain'] as const;
+const DECISION_BINDINGS = ['encounter', 'quest', 'happening', 'zone', 'shard', 'spawnGroup', 'brain'] as const;
 /** AC6: a scripted strike its species also lists as an ability keeps that ability's knockback and projectile, as the same
  * strike does under a brain (`brainRuntime` `prepareAbilities`). */
 function abilityStrikes(strikes: ReadonlyMap<string, SimStrike>, abilities: Shardfile['rows']['species'][number]['abilities']): SimStrike[] {
@@ -252,7 +252,8 @@ export class ShardDecisions {
     this.contract = JSON.stringify({ rows: this.rows.map(decisionScriptContract), moves: this.moves, ...(this.spots.size === 0 ? {} : { spots: [...this.spots] }), actors: [...this.names], state: source.state,
       ...(this.spawnGroups.size === 0 ? {} : { spawnGroups: [...this.spawnGroups] }),
       ...(sim.borrowedActors === undefined ? {} : { borrowed: [...sim.borrowedActors].sort() }),
-      strikes: source.rows.strikes, ...(nativeStrikes.length === 0 ? {} : { nativeStrikes }), quests, encounters: source.encounters, ledger: source.ledger, cues: source.audio.cues, channels: source.clientChannels, movers: source.movers });
+      strikes: source.rows.strikes, ...(nativeStrikes.length === 0 ? {} : { nativeStrikes }), quests, encounters: source.encounters, ledger: source.ledger, cues: source.audio.cues, channels: source.clientChannels, movers: source.movers,
+      ...((this.registries.weather?.size ?? 0) === 0 ? {} : { weather: [...this.registries.weather ?? []] }) });
     const modules = new Map<string, Uint8Array>(), scripts: DecisionScript[] = [], owners = new Set<string>(), bodies = new Set<AnimalSim>();
     const bindings = this.rows.map((row, index) => {
       const map = decisionBindingMap(row, this.registries), actorIds = Object.values(map.ids.actors ?? {});
@@ -287,6 +288,7 @@ export class ShardDecisions {
       const encounter = 'encounter' in binding ? requireValue(source.encounters.find(value => value.id === binding.encounter), 'encounter binding') : undefined;
       if ('quest' in binding && !quest?.quests.some(value => value.def.id === binding.quest)) throw new Error('Decision quest binding missing');
       if ('zone' in binding && !this.registries.zones?.has(binding.zone)) throw new Error('Decision zone binding missing');
+      if ('happening' in binding && quest?.declaresHappening(binding.happening) !== true) throw new Error(`Decision happening binding missing: ${binding.happening}`);
       const self = encounter === undefined ? ('spawnGroup' in binding ? actorIds[0] ?? 0 : 'brain' in binding ? requireValue(this.names.get(binding.brain), 'brain hook actor') : 0)
         : requireValue(this.names.get(encounter.entity), 'encounter actor');
       if (self > 0 && !actorIds.includes(self)) throw new Error('Decision encounter does not own its actor');
@@ -330,6 +332,17 @@ export class ShardDecisions {
     for (const [name, kind] of [['senses.noticed', SCRIPT_EVENTS['senses.noticed']], ['senses.seen', SCRIPT_EVENTS['senses.seen']], ['senses.lost', SCRIPT_EVENTS['senses.lost']]] as const) {
       sim.events.on(name, ({ actor, player }) => { const handle = this.combatHandle(actor); if (handle !== undefined) this.publish([kind, handle, this.combatHandle(player) ?? 0, 0, 0, 0]); }, sim.scope);
     }
+    // HOST-AUDIT HA9: the climate's state turns and strikes, by the weather catalogue's handles (a row's states, cells and
+    // strikes follow its rows): [row, state, cell or 0] and [row, strike, x, z] to the rows subscribed
+    const weather = (name: string): number | undefined => this.registries.weather?.get(name);
+    sim.events.on('weather:state', ({ row, state, cell }) => {
+      const at = weather(row), to = weather(state), inside = cell === undefined ? 0 : weather(cell);
+      if (at !== undefined && to !== undefined && inside !== undefined) this.publish([SCRIPT_EVENTS['weather:state'], at, to, inside, 0, 0]);
+    }, sim.scope);
+    sim.events.on('weather:strike', ({ row, strike, at: [x, z] }) => {
+      const at = weather(row), what = weather(strike);
+      if (at !== undefined && what !== undefined) this.publish([SCRIPT_EVENTS['weather:strike'], at, what, x, z, 0]);
+    }, sim.scope);
     sim.events.on('actor.died', ({ actor, req }) => { const handle = this.combatHandle(actor.id); if (handle !== undefined) this.publish([9, handle, req.source === 'env' ? 0 : this.combatHandle(req.source.id) ?? 0, 0, 0, 0]); }, sim.scope);
     sim.onStep('decision.declared', () => { this.events = []; this.dealing = undefined; this.lifecycle(); this.seatInputs(sim.state.tick); this.host.step(sim.state.tick); this.dealing = undefined; this.stepMoves(); }, {
       snapshot: () => this.snapshot(), restore: value => this.restore(value),
@@ -410,7 +423,12 @@ export class ShardDecisions {
     if (op === 14) return Number(this.inside(this.name('zones', a), DECISION_PLAYER_HANDLE));
     if (op === SCRIPT_READS.worldLight) return this.sim.world?.light(this.position(a)) ?? 1;
     if (op === SCRIPT_READS.waterLevel) return this.sim.world?.waterLevel() ?? 0;
-    if (op === SCRIPT_READS.weatherShare) return this.sim.world?.weatherShare(this.name('weather', a)) ?? 0;
+    if (op === SCRIPT_READS.weatherShare) {
+      // HA9: the share is of a sky's state; a handle that names only a row, a cell or a strike is refused, not read as 0
+      const name = this.name('weather', a);
+      if (!this.source.rows.weather.some(row => 'states' in row && Array.isArray(row.states) && row.states.some((state: { readonly id: string }) => state.id === name))) throw new Error(`weatherShare reads a weather state, and ${name} is none`);
+      return this.sim.world?.weatherShare(name) ?? 0;
+    }
     if (op === SCRIPT_READS.night) return Number(this.sim.world?.night() ?? false);
     if (op === 18) {
       const name = this.name('spawns', a), members = this.spawnGroups.get(name) ?? [name];
@@ -632,6 +650,7 @@ export class ShardDecisions {
       const control = this.sim.borrowedControls?.get(row.id);
       const active = control === undefined ? 'shard' in binding || 'spawnGroup' in binding || 'brain' in binding || ('encounter' in binding ? this.encounters.get(binding.encounter)?.boss.state === 'fight'
         : 'quest' in binding ? (this.quest?.quests.some(value => value.def.id === binding.quest && value.isStarted && !value.isComplete) ?? false)
+        : 'happening' in binding ? (this.quest?.happening(binding.happening) ?? false)
         : 'zone' in binding ? this.inside(binding.zone, DECISION_PLAYER_HANDLE) : false) : control.fighting;
       const id = index + 1;
       if ((this.enabled.get(id) ?? false) === active) continue;

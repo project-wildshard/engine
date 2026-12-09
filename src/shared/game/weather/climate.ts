@@ -28,9 +28,9 @@ import type { WeatherCell, WeatherClimate, WeatherCondition, WeatherHold, Weathe
 declare module '../../../client/engine/events/maps' {
   interface EventMap {
     /** HOST-AUDIT HA9: a weather row's state changed (a cell's, when `cell` is given): the server's bus, and the page's as it hears it. */
-    'weather:state': { row: string; state: string; cell?: string };
+    'weather:state': { row: string; state: string; cell?: string; players?: readonly string[] };
     /** HOST-AUDIT HA9: a climate's strike fell at (x, z). */
-    'weather:strike': { row: string; strike: string; at: [number, number] };
+    'weather:strike': { row: string; strike: string; at: [number, number]; players?: readonly string[] };
   }
 }
 

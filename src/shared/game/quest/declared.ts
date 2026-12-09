@@ -139,6 +139,18 @@ export class DeclaredQuests {
     host.events.on('senses.noticed', ({ actor, player }) => { sensed('noticed', actor, player); }, host.scope);
     host.events.on('senses.seen', ({ actor, player }) => { sensed('seen', actor, player); }, host.scope);
     host.events.on('senses.lost', ({ actor, player }) => { sensed('lost', actor, player); }, host.scope);
+    // HA9: a weather trigger raises its flag on every player when its row turns to `state`, or with a `cell`, on the
+    // players inside the cell when it turns; a strike trigger on the players its strike lands on
+    host.events.on('weather:state', ({ row, state, cell, players }) => {
+      for (const t of data.triggers) if (t.kind === 'weather' && t.weather === row && t.state === state && t.cell === cell) {
+        for (const book of books.each()) if ((cell === undefined || players?.includes(book.player) === true) && test(book.flags, t.when)) book.flags.set(t.flag);
+      }
+    }, host.scope);
+    host.events.on('weather:strike', ({ row, strike, players }) => {
+      for (const t of data.triggers) if (t.kind === 'weather.strike' && t.weather === row && t.strike === strike) {
+        for (const book of books.each()) if (players?.includes(book.player) === true && test(book.flags, t.when)) book.flags.set(t.flag);
+      }
+    }, host.scope);
     host.events.on('actor.died', ({ actor }) => {
       // A selector names an exact spawn or one of its actor tags; credit stays per player and condition.
       for (const book of books.each()) for (const t of data.triggers) if (t.kind === 'death' && (actor.id === t.tag || actor.tags.some((tag) => tag === t.tag)) && test(book.flags, t.when)) book.flags.set(t.flag);
@@ -329,6 +341,8 @@ export class DeclaredQuests {
   }
   /** HA19: the quest table's happenings: whether one runs now. */
   happening(id: string): boolean { return this.table.running(id); }
+  /** Whether the table declares a happening. */
+  declaresHappening(id: string): boolean { return this.data.happenings?.some(row => row.id === id) === true; }
   /** The lead's dialogue nodes and, when the shard declares races, the lead's runs under `#races` (no dialogue id starts
    *  with `#`): a one-player region save holds no book parts, so a run the lead had going finishes after a restore. */
   snapshot(): SimValue {

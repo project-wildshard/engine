@@ -109,3 +109,30 @@ landing (a land would have cancelled that run again).
   so the counted-goal test declares `ping`.
 - The cook records a same-output declaration at 1.39.0: the golden
   cook is byte-identical on 0.99.
+
+## 0.99's asks, read
+
+- Weather events 24 and 25. A decision row hears `weather:state` as
+  [row, state, cell or 0] and `weather:strike` as [row, strike, x, z],
+  by the weather catalogue's handles. A name the catalogue lacks drops
+  the event instead of sending a 0 that would read as "none". The
+  decision contract carries the weather catalogue when it has one, so
+  a continuation cut under another catalogue is refused rather than
+  read with moved handles. That has to land with the routing, which is
+  why both are in one commit.
+- `weatherShare` reads only a state. A handle that names a row, a cell
+  or a strike is refused (the row fails) instead of reading 0.
+- The quest `weather` and `weather.strike` triggers. The server's
+  events now name their players: those inside a cell when it turns,
+  and those a strike lands on (in reach, out of cover when
+  `sheltered`). A row turn raises on everyone, a cell turn only on
+  the players inside it. Strike landing reuses the same list as the
+  hit, so the two can't disagree.
+- `happening` binding. It is refused by name when the table doesn't
+  declare that happening, and is active while the happening runs.
+- The `follow` driver (HA17's deck). Each tick the native mover takes
+  its body's pose (a single-body spawn or a runtime actor, by name)
+  after the common twelve inputs. It sits `offset` in the body's frame
+  and faces the body's yaw plus its own. With no body it holds and
+  reads disabled. It keeps no state, so a restore re-poses from the
+  body on its first step.

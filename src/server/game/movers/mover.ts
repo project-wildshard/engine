@@ -21,7 +21,7 @@ import type { MoverBox, MoverPose } from "@wildshard/format/moverPose";
 import { RopeChain } from "@wildshard/engine/physics/ropeChain";
 import { MOVER_FIELDS, MOVER_FIELD_RANGES, moverScriptEntities } from "../../../shared/game/shardfile/movers";
 import { MoverLifecycle, MoverLifecycleStateSchema, moverEndState, type MoverEndEvent } from '@wildshard/engine/sim/moverLifecycle';
-import { MoverMechanic, STEER_PROBE, steerFrame, steerGround, steerInput, steerReach, steerStick, type MoverSteer, type NativeMoverMotion } from '@wildshard/engine/sim/moverMotion';
+import { followBodyInput, followFrame, MoverMechanic, STEER_PROBE, steerFrame, steerGround, steerInput, steerReach, steerStick, type MoverBodyPose, type MoverSteer, type NativeMoverMotion } from '@wildshard/engine/sim/moverMotion';
 import { floorBelow } from '@wildshard/engine/physics/query';
 import { localWalkingMove } from '@wildshard/engine/player/walk';
 import { parseMovers, type MoverData } from "@wildshard/format/movers";
@@ -202,6 +202,8 @@ export interface MoverActivationPorts {
   /** SS-MS2a1b: a steer vehicle's rider's stick this tick, in the vehicle's frame (heading `yaw`); the owner when `rider` is absent. */
   steer?: (rider: string | undefined, yaw: number) => MoverSteer | undefined;
   shared?: (field: number) => number | boolean | undefined;
+  /** HOST-AUDIT HA17: a follow platform's body by name (a single-body spawn or a runtime actor); undefined while absent. */
+  body?: (name: string) => MoverBodyPose | undefined;
 }
 /** The shared script host already owns modules, entity handles and one beginTick per fixed step. */
 export interface MoverPorts { lane?: ScriptLanePort; flags?: Pick<Flags, 'has' | 'set'>;
@@ -414,6 +416,7 @@ export class MoverRuntime {
     const input = [tick, 1 / 60, this.pending.get(m.id) ?? 0, m.entity, gate, m.input.length,
       e.fields[MOVER_FIELDS.pitch] ?? 0, e.fields[MOVER_FIELDS.yaw] ?? 0, e.fields[MOVER_FIELDS.roll] ?? 0,
       e.fields[MOVER_FIELDS.enabled] ?? 0, e.fields[MOVER_FIELDS.raised] ?? 0, e.fields[MOVER_FIELDS.raising] ?? 0];
+    if (m.driver?.kind === 'follow') return [...input, ...followBodyInput(this.activation.body?.(m.driver.body))];
     if (m.driver?.kind !== 'steer') return input;
     // SS-MS2a1b: the rider's stick (only while ridden) and the ground under the vehicle ride after the common twelve
     const yaw = e.fields[MOVER_FIELDS.yaw] ?? 0, ridden = e.fields[MOVER_FIELDS.raising] === 1;
@@ -446,7 +449,7 @@ export class MoverRuntime {
     for (const m of this.data) {
       const input = this.scriptInput(m.id, tick, permissions.get(m.id) ?? 0), mechanic = this.mechanics.get(m.id);
       const entity = this.host.world.entity(m.entity); if (entity === undefined || mechanic === undefined) throw new Error('Missing native mover');
-      const next = mechanic.step(entity, { tick, dt: 1 / 60, action: input[2] ?? 0, permission: input[4] ?? 0, ...steerFrame(input) });
+      const next = mechanic.step(entity, { tick, dt: 1 / 60, action: input[2] ?? 0, permission: input[4] ?? 0, ...steerFrame(input), ...followFrame(input) });
       this.host.world.prepare(next.effects, m.entity, 0, 0).commit(); this.publish(m.id, true);
     }
   }
@@ -605,7 +608,9 @@ export class MoverScriptDriver {
       ...(options.restoring === undefined ? {} : { restoring: options.restoring }),
       ...(options.restoreFlags === undefined ? {} : { restoreFlags: options.restoreFlags }),
       ...(options.hulls === undefined ? {} : { hulls: options.hulls }),
-      activation: { ground: () => playerGrounds(sim), steer: (rider, yaw) => riderStick(sim, rider ?? options.owner ?? 'actor.player', yaw), ...options.activation } });
+      activation: { ground: () => playerGrounds(sim), steer: (rider, yaw) => riderStick(sim, rider ?? options.owner ?? 'actor.player', yaw),
+        body: name => { const body = sim.entities.get(name); return body === undefined ? undefined : { x: body.position.x, y: body.position.y, z: body.position.z, yaw: body.yaw }; },
+        ...options.activation } });
     this.runtime = runtime; runtime.bindNativeCarry(sim, options.owner);
     for (const row of this.data) publishScriptBody(sim, row.id, () => runtime.pose(row.id));
     // `joined`: a save from before these movers had their step holds none of it, so its world has no bodies to reconnect: build them

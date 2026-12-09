@@ -14,7 +14,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { publishWorldState, type StateNetRow } from '@wildshard/engine/sim/shardRows';
 import { questBooks } from '@wildshard/engine/quest/players';
 import type { Weather } from '@wildshard/engine/world/weather';
-import { CLIMATE_ROW, STRIKE_RING, ClimateModel, climateConditionHolds, type ClimateCondition, type ClimateCoverPorts, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
+import { CLIMATE_ROW, STRIKE_RING, ClimateModel, climateCellWeight, climateConditionHolds, type ClimateCondition, type ClimateCoverPorts, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
 
 type SimPlayer = SimHost['players'] extends Map<string, infer P> ? P : never;
 
@@ -91,16 +91,23 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
     points.length = 0; standing.length = 0;
     for (const player of host.players.values()) if (!host.parked.has(player.id)) { standing.push(player); points.push(player.position); }
     const out = model.step(dt, points);
-    for (const change of out.changes) host.events.emit('weather:state', { row: row.id, state: change.state, ...(change.cell === undefined ? {} : { cell: change.cell }) });
+    for (const change of out.changes) {
+      // a cell's turn names the players standing in it (a quest's `weather` trigger with a `cell` raises its flag on them)
+      const cell = change.cell === undefined ? undefined : model.cells.find(now => now.row.id === change.cell);
+      host.events.emit('weather:state', { row: row.id, state: change.state, ...(change.cell === undefined ? {} : { cell: change.cell,
+        players: cell === undefined ? [] : standing.filter(player => climateCellWeight(cell, player.position) > 0).map(player => player.id) }) });
+    }
     for (const fall of out.strikes) {
       serialNow++;
       const slot = ring[serialNow % STRIKE_RING];
       if (slot !== undefined) { slot.index.value = (climate.strikes ?? []).indexOf(fall.strike); slot.x.value = fall.x; slot.z.value = fall.z; }
-      host.events.emit('weather:strike', { row: row.id, strike: fall.strike.id, at: [fall.x, fall.z] });
+      // the players it lands on: in reach, and out of cover when the strike is `sheltered` (a quest's `weather.strike` trigger)
+      const landed = standing.filter(({ position }) => Math.hypot(position.x - fall.x, position.z - fall.z) <= fall.strike.reach
+        && !(fall.strike.sheltered && model.cover.at(position.x, position.y, position.z) >= 0.5));
+      host.events.emit('weather:strike', { row: row.id, strike: fall.strike.id, at: [fall.x, fall.z], players: landed.map(player => player.id) });
       const hit = fall.strike.hit === undefined ? undefined : strikeRows.get(fall.strike.hit);
-      for (const player of standing) {
+      for (const player of landed) {
         const { position } = player, dx = position.x - fall.x, dz = position.z - fall.z, d = Math.hypot(dx, dz);
-        if (d > fall.strike.reach || (fall.strike.sheltered && model.cover.at(position.x, position.y, position.z) >= 0.5)) continue;
         if (hit !== undefined && hit.damage > 0) host.combat.hit({ source: 'env', sourceTags: [`weather.${fall.strike.id}`, ...hit.tags], target: player.health, amount: hit.damage,
           point: new Vector3(fall.x, position.y, fall.z), dir: new Vector3() });
         const push = fall.strike.push;
