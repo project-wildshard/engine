@@ -79,3 +79,13 @@ collider filter, then the creature and mount leftovers.
   no driver kind follows a creature body. It needs a format answer
   first: a `follow` driver, or the deck stating that the engine poses
   the mover from the body. Asked through the coordinator.
+
+## Pin shard-format 0.96.0
+
+- Typecheck is clean on 0.96.0 as is: HA18's encounter fields and
+  HA19's table are optional, and the guard runs on raw rows.
+- Its repairs (`ha18-arena-reset` among them) change no golden
+  product: a same-output cook record at 1.39.0.
+- Committed in the worktree while the API was still on 0.95, and
+  landed only once the coordinator said the API serves 0.96.0, since
+  the format-api-gate refuses a pin above the API.
