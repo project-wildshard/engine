@@ -16,6 +16,8 @@ import type { MoverBox, MoverPose } from '@wildshard/format/moverPose';
 import type { VehicleDock, VehicleKind, VehicleSeat, Vehicles } from '@wildshard/format/vehicles';
 import type { Race } from '../../../shared/game/quest/declared';
 import { dockHulls, dockUnlocked, vehicleGrip } from '../../../shared/game/shardfile/shardVehicles';
+import { climateHandling, type ClimateWindNow } from '../../../shared/game/weather/climate';
+import { hostClimateWind } from '../weather/climate';
 import { playerVehicle, rivalVehicle, vehicleDockPrompt, vehicleLeavePrompt, vehicleHornRow, vehicleMotionRow, vehicleSeatPrompt, vehicleSeatRow, vehicleWornRow, vehicleWreckRow } from '../../../shared/game/shardfile/wirePrompts';
 
 /**
@@ -69,6 +71,8 @@ export interface VehicleRuntimePorts {
   readonly stick: (driver: string, yaw: number) => VehicleCommand | undefined;
   /** A host being restored: no body is made until its saved world is back (`physicsRestored`). */
   readonly restoring?: boolean;
+  /** HOST-AUDIT HA9: the climate's wind now, or null: a kind's sail follows it while it blows (`climateHandling`). */
+  readonly wind?: () => ClimateWindNow | null;
 }
 /** One vehicle out in the cell. */
 interface Live {
@@ -170,7 +174,8 @@ export class VehicleRuntime {
   constructor(vehicles: Vehicles, ports: VehicleRuntimePorts) {
     this.ports = ports;
     this.grip = vehicleGrip(vehicles);
-    this.kinds = new Map(vehicles.kinds.map(kind => [kind.id, kind]));
+    const wind = ports.wind;
+    this.kinds = new Map(vehicles.kinds.map(kind => [kind.id, wind === undefined || kind.handling.wind === undefined ? kind : { ...kind, handling: climateHandling(kind.handling, wind) }]));
     this.docks = new Map(vehicles.docks.map(dock => [dock.id, dock]));
     this.hulls = dockHulls(vehicles);
     for (const dock of vehicles.docks) if (dock.per === 'shared') this.spawnAt(dock, null);
@@ -579,7 +584,7 @@ export function driverStick(host: Pick<SimHost, 'tickCommand'>, player: string, 
 /** MSZ9b: a host's vehicles, run and on its wire; null for a product with no docks. Each server path calls this once. */
 export function installVehicles(host: SimHost, vehicles: Vehicles, restoring = false): VehicleRuntime | null {
   if (vehicles.docks.length === 0) return null;
-  const runtime = new VehicleRuntime(vehicles, { physics: () => host.physics, stick: (driver, yaw) => driverStick(host, driver, yaw), restoring });
+  const runtime = new VehicleRuntime(vehicles, { physics: () => host.physics, stick: (driver, yaw) => driverStick(host, driver, yaw), restoring, wind: () => hostClimateWind(host) });
   runtime.bind(host);
   return runtime;
 }

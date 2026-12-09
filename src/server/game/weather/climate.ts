@@ -2,7 +2,8 @@
  * HOST-AUDIT HA9 (G3): a plain weather row's `climate` on the server, which owns it. Each step after the chain's own it
  * reads the holds' flags, steps the climate (`shared/game/weather/climate.ts`), raises `weather:state` and
  * `weather:strike`, lands strikes (a `rows.strikes` row's damage and a push), pushes players with the wind and lifts
- * them in rising air, and publishes cells, wind and the last few strikes as `climate` rows the page reads. Like the chain
+ * them in rising air, and publishes cells, wind and the last few strikes as `climate` rows the page reads. Its wind is
+ * lent to the host's other bodies (`hostClimateWind`: a vehicle's sail). Like the chain
  * it is no part of a save: a world starts its climate where the shard authored it.
  */
 import { Vector3 } from 'three';
@@ -13,7 +14,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { publishWorldState, type StateNetRow } from '@wildshard/engine/sim/shardRows';
 import { questBooks } from '@wildshard/engine/quest/players';
 import type { Weather } from '@wildshard/engine/world/weather';
-import { CLIMATE_ROW, STRIKE_RING, ClimateModel, climateConditionHolds, type ClimateCondition, type ClimateCoverPorts, type ClimatePoint } from '../../../shared/game/weather/climate';
+import { CLIMATE_ROW, STRIKE_RING, ClimateModel, climateConditionHolds, type ClimateCondition, type ClimateCoverPorts, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
 
 type SimPlayer = SimHost['players'] extends Map<string, infer P> ? P : never;
 
@@ -63,12 +64,24 @@ export function climateHostCondition(host: Pick<SimHost, 'flags' | 'quests' | 'p
   };
 }
 
+/** Each host's running climate wind, read by the bodies that sail on it (`hostClimateWind`). */
+const hostWinds = new WeakMap<SimHost, { readonly model: ClimateModel; readonly now: { dir: number; speed: number; top: number } }>();
+/** The wind of the climate running on `host` now (one held object, refreshed on each read), or null: no climate, or one
+ *  that declares no wind. Bodies that read a declared wind (a vehicle's sail) follow it while it blows. */
+export function hostClimateWind(host: SimHost): ClimateWindNow | null {
+  const held = hostWinds.get(host);
+  if (held === undefined) return null;
+  held.now.dir = held.model.windDir; held.now.speed = held.model.windSpeed;
+  return held.now;
+}
+
 /** `row`'s climate over its chain on `host`, published; its owner calls `step` after the chain's each step. Null for a row without one. */
 export function installClimate(host: SimHost, row: { readonly id: string; readonly climate?: WeatherClimate; readonly states: readonly { readonly id: string; readonly numbers: Readonly<Record<string, number>> }[] },
   weather: Weather, rng: Rng, ports: ClimateHostPorts = {}): { readonly model: ClimateModel; readonly hold: () => void; readonly step: (dt: number) => void } | null {
   const climate = row.climate;
   if (climate === undefined) return null;
   const model = new ClimateModel({ id: row.id, climate, states: row.states }, weather, rng, ports.cover ?? {});
+  if (climate.wind !== undefined) hostWinds.set(host, { model, now: { dir: model.windDir, speed: 0, top: climate.wind.speed[1] } });
   const condition = climateHostCondition(host, ports.field), strikeRows = new Map((ports.strikes ?? []).map(strike => [strike.id, strike]));
   const impulse = new Vector3(), points: ClimatePoint[] = [], standing: SimPlayer[] = [];
   let serialNow = 0;

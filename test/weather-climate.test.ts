@@ -10,7 +10,10 @@ import { installDeclaredClimate } from '../src/server/game/shardfile/declaredCli
 import { hostWeatherChannel } from '../src/server/game/weather/wire';
 import { shardRows } from '../src/shared/engine/sim/shardRows';
 import { declaredWeather, type PlainWeatherRow } from '../src/shared/game/shard/declaredRows';
-import { CLIMATE_ROW, ClimateModel, climateCellWeight, climateConditionHolds, type ClimateCondition } from '../src/shared/game/weather/climate';
+import { CLIMATE_ROW, ClimateModel, climateCellWeight, climateConditionHolds, climateHandling, climateSail, type ClimateCondition } from '../src/shared/game/weather/climate';
+import { hostClimateWind } from '../src/server/game/weather/climate';
+import { stepVehicle, vehicleAt, type VehicleState, type VehicleWorld } from '../src/shared/engine/sim/vehicle';
+import type { VehicleHandling } from '@wildshard/format/vehicles';
 
 // HOST-AUDIT HA9 (G3): a plain weather row's climate, run over its chain (shared/game/weather/climate.ts) and on the
 // server (server/game/weather/climate.ts).
@@ -203,5 +206,53 @@ test('a lift carries a standing player up its column, not a metre and back', () 
     const player = sim.host.focusedPlayer, start = player.position.y;
     for (let i = 0; i < 60 * 3; i++) sim.host.step();
     expect(player.position.y - start).toBeGreaterThan(8);
+  } finally { sim.dispose(); }
+});
+
+// HA9 leftovers: a body that reads a declared wind (a vehicle's sail) follows the climate's while it blows
+const SAILER: VehicleHandling = { speed: 10, reverse: 4, accel: 50, brake: 18, turn: 1.6, grip: 0.8, drift: 0.4, boost: 1.5, mass: 600, ground: false,
+  wind: { toward: [1, 0], push: 4 } };
+const sailWorld: VehicleWorld = { floor: () => 0, bow: 1.7, stern: 1.7, side: 0.95 };
+const sailTop = (handling: VehicleHandling, yaw: number): number => {
+  let state: VehicleState = vehicleAt({ x: 0, y: 0, z: 0 }, yaw);
+  for (let i = 0; i < 120; i++) state = stepVehicle(state, { throttle: 1, turn: 0, boost: false }, handling, sailWorld, 1 / 60);
+  return state.forward;
+};
+
+test('a sail takes the climate\'s heading and its share of the top speed; without a climate it is the declared wind', () => {
+  let now: { dir: number; speed: number; top: number } | null = null;
+  const sail = climateSail({ toward: [1, 0], push: 4 }, () => now);
+  expect(sail.toward).toEqual([1, 0]);
+  expect(sail.push).toBe(4);
+  now = { dir: 0, speed: 5, top: 10 }; // blowing toward −z at half its top
+  const toward = sail.toward;
+  expect(toward[0]).toBeCloseTo(0, 9); expect(toward[1]).toBeCloseTo(-1, 9);
+  expect(sail.push).toBeCloseTo(2, 9);
+  now = { dir: Math.PI / 2, speed: 10, top: 10 };
+  expect(sail.toward).toBe(toward); // one tuple, refilled: no allocation per read
+  expect(sail.toward[0]).toBeCloseTo(-1, 9);
+  expect(sail.push).toBeCloseTo(4, 9);
+  const still: VehicleHandling = { ...SAILER }; delete still.wind;
+  expect(climateHandling(still, () => now)).toBe(still); // no sail: the same handling
+  // a sailing vehicle heading down the climate's wind (toward −z: yaw 0) runs faster than across it; calm, its own speed
+  now = { dir: 0, speed: 10, top: 10 };
+  const sailed = climateHandling(SAILER, () => now);
+  expect(sailTop(sailed, 0)).toBeCloseTo(14, 1);
+  expect(sailTop(sailed, Math.PI / 2)).toBeCloseTo(10, 1);
+  now = { dir: 0, speed: 0, top: 10 };
+  expect(sailTop(sailed, 0)).toBeCloseTo(10, 1);
+  now = null; // no climate: the declared wind (toward +x: yaw −π/2 is down it)
+  expect(sailTop(sailed, -Math.PI / 2)).toBeCloseTo(sailTop(SAILER, -Math.PI / 2), 9);
+});
+
+test('the server lends its climate wind to the host\'s bodies; a host with none lends nothing', () => {
+  const climate: WeatherClimate = { wind: { direction: 1, speed: [2, 8], push: 0 } };
+  const rows = parseRows({ weather: [weatherRow(climate)], days: [], compendiums: [], loot: [], looks: [], species: [], strikes: [] });
+  const sim = createShardfileSim({ ...emptyShardfile({ slug: 'climate-sail', name: 'Climate sail', author: 'Test', revision: 1, seed: 9 }), rows }, new Map(), { rapier });
+  try {
+    expect(hostClimateWind(sim.host)).toBeNull();
+    installDeclaredClimate(sim.host, rows);
+    for (let i = 0; i < 10; i++) sim.host.step();
+    expect(hostClimateWind(sim.host)).toEqual({ dir: 1, speed: 5, top: 8 }); // the wind channel's 0.5 across 2..8
   } finally { sim.dispose(); }
 });

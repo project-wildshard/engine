@@ -16,6 +16,7 @@
  *   of `radius` round one of them, and reaches players within `reach` (cover stops it when `sheltered`).
  * - **wind**: the heading it blows toward (the world wind's convention: forward is (−sin, −cos)), its speed from the
  *   `wind` channel across `speed`, gusts that swell and fall over GUST_SECONDS, and the `push` share a player feels.
+ *   A sail (a `world/vehicles` kind's `wind`) follows it on both sides (`climateSail`).
  * - **lifts**: upright columns of rising air in their states.
  * - **cover**: where rain and sheltered strikes stop, from `world/tags` volumes with the named tags and placed model
  *   shelter, read per `cell`-metre cell and kept once read (the cover map).
@@ -89,6 +90,27 @@ export interface ClimateCoverPorts {
   /** Whether (x, y, z) stands in a volume tagged `tag`. */
   readonly inVolume?: (tag: string, x: number, y: number, z: number) => boolean;
   readonly shelters?: readonly ClimateShelter[];
+}
+
+/** What a body reads of a climate's wind now: the heading it blows toward (radians, the world wind's convention), its speed
+ *  (m/s, gusts in) and the top of its `speed` range. */
+export interface ClimateWindNow { readonly dir: number; readonly speed: number; readonly top: number }
+/** A sail's wind: the ground direction it blows toward and the m/s a full sail adds (format `VehicleWind`). */
+export interface ClimateSailWind { toward: [number, number]; push: number }
+
+/** A sail's wind that follows a climate while one blows (`now` is not null): the climate's heading, and the declared push
+ *  in the share of its top speed the climate blows at (a gust past the top pushes harder, a calm not at all). Without a
+ *  climate it is the declared wind, number for number. Reads `now` on each read and keeps one tuple: no allocation. */
+export function climateSail(declared: Readonly<ClimateSailWind>, now: () => ClimateWindNow | null): ClimateSailWind {
+  const toward: [number, number] = [0, 0];
+  return {
+    get toward() { const wind = now(); if (wind === null) return declared.toward; toward[0] = -Math.sin(wind.dir); toward[1] = -Math.cos(wind.dir); return toward; },
+    get push() { const wind = now(); return wind === null ? declared.push : wind.top > 0 ? declared.push * wind.speed / wind.top : 0; },
+  };
+}
+/** A vehicle's handling whose sail follows the climate (`climateSail`); one with no sail, the same object. */
+export function climateHandling<H extends { readonly wind?: Readonly<ClimateSailWind> }>(handling: H, now: () => ClimateWindNow | null): H {
+  return handling.wind === undefined ? handling : { ...handling, wind: climateSail(handling.wind, now) };
 }
 
 /** Whether a hold's condition holds. */

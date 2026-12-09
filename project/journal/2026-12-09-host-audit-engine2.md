@@ -266,3 +266,19 @@ What the Codex rounds left on the climate, taken one commit each.
   now does (`grid/dataCellClimate.ts`), reading the wire's rows only
   while they are the cell's, and hanging its curtains and reading its
   camera in the cell's frame, a road entry at its offset.
+- **Bodies on the climate wind.** Every server reader of the engine's
+  wind (native held bows, patrol arrows, herds' scent, the wind elite,
+  taming) lives on native hosts, which run no climate; a data cell's
+  creature strikes fly with no wind coupling, and its creatures' scent
+  is off by design (no scent field). The one data-path body that reads
+  a declared wind is a `world/vehicles` sail. It now follows the
+  climate while one blows: the climate's heading, and its push in the
+  share of the climate's top speed (`climateSail`). The server's
+  `VehicleRuntime` reads the host's climate (`hostClimateWind`); the
+  driver's page predicts with the wind row the view hears
+  (`pageClimateWind`), so prediction and server agree up to a
+  snapshot. The getters keep one tuple, so no step allocates. A steer
+  mover's sail is left on its declared wind: its stick rides the
+  composed lane's numeric ABI, and the wind would be a new input there.
+  The page's arrows, grass and clouds already read the world wind the
+  view steers.

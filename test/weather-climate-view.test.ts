@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import { engineRead, weatherChannel } from '../src/client/engine/ui/engineReads';
-import { installClimateView, type ClimateViewRow } from '../src/client/game/weather/climateView';
+import { installClimateView, pageClimateWind, type ClimateViewRow } from '../src/client/game/weather/climateView';
 import { WEATHER_ROW } from '../src/shared/game/weather/feed';
 import { CLIMATE_ROW } from '../src/shared/game/weather/climate';
 
@@ -60,4 +60,18 @@ test('the page serves the channels and state where its camera stands: a cell pul
     expect(weatherChannel('rain')).toBeCloseTo(0.25, 5);
     expect(engineRead('weather.state')).toBe('clear');
   } finally { scope.dispose(); }
+});
+
+test('the page lends its climate wind to its sails while the view lives, from the wind row it hears', () => {
+  const values = new Map<string, number>(), frame = {};
+  const rows = { get latest() { return frame as never; }, stateField: (_frame: unknown, name: string) => values.get(name) };
+  const scope = new Scope('climate-sail');
+  const step = installClimateView({ ...row, climate: { ...row.climate, wind: { direction: 0.5, speed: [1, 9], push: 0 } } }, { rows, root: new THREE.Group(), scope, emit: () => undefined });
+  try {
+    expect(pageClimateWind()).toBeNull(); // no wind row heard yet
+    values.set(WEATHER_ROW.phase, 0); values.set(CLIMATE_ROW.wind, 6);
+    step(1 / 60);
+    expect(pageClimateWind()).toEqual({ dir: 0.5, speed: 6, top: 9 });
+  } finally { scope.dispose(); }
+  expect(pageClimateWind()).toBeNull();
 });

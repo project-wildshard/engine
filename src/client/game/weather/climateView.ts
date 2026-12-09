@@ -6,6 +6,7 @@
  *   ones) and the HUD's `weather.state` and `weather.intensity`;
  * - raises `weather:state` and `weather:strike` on the page's own bus for its views (a flash, a sound);
  * - steers the world wind (grass, arrows, clouds) to the climate's gusted speed, with no gusts of its own;
+ * - lends the climate's wind to the page's sails (`pageClimateWind`: a driven vehicle's prediction, as its server's);
  * - draws a cell's curtain: `rings` open walls round its shape, `height` tall, fading with the rain in it.
  *
  * Installed only for a row that declares a climate, so a zone without one loads none of this.
@@ -18,7 +19,7 @@ import type { EventMap } from '@wildshard/engine/events/maps';
 import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
 import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WEATHER_ROW } from '../../../shared/game/weather/feed';
-import { BUILT_IN_CHANNELS, CLIMATE_ROW, STRIKE_RING, climateCellWeight, type ClimateCellNow, type ClimatePoint } from '../../../shared/game/weather/climate';
+import { BUILT_IN_CHANNELS, CLIMATE_ROW, STRIKE_RING, climateCellWeight, type ClimateCellNow, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
 
 /** A curtain's height when its row gives none (metres). */
 const CURTAIN_HEIGHT = 60;
@@ -38,6 +39,11 @@ export interface ClimateViewPorts {
   /** Where the page looks from (its camera): channels and the state are read there, inside a cell its own. */
   readonly at?: () => ClimatePoint;
 }
+
+/** The page's climate wind while a view reads one (`hostClimateWind`'s page side), else null. */
+let pageWind: ClimateWindNow | null = null;
+/** The climate wind the page reads now, or null: no climate view, one with no wind, or no wind row heard yet. */
+export function pageClimateWind(): ClimateWindNow | null { return pageWind; }
 
 /** One cell's curtain: its rings, placed and faded each frame. */
 interface Curtain { readonly id: string; readonly group: THREE.Group; readonly material: THREE.MeshBasicMaterial }
@@ -91,7 +97,8 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
   }
   // the world wind is one for the page: steer it while this climate lives, and hand its target back after
   const before = worldWind.snapshot().target;
-  scope.onDispose(() => { for (const curtain of curtains) curtain.group.removeFromParent(); if (row.climate.wind !== undefined) worldWind.setTarget(before.speed, before.dir, before.gustiness); });
+  const lent = row.climate.wind === undefined ? null : { dir: row.climate.wind.direction, speed: 0, top: row.climate.wind.speed[1] };
+  scope.onDispose(() => { for (const curtain of curtains) curtain.group.removeFromParent(); if (row.climate.wind !== undefined) worldWind.setTarget(before.speed, before.dir, before.gustiness); if (pageWind === lent) pageWind = null; });
 
   return () => {
     const frame = rows.latest;
@@ -141,5 +148,6 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
     const wind = row.climate.wind, speed = read(CLIMATE_ROW.wind);
     // the row is the server's gusted speed: the climate's gusts are the gusts, so the world wind adds none of its own
     if (wind !== undefined && speed !== undefined) worldWind.setTarget(speed, wind.direction, 0, 0.5);
+    if (lent !== null && speed !== undefined) { lent.speed = speed; pageWind = lent; }
   };
 }

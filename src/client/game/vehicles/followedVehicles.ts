@@ -17,6 +17,8 @@ import type { AudioData } from '@wildshard/format/audio';
 import { isRivalVehicle, parseVehicleHornRow, parseVehicleSeatRow, parseVehicleWornRow, parseVehicleWreckRow, playerVehicle, vehicleDockOf, vehicleDockPrompt, vehicleLeavePrompt, vehicleSeatPrompt } from '../../../shared/game/shardfile/wirePrompts';
 import { vehiclePoint, type MoverView } from '../movers/followedMovers';
 import { rowState, statePose, VehiclePrediction, type VehicleRow } from './vehiclePrediction';
+import { climateHandling } from '../../../shared/game/weather/climate';
+import { pageClimateWind } from '../weather/climateView';
 import { vehicleSoundSources, VehicleSounds, type VehicleHearing, type VehicleSoundOut, type VehicleSoundState } from './vehicleSounds';
 
 /** m within which a seat's or a dock's prompt shows (the server's `SEAT_REACH`). */
@@ -237,7 +239,8 @@ export class FollowedVehicles {
     if (held === undefined || vehicle === undefined || !this.driving(vehicle.id)) { this.unpredict(); return; }
     if (this.predicted?.id !== vehicle.id) {
       const row = wire.row(vehicle.id);
-      this.predicted = { id: vehicle.id, run: new VehiclePrediction(vehicle.kind.handling, this.worldOf(vehicle), rowState(row ?? { pose: vehicle.pose }, { forward: 0, slip: 0 })) };
+      // HOST-AUDIT HA9: a sail follows the page's climate wind, as the server's does
+      this.predicted = { id: vehicle.id, run: new VehiclePrediction(climateHandling(vehicle.kind.handling, pageClimateWind), this.worldOf(vehicle), rowState(row ?? { pose: vehicle.pose }, { forward: 0, slip: 0 })) };
     }
     const { run } = this.predicted, stick = vehicleCommandOf(command, run.state().yaw);
     run.step(stick);
