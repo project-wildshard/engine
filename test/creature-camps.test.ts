@@ -11,6 +11,8 @@ import { campOf, campSpawnRows, campedShard, campMoves } from '../src/shared/gam
 import { countedShard } from '../src/server/game/shardfile/declaredSpawnCount';
 import { spawnAbsent, spawnWorldHolds, type SpawnWorld } from '../src/server/game/shardfile/declaredSpawnWhen';
 import { ScenePageIndex } from '../src/shared/game/shardfile/scenePages';
+import { installCampShelter } from '../src/server/game/shardfile/campShelter';
+import { UNDER_FIELD } from '../src/server/game/shardfile/campBurrow';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 // HOST-AUDIT HA15 (G8): camps stand as spawn rows, seeded, in their area; HA15's spawn conditions; HA12/HA13's page index.
@@ -242,5 +244,54 @@ test('HA15: a body the budget refuses backs out to its ring and circles there', 
     sim.host.step(); const before = far();
     for (let i = 0; i < 120; i++) { ask('wolf:2'); sim.host.step(); }
     expect(far(), 'backed out').toBeGreaterThan(before + 1);
+  } finally { sim.dispose(); }
+});
+
+test('HA15: a camp rouses at most so many of its bodies at once, and the next once one falls', () => {
+  const source = shard([camp({ id: 'den', area: { kind: 'disc', at: [3, 3], radius: 1 } })]);
+  source.creatures.population = { seed: 11, windup: { min: 0.2 }, budget: { attackers: 9, rouse: 1 } };
+  const sim = createShardfileSim(source, new Map(), { rapier });
+  try {
+    const ask = (id: string): unknown => sim.host.events.ask('ai.claim', sim.host.entities.get(id) as object);
+    expect([ask('den.1'), ask('den.2'), ask('den.3')]).toEqual([true, false, false]);
+    expect(ask('den.1'), 'the roused body keeps its rouse').toBe(true);
+    fell(sim, 'den.1'); sim.host.step();
+    expect([ask('den.2'), ask('den.3')]).toEqual([true, false]);
+  } finally { sim.dispose(); }
+});
+
+test('HA15: a camp walks to its tagged shelter in its weather and is let go once it clears', () => {
+  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 } }), source = shard([den]);
+  const sim = createShardfileSim(source, new Map(), { rapier });
+  try {
+    // the weather is the test's own: the shelter is laid on the stood camp after the sim's own install
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: ['roof'], reach: 40, back: 1 };
+    let rain = 1;
+    const tags = { tags: [{ id: 'roof', meaning: 'out of the rain' }], points: [{ id: 'barn', at: [12, 0, 0], tags: ['roof'] }] };
+    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => rain, tags);
+    if (shelter === null) throw new Error('Missing shelter');
+    const x = () => sim.host.entities.get('den.1')?.position.x ?? 0, start = x();
+    steps(sim, 240);
+    expect(shelter.sheltering().has('den.1')).toBe(true);
+    expect(x(), 'walked toward the barn').toBeGreaterThan(start + 3);
+    rain = 0; steps(sim, 30);
+    expect(shelter.sheltering().has('den.1'), 'held while the weather has cleared for less than back').toBe(true);
+    steps(sim, 60);
+    expect(shelter.sheltering().size).toBe(0);
+  } finally { sim.dispose(); }
+});
+
+test('HA15: a burrowing body travels under, takes no hits there, and surfaces near a player', () => {
+  const source = shard([camp({ id: 'den', area: { kind: 'disc', at: [0, 40], radius: 1 }, count: { min: 1, max: 1 }, moves: ['walk', 'burrow', 'breach'] })]);
+  const sim = createShardfileSim(source, new Map(), { rapier });
+  try {
+    const lead = [...sim.host.players.values()][0], body = sim.host.entities.get('den.1'); if (lead === undefined || body === undefined) throw new Error('Missing fixture');
+    lead.position.set(0, lead.position.y, 0);
+    for (let i = 0; i < 30; i++) { body.setMotion(Math.PI, 3, 4); sim.host.step(); }
+    expect(body.mem[UNDER_FIELD], 'moving and far: under').toBe(1);
+    const hp = body.hp; fell(sim, 'den.1');
+    expect([body.alive, body.hp], 'no hits under').toEqual([true, hp]);
+    for (let i = 0; i < 30; i++) { body.setMotion(body.yaw, 0, 4); sim.host.step(); }
+    expect(body.mem[UNDER_FIELD], 'still: surfaced').toBe(0);
   } finally { sim.dispose(); }
 });

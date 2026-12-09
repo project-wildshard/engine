@@ -109,6 +109,9 @@ import { dataScriptBrains } from '../shardfile/dataScriptBrains';
 import { countedShard, countSlots } from '../shardfile/declaredSpawnCount';
 import { installDeclaredLeash } from '../shardfile/declaredLeash';
 import { installAttackBudget } from '../shardfile/attackBudget';
+import { hostWeatherChannel } from '../weather/wire';
+import { installCampBurrow } from '../shardfile/campBurrow';
+import { installCampShelter } from '../shardfile/campShelter';
 import { installWorldSenses, sensesTimers } from '../shardfile/worldSenses';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { hostPlayerXp, installPlayerXp } from '../shardfile/playerXp';
@@ -780,6 +783,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
     installDeclaredLeash(host, creatures.spawns);
     installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
+    installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), ports.sections?.get('world/tags')); // HA15: a camp walks to its tagged shelter in its weather
+    installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
     // HOST-AUDIT HA20: the world's half of senses (cover, stance, noise, ambush, safe volumes, the talk grace)
     installWorldSenses(host, ports.sections?.get('actors/senses'), ports.sections?.get('world/tags'), ports.sections?.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
     installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);

@@ -37,3 +37,25 @@ collider filter, then the creature and mount leftovers.
   is HA11's), exits as portals or fades, an interior's `look` and
   `lampMap`, scatter (G28) and lamp maps (G30), which are designed, not
   shipped.
+
+## HA15: rouse, shelter, burrow and breach
+
+- `rouse` lives in the attack budget, since it answers the same claim.
+  Per camp, a body that claims while `rouse` of its camp-mates are
+  roused is refused and held where it stands. A roused body stays
+  roused for 4 s after its last claim, or until it falls. An authored
+  spawn row has no camp, so it's never held. That's the pack's notion
+  of roused the last journal said was missing: a claim is the brain
+  saying it wants to strike.
+- `campShelter.ts`: in the camp's weather bands, each body walks to the
+  nearest `world/tags` point carrying one of the shelter's tags within
+  `reach`, and waits there. Once the weather has stayed clear for `back`
+  seconds, the brains and leashes take over again. The weather is read
+  as a spawn's `when` reads it (`hostWeatherChannel`).
+- `campBurrow.ts`: a camp with `burrow` travels under while it moves and
+  no player is within its strike's reach plus 3 m. Under, hits do
+  nothing. It surfaces to strike or when it stops; with `breach` too,
+  surfacing next to a player stamps `breach` with the clock time. Both
+  are on the body's memory (`under`, `breach`), which its save holds.
+  Nothing draws them yet: the page needs a look or channel binding to
+  sink the body, which is a renderer step of its own.

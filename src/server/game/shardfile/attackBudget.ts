@@ -5,6 +5,10 @@
 // seconds); a body that cannot take one waits. A dead or absent body's token comes back at once. A body's kind is its
 // boss row's `boss`, else `ranged` for a strike that reaches past `MELEE_REACH`, else `melee`.
 //
+// A camp's bodies rouse at most `rouse` at once (the pack's rule): a body that claims while its camp already has that many
+// roused bodies is refused and held where it stands, until a roused one falls, leaves or stops claiming for `ROUSE_HOLD`
+// seconds. An authored spawn row has no camp, so no rouse cap.
+//
 // It answers only for the declared spawn bodies; every other claim passes as before. Tokens are short-lived and not
 // saved: a restored room starts with every token free, as a fresh fight would.
 import type { ATTACK_KINDS, Population } from '@wildshard/format/population';
@@ -12,6 +16,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { SimHost } from '@wildshard/engine/sim';
 import { fnv1a32 } from '@wildshard/format/seededRng';
 import { spawnAbsent } from './declaredSpawnWhen';
+import { campOf } from '../../../shared/game/shardfile/creatureCamps';
 
 type SpawnRow = Shardfile['creatures']['spawns'][number];
 type Budget = NonNullable<Population['budget']>;
@@ -25,6 +30,8 @@ const DEFAULT_HOLD = 1.5;
 export const RING_STEP = 'data.budget.ring';
 /** How long a refusal keeps a body on the ring after its last claim (a brain claims each beat it would strike). */
 const RING_HOLD = 0.75;
+/** How long a roused body stays roused after its last claim (seconds): a brain that stops claiming has calmed. */
+export const ROUSE_HOLD = 4;
 
 interface Holder { readonly target: string; readonly kind: AttackKind; readonly until: number }
 
@@ -49,6 +56,21 @@ export function installAttackBudget(host: SimHost, shard: Pick<Shardfile, 'creat
   const counted = new Set<AttackKind>(budget.counts ?? ['melee', 'ranged', 'cast', 'adds', 'boss']);
   const caps = new Map((budget.kinds ?? []).map(row => [row.kind, row.attackers]));
   const holders = new Map<string, Holder>(), refused = new Map<string, { target: string; at: number }>();
+  // the pack's rouse: per camp, the roused bodies and when each last claimed; the bodies held back, and when
+  const rouse = budget.rouse, roused = new Map<string, Map<string, number>>(), unroused = new Map<string, number>();
+  const rousable = (id: string, now: number): boolean => {
+    if (rouse === undefined) return true;
+    const camp = campOf(shard, id)?.camp.id; if (camp === undefined) return true;
+    let pack = roused.get(camp);
+    if (pack === undefined) { pack = new Map(); roused.set(camp, pack); }
+    for (const [other, at] of pack) {
+      const body = host.entities.get(other);
+      if (now - at > ROUSE_HOLD || body === undefined || !body.alive || spawnAbsent(body)) pack.delete(other);
+    }
+    if (!pack.has(id) && pack.size >= rouse) { unroused.set(id, now); return false; }
+    pack.set(id, now); unroused.delete(id);
+    return true;
+  };
   const sweep = (now: number): void => {
     for (const [id, holder] of holders) {
       const body = host.entities.get(id);
@@ -66,8 +88,11 @@ export function installAttackBudget(host: SimHost, shard: Pick<Shardfile, 'creat
   };
   const claim = (id: string): boolean => {
     const row = rows.get(id), body = host.entities.get(id);
-    if (row === undefined || body === undefined || !counted.has(row.kind)) return true;
-    const now = host.clock.now; sweep(now);
+    if (row === undefined || body === undefined) return true;
+    const now = host.clock.now;
+    if (!rousable(id, now)) return false;
+    if (!counted.has(row.kind)) return true;
+    sweep(now);
     if (holders.has(id)) return true;
     const target = nearest(body.position.x, body.position.z); if (target === undefined) return true;
     let all = 0, same = 0;
@@ -84,8 +109,14 @@ export function installAttackBudget(host: SimHost, shard: Pick<Shardfile, 'creat
   }, host.scope);
   // the budget's ring: a refused body keeps between `inner` and `outer` of its target, circling, until it gets a token
   const ring = budget.ring;
-  if (ring !== undefined) host.onStep(RING_STEP, () => {
+  if (ring !== undefined || rouse !== undefined) host.onStep(RING_STEP, () => {
     const now = host.clock.now;
+    for (const [id, at] of unroused) {
+      const body = host.entities.get(id);
+      if (now - at > RING_HOLD || body === undefined || !body.alive) { unroused.delete(id); continue; }
+      body.cancelAttack(); body.setMotion(body.yaw, 0, 2); // not roused: it holds where it stands
+    }
+    if (ring === undefined) return;
     for (const [id, row] of refused) {
       const body = host.entities.get(id), player = host.players.get(row.target);
       if (now - row.at > RING_HOLD || holders.has(id) || body === undefined || !body.alive || player === undefined) { refused.delete(id); continue; }

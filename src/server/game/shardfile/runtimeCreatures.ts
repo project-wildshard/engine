@@ -24,6 +24,9 @@ import { dataGroundBrains } from './dataGroundBrains';
 import { installDataRespawns } from './dataRespawn';
 import { installDeclaredLeash } from './declaredLeash';
 import { installAttackBudget } from './attackBudget';
+import { hostWeatherChannel } from '../weather/wire';
+import { installCampBurrow } from './campBurrow';
+import { installCampShelter } from './campShelter';
 import { hostPlayerXp } from './playerXp';
 import { installWorldSenses, sensesTimers } from './worldSenses';
 import { prepareDeclaredGroupBrains } from './groupRuntime';
@@ -178,6 +181,8 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
   installDeclaredLeash(host, creatures.spawns);
   installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
+  installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), sections.get('world/tags')); // HA15: a camp walks to its tagged shelter in its weather
+  installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
   installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
   data.install();
