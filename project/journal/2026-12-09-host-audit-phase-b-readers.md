@@ -256,3 +256,8 @@ Commits: the pin; the action aliases (InputService); the atlas icons (icons, dec
   with nothing to read stays hidden. The other kinds and slots are
   listed as waiting: chip, badge, purse, slotbar, plate, banner, tab,
   panel, mapLayer, setting, theme and verbs.
+- The first land stopped at check:cook-record, because the 0.92.0 pin
+  moved the cook inputs. 0.92.0's 0.1.0.6 repairs (`ha14-item-templates`,
+  `ha28-hud-rows`) write data into products a cook migrates, so this is
+  a cook bump, 1.39.0, not a same-output record. The golden digest is
+  unchanged.
