@@ -44,6 +44,7 @@ export function installRoomRespawn(host: SimHost, places: readonly PlaceArea[], 
   const book = host.respawn, serves = (): boolean => host.players.size > 1 || book.served, posts = placement?.places;
   book.places = places;
   if (posts !== undefined) bindPlayerPlaces(host, posts);
+  if (placement !== undefined) book.settle = (id, at) => { const player = host.players.get(id); return player === undefined ? { ...at } : settledStand(host, player, at, placement); };
   host.onStep('room.respawn', () => {
     if (!serves()) return;
     for (const player of host.players.values()) book.rebind(player.id, player.health);

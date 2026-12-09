@@ -70,6 +70,7 @@ test('on a world the page asks the server, and nothing runs under a death\'s fad
 
 test('the server answers an Unstuck: the spawn a fall would give, with no fall, no refill, and not twice in 10 s', () => {
   const host = createSimHost(SIM_LEVEL, { rapier }); installRoomRespawn(host, []); host.respawn.served = true;
+  expect(host.respawn.settle).toBeNull(); // no posts: every teleport stays where it was put
   const lead = [...host.players.values()][0];
   if (lead === undefined) throw new Error('No lead');
   host.step();
@@ -102,6 +103,8 @@ test('HOST-AUDIT HA29: with posts, a first Unstuck finds open ground near, a sec
   host.step();
   const { at } = host.level.player, ground = lead.position.y;
   const unstuck = (): void => { expect(netInteractCommands(actRoutes(host), [{ kind: 'interact', seq: 1, id: UNSTUCK_ACT }], lead.id)).toEqual([]); };
+  // a fight's retry settles through the same book: a point sunk in the ground comes up onto it
+  expect(host.respawn.settle?.(lead.id, { x: 12, y: ground - 1.5, z: 12 }).y).toBeGreaterThan(ground - 1.5);
   lead.resetPose({ x: 12, y: ground - 1.5, z: 12 }, 0); // half sunk into the ground
   unstuck();
   expect(Math.hypot(lead.position.x - 12, lead.position.z - 12)).toBeLessThan(10); // near where they were

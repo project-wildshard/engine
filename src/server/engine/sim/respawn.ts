@@ -27,6 +27,10 @@ export class RespawnBook {
   places: readonly PlaceArea[] = [];
   /** A net room serves a lone player too; a tape or a page's host leaves a lone death to its caller. */
   served = false;
+  /** HOST-AUDIT HA29 (G26): where a player put at `at` settles (clear standing there, else the nearest open ground), when
+   *  the room takes the generic placement (`installRoomRespawn`'s, on a shard with `world/waypoints`); null keeps every
+   *  teleport where it was put, as before. A fight's retry reads it too. */
+  settle: ((id: string, at: { readonly x: number; readonly y: number; readonly z: number }) => { x: number; y: number; z: number }) | null = null;
   private readonly seats = new Map<string, Seat>();
   private seat(id: string): Seat {
     let seat = this.seats.get(id);

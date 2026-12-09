@@ -156,3 +156,11 @@ migrations, so a shard that has not rebuilt plays as it did.
   cell. Not yet: flow scrolling, splash at the foot, and the drawn level
   following a driver. That last one needs the server's clock on the
   client; the page's wave clock is its own load time.
+
+## HA29: a fight's retry settles too
+
+- The respawn book carries `settle`. It is null unless the room takes
+  the generic placement, so shards with no posts are unchanged. A
+  PhaseEncounter's and a boss row's retry teleport read it, so a
+  player put back for a retry lands on open ground. Grid crossings,
+  dev teleports and road rooms still place where they are told.
