@@ -48,6 +48,8 @@ import type { LoadStage } from '../shard/load';
 import type { StagedBoot, SessionState, KitPorts } from './context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { Tab } from '@wildshard/format/uiWidgets';
+import { parsePanelDefinition } from '@wildshard/format/panelTemplate';
+import { DataPanel } from '../ui/dataPanels';
 import { resolveLevelBounds } from '../../../shared/game/shard/runtime';
 import { declaredPlayArea } from '@wildshard/engine/game/shardfile/playArea';
 import { SkinLocker } from '../cosmetics/locker';
@@ -285,10 +287,11 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     settings: () => ({ weapons: new Set(weapons.available.map((w) => w.id)), melee: weapons.available.some((w) => w.row.ui.melee),
       tracers: weapons.available.some((w) => w.row.ui.tracers), huntersEye: weapons.available.some((w) => w.row.ui.huntersEye === true) }),
   });
-  new BagMenu(menu, {
+  // the section, never `shardfile`: a page with no product boots here too
+  const widgets = ctx.product.has('ui/ui') ? ctx.product.section('ui/ui').widgets ?? [] : [];
+  const bag = new BagMenu(menu, {
     ...(manifest.bag?.tabs === undefined ? {} : { tabs: manifest.bag.tabs }),
-    // the section, never `shardfile`: a page with no product boots here too
-    declared: (ctx.product.has('ui/ui') ? ctx.product.section('ui/ui').widgets ?? [] : []).filter((row): row is Tab => row.kind === 'tab'),
+    declared: widgets.filter((row): row is Tab => row.kind === 'tab'),
     levelName: chunk.name, progress, inventory,
     kit: () => weapons.available.map((w) => { const worn = skins.wearing(w.id); return equipmentEntry(w, weapons.current, worn ? ` · ${worn.name}` : ''); }),
     onEquip: (id) => weapons.select(id as WeaponId),
@@ -296,6 +299,14 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     icons: kit.bagIcons,
     ...boot.runtime.menu,
   });
+  // HOST-AUDIT HA28: a tab row may open a declared `panel` row; the bag runs it (a static panel: it binds no values)
+  for (const row of widgets) if (row.kind === 'panel') {
+    let panel: DataPanel | null = null;
+    game.levelScope.onDispose(bag.offerPanel(row.id, () => {
+      panel ??= new DataPanel(parsePanelDefinition(row.panel), { scope: game.levelScope.child(`panel.${row.id}`) });
+      panel.open();
+    }));
+  }
   hud.menu = menu; // pause → Settings tab; the menu's CLOSE → hud.onResume
   // pause ▸ Settings ▸ SAVES (SF33b, G83): a card per shard save, NEW GAME's before → after sheet; HERE is the grid cell you stand in, else this shard's copy
   const homeInstance = ((): string => { try { return catalogueInstance(manifest.slug); } catch { return manifest.slug; } })();

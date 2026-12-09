@@ -32,6 +32,42 @@ test('tab rows choose the optional tabs and dress them', () => {
   expect(typeof pack?.hint).toBe('string');
 });
 
+function shaped(declared: readonly Tab[]) {
+  const live = new Map<string, TabSpec>(), actions = new Map<string, string>(), dresses: unknown[] = [];
+  const menu = { scope: new Scope('menu'), isOpen: false, refresh: () => undefined, close: () => undefined,
+    addTab: (spec: TabSpec) => { live.set(spec.id, spec); return () => { live.delete(spec.id); }; }, addTabFragment: () => () => undefined,
+    dressMap: (look: unknown) => { dresses.push(look); return () => { dresses.splice(dresses.indexOf(look), 1); }; },
+    addActionTab: (spec: { id: string; title: string }) => { actions.set(spec.id, spec.title); return () => { actions.delete(spec.id); }; } };
+  const bag = new BagMenu(menu, { declared, inventory: { slots: 4 }, progress: { rows: [{}] } } as unknown as ConstructorParameters<typeof BagMenu>[1]);
+  return { bag, live, actions, dresses };
+}
+
+test('a map row dresses the map; a journal row is a tab once an owner offers the book', () => {
+  const { bag, actions, dresses } = shaped([
+    { kind: 'tab', id: 'tab.map', panel: 'map', title: 'Chart', order: 50 },
+    { kind: 'tab', id: 'tab.book', panel: 'journal', title: 'Book', order: 60 },
+    { kind: 'tab', id: 'tab.shop', panel: 'shop', order: 70 },
+  ]);
+  expect(dresses).toEqual([{ title: 'Chart', order: 50 }]);
+  expect([...actions]).toEqual([]);
+  const off = bag.offerPanel('journal', () => undefined);
+  expect([...actions]).toEqual([['tab.book', 'Book']]);
+  off();
+  expect([...actions]).toEqual([]);
+  expect(dresses).toHaveLength(1);
+});
+
+test('a grid stay\'s rows shape the bag while it lasts; the page\'s come back after', () => {
+  const { bag, live } = shaped([{ kind: 'tab', id: 'tab.pack', panel: 'pack', order: 30 }]);
+  expect([...live.keys()].sort()).toEqual(['gear', 'inventory']);
+  const stay = new Scope('stay');
+  bag.declare([{ kind: 'tab', id: 'tab.feats', panel: 'feats', title: 'Deeds', order: 5 }], stay);
+  expect([...live.keys()].sort()).toEqual(['achievements', 'gear']);
+  expect(live.get('achievements')?.title).toBe('Deeds');
+  stay.dispose();
+  expect([...live.keys()].sort()).toEqual(['gear', 'inventory']);
+});
+
 const FRAME = { frame: { tag: 'div', ref: 'root' }, lifetime: 'open' };
 const product = (widgets: readonly unknown[], file?: unknown) => ({
   hasFile: (name: string) => name === 'quests/panels.json' && file !== undefined,

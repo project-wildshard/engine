@@ -10,6 +10,8 @@ import { ownedLineFields } from '../shardfile/ownedLines';
 import { wirePage } from '../shardfile/wirePage';
 import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
+import { bagMenu } from '../bag/tabs';
+import type { Tab } from '@wildshard/format/uiWidgets';
 
 type HudSource = Pick<Shardfile, 'ui' | 'encounters' | 'state' | 'targets' | 'sim' | 'widgets'>;
 /** The stay's HUD, Bag, frame clock and boss panels' page: the page's (`enterDataCellHud`), or a test's. */
@@ -34,6 +36,9 @@ export function installCellHud(source: HudSource, stay: Scope, here: () => boole
 export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePage, 'context' | 'play'>, stay: Scope, instance: string, here: () => boolean,
   assets?: ReadonlyMap<string, Uint8Array>): void {
   const at = stayContext(page.context, stay, instance);
+  // HOST-AUDIT HA28: the cell's tab rows shape the page's bag for the stay; the page's come back when the feet leave
+  const tabs = (source.widgets ?? []).filter((row): row is Tab => row.kind === 'tab');
+  if (tabs.length > 0) bagMenu(page.play.menu).declare(tabs, stay);
   // HOST-AUDIT HA28: the cell's admitted assets, where its icon atlas image is read, as a one-shard page reads its own
   installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), ...pageMode(page.context), boss: {
     lock: on => { page.play.weapons.setEnabled(!on); },

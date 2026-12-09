@@ -16,7 +16,7 @@ import type { Action } from '../input/InputService';
 import { activeLevel } from '../../../shared/engine/level/selection';
 import type { FullMap } from './Map';
 import { nearestStop } from './mapView';
-import { icon, type IconId } from './icons';
+import { icon, watchIconAtlases, type IconId } from './icons';
 import { onReview, reviewUnlocked } from './review';
 import { buildMenuSettings, type MenuSettingsState, type SettingsCtx } from './menuSettings';
 import type { SettingsGroup } from './settingsTabs';
@@ -62,7 +62,7 @@ const tabButton = (label: string, ic?: IconId): HTMLButtonElement => {
   const button = document.createElement('button'); button.className = 'ws-gmenu-tab'; button.type = 'button';
   if (ic) {
     const glyph = el('ws-gmenu-ticon', icon(ic), 'i'), word = el('ws-gmenu-tword', '', 'span');
-    word.textContent = label; button.append(glyph, word);
+    glyph.dataset['icon'] = ic; word.textContent = label; button.append(glyph, word);
   } else button.textContent = label;
   return button;
 };
@@ -126,6 +126,7 @@ export class GameMenu {
     this.tabBar = el('ws-gmenu-tabs');
     for (const t of TABS) {
       const b = tabButton(t.label, t.icon); b.dataset['tab'] = t.id;
+      if (t.id === 'map') b.dataset['order'] = '0';
       listenTap(this.scope, b, () => this.select(t.id));
       this.tabBar.append(b);
     }
@@ -194,6 +195,14 @@ export class GameMenu {
     for (const [action, tab] of Object.entries(opts.keys ?? {}) as [Action, MenuTab | undefined][]) if (tab !== undefined) app.input.bind(action, () => { toggle(tab); }, this.scope);
     this.scope.listen(window, 'resize', () => { if (this._open && this._tab === 'map') opts.fullMap.fit(); });
     this.select('settings');
+    // HOST-AUDIT HA28: a tab glyph naming a declared atlas cell draws again when its atlas arrives (the bag can register
+    // its tabs before the HUD installs the shard's atlas)
+    this.scope.onDispose(watchIconAtlases(() => {
+      for (const glyph of this.tabBar.querySelectorAll<HTMLElement>('.ws-gmenu-ticon[data-icon]')) {
+        const id = glyph.dataset['icon'];
+        if (id?.includes(':') === true) glyph.innerHTML = icon(id as IconId);
+      }
+    }));
     this.syncReview(); onReview(() => this.syncReview());
     installKeyHelp(this.scope); // F1 or / during play: the live key bindings (E419), on every level
   }
@@ -341,11 +350,45 @@ export class GameMenu {
     listenTap(scope, button, () => { this.select(spec.id); });
     this.panels[spec.id] = panel;
     this.panels.map.parentElement?.append(panel);
-    const next = this.tabsRegistry.registeredTabs.find((row) => row.id !== spec.id && (row.order ?? 0) > (spec.order ?? 0));
-    const before = [...this.tabBar.children].find((child) => (child as HTMLElement).dataset['tab'] === (next?.id ?? 'settings'));
-    this.tabBar.insertBefore(button, before ?? null); this.syncTabs();
+    this.placeTab(button, spec.order ?? 0); this.syncTabs();
     const remove = (): void => { off(); panel.remove(); button.remove(); delete this.panels[spec.id]; if (this._tab === spec.id) this.select('gear'); else this.syncTabs(); };
     scope.onDispose(remove); return () => { scope.dispose(); };
+  }
+  /** a play tab's place: before the first play tab of a greater order (map, registered and action tabs alike), else
+   *  before Settings */
+  private placeTab(button: HTMLElement, order: number): void {
+    button.dataset['order'] = String(order);
+    const before = [...this.tabBar.children].find((child) => {
+      const d = (child as HTMLElement).dataset;
+      return child !== button && (d['tab'] === 'settings' || d['order'] !== undefined && Number(d['order']) > order);
+    });
+    this.tabBar.insertBefore(button, before ?? null);
+  }
+  /** HOST-AUDIT HA28: the MAP tab dressed by the shard's `map` tab row: its title, icon and place among the tabs. */
+  dressMap(look: { readonly title?: string; readonly icon?: IconId; readonly order: number }): () => void {
+    const button = [...this.tabBar.children].find((child) => (child as HTMLElement).dataset['tab'] === 'map') as HTMLButtonElement | undefined;
+    if (button === undefined) throw new Error('GameMenu: no map tab');
+    const original = [...button.childNodes], next = button.nextSibling;
+    const title = look.title ?? TABS.find((t) => t.id === 'map')?.label ?? '', glyph = look.icon ?? 'map';
+    const face = tabButton(title, glyph);
+    button.replaceChildren(...face.childNodes);
+    this.placeTab(button, look.order); this.syncTabs();
+    return () => {
+      if (this.scope.disposed) return;
+      button.replaceChildren(...original); button.dataset['order'] = '0';
+      this.tabBar.insertBefore(button, next?.parentNode === this.tabBar ? next : this.tabBar.firstChild); this.syncTabs();
+    };
+  }
+  /** HOST-AUDIT HA28: a play tab that runs an owner's action (a book, a declared panel) instead of showing a panel here:
+   *  the menu closes and `run` opens it. */
+  addActionTab(spec: { readonly id: string; readonly title: string; readonly icon?: IconId; readonly order: number }, run: () => void): () => void {
+    const scope = this.scope.child(`action.${spec.id}`);
+    const button = tabButton(spec.title, spec.icon);
+    button.dataset['action'] = spec.id; button.dataset['group'] = 'play';
+    listenTap(scope, button, () => { this.close(); run(); });
+    this.placeTab(button, spec.order); this.syncTabs();
+    scope.onDispose(() => { button.remove(); if (!this.scope.disposed) this.syncTabs(); });
+    return () => { scope.dispose(); };
   }
   addTabFragment(tab: string, fragment: TabFragment): () => void {
     const panel = tab === 'pack' ? 'inventory' : tab === 'feats' ? 'achievements' : tab;

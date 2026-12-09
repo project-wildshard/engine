@@ -46,7 +46,9 @@ const text = (node: HTMLElement, selector: string, value: string): void => {
   const child = node.querySelector(selector); if (child === null) throw new Error(`Missing Bag text slot ${selector}`); child.textContent = value;
 };
 const words = (cls: string, value: string): HTMLElement => { const node = el(cls); node.textContent = value; return node; };
-type BagHost = Pick<GameMenu, 'scope' | 'isOpen' | 'refresh' | 'close' | 'addTab' | 'addTabFragment'>;
+type BagHost = Pick<GameMenu, 'scope' | 'isOpen' | 'refresh' | 'close' | 'addTab' | 'addTabFragment'> & Partial<Pick<GameMenu, 'dressMap' | 'addActionTab'>>;
+/** The bag's own tabs by the format's panel names; any other a row opens is an owner's (`offerPanel`). */
+const OWN_PANELS = new Set(['gear', 'finds', 'pack', 'feats', 'map']);
 const installed = new WeakMap<BagHost, BagMenu>();
 
 /** Game-owned renderers register through the same TabSpecs/fragments as authored content. */
@@ -58,29 +60,70 @@ export class BagMenu {
   private findsOff: (() => void) | null = null;
   private menu: BagHost;
   private opts: BagMenuOptions;
+  /** the tab rows in force: the page's, or a grid stay's while it lasts (`declare`) */
+  private declaredRows: readonly Tab[];
+  /** what the rows in force put up (the gear, pack and feats tabs, the map's dress, action tabs), taken down to reshape */
+  private readonly shaped: (() => void)[] = [];
+  /** the panels other owners open from a tab (the journal's book, a declared panel), by the format's panel name */
+  private readonly openers = new Map<string, () => void>();
   constructor(menu: BagHost, opts: BagMenuOptions) {
-    this.menu = menu; this.opts = opts;
+    this.menu = menu; this.opts = opts; this.declaredRows = opts.declared ?? [];
     if (installed.has(menu)) throw new Error('Bag tabs already installed');
     installed.set(menu, this);
     menu.scope.onDispose(() => { installed.delete(menu); });
-    this.register({ id: 'gear', title: engineString('s_d6eaec65e742'), icon: this.icons.gear, order: 10,
-      get hint() { return opts.pack?.gearHint ?? engineString('s_d6a37d4c0ef4'); } }, (p) => { this.renderGear(p); });
-    if (opts.inventory.slots > 0 && this.allows('pack', 'inventory')) this.register({ id: 'inventory', title: engineString('s_80dc21673e55'), icon: 'pack', order: 30,
-      get hint() { return opts.pack?.hint ?? engineString('s_f60c27a1ad27'); } }, (p) => { this.renderInventory(p); });
-    if (opts.progress.rows.length > 0 && this.allows('feats', 'achievements')) this.register({ id: 'achievements', title: engineString('s_9194ccf56b9c'), icon: 'star', order: 40,
-      hint: engineString('s_b86de6f1d8e0') }, (p) => { this.renderAchievements(p); });
+    this.shape();
     opts.progress.onChange = () => { if (menu.isOpen) menu.refresh(); };
     opts.inventory.onChange = () => { if (menu.isOpen) menu.refresh(); };
   }
+  /** Put up the tabs the rows in force ask for (taking down the last shape first). */
+  private shape(): void {
+    for (const off of this.shaped.splice(0)) off();
+    if (this.findsOff !== null) { this.findsOff(); this.findsOff = null; }
+    const opts = this.opts;
+    this.shaped.push(this.register({ id: 'gear', title: engineString('s_d6eaec65e742'), icon: this.icons.gear, order: 10,
+      get hint() { return opts.pack?.gearHint ?? engineString('s_d6a37d4c0ef4'); } }, (p) => { this.renderGear(p); }));
+    if (opts.inventory.slots > 0 && this.allows('pack', 'inventory')) this.shaped.push(this.register({ id: 'inventory', title: engineString('s_80dc21673e55'), icon: 'pack', order: 30,
+      get hint() { return opts.pack?.hint ?? engineString('s_f60c27a1ad27'); } }, (p) => { this.renderInventory(p); }));
+    if (opts.progress.rows.length > 0 && this.allows('feats', 'achievements')) this.shaped.push(this.register({ id: 'achievements', title: engineString('s_9194ccf56b9c'), icon: 'star', order: 40,
+      hint: engineString('s_b86de6f1d8e0') }, (p) => { this.renderAchievements(p); }));
+    const map = this.row('map');
+    if (map !== undefined && this.menu.dressMap !== undefined) {
+      this.shaped.push(this.menu.dressMap({ ...(map.title === undefined ? {} : { title: map.title }), ...(map.icon === undefined ? {} : { icon: map.icon as IconId }), order: map.order }));
+    }
+    // HOST-AUDIT HA28: a row opening a panel the bag does not draw (the journal, a declared panel) is a tab that runs
+    // its owner's opener; with no owner on this page it adds nothing
+    for (const row of this.declaredRows) {
+      const open = this.openers.get(row.panel);
+      if (OWN_PANELS.has(row.panel) || open === undefined || this.menu.addActionTab === undefined) continue;
+      this.shaped.push(this.menu.addActionTab({ id: row.id, title: row.title ?? row.panel, ...(row.icon === undefined ? {} : { icon: row.icon as IconId }), order: row.order }, open));
+    }
+    this.syncFinds();
+  }
+  /** HOST-AUDIT HA28: a grid stay's own tab rows in force while `scope` lasts; the page's come back after it. */
+  declare(rows: readonly Tab[], scope: { onDispose: (fn: () => void) => void }): void {
+    const before = this.declaredRows;
+    this.declaredRows = rows; this.shape();
+    scope.onDispose(() => { if (this.menu.scope.disposed || this.declaredRows !== rows) return; this.declaredRows = before; this.shape(); });
+  }
+  /** HOST-AUDIT HA28: an owner opens `panel` (the format's name: `journal`, a declared panel's id) when a tab row asks. */
+  offerPanel(panel: string, open: () => void): () => void {
+    if (this.openers.has(panel)) throw new Error(`Duplicate Bag panel opener: ${panel}`);
+    this.openers.set(panel, open);
+    if (this.declaredRows.some(row => row.panel === panel)) this.shape();
+    return () => {
+      if (this.openers.get(panel) !== open) return;
+      this.openers.delete(panel);
+      if (!this.menu.scope.disposed && this.declaredRows.some(row => row.panel === panel)) this.shape();
+    };
+  }
   private allows(...ids: string[]): boolean {
-    const declared = this.opts.declared ?? [];
-    if (declared.length > 0) return ids.some(id => this.row(id) !== undefined);
+    if (this.declaredRows.length > 0) return ids.some(id => this.row(id) !== undefined);
     return this.opts.tabs === undefined || ids.some((id) => this.opts.tabs?.includes(id) === true);
   }
   /** the declared row that opens an engine tab (its bag id, or the panel name the format gives it) */
   private row(id: string): Tab | undefined {
     const panel = BAG_PANELS[id] ?? id;
-    return this.opts.declared?.find(row => row.panel === panel);
+    return this.declaredRows.find(row => row.panel === panel);
   }
   private register(spec: TabSpec, render: (host: HTMLElement) => void): () => void {
     const scope = this.menu.scope.child(`bag.${spec.id}`);

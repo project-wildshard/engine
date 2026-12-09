@@ -222,3 +222,25 @@ Three rounds done.
 At 22:3x the coordinator asked every lane to hold lands while ha-engine
 cuts v0.1.133 from main's CI run on 38cfd2cdf. These commits wait in
 the worktree until the coordinator says the cut is done.
+
+## The coordinator's review, and HA28's leftovers
+
+- The coordinator held HA11 to "plays and looks unchanged": the resident
+  filter for rows with levels and no `cull` now covers library rows
+  only (`25c859a30`), so no zone without a library draws differently.
+- A `map` tab row dresses the menu's own MAP tab: its title, icon and
+  place among the tabs. Every play tab now carries its order, so the
+  map, registered tabs and action tabs sort as one list.
+- A tab row opening a panel the bag doesn't draw is an action tab once
+  an owner offers that panel (`offerPanel`): the compendium offers the
+  journal's book, and the page offers each declared `panel` row, opened
+  as a static data panel. With no owner (a `shop` row, so far: a shop
+  needs its trader) the row adds nothing. It still counts as a declared
+  row for which optional tabs show, as the format says.
+- A tab glyph naming an atlas cell draws again when its atlas arrives
+  (`watchIconAtlases`), so a bag that registers before the HUD installs
+  the atlas no longer keeps a blank glyph.
+- A grid stay's tab rows shape the page's bag while the feet are in the
+  cell (`BagMenu.declare`); the page's rows come back when they leave.
+- A grid cell whose theme declares fonts hands its HUD the copy's
+  assets, as a cell with a hashed atlas already did.

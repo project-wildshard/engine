@@ -1,6 +1,10 @@
 import type { Theme, UiWidget } from '@wildshard/format/uiWidgets';
 import type { Scope } from '@wildshard/engine/app/scope';
 
+/** HOST-AUDIT HA28: whether a source's theme declares fonts (admitted font assets a grid stay hands its HUD). */
+export const themeFonts = (source: { readonly widgets?: readonly UiWidget[] }): boolean =>
+  (source.widgets ?? []).some(row => row.kind === 'theme' && row.fonts !== undefined);
+
 /** One font token on one root: its own value before any theme, and every live install in the order they began. */
 interface TokenState {
   readonly before: string;

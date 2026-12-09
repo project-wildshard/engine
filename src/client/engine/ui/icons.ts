@@ -64,11 +64,19 @@ export interface IconAtlas {
   readonly cells: Readonly<Record<string, readonly [number, number]>>;
 }
 const ATLASES = new Map<string, IconAtlas>();
+const atlasWatchers = new Set<() => void>();
 /** Install a shard's atlas under its id; the returned function takes it away again (if it is still the one installed). */
 export function registerIconAtlas(id: string, atlas: IconAtlas): () => void {
   if (id.includes(':')) throw new Error(`Invalid icon atlas id: ${id}`);
   ATLASES.set(id, atlas);
-  return () => { if (ATLASES.get(id) === atlas) ATLASES.delete(id); };
+  for (const watcher of atlasWatchers) watcher();
+  return () => { if (ATLASES.get(id) !== atlas) return; ATLASES.delete(id); for (const watcher of atlasWatchers) watcher(); };
+}
+/** HOST-AUDIT HA28: hear each atlas come and go, so a glyph drawn before its atlas arrived can be drawn again. Returns
+ *  the unsubscribe. */
+export function watchIconAtlases(changed: () => void): () => void {
+  atlasWatchers.add(changed);
+  return () => { atlasWatchers.delete(changed); };
 }
 const attr = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 /** An atlas cell's SVG: the atlas image under a viewBox that frames the one cell; undefined for a glyph id. */

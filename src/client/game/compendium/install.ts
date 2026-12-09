@@ -73,6 +73,8 @@ export function installCompendium(host: CompendiumHost): { state: CompendiumStat
   hudSlots.pill(disc, () => { if (hud.entered) journal.open(); }, journal.scope);
   // the BAG's FINDS tab is the journal (E314 C: JOURNAL became FINDS); its row goes with the journal (SS-GP4d: a grid stay's does)
   journal.scope.onDispose(bagMenu(menu).addFinds('compendium', () => compendiumFinds(state, (id) => { journal.open(id); })));
+  // HOST-AUDIT HA28: a `journal` tab row opens the book
+  journal.scope.onDispose(bagMenu(menu).offerPanel('journal', () => { journal.open(); }));
   app.input.bind('journal', () => { journal.open(); }, journal.scope, () => hud.entered && !menu.isOpen && !journal.isOpen);
 
   // ── open / close: release the lock + the weapons, then resume the way the pause menu does ──
