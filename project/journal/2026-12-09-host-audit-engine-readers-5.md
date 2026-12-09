@@ -159,3 +159,13 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
   (that needs a store slot and a save-lock bump). Also left: the grid
   data cell's HUD, level bands feeding the attack budget (the `level`
   port is ready), and con colours on creature names.
+
+## Main red on 94c2fdf8f, fixed forward
+
+- Hosted CI's rerun of the HA15 push failed in
+  `test/nalati-entry-prerequisites.test.ts`. The push gate never ran
+  that file, because it's a related test only through `clientPlan.ts`.
+  The wildlife feature now asks `declaresCamps(ctx.product.shardfile)`,
+  and the test's product double had no shard file. The double now
+  carries one with no camps. Every other test that touches the gated
+  population paths (24 files) passes locally.

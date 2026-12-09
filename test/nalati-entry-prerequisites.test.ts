@@ -18,7 +18,8 @@ function context(runtime: ShardRuntime | undefined) {
   const json = vi.fn(() => Promise.reject(new Error('No content read before world admission')));
   const species = vi.fn<ShardContext['rows']['species']>(), speciesLook = vi.fn<ShardContext['rows']['speciesLook']>();
   const ctx = legacyDouble<ShardContext>({ scope, game,
-    product: legacyDouble<ShardContext['product']>({ json }), rows: legacyDouble<ShardContext['rows']>({ species, speciesLook }) });
+    // HOST-AUDIT HA15: the wildlife feature asks the shard whether it declares camps (this one does not)
+    product: legacyDouble<ShardContext['product']>({ json, shardfile: legacyDouble<ShardContext['product']['shardfile']>({ creatures: { brains: [], groups: [], spawns: [] } }) }), rows: legacyDouble<ShardContext['rows']>({ species, speciesLook }) });
   return { scope, ctx, json, species, speciesLook };
 }
 function makeRuntime(world: ShardRuntime['world'], step: ShardRuntime['step'], play: ShardRuntime['play']): ShardRuntime {
