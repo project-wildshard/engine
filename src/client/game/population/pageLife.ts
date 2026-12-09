@@ -1,5 +1,5 @@
 /** Client-only ambient assembly. Rows select actual flock draws, packed
- * populations, discovery and timed tools; ABI-v1 guests own content decisions.
+ * populations, discovery and timed tools; decision guests own content decisions.
  * No shard callback, subclass or reflected owner/path is accepted. */
 import * as THREE from 'three';
 import { Rng } from '@wildshard/format/seededRng';

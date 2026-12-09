@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// CC59h: pin one ABI-1 decision guest for the decision test harness (test/fixtures/decisionHarness.ts).
+// CC59h: pin one script guest for the test harnesses (test/fixtures/decisionHarness.ts). `compileScript` pins a
+// pre-v2 guest, which only the refusal tests feed the host.
 // Tests load no compiler: they read source-keyed snapshots in test/fixtures/sdk-built/script-guests. This tool
 // compiles one source with sharddev's real compiler (AssemblyScript plus structural fuel metering) and writes
 // the snapshot the harness reads, keyed exactly as scriptGuests.ts keys it.

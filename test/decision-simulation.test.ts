@@ -281,10 +281,11 @@ test('fresh-host restore retains a staged strike catalogue and logical decision 
   } finally { sim.dispose(); resumed?.dispose(); }
 });
 
-test('SDK worker executes the declared v1 section and reports its real fuel rather than admitting it as v0', async () => {
+test('SDK worker executes the declared decision section on ABI v2 and reports its real fuel', async () => {
   const { HeadlessSimulation } = await import('../src/server/host/headless');
   const f = fixture(); f.source.budgets.sim.resident = 1_000_000;
-  // This frozen ABI-1 SDK product captured an older format than today's author default (the floor since FP24).
+  // The frozen SDK product captured an older format than today's author default (the floor since FP24); its module is
+  // the v2 guest (workerFolder.ts swaps it in).
   f.source.version = '0.1.0.1';
   const product = frozenDecisionWorkerFolder(f.source,bytes);
   const session = await HeadlessSimulation.create(product.shard, product.assets, undefined, { deadline: 'advisory', sections: f.sections });

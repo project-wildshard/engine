@@ -1,5 +1,5 @@
-/** WASM-HOST H0: every built-in product's shipped script modules (v1 decision modules and v2 modules), as plain
- *  calibration rows (exact admitted bytes, plus the IO dimensions of the first script that binds a v1 module), for the
+/** WASM-HOST H0: every built-in product's shipped script modules (decision and numeric, all ABI v2), as plain
+ *  calibration rows (exact admitted bytes, plus the IO dimensions of the first script that binds each module), for the
  *  engine's standalone calibration page. Nothing here installs a level, a host or a binding; a product that ships no
  *  scripts adds no row, one that does not load is reported with its error. */
 import type { Scope } from '@wildshard/engine/app/scope';

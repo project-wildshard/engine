@@ -18,7 +18,7 @@ const PasturePatch = v.partial(PastureState);
 const pastureIndexSchema = v.pipe(pastureFinite, v.integer(), v.minValue(-1));
 const PastureSaved: v.GenericSchema<BoundedPastureSaveInput, BoundedPastureSave> = v.strictObject({ version: v.literal(3), state: PastureState, elapsed: v.pipe(pastureFinite, v.minValue(0), v.maxValue(.1)), pack: pastureIndexSchema, raiders: pastureIndexSchema, prey: pastureIndexSchema });
 
-/** One native actor roster for the page and server. The admitted v1 guest owns
+/** One native actor roster for the page and server. The admitted decision guest owns
  * raid admission, timers, outcomes and shepherd decisions at ten Hz. This
  * adapter only observes real bodies and applies their native operations. */
 export class NativePastureRaid<A extends AnimalSim, P extends NativeRaidPackPolicy<A>> {

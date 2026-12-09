@@ -47,7 +47,7 @@ export function nativeQuestParity(slug: 'driftwood-isle' | 'pine-hollow', witnes
       expect(resident.effects).toEqual([]);
       if (slug === 'pine-hollow') {
         // Saves made between bends retain the original wire, without entering
-        // the v1 guest, publishing a follow flag, or paying a reward on restore.
+        // the guest, publishing a follow flag, or paying a reward on restore.
         for (const mode of ['none', 'stare', 'trot', 'gone']) {
           const state = { ...legacy['pine-hollow'].state, stag: { i: 2, mode, t: 0.8 } };
           owner.restore(v.parse(SavedValue, state));

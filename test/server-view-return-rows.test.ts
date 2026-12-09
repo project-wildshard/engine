@@ -11,9 +11,9 @@ import type {SimHost} from '@wildshard/engine/sim';
 import {Scope} from '../src/shared/engine/app/scope';
 
 const [sim,view]=v.parse(DecisionScriptsSchema,[
-  {id:'return.sim',abi:'1.0',side:'sim',module:`blobs/wasm/${'a'.repeat(64)}.wasm`,source:'behaviour/sim.as',binding:{shard:true},onFail:'hold',
+  {id:'return.sim',abi:'2.0',side:'sim',module:`blobs/wasm/${'a'.repeat(64)}.wasm`,source:'behaviour/sim.as',binding:{shard:true},onFail:'hold',
     on:['start'],reads:[],commands:[],stateVersion:1,state:[],params:{}},
-  {id:'made.up.view',abi:'1.0',side:'view',module:`blobs/wasm/${'b'.repeat(64)}.wasm`,source:'behaviour/view.as',binding:{shard:true},onFail:'hold',
+  {id:'made.up.view',abi:'2.0',side:'view',module:`blobs/wasm/${'b'.repeat(64)}.wasm`,source:'behaviour/view.as',binding:{shard:true},onFail:'hold',
     on:['start'],reads:[],commands:[],stateVersion:1,state:[],params:{}},
 ]);
 if(sim===undefined||view===undefined)throw new Error('fixture rows');

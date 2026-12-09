@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { flatPopulationEnvironment } from './fixtures/population-environment';
-// oxlint-disable-next-line import/no-nodejs-modules -- Exercise the real v1 guests and native body authority.
+// oxlint-disable-next-line import/no-nodejs-modules -- Exercise the real guests and native body authority.
 import { leadCommands,leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { parseEliteFeature } from '@wildshard/format/eliteFeature';
 import { readSpeciesPrograms } from '@wildshard/format/speciesPrograms';
@@ -48,7 +48,7 @@ async function fixture() {
   return { host, feature };
 }
 
-test('Pine elite identities and streams are rows; all four v1 guests run without refusals', async () => {
+test('Pine elite identities and streams are rows; all four guests run without refusals', async () => {
   const { host, feature } = await fixture();
   try {
     expect(feature.scripts.map(script => [script.def.id, script.animal?.kind, script.animal?.variant])).toEqual([

@@ -6,7 +6,7 @@ import { namedJsonSchema } from '@wildshard/engine/host/formatJsonSchema';
 import { validateNamedJsonSchema } from '../src/shared/game/shardfile/customSchema';
 
 const script: DecisionScriptRowInput = {
-  id: 'return.fixture', abi: '1.0', side: 'sim', module: `blobs/wasm/${'a'.repeat(64)}.wasm`,
+  id: 'return.fixture', abi: '2.0', side: 'sim', module: `blobs/wasm/${'a'.repeat(64)}.wasm`,
   source: 'behaviour/return.as', binding: { shard: true }, onFail: 'hold',
   on: ['start'], reads: [], commands: [], stateVersion: 1, state: [], params: {},
 };

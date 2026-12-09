@@ -37,8 +37,8 @@ export interface DecisionSeatV2 { readonly handle: number; readonly x: number; r
 export interface DecisionEdgeV2 { readonly player: number; readonly action: number; readonly phase: 1 | 2; readonly x: number; readonly y: number; readonly atTick: number }
 
 export class DecisionModuleV2 {
-  /** Host-owned scratch in the v1 IO shape: the owner writes header, state, params and inbox, and reads
-   *  state and outbox back, exactly as it does for a v1 module. Lists land after it. */
+  /** Host-owned scratch in the decision IO shape: the owner writes header, state, params and inbox, and reads
+   *  state and outbox back. Lists land after it. */
   readonly memory: { readonly buffer: ArrayBuffer } = { buffer: ownedBuffer(v1Max.bytes + LIST_CAP * 8, { owner: 'decision-module-v2', kind: 'scratch' }) };
   readonly io = 0;
   readonly view: DataView = new DataView(this.memory.buffer);
