@@ -164,10 +164,10 @@
     },
     {
       "slug": "sunscar-dunes",
-      "uploadNumber": 11,
-      "shardVersion": "0.0.10",
-      "hash": "ff6700c9ff8ce2bfd73dd2173b401f8c5b6dbb6e988426987843976a52b66067",
-      "bytes": 12406272
+      "uploadNumber": 12,
+      "shardVersion": "0.0.11",
+      "hash": "bd4bd1da61aff076e529a99fdeaf83710204e2a59c147936e644fdae7fe64ded",
+      "bytes": 12408832
     },
     {
       "slug": "mossgate",
