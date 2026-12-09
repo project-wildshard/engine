@@ -141,3 +141,8 @@ migrations, so a shard that has not rebuilt plays as it did.
   save did. Only `save.place: 'post'` stands players at their post on
   reload.
 - Every import onto a shard with posts settles on open ground.
+- A pin-backed proof (test/waypoints-parity.test.ts) runs the format's
+  repair on every pinned product. The start post is the spawn, and
+  each retry post is the encounter's respawn. The tag index behind
+  posts is built lazily: a shard with no posts never reads its tags
+  on boot.

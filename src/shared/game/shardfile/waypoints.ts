@@ -113,7 +113,10 @@ export interface WaypointSource extends PlaceTagSource {
 }
 /** One product's waypoints, its posts on `world/tags` points read through its tag index. */
 export function productWaypoints(product: WaypointSource): WaypointPlaces {
-  return new WaypointPlaces(product.has('world/waypoints') ? product.section('world/waypoints') : undefined, product.shardfile.spawn, productPlaceTags(product));
+  if (!product.has('world/waypoints')) return new WaypointPlaces(undefined, product.shardfile.spawn);
+  // The tag index is built only when a post stands on a point: a shard with no posts never reads its tags here
+  let index: PlaceTagIndex | undefined;
+  return new WaypointPlaces(product.section('world/waypoints'), product.shardfile.spawn, { point: id => (index ??= productPlaceTags(product)).point(id) });
 }
 /** The same from a spawn and the sections by name (a native world's preparation holds no product). */
 export function sectionWaypoints(spawn: SpawnPose, sections: ReadonlyMap<string, unknown>): WaypointPlaces {
