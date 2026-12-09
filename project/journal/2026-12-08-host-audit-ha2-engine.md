@@ -37,3 +37,4 @@ commit once api-server deploys 0.89.0.
 - lint/page-events.json drops ui.ts as a `boss.attempt` producer: the keeper fight that emitted it is gone, and chapterDirector, Boss.ts and client.ts still produce it.
 - The ruler measures it: grapple/tool.ts and ribbon.ts drop from all 27 products to 3 (Driftwood, Nalati, Nine), bossStorm to 2. host-ruler roots keep `world/field` with no host while the pin is 0.88.3.
 - 2026-12-09 06:10 UTC: the API now serves 0.89.0, so engine pins it (format-api-gate clear). The host-ruler roots drop `world/field`, which 0.89.0 no longer declares.
+- The pin moves the cook hash; the golden cook is unchanged, so cook-version.json records a same-output declaration (as 676cb5377 did for 0.88.3).
