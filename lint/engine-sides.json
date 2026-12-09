@@ -1371,7 +1371,6 @@
     "src/server/engine/combat/damageBook.ts": "server",
     "src/server/engine/combat/EquipmentPickup.ts": "server",
     "src/server/engine/combat/rewind.ts": "server",
-    "src/server/engine/entities/AnimalManager.ts": "server",
     "src/server/engine/entities/bodyClear.ts": "server",
     "src/server/engine/entities/creatureRefill.ts": "server",
     "src/server/engine/entities/killHeight.ts": "server",

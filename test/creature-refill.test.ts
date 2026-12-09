@@ -4,8 +4,6 @@ import { Vector3 } from 'three';
 import { serverInputFiles } from '../src/shared/game/shardfile/serverSkinRigs';
 import { declaredHerds } from '../src/server/game/shardfile/declaredHerds';
 import { afterEach, expect, test, vi } from 'vitest';
-import { manager } from '@wildshard/engine/test/manager';
-import { overrideTerrain } from '@wildshard/engine/test/terrain';
 import { CreatureRefill, REFILL_AWAY, REFILL_NEAR, REFILL_WAIT, playersNear, refillRate, roomRefillRate, syncRefillState, type RefillEntry } from '../src/server/engine/entities/creatureRefill';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import type { SimStateAdapter } from '../src/server/engine/sim';
@@ -103,37 +101,6 @@ test('a return stays out of sight of whichever player is nearest it', () => {
   const watched = (x: number, z: number): { x: number; z: number } => ({ x: x + 10, z });
   expect(queue.take(5, 500, 0, 0, watched)).toEqual([]);
   expect(queue.take(5, 500, 0, 0).length).toBe(1);
-});
-
-test('the herd sim refills a kill and a tame in a room, and neither for one player', () => {
-  const restore = overrideTerrain({ heightAt: () => 0, normalAt: () => [0, 1, 0], waterLevel: () => -100 });
-  const f = manager(), animals = f.manager, herd = animals.addHerd('boar', 0, 0), body = (): ReturnType<typeof animals.spawn> => {
-    const a = animals.spawn('boar', 0, 0, 0); a.herd = herd; animals.herds[herd]?.members.push(a); return a;
-  };
-  const kill = (a: ReturnType<typeof body>): void => { a.applyDamage(a.maxHp * 10, a.position.clone(), new Vector3(0, 0, 1)); };
-  const first = body(), second = body(), third = body();
-  Reflect.set(animals, 'budget', 3);
-
-  kill(first);
-  animals.update(1, 1, new Vector3(500, 0, 0));
-  expect(animals.alive).toBe(2);
-  for (let t = 0; t < REFILL_WAIT + 2; t++) animals.update(1, 1, new Vector3(500, 0, 0));
-  expect(animals.alive).toBe(2);
-  expect(animals.animals.length).toBe(3);
-
-  const room = [{ position: new Vector3(500, 0, 0) }, { position: new Vector3(-500, 0, 0) }];
-  animals.roomPlayers = () => room;
-  kill(second);
-  animals.tamed({ kind: third.kind, variant: third.variant, herd, x: 0, z: 0, id: third.entityId });
-  animals.retire(third);
-  for (let t = 0; t < REFILL_WAIT - 2; t++) animals.update(1, 1, new Vector3(500, 0, 0));
-  expect(animals.alive).toBe(0);
-  for (let t = 0; t < 4; t++) animals.update(1, 1, new Vector3(500, 0, 0));
-  expect(animals.alive).toBe(2);
-  expect(animals.herds[herd]?.members.filter(a => a.alive).length).toBe(2);
-  for (let t = 0; t < REFILL_WAIT * 2; t++) animals.update(1, 1, new Vector3(500, 0, 0));
-  expect(animals.alive).toBe(2); // the budget's third is the fallen first: one player's kill stays as it fell
-  restore();
 });
 
 test('a shipped host runs a home twice as fast with two players near, and one player keeps the 50 s clock', async () => {

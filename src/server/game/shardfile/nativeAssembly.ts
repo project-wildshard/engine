@@ -121,7 +121,7 @@ function declaredBossScripts(plan: NativeAssemblyPlan): ReadonlySet<string> {
  * OF22a1: the day and the sea a native assembly's plan names no host for, from its sections: the look's toon sky clock
  * (`look/toon` `sky.day` over `sky.cycleSeconds`, as the page's toon sky runs it), else the keyed sky's clock (`look/keyed-sky`, as
  * the `day.keyed-sky` host, OF23e2), else the first `world/days` row, else (FORMAT-PRUNE FP16d) the forest weather's sky clock
- * (`world/forest-weather.json` `sky.clock`, as Nalati's `day.declared` host read it); the declared sea row's water
+ * (`world/forest-weather.json` `sky.clock`, as the `day.declared` host read it); the declared sea row's water
  * (as the `water.sea` host, its swell when the row has `waves`). A plan that still names a `day.*` or `water.*` host keeps it.
  */
 function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: NativePopulationField | null, forest: DayCycleSpec | undefined): (host: SimHost) => DayCycleClock | null {
@@ -142,24 +142,22 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   };
 }
 type DayCycleSpec = ConstructorParameters<typeof DayCycle>[0];
-/** FORMAT-PRUNE FP16d: the forest weather's sky clock, the day a plan with no `day.*` host stands when no look or day row names one. */
+/** FORMAT-PRUNE FP16d: the forest weather's sky clock, the day a plan with no `day.*` host stands when no look or day row names one.
+ *  HOST-AUDIT HA3: it goes once every pinned upload that reads it declares the same clock as a `world/days` row (G2). */
 const FOREST_WEATHER = 'world/forest-weather.json';
 async function forestClock(product: ShardFolder): Promise<DayCycleSpec | undefined> {
   if (!product.hasFile(FOREST_WEATHER)) return undefined;
   const weather = await readAssemblyInput<{ readonly sky?: { readonly clock?: DayCycleSpec } }>(product, { file: FOREST_WEATHER });
   return weather.sky?.clock;
 }
-/** The cooked weather files choose the storm owner after its native environment exists. */
+/** The cooked weather files choose the storm owner after its native environment exists: the storm's shelters and world rows
+ *  from the forest weather file (HOST-AUDIT HA3 deleted the older `server/shelters.json` path; no kept pin ships it). */
 function withSectionWeather(product: ShardFolder, features: readonly NativeAssemblyFeature[]): readonly NativeAssemblyFeature[] {
   const environment = features.findIndex(row => row.host === 'riding.environment');
   if (environment === -1 || features.some(row => row.host === 'weather.native' || row.host === 'weather.program')
-    || !product.hasFile('world/weather.json')) return features;
-  const forest = 'world/forest-weather.json';
-  const legacy = product.hasFile('server/shelters.json') && product.hasFile('server/weather.json');
-  if (!legacy && !product.hasFile(forest)) return features;
+    || !product.hasFile('world/weather.json') || !product.hasFile(FOREST_WEATHER)) return features;
   const weather: NativeAssemblyFeature = { host: 'weather.native', program: { file: 'world/weather.json' },
-    shelters: legacy ? { file: 'server/shelters.json' } : { file: forest, path: ['storm', 'shelters'] },
-    rows: legacy ? { file: 'server/weather.json' } : { file: forest, path: ['storm', 'world'] } };
+    shelters: { file: FOREST_WEATHER, path: ['storm', 'shelters'] }, rows: { file: FOREST_WEATHER, path: ['storm', 'world'] } };
   return [...features.slice(0, environment + 1), weather, ...features.slice(environment + 1)];
 }
 /** OF23e3: a `world/weather` row that names its program runs as the `weather.program` host would, when the plan names no
@@ -172,13 +170,14 @@ function withProgramWeather(shard: ShardFolder['shardfile'], features: readonly 
   const at = features.findIndex(row => row.host.startsWith('population.'));
   return at === -1 ? [...features, weather] : [...features.slice(0, at), weather, ...features.slice(at)];
 }
-/** OF29e1: where a plan with no population host finds the family's declared files (Pine's names). */
+/** OF29e1: the population family's files, as the format registers each one with its schema (`registeredJson.ts`). HOST-AUDIT
+ *  HA3: a declared `server/population` family section replaces them once the format has one and its writer ships it. */
 const POPULATION_FILES = { environment: 'server/habitat.json', shelter: 'actors/shelter.json', roster: 'actors/roster.json', elites: 'actors/elites.json' } as const;
-/** ONE-FORMAT OF29e1: a native plan stands the population family from the product's declared files, in the hosts' own order
- *  (Pine r10's plan): environment, shelter, roster, elites, each spawn script no elite fight owns (the night director), then
- *  elites ready. The roster gates it. OF29e3 (J486): no writer names a `population.*` host since Pine r11 and Nalati r6.
- *  SHARD-COMPAT CP16 (kept originals admit as stored): a plan that still names them (Pine r5, r6 and r10, kept and Pine r5
- *  prod's head) runs its own rows as written, as before OF29e3; OF29e1 proved them tick for tick the derived family. */
+/** ONE-FORMAT OF29e1: a native plan stands the population family from the product's registered files, in the order each host
+ *  reads the one before it: environment, shelter (reads the habitat), roster (stands in both), elites (reads the roster), each
+ *  declared spawn script no elite fight owns (`actors/spawn-scripts`, the night director), then elites ready. The roster
+ *  gates it. OF29e3 (J486): no writer names a `population.*` host. SHARD-COMPAT CP16 (kept originals admit as stored): a
+ *  plan that still names them runs its own rows as written, as before OF29e3; OF29e1 proved them tick for tick the family. */
 export async function withSectionPopulation(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
   if (features.some(row => row.host.startsWith('population.'))) return features;
   if (!product.hasFile(POPULATION_FILES.roster)) return features;
@@ -209,13 +208,28 @@ const HOST_SECTIONS: readonly { readonly name: string; readonly owns: (host: str
   { name: 'server/patrol', owns: host => host === 'encounter.patrol' },
 ];
 /**
- * The one install order a derived plan takes: the three pinned native plans' order (Driftwood r10, Pine r13, Nalati r7),
- * each proven digest for digest against its named plan. A host the list leaves out keeps its place after these.
+ * HOST-AUDIT HA3: the one install order a derived plan takes, by what each host reads: a host stands after every host whose
+ * state it reads. Each stage names what its hosts read; the order inside a stage is the order its rows read each other. It
+ * is the order every pinned native world was proven in, digest for digest. A host the list leaves out keeps its place
+ * after these.
  */
-const HOST_ORDER: readonly string[] = ['decisions', 'commands', 'collision', 'collision.pieces', 'day.keyed-sky', 'day.toon', 'day.declared',
-  'water.sea', 'water.field', 'riding.roster', 'riding.trample', 'riding.environment', 'riding.groups', 'riding.elites', 'riding.hunt',
-  'riding.mounted', 'boss.ground', 'boss.arena', 'riding.taming', 'riding.elites-ready', 'held.arms', 'encounter.patrol', 'boss.open-arena',
-  'quest.chapter', 'quest.kill-steps', 'quest.body-scripts', 'quest.composition'];
+const HOST_STAGES: readonly (readonly string[])[] = [
+  // the input plumbing: reads nothing; every scripted host below reads its decisions and commands
+  ['decisions', 'commands'],
+  // the ground and its solids: read the bake; every body below stands on them
+  ['collision', 'collision.pieces'],
+  // the world's state: the day clock, then the water (reads the ground); spawns and fights below read both
+  ['day.keyed-sky', 'day.toon', 'day.declared', 'water.sea', 'water.field'],
+  // the population: the roster first, then what reads its bodies (trample, environment, groups, elites, the hunt, the mount)
+  ['riding.roster', 'riding.trample', 'riding.environment', 'riding.groups', 'riding.elites', 'riding.hunt', 'riding.mounted'],
+  // fights: read the population's bodies; taming reads a fight's outcome, elites ready reads every elite above
+  ['boss.ground', 'boss.arena', 'riding.taming', 'riding.elites-ready'],
+  // held arms read the weather and the bodies; the patrol and the open arena read the arms' hits
+  ['held.arms', 'encounter.patrol', 'boss.open-arena'],
+  // the quest family: reads every body, fight and step above
+  ['quest.chapter', 'quest.kill-steps', 'quest.body-scripts', 'quest.composition'],
+];
+const HOST_ORDER: readonly string[] = HOST_STAGES.flat();
 /** The untyped presence check and read, for sections this engine's pinned format may not name yet. */
 interface AnySectionProduct { readonly has: (name: string) => boolean; readonly section: (name: string) => unknown }
 /** A family section's rows, admitted as the native plan admits its own (the section holds the same rows). */
@@ -247,7 +261,7 @@ function productFamilies(product: ShardFolder): FamilyRows {
 /**
  * FORMAT-PRUNE FP16, FP21: the hosts a native world stands, all from its family sections: each section's rows; the quest
  * family's plumbing (`decisions`, `commands`, FP16e); the `collision` host of a bake read whole (`bake.read: 'bake'`,
- * FP16d, Pine's and Nalati's; Driftwood's `solids` bake stands its own solids, OF22a3); in `HOST_ORDER`. The day, the
+ * FP16d; a `solids` bake stands its own solids, OF22a3); in `HOST_ORDER`. The day, the
  * weather, taming and the arsenal stand from their own files (FP16d1, OF29, OF38).
  */
 function withHostSections(families: FamilyRows, plan: NativeAssemblyPlan): NativeAssemblyFeature[] {
@@ -298,8 +312,8 @@ async function withSectionTaming(product: ShardFolder, features: readonly Native
   return at === -1 ? [...features, taming] : [...features.slice(0, at), taming, ...features.slice(at)];
 }
 /** ONE-FORMAT OF38d4a: where a plan names no held host, the arsenal its `held/slots.json` declares (a blade with its passes,
- *  a bow and a polearm, Nalati's) stands as the `held.arms` host would, at the held hosts' place: before the patrol and the
- *  open arena, else last. Its names come from the slots id's namespace (`nalati` of `nalati.arsenal`): the step and save
+ *  a bow and a polearm) stands as the `held.arms` host would, at the held hosts' place: before the patrol and the
+ *  open arena, else last. Its names come from the slots id's namespace (`<ns>` of `<ns>.arsenal`): the step and save
  *  owner `<ns>.weapons`, the script inputs `<ns>.weapon.attack`, `.swap`, `.aim` and `.pitch` (a room routes its net
  *  commands through them), so a save made under a plan that named the host restores. Its motion is the engine's sprint
  *  speed and its wind the weather owner's rows. */

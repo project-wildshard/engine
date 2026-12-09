@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { app } from '../src/client/engine/app/runtime';
 import { Scope } from '../src/shared/engine/app/scope';
-import type { AnimalManager } from '../src/server/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { Animal } from '../src/client/engine/entities/AnimalView';
 import { PageWildlifeView } from '../src/client/game/population/wildlifeFeature';
 import { pageAir } from '../src/client/game/population/pageAir';
@@ -29,8 +29,8 @@ test('a page keeps the crowds it draws and reads its wild off rows, spawning nob
   const spawn = vi.fn(), rows = { ...source, packs: [], herds: [], mountables: [], foragers: null,
     flocks: [{ x: 4, z: 4, count: 24, dog: true, range: 12 }] };
   const near = body(kinds.guardian, 5, 4), far = body(kinds.guardian, 400, 400), wolf = body(kinds.predator, 9, 9), gone = body(kinds.predator, 1, 1, false);
-  const animals = legacyDouble<AnimalManager>({ spawn, animals: [far, near, wolf, gone],
-    factory: legacyDouble<AnimalManager['factory']>({ *prepareSteps() { yield 0; } }) });
+  const animals = legacyDouble<RowBodiesView>({ spawn, animals: [far, near, wolf, gone],
+    factory: legacyDouble<RowBodiesView['factory']>({ *prepareSteps() { yield 0; } }) });
   try {
     const view = new PageWildlifeView<CrowdTargets>(animals, rows, scope), steps = view.buildSteps();
     expect(steps.next().value).toEqual({ kind: 'pause' });

@@ -9,7 +9,7 @@ import { BufferGeometry, Scene, Vector3 } from 'three';
 import { App } from '../src/client/engine/app/app';
 import { app } from '../src/client/engine/app/runtime';
 import { Scope } from '../src/shared/engine/app/scope';
-import type { AnimalManager } from '../src/server/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { Player } from '../src/client/engine/player/Player';
 import * as boot from '../src/client/engine/boot/plan';
 import * as crowdPage from '../src/client/game/ambient/pageCrowds';
@@ -48,7 +48,7 @@ test('declared wildlife waits for animals, owns one frame and retires its hook',
   const fixture = createShardFolder({ slug: 'orchard', revision: 1, shardfile: emptyShardfile({ slug: 'orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 7 }), sections: new Map(), files: new Map([[nalatiWetBlock.file,fixtureFolderFile(nalatiWetBlock.file,{hash:'wet',url:'/wet'})],[feature.file, fixtureFolderFile(feature.file,{ hash: 'population', url: '/population' })], [feature.crowd.json, fixtureFolderFile(feature.crowd.json,{ hash: 'crowd', url: '/crowd' })], [feature.crowd.binary,{hash:'body',url:'/body'}]]), read: readJson,jsonCheck:fixtureJsonCheck });
   const ctx = legacyDouble<ShardContext>({ answer:(name,handler)=>{application.events.answer(name,handler,scope);}, scope, app: application, game: legacyDouble<ShardContext['game']>({ runtime }), system: row => { systems.push(row); },
     product: fixture });
-  const animals = legacyDouble<AnimalManager>({ animals: [], herds: [], wetAt: () => false, navSteer: false, factory: legacyDouble<AnimalManager['factory']>({ *prepareSteps() { /* no bodies in this fixture */ } }) });
+  const animals = legacyDouble<RowBodiesView>({ animals: [], herds: [], wetAt: () => false, factory: legacyDouble<RowBodiesView['factory']>({ *prepareSteps() { /* no bodies in this fixture */ } }) });
   try {
     expect(() => clientWildlife(ctx)).toThrow('not installed');
     const hits:string[]=[];

@@ -467,7 +467,6 @@
     "./core/time": "./src/shared/engine/core/time.ts",
     "./debug/probe": "./src/client/engine/debug/probe.ts",
     "./entities/AnimalFactory": "./src/client/engine/entities/AnimalFactory.ts",
-    "./entities/AnimalManager": "./src/server/engine/entities/AnimalManager.ts",
     "./entities/eliteBrain": "./src/shared/engine/entities/eliteBrain.ts",
     "./entities/lowpoly": "./src/client/engine/entities/lowpoly.ts",
     "./entities/species/loft": "./src/client/engine/entities/species/loft.ts",

@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
-import { AnimalManager } from '@wildshard/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
+import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { bindEquipmentActors, equipmentActorOwner } from '../src/client/game/loadout/actors';
 
-function manager(): AnimalManager {
-  const value: unknown = Object.create(AnimalManager.prototype);
-  if (!(value instanceof AnimalManager)) throw new Error('Missing native manager');
-  return value;
+/** A fresh bodies owner: identity is all the binding reads. */
+function manager(): RowBodiesView {
+  return legacyDouble<RowBodiesView>({});
 }
 
 test('target identity pins its original owner until retirement', () => {

@@ -4,7 +4,7 @@ import { charge, chargeModule } from './fixtures/engine-lift/pins';
 const chargeModuleSize = chargeModule.length;
 import {SpawnScript,readSpawnScript} from '../src/server/game/population/spawnScript';
 import {Scope} from '../src/shared/engine/app/scope';
-import type {AnimalManager} from '../src/server/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type {Animal} from '../src/client/engine/entities/AnimalView';
 import {CharacterMotor} from '../src/shared/engine/physics/CharacterMotor';
 import {createSimHost} from '../src/server/engine/sim';
@@ -49,7 +49,7 @@ test('the named spawn module stays raw in the original asset map and default rea
   expect(await readSpawnScript(source,charge.step)).toEqual(inline);
 });
 test('raw scope, hash and mixed-input refusals precede programme instantiation',()=>{
-  const scope=new Scope('charge.raw'),animals=legacyDouble<AnimalManager>({animals:[]}),instantiate=vi.spyOn(WebAssembly,'instantiate');
+  const scope=new Scope('charge.raw'),animals=legacyDouble<RowBodiesView>({animals:[]}),instantiate=vi.spyOn(WebAssembly,'instantiate');
   try{
     expect(()=>SpawnScript.page(animals,charge,undefined,{scope,module:new Uint8Array([1])})).toThrow('Invalid raw spawn');
     expect(()=>SpawnScript.page(animals,inline,undefined,{scope,module:chargeModule})).toThrow('Invalid raw spawn');
@@ -64,7 +64,7 @@ test('raw and inline captain execution retain original body, staged effects and 
     const host=createSimHost({...SIM_LEVEL,quests:[],entities:[{...sample,spec:{...sample.spec,kind:'ghost-rider',variant:'captain'}}]},{rapier}),actor=host.entities.get(sample.id);
     if(actor===undefined)throw new Error('Missing actual actor');
     const motor=actor.motor;if(motor!==null&&!(motor instanceof CharacterMotor))throw new Error('Expected original native motor');
-    const body=legacyDouble<Animal>(Object.assign(actor,{motor,mesh:new SkinnedMesh()})),animals=legacyDouble<AnimalManager>({animals:[body]});
+    const body=legacyDouble<Animal>(Object.assign(actor,{motor,mesh:new SkinnedMesh()})),animals=legacyDouble<RowBodiesView>({animals:[body]});
     const runner=SpawnScript.page(animals,raw?charge:inline,host.physics,raw?{scope:host.scope,module:chargeModule}:undefined);
     runner.adopt('main',body.entityId);return {host,body,runner};
   });

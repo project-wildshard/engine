@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { Scope } from '../src/shared/engine/app/scope';
 import { Flags } from '../src/shared/engine/world/interact/flags';
 import { QuestState } from '../src/shared/engine/quest/core';
-import type { AnimalManager } from '../src/server/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { DeclaredSoundBank } from '../src/client/engine/audio/declaredBank';
 import type { ShardContext } from '../src/client/game/plugin/context';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
@@ -55,7 +55,7 @@ function fixture(omit?: 'quest' | 'animals' | 'sounds') {
   Object.defineProperty(ctx, 'game', { value: { runtime: { world: { sky: { dayNight: { night: 1 } } }, play: {
     hud: { toast: (text: string) => { events.push(text); } }, inventory: { add: () => undefined, take: () => false }, music: { sting: () => undefined },
   } } } });
-  const animals = legacyDouble<AnimalManager>({ animals: [] });
+  const animals = legacyDouble<RowBodiesView>({ animals: [] });
   const bank = legacyDouble<DeclaredSoundBank>({ acceptsShot: name => name === 'marsh.call', shot: () => { events.push('sound'); return true; } });
   if (omit !== 'quest') publishEntryOwner(scope, 'quest', 'marsh.quest', legacyDouble<QuestPageComposition>({ flags }));
   if (omit !== 'animals') publishEntryOwner(scope, 'animals', 'marsh.animals', animals);

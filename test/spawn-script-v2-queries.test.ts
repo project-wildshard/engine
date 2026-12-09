@@ -20,7 +20,7 @@ import { frozenLegacyGuest as compileScript, frozenSimGuest as compileSimV2 } fr
 import { sha256 } from '../src/shared/game/plugin/moduleHash';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import type { Animal } from '../src/client/engine/entities/AnimalView';
-import type { AnimalManager } from '../src/server/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { V2QueryWorld } from '../src/shared/engine/physics/queryBatchV2';
 
 const capacities = [...new Map([[1,1],[2,2],[3,2],[5,1],[6,1],[7,1],[9,32],[10,32],[11,2],[12,2],[13,4],[21,1],[22,1]])].map(([kind,capacity]) => ({ kind,capacity }));
@@ -53,7 +53,7 @@ async function fixture(guest = QUERY_GUEST) {
     version: 1,environment: 'fixture.habitat',step: 'fixture.roster',seed: 13,bodyCount: 0,limit: 32,scripted: 'sidestep',encounter: 'test',poseKinds: [],spawn: { x: 0,z: 0 },fauna: [],identities: [],ordinary: {},reserves: [],homes: [] });
   const first = roster.spawn('boar',3,4,0,'boar'),second = roster.spawn('boar',1,0,0,'boar');
   const actors = [first,second],world: V2QueryWorld = { physics: host.physics,navmesh: null,bodies: new Map(),sees: ['WORLD'],as: 'PLAYER',rosters: new Map([[7,actors]]) },queries = { worlds: new Map([[1,world]]) };
-  const animals = legacyDouble<AnimalManager>({ animals: actors.map(actor => { const motor = actor.motor;if (motor !== null && !(motor instanceof CharacterMotor)) throw new Error('Expected original native motor');return legacyDouble<Animal>(Object.assign(actor,{ motor,mesh: new SkinnedMesh() })); }) });
+  const animals = legacyDouble<RowBodiesView>({ animals: actors.map(actor => { const motor = actor.motor;if (motor !== null && !(motor instanceof CharacterMotor)) throw new Error('Expected original native motor');return legacyDouble<Animal>(Object.assign(actor,{ motor,mesh: new SkinnedMesh() })); }) });
   const pageQueries = { worlds: new Map([[1,{ ...world,rosters: new Map([[7,animals.animals]]) }]]) };
   return { rows,host,first,second,actors,world,queries,pageQueries,animals,owners: { scope: host.scope } };
 }

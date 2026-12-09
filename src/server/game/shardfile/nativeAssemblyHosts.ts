@@ -110,7 +110,7 @@ export function prepareSectionMelee<C extends NativeAssemblyContext>(product: Sh
 }
 
 /** The held hosts whose families (format `primitiveOfHost`: `held.melee`, `held.ranged`) a section now stands. */
-/** ONE-FORMAT OF22c3: Driftwood's island population (its reserved Captain, item reactions, settle and poses) is declared rows
+/** ONE-FORMAT OF22c3: an island population (its reserved Captain, item reactions, settle and poses) is declared rows
  *  since OF22b4 and OF22c2, so no writer names these hosts; FORMAT-PRUNE FP20 and FP53 refuse all four (no live pin names one). */
 export const ISLAND_HOSTS: ReadonlySet<string> = new Set(['population.mixed', 'population.reactions', 'population.settle', 'population.poses']);
 export const HELD_HOSTS: ReadonlySet<string> = new Set(['item.swept', 'held.arms', 'item.ranged', 'loadout', 'combat.motion', 'ammunition']);
@@ -368,8 +368,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'population.elites': { const input = await readEliteFeature(product, row.file); return run => { run.elites = installNativeEliteFeature(run.host, dayOf(run), input, shard.creatures.spawns); }; }
     case 'population.spawn-script': { const input = await readSpawnScript(product, row.id); return run => { installNativeSpawnScript(run.host, dayOf(run), input, undefined, undefined, undefined, { spawns: shard.creatures.spawns, restoring: run.context.restoring }); }; }
     case 'population.elites-ready': return run => { need(run.elites, 'Native elites are not installed').initialize(); };
-    // FORMAT-PRUNE FP20: ONE-FORMAT OF22c3 retired Driftwood's island population (its writers declare the creatures since
-    // OF22b4, OF22c2); only Driftwood r4 and r5 named it, with the species programme it needed, and neither is live (J507)
+    // FORMAT-PRUNE FP20: ONE-FORMAT OF22c3 retired the island population (its writers declare the creatures since
+    // OF22b4, OF22c2); only two early uploads named it, with the species programme it needed, and neither is live (J507)
     case 'population.mixed': throw new Error('population.mixed is retired (FORMAT-PRUNE FP20): declare the creatures');
     // FORMAT-PRUNE FP53: the island population's hosts ran only on `population.mixed`'s roster
     case 'population.reactions': case 'population.settle': case 'population.poses':

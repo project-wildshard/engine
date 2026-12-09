@@ -18,7 +18,7 @@ import { overrideTerrain } from '../src/test/engine/terrain';
 import { directLoopback } from '../src/test/engine/netLoopback';
 import { legacyDouble } from '../src/test/engine/FakeGame';
 import type { Animal } from '../src/client/engine/entities/AnimalView';
-import type { AnimalManager } from '@wildshard/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { LevelContext } from '../src/server/engine/level/context';
 import { Mount } from '../src/client/game/riding/mount';
 import { installMountedPlayer, type NativeMountedPlayer } from '../src/server/game/riding/native';
@@ -69,7 +69,7 @@ function rig(): Rig {
     position: body.position.clone(), lookTarget: new Vector3(), mem: {}, mesh: new SkinnedMesh(), setMotion: (): void => undefined });
   const ctx = legacyDouble<LevelContext>({ app: new App(), scope });
   playerModes(player).register({ id: 'ride', hud: 'ride' }, scope);
-  const mount = new Mount(ctx, player, legacyDouble<AnimalManager>({ animals: [actor] }), { speeds: SPEEDS, names: {}, thrownDamage: 7, thrownLabel: 'Thrown', restAt: { x: 3, z: 5 } });
+  const mount = new Mount(ctx, player, legacyDouble<RowBodiesView>({ animals: [actor] }), { speeds: SPEEDS, names: {}, thrownDamage: 7, thrownLabel: 'Thrown', restAt: { x: 3, z: 5 } });
   mount.input = null; mount.addMountable(TARGET_ID, 'Companion');
   const net = new NetPlayer(client, player, page.physics);
   player.link = net; player.locked = true;

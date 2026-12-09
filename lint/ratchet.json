@@ -70,7 +70,6 @@
     "src/client/engine/ui/Map.ts": 1,
     "src/client/engine/ui/Minimap.ts": 3,
     "src/client/engine/ui/ToastStack.ts": 2,
-    "src/server/engine/entities/AnimalManager.ts": 4,
     "src/shared/engine/physics/navmesh.ts": 6,
     "src/shared/engine/physics/Physics.ts": 2,
     "src/client/game/session/finish.ts": 2,

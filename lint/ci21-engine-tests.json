@@ -1,6 +1,5 @@
 [
   "test/animal-model-preparation.test.ts",
-  "test/animal-retained-physics.test.ts",
   "test/arena-ground.test.ts",
   "test/arena-portal.test.ts",
   "test/boot-settings-interaction.test.ts",

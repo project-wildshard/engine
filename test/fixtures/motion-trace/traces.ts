@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'n
 import process from 'node:process';
 import { SkinnedMesh, Vector3 } from 'three';
 import { expect } from 'vitest';
-import type { AnimalManager } from '@wildshard/engine/entities/AnimalManager';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import { App } from '../../../src/client/engine/app/app';
 import { app } from '../../../src/client/engine/app/runtime';
 import type { Animal } from '../../../src/client/engine/entities/AnimalView';
@@ -125,7 +125,7 @@ function ridingTrace(): Trace {
     lookWeight: 0, gaitPhase: 0, scale: 1, seed: .5, position: new Vector3(start.x, start.y, start.z), lookTarget: new Vector3(), mem: {}, mesh: new SkinnedMesh(), setMotion: (): void => undefined,
     place: (x: number, z: number): void => { horse.position.set(x, courseHeightAt(x, z), z); } });
   playerModes(player).register({ id: 'ride', hud: 'ride' }, scope);
-  const mount = new Mount(legacyDouble<LevelContext>({ app: new App(), scope }), player, legacyDouble<AnimalManager>({ animals: [horse] }),
+  const mount = new Mount(legacyDouble<LevelContext>({ app: new App(), scope }), player, legacyDouble<RowBodiesView>({ animals: [horse] }),
     { speeds: RIDE_SPEEDS, names: {}, thrownDamage: 7, thrownLabel: 'Thrown', restAt: { x: 3, z: 5 } });
   mount.input = null; mount.addMountable(horse.entityId, 'Companion');
   if (!mount.mount(horse.entityId)) throw new Error('The trace has no horse under it');
