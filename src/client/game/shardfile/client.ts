@@ -19,6 +19,7 @@ import { retireTerrain } from '@wildshard/engine/physics/terrain';
 import { timeClientPreparation } from './preparationTiming';
 import { wirePage } from './wirePage';
 import { installClimateView } from '../weather/climateView';
+import { climateCoverPorts, moverAnchors } from '../../../shared/game/weather/climateCover';
 import { RaceClockChip, SteerChip } from '@wildshard/engine/quest/view/ui';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
 import type { FollowedMovers } from '../movers/followedMovers';
@@ -681,9 +682,14 @@ export class ShardfileClient {
     const weather = new Map(source.rows.weather.flatMap((row) => 'program' in row ? [] : [[row.id, declaredWeather(row, ctx.app.rng.stream('cosmetic').fork(row.id))] as const]));
     // HOST-AUDIT HA9: the one plain row with a climate is the server's; the page reads its rows
     const climateRow = source.rows.weather.find(row => !('program' in row) && row.climate !== undefined);
+    const folderHas = ctx.product.has as (name: string) => boolean, folderSection = ctx.product.section as (name: string) => unknown;
     if (climateRow !== undefined && !('program' in climateRow) && climateRow.climate !== undefined) {
       const frame = installClimateView({ id: climateRow.id, climate: climateRow.climate, states: climateRow.states },
-        { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); }, at: () => world.game.camera.position });
+        { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); }, at: () => world.game.camera.position,
+          // the page's cover: its tag volumes (riding the page's movers where they stand) and placed shelter, so no rain falls
+          // where the camera stands covered, as on a grid stay
+          cover: climateCoverPorts(climateRow.climate, name => (folderHas(name) ? folderSection(name) : undefined),
+            moverAnchors(id => (pageMovers !== null && pageMovers.data.some(row => row.id === id) ? pageMovers.pose(id) : null))) });
       ctx.system({ id: 'game.weather.climate', phase: 'update', run: frame });
     }
     // SF25 / G66: presentation-only client scripts; live creatures keep their sim pose and clips, a frozen home (the

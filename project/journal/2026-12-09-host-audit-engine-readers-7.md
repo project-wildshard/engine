@@ -59,3 +59,24 @@ landing (a land would have cancelled that run again).
 - A page without fields installs nothing.
 - Left for HA7: the mask target (an MRT draw of the materials'
   `surface['mask.<channel>']` writes, bound as the post pass's `mask`).
+
+## HA9: the one-shard page's climate reads cover
+
+- ha-engine2 left one line for this lane's file: the one-shard page
+  mounted the climate view with no cover, so rain fell under roofs.
+  The page now passes `climateCoverPorts` with its own sections (tag
+  volumes, placed shelter) and its followed movers as anchors, the
+  same reads a grid stay lends.
+
+## v0.1.132 held at staging zone entry
+
+- The train held at staging go-live on zone entry: open-plot-0-2
+  (coral drift) never reached play as a source, 3 runs of 3. The page
+  sat on the "zone updating" card. Staging's rooms report coral drift
+  at bytes 2c2461b7 while the build bakes the pinned upload 5
+  (4396da4d), and the placement file has no row for it, so the page
+  can't follow the rooms (`placedCells.ts` cookContent).
+- Live staging on v0.1.131 fails the same way: a same-seed smoke there
+  lost 5 open-plot sources. So the hold is staging's zone state, not
+  this release's code. Reported to the coordinator. The train resumes
+  once staging's coral drift matches a cooked upload.
