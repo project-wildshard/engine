@@ -33,3 +33,14 @@ export function engineBanner(text: string): boolean {
   if (lane === null) return false;
   lane.say(text); return true;
 }
+
+/** HOST-AUDIT HA9: the weather's channel values (the five built-in and a climate's declared ones), which a material
+ * graph binds as `{ day: 'weather.<id>' }`. One owner, the page's weather, serves them for its life. */
+type WeatherChannels = (channel: string) => number | undefined;
+let weatherChannels: WeatherChannels | null = null;
+export function serveWeatherChannels(read: WeatherChannels, scope: Scope): void {
+  weatherChannels = read;
+  scope.onDispose(() => { if (weatherChannels === read) weatherChannels = null; });
+}
+/** A weather channel's value now; undefined when no weather serves it. */
+export function weatherChannel(channel: string): number | undefined { return weatherChannels?.(channel); }

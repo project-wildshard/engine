@@ -554,3 +554,16 @@ have none of.
   declared vertex channels, socket bones) and the draw itself (lods,
   far forms, proxies, sockets, colliders). The SDK must emit each
   named file under the name the row uses, or admission refuses.
+
+## HA9/HA28: weather channels and reads
+
+- A material graph's `{ day: 'weather.<id>' }` key reads the page
+  weather's channel: the five built-in (overcast, rain, wet, wind,
+  fog) and, by id, a channel the weather program carries. It sits at
+  rest (0) while no weather serves it.
+- The page weather serves the HUD's `weather.state` and
+  `weather.intensity` (the rain channel) for its life.
+- Left for HA9: the climate itself (cells and curtains, holds,
+  strikes as `weather:strike`, wind, lifts, the cover map, declared
+  channel rests and sky keys, `weather:state`) and weather in the
+  world-phase read.

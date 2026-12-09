@@ -36,6 +36,7 @@ import { GRAPH_PRESET_VERSION, parseFamilyMaterial } from '@wildshard/format/mat
 import { familyPresetGraph, PRESET_CLOCK_PARAMS, PRESET_GRAPH_BUDGET } from '@wildshard/engine/render/graph/presets';
 import { graphTierLimits } from '@wildshard/format/budget-tiers';
 import type { Shardfile } from '@wildshard/format/shardSchema';
+import { weatherChannel } from '@wildshard/engine/ui/engineReads';
 
 /**
  * A graph material entry as the catalogue and a skin binding carry it: inline IR (`graph`), a graph file of the library
@@ -142,7 +143,10 @@ export function graphParamFeeds(source: Pick<Shardfile, 'identity' | 'look' | 's
       case 'fog.far': return scalar((s) => s.fogFar ?? 0);
       case 'sun.intensity': return scalar((s) => s.sunIntensity);
       case 'ambient.intensity': return scalar((s) => s.ambientIntensity);
-      default: throw new Error(`material graph: unknown day key ${channel}`);
+      default:
+        // HOST-AUDIT HA9: a weather channel, at its rest (0) while no weather serves it
+        if (channel.startsWith('weather.')) return { set: () => { setParam(param, weatherChannel(channel.slice('weather.'.length)) ?? 0); } };
+        throw new Error(`material graph: unknown day key ${channel}`);
     }
   };
   const hour = (): number => sources.hour?.() ?? ownClock?.hour ?? 12;

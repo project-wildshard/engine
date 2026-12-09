@@ -26,6 +26,7 @@ import { rainCurtainGeometry } from '../systems/looks/rainCurtain';
 import { graphParamRoots } from '../looks/graphDaySky';
 import { RainPresentation } from './rainPresentation';
 import { lentLook, pushLentParams, setLentParam, setLentTexture } from '../shardfile/lentLooks';
+import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
 
 declare module '@wildshard/engine/events/maps' {
   interface EventMap { 'weather.changed': WeatherHUD }
@@ -94,6 +95,11 @@ function installWeatherPresentation(ctx: ShardContext, world: ShardWorld, skies:
   if (entered === undefined && policy.mode === 'setting') ctx.scope.onDispose(onSettingChange('weather', (m) => { setMode(m); }));
   const jump = ctx.app.params.get('weather');
   if (jump !== null) { const [phase = '', at = '0'] = jump.split(':'); if (weather.rows.states.includes(phase)) climate.force(phase, Number.parseFloat(at) || 0); }
+  // HOST-AUDIT HA9/HA28: the weather's channels for the graphs' `weather.<id>` keys, and the HUD's weather reads
+  const BUILT_IN: Readonly<Record<string, (w: WeatherReading) => number>> = { overcast: w => w.overcast, rain: w => w.rain, wet: w => w.wet, wind: w => w.wind, fog: w => w.fog };
+  serveWeatherChannels(channel => { const w = climate.weather; return Object.hasOwn(BUILT_IN, channel) ? BUILT_IN[channel]?.(w) : w.n[channel]; }, ctx.scope);
+  serveRead('weather.state', () => climate.weather.state, ctx.scope);
+  serveRead('weather.intensity', () => climate.weather.rain, ctx.scope);
 
   // ── the forest: the main lane over the sky's multipliers, the fog's focus, wet arrows ──
   const veil = { x: { value: 0 }, y: { value: 0 } }, wind = { x: 0, z: 0 };
