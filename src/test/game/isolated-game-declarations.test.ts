@@ -9,7 +9,7 @@ import {describe,expect,test} from 'vitest';
 import {consumerDiagnostics} from '../engine/declarationConsumer';
 
 describe('isolated-game-default-declarations',()=>{
-for(const name of ["client/titleDeck","client/complete/declared","client/grid/menu","client/grid/pageResidency","shared/grid/roadRecovery","client/grid/roadSky","client/grid/tileDecoder","shared/plugin/animation","shared/plugin/director","server/population/actorProjectionV2","shared/quest/pagePersistence","shared/quest/pageState","client/quest/story","client/riding/seatedFigure","client/shardfile/clientSource","client/shardfile/tileDriver","client/travel/travel"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["client/titleDeck","client/complete/declared","client/grid/menu","client/grid/pageResidency","shared/grid/roadRecovery","client/grid/roadSky","client/grid/tileDecoder","shared/animation/creaturePoses","shared/shard/director","server/population/actorProjectionV2","shared/quest/pagePersistence","shared/quest/pageState","client/quest/story","client/riding/seatedFigure","client/shardfile/clientSource","client/shardfile/tileDriver","client/travel/travel"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);

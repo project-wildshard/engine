@@ -38,3 +38,5 @@ subject already has, one commit per side or family:
   `animation/`; the boss body and record to `boss/`; borrowed
   capabilities, module hashes and the director lane to `shard/`; the
   quest bridge to `quest/questBridge.ts`; runtime rows to `shardfile/`.
+
+- The isolated-declaration tests name modules in a short `shared/plugin/<name>` form that the move script missed; they follow the move now.

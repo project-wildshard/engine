@@ -80,7 +80,7 @@ test('game look and recovery data retain tuples, keys and literal revisions',()=
 });
 
 describe('isolated-game-metadata-declarations',()=>{
-for(const name of ["shared/grid/catalogue","server/plugin/simulation","shared/plugin/quests"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["shared/grid/catalogue","server/plugin/simulation","shared/quest/questBridge"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
