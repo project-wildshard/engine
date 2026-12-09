@@ -439,11 +439,7 @@ have none of.
   It uses the same status owner, seconds and seeded chance as an
   item attack's effects. A shard whose strikes name no effects
   installs nothing, so its saves don't change.
-- Still not run: `reflects` and `reflectable`. A reflect has to turn a
-  creature's flight (`StrikeProjectiles`) back at its causer and let
-  it hit creatures. The creature strike rows also reach StrikeSpec
-  through several brain mappers, and each of those would need to
-  carry `reflectable`.
+- `reflects` and `reflectable` came next (see below).
 
 ## HA28: mode verbs on the grid
 
@@ -476,3 +472,16 @@ have none of.
   deck or cave level the player is on.
 - The map's own drawing of the layers isn't built yet: a band per
   floor, and fog. That stays in the map.
+
+## HA14: reflects and reflectable
+
+- An item attack with `reflects` turns back each `reflectable`
+  creature flight in its lane (`StrikeProjectiles.reflect`, through
+  `host.reflectFlights`). The lane uses the blow's range and width.
+  The flight is aimed back at its causer at its own speed. From then
+  on it flies for the player who turned it and meets creatures, not
+  players.
+- A strike row's `reflectable` reaches the strike spec through the
+  row spreads the brain mappers already do. A turned flight saves its
+  `by`, so a resume keeps it turned. A save made before reflects
+  stays valid, since `by` is optional.

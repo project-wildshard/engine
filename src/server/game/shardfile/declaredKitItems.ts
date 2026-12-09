@@ -148,7 +148,8 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
       effect: (target, effect, source) => { status.apply(target, effect, source); }, active: () => player.health.alive,
       // HA14: an attack's timed effects go on here, the room's status owner; their chance is rolled on its seeded stream
       hitEffects: { apply: (target, effect, source, seconds) => { if (effect.startsWith('effect.')) status.apply(target, effect as EffectId, source, seconds); },
-        roll: () => host.rng.stream('gameplay').next(), pull: (target, pull) => { pulls.start(target.id, player.id, pull); } },
+        roll: () => host.rng.stream('gameplay').next(), pull: (target, pull) => { pulls.start(target.id, player.id, pull); },
+        reflect: (origin, direction, range, width) => { host.reflectFlights(origin, direction, range, width, player.id); } },
       // RP6: others see a kit strike start; the owner's confirming seq stays the blow's own `attackSeq`.
       changed: (item, phase, heavy) => {
         if (phase === 'fire') player.swung(0, heavy === true);

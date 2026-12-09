@@ -234,6 +234,10 @@ export class SimHost {
   private readonly afterCallbacks = new Map<string, (dt: number, host: SimHost) => void>();
   private readonly weapons = new Map<string, StrikeSpec>();
   private strikeProjectiles: StrikeProjectiles | undefined;
+  /** HOST-AUDIT HA14: turn the reflectable creature flights in a `reflects` blow's lane back at their causers. */
+  reflectFlights(origin: Readonly<Vector3>, direction: Readonly<Vector3>, range: number, width: number, by: string): number {
+    return this.strikeProjectiles?.reflect(origin, direction, range, width, by) ?? 0;
+  }
   private stopStrikeProjectiles: (() => void) | undefined;
   private readonly strikeCatalogues = new Map<string, ReadonlyMap<string, StrikeSpec>>();
   private readonly dynamicActors = new Set<string>();

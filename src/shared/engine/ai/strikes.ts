@@ -41,6 +41,8 @@ export interface StrikeSpec {
   /** OF20c2: metres above the target's feet the strike aims at (an ability's `aimHeight`; a stoop at the chest). */
   aimHeight?: number;
   projectile?: { speed: number; gravity: number; radius: number };
+  /** HOST-AUDIT HA14: a `reflects` blow may turn this strike's flight back at its causer (a strike row's `reflectable`). */
+  reflectable?: boolean;
   ability?: { clip?: CreatureSkinClipName };
   range: number; damage: number; tags: readonly CombatTag[];
   weight: (ctx: StrikeContext) => number;

@@ -12,7 +12,9 @@ export interface ItemAttack { id: string; damage: number; cooldown: number; rang
   /** HOST-AUDIT HA14 (HD38): timed effects a landed blow puts on, each for its own seconds (the effect's when absent), with a chance */
   effects?: readonly ItemHitEffect[];
   /** HOST-AUDIT HA14: a landed blow draws bodies together (the authority runs it, `strikePull.ts`) */
-  pull?: ItemPull }
+  pull?: ItemPull;
+  /** HOST-AUDIT HA14: the blow turns reflectable flights in its lane back at their causers (the authority runs it) */
+  reflects?: boolean }
 /** A blow's pull: what moves, at what speed, until how far apart, for how long, and the heaviest body it moves. */
 export interface ItemPull { readonly moves: 'both' | 'lighter' | 'self' | 'target'; readonly speed: number; readonly stop: number; readonly seconds: number; readonly mass?: number }
 /** One timed effect a blow puts on what it lands on. */
@@ -42,7 +44,9 @@ export interface ItemPorts {
    *  and its seeded draw in [0, 1) for their chance. Absent (a page), they go on only where the authority puts them. */
   hitEffects?: { readonly apply: (target: Actor, effect: string, source: Actor, seconds?: number) => void; readonly roll: () => number;
     /** the attack's `pull` on what it landed on */
-    readonly pull?: (target: Actor, pull: ItemPull) => void };
+    readonly pull?: (target: Actor, pull: ItemPull) => void;
+    /** a `reflects` blow's lane: from `origin` along `direction`, `range` out and `width` across */
+    readonly reflect?: (origin: Vector3, direction: Vector3, range: number, width: number) => void };
   /** `heavy`: on `fire`, whether the strike was the heavy one. */
   changed?: (item: ItemRuntime, phase: 'fire' | 'hit' | 'light', heavy?: boolean) => void;
 }
@@ -143,6 +147,7 @@ export class ItemRuntime {
   private strike(attack: ItemAttack, aim: AimCommand): void {
     this.cooldown = attack.cooldown; this.notify('fire', undefined, this.spec.kind === 'weapon' && attack === this.spec.heavy);
     this.origin.copy(aim.origin); this.direction.copy(aim.direction).normalize();
+    if (attack.reflects === true) this.ports.hitEffects?.reflect?.(this.origin, this.direction, attack.range, attack.width);
     const target = this.ports.targets().filter((entry) => {
       if (!entry.hittable || entry.actor === this.ports.actor) return false;
       this.point.copy(entry.aimPoint).sub(this.origin);
