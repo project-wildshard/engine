@@ -35,6 +35,8 @@ export interface WeatherProfile<S extends string = string, N extends WeatherNumb
   initial: () => N;
   numbers: (frame: WeatherFrame<S, N>) => N;
   modes: Record<string, { hold?: S; at?: number; dry?: boolean } | 'none'>;
+  /** HOST-AUDIT HA9: the state after `state` drawn from the weather's own stream (a climate's weighted odds); `next` without it. */
+  nextOf?: (state: S, rng: Rng) => S | undefined;
   /** Existing state machines differ on fixed-length RNG draws and held-phase time. */
   sampleFixed?: boolean;
   holdPolicy?: 'all' | 'first';
@@ -128,7 +130,7 @@ export class Weather<S extends string = string, N extends WeatherNumbers = Weath
     if (dt <= 0) { if (this.profile.zeroOutputs) this.outputs(0, phase); return; }
     const held = this.hold && (this.profile.holdPolicy !== 'first' || this.state === this.profile.states[0]);
     if (!held || this.profile.tickHeld) this.phaseT += dt;
-    if (!held && this.phaseT >= this.phaseLen) this.enter(this.profile.next[this.state]);
+    if (!held && this.phaseT >= this.phaseLen) this.enter(this.profile.nextOf?.(this.state, this.rng) ?? this.profile.next[this.state]);
     this.outputs(dt, phase);
   }
   protected enter(state: S): void {

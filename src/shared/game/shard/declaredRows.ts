@@ -2,6 +2,7 @@ import type { FindsCatalogueRows } from '../bag/findsCatalogue';
 import { parseLootEconomy, parseBarterEconomy, type BarterEconomy, type LootEconomy } from '@wildshard/format/lootEconomy';
 import { keptItems, type KeptItems } from '../loot/Owned';
 import { Weather, type WeatherProfile } from '@wildshard/engine/world/weather';
+import { climateOdds } from '../weather/climate';
 import { DayCycle } from '@wildshard/engine/world/dayCycle';
 import { worldDaySpec } from '../looks/worldDay';
 import type { DayCurves } from '../looks/dayClock';
@@ -24,7 +25,9 @@ export function declaredWeather(row: PlainWeatherRow, rng: Rng): Weather {
     initial: () => ({ ...row.initial }), numbers: ({ state }) => {
       const selected = states.get(state); if (selected === undefined) throw new Error('Unknown declared weather state'); return { ...selected.numbers };
     }, modes: Object.fromEntries(row.modes.map((mode) => [mode.id, mode.hold === null ? 'none' : { hold: mode.hold, at: mode.at, dry: mode.dry }])) };
-  return new Weather(profile, rng);
+  // HOST-AUDIT HA9: a climate's odds pick the next state; a row without odds draws nothing new
+  const nextOf = row.climate === undefined ? undefined : climateOdds(row.climate);
+  return new Weather(nextOf === undefined ? profile : { ...profile, nextOf }, rng);
 }
 /** HOST-AUDIT HA6 (G2): the shard's one `world/days` row runs the engine's day clock (`worldDaySpec`); `curves` are a
  *  not-yet-rebuilt look's light curves. */

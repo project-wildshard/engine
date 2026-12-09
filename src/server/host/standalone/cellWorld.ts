@@ -218,7 +218,17 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
   // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` takes the generic placement; one with no posts keeps its own
   const posts = input.product === undefined ? undefined : productPlayerPlaces(input.product);
   installRoomRespawn(host, await dataCellPlaces(input), posts === undefined ? undefined : { places: posts });
-  installDeclaredClimate(host, input.shard.rows);
+  // HOST-AUDIT HA9: a climate's holds read declared bool fields (the world's, or any present player's), its cover the tag volumes
+  const climateTags = (input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product)))?.get('world/tags');
+  installDeclaredClimate(host, input.shard.rows, {
+    field: (scope, name) => {
+      const world = sim()?.lane?.world;
+      if (world === undefined) return undefined;
+      if (scope === 'shared') return world.publicField(name);
+      for (const player of host.players.keys()) if (world.holds(player) && world.viewField(player, 'player', name) === 1) return 1;
+      return 0;
+    },
+    ...(climateTags === undefined ? {} : { tags: climateTags }) });
   bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product));
   bindCompletionSeen(host, completionCardRows(input.product, input.shard));
   host.respawn.served = true; actRoutes(host).introLocks = true;

@@ -527,6 +527,7 @@
     "./physics/surface": "./src/shared/engine/physics/surface.ts",
     "./physics/terrain": "./src/shared/engine/physics/terrain.ts",
     "./player/lockOrbit": "./src/shared/engine/player/lockOrbit.ts",
+    "./player/impulse": "./src/shared/engine/player/impulse.ts",
     "./player/AimTargets": "./src/client/engine/player/AimTargets.ts",
     "./combat/lungeTarget": "./src/shared/engine/combat/lungeTarget.ts",
     "./player/CameraFX": "./src/client/engine/player/CameraFX.ts",

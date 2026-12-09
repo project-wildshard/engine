@@ -50,3 +50,60 @@ releases; it cuts none.
 - Batch 6: the rest of the one-name tail (187 files: loot ui, quest,
   shardfile, net, cook). Example calls in JSDoc that passed a zone's
   display name now pass 'Shard Name'.
+
+## HA9: the climate reader
+
+shard-format 0.93 gave the plain `world/weather` row an optional
+`climate`. The engine now runs it, and only for a row that declares one,
+so every pinned zone stays on what it ran before.
+
+- `shared/game/weather/climate.ts` is the climate itself, pure and
+  seeded, over the row's own chain (the engine `Weather`):
+  - odds pick the next state through a new `nextOf` on the weather
+    profile. It draws from the chain's stream, and only when the state
+    being left has odds rows;
+  - holds take the highest priority per target (the global state, a
+    cell, a channel; the first listed wins a tie). A held global state
+    sets the chain's `hold`, and letting go hands the chain back;
+  - declared channels ease at `ease`, or snap without it. A built-in
+    channel a hold sets is written over the chain's number each step;
+  - cells stand in their `states`. The drift folds back and forth
+    inside `bound`. The weight fades in over `edge` metres from the
+    border, and a height band is hard. The state at a point is the
+    heaviest cell's at half weight or more;
+  - strikes run their clock only while a player stands in one of
+    their states. They fall in a disc round one such player, and a
+    flash channel jumps to its top;
+  - wind speed is the `wind` channel across `speed`, with a gust that
+    swells and falls over two seconds. Lifts rise in their column and
+    states;
+  - cover is read per `cell`-metre cell from tag volumes (and model
+    shelter discs), and kept once read.
+- `server/game/weather/climate.ts` steps it after the chain, in the
+  same `climate.declared` step. It raises `weather:state` (global and
+  per cell) and `weather:strike` on the host bus, and lands a strike's
+  `rows.strikes` damage and push on the players within `reach`, unless
+  `sheltered` and under cover. Wind push and lifts are impulses fed at
+  the impulse's decay rate, so they hold at their speed. Cells, wind
+  and the last strike go out as `climate.*` rows; declared channels
+  ride the sky's registers, so `hostWeatherChannel` (spawn conditions)
+  reads them too.
+- `cellWorld` lends the holds' flag reads: a `shared.<name>` public
+  bool field, or a `player.<name>` held by any present player. Quest
+  holds read the quest flags the way spawn holds do. It also lends the
+  `world/tags` section for cover.
+- `client/game/weather/climateView.ts` reads those rows on the page.
+  It serves `weather.<id>` to graphs and the HUD's weather reads,
+  raises the two events on the page bus and steers the world wind. It
+  draws each `curtain` as `rings` open walls round the cell, faded by
+  the rain of the state inside.
+
+Left, said so in code:
+- model shelter has no placements to read yet (HA11 draws library
+  rows; scatter is designed only), so `cover.models` reads none;
+- a channel's `sky` key needs G2's sky blend stack (HA6's sky drawing);
+- the two events have no script ABI ids, so shard WASM can't hear them
+  yet: format should add `weather:state`/`weather:strike` to
+  `SCRIPT_EVENTS`;
+- the old `weather.fields` client feature runs beside a climate until
+  HA9's D step deletes it.

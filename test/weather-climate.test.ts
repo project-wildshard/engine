@@ -1,0 +1,153 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { parseRows } from '@wildshard/format/rows';
+import { Rng } from '@wildshard/format/seededRng';
+import type { WeatherClimate } from '@wildshard/format/weatherClimate';
+import { loadRapier } from '../src/shared/engine/physics/rapier';
+import { emptyShardfile } from '../src/shared/host/author';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
+import { installDeclaredClimate } from '../src/server/game/shardfile/declaredClimate';
+import { hostWeatherChannel } from '../src/server/game/weather/wire';
+import { shardRows } from '../src/shared/engine/sim/shardRows';
+import { declaredWeather, type PlainWeatherRow } from '../src/shared/game/shard/declaredRows';
+import { CLIMATE_ROW, ClimateModel, climateCellWeight, climateConditionHolds, type ClimateFlag } from '../src/shared/game/weather/climate';
+
+// HOST-AUDIT HA9 (G3): a plain weather row's climate, run over its chain (shared/game/weather/climate.ts) and on the
+// server (server/game/weather/climate.ts).
+const calm = { overcast: 0, rain: 0, wet: 0, wind: 0.5, fog: 0 };
+const storm = { overcast: 1, rain: 1, wet: 1, wind: 1, fog: 0.2 };
+function weatherRow(climate: WeatherClimate, lengths: readonly [number, number] = [2, 2]) {
+  const rows = parseRows({ weather: [{ id: 'sky', initial: calm, soak: 0.1, dry: 0.1, modes: [{ id: 'live', hold: null, at: 0, dry: false }],
+    states: [{ id: 'clear', next: 'cloudy', length: lengths, numbers: calm }, { id: 'cloudy', next: 'clear', length: [30, 30], numbers: { ...calm, overcast: 0.5 } },
+      { id: 'storm', next: 'clear', length: [30, 30], numbers: storm }], climate }], days: [], compendiums: [], loot: [], strikes: [], looks: [], species: [] });
+  const row = rows.weather[0];
+  if (row === undefined || 'program' in row) throw new Error('fixture row');
+  return row;
+}
+function model(climate: WeatherClimate, ports: ConstructorParameters<typeof ClimateModel>[3] = {}, lengths?: readonly [number, number]): { climate: ClimateModel; chain: ReturnType<typeof declaredWeather>; row: PlainWeatherRow } {
+  const row = weatherRow(climate, lengths), chain = declaredWeather(row, new Rng(5));
+  if (row.climate === undefined) throw new Error('fixture climate');
+  return { climate: new ClimateModel({ id: row.id, climate: row.climate, states: row.states }, chain, new Rng(7), ports), chain, row };
+}
+const none: ClimateFlag = () => false;
+const run = (m: ReturnType<typeof model>, seconds: number, flag: ClimateFlag = none, players = [{ x: 0, y: 0, z: 0 }]): void => {
+  for (let t = 0; t < seconds * 60; t++) { m.chain.update(1 / 60); m.climate.step(1 / 60, flag, players); }
+};
+
+test('odds draw the next state; a state with no odds takes its own next', () => {
+  const m = model({ odds: [{ from: 'clear', to: 'storm', weight: 1 }] });
+  run(m, 2.5);
+  expect(m.chain.state).toBe('storm');
+  const plain = model({});
+  run(plain, 2.5);
+  expect(plain.chain.state).toBe('cloudy');
+});
+
+test('a hold forces the state while its flags hold, the higher priority wins, and the chain runs on after', () => {
+  const m = model({ holds: [{ id: 'low', while: { all: ['shared.alarm'] }, state: 'cloudy', priority: 1 }, { id: 'high', while: { all: ['shared.alarm', 'shared.boss'] }, state: 'storm', priority: 5 }] }, {}, [1, 1]);
+  const flags = new Set(['shared.alarm', 'shared.boss']), flag: ClimateFlag = name => flags.has(name);
+  run(m, 3, flag);
+  expect(m.chain.state).toBe('storm'); expect(m.chain.hold).toBe(true);
+  flags.delete('shared.boss'); run(m, 0.1, flag);
+  expect(m.chain.state).toBe('cloudy');
+  flags.clear(); run(m, 0.1, flag);
+  expect(m.chain.hold).toBe(false);
+  expect(climateConditionHolds({ count: { of: ['a', 'b', 'c'], atLeast: 2 }, none: ['d'] }, name => name === 'a' || name === 'c')).toBe(true);
+  expect(climateConditionHolds({ any: ['x'] }, () => false)).toBe(false);
+});
+
+test('a declared channel eases to its state value, a hold sets it, and a built-in channel can be held', () => {
+  const m = model({ channels: [{ id: 'dust', rest: 0, ease: 2 }], values: { storm: { dust: 1 } },
+    holds: [{ id: 'calm', while: { all: ['shared.calm'] }, values: { dust: 0.25, rain: 0 }, priority: 1 }] });
+  m.chain.force('storm', 0); m.chain.hold = true;
+  run(m, 1);
+  expect(m.climate.channel('dust')).toBeCloseTo(1 - Math.exp(-2), 2);
+  run(m, 5, name => name === 'shared.calm');
+  expect(m.climate.channel('dust')).toBeCloseTo(0.25, 3);
+  expect(m.climate.channel('rain')).toBe(0);
+});
+
+test('cells stand in their states, drift inside their bound, fade over their edge and name the state inside', () => {
+  const m = model({ cells: [{ id: 'squall', state: 'storm', at: [100, 0], shape: { kind: 'circle', radius: 20 }, edge: 10, states: ['clear'], drift: { velocity: [5, 0], bound: 10 } }] });
+  run(m, 1 / 60);
+  const cell = m.climate.cells[0];
+  if (cell === undefined) throw new Error('cell');
+  expect(cell.active).toBe(true);
+  run(m, 1);
+  expect(cell.x).toBeCloseTo(105, 0);
+  run(m, 0.95); // 10 m out at 2 s, then back
+  expect(cell.x).toBeLessThanOrEqual(110);
+  expect(climateCellWeight(cell, { x: cell.x, y: 0, z: 0 })).toBe(1);
+  expect(climateCellWeight(cell, { x: cell.x + 15, y: 0, z: 0 })).toBeCloseTo(0.5, 5);
+  expect(m.climate.stateAt({ x: cell.x, y: 0, z: 0 })).toBe('storm');
+  expect(m.climate.stateAt({ x: 0, y: 0, z: 0 })).toBe('clear');
+  expect(m.climate.channelAt('rain', { x: cell.x + 15, y: 0, z: 0 })).toBeCloseTo(0.5, 5);
+  const box = { row: { id: 'b', state: 'storm', at: [0, 0] as [number, number], shape: { kind: 'box' as const, half: [4, 2] as [number, number], yaw: Math.PI / 2 }, edge: 0, height: [0, 5] as [number, number] }, x: 0, z: 0, active: true, state: 'storm' };
+  expect(climateCellWeight(box, { x: 1.5, y: 1, z: 3.5 })).toBe(1); // turned a quarter: the long side runs along x... now z
+  expect(climateCellWeight(box, { x: 3, y: 1, z: 0 })).toBe(0);
+  expect(climateCellWeight(box, { x: 0, y: 9, z: 0 })).toBe(0);
+});
+
+test('strikes fall round a player standing in their states and flash their channel; cover reads tag volumes', () => {
+  const m = model({ channels: [{ id: 'flash', rest: 0, ease: 4 }], strikes: [{ id: 'bolt', states: ['storm'], every: [0.5, 0.5], radius: 30, reach: 3, flash: 'flash', sheltered: true }],
+    cover: { cell: 1, models: false, volumes: ['roof'] } }, { inVolume: (tag, x) => tag === 'roof' && x > 50 });
+  m.chain.force('storm', 0); m.chain.hold = true;
+  const fallen: { x: number; z: number }[] = [];
+  for (let t = 0; t < 120; t++) { m.chain.update(1 / 60); for (const fall of m.climate.step(1 / 60, none, [{ x: 10, y: 0, z: -4 }]).strikes) fallen.push({ x: fall.x, z: fall.z }); }
+  expect(fallen.length).toBeGreaterThanOrEqual(3); // one every half second over two
+  expect(fallen.length).toBeLessThanOrEqual(4);
+  for (const at of fallen) expect(Math.hypot(at.x - 10, at.z + 4)).toBeLessThanOrEqual(30);
+  expect(m.climate.channel('flash')).toBeGreaterThan(0);
+  expect(m.climate.cover.at(60, 0, 0)).toBe(1);
+  expect(m.climate.cover.at(0, 0, 0)).toBe(0);
+  const calmSky = model({ strikes: [{ id: 'bolt', states: ['storm'], every: [0.5, 0.5], radius: 30, reach: 3, sheltered: false }] });
+  let quiet = 0;
+  for (let t = 0; t < 120; t++) { calmSky.chain.update(1 / 60); quiet += calmSky.climate.step(1 / 60, none, [{ x: 0, y: 0, z: 0 }]).strikes.length; }
+  expect(quiet).toBe(0);
+});
+
+test('wind speed follows its channel and gusts; lifts rise inside their column in their states', () => {
+  const m = model({ wind: { direction: 0, speed: [2, 10], gust: { every: [1, 1], strength: 0.5 }, push: 0.3 },
+    lifts: [{ id: 'thermal', at: [0, 0], radius: 5, height: [0, 40], speed: 6, states: ['clear'] }] });
+  m.chain.hold = true; // stays clear
+  run(m, 0.5);
+  expect(m.climate.windSpeed).toBeCloseTo(6, 5); // wind channel 0.5 of 2..10, no gust yet
+  const gusts: number[] = [];
+  for (let t = 0; t < 180; t++) { m.chain.update(1 / 60); m.climate.step(1 / 60, none, []); gusts.push(m.climate.windSpeed); }
+  expect(Math.max(...gusts)).toBeGreaterThan(6.5);
+  expect(m.climate.windVector().z).toBeLessThan(0);
+  expect(m.climate.liftAt({ x: 1, y: 10, z: 1 })).toBe(6);
+  expect(m.climate.liftAt({ x: 9, y: 10, z: 1 })).toBe(0);
+  expect(m.climate.liftAt({ x: 1, y: 50, z: 1 })).toBe(0);
+});
+
+const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
+test('the server runs the climate: weather:state, weather:strike with its hit, declared channels and climate rows', () => {
+  const climate: WeatherClimate = { channels: [{ id: 'dust', rest: 0.2 }], values: { storm: { dust: 0.9 } }, odds: [{ from: 'clear', to: 'storm', weight: 1 }],
+    strikes: [{ id: 'bolt', states: ['storm'], every: [0.5, 0.5], radius: 0, reach: 5, hit: 'zap', push: { speed: 4, up: 2 }, sheltered: false }],
+    cells: [{ id: 'squall', state: 'storm', at: [40, 0], shape: { kind: 'circle', radius: 10 }, edge: 2 }] };
+  const row = weatherRow(climate);
+  const base = emptyShardfile({ slug: 'climate-run', name: 'Climate run', author: 'Test', revision: 1, seed: 9 });
+  const rows = parseRows({ weather: [row], days: [], compendiums: [], loot: [], looks: [], species: [],
+    strikes: [{ id: 'zap', shape: { kind: 'sphere', radius: 1 }, windup: 0, active: 0, recover: 0, cooldown: 0, range: 1, damage: 7, tags: ['dmg.shock'], weight: 1, speed: 0 }] });
+  const sim = createShardfileSim({ ...base, rows }, new Map(), { rapier });
+  try {
+    const states: unknown[] = [], strikes: unknown[] = [];
+    sim.host.events.on('weather:state', change => { states.push(change); }, sim.host.scope);
+    sim.host.events.on('weather:strike', fall => { strikes.push(fall); }, sim.host.scope);
+    installDeclaredClimate(sim.host, rows);
+    expect(hostWeatherChannel(sim.host, 'dust')).toBeCloseTo(0.2, 5);
+    for (let i = 0; i < 60 * 3; i++) sim.host.step();
+    expect(states).toContainEqual({ row: 'sky', state: 'storm' });
+    expect(states).toContainEqual({ row: 'sky', state: 'storm', cell: 'squall' });
+    expect(hostWeatherChannel(sim.host, 'dust')).toBeCloseTo(0.9, 5);
+    expect(strikes.length).toBeGreaterThan(0);
+    expect(strikes[0]).toMatchObject({ row: 'sky', strike: 'bolt' });
+    // the bolt falls on the player (radius 0) and lands its strike row's damage
+    expect(sim.host.focusedPlayer.health.attributes.health).toBeLessThan(100);
+    const published = new Map((shardRows(sim.host).world.get('climate')?.() ?? []).map(r => [r.name, r.value]));
+    expect(published.get(CLIMATE_ROW.strikeSerial)).toBe(strikes.length);
+    expect(published.get(CLIMATE_ROW.cellState('squall'))).toBe(2);
+    expect(published.get(CLIMATE_ROW.cellX('squall'))).toBe(40);
+  } finally { sim.dispose(); }
+});

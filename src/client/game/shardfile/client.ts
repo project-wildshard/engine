@@ -17,6 +17,7 @@ import { addBakedTerrainCollider } from '@wildshard/engine/physics/terrainTiles'
 import { retireTerrain } from '@wildshard/engine/physics/terrain';
 import { timeClientPreparation } from './preparationTiming';
 import { wirePage } from './wirePage';
+import { installClimateView } from '../weather/climateView';
 import { RaceClockChip, SteerChip } from '@wildshard/engine/quest/view/ui';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
 import type { FollowedMovers } from '../movers/followedMovers';
@@ -675,6 +676,13 @@ export class ShardfileClient {
     if (ownsDay) { ctx.app.registerDayCycle(day, ctx.scope); runtimeDays.add(day); }
     // OF23e3: a row that names its program runs on the server; the page draws it through its own weather feature
     const weather = new Map(source.rows.weather.flatMap((row) => 'program' in row ? [] : [[row.id, declaredWeather(row, ctx.app.rng.stream('cosmetic').fork(row.id))] as const]));
+    // HOST-AUDIT HA9: the one plain row with a climate is the server's; the page reads its rows
+    const climateRow = source.rows.weather.find(row => !('program' in row) && row.climate !== undefined);
+    if (climateRow !== undefined && !('program' in climateRow) && climateRow.climate !== undefined) {
+      const frame = installClimateView({ id: climateRow.id, climate: climateRow.climate, states: climateRow.states },
+        { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); } });
+      ctx.system({ id: 'game.weather.climate', phase: 'update', run: frame });
+    }
     // SF25 / G66: presentation-only client scripts; live creatures keep their sim pose and clips, a frozen home (the
     // traveller in another frame) breathes and grazes on top of it. The lane sees copies; its sim is never stepped here.
     if (source.clientScripts.bindings.length > 0) {

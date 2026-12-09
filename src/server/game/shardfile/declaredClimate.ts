@@ -5,10 +5,15 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishDay } from '@wildshard/engine/sim/shardRows';
 import { declaredDay, declaredWeather } from '../../../shared/game/shard/declaredRows';
 import { publishWeather } from '../weather/wire';
+import { installClimate, type ClimateHostPorts } from '../weather/climate';
+import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
+import type { ClimateCoverPorts } from '../../../shared/game/weather/climate';
 import { stepWaterClock, type WaterClock } from '@wildshard/engine/world/water/levelDriver';
 import { FIXED_STEP } from '@wildshard/engine/core/fixedStep';
 import { worldDaySeconds } from '../../../shared/game/looks/worldDay';
 
+/** HOST-AUDIT HA9: a climate's cover volumes, read from the shard's `world/tags`. */
+function climateTagCover(tags: PlaceTagIndex): ClimateCoverPorts { return { inVolume: (tag, x, y, z) => tags.volumeAt(tag, x, y, z) !== undefined }; }
 const climateDays = new WeakMap<SimHost, Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'>>();
 /** HOST-AUDIT HA10: the clock a driven water level reads on this host, the page's own law (`stepWaterClock`): its tick's
  *  fixed-step seconds, and days of the shard's `world/days` length (none without a row, so a tide by days stands still). */
@@ -23,14 +28,24 @@ export function hostDay(host: SimHost): Pick<ReturnType<typeof declaredDay>, 'da
  * are no part of a save, so a world starts its sky where the shard authored it. A host with a director's clock keeps that one.
  * Weather draws from its own seed: the host's streams are in a save, and this may not change what one holds.
  */
-export function installDeclaredClimate(host: SimHost, rows: Pick<ShardRows, 'days' | 'weather'>): void {
+export function installDeclaredClimate(host: SimHost, rows: Pick<ShardRows, 'days' | 'weather'> & Partial<Pick<ShardRows, 'strikes'>>,
+  climate: Pick<ClimateHostPorts, 'field'> & { readonly tags?: unknown } = {}): void {
   const borrowed = host.dayClock, authored = rows.days[0], own = borrowed === undefined && authored !== undefined ? declaredDay(authored) : undefined, day = borrowed ?? own ?? null;
   if (own !== undefined) climateDays.set(host, own);
   // OF23e3: a row that names its program runs in its native assembly (`withProgramWeather`), not here
-  const weathers = rows.weather.flatMap(row => 'program' in row ? [] : [declaredWeather(row, new Rng(fnv1a32(`${String(host.level.seed)}:${row.id}`)))]);
+  const plain = rows.weather.flatMap(row => 'program' in row ? [] : [row]);
+  const weathers = plain.map(row => declaredWeather(row, new Rng(fnv1a32(`${String(host.level.seed)}:${row.id}`))));
   if (own !== undefined) { publishDay(host, own); actRoutes(host).day = phase => { if (host.players.size === 1 && !own.paused) own.phase = phase; }; }
   const [sky] = weathers;
-  if (sky !== undefined) publishWeather(host, sky);
+  // HOST-AUDIT HA9: the one row with a climate runs it over its chain (after the chain steps), on its own stream
+  const climateAt = plain.findIndex(row => row.climate !== undefined), climateRow = plain[climateAt], chain = weathers[climateAt];
+  const climateRun = climateRow === undefined || chain === undefined ? null
+    : installClimate(host, climateRow, chain, new Rng(fnv1a32(`${String(host.level.seed)}:${climateRow.id}:climate`)), {
+      ...(climate.field === undefined ? {} : { field: climate.field }), ...(rows.strikes === undefined ? {} : { strikes: rows.strikes }),
+      ...(climate.tags === undefined ? {} : { cover: climateTagCover(new PlaceTagIndex(climate.tags)) }) });
+  const model = climateRun?.model;
+  if (sky !== undefined) publishWeather(host, model !== undefined && chain === sky ? { get n() { return sky.n; }, get state() { return sky.state; }, get phaseLeft() { return sky.phaseLeft; },
+    setMode: (mode, at) => { sky.setMode(mode, at); }, force: (state, at) => { sky.force(state, at); }, profile: sky.profile, registers: model.values } : sky);
   if (own === undefined && weathers.length === 0) return;
-  host.onStep('climate.declared', dt => { own?.update(dt); for (const weather of weathers) weather.update(dt, day); });
+  host.onStep('climate.declared', dt => { own?.update(dt); for (const weather of weathers) weather.update(dt, day); climateRun?.step(dt); });
 }

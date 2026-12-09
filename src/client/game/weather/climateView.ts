@@ -1,0 +1,109 @@
+/**
+ * HOST-AUDIT HA9 (G3): a plain weather row's climate as a page sees it. The server owns it
+ * (`server/game/weather/climate.ts`); this reads the rows it publishes (`weather.*` and `climate.*`), every frame:
+ *
+ * - serves the weather's channels to material graphs (`{ day: 'weather.<id>' }`, the five built-in and the declared
+ *   ones) and the HUD's `weather.state` and `weather.intensity`;
+ * - raises `weather:state` and `weather:strike` on the page's own bus for its views (a flash, a sound);
+ * - steers the world wind (grass, arrows, clouds) to the climate's;
+ * - draws a cell's curtain: `rings` open walls round its shape, `height` tall, fading with the rain in it.
+ *
+ * Installed only for a row that declares a climate, so a zone without one loads none of this.
+ */
+import * as THREE from 'three';
+import type { WeatherClimate } from '@wildshard/format/weatherClimate';
+import type { Scope } from '@wildshard/engine/app/scope';
+import type { NetClient } from '@wildshard/engine/net/client';
+import type { EventMap } from '@wildshard/engine/events/maps';
+import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
+import { wind as worldWind } from '@wildshard/engine/world/worldWind';
+import { WEATHER_ROW } from '../../../shared/game/weather/feed';
+import { BUILT_IN_CHANNELS, CLIMATE_ROW } from '../../../shared/game/weather/climate';
+
+/** A curtain's height when its row gives none (metres). */
+const CURTAIN_HEIGHT = 60;
+/** How much smaller each inner ring stands. */
+const RING_STEP = 0.12;
+/** A curtain's opacity at full rain. */
+const CURTAIN_OPACITY = 0.35;
+
+/** The row a page reads, its states in order. */
+export interface ClimateViewRow { readonly id: string; readonly climate: WeatherClimate; readonly states: readonly { readonly id: string; readonly numbers: Readonly<Record<string, number>> }[] }
+/** What a page lends the view. */
+export interface ClimateViewPorts {
+  readonly rows: Pick<NetClient, 'latest' | 'stateField'>;
+  readonly root: THREE.Object3D;
+  readonly scope: Scope;
+  readonly emit: <K extends 'weather:state' | 'weather:strike'>(name: K, payload: EventMap[K]) => void;
+}
+
+/** One cell's curtain: its rings, placed and faded each frame. */
+interface Curtain { readonly id: string; readonly group: THREE.Group; readonly material: THREE.MeshBasicMaterial }
+
+/** An open wall round a cell's shape: a circle's cylinder, or a box's four sides (a square tube turned to its yaw). */
+function curtainGeometry(shape: WeatherClimate['cells'] extends (infer C)[] | undefined ? C extends { shape: infer S } ? S : never : never): { geometry: THREE.BufferGeometry; scale: [number, number]; yaw: number } {
+  if (shape.kind === 'circle') return { geometry: new THREE.CylinderGeometry(1, 1, 1, 32, 1, true), scale: [shape.radius, shape.radius], yaw: 0 };
+  return { geometry: new THREE.CylinderGeometry(Math.SQRT2, Math.SQRT2, 1, 4, 1, true).rotateY(Math.PI / 4), scale: [shape.half[0], shape.half[1]], yaw: shape.yaw ?? 0 };
+}
+
+/** The climate view for `row`, for `ports.scope`'s life; returns its frame step. */
+export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts): (dt: number) => void {
+  const { rows, scope } = ports, states = row.states.map(state => state.id);
+  const declared = (row.climate.channels ?? []).map(channel => channel.id);
+  const values: Record<string, number> = {};
+  for (const id of BUILT_IN_CHANNELS) values[id] = 0;
+  for (const channel of row.climate.channels ?? []) values[channel.id] = channel.rest;
+  let state = states[0] ?? '', serial = -1;
+  const cellStates = new Map<string, string | undefined>();
+  serveWeatherChannels(channel => values[channel], scope);
+  serveRead('weather.state', () => state, scope);
+  serveRead('weather.intensity', () => values['rain'] ?? 0, scope);
+
+  const curtains: Curtain[] = [];
+  for (const cell of row.climate.cells ?? []) {
+    if (cell.curtain === undefined) continue;
+    const group = new THREE.Group(), material = new THREE.MeshBasicMaterial({ color: 0x9aa4ad, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: true });
+    const { geometry, scale, yaw } = curtainGeometry(cell.shape), height = cell.curtain.height ?? CURTAIN_HEIGHT;
+    scope.own(geometry); scope.own(material);
+    for (let ring = 0; ring < cell.curtain.rings; ring++) {
+      const mesh = new THREE.Mesh(geometry, material), shrink = 1 - ring * RING_STEP;
+      mesh.scale.set(scale[0] * shrink, height, scale[1] * shrink); mesh.position.y = (cell.height?.[0] ?? 0) + height / 2; mesh.rotation.y = yaw;
+      mesh.renderOrder = 19; mesh.name = `climate.curtain.${cell.id}`;
+      group.add(mesh);
+    }
+    group.visible = false; group.name = `climate.cell.${cell.id}`;
+    ports.root.add(group);
+    curtains.push({ id: cell.id, group, material });
+  }
+  scope.onDispose(() => { for (const curtain of curtains) curtain.group.removeFromParent(); });
+
+  return () => {
+    const frame = rows.latest;
+    if (frame === null) return;
+    const read = (name: string): number | undefined => rows.stateField(frame, name);
+    const next = states[read(WEATHER_ROW.phase) ?? -1];
+    if (next !== undefined && next !== state) { state = next; ports.emit('weather:state', { row: row.id, state }); }
+    for (const id of BUILT_IN_CHANNELS) values[id] = read(WEATHER_ROW.number(id)) ?? values[id] ?? 0;
+    for (const id of declared) values[id] = read(WEATHER_ROW.register(id)) ?? values[id] ?? 0;
+    const heard = read(CLIMATE_ROW.strikeSerial);
+    if (heard !== undefined && heard !== serial) {
+      const strike = row.climate.strikes?.[read(CLIMATE_ROW.strikeIndex) ?? -1];
+      if (serial >= 0 && strike !== undefined) ports.emit('weather:strike', { row: row.id, strike: strike.id, at: [read(CLIMATE_ROW.strikeX) ?? 0, read(CLIMATE_ROW.strikeZ) ?? 0] });
+      serial = heard;
+    }
+    for (const cell of row.climate.cells ?? []) {
+      const inside = states[read(CLIMATE_ROW.cellState(cell.id)) ?? -1];
+      if (cellStates.has(cell.id) && cellStates.get(cell.id) !== inside) ports.emit('weather:state', { row: row.id, state: inside ?? state, cell: cell.id });
+      cellStates.set(cell.id, inside);
+    }
+    for (const curtain of curtains) {
+      const inside = cellStates.get(curtain.id), rain = inside === undefined ? 0 : row.states.find(s => s.id === inside)?.numbers['rain'] ?? 0;
+      curtain.group.visible = rain > 0;
+      if (!curtain.group.visible) continue;
+      curtain.group.position.set(read(CLIMATE_ROW.cellX(curtain.id)) ?? 0, 0, read(CLIMATE_ROW.cellZ(curtain.id)) ?? 0);
+      curtain.material.opacity = CURTAIN_OPACITY * Math.min(1, rain);
+    }
+    const wind = row.climate.wind, speed = read(CLIMATE_ROW.wind);
+    if (wind !== undefined && speed !== undefined) worldWind.setTarget(speed, wind.direction, wind.gust?.strength ?? worldWind.gustiness, 2);
+  };
+}
