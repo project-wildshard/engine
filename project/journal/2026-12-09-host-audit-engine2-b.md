@@ -171,3 +171,20 @@ Left:
 - a grid data cell hands its HUD the copy's assets only when it
   declares a hashed icon atlas, so a font-only cell keeps the engine's
   faces.
+
+### Codex round 2 on HA28 (NO, four findings)
+
+Fixed:
+- font installs are kept per root and token in the order they began;
+  the newest live one that has loaded paints the token, whatever order
+  the loads finish or the scopes end in, and the last to leave gives
+  back the token's own value and priority;
+- a quest panel name is looked up as the catalogue's own key, so
+  `constructor` is a missing panel, not a definition.
+
+Left:
+- the grid shell's bag has no product, so a cell's tab rows don't dress
+  it on grid entry (it keeps the legacy filter, as before);
+- a theme font the phone's boot defers (`late`) isn't in the retained
+  bytes, so it keeps the engine's face; reading it through the client
+  assets' reader is the next step.

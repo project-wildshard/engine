@@ -44,3 +44,22 @@ test('no assets at hand, or no theme fonts, change nothing', async () => {
   await installThemeFonts([], new Map(), new Scope('t'), root, null);
   expect(root.getAttribute('style')).toBeNull();
 });
+
+test('a newer theme wins whatever order the loads finish in, and the last to leave gives the token back', async () => {
+  const gates: (() => void)[] = [];
+  class SlowFace { readonly family: string; constructor(family: string) { this.family = family; } load(): Promise<this> { return new Promise(resolve => { gates.push(() => { resolve(this); }); }); } }
+  vi.stubGlobal('FontFace', SlowFace);
+  const root = document.createElement('div'), fonts = { add: () => fonts as unknown as FontFaceSet, delete: () => true };
+  root.style.setProperty('--ws-display', "'Rajdhani'", 'important');
+  const widgets = [{ kind: 'theme', id: 'look', fonts: { display: 'aa' } }] as unknown as UiWidget[], assets = new Map([['aa', new Uint8Array(4)]]);
+  const older = new Scope('older'), newer = new Scope('newer');
+  const a = installThemeFonts(widgets, assets, older, root, fonts), b = installThemeFonts(widgets, assets, newer, root, fonts);
+  gates[1]?.(); await b; const newest = root.style.getPropertyValue('--ws-display');
+  gates[0]?.(); await a;
+  expect(root.style.getPropertyValue('--ws-display')).toBe(newest);
+  newer.dispose();
+  expect(root.style.getPropertyValue('--ws-display')).not.toBe(newest);
+  older.dispose();
+  expect([root.style.getPropertyValue('--ws-display'), root.style.getPropertyPriority('--ws-display')]).toEqual(["'Rajdhani'", 'important']);
+  vi.unstubAllGlobals();
+});

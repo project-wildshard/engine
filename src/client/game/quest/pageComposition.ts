@@ -131,7 +131,7 @@ async function preparePage(ctx: ShardContext, rows: QuestPageRows, lent: Readonl
     return bound.action(id);
   };
   const panels = rows.board === undefined && rows.collections === undefined ? {} : await readDataPanels(ctx.product);
-  const panel = (name: string): NonNullable<(typeof panels)[string]> => { const found = panels[name]; if (found === undefined) throw new Error(`Missing quest panel ${name}`); return found; };
+  const panel = (name: string): NonNullable<(typeof panels)[string]> => { const found = Object.hasOwn(panels, name) ? panels[name] : undefined; if (found === undefined) throw new Error(`Missing quest panel ${name}`); return found; };
   const collections = rows.collections === undefined ? new Map<string, (e: InteractEvent) => void>() : ((countPanel): Map<string, (e: InteractEvent) => void> => {
     const chip = ui.view('count', view => new DataPanel(countPanel, { scope: view }));
     ui.disposeLegacy(() => { scope.onDispose(() => { chip().root.remove(); }); });
