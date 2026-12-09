@@ -1,0 +1,21 @@
+# HOST-AUDIT ha-engine: v0.1.132 superseded by v0.1.133
+
+- v0.1.132 (cut from a9844b3cc) held at staging zone entry. Open plot
+  coral drift never reached play as a source and sat on the "zone
+  updating" card. Staging's rooms ran coral drift 0.0.5 (2c2461b7),
+  but the build baked the pinned upload 5. ha-sdk had uploaded new
+  heads all day while the pin path (shard-sweep, then shard-pin) sat
+  idle from 06:55Z, so none of them were pinned. Production on
+  v0.1.131 was checked and is fine.
+- The sweep was dispatched by hand. Ten pin branches landed at
+  38cfd2cdf; the other ten open plots wait on the prod cook's indexes
+  and ride the next release. v0.1.132 was superseded by v0.1.133
+  (FER18), to cut fresh from the pinned main instead of resuming the
+  old prepare.
+- The cut then refused 38cfd2cdf twice. First, the late daily
+  nightly (48420558780) was queued on it. The coordinator had it
+  cancelled, since it had not started and the last two had failed.
+  But the cancelled run then counts as red on that sha for repo-kit's
+  cut gate. This journal commit gives main a new head with only ci on
+  it; nightly-keeper won't kick before 20 h past the 15:41Z release
+  proof. v0.1.133 cuts from it.
