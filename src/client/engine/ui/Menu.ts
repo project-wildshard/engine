@@ -367,7 +367,7 @@ export class GameMenu {
   dressMap(look: { readonly title?: string; readonly icon?: IconId; readonly order: number }): () => void {
     const button = [...this.tabBar.children].find((child) => (child as HTMLElement).dataset['tab'] === 'map') as HTMLButtonElement | undefined;
     if (button === undefined) throw new Error('GameMenu: no map tab');
-    const original = [...button.childNodes], next = button.nextSibling;
+    const original = [...button.childNodes];
     const title = look.title ?? TABS.find((t) => t.id === 'map')?.label ?? '', glyph = look.icon ?? 'map';
     const face = tabButton(title, glyph);
     button.replaceChildren(...face.childNodes);
@@ -375,7 +375,7 @@ export class GameMenu {
     return () => {
       if (this.scope.disposed) return;
       button.replaceChildren(...original); delete button.dataset['order'];
-      this.tabBar.insertBefore(button, next?.parentNode === this.tabBar ? next : this.tabBar.firstChild); this.syncTabs();
+      this.tabBar.prepend(button); this.syncTabs(); // an unordered MAP is the first tab
     };
   }
   /** HOST-AUDIT HA28: a play tab that runs an owner's action (a book, a declared panel) instead of showing a panel here.

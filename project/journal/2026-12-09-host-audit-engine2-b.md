@@ -258,3 +258,31 @@ the worktree until the coordinator says the cut is done.
   comes back when the stay ends.
 - The retained compendium offers the journal too.
 - An open bag stays on its tab when an owner's offer reshapes it.
+
+### Codex round 2 on the tab rows (NO, four findings)
+
+Fixed:
+- A tab row naming a declared `panel` no longer opens it as a bare data
+  panel: a panel that repeats over its owner's data, or names actions,
+  would throw with no values or handlers. The row is a tab only once
+  the panel's real owner offers it (`offerPanel`), as for the journal.
+  No owner offers a declared panel yet, so such a row adds nothing.
+  That also drops the Back-key finding, which was about those panels.
+- An undressed MAP goes back to the front of the bar.
+
+Left: a grid stay's tab rows choose among the page's own bag tabs, so
+PACK and FEATS show the page's inventory and progress (its slot count,
+its feats), not the cell's. Before this a cell's rows did nothing at
+all in the grid.
+
+### HA14 held items from item rows: not built, and why
+
+The native arms stand from `held/slots.json` (`withSectionArms`). That
+document says more than item rows do today: the registration order,
+the primary, rifle, secondary and extra destinations, selection
+unlocks and the first pick, mounts, refills and upgrades (a bow's
+charged pierce, a blade's pass), plus `bindAt` and `pause`. Item rows
+give `slots`, `equip` and an `items/held/<class>/` document. Arms built
+from rows alone would guess the rest, and their step and save names
+hang off the slots id, so a guess could break a save. Format has to
+say those fields (or a rule deriving them) first.
