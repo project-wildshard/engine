@@ -13,12 +13,9 @@ const BAG_PANELS: Readonly<Record<string, string>> = { inventory: 'pack', achiev
 
 /** A tab spec dressed by its declared row: the row's title, icon and order over the engine's. Its hint stays live. */
 function dressed(spec: TabSpec, row: Tab): TabSpec {
-  return Object.defineProperties({ ...spec }, {
-    title: { value: row.title ?? spec.title, enumerable: true },
-    order: { value: row.order, enumerable: true },
-    ...(row.icon === undefined ? {} : { icon: { value: row.icon as IconId, enumerable: true } }),
-    hint: { get: () => spec.hint, enumerable: true },
-  });
+  const glyph = row.icon === undefined ? spec.icon : row.icon as IconId;
+  const out: TabSpec = { id: spec.id, title: row.title ?? spec.title, order: row.order, ...(glyph === undefined ? {} : { icon: glyph }) };
+  return Object.defineProperty(out, 'hint', { get: () => spec.hint, enumerable: true });
 }
 
 export interface BagMenuOptions {

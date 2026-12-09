@@ -17,7 +17,7 @@ export type PanelActions = ReadonlyMap<string, (value: unknown) => void>;
 export async function readDataPanels(product: { readonly file: (name: string) => Promise<Uint8Array>; readonly hasFile?: (name: string) => boolean;
   readonly shardfile?: { readonly widgets?: readonly UiWidget[] } }): Promise<Readonly<Record<string, PanelDefinition>>> {
   const rows = (product.shardfile?.widgets ?? []).filter((row): row is Extract<UiWidget, { kind: 'panel' }> => row.kind === 'panel');
-  const filed = product.hasFile?.('quests/panels.json') === false && rows.length > 0 ? {}
+  const filed = product.hasFile?.('quests/panels.json') === false ? {}
     : parseQuestPanelCatalogue(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file('quests/panels.json'))) as unknown);
   const panels: Record<string, PanelDefinition> = { ...filed };
   for (const row of rows) {

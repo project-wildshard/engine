@@ -287,7 +287,8 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
   });
   new BagMenu(menu, {
     ...(manifest.bag?.tabs === undefined ? {} : { tabs: manifest.bag.tabs }),
-    declared: (ctx.product.shardfile.widgets ?? []).filter((row): row is Tab => row.kind === 'tab'),
+    // the section, never `shardfile`: a page with no product boots here too
+    declared: (ctx.product.has('ui/ui') ? ctx.product.section('ui/ui').widgets ?? [] : []).filter((row): row is Tab => row.kind === 'tab'),
     levelName: chunk.name, progress, inventory,
     kit: () => weapons.available.map((w) => { const worn = skins.wearing(w.id); return equipmentEntry(w, weapons.current, worn ? ` · ${worn.name}` : ''); }),
     onEquip: (id) => weapons.select(id as WeaponId),

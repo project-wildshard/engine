@@ -111,6 +111,31 @@ Left, said here:
 - A `theme` row's fonts are admitted font assets (hashes, like a hashed
   icon atlas). `installThemeFonts` loads each as a `FontFace` and puts
   it first: `display` ahead of the engine's `--ws-display` faces, `body`
-  ahead of the page root's face. The scope's end takes them back. No
-  assets at hand (a grid stay without them) or a failed load keeps the
-  engine's faces.
+  ahead of `--ws-mono`, the HUD's text face. The scope's end takes them
+  back. No assets at hand (a grid stay without them) or a failed load
+  keeps the engine's faces.
+
+### Codex round 1 on HA28 (NO, eight findings)
+
+Fixed:
+- the bag read `shardfile` on a page with no product; it reads the
+  `ui/ui` section behind `has` now;
+- a dressed tab no longer spreads the engine's spec (that read the
+  live finds hint at registration);
+- a missing `quests/panels.json` is an empty catalogue, rows or none;
+  a lookup of a name nobody declared still throws;
+- each font install has its own family, holds its token per root,
+  and an older theme's end leaves a newer one in place; the token's
+  priority comes back with its value; a body font heads `--ws-mono`
+  (what `#hud` reads), never `font-family`.
+
+Left:
+- the map tab is the menu's own button: a `map` row's title, icon and
+  order don't dress it;
+- a tab icon naming an atlas cell draws blank if the bag registers
+  before the HUD installs the atlas;
+- a tab row opening `journal`, `shop` or a declared panel adds no
+  button yet, though its rows still choose which optional tabs show;
+- a grid data cell hands its HUD the copy's assets only when it
+  declares a hashed icon atlas, so a font-only cell keeps the engine's
+  faces.
