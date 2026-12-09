@@ -223,3 +223,29 @@ hit was a false pair: streamedCover's `-far`, reach` read as a zone
 name, so the far key is a named const now. Baseline 462 → 415 names
 in 143 files. Every file left is one ha-engine is moving, or a skip
 path.
+
+## HA5: the hoverboard seam
+
+The motion step called `stepBoard` straight from the engine, so the
+engine owned a game's toy: its tuning, its cruise speeds, its hard
+landing. Now the engine holds only the seam (`player/boardLaw.ts`: the
+state, move, ports and step-out types, a `BoardLaw` of `step`, `top`
+and `hardLanding`, and `boardShoved`) and the hoverboard itself sits in
+`shared/game/hoverboard/` as `HOVERBOARD`. A world lends it:
+`MotionWorld.board`. The page's Player takes `boardLaw` (session
+world.ts sets it after bootstrap); a SimHost takes `SimHostPorts.board`.
+
+Why ports and not a `useBoard` like `useWater`: a restore builds its
+own host inside the engine (`restoreSimHost`, `prepareSimHostRestore`)
+and replays before handing it back, so the law has to be there from
+construction. Ports already flow through every restore. The lenders
+are the host layer's creation sites (headless runtime, cell world, road
+and grid servers, bake worker) and `shardfileSimInput` for the
+shardfile hosts; tests that ride lend it too.
+
+Byte-identical: same function bodies moved, same order (`boardTop`
+still computes the limit then boost, `boardCapped` after), BoardState
+still in the motion state, so saves and wire words don't move. The only
+new branches are for a world with no law: `setBoard(on)` refuses, and a
+law taken mid-ride drops the rider to foot on that step. The world
+reads the law through a getter built once, no per-step closure.

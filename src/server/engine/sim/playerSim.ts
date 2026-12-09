@@ -8,8 +8,7 @@ import { floorBelow } from '../../../shared/engine/physics/query';
 import { applyImpulse } from '../../../shared/engine/player/impulse';
 import { hardFallHit } from '../../../shared/engine/player/fall';
 import { distanceShoveSpeed, hitShoveSpeed, shoveHop, startShove, type ShoveState } from '../../../shared/engine/player/shove';
-import { HOVER_HARD_LANDING, type BoardState } from '../../../shared/engine/player/board';
-import { hoverSpeed } from '../../../shared/engine/player/hoverSpeed';
+import type { BoardLaw, BoardState } from '../../../shared/engine/player/boardLaw';
 import { COYOTE_MS, type JumpState } from '../../../shared/engine/player/jump';
 import { pondBob, type SwimState } from '../../../shared/engine/player/swim';
 import { localWalkingMove, wadeScale } from '../../../shared/engine/player/walk';
@@ -74,9 +73,9 @@ export class PlayerSim implements PlayerMotionState {
   moveScale = 1;
   /** The running creature-hit knockback, the client Player's shove law (player/shove.ts). */
   readonly shove: ShoveState = { t: 0, vx: 0, vz: 0 };
-  /** The hoverboard (SF72): on the board, each step runs the client Player's board law (player/board.ts) instead of the
-   * walk, and the board-only colliders (SimHost.boardColliders) collide. Off by default. Riding near the ride height is
-   * the fall's own ground, as on the client's Player. */
+  /** The hoverboard (SF72): on the board, each step runs the board law the host lends (SimHostPorts.board, the client
+   * Player's own) instead of the walk, and the board-only colliders (SimHost.boardColliders) collide. Off by default.
+   * Riding near the ride height is the fall's own ground, as on the client's Player. */
   readonly board: BoardState & { on: boolean } = boardOn(this.fall);
   /** SF34: the swim (player/swim.ts, the client Player's water law), only on a host with water (useWater): on once the
    *  feet float, with the law's dive, haul-out and stroke clocks. */
@@ -352,12 +351,13 @@ export class PlayerSim implements PlayerMotionState {
   private motionWorld(): MotionWorld {
     const motor = (): CharacterMotor => this.motor, water = (): boolean => this.host.water !== undefined;
     const walking = (): SimWalkingControl => this.walking, ride = (): MotionRide | null => this.ride;
-    const floors = (): readonly MotionPlatform[] => this.host.floors;
+    const floors = (): readonly MotionPlatform[] => this.host.floors, board = (): BoardLaw | null => this.host.board;
     const coyote = (): number => this.host.level.player.coyoteMs ?? COYOTE_MS;
     return {
       get motor() { return motor(); },
       get ride() { return ride(); },
       get hasWater() { return water(); },
+      get board() { return board(); },
       // the level's water (useWater): the board rides its surface, as the client's; none without it
       water: (x, z) => this.host.water?.surfaceAt(x, z) ?? null,
       heightAt: (x, z) => this.host.heightAt(x, z),
@@ -369,7 +369,7 @@ export class PlayerSim implements PlayerMotionState {
         get crouching() { return walking().crouching; },
         get coyoteMs() { return coyote(); },
       },
-      boardTop: () => hoverSpeed(this.hoverSpeedLimit?.(), this.boosted),
+      boardTop: () => this.host.board?.top(this.hoverSpeedLimit?.(), this.boosted) ?? 0,
       boardCapped: () => this.hoverSpeedLimit !== null || this.boosted,
       jumped: () => { this.host.events.emit('player.jump', true); },
       dodged: () => { this.host.events.emit('player.dodge', true); },
@@ -377,7 +377,7 @@ export class PlayerSim implements PlayerMotionState {
       dodgeScale: () => this.health.attributes['dodgeCooldownMul'] ?? 1,
       // a hard landing files the client's fall hit (Player.onLand(hard) → PlayerHurt.fall)
       landed: (hard) => { this.deeds.lands++; if (hard) this.host.combat.hit(hardFallHit(this.health, this.position)); },
-      boardLanded: (speed) => { if (speed > HOVER_HARD_LANDING) this.host.combat.hit(hardFallHit(this.health, this.position)); },
+      boardLanded: (speed) => { if (speed > (this.host.board?.hardLanding ?? Infinity)) this.host.combat.hit(hardFallHit(this.health, this.position)); },
       swimChanged: (on) => { this.host.events.emit('player.swim', on); },
       stroked: () => undefined,
       scratch: null,

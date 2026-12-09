@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import { boardShoved, type BoardState } from './board';
+import { boardShoved, type BoardState } from './boardLaw';
 
 /** How fast a transient player impulse fades (1/s): each fixed step scales it by e^(-rate · dt). */
 export const IMPULSE_DECAY_RATE = 3.5;

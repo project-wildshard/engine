@@ -3,6 +3,7 @@ import { bindCreatureSenses, installCreatureSensesContract } from '../shardfile/
 import { installCreatureVolumes } from '../shardfile/creatureVolumes';
 import type { CreatureVolumePose } from '@wildshard/engine/physics/creatureVolumes';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import { HOVERBOARD } from '../../../shared/game/hoverboard/board';
 import { dataPerchBrains, preflightPlainPerches } from '../shardfile/dataPerchBrains';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { adoptBuffer } from '@wildshard/engine/core/ownedBuffer';
@@ -484,7 +485,7 @@ function shardfileSimInput(source: Shardfile, assets: ReadonlyMap<string, Uint8A
   return {level: { version: SIM_API_VERSION, id: shard.identity.slug, seed: shard.identity.seed,
     ground: { size: 500, height: 0 }, player: { at: { x: shard.spawn.x, y: shard.spawn.y, z: shard.spawn.z }, yaw: shard.spawn.yaw, speed: Math.min(5, shard.authorCaps.speed) },
     entities: declaredSpawnEntities(shard), weapon, quests: [],
-  }, ports: { ...ports, ground: ports.ground !== false && terrain === undefined && shard.meshCollision === null && shard.entryways.some(entry => (entry.kind ?? 'ground') === 'ground'), heightAt }};
+  }, ports: { board: HOVERBOARD, ...ports, ground: ports.ground !== false && terrain === undefined && shard.meshCollision === null && shard.entryways.some(entry => (entry.kind ?? 'ground') === 'ground'), heightAt }};
 }
 /** Install the ordinary native simulation once. */
 export function createShardfileSim(shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, ports: ShardfileSimPorts): ShardfileSimulation {

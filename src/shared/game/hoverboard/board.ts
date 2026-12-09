@@ -1,5 +1,6 @@
-import { hoverCoastDecel } from './hoverSpeed';
-import { groundedVelocity } from './fall';
+import { groundedVelocity } from '@wildshard/engine/player/fall';
+import type { BoardLaw, BoardMove, BoardPorts, BoardState, BoardStepOut } from '@wildshard/engine/player/boardLaw';
+import { hoverCoastDecel, hoverSpeed } from './hoverSpeed';
 
 /** A world point or velocity (m, m/s): three's Vector3, or the client Player's plain `want`. */
 interface Vec3 { x: number; y: number; z: number }
@@ -22,42 +23,6 @@ export const HOVER_JUMP = 9.5;
 export const HOVER_JUMP_GRAVITY = 15;
 /** A board touchdown faster than this (m/s down) is hard (the client's onLand(hard), PlayerHurt's fall hit). */
 export const HOVER_HARD_LANDING = 9;
-
-/** The rider's board state the law reads and writes (the client Player's own fields, the SimHost's playerBoard). */
-export interface BoardState {
-  /** airborne after a jump or an upward shove: the spring is off and HOVER_JUMP_GRAVITY pulls */
-  hoverAir: boolean;
-  /** height over the ride height (m) after the last step */
-  hoverBob: number;
-  /** riding near the ride height (a jump is allowed) */
-  onGround: boolean;
-}
-/** One step's resolved stick: world-space move direction (length ≤ 1, `len` its length), heading and the speed cap. */
-export interface BoardMove {
-  mx: number; mz: number; len: number; yaw: number;
-  /** cruise speed (m/s, hoverSpeed()) */
-  top: number;
-  /** clamp the horizontal speed to `top` (the grid's position-dependent limit); standalone boards are not clamped */
-  capped: boolean;
-  jump: boolean;
-}
-/** What the board's host supplies: the motor, the ground under the feet, the water surface and the two moments. */
-export interface BoardPorts {
-  /** the rider's motor (CharacterMotor.move: walls, posts and trunks stop the board) */
-  move: (feet: Vec3, want: Vec3) => void;
-  /** the highest floor under the feet after the horizontal move: terrain, a platform, a collider floor */
-  ground: () => number;
-  /** Whether that floor supports a jump. A repulsor can follow a steep bank but cannot launch from it. */
-  canJump?: (ground: number) => boolean;
-  /** the rest water surface at (x, z), or null */
-  water: (x: number, z: number) => number | null;
-  /** the board jumped this step */
-  jumped: () => void;
-  /** an airborne board touched down at `speed` m/s (downward) */
-  landed: (speed: number) => void;
-}
-/** Telemetry a step leaves for the view: lateral and forward speed along the heading, forward acceleration, the water. */
-export interface BoardStepOut { lat: number; fwd: number; accel: number; water: number | null }
 
 /**
  * The hoverboard's motion law, shared by the client's Player and the headless SimHost so the two never drift (SF72):
@@ -127,7 +92,5 @@ export function stepBoard(position: Vec3, v: Vec3, impulse: Readonly<Vec3>, want
   out.water = ws;
 }
 
-/** An upward shove (an updraft's lift, a wisp's burst) puts a riding board in the air, as the client Player's `impulse`. */
-export function boardShoved(state: BoardState, vy: number): void {
-  if (vy > 0) { state.onGround = false; state.hoverAir = true; }
-}
+/** HOST-AUDIT HA5 (S57): the hoverboard as the law a page or a host lends its motion step. */
+export const HOVERBOARD: BoardLaw = Object.freeze({ step: stepBoard, top: hoverSpeed, hardLanding: HOVER_HARD_LANDING });

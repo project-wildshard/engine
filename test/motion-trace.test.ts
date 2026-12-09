@@ -17,6 +17,7 @@ import { groups } from '../src/shared/engine/physics/groups';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { lockOn } from '../src/client/engine/player/AimTargets';
 import { Player } from '../src/client/engine/player/Player';
+import { HOVERBOARD } from '../src/shared/game/hoverboard/board';
 
 // P1-E5.3 B1: the page's motion law on record, before any A row moves the server onto it (J112). One seeded 40,000-tick
 // run through the real Player, on its real device path (input, fixed step, update), with the camera in every hash, at the
@@ -84,6 +85,7 @@ async function run(frame: number): Promise<Trace> {
   const { deck } = arena(R, physics);
   const camera = new PerspectiveCamera(), canvas = document.createElement('canvas');
   const player = new Player(camera, physics, canvas, { waterLine: { update: () => undefined, setHint: () => undefined } });
+  player.boardLaw = HOVERBOARD;
   const events = new Events(), scope = new Scope('motion-trace'), target = { alive: true, kind: 'trace', position: new Vector3() };
   let traversing = false, crouch = false;
   player.traversalEvents = events; player.locked = true;

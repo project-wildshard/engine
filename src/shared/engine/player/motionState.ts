@@ -12,7 +12,7 @@
  */
 import { Vector3 } from 'three';
 import { MOTOR_WORDS, type CharacterMotor } from '../physics/CharacterMotor';
-import type { BoardState } from './board';
+import type { BoardState } from './boardLaw';
 import type { PlayerMotionState } from './motion';
 
 const STATE_WORDS = 36;
@@ -24,7 +24,7 @@ export const CAPTURED: {
 export const MOTION_WORDS: number = STATE_WORDS + MOTOR_WORDS;
 
 /**
- * The fall's ground as the board's, which is the one alias left: `stepBoard` takes the board as its state and riding near
+ * The fall's ground as the board's, which is the one alias left: the board law (`BoardLaw.step`) takes the board as its state and riding near
  * the ride height is that ground. It goes when the board law takes `fall`.
  */
 function ridingOn(fall: { grounded: boolean }): BoardState & { on: boolean } {

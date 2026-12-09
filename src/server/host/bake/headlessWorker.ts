@@ -3,6 +3,7 @@ import '@wildshard/engine/core/portableMathFirst';
 import {createNativeHeadlessTape} from '../../../shared/host/headlessTape';
 import { runHeadlessJourney } from '../../../shared/host/headlessJourney';
 import { proveShardfileEntries } from '@wildshard/engine/game/bake/entryways';
+import { HOVERBOARD } from '@wildshard/engine/game/hoverboard/board';
 import { openWorldAdapter } from '../openWorld';
 import { createNativeHeadlessAdapter } from '../headlessRuntime';
 import { diagnosticNow } from '@wildshard/engine/core/clock';
@@ -62,7 +63,7 @@ await runTickWorker(async raw => {
   if (payload.snapshot !== undefined) {
     const level = sim.host.level; sim.dispose();
     let installed: ShardfileSimulation | undefined;
-    const host = restoreSimHost(level, { rapier }, decodeSimSnapshot(payload.snapshot), fresh => { installed = bindShardfileSim(fresh, shard, payload.assets, { ...ports, restoring: true }); kit = installDeclaredKitItems(fresh, shard, installed.itemHooks); });
+    const host = restoreSimHost(level, { rapier, board: HOVERBOARD }, decodeSimSnapshot(payload.snapshot), fresh => { installed = bindShardfileSim(fresh, shard, payload.assets, { ...ports, restoring: true }); kit = installDeclaredKitItems(fresh, shard, installed.itemHooks); });
     if (installed === undefined) { host.dispose(); throw new Error('Missing restored headless adapters'); }
     sim = installed;
   }

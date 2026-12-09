@@ -21,6 +21,7 @@ import { type Music as LevelMusic, Music } from '@wildshard/engine/audio/Music';
 import type { LevelContext } from '@wildshard/engine/level/context';
 import { toLevelSpec } from '../shard/spec';
 import { gridLevel } from '../../../shared/game/grid/pageMode';
+import { HOVERBOARD } from '../../../shared/game/hoverboard/board';
 import { gridPageShellLevel } from '../grid/pageShell';
 import { manifestAdmittedSource } from '../shardfile/runtimeFolder';
 import type * as THREE from 'three';
@@ -68,6 +69,7 @@ async function buildWorld(ctx: Awaited<ReturnType<typeof dataStage>>, level: Lev
   if (earlyProgramsOn()) queueBakedPrograms(bakedEntryPrograms(ctx.slug));
   const world = Object.assign(await bootstrap(step, session.ownedGridHome ? gridPageShellLevel(selected, manifestAdmittedSource(manifest)) : gridLevel(toLevelSpec(selected, product)), INPUT_CONTEXTS), { chunk: manifest });
   const { game, sky, player, forest, params, chunk, registry } = world;
+  player.boardLaw = HOVERBOARD; // HOST-AUDIT HA5: the page lends its player the game's hoverboard
   // TR-4b: a software rasterizer paints the lean loading card from here on (Loading.leanForSoftwareGl): the full card's repaints
   // shared its GPU queue with the boot's GL work and held each first-frame unit a painted frame behind them
   if (softwareRasterizer(webglRendererName(game.renderer.getContext()))) ctx.loading.leanForSoftwareGl();

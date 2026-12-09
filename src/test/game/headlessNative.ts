@@ -19,6 +19,7 @@ import { simPlayerCommand, type HeadlessCommand, type HeadlessEffect } from '../
 import type { TickWorkerAdapter } from '../../server/host/tickWorkerLoop';
 import { leadCommands, leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { saveRevision } from '../../shared/game/shardfile/saveRevision';
+import { HOVERBOARD } from '../../shared/game/hoverboard/board';
 import { installSimReads, simReadsSection } from '../../server/game/shardfile/simReads';
 
 /** The world a product's own native plan builds: what the tick worker runs, for proofs that wrap or drive it. */
@@ -67,7 +68,7 @@ export async function createNativeProofResident(preparation: HeadlessRuntimeInpu
   const saved = snapshot === undefined ? undefined : typeof snapshot === 'string' ? decodeSimSnapshotBytes(snapshot) : admitSimSnapshotBytes(snapshot);
   const combat = createNativeCombatFrame();
   const context: HeadlessRuntimeInstallation = { combat, restoring: saved !== undefined, ...(saved === undefined ? {} : { snapshot: saved }), commands: () => commands, emit: effect => { effects.push(effect); } };
-  const ports = { ...plan.ports, rapier: preparation.rapier };
+  const ports = { ...plan.ports, rapier: preparation.rapier, board: HOVERBOARD };
   let installing: SimHost | undefined;
   let host: SimHost;
   try {

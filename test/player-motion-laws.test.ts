@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { stepPlayerMotion, type MotionWorld, type PlayerMotionState } from '../src/shared/engine/player/motion';
+import { setBoard, stepPlayerMotion, type MotionWorld, type PlayerMotionState } from '../src/shared/engine/player/motion';
+import { HOVERBOARD } from '../src/shared/game/hoverboard/board';
 
 // P1-E5.3: one step, one law, the page's (J112). What the law table's rows did, held.
 
@@ -20,7 +21,7 @@ function world(): MotionWorld & { moves: number } {
       w.moves++; feet.x += want.x; feet.z += want.z; feet.y = Math.max(0, feet.y + want.y); result.grounded = feet.y === 0; return result;
     } },
     foot: { speed: () => 4, crouching: false, coyoteMs: 100 },
-    boardTop: () => 14, boardCapped: () => false, jumped: () => undefined, dodged: () => undefined, landed: () => undefined, boardLanded: () => undefined, lunged: () => undefined, dodgeScale: () => 1,
+    board: HOVERBOARD, boardTop: () => 14, boardCapped: () => false, jumped: () => undefined, dodged: () => undefined, landed: () => undefined, boardLanded: () => undefined, lunged: () => undefined, dodgeScale: () => 1,
     swimChanged: () => undefined, stroked: () => undefined, ride: null, scratch: null };
   return w;
 }
@@ -51,5 +52,21 @@ describe('the one law', () => {
     Object.assign(s.board, { on: true });
     stepPlayerMotion(s, still, world(), DT);
     expect(s.velocity.x).toBeGreaterThan(2); // it coasts down from 3, and is not dropped
+  });
+  // HOST-AUDIT HA5: the board is a law the world lends, never the engine's own
+  test('a world that lends no board law has no board', () => {
+    const s = player(), w: MotionWorld = { ...world(), board: null };
+    setBoard(s, w, true);
+    expect(s.board.on).toBe(false);
+    expect(stepPlayerMotion(s, still, w, DT).mode).toBe('foot');
+  });
+  test('a law taken away mid-ride puts the rider on foot', () => {
+    const s = player(), w = world();
+    setBoard(s, w, true);
+    expect(s.board.on).toBe(true);
+    const bare: MotionWorld = { ...w, board: null, scratch: null };
+    stepPlayerMotion(s, still, bare, DT);
+    expect(s.board.on).toBe(false);
+    expect(stepPlayerMotion(s, still, bare, DT).mode).toBe('foot');
   });
 });

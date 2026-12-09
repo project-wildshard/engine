@@ -2,6 +2,7 @@ import {createNativeHeadlessTape} from '../../shared/host/headlessTape';
 import * as v from 'valibot';
 import { runHeadlessJourney } from '../../shared/host/headlessJourney';
 import { registerNativeQuestInputs } from '@wildshard/engine/game/quest/nativeInputs';
+import { HOVERBOARD } from '@wildshard/engine/game/hoverboard/board';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { prepareAssetDecoders } from '@wildshard/format/shardfileAssets';
 import { parseNativeRuntimePlan } from '@wildshard/format/nativeRuntimePlan';
@@ -277,7 +278,7 @@ export async function createNativeHeadlessResident(preparation: HeadlessRuntimeI
   const combat = createNativeCombatFrame();
   const otherCommands = new Map<string, readonly HeadlessCommand[]>();
   const context: HeadlessRuntimeInstallation = { combat, ...(world?.room === true ? { room: true } : {}), restoring: saved !== undefined, ...(saved === undefined ? {} : { snapshot: saved }), commands: () => commands, playerCommands: id => otherCommands.get(id) ?? [], emit: effect => { effects.push(effect); } };
-  const ports = { ...plan.ports, rapier: preparation.rapier };
+  const ports = { ...plan.ports, rapier: preparation.rapier, board: HOVERBOARD }; // HOST-AUDIT HA5: the game's hoverboard
   // H18: with no `first` of its own, a resident installs its product's sim reads first, as a cell world does: the server runs
   // no view module, so the slot and arena owners refuse a world whose reads they can't find
   const first = world?.first ?? ((target: SimHost): void => { installSimReads(target, simReadsSection(preparation.sections, preparation.product)); });

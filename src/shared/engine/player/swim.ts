@@ -1,6 +1,6 @@
 /**
  * The water law (SHARD-PLATFORM SF34): wading and swimming, the motor's two water modes, shared by the client Player and
- * the headless SimHost (`SimHost.useWater`) as the hoverboard's law is (player/board.ts). On foot the feet wade while water
+ * the headless SimHost (`SimHost.useWater`) as the board law is (player/boardLaw.ts, the game's hoverboard). On foot the feet wade while water
  * stands over them (slower, no sprint past the knee, a softer landing); past SWIM_IN of water over the ground the walk hands
  * over to the swim, where buoyancy (not gravity) eases the feet to the float height, DIVE and SURFACE drive the depth,
  * a deck within reach is climbed onto and the bottom rising under SWIM_OUT stands the swimmer up again.

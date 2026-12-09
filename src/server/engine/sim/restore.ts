@@ -1,5 +1,4 @@
 import { createSimHost, type SimHost, type SimHostPorts, type SimLevel } from '../sim';
-import type { Rapier } from '../../../shared/engine/physics/rapier';
 import { closeRestoreChecks, openRestoreChecks, restoreInstalledHost, validateSnapshot, type SimSnapshot, type SimSnapshotBytes } from '../../../shared/engine/sim/snapshot';
 
 /** One fresh unpublished host may be retained or restored once, never restored after stepping. */
@@ -30,7 +29,7 @@ export function prepareSimHostRestore(level: SimLevel, ports: SimHostPorts): Pre
     } };
 }
 /** Boot a fresh matching level, reinstall scoped adapters, then restore every continuation before replay. */
-export function restoreSimHost(level: SimLevel, ports: { rapier: Rapier }, saved: SimSnapshot | SimSnapshotBytes, install?: (host: SimHost) => void): SimHost {
+export function restoreSimHost(level: SimLevel, ports: Pick<SimHostPorts, 'rapier' | 'board'>, saved: SimSnapshot | SimSnapshotBytes, install?: (host: SimHost) => void): SimHost {
   validateSnapshot(level, saved);
   const host = createSimHost(level, ports), checks = openRestoreChecks(host);
   return restoreInstalledHost(host, ports, saved, checks, install);

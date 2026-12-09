@@ -11,6 +11,7 @@ import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
+import { HOVERBOARD } from '../src/shared/game/hoverboard/board';
 
 // P1-E5.2a: one SimHost, many players. Health, strike runner, motor and every clock of the movement law are per player.
 let rapier: Rapier;
@@ -18,7 +19,7 @@ beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/ph
 const target = SIM_LEVEL.entities[0]?.id ?? '';
 const walk = (moveX: number, moveZ: number, extra: Partial<SimCommand> = {}): SimCommand => ({ moveX, moveZ, yaw: 0, ...extra });
 function hostWithPlayers(count: number, level: SimLevel = SIM_LEVEL): SimHost {
-  const host = createSimHost(level, { rapier });
+  const host = createSimHost(level, { rapier, board: HOVERBOARD });
   for (let index = 1; index < count; index++) host.addPlayer(`bot:${String(index)}`, { x: index * 2, y: 0, z: 0 });
   return host;
 }
@@ -62,7 +63,7 @@ test('a tick refuses a command for a player it does not hold, before anything mo
 });
 
 test('a NetCommand drives a player directly, and the world law matches the one tape command it resolves to', () => {
-  const host = hostWithPlayers(2), other = createSimHost(SIM_LEVEL, { rapier }), bot = player(host, 'bot:1');
+  const host = hostWithPlayers(2), other = createSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }), bot = player(host, 'bot:1');
   other.addPlayer('bot:1', { x: 2, y: 0, z: 0 });
   const net = { seq: 1, viewTick: 0, steer: { keyX: 0, keyY: 1, stickX: 0, stickY: 0 }, yaw: 0.5, pitch: 0, buttons: NET_BUTTONS.sprint };
   const tape: SimCommand = { moveX: -Math.sin(0.5), moveZ: -Math.cos(0.5), yaw: 0.5, commandVersion: 1, steer: net.steer, sprint: true, crouch: false, dive: false, surface: false };
@@ -116,7 +117,7 @@ test('a room of players saves and restores exactly', () => {
   const saved = snapshotSimHost(host), wire = serializeSimSnapshot(saved), decoded = decodeSimSnapshot(wire);
   expect(saved.version).toBe(SIM_SNAPSHOT_VERSION); expect(saved.apiVersion).toBe(SIM_API_VERSION);
   expect(decoded.players.map(entry => entry.id)).toEqual(['actor.player', 'bot:1', 'bot:2', 'bot:3']);
-  const restored = restoreSimHost(SIM_LEVEL, { rapier }, decoded);
+  const restored = restoreSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }, decoded);
   expect(canonicalSimDigest(snapshotSimHostBytes(restored))).toBe(canonicalSimDigest(snapshotSimHostBytes(host)));
   for (let tick = 0; tick < 45; tick++) { host.step(commands); restored.step(commands); }
   expect(canonicalSimDigest(snapshotSimHostBytes(restored))).toBe(canonicalSimDigest(snapshotSimHostBytes(host)));
@@ -131,14 +132,14 @@ test('queued player references name both seats and still restore legacy default 
     host.events.restore({ version: 1, frameCount: 0, frameBound: false, queue: [{ name: 'fault', payload: [owner, other] }] }, value => value);
     const saved = snapshotSimHost(host);
     expect(saved.events.queue[0]?.payload).toEqual({ kind: 'array', items: [{ kind: 'player', id: owner.id }, { kind: 'player', id: other.id }] });
-    restored = restoreSimHost(SIM_LEVEL, { rapier }, saved);
+    restored = restoreSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }, saved);
     const read = restored.events.snapshot(value => value).queue[0]?.payload;
     if (!Array.isArray(read)) throw new Error('Missing restored player references');
     expect(read[0]).toBe(player(restored, owner.id)); expect(read[1]).toBe(player(restored, other.id));
     const old = structuredClone(saved), event = old.events.queue[0];
     if (event === undefined) throw new Error('Missing saved event');
     event.payload = { kind: 'array', items: [{ kind: 'player' }, { kind: 'player', id: other.id }] };
-    legacy = restoreSimHost(SIM_LEVEL, { rapier }, old);
+    legacy = restoreSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }, old);
     const prior = legacy.events.snapshot(value => value).queue[0]?.payload;
     if (!Array.isArray(prior)) throw new Error('Missing legacy player references');
     expect(prior[0]).toBe(player(legacy, owner.id)); expect(prior[1]).toBe(player(legacy, other.id));
@@ -151,7 +152,7 @@ test('legacy references keep their owned identity when an installer reorders the
   try {
     const saved = snapshotSimHost(host);
     saved.events.queue.push({ name: 'fault', payload: { kind: 'record', entries: [['owner', { kind: 'player' }], ['other', { kind: 'player', id: 'bot:1' }]] } });
-    restored = restoreSimHost(SIM_LEVEL, { rapier }, saved, fresh => {
+    restored = restoreSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }, saved, fresh => {
       fresh.addPlayer('bot:1');
       const owner = player(fresh, 'actor.player');
       fresh.players.delete(owner.id); fresh.players.set(owner.id, owner);
@@ -160,7 +161,7 @@ test('legacy references keep their owned identity when an installer reorders the
     expect(payload).toEqual({ owner: player(restored, 'actor.player'), other: player(restored, 'bot:1') });
     const wrong = structuredClone(saved);
     wrong.players.reverse();
-    expect(() => restoreSimHost(SIM_LEVEL, { rapier }, wrong)).toThrow('Snapshot instance registrations do not match');
+    expect(() => restoreSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }, wrong)).toThrow('Snapshot instance registrations do not match');
   } finally { restored?.dispose(); host.dispose(); }
 });
 

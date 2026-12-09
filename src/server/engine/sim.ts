@@ -1,4 +1,5 @@
 import type { MotionPlatform, MotionRide } from '../../shared/engine/player/motion';
+import type { BoardLaw } from '../../shared/engine/player/boardLaw';
 import { validateLocalMovement, type LocalMovementCommand } from '../../shared/engine/input/commands';
 import type { NetCommand } from '@wildshard/wire/netCommand';
 import { Vector3 } from 'three';
@@ -179,6 +180,8 @@ export interface SimHostPorts {
   /** Frozen grid neighbours have logical player state, but no player capsule or controller. */
   playerBody?: boolean;
   fixedStep?: (run: () => void) => () => void;
+  /** HOST-AUDIT HA5: the board law this host's players ride (the game's hoverboard); absent, no player here boards. */
+  board?: BoardLaw;
 }
 
 /** A Vector3 that reads and writes whichever vector `read` names at the moment. */
@@ -278,6 +281,8 @@ export class SimHost {
   readonly floors: MotionPlatform[] = [];
   /** SF34: the level's water (useWater), if any. */
   water: SimWater | undefined;
+  /** HOST-AUDIT HA5: the board law the host's ports lent, or null: a player here never steps on a board. */
+  readonly board: BoardLaw | null;
   private bands: { clocks: BodyBandClocks; rate: (body: AnimalSim) => string; present: ((body: AnimalSim) => boolean) | undefined; physics: boolean; fixedSteps: boolean; legacyDivisor: ((body: AnimalSim) => number) | undefined } | undefined;
   private bodyStep: SimBodyStep | undefined;
   // Reused visitor state keeps this turn's captured hooks/band decision even
@@ -296,7 +301,7 @@ export class SimHost {
     if ((ports.physics === undefined) !== (ports.player === undefined) || (ports.physics !== undefined && (ports.events === undefined || ports.clock === undefined || ports.combat === undefined))) throw new Error('Borrowed simulation needs physics, player, events, clock and combat together');
     if (ports.fixedStep !== undefined && ports.physics === undefined) throw new Error('A fixed-step driver belongs to a borrowed world');
     if (ports.groundResolution !== undefined && ![256, 257].includes(ports.groundResolution)) throw new RangeError('Invalid native ground resolution');
-    this.embedded = ports.physics !== undefined; this.ownsPlayer = ports.player === undefined;
+    this.embedded = ports.physics !== undefined; this.ownsPlayer = ports.player === undefined; this.board = ports.board ?? null;
     this.level = level; this.scope = ports.scope?.child(`sim:${level.id}`) ?? new Scope(`sim:${level.id}`); this.rng = new RngService(level.seed);
     this.heightAt = ports.heightAt ?? (() => level.ground.height);
     this.events = ports.events ?? new Events(); this.clock = ports.clock ?? new GameClock();

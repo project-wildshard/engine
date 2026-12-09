@@ -49,6 +49,7 @@ import { FallFloor, shardFallFloor, shardPlayArea } from './fallFloor';
 import { stepResident } from '../../../shared/host/standalone/netInput';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
 import { saveRevision } from '@wildshard/engine/game/shardfile/saveRevision';
+import { HOVERBOARD } from '@wildshard/engine/game/hoverboard/board';
 import { hasServerPlan, serverPlanFeatures } from '@wildshard/engine/game/shardfile/serverPlan';
 import { installSimReads, simReadsSection } from '@wildshard/engine/game/shardfile/simReads';
 
@@ -140,7 +141,7 @@ async function openDataCell(input: HeadlessRuntimeInput, snapshot: string | SimS
   }
   const probe = createShardfileSim(shard, assets, ports), { level } = probe.host; probe.dispose();
   const installed: { value?: ReturnType<typeof bindShardfileSim>; kit?: DeclaredKitItems | null } = {};
-  const host = restoreSimHost(level, { rapier }, typeof snapshot === 'string' ? decodeSimSnapshot(snapshot) : snapshot, restored => { installed.value = bindShardfileSim(restored, shard, assets, { ...ports, restoring: true }); installed.kit = kitOf(installed.value); installDataCellLoot(restored, shard, effects, alone); installCellHome(restored); if (installed.value.colliders.size > 0) registerInstalled(restored, 'collision'); });
+  const host = restoreSimHost(level, { rapier, board: HOVERBOARD }, typeof snapshot === 'string' ? decodeSimSnapshot(snapshot) : snapshot, restored => { installed.value = bindShardfileSim(restored, shard, assets, { ...ports, restoring: true }); installed.kit = kitOf(installed.value); installDataCellLoot(restored, shard, effects, alone); installCellHome(restored); if (installed.value.colliders.size > 0) registerInstalled(restored, 'collision'); });
   return { host, sim: () => installed.value, kit: () => installed.kit ?? null, dispose: () => { (installed.value ?? { dispose: () => { host.dispose(); } }).dispose(); } };
 }
 

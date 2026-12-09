@@ -8,6 +8,7 @@ import { floorBelow } from '../src/shared/engine/physics/query';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { stepPlayerMotion, WALKABLE_GROUND_Y, type MotionWorld } from '../src/shared/engine/player/motion';
 import { createMotionState } from '../src/shared/engine/player/motionState';
+import { HOVERBOARD } from '../src/shared/game/hoverboard/board';
 
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
@@ -23,7 +24,7 @@ function room(wallHeight: number, floorHeight = 0) {
   const world: MotionWorld = {
     motor, ride: null, hasWater: false, water: () => null, heightAt: () => floorHeight, platforms: [],
     floor: (x, z, top, drop, normal) => floorBelow(physics, x, z, top, drop, motor.collider, motor.solidOnly, normal),
-    bob: () => 0, foot: { speed: () => 4.3, crouching: false, coyoteMs: 100 }, boardTop: () => 14, boardCapped: () => false,
+    bob: () => 0, foot: { speed: () => 4.3, crouching: false, coyoteMs: 100 }, board: HOVERBOARD, boardTop: () => 14, boardCapped: () => false,
     jumped: noop, dodged: noop, lunged: noop, dodgeScale: () => 1, landed: noop, boardLanded: noop, swimChanged: noop, stroked: noop, scratch: null,
   };
   return { state, world, physics, motor, close: () => { motor.dispose(); physics.dispose(); } };

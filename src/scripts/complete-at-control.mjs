@@ -545,7 +545,7 @@ try {
     }
     report.lapComplete = legs.every(leg => report.lapResults.some(r => r.leg === leg.name && r.complete));
     // boost is proven engaged (every board sample: Developer boost on, a cap of none or the grid interior 14 m/s, so a 56 m/s
-    // top, src/shared/engine/player/hoverSpeed.ts); the speed
+    // top, src/shared/game/hoverboard/hoverSpeed.ts); the speed
     // travelled is the course's (frame to frame in the trace: a velocity sample reads 56 against a wall it is stuck on)
     // the route's no-boost legs (`lap.boost: false`, D226) drive the board at normal speed: they never count as the boost proof
     const boardRuns = report.lapResults.filter(r => r.on === 'board' && r.boost !== false);

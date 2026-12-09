@@ -18,6 +18,7 @@ import { leadPlayer } from '../../../src/shared/engine/sim/leadPlayer';
 import type { PlayerSim } from '../../../src/server/engine/sim/playerSim';
 import { SIM_CREATURE_RECIPE } from '../../../src/test/game/creatureRecipe';
 import { SIM_LEVEL } from '../sim-level/level';
+import { HOVERBOARD } from '../../../src/shared/game/hoverboard/board';
 
 // P1-E5.3 B2: one command stream through the real `Player` and the real `PlayerSim`, each in its own world, built from one
 // course. Every tick compares the feet (2 cm, E5-REPLICATION §9) and the flags that say what the player is doing. The A
@@ -179,6 +180,7 @@ export class PageSide implements MotionEvents {
     const physics = this.physics = new Physics(R);
     this.course = buildCourse(physics);
     const { start } = scenario, player = this.player = new Player(this.camera, physics, document.createElement('canvas'), { waterLine: { update: () => undefined, setHint: () => undefined } });
+    player.boardLaw = HOVERBOARD;
     player.bindFrame(physics, player.motor, { heightAt: courseHeightAt, waterSurfaceAt: courseWaterAt, platforms: courseFloors });
     player.position.set(start.x, start.y ?? courseHeightAt(start.x, start.z), start.z); player.yaw = start.yaw;
     player.motor.resetAt(player.position);
@@ -239,7 +241,7 @@ export class HostSide implements MotionEvents {
     const level: SimLevel = { ...SIM_LEVEL, entities: body === undefined ? [] : [{ ...SIM_CREATURE_RECIPE, id: TARGET_ID, at: { x: body.x, y: 0, z: body.z } }], quests: [],
       // a level's own walking speed, as Sunscar authors one: A2's 18th difference
       ground: { size: SIZE, height: 0 }, player: { at: { x: start.x, y: start.y ?? courseHeightAt(start.x, start.z), z: start.z }, yaw: start.yaw, speed: 5 } };
-    const host = this.host = createSimHost(level, { rapier: R, ground: false, heightAt: courseHeightAt });
+    const host = this.host = createSimHost(level, { rapier: R, ground: false, heightAt: courseHeightAt, board: HOVERBOARD });
     this.course = buildCourse(host.physics); this.scenario = scenario; this.player = leadPlayer(host);
     host.floors.push(...courseFloors);
     for (const actor of host.entities.values()) actor.harnessHold = true;

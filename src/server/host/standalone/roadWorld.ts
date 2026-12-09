@@ -12,6 +12,7 @@ import { SIM_API_VERSION } from '@wildshard/engine/sim/apiVersion';
 import type { GridCell } from '@wildshard/engine/game/grid/assembly';
 import type { GridCollisionStrip } from '@wildshard/engine/game/grid/gridCollision';
 import { HOST_PROBE } from '@wildshard/engine/game/shard/simulation';
+import { HOVERBOARD } from '@wildshard/engine/game/hoverboard/board';
 import { installVoidFloor, voidFloorBoxes } from '@wildshard/engine/game/grid/voidFloor';
 import { FALL_FLOOR } from './fallFloor';
 import { installEntrySockets } from '@wildshard/engine/physics/entrySockets';
@@ -151,7 +152,7 @@ export function installRoadCombat(road: SimHost): void {
  * room's to park.
  */
 export function openRoad(rapier: Rapier, walled: readonly GridCell[], strips: readonly GridCollisionStrip[], placed: readonly Pick<GridCell, 'cell'>[]): SimHost {
-  const road = createSimHost(ROAD, { rapier });
+  const road = createSimHost(ROAD, { rapier, board: HOVERBOARD });
   installRoadCombat(road);
   addSeatZoneWalls(road, walled);
   addVoidFloor(road, placed);

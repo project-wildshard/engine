@@ -31,7 +31,7 @@ function world(frame: Frame): MotionWorld {
   return { get motor() { return frame.motor; }, ride: null, hasWater: false, water: () => null, heightAt: () => 0, platforms: [],
     floor: (x, z, fromY, maxDrop) => floorBelow(frame.physics, x, z, fromY, maxDrop, frame.motor.collider, frame.motor.solidOnly), bob: () => 0,
     foot: { speed: () => 4.3, crouching: false, coyoteMs: 100 },
-    boardTop: () => 14, boardCapped: () => false, jumped: () => undefined, dodged: () => undefined, landed: () => undefined, boardLanded: () => undefined,
+    board: null, boardTop: () => 14, boardCapped: () => false, jumped: () => undefined, dodged: () => undefined, landed: () => undefined, boardLanded: () => undefined,
     lunged: () => undefined, dodgeScale: () => 1, swimChanged: () => undefined, stroked: () => undefined, scratch: null };
 }
 

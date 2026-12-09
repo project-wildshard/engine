@@ -11,7 +11,7 @@ import { GridSimulation } from '../src/server/game/grid/simulation';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { findShard } from '../src/client/game/shard/registry';
 import { gridBoardLimitAt } from '../src/shared/game/grid/rules';
-import { hoverSpeed } from '../src/shared/engine/player/hoverSpeed';
+import { hoverSpeed } from '../src/shared/game/hoverboard/hoverSpeed';
 
 // P1-E5.3-A10: the server's board reads the grid's cap as the page does, from world feet, wherever the seat's host keeps them.
 const level: SimLevel = { ...SIM_LEVEL, entities: [], ground: { size: 3000, height: 0 } };

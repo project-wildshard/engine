@@ -2,7 +2,7 @@
  * The player modes (SHARD-PLATFORM SF34, G3 "fixed core + modes"): the platform owns the core verbs and the HUD; a level
  * runs the approved modes through this one registry. Two kinds:
  *
- * - **Motor modes**, the Player's own law: `foot`, `board` (the hoverboard, player/board.ts), `swim` and `wade` (the water
+ * - **Motor modes**, the Player's own law: `foot`, `board` (the board law a world lends, player/boardLaw.ts), `swim` and `wade` (the water
  *   law, read from the level's water bodies). Every level gets the same rules; a level only supplies water, hover-only
  *   pieces (`Piece.mode`, world/registry.ts) and its swim arms (`LevelSpec.hands.swim`).
  * - **Driven modes** a level brings (`ride`, `grapple`, later `glide` / `climb` / `drive`): a driver that owns the whole

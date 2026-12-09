@@ -10,6 +10,7 @@ import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { pinePin } from './fixtures/engine-lift/pins';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
+import { HOVERBOARD } from '../src/shared/game/hoverboard/board';
 
 // GR8: called, not read from a scheduler job's output
 const items = pinePin.product.section('combat/items').items;
@@ -23,7 +24,7 @@ function plan() {
 }
 
 test('the concrete frame receives the original motion factor before gameplay and adds no saved owner', () => {
-  const prepared = plan(), host = createSimHost(prepared.level, { rapier }), frame = createNativeCombatFrame();
+  const prepared = plan(), host = createSimHost(prepared.level, { rapier, board: HOVERBOARD }), frame = createNativeCombatFrame();
   const context = { combat: frame, restoring: false, commands: () => [], emit: () => undefined };
   const sample = { velocityX: 3, velocityZ: 4, grounded: true, swimming: false, hover: false };
   try {
@@ -43,7 +44,7 @@ test('the concrete frame receives the original motion factor before gameplay and
 });
 
 test('missing combat refuses before registering; delegated motion without a sample still refuses firing', () => {
-  const prepared = plan(), host = createSimHost(SIM_LEVEL, { rapier }), frame = createNativeCombatFrame();
+  const prepared = plan(), host = createSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }), frame = createNativeCombatFrame();
   try {
     const saved = snapshotSimHost(host);
     expect(() => prepared.install(host, {})).toThrow('requires its combat frame');
@@ -62,7 +63,7 @@ test('missing combat refuses before registering; delegated motion without a samp
 });
 
 test('a bot moves its own combat frame, not the lead\'s', () => {
-  const prepared = plan(), host = createSimHost(prepared.level, { rapier }), frame = createNativeCombatFrame();
+  const prepared = plan(), host = createSimHost(prepared.level, { rapier, board: HOVERBOARD }), frame = createNativeCombatFrame();
   try {
     prepared.install(host, { combat: frame });
     const bot = host.addPlayer('bot:1', { x: 4, y: 0, z: 0 }), own = otherCombatFrame(frame, bot.id);

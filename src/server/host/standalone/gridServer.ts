@@ -24,6 +24,7 @@ import type { SaveStore } from '@wildshard/engine/saves/store';
 import type { Transport } from '@wildshard/engine/net/transport';
 import { GridAssembly, type GridCell, type GridPoint } from '@wildshard/engine/game/grid/assembly';
 import type { GridCollisionStrip } from '@wildshard/engine/game/grid/gridCollision';
+import { HOVERBOARD } from '@wildshard/engine/game/hoverboard/board';
 import { heldArmsOf } from '@wildshard/engine/game/weapons/nativeHeld';
 import { gridRecovery } from '@wildshard/engine/game/grid/recovery';
 import { GridRoom } from '@wildshard/engine/game/grid/room';
@@ -211,7 +212,7 @@ export class StandaloneGrid {
   private static road(rapier: Rapier, cells: readonly GridCell[], strips: readonly GridCollisionStrip[], saved: string | undefined, arrival: Readonly<GridPoint> | undefined, refused: GridServerOptions['refused'], home: string): SimHost {
     if (saved !== undefined) {
       try {
-        const restored = restoreSimHost(ROAD, { rapier }, decodeSimSnapshot(saved)), player = sessionPlayer(restored);
+        const restored = restoreSimHost(ROAD, { rapier, board: HOVERBOARD }, decodeSimSnapshot(saved)), player = sessionPlayer(restored);
         if (renewVoidFloor(restored, cells, player.position, ROAD_SKIN)) player.motor.resetAt(player.position);
         installRoadCombat(restored);
         dropCellWalls(restored); addZoneWalls(restored, cells, home);
@@ -219,7 +220,7 @@ export class StandaloneGrid {
         return restored;
       } catch (error) { refused?.(error); } // a road holds no progress but where the player stood
     }
-    const road = createSimHost(ROAD, { rapier }), [x, y, z] = readableSnapshot(saved ?? '')?.players[0]?.position ?? [], stood = arrival ?? (x === undefined || y === undefined || z === undefined ? undefined : { x, y, z });
+    const road = createSimHost(ROAD, { rapier, board: HOVERBOARD }), [x, y, z] = readableSnapshot(saved ?? '')?.players[0]?.position ?? [], stood = arrival ?? (x === undefined || y === undefined || z === undefined ? undefined : { x, y, z });
     installRoadCombat(road);
     addZoneWalls(road, cells, home);
     addVoidFloor(road, cells);

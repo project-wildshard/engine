@@ -16,7 +16,7 @@
 import { Vector3 } from 'three';
 import type { LocalMovementCommand } from '../input/commands';
 import { PLAYER_CAPSULE, type CharacterMotor } from '../physics/CharacterMotor';
-import { stepBoard, type BoardPorts, type BoardState, type BoardStepOut } from './board';
+import type { BoardLaw, BoardPorts, BoardState, BoardStepOut } from './boardLaw';
 import { DODGE_DIST, DODGE_TIME, dashBlocked, dashToward, dodgeHeading, startDash, startDodge, stepDash, stepDodge, type DashState, type DodgeState } from './dash';
 import { fallStep, groundedVelocity, hardLanding, landingCushion } from './fall';
 import { decayImpulse } from './impulse';
@@ -126,7 +126,9 @@ export interface MotionWorld {
   /** the surface's swell over its rest level at (x, z) */
   bob: (x: number, z: number) => number;
   readonly foot: MotionFoot;
-  /** the board's cruise speed, and whether it is a hard limit */
+  /** HOST-AUDIT HA5: the board law this world lends (the game's hoverboard), or null: no board here */
+  readonly board: BoardLaw | null;
+  /** the board's cruise speed (its law's `top`), and whether it is a hard limit */
   boardTop: () => number;
   boardCapped: () => boolean;
   /** a jump left the ground or the board */
@@ -251,6 +253,7 @@ export function leaveSwim(s: PlayerMotionState, w: MotionWorld): void {
 /** Step on or off the board, keeping the one velocity. On: the swim ends and the feet leave the ground. Off: gravity lands
  *  them from the ride height, on the next step. */
 export function setBoard(s: PlayerMotionState, w: MotionWorld, on: boolean): void {
+  if (on && w.board === null) return; // a world that lends no board law has no board
   s.board.on = on;
   if (on) { s.fall.grounded = false; leaveSwim(s, w); }
 }
@@ -303,7 +306,9 @@ export function commandedWalk(s: PlayerMotionState, cmd: MotionCommand | undefin
 
 function stepOnBoard(s: PlayerMotionState, w: MotionWorld, run: MotionScratch, mx: number, mz: number, len: number, jump: boolean, dt: number): void {
   const { out, boardPorts } = run, { footing } = s;
-  stepBoard(s.position, s.velocity, s.impulse, run.want, s.board, { mx, mz, len, yaw: s.yaw, top: w.boardTop(), capped: w.boardCapped(), jump }, boardPorts, dt, out.board);
+  const law = w.board;
+  if (law === null) { s.board.on = false; return; } // the law was taken away mid-ride: on foot from the next step
+  law.step(s.position, s.velocity, s.impulse, run.want, s.board, { mx, mz, len, yaw: s.yaw, top: w.boardTop(), capped: w.boardCapped(), jump }, boardPorts, dt, out.board);
   decayImpulse(s.impulse, dt);
   footing.onPlatform = false; footing.water = out.board.water; footing.depth = 0; footing.wading = false;
 }

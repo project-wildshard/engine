@@ -1,4 +1,3 @@
-import { hoverSpeed } from '../../../shared/engine/player/hoverSpeed';
 import { isDev } from '../core/devMode';
 import { diagnosticNow } from '../../../shared/engine/core/clock';
 import { hoverTaps, pressHover } from '../ui/hoverBoost';
@@ -7,7 +6,7 @@ import { deepWater, pondBob } from '../../../shared/engine/player/swim';
 import { FIXED_STEP } from '../../../shared/engine/core/fixedStep';
 import { waveClock } from '../../../shared/engine/world/waves';
 import { combatSpeedFactor } from '../../../shared/engine/player/combatMotion';
-import { HOVER_HARD_LANDING } from '../../../shared/engine/player/board';
+import type { BoardLaw } from '../../../shared/engine/player/boardLaw';
 import { createMotionState } from '../../../shared/engine/player/motionState';
 import { pressDodge, resetMotion, setBoard, sprints, stepPlayerMotion, type MotionOut, type MotionRide, type MotionWorld, type PlayerMotionState } from '../../../shared/engine/player/motion';
 import type { MotionLock } from '../../../shared/engine/player/lockOrbit';
@@ -64,7 +63,7 @@ const EYE = 1.68;
 
 // ── hoverboard (toggle: H / the HOVER touch button) ──
           // m/s cruise
-// the board's motion law and its tuning (accel, carve, ride height, spring, jump) are player/board.ts, shared with SimHost
+// the board's motion law and its tuning (accel, carve, ride height, spring, jump) are the game's, lent as `boardLaw` (player/boardLaw.ts), shared with SimHost
 const HOVER_ROLL = 6 * Math.PI / 180; // camera roll cap, reached at HOVER_ROLL_AT m/s sideways
 const HOVER_ROLL_AT = 7;
 const HOVER_PITCH = 0.03;             // rad nose-down at top speed
@@ -212,6 +211,8 @@ export class Player {
   set moveScale(value: number) { this.motionState.moveScale = value; }
   /** Grid driver supplies a position-dependent board limit; standalone cruise retains HOVER_TOP. */
   hoverSpeedLimit: (() => number) | null = null;
+  /** HOST-AUDIT HA5: the board law the page lends (the game's hoverboard), or null: this player has no board. */
+  boardLaw: BoardLaw | null = null;
   /** Developer boost latch (QA row 42: a double tap of HOVER, `ui/hoverBoost.ts`); the motion law also fences it with isDev
    *  on every step. It outlives a dismount, as the old BOOST button's did: the next ride is boosted until it is tapped off. */
   hoverBoost = false;
@@ -307,9 +308,11 @@ export class Player {
   private pageMotionWorld(): MotionWorld {
     const motor = (): CharacterMotor => this.motor, walkable = (): readonly ((x: number, z: number) => number | undefined)[] => this.walkableSurfaces();
     const crouching = (): boolean => this.crouching, coyote = (): number => this.coyoteMs, ride = (): MotionRide | null => this.ride;
+    const board = (): BoardLaw | null => this.boardLaw;
     return {
       get motor() { return motor(); },
       get ride() { return ride(); },
+      get board() { return board(); },
       hasWater: true,
       water: (x, z) => this.waterSurfaceAt(x, z),
       heightAt: (x, z) => this.groundHeightAt(x, z),
@@ -322,14 +325,14 @@ export class Player {
       },
       foot: { speed: wadeT => walkingSpeed(this.crouching, this.sprinting, wadeT, this.moveScale, this.effectMoveScale),
         get crouching() { return crouching(); }, get coyoteMs() { return coyote(); } },
-      boardTop: () => hoverSpeed(this.hoverSpeedLimit?.(), this.hoverBoost && isDev()),
+      boardTop: () => this.boardLaw?.top(this.hoverSpeedLimit?.(), this.hoverBoost && isDev()) ?? 0,
       boardCapped: () => this.hoverSpeedLimit !== null || this.hoverBoost,
       jumped: () => { this.commandJumpUsed = true; if (this.replaying) return; if (this.hover) this.hoverJumpKick = 1; app.events.emit('player.jump', true); this.onJump?.(); },
       dodged: (x, z, back) => { this.dodgeFeel(x, z, back); },
       lunged: () => { this.lungeFeel(); },
       dodgeScale: () => this.dodgeCooldownScale,
       landed: (hard, vy, cushion) => { if (this.replaying) return; this.landImpulse = Math.min(0.35, -vy * 0.03) * (1 - 0.7 * cushion); this.onLand?.(hard); },
-      boardLanded: (speed) => { if (this.replaying) return; this.hoverLanded = speed; this.onLand?.(speed > HOVER_HARD_LANDING); },
+      boardLanded: (speed) => { if (this.replaying) return; this.hoverLanded = speed; this.onLand?.(speed > (this.boardLaw?.hardLanding ?? Infinity)); },
       swimChanged: (on) => { this.swimChanged(on); },
       stroked: () => { if (!this.replaying) this.onStroke?.(); },
       scratch: null,
@@ -692,7 +695,7 @@ export class Player {
     if (phase !== this.lastBobPhase && bobAmp > 0.005) { this.lastBobPhase = phase; this.onStep?.(this.sprinting); }
     // hover: roll gently into strafes / carves (from lateral velocity), nose down a hair at speed
     const rollT = hover ? -Math.max(-1, Math.min(1, this.hoverLat / HOVER_ROLL_AT)) * HOVER_ROLL : swim ? Math.sin(this.swellSeconds * 1.1) * 0.012 : 0;
-    const pitchT = hover ? -(hSpeed / hoverSpeed(this.hoverSpeedLimit?.(), this.hoverBoost && isDev())) * HOVER_PITCH : 0;
+    const pitchT = hover ? -(hSpeed / (this.boardLaw?.top(this.hoverSpeedLimit?.(), this.hoverBoost && isDev()) ?? Infinity)) * HOVER_PITCH : 0;
     this.roll += (rollT - this.roll) * Math.min(1, dt * 5);
     this.pitchLean += (pitchT - this.pitchLean) * Math.min(1, dt * 3);
 

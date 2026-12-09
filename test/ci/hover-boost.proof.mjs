@@ -23,7 +23,8 @@ const {app}=await import('../../src/client/engine/app/runtime.ts');
 const {setDev}=await import('../../src/client/engine/core/devMode.ts');
 const {mountBoostLook,BOOST_TAP_MS}=await import('../../src/client/engine/ui/hoverBoost.ts');
 const {installShardHoverSpeed,installGridHoverSpeed,gridHoverSpeed}=await import('../../src/shared/game/grid/rules.ts');
-const {hoverSpeed}=await import('../../src/shared/engine/player/hoverSpeed.ts');
+const {hoverSpeed}=await import('../../src/shared/game/hoverboard/hoverSpeed.ts');
+const {HOVERBOARD}=await import('../../src/shared/game/hoverboard/board.ts');
 const {CHUNK_HALF,CONTENT_CAPS}=await import('../../src/shared/engine/core/config.ts');
 const {createSimHost}=await import('../../src/server/engine/sim.ts');
 const {allowDeveloperBoost}=await import('../../src/server/engine/sim/playerSim.ts');
@@ -42,7 +43,7 @@ function fixture(){
  const scope=new Scope('hover-physical-proof'),physics=new Physics(R,undefined,scope);
  try{
   physics.world.createCollider(R.ColliderDesc.cuboid(10000,1,10000).setTranslation(0,-1,0).setCollisionGroups(groups('WORLD')));
-  const player=withOwner(scope,()=>new Player(new PerspectiveCamera(),physics,document.createElement('canvas')));
+  const player=withOwner(scope,()=>new Player(new PerspectiveCamera(),physics,document.createElement('canvas')));player.boardLaw=HOVERBOARD;
   scope.onDispose(()=>player.motor.dispose());
   player.bindFrame(physics,player.motor,{heightAt:()=>0,waterSurfaceAt:()=>null,platforms:[]});
   player.spawn(0,0,0,0);player.setHover(true);player.keys.add('KeyW');
@@ -93,7 +94,7 @@ check('real grid movement reads class and eased caps live and restores the previ
  }finally{f.dispose();}
 });
 check('real sustained command bytes keep boost gated through the native server motor',()=>{
- const f=fixture(),host=createSimHost({...SIM_LEVEL,id:'hover-wire-proof',entities:[],quests:[],ground:{size:10000,height:0}},{rapier:R});
+ const f=fixture(),host=createSimHost({...SIM_LEVEL,id:'hover-wire-proof',entities:[],quests:[],ground:{size:10000,height:0}},{rapier:R,board:HOVERBOARD});
  const body=leadPlayer(host),world=new SimNetWorld(host),link=directLoopback(),client=new NetClient(link.client);
  const room=new NetRoom({world,step:inputs=>host.step(new Map(inputs.filter(input=>input.command!==null).map(input=>[input.player,input.command])))});
  const wireSpeed=expected=>{

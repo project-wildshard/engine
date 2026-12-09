@@ -44,6 +44,7 @@ function clientCommand(sample: HeadlessJourneySample, yaw: number): PlayerWireIn
  *  command before any move is a placed start: a leg teleports there, as `Player.spawn` does. */
 export function replayOnClient(resident: NativeHeadlessResident, capture: MotionCapture): MotionReplayReport {
   const { host } = resident, player = new Player(new PerspectiveCamera(), host.physics, legacyDouble<HTMLCanvasElement>({}), { waterLine: { update: () => undefined, setHint: () => undefined } });
+  player.boardLaw = host.board; // the page lends the law its host runs
   const lead = leadPlayer(host), { samples } = capture, errors = new Float64Array(samples.length);
   const frame = { heightAt: (x: number, z: number) => host.groundHeightAt(x, z), waterSurfaceAt: (x: number, z: number) => host.waterSurfaceAt(x, z), platforms: [] };
   /** The body a leg starts in, as `runHeadlessJourney` makes it. */

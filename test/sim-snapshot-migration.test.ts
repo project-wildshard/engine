@@ -9,6 +9,7 @@ import { canonicalSimDigest } from '../src/test/engine/simState';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import recorded from './fixtures/sim-snapshot-v1.json';
 import { leadCommands, leadPlayer } from '@wildshard/engine/sim/leadPlayer';
+import { HOVERBOARD } from '../src/shared/game/hoverboard/board';
 
 // P1-E5.2a: old saves load. Every wire here came out of the real version 1 writer and is never re-recorded. J112 moved the
 // law, so the digests and end states are where each tape reaches on the one law, re-recorded at P1-E5.3-A2, at A6 for the
@@ -29,7 +30,7 @@ beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/ph
 test.each(recorded.states)('the $name save continues exactly as the version 1 engine did', state => {
   const tape = tapes[state.name];
   if (tape === undefined) throw new Error(`No tape for ${state.name}`);
-  const host = restoreSimHost(SIM_LEVEL, { rapier }, decodeSimSnapshot(state.wire), fresh => {
+  const host = restoreSimHost(SIM_LEVEL, { rapier, board: HOVERBOARD }, decodeSimSnapshot(state.wire), fresh => {
     if (state.water) fresh.useWater({ surfaceAt: x => x > 6 ? 2 : null });
   });
   try {
