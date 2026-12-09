@@ -183,8 +183,6 @@ Fixed:
 - wind push ignores cover (cover is for rain and sheltered strikes).
 
 Left open, for the next E pass on HA9:
-- the page wind takes the speed under the gusts and makes its own gust
-  pattern; `gust.every` steers the server push only.
 
 ### After round 3: two leftovers closed
 
@@ -205,3 +203,6 @@ Left open, for the next E pass on HA9:
   page that missed a snapshot, still hear each fall in order. A state
   change that reverses between two snapshots is still unheard; the
   script ABI bridge still waits on format ids.
+- the wind row is the server's gusted speed, and the page's world wind
+  takes it with no gusts of its own, so `gust.every` steers what the
+  page shows as well as the push.

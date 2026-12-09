@@ -177,9 +177,8 @@ export class ClimateModel {
   /** Each declared channel's value now. */
   readonly values: Record<string, number> = {};
   readonly cells: readonly ClimateCellNow[];
-  /** The wind's speed now (m/s, gust included), its speed under the gusts, and its heading (radians). */
+  /** The wind's speed now (m/s, gust included) and its heading (radians). */
   windSpeed = 0;
-  windBase = 0;
   readonly windDir: number;
   /** Seconds the climate has run: its drifts and gusts read it. */
   time = 0;
@@ -377,7 +376,6 @@ export class ClimateModel {
       const t = this.gustAt < 0 ? GUST_SECONDS : this.time - this.gustAt;
       if (t < GUST_SECONDS) gust = wind.gust.strength * Math.sin(Math.PI * t / GUST_SECONDS);
     }
-    this.windBase = wind.speed[0] + (wind.speed[1] - wind.speed[0]) * share;
-    this.windSpeed = this.windBase * (1 + gust);
+    this.windSpeed = (wind.speed[0] + (wind.speed[1] - wind.speed[0]) * share) * (1 + gust);
   }
 }

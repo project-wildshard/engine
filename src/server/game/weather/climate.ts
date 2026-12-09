@@ -123,7 +123,8 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
   const rows: readonly StateNetRow[] = [windRow, serial, ...ring.flatMap(slot => [slot.index, slot.x, slot.z]), ...cellRows.flatMap(cell => [cell.x, cell.z, cell.s])];
   const states = row.states.map(state => state.id);
   publishWorldState(host, 'climate', () => {
-    windRow.value = model.windBase; serial.value = serialNow;
+    // gust included: the page shows the gusts the push uses
+    windRow.value = model.windSpeed; serial.value = serialNow;
     for (const { cell, x, z, s } of cellRows) { x.value = cell.x; z.value = cell.z; s.value = cell.active ? states.indexOf(cell.state) : -1; }
     return rows;
   });

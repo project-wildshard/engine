@@ -5,7 +5,7 @@
  * - serves the weather's channels to material graphs (`{ day: 'weather.<id>' }`, the five built-in and the declared
  *   ones) and the HUD's `weather.state` and `weather.intensity`;
  * - raises `weather:state` and `weather:strike` on the page's own bus for its views (a flash, a sound);
- * - steers the world wind (grass, arrows, clouds) to the climate's speed under its gusts (the world wind adds its own);
+ * - steers the world wind (grass, arrows, clouds) to the climate's gusted speed, with no gusts of its own;
  * - draws a cell's curtain: `rings` open walls round its shape, `height` tall, fading with the rain in it.
  *
  * Installed only for a row that declares a climate, so a zone without one loads none of this.
@@ -114,6 +114,7 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
       curtain.material.opacity = CURTAIN_OPACITY * Math.min(1, rain);
     }
     const wind = row.climate.wind, speed = read(CLIMATE_ROW.wind);
-    if (wind !== undefined && speed !== undefined) worldWind.setTarget(speed, wind.direction, wind.gust?.strength ?? 0, 2);
+    // the row is the server's gusted speed: the climate's gusts are the gusts, so the world wind adds none of its own
+    if (wind !== undefined && speed !== undefined) worldWind.setTarget(speed, wind.direction, 0, 0.5);
   };
 }
