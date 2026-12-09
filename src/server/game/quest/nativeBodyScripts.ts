@@ -10,7 +10,7 @@ import { lendQuestBodyScripts } from '../../../shared/game/quest/nativeProps';
 import { focusPlayer, ShardDecisions, type DecisionRuntime } from '../shardfile/decisions';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 
-/** G566: a native world's shard-bound body scripts (sim/scripts rows over sim/bodies, Driftwood's tide barrel watch) on
+/** G566: a native world's shard-bound body scripts (sim/scripts rows over sim/bodies, one zone's tide barrel watch) on
  *  its own fixed step. They add no snapshot adapter, so old saves keep their exact adapter set: the quest props envelope
  *  carries each body's native handle and the scripts' continuation. Install before the quest props. */
 export function installNativeBodyScripts(host: SimHost, shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, restoring: boolean,
@@ -35,7 +35,7 @@ export function installNativeBodyScripts(host: SimHost, shard: Shardfile, assets
 
 const HIDDEN: ScriptNetView = { position: { x: 0, y: 0, z: 0 }, euler: { x: 0, y: 0, z: 0 }, enabled: false };
 /**
- * Each declared prop's pose on the wire, as its owner's `script:` row (Driftwood's tide barrel is `script:tide-barrel`, its
+ * Each declared prop's pose on the wire, as its owner's `script:` row (one zone's tide barrel is `script:tide-barrel`, its
  * interaction row's id). The server's body is the law: before this the page drew and pushed a barrel of its own that never
  * moved on the grid while the room's barrel, pushed by the room's player, was drawn nowhere and never met plate B (meta
  * QA-FEEDBACK-2026-11-20-mini row 3). The page's barrel follows this row (`Interactables.followBarrel`).

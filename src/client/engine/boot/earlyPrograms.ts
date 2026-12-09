@@ -5,10 +5,10 @@ import { jsonSlot } from '../saves/slots';
 /** DL10 (11-04): Debug ▸ Loading & memory ▸ Early shader compile. 'on' links the level's recorded entry programs from the
  *  renderer step on (issueBakedPrograms) and warms the shader compiler on the title (warmShaderCompiler), so WebKit's GPU
  *  process has them compiled before the Shaders step asks. Default ON since the throttled Simulator pair (11-04, 4a7a88b,
- *  10 Mb/s + 100 ms, off -> on): cold tap -> control Nine 47.3 -> 40.7 s, Driftwood 36.0 -> 27.0 s; the row stays as the
+ *  10 Mb/s + 100 ms, off -> on): cold tap -> control Nine 47.3 -> 40.7 s, one zone 36.0 -> 27.0 s; the row stays as the
  *  off switch until Jake's iPhone confirms it (a rendering change waits for a physical-device reading).
  *  The pass that issued the spawn view's programs at the end of the world build is gone (sp-o1, 11-04): it compiled
- *  before the level's point lights were placed, so lit programs came out with the wrong light count (Driftwood's
+ *  before the level's point lights were placed, so lit programs came out with the wrong light count (one zone's
  *  ground: 0 point lights instead of 3, links the level never draws, ~0.55 s each on the Simulator), and the baked list
  *  already warms every program the entry draws. A reload row: the first read of a page is its value. */
 export const EARLY_PROGRAMS_SLOT = 'debug.earlyPrograms';
@@ -42,10 +42,10 @@ export function queueBakedPrograms(list: Promise<BakedPrograms | null>): void {
 /** After the renderer step: link the queued list on the game's own context. Where links queue in the GPU process ahead
  *  of the page's own GL calls (WebKit), the next program is issued only once the last one reports complete
  *  (KHR_parallel_shader_compile's COMPLETION_STATUS, polled once a painted frame; a 600 ms beat without the extension):
- *  one a painted frame issued faster than the Simulator links (~0.5 s each), and Driftwood's next synchronous GL call in
+ *  one a painted frame issued faster than the Simulator links (~0.5 s each), and one zone's next synchronous GL call in
  *  the Sky step waited 15 s behind the queue (throttled Sim pair, 11-04). Elsewhere all at once. The pass runs to the end
  *  of its list: the Shaders step no longer stops it, because the list's tail is the programs the spawn view's tiles
- *  build after Shaders (Nine's step 27: one parked warm's first program build held the card 0.9 s, `47932d1`), and with
+ *  build after Shaders (a second zone's step 27: one parked warm's first program build held the card 0.9 s, `47932d1`), and with
  *  one link in flight it costs the Shaders step at most one link. A paced pass releases itself once its last link has
  *  completed; otherwise the objects are kept until its level goes, so no link is cut short. */
 export function issueBakedPrograms(game: Pick<Game, 'levelScope'> & { readonly renderer: { readonly getContext: () => unknown } }): void {

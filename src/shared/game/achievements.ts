@@ -1,10 +1,10 @@
 /**
  * Shard achievements — each shard has its own table, each achievement pays out a TITLE (the thing that
  * would sit under your name in multiplayer; single-player only shows it on the menu's Achievements tab).
- * An achievement counts KILLS (`kind`, + `variant`) or an adventure EVENT (`event` — Driftwood's quest, sea glass,
+ * An achievement counts KILLS (`kind`, + `variant`) or an adventure EVENT (`event` — one zone's quest, sea glass,
  * the dive treasure, the vista bench: `progress.recordEvent('glass', total)`), never both.
  *
- *   achievementsFor('chunk://local/pine-hollow')   → AchievementDef[] (empty for a shard without a table)
+ *   achievementsFor('chunk://local/<slug>')   → AchievementDef[] (empty for a shard without a table)
  *
  * A kill matches an achievement when the species matches and, if the achievement names one, the variant
  * matches too (`ghost` = the Ghost stag, `ironhide` = Old Ironhide — the legendaries from src/engine/entities/species/).

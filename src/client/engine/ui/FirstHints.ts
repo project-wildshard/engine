@@ -14,7 +14,7 @@ import type { Action } from '../input/InputService';
 const savedStorage = saveStorage('global');
 
 /**
- * FirstHints — first-time control hints, every shard's one system (E308, DRIFTWOOD-TOP10 row 5; Jake's pick A from
+ * FirstHints — first-time control hints, every shard's one system (E308, TOP10 row 5; Jake's pick A from
  * art/onboarding/round-1-first-minutes/board-1-hint-look.jpg): the first time a control matters, a short label ("DRAG TO
  * MOVE", "TAP TO ATTACK") and a pulsing ring sit ON that very touch control. Each control's hint shows once: it goes the
  * moment the player uses the control (saved in localStorage `hints`, per device, not per shard — a control learnt
@@ -22,8 +22,8 @@ const savedStorage = saveStorage('global');
  * MAX_SHOWN seconds without the control being used retires anyway, so nothing nags.
  *
  * The system owns WHAT each control looks like and WHEN it counts as used; a shard owns only WHEN each control matters
- * (its `feed`, in priority order — the first trigger that wants to show wins; Driftwood's are
- * src/shards/driftwood-isle/firstMinutes.ts). Desktop gets the same hints with the key ("W A S D TO MOVE") under the
+ * (its `feed`, in priority order — the first trigger that wants to show wins; one zone's are
+ * a shard's firstMinutes.ts). Desktop gets the same hints with the key ("W A S D TO MOVE") under the
  * crosshair instead of on a button.
  *
  *   const hints = new FirstHints(player, { touch: touchControls.active, paused: () => !hud.entered || hud.paused });

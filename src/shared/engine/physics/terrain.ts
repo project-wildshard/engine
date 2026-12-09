@@ -53,7 +53,7 @@ export interface TerrainLattice { readonly grid: Float32Array; readonly res: num
 /**
  * The level's terrain collider. A level that declares its collider lattice (a declared page: the shard's baked collider, the
  * ground the server walks) gets that lattice, sample for sample, and keeps it: a page sampled at its own TERRAIN_RES² lattice
- * stands centimetres off the server's on a dune, and every acked step corrects (NET-LAG NL10, Signal Dunes' 257² collider).
+ * stands centimetres off the server's on a dune, and every acked step corrects (NET-LAG NL10, one zone's 257² collider).
  * Any other level samples TERRAIN_RES² from the bound heightfield, as before.
  */
 export function addLevelTerrain(physics: Physics, lattice?: TerrainLattice): Collider {
@@ -125,7 +125,7 @@ export function cutTerrain(physics: Physics, cuts: readonly TerrainCut[]): numbe
 
 /** GRID-CROSSING GC36 (J322, no walls): whether a box is one of the four chunk-edge walls a page used to stand inside (the retired
  *  `addEdgeWalls`: 1 m thick, inner face 0.8 m inside the edge, y -60 to 400, unrotated at the cell's own origin). An older bake or
- *  a saved world still holds them, some with no material (Nalati's bake), so they are known by their shape. */
+ *  a saved world still holds them, some with no material (one zone's bake), so they are known by their shape. */
 export function isChunkEdgeWall(at: readonly [number, number, number], half: readonly [number, number, number], w: number): boolean {
   const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-2, reach = CHUNK_HALF - 0.8 + 1, span = CHUNK_HALF + 2;
   if (!near(Math.abs(w), 1) || !near(at[1], 170) || !near(half[1], 230)) return false;

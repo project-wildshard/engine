@@ -1,5 +1,5 @@
 // SERVER-PARITY SS3b (meta docs/plans/SERVER-PARITY-PLAN.md): the server half of `quest.continuation`'s keepsakes. The page's
-// keepsakes (client/game/compendium/keepsakes.ts) grant each progression state's rewards (Driftwood's sea glass charms: +10 max
+// keepsakes (client/game/compendium/keepsakes.ts) grant each progression state's rewards (one zone's sea glass charms: +10 max
 // health at 5 glass) as the flags count up; a room's player held only what the page granted itself, so the server's owned book,
 // the one its effects read, never had them. The room now pays each seated player off their own book's flags, by the same law.
 import * as v from 'valibot';
@@ -18,7 +18,7 @@ import { registerInstalled } from '../shardfile/installedSides';
  * next occupant is paid afresh), or null on a shard with no progression.
  */
 export function installKeepsakeProgression(host: SimHost, source: Shardfile, seated: () => Iterable<readonly [string, Owned]>): ((player: string) => void) | null {
-  // a barter economy (Pine's) has no progression; a loot economy's is read by its own admitted schema
+  // a barter economy (one zone's) has no progression; a loot economy's is read by its own admitted schema
   const raw = source.rows.loot.find(row => row.economy !== undefined)?.economy, declared = raw === undefined || !('progression' in raw) ? undefined : raw.progression;
   const rows = declared === undefined ? undefined : v.parse(LootProgressionSchema, declared);
   if (rows === undefined || rows.flags.length === 0) return null;

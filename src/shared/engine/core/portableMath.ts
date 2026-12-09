@@ -1,7 +1,7 @@
 // The simulation's transcendental Math: pure JS over + - * / and sqrt, so an iPhone, a Mac and a Linux server compute the same
 // bits. Native Math.sin / cos / tan / exp / log / atan / atan2 / asin / acos / pow round differently on arm64 (fused multiply-add
 // in V8's compiled C++) and x64, and pow differs by libc too; JavaScriptCore has its own again. One rounded bit in a long tape
-// grows into a different branch: the Nalati chapter's bond took 8,947 ticks on Linux and about 3,494 on a Mac.
+// grows into a different branch: the chapter's bond took 8,947 ticks on Linux and about 3,494 on a Mac.
 //
 // Everything that steps the sim runs on these, from its first module on: the page (entry.ts), the worker, a tick worker, a room
 // and a client on the wire. A baker does not: its output is pinned, and it keeps @wildshard/commons/bake/portableMath, this
@@ -126,7 +126,7 @@ function kCos(x: number, y: number): number {
 }
 /** x = n * pi/2 + (hi + lo): Cody–Waite reduction (fdlibm's first step, and its second for larger n). Returns n and leaves
  *  hi and lo in `reducedParts` [hi, lo]: a returned triple was a fresh array per sin and cos, the sim's and the frame's
- *  largest single allocator on Pine (MEMORY-STRUCTURE STR20). DF11: a typed slot, not two module `let`s; V8 boxed every
+ *  largest single allocator on one zone (MEMORY-STRUCTURE STR20). DF11: a typed slot, not two module `let`s; V8 boxed every
  *  double stored to a module binding (two heap numbers a sin or cos, ~16 KB a dock frame at 3x) */
 const reducedParts = new Float64Array(2);
 function reduced(x: number): number {

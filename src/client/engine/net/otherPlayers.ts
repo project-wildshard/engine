@@ -44,7 +44,7 @@ const BOARD_LIFT = DECK_LIFT;
 const SADDLE_LIFT = 0.85;
 /** A rider's knees, in radians. The row it rides moves the body. */
 const SEAT = 1.2;
-/** MIRROR-SALT-ZONE MSZ10: a seated body's thighs (forward) and knees, its upper arms and elbows holding a wheel or a tiller
+/** MSZ10: a seated body's thighs (forward) and knees, its upper arms and elbows holding a wheel or a tiller
  *  at chest height, in radians (the rig has no sit clip yet); its hips `lift` m over the seat's base. A `stand` seat (the
  *  land-sail's) gives its knees a little give (`stand`) and the same hands. Blind look board, 2026-11-19: the first arms
  *  reached straight out flat and the hips sat 10 cm low. */
@@ -220,7 +220,7 @@ function freeBody(group: THREE.Object3D): void {
 /** NET-LAG NL4: the warm body's depth under the world, out of every view; its slots tried for the kit's held items. */
 const WARM_DEPTH = -1000, WARM_SLOTS = 16;
 /**
- * NET-LAG NL4 (Jake's 60 ms frames in Driftwood): the first other player to come into view linked its body's programs inside
+ * NET-LAG NL4 (Jake's 60 ms frames in one zone): the first other player to come into view linked its body's programs inside
  * that frame, the castaway's skinned body, its contact disc, its Name and the held item in the world's light (the item's
  * first-person program is another): 4 programs in a 200 ms frame, 20 in a 440 ms one, on desktop Chromium's Metal. One body
  * of the same build is drawn from the start, under the world, never culled, so the boot's in-play warm-up links those
@@ -254,7 +254,7 @@ class WarmBody {
   private readonly onFilled: ((group: THREE.Group) => Promise<void> | void) | undefined;
   /** Each frame: a newly lent kit's items replace the last's, one slot a frame (each first copy clones a first-person model).
    *  Filled, the body asks for its road variants: the items came after the boot's road warm-up took its inventory, and on the
-   *  road (no environment) the held sword linked its opaque program inside one frame (283 to 450 ms, Driftwood's boost). */
+   *  road (no environment) the held sword linked its opaque program inside one frame (283 to 450 ms, one zone's boost). */
   frame(): void {
     if (this.kit !== heldOnOthers.lent) { this.kit = heldOnOthers.lent; this.items.clear(); this.slot = 0; this.filled = -1; this.settle = WARM_SETTLE; }
     if (this.paced) { if (this.filled >= 0) this.filled++; this.group.visible = this.filled < 0 || warmDrawn(true, this.filled, this.settle); }

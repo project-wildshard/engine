@@ -7,7 +7,7 @@
  * → wheeling on harmonic loops (`CirclingFlyer.wheel`) → landing on a free perch → perched. A row with no
  * `wheeling` keeps idle birds hidden. `guide(player, tx, tz)` borrows the formation's birds far from the player and
  * flies them past the player toward (tx, tz) on one quadratic through the row's start / pass / end offsets, then
- * back into a loop (`guide.after`) or hidden. Driftwood's gulls and Pine Hollow's breadcrumb ravens are its rows.
+ * back into a loop (`guide.after`) or hidden. One zone's gulls and a second zone's breadcrumb ravens are its rows.
  *
  */
 import { Rng } from '@wildshard/format/seededRng';

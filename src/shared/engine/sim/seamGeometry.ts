@@ -43,7 +43,7 @@ const blend = (u: number): number => smooth(Math.max(0, Math.min(1, (Math.abs(u)
 const tan85 = Math.tan(85 * Math.PI / 180);
 /**
  * G222 (agent playtest round 1): the tallest face the seam builds, G90's own band (retaining walls run 6–14 m). A cliff or
- * a short-run retaining face never climbs past it to the neighbour's raw edge height (Nalati's edges reach 100 m, Pine's
+ * a short-run retaining face never climbs past it to the neighbour's raw edge height (one zone's edges reach 100 m, a second zone's
  * 62 m), so no 60–100 m wall towers over the road; above it the shard's own edge (its terrain, its far proxy's skirt)
  * is the silhouette. The boundary row and its overlap apron keep the exact native heights.
  */

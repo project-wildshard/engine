@@ -1,9 +1,9 @@
 /**
- * MIRROR-SALT-ZONE MSZ19: what a player keeps of vehicles on one shard, in their own save (`vehicleGarageSave`, the player's
+ * MSZ19: what a player keeps of vehicles on one shard, in their own save (`vehicleGarageSave`, the player's
  * `SaveStore` document on a dedicated server). A vehicle itself is never kept: a dock makes it. Kept: the kinds and colours
  * unlocked, and the kind last picked at a dock, so a garage (MSZ26) offers what was won and starts on what was driven.
  *
- *   const garage = new VehicleGarage('mirror-salt', slots.vehicles);
+ *   const garage = new VehicleGarage('<slug>', slots.vehicles);
  *   garage.unlock('buggy')                 // true the first time
  *   garage.unlockColour('buggy', 'red')    // a colour of an unlocked kind; unlocks the kind too
  *   garage.pick('buggy')                   // the kind a dock last gave this player

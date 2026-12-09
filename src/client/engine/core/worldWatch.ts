@@ -1,5 +1,5 @@
 /**
- * STAGING-BUGBASH SB48 (P0, Jake 2026-11-18 12:07 Cancún, staging v0.1.43, iPhone 17 Pro, Low Power, Driftwood): the HUD drew
+ * STAGING-BUGBASH SB48 (P0, Jake 2026-11-18 12:07 Cancún, staging v0.1.43, iPhone 17 Pro, Low Power, one zone): the HUD drew
  * over a completely black world. The pixels were the page's own background (#050810), so the world canvas was not on
  * screen at all: hidden, never presented, or presented transparent. Nothing reported it, and no headless browser
  * reproduced it. This watch looks at the world a few times after control, the way a player would, and:
@@ -87,7 +87,7 @@ export const CAPTURE_WAIT_MAX_MS = 15_000;
 export const CAPTURE_WAIT_FRAMES = 3;
 
 /** A look that saw no frame after `waitedMs`: `undrawn` to report, `wait` for another slice. Judged by the loop's own turns
- *  since the look began, never wall time alone. Nightly 45148332920 and 45158091056: on the runner's SwiftShader Driftwood
+ *  since the look began, never wall time alone. Nightly 45148332920 and 45158091056: on the runner's SwiftShader one zone
  *  draws a frame every 1.1 to 1.4 s, and while the harness's gameplay screenshot copies the surface (26 s) every 2.4 s, with
  *  gaps over 3.2 s; each animation frame the browser gave the loop still drew. A loop given no animation frame had nothing to
  *  draw in (a busy compositor, a screenshot), so the look waits. `given`, `due`: the LoopTurns counted during the look. */
@@ -98,7 +98,7 @@ export function lookVerdict(waitedMs: number, given: number, due: number): 'undr
 }
 
 /** The device slot `debug.worldWatchDrawCheck`: on, the watch reads its thumbnails in a worker and stands in for DrawCheck's two
- *  synchronous checks on its own canvas. Default on since DRIFTWOOD-FPS DF14 (mini-dwfps, 2026-11-23): on the Mac mini's native
+ *  synchronous checks on its own canvas. Default on since DF14 (mini-dwfps, 2026-11-23): on the Mac mini's native
  *  High dock the synchronous checks were the frames over 50 ms after control (DrawCheck's checkFramebufferStatus 104 to 106 ms
  *  at ~2.3 s, the 3 s look's getImageData 112 ms; same-boot CPU profiles), and with the slot on two ABBA pairs kept none of
  *  them (frames over 50 ms off 2, 3 / on 1, 1, the one left the frame control lands in). On the iPhone 13 it took the page's

@@ -1,8 +1,8 @@
 /**
- * The shards' compendiums: each shard that has one registers it once (install.ts registers shards/pine-hollow.ts's).
+ * The shards' compendiums: each shard that has one registers it once (install.ts registers each shard's).
  * A shard without one has no journal, no hooks and no trophy wall.
  *
- *   registerCompendium(def);   compendiumFor('chunk://local/pine-hollow') → ShardCompendium | undefined
+ *   registerCompendium(def);   compendiumFor('chunk://local/<slug>') → ShardCompendium | undefined
  */
 import type { ShardCompendium } from './types';
 

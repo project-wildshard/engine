@@ -309,7 +309,7 @@ export class TrainingArena {
     this.center = center;
     const { root, colliders } = makeRoom(center.x, center.z);
     this.root = root;
-    // E285: on Nine Dragon the capsule sank through the floor slab a few mm a step at some spots (Rapier lost the contact),
+    // E285: on one zone the capsule sank through the floor slab a few mm a step at some spots (Rapier lost the contact),
     // until the ground read as a slope and every dodge was refused. The floor is also a P2-bridge floor function, which
     // puts sunk feet back on top. It answers only while the room is open: the room hangs over the shard's spawn.
     const floor = (x: number, z: number): number | undefined =>
@@ -378,7 +378,7 @@ export class TrainingArena {
 
   /**
    * How far back from the centre dummy the player stands so the whole lineup, arms included, is inside the frame:
-   * nearer on a wide frame (Driftwood's portrait, any landscape), further on Nalati's narrow one. The labels clamp
+   * nearer on a wide frame (one zone's portrait, any landscape), further on a second zone's narrow one. The labels clamp
    * inside the frame on their own (update).
    */
   private viewDistance(): number { return practiceViewDistance(this.game.camera.fov, this.game.camera.aspect, innerWidth); }

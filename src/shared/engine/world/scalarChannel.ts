@@ -18,7 +18,7 @@ export function readScalarChannel(input: unknown,blocks?:ReadonlyMap<string,Uint
 
 /**
  * Each zlib block inflated by the platform's stream decoder, off the script's own work (in script where there is none),
- * for `ScalarLatticeBindings.prepare`: a cold Nalati / Nine Dragon crossing inflated its scalar blocks with fflate in one
+ * for `ScalarLatticeBindings.prepare`: a cold one zone / a second zone crossing inflated its scalar blocks with fflate in one
  * task (~70 ms at phone 4× CPU). The bytes are exactly unzlibSync's.
  */
 export async function inflateScalarBlocks(blocks: ReadonlyMap<string, Uint8Array>): Promise<Map<string, Uint8Array>> {

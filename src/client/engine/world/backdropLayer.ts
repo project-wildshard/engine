@@ -400,7 +400,7 @@ export class BackdropLayer {
    * warm-up walks visible objects only, so the hidden domes and dressing are prepared here (G321):
    * compiled against the real composer target, each link resolved in its own slice and every
    * image uploaded before the weight shows them. (sp-o284: Chromium's former `compileAsync`
-   * against the canvas target left Sky Reach's entry five graph links and the 5562×1024
+   * against the canvas target left one zone's entry five graph links and the 5562×1024
    * panorama upload in one 183 ms frame.) A live page passes its drawn-frame `pause` and upload budget,
    * so each link and each image upload gets a painted frame of its own: on WebKit the GPU process
    * pays for an upload after the call returns, so a time box alone let the four look images join one
@@ -563,7 +563,7 @@ export function seedLayerTargets(layer: BackdropLayer, level: LayerLevelLight): 
 /**
  * G321: the page sky as a layered backdrop's factory is handed it (`SkyBackdropContext.sky`): the same sky, except that its
  * `setKeyLight` lands on the layer's own targets (`BackdropLayer.setKeyLight`), so a backdrop that moves the key light
- * through the rig (Sky Reach's fixed sun, Signal Dunes' dimming dusk key, a data look's clock) lights its cell by its
+ * through the rig (one zone's fixed sun, a second zone's dimming dusk key, a data look's clock) lights its cell by its
  * weight like every other value its clock writes. Every other member is the page sky's own.
  */
 export function layerKeyedSky<S extends object>(sky: S, layer: Pick<BackdropLayer, 'setKeyLight'>): S {

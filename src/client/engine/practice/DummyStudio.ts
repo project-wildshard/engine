@@ -1,6 +1,6 @@
 /**
  * The practice dummies' own studio light (E285). The arena hangs 900 m over each shard inside that shard's scene, so
- * its sun, hemisphere and clock (night on Driftwood, dusk on Pine Hollow) used to light the figures, and the GLB
+ * its sun, hemisphere and clock (night on one zone, dusk on a second zone) used to light the figures, and the GLB
  * materials faked the rest with the base map as emissive at 0.55: flat, washed-out armour. Instead each dummy material
  * ignores the scene's lights and takes a fixed key / fill / rim set plus a sky-to-floor ambient and a small
  * prefiltered studio environment (overhead softboxes, the room's cyan floor glow), so the baked PBR maps read the same
@@ -117,7 +117,7 @@ export function applyDummyStudio(root: THREE.Object3D, renderer: Renderer): THRE
       material.envMap = env;
       material.envMapIntensity = 0.85;
       material.fog = false;
-      // Driftwood's toon patch (its look's lighting) finds its sun by direction; the studio set has no sun: opt out
+      // One zone's toon patch (its look's lighting) finds its sun by direction; the studio set has no sun: opt out
       material.defines = { ...material.defines, NO_TOON: '' };
       if (chunk !== null) {
         patchShader(material, 'engine.dummy-studio', PATCH_ORDER.material, (shader) => {

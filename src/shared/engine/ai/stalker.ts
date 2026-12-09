@@ -206,7 +206,7 @@ function validatePack(spec: CirclingPackSpec): CirclingPackSpec {
   return { ...spec, hearing: [...spec.hearing] };
 }
 
-// QA 2026-11-23 row 2b (opus-perf1): every roster's noise step measures the same player move each tick (Pine's ~160 layer
+// QA 2026-11-23 row 2b (opus-perf1): every roster's noise step measures the same player move each tick (one zone's ~160 layer
 // hunts each asked the portable hypot for it), so the last answer is kept: the same two differences, the same length.
 let movedX = Number.NaN, movedZ = Number.NaN, movedLength = Number.NaN;
 function rosterMoved(dx: number, dz: number): number {
@@ -301,7 +301,7 @@ export class StalkerBrain<A extends AnimalSim> extends HuntingStalkerCore<A> {
       || !['combined', 'interrupt'].includes(ports.order)) throw new RangeError('Invalid hunt roster cadence');
     const { player, noise, sight } = ports;
     // QA 2026-11-23 row 2 (opus-qa1): the noise decay for one step length, computed once per length (the portable pow is
-    // a log and an exp in JS; Pine's eight hunts paid ~0.15 s of its story for the same fixed step each tick)
+    // a log and an exp in JS; one zone's eight hunts paid ~0.15 s of its story for the same fixed step each tick)
     let decayDt = Number.NaN, decay = 0;
     const reported = new WeakSet<A>();
     const refused = (actor: A, error: unknown): void => {

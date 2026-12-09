@@ -1,8 +1,8 @@
 import { retiredSlugs as retired, SLUG_NAMES } from '@wildshard/engine/game/slugNames';
 
-/** A retired `/slug/` name and the slug that replaced it (the placement file's `aliases`, OF31i4): Brasscap Mesa was the API's old corpus slug
+/** A retired `/slug/` name and the slug that replaced it (the placement file's `aliases`, OF31i4): one zone was the API's old corpus slug
  *  blender-template (Jake, 2026-11-15: "I don't know why the fuck this slug is called Blender template"); since TC-SHIP-a
- *  the catalogue names it brasscap-mesa. pages/worker.ts sends the old link to the new one; the page reads it as the new. */
+ *  the catalogue names it by a new slug. pages/worker.ts sends the old link to the new one; the page reads it as the new. */
 const PUBLIC = SLUG_NAMES;
 const API = PUBLIC;
 
@@ -23,7 +23,7 @@ export function exploreSlugOfPath(pathname: string): string | null {
 export function retiredSlugs(): readonly (readonly [string, string])[] { return retired(); }
 
 /** The slug an Explore path names today: a retired slug's replacement, else the slug itself (TC-SHIP-a). A slug the build's
- *  catalogue still `listed` stays itself: Ring 1's blender-template is the format's own Template 2, not Brasscap Mesa. */
+ *  catalogue still `listed` stays itself: Ring 1's blender-template is the format's own Template 2, not one zone. */
 export function currentSlug(slug: string, listed: (slug: string) => boolean = () => false): string {
   return listed(slug) ? slug : API[slug] ?? slug;
 }

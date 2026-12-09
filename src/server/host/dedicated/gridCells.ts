@@ -125,7 +125,7 @@ export function placedCells(): readonly PlacedCell[] {
   return [...baked, ...placed.map(row => ({...row, ...placedUpload(row.slug)}))];
 }
 /**
- * MOSSGATE-ZONE MZ33: the placed cells a placement file still names, re-slotted as a page numbers them. A `wildshard delete` drops a row
+ * MZ33: the placed cells a placement file still names, re-slotted as a page numbers them. A `wildshard delete` drops a row
  * from the signed file; a page re-slots the file's cells (`addPlacedCells`), so every placed cell after the gone one takes the frame before
  * it. `keep` is each kept instance's slot (`placementSlots(file)` on the door, the door's handed list on a worker): a placed row it does
  * not name leaves, and every other takes its slot, so the door, its workers and a fresh page agree on every frame with no restart. Answers
@@ -164,7 +164,7 @@ export function roadHome(name: string): string | null { return name.startsWith(R
 /** The frame id a cell's rows go out in: its place in the catalogue after the road's 0, as a grid page numbers them (`GridNetRooms`). */
 export function cellFrame(cell: string): number { return roadHome(cell) !== null ? 0 : gridNames().frames.get(cell) ?? UNPLACED_FRAME; }
 /** QA 12-01 row 2 (t24's zone reviews, at Jake's request): an author's dev world is the one-cell world its page is (sharddev's
- *  `clientPage`, CP11 J522): the zone alone at (0, 0), frame 1. A platform zone's slug kept its catalogue frame here (Driftwood 3,
+ *  `clientPage`, CP11 J522): the zone alone at (0, 0), frame 1. A platform zone's slug kept its catalogue frame here (one zone 3,
  *  the page 1), so the page refused the welcome and the player froze at spawn. The dev server installs this in every realm. */
 export function installAuthorWorld(slug: string): void {
   const document = catalogueDocument();

@@ -148,7 +148,7 @@ const RING: Segment = {
 export const THEME: Arrangement = { name: 'theme', segments: [A, B, C, D, RING], loopTo: 1, tailFrom: 4, driven: false };
 
 // ─────────────────────────────────────────── TRAILER 30 (scripts/trailer/edl-30.txt) ───────────────────────────────────────────
-// Cuts (cumulative): title 0 · citadel 1.5 · pine-trail 3.5 · pine-ridge 5.0 · pier 6.2 · planet 8.0 · boars 9.6 · combo 10.8 · combo 12.8
+// Cuts (cumulative): title 0 · citadel 1.5 · trail 3.5 · ridge 5.0 · pier 6.2 · planet 8.0 · boars 9.6 · combo 10.8 · combo 12.8
 // · heavy 14.0 · swim 15.0 · dive 16.4 · stairs 17.7 · bridge 19.3 · wreck 21.5 · shrine 23.1 · hero 24.6 · end card 28.1.
 // Each segment's bpm is chosen so its beat count fits its picture exactly (104 ± a few, the cut was timed to 104).
 const bpmFor = (beats: number, seconds: number) => (beats * 60) / seconds;
@@ -192,7 +192,7 @@ const T30: Segment[] = [
 export const TRAILER30: Arrangement = { name: 'trailer30', segments: T30, driven: true };
 
 // ─────────────────────────────────────────── TRAILER 15 (scripts/trailer/edl-15.txt) ───────────────────────────────────────────
-// Cuts: title 0 · citadel 1.0 · pine-trail 2.2 · pier 3.1 · planet 4.3 · combo 5.3 · dive 6.7 · bridge 7.6 · wreck 8.6 · shrine 10.1 · hero 11.1 · end card 12.1 – 14.9.
+// Cuts: title 0 · citadel 1.0 · trail 2.2 · pier 3.1 · planet 4.3 · combo 5.3 · dive 6.7 · bridge 7.6 · wreck 8.6 · shrine 10.1 · hero 11.1 · end card 12.1 – 14.9.
 const T15: Segment[] = [
   { id: 't15-title', at: 0, bpm: 104, beats: beatsIn(1.0, 104), chords: [{ t: 0, chord: 'Dmaj7#11' }], notes: {},
     mix: [...mix([['drone', 0, 0], ['pad', 0, 0], ['pluck', 1], ['marimba', 1], ['bell', 1], ['bass', 0], ['pulse.soft', 0], ['pulse.kick', 0], ['pulse.four', 0], ['lpf', 20000], ['chorus', 0]]),

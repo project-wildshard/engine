@@ -8,8 +8,8 @@ import './firstPlay.css';
 
 /**
  * MOBILE-GRAPHICS MG5 / MG6 (Jake, 2026-11-10: "I think we should have a first-time play screen… unique per device, you have to
- * enter Driftwood. And you have to be told about low power mode, low graphics, high graphics… toggle between low and high
- * graphics in Driftwood… first time only… And it should be something in settings that allows me to… clear the first time
+ * enter one zone. And you have to be told about low power mode, low graphics, high graphics… toggle between low and high
+ * graphics in one zone… first time only… And it should be something in settings that allows me to… clear the first time
  * thing and go back to the first time flow").
  *
  * MG9 (Jake, ~21:45: "if the high-low model could be made smaller… 33% transparency always, but when you press the buttons it
@@ -18,7 +18,7 @@ import './firstPlay.css';
  * REST_OPACITY; a touch takes it to PEAK_OPACITY at once, then it fades back over FADE_MS (it opens at the peak too).
  *
  * It shows once the player has control: on a phone's first entry with no `firstPlayDone` mark (the title arms it for the card picked in
- * SHARD SELECT, which opens on Driftwood; mainMenu.ts), and on every entry while Settings ▸ Graphics ▸ In-world toggle is on. Low or High applies that preset
+ * SHARD SELECT, which opens on one zone; mainMenu.ts), and on every entry while Settings ▸ Graphics ▸ In-world toggle is on. Low or High applies that preset
  * to every Graphics control (MG8, graphicsQuality.ts); on Custom neither is lit and the line says so. MG3's Low Power lock
  * holds (a refused High says why). DONE marks the device; Settings ▸ Replay first-time setup clears the mark (MG6).
  */

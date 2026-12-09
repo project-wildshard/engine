@@ -1,6 +1,6 @@
 /**
  * The PBR family's ground layer (SHARD-PLATFORM SF10a part 2): a procedural surface for a stylised ground, first made for
- * Signal Dunes' sand. On top of the PBR surface (vertex colours carry the crest / hollow split) it adds, per pixel:
+ * one zone's sand. On top of the PBR surface (vertex colours carry the crest / hollow split) it adds, per pixel:
  * - **wind ripples** in two octaves across the wind, bent by slow warps and a coarse mottle, in patches, gone on slip
  *   faces and past a fade distance, each octave kept only while a pixel resolves it (no aliasing, no fixed fade), as
  *   albedo and as a tilt of the normal;
@@ -11,7 +11,7 @@
  *   terminator on the ground's own normal, a brighter grazing band, a sheen, a coloured shade fill, a light-saturation
  *   split and an "away from the glow" darkening an adapter raises as the light goes;
  * - up to four **light pools** (campfires, lanterns) warming the ground round them, read from the owning emitter uniform.
- * It is Signal Dunes' sand shader with its numbers as parameters (GroundLayerSchema); a runtime adapter moves them with
+ * It is one zone's sand shader with its numbers as parameters (GroundLayerSchema); a runtime adapter moves them with
  * `updateGround` (uniforms only). Identifiers carry a `famG` prefix.
  */
 import * as THREE from 'three';
@@ -271,7 +271,7 @@ export function applyGround(m: THREE.MeshStandardMaterial, params: GroundLayerPa
 }
 
 /**
- * Move some of a ground layer's parameters on a live material (a runtime adapter: Signal Dunes' dusk). Validated;
+ * Move some of a ground layer's parameters on a live material (a runtime adapter: one zone's dusk). Validated;
  * uniforms only. A map that appears or vanishes is still a uniform (a filler stands in), never a recompile.
  */
 export function updateGround(m: THREE.Material, params: Partial<GroundLayerParams>): void {

@@ -26,7 +26,7 @@ export const SERVER_INSTALLERS: Readonly<Record<ServerInstallerKey, string>> = O
   movers: 'headlessRuntime.ts carried and moored movers, or the plan\'s own mover motion',
   places: 'headlessRuntime.ts room respawn places, standalone/cellWorld.ts discoveries',
   portalRide: 'native assembly `portal.ride`, game/shardfile/declaredPortalRide.ts (a plain upload\'s plan rows, OF41b)',
-  // one key for every `view.program` row: a page-only pose (Driftwood's bridge sway, Nine Dragon's movers) stays a KNOWN line until HS6
+  // one key for every `view.program` row: a page-only pose (one zone's bridge sway, a second zone's movers) stays a KNOWN line until HS6
   poseViews: 'native assembly `encounter.patrol` slots and `boss.open-arena`',
   questComposition: 'native assembly `quest.composition`',
   questHost: 'the runtime-plan declared quest host',

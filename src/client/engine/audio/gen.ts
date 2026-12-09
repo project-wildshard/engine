@@ -15,7 +15,7 @@ import { audioMixValue } from '../../../shared/engine/audio/audioProfiles';
  *   hurt(sr, seed) · death(sr, seed)    the player (formant vocal over a body hit)
  *   plunge(sr, seed, up)                crossing the water surface (down: a plunge + bubble cloud; up: sheeting water)
  *   bubbleBed(sr, seed)                 a seamless 6 s loop of underwater bubbles + pressure rumble
- *   impulse(room, sr, seed)             [L, R] impulse responses: 'hold' 0.6 s · 'cave' 1.5 s · 'shrine' 2.5 s; Pine Hollow (PH-A5):
+ *   impulse(room, sr, seed)             [L, R] impulse responses: 'hold' 0.6 s · 'cave' 1.5 s · 'shrine' 2.5 s; one zone (PH-A5):
  *                                       'cabin' 0.5 s · 'den' 1.8 s · 'oldgrowth' 1.4 s · 'bowl' 0.9 s
  *   noiseLoop(sr, seed, pink)           a seamless 4 s white / pink noise loop (the ambience beds' raw material)
  *   interact(kind, sr, seed)            the adventure kit: chest / locked / lever / plate / door / grate / chime / glyph / ignite
@@ -34,7 +34,7 @@ export const ROOMS: Record<Room, { rt60: number; pre: number; damp: number; earl
   cave: { rt60: 1.5, pre: 0.012, damp: 0.62, early: 7, spread: 0.045 },
   // the ring shrine's stone court under the jungle canopy: long, smooth, bright stone
   shrine: { rt60: 2.5, pre: 0.02, damp: 0.78, early: 12, spread: 0.07 },
-  // Pine Hollow (PINE-HOLLOW-REMASTER PH-A5), the same generator — derived, 0 bytes:
+  // One zone (PH-A5), the same generator — derived, 0 bytes:
   // a log cabin's room: short, woody (logs + chinking soak the highs), a low box mode ~180 Hz, a dense early slap
   cabin: { rt60: 0.5, pre: 0.003, damp: 0.5, early: 12, spread: 0.015, box: [180, 4] },
   // the bear den: a shallow granite cave, longer and darker than the sea cave, a few strong wall reflections

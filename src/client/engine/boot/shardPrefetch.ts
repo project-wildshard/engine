@@ -64,8 +64,8 @@ export function shardBootRequests(def: BootLevel, tex: TexMode = texMode()): str
 
 /**
  * The files a shard reads at boot WITHOUT declaring them to the loading bar — fetched by the world as it comes up (the
- * shard's colour LUT, its painted horizon, Driftwood's Blender island + the captain, Pine Hollow's rifle / knife / birds /
- * NPCs / trophy-wall chalk, Nalati's camp people). Not in `bootFiles` (plan.done() would wait on them), so the bench found them: the first switch still
+ * shard's colour LUT, its painted horizon, one zone's Blender island + the captain, a second zone's rifle / knife / birds /
+ * NPCs / trophy-wall chalk, a third zone's camp people). Not in `bootFiles` (plan.done() would wait on them), so the bench found them: the first switch still
  * downloaded ~1–4 MB of them. Each name comes from the module that loads it; a file the build does not ship is left out.
  */
 export function lateReads(def: BootLevel, tex: TexMode = texMode()): string[] {

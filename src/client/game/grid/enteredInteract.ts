@@ -9,7 +9,7 @@ type Physics = NonNullable<Parameters<typeof pickInteractable>[2]>;
  * in one frame, with one eye:
  *
  * - **standalone, or in the grid's home frame** (a borrowed home): the page runtime's own list and the camera as it is;
- * - **inside an entered runtime cell** (Sky Reach, Pine Hollow, Nalati, an owned home): that cell's own scoped runtime list
+ * - **inside an entered runtime cell** (one zone, a second zone, a third zone, an owned home): that cell's own scoped runtime list
  *   (emptied on entry, ended with its runtime), only once its hooks completed and only while the feet stand in its cell,
  *   with the eye in the cell's frame: the camera less the render origin the live session applied this frame (C39: the
  *   scene stays in the home frame, so the camera is offset by the active frame's origin minus the home origin, while

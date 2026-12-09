@@ -1,5 +1,5 @@
 /**
- * n8ao's transparency pre-passes, made cheap (PINE-HOLLOW PH-P2; SHARD-PLATFORM SF69).
+ * n8ao's transparency pre-passes, made cheap (PH-P2; SHARD-PLATFORM SF69).
  *
  * n8ao (`N8AOPostPass`, transparency-aware) re-renders the whole scene twice per frame into two full-resolution targets:
  * once with only the transparents that write no depth, once with only those that do. Its compositer then takes, per
@@ -26,13 +26,13 @@
  *    as the two skipped renders would have run them. The test is conservative: any object that could draw in either
  *    pass (visible, on the camera's layers, inside the view frustum) keeps the full passes.
  *
- * Three more, each bit-identical too (op-pineperf, 2026-10-09; Pine Hollow's desktop frame at 2880×1800):
+ * Three more, each bit-identical too (op-pineperf, 2026-10-09; one zone's desktop frame at 2880×1800):
  *
  * 3. **Each pre-pass is skipped on its own** when nothing would draw in it. A viewmodel (its transparent copies write
  *    depth) keeps the depth-writing pass on with a weapon out, but with cut 1 the depth-free pass is empty on most
  *    frames: its stand-in replaces its target alone, which saves a full-resolution clear, a depth copy and a scene render.
  * 4. **The pre-pass renders do not recompute the world matrices.** `renderer.render` runs `scene.updateMatrixWorld()`
- *    first; the scene pass just did, and nothing moves between it and this pass, so the walk (~1.3 ms on Pine Hollow's
+ *    first; the scene pass just did, and nothing moves between it and this pass, so the walk (~1.3 ms on one zone's
  *    ~4 300 nodes) computed the same matrices again. `scene.matrixWorldAutoUpdate` is off for those renders only. The walk
  *    had one side effect that shows: a viewmodel's depth clear follows what of the weapon is visible
  *    (`ViewmodelRoot.syncClearer`), so each pass calls that itself after picking its objects.

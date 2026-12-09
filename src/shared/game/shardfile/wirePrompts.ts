@@ -2,7 +2,7 @@ import type { StandingLook } from '@wildshard/engine/sim/shardRows';
 
 /** What a page's traversal prompts name on the wire: a server has no prompt row for these, so both sides spell the id from a row they each hold. */
 export const carryPrompt = (mover: string, end: number): string => `${mover}.ride.${String(end)}`;
-/** MIRROR-SALT-ZONE MSZ9b: a vehicle's prompts by wire id: a free seat's; a player dock's (which spawns that player's vehicle and
+/** MSZ9b: a vehicle's prompts by wire id: a free seat's; a player dock's (which spawns that player's vehicle and
  * seats them to drive); a seated rider's way out. A server's `VehicleRuntime` claims them, and each page spells them alike. */
 export const vehicleSeatPrompt = (vehicle: string, seat: number): string => `${vehicle}.seat.${String(seat)}`;
 export const vehicleDockPrompt = (dock: string): string => `${dock}.dock`;
@@ -10,7 +10,7 @@ export const vehicleLeavePrompt = (vehicle: string): string => `${vehicle}.leave
 /** A per-player vehicle's id: its dock's, a colon, then its owner's (an act's id takes only `[a-zA-Z0-9._:-]`, and a dock's
  * id has no colon). A shared dock's vehicle goes by the dock's own id. */
 export const playerVehicle = (dock: string, player: string): string => `${dock}:${player}`;
-/** MIRROR-SALT-ZONE MSZ33: a race's rival's vehicle id: his dock's, for the race and the player he races. He takes no seat. */
+/** MSZ33: a race's rival's vehicle id: his dock's, for the race and the player he races. He takes no seat. */
 export const rivalVehicle = (dock: string, race: string, player: string): string => playerVehicle(dock, `rival.${race}.${player}`);
 /** MSZ44: whether a vehicle id is a rival's: a page offers none of his seats (the server refuses them). */
 export const isRivalVehicle = (vehicle: string): boolean => { const cut = vehicle.indexOf(':'); return cut !== -1 && vehicle.startsWith('rival.', cut + 1); };

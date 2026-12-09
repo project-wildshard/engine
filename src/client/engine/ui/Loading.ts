@@ -121,7 +121,7 @@ const CLOCK_MS = 100;
  * meta IPHONE13-REAL-TEST IP33 (lane mini-loadcard): the lean card. WebKit composited the full-screen card and its blurred
  * glass panel as their own layers and repainted them about 30 times a second through the boot (the 100 ms clock, the 200 ms
  * facts and each bar's 0.1 s width transition between them), so the GPU process held front and back buffers of all of them:
- * ~100 MB of IOSurface on Nine's phone boot (IP32). Lean, the clock and the facts paint together at most 4 times a second, a
+ * ~100 MB of IOSurface on one zone's phone boot (IP32). Lean, the clock and the facts paint together at most 4 times a second, a
  * download event waits for that tick, the bars step without a transition and the panel's glass has no backdrop blur (no layer
  * of its own). Same art, text and bars; the clock and bars move in steps. The device slot `debug.leanCard` (true or false)
  * picks it; with none, phone Low gets LEAN_CARD_DEFAULT.
@@ -651,7 +651,7 @@ export class Loading {
     // LS7: the worker's completed internal work is already in the collector.
     // Sampling it cannot mint work; a quiet/failed worker leaves the count fixed.
     // MG10 (J410): this runs on every boot-timing event (each file, step and worker message), so it reads the one row it
-    // needs; a whole snapshot each time was ~19-31 MB of Nine's boot garbage (V8 allocation sampling)
+    // needs; a whole snapshot each time was ~19-31 MB of one zone's boot garbage (V8 allocation sampling)
     const startedAt = this.timeline.runningSince('server');
     const timing = bootTiming();
     if (startedAt !== undefined && timing !== undefined) {
@@ -673,7 +673,7 @@ export class Loading {
   /**
    * TEMPLATE-E2E TR-4b: on a software rasterizer (SwiftShader, llvmpipe: `softwareRasterizer`) every repaint of the full
    * card is rastered on the CPU in the GPU process, in the same queue as the world's own GL work, and the first frame's
-   * fenced units each wait a painted frame behind it. Brasscap's desktop boot under SwiftShader, two alternating pairs
+   * fenced units each wait a painted frame behind it. One zone's desktop boot under SwiftShader, two alternating pairs
    * (2026-11-19): the full card 40.6 and 33.7 s to control (first frame 22.4 and 18.9 s), the lean card 26.6 and 24.8 s
    * (13.4 and 12.5 s). So from the renderer step on, such a page paints the lean card. A real GPU never takes this path.
    */
@@ -713,11 +713,11 @@ export class Loading {
     // with the download's bytes ('Spawn download · 3.1 of 9.8 MB'), never the step's first file ('Read audio 1 / 77')
     const spawnHold = files.find(row => row.resource?.startsWith('spawn-download:') === true);
     // DL21: the step's reads tally only rides along a file wait (below). Picked as the wait itself, its stale count
-    // ('Reading 15 files · 2.3 MB') hid the work the step names between reads: Nine's 'Road system' read so 1.1 s on
+    // ('Reading 15 files · 2.3 MB') hid the work the step names between reads: one zone's 'Road system' read so 1.1 s on
     // the Simulator (opus-phone1, 11-23), where the card knew 'Road system · <part>'
     const wait = pending.find(row => row.retry !== null) ?? spawnHold ?? files[0]
       ?? pending.find(row => row.id !== this.waitId && row.kind !== 'admission' && row.resource !== STAGE_READS);
-    // DL21: a step's file waits come and go one at a time ('Read Model data · 0.1 s' held Nalati's step 8 unchanged for 6.3 s
+    // DL21: a step's file waits come and go one at a time ('Read Model data · 0.1 s' held one zone's step 8 unchanged for 6.3 s
     // in the DL23 recording while its reads kept landing): the step's reads tally rides along, so the line moves per read,
     // and its count is progress (sp-x1's review: else 'No reported progress' would sit beside a growing count)
     const tally = wait?.kind === 'file' && wait !== spawnHold ? pending.find(row => row.resource === STAGE_READS) : undefined;
@@ -958,7 +958,7 @@ export class Loading {
   /**
    * LS11 (J204): keep the world's canvas out of the page's frames while this card covers it, until the card starts to
    * fade. Where the page is composited in software (headless SwiftShader), every frame that showed a freshly drawn WebGL
-   * canvas read it back on the main thread, behind all the GPU work before it: Driftwood's first world frame held the
+   * canvas read it back on the main thread, behind all the GPU work before it: one zone's first world frame held the
    * page 2.0-2.4 s on some builds, the bar with it; hidden, no read-back ran at all. Put back before the fade, and on
    * the card's disposal.
    */

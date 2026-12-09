@@ -40,3 +40,6 @@ releases; it cuts none.
   keep their words with the zone in brackets ("[one zone] is fucked on
   desktop"); plan tags with no row id (DRIFTWOOD-TOP10 row 1) keep the
   row.
+- Batch 4: the long tail of one- and two-name files (sim, loot, quest,
+  explore, settings). Usage examples in JSDoc take `<slug>` where they
+  named a zone's slug.

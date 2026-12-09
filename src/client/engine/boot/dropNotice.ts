@@ -8,7 +8,7 @@ import type { LastEnd } from './lastEnd';
  * is considered an error … Normal navigation ending on the title screen is not normal navigation"). A title reached from a world
  * page in this tab must carry an explicit token that the player asked for it (their exit, main menu, back or reload button);
  * without one it is an error: the title opens the drop modal (src/client/app/dropModal.ts) and reports it. No exception has to
- * fire first: Brasscap's bounce was a legitimate server `resume` to another shard, then the shell's "elsewhere" navigation.
+ * fire first: one zone's bounce was a legitimate server `resume` to another shard, then the shell's "elsewhere" navigation.
  *
  *   markDropStep({ world, name, step, arrivedBy })   a world page says where it stands, BEFORE each risky step (sessionStorage,
  *                                                    and a device copy a killed iOS process can't lose). A new world names how
@@ -53,7 +53,7 @@ export interface Drop {
   readonly stack: string;
   /** how the previous page ended, in lastEnd's words */
   readonly end: string;
-  /** the redirect chain that ended here, oldest first: "Blender Template at Joining the world → online seat elsewhere (driftwood-isle)" */
+  /** the redirect chain that ended here, oldest first: "Blender Template at Joining the world → online seat elsewhere (<slug>)" */
   readonly trail: string;
   /** the call site of the last navigation the game made ('' none) */
   readonly routeStack: string;
@@ -265,7 +265,7 @@ export class DropNotes {
   }
 
   /**
-   * A drop shows once (Jake, 2026-11-13 ~10:05: the 14:48 Driftwood drop came back word for word, same time, after other play).
+   * A drop shows once (Jake, 2026-11-13 ~10:05: the 14:48 one zone drop came back word for word, same time, after other play).
    * The device copies outlive a quiet take (another tab's copies are its own, so they stay), and a later page that died read the
    * old Playing step back; the device's `seen` mark names the last drop shown, and the same drop (its world and time) never shows again.
    */

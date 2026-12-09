@@ -277,7 +277,7 @@ export class World {
   /** ZE9c: entries whose socket went mid-load: a redial while the road still holds the frozen body is seated in the cell past its gate.
    *  Meta FAST-ENGINE-RELEASE FER27: an entry stays until a join seats it. `moved` is when a join for it let the road's body go: a join
    *  whose link then dropped before its `ready` (a page still loading) left the next redial no arrival and no body on the road, so it was
-   *  seated as a goto at the cell's spawn (v0.1.112's staging tour, Far Reach). A moved entry stands for the road's hold (HOLD_MS). */
+   *  seated as a goto at the cell's spawn (v0.1.112's staging tour, one zone). A moved entry stands for the road's hold (HOLD_MS). */
   private readonly redials = new Map<string, { readonly from: string; readonly to: string; readonly at: ResumeAt; moved?: number }>();
   /** ZE9b: entries whose page said `ready` and whose move is under way: the cell, so a move the worker refuses is answered to the page. */
   private readonly moving = new Map<string, string>();
@@ -794,7 +794,7 @@ export class World {
    */
   /**
    * QA 11-23-b row 19 (Jake ~11:30 Cancún: "Enter MMO should, ask the server where [...] I am, and then like load the correct zone, and
-   * like not spawn me in Driftwood, and then not teleport me"): a title's ask, on a socket with no hello, for the cell this player's
+   * like not spawn me in one zone, and then not teleport me"): a title's ask, on a socket with no hello, for the cell this player's
    * next join would be seated in, as `join` reads it: the zone entry its last socket left mid-load, else the cell holding its body,
    * else its saved place through `cellFor` (the first cell for a new player). Nothing is seated, held or written; a player the door
    * would not admit hears null. The player string is a bearer credential and is never logged.

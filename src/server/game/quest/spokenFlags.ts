@@ -13,7 +13,7 @@ export interface SpokenPerson { readonly kind: string; readonly prompt: { readon
 
 /**
  * meta QA 12-01 row 4 (t24's zone reviews): a quest host's talks read on the page, and the page sends what a reading raised
- * as `story:<flag>`. Only the chapters answered `story`, so a quest-host shard's server dropped it (Pine Hollow:
+ * as `story:<flag>`. Only the chapters answered `story`, so a quest-host shard's server dropped it (one zone:
  * `talked:ranger`, `errand:asked`) and the page took the server's word a second later: the main quest never started.
  * The server now takes a flag the current line of a speaker the player stands at sets, as that player's own, like the
  * chapters' `spoke`. Any other story flag goes on to the route that stood before.
@@ -40,7 +40,7 @@ export function acceptSpokenFlags(host: SimHost, speakers: Readonly<Record<strin
 }
 
 /**
- * meta QA 12-01 row 7: a quest host's talk steps (Pine Hollow's miller pays `errand:paid`, three ribbons and four resin) ran
+ * meta QA 12-01 row 7: a quest host's talk steps (one zone's miller pays `errand:paid`, three ribbons and four resin) ran
  * only when the server's own reading finished, and a page reads its talks itself: it pressed the prompt once, as
  * `<speaker>.talk`, not the host's `talk.<speaker>`, and sent no press per line, so the server's reading never opened or
  * finished. A page now says `<speaker>.talked` when its talk finishes, after the flags the talk raised; a player who stands

@@ -34,7 +34,7 @@ export type SettingKey = 'aimAssist' | 'tracers' | 'haptics' | 'autoLock' | 'hun
 export type NumberKey = 'volume' | 'music' | 'look' | 'swingLook' | 'lockCam';
 
 const STORE = 'settings';
-// autoLock: a kill re-locks the next enemy (E50); huntersEye: the bow's dotted drop arc while drawing (Nalati, src/engine/player/Bow.ts) — on by default on touch, off with a mouse
+// autoLock: a kill re-locks the next enemy (E50); huntersEye: the bow's dotted drop arc while drawing (one zone, src/engine/player/Bow.ts) — on by default on touch, off with a mouse
 const DEFAULTS: Record<SettingKey, boolean> = { aimAssist: true, tracers: true, haptics: true, autoLock: true, huntersEye: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
   holdLoading: false }; // Developer-only completion hold; public entry ignores the saved pick.
 const NUM_DEFAULTS: Record<NumberKey, number> = { volume: 0.8, music: 0.7, look: 1, swingLook: 0.7, lockCam: 0.5 }; // lockCam: the lock-on camera, Follow 1 / Gentle 0.5 / Off 0 (E50: Jake picked Gentle)
@@ -114,7 +114,7 @@ export const OPTION_VALUES = {
   tier: ['auto', 'phone', 'desktop'],                  // quality tier (src/client/engine/core/tier.ts); auto = phone on a mobile UA
   touch: ['auto', 'on'],                               // on-screen controls (main.ts → TouchControls): auto = coarse pointer
   time: ['live', 'midday', 'golden', 'sunset', 'night'], // the day / night clock (the level backdrop's) — live
-  weather: ['live', 'clear', 'fog', 'rain'],           // Pine Hollow: the weather (PH-L10, src/shards/pine-hollow/world/weather.ts) — live: dawn fog + showers; clear = none (the before); fog / rain hold one — live
+  weather: ['live', 'clear', 'fog', 'rain'],           // One zone: the weather (PH-L10, the shard's world/weather.ts) — live: dawn fog + showers; clear = none (the before); fog / rain hold one — live
 } as const;
 export type OptionKey = keyof typeof OPTION_VALUES;
 export type OptionValue<K extends OptionKey> = (typeof OPTION_VALUES)[K][number];

@@ -5,7 +5,7 @@ import type { Texture } from 'three';
  * scene by its weight (`BackdropLayer.apply`), so the road beside a cell draws with that cell's environment, while a warm-up
  * between frames may see another or none. A program is keyed by the environment's mapping and cube height only (three's
  * `envMapCubeUVHeight`), not its texture, so one texture per height stands for all of them: a view root's warm-up
- * (`precompile.ts`, exterior jobs) also keys each recorded height (Driftwood 256, Nalati 512, Pine 1024 on desktop), and
+ * (`precompile.ts`, exterior jobs) also keys each recorded height (one zone 256, a second zone 512, a third zone 1024 on desktop), and
  * a new height tells its listeners (the grid's ring prelink) to warm what the road already shows. Held weakly; a leaf.
  */
 const byHeight = new Map<number, WeakRef<Texture>>();

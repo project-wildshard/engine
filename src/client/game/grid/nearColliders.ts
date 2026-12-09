@@ -1,9 +1,9 @@
 /**
- * meta IPHONE13-DRIFTWOOD DW3 (mini-driftwood13e): the outer ring's strip colliders, built as the player nears them.
+ * meta DW3 (mini-driftwood13e): the outer ring's strip colliders, built as the player nears them.
  *
  * After control the grid builds the A1 outer ring: about 80 seam strips of ~2,000 triangles, each a Rapier trimesh with
  * FIX_INTERNAL_EDGES. One build is 0.7 ms in Node but 3 to 28 ms in desktop Safari and several times that on an iPhone 13,
- * and a build cannot be sliced, so the Driftwood dock's seconds 5 to 9 were a run of 55 to 115 ms frames while the player
+ * and a build cannot be sliced, so the dock's seconds 5 to 9 were a run of 55 to 115 ms frames while the player
  * stood still hundreds of metres from any of them. With the device slot `debug.outerCollidersNear` on, a strip's collider
  * is built only once the player's feet come within REACH (plus four seconds of travel) of the strip's bounds; a caller
  * that needs every one (a distant entry, a recovery) flushes the rest at once. The strips themselves (their data, the
@@ -15,7 +15,7 @@ import type { StripMesh } from '@wildshard/engine/sim/strips';
 
 export const OUTER_COLLIDERS_NEAR_SLOT = 'debug.outerCollidersNear';
 export const OUTER_COLLIDERS_NEAR_DEFAULT = false;
-/** Unset at phone Low: on. Three alternating cooled iPhone 13 pairs on Driftwood at the 30 cap (engine 522275ccb plus the
+/** Unset at phone Low: on. Three alternating cooled iPhone 13 pairs on one zone at the 30 cap (engine 522275ccb plus the
  *  vertex pack fix and this slot, 2026-11-20) all favoured it at the dock: 9, 18 and 8 frames over 50 ms in 30 s with it
  *  on against 30, 43 and 11 off, and no outer collider build over 4 ms (off: 1.2 to 1.4 s of them from second 5). The
  *  pier was unchanged (3/3/3 on, 0/3/1 off; no collider builds in it). */

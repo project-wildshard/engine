@@ -1,9 +1,9 @@
 import type { ExternalEliteData } from '@wildshard/format/eliteFeature';
 
-/** A script-mode borrowed elite's decisions as numbers only (Nalati's Qara Batyr: his night charge): its readiness, the
+/** A script-mode borrowed elite's decisions as numbers only (one zone's Qara Batyr: his night charge): its readiness, the
  *  10 Hz step that calls its support riders, its paged fight's frame and effects, its strike tell and its damage scale.
  *  No scene, body view, tell or HUD: the page's BorrowedElite (ai/view/eliteEntry.ts) and the Node simulation (CI12's
- *  Nalati tape) apply the same results to their own bodies and effects. */
+ *  one zone tape) apply the same results to their own bodies and effects. */
 
 /** The admitted decision program the elite projects (the entry's condition program). */
 export interface EliteProjection { readonly project: (signal: string, observations: Readonly<Record<string, number>>) => Readonly<Record<string, number>> }

@@ -1,8 +1,8 @@
 import type { CarriedQuestRows } from '@wildshard/format/questSteps';
 
-/** A carried-prop round (Nalati's kokpar goat) as numbers only: its guest's continuation, where the prop rests and the
+/** A carried-prop round (one zone's kokpar goat) as numbers only: its guest's continuation, where the prop rests and the
  *  step clock, with the observation each step projects and what the guest's outputs decide. No scene, renderer, mount
- *  or page service: the page's CarriedQuestProp (carriedProp.ts) and the Node simulation (CI12's Nalati tape) apply
+ *  or page service: the page's CarriedQuestProp (carriedProp.ts) and the Node simulation (CI12's one zone tape) apply
  *  the same decisions to their own prop and effects. */
 export interface CarriedRound { readonly state: Record<string, number>; readonly at: { x: number; z: number }; pending: number }
 

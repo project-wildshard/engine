@@ -72,7 +72,7 @@ const EDGE_MARGIN = 1e-9;
 
 /**
  * `bandAt(rate, tickDistance(span.at, span.player))`, the same band bit for bit, without the portable hypot (QA 2026-11-23
- * row 2b, opus-perf1: Pine's story asked ~6M of them). The squared sum decides an edge it clears by more than
+ * row 2b, opus-perf1: one zone's story asked ~6M of them). The squared sum decides an edge it clears by more than
  * `EDGE_MARGIN`; a sum that close to an edge, an edge outside the safe square range, or a non-finite sum asks the exact
  * distance. Both read the same three differences, and the sum of squares and the hypot each stay within a few ulps of the
  * true length, so outside the margin they fall on the same side of every edge.
@@ -183,7 +183,7 @@ export class BodyBandClocks {
   /** One frame of `dt` seconds. */
   beginTick(dt: number): void { this.time += dt; this.frameDt = dt; this.frame++; }
   has(rate: string): boolean { return this.rates.has(rate); }
-  // QA 2026-11-23 row 2 (opus-qa1): every body and brain asks this each tick, so it makes no object or closure (Pine's
+  // QA 2026-11-23 row 2 (opus-qa1): every body and brain asks this each tick, so it makes no object or closure (one zone's
   // story asked it ~500k times)
   private row(id: string, rate: string): HeldRow {
     const held = this.rows.get(id);

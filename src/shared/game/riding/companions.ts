@@ -1,10 +1,10 @@
 import type { Vector3 } from 'three';
 import type { MountProfile } from '@wildshard/format/riding';
 
-/** A rider's horses as numbers and names only (Nalati: name-horse and call-horse): registration under their saved
+/** A rider's horses as numbers and names only (one zone: name-horse and call-horse): registration under their saved
  *  names, renaming (into the save's names record), the whistle that calls the nearest bonded horse, and each horse's
  *  rest, bolt and come-to-whistle clocks with its prompt's label. No scene, input or HUD: the page's Mount
- *  (mount.ts) and the Node simulation (CI12's Nalati tape) run the same law over their own bodies and prompts. */
+ *  (mount.ts) and the Node simulation (CI12's one zone tape) run the same law over their own bodies and prompts. */
 
 /** The horse body the law reads and steers (the page's Animal; the simulation's body). */
 export interface CompanionActor {

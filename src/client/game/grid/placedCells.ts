@@ -92,7 +92,7 @@ export function addPlacedCells(document: CatalogueDocument, file: PlacementFile,
 
 /** SHARD-COMPAT NB2 (J494, Jake 2026-11-22: "the page should always run the server revision"): the build's own slugs whose cell in
  *  the signed file names other bytes than this build baked (`catalogue.shards`), with the hash the rooms run. P1: staging's rooms ran
- *  Driftwood r9 (an upload moves its catalogue cell's hash, `uploadActivation.ts`) while the page drew its baked r8. */
+ *  one zone r9 (an upload moves its catalogue cell's hash, `uploadActivation.ts`) while the page drew its baked r8. */
 export function roomsRevisions(document: CatalogueDocument, file: PlacementFile, heard: Readonly<Record<string, string>> = {}): ReadonlyMap<string, string> {
   const baked = new Map((document.shards ?? []).map(row => [bareSlug(row.slug), row.hash]));
   // the door's own word this tab heard for this build (`roomsRevision.ts`), then the signed file, which wins for a slug it names
@@ -289,8 +289,8 @@ export async function learnPlacedCells(url: string, ports: PlacedPorts = {}): Pr
     await following;
     if (cards.length === 0 || wentOn()) return { ...built, ...outcome() };
     // QA 11-23-b row 26: the carded cells go in at their place in the file, as the box numbers them (`placementSlots`), never after
-    // the build's own: a frame is a cell's index here, so staging's Pastel Plain (carded, before Mossgate in the file) appended last
-    // put every later cell one frame off, and entering Mossgate asked the door for Pastel Plain's frame, in a loop
+    // the build's own: a frame is a cell's index here, so staging's Pastel Plain (carded, before one zone in the file) appended last
+    // put every later cell one frame off, and entering one zone asked the door for Pastel Plain's frame, in a loop
     const carded = new Set(cards.filter(row => cooked.has(row.slug)).map(row => row.slug));
     const more = addPlacedCells(document, file, slug => carded.has(slug) || known(slug)), before = new Set(placed.added.map(cell => cell.slug));
     const opened = new Set(more.added.map(cell => cell.slug).filter(slug => !before.has(slug)));

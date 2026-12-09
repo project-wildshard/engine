@@ -9,7 +9,7 @@ import { engineString } from '../../../shared/engine/strings';
  * we can explore sets or places, groups, decorated scenes inside of the world, and then we can explore the full world."
  *
  *   const sx = new SetExplorer(explore, world, entries);   explore.addPane('sets', sx);
- *   sx.show({ set: 'nalati-grasslands/kurgan-field' })      // straight into a set;  sx.show({}) → the list
+ *   sx.show({ set: '<slug>/kurgan-field' })      // straight into a set;  sx.show({}) → the list
  *
  * List: a card per set — an aerial thumbnail the game renders itself (behind the glass the camera visits each set for a
  * few frames and the frame is copied, so the look, the LODs and the culling are the real ones), its models with their
@@ -41,7 +41,7 @@ const PIPELINE_LABEL: Readonly<Record<Pipeline, string>> = { code: 'CODE', blend
 const THUMB_W = 480, THUMB_H = 240;
 /** the 3/4 aerial: ~41° above the horizon */
 const PITCH = 0.72;
-/** on a structure-first shard (Nine Dragon: a set down among towers) steeper, so the towers round it don't stand in the view */
+/** on a structure-first shard (one zone: a set down among towers) steeper, so the towers round it don't stand in the view */
 const PITCH_BUILT = 1.15;
 /** frames the camera holds a set's view before its thumbnail is copied (the cullers, LODs and near-eye layers settle) */
 const SHOT_FRAMES = 5;
@@ -538,7 +538,7 @@ export class SetExplorer implements ExplorePane {
   }
 }
 
-/** the middle 2 : 1 band of a frame, over black (Nine Dragon keeps view depth in alpha: its pixels are not opaque, E289) */
+/** the middle 2 : 1 band of a frame, over black (one zone keeps view depth in alpha: its pixels are not opaque, E289) */
 function cut(frame: HTMLCanvasElement): HTMLCanvasElement {
   const W = frame.width, H = frame.height;
   const w = W / H >= THUMB_W / THUMB_H ? (H * THUMB_W) / THUMB_H : W, h = (w * THUMB_H) / THUMB_W;

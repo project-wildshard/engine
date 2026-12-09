@@ -6,7 +6,7 @@ import type { SimHost, SimSpawn } from '@wildshard/engine/sim';
  * stronger version of the same creature, by the format's own multipliers (`@wildshard/format/creatureRanks`, the table the
  * format's size cap reads): this scales the body's hp and size before the level is built, so a save keeps them; the
  * blows it lands are scaled by `installDeclaredRanks`, and its loot rolls by the personal roll (`loot/personal.ts`).
- * An unranked row keeps its own numbers. Pine's `population.elites` and Nalati's `riding.elites` join at M8. */
+ * An unranked row keeps its own numbers. One zone's `population.elites` and a second zone's `riding.elites` join at M8. */
 export function rankCreatureSpawns(spawns: readonly SimSpawn[], placements: ShardCreatures['spawns']): SimSpawn[] {
   const ranks = new Map(placements.flatMap(row => row.rank === undefined ? [] : [[row.id, creatureRank(row.rank)] as const]));
   return ranks.size === 0 ? [...spawns] : spawns.map(spawn => {

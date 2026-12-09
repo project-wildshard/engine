@@ -2,7 +2,7 @@ import type { VehicleHandling } from '@wildshard/format/vehicles';
 import { steerGround } from './moverMotion';
 
 /**
- * MIRROR-SALT-ZONE MSZ7: how a vehicle drives, one fixed step at a time, the server's and its driver's page alike (MSZ16
+ * MSZ7: how a vehicle drives, one fixed step at a time, the server's and its driver's page alike (MSZ16
  * replays it). Pure and deterministic: the same state, command, handling and floor give the same next state, bit for bit.
  *
  * It keeps a velocity, not just a speed: `forward` along the heading and `slip` across it. The stick's throttle drives
@@ -37,7 +37,7 @@ export interface VehicleState {
   readonly roll: number;
 }
 /**
- * MIRROR-SALT-ZONE MSZ13: what the hull meets along a step's move: how far along it (0 to 1), the surface's ground normal
+ * MSZ13: what the hull meets along a step's move: how far along it (0 to 1), the surface's ground normal
  * (x, z, out of what was hit, toward the vehicle), what was hit (its owner) with its mass (kg; `Infinity` for a static solid)
  * and ground velocity (m/s), and how much of the closing speed comes back (0 a walker, who is pushed aside instead).
  */

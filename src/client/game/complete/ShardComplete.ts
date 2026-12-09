@@ -28,7 +28,7 @@ export interface CompleteStat {
 export interface ShardCompleteData {
   /** the small cyan line over the title ("The Sealed Ring · opened") */
   kicker: string;
-  /** the shard's name ("Driftwood Isle") */
+  /** the shard's name ("Shard Name") */
   title: string;
   /** one or two lines under the title */
   flavour: string[];
@@ -40,7 +40,7 @@ export interface ShardCompleteData {
 export interface CompleteHandlers { keep: () => void }
 
 export interface CompleteEntry {
-  /** the menu row's name ("Driftwood complete") */
+  /** the menu row's name ("Shard Name complete") */
   label: string;
   /** the menu row's second line */
   sub: string;
@@ -63,7 +63,7 @@ const required = (root: HTMLElement, selector: string): HTMLElement => {
 };
 
 export class ShardComplete {
-  /** MOSSGATE-ZONE MZ37: the card's owner. Without one, `open` takes the ambient owner, which a poll's callback can leave on a
+  /** MZ37: the card's owner. Without one, `open` takes the ambient owner, which a poll's callback can leave on a
    *  scope already disposed (the talk box that just closed): the card then mounts nothing and is never up, silently. */
   private readonly owner: Scope | undefined;
   constructor(owner?: Scope) {

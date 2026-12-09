@@ -241,7 +241,7 @@ export async function readServerFolder(root: string, build: () => string, source
   };
   const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await read('shard.json')));
   if (!isOutputIndex(input)) throw new Error('Standalone needs a format-2 output');
-  // Nalati's boot was mostly this: 900 ms of 1.16 s in Node, 3-5 s on the Simulator, each file's schema compiled and checked again
+  // One zone's boot was mostly this: 900 ms of 1.16 s in Node, 3-5 s on the Simulator, each file's schema compiled and checked again
   // on bytes its build has already checked and the page has just read without checking. As on the page, only a build's own verdict
   // for exactly these bytes spares the checks. A product with none, an outside one, keeps them.
   const assembled = await bootTask('server:descriptor-read-and-verification', () => resolveOutputDescriptor(input, { offline: false, hash: contentHash, read, checks: nodeOutputDescriptorChecks }));
@@ -260,7 +260,7 @@ export async function readServerFolder(root: string, build: () => string, source
     // a refused or broken answer lists nothing as missing: every read asks the page as before
     listing = bootTask('server:held-listing', () => held.listed?.(urls) ?? Promise.resolve([])).then(flags => new Map(urls.map((url, at) => [url, flags[at] !== false])), () => new Map());
   }
-  // QA 11-25 row 68r: the world's installers ask for the same file again (Nalati's create read 39 files 63 times, its sheep
+  // QA 11-25 row 68r: the world's installers ask for the same file again (one zone's create read 39 files 63 times, its sheep
   // book 10 times): one read and one hash serve every ask made while it runs, and the verified bytes serve later asks for as long
   // as anything still holds them. Each caller gets its own copy, as each read made one before.
   const kept = new Map<string, WeakRef<Uint8Array>>(), reading = new Map<string, Promise<Uint8Array>>();

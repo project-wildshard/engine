@@ -31,7 +31,7 @@ export interface GridSimulationPorts {
    * physics world grows a wasm heap that never gives it back, and a world nobody entered has nothing to keep. ZONE-ENTRY ZE2:
    * it is not told at a leave. The world left stays resident with everything it held, so its capture is owed until its
    * eviction, the only time it is lost: a whole world's capture stood the in-page server's tick for 122 to 134 ms
-   * (Driftwood) on the step onto the road. What a reload in between loses is only what moved since its last progress save.
+   * (one zone) on the step onto the road. What a reload in between loses is only what moved since its last progress save.
    */
   durable?: (instance: string, host: SimHost) => boolean;
   read?: (instance: string) => SimSnapshot | undefined;
@@ -430,7 +430,7 @@ export class GridSimulation {
 
 /**
  * GRID-CROSSING GC30b (QA-FEEDBACK-2026-11-13 row 11, J322 "there should never be any walls"): a walker who crosses into a cell whose
- * entryway on that side has no ground of its own (Far Reach's sky islands: Jake walked south off the road at y 0 and fell) is set down
+ * entryway on that side has no ground of its own (one zone's sky islands: Jake walked south off the road at y 0 and fell) is set down
  * on the first ground they can stand on, the cell's own spawn, never left hanging in the air. Its solids may be held near its lead
  * (`NearColliders`), so they are brought up at the entryway before the probe and at the spawn after the move.
  */

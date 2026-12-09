@@ -100,7 +100,7 @@ export class PageResidency {
   /** SF57: a measured whole-page home was read through this same composer, so it covers the composer while it lives, but
    * only while the composer still fits inside that reading beside what the home already covers (its retained commons).
    * A larger composer (a bigger drawing buffer than the census's) is charged uncovered, the same fallback the asset bridge
-   * gives a retained cache that overflows the reading; covering it anyway threw at boot (Signal Dunes, 70 MB phone composer
+   * gives a retained cache that overflows the reading; covering it anyway threw at boot (one zone, 70 MB phone composer
    * against a 49 MB home). */
   private composerCover(bytes: number): string | undefined {
     const claim = this.claim;
@@ -122,7 +122,7 @@ export class PageResidency {
    * `imagesFirst` (GC21, QA 11-12 row 53): the same home's reviewed images-first reading. The boot prices the home before the
    * page can resolve its texture mode (the boot catalogue and the KTX2 tables install later), so it holds the compressed
    * reading; the grid entry resolves the mode and charges the reading of what it will load. A desktop with no KTX2 set for
-   * its tier loads images, so Nalati and Sky Reach handed off their images-first cost against a compressed claim and the
+   * its tier loads images, so one zone and a second zone handed off their images-first cost against a compressed claim and the
    * load stopped at finish. `handoff` settles the unused boot reference on this reading, through the ordinary allocator,
    * before transferring it; any other cost is still refused. */
   admitHome(instance: string, bytes: number, measuredPage = false, imagesFirst?: HomeReading): HomeResidencyClaim {

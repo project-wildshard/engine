@@ -2,10 +2,10 @@ import * as schema from 'valibot';
 import type { Vector3 } from 'three';
 import type { HeldDecision } from './heldDecision';
 
-/** A mounted sabre's pass law as numbers only (Nalati's mounted blade): the 10 Hz decision that, from the rider's speed,
+/** A mounted sabre's pass law as numbers only (one zone's mounted blade): the 10 Hz decision that, from the rider's speed,
  *  the attack and charge inputs and the nearest targets either side, picks a left or right pass slash, its damage and
  *  the chain and cooldown clocks. No rig, view or input: the page's MountedSword (mountedBlade.ts) and the Node
- *  simulation (CI12's Nalati tape) swing the pass it returns. */
+ *  simulation (CI12's one zone tape) swing the pass it returns. */
 
 /** A body the pass may cut (an aim target): its place and whether it can be struck. */
 export interface MountedPassTarget { readonly alive: boolean; readonly hidden?: boolean; readonly position: Vector3 }

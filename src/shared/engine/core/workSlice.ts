@@ -30,7 +30,7 @@ export interface WorkSlice {
 
 /** Resolve on a fresh timer task, where the browser may draw a due frame first. Not a MessageChannel: Blink dispatches
  *  queued port messages in one task until its own yield threshold, which merged 8 ms slices into ~100 ms tasks with no
- *  frame between them (measured, Nine Dragon's cell entry). Nested timers clamp to 4 ms: idle time, not frame time. */
+ *  frame between them (measured, one zone's cell entry). Nested timers clamp to 4 ms: idle time, not frame time. */
 export function yieldTask(owner?: Scope): Promise<void> {
   const scope = owner ?? resourceScope();
   return new Promise<void>(resolve => {
@@ -59,7 +59,7 @@ function buildTurn(owner: Scope): Promise<void> {
 /**
  * A world build's pause between its pieces (op-hitch45, E435 frame floor): a fresh task of `owner`, or, in play with a
  * frame due (`framePacing.ts`), a wait until the engine loop has drawn it. A plain timer
- * hop is not enough there: WebKit drew no frame across Nine Dragon's ~15 back-to-back `timeout(0)` build tasks (a 233 ms
+ * hop is not enough there: WebKit drew no frame across one zone's ~15 back-to-back `timeout(0)` build tasks (a 233 ms
  * frame on the iOS Simulator). Pacing off, it is exactly the timer task. Rejects when `owner` has closed (before or after
  * the pause): an unloaded cell stops building. Live cheap pieces use message tasks within the existing shared budget;
  * the loading screen, unpaced mode and Node retain timer tasks.

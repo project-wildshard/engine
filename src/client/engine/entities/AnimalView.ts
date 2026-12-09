@@ -43,7 +43,7 @@ import { AttachmentRig } from './creatureAttachments';
  *   animal.headWorld(out) / bodyCapsule(a, b)  — hit volumes (world space)
  *   animal.hitFlash(strength)         a melee blow's white flash (Sword.ts): the body's per-animal material glows white and
  *                                     fades over FLASH_T s (world time — it holds through a hit-stop)
- *   animal.attackTurnCap              rad/s the heading may turn while an attack runs (Infinity = free; the Driftwood manager
+ *   animal.attackTurnCap              rad/s the heading may turn while an attack runs (Infinity = free; the manager
  *                                     sets ATTACK_TURN so a committed swing can be strafed out of — "strafe is the dodge")
  *   A stagger CANCELS a running attack (a hit interrupts a wind-up: the species' think sees attackPhase < 0 and recovers).
  *   Custom rigs lean away from the blow (the root tilts by the directional flinch); quadrupeds with an attack running (the
@@ -51,7 +51,7 @@ import { AttachmentRig } from './creatureAttachments';
  *
  * The AnimalManager owns AI state and calls animal.setMotion(desiredYaw, desiredSpeed).
  *
- * CUSTOM RIGS (`SpeciesDef.rig === 'custom'`: the Driftwood crab / monkey / sailor): the skeleton is whatever the
+ * CUSTOM RIGS (`SpeciesDef.rig === 'custom'`: the crab / monkey / sailor): the skeleton is whatever the
  * species built (`body` root + `head` are the only required bones); every frame Animal.ts fills a RigAnimCtx
  * (speed, strafe, gait phase, deathT, flinch, brace, attack, mem) and calls `species.animate(ctx)` instead of the
  * quadruped pose generators. Everything else — applyDamage, stagger, hit volumes, fadeOut, the manager's raycast —
@@ -436,7 +436,7 @@ constructor(rig: AnimalRig, model: AnimalModel, seed: number, scale = 1, entityI
    * A melee blow (Sword.ts calls it right after applyDamage): the animal stops dead, is shoved along `dir` (world,
    * flattened) over STAGGER_PUSH_T s and holds a braced flinch for the stun — 0.6 m / 0.4 s at strength 0 (a light
    * swing) up to 1.5 m / 0.8 s at 1 (the heavy). Big animals (scale > 1) are shoved proportionally less. Bolts never
-   * call this, so Pine Hollow's crossbow hunting is unchanged. `onStaggered` lets the manager break a running charge.
+   * call this, so one zone's crossbow hunting is unchanged. `onStaggered` lets the manager break a running charge.
    */
 
   protected override moveBody(want: { x: number; y: number; z: number }): void {

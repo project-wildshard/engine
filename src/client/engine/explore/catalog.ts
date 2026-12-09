@@ -47,10 +47,10 @@ export interface CatalogEntry extends Omit<RegisteredModel, 'worldBox'> {
   tick?: (dt: number, t: number) => void;
 }
 
-// ── Driftwood's models are on the model contract (E306 / E315 M1, src/client/engine/models/): `place` registers each one, its copies
+// ── one zone's models are on the model contract (E306 / E315 M1, src/client/engine/models/): `place` registers each one, its copies
 // and its tap targets, so the shard's setup registers nothing here.
 
-// ── Pine Hollow's models are on the contract (E315 M2, src/shards/pine-hollow/runtime/models/): `place` registers each one.
+// ── one zone's models are on the contract (E315 M2, its runtime/models/): `place` registers each one.
 
 // ── the catalog Explore shows: every registered model + a creature per species on the shard ──
 

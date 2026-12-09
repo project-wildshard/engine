@@ -42,12 +42,12 @@ function share(value: number): number { finite(value);if (value < 0 || value > 1
 function compare(a: string,b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 function unique(values: readonly (string | number)[]): void { if (new Set(values).size !== values.length) throw new Error('Duplicate v2 observation identity'); }
 /** `unique` over names already sorted by `compare`: a duplicate sits next to its twin (G639: a projection's few hundred
- *  field names went through a string Set on every call, ~1 ms a frame on Nalati at phone 4x) */
+ *  field names went through a string Set on every call, ~1 ms a frame on one zone at phone 4x) */
 function uniqueSorted(rows: readonly { readonly name: string }[]): void {
   for (let i = 1; i < rows.length; i++) if (rows[i]?.name === rows[i - 1]?.name) throw new Error('Duplicate v2 observation identity');
 }
 /** rows in `compare` order by name; rows that already arrive in that order (a projection's cached field order) skip the
- *  copy and sort (a 163-field projection with 7 actors sorted ~1,100 rows twice a frame on Nalati's taming probe) */
+ *  copy and sort (a 163-field projection with 7 actors sorted ~1,100 rows twice a frame on one zone's taming probe) */
 function byName<T extends { readonly name: string }>(rows: readonly T[]): readonly T[] {
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];

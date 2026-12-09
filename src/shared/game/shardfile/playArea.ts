@@ -1,6 +1,6 @@
 // SERVER-PARITY SS6: one fall floor. The page reads a shard's play area from its manifest's bounds, then from the `client/plan`
-// rows that override them: `player.enter` replaces them (Sky Reach: floor −8, ±250), `world.runtime-hooks` keeps the authored floor
-// near the middle and drops it past a radius (Nine Dragon: −20 past 200 m). A room reads the same rows here, so the two agree.
+// rows that override them: `player.enter` replaces them (one zone: floor −8, ±250), `world.runtime-hooks` keeps the authored floor
+// near the middle and drops it past a radius (one zone: −20 past 200 m). A room reads the same rows here, so the two agree.
 import type { Bounds } from '@wildshard/engine/level/spec';
 import type { ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';
 import { declaredPlayArea as formatPlayArea, type PlayArea } from '@wildshard/format/playArea';

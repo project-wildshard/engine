@@ -1,5 +1,5 @@
 /**
- * The painterly material family (SHARD-PLATFORM SF10a part 2): Nalati Grasslands' style B as a family. Soft cel bands
+ * The painterly material family (SHARD-PLATFORM SF10a part 2): one zone's style B as a family. Soft cel bands
  * (the sun through a three-band ramp), the shade painted with a sky tint instead of going black, a warm terminator band,
  * a rim light on the sun's side of the silhouette, a painted floor that keeps dark paint off black, wetness, wind sway,
  * and the look's display grade applied per pixel in the material, so the style needs no full-screen pass (the one-frame
@@ -7,7 +7,7 @@
  *
  * It is the light model of `engine/world/painterly.ts` moved per look: the page-wide uniforms there become a
  * `PainterlyLook`'s, the sun is read from three's `directionalLights[0]` (its unshadowed colour recovers the cast shadow
- * as a ratio, as the toon family does) instead of a synced copy, and the grade is Nalati's `v2Grade` with its numbers as
+ * as a ratio, as the toon family does) instead of a synced copy, and the grade is one zone's `v2Grade` with its numbers as
  * parameters. Identifiers carry a `famPaint` prefix.
  *
  * One program per object variant: everything that differs between painterly materials is a per-material uniform (rim,
@@ -50,7 +50,7 @@ if ( famPaintSway > 0.0 ) {
 }
 `;
 
-/** the grade (display-linear out): Nalati's v2Grade with its constants as uniforms */
+/** the grade (display-linear out): one zone's v2Grade with its constants as uniforms */
 const GRADE_GLSL = /* glsl */`
 uniform vec4 famPaintGradeA;   // x exposure × gain, y 1 / shoulder, z saturation, w contrast
 uniform vec3 famPaintShadowTint;

@@ -1,5 +1,5 @@
 /**
- * Worn cosmetics (E314, project/archive/2026-09-30-driftwood-loot.md: the Drowned Captain's hat and the sailcloth cape, GEAR cosmetics
+ * Worn cosmetics (E314, the 2026-09-30 loot plan in project/archive: the Drowned Captain's hat and the sailcloth cape, GEAR cosmetics
  * worn or taken off from the Bag). The game is first person and the player has no body mesh, so a worn thing shows
  * where a body would: in the player's SHADOW on the sand (board 4 C). `Wardrobe` hangs each worn model on its socket
  * on a root that follows the player's feet and yaw; in the default `shadow` mode its meshes draw nothing to the screen
@@ -17,7 +17,7 @@
  *   wardrobe.follow(player.position.x, player.position.y, player.position.z, player.yaw);
  *
  * Worn on the player's body shadow (src/engine/player/BodyShadow.ts, E314 stage 3): its `wardrobe` follows the invisible castaway,
- * and Driftwood's keepsakes (src/shards/driftwood-isle/loot/keepsakes.ts) dress it from the Owned store's worn cosmetics.
+ * and one zone's keepsakes (its loot/keepsakes.ts) dress it from the Owned store's worn cosmetics.
  */
 import * as THREE from 'three';
 import { SHADOW_LAYER } from '@wildshard/engine/core/shadowLayer';

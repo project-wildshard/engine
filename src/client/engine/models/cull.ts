@@ -92,7 +92,7 @@ const EYE_JITTER = 0.02;
 /** Legacy camera-driven instance thresholds. The padded view covers turns and translation between choices. */
 /** NB8: the tier's padding (degrees; the desktop's 7, the phone's 3). Margin, turn and
  *  move scale together, so the padding still covers every pose until the next choice: the phone re-chooses more often for
- *  copies held to a tighter view (Nine's walk p95 0.88 to 0.82 M triangles; a scene A/B 0-13 px at four poses) */
+ *  copies held to a tighter view (one zone's walk p95 0.88 to 0.82 M triangles; a scene A/B 0-13 px at four poses) */
 const VIEW_PAD = TIER_CONFIG.cullViewPad / 7;
 const VIEW_MARGIN = 7 * VIEW_PAD * Math.PI / 180, VIEW_TURN = 3.5 * VIEW_PAD * Math.PI / 360, VIEW_MOVE = VIEW_PAD;
 /**
@@ -170,7 +170,7 @@ function turnAt(camera: THREE.Camera, version: number, out: THREE.Quaternion): T
 /**
  * STR19: the camera's view-projection and frustum at pose `version` (plain, and widened by VIEW_MARGIN for the padded
  * views), derived once a pass for every culler that asks. Each culler re-derived both itself: an invert, a product and six
- * planes per culler per moved frame, the culler's largest allocation after the choice (Nine's walk). -1: for the caller.
+ * planes per culler per moved frame, the culler's largest allocation after the choice (one zone's walk). -1: for the caller.
  */
 const sharedInv = new THREE.Matrix4(), sharedPv = new THREE.Matrix4(), sharedWide = new THREE.Matrix4(), sharedWidePv = new THREE.Matrix4();
 const sharedFrustum = new THREE.Frustum(), sharedWideFrustum = new THREE.Frustum();
@@ -297,7 +297,7 @@ class View {
   sees(sphere: THREE.Sphere): boolean {
     // Meta QA 11-26 row 81: the view's six planes tested here, the grown radius a local (Frustum.intersectsSphere's test).
     // Copying the sphere into a held one, growing its radius and handing that to intersectsSphere allocated on every copy
-    // tested: 4.6 MB/s of Nine's online walk (19.4 MB/s [S]) under `level`; this writes no field.
+    // tested: 4.6 MB/s of one zone's online walk (19.4 MB/s [S]) under `level`; this writes no field.
     const planes = this.frustum.planes, c = sphere.center, reach = -(sphere.radius + this.margin);
     let inside = true;
     for (let k = 0; k < 6; k++) {
@@ -375,8 +375,7 @@ class Chooser {
   /**
    * G639: the copies bucketed once into `CELL`-metre squares by their measure point, each square with a box round its
    * copies' spheres (grown by `pad`) and one round their measure points. As a choice begins, a square wholly past the
-   * range, or past `keepNear` and out of view, is marked, and `level` rejects its copies without their own tests (a Nine
-   * Dragon drive re-chose every copy every frame). Exact: a copy's sphere lies in its square's box, so a box out of every
+   * range, or past `keepNear` and out of view, is marked, and `level` rejects its copies without their own tests (a drive re-chose every copy every frame). Exact: a copy's sphere lies in its square's box, so a box out of every
    * frustum puts the copy out too, and the points' box bounds each copy's distance from below. Off with a `test` or a
    * `radiusBias`, and for few copies.
    */
@@ -981,7 +980,7 @@ export class CellCull {
 /**
  * `lodBy: 'set'`: every copy of a place call at the level of the copy nearest the eye — each (variant, level)'s mesh
  * holds all its copies (written once) and is shown or hidden as a whole, and three culls it per camera by its bounds.
- * One draw per level, as a hand-rolled set LOD (Pine Hollow's TRELLIS hero props) did it.
+ * One draw per level, as a hand-rolled set LOD (one zone's TRELLIS hero props) did it.
  */
 export class SetCull {
   private readonly view: View;
@@ -1027,7 +1026,7 @@ export class SetCull {
 /**
  * `draw: 'single'`: the parts of a copy tagged `userData.until` (metres) are drawn only while the camera is nearer than
  * that to the copy's origin — a building's detail set (its iron, cloth and glass) and its far set, dropped with distance
- * as Pine Hollow's cabins and landmarks did by hand. Checked when the view changed; only a crossing touches `visible`.
+ * as one zone's cabins and landmarks did by hand. Checked when the view changed; only a crossing touches `visible`.
  */
 export class UntilCull {
   private readonly view = new View();

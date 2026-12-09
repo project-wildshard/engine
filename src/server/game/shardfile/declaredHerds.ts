@@ -5,7 +5,7 @@ import type { SimValue } from '@wildshard/engine/sim/stateAdapter';
 import * as v from 'valibot';
 
 /**
- * ONE-FORMAT OF23c: declared herds. Pine's herds stand as declared spawns, each herd's bodies sharing a spawn `group`, and
+ * ONE-FORMAT OF23c: declared herds. One zone's herds stand as declared spawns, each herd's bodies sharing a spawn `group`, and
  * a layer hunt drives each body. The rain shelter (`population.shelter`) shelters them as it sheltered the roster's herds:
  * a herd's centre starts where its bodies stand, the shelter moves it under a big tree through a shower and back home
  * after, and its bodies' wanders walk to the goal it publishes. A group a script owns (an elite program's declared main, a
@@ -49,7 +49,7 @@ export function lendDeclaredBodies(host: SimHost, ids: readonly string[]): void 
   for (const id of ids) book.lent.add(id);
 }
 
-/** OF23d: a native fight (Pine's `boss.ground`) owns these declared bodies: a `boss` encounter row naming one declares the
+/** OF23d: a native fight (one zone's `boss.ground`) owns these declared bodies: a `boss` encounter row naming one declares the
  *  boss (his retained actor), and the native fight runs it, so the declared host stands no PhaseEncounter beside it. */
 export function claimDeclaredFight(host: SimHost, ids: readonly string[]): void {
   const book = ledger(host);
