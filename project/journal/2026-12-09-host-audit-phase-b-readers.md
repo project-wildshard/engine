@@ -405,3 +405,14 @@ have none of.
   HUD gets its admitted assets too. A hashed atlas cell then draws on
   the grid as it does on a one-shard page. A copy with only inline
   atlases keeps no assets for its HUD.
+
+## HA28: target reads and mode verbs
+
+- The combat layer serves `target.name`, `target.health` and
+  `target.health.max`. The target is the locked enemy, else the one
+  the aim rests on. `target.rank` still has no owner.
+- A `verbs` row puts a movement mode's touch verbs in the verb slots
+  while the player is in that mode (`modeVerbsContext`, read through
+  `playerModes(...).current()`). They sit above the held row's verbs.
+  A one-shard page hands the HUD the player's mode. A grid stay
+  doesn't yet, so it lists the row as waiting.

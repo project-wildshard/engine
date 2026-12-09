@@ -222,6 +222,12 @@ export function worldStep(ctx: Pick<ShardContext, 'progress'>, label: string): v
   loadingUnits('World data', WORLD_STEPS)(Math.min(done, WORLD_STEPS), label);
 }
 
+/** HOST-AUDIT HA28: the page player's movement mode, for a mode's declared touch verbs; none before the world has a player. */
+function modeOf(ctx: ShardContext): { mode?: () => string } {
+  const player = ctx.game.runtime?.world?.player;
+  return player === undefined ? {} : { mode: () => playerModes(player).current() };
+}
+
 export class ShardfileClient {
   private plan: AdmittedClientPlan | undefined;
   private readonly source: Shardfile;
@@ -565,7 +571,7 @@ export class ShardfileClient {
     const play = ctx.game.runtime?.play, source = this.source, lines = ownedLineFields(source);
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
     const { named } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
-    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained });
+    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...modeOf(ctx) });
   }
 
   private *playSteps(ctx: ShardContext, presentation: typeof ScriptPresentation | null, lootPresentation: typeof LootPresentation | null, compendium: typeof CompendiumPresentation | null): Generator<void, void> {
@@ -630,7 +636,7 @@ export class ShardfileClient {
     };
     // SS-GP3: one field reader and one HUD install with a grid data cell's (`grid/dataCellHud.ts`)
     const { value: fieldValue, read, named } = declaredFields(source, { row: name => wirePage.row(name), line: itemLine });
-    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained });
+    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...modeOf(ctx) });
     yield;
     let simulationActive = true;
     // This page's flags are the server's, followed by `wirePage`: nothing here saves them.

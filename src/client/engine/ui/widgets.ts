@@ -1,4 +1,5 @@
-import type { Badge, Banner, Binding, Chip, HudSlot, Meter, Purse, Readout, ShowRule, Theme, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Banner, Binding, Chip, HudSlot, Meter, ModeVerbs, Purse, Readout, ShowRule, Theme, UiWidget } from '@wildshard/format/uiWidgets';
+import { modeVerbsContext } from '../input/gameplay';
 import { app } from '../app/runtime';
 import { engineBanner } from './engineReads';
 import type { Scope } from '../../../shared/engine/app/scope';
@@ -30,6 +31,8 @@ export interface DeclaredWidgetPorts {
   readonly say?: (key: string) => string | undefined;
   /** the banner lane (the HUD's, `engineBanner`, by default) */
   readonly banner?: (text: string) => void;
+  /** the player's movement mode now (`foot`, `ride`, ...), for a mode's `verbs` row; none, when absent */
+  readonly mode?: () => string;
   /** a currency's name and the player's balance of it; undefined: this page holds none, and its purse row stays hidden */
   readonly currency?: (id: string) => { readonly name: string; readonly count: number } | undefined;
 }
@@ -226,10 +229,12 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
       for (const d of banners) if (d.moment === moment) { const text = say(d.text); if (text !== undefined) lane(text); }
     }, ports.scope);
   }
+  const modes = widgets.filter((d): d is ModeVerbs => d.kind === 'verbs');
+  if (modes.length > 0 && ports.mode !== undefined) modeVerbsContext(modes, ports.mode, ports.scope);
   const theme = widgets.find((d): d is Theme => d.kind === 'theme');
   if (theme !== undefined) applyTheme(theme, ports.scope);
   for (const d of widgets) {
-    if (d.kind === 'banner' || d.kind === 'theme') continue;
+    if (d.kind === 'banner' || d.kind === 'theme' || (d.kind === 'verbs' && ports.mode !== undefined)) continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere; everything else draws in a later step

@@ -62,12 +62,14 @@ export interface DeclaredHudInstall extends DeclaredUiPorts {
   readonly boss: BossPanelPorts;
   /** HOST-AUDIT HA28: the page's admitted assets, where a hashed icon atlas image is read; none on a grid stay */
   readonly assets?: ReadonlyMap<string, Uint8Array>;
+  /** HOST-AUDIT HA28: the player's movement mode now, for a mode's declared touch verbs; none on a page without a player */
+  readonly mode?: () => string;
 }
 
 /** Mount `source.ui` for the ports' scope. C10: a declared boss panel has one driver, its encounter's row (J130), as every
  *  native bar does: its bar, name card and retry. */
 export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
-  const { encounters, boss, assets, ...hud } = ports;
+  const { encounters, boss, assets, mode, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
   // HOST-AUDIT HA28: a widget reads a numeric declared field by name, or an engine read its owner serves (engineReads);
@@ -82,7 +84,7 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
     if (coin === undefined || coin.id !== id) return undefined;
     try { return { name: coin.name, count: enteredPurse(ports.scope).coins }; } catch { return undefined; }
   };
-  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency });
+  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency, ...(mode === undefined ? {} : { mode }) });
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);

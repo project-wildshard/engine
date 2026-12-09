@@ -9,6 +9,7 @@ import type { Weapon } from '../../../shared/engine/combat/Weapon';
 import { TIER } from '../core/tier';
 import { viewportHeight } from '../core/viewport';
 import { lockOn, socketAimPoint, type AimTarget } from '../player/AimTargets';
+import { serveRead } from './engineReads';
 import './styles/combat.css';
 
 /**
@@ -192,6 +193,14 @@ export class Combat {
     this.tapCreatures(animals);
     game.onUpdate((dt, t) => { this.update(dt, t); }, 'hud.combat');
     setLive(this); this.scope.onDispose(() => { if (liveCombat === this) setLive(null); });
+    // HOST-AUDIT HA28: a declared widget's `target.*` reads: the locked enemy, else the one the aim rests on
+    const target = (): CombatTarget | null => {
+      const locked = lockOn.state === 'locked' ? this.animals.animals.find(a => a === lockOn.target) : undefined, t = locked ?? this.aimed;
+      return t !== undefined && t !== null && t.alive && !t.hidden ? t : null;
+    };
+    serveRead('target.name', () => target()?.label, this.scope);
+    serveRead('target.health', () => target()?.hp, this.scope);
+    serveRead('target.health.max', () => target()?.maxHp, this.scope);
   }
 
   /** QA 11-25 row 86: on the grid the creatures live in the entered cell's manager, not the page's: its floats, bars and aim

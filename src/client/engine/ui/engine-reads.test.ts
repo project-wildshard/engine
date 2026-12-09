@@ -24,3 +24,23 @@ test('the HUD serves its health and ammo reads while it lives', () => {
   hud.scope.dispose(); hud = undefined;
   expect(engineRead('player.health')).toBeUndefined();
 });
+
+test('the combat layer serves the aimed or locked enemy as the target reads', async () => {
+  installBrowserScopeEnvironment();
+  document.body.innerHTML = '<div id="hud"></div>';
+  const THREE = await import('three');
+  const { Combat } = await import('./Combat');
+  const { lockOn } = await import('../player/AimTargets');
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500);
+  const boar = { alive: true, hidden: false, label: 'Boar', hp: 30, maxHp: 50 }, wolf = { alive: true, hidden: false, label: 'Wolf', hp: 8, maxHp: 20 };
+  const animals = { animals: [boar, wolf], nearRay: () => null } as unknown as ConstructorParameters<typeof Combat>[1];
+  const combat = new Combat({ onUpdate: () => undefined } as unknown as ConstructorParameters<typeof Combat>[0], animals, {}, camera);
+  try {
+    expect(engineRead('target.name')).toBeUndefined();
+    combat.aimed = boar as never;
+    expect([engineRead('target.name'), engineRead('target.health'), engineRead('target.health.max')]).toEqual(['Boar', 30, 50]);
+    lockOn.state = 'locked'; lockOn.target = wolf as never;
+    expect(engineRead('target.name')).toBe('Wolf');
+  } finally { lockOn.state = 'off'; lockOn.target = null; combat.scope.dispose(); }
+  expect(engineRead('target.name')).toBeUndefined();
+});
