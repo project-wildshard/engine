@@ -317,3 +317,26 @@ have none of.
   `hold` or `charge` press is a held button.
 - Not yet: a verb re-dressing a disc (its label or icon on attack or
   aim), and a mount row's verbs (ModeVerbs widgets).
+
+## HA28: engine reads, boss reads and the boss sub-line
+
+- `engine/ui/engineReads.ts` is the read table the widgets lacked. The
+  owner that already knows a value serves it for its scope: the HUD
+  serves the health and ammo it draws, and the page's day clock gives
+  `clock.hour` and `clock.phase`. A declared HUD with boss panels
+  serves `boss.name`, `boss.health`, `boss.phase` and `boss.shield`
+  from the panel being fought. A read nobody serves is undefined, and
+  a widget reading it stays hidden, as before.
+- A boss panel's `sub` binding draws under its bar, read as a number
+  readout reads it, a read's words as they are. An empty value hides
+  the line.
+- Still unserved: stamina, breath, progress, `clock.day`, weather,
+  water, place, quest, target, activity. Each waits for the owner who
+  knows it to serve it. Text state fields are not on the wire for a
+  widget yet.
+- Two more kinds draw: `chip` (title, figure, sub-line; the tracker's
+  band, while its bool holds) and `badge` (the level, and the XP bar
+  against the next mark). A badge reads its bindings, else
+  `progress.*`, which nothing serves yet. HA30's progression row is
+  that owner. Still waiting: purse, slotbar, plate, banner, tab,
+  panel, mapLayer, setting, theme and mode verbs.

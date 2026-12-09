@@ -512,6 +512,7 @@
     "src/client/engine/ui/lookLightOption.ts": "client",
     "src/client/engine/ui/declared.ts": "client",
     "src/client/engine/ui/widgets.ts": "client",
+    "src/client/engine/ui/engineReads.ts": "client",
     "src/client/engine/ui/developerBanner.ts": "client",
     "src/client/engine/ui/devSwitch.ts": "client",
     "src/client/engine/ui/diagnosticsCopy.ts": "client",

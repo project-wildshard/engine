@@ -41,6 +41,29 @@ test('HA28: a readout formats its value, waits for a value, and a `when` bool ga
   expect(day?.hidden).toBe(true); // an engine read this page does not serve yet
 });
 
+test('HA28: a chip shows its title, figure and sub-line in the tracker band while its bool holds', () => {
+  const values = new Map([['wave', 3], ['left', 12]]);
+  const { handles, placed, frame } = mount([{ kind: 'chip', id: 'w.wave', title: 'WAVE', figure: { state: 'wave', scope: 'shared' },
+    sub: { state: 'left', scope: 'shared' }, when: { state: 'defending', scope: 'shared' }, tone: 'warn' }], values);
+  expect(placed.map(p => p.band)).toEqual(['band.4']);
+  const chip = handles.drawn.get('w.wave');
+  expect(chip?.hidden).toBe(true); expect(chip?.dataset['tone']).toBe('warn');
+  values.set('defending', 1); frame();
+  expect(chip?.hidden).toBe(false); expect(chip?.textContent).toBe('WAVE312');
+});
+
+test('HA28: a badge draws the level and the XP against the next mark, and waits for a level', () => {
+  const values = new Map([['xp', 30], ['next', 120]]);
+  const { handles, placed, frame } = mount([{ kind: 'badge', id: 'w.lv', slot: 'xp', level: { state: 'lv', scope: 'player' },
+    xp: { state: 'xp', scope: 'player' }, next: { state: 'next', scope: 'player' } }], values);
+  expect(placed.map(p => p.band)).toEqual(['band.1']);
+  const badge = handles.drawn.get('w.lv');
+  expect(badge?.hidden).toBe(true); // no level yet
+  values.set('lv', 4); frame();
+  expect(badge?.hidden).toBe(false); expect(badge?.textContent).toBe('LV 430 / 120');
+  expect(badge?.querySelector<HTMLElement>('i')?.style.width).toBe('25%');
+});
+
 test('HA28: the kinds this engine does not draw yet are listed, the look rows are not', () => {
   const { handles } = mount([
     { kind: 'purse', id: 'w.purse', currencies: ['coins'] },

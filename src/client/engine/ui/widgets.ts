@@ -1,4 +1,4 @@
-import type { Binding, HudSlot, Meter, Readout, ShowRule, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Binding, Chip, HudSlot, Meter, Readout, ShowRule, UiWidget } from '@wildshard/format/uiWidgets';
 import type { Scope } from '../../../shared/engine/app/scope';
 import { engineString } from '../../../shared/engine/strings';
 import type { SystemSpec } from '../app/systems';
@@ -8,7 +8,7 @@ import { icon } from './icons';
 /**
  * HOST-AUDIT HA28 (G25): the HUD widgets a shard declares (`ui/ui` `widgets` rows), drawn in the engine's own look. A row
  * says what a widget shows and which named slot it sits in; the engine places it. This first cut draws the status
- * widgets, `meter` and `readout`, in the HUD's bands; the other kinds are listed in `waiting` until they draw.
+ * widgets, `meter`, `readout`, `chip` and `badge`, in the HUD's bands; the other kinds are listed in `waiting` until they draw.
  */
 
 /** What a widget reads: a declared state field (the player's or the shared world's) or one of the engine's own values.
@@ -100,18 +100,67 @@ function readoutRow(d: Readout, read: WidgetRead): Drawn {
   } };
 }
 
+/** The activity chip: its title, a figure and a sub-line, in the tracker's band, while its `when` holds. */
+function chipRow(d: Chip, read: WidgetRead): Drawn {
+  const row = element('div', 'ws-touch-declared-readout ws-touch-row ws-touch-declared-widget ws-touch-declared-chip');
+  row.dataset['widget'] = d.id; if (d.tone !== undefined) row.dataset['tone'] = d.tone;
+  withIcon(row, d.icon);
+  const title = element('span', 'ws-touch-declared-readout-label'); title.textContent = d.title;
+  const figure = element('b', 'ws-touch-declared-readout-value'), sub = element('small', 'ws-touch-declared-chip-sub');
+  row.append(title, figure, sub);
+  const said = (binding: Binding | undefined): string => binding === undefined ? '' : formatReadout('number', read(binding));
+  return { row, rule: { when: d.when }, shown: '', changedAt: Number.NEGATIVE_INFINITY, paint: () => {
+    const value = said(d.figure), line = said(d.sub);
+    if (figure.textContent !== value) figure.textContent = value;
+    if (sub.textContent !== line) sub.textContent = line;
+    return undefined;
+  } };
+}
+
+/** The level badge and XP bar: the level, and XP against the next level's mark (the progression reads by default). */
+function badgeRow(d: Badge, read: WidgetRead): Drawn {
+  const row = element('div', 'ws-touch-declared-counter ws-touch-row ws-touch-declared-widget ws-touch-declared-badge');
+  row.dataset['widget'] = d.id;
+  const level = element('span', 'ws-touch-declared-counter-label');
+  const bar = element('span', 'ws-touch-declared-counter-bar'); bar.setAttribute('aria-hidden', 'true');
+  const fill = document.createElement('i'); bar.append(fill);
+  const num = element('b', 'ws-touch-declared-counter-value'); num.setAttribute('aria-hidden', 'true');
+  row.append(level, bar, num);
+  const levelOf = d.level ?? { read: 'progress.level' }, xpOf = d.xp ?? { read: 'progress.xp' }, nextOf = d.next ?? { read: 'progress.xp.next' };
+  let last = '';
+  return { row, rule: {}, shown: '', changedAt: Number.NEGATIVE_INFINITY, paint: () => {
+    const lv = numeric(read(levelOf)), xp = numeric(read(xpOf)), next = numeric(read(nextOf));
+    if (lv === undefined) return null;
+    const part = xp === undefined || next === undefined || next <= 0 ? undefined : Math.min(1, Math.max(0, xp / next));
+    const key = `${String(lv)}|${String(xp)}|${String(next)}`;
+    if (key !== last) {
+      last = key; level.textContent = engineString('s_declared_badge_level', [Math.round(lv)]);
+      bar.hidden = part === undefined; fill.style.width = `${String(Math.round((part ?? 0) * 100))}%`;
+      num.textContent = xp === undefined || next === undefined ? '' : engineString('s_declared_counter_count', [Math.round(xp), Math.round(next)]);
+    }
+    return part;
+  } };
+}
+
+/** The HUD band each kind takes when its row names no slot: the chip sits in the tracker's band. */
+const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4' };
+/** The kinds this engine draws in a HUD band. */
+const BAND_KINDS: ReadonlySet<UiWidget['kind']> = new Set(['meter', 'readout', 'chip', 'badge']);
+
 /** Draw the declared widgets this engine draws, for the scope's life; their values refresh in the late phase. */
 export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: DeclaredWidgetPorts): DeclaredWidgetHandles {
   const drawn = new Map<string, Drawn>(), waiting: string[] = [];
   let order = 0;
   for (const d of widgets) {
-    const band = 'slot' in d ? SLOT_BANDS[d.slot] : undefined;
-    if ((d.kind !== 'meter' && d.kind !== 'readout') || band === undefined) {
+    const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
+    if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere; everything else draws in a later step
       if (d.kind !== 'icons') waiting.push(d.id);
       continue;
     }
-    const row = d.kind === 'meter' ? meterRow(d, ports.read) : readoutRow(d, ports.read);
+    const row = d.kind === 'meter' ? meterRow(d, ports.read) : d.kind === 'readout' ? readoutRow(d, ports.read)
+      : d.kind === 'chip' ? chipRow(d, ports.read) : d.kind === 'badge' ? badgeRow(d, ports.read) : null;
+    if (row === null) continue;
     ports.hud.widget(band, row.row, 30 + order++);
     drawn.set(d.id, row);
   }

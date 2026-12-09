@@ -5,7 +5,8 @@ import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import { BossRowBar, type EncounterRow } from '../boss/barFeed';
 import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
-import { mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
+import { formatReadout, mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
+import { engineRead, serveRead } from '@wildshard/engine/ui/engineReads';
 
 /** Which book a declared field is in. */
 export type FieldScope = 'shared' | 'player';
@@ -68,10 +69,10 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
   const { encounters, boss, assets, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
-  // HOST-AUDIT HA28: a widget reads a numeric declared field by name; a text field and the engine's own reads wait for
-  // the widget reads table, and until then the widget stays hidden
+  // HOST-AUDIT HA28: a widget reads a numeric declared field by name, or an engine read its owner serves (engineReads);
+  // a text field, or a read no owner serves yet, leaves the widget hidden
   const read: WidgetRead = binding => {
-    if (!('state' in binding)) return undefined;
+    if (!('state' in binding)) return engineRead(binding.read);
     try { return hud.read(binding.state); } catch { return undefined; }
   };
   mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read });
@@ -83,9 +84,20 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
     boss.died(() => { bar.playerDied(); });
     return bar;
   });
+  // HOST-AUDIT HA28: the boss reads are the fought panel's (the first one fought, as the bars stack)
+  const fought = (): BossRowBar | undefined => panels.find(bar => bar.fought !== null);
+  if (panels.length > 0) {
+    serveRead('boss.name', () => fought()?.name, ports.scope);
+    serveRead('boss.health', () => fought()?.fought?.hp, ports.scope);
+    serveRead('boss.phase', () => fought()?.phase, ports.scope);
+    serveRead('boss.shield', () => { const row = fought()?.fought; return row === undefined || row === null ? undefined : Number(row.shield); }, ports.scope);
+  }
+  // a panel's sub-line, read as a readout reads: a number, or a read's words
+  const subs = [...handles.bosses.values()].flatMap(panel => panel.sub === undefined ? [] : [panel.sub]);
   if (panels.length > 0) ports.system({ id: 'shardfile.boss-panels', phase: 'update', run: dt => {
     const rows = encounters(); if (rows === null) return;
     for (const bar of panels) bar.draw(rows, dt);
+    for (const sub of subs) sub.show(formatReadout('number', read(sub.binding)));
   } });
   return handles;
 }

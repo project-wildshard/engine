@@ -63,3 +63,30 @@ test('a copy\'s declared HUD reads the cell server\'s rows while entered and dro
   expect(shelf.querySelector('meter')).toBeNull();
   expect(shelf.children).toHaveLength(0);
 });
+
+// HOST-AUDIT HA28: a boss panel's sub-line and the boss engine reads are the fought panel's: a meter reading
+// `boss.health` follows the row while it is fought and hides when it is not, and the sub-line reads its binding.
+test('HA28: the fought boss serves its reads, and its panel\'s sub-line reads its binding', () => {
+  let encounters: readonly EncounterRow[] = [];
+  vi.spyOn(wirePage, 'row').mockImplementation(() => undefined);
+  vi.spyOn(wirePage, 'encounters').mockImplementation(() => encounters);
+  const subbed = { ...source, ui: [{ ...panel, sub: { read: 'boss.phase' } }],
+    widgets: [{ kind: 'meter', id: 'w.wyrm', label: 'WYRM', slot: 'status', value: { read: 'boss.health' }, max: 1 }] } as unknown as Shardfile;
+  const stay = new Scope('grid.data-hud.sub'), shelf = document.createElement('div'), systems: SystemSpec[] = [];
+  document.body.append(shelf);
+  installCellHud(subbed, stay, () => true, {
+    hud: { pin: (_at, el) => { shelf.append(el); }, widget: (_band, el) => { shelf.append(el); }, relabel: () => () => undefined },
+    bag: { tab: () => undefined, fragment: () => undefined }, bossRoot: shelf, system: (spec) => { systems.push(spec); },
+    boss: { lock: () => undefined, attempt: () => undefined, died: () => undefined } });
+  const frame = (): void => { for (const system of systems) system.run(1 / 60, 0); };
+  const meter = shelf.querySelector<HTMLElement>('[data-widget="w.wyrm"]'), sub = shelf.querySelector<HTMLElement>('.ws-boss-bar-sub');
+  if (meter === null || sub === null) throw new Error('The widget and the sub-line are drawn');
+  frame();
+  expect(meter.hidden).toBe(true); expect(sub.hidden).toBe(true); // no fight: nothing to read
+  encounters = [{ ...fight(0.4), phase: 1 }]; frame(); frame();
+  expect(meter.hidden).toBe(false); expect(meter.querySelector('meter')?.value).toBe(0.4);
+  expect(sub.hidden).toBe(false); expect(sub.textContent).toBe('1');
+  encounters = []; frame(); frame();
+  expect(meter.hidden).toBe(true);
+  stay.dispose();
+});

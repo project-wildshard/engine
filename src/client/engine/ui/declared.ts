@@ -8,6 +8,7 @@ import { BossBar } from './BossBar';
 import type { DiscSpot } from './hudSlots';
 import { icon, type IconId } from './icons';
 import type { TabFragment } from './tabs';
+import type { Binding } from '@wildshard/format/uiWidgets';
 
 /**
  * Declared HUD pieces (SF7f): content describes a marker, a counter, a boss panel, a disc relabel or a text panel as
@@ -34,6 +35,8 @@ export interface DeclaredBossPanel {
   readonly kind: 'bossPanel'; readonly id: string; readonly encounter: string; readonly name: string; readonly title: string; readonly retry: string;
   /** HOST-AUDIT HA28: where the bar marks its phases, health shares high to low */
   readonly phases?: readonly number[];
+  /** HOST-AUDIT HA28: the sub-line under the bar: a declared field or an engine read */
+  readonly sub?: Binding;
 }
 /** a label (and optional engine icon) on one of the shared touch discs */
 export interface DeclaredRelabel { readonly kind: 'relabel'; readonly id: string; readonly spot: DiscSpot; readonly label: string; readonly icon: IconId | null }
@@ -49,6 +52,8 @@ export interface DeclaredBoss {
   readonly definition: Pick<BossDefinition, 'name' | 'title' | 'retryTitle'>;
   /** HOST-AUDIT HA28: where the bar marks its phases, when the panel says */
   readonly marks?: readonly number[];
+  /** HOST-AUDIT HA28: the panel's sub-line: what it reads, and the bar's line it shows on */
+  readonly sub?: { readonly binding: Binding; readonly show: (text: string) => void };
 }
 /** the shared HUD verbs, frame systems, scope and field reads a declaration set draws with */
 export interface DeclaredHudPorts {
@@ -114,7 +119,8 @@ export function mountDeclaredHud(list: readonly DeclaredHud[], ports: DeclaredHu
     } else if (d.kind === 'bossPanel') {
       const bar = ports.bossRoot === undefined ? new BossBar() : new BossBar(ports.bossRoot);
       ports.scope.onDispose(() => { bar.scope.dispose(); });
-      bosses.set(d.encounter, { presentation: bar, definition: { name: d.name, title: d.title, retryTitle: d.retry }, ...(d.phases === undefined ? {} : { marks: d.phases }) });
+      bosses.set(d.encounter, { presentation: bar, definition: { name: d.name, title: d.title, retryTitle: d.retry }, ...(d.phases === undefined ? {} : { marks: d.phases }),
+        ...(d.sub === undefined ? {} : { sub: { binding: d.sub, show: (text: string) => { bar.setSub(text); } } }) });
     } else ports.hud.relabel(d.spot, d.label, d.icon === null ? '' : icon(d.icon));
   }
   if (counters.size > 0 || gated.length > 0) ports.system({ id: 'engine.declared.counters', phase: 'late', run: () => {

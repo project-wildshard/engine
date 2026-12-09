@@ -16,6 +16,7 @@ import { ItemCardPop, type ItemCardSpec } from './ItemCard';
 import { ROW, hudSlots } from './hudSlots';
 import { listenReloadChip } from './reloadChip';
 import { FightMark } from './fightMark';
+import { serveRead } from './engineReads';
 
 /**
  * HUD — DOM overlay in `#hud`, styled by `src/client/engine/ui/styles/game.css` / `menu.css` (the in-game menu is src/client/engine/ui/Menu.ts + gmenu.css) on top of `base.css` (Wildshard glass identity; one class prefix per screen, see src/scripts/check-css.mjs).
@@ -203,6 +204,7 @@ export class HUD {
     this.root.id = 'hud';
     this.build();
     this.mountBar();
+    this.serveReads();
     this.scope.onDispose(() => { this.fight.clear(); });
     this.scope.onDispose(onDev(() => {
       if (!this.intro || !this.onEnter) return;
@@ -361,6 +363,17 @@ export class HUD {
   }
 
   // ── per-frame state ──
+  /** HOST-AUDIT HA28: what a declared widget may read of this HUD: the health and ammo it draws, and the page's clock. */
+  private serveReads(): void {
+    const L = this.last, armed = (): boolean => L.bolts !== undefined;
+    serveRead('player.health', () => L.health, this.scope);
+    serveRead('player.health.max', () => L.health === undefined ? undefined : L.maxHealth ?? 100, this.scope);
+    serveRead('ammo.count', () => L.bolts, this.scope);
+    serveRead('ammo.max', () => armed() ? L.maxBolts : undefined, this.scope);
+    serveRead('ammo.reserve', () => armed() ? L.reserve ?? 0 : undefined, this.scope);
+    serveRead('clock.hour', () => app.dayCycle?.hour, this.scope);
+    serveRead('clock.phase', () => app.dayCycle?.phase, this.scope);
+  }
   setState(s: HUDState): void {
     const L = this.last;
     this.toasts.tick();

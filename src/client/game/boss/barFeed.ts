@@ -112,6 +112,11 @@ export class BossRowBar {
   constructor(bar: BossPresentation, card: BossBarCard, drop: BossRowDrop | null = null, voice: BossRowVoice = {}) { this.bar = bar; this.card = card; this.drop = drop === null ? null : new RowReward(drop); this.voice = voice; }
   /** The phase the fight stands in: a score's phase lookup reads this, since the page's script never leaves its first. */
   get phase(): number { return this.shown; }
+  /** HOST-AUDIT HA28: the fight's row while it is fought (the boss reads a widget or a sub-line binds), else null. */
+  get fought(): Pick<EncounterRow, 'hp' | 'shield'> | null { return this.live; }
+  private live: Pick<EncounterRow, 'hp' | 'shield'> | null = null;
+  /** The panel's boss name. */
+  get name(): string { return this.card.name; }
   /** Own-player death can arrive between an armed row and its next intro.
    * Record it once even when presentation never samples that terminal row. */
   playerDied(): void {
@@ -125,6 +130,7 @@ export class BossRowBar {
     bar.update(dt);
     if (state !== was) { this.state = state; this.enter(state, was, row, this.seen); }
     this.seen = row !== undefined;
+    this.live = row !== undefined && fighting(state) ? row : null;
     this.drop?.draw(row?.reward ?? null, dt);
     if (row === undefined) return;
     if (state === 'intro') { bar.setSkip(row.skip); this.voice.face?.(row.body, dt); }

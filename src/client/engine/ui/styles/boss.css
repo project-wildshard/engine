@@ -33,6 +33,7 @@
 .ws-boss-bar-notches i { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1.5px; background: linear-gradient(180deg, var(--gold-hi), var(--gold) 50%, var(--gold-lo)); box-shadow: 0 0 0 1px rgba(20, 10, 2, 0.8); }
 .ws-boss-bar-caption { margin-top: 6px; text-align: center; font-family: var(--serif); font-size: 12px; letter-spacing: 0.5em; text-indent: 0.5em; color: var(--gold); opacity: 0; transition: opacity 0.4s; text-shadow: 0 0 8px rgba(0, 0, 0, 0.95), 0 1px 0 #3a2406; }
 .ws-boss-bar-caption.show { opacity: 1; }
+.ws-boss-bar-sub { margin-top: 2px; text-align: center; font-family: var(--serif); font-size: 11px; letter-spacing: 0.2em; color: var(--gold); text-shadow: 0 0 8px rgba(0, 0, 0, 0.95), 0 1px 0 #3a2406; }
 .ws-boss-bar.flash .ws-boss-bar-track { animation: ws-boss-flash 0.9s ease-out; }
 @keyframes ws-boss-sheen { from { background-position: 120% 0, 0 0; } to { background-position: -120% 0, 0 0; } }
 @keyframes ws-boss-flash { 0% { box-shadow: 0 0 0 1px #3a2406, 0 0 0 3px rgba(255, 230, 150, 0.9), 0 0 30px rgba(255, 210, 110, 0.9); } 100% { box-shadow: 0 0 0 1px #3a2406, 0 0 0 3px rgba(233, 180, 76, 0.35), 0 2px 10px rgba(0, 0, 0, 0.8); } }

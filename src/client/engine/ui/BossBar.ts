@@ -27,7 +27,7 @@ const EMBLEM = `<svg viewBox="0 0 64 40" aria-hidden="true"><defs><linearGradien
 export class BossBar {
   readonly scope: ReturnType<typeof uiScope> = uiScope('BossBar');
   readonly root: HTMLElement;
-  private bar: HTMLElement; private barName: HTMLElement; private fill: HTMLElement; private lag: HTMLElement; private caption: HTMLElement;
+  private bar: HTMLElement; private barName: HTMLElement; private fill: HTMLElement; private lag: HTMLElement; private caption: HTMLElement; private readonly sub: HTMLElement;
   private notches: HTMLElement;
   private card: HTMLElement; private cardName: HTMLElement; private cardTitle: HTMLElement; private skip: HTMLElement;
   private retry: HTMLElement; private retryTitle: HTMLElement; private retryAttempt: HTMLElement;
@@ -51,7 +51,8 @@ export class BossBar {
     track.append(this.lag, this.fill, shimmer, this.notches);
     frame.append(el('span', engineString('s_838f436ab7a4'), EMBLEM), track, el('span', engineString('s_106372c2d5d7'), EMBLEM));
     this.caption = el('div', engineString('s_19a8d0ce51e9'));
-    this.bar.append(this.barName, frame, this.caption);
+    this.sub = el('div', 'ws-boss-bar-sub'); this.sub.hidden = true;
+    this.bar.append(this.barName, frame, this.caption, this.sub);
     // ── the name card (+ letterbox) ──
     this.card = el('div', engineString('s_47b60dc604ca'));
     const inner = el('div', engineString('s_b2c6bc8113a7'));
@@ -94,6 +95,11 @@ export class BossBar {
     this.write();
   }
   setShield(on: boolean): void { this.bar.classList.toggle('shield', on); }
+  /** HOST-AUDIT HA28: the panel's declared sub-line under the bar, what its binding reads now; empty hides it */
+  setSub(text: string): void {
+    if (this.sub.textContent !== text) this.sub.textContent = text;
+    const hidden = text === ''; if (this.sub.hidden !== hidden) this.sub.hidden = hidden;
+  }
   /** show a caption under the bar ("PHASE II", "ENRAGED") for `seconds` (0 = keep) */
   setPhase(_index: number, caption: string, seconds = 4): void {
     this.caption.textContent = caption;
