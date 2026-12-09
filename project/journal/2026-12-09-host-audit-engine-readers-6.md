@@ -209,8 +209,7 @@ collider filter, then the creature and mount leftovers.
 - The fight's clocks (since, runs, keep, hazards) ride its snapshot as
   an optional part, so older saves restore.
 - Left:
-  - the `interior`, `mover` and `route` arena kinds (`inside` is still
-    the sphere);
+  - the `mover` and `route` arena kinds (refused by name until read);
   - `persist` (the snapshot already carries the fight; keeping it
     between restarts is the platform's save);
 
@@ -243,3 +242,11 @@ collider filter, then the creature and mount leftovers.
 - `SimHost.floorWindup(id, least, factor)` floors a body's own strike
   at the fight's `windup`, lengthened by a modifier's. A slower strike
   keeps its own. It closes the HA18 leftover listed above.
+
+## HA18: interior and tagged arenas
+
+- An `interior` arena is its `world/pages` page: a point is in the
+  fight's place while the page holds it. A `volume` arena with `tags`
+  is those `world/tags` volumes. Otherwise it's the sphere, as before.
+- `mover` and `route` arenas are refused by name until they're read.
+  The deck (HA17) needs the same thing: a body or arena riding a mover.

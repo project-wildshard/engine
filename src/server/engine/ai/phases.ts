@@ -37,7 +37,9 @@ export interface PhaseEncounterPorts { saved: BossSaved; persist: (saved: BossSa
   /** HOST-AUDIT HA18: the declared strike rows (a phase's `moves`, a hazard's strike), a tag volume test (a `volume` hazard)
    *  and the platform's reset period for a `daily` or `weekly` modifier key (absent: period 0). */
   fight?: { readonly strike: (id: string) => SimStrike | undefined; readonly inTags?: (tags: readonly string[], x: number, y: number, z: number) => boolean;
-    readonly period?: (key: 'daily' | 'weekly') => number } }
+    readonly period?: (key: 'daily' | 'weekly') => number;
+    /** Whether a point stands in a `world/pages` page (an `interior` arena). */
+    readonly inPage?: (page: string, x: number, y: number, z: number) => boolean } }
 const finite = v.pipe(v.number(), v.finite(), v.minValue(0));
 const natural = v.pipe(finite, v.integer());
 const continuation = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: natural, checkpoint: natural, attempts: natural, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: natural }) });
@@ -111,7 +113,13 @@ export class PhaseEncounter {
     if (spec.capExempt === true) actor.capExempt = true; // OF34b: the boss's blows skip the fight cap
     // A resident or open-ground boss fights wherever it stands: its contenders are the players near its body.
     const nearBody = start === 'resident' || bounds === 'open';
-    const inside = (point: Vector3): boolean => point.distanceTo(nearBody ? actor.position : focus) < spec.arena.radius;
+    // HA18 arena kinds: an `interior` arena is its `world/pages` page; a `volume` with tags is those tag volumes; else the sphere
+    const kind = spec.arena.kind ?? 'volume', inPage = ports.fight?.inPage, inTags = ports.fight?.inTags;
+    if (kind === 'interior' && (inPage === undefined || spec.arena.page === undefined)) throw new Error('An interior arena needs its page read');
+    if (kind === 'mover' || kind === 'route') throw new Error(`A ${kind} arena has no reader yet`);
+    const inPlace = (point: Vector3): boolean => kind === 'interior' ? inPage?.(spec.arena.page ?? '', point.x, point.y, point.z) ?? false
+      : spec.arena.tags !== undefined && inTags !== undefined ? inTags(spec.arena.tags, point.x, point.y, point.z) : point.distanceTo(focus) < spec.arena.radius;
+    const inside = (point: Vector3): boolean => nearBody ? point.distanceTo(actor.position) < spec.arena.radius : inPlace(point);
     const party = this.party = new BossContenders(sim.players, inside, (player, position, yaw) => {
       const to = sim.respawn.settle?.(player.id, position); // HA29: a retry settles on open ground where the room places so
       if (to === undefined) player.position.copy(position); else player.position.set(to.x, to.y, to.z); player.yaw = yaw; player.health.attributes.health = player.health.attributes.maxHealth;
@@ -122,7 +130,7 @@ export class PhaseEncounter {
     this.boss = new BossBrain({ id: spec.id, name: spec.name, title: spec.title, retryTitle: spec.retry, intro: spec.intro, introShort: spec.introShort,
       phases: spec.phases.map((p) => ({ at: p.at, name: p.name, caption: p.caption })), reward: {} }, {
       // OF34b: a resident boss's fight starts at the first player blow, never by standing in its arena
-      inArena: (point) => start === 'resident' ? this.struck : point.distanceTo(focus) < spec.arena.radius,
+      inArena: (point) => start === 'resident' ? this.struck : inPlace(point),
       reset: (checkpoint) => {
         // HA18 resume after a wipe: `full` back to the first phase, `keep` the wounds held a while, `phase` (the default) the checkpoint
         const wounds = actor.hp, wiped = (this.was === 'fight' || this.was === 'beat') && this.boss.attempts > 1, mode = spec.resume?.mode ?? 'phase', index = wiped && mode === 'full' ? 0 : checkpoint;

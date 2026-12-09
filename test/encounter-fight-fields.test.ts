@@ -24,10 +24,10 @@ const PORTS: PhaseEncounterPorts = { saved: { defeated: false, rewardTaken: fals
 const still: SimCommand = { moveX: 0, moveZ: 0, yaw: 0 };
 const tick = (host: SimHost, count = 1): void => { for (let i = 0; i < count; i++) host.step(new Map([...host.players.keys()].map(id => [id, still]))); };
 function until(host: SimHost, done: () => boolean, limit = 1800): void { for (let i = 0; i < limit && !done(); i++) tick(host); expect(done()).toBe(true); }
-function arena(extra: Partial<PhaseEncounterSpec>) {
+function arena(extra: Partial<PhaseEncounterSpec>, ports: PhaseEncounterPorts = PORTS) {
   const host = createSimHost(LEVEL, { rapier }), lead = [...host.players.values()][0], body = host.entities.get(BODY);
   if (lead === undefined || body === undefined) throw new Error('No lead or body');
-  const fight = new PhaseEncounter(host, { ...BASE, ...extra }, PORTS);
+  const fight = new PhaseEncounter(host, { ...BASE, ...extra }, ports);
   lead.position.set(ARENA.x + 3, 0, ARENA.z); lead.motor.resetAt(lead.position);
   return { host, lead, body, fight };
 }
@@ -103,4 +103,14 @@ test('HA18: a fight\'s clocks ride its snapshot', () => {
 test('HA18: the fight\'s windup floors the body\'s own strike; a slower one keeps its own', () => {
   const { host } = arena({ windup: 2 });
   try { expect(host.strikeSpecifications(BODY).find(row => row.id === SIM_CREATURE_RECIPE.strike?.id)?.windup).toBe(2); } finally { host.dispose(); }
+});
+
+test('HA18: an interior arena is its page: a player in the page, past the radius, starts the fight', () => {
+  const hall: PhaseEncounterPorts = { ...PORTS, fight: { strike: () => undefined, inPage: (page, x) => page === 'hall' && x > ARENA.x + 7 } };
+  const { host, lead, fight } = arena({ arena: { ...BASE.arena, kind: 'interior', page: 'hall' } }, hall);
+  try {
+    tick(host, 30); expect(fight.boss.engaged, 'in the sphere, not the page').toBe(false);
+    lead.position.set(ARENA.x + 9, 0, ARENA.z); lead.motor.resetAt(lead.position);
+    until(host, () => fight.boss.engaged);
+  } finally { host.dispose(); }
 });
