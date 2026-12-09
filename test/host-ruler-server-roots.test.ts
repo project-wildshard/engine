@@ -18,6 +18,7 @@ describe('nativeAssemblyHosts.ts read statically', () => {
   });
   test('a case roots only the bindings its body uses, through helpers, never its types', () => {
     expect(table.hosts.get('water.sea')?.roots).toEqual([
+      { module: 'src/server/game/shardfile/declaredClimate.ts', bindings: ['hostWaterClock'] },
       { module: 'src/server/game/shardfile/nativeAssemblyInput.ts', bindings: ['need'] },
       { module: 'src/shared/engine/world/water/declared.ts', bindings: ['declaredWaterBody'] },
       { module: 'src/shared/engine/world/waves.ts', bindings: ['waveHeight'] },
