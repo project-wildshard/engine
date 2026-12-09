@@ -51,3 +51,25 @@ test('a placement whose catalogue states no reach keeps each copy in its origin 
   try { expect([...new WorldScenePlacement(context, row, { model: () => model }, owner, new Map(), []).tiles()].sort((a, b) => a - b)).toEqual([0, 63]); }
   finally { owner.dispose(); registry.retire(); }
 });
+
+test('an instanced model with levels and no cull still draws only its resident copies', async () => {
+  const owner = new Scope('levels'), registry = new WorldRegistry(), sky: unknown = Object.create(SkyRig.prototype), game = {};
+  if (!(sky instanceof SkyRig)) throw new Error('Missing sky');
+  const context = { scope: owner, app: { registry }, game } as ShardContext;
+  Object.assign(game, { runtime: { world: { sky, game, registry } } });
+  const geometry = new BoxGeometry(), material = new MeshStandardMaterial();
+  const build = (): { geometry: BoxGeometry; material: MeshStandardMaterial }[] => [{ geometry, material }];
+  const model = defineModel<Record<string, unknown>>({ id: 'fixture/tree', name: 'Tree', category: 'nature', pipeline: 'code', file: 'fixture.json', defaults: {},
+    build, lods: [{ from: 40, tierScaled: false, build }], colliders: () => [] });
+  const row = parseWorldScenePlacement({ id: 'trees', model: 'fixture', draw: 'instanced', poses: [
+    { x: -218.75, y: 0, z: -218.75, yxz: { yaw: 0, scale: 1 } }, { x: 218.75, y: 0, z: 218.75, yxz: { yaw: 0, scale: 1 } }] });
+  const resident: { filter: CullOptions['resident'] } = { filter: undefined };
+  const original = place.placeSliced;
+  vi.spyOn(place, 'placeSliced').mockImplementation((...args) => { resident.filter ??= args[2].cull?.resident; return original(...args); });
+  const handle = new WorldScenePlacement(context, row, { model: () => model }, owner, new Map(), []);
+  try {
+    expect(await handle.attach(0, owner.child('ring tile 0'), new Group())).not.toBeNull();
+    const filter = resident.filter; if (filter === undefined) throw new Error('Missing resident filter');
+    expect(filter.has(0)).toBe(true); expect(filter.has(1)).toBe(false);
+  } finally { vi.restoreAllMocks(); owner.dispose(); registry.retire(); geometry.dispose(); material.dispose(); }
+});

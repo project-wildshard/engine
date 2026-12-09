@@ -132,7 +132,12 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
       geometry = own(mesh.geometry.clone());
       for (const name of ['position', 'normal', 'tangent']) floats(geometry, name);
       geometry.applyMatrix4(mesh.matrixWorld);
-      if (mesh.matrixWorld.determinant() < 0) reverseWinding(geometry);
+      if (mesh.matrixWorld.determinant() < 0) {
+        reverseWinding(geometry);
+        // the mirror flips the bitangent too: a normal map reads it from the tangent's sign
+        const tangent = geometry.getAttribute('tangent');
+        if (tangent !== undefined && tangent.itemSize === 4) { for (let i = 0; i < tangent.count; i++) tangent.setW(i, -tangent.getW(i)); tangent.needsUpdate = true; }
+      }
       for (const channel of row.channels ?? []) {
         const name = libraryChannelAttribute(channel.name).toLowerCase(), attribute = geometry.getAttribute(name);
         if (attribute !== undefined) { geometry.setAttribute(channel.name, attribute); geometry.deleteAttribute(name); }

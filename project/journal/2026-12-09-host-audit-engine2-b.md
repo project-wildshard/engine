@@ -126,6 +126,24 @@ Left: the instanced culler still bounds a copy by its near level (a
 far form wider than it could cull early at a frustum edge); `place`
 owns that bound for every model.
 
+### Codex round 3 (NO, four findings, all fixed)
+
+- An instanced or batched placement of a model with levels and no
+  `cull` drew copies outside the resident tile ring: tile compaction
+  skipped its empty buffers, then the level culler refilled them. It
+  now takes the resident filter, as a culled row does. This is generic
+  (catalogue models with levels too), so a zone with such a row draws
+  fewer far copies now: only those its resident tiles hold.
+- A primitive with morph targets is refused at admission (the draw
+  flattens vertices, so weights would be dropped).
+- A mirrored node negates its tangents' `w` as well as turning its
+  triangles, so a normal map keeps the right bitangent.
+- The scene's look preparation includes the looks placed library rows
+  name (a row's own material, its card's), so they no longer miss the
+  scoped pass.
+
+Three rounds done; HA11 lands with the round-2 "left" note above.
+
 ## HA28: tab and panel rows
 
 - `tab` rows replace the manifest's `bag.tabs`. With any declared, an

@@ -133,7 +133,7 @@ export class WorldScenePlacement {
         container.add(object);
       }
       await Promise.all(ranged.contents.map(content => content.tiles().has(tile) ? content.attach(tile, scope) : Promise.resolve()));
-      if (this.row.cull !== undefined) this.holdResident(tile, scope);
+      if (this.byResident()) this.holdResident(tile, scope);
       return ranged.placed;
     }
     const placed = await this.tileBuilds().hold(tile, scope);
@@ -212,7 +212,15 @@ export class WorldScenePlacement {
   }
   /** NT6: a culled ranged placement holds each copy by its body, not its origin: a bridge whose origin is outside the ring
    *  draws while any tile its span touches is resident (and its coarse stand-in hides then) */
-  private spans(): boolean { return this.row.cull !== undefined && this.ranged(); }
+  private spans(): boolean { return this.byResident() && this.ranged(); }
+  /** HA11: whether the placement's copies draw by the resident filter: a declared `cull`, or an instanced or batched
+   *  model with levels (its level culler would refill the copies a tile range left out, so it gets the filter too) */
+  private byResident(): boolean {
+    this.residentCull ??= this.row.cull !== undefined
+      || (this.row.draw === 'instanced' || this.row.draw === 'batched') && (this.catalogue.model(this.row.model).lods?.length ?? 0) > 0;
+    return this.residentCull;
+  }
+  private residentCull: boolean | undefined;
   /** NT6: the tiles each copy's footprint touches (its model's horizontal reach, scaled by its pose), its origin's alone
    *  when the catalogue states no reach */
   private copyTiles(): readonly (readonly number[])[] {
@@ -234,7 +242,7 @@ export class WorldScenePlacement {
     this.ranges ??= (async () => {
       const placed = await this.build(null, this.owner, undefined, 'whole');
       // a culled set draws by its culler's resident filter (`holdResident`), not by ranges
-      if (this.row.cull !== undefined) return { placed, contents: [] };
+      if (this.byResident()) return { placed, contents: [] };
       // each mesh by tile in cell-local space: its transform relative to the cell's world group (copies are posed cell-local)
       const cell = placed.object.parent;
       cell?.updateMatrixWorld(true); placed.object.updateMatrixWorld(true);
@@ -277,7 +285,8 @@ export class WorldScenePlacement {
     if (row.drawnInto !== undefined && borrowed === undefined) throw new Error('Scene placement needs its named part owner');
     await this.prepareMaterials(world.sky);
     requireLive(owner);
-    const cull = ranged === 'whole' && row.cull !== undefined ? { ...this.cullOptions(world.forest), resident: this.residentCopies() } : this.cullOptions(world.forest);
+    const byResident = ranged === 'whole' && this.byResident();
+    const cull = byResident ? { ...this.cullOptions(world.forest), resident: this.residentCopies() } : this.cullOptions(world.forest);
     // Tiled draws never consume the whole authored table: the collider ring admits and partitions it once.
     if (tile !== undefined && row.colliders !== undefined) this.authoredByTile();
     const preplaced = tile !== undefined || row.colliders === undefined ? undefined : readColliderRows(row.colliders, COLLIDER_ROWS)
@@ -293,7 +302,7 @@ export class WorldScenePlacement {
       // #extension first). Explicit instanced rows, including facades, retain that routing.
       { ctx: sharedModelContext(world.sky, world.game), registry: ranged === 'colliders' ? null : world.registry, draw: row.draw,
         ...(boxes === undefined || borrowed === undefined ? {} : { drawnInto: { object: borrowed, boxes: Float32Array.from(boxes) } }),
-        ...(row.cull === undefined ? {} : { cull }), ...(row.sortObjects === undefined ? {} : { sortObjects: row.sortObjects }),
+        ...(row.cull === undefined && !byResident ? {} : { cull }), ...(row.sortObjects === undefined ? {} : { sortObjects: row.sortObjects }),
         ...(row.piece === undefined && preplaced === undefined && tile === undefined && ranged !== 'whole' ? {} : { piece: { ...(pieceId === undefined ? {} : { id: pieceId }), ...(row.piece?.name === undefined ? {} : { name: row.piece.name }),
           // T3: a tile's colliders go on the collider ring (`attachColliders`), never with its draws
           // a ranged placement's whole draw carries none either (its tiles' colliders are on the ring too)

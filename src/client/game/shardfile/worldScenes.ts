@@ -542,7 +542,11 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
     });
     const missing = section.materials.flatMap(row => (row.kind === 'look' || row.kind === 'surface') && row.look !== undefined
       && !(row.kind === 'look' && row.over === undefined && sceneMaterial(resident, product.slug, row.look) !== undefined) && !hasLentLook(row.look) ? [row.look] : [])
-      .concat((section.lent ?? []).flatMap(row => row.looks.filter(look => !hasLentLook(look))));
+      .concat((section.lent ?? []).flatMap(row => row.looks.filter(look => !hasLentLook(look))))
+      // HA11: the looks the placed library rows draw with (a row's own material, its card's)
+      .concat(libraryModels === undefined ? [] : product.section('models/library').models.flatMap(row => placements.some(placed => placed.model === row.id
+        && !declaredModels.has(row.id) && !specimenKeys.has(row.id)) ? [row.material, row.card?.material] : [])
+        .filter((look): look is string => look !== undefined && sceneMaterial(resident, product.slug, look) === undefined && !hasLentLook(look)));
     if (missing.length > 0) lendLooks(owner, await runtimeLookMaterials({ scope: owner, game: ctx.game }, product.shardfile, true, [...new Set(missing)]));
     await lendWorldSceneTextures(section.lent ?? [], owner, product, handles, section.lent?.some(row => row.kind === 'product') === true ? ctx.game.runtime?.world?.game.renderer : undefined,
       ctx.cube === null ? 'standalone' : 'cell');

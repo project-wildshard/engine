@@ -21,7 +21,7 @@ export interface GlbDocument {
   readonly scene?: number;
   readonly scenes?: readonly { readonly nodes?: readonly number[] }[];
   readonly nodes?: readonly { readonly name?: string; readonly mesh?: number; readonly children?: readonly number[]; readonly skin?: number; readonly extensions?: Readonly<Record<string, unknown>> }[];
-  readonly meshes?: readonly { readonly name?: string; readonly primitives?: readonly { readonly attributes?: Readonly<Record<string, number>>; readonly mode?: number }[] }[];
+  readonly meshes?: readonly { readonly name?: string; readonly primitives?: readonly { readonly attributes?: Readonly<Record<string, number>>; readonly mode?: number; readonly targets?: readonly unknown[] }[] }[];
   readonly accessors?: readonly { readonly type?: string; readonly count?: number }[];
   readonly skins?: readonly { readonly joints?: readonly number[] }[];
 }
@@ -86,6 +86,8 @@ function nodeRefusal(doc: GlbDocument, index: number): string | undefined {
   // triangles, strips and fans draw as triangles; points and lines are not a model's surface
   const mesh = typeof node?.mesh === 'number' ? doc.meshes?.[node.mesh] : undefined;
   if ((mesh?.primitives ?? []).some(primitive => (primitive.mode ?? TRIANGLES) < TRIANGLES)) return 'draws points or lines';
+  // a library mesh is drawn in the shape its vertices hold: morph weights would be dropped
+  if ((mesh?.primitives ?? []).some(primitive => (primitive.targets?.length ?? 0) > 0)) return 'has morph targets';
   return undefined;
 }
 

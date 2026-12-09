@@ -79,9 +79,11 @@ describe('model library GLB checks', () => {
   test('a second scene, or a primitive of points or lines, is refused', () => {
     files.set('two.glb', glb({ scenes: [{ nodes: [0] }, { nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [] }] }));
     files.set('lines.glb', glb({ scenes: [{ nodes: [0] }], nodes: [{ name: 'l', mesh: 0 }], meshes: [{ primitives: [{ mode: 1 }] }] }));
-    expect(errors([{ id: 'a', file: 'two.glb' }, { id: 'b', file: 'lines.glb' }])).toEqual([
+    files.set('morph.glb', glb({ scenes: [{ nodes: [0] }], nodes: [{ name: 'm', mesh: 0 }], meshes: [{ primitives: [{ targets: [{}] }] }] }));
+    expect(errors([{ id: 'a', file: 'two.glb' }, { id: 'b', file: 'lines.glb' }, { id: 'c', file: 'morph.glb' }])).toEqual([
       'models/library a file: two.glb holds 2 scenes; a library file holds one',
       'models/library b file: lines.glb node l draws points or lines; a library mesh is a plain mesh',
+      'models/library c file: morph.glb node m has morph targets; a library mesh is a plain mesh',
     ]);
   });
 
