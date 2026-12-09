@@ -17,6 +17,9 @@ import { readScenePages, type Interior, type PageExit, type SceneLayer, type Sce
 
 const NEAR_KINDS: ReadonlySet<string> = new Set(['ground', 'interior', 'cave']);
 
+/** What the collider filter reads of a `world/scenes` step: its id, its registry rows and its repeats. */
+export interface SceneStepRows { readonly id: string; readonly registry: readonly { readonly id: string }[]; readonly repeat?: readonly { readonly id: string }[] }
+
 /** What a weather channel reads under an interior: true when the page mutes it. */
 export type WeatherMute = (channel: string) => boolean;
 
@@ -35,6 +38,7 @@ export class ScenePageIndex {
   private readonly near: readonly ScenePage[];
   private readonly layers = new Map<string, SceneLayer>();
   private readonly pages = new Map<string, ScenePage>();
+  private readonly sceneOwners = new Map<string, ScenePage>();
 
   constructor(input: unknown) {
     if (input === undefined) this.section = { layers: [], pages: [] };
@@ -44,7 +48,10 @@ export class ScenePageIndex {
       this.section = parsed;
     }
     for (const layer of this.section.layers) this.layers.set(layer.id, layer);
-    for (const page of this.section.pages) this.pages.set(page.id, page);
+    for (const page of this.section.pages) {
+      this.pages.set(page.id, page);
+      for (const step of page.scenes ?? []) if (!this.sceneOwners.has(step)) this.sceneOwners.set(step, page);
+    }
     // smallest first, so a room inside a ground page answers before the ground around it
     this.near = this.section.pages.filter(page => NEAR_KINDS.has(page.kind) && page.box !== undefined).sort((a, b) => volume(a) - volume(b));
   }
@@ -88,6 +95,21 @@ export class ScenePageIndex {
   /** The `world/scenes` steps a page names that must add no collider (a backdrop, or a page with `collide: false`). */
   uncollidedScenes(): ReadonlySet<string> {
     return new Set(this.section.pages.filter(page => page.kind === 'backdrop' || !page.collide).flatMap(page => page.scenes ?? []));
+  }
+  /** The page that names a `world/scenes` step (the first), or undefined: a step no page names is open ground. */
+  pageOfScene(step: string): ScenePage | undefined { return this.sceneOwners.get(step); }
+  /**
+   * The registry ids of the pieces the pages leave out of the one collider set (HD39): every registry row of an uncollided
+   * step, alone and under each of the step's repeats (`<row>.<repeat>`), as both sides name a placed piece.
+   */
+  uncollidedPieces(steps: readonly SceneStepRows[]): ReadonlySet<string> {
+    const skipped = this.uncollidedScenes(), ids = new Set<string>();
+    for (const step of steps) if (skipped.has(step.id)) for (const row of step.registry) {
+      const repeats = step.repeat ?? [];
+      if (repeats.length === 0) ids.add(row.id);
+      for (const instance of repeats) ids.add(instance.id === '' ? row.id : `${row.id}.${instance.id}`);
+    }
+    return ids;
   }
   /** The shadow flags a piece on `page` takes by its tags (the first rule that matches), or undefined for the default. */
   shadowFor(page: string, tags: readonly string[]): ShadowRule | undefined {

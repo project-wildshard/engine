@@ -1,4 +1,7 @@
 import { setLampPanels } from '@wildshard/engine/render/lookLight';
+import { scenePages } from '../../../shared/game/shardfile/scenePages';
+import { installScenePagesView } from './scenePagesView';
+import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { serveProgressReads, XP_LINE } from './progressReads';
 import {readModuleGroups} from '@wildshard/engine/boot/download';
 import { whenControl } from '@wildshard/engine/boot/prefetch';
@@ -557,6 +560,8 @@ export class ShardfileClient {
     // ONE-FORMAT OF20c / OF19c1: a runtime-plan page's declared boss (its owner row on a declared spawn) has no page feature:
     // the page draws its declared `ui` rows, boss panels among them, off the wire as an ordinary page does
     if (this.mode === 'full' && this.nativeFeatures && hasDeclaredHud(this.source)) this.nativeHud(ctx);
+    // HOST-AUDIT HA12/HA13: a page that declares `world/pages` draws its layers, interiors and cover from them
+    if (this.mode === 'full') { const pages = scenePages(outputDescriptor(product.shardfile)?.sections.get('world/pages')); if (pages.declared) installScenePagesView(ctx, pages); }
     await this.phase(ctx, 'prepare-play');
     await this.phase(ctx, 'play');
   }

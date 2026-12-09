@@ -1188,6 +1188,7 @@
     "src/client/game/shardfile/sceneInputs.ts": "client",
     "src/client/game/shardfile/sceneInstances.ts": "client",
     "src/client/game/shardfile/sceneMotion.ts": "client",
+    "src/client/game/shardfile/scenePagesView.ts": "client",
     "src/client/game/shardfile/scenePools.ts": "client",
     "src/client/game/shardfile/sceneProfile.ts": "client",
     "src/client/game/shardfile/sceneRigFiles.ts": "client",

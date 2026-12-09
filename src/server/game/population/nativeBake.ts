@@ -69,9 +69,11 @@ export interface NativeCollisionSolid {
  * every collider and rebinds snapshot copies after native restore. */
 export function installNativeCollision(host:Pick<SimHost,'physics'|'scope'|'onStep'>,bake:NativeCollisionBake,
   options:{readonly resolution:number;readonly omit?:readonly Material[];
+    /** HOST-AUDIT HA12/HA13 (HD39): the placed pieces (`piece:<id>`) the shard's pages leave out of the one collider set. */
+    readonly uncollided?:ReadonlySet<string>;
     readonly provenance?:{readonly field:string;readonly step:string;readonly fallback:Material}}):ReadonlyMap<string,object|string> {
-  const owners=new Map<string,object|string>(),policy=options.provenance,omit=new Set(options.omit);
-  const omitted=(solid:NativeCollisionSolid):boolean=>solid.material!==undefined&&omit.has(solid.material)||omit.has('edge')&&solid.shape===1&&solid.half!==undefined&&(solid.material===undefined||solid.material==='edge')&&isChunkEdgeWall(solid.at,solid.half,solid.rot[3]);
+  const owners=new Map<string,object|string>(),policy=options.provenance,omit=new Set(options.omit),uncollided=options.uncollided;
+  const omitted=(solid:NativeCollisionSolid):boolean=>uncollided!==undefined&&uncollided.size>0&&solid.ownerId?.startsWith('piece:')===true&&uncollided.has(solid.ownerId.slice(6))||solid.material!==undefined&&omit.has(solid.material)||omit.has('edge')&&solid.shape===1&&solid.half!==undefined&&(solid.material===undefined||solid.material==='edge')&&isChunkEdgeWall(solid.at,solid.half,solid.rot[3]);
   if(policy!==undefined){
     if(!/^[a-z][a-zA-Z0-9]{0,63}$/u.test(policy.field))throw new Error('Invalid native owner field');
     bake.solids.forEach(solid=>{const id=solid.ownerId;if(omitted(solid)||id===undefined||owners.has(id))return;

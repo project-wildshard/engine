@@ -75,6 +75,15 @@ import { need, readAssemblyInput, type AssemblyPrepared, type NativeAssemblyCont
 import { installBodyScripts, installCombatMotion } from './nativeRuntimeLoans';
 import { registerInstalled } from './installedSides';
 import { hostWaterClock } from './declaredClimate';
+import { scenePages } from '../../../shared/game/shardfile/scenePages';
+import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+
+/** HOST-AUDIT HA12/HA13 (HD39): the placed pieces the shard's pages leave out of the one collider set, as the page leaves them. */
+function uncollidedPieces(product: ShardFolder): ReadonlySet<string> {
+  const pages = scenePages(outputDescriptor(product.shardfile)?.sections.get('world/pages'));
+  if (!pages.declared || !product.has('world/scenes')) return new Set();
+  return pages.uncollidedPieces(product.section('world/scenes').steps);
+}
 
 /** What one install's hosts hand each other, in the plan's order. A later host reads what an earlier one left. */
 export interface AssemblyRun<C extends NativeAssemblyContext> {
@@ -312,7 +321,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       const collision = need(plan.collision, 'Native collision needs its settings'); need(plan.bake, 'Native collision needs its bake');
       // GC36 (J322, no walls): an older bake still holds its page's chunk-edge walls (`edge`); no world stands them, as a cell held near
       // its player never did (`nativeBake.ts`).
-      return run => { registerInstalled(run.host, 'collision'); if (row.skipOnRestore !== true || !run.context.restoring) installNativeCollision(run.host, at.bake, { ...collision, omit: [...(collision as { omit?: readonly string[] }).omit ?? [], 'edge'] } as Parameters<typeof installNativeCollision>[2]); };
+      const uncollided = uncollidedPieces(product);
+      return run => { registerInstalled(run.host, 'collision'); if (row.skipOnRestore !== true || !run.context.restoring) installNativeCollision(run.host, at.bake, { ...collision, omit: [...(collision as { omit?: readonly string[] }).omit ?? [], 'edge'], uncollided } as Parameters<typeof installNativeCollision>[2]); };
     }
     case 'collision.pieces': { const pieces = await readAssemblyInput<unknown>(product, row.rows); return run => { registerInstalled(run.host, 'collision'); if (!run.context.restoring) addBakedPieces(run.host.physics, pieces); }; }
     case 'portal.ride': {

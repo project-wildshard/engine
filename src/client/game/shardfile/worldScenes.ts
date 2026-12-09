@@ -48,6 +48,10 @@ import { worldSceneModelResources, worldSceneModelGraphs, type WorldSceneModels 
 import { worldScenesForTier, type WorldScenesSection } from '@wildshard/format/worldScenes';
 import { parseWorldScene, type WorldSceneRecipe } from '@wildshard/format/clientChannels';
 import type { ShardContext } from '../shard/context';
+import { scenePages } from '../../../shared/game/shardfile/scenePages';
+import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+import type { ScenePage } from '@wildshard/format/scenePages';
+import { applyShadowRule, scenePageRoots } from './scenePagesView';
 import type { ModelLibrary } from '../models/geometry';
 import { admittedWorldScenePool, tierFile } from './scenePools';
 import { createWorldScene, bindWorldSceneParts } from '../models/scene';
@@ -724,6 +728,8 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
         }));
       }
     }
+    const pages = scenePages(outputDescriptor(product.shardfile)?.sections.get('world/pages'));
+    const placedOnPage = (page: ScenePage, root: Object3D): void => { scenePageRoots(product).add(page, root); };
     const sceneProgress = loadingUnits('Home scenes', activeSteps.reduce((sum, step) => sum + (step.repeat?.length ?? 1), 0));
     let scenesDone = 0;
     sceneProgress(0);
@@ -803,8 +809,14 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       const registered = new Map<string, { root: Object3D; colliders: ColliderDesc[] }>();
       const position = instance.position ?? [0, 0, 0], rotation = instance.rotation ?? [0, 0, 0];
       const pose = poseOf({ x: position[0], y: position[1], z: position[2], yaw: rotation[1] });
+      // HA12/HA13 (HD39): a step on a backdrop page or a `collide: false` page is drawn and adds no collider, on every
+      // tier, as the server's set leaves it out; a page's shadow rules set its pieces' flags by their tags.
+      const uncollided = pages.uncollidedScenes().has(step.id), stepPage = pages.pageOfScene(step.id);
+      if (stepPage !== undefined) placedOnPage(stepPage, made.root);
       for (const row of step.registry) {
         const object = made.parts.get(row.part); if (object === undefined) throw new Error('Missing scene registry part');
+        if (stepPage !== undefined && row.tags !== undefined) applyShadowRule(object, pages.shadowFor(stepPage.id, row.tags));
+        if (uncollided) { registered.set(row.id, { root: object, colliders: [] }); continue; }
         const native = readColliderRows(row.colliders, { kinds: ['box', 'treads', 'hull'], surfaces: ['sand', 'wetSand', 'grass', 'rock', 'planks', 'stone', 'water', 'wood', 'metal', 'flesh', 'shell', 'ground', 'edge', 'felt', 'earth'] });
         registered.set(row.id, { root: object, colliders: pose.upright && pose.x === 0 && pose.y === 0 && pose.z === 0 ? native : native.map(shape => placeCollider(shape, pose)) });
       }
