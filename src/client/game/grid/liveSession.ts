@@ -89,6 +89,7 @@ import { hasQuests } from '../shardfile/declaredQuests';
 import { enterDataCellFacts } from './dataCellFacts';
 import { hasLedger } from '../shardfile/wireFacts';
 import { enterDataCellHud } from './dataCellHud';
+import { hashedAtlas } from '../shard/declaredIcons';
 import { cellCompletionRows, enterDataCellCompletion } from './dataCellCompletion';
 import { cellDeclaredAudio, enterDataCellAudio } from './dataCellAudio';
 import { enterDataCellPlumbing, hasPlumbing } from './dataCellPlumbing';
@@ -313,6 +314,8 @@ export class LiveGridSession {
     readonly facts: Shardfile | null;
     /** SS-GP3: the copy's source when it declares HUD rows (counters, boss panels), mounted on entry */
     readonly hud: Shardfile | null;
+    /** HOST-AUDIT HA28: the copy's assets while its HUD declares a hashed icon atlas, read on entry */
+    readonly hudAssets: ReadonlyMap<string, Uint8Array> | undefined;
     /** SS-GP4a: the copy's completion card rows when its card opens on the quest, installed on entry */
     readonly completion: { readonly source: Shardfile; readonly rows: CompletionRows } | null;
     /** SS-GP4b: the copy's declared cues, score mode and bed when it has no audio scene, installed on entry */
@@ -872,7 +875,7 @@ export class LiveGridSession {
         transfer.sync(); this.transferWalls.set(cell.instance, transfer);
         this.regions.set(cell.instance, { spawn: { x: start.at.x, y: undefined, z: start.at.z, yaw: start.yaw },
           // the admitted terrain inside the cell (one source of truth); its strips are road level (the terrain tile ends at the cell edge)
-          queries: { heightAt: (x, z) => (Math.max(Math.abs(x), Math.abs(z)) <= CHUNK_HALF ? heightAt(x, z) : 0), waterSurfaceAt: (x, z) => water.restAt(x, z), platforms: [] }, colliders, items: copySource.items.rows, prompts: [...copyPrompts(copySource, copySpent(copySource)), ...cellRidePrompts(movers)], kit: holdsItems(copySource) ? { source: copySource, assets, product: folder } : null, play: PLAY_INSTALLS.some(entry => entry.wants(copySource)) ? copySource : null, quests: hasQuests(copySource) ? copySource : null, facts: hasLedger(copySource) ? copySource : null, hud: hasDeclaredHud(copySource) ? copySource : null,
+          queries: { heightAt: (x, z) => (Math.max(Math.abs(x), Math.abs(z)) <= CHUNK_HALF ? heightAt(x, z) : 0), waterSurfaceAt: (x, z) => water.restAt(x, z), platforms: [] }, colliders, items: copySource.items.rows, prompts: [...copyPrompts(copySource, copySpent(copySource)), ...cellRidePrompts(movers)], kit: holdsItems(copySource) ? { source: copySource, assets, product: folder } : null, play: PLAY_INSTALLS.some(entry => entry.wants(copySource)) ? copySource : null, quests: hasQuests(copySource) ? copySource : null, facts: hasLedger(copySource) ? copySource : null, hud: hasDeclaredHud(copySource) ? copySource : null, hudAssets: hasDeclaredHud(copySource) && hashedAtlas(copySource) ? assets : undefined,
           // AU20: the cell's declared audio scene, bound only while the feet stand in it (no entered hooks run here)
           audio: source.runtime === null && source.audio.scene !== undefined ? plotAudioScene(source, ((plot) => plot.has('client/plan') ? plot.section('client/plan') : undefined)(folder())) : null,
           completion: completionRows === null ? null : { source: copySource, rows: completionRows }, declaredAudio: cellDeclaredAudio(copySource), plumbing: hasPlumbing(copySource) ? copySource : null,
@@ -1051,13 +1054,13 @@ export class LiveGridSession {
   private enterDataPlay(instance: string): void {
     const region = this.regions.get(instance), page = this.page.runtimePage?.() ?? null;
     if (region === undefined || page === null) return;
-    const { quests, facts, hud, completion, declaredAudio, plumbing, loot, compendium, play } = region;
+    const { quests, facts, hud, hudAssets, completion, declaredAudio, plumbing, loot, compendium, play } = region;
     // SS-GP7: the one install list's entries (races, talks, rides, held-tool lines), on the cell's side of it
     if (play !== null) this.enterDataStay('play', instance, async (stay, here) => { await enterDataCellPlay(play, page, stay, instance, here,
       { prompts: region.prompts, movers: this.dataMovers.get(instance)?.movers ?? null, items: () => (this.dataKit?.instance === instance ? this.dataKit.runtimes : null) }); });
     if (quests !== null) this.enterDataStay('quests', instance, (stay, here) => enterDataCellQuests(quests, page, stay, instance, here));
     if (facts !== null) this.enterDataStay('facts', instance, (stay, here) => { enterDataCellFacts(facts, { saves: this.page.saves, catalogue: this.page.catalogue, progress: () => page.play.progress }, stay, instance, here); });
-    if (hud !== null) this.enterDataStay('hud', instance, (stay, here) => { enterDataCellHud(hud, page, stay, instance, here); });
+    if (hud !== null) this.enterDataStay('hud', instance, (stay, here) => { enterDataCellHud(hud, page, stay, instance, here, hudAssets); });
     if (completion !== null) this.enterDataStay('completion', instance, (stay, here) => { enterDataCellCompletion(completion.source, completion.rows, page, stay, instance, here); });
     if (declaredAudio !== null) this.enterDataStay('audio', instance, (stay, here) => { enterDataCellAudio(declaredAudio, page, stay, here, play?.quests.races); });
     if (plumbing !== null) this.enterDataStay('plumbing', instance, (stay, here) => { enterDataCellPlumbing(plumbing, page, stay, instance, here); });

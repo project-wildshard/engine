@@ -1,4 +1,4 @@
-import type { Badge, Banner, Binding, Chip, HudSlot, Meter, Purse, Readout, ShowRule, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Banner, Binding, Chip, HudSlot, Meter, Purse, Readout, ShowRule, Theme, UiWidget } from '@wildshard/format/uiWidgets';
 import { app } from '../app/runtime';
 import { engineBanner } from './engineReads';
 import type { Scope } from '../../../shared/engine/app/scope';
@@ -180,6 +180,35 @@ function purseRows(d: Purse, currency: DeclaredWidgetPorts['currency']): Drawn[]
   });
 }
 
+/** A theme palette colour's engine tokens: the accent also tints its dim, line and faint washes. */
+const PALETTE_TOKENS: Readonly<Record<keyof NonNullable<Theme['palette']>, readonly (readonly [string, number])[]>> = {
+  accent: [['--ws-cyan', 1], ['--ws-cyan-dim', 0.55], ['--ws-cyan-line', 0.35], ['--ws-cyan-faint', 0.14]],
+  ink: [['--ws-text', 1], ['--ws-text-dim', 0.6]], paper: [['--ws-glass', 0.55], ['--ws-glass-deep', 0.78]],
+  bad: [['--ws-red', 1]], warn: [['--ws-amber', 1]], good: [['--ws-green', 1]], calm: [['--ws-calm', 1]],
+};
+const tinted = (hex: string, alpha: number): string => {
+  if (alpha === 1) return hex;
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${String(n >> 16 & 255)}, ${String(n >> 8 & 255)}, ${String(n & 255)}, ${String(alpha)})`;
+};
+/**
+ * HA28: the shard's theme on the page for the scope's life: its palette as the engine's colour tokens and its frame as
+ * `data-ws-frame` on the root; parts it leaves out keep the engine's. Its fonts wait for font assets to load (not yet).
+ */
+export function applyTheme(theme: Theme, scope: Scope, root: HTMLElement = document.documentElement): void {
+  const before = new Map<string, string>();
+  const set = (token: string, value: string): void => { if (!before.has(token)) before.set(token, root.style.getPropertyValue(token)); root.style.setProperty(token, value); };
+  for (const [name, hex] of Object.entries(theme.palette ?? {}) as [keyof typeof PALETTE_TOKENS, string | undefined][]) {
+    if (hex !== undefined) for (const [token, alpha] of PALETTE_TOKENS[name]) set(token, tinted(hex, alpha));
+  }
+  const frame = root.dataset['wsFrame'];
+  if (theme.frame !== undefined) root.dataset['wsFrame'] = theme.frame;
+  scope.onDispose(() => {
+    for (const [token, value] of before) { if (value === '') root.style.removeProperty(token); else root.style.setProperty(token, value); }
+    if (theme.frame !== undefined) { if (frame === undefined) delete root.dataset['wsFrame']; else root.dataset['wsFrame'] = frame; }
+  });
+}
+
 /** The HUD band each kind takes when its row names no slot: the chip sits in the tracker's band, the purse in the status one. */
 const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4', purse: 'band.2' };
 /** The kinds this engine draws in a HUD band. */
@@ -197,8 +226,10 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
       for (const d of banners) if (d.moment === moment) { const text = say(d.text); if (text !== undefined) lane(text); }
     }, ports.scope);
   }
+  const theme = widgets.find((d): d is Theme => d.kind === 'theme');
+  if (theme !== undefined) applyTheme(theme, ports.scope);
   for (const d of widgets) {
-    if (d.kind === 'banner') continue;
+    if (d.kind === 'banner' || d.kind === 'theme') continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere; everything else draws in a later step

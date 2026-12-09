@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
 import { icon } from '@wildshard/engine/ui/icons';
 import type { UiWidget } from '@wildshard/format/uiWidgets';
-import { installDeclaredIcons } from './declaredIcons';
+import { hashedAtlas, installDeclaredIcons } from './declaredIcons';
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32" viewBox="0 0 64 32"><rect x="0" y="0" width="32" height="32" fill="#c08040"/><circle cx="48" cy="16" r="12" fill="#4080c0"/></svg>';
 const inline = (id: string): UiWidget => ({ kind: 'icons', id, image: `data:image/svg+xml,${encodeURIComponent(svg)}`, size: 32, cells: { crate: [0, 0], orb: [1, 0] } });
@@ -30,4 +30,10 @@ test('HA28: a hashed atlas image reads the admitted asset, and waits where no as
   const active = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><script/></svg>');
   expect(() => installDeclaredIcons([{ ...inline('evil'), image: 'c'.repeat(64) } as UiWidget], new Map([['c'.repeat(64), active]]), scope)).toThrow();
   scope.dispose();
+});
+
+test('HA28: a grid cell keeps its assets for its HUD only when an atlas image is hashed', () => {
+  expect(hashedAtlas({ widgets: [inline('props')] })).toBe(false);
+  expect(hashedAtlas({ widgets: [{ ...inline('kit'), image: hashed } as UiWidget] })).toBe(true);
+  expect(hashedAtlas({})).toBe(false);
 });

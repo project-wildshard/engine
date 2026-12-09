@@ -109,3 +109,15 @@ test('HA28: a purse shows the shard\'s currency a moment after its balance moves
   coins = 12; frame(0.1); expect(shell?.textContent).toBe('Shells12'); expect(shell?.hidden).toBe(false);
   frame(4); expect(shell?.hidden).toBe(true);
 });
+
+test('HA28: a theme puts its palette and frame on the page for its scope, and leaves the engine\'s on dispose', () => {
+  const own = new Scope('theme-test'), root = document.documentElement;
+  const handles = mountDeclaredWidgets([{ kind: 'theme', id: 'look', palette: { accent: '#ff8800', bad: '#aa0000' }, frame: 'paper' }],
+    { hud: { widget: () => undefined }, system: () => undefined, scope: own, read: () => undefined });
+  expect(handles.waiting).toEqual([]);
+  expect(root.style.getPropertyValue('--ws-cyan')).toBe('#ff8800');
+  expect(root.style.getPropertyValue('--ws-cyan-line')).toBe('rgba(255, 136, 0, 0.35)');
+  expect(root.style.getPropertyValue('--ws-red')).toBe('#aa0000'); expect(root.dataset['wsFrame']).toBe('paper');
+  own.dispose();
+  expect(root.style.getPropertyValue('--ws-cyan')).toBe(''); expect(root.dataset['wsFrame']).toBeUndefined();
+});

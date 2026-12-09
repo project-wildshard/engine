@@ -387,3 +387,21 @@ have none of.
   `currency`), with its name and the entered purse's balance. It
   shows for a moment after the balance moves. Any other id stays
   hidden, since a shard has one currency today.
+
+## HA28: theme
+
+- A `theme` row's palette becomes the engine's colour tokens on the
+  page root for the scope's life. The accent maps to `--ws-cyan` and
+  its washes, ink to the text tokens, paper to the glass, and bad,
+  warn, good and calm to the tone colours. Its frame is set as
+  `data-ws-frame` (no frame styles yet). On dispose, the engine's own
+  values come back.
+- Fonts are not applied yet: a font asset still needs a loader.
+
+## HA28: atlas images in grid data cells
+
+- A grid data cell's HUD now gets its copy's admitted assets when an
+  atlas image is a hash (`hashedAtlas`). The entered native cell's
+  HUD gets its admitted assets too. A hashed atlas cell then draws on
+  the grid as it does on a one-shard page. A copy with only inline
+  atlases keeps no assets for its HUD.

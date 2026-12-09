@@ -51,6 +51,7 @@ html[data-ws-keyboard] .ws-touch { visibility: hidden; pointer-events: none; }
 .ws-touch-declared-counter[data-tone="bad"] .ws-touch-declared-counter-bar i { background: var(--ws-red, #ff6b6b); }
 .ws-touch-declared-counter[data-tone="good"] .ws-touch-declared-counter-bar i { background: var(--ws-green, #7ee787); }
 .ws-touch-declared-counter[data-tone="warn"] .ws-touch-declared-counter-bar i { background: var(--ws-amber, #ffc857); }
+.ws-touch-declared-counter[data-tone="calm"] .ws-touch-declared-counter-bar i { background: var(--ws-calm, #9fd0ff); }
 .ws-touch-tag { position: relative; display: none; align-items: center; gap: 7px; margin-top: 4px; padding: 4px 10px 4px 5px; background: var(--ws-glass-deep); border: 1px solid var(--ws-cyan-line); border-radius: 999px; color: var(--ws-text); font-family: var(--ws-mono); font-size: 8.5px; letter-spacing: 0.22em; text-transform: uppercase; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .ws-touch-tag.show { display: flex; }
 .ws-touch-tag::after { content: ''; position: absolute; inset: -8px -4px; }

@@ -497,7 +497,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               const declared = request.admitted.source;
               if (hasDeclaredClientPage(declared) && hasDeclaredHud(declared)) {
                 const hudPlay = localPlay;
-                installEnteredRuntimeService(entered, entry => { enterDataCellHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, () => true); });
+                installEnteredRuntimeService(entered, entry => { enterDataCellHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, () => true, request.admitted.assets); });
               }
               for (const animal of localPlay.animals.animals) animal.motionConstraint = hostConstraint(host, animal.dims.bodyRadius * animal.scale);
               // G217 stays up until the actual page composer has warmed this newly entered world and kit.

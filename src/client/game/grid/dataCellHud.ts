@@ -31,9 +31,11 @@ export function installCellHud(source: HudSource, stay: Scope, here: () => boole
 }
 
 /** The page's install: the HUD on the page's context bound to the stay; a boss intro holds the page's weapons. */
-export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePage, 'context' | 'play'>, stay: Scope, instance: string, here: () => boolean): void {
+export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePage, 'context' | 'play'>, stay: Scope, instance: string, here: () => boolean,
+  assets?: ReadonlyMap<string, Uint8Array>): void {
   const at = stayContext(page.context, stay, instance);
-  installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, boss: {
+  // HOST-AUDIT HA28: the cell's admitted assets, where its icon atlas image is read, as a one-shard page reads its own
+  installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), boss: {
     lock: on => { page.play.weapons.setEnabled(!on); },
     attempt: (boss, outcome) => { at.app.events.emit('boss.attempt', { boss, outcome }); },
     died: then => { at.on('player.died', ({ actor }) => { if (actor === at.app.player) then(); }); } } });
