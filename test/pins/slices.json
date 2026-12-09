@@ -2,10 +2,10 @@
   "slices": [
     {
       "slug": "far-reach",
-      "from": "985a52b7a8a6fcecb0b14a7d0a0b5b4cf5eef1a1964dfe59d1dc17b607a70ca5",
-      "hash": "a97ff35c3fcaf3206073d69181eac973f842ed44abd4d0be305bbfb291d1c4bd",
-      "bytes": 3916288,
-      "files": 118
+      "from": "f21cf737e7d76642b4a3bf5b5c4545872fa9eb78246a4501e91fbaf07b430887",
+      "hash": "0aad8143ef194a3da3c06ca6a1f54b4e748f235716a48d408b7afb2a2226a796",
+      "bytes": 3920384,
+      "files": 119
     },
     {
       "slug": "driftwood-isle",
