@@ -726,6 +726,7 @@
     "src/client/game/grid/copyLayout.ts": "client",
     "src/client/game/grid/copyPrompts.ts": "client",
     "src/client/game/grid/dataCellKit.ts": "client",
+    "src/client/game/grid/dataCellClimate.ts": "client",
     "src/client/game/grid/dataCellPlay.ts": "client",
     "src/client/game/grid/dataCellCompletion.ts": "client",
     "src/client/game/grid/dataCellAudio.ts": "client",

@@ -103,6 +103,7 @@ import { RuntimePageSession, type RuntimePageResident } from '../shardfile/runti
 
 import { enterDataCellKit, holdsItems } from './dataCellKit';
 import { DATA_CELL_PLAN_ENTRIES, dataCellPlanFrame, dataCellPlanRows, enterDataCellPlan } from './dataCellPlan';
+import { cellClimateRow, enterDataCellClimate } from './dataCellClimate';
 import { enterPlotAudio, pagePlotAudioPorts, plotAudioScene, type PlotAudioPorts, type PlotAudioScene } from './plotAudio';
 import { shardFolderFromAdmission } from '../shardfile/runtimeFolder';
 import { createRegionalRuntimeFactory, regionalRuntimeAccountedBytes, type PreparedRegionalRuntime, type RegionalRuntimePage, type RegionalRuntimeTextures } from './regionalRuntime';
@@ -327,7 +328,9 @@ export class LiveGridSession {
     /** SS-GP4d: the copy's compendium source, its sketches' assets and its folder, the journal installed on entry */
     readonly compendium: { readonly source: Shardfile; readonly assets: ReadonlyMap<string, Uint8Array>; readonly folder: ShardFolder } | null;
     /** OF22e2: the copy's client plan when it declares features a data cell's own installs do not cover, entered as a one-shard page enters them */
-    readonly plan: { readonly folder: () => ShardFolder } | null }>();
+    readonly plan: { readonly folder: () => ShardFolder } | null;
+    /** HOST-AUDIT HA9: the copy's plain weather row with a climate (its cell server runs it), its page view mounted on entry */
+    readonly climate: ReturnType<typeof cellClimateRow> }>();
   /** AU20: the entered data cell's own audio scene (an Open Plot's score, bed and loops), live while the feet are in it. */
   private plotAudio: { readonly instance: string; readonly scope: Scope } | null = null;
   /** TC-E1b: the entered data cell's held kit, disposed when the feet leave it */
@@ -878,7 +881,7 @@ export class LiveGridSession {
           queries: { heightAt: (x, z) => (Math.max(Math.abs(x), Math.abs(z)) <= CHUNK_HALF ? heightAt(x, z) : 0), waterSurfaceAt: (x, z) => water.restAt(x, z), platforms: [] }, colliders, items: copySource.items.rows, prompts: [...copyPrompts(copySource, copySpent(copySource)), ...cellRidePrompts(movers)], kit: holdsItems(copySource) ? { source: copySource, assets, product: folder } : null, play: PLAY_INSTALLS.some(entry => entry.wants(copySource)) ? copySource : null, quests: hasQuests(copySource) ? copySource : null, facts: hasLedger(copySource) ? copySource : null, hud: hasDeclaredHud(copySource) ? copySource : null, hudAssets: hasDeclaredHud(copySource) && hashedAtlas(copySource) ? assets : undefined,
           // AU20: the cell's declared audio scene, bound only while the feet stand in it (no entered hooks run here)
           audio: source.runtime === null && source.audio.scene !== undefined ? plotAudioScene(source, ((plot) => plot.has('client/plan') ? plot.section('client/plan') : undefined)(folder())) : null,
-          completion: completionRows === null ? null : { source: copySource, rows: completionRows }, declaredAudio: cellDeclaredAudio(copySource), plumbing: hasPlumbing(copySource) ? copySource : null,
+          completion: completionRows === null ? null : { source: copySource, rows: completionRows }, declaredAudio: cellDeclaredAudio(copySource), plumbing: hasPlumbing(copySource) ? copySource : null, climate: cellClimateRow(copySource),
           loot: lootRow === null ? null : { source: copySource, row: lootRow, folder: folder() },
           compendium: hasCompendium(copySource) ? { source: copySource, assets, folder: folder() } : null,
           plan: dataCellPlanRows(folder()).length > 0 ? { folder } : null });
@@ -1072,6 +1075,12 @@ export class LiveGridSession {
       if (DATA_CELL_PLAN_ENTRIES.has(frame === null ? 'home' : 'road')) this.enterDataStay('plan', instance, async (stay) => { await enterDataCellPlan(folder(), page, stay, frame); });
     }
     if (compendium !== null) this.enterDataStay('compendium', instance, async (stay) => { await enterDataCellCompendium(compendium.source, compendium.assets, compendium.folder, page, stay, instance); });
+    // HOST-AUDIT HA9: the cell server's climate, read on the page in the cell's frame
+    const climate = region.climate;
+    if (climate !== null) {
+      const frame = dataCellPlanFrame(this.ports.assembly.cell(instance), this.ports.home);
+      this.enterDataStay('climate', instance, (stay, here) => { enterDataCellClimate(climate, page, stay, instance, frame, here); });
+    }
   }
   /** One play install of the entered cell, by kind: its stay scope ends when the feet leave. `here` says whether the wire is this cell's. */
   private enterDataStay(kind: string, instance: string, install: (stay: Scope, here: () => boolean) => Promise<void> | void): void {

@@ -249,3 +249,20 @@ still in the motion state, so saves and wire words don't move. The only
 new branches are for a world with no law: `setBoard(on)` refuses, and a
 law taken mid-ride drops the rider to foot on that step. The world
 reads the law through a getter built once, no per-step closure.
+
+## HA9: leftovers
+
+What the Codex rounds left on the climate, taken one commit each.
+
+- **Other paths.** Only a data cell steps plain `world/weather` rows on
+  the server (`installDeclaredClimate` is their one runner). A native
+  assembly runs the program row and its day, never a plain weather row;
+  a `sim/runtime-plan` world is a native one; the bare headless worker
+  runs neither day nor weather rows. So those three stay as they are:
+  installing a climate there would start running weather rows they
+  never ran. Grid data stays open through `openCellWorld`, so their
+  servers already run the climate. What they lacked was the page: a grid
+  cell has no data client, so nothing mounted the view. A `climate` stay
+  now does (`grid/dataCellClimate.ts`), reading the wire's rows only
+  while they are the cell's, and hanging its curtains and reading its
+  camera in the cell's frame, a road entry at its offset.
