@@ -6,6 +6,7 @@ import { pacedResolve } from '@wildshard/engine/core/workSlice';
 import { parseNamedJson } from '@wildshard/format/json';
 import { registeredJsonContract,validateRegisteredJson,type RegisteredJsonName,type RegisteredJsonValues } from '@wildshard/format/registeredJson';
 import { readCheckedNamedJson, type NamedJsonCheck } from './namedJsonChecks';
+import type { ModelLibrary } from '@wildshard/format/modelLibrary';
 
 /**
  * The runtime data API (SHARD-PLATFORM P2a, spec progress/shard-platform/p2a-runtime-data-api/README.md): what a shard's
@@ -113,12 +114,34 @@ export function folderClosureFile(product: ShardFolder, hash: string): Promise<U
 }
 
 /** Build the product the loader passes to a runtime. Pure: it fetches nothing and decodes nothing itself. */
+/** HOST-AUDIT HA11: every product file a `models/library` row names (its GLB, lod levels, far form, shadow proxy, mesh
+ * collider and card image), with where it is named. */
+export function modelLibraryFiles(library: Pick<ModelLibrary, 'models'>): { readonly file: string; readonly at: string }[] {
+  return library.models.flatMap(row => {
+    const at = (part: string): string => `models/library ${row.id} ${part}`;
+    const shadow = row.shadow?.cast === 'proxy' ? row.shadow.file : undefined;
+    return [
+      ...(row.file === undefined ? [] : [{ file: row.file, at: at('file') }]),
+      ...(row.card?.image === undefined ? [] : [{ file: row.card.image, at: at('card image') }]),
+      ...(row.lods ?? []).flatMap((lod, i) => (lod.file === undefined ? [] : [{ file: lod.file, at: at(`lod ${String(i)}`) }])),
+      ...(row.far === undefined ? [] : [{ file: row.far.file, at: at('far') }]),
+      ...(shadow === undefined ? [] : [{ file: shadow, at: at('shadow proxy') }]),
+      ...(row.colliders ?? []).flatMap((c, i) => (c.kind === 'mesh' ? [{ file: c.file, at: at(`collider ${String(i)}`) }] : [])),
+    ];
+  });
+}
 export function createShardFolder(input: ShardFolderInput): ShardFolder {
   const { slug, sections, files, check = false } = input, streamed = input.streamed ?? new Set<string>();
   /** Named JSON that already passed its platform and registered checks for this product. */
   const passedJson = new Set<string>();
   for (const name of new Set([...sections.keys(), ...streamed])) if (!isPlatformDataSection(name) && !OUTPUT_SECTIONS.some(row => row.name === name)) throw new FolderError(slug, name, 'schema', 'only platform sections are admitted');
   for (const name of files.keys()) if (name.startsWith('custom/')) throw new FolderError(slug, name, 'schema', 'custom output names are retired');
+  // HOST-AUDIT HA11: a checked folder admits a model library only when every file its rows name is a product file
+  if (check && sections.has('models/library')) {
+    for (const { file, at } of modelLibraryFiles(sections.get('models/library') as ModelLibrary)) {
+      if (!files.has(file)) throw new FolderError(slug, file, 'missing-file', `${at} names ${file}, which the built shard does not hold`);
+    }
+  }
   const value = (name: string): unknown => {
     if (streamed.has(name)) throw new FolderError(slug, name, 'stream-section', `section ${name} streams; read it through its host`);
     if (!sections.has(name)) throw new FolderError(slug, name, 'missing-section', `the built shard has no section ${name}`);

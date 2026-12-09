@@ -543,3 +543,14 @@ have none of.
   them up at admission (`undeclaredAtlasIcons`): a cell no `ui/ui`
   `icons` row declares refuses the finds install or the finishes
   prepare, naming the refs. Fixed glyph names pass.
+
+## HA11: model library files at admission
+
+- A checked folder admits `models/library` only when every file its
+  rows name is a product file: the source GLB, lod levels, far form,
+  shadow proxy, mesh colliders and card images
+  (`modelLibraryFiles`). A missing one refuses with the row and part.
+- Left: the GLB checks that need bytes (magic, named meshes, the
+  declared vertex channels, socket bones) and the draw itself (lods,
+  far forms, proxies, sockets, colliders). The SDK must emit each
+  named file under the name the row uses, or admission refuses.
