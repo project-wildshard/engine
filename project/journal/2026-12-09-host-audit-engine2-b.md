@@ -297,3 +297,39 @@ without them, so they wait:
   declared atlases, so an atlas glyph there stays blank.
 
 Three rounds done on the tab work.
+
+## The cook gap (coordinator's ask): read, scoped, not built
+
+What happens. The box runs one cook worker, at the engine build the
+signed staging release names (`cook-follow.mjs` reads staging only;
+`release-cook.mjs` moves the cook with staging). Its cooks are keyed by
+its own cook hash (`cookHash.ts`, the cook job's import closure). When
+staging cuts ahead of production with a different cook closure
+(v0.1.132's 002713... against v0.1.131's 7a4492...), every head uploaded
+after the move is cooked only at staging's hash. Production reads its
+release's hash, so a production pin of such a head waits and is
+refused until production moves too.
+
+Why a flag in the worker can't fix it. A v0.1.132 checkout can't make
+v0.1.131's cook bytes: the hash names the code that made them. Cooking
+at production's hash needs production's checkout.
+
+The shape I'd build (the next session, if the coordinator agrees):
+- `cook-follow.mjs` follows both signed releases and writes both builds
+  into the root-owned state (`COOK_ENGINE_REF`/`WILDSHARD_BUILD`, plus
+  production's pair).
+- `rebuild.sh` step 4 installs a second read-only checkout for
+  production's build (same user, pnpm store and AppArmor'd `unshare`),
+  only when its cook hash differs from staging's.
+- `cook-worker.mjs` already runs every job as a child (`cook-job.mjs`
+  from `root`), so it keeps a lane per live cook hash: each head is
+  cooked at every lane whose channel reads it (production and preview
+  heads at production's too, while the hashes differ). One unit, one
+  port, one queue.
+- Tests: the worker's lane choice (two hashes, one hash) with a fake
+  job runner; `vps-rebuild-proof.sh` for the second checkout; and
+  `release-cook.mjs` dropping the production lane once production moves.
+
+Not started in code: it touches the box's unit, rebuild and follow
+state, and I'm near my context limit. Nalati's cook time (the second
+ask) isn't started either.
