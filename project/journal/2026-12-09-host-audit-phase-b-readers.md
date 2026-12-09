@@ -456,3 +456,14 @@ have none of.
 - A widget that reads a text state field shows the field's authored
   default. Its privacy must let a player see it. The wire carries no
   words yet, so a script can't change the text until it does.
+
+## HA28 and HA14: slotbar over declared slots
+
+- A `slotbar` draws one cell per slot it names. Each cell takes the
+  label and icon from the items section's `slots`. When the item in
+  hand (`app.equipment`) has an `equip` naming that slot, its name
+  shows on the cell (`data-active`). A slot the section doesn't
+  declare stays hidden.
+- This is the first reader of `slots`/`equip`. Bag counts on the
+  cells, and equip rules (a slot's `max`, one hand item at a time),
+  are not built yet.

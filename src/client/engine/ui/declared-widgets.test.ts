@@ -66,11 +66,11 @@ test('HA28: a badge draws the level and the XP against the next mark, and waits 
 
 test('HA28: the kinds this engine does not draw yet are listed, the look rows are not', () => {
   const { handles } = mount([
-    { kind: 'slotbar', id: 'w.slots', slots: ['main'] },
+    { kind: 'plate', id: 'w.plate', rank: 'elite', level: true, con: true, range: 30, status: false },
     { kind: 'icons', id: 'kit', image: 'a'.repeat(64), size: 32, cells: { a: [0, 0] } },
     { kind: 'meter', id: 'w.boss', label: 'X', slot: 'boss', value: { read: 'boss.health' }, max: 1 },
   ], new Map());
-  expect(handles.waiting).toEqual(['w.slots', 'w.boss']);
+  expect(handles.waiting).toEqual(['w.plate', 'w.boss']);
   expect(handles.drawn.size).toBe(0);
 });
 
@@ -120,4 +120,17 @@ test('HA28: a theme puts its palette and frame on the page for its scope, and le
   expect(root.style.getPropertyValue('--ws-red')).toBe('#aa0000'); expect(root.dataset['wsFrame']).toBe('paper');
   own.dispose();
   expect(root.style.getPropertyValue('--ws-cyan')).toBe(''); expect(root.dataset['wsFrame']).toBeUndefined();
+});
+
+test('HA28: a slotbar shows each declared slot, and the item in hand on the slot it equips to', () => {
+  const systems: SystemSpec[] = [];
+  let held: string | null = null;
+  const handles = mountDeclaredWidgets([{ kind: 'slotbar', id: 'w.bar', slots: ['main', 'saddle', 'gone'] }], {
+    hud: { widget: (_band, el) => { document.body.append(el); } }, system: spec => { systems.push(spec); }, scope, read: () => undefined,
+    slot: id => (id === 'main' ? { label: 'Hand', held } : id === 'saddle' ? { label: 'Saddle', held: null } : undefined) });
+  const frame = (): void => { for (const system of systems) system.run(1 / 60, 0); };
+  const main = handles.drawn.get('w.bar:main'), saddle = handles.drawn.get('w.bar:saddle'), gone = handles.drawn.get('w.bar:gone');
+  expect([main?.textContent, main?.hidden, saddle?.textContent, gone?.hidden]).toEqual(['Hand', false, 'Saddle', true]);
+  held = 'Whip'; frame();
+  expect(main?.textContent).toBe('HandWhip'); expect(main?.dataset['active']).toBe('true');
 });

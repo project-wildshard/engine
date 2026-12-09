@@ -1,4 +1,4 @@
-import type { Badge, Banner, Binding, Chip, HudSlot, Meter, ModeVerbs, Purse, Readout, ShowRule, Theme, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Banner, Binding, Chip, HudSlot, Meter, ModeVerbs, Purse, Readout, ShowRule, Slotbar, Theme, UiWidget } from '@wildshard/format/uiWidgets';
 import { modeVerbsContext } from '../input/gameplay';
 import { app } from '../app/runtime';
 import { engineBanner } from './engineReads';
@@ -33,6 +33,9 @@ export interface DeclaredWidgetPorts {
   readonly banner?: (text: string) => void;
   /** the player's movement mode now (`foot`, `ride`, ...), for a mode's `verbs` row; none, when absent */
   readonly mode?: () => string;
+  /** a declared equip slot's label and icon, and the name of the item in hand when that item equips to it; undefined:
+   *  no such slot, and its slotbar cell stays hidden */
+  readonly slot?: (id: string) => { readonly label: string; readonly icon?: string; readonly held: string | null } | undefined;
   /** a currency's name and the player's balance of it; undefined: this page holds none, and its purse row stays hidden */
   readonly currency?: (id: string) => { readonly name: string; readonly count: number } | undefined;
 }
@@ -183,6 +186,26 @@ function purseRows(d: Purse, currency: DeclaredWidgetPorts['currency']): Drawn[]
   });
 }
 
+/** One slotbar cell per declared slot: its icon and label, the item in hand when it equips there (`data-active`). */
+function slotRows(d: Slotbar, slot: DeclaredWidgetPorts['slot']): Drawn[] {
+  return d.slots.map(id => {
+    const row = element('div', 'ws-touch-declared-readout ws-touch-row ws-touch-declared-widget ws-touch-declared-slot');
+    row.dataset['widget'] = d.id; row.dataset['slot'] = id;
+    const label = element('span', 'ws-touch-declared-readout-label'), value = element('b', 'ws-touch-declared-readout-value');
+    let iconed = false;
+    row.append(label, value);
+    return { row, rule: {}, shown: '', changedAt: Number.NEGATIVE_INFINITY, paint: () => {
+      const at = slot?.(id);
+      if (at === undefined) return null;
+      if (!iconed) { iconed = true; withIcon(row, at.icon); }
+      if (label.textContent !== at.label) label.textContent = at.label;
+      const held = at.held ?? '';
+      if (value.textContent !== held) { value.textContent = held; row.dataset['active'] = String(at.held !== null); }
+      return undefined;
+    } };
+  });
+}
+
 /** A theme palette colour's engine tokens: the accent also tints its dim, line and faint washes. */
 const PALETTE_TOKENS: Readonly<Record<keyof NonNullable<Theme['palette']>, readonly (readonly [string, number])[]>> = {
   accent: [['--ws-cyan', 1], ['--ws-cyan-dim', 0.55], ['--ws-cyan-line', 0.35], ['--ws-cyan-faint', 0.14]],
@@ -213,9 +236,9 @@ export function applyTheme(theme: Theme, scope: Scope, root: HTMLElement = docum
 }
 
 /** The HUD band each kind takes when its row names no slot: the chip sits in the tracker's band, the purse in the status one. */
-const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4', purse: 'band.2' };
+const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4', purse: 'band.2', slotbar: 'band.3' };
 /** The kinds this engine draws in a HUD band. */
-const BAND_KINDS: ReadonlySet<UiWidget['kind']> = new Set(['meter', 'readout', 'chip', 'badge', 'purse']);
+const BAND_KINDS: ReadonlySet<UiWidget['kind']> = new Set(['meter', 'readout', 'chip', 'badge', 'purse', 'slotbar']);
 
 /** Draw the declared widgets this engine draws, for the scope's life; their values refresh in the late phase. */
 export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: DeclaredWidgetPorts): DeclaredWidgetHandles {
@@ -243,10 +266,10 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
     }
     const rows = d.kind === 'meter' ? [meterRow(d, ports.read)] : d.kind === 'readout' ? [readoutRow(d, ports.read)]
       : d.kind === 'chip' ? [chipRow(d, ports.read)] : d.kind === 'badge' ? [badgeRow(d, ports.read)]
-      : d.kind === 'purse' ? purseRows(d, ports.currency) : [];
+      : d.kind === 'purse' ? purseRows(d, ports.currency) : d.kind === 'slotbar' ? slotRows(d, ports.slot) : [];
     for (const row of rows) {
       ports.hud.widget(band, row.row, 30 + order++);
-      drawn.set(rows.length === 1 ? d.id : `${d.id}:${row.row.dataset['currency'] ?? ''}`, row);
+      drawn.set(d.kind === 'purse' || d.kind === 'slotbar' ? `${d.id}:${row.row.dataset['currency'] ?? row.row.dataset['slot'] ?? ''}` : d.id, row);
     }
   }
   // the widgets' own clock: the late phase's steps, for a `show: 'change'` widget's linger

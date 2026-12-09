@@ -7,6 +7,7 @@ import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
 import { formatReadout, mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
 import { enteredPurse } from '../../../shared/game/loot/Purse';
+import { app } from '@wildshard/engine/app/runtime';
 import { playerModes } from '@wildshard/engine/player/modes';
 import type { ShardContext } from '../shard/context';
 import { engineRead, serveRead } from '@wildshard/engine/ui/engineReads';
@@ -70,7 +71,7 @@ export interface DeclaredHudInstall extends DeclaredUiPorts {
 
 /** Mount `source.ui` for the ports' scope. C10: a declared boss panel has one driver, its encounter's row (J130), as every
  *  native bar does: its bar, name card and retry. */
-export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows' | 'state'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
+export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows' | 'state' | 'items'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
   const { encounters, boss, assets, mode, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
@@ -90,7 +91,15 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
     if (coin === undefined || coin.id !== id) return undefined;
     try { return { name: coin.name, count: enteredPurse(ports.scope).coins }; } catch { return undefined; }
   };
-  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency, ...(mode === undefined ? {} : { mode }) });
+  // HA28: a slotbar's slots are the items section's; the item in hand shows on the slot it equips to
+  const slots = new Map((source.items?.slots ?? []).map(row => [row.id, row] as const));
+  const equips = new Map((source.items?.rows ?? []).flatMap(row => ('equip' in row && typeof row.equip === 'string' ? [[row.id, { slot: row.equip, name: row.ui.name }] as const] : [])));
+  const slot = (id: string): { label: string; icon?: string; held: string | null } | undefined => {
+    const row = slots.get(id); if (row === undefined) return undefined;
+    const holding = app.equipment?.current.row.id, held = holding === undefined ? undefined : equips.get(holding);
+    return { label: row.label, ...(row.icon === undefined ? {} : { icon: row.icon }), held: held?.slot === id ? held.name : null };
+  };
+  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency, slot, ...(mode === undefined ? {} : { mode }) });
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);
