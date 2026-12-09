@@ -9,10 +9,11 @@
  * that instead: a planar mirror on the desktop tier (`reflectingWater.ts`), the default surface in its tint and Fresnel
  * otherwise.
  */
-import { BufferAttribute, BufferGeometry, CircleGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, Vector2, type Material, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, Vector2, type Material, type Object3D } from 'three';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { patchShader } from '@wildshard/engine/render/shaderPatches';
 import type { ShardWater } from '@wildshard/format/water';
+import type { WaterFall } from '@wildshard/format/waterMotion';
 import type { PoolSurface } from '@wildshard/format/pool-surface';
 import { TIER } from '@wildshard/engine/core/tier';
 import { mirrorPool } from './reflectingWater';
@@ -145,6 +146,45 @@ export function installClientWater(water: ShardWater, ports: { root: Object3D; s
     mesh.name = `water:${body.id}`; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = 1;
     ports.root.add(mesh); ports.scope.onDispose(() => { mesh.removeFromParent(); });
     ports.outline?.(mesh, drawn, ports.scope);
+    return mesh;
+  });
+}
+
+/** The centre of a declared body's surface, for a fall that pours straight down into it. */
+function bodyCentre(body: ShardWater[number]): readonly [number, number] | undefined {
+  if (body.kind === 'stream') { const mid = body.points[Math.floor(body.points.length / 2)]; return mid === undefined ? undefined : [mid.x, mid.z]; }
+  if (body.kind === 'sea') return undefined;
+  if (body.shape.kind === 'circle') return [body.shape.x, body.shape.z];
+  const n = body.shape.points.length;
+  return n === 0 ? undefined : [body.shape.points.reduce((sum, [x]) => sum + x, 0) / n, body.shape.points.reduce((sum, [, z]) => sum + z, 0) / n];
+}
+
+/** HOST-AUDIT HA10 (G5): a fall's sheet, its lip to its foot, its width across the way it pours. A fall that drops
+ *  straight down faces the body it feeds (its width across the line to that body's centre), else spans x. */
+export function fallSheet(row: Pick<WaterFall, 'from' | 'to' | 'width' | 'feeds'>, water: ShardWater = []): BufferGeometry {
+  const [x0, y0, z0] = row.from, [x1, y1, z1] = row.to, fed = water.find(body => body.id === row.feeds), centre = fed === undefined ? undefined : bodyCentre(fed);
+  let dx = x1 - x0, dz = z1 - z0;
+  if (Math.hypot(dx, dz) < 0.01) [dx, dz] = centre === undefined ? [0, 1] : [centre[0] - x0, centre[1] - z0];
+  const length = Math.hypot(dx, dz) || 1, half = row.width / 2, ax = -dz / length * half, az = dx / length * half;
+  const positions = new Float32Array([x0 + ax, y0, z0 + az, x0 - ax, y0, z0 - az, x1 + ax, y1, z1 + az, x1 - ax, y1, z1 - az]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2));
+  geometry.setIndex([0, 2, 1, 1, 2, 3]);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** HA10: draw every declared fall as a two-sided sheet of the look's water (the default surface when it has none). */
+export function installClientFalls(falls: readonly WaterFall[], water: ShardWater, ports: { root: Object3D; scope: Scope; materials?: ReadonlyMap<string, Material> }): readonly Mesh[] {
+  if (falls.length === 0) return [];
+  const material = ports.materials?.get('water') ?? ports.scope.own(defaultWaterMaterial());
+  return falls.map(row => {
+    const mesh = new Mesh(ports.scope.own(fallSheet(row, water)), material);
+    mesh.name = `fall:${row.id}`; mesh.castShadow = false; mesh.renderOrder = 1;
+    // a sheet is seen from both sides; a shared look material keeps its own side
+    if (material.side !== DoubleSide && ports.materials?.get('water') === undefined) material.side = DoubleSide;
+    ports.root.add(mesh); ports.scope.onDispose(() => { mesh.removeFromParent(); });
     return mesh;
   });
 }

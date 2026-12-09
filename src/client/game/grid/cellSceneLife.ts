@@ -36,7 +36,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { detailLayerFiles, installClientDetails } from '../shardfile/clientDetails';
 import { installClientSplash } from '../shardfile/clientSplash';
-import { installClientWater } from '../shardfile/clientWater';
+import { installClientFalls, installClientWater } from '../shardfile/clientWater';
 import type { GridCell } from '../../../shared/game/grid/assembly';
 
 /** What a cell's scene life reads from the session. */
@@ -141,6 +141,7 @@ export class CellSceneLife {
       // MZ6: the declared water's surfaces, in the look's `water` material when it has one (as the standalone page)
       const ripples: ((dt: number) => void)[] = [];
       const water = installClientWater(source.water, { root, scope, materials: presentation.materials, frame: (run) => { ripples.push(run); } }, this.ports.phone ? 'phone' : 'desktop');
+      installClientFalls(source.falls ?? [], source.water, { root, scope, materials: presentation.materials }); // HOST-AUDIT HA10: the declared falls
       const mirrors = water.filter((mesh) => (mesh as Mesh & { isReflector?: boolean }).isReflector === true);
       for (const mirror of mirrors) mirror.visible = false;
       frames.push(...ripples);

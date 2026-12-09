@@ -82,7 +82,7 @@ import { SKIN_LOOK_RECIPE } from '@wildshard/format/skins';
 import { clientViews } from './clientViews';
 import { createShardfileClientScripts, captureClientScriptPosition } from './clientScripts';
 
-import { installClientWater, undrawnWater } from './clientWater';
+import { installClientFalls, installClientWater, undrawnWater } from './clientWater';
 import { detailLayerFiles, installClientDetails } from './clientDetails';
 import { windClockFallback } from '@wildshard/engine/world/wind';
 import { SwingField, setLampSwings } from '@wildshard/engine/world/swings';
@@ -331,6 +331,7 @@ export class ShardfileClient {
     const waterClocks: ((dt: number) => void)[] = [];
     installClientWater(undrawnWater(this.source.water, this.plan?.features ?? []), { root: ctx.root, scope: ctx.scope, materials: presentation.materials, outline: presentation.outline, frame: (run) => { waterClocks.push(run); } });
     if (waterClocks.length > 0) ctx.system({ id: 'game.shardfile.water', phase: 'update', run: (dt) => { for (const run of waterClocks) run(dt); } });
+    installClientFalls(this.source.falls ?? [], this.source.water, { root: ctx.root, scope: ctx.scope, materials: presentation.materials }); // HOST-AUDIT HA10: the declared falls
     // SHARD-SOURCE AP32d1: the look's detail layers (grass, ferns), each a camera ring of seeded clumps from its library files
     const details = this.source.look.details;
     // SHARD-SOURCE SS7: they part round the player and every creature body on the page's trample field, and spring back; the

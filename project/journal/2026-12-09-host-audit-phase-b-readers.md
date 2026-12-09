@@ -146,3 +146,13 @@ migrations, so a shard that has not rebuilt plays as it did.
   each retry post is the encounter's respawn. The tag index behind
   posts is built lazily: a shard with no posts never reads its tags
   on boot.
+
+## HA10: falls are drawn
+
+- A declared fall (`world/water` falls) is now a sheet from lip to
+  foot, as wide as its row, across the way it pours. A straight drop
+  faces the body it feeds. It uses the look's water material, or the
+  default surface (two-sided), on the standalone page and in a grid
+  cell. Not yet: flow scrolling, splash at the foot, and the drawn level
+  following a driver. That last one needs the server's clock on the
+  client; the page's wave clock is its own load time.
