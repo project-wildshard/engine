@@ -1,3 +1,5 @@
+// oxlint-disable-next-line import/no-nodejs-modules -- The room consumes the shipped Rapier bytes.
+import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { ItemRuntime, type ItemAttack, type ItemPorts, type ItemTarget } from '../src/shared/engine/combat/items';
@@ -5,6 +7,12 @@ import { EffectService } from '../src/shared/engine/combat/effects/EffectService
 import type { EffectDef } from '../src/shared/engine/combat/effects/types';
 import type { Actor } from '../src/shared/engine/combat/pipeline';
 import { declaredTimedEffects } from '../src/shared/game/systems/effects/timedEffects';
+import { loadRapier } from '../src/shared/engine/physics/rapier';
+import { createSimHost } from '../src/server/engine/sim';
+import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
+import { installStrikeEffects } from '../src/server/game/shardfile/strikeEffects';
+import { installStatusEffects } from '../src/server/game/shardfile/statusEffects';
+import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 // HOST-AUDIT HA14 (HD38): a strike's timed `effects` go on what it lands on, through the authority's status owner, each
 // for its own seconds and with its chance rolled on the owner's seeded draw; a page (no status port) puts none on.
@@ -53,4 +61,19 @@ test('a shard\'s timed economy effects become the status owner\'s rows; a health
     { id: 'effect.bleed', tags: ['status.bleed'], kind: 'timed', duration: 6, modifiers: [], stacking: { max: 3 }, refresh: 'add', period: 1, tickDamage: 3 },
     { id: 'effect.haste', tags: [], kind: 'timed', duration: 5, modifiers: [{ attr: 'speed', op: 'mul', value: 1.2 }], stacking: 'none', refresh: 'renew' },
   ]);
+});
+
+test('a creature strike\'s timed effects go on the player it lands on, through the room\'s status owner', async () => {
+  const host = createSimHost(SIM_LEVEL, { rapier: await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm'))) });
+  try {
+    const economy = { effects: [{ id: 'effect.venom', kind: 'timed', seconds: 5, tick: { every: 1, attr: 'health', value: -2 }, refresh: 'renew', tags: ['status.venom'], modifiers: [], stacking: 'none' }] };
+    installStrikeEffects(host, { rows: { strikes: [{ id: 'bite', effects: [{ effect: 'effect.venom', seconds: 3 }] }, { id: 'swipe' }], loot: [{ economy }] } } as never);
+    const lead = leadPlayer(host), body = [...host.entities.values()][0];
+    if (body === undefined) throw new Error('Missing creature');
+    const blow = (moveId: string): void => { host.combat.hit({ source: body.combatActor(), sourceTags: ['dmg.melee'], target: lead.health, amount: 1, point: lead.position.clone(), dir: new Vector3(0, 0, 1), moveId }); };
+    blow('swipe'); host.step();
+    expect(installStatusEffects(host).active(lead.health)).toEqual([]);
+    blow('bite'); host.step();
+    expect(installStatusEffects(host).active(lead.health).map(row => [row.def.id, Math.round(row.remaining)])).toEqual([['effect.venom', 3]]);
+  } finally { host.dispose(); }
 });

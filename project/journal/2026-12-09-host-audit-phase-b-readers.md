@@ -416,3 +416,31 @@ have none of.
   `playerModes(...).current()`). They sit above the held row's verbs.
   A one-shard page hands the HUD the player's mode. A grid stay
   doesn't yet, so it lists the row as waiting.
+
+## HA14: a strike's pull
+
+- An item attack's `pull` draws the creature it lands on toward its
+  striker (`strikePull.ts`). It keeps the creature's own impulse
+  topped up to `speed` and lets go when the drift that speed still
+  carries would cover the rest of the gap to `stop`. It stops after
+  `seconds`. A creature heavier than the pull's `mass` (its species
+  `mass`) stays. `lighter` moves the creature only when it weighs
+  under a player (80 kg).
+- The player's own half isn't run: that's `self`, and the player's
+  share of `both` and `lighter`. The server never moves a player its
+  page predicts, so that waits for the native motor. The pulls ride
+  the save as a joined adapter (`host.strike-pulls`).
+
+## HA14: a creature strike's effects
+
+- A `combat/strikes` row's `effects` go on the body a creature's hit
+  lands on (`strikeEffects.ts`). The listener is on the room's
+  `damage.dealt` and matches the blow's `moveId` to the strike row.
+  It uses the same status owner, seconds and seeded chance as an
+  item attack's effects. A shard whose strikes name no effects
+  installs nothing, so its saves don't change.
+- Still not run: `reflects` and `reflectable`. A reflect has to turn a
+  creature's flight (`StrikeProjectiles`) back at its causer and let
+  it hit creatures. The creature strike rows also reach StrikeSpec
+  through several brain mappers, and each of those would need to
+  carry `reflectable`.

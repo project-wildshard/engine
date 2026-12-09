@@ -10,7 +10,11 @@ export type ItemAction = 1 | 2 | 3 | 4;
 /** Native contact values; scripts select a row but never supply damage or an effect id. */
 export interface ItemAttack { id: string; damage: number; cooldown: number; range: number; width: number; tags: readonly CombatTag[]; effect: EffectId | null;
   /** HOST-AUDIT HA14 (HD38): timed effects a landed blow puts on, each for its own seconds (the effect's when absent), with a chance */
-  effects?: readonly ItemHitEffect[] }
+  effects?: readonly ItemHitEffect[];
+  /** HOST-AUDIT HA14: a landed blow draws bodies together (the authority runs it, `strikePull.ts`) */
+  pull?: ItemPull }
+/** A blow's pull: what moves, at what speed, until how far apart, for how long, and the heaviest body it moves. */
+export interface ItemPull { readonly moves: 'both' | 'lighter' | 'self' | 'target'; readonly speed: number; readonly stop: number; readonly seconds: number; readonly mass?: number }
 /** One timed effect a blow puts on what it lands on. */
 export interface ItemHitEffect { readonly effect: string; readonly seconds?: number; readonly chance?: number }
 /** Data used by an authoritative item; kit factories add equipment UI and a view. A null tool action leaves input with its native runtime. */
@@ -36,7 +40,9 @@ export interface ItemPorts {
   hook: ItemHook | null; effect: (target: Actor, effect: EffectId, source: Actor) => void;
   /** HOST-AUDIT HA14: the authority's status owner, which puts an attack's `effects` on (a shard's declared timed effects),
    *  and its seeded draw in [0, 1) for their chance. Absent (a page), they go on only where the authority puts them. */
-  hitEffects?: { readonly apply: (target: Actor, effect: string, source: Actor, seconds?: number) => void; readonly roll: () => number };
+  hitEffects?: { readonly apply: (target: Actor, effect: string, source: Actor, seconds?: number) => void; readonly roll: () => number;
+    /** the attack's `pull` on what it landed on */
+    readonly pull?: (target: Actor, pull: ItemPull) => void };
   /** `heavy`: on `fire`, whether the strike was the heavy one. */
   changed?: (item: ItemRuntime, phase: 'fire' | 'hit' | 'light', heavy?: boolean) => void;
 }
@@ -154,6 +160,7 @@ export class ItemRuntime {
     if (hit === null) return;
     if (attack.effect !== null && target.actor.alive) this.ports.effect(target.actor, attack.effect, this.ports.actor);
     const status = this.ports.hitEffects;
+    if (status !== undefined && attack.pull !== undefined && target.actor.alive) status.pull?.(target.actor, attack.pull);
     if (status !== undefined) for (const row of attack.effects ?? []) {
       if (!target.actor.alive) break;
       if ((row.chance ?? 1) >= 1 || status.roll() < (row.chance ?? 1)) status.apply(target.actor, row.effect, this.ports.actor, row.seconds);

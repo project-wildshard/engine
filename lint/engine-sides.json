@@ -1553,6 +1553,8 @@
     "src/server/game/shardfile/serverPlan.ts": "server",
     "src/server/game/shardfile/killCredit.ts": "server",
     "src/server/game/shardfile/statusEffects.ts": "server",
+    "src/server/game/shardfile/strikeEffects.ts": "server",
+    "src/server/game/shardfile/strikePull.ts": "server",
     "src/server/game/shardfile/touchBodies.ts": "server",
     "src/server/game/stealth/nativeStealth.ts": "server",
     "src/server/game/weapons/nativeHeld.ts": "server",
