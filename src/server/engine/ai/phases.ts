@@ -39,7 +39,9 @@ export interface PhaseEncounterPorts { saved: BossSaved; persist: (saved: BossSa
   fight?: { readonly strike: (id: string) => SimStrike | undefined; readonly inTags?: (tags: readonly string[], x: number, y: number, z: number) => boolean;
     readonly period?: (key: 'daily' | 'weekly') => number;
     /** Whether a point stands in a `world/pages` page (an `interior` arena). */
-    readonly inPage?: (page: string, x: number, y: number, z: number) => boolean } }
+    readonly inPage?: (page: string, x: number, y: number, z: number) => boolean;
+    /** A `world/tags` point's place now (a `route` arena's points). */
+    readonly point?: (id: string) => readonly [number, number, number] | undefined } }
 const finite = v.pipe(v.number(), v.finite(), v.minValue(0));
 const natural = v.pipe(finite, v.integer());
 const continuation = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: natural, checkpoint: natural, attempts: natural, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: natural }) });
@@ -116,7 +118,25 @@ export class PhaseEncounter {
     // HA18 arena kinds: an `interior` arena is its `world/pages` page; a `volume` with tags is those tag volumes; else the sphere
     const kind = spec.arena.kind ?? 'volume', inPage = ports.fight?.inPage, inTags = ports.fight?.inTags;
     if (kind === 'interior' && (inPage === undefined || spec.arena.page === undefined)) throw new Error('An interior arena needs its page read');
-    if (kind === 'mover' || kind === 'route') throw new Error(`A ${kind} arena has no reader yet`);
+    if (kind === 'mover') throw new Error('A mover arena has no reader yet');
+    // a `route` arena's centre travels its points at its speed while the fight is on, and stands at the first between fights
+    const route = kind === 'route' ? (spec.arena.route?.points ?? []).map(id => { const at = ports.fight?.point?.(id); if (at === undefined) throw new Error(`Missing arena route point ${id}`); return new Vector3(...at); }) : [];
+    if (kind === 'route' && route.length < 2) throw new Error('A route arena needs its points');
+    const stepRoute = (): void => {
+      const first = route[0]; if (first === undefined) return;
+      const on = this.boss.state === 'fight' || this.boss.state === 'beat';
+      const path = spec.arena.route?.loop === true ? [...route, first] : route;
+      let left = on ? (sim.state.tick - this.fight.since) * FIXED_STEP * (spec.arena.route?.speed ?? 0) : 0;
+      const legs = path.slice(1).map((to, at) => ({ from: path[at] ?? first, to }));
+      const total = legs.reduce((sum, leg) => sum + leg.from.distanceTo(leg.to), 0);
+      if (spec.arena.route?.loop === true && total > 0) left %= total;
+      focus.copy(first);
+      for (const leg of legs) {
+        const length = leg.from.distanceTo(leg.to);
+        if (left <= length) { focus.lerpVectors(leg.from, leg.to, length === 0 ? 1 : left / length); return; }
+        left -= length; focus.copy(leg.to);
+      }
+    };
     const inPlace = (point: Vector3): boolean => kind === 'interior' ? inPage?.(spec.arena.page ?? '', point.x, point.y, point.z) ?? false
       : spec.arena.tags !== undefined && inTags !== undefined ? inTags(spec.arena.tags, point.x, point.y, point.z) : point.distanceTo(focus) < spec.arena.radius;
     const inside = (point: Vector3): boolean => nearBody ? point.distanceTo(actor.position) < spec.arena.radius : inPlace(point);
@@ -230,6 +250,7 @@ export class PhaseEncounter {
       }
       this.boss.update(1 / 60, sim.clock.now);
       stepFight();
+      stepRoute();
       this.settleSpawn();
     }, { snapshot: () => this.snapshot(), restore: (value) => { this.restore(value); } });
     sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true) this.boss.arm(); this.settleSpawn();

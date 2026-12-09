@@ -248,5 +248,9 @@ collider filter, then the creature and mount leftovers.
 - An `interior` arena is its `world/pages` page: a point is in the
   fight's place while the page holds it. A `volume` arena with `tags`
   is those `world/tags` volumes. Otherwise it's the sphere, as before.
-- `mover` and `route` arenas are refused by name until they're read.
-  The deck (HA17) needs the same thing: a body or arena riding a mover.
+- A `route` arena's centre travels its `world/tags` points at its speed
+  while the fight is on (looping or stopping at the last), and stands
+  at the first between fights. It's derived from the fight's start
+  tick, which is already saved.
+- A `mover` arena is refused by name until it's read. The deck (HA17)
+  needs the same thing: a body or arena riding a mover.

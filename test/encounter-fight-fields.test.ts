@@ -114,3 +114,19 @@ test('HA18: an interior arena is its page: a player in the page, past the radius
     until(host, () => fight.boss.engaged);
   } finally { host.dispose(); }
 });
+
+test('HA18: a route arena\'s centre travels its points while the fight is on', () => {
+  const points: Record<string, readonly [number, number, number]> = { a: [ARENA.x, 0, ARENA.z], b: [ARENA.x + 40, 0, ARENA.z] };
+  const ports: PhaseEncounterPorts = { ...PORTS, fight: { strike: () => undefined, point: id => points[id] } };
+  const { host, lead, fight } = arena({ arena: { ...BASE.arena, kind: 'route', reset: 'left', route: { points: ['a', 'b'], speed: 2 } } }, ports);
+  try {
+    until(host, () => fight.boss.state === 'fight');
+    // 6 s at 2 m/s: the centre is 12 m on, so a player who stays put (3 m past the start) is 9 m from it, out of the arena
+    const seen: string[] = [];
+    for (let i = 0; i < 360; i++) { tick(host); seen.push(fight.boss.state); }
+    expect(Math.round(lead.position.x - ARENA.x)).toBe(3);
+    // the arena moved on: about 1.5 s in (3 m) the player was out of it and the fight reset
+    expect(seen.slice(0, 60).every(state => state === 'fight'), 'still inside at first').toBe(true);
+    expect(seen.indexOf('armed') > 60 || seen.indexOf('dormant') > 60, 'left behind').toBe(true);
+  } finally { host.dispose(); }
+});
