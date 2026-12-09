@@ -89,3 +89,20 @@ collider filter, then the creature and mount leftovers.
 - Committed in the worktree while the API was still on 0.95, and
   landed only once the coordinator said the API serves 0.96.0, since
   the format-api-gate refuses a pin above the API.
+
+## HA20/HA18: the senses events and the four world reads
+
+- A decision row subscribed to `senses.noticed`, `senses.seen` or
+  `senses.lost` (ids 21 to 23) now hears `[actor, player]` whenever the
+  world senses emit them for a body the row observes. The player is
+  the one player handle, as a hit's striker is.
+- `worldLight` (an observed actor's light: an interior's own, else the
+  day's phase, the same table the senses read), `waterLevel` (the
+  water's surface at the focused player, else at the cell's centre,
+  else 0), `weatherShare` (1 while the sky's state is that declared
+  weather, else 0; the sky has no blend to share yet) and `night` (the
+  day clock's night phases, dusk included, as spawns read it). They
+  come through a `world` port on the decision runtime, so a host with
+  no clock, sky or water reads full light, day, nothing.
+- The runner checks their arguments as it checks the others': an
+  observed actor, a declared weather id, zeros.

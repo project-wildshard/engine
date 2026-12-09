@@ -14,6 +14,8 @@ export function hostWeatherChannel(host: SimHost, channel: string): number {
   const air = skies.get(host);
   return air === undefined ? 0 : air.n[channel] ?? air.registers?.[channel] ?? 0;
 }
+/** HOST-AUDIT HA18: how much of a declared weather holds on `host` now, 0 to 1: the sky's state is it, or it is not. */
+export function hostWeatherShare(host: SimHost, weather: string): number { return skies.get(host)?.state === weather ? 1 : 0; }
 /** Publish a sky as `state` rows, read only when a room samples them. A client's `netClimate` reads them back, and its setting and a dev's jump come back as an act. */
 export function publishWeather(host: SimHost, air: Sky): void {
   skies.set(host, air);

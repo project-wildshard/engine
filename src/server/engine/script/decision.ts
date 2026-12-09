@@ -466,6 +466,10 @@ export class DecisionHost {
     if (op === 18) this.id(row, 'spawns', a);
     if (op >= SCRIPT_READS.bodyX && op <= SCRIPT_READS.bodyVisible) { this.id(row, 'bodies', a); check(b === 0, 'body read arguments'); }
     if (op === SCRIPT_READS.playerIntent) check((a === 0 || a === 1) && b === 0, 'player intent axis');
+    // HOST-AUDIT HA18: the world reads; `worldLight` at an observed actor, `weatherShare` of a declared weather
+    if (op === SCRIPT_READS.worldLight) { this.actor(row, a); check(b === 0, 'world light arguments'); }
+    if (op === SCRIPT_READS.weatherShare) { this.id(row, 'weather', a); check(b === 0, 'weather share arguments'); }
+    if (op === SCRIPT_READS.waterLevel || op === SCRIPT_READS.night) check(a === 0 && b === 0, 'world read arguments');
     let result: number;
     if (op === 11) { this.id(row, 'timers', a); result = Math.max(0, ((row.timers[row.timerIds.indexOf(a)] ?? 0) - this.tick) / 60); }
     else if (op === 12) {

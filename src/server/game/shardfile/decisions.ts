@@ -6,7 +6,11 @@ import { buildDecisionRegistries, decisionBindingMap, decisionSpawnGroups, DECIS
 import { parseActorMoves, actorMoveRules, type ActorMove } from '@wildshard/format/actorMoves';
 import { readCreatureStrikes } from '@wildshard/format/creatures';
 import { parseWorldTargets, worldTargetSpots } from '@wildshard/format/worldTargets';
-import { SCRIPT_COMMANDS, SCRIPT_READS, SCRIPT_LISTS, type ScriptEvent, type ScriptCommand, type ScriptReadName, type ScriptListName } from '@wildshard/format/scriptAbiIds';
+import { worldLight } from './worldSenses';
+import { hostDay } from './declaredClimate';
+import { worldNight } from '../../../shared/game/looks/worldDay';
+import { hostWeatherShare } from '../weather/wire';
+import { SCRIPT_COMMANDS, SCRIPT_EVENTS, SCRIPT_READS, SCRIPT_LISTS, type ScriptEvent, type ScriptCommand, type ScriptReadName, type ScriptListName } from '@wildshard/format/scriptAbiIds';
 import type { DeclaredBodyOps } from '../quest/bodyOps';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
 import { decisionContract } from '@wildshard/format/decisionFrameV2';
@@ -88,6 +92,17 @@ export interface DecisionRuntime extends Pick<SimHost, 'scope' | 'events' | 'phy
   /** WASM-HOST H22: tell the pages a view call (a cue, a channel's value); `standing` names the calls a late page still hears. */
   readonly say?: (name: string, args: readonly number[]) => void;
   readonly standing?: (names: readonly string[]) => void;
+  /** HOST-AUDIT HA18: what a fight or a quest reads of the world it stands in. Absent: light 1, no water, no weather, day. */
+  readonly world?: {
+    /** The light at a point, 0 to 1 (an interior's own, else the day's phase). */
+    readonly light: (at: { readonly x: number; readonly y: number; readonly z: number }) => number;
+    /** The world water's level in metres (a tide), 0 with no water. */
+    readonly waterLevel: () => number;
+    /** How much of a declared weather holds now, 0 to 1. */
+    readonly weatherShare: (weather: string) => number;
+    /** Whether the day clock calls it night. */
+    readonly night: () => boolean;
+  };
   readonly playerVerbs?: {
     /** Draw `player` up to `metres` toward (x, z), never past it: a knockback aimed at the creature. */
     readonly pull: (player: string, x: number, z: number, metres: number) => void;
@@ -112,7 +127,13 @@ export function decisionRuntime(host: SimHost, scene?: DecisionRuntime['scene'],
     state: host.state, slots: host.slots, entities: host.entities, strikes: host.strikes,
     registerStrikeCatalogue: (id, specs) => { host.registerStrikeCatalogue(id, specs); }, startDeclaredStrike: (source, target, strike) => host.startDeclaredStrike(source, target, strike),
     onStep: (id, run, adapter, phase) => host.onStep(id, run, adapter, phase),
-    say: (name, args) => { sayFightView(host, name, args); }, standing: names => { declareStandingLooks(host, names.map(name => ({ name }))); } };
+    say: (name, args) => { sayFightView(host, name, args); }, standing: names => { declareStandingLooks(host, names.map(name => ({ name }))); },
+    world: {
+      light: at => worldLight(host, at),
+      waterLevel: () => { const at = host.playerFocus; return host.water?.surfaceAt(at.x, at.z) ?? host.water?.surfaceAt(0, 0) ?? 0; },
+      weatherShare: weather => hostWeatherShare(host, weather),
+      night: () => worldNight(hostDay(host), ['dusk', 'night']),
+    } };
 }
 /** Existing encounter authority; a retained encounter can lend its real BossBrain without a replacement encounter. */
 export type DecisionEncounter = Pick<PhaseEncounter, 'boss' | 'retry' | 'validateDecision' | 'applyDecision'>;
@@ -301,6 +322,10 @@ export class ShardDecisions {
     sim.events.on('creature.part-broken', ({ actor, index }) => { const handle = this.combatHandle(actor.id); if (handle !== undefined) this.publish([19, handle, index, 0, 0, 0]); }, sim.scope);
     // H25 (W27): a cell that slept tells every decision how long, once; timers keep counting sim ticks
     sim.events.on('world.slept', ({ seconds }) => { this.host.wake(seconds); }, sim.scope);
+    // HOST-AUDIT HA20: a foe noticed, saw or lost a player (`actors/senses`): [actor, player seat] to the rows subscribed
+    for (const [name, kind] of [['senses.noticed', SCRIPT_EVENTS['senses.noticed']], ['senses.seen', SCRIPT_EVENTS['senses.seen']], ['senses.lost', SCRIPT_EVENTS['senses.lost']]] as const) {
+      sim.events.on(name, ({ actor, player }) => { const handle = this.combatHandle(actor); if (handle !== undefined) this.publish([kind, handle, this.combatHandle(player) ?? 0, 0, 0, 0]); }, sim.scope);
+    }
     sim.events.on('actor.died', ({ actor, req }) => { const handle = this.combatHandle(actor.id); if (handle !== undefined) this.publish([9, handle, req.source === 'env' ? 0 : this.combatHandle(req.source.id) ?? 0, 0, 0, 0]); }, sim.scope);
     sim.onStep('decision.declared', () => { this.events = []; this.dealing = undefined; this.lifecycle(); this.seatInputs(sim.state.tick); this.host.step(sim.state.tick); this.dealing = undefined; this.stepMoves(); }, {
       snapshot: () => this.snapshot(), restore: value => this.restore(value),
@@ -379,6 +404,10 @@ export class ShardDecisions {
     if (op === 10) return Number(this.sim.flags.has(this.name('flags', a)));
     if (op === 17) { if (a !== DECISION_PLAYER_HANDLE) throw new Error('Decision player kind'); this.name('flags', b); return Number(this.playerFlags.has(b)); }
     if (op === 14) return Number(this.inside(this.name('zones', a), DECISION_PLAYER_HANDLE));
+    if (op === SCRIPT_READS.worldLight) return this.sim.world?.light(this.position(a)) ?? 1;
+    if (op === SCRIPT_READS.waterLevel) return this.sim.world?.waterLevel() ?? 0;
+    if (op === SCRIPT_READS.weatherShare) return this.sim.world?.weatherShare(this.name('weather', a)) ?? 0;
+    if (op === SCRIPT_READS.night) return Number(this.sim.world?.night() ?? false);
     if (op === 18) {
       const name = this.name('spawns', a), members = this.spawnGroups.get(name) ?? [name];
       return members.reduce((count, id) => count + Number(this.sim.entities.get(id)?.alive === true), 0);
