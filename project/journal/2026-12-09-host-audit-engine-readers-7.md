@@ -16,3 +16,12 @@ landing (a land would have cancelled that run again).
 - The pose comes through the fight ports (`fight.mover`), read from the
   movers runtime. A mover arena whose mover isn't there is refused by
   name at install.
+
+## HA7: the graph probe knows the style ops
+
+- Format 0.98 spreads `sceneMask` and `worldField` into `GRAPH_OPS`, so
+  `graph-glsl.test.ts`'s walk over every op meets them. The probe now
+  gives a `field` rule a world x, z and names a mask channel (`ink`) or
+  a field. It passes on 0.96 (where neither op is in the table) and on
+  0.98 (checked against the format checkout), so it lands before the
+  pin.

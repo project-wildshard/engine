@@ -31,7 +31,7 @@ function inputsOf(op: string): readonly GraphRef[] {
     case 'texture': return op === 'textureArray' ? [[0.5, 0.5], 1] : op === 'texture3D' ? [[0.5, 0.5, 0.5]] : op === 'textureLod' ? [[0.5, 0.5], 0]
       : op === 'textureGrad' ? [[0.5, 0.5], [0.01, 0], [0, 0.01]] : [[0.5, 0.5]];
     case 'acc': case 'attribute': case 'const': case 'index': case 'input': case 'param': case undefined: return [];
-    case 'field': throw new Error(`no probe inputs for style op ${op}`); // HA7's style ops are not in GRAPH_OPS
+    case 'field': return [[1, 2]]; // HA7's world field, read at a world x, z
     default: throw new Error(`no probe inputs for ${op}`);
   }
 }
@@ -46,6 +46,9 @@ function nodeOf(op: string): GraphNode {
   if (op === 'param') return { op, param: 'p' };
   if (op === 'arrayElement') return { ...node, param: 'list' };
   if (op === 'attribute') return { op, name: 'aSeed', type: 'float' };
+  // HA7's style ops name a mask channel or a world field
+  if (op === 'sceneMask') return { ...node, name: 'ink' };
+  if (op === 'worldField') return { ...node, name: 'fixture.field' };
   if (GRAPH_OPS[op]?.rule === 'texture') return { ...node, param: op === 'textureArray' ? 'layers' : op === 'texture3D' ? 'volume' : 'map' };
   return node;
 }
