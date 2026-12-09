@@ -43,10 +43,11 @@ const CELL_HOLDS = 0.5;
 /** Cover map cells kept before the map starts over (a bound on what a long walk can keep). */
 const COVER_CELLS = 65_536;
 
-/** The rows the server publishes a climate under, beside the sky's own `weather.…` rows: wind speed, the last strike, each cell. */
+/** The rows the server publishes a climate under: wind speed, the last strike, each cell. `weather_cl.` is outside the
+ *  declared field grammar (`[a-z][a-z0-9.-]*`), so no shard field can share a row with them. */
 export const CLIMATE_ROW = {
-  wind: 'weather.cl.wind', strikeSerial: 'weather.cl.strike.#', strikeIndex: 'weather.cl.strike.i', strikeX: 'weather.cl.strike.x', strikeZ: 'weather.cl.strike.z',
-  cellX: (id: string): string => `weather.cl.c.${id}.x`, cellZ: (id: string): string => `weather.cl.c.${id}.z`, cellState: (id: string): string => `weather.cl.c.${id}.s`,
+  wind: 'weather_cl.wind', strikeSerial: 'weather_cl.strike.#', strikeIndex: 'weather_cl.strike.i', strikeX: 'weather_cl.strike.x', strikeZ: 'weather_cl.strike.z',
+  cellX: (id: string): string => `weather_cl.c.${id}.x`, cellZ: (id: string): string => `weather_cl.c.${id}.z`, cellState: (id: string): string => `weather_cl.c.${id}.s`,
 } as const;
 
 /** A point in the world (metres). */
@@ -180,6 +181,7 @@ export class ClimateModel {
   private lastState: string;
   /** The state the chain stood in when a climate hold took it. */
   private heldFrom: string | undefined;
+  private readonly flashChannels: ReadonlySet<string>;
   /** Each hold's channel ids, read once. */
   private readonly holdChannels = new Map<WeatherHold, readonly string[]>();
   private readonly forcedValues = new Map<string, number>();
@@ -193,6 +195,7 @@ export class ClimateModel {
     chain: ClimateChain, rng: Rng, cover: ClimateCoverPorts = {}) {
     this.row = row.id; this.climate = row.climate; this.chain = chain; this.rng = rng;
     this.stateNumbers = new Map(row.states.map(state => [state.id, state.numbers]));
+    this.flashChannels = new Set((row.climate.strikes ?? []).flatMap(strike => strike.flash === undefined ? [] : [strike.flash]));
     this.cover = new ClimateCover(row.climate.cover, cover);
     for (const channel of row.climate.channels ?? []) this.values[channel.id] = this.target(channel.id, chain.state);
     this.cells = (row.climate.cells ?? []).map(cell => ({ row: cell, x: cell.at[0], z: cell.at[1], active: false, state: cell.state }));
@@ -262,13 +265,16 @@ export class ClimateModel {
     this.forcedValues.clear();
     for (const [channel, hold] of holds.values) { const value = hold.values?.[channel]; if (value !== undefined) this.forcedValues.set(channel, value); }
     for (const channel of BUILT_IN_CHANNELS) {
+      const own = this.ownValue(channel, this.chain.state); if (own !== undefined) this.chain.n[channel] = own;
       const forced = this.forcedValues.get(channel); if (forced !== undefined) this.chain.n[channel] = forced;
       const flash = this.flashes.get(channel);
       if (flash !== undefined) { this.chain.n[channel] = Math.max(this.chain.n[channel] ?? 0, flash); this.flashes.set(channel, flash * Math.exp(-FLASH_FADE * dt)); }
     }
     for (const channel of this.climate.channels ?? []) {
       const target = this.forcedValues.get(channel.id) ?? this.target(channel.id, this.chain.state), value = this.values[channel.id] ?? target;
-      this.values[channel.id] = channel.ease === undefined ? target : value + (target - value) * (1 - Math.exp(-channel.ease * dt));
+      // a flash channel with no ease of its own fades at FLASH_FADE, so a flash outlives a snapshot
+      const ease = channel.ease ?? (this.flashChannels.has(channel.id) ? FLASH_FADE : undefined);
+      this.values[channel.id] = ease === undefined ? target : value + (target - value) * (1 - Math.exp(-ease * dt));
     }
     for (const strike of this.climate.strikes ?? []) {
       const standing = this.standing;
@@ -316,14 +322,17 @@ export class ClimateModel {
   }
   /** A channel's value in a state: a declared channel's `values` (its rest without), a built-in one the state's number. */
   private stateValue(channel: string, state: string): number {
-    if (BUILT_IN_CHANNELS.includes(channel)) return this.stateNumbers.get(state)?.[channel] ?? this.channel(channel);
+    if (BUILT_IN_CHANNELS.includes(channel)) return this.ownValue(channel, state) ?? this.stateNumbers.get(state)?.[channel] ?? this.channel(channel);
     return this.target(channel, state);
   }
   private target(channel: string, state: string): number {
-    // own keys only: a state may be named like an object's own members (`toString`)
+    return this.ownValue(channel, state) ?? this.climate.channels?.find(channelRow => channelRow.id === channel)?.rest ?? 0;
+  }
+  /** A state's value for a channel in the climate's `values` (built-in ones too), own keys only: a state may be named
+   *  like an object's own members (`toString`). */
+  private ownValue(channel: string, state: string): number | undefined {
     const values = this.climate.values, row = values !== undefined && Object.hasOwn(values, state) ? values[state] : undefined;
-    if (row !== undefined && Object.hasOwn(row, channel)) return row[channel] ?? 0;
-    return this.climate.channels?.find(channelRow => channelRow.id === channel)?.rest ?? 0;
+    return row !== undefined && Object.hasOwn(row, channel) ? row[channel] : undefined;
   }
   private top(channel: string): number { return this.climate.channels?.find(row => row.id === channel)?.range?.[1] ?? 1; }
   /** The highest-priority holding hold per target: the global state, each cell, each channel. */

@@ -27,7 +27,7 @@ export interface ClimateHostPorts {
 
 /** A hold's condition on `host`, read against one flag book at a time: a quest hold the world's flags (alone, the lead's
  *  book) or one present player's own; a field hold the world's shared fields, or one present player's with them. */
-export function climateHostCondition(host: Pick<SimHost, 'flags' | 'quests' | 'players' | 'level' | 'questStore'>, field: ClimateHostPorts['field']): ClimateCondition {
+export function climateHostCondition(host: Pick<SimHost, 'flags' | 'quests' | 'players' | 'parked' | 'level' | 'questStore'>, field: ClimateHostPorts['field']): ClimateCondition {
   let book: { has: (flag: string) => boolean } = host.flags, player: string | undefined;
   const inBook = (flag: string): boolean => book.has(flag);
   const inFields = (flag: string): boolean => {
@@ -52,7 +52,7 @@ export function climateHostCondition(host: Pick<SimHost, 'flags' | 'quests' | 'p
       return false;
     }
     if (!namesPlayer(condition)) { player = undefined; return climateConditionHolds(condition, inFields); }
-    for (const id of host.players.keys()) { player = id; if (climateConditionHolds(condition, inFields)) return true; }
+    for (const id of host.players.keys()) { if (host.parked.has(id)) continue; player = id; if (climateConditionHolds(condition, inFields)) return true; }
     return false;
   };
 }
@@ -95,7 +95,7 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
       const dirX = -Math.sin(model.windDir), dirZ = -Math.cos(model.windDir), speed = model.windSpeed * wind.push;
       for (const player of standing) {
         const along = player.impulse.x * dirX + player.impulse.z * dirZ;
-        if (along < speed && model.cover.at(player.position.x, player.position.y, player.position.z) < 0.5) player.addImpulse(impulse.set(dirX * (speed - along), 0, dirZ * (speed - along)));
+        if (along < speed) player.addImpulse(impulse.set(dirX * (speed - along), 0, dirZ * (speed - along)));
       }
     }
     if (climate.lifts !== undefined) for (const player of standing) {

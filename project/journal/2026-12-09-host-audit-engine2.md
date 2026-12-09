@@ -166,3 +166,34 @@ native, runtime-plan and grid paths, local channel sampling at the
 camera and sky keys, cover feeds (model placements, anchored volumes,
 rain), bodies reading the wind, and a strike `hit`'s timed effects
 (only damage and tags are carried).
+
+### Codex round 3 (the cap; NO, ten findings), quoted
+
+> NO — HEAD drops valid climate inputs, loses reproducible strike
+> events, and fails to sustain board lift.
+
+Fixed:
+- a climate's `values` for a built-in channel (`values.storm.rain`)
+  now overrides the state's number, on the wire and in the curtains;
+- climate rows moved to `weather_cl.*`, outside the declared field
+  grammar `[a-z][a-z0-9.-]*`, so no shard field can share a row;
+- a declared flash channel with no `ease` fades at 4/s, so a flash
+  outlives a snapshot;
+- parked seats no longer satisfy player-field holds;
+- wind push ignores cover (cover is for rain and sheltered strikes).
+
+Left open, for the next E pass on HA9:
+- a lift tops up the impulse, but board gravity still pulls the
+  board's own velocity, so a 6 m/s column lifts a still board about a
+  metre. A lift needs a movement-step input, like the updraft mode's
+  acceleration, not an impulse;
+- releasing a climate hold over a mode's pinned state restores the
+  state at phase 0, not the pinned phase, and a mode chosen during the
+  hold can come back as the older mode's state;
+- quest books are per player, but parked players' books still count;
+- a hold on a kit-owned public field (`lit`, `taken`) reads the
+  script record, not the kit's live value;
+- strikes reach the page as snapshot rows, so two strike rows with the
+  same fixed interval show as one fall (round 1's ordered-events item);
+- the page wind takes the speed under the gusts and makes its own gust
+  pattern; `gust.every` steers the server push only.

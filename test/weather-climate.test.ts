@@ -66,6 +66,11 @@ test('a declared channel eases to its state value, a hold sets it, and a built-i
   run(m, 5, flagged(name => name === 'shared.calm'));
   expect(m.climate.channel('dust')).toBeCloseTo(0.25, 3);
   expect(m.climate.channel('rain')).toBe(0);
+  // a climate's value for a built-in channel overrides the state's number
+  const over = model({ values: { storm: { rain: 0.3 } } });
+  over.chain.force('storm', 0); over.chain.hold = true;
+  run(over, 0.1);
+  expect(over.chain.n['rain']).toBeCloseTo(0.3, 5);
   // a state named like an object's own member reads its declared values, never the member
   const odd = model({ channels: [{ id: 'name', rest: 0.3 }], values: { clear: { name: 1 } } });
   expect(odd.climate.channel('name')).toBe(1);

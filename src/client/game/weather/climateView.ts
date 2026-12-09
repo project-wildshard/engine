@@ -59,7 +59,9 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
   serveRead('weather.state', () => state, scope);
   serveRead('weather.intensity', () => values['rain'] ?? 0, scope);
 
-  const rainOf = new Map(row.states.map(each => [each.id, each.numbers['rain'] ?? 0]));
+  // a state's rain: the climate's own value for it first, else the state's number
+  const ownRain = (id: string): number | undefined => { const table = row.climate.values; return table !== undefined && Object.hasOwn(table, id) && Object.hasOwn(table[id] ?? {}, 'rain') ? table[id]?.['rain'] : undefined; };
+  const rainOf = new Map(row.states.map(each => [each.id, ownRain(each.id) ?? each.numbers['rain'] ?? 0]));
   const curtains: Curtain[] = [];
   for (const cell of row.climate.cells ?? []) {
     if (cell.curtain === undefined) continue;
