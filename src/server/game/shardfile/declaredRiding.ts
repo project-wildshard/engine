@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { Vector3 } from 'three';
+import { hostBags } from '../loot/ownedBooks';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { SimHost, SimPlayerMotionSample, SimRide, SimValue } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
@@ -204,6 +205,9 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     if (a === undefined || Math.hypot(a.position.x - p.position.x, a.position.z - p.position.z) > REACH * Math.max(1, a.scale)) return false;
     if (!tameFor(a, player)) {
       // an untamed mount: a taming starts, and the ride begins once the player has held by it for the row's `hold`
+      // HA17: a row's `item` must be in the player's bag to start, and one is spent when the taming takes
+      const item = mounts.get(a.species)?.tame?.item;
+      if (item !== undefined && (hostBags(host)?.of(player).count(item) ?? 0) < 1) return false;
       if (!tamed.has(a.entityId) && ![...taming.values()].some(row => row.mount === a.entityId)) taming.set(player, { player, mount: a.entityId, held: 0 });
       return false;
     }
@@ -224,7 +228,10 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       if (p === undefined || a === undefined || tame === undefined || !a.alive || !p.health.alive
         || Math.hypot(a.position.x - p.position.x, a.position.z - p.position.z) > REACH * Math.max(1, a.scale)) { taming.delete(player); continue; }
       row.held += dt;
-      if (row.held >= tame.hold) { taming.delete(player); tamed.set(a.entityId, player); mount(player, a.entityId); }
+      if (row.held < tame.hold) continue;
+      taming.delete(player);
+      if (tame.item !== undefined && hostBags(host)?.of(player).take(tame.item) !== true) continue;
+      tamed.set(a.entityId, player); mount(player, a.entityId);
     }
     for (const seat of seats.values()) {
       const a = seat.horse; if (a === null) continue;

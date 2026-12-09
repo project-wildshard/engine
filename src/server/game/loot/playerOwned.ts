@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { questBooks } from '@wildshard/engine/quest/players';
+import { registerHostBags } from './ownedBooks';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { LedgerFiling } from '@wildshard/engine/net/ledgerBook';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
@@ -242,5 +243,7 @@ export function installPlayerOwned(host: SimHost, shard: string, economy: unknow
   publishOwned(host, 'player', (player, out) => { of(player).read(out, pack); });
   routes.wear = (player, id) => { const { owned } = of(player); if (owned.kept.cosmetic(id) && owned.has(id)) owned.toggleWorn(id); };
   if (shopped) routes.buy = (player, good) => { of(player).buy(good); };
-  return { of, drop: player => { keepsakes?.(player); effects.get(player)?.(); effects.delete(player); seats.delete(player); } };
+  const book: OwnedBook = { of, drop: player => { keepsakes?.(player); effects.get(player)?.(); effects.delete(player); seats.delete(player); } };
+  registerHostBags(host, { of: player => { const owned = book.of(player); return { count: id => owned.count(id), take: (id, n) => owned.take(id, n) }; } }); // HA17
+  return book;
 }

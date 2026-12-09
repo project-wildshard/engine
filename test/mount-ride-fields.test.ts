@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { registerHostBags } from '../src/server/game/loot/ownedBooks';
 import { parseRows } from '@wildshard/format/rows';
 import type { ShardCreatures } from '@wildshard/format/creatures';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
@@ -67,6 +68,25 @@ test('HA17: a taming mount is ridden only after the player holds by it', () => {
     expect(sim.riding?.ridden(player.id), 'not yet tamed').toBeNull();
     for (let i = 0; i < 70; i++) sim.host.step();
     expect(sim.riding?.ridden(player.id)?.entityId).toBe('fixture.horse:1');
+  } finally { sim.dispose(); }
+});
+
+test('HA17: a taming that names an item needs one in the bag, and spends it', () => {
+  const sim = createShardfileSim(horseShard({ gaits: GAITS, tame: { hold: 1, item: 'apple' } }), new Map(), { rapier });
+  try {
+    const player = lead(sim), routes = actRoutes(sim.host), bag = new Map<string, number>();
+    routes.ride?.(player.id, 'mount');
+    for (let i = 0; i < 70; i++) sim.host.step();
+    expect(sim.riding?.ridden(player.id), 'no bags at all: no taming').toBeNull();
+    registerHostBags(sim.host, { of: () => ({ count: id => bag.get(id) ?? 0, take: (id, n = 1) => { const has = bag.get(id) ?? 0; if (has < n) return false; bag.set(id, has - n); return true; } }) });
+    routes.ride?.(player.id, 'mount');
+    for (let i = 0; i < 70; i++) sim.host.step();
+    expect(sim.riding?.ridden(player.id), 'no apple: no taming').toBeNull();
+    bag.set('apple', 2);
+    routes.ride?.(player.id, 'mount');
+    for (let i = 0; i < 70; i++) sim.host.step();
+    expect(sim.riding?.ridden(player.id)?.entityId).toBe('fixture.horse:1');
+    expect(bag.get('apple')).toBe(1);
   } finally { sim.dispose(); }
 });
 

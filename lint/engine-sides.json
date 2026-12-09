@@ -1536,6 +1536,7 @@
     "src/server/game/shardfile/declaredLeash.ts": "server",
     "src/server/game/shardfile/worldSenses.ts": "server",
     "src/server/game/shardfile/playerXp.ts": "server",
+    "src/server/game/loot/ownedBooks.ts": "server",
     "src/server/game/shardfile/declaredHerds.ts": "server",
     "src/server/game/shardfile/declaredHolds.ts": "server",
     "src/server/game/shardfile/declaredTalks.ts": "server",

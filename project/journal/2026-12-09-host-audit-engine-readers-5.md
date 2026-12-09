@@ -191,3 +191,12 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
 - HA20 crit and the safe row's `weather` stay open. The engine has no
   crit owner, and the `weather` flag's meaning isn't written in format.
   Ask ha-format.
+
+## HA17: the taming item
+
+- A mount row's `tame.item` must be in the player's bag to start a
+  taming, and one is spent when it takes. Bags reach readers through a
+  small `ownedBooks.ts` registry that the owned book fills; importing the
+  owned book straight from riding made an import cycle. Without bags (a
+  room with no owned book) an item taming never starts.
+- `tame.calm` is still open: format doesn't say what calm holds.
