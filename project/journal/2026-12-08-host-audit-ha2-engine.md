@@ -34,3 +34,4 @@ commit once api-server deploys 0.89.0.
   next release.
 
 `combat.targets` and `population.wildlife` stay (HA15).
+- lint/page-events.json drops ui.ts as a `boss.attempt` producer: the keeper fight that emitted it is gone, and chapterDirector, Boss.ts and client.ts still produce it.
