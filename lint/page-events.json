@@ -328,7 +328,8 @@
    "name": "quest.step",
    "bus": "page",
    "listeners": [
-    "src/client/engine/telemetry/runtime.ts"
+    "src/client/engine/telemetry/runtime.ts",
+    "src/client/engine/ui/widgets.ts"
    ],
    "producers": [
     {
@@ -345,7 +346,8 @@
    "name": "boss.attempt",
    "bus": "page",
    "listeners": [
-    "src/client/engine/telemetry/runtime.ts"
+    "src/client/engine/telemetry/runtime.ts",
+    "src/client/engine/ui/widgets.ts"
    ],
    "producers": [
     {
