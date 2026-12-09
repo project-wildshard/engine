@@ -3,7 +3,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { TIER } from '@wildshard/engine/core/tier';
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { wirePage } from './wirePage';
 import { abilityRows, clientSpeciesLooks, nativeKindOwners, pageSpecies, speciesSwaps, speciesViewKinds, type ClientRigLooks, type ShardViewRecipe } from './clientRecipes';

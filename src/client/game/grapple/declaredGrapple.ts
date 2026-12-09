@@ -2,7 +2,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { GrappleRows } from '@wildshard/format/grapple';
 import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
 import type { EquipmentService } from '@wildshard/engine/combat/EquipmentService';
-import type { ShardContext } from '@wildshard/engine/game/plugin/context';
+import type { ShardContext } from '@wildshard/engine/game/shard/context';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { declaredGrappleProfile, declaredGrappleRow, type DeclaredGrappleRow } from '../../../shared/game/grapple/declared';
 import { hasLentLook, lendLooks } from '../shardfile/lentLooks';

@@ -12,7 +12,7 @@ import {parseCarriedQuest} from '@wildshard/format/questSteps';
 import {parseDecisionScripts} from '@wildshard/format/decisionScripts';
 import * as terrain from '../src/shared/engine/world/terrainHeight';
 import * as riding from '../src/client/game/riding/client';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 
 function fixture(){
   const construction=new Scope('delivery construction'),scope=new Scope('delivery entered'),sky:unknown=Object.create(SkyRig.prototype),quest:unknown=Object.create(QuestState.prototype);

@@ -12,7 +12,7 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type * as CompendiumPresentation from '../compendium/install';
 import type { CompendiumHost } from '../compendium/install';
 import type { ShardCompendium } from '../../../shared/game/compendium/types';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
 

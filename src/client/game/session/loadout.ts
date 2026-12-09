@@ -36,7 +36,7 @@ import { GAME_STRINGS } from '../../../shared/game/strings';
 import { titleCards } from '../titleDeck';
 import { buildTitleMenu } from '../mainMenu';
 import { zoneSelectSource } from '../zoneSelect/served';
-import { pageMode } from '../plugin/context';
+import { pageMode } from '../shard/context';
 import { enterGrid } from '../grid/pageEntry';
 import { travel } from '../travel/travel';
 import type { worldStage } from './world';

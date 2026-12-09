@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { viewmodelMaterial, whiteColors } from '@wildshard/engine/combat/view/ranged';
 import type { Game } from '@wildshard/engine/core/Game';
 import type { ModelContext } from '@wildshard/engine/models/model';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { HeldPlayback } from './weaponFamily';
-import { createModelLibrary, paintedPrimitives, type PaintedPrimitiveRow } from '../plugin/geometry';
+import { createModelLibrary, paintedPrimitives, type PaintedPrimitiveRow } from '../models/geometry';
 import * as v from 'valibot';
 import { HeldEquipmentSchema } from '@wildshard/format/heldEquipment';
 

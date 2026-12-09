@@ -1,7 +1,7 @@
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial } from 'three';
 import { parse } from 'valibot';
 import { ClientBossTelegraphSchema } from '@wildshard/format/clientNative';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { BOSS_STRIKE } from '../../../shared/game/shardfile/wirePrompts';
 import { wirePage } from './wirePage';
 import { installDeclaredBossStorm } from './declaredBossStorm';

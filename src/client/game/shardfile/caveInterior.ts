@@ -11,7 +11,7 @@ import { lentLook, setLentParam, setLentTexture } from './lentLooks';
 import { loadCatalogueFolder } from './runtimeFolder';
 import { GeometryPack } from '@wildshard/engine/models/geometryPack';
 import { packedRows } from '@wildshard/format/geometryPack';
-import { fetchDeflated } from '../plugin/geometry';
+import { fetchDeflated } from '../models/geometry';
 
 /** The walls' day fill each rock look reads, shared by every resident view of it. */
 const fills = new Map<string, { value: number }>();

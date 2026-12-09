@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { ModelLibraryRows } from '../plugin/geometry';
+import type { ModelLibraryRows } from '../models/geometry';
 import { sceneRigFiles } from './sceneRigFiles';
 
 const empty: ModelLibraryRows<string, string> = { meshes: [], meshUrls: {}, hd: [], hdUrls: {}, aoFloor: 0, hdLooks: {} };

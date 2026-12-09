@@ -7,7 +7,7 @@ import { sceneScalar, sceneVectors } from './sceneInputs';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { LentLooks } from './lentLooks';
 import { isJsonData } from '@wildshard/format/json';
-import { createModelLibrary, type ModelLibraryRows, type ModelLibrary, type ModelSpecimenRow } from '../plugin/geometry';
+import { createModelLibrary, type ModelLibraryRows, type ModelLibrary, type ModelSpecimenRow } from '../models/geometry';
 import type { SceneHeldSpecimen, SceneNpcSpecimen } from '../models/sceneSpecimens';
 import type { ScenePartSpecimen } from '../models/scenePartSpecimen';
 import { applySurfaceLooks, type SurfaceInputs } from '../systems/looks/surfaceLooks';

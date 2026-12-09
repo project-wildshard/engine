@@ -27,7 +27,7 @@ import { worldSceneSourceMaterial } from '../shardfile/worldSceneMaterials';
 import { readWholeLibrary } from '../shardfile/wholeLibrary';
 import { ownSceneResource } from '@wildshard/engine/app/sceneOwnership';
 import { worldScenePool } from '../shardfile/scenePools';
-import type { ModelLibrary } from '../plugin/geometry';
+import type { ModelLibrary } from './geometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 interface Sources {

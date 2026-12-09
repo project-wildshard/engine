@@ -11,7 +11,7 @@ import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { admitSpeciesProgram, createMemoryActionBrain, type SpeciesDecision, type SpeciesDecisionAuthority } from '../ai/brain';
 import type { SpeciesProgramData } from '@wildshard/format/speciesPrograms';
 import type { SpeciesRow } from '@wildshard/engine/ai/species';
-import type { ShardContext } from '../../../client/game/plugin/context';
+import type { ShardContext } from '../../../client/game/shard/context';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
 import { projectedSite } from './projectedSites';
 import { stepPerchRoot } from '../../../shared/game/population/perchRoot';

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { test, type Flags } from '@wildshard/engine/world/interact/flags';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import { parseDeclaredQuestPage } from '@wildshard/format/declaredQuestPage';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { FollowedMovers } from '../movers/followedMovers';
 import type { SceneHandles } from '../shardfile/sceneHandles';
 import { WorldTargetHost, type WorldTargetLanding } from '../../../shared/game/shardfile/worldTargets';
@@ -12,7 +12,7 @@ import type { QuestEffect } from '@wildshard/format/questSteps';
 import { lightEmitterPresentation } from '../shardfile/lightEmitters';
 import { residentWorldScope } from '../shardfile/runtimePagePresentation';
 import { readQuestObservation } from '../../../shared/game/quest/chapterBindings';
-import type { PageQuestStages } from '../plugin/ui';
+import type { PageQuestStages } from '../ui/scriptViews';
 
 /** Original owners installed by the compiled client features, never shard callbacks. */
 interface PageResources {

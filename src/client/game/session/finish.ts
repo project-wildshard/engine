@@ -5,7 +5,7 @@ import { diagnosticNow } from '@wildshard/engine/core/clock';
 import { captureHeightfield } from '@wildshard/engine/world/Heightfield';
 import { sustainedFrames } from '@wildshard/engine/core/sustainedFrames';
 import { Rng } from '@wildshard/format/seededRng';
-import { gridCells } from '../plugin/context';
+import { gridCells } from '../shard/context';
 import { initialHomeMetadataRequired } from '../grid/homeMetadata';
 import { reenterGrid, reenterGridInPage, reenterShard, showGridDestination } from '../grid/pageEntry';
 import type { playStage } from './play';

@@ -8,7 +8,7 @@ import {runInNewContext} from 'node:vm';
 import {Scope} from '@wildshard/engine/app/scope';
 import {clientNativeBook} from '../shardfile/clientNativeBook';
 import {declareNativePage, declarePageSpecies, nativeDeclaresOwnSpecies, pageDeclaresOwnSpecies, type DeclaredCreatureModels} from '../shardfile/declaredCreatures';
-import type {ShardContext} from '../plugin/context';
+import type {ShardContext} from '../shard/context';
 import type {ShardFolder} from '../../../shared/game/shardfile/shardFolder';
 
 // K6 (v0.1.56): Sunscar Dunes r5's declared bodies draw from their looks (OF19d1). Standalone its

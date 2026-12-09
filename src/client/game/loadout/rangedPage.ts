@@ -24,7 +24,7 @@ import { installRoamingCombat, type RoamingCombat } from '../combat/roamingSessi
 import { installCollectionCompendium } from '../models/collectionWall';
 import { installItemEffects } from './effects';
 import { installEnteredRuntimeService } from '../shard/retainedHooks';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { finishForestPageAudio } from '../audio/forestPage';
 import { declaredLootEconomy } from '../../../shared/game/shard/declaredRows';
 import { registerLootTable } from '../loot/tables';

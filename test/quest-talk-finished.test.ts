@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { Group, Vector3 } from 'three';
 import { DialogueClock } from '../src/shared/engine/quest/dialogueClock';
 import { Flags } from '../src/shared/engine/world/interact/flags';
-import { installDeclaredNpcTalks, type PosedQuestTalkFigure } from '../src/client/game/plugin/ui';
+import { installDeclaredNpcTalks, type PosedQuestTalkFigure } from '../src/client/game/ui/scriptViews';
 import type { DialogueBox } from '../src/client/engine/quest/view/ui';
 import type { Interactable } from '../src/shared/engine/world/interact/types';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';

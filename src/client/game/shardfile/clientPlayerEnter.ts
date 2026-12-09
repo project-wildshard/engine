@@ -1,6 +1,6 @@
 import { parse } from 'valibot';
 import { ClientPlayerEnterSchema } from '@wildshard/format/clientNative';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { bindPlayerImpulse } from '../../../shared/game/shardfile/dataCreaturePorts';
 
 /** World-time bounds retain the original staged fall-recovery selection. */

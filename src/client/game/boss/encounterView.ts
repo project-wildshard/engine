@@ -25,7 +25,7 @@ import { nearestJointHit, type JointPorts } from '../../../shared/game/boss/join
 import { ProjectedState, type ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { PatrolLaw, type PatrolRider } from '../../../shared/game/boss/patrolLaw';
 import { SlotEncounterLaw } from '../../../shared/game/boss/slotLaw';
-import { createClientScene } from '../plugin/scene';
+import { createClientScene } from '../models/scene';
 import { installChannelPrograms } from '../../../shared/game/animation/channelPrograms';
 import { lentLook, lentLookInstance, setLentParam, type LookInstance } from '../shardfile/lentLooks';
 import { CloudSpecimenSchema, EncounterSitesSchema, type EncounterSlotsRows, type EncounterPatrolRows, type EncounterScheduleRows, type SlotViewRows, type PatrolViewRows, type CloudBodyRows, type ArenaSceneRows, type EncounterMaterialRows } from '@wildshard/format/encounterRows';

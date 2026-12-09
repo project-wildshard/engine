@@ -1,9 +1,9 @@
 import type { CueDirector } from '../audio/cueDirector';
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { createDeclaredHeldMelee } from '../weapons/weaponFamily';
 import type { RuntimeHomes, RuntimeCoins } from '../../../shared/game/shardfile/runtimeRows';
-import type { PersistedQuest, PageQuestStages } from '../plugin/ui';
+import type { PersistedQuest, PageQuestStages } from '../ui/scriptViews';
 import type { DeclaredPage } from '../quest/declaredPage';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 

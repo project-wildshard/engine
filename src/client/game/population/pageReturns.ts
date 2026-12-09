@@ -1,5 +1,5 @@
 import { PageReturnRowsSchema } from '@wildshard/format/namedJsonContracts';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { RespawnQueue } from '../../../shared/game/population/respawn';
 import * as v from 'valibot';

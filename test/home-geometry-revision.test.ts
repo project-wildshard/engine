@@ -23,7 +23,7 @@ describe('Home geometry revision (QA 2026-11-23 row 8)', () => {
     expect(homeGeometryRevision(root)).toBe(base);
   });
   it('moves on an edit to the assembler, the snapshot codec or the GLB parser', () => {
-    for (const path of ['src/client/game/plugin/geometry.ts', 'src/client/game/shardfile/homeGeometrySnapshot.ts', 'src/client/engine/anim/rigParser.ts']) expect(edited(path)).not.toBe(base);
+    for (const path of ['src/client/game/models/geometry.ts', 'src/client/game/shardfile/homeGeometrySnapshot.ts', 'src/client/engine/anim/rigParser.ts']) expect(edited(path)).not.toBe(base);
   });
   it('moves on a decoder library bump', () => {
     const bumped = homeGeometryHash(file => {

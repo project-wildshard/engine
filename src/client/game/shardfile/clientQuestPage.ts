@@ -1,11 +1,11 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import { parse as parseData } from 'valibot';
 import { ClientQuestPageSchema } from '@wildshard/format/clientNative';
-import type { ShardContext } from '../plugin/context';
-import { installPersistedQuest, bindPageQuestStages } from '../plugin/ui';
+import type { ShardContext } from '../shard/context';
+import { installPersistedQuest, bindPageQuestStages } from '../ui/scriptViews';
 import type { DirectorActionBinding } from '../../../shared/game/shard/director';
 import { bindRuntimeCoins } from '../../../shared/game/shardfile/runtimeRows';
-import { installRuntimeAudio } from '../plugin/audio';
+import { installRuntimeAudio } from '../audio/runtimeAudio';
 import { installRuntimeLoot } from '../loot/runtime';
 import { installBoundQuestFlags, publishQuestFacts } from '../../../shared/game/quest/boundState';
 import { resolveSceneNpc } from '../models/sceneSpecimens';

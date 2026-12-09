@@ -1,5 +1,5 @@
 import { wirePage } from '../shardfile/wirePage';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { FigureRows } from '../systems/npc/figureRows';
 import { QuestTraderSchema } from '@wildshard/format/namedJsonContracts';
 import * as v from 'valibot';
@@ -16,7 +16,7 @@ import { ShopPanel, type ShopGood } from '../loot/ui/ShopPanel';
 import { enteredHeldLoadout } from '../loadout/held';
 import { DeclaredAmbience } from '@wildshard/engine/audio/declaredAmbience';
 import { HeldFinishes } from '../loadout/finishes';
-import { QuestViews, bindQuestPageInteractions } from '../plugin/ui';
+import { QuestViews, bindQuestPageInteractions } from '../ui/scriptViews';
 import type { QuestPageInteractionsData } from '@wildshard/format/questInteractions';
 import type { Scope } from '@wildshard/engine/app/scope';
 

@@ -10,7 +10,7 @@ import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { pageRidingMount } from '../riding/client';
 import { commitQuestEffects } from '../../../shared/game/quest/effects';
 import { boundQuestState } from '../../../shared/game/quest/boundState';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { carriedRound, carriedRoundCarrying, carriedRoundDue, carriedRoundFrame, carriedRoundGoal, carriedRoundHome, carriedRoundOutputs, type CarriedRound } from '../../../shared/game/quest/carriedRound';
 
 /** Client-only projection of an existing carried-prop guest. The entered world,

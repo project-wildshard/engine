@@ -29,7 +29,7 @@ import { runtimeLookMaterials } from './runtimeFolder';
 import { timeClientPreparation } from './preparationTiming';
 import { lendLooks, setLentParam } from './lentLooks';
 import type { SceneHandles } from './sceneHandles';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { followResidentTiles, noteTileBytes, folderTileRing, residentTiles } from './tileDriver';
 import { StreamingCamera } from './streamingView';
 import { bucketByTile, followTile, ring, tileKey } from './tileContent';

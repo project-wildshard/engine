@@ -4,7 +4,7 @@ import { placeSet,placedWithin } from '@wildshard/engine/models/sets';
 import type { RegisteredSet } from '@wildshard/engine/world/registry';
 import { buildYield } from '@wildshard/engine/core/workSlice';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 

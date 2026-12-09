@@ -4,7 +4,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { forgetWhenDisposed } from '@wildshard/engine/app/cachedAssets';
 import { TIER } from '@wildshard/engine/core/tier';
-import { readWholeGeometry } from '../plugin/geometry';
+import { readWholeGeometry } from '../models/geometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 type Assets = Pick<App['assets'], 'register' | 'acquireResource' | 'evictCached'>;

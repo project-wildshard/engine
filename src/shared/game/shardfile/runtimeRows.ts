@@ -3,7 +3,7 @@ import { createQuestLedger } from '../quest/ledger';
 import * as v from 'valibot';
 import type { Progress } from "../../../client/game/Progress";
 import type { Flags } from '@wildshard/engine/world/interact/flags';
-import type { ShardContext } from '../../../client/game/plugin/context';
+import type { ShardContext } from '../../../client/game/shard/context';
 import type { LedgerReceipt } from "../ledger";
 import { Purse } from "../loot/Purse";
 import type { RuntimeBoundSection } from "@wildshard/format/runtimeBinds";

@@ -3,7 +3,7 @@ import { Group } from 'three';
 import type { Bounds } from '@wildshard/engine/level/spec';
 import type { ShardRuntime } from '../../../shared/game/shard/runtime';
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 // An admitted play-area policy over the current entered world's player; a room reads the same rows (SS6).
 import { outerFloor, type RuntimeBoundsRows } from '@wildshard/format/playArea';

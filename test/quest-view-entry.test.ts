@@ -6,7 +6,7 @@ import { fixtureFolderFile, fixtureJsonCheck } from './fixtures/folderFile';
 import { installEntryQuestViews } from '../src/client/game/shardfile/clientQuestComposition';
 import { admitClientPlan, CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 import { QuestPageViews } from '../src/client/game/quest/questPageViews';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
 // This partial input exercises entry ordering before the mocked view host.

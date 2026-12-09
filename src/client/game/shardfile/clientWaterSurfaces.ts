@@ -10,7 +10,7 @@ import { jsonSlot } from '@wildshard/engine/saves/slots';
 import type { BakedSource } from '@wildshard/format/bakedTiles';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { WaterSurface,waterSurfaceLook } from '../systems/looks/waterSurface';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { hasLentLook,lendLooks,lentLooksOf } from './lentLooks';
 import { runtimeLookMaterials } from './runtimeFolder';

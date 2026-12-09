@@ -1,5 +1,5 @@
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../../../client/game/plugin/context';
+import type { ShardContext } from '../../../client/game/shard/context';
 import type { PageWildlifeView } from '../../../client/game/population/wildlifeFeature';
 
 /** A scope's population, which the wildlife feature fills when its animal stage has built one. */

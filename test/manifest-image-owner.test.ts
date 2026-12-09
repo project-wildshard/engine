@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
-import { sourceManifest } from '../src/client/game/plugin/context';
+import { sourceManifest } from '../src/client/game/shard/context';
 import { emptyShardfile } from '../src/shared/host/author';
 
 const original = Uint8Array.from(readFileSync('test/fixtures/world-source/image.png'));

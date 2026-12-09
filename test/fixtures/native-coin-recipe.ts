@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import pickupRows from '../../src/client/game/data/pickupCatalogue.json' with { type: 'json' };
 import { readPickupCatalogue } from '../../src/client/game/models/pickupRows';
 import { prepareBinarySources, binarySourceBytes } from '../../src/client/game/models/binarySource';
-import { bakedGeometryBytes, readBakedGeometry } from '../../src/client/game/plugin/bakedGeometry';
+import { bakedGeometryBytes, readBakedGeometry } from '../../src/client/game/models/bakedGeometry';
 import type { BufferGeometry } from 'three';
 
 /** The page's admitted shared coin bake, decoded freshly for each original seed. */

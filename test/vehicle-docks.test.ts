@@ -31,7 +31,7 @@ import { cellRidePrompts } from '../src/client/game/grid/dataCellRides';
 import { installClientMoverOwners } from '../src/client/game/shardfile/clientMoverOwners';
 import { bindResidentWorldScope } from '../src/client/game/shardfile/runtimePagePresentation';
 import { wirePage } from '../src/client/game/shardfile/wirePage';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { installFollowedMovers } from '../src/client/game/movers/followedMovers';
 import { FollowedVehicles, type VehicleDress } from '../src/client/game/vehicles/followedVehicles';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';

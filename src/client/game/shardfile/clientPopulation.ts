@@ -1,6 +1,6 @@
 import { buildYield } from '@wildshard/engine/core/workSlice';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { RuntimeHomePorts } from '../../../shared/game/shardfile/runtimeRows';
 import { bindPageHomes } from '../../../shared/game/population/pageHomes';
 import { pagePopulationRows } from '../../../shared/game/population/pageRows';

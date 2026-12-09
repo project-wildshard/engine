@@ -3,7 +3,7 @@
 // retired row, so a trail that names no members is refused.
 import { expect, test } from 'vitest';
 import type { Animal } from '@wildshard/engine/entities/AnimalView';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { clientNativeBook } from '../src/client/game/shardfile/clientNativeBook';
 import { trailBodies } from '../src/client/game/shardfile/clientTrails';
 

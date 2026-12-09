@@ -7,7 +7,7 @@ import { practiceRoom } from '@wildshard/engine/core/practiceRoom';
 import { clientWildlife } from '../../../shared/game/population/wildlifeOwner';
 import type { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';
 import type { ArenaRoomEncounter } from '../boss/arenaRoom';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { followToonLook } from '../looks/toonLook';
 import { toonLightingOf } from '../looks/toonLighting';
 import { entryOwner, lateEntryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';

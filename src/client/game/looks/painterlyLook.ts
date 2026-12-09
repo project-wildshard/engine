@@ -19,7 +19,7 @@ import { parsePaintedTerrain } from '@wildshard/format/materialFamilies';
 import { parseWorldScene } from '@wildshard/format/clientChannels';
 import { SpecimenTextureSchema } from '@wildshard/format/specimenCatalogue';
 import { loadSpecimenTexture } from '../models/specimenCatalogue';
-import { createClientScene } from '../plugin/scene';
+import { createClientScene } from '../models/scene';
 import { lentLook, setLentParam, setLentTexture } from '../shardfile/lentLooks';
 import { loadCatalogueFolder, runtimeFolder } from '../shardfile/runtimeFolder';
 import type { StaticCaptureUniforms } from './staticCapture';

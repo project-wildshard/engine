@@ -10,7 +10,7 @@ import { parsePracticeController, type PracticeControllerRows, type RidingPracti
 import { isJsonData } from '@wildshard/format/json';
 import type { GrappleCourseRow } from '@wildshard/format/grapple';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { pageRidingMount } from '../riding/client';
 import { GrappleTool } from '../grapple/tool';

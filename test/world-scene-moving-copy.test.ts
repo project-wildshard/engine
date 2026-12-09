@@ -9,7 +9,7 @@ import { defineModel } from '../src/client/engine/models/model';
 import { WorldRegistry } from '../src/client/engine/world/registry';
 import { SkyRig } from '../src/client/engine/world/skyRig';
 import { WorldScenePlacementSchema } from '@wildshard/format/worldScenePlacement';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { SceneHandles } from '../src/client/game/shardfile/sceneHandles';
 import { WorldEntry } from '../src/client/game/shardfile/worldEntry';
 import { WorldScenePlacement } from '../src/client/game/shardfile/worldScenePlacement';

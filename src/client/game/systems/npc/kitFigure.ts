@@ -9,7 +9,7 @@ import { FigureRowSchema } from '@wildshard/format/figures';
 import { OFFSCREEN_POSE_EVERY } from '@wildshard/engine/core/updateLean';
 import { playClips, type ClipCtx } from '../../../../shared/game/animation/creaturePoses';
 import { installChannelPrograms } from '../../../../shared/game/animation/channelPrograms';
-import { createClientScene, bindWorldSceneParts } from '../../plugin/scene';
+import { createClientScene, bindWorldSceneParts } from '../../models/scene';
 import type { SceneHandles } from '../../shardfile/sceneHandles';
 import { FigureRows } from './figureRows';
 

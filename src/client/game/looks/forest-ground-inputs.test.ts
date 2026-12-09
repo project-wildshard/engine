@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../plugin/context';
-import type { WholeGeometryView } from '../plugin/geometry';
+import type { ShardContext } from '../shard/context';
+import type { WholeGeometryView } from '../models/geometry';
 import type { CoverAppearance } from './coverAppearance';
 import { readForestGroundInputs } from './forestGroundInputs';
 

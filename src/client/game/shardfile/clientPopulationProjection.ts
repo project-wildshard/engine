@@ -1,4 +1,4 @@
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import { PopulationProjection } from '../population/projection';
 

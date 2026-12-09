@@ -28,7 +28,7 @@ import * as colliderReader from '../src/client/engine/models/colliders';
 import { WorldScenePlacement } from '../src/client/game/shardfile/worldScenePlacement';
 import { installWorldScenes } from '../src/client/game/shardfile/worldScenes';
 import { parseWorldScenes } from '@wildshard/format/worldScenes';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { listModel } from '../src/client/engine/models/live';
 import { place } from '../src/client/engine/models/place';
 

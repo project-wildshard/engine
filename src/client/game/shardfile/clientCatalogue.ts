@@ -3,7 +3,7 @@ import { CatalogueEconomySchema } from '@wildshard/format/catalogueEconomy';
 import { keptItems } from '../../../shared/game/loot/Owned';
 import { isJsonData } from '@wildshard/format/json';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { HeldFinishes } from '../loadout/finishes';
 import { heldFinishEffect } from '../loadout/effects';
 import { STARTER_EFFECTS } from '../../../shared/game/systems/effects/starterEffects';

@@ -5,7 +5,7 @@ import {MountedSpecimenSeatSchema} from '@wildshard/format/mountedSpecimenRows';
 import {prepareSeatedFigure,seatedFigureView} from '../src/client/game/riding/seatedFigure';
 import {MOUNTED_FIGURE} from './fixtures/liveRenderRows';
 import {SHAPE_BYTES} from './fixtures/liveRenderRows';
-import * as geometry from '../src/client/game/plugin/geometry';
+import * as geometry from '../src/client/game/models/geometry';
 
 
 function inlineRows(mixed:boolean){

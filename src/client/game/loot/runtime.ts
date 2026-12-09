@@ -19,7 +19,7 @@ import { createFindsCatalogue } from '../../../shared/game/bag/findsCatalogue';
 import { boundQuestState } from '../../../shared/game/quest/boundState';
 import { InteractSfx } from '@wildshard/engine/audio/interactSfx';
 import type { CreatureDeathSource } from '../../../shared/game/loot/deaths';
-import type { ShardContext } from "../plugin/context";
+import type { ShardContext } from "../shard/context";
 import { installEnteredRuntimeService } from '../shard/retainedHooks';
 import { DynamicBodySlots } from '@wildshard/engine/physics/bodies';
 import { framedPoint } from '@wildshard/engine/ui/hudAdapters';

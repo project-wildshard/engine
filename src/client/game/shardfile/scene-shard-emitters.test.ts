@@ -8,7 +8,7 @@ import { Flags } from '@wildshard/engine/world/interact/flags';
 import { publishBoundQuest, publishDeclaredQuest, readableQuestState } from '../../../shared/game/quest/boundState';
 import { EmitterPresentation, sceneShardEmitterHandles } from './lightEmitters';
 import { sceneScalar } from './sceneInputs';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 
 const def = { id: 'fen.lit', title: 'Light the shrine', completeFlag: 'fen.lit', steps: [] };
 

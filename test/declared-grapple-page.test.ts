@@ -5,7 +5,7 @@ import { ModesSchema } from '@wildshard/format/modes';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { Scope } from '@wildshard/engine/app/scope';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
-import type { ShardContext } from '@wildshard/engine/game/plugin/context';
+import type { ShardContext } from '@wildshard/engine/game/shard/context';
 import { emptyShardfile } from '../src/shared/host/author';
 import { declaredGrappleProfile, declaredGrappleRow } from '../src/shared/game/grapple/declared';
 import { declaredGrapplePageOwns, declaredGrapplePresentation, declaredGrappleTool, installDataCellGrapple, installDeclaredGrapplePage } from '../src/client/game/grapple/declaredGrapple';

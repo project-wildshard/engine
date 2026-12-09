@@ -1,5 +1,5 @@
 import { parseQuestWorldDocument } from '@wildshard/format/questWorld';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { registerQuestPageWorld } from '../../../shared/game/quest/pageResources';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 

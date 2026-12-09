@@ -5,7 +5,7 @@ import type { SceneHandles } from './sceneHandles';
 import { publishClientSceneHandles } from './clientSceneHandles';
 import type { IslandLibrary } from '../models/islandLibrary';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { buildProgress, type ShardContext } from '../plugin/context';
+import { buildProgress, type ShardContext } from '../shard/context';
 import { admittedIslandBook } from './islandBook';
 import { preflightWorldAssembly } from './worldAssemblyPreflight';
 import { WorldAssembly } from './worldAssembly';

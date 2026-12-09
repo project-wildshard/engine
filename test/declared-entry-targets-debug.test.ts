@@ -7,7 +7,7 @@ import {CLIENT_FEATURES} from '../src/client/game/shardfile/clientPlan';
 import {parseClientPlan} from '@wildshard/format/clientPlan';
 import {installCombatTargets} from '../src/client/game/shardfile/clientTargets';
 import {publishEntryOwner} from '../src/shared/game/shardfile/entryOwners';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 import type {ShardRuntime} from '../src/shared/game/shard/runtime';
 import type {TimedEncounters} from '../src/client/game/boss/timedEncounters';
 import type {ArenaRoomEncounter} from '../src/client/game/boss/arenaRoom';

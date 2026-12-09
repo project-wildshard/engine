@@ -1,7 +1,7 @@
 import { expect,test } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import type { Game } from '../src/client/engine/core/Game';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { CueDirector } from '../src/client/game/audio/cueDirector';
 import { clientNativeBook } from '../src/client/game/shardfile/clientNativeBook';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';

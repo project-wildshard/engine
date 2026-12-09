@@ -1,7 +1,7 @@
 import { Object3D, Points, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
-import { ClientScriptViews } from '../src/client/game/plugin/ui';
+import { ClientScriptViews } from '../src/client/game/ui/scriptViews';
 
 // ZONE-ENTRY ZE3a (J352): a frozen neighbour cell draws none of its client-script particles. On the laptop's road drive
 // (2026-11-15) a retired test shard's particle pool, added to its cell root visible, was drawn on the road and linked its program

@@ -27,7 +27,7 @@ export function installCellQuests(source: Pick<Shardfile, 'quests' | 'identity'>
 /** The page's install: each quest's chip, pins, card and reward on the page's context, bound to the stay. */
 export async function enterDataCellQuests(source: Pick<Shardfile, 'quests' | 'identity'>, page: Pick<RegionalRuntimePage, 'context'>, stay: Scope, instance: string,
   here: () => boolean): Promise<void> {
-  const ui = await import('../plugin/ui');
+  const ui = await import('../ui/scriptViews');
   if (stay.disposed || stay.disposing) return;
   const at = stayContext(page.context, stay, instance);
   const states = installCellQuests(source, stay, here, { events: at.app.events, present: (quest, options) => { ui.installQuestPresentation(at, quest, options); } });

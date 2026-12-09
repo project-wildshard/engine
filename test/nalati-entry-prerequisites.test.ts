@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 import * as population from '../src/shared/game/population/wildlifeOwner';

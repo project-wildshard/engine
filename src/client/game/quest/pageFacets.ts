@@ -9,7 +9,7 @@ import type { Flags } from '@wildshard/engine/world/interact/flags';
 import type { InteractEvent } from '@wildshard/engine/world/interact/Interactables';
 import type { FollowedMovers } from '../movers/followedMovers';
 import type { enterMovers } from '../movers/moverViews';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { SceneHandles } from '../shardfile/sceneHandles';
 import { forestPage } from '../shardfile/forestPage';
 import { wirePage } from '../shardfile/wirePage';

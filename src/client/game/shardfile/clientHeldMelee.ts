@@ -1,7 +1,7 @@
 import { parse } from 'valibot';
 import { Mesh } from 'three';
 import { ClientHeldMeleeSchema } from '@wildshard/format/clientNative';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { createDeclaredHeldMelee } from '../weapons/weaponFamily';
 import { runtimeEquipment } from '../../../shared/game/shardfile/runtimeRows';
 import { resolveSceneHeld } from '../models/sceneSpecimens';

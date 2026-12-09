@@ -8,7 +8,7 @@ import { AssetService } from '../src/client/engine/app/assets';
 import { WorldSceneBatchSchema } from '@wildshard/format/worldSceneBatch';
 import { WorldSceneBatch } from '../src/client/game/shardfile/worldSceneBatch';
 import { installWorldRegistry, WorldRegistry } from '../src/client/engine/world/registry';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 
 installWorldRegistry();
 

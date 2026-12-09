@@ -11,7 +11,7 @@ import {loadBasisuImageKtx2, type ImageKtx2Encode} from '../src/cook/game/imageK
 import {ktx2Info, phoneTier} from '../src/cook/game/tierTextures';
 import {cookedKtx2TableOf} from '../src/shared/game/shardfile/cookedKtx2Table';
 import {blobGpuFile, registerGpuFiles} from '../src/client/engine/boot/gpuFiles';
-import {posedAtlasSource} from '../src/client/game/plugin/geometry';
+import {posedAtlasSource} from '../src/client/game/models/geometry';
 
 const hash = (at: number): string => at.toString(16).padStart(64, '0');
 const noise = (count: number, seed: number): Buffer => Buffer.from(Array.from({length: count}, (_, at) => (at * 131 + seed * 17 + (at >> 5)) & 255));

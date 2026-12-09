@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, Texture } from 'three';
 import { initializeTier, TIER } from '../src/client/engine/core/tier';
 import { PosedDraw } from '../src/client/game/looks/posedInstances';
-import type { PosedAssetRange, PosedAssetSet } from '../src/client/game/plugin/geometry';
+import type { PosedAssetRange, PosedAssetSet } from '../src/client/game/models/geometry';
 import { lendLooks } from '../src/client/game/shardfile/lentLooks';
 import rows from './fixtures/posed-draw-rows.json' with { type: 'json' };
 

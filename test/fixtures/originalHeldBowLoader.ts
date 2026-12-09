@@ -1,7 +1,7 @@
 // Frozen raw-loader oracle from 8811fdc97f. Production never imports this fixture.
 import * as v from 'valibot';
 import { HeldBowBaseSchema, HeldBowRowsSchema } from '@wildshard/format/weaponProfiles';
-import { createModelLibrary } from '../../src/client/game/plugin/geometry';
+import { createModelLibrary } from '../../src/client/game/models/geometry';
 import { bindHeldBow } from '../../src/client/game/weapons/heldLauncher';
 
 const names = v.pipe(v.array(v.pipe(v.string(), v.maxLength(256))), v.maxLength(32));

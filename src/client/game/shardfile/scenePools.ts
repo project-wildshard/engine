@@ -1,7 +1,7 @@
 import { parseWorldScenes, type WorldScenesSection } from '@wildshard/format/worldScenes';
 import { isJsonData } from '@wildshard/format/json';
 import { TIER } from '@wildshard/engine/core/tier';
-import { createModelLibrary, type ModelLibrary } from '../plugin/geometry';
+import { createModelLibrary, type ModelLibrary } from '../models/geometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 /** A world-scene pool library row (format/worldScenes `kind: 'pool'`). */

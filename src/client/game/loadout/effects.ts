@@ -5,7 +5,7 @@ import type { Actor } from '@wildshard/engine/combat/pipeline';
 import { hudSlots } from '@wildshard/engine/ui/hudSlots';
 import { StatusIcons } from '../systems/effects/view';
 import { bindPlayerEffects, selectEffectGrants, type EffectService } from '@wildshard/engine/combat/effects/EffectService';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { installEnteredRuntimeService, installRetainedPlayerEffects, retainsRuntimeServices } from '../shard/retainedHooks';
 import type { EffectDef } from '@wildshard/engine/combat/effects/types';
 import { wirePage } from '../shardfile/wirePage';

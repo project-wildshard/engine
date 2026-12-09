@@ -9,7 +9,7 @@ import { pageScope } from '@wildshard/engine/app/resources';
 import { defineBakedModels } from '@wildshard/engine/models/model';
 import { loadingSpecimen } from '@wildshard/engine/models/gear';
 import { live, type RosterEntry } from '@wildshard/engine/models/live';
-import { posedAssets, type PosedAssetSet } from '../plugin/geometry';
+import { posedAssets, type PosedAssetSet } from '../models/geometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { lentLook, setLentParam, setLentTexture } from '../shardfile/lentLooks';
 import type { PosedBufferPool, PosedBufferView } from './posedBufferPool';

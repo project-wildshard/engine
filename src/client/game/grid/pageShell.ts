@@ -1,6 +1,6 @@
 import type { LevelSpec } from '@wildshard/engine/level/spec';
 import { configureLevel, selectedLevel } from '@wildshard/engine/level/selection';
-import { type ShardContext, type PageMode, ShardPlugin } from '../plugin/context';
+import { type ShardContext, type PageMode, ShardPlugin } from '../shard/context';
 
 import type { ShardManifest } from '../shard/manifest';
 import { runtimePagePointer } from '../shard/pointer';

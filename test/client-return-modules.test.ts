@@ -10,7 +10,7 @@ import * as descriptors from '../src/shared/game/shardfile/outputDescriptor';
 import type { OutputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import {createShardFolder} from '../src/shared/game/shardfile/shardFolder';
 import {emptyShardfile} from '../src/shared/host/author';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
 import { liveTitanInline as programs } from './fixtures/liveNalati';
 

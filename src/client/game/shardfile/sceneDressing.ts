@@ -24,8 +24,8 @@ import { gpuOnlyAttributes } from '@wildshard/engine/core/gpuOnly';
 import { mergeStaticSiblingsSliced } from '@wildshard/engine/models/staticSets';
 import { createPackedSpecimens, defineSpecimenCatalogue, prepareSpecimenCatalogue, planSpecimenCatalogue, loadBoundSpecimen, loadSpecimenTexture, specimenMaterial, specimenMaterialReady } from '../models/specimenCatalogue';
 import { ControlRefinement } from './controlRefinement';
-import { fetchLaneBake, readBakedGeometry, bakedGeometryBytes } from '../plugin/geometry';
-import { createClientScene } from '../plugin/scene';
+import { fetchLaneBake, readBakedGeometry, bakedGeometryBytes } from '../models/geometry';
+import { createClientScene } from '../models/scene';
 import { AmbientWingField } from '../ambient/wingField';
 import { EncounterSites } from '../boss/encounterView';
 import { letteringMaterial } from '../looks/lettering';
@@ -37,7 +37,7 @@ import { anchorOf } from './worldScenePlacement';
 import { colliderTileKeys, type TileContent } from './tileContent';
 import { followResidentTiles, noteTileBytes, folderTileRing, residentTiles } from './tileDriver';
 import { StreamingCamera } from './streamingView';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 
 /** N2: a tile's dressing colliders register this many a task (Rapier hulls: ~1 ms each on the phone) */
 const COLLIDERS_PER_TASK=48;

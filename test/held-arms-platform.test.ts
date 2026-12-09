@@ -9,7 +9,7 @@ import * as lookCompiler from '../src/client/game/shardfile/runtimeFolder';
 import { ToonLook } from '../src/client/engine/render/families/toon';
 import { BufferGeometry, InterleavedBufferAttribute, Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector2, Vector3, Vector4 } from 'three';
 import { Scope } from '../src/shared/engine/app/scope';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { SkyRig } from '../src/client/engine/world/skyRig';
 import { parseToonArmsLook } from '@wildshard/format/heldArms';
 import { HeldView } from '../src/client/game/systems/viewmodel/heldView';

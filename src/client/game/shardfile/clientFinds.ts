@@ -3,7 +3,7 @@ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { createFindsCatalogue } from '../../../shared/game/bag/findsCatalogue';
 import { renderFinds } from '../bag/bag';
 import { boundQuestState } from '../../../shared/game/quest/boundState';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 
 /** Client-only Bag projection from admitted sticker rows and the actual quest
  * flag owner. Content supplies ids and metadata, never a render/read callback. */

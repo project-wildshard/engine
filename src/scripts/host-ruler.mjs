@@ -42,7 +42,7 @@ export const SHELL_ROOTS = Object.freeze(['src/client/app/entry.ts']);
 /** The modules the shell is a user of: orchestration it runs for every shard (grid, session, shard loading, travel).
  * Named one by one, replacing the old census's SHELL_CONTROL_PREFIXES, seven folders (retired by HR9): a new module in those
  * folders is charged to its shard until someone adds it here. Seeded 2026-11-13 from the folder rule's reach: the
- * modules in those folders (and plugin/ui.ts, whose bridge declarations the old rule named) that the shell reaches and a
+ * modules in those folders (and ui/scriptViews.ts, once plugin/ui.ts, whose bridge declarations the old rule named) that the shell reaches and a
  * built product reaches. Never add species, models, looks or gameplay. The test checks the shell reaches each one. */
 export const SHELL_CONTROL = Object.freeze([
   'src/client/game/grid/assetResidency.ts', 'src/client/game/grid/entryDownloads.ts', 'src/client/game/grid/farImpostorView.ts',
@@ -50,7 +50,7 @@ export const SHELL_CONTROL = Object.freeze([
   'src/client/game/grid/nearGrain.ts', 'src/client/game/grid/nearPlaceholderPlan.ts', 'src/client/game/grid/nearPlaceholderView.ts',
   'src/client/game/grid/pageEntry.ts', 'src/client/game/grid/pageResidency.ts', 'src/client/game/grid/folderInputs.ts',
   'src/client/game/grid/skinEnvelope.ts', 'src/client/game/grid/tileDecoder.ts', 'src/client/game/grid/titlePrefetchChoice.ts',
-  'src/client/game/plugin/ui.ts',
+  'src/client/game/ui/scriptViews.ts',
   'src/client/game/session/clockSettings.ts', 'src/client/game/session/hudAccent.ts',
   'src/client/game/shard/declaredPlumbing.ts', 'src/client/game/shard/declaredTargets.ts', 'src/client/game/shard/declaredUi.ts',
   'src/client/game/shard/list.ts', 'src/client/game/shard/manifest.ts', 'src/client/game/shard/registry.ts',

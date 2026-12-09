@@ -12,8 +12,8 @@ import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import { TreeFactory, isTreeMaterial, type TreeMaterial } from '@wildshard/engine/world/TreeFactory';
 import type { GraphLiteral } from '@wildshard/format/materialGraph';
 import type { TreeSetRows } from '@wildshard/format/treeSetRows';
-import { createModelLibrary } from '../plugin/geometry';
-import { lookGraphMaterials } from '../plugin/shaderFamily';
+import { createModelLibrary } from './geometry';
+import { lookGraphMaterials } from '../looks/shaderFamily';
 import { lendLooks, type LentLooks } from '../shardfile/lentLooks';
 import { catalogueDescriptor, loadCatalogueFolder } from '../shardfile/runtimeFolder';
 

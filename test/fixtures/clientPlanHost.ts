@@ -1,4 +1,4 @@
-import { ShardPlugin, type ShardContext } from '../../src/client/game/plugin/context';
+import { ShardPlugin, type ShardContext } from '../../src/client/game/shard/context';
 import { admitClientPlan, installClientPhase, type AdmittedClientPlan, type ClientPhase } from '../../src/client/game/shardfile/clientPlan';
 
 /** A modern host fixture for the one client-plan entry (LD9's `declaredClientPlanEntry(policy, prepare)`): it installs the

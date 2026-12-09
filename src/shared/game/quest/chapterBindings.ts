@@ -1,6 +1,6 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ObservationRef } from '@wildshard/format/sceneRefs';
-import type { ShardContext } from '../../../client/game/plugin/context';
+import type { ShardContext } from '../../../client/game/shard/context';
 import type { QuestChapter } from '../../../client/game/quest/chapter';
 import { boundQuestState } from './boundState';
 import { questObservation } from './questObservation';

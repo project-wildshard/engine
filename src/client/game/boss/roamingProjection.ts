@@ -16,7 +16,7 @@ import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight
 import { GroundTell } from '../eliteView';
 import { effectField } from '@wildshard/engine/fx/effectField';
 import { lentLook, setLentParam } from '../shardfile/lentLooks';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { DomePuffs } from '@wildshard/engine/fx/groundFx';
 import { wirePage } from '../shardfile/wirePage';
 import { ROAMING_HAZARD_EVENTS, ROAMING_VIEW } from '../../../shared/game/shardfile/wirePrompts';

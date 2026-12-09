@@ -4,7 +4,7 @@ import { Scope } from '@wildshard/engine/app/scope';
 import { installClientMoverOwners } from './clientMoverOwners';
 import { bindResidentWorldScope } from './runtimePagePresentation';
 import { publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { installFollowedMovers } from '../movers/followedMovers';
 
 // SHARD-SOURCE SS-GP5 (opus-ss4): on staging v0.1.44 a walker crossed Mirror Salt's parked land-sail. A scene shard's movers

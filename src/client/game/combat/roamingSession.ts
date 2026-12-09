@@ -23,7 +23,7 @@ import { requireAudioProfile } from '@wildshard/engine/audio/audioProfiles';
 import type { DeclaredSoundBank } from '@wildshard/engine/audio/declaredBank';
 import { installEliteFeaturePage, readPageEliteRows } from '../quest/elitePage';
 import { bindAdventurePersistence } from '../../../shared/game/quest/persistence';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { installEnteredRuntimeAttachment, installEnteredRuntimeObserver, installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 
 export interface RoamingCombat {

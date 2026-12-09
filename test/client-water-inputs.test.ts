@@ -5,7 +5,7 @@ import { legacyDouble } from '../src/test/engine/FakeGame';
 import * as owned from '../src/client/engine/models/ownedGeometry';
 import * as runtime from '../src/client/game/shardfile/runtimeFolder';
 import { clientWaterSurfaces, installClientWaterSurfaces } from '../src/client/game/shardfile/clientWaterSurfaces';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
 import { emptyShardfile } from '../src/shared/host/author';

@@ -7,11 +7,11 @@ import { Scope } from '@wildshard/engine/app/scope';
 import { withOwner, enteredOwner } from '@wildshard/engine/app/ownership';
 import * as bootPlan from '@wildshard/engine/boot/plan';
 import { SkyRig } from '@wildshard/engine/world/skyRig';
-import type { ShardContext } from './context';
-import { WorldScenePlacement } from '../shardfile/worldScenePlacement';
+import type { ShardContext } from '../shard/context';
+import { WorldScenePlacement } from './worldScenePlacement';
 import { parseWorldScenePlacement } from '@wildshard/format/worldScenePlacement';
 import { parseWorldScenes } from '@wildshard/format/worldScenes';
-import * as sourceMaterials from '../shardfile/worldSceneMaterials';
+import * as sourceMaterials from './worldSceneMaterials';
 import { WorldRegistry } from '@wildshard/engine/world/registry';
 
 test('existing sliced placer matches native output and RNG while preserving owner across every yield', async () => {

@@ -21,7 +21,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { createShardfileClientScripts } from '../shardfile/clientScripts';
 import type { ClientScriptTarget } from '@wildshard/format/clientScripts';
 import { loadClientSkins, clientVariantSkin, creatureGunfire, SerpentDeath, SkinDriver, type ClientSkin, type SkinDriveState } from '../shardfile/clientSkins';
-import { ClientScriptViews, type ClientScriptViewTarget, type ClientScriptViewState } from "../plugin/ui";
+import { ClientScriptViews, type ClientScriptViewTarget, type ClientScriptViewState } from "../ui/scriptViews";
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import type { GridCell } from '../../../shared/game/grid/assembly';

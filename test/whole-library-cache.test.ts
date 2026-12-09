@@ -14,7 +14,7 @@ import { provideRuntimeFolder, runtimeFolder } from '../src/client/game/shardfil
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { readWholeLibrary } from '../src/client/game/shardfile/wholeLibrary';
 import { parseWorldScenes } from '@wildshard/format/worldScenes';
-import * as geometryModule from '../src/client/game/plugin/geometry';
+import * as geometryModule from '../src/client/game/models/geometry';
 
 const originalTier = TIER;
 afterEach(() => { initializeTier(originalTier); vi.restoreAllMocks(); });

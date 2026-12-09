@@ -1,7 +1,7 @@
 import type { parseQuestServiceActions } from '@wildshard/format/questSteps';
 import type { Flags } from '@wildshard/engine/world/interact/flags';
 import type { SimHost } from '@wildshard/engine/sim';
-import type { ShardContext } from '../../../client/game/plugin/context';
+import type { ShardContext } from '../../../client/game/shard/context';
 import { isItemId } from '../bag/itemCatalog';
 import { creditNativeInventory, debitNativeInventory } from '../inventoryLaw';
 import { boundQuestState } from './boundState';

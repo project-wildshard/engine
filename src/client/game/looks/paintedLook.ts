@@ -11,7 +11,7 @@ import { wind } from '@wildshard/engine/world/worldWind';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { GraphIr } from '@wildshard/format/materialGraph';
 import { parsePaintedLook } from '@wildshard/format/paintedLook';
-import { loadPaintedTexture } from '../plugin/geometry';
+import { loadPaintedTexture } from '../models/geometry';
 import { folderClosureFile, type ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { materialGraphIr } from '@wildshard/format/materials';
 import { sceneScalar } from '../shardfile/sceneInputs';

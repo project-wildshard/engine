@@ -2,8 +2,8 @@ import { Scene, type Vector3 } from 'three';
 import type { MarkedBossPresentation, SpawnedBossProfileRows } from '@wildshard/format/bossProfiles';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { easeField } from '@wildshard/engine/world/easedFields';
-import type { ShardContext } from '../plugin/context';
-import { bossStorm } from '../plugin/bossStorm';
+import type { ShardContext } from '../shard/context';
+import { bossStorm } from '../boss/bossStorm';
 import { stormGoal } from '../../../shared/game/boss/bodyBoss';
 import { wirePage } from './wirePage';
 

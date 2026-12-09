@@ -10,7 +10,7 @@ import type { QuestState } from '@wildshard/engine/quest/core';
 import { Flags } from '@wildshard/engine/world/interact/flags';
 import type { QuestProgress } from '@wildshard/engine/quest/progress';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import type { QuestPresentationOptions } from '../plugin/ui';
+import type { QuestPresentationOptions } from '../ui/scriptViews';
 import { wirePage } from '../shardfile/wirePage';
 import { hasQuests } from '../shardfile/declaredQuests';
 import { installCellQuests } from './dataCellQuests';

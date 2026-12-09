@@ -8,7 +8,7 @@ import { ownSceneTree } from '@wildshard/engine/app/sceneOwnership';
 import { parseWorldScene, type WorldSceneRecipe } from '@wildshard/format/clientChannels';
 import type { WorldScenesSection } from '@wildshard/format/worldScenes';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { createWorldScene } from '../plugin/scene';
+import { createWorldScene } from './scene';
 import type { SceneDraw } from '@wildshard/format/sceneDraws';
 import { drawSceneRows, prepareSceneDrawRows } from '../shardfile/sceneDraws';
 import { prepareSceneSpecimens, sceneModelSource } from '../shardfile/sceneSources';

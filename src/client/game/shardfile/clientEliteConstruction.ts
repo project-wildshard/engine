@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';
 import { parseEliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { pageAir } from '../population/pageAir';
 import { SceneDressing } from './sceneDressing';

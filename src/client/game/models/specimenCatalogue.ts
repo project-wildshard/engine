@@ -22,7 +22,7 @@ import { createOwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { lowPolyLookMaterial } from '@wildshard/engine/world/lowpolyKit';
 import { painterlyMaterial, painterlyKnobs } from '@wildshard/engine/world/painterly';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
-import { expandBakedGeometry, bakedGeometryBytes, readBakedGeometry, fetchLaneBake, type BakedGeometryRow } from '../plugin/geometry';
+import { expandBakedGeometry, bakedGeometryBytes, readBakedGeometry, fetchLaneBake, type BakedGeometryRow } from './geometry';
 import { pickup } from '@wildshard/engine/models/interact';
 import { interactParts } from '@wildshard/engine/world/interact/kit';
 import { registerPickupLook, type PickupPart } from '@wildshard/engine/world/interact/types';

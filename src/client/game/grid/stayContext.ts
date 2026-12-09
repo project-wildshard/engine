@@ -4,7 +4,7 @@
 // system ids carry the cell, so a copy of the home's own product (or a second copy) never clashes with the home's systems.
 import type { Scope } from '@wildshard/engine/app/scope';
 import { createLevelInstallation } from '@wildshard/engine/level/installation';
-import { shardContext, type ShardContext } from '../plugin/context';
+import { shardContext, type ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 /** The page's context, bound to `stay`. `product` is the copy's own folder where an install reads its sections (SS-GP4d, SS-GP4e). */

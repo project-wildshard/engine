@@ -5,7 +5,7 @@ import type { RayTargets } from '@wildshard/engine/combat/targets';
 import type { ArenaRoomEncounter } from '../boss/arenaRoom';
 import type { TimedEncounters } from '../boss/timedEncounters';
 import type { CrowdWeaponTarget, ForagerTargets } from '../../../shared/game/shardfile/crowdRuntime';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type {PageWildlifeView} from '../population/wildlifeFeature';
 import {clientWildlifeState} from '../../../shared/game/population/wildlifeOwner';
 import {entryOwner} from '../../../shared/game/shardfile/entryOwners';

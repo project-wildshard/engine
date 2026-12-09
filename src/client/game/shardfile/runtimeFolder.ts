@@ -29,7 +29,7 @@ import { clientMaterials } from './clientMaterials';
 import { skinTextureRefs } from './clientSkins';
 import { materialTextureRefs } from '@wildshard/format/materials';
 import { keptGraphFileTextureRefs } from './clientGraphs';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { readAsset } from './readAsset';
 import { legacyAsset } from './legacyAsset';
 

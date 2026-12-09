@@ -4,7 +4,7 @@ import { pageRidingMount } from '../riding/client';
 import { isBowStyle } from '../../../shared/game/weapons/starterBowProfile';
 import { entryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { enteredAdventurePersistence } from '../../../shared/game/quest/chapterBindings';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 interface ClientCosmeticFinishes { readonly locker: CosmeticFinishLocker; readonly painter: CosmeticFinishPainter;

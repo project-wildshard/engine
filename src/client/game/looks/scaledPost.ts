@@ -4,7 +4,7 @@ import { loadPostGraphCompiler, type PostGraph, type PostGraphCompiler } from '@
 import type { Renderer } from '@wildshard/engine/render/renderer';
 import { validateGraph } from '@wildshard/format/materialGraph';
 import type { PostPackTerm, PostStorage, ScaledPostRow } from '@wildshard/format/scaledPost';
-import { BLEND_ADD_KEEP_ALPHA, type UniformMap } from '../plugin/shaderFamily';
+import { BLEND_ADD_KEEP_ALPHA, type UniformMap } from './shaderFamily';
 import { buildYield } from '@wildshard/engine/core/workSlice';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { compileOffscreenPass } from '@wildshard/engine/render/precompile';

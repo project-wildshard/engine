@@ -18,7 +18,7 @@ import { isBuildValidatedOutput, outputBlobUrl, outputDescriptor, resolveOutputD
 import { saves } from '../src/shared/engine/saves/runtime';
 import { installManifestShardfile, installShardfileFolder } from '../src/client/game/shardfile/clientSource';
 import { prepareBootImports } from '../src/client/app/bootDownloads';
-import { sourceManifest } from '../src/client/game/plugin/context';
+import { sourceManifest } from '../src/client/game/shard/context';
 import { installShards, shards } from '../src/client/game/shard/list';
 import { findShard, game, setActiveChunk } from '../src/client/game/shard/registry';
 import { Scope } from '../src/shared/engine/app/scope';

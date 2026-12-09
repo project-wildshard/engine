@@ -3,7 +3,7 @@ import { Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { rebindGeometry } from '@wildshard/engine/app/cachedAssets';
 import { realGc } from '@wildshard/engine/test/realGc';
 import { createRigLoader } from '@wildshard/engine/anim/rigParser';
-import { createModelLibrary } from '@wildshard/engine/game/plugin/geometry';
+import { createModelLibrary } from '@wildshard/engine/game/models/geometry';
 import { sdkBuiltAsset } from './fixtures/sdk-built/assets';
 
 const isMesh = (node: Object3D): node is Mesh => node instanceof Mesh;

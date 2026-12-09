@@ -1,6 +1,6 @@
 import { audioRandom } from '@wildshard/engine/audio/util';
 import { tap } from '@wildshard/engine/core/harnessTap';
-import type { WeaponSynth } from "../../plugin/audio";
+import type { WeaponSynth } from "../../audio/runtimeAudio";
 
 const rnd = (a: number, b: number): number => a + audioRandom() * (b - a);
 

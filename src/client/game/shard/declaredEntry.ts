@@ -1,4 +1,4 @@
-import { ShardPlugin, type ShardContext } from '../plugin/context';
+import { ShardPlugin, type ShardContext } from './context';
 import type { prepareRuntimePage as PrepareRuntimePage } from '../shardfile/runtimePage';
 
 /** A shard's declared home/stage ownership (its manifest's `bindings.entry`): Driftwood false/declared, Nalati and Nine

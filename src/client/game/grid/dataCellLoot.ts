@@ -8,7 +8,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { coinsDeclared } from '../../../shared/game/loot/currency';
 import type { LootBody, ScopedLoot, ScopedLootHost } from '../loot/runtime';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
 

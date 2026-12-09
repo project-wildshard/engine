@@ -1,12 +1,12 @@
-import { createClientChannelView } from '../plugin/clientChannelView';
+import { createClientChannelView } from '../animation/clientChannelView';
 import { Vector3 } from 'three';
 import type { Flags } from '@wildshard/engine/world/interact/flags';
 import type { FollowedMovers } from '../movers/followedMovers';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { parseSceneMotion, type SceneMotion } from '@wildshard/format/sceneMotion';
-import { bindClientChannels } from '../plugin/ui';
+import { bindClientChannels } from '../ui/scriptViews';
 import { createClientChannels } from '../../../shared/game/animation/channels';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { DeclaredPage } from '../quest/declaredPage';
 import type { SceneHandles } from './sceneHandles';
 

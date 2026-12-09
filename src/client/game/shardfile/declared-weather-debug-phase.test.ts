@@ -4,7 +4,7 @@ import {Scope} from '@wildshard/engine/app/scope';
 import {parseClientPlan} from '@wildshard/format/clientPlan';
 import {CLIENT_FEATURES,installClientPhase,pageHomes} from './clientPlan';
 import {publishEntryOwner} from '../../../shared/game/shardfile/entryOwners';
-import type {ShardContext} from '../plugin/context';
+import type {ShardContext} from '../shard/context';
 import type {ForestWeatherRig} from '../weather/forest';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
 

@@ -15,7 +15,7 @@ import { installPageReturns } from '../src/client/game/population/pageReturns';
 import { populationCensus } from '../src/shared/game/population/census';
 import { Scope } from '../src/shared/engine/app/scope';
 import { legacyDouble } from '../src/test/engine/FakeGame';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardPlayHost, ShardRuntime } from '../src/shared/game/shard/runtime';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';

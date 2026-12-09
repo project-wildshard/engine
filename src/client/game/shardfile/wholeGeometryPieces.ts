@@ -1,7 +1,7 @@
 import { BufferAttribute, InstancedMesh, InterleavedBufferAttribute, Matrix4, type Mesh } from 'three';
 import * as wholeV from 'valibot';
 import { admitNativeWholeGeometry } from '@wildshard/engine/models/nativeGeometry';
-import type { WholeGeometryPiece } from '../plugin/geometry';
+import type { WholeGeometryPiece } from '../models/geometry';
 import { readWholePartition } from '@wildshard/format/wholePartition';
 
 /** A whole piece's partition row and its run lists: format's law (SDK-SPLIT SP5b), the identical defining format reader. */

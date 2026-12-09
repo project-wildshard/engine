@@ -1,4 +1,4 @@
-import type { ModelLibraryRows } from '../plugin/geometry';
+import type { ModelLibraryRows } from '../models/geometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 /** Resolve existing product-owned names for mesh, rig and geometry-pool loaders.

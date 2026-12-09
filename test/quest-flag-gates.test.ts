@@ -10,7 +10,7 @@ import { QuestState } from '../src/shared/engine/quest/core';
 import { withOwner } from '../src/shared/engine/app/ownership';
 import { QuestFlagGates } from '../src/shared/game/quest/flagGates';
 import { publishBoundQuest } from '../src/shared/game/quest/boundState';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 const rows = { gates: [{ id: 'sluice', opensWhen: { all: ['open:sluice'] },

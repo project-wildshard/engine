@@ -6,7 +6,7 @@ import { prepareOffscreenBuild, warmOffscreenBuild } from '@wildshard/engine/ren
 import { SkyEnvironment, type SkyEnvironmentRefresh, type SkyEnvironmentSource } from '@wildshard/engine/render/skyEnvironment';
 import type { DayCycle } from '@wildshard/engine/world/dayCycle';
 import { admittedChannelTable, installChannelPrograms } from '@wildshard/engine/game/animation/channelPrograms';
-import { lookGraphMaterials } from '@wildshard/engine/game/plugin/shaderFamily';
+import { lookGraphMaterials } from '@wildshard/engine/game/looks/shaderFamily';
 import * as THREE from 'three';
 import { tierPmremCube, tierPmremGenerator } from '@wildshard/engine/render/pmremSize';
 

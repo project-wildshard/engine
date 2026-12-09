@@ -6,7 +6,7 @@ import { BufferGeometry } from 'three';
 import { createOwnedGeometry, type OwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { Scope } from '@wildshard/engine/app/scope';
-import { bakedGeometryBytes, expandBakedGeometry, fetchLaneBake, readBakedGeometry, type readWholeGeometry } from '../plugin/geometry';
+import { bakedGeometryBytes, expandBakedGeometry, fetchLaneBake, readBakedGeometry, type readWholeGeometry } from './geometry';
 import { timeClientPreparation } from '../shardfile/preparationTiming';
 
 /** One loaded library of fixed draws (see fixedDraws). */
@@ -90,7 +90,7 @@ export function fixedDraws(product: Pick<ShardFolder, 'file' | 'slug'>, input: u
     handle: slot => { const handle = templates.get(slot); if (handle === undefined) throw new Error(`Undeclared fixed draw: ${slot}`); return handle; },
     load: async (bytes, owner, whole) => {
       // Developer pages time the whole-geometry assembly ('wildshard.prepare:<slug>:fixed-draws:whole', G626 H3)
-      const assembled = whole !== undefined ? await whole : owner === undefined ? undefined : await timeClientPreparation(product.slug, 'fixed-draws:whole', async () => (await import('../plugin/geometry')).readWholeGeometry(owner, product.slug));
+      const assembled = whole !== undefined ? await whole : owner === undefined ? undefined : await timeClientPreparation(product.slug, 'fixed-draws:whole', async () => (await import('./geometry')).readWholeGeometry(owner, product.slug));
       const lanes = new Map<string, Promise<Uint8Array>>();
       try {
         const admitted = new Map(await Promise.all(rows.map(async row => {

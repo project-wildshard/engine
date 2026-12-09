@@ -17,8 +17,8 @@ for (const name of ['window', 'document', 'location', 'localStorage', 'HTMLEleme
 const { Scope } = await import('../../src/shared/engine/app/scope.ts');
 const { app } = await import('../../src/client/engine/app/runtime.ts');
 const { createLevelInstallation } = await import('../../src/client/engine/level/installation.ts');
-const { shardContext, sourceManifest, ShardPlugin } = await import('../../src/client/game/plugin/context.ts');
-const { QuestViews } = await import('../../src/client/game/plugin/ui.ts');
+const { shardContext, sourceManifest, ShardPlugin } = await import('../../src/client/game/shard/context.ts');
+const { QuestViews } = await import('../../src/client/game/ui/scriptViews.ts');
 const { installQuestInteractables } = await import('../../src/client/game/quest/chapter.ts');
 const { DialogueBox } = await import('../../src/client/engine/quest/view/ui.ts');
 const { GridCellEvents } = await import('../../src/shared/game/grid/cellEvents.ts');

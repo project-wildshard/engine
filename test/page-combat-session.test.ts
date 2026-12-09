@@ -8,7 +8,7 @@ import { EffectService } from '@wildshard/engine/combat/effects/EffectService';
 import type { DamageDealt } from '@wildshard/engine/combat/pipeline';
 import { bindFlatTerrain } from '@wildshard/engine/test/terrain';
 import { PageCombatSession } from '../src/client/game/Boss';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { manager } from '@wildshard/engine/test/manager';
 import { registerSpecies } from '@wildshard/engine/entities/species/registry';
 import { speciesWithLook } from '@wildshard/engine/entities/species/look';

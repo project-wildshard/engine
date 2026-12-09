@@ -14,7 +14,7 @@ import type { Player } from '../src/client/engine/player/Player';
 import * as boot from '../src/client/engine/boot/plan';
 import * as crowdPage from '../src/client/game/ambient/pageCrowds';
 import type { PreparedCrowds } from '../src/shared/game/shardfile/crowdRuntime';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import { PageWildlifeView, installClientWildlife } from '../src/client/game/population/wildlifeFeature';
 import { clientWildlife } from '../src/shared/game/population/wildlifeOwner';

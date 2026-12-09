@@ -5,7 +5,7 @@ import { loadingSpecimen } from '@wildshard/engine/models/gear';
 
 /**
  * A model drawn from a shard's whole-geometry library (SHARD-PLATFORM W2): a baked, site-fitted or authored piece whose
- * parts are named geometries the shard already read (`readWholeGeometry`, `@wildshard/engine/game/plugin/geometry`), each on a
+ * parts are named geometries the shard already read (`readWholeGeometry`, `@wildshard/engine/game/models/geometry`), each on a
  * material the shard names by key, merged by the engine's weld unit (`UnitParts`: one mesh per material and band, the
  * position-only shadow proxies of its `'proxy'` parts). It is the `build` and `colliders` of an ordinary model, so
  * `place` draws, registers and lists it (its Explorer card, its floors and colliders) like any other:

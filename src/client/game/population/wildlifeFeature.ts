@@ -27,7 +27,7 @@ import type { CrowdDraw } from '../ambient/crowdDraw';
 import { prepareForagerDraw, type ForagerDraw } from '../ambient/foragerDraw';
 import { createPageCrowds } from '../ambient/pageCrowds';
 import { fixedDraws } from '../models/fixedDraws';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { pageAir } from './pageAir';
 
 type Rows = v.InferOutput<typeof WildlifePopulationSchema>;

@@ -6,7 +6,7 @@ import { Flags } from '../src/shared/engine/world/interact/flags';
 import { QuestState } from '../src/shared/engine/quest/core';
 import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { DeclaredSoundBank } from '../src/client/engine/audio/declaredBank';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import type { QuestPageComposition } from '../src/client/game/quest/pageComposition';
 import { publishEntryOwner } from '../src/shared/game/shardfile/entryOwners';

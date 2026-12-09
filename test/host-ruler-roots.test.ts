@@ -25,7 +25,7 @@ describe('clientPlan.ts read statically', () => {
     // Client plan types stay out of the runtime roots. The cooked reader owns admission.
     expect(plan.shared.filter(row => row.typeOnly).map(row => row.module).sort()).toEqual([
       '@wildshard/format/src/format/clientPlan.ts', '@wildshard/format/src/format/sections.ts',
-      'src/client/game/plugin/context.ts', 'src/shared/engine/app/scope.ts',
+      'src/client/game/shard/context.ts', 'src/shared/engine/app/scope.ts',
     ]);
     expect(plan.shared.find(row => row.module === 'src/client/game/shardfile/cookedDocument.ts'))
       .toMatchObject({ bindings: ['readClientPlan'], typeOnly: false });

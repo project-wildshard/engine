@@ -18,8 +18,8 @@ import { createAchievementCounters } from '../../../shared/game/achievements';
 import { bindRuntimeQuest } from '../../../shared/game/quest/pageState';
 import { bindRuntimeLedger, bindRuntimeJsonRecord, type RuntimeFacts } from '../../../shared/game/shardfile/runtimeRows';
 import { chapterFlow } from '../../../shared/game/quest/chapterFlow';
-import type { ShardContext } from '../plugin/context';
-import { QuestViews, installDeclaredNpcTalks, type QuestNpcTalkPorts, type QuestTalkFigure, type NpcTalkInstallation, presentQuest, type QuestPresentation, type QuestPresentationHost, type QuestPresentationOptions } from '../plugin/ui';
+import type { ShardContext } from '../shard/context';
+import { QuestViews, installDeclaredNpcTalks, type QuestNpcTalkPorts, type QuestTalkFigure, type NpcTalkInstallation, presentQuest, type QuestPresentation, type QuestPresentationHost, type QuestPresentationOptions } from '../ui/scriptViews';
 
 /** Bind an ordered chapter view over the original runtime quest states and fact owner.
  * Single-chapter stories use the same binding; no extra state or listener is installed. */

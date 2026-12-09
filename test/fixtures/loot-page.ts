@@ -8,7 +8,7 @@ import type {Owned} from '../../src/shared/game/loot/Owned';
 import type {Audio} from '../../src/client/engine/audio/Audio';
 import {publishBoundQuest} from '../../src/shared/game/quest/boundState';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
-import type {ShardContext} from '../../src/client/game/plugin/context';
+import type {ShardContext} from '../../src/client/game/shard/context';
 import type {ShardRuntime} from '../../src/shared/game/shard/runtime';
 import {createShardFolder} from '../../src/shared/game/shardfile/shardFolder';
 import {emptyShardfile} from '../../src/shared/host/author';

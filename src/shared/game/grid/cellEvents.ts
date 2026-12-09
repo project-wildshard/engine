@@ -1,4 +1,4 @@
-import type { GridCellRef } from '../../../client/game/plugin/context';
+import type { GridCellRef } from '../../../client/game/shard/context';
 
 /**
  * The seam for inside-cell enter / leave notifications (SF46's runtime activation consumes them; the grid client

@@ -1,7 +1,7 @@
 import { Matrix4, type BufferGeometry } from 'three';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { WorldScenesSection } from '@wildshard/format/worldScenes';
-import { readWholeGeometry } from '../plugin/geometry';
+import { readWholeGeometry } from '../models/geometry';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { App } from '@wildshard/engine/app/app';
 import { readReusableWholeLibrary } from './reusableWholeLibrary';

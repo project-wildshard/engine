@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
 import { WorldRegistry } from '@wildshard/engine/world/registry';
-import type { ShardContext } from './context';
-import { bindClientPlaceSets, installClientPlaceSets, requireClientPlaceSetsBound } from '../shardfile/clientPlaceSets';
+import type { ShardContext } from '../shard/context';
+import { bindClientPlaceSets, installClientPlaceSets, requireClientPlaceSetsBound } from './clientPlaceSets';
 import * as workSlice from '@wildshard/engine/core/workSlice';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 

@@ -9,7 +9,7 @@ import { WorldRegistry } from '../src/client/engine/world/registry';
 import { sharedModelContext } from '../src/client/engine/models/model';
 import type { OwnedGeometry } from '../src/client/engine/models/ownedGeometry';
 import type { FixedDraws } from '../src/client/game/models/fixedDraws';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardWorld } from '../src/server/game/shard/world';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import { createShardFolder, type ShardFolder } from '../src/shared/game/shardfile/shardFolder';

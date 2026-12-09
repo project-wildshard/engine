@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import { Flags } from '../src/shared/engine/world/interact/flags';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import type { QuestPageComposition } from '../src/client/game/quest/pageComposition';
 import { QuestPageReference } from '../src/client/game/quest/pageReference';

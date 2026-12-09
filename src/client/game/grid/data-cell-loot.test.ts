@@ -11,7 +11,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { Owned } from '../../../shared/game/loot/Owned';
 import { BagMenu, bagMenu } from '../bag/tabs';
 import { installCoinModel } from '../loot/coinModel';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { cellLootRow, installCellLoot } from './dataCellLoot';
 
 // the Template's built `economy/loot` row (sdk 0.4.8, `new`), with the currency FP31 makes a purse need

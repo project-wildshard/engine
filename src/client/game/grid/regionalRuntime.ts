@@ -22,7 +22,7 @@ import type { RowBodies, RowBodiesView } from '@wildshard/engine/entities/RowBod
 import type { SkinDef } from '@wildshard/engine/player/Skins';
 import type { PlayerFrameQueries } from '@wildshard/engine/player/Player';
 import { gridCreatureConstraint } from '@wildshard/engine/physics/gridBorders';
-import { shardContext, type ShardContext } from "../plugin/context";
+import { shardContext, type ShardContext } from "../shard/context";
 import type { ShardManifest } from '../shard/manifest';
 import type { ShardPlayHost, ShardRuntime } from '../../../shared/game/shard/runtime';
 import type { ShardWorld } from '../../../server/game/shard/world';

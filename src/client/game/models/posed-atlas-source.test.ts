@@ -1,6 +1,6 @@
 // SHARD-PLATFORM W2a (sp-o288): a posed draw names exactly one atlas source, the GLB model or its own KTX2 file.
 import { expect, it } from 'vitest';
-import { posedAssets } from '@wildshard/engine/game/plugin/geometry';
+import { posedAssets } from '@wildshard/engine/game/models/geometry';
 
 const row = { geometry: '/blob/rest', name: 'wildlife', channels: [{ name: 'position', source: 'position', width: 3 }], ranges: [{ kind: 0, start: 0, count: 3, box: [0, 0, 0, 1, 1, 1] }] };
 

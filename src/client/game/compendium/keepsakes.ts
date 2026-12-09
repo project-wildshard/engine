@@ -20,7 +20,7 @@ import { onCreatureDeath } from '../../../shared/game/loot/deaths';
 import { progressionState, takeKeepsake, type KeepsakeRoom } from '../../../shared/game/compendium/keepsakeProgression';
 import { OWNED_ROW, WORN_LINE } from '../../../shared/game/loot/ownedRows';
 import type { DeclaredLootEconomy } from '../../../shared/game/shard/declaredRows';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { CollectionCatalogue, CollectionDisplay, CollectionParams } from '../models/collectionDisplay';
 import { collectionLoose, keepsakeView } from './keepsakesView';
 

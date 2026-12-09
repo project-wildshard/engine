@@ -29,7 +29,7 @@ function modulesOf(root, layer) {
     .filter(([subpath, target]) => typeof target === 'string' && !subpath.endsWith('.json') && CODE.test(target))
     .map(([subpath, target]) => ({ specifier: `@wildshard/${layer}/${subpath.slice(2)}`, file: posix.join(layerFolder(layer), target) }));
 }
-const CONTEXTS = { LevelContext: 'src/server/engine/level/context.ts', ShardContext: 'src/client/game/plugin/context.ts' };
+const CONTEXTS = { LevelContext: 'src/server/engine/level/context.ts', ShardContext: 'src/client/game/shard/context.ts' };
 const SURFACE = 'lint/api-surface.json';
 
 const firstLine = (text) => text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? '';
@@ -95,7 +95,7 @@ export function pages(surface) {
   return {
     ...(surface.indexes.format === undefined ? {} : {'docs/api/FORMAT.md': renderPage('@wildshard/format', 'The pure Valibot wire contracts shared by authoring and admission.', surface.indexes.format, true)}),
     ...(surface.indexes.engine === undefined ? {} : {'docs/api/ENGINE.md': renderPage('@wildshard/engine', 'The engine\'s public modules (the root package.json `exports`; no index file). docs/ENGINE.md explains them by area; this is the full list, each with the module to import it from.', surface.indexes.engine, true)}),
-    'docs/api/SHARD-CONTEXT.md': renderPage('ShardContext', 'What a shard\'s plugin receives (src/client/game/plugin/context.ts, over the engine\'s LevelContext).', surface.contexts.ShardContext, true),
+    'docs/api/SHARD-CONTEXT.md': renderPage('ShardContext', 'What a shard\'s plugin receives (src/client/game/shard/context.ts, over the engine\'s LevelContext).', surface.contexts.ShardContext, true),
   };
 }
 /** docs/api/EXPORTS.md: every package's export index, grouped by the module to import each name from. */

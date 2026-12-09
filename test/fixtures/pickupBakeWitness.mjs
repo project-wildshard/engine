@@ -13,7 +13,7 @@ import { QuestInteractionTableSchema } from '@wildshard/format/questInteractionS
 import { installKitProps } from '@wildshard/engine/game/models/interact';
 import { Interactables, Live } from '@wildshard/engine/world/interact/Interactables';
 import { pickupLook, registerPickupLook } from '@wildshard/engine/world/interact/types';
-import { readBakedGeometry } from '@wildshard/engine/game/plugin/geometry';
+import { readBakedGeometry } from '@wildshard/engine/game/models/geometry';
 // ZONE-SNAPSHOTS ZS9 (J507): the two live interaction tables (Driftwood r12's interact constants, Pine r16's runtime table).
 const tables = parse(record(string(),QuestInteractionTableSchema),{
   'driftwood-isle': parse(object({constants: object({interact: QuestInteractionTableSchema})}), liveJson('driftwood-isle', 'quests/interaction-source.json')).constants.interact,

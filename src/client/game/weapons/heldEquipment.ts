@@ -5,7 +5,7 @@ import { loadTexture } from '@wildshard/engine/core/assets';
 import { emitFault } from '@wildshard/engine/core/faults';
 import { viewmodelRowMaterial, type RangedWorld, type TexSet, type ViewmodelSet } from '@wildshard/engine/combat/view/ranged';
 import { prepareRangedFeel } from '@wildshard/engine/combat/view/rangedFeel';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { installEnteredRuntimeService } from '../shard/retainedHooks';
 import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
 import type { Targets } from '@wildshard/engine/combat/types';
@@ -14,11 +14,11 @@ import { parseNativeFirearmProfile, parseHeldFirearmRows, parseHeldFirearmView, 
 import { HeldEquipmentSchema, type HeldEquipmentRows } from '@wildshard/format/heldEquipment';
 import * as v from 'valibot';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { createModelLibrary, type ModelLibrary } from '../plugin/geometry';
+import { createModelLibrary, type ModelLibrary } from '../models/geometry';
 import { HeldFirearm, heldFirearmDisplay, type HeldFirearmModel, type HeldHandRow } from './heldFirearm';
 import { HeldLauncher, bindHeldBow, type HeldLauncherRows, type HeldLauncherProfile } from './heldLauncher';
 import { HeldTool, heldToolRows, loadHeldToolFile, type HeldToolBeat, type HeldToolFile } from './heldTool';
-import { bindRuntimeEquipment, type RuntimeEquipmentFactory } from '../plugin/headless';
+import { bindRuntimeEquipment, type RuntimeEquipmentFactory } from '../shard/headless';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { Bow } from './Bow';
 

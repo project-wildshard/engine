@@ -8,7 +8,7 @@ import { WakeBossEncounter } from '../../../shared/game/boss/wake';
 import { presentWakeBoss } from '../boss/presentation';
 import { BossRowBar } from '../boss/barFeed';
 import { wirePage } from '../shardfile/wirePage';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { readDirectorDocument } from '../../../shared/game/shard/director';
 import { enteredCompletion } from '../complete/declared';
 import { boundQuestChapter } from './chapter';

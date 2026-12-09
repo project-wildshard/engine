@@ -6,9 +6,9 @@ import type { DeclaredAmbience } from '@wildshard/engine/audio/declaredAmbience'
 import { forestPage } from '../shardfile/forestPage';
 import { bindClientPlaceSets } from '../shardfile/clientPlaceSets';
 import type { RangedPage } from '../loadout/rangedPage';
-import { installRuntimeGameplayAudio, runtimeAudio } from '../plugin/audio';
+import { installRuntimeGameplayAudio, runtimeAudio } from './runtimeAudio';
 import { retainsRuntimeServices } from '../shard/retainedHooks';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 
 /** Named place membership is admitted separately; it adds no physics. */
 export async function finishForestPageAudio(ctx: ShardContext, page: Pick<RangedPage, 'rows' | 'loadout' | 'fights'>): Promise<DeclaredAmbience> {

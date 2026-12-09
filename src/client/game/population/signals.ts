@@ -1,6 +1,6 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { PageGroupRows } from '@wildshard/format/creatures';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { wirePage } from '../shardfile/wirePage';
 import { GroupNotices } from '../../../shared/game/population/groupNotices';
 

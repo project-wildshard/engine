@@ -12,7 +12,7 @@ import type { OwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { resourceScope } from '@wildshard/engine/app/resources';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import type { readWholeGeometry } from '../plugin/geometry';
+import type { readWholeGeometry } from './geometry';
 import { fixedDraws, type FixedDraws } from './fixedDraws';
 import { FolderFigureCatalogue } from './figureCatalogue';
 import { CollectionCatalogue } from './collectionDisplay';
@@ -100,7 +100,7 @@ export class IslandLibrary<Groups> {
     const temporary = owner.child('island-whole-intake');
     const forget = sourceOwner.capture('disposers', () => { temporary.dispose(); });
     const pending = timeClientPreparation(this.product.slug, 'fixed-draws:whole', async () => {
-      const { readWholeGeometry } = await import('../plugin/geometry');
+      const { readWholeGeometry } = await import('./geometry');
       if (temporary.disposed || sourceOwner.disposed || sourceOwner.disposing) throw new Error('Island library owner left');
       return readWholeGeometry(temporary, this.product.slug);
     });

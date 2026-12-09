@@ -13,7 +13,7 @@ import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { installWorldScenes } from '../src/client/game/shardfile/worldScenes';
 import { defineWorldSceneCatalogue } from '../src/client/game/models/worldSceneCatalogue';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 
 function fixture(demand = true, direct = false, corrupt = false) {
   const owner = new Scope('cold-scene-documents'), registry = new WorldRegistry();

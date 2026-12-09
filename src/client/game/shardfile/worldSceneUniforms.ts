@@ -1,6 +1,6 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { WorldSceneUniformSet } from '@wildshard/format/worldScenes';
-import { uniformsFrom, type UniformMap } from '../plugin/shaderFamily';
+import { uniformsFrom, type UniformMap } from '../looks/shaderFamily';
 import { lendUniforms } from './lentLooks';
 import type { SceneHandles } from './sceneHandles';
 

@@ -8,7 +8,7 @@ import { publishBoundQuest } from '../src/shared/game/quest/boundState';
 import { installClientFinds } from '../src/client/game/shardfile/clientFinds';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { emptyShardfile } from '../src/shared/host/author';

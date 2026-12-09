@@ -1,5 +1,5 @@
 import type { RuntimeSpawns, RuntimeHomeRow } from '@wildshard/format/runtimeSpawns';
-import type { ShardContext } from '../../../client/game/plugin/context';
+import type { ShardContext } from '../../../client/game/shard/context';
 import type { RuntimeHome, RuntimeHomes, RuntimeHomePorts, RuntimeBoss, RuntimeBossOptions, RuntimeActor } from '../shardfile/runtimeRows';
 import { enteredServices } from '../shard/enteredServices';
 

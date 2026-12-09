@@ -1,7 +1,7 @@
 import {expect,test,vi} from 'vitest';
 import {SceneDressing} from '../../../client/game/shardfile/sceneDressing';
 import {Scope} from '@wildshard/engine/app/scope';
-import type {ShardContext} from '../../../client/game/plugin/context';
+import type {ShardContext} from '../../../client/game/shard/context';
 import type {ShardFolder} from '../../../shared/game/shardfile/shardFolder';
 import type {ShardRuntime} from '../../../shared/game/shard/runtime';
 import type {ShardWorld} from '../shard/world';

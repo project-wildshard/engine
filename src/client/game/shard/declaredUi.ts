@@ -1,6 +1,6 @@
 import { mountDeclaredHud, textPanelFragment, type DeclaredHud, type DeclaredHudHandles, type DeclaredHudPorts } from '@wildshard/engine/ui/declared';
 import type { ShardUi } from '@wildshard/format/ui';
-import type { BagVerbs } from "../plugin/context";
+import type { BagVerbs } from "./context";
 
 /** the engine's HUD ports plus the shard's Bag */
 export interface DeclaredUiPorts extends DeclaredHudPorts {

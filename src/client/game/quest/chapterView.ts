@@ -16,8 +16,8 @@ import type { InteractTable, createQuestPlacements } from '@wildshard/format/int
 import type { QuestPageTalksRows } from '@wildshard/format/npcs';
 import { completionProjection, type CompletionProgress } from '../complete/declared';
 import { FolderFigureCatalogue } from '../models/figureCatalogue';
-import type { ShardContext } from '../plugin/context';
-import { QuestViews, type QuestNpcTalkPorts } from '../plugin/ui';
+import type { ShardContext } from '../shard/context';
+import { QuestViews, type QuestNpcTalkPorts } from '../ui/scriptViews';
 import { ControlRefinement } from '../shardfile/controlRefinement';
 import { residentWorldScope } from '../shardfile/runtimePagePresentation';
 import { SceneHandles } from '../shardfile/sceneHandles';

@@ -123,7 +123,7 @@ import { RESPAWN_NOW_ACT, UNSTUCK_ACT } from '@wildshard/engine/net/acts';
 import { PlayerHurt } from '@wildshard/engine/ui/playerHurt';
 import { onReview, queuedCount, quickNote } from '@wildshard/engine/ui/review';
 import { installBounds, playBounds } from '@wildshard/engine/world/bounds';
-import { gridCells, gridHomeSim, pageMode } from '../plugin/context';
+import { gridCells, gridHomeSim, pageMode } from '../shard/context';
 import type { RowBodies, RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import { whenControl } from '@wildshard/engine/boot/prefetch';
 import { installMemoryWarning, residentOverLimit } from '../grid/memoryWarning';

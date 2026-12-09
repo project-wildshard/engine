@@ -10,7 +10,7 @@ import { installQuestFigures } from '../quest/figures';
 import { parseQuestFiguresDocument } from '@wildshard/format/questFigures';
 import { FolderFigureCatalogue } from '../models/figureCatalogue';
 import { defineWorldSceneCatalogue } from '../models/worldSceneCatalogue';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { entryOwner, publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { residentWorldScope } from './runtimePagePresentation';
 import { installWorldScenes } from './worldScenes';

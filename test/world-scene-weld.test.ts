@@ -21,7 +21,7 @@ import { installWorldScenes } from '../src/client/game/shardfile/worldScenes';
 import { parseWorldScenes } from '@wildshard/format/worldScenes';
 import { emptyShardfile } from '../src/shared/host/author';
 import { WorldRegistry } from '../src/client/engine/world/registry';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 
 const matrixWords = (matrix: Float32Array): number[] => Array.from(new Uint32Array(matrix.buffer));
 const identity = () => matrixWords(Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -0, 0, 1));

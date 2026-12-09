@@ -7,7 +7,7 @@ import { shardfileFileUrl } from '../shardfile/look';
 
 /**
  * SHARD-SOURCE AP17: a shardfile's look section as `shardfileLook` (`../shardfile/look.ts`) builds its data look, plus the
- * engine bloom the level grade takes from it (`plugin/context.ts`), for the dev hook's `setLook`: a watched page's look set
+ * engine bloom the level grade takes from it (`shard/context.ts`), for the dev hook's `setLook`: a watched page's look set
  * live from the same data a fresh shell would boot from. Kept beside the hook, not in `shardfile/`, so a dev-only change never
  * moves the shardfile validation revision; `liveLook.test.ts` holds the two in step.
  */

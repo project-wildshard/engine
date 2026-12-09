@@ -56,7 +56,7 @@ import { GridWallet, stowGridMount, type GridLoadout } from '../../../shared/gam
 import type { LedgerCatalogueItem } from '../../../shared/game/ledger';
 import { installGridHoverSpeed } from '../../../shared/game/grid/rules';
 import { installGridTravellerCombat } from '../../../shared/game/grid/travellerCombat';
-import { gridHomeSim, gridCells, type GridHomeSimulation } from '../plugin/context';
+import { gridHomeSim, gridCells, type GridHomeSimulation } from '../shard/context';
 import { gateEnters } from './cellPresence';
 import { findShard } from '../shard/registry';
 import { runtimePagePointer } from '../shard/pointer';

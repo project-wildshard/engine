@@ -37,7 +37,7 @@ for (const name of [
 const { Scope } = await import("../../src/shared/engine/app/scope.ts");
 const { app } = await import("../../src/client/engine/app/runtime.ts");
 const { createLevelInstallation } = await import("../../src/client/engine/level/installation.ts");
-const { shardContext, sourceManifest } = await import("../../src/client/game/plugin/context.ts");
+const { shardContext, sourceManifest } = await import("../../src/client/game/shard/context.ts");
 const { installEnteredRuntimeService } =
   await import("../../src/client/game/shard/retainedHooks.ts");
 const { RuntimePageSession } = await import("../../src/client/game/shardfile/runtimePage.ts");

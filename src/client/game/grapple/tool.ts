@@ -17,7 +17,7 @@ import type { InputContextDef } from '@wildshard/engine/level/context';
 import { playerModes } from '@wildshard/engine/player/modes';
 import type { DiscSpot, TouchRelabel } from '@wildshard/engine/ui/hudSlots';
 import { frameEye, framedPoint } from '@wildshard/engine/ui/hudAdapters';
-import type { ShardContext } from '@wildshard/engine/game/plugin/context';
+import type { ShardContext } from '@wildshard/engine/game/shard/context';
 import { Filament, Rope } from './ribbon';
 import { effectField } from '@wildshard/engine/fx/effectField';
 import { lentLook, setLentParam } from '../shardfile/lentLooks';

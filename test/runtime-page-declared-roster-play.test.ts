@@ -3,7 +3,7 @@ import { Scope } from "@wildshard/engine/app/scope";
 import { ShardfileClient } from "../src/client/game/shardfile/client";
 import { installChapterWakeEncounter } from "../src/client/game/quest/chapterDirector";
 import { publishBoundQuest } from "../src/shared/game/quest/boundState";
-import type { ShardContext } from "../src/client/game/plugin/context";
+import type { ShardContext } from "../src/client/game/shard/context";
 import { huntFixture } from "./fixtures/layer-hunt";
 import { emptyShardfile } from "../src/shared/host/author";
 import { FIXTURE_RUNTIME_COST } from "./fixtures/clientPlanRuntime";

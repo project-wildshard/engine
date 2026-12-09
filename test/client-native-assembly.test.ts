@@ -6,7 +6,7 @@ import {Scope} from '../src/shared/engine/app/scope';
 import type {Game} from '../src/client/engine/core/Game';
 import type {StepRunner} from '../src/client/engine/boot/plan';
 import {parseClientPlan} from '@wildshard/format/clientPlan';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 import type {ShardWorld} from '../src/server/game/shard/world';
 import type {ShardRuntime} from '../src/shared/game/shard/runtime';
 import {createShardFolder} from '../src/shared/game/shardfile/shardFolder';

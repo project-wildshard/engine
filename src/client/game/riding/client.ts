@@ -1,4 +1,4 @@
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { installEnteredLevelService } from '../shard/retainedHooks';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { publishEntryOwner, presentEntryOwner, type WorldFrameOwner } from '../../../shared/game/shardfile/entryOwners';

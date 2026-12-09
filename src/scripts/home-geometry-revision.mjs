@@ -18,7 +18,7 @@ export const HOME_GEOMETRY_INPUTS=Object.freeze([
   'src/client/game/shardfile/homeBuildCache.ts',
   'src/client/game/shardfile/homeGeometrySnapshot.ts',
   // the whole Home (readWholeGeometry: the GLB decode, WholeGeometryAssembler) and the owned scene geometry
-  'src/client/game/plugin/geometry.ts',
+  'src/client/game/models/geometry.ts',
   'src/client/game/shardfile/worldSceneGeometry.ts',
   'src/client/engine/models/ownedGeometry.ts',
   'src/client/engine/models/nativeGeometry.ts',

@@ -1,6 +1,6 @@
 /** Concrete entered mover views over construction-owned scene objects and chains. */
 import type { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { installFollowedMovers, type FollowedMovers, type MoverView } from '../movers/followedMovers';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { boundResidentWorldScope } from './runtimePagePresentation';

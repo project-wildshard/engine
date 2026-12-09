@@ -17,7 +17,7 @@ import {emptyShardfile} from '../src/shared/host/author';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
 import {createShardFolder} from '../src/shared/game/shardfile/shardFolder';
 import {SceneDressing} from '../src/client/game/shardfile/sceneDressing';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 import {explorerRoster} from '../src/client/game/models/explorerCatalogue';
 import {createPackedSpecimens,defineSpecimenCatalogue,prepareSpecimenCatalogue,planSpecimenCatalogue} from '../src/client/game/models/specimenCatalogue';
 import {reachControl} from '../src/client/engine/boot/prefetch';

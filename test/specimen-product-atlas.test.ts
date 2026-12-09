@@ -22,7 +22,7 @@ import { fixtureNamedBlobs as emitNamedBlobs, fixtureBlob as nameBlob } from './
 import { parseExplorerCatalogue } from '@wildshard/format/explorerCatalogue';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { SceneDressing } from '../src/client/game/shardfile/sceneDressing';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { explorerRoster } from '../src/client/game/models/explorerCatalogue';
 import { awaitSpecimenAssets, defineSpecimenCatalogue, loadBoundSpecimen, prepareSpecimenCatalogue } from '../src/client/game/models/specimenCatalogue';
 

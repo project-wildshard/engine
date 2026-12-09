@@ -10,7 +10,7 @@ import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight
 import type { RidingPracticeLayout, HookPracticeLayout, HookPracticeRow } from '@wildshard/format/practiceCourseRows';
 import { isJsonData } from '@wildshard/format/json';
 import type { GrappleCourseRow } from '@wildshard/format/grapple';
-import type { ShardContext } from '../../src/client/game/plugin/context';
+import type { ShardContext } from '../../src/client/game/shard/context';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import { pageRidingMount } from '../../src/client/game/riding/client';
 import { GrappleTool } from '../../src/client/game/grapple/tool';

@@ -2,7 +2,7 @@
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { EliteBar } from '@wildshard/engine/ui/EliteBar';
 import { Elites } from '../Elite';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { retainsRuntimeServices } from '../shard/retainedHooks';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 

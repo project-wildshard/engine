@@ -7,7 +7,7 @@ import type {DeclaredEliteEntry} from '../src/client/engine/ai/view/eliteEntry';
 import type {Animal} from '../src/client/engine/entities/AnimalView';
 import type {ArenaRoomEncounter} from '../src/client/game/boss/arenaRoom';
 import type {TimedEncounters} from '../src/client/game/boss/timedEncounters';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 import type {ShardWorld} from '../src/server/game/shard/world';
 import type {ShardRuntime} from '../src/shared/game/shard/runtime';
 import {admitClientPlan} from '../src/client/game/shardfile/clientPlan';

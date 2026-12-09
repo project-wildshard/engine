@@ -5,7 +5,7 @@ import * as v from 'valibot';
 import { Group, Scene, Mesh, MeshBasicMaterial, BufferGeometry } from 'three';
 import { Scope } from '../src/shared/engine/app/scope';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ForestWeatherRig } from '../src/client/game/weather/forest';
 import { installClientForestWeather } from '../src/client/game/shardfile/clientForestPage';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';

@@ -58,7 +58,7 @@ import { GateCount, type GateCountState } from '../../../shared/game/grid/gateCo
 import { GateCard } from './gateCard';
 import { DEVSERVER, gridMode, gridModeKey } from './menu';
 import { spawnHeld } from '../boot/spawnDownload';
-import { gridCells, pageGridInstance } from '../plugin/context';
+import { gridCells, pageGridInstance } from '../shard/context';
 import { prepareHomeMetadata, withInitialHomeMetadata } from './homeMetadata';
 import { bootSteppedTiles, stepRingsUntil } from './loadingRings';
 import { admitEnteredGround, EnteredGroundAdmission, holdSpawnGround, L1_QUADRANTS, spawnGroundCell, type SpawnGround } from './spawnGround';

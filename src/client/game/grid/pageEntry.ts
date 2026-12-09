@@ -15,7 +15,7 @@ import { gridRecovery, recoveryCatalogue, type GridRecoveryRecord, type GridServ
 import { setPageGoto, setPageMode } from '../../../shared/game/grid/pageMode';
 import { onlineGate } from './onlineGate';
 import { pageGridCells as gridCells } from '../../../shared/game/grid/cellEvents';
-import type { PageMode } from '../plugin/context';
+import type { PageMode } from '../shard/context';
 import { findTitleManifest, type TitleManifest } from '../shard/titleList';
 import { entersInPage, travel, travelSlot } from '../travel/travel';
 import { startEntryDownload } from '../shardfile/entryTransport';

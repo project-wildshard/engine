@@ -1,7 +1,7 @@
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { boundResidentWorldScope } from '../shardfile/runtimePagePresentation';
 import type { Tier } from '@wildshard/engine/core/tier';
-import { runtimeAudio, installRuntimeAudioEntry, installRuntimeGameplayAudio, type RuntimeGameplayAudioEnvironment } from '../plugin/audio';
+import { runtimeAudio, installRuntimeAudioEntry, installRuntimeGameplayAudio, type RuntimeGameplayAudioEnvironment } from './runtimeAudio';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { Vector3 } from 'three';
 import { parse } from 'valibot';
@@ -25,7 +25,7 @@ import { audioMixValue, requireAudioProfile } from '@wildshard/engine/audio/audi
 import { panFromYaw, audioRandom } from '@wildshard/engine/audio/util';
 import { createCueRouter } from '@wildshard/engine/audio/cueRouting';
 import { CombatCues, type CombatCueOpts } from '@wildshard/engine/combat/cues';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { installEnteredRuntimeService } from '../shard/retainedHooks';
 import { AudioVoicePatches } from './voicePatches';
 import { cueManifest } from '@wildshard/engine/audio/bootAudio';

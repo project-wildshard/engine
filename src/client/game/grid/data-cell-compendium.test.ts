@@ -10,7 +10,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { compendiumFor, registerCompendium } from '../../../shared/game/compendium/registry';
 import type { ShardCompendium } from '../../../shared/game/compendium/types';
 import { BagMenu, bagMenu } from '../bag/tabs';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { hasCompendium, installCellCompendium, type DataCellCompendiumPorts } from './dataCellCompendium';
 
 const definition: ShardCompendium = { chunkId: 'fixture-copy',

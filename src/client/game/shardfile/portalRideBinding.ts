@@ -6,7 +6,7 @@ import { DeclaredPortalRideSchema, type DeclaredPortalRideRows } from '@wildshar
 import type { PanelNode } from '@wildshard/engine/ui/panel';
 import { createPortalRide } from '../../../shared/game/shardfile/walkInPortalRide';
 import { bindPortalLane, portalRider, portalRings, type PortalFacts, type PortalRide, type PortalRideRows as RideRows, type PortalSource } from '../../../shared/game/shardfile/portalRide';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { wirePage } from './wirePage';
 
 /** A page's ride rows: the law's, and the veil it draws. */

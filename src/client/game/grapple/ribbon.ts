@@ -3,7 +3,7 @@ import {
   BufferGeometryLoader, Mesh, Vector2, Vector3, CustomBlending, AddEquation, OneFactor, ZeroFactor,
 } from 'three';
 import { lentLook, setLentParam } from '../shardfile/lentLooks';
-import { uniformsFrom } from '../plugin/shaderFamily';
+import { uniformsFrom } from '../looks/shaderFamily';
 import type { GrappleFilamentUniforms } from '@wildshard/format/grapple';
 
 

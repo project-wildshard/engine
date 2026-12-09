@@ -1,6 +1,6 @@
 import type { ForestPageRows } from '@wildshard/format/forestPage';
-import type { ShardContext } from '../plugin/context';
-import { readWholeGeometry, type WholeGeometryView } from '../plugin/geometry';
+import type { ShardContext } from '../shard/context';
+import { readWholeGeometry, type WholeGeometryView } from '../models/geometry';
 import { folderCoverAppearance, type CoverAppearance } from './coverAppearance';
 
 interface ForestGroundInputPorts {

@@ -1,5 +1,5 @@
 import type { TextureTranscodeSupport } from '@wildshard/format/contentBounds';
-import type { ShardContext } from "../plugin/context";
+import type { ShardContext } from "../shard/context";
 import type { ResidencyAllocator, ResidencyClaim } from '../../../shared/game/grid/allocator';
 import { parseKtx2, ktx2DeviceGpu } from '@wildshard/format/ktx2Cost';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';

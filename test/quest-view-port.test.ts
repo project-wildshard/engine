@@ -12,7 +12,7 @@ import { directLoopback, type DirectLoopback } from '../src/test/engine/netLoopb
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
-import { questCard } from '../src/client/game/plugin/ui';
+import { questCard } from '../src/client/game/ui/scriptViews';
 import { QuestFlagGates } from '../src/shared/game/quest/flagGates';
 import { publishBoundQuest } from '../src/shared/game/quest/boundState';
 import { Flags } from '../src/shared/engine/world/interact/flags';

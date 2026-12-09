@@ -6,7 +6,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { QuestState } from '@wildshard/engine/quest/core';
 import type { Flags } from '@wildshard/engine/world/interact/flags';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import type { QuestPresentationOptions } from '../plugin/ui';
+import type { QuestPresentationOptions } from '../ui/scriptViews';
 import { publishDeclaredQuest } from '../../../shared/game/quest/boundState';
 
 /** A quest the page presents: `installQuestPresentation` or its entered form, or a test's. */

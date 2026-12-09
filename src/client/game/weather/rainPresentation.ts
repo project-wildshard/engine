@@ -11,13 +11,13 @@ import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight
 import { WaterSurface } from '../systems/looks/waterSurface';
 import { ForestRoofMask } from '../looks/forestRoofMask';
 import { forestPage } from '../shardfile/forestPage';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { rainCurtainGeometry } from '../systems/looks/rainCurtain';
 import { installChannelPrograms } from '../../../shared/game/animation/channelPrograms';
 import { graphParamRoots } from '../looks/graphDaySky';
 import { RainPresentationSchema, type RainPresentationRows } from '@wildshard/format/rainPresentation';
 import { GeometryPack } from '@wildshard/engine/models/geometryPack';
-import { fetchLaneBake } from '../plugin/geometry';
+import { fetchLaneBake } from '../models/geometry';
 import { lentLook, pushLentParams, setLentParam, setLentTexture } from '../shardfile/lentLooks';
 
 /**

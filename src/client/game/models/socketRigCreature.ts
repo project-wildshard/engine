@@ -14,7 +14,7 @@ import { SocketRigCreatureSchema } from '@wildshard/format/socketRigCreature';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { SocketRigCard } from '../boss/socketRig';
 import { HeldEquipment } from '../weapons/heldEquipment';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 
 /** One boss creature card (see the module note). */
 export class SocketRigCreature {

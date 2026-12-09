@@ -95,7 +95,7 @@ export const DONE = {
     'src/client/game/ambient/foragerDraw.ts': { why: 'the native forager population, one draw over its owner rows: a population, not placed world', counts: { InstancedMesh: 1 } },
     'src/client/game/vehicles/vehicleFx.ts': { why: 'meta MIRROR-SALT-ZONE MSZ14b: a wrecked vehicle\'s break-apart chunks, one bounded draw that settles and empties: an effect, like CoinBurst', counts: { InstancedMesh: 1 } },
     'src/client/game/loot/CoinMotion.ts': { why: 'loot coins in flight to the player: an effect, like CoinBurst', counts: { InstancedMesh: 1 } },
-    'src/client/game/plugin/scene.ts': { why: "a plugin scene's declared instanced nodes, built from admitted scene data; the shard's data owns what is drawn", counts: { InstancedMesh: 1 } },
+    'src/client/game/models/scene.ts': { why: "a plugin scene's declared instanced nodes, built from admitted scene data; the shard's data owns what is drawn", counts: { InstancedMesh: 1 } },
     'src/client/game/weapons/weaponFamily.ts': { why: "a declared weapon family's held frame merged from primitives: held gear, not a thing in the world", counts: { mergeGeometries: 1 } },
     'src/client/game/population/projection.ts': { why: "a population's projectile volley: an effect", counts: { InstancedMesh: 1 } },
     'src/client/game/quest/figures.ts': { why: "G571: a quest page's placed kit figures, built from admitted kit rows; the still part registers once as world", counts: { 'registry add with object': 1 } },
@@ -107,7 +107,7 @@ export const DONE = {
     'src/client/game/shardfile/worldSceneWeld.ts': { why: 'Frozen Z2 instances hydrate declared capacity and matrix rows as Scope-owned native draws; no procedural shard content', counts: { InstancedMesh: 1 } },
     'src/client/game/shardfile/worldScenes.ts': { why: 'G483: declared static scene parts own their collider rows through the resident registry; no procedural shard construction', counts: { 'registry add with object': 1 } },
     // 7def4ee68: same Sky chain / Signal rope instance draw, moved to its host.
-    'src/client/game/plugin/ui.ts': { why: '7def4ee68: the existing private-scene instance owner moved from Sky islet chains and Signal well rope; the called model owns the geometry, never a new world thing', counts: { InstancedMesh: 1 } },
+    'src/client/game/ui/scriptViews.ts': { why: '7def4ee68: the existing private-scene instance owner moved from Sky islet chains and Signal well rope; the called model owns the geometry, never a new world thing', counts: { InstancedMesh: 1 } },
     // bf05c8c27: same Pine wildlife / Nalati flock instance draw, shared owner.
     'src/client/game/looks/posedInstances.ts': { why: 'bf05c8c27: the existing posed creature instance owner shared by Pine wildlife and the Nalati flock (creatures, M5); geometry and poses stay with their model', counts: { InstancedMesh: 1 } },
     'src/client/engine/render/precompile.ts': { why: 'Compile-only detached shader stand-in borrows the source instance layout and buffers; never placed or drawn as world content', counts: { InstancedMesh: 1 } },
@@ -138,7 +138,7 @@ export const DONE = {
     'src/client/engine/world/interact/Interactables.ts': { why: "draws the interactables' copies (models in src/client/engine/models/interact.ts, placed drawnInto its batches)", counts: { BatchedMesh: 2 } },
     'src/client/engine/world/lowpolyKit.ts': { why: "a geometry kit the models' builders share (no thing of its own)", counts: { mergeGeometries: 1 } },
     'src/client/engine/world/geometryKit.ts': { why: "the engine geometry kit's shape builders (a rope's segments merged; no thing of its own)", counts: { mergeGeometries: 1 } },
-    'src/client/game/plugin/geometry.ts': { why: "the kit system's merged primitives (SHARD-PLATFORM M3, from Pine Hollow's models/antlerKing.ts, a models file): a worn prop's primitive parts (a lantern frame, a ribcage) merged into one geometry, no thing of its own; and a scatter baked offline drawn as one instanced draw per set (Sky Reach's island dressing): a generator's placed copies, their float32 instance matrices and colours, in the caller's geometry and material", counts: { mergeGeometries: 1, InstancedMesh: 1 } },
+    'src/client/game/models/geometry.ts': { why: "the kit system's merged primitives (SHARD-PLATFORM M3, from Pine Hollow's models/antlerKing.ts, a models file): a worn prop's primitive parts (a lantern frame, a ribcage) merged into one geometry, no thing of its own; and a scatter baked offline drawn as one instanced draw per set (Sky Reach's island dressing): a generator's placed copies, their float32 instance matrices and colours, in the caller's geometry and material", counts: { mergeGeometries: 1, InstancedMesh: 1 } },
   },
 };
 

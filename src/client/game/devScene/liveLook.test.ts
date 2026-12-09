@@ -22,7 +22,7 @@ async function built(source: Shardfile['look']): Promise<{ strategy: LookStrateg
   const sky = { setKeyLight: () => undefined, csm: undefined };
   const backdrop = await (strategy.backdrop as unknown as (c: { sky: typeof sky }) => Promise<{ clock: { azimuthOffset: number; maxElevation: number } }>)({ sky });
   const tone = { mode: ToneMappingMode.AGX }, fx = { tone, vignette: { offset: 0.32, darkness: 0.4 }, bloom: { intensity: 0, luminanceMaterial: { threshold: 1 }, mipmapBlurPass: { radius: 0.6 } } };
-  // the engine chain's bloom as the level grade sets it at boot (plugin/context.ts: the look light's bloom; off here)
+  // the engine chain's bloom as the level grade sets it at boot (shard/context.ts: the look light's bloom; off here)
   const chain: unknown[] = [tone];
   const ctx = { engineChain: () => chain, scene: new THREE.Scene(), scope: new Scope('test.liveLook'), fx, renderer: null } as unknown as Parameters<ExtendLook['compose']>[0];
   (strategy as ExtendLook).compose(ctx);

@@ -28,7 +28,7 @@ import { TIER, TIER_CONFIG, type Tier } from '@wildshard/engine/core/tier';
 import type { Renderer } from '@wildshard/engine/render/renderer';
 import { PaintedWorldSchema, type PostGraphEffect, type PostGraphLookRow, type PostGraphWrite } from '@wildshard/format/postGraphLook';
 import type { ScaledPostRow } from '@wildshard/format/scaledPost';
-import { uniformsFrom, type UniformMap } from '../plugin/shaderFamily';
+import { uniformsFrom, type UniformMap } from './shaderFamily';
 import { ScaledPostPass, precompileScaledPost, prepareScaledPost } from './scaledPost';
 import { borrowsUniforms, hasLentLook, lendUniforms, lentUniforms, setLentParam, setLentTexture } from '../shardfile/lentLooks';
 import { paintedAir } from './paintedLook';

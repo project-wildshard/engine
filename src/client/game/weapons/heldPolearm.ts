@@ -26,7 +26,7 @@ import * as THREE from 'three';
 import * as schema from 'valibot';
 import { ThrownWeaponProfileSchema } from '@wildshard/format/weaponProfiles';
 import { PolearmContact } from '../../../shared/game/weapons/polearmContact';
-import { createModelLibrary } from '@wildshard/engine/game/plugin/geometry';
+import { createModelLibrary } from '@wildshard/engine/game/models/geometry';
 import { ItemCatalogue } from '@wildshard/engine/game/loadout/itemCatalogue';
 import { SWORD_WOOD } from '@wildshard/engine/game/weapons/starterMeleeProfile';
 import type { ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';

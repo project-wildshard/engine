@@ -1,4 +1,4 @@
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import type { TimedEncountersRows } from '@wildshard/format/encounterRows';
 import type { BufferGeometry, Vector3 } from 'three';
 import { app } from '@wildshard/engine/app/runtime';

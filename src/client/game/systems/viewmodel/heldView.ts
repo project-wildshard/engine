@@ -28,11 +28,11 @@ import { toonLighting } from '../../looks/toonLighting';
 import { loadCatalogueFolder, runtimeLookMaterials } from '../../shardfile/runtimeFolder';
 import { heldMapUrl } from '../../../../shared/game/shardfile/cookedKtx2Table';
 import type { ShardFolder } from '../../../../shared/game/shardfile/shardFolder';
-import { createClientScene } from '../../plugin/scene';
+import { createClientScene } from '../../models/scene';
 import { worldScenePool } from '../../shardfile/scenePools';
-import { BLEND_ADD_KEEP_ALPHA } from '../../plugin/shaderFamily';
+import { BLEND_ADD_KEEP_ALPHA } from '../../looks/shaderFamily';
 import type { ShardSword } from '../../shard/manifest';
-import type { ShardContext } from '../../plugin/context';
+import type { ShardContext } from '../../shard/context';
 import { ARM_CLIPS, SWIM_CLIPS, armClipNames } from './armClips';
 import { RigArms, skinRigid, swordArmsOf, vmScale, type RigState } from './rigArms';
 

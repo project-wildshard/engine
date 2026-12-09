@@ -16,7 +16,7 @@ import { SkyRig } from '../src/client/engine/world/skyRig';
 import { activeLevel, configureLevel } from '../src/shared/engine/level/selection';
 import { Scope } from '../src/shared/engine/app/scope';
 import { app } from '../src/client/engine/app/runtime';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { installKitWorldFixture } from './fixtures/kit-world';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';

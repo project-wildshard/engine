@@ -95,7 +95,7 @@ export const SECTION_HOSTS = Object.freeze({
   'sim/sim': ['src/server/game/shardfile/scripts.ts#createShardfileScriptLane'],
   'sim/hooks': ['src/server/game/shardfile/scripts.ts#createShardfileScriptLane'],
   'sim/client-scripts': ['src/client/game/shardfile/clientScripts.ts#createShardfileClientScripts'],
-  'sim/client-channels': ['src/client/game/plugin/ui.ts#ClientScriptViews'],
+  'sim/client-channels': ['src/client/game/ui/scriptViews.ts#ClientScriptViews'],
   'sim/plumbing': ['src/client/game/shard/declaredPlumbing.ts#installDeclaredPlumbing'],
   'audio/audio': ['src/client/engine/audio/declared.ts#installDeclaredAudio'],
   'ui/card': [], // Discovery metadata; no per-shard executable implementation.

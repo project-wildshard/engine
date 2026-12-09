@@ -18,7 +18,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { audioLog } from '@wildshard/engine/audio/audioLog';
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 import { InteractSfx } from '@wildshard/engine/audio/interactSfx';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { wirePage } from '../shardfile/wirePage';
 
 type DeclaredQuest = Shardfile['quests']['quests'][number];

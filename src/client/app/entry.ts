@@ -719,7 +719,7 @@ async function startSelected(): Promise<void> {
     import('@wildshard/engine/game/systems/species/install'), import('@wildshard/engine/game/icons'),
     import('@wildshard/engine/game/models/specimenCatalogue'), import('@wildshard/engine/game/data/pickupCatalogue'),
     import('@wildshard/engine/game/models/interact'), import('@wildshard/engine/game/bag/starter.generated'),
-    import('@wildshard/engine/game/systems/tools/hoverboard'), import('@wildshard/engine/game/plugin/audio'),
+    import('@wildshard/engine/game/systems/tools/hoverboard'), import('@wildshard/engine/game/audio/runtimeAudio'),
     import('@wildshard/engine/game/systems/species/view/boar'), import('@wildshard/engine/game/weapons/weaponFamily'),
     import('@wildshard/engine/game/shardfile/clientSource'), import('@wildshard/engine/game/shardfile/runtimeFolder'),
     import('@wildshard/engine/game/boot/loadingPaths'),

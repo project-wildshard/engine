@@ -26,7 +26,7 @@ const files = {
   'node_modules/@wildshard/format/package.json': JSON.stringify({ name: '@wildshard/format', exports: { './wire': './src/format/wire.ts' } }),
   'node_modules/@wildshard/format/src/format/wire.ts': '/** One wire frame. */\nexport interface Wire { v: number }\n',
   'src/server/engine/level/context.ts': 'export interface LevelContext {\n  /** The time. */\n  now(): number\n}\n',
-  'src/client/game/plugin/context.ts': 'export interface ShardContext {\n  /** The shard. */\n  name: string\n}\n',
+  'src/client/game/shard/context.ts': 'export interface ShardContext {\n  /** The shard. */\n  name: string\n}\n',
   'docs/.keep': '',
 };
 

@@ -6,7 +6,7 @@ import { DirectorsSchema } from '@wildshard/format/directorStages';
 import { EntrywaysSchema } from '@wildshard/format/entryways';
 import { PropsSchema } from '@wildshard/format/props';
 import { Scope } from '@wildshard/engine/app/scope';
-import type { ShardContext } from '@wildshard/engine/game/plugin/context';
+import type { ShardContext } from '@wildshard/engine/game/shard/context';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { installDeclaredPortalRide } from '../src/client/game/shardfile/portalRideBinding';
 import { emptyShardfile } from '../src/shared/host/author';

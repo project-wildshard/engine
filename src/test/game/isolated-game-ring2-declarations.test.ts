@@ -32,7 +32,7 @@ test('game arena and riding saves retain original revisions, tags and fixed tupl
 });
 
 describe('isolated-game-look-expression-declarations',()=>{
-for(const name of ["client/looks/toonLighting","client/plugin/shaderFamily","shared/riding/taming","client/looks/grassPresentation","client/looks/toonLook","client/grid/frameModel","shared/shardfile/clientState","client/audio/theme","client/generators/pickups"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["client/looks/toonLighting","client/looks/shaderFamily","shared/riding/taming","client/looks/grassPresentation","client/looks/toonLook","client/grid/frameModel","shared/shardfile/clientState","client/audio/theme","client/generators/pickups"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
@@ -40,7 +40,7 @@ for(const name of ["client/looks/toonLighting","client/plugin/shaderFamily","sha
 
 test('game look expressions retain literal blending, mutable scales and typed factories',()=>{
  const consumer=resolve('src/test/game/t4-isolated-game-look-expression-declarations-consumer.ts');
- let source="import type {Color,BufferGeometry} from 'three';\nimport {toonLighting} from '../../client/game/looks/toonLighting';\nimport {BLEND_KEEP_ALPHA} from '../../client/game/plugin/shaderFamily';\nimport {LYDIAN,thirdAbove,ARRANGEMENTS} from '../../client/game/audio/theme';\nimport {seaGlassGeometry,authoredPickups} from '../../client/game/generators/pickups';\ndeclare const state:ReturnType<typeof toonLighting>;\nexport const light:Color=state.uToonLift.value;\nexport const mode:5=BLEND_KEEP_ALPHA.blending;\nLYDIAN.push(12);\nexport const note:number=thirdAbove(60,[0,3,7]);\nexport const shape:BufferGeometry=seaGlassGeometry();\nexport const arrangements=ARRANGEMENTS.theme.segments;\nexport const pickup=authoredPickups[0];\n";
+ let source="import type {Color,BufferGeometry} from 'three';\nimport {toonLighting} from '../../client/game/looks/toonLighting';\nimport {BLEND_KEEP_ALPHA} from '../../client/game/looks/shaderFamily';\nimport {LYDIAN,thirdAbove,ARRANGEMENTS} from '../../client/game/audio/theme';\nimport {seaGlassGeometry,authoredPickups} from '../../client/game/generators/pickups';\ndeclare const state:ReturnType<typeof toonLighting>;\nexport const light:Color=state.uToonLift.value;\nexport const mode:5=BLEND_KEEP_ALPHA.blending;\nLYDIAN.push(12);\nexport const note:number=thirdAbove(60,[0,3,7]);\nexport const shape:BufferGeometry=seaGlassGeometry();\nexport const arrangements=ARRANGEMENTS.theme.segments;\nexport const pickup=authoredPickups[0];\n";
  const options:ts.CompilerOptions={strict:true,exactOptionalPropertyTypes:true,noUncheckedIndexedAccess:true,
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,
   types:[],skipLibCheck:true,noEmit:true};
@@ -177,7 +177,7 @@ test('game registries retain literal identities, readonly rows and live singleto
 });
 
 describe('isolated-game-rig-default-declarations',()=>{
-for(const name of ["shared/systems/looks/grassField","client/systems/viewmodel/rigArms","client/weapons/heldLauncher","client/weapons/heldPolearm","client/weather/rainPresentation","client/plugin/headless","client/plugin/geometry","shared/grid/ghosts","client/grid/live","client/systems/species/view/boar"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["shared/systems/looks/grassField","client/systems/viewmodel/rigArms","client/weapons/heldLauncher","client/weapons/heldPolearm","client/weather/rainPresentation","client/shard/headless","client/models/geometry","shared/grid/ghosts","client/grid/live","client/systems/species/view/boar"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
@@ -202,7 +202,7 @@ test('game rigs and default diagnostics retain resource ownership and mutable tu
 });
 
 describe('isolated-game-save-slot-declarations',()=>{
-for(const name of ["shared/saves","shared/grapple/sim","shared/grid/continuations","server/ai/brain","client/plugin/context","shared/quest/interactionRows","shared/quest/legacyRecords","shared/quest/persistence","client/weapons/Sword"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["shared/saves","shared/grapple/sim","shared/grid/continuations","server/ai/brain","client/shard/context","shared/quest/interactionRows","shared/quest/legacyRecords","shared/quest/persistence","client/weapons/Sword"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
@@ -210,7 +210,7 @@ for(const name of ["shared/saves","shared/grapple/sim","shared/grid/continuation
 
 test('game save slots and context aliases retain exact reads and writes',()=>{
  const consumer=resolve('src/test/game/t4-isolated-game-save-slot-declarations-consumer.ts');
- let source="import type {SaveSlot} from '@wildshard/engine/saves/store';\nimport {progressSave,inventorySave,purseSave,bountySave} from '../../shared/game/saves';\nimport {gridCells,gridHomeSim,type GridHomeHandoff} from '../../client/game/plugin/context';\nimport type {GridCellEvents} from '../../shared/game/grid/cellEvents';\nexport const coins:SaveSlot<number>=purseSave;\nexport const cells:GridCellEvents=gridCells;\nexport const home:GridHomeHandoff=gridHomeSim;\nexport const progress:ReturnType<typeof progressSave.read>={counts:{},earned:[],title:null,playS:0};\nexport const inventory:ReturnType<typeof inventorySave.read>={counts:{},order:[]};\nexport const bounty:ReturnType<typeof bountySave.read>={example:2};\n";
+ let source="import type {SaveSlot} from '@wildshard/engine/saves/store';\nimport {progressSave,inventorySave,purseSave,bountySave} from '../../shared/game/saves';\nimport {gridCells,gridHomeSim,type GridHomeHandoff} from '../../client/game/shard/context';\nimport type {GridCellEvents} from '../../shared/game/grid/cellEvents';\nexport const coins:SaveSlot<number>=purseSave;\nexport const cells:GridCellEvents=gridCells;\nexport const home:GridHomeHandoff=gridHomeSim;\nexport const progress:ReturnType<typeof progressSave.read>={counts:{},earned:[],title:null,playS:0};\nexport const inventory:ReturnType<typeof inventorySave.read>={counts:{},order:[]};\nexport const bounty:ReturnType<typeof bountySave.read>={example:2};\n";
  const options:ts.CompilerOptions={strict:true,exactOptionalPropertyTypes:true,noUncheckedIndexedAccess:true,
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,
   types:[],skipLibCheck:true,noEmit:true};

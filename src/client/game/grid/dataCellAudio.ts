@@ -10,7 +10,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { installDeclaredAudio, type DeclaredAudioPorts } from '@wildshard/engine/audio/declared';
 import type { AudioData } from '@wildshard/format/audio';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { declaredWeaponVoices } from '../plugin/audio';
+import { declaredWeaponVoices } from '../audio/runtimeAudio';
 import { sceneZoneProfile } from '@wildshard/engine/audio/declaredAmbience';
 import { cellScore, pageScoreProfiles, scoreProfile, type CellScorePorts } from '../shardfile/declaredScore';
 import type { RegionalRuntimePage } from './regionalRuntime';

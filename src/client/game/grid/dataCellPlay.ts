@@ -45,7 +45,7 @@ export function cellPagePort(page: Pick<RegionalRuntimePage, 'world'>, stay: Sco
 export async function enterDataCellPlay(source: Shardfile, page: Pick<RegionalRuntimePage, 'world'>, stay: Scope, instance: string, here: () => boolean,
   parts: DataCellPlayParts): Promise<string[]> {
   if (!PLAY_INSTALLS.some(entry => entry.wants(source))) return [];
-  const [chips, ui] = await Promise.all([import('@wildshard/engine/quest/view/ui'), import('../plugin/ui')]);
+  const [chips, ui] = await Promise.all([import('@wildshard/engine/quest/view/ui'), import('../ui/scriptViews')]);
   if (stay.disposed || stay.disposing) return [];
   return installPlay(source, cellPagePort(page, stay, instance, here, parts,
     { raceClock: () => new chips.RaceClockChip(stay), steer: () => new chips.SteerChip(stay), talkBox: () => ui.talkBox(stay.child('talks')) }));

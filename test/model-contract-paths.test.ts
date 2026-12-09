@@ -72,7 +72,7 @@ describe('model contract after client relocation', () => {
   });
 
   it.each([
-    ['src/client/game/plugin/ui.ts', 'new InstancedMesh();'],
+    ['src/client/game/ui/scriptViews.ts', 'new InstancedMesh();'],
     ['src/client/game/shardfile/worldSceneWeld.ts', 'new InstancedMesh();'],
     ['src/client/game/looks/posedInstances.ts', 'new THREE.InstancedMesh();'],
     ['src/client/engine/entities/bakedHerd.ts', 'new THREE.InstancedMesh();'],

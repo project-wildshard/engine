@@ -5,7 +5,7 @@ import * as gpu from '../src/client/engine/core/gpuOnly';
 import { Scope } from '../src/shared/engine/app/scope';
 import { type Piece, WorldRegistry } from '../src/client/engine/world/registry';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import type { ShardWorld } from '../src/server/game/shard/world';
 import { CLIENT_FEATURES, admitClientPlan } from '../src/client/game/shardfile/clientPlan';

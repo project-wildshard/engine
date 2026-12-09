@@ -3,7 +3,7 @@ import type { WorldScenesSection } from '@wildshard/format/worldScenes';
 import type { WorldSceneRecipe } from '@wildshard/format/clientChannels';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { applySurfaceLooks } from '../systems/looks/surfaceLooks';
-import type { WorldScenePorts } from '../plugin/scene';
+import type { WorldScenePorts } from '../models/scene';
 import { sceneBakeSource, sceneModelSource, sceneSourceDeclares, sceneModelDefinition, sceneSurfaceInputs } from './sceneSources';
 
 type Step = WorldScenesSection['steps'][number];

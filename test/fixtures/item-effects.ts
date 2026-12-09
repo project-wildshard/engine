@@ -4,7 +4,7 @@ import type { Scope } from '../../src/shared/engine/app/scope';
 import type { EffectService } from '../../src/shared/engine/combat/effects/EffectService';
 import type { PlayerHealth } from '../../src/shared/engine/combat/health';
 import type { EffectTarget } from '../../src/shared/engine/combat/effects/types';
-import type { ShardContext } from '../../src/client/game/plugin/context';
+import type { ShardContext } from '../../src/client/game/shard/context';
 import type { Owned } from '../../src/shared/game/loot/Owned';
 import { parseItems } from '@wildshard/format/items';
 import { DRIFTWOOD_SWORDS } from '../../src/shards/driftwood-isle/generators/items';

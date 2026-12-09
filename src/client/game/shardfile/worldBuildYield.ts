@@ -1,4 +1,4 @@
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { buildYield } from '@wildshard/engine/core/workSlice';
 
 /**

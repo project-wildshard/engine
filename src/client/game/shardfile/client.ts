@@ -2,7 +2,7 @@ import { setLampPanels } from '@wildshard/engine/render/lookLight';
 import {readModuleGroups} from '@wildshard/engine/boot/download';
 import { whenControl } from '@wildshard/engine/boot/prefetch';
 import { forgetFinishedShaders } from '@wildshard/engine/render/shaderPatches';
-import type * as ScriptPresentation from '../plugin/ui';
+import type * as ScriptPresentation from '../ui/scriptViews';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { SystemSpec } from '@wildshard/engine/app/systems';
 import type * as LootPresentation from '../loot/runtime';
@@ -49,7 +49,7 @@ import type { EquipmentIcon } from '@wildshard/engine/combat/Equipment';
 import { installDeclaredAudio, type DeclaredAudioPorts } from '@wildshard/engine/audio/declared';
 import { pageScoreProfiles } from './declaredScore';
 import { TIER } from '@wildshard/engine/core/tier';
-import { pageGridInstance, type ShardContext } from "../plugin/context";
+import { pageGridInstance, type ShardContext } from "../shard/context";
 import type { ShardPlayHost } from '../../../shared/game/shard/runtime';
 import { installDeclaredPlumbing } from '../shard/declaredPlumbing';
 import { declaredFolderCompendium, declaredDay, declaredWeather } from '../../../shared/game/shard/declaredRows';
@@ -57,7 +57,7 @@ import { installItemCatalogue } from './itemCatalogue';
 import { installDeclaredTargets, spentUses } from '../shard/declaredTargets';
 import { ownedLineFields } from './ownedLines';
 import { hasTalks, heldMove, installPlay, playWire } from './playInstalls';
-import type { ClientScriptViewTarget } from "../plugin/ui";
+import type { ClientScriptViewTarget } from "../ui/scriptViews";
 import type { ClientScriptTarget } from '@wildshard/format/clientScripts';
 import type { LedgerCatalogueItem } from '../../../shared/game/ledger';
 import { EmptyEquipment } from './emptyEquipment';
@@ -534,7 +534,7 @@ export class ShardfileClient {
    *  task at 4x CPU). Each part runs under the owner the call began with, and the sim does not step until the last part. */
   async play(ctx: ShardContext): Promise<void> {
     const own = enteredOwner(), scope = ctx.scope, product = ctx.product;
-    const presentation = this.mode === 'full' && !this.nativeFeatures && (this.source.clientScripts.bindings.length > 0 || this.source.quests.quests.length > 0 || (this.source.targets.talks?.length ?? 0) > 0) ? await import('../plugin/ui') : null;
+    const presentation = this.mode === 'full' && !this.nativeFeatures && (this.source.clientScripts.bindings.length > 0 || this.source.quests.quests.length > 0 || (this.source.targets.talks?.length ?? 0) > 0) ? await import('../ui/scriptViews') : null;
     const lootPresentation = this.mode === 'full' && !this.nativeFeatures && this.source.rows.loot.some(row => 'gear' in row) ? await import('../loot/runtime') : null;
     const compendium = this.mode === 'full' && !this.nativeFeatures && this.source.rows.compendiums.length > 0 ? await import('../compendium/install') : null;
     if (ctx.scope !== scope || ctx.product !== product || scope.disposed || scope.disposing) throw new Error('Shardfile left during presentation import');
@@ -794,7 +794,7 @@ export class ShardfileClient {
       let held = ctx.scope.child('shardfile.quests');
       installQuests(source.quests, views(held), presentation);
       ctx.scope.expose(window, '__shardfileDevQuests', async (quests: Shardfile['quests']): Promise<boolean> => {
-        const ui = presentation ?? await import('../plugin/ui');
+        const ui = presentation ?? await import('../ui/scriptViews');
         if (ctx.scope.disposed) return false;
         // the old views go first: a quest's system keeps its id across the swap
         held.dispose(); held = ctx.scope.child('shardfile.quests');

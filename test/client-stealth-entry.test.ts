@@ -6,7 +6,7 @@ import type { TargetHit } from '../src/client/engine/combat/types';
 import type { Player } from '../src/client/engine/player/Player';
 import { parseClientPlan, type ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { HeldClaims, HeldSlotKit } from '../src/client/game/loadout/claims';
 import type { StealthController } from '../src/client/game/stealth/controller';
 import type { PageRidingView } from '../src/client/game/riding/client';

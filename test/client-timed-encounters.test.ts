@@ -15,7 +15,7 @@ import type { DayCycleClock } from '../src/shared/engine/world/dayCycle';
 import { TimedEncountersSchema } from '@wildshard/format/encounterRows';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import type { ShardWorld } from '../src/server/game/shard/world';
 import type { ShardRuntime } from '../src/shared/game/shard/runtime';
 import type { FixedDraws } from '../src/client/game/models/fixedDraws';

@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import * as v from 'valibot';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
-import type {ShardContext} from '../src/client/game/plugin/context';
+import type {ShardContext} from '../src/client/game/shard/context';
 import {SceneDressing} from '../src/client/game/shardfile/sceneDressing';
 import {SceneDressingSchema} from '@wildshard/format/sceneDressing';
 

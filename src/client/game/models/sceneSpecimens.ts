@@ -4,12 +4,12 @@ import { defineSceneModels, type SceneModelRow, type ModelDef } from '@wildshard
 import type { PrivateScene } from '@wildshard/format/clientChannels';
 import type { SurfaceLook } from '@wildshard/format/surfaceLooks';
 import { createHeldPresentation, type HeldMeleeRecipe, type HeldPresentationPorts } from '../weapons/weaponFamily';
-import { questNpcSpecimen, type QuestNpcModelRow, type QuestNpcModelSource } from '../plugin/ui';
-import type { ClientScenePorts } from '../plugin/scene';
+import { questNpcSpecimen, type QuestNpcModelRow, type QuestNpcModelSource } from '../ui/scriptViews';
+import type { ClientScenePorts } from './scene';
 import { applySurfaceLooks } from '../systems/looks/surfaceLooks';
 import { sceneModelSource, sceneBakeSource, sceneSurfaceInputs, sceneModelDefinitions } from '../shardfile/sceneSources';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import type { ModelFit } from '../plugin/geometry';
+import type { ModelFit } from './geometry';
 
 interface Ref { readonly library: string; readonly model: string }
 /** The old private-scene resource ids now name source libraries, never owners. */

@@ -1,4 +1,4 @@
-import type { ShardContext } from "../plugin/context";
+import type { ShardContext } from "../shard/context";
 import type { GridShellSelection } from '../grid/pageShell';
 import type { Audio } from '@wildshard/engine/audio/Audio';
 import type { Music } from '@wildshard/engine/audio/Music';

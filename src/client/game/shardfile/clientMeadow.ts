@@ -1,5 +1,5 @@
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { Grass } from '@wildshard/engine/world/Grass';
 import { macrotask } from '@wildshard/engine/boot/plan';
 import { Particles } from '../systems/looks/particles';

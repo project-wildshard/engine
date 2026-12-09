@@ -26,7 +26,7 @@ import { ownedCombatTargets } from '../../../shared/game/shardfile/aimTargetFilt
 import { readClientPlan } from './cookedDocument';
 import { clientOwnershipRules } from '@wildshard/format/clientOwnership';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
-import type { ShardContext } from '../plugin/context';
+import type { ShardContext } from '../shard/context';
 import { FolderError, type ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { clientSceneHandles, publishClientSceneHandles } from './clientSceneHandles';
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';

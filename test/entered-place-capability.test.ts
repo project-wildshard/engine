@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { installClientPhase, admitClientPlan, pageHomes } from '../src/client/game/shardfile/clientPlan';
 import * as places from '../src/client/game/shardfile/clientPlaceSets';

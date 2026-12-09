@@ -12,7 +12,7 @@ import { SHARDFILE_ADMISSION_LIMITS as limits } from '@wildshard/format/admissio
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { CONTENT_CAPS, PHONE_PLAYING_BYTES, _applyChunkConstants } from '@wildshard/engine/core/config';
 import { configureLevel } from '@wildshard/engine/level/selection';
-import { pageGridInstance, sourceManifest, compiledPageBoot, type PageMode } from '../plugin/context';
+import { pageGridInstance, sourceManifest, compiledPageBoot, type PageMode } from '../shard/context';
 import { PageResidency } from '../grid/pageResidency';
 import { ResidencyAllocator } from '../../../shared/game/grid/allocator';
 import { TIER, type Tier } from '@wildshard/engine/core/tier';

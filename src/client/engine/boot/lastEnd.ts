@@ -57,7 +57,7 @@ const PLAYER_RELOAD_MS = 30_000;
 const PLAYER_RETRY_MS = 60_000;
 
 /** what the running page is: its level, the resident list and the game's page mode (SF21a: the game's `'grid' | 'shard'`,
- *  src/client/game/plugin/context.ts), so the next boot knows which way in ended */
+ *  src/client/game/shard/context.ts), so the next boot knows which way in ended */
 export interface AliveInfo<M extends string = string> { slug: string; resident: string; mode: M }
 interface Stamp { t: number; build: string; slug: string; resident: string; mode: string }
 interface Unload extends Stamp { reason: string; reload?: true }

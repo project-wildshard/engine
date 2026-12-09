@@ -5,7 +5,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { legacyDouble } from '../src/test/engine/FakeGame';
 import { emptyShardfile } from '../src/shared/host/author';
 import { parseClientPlan, type ClientFeatureRow } from '@wildshard/format/clientPlan';
-import type { ShardContext } from '../src/client/game/plugin/context';
+import type { ShardContext } from '../src/client/game/shard/context';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 import { clientSceneHandles } from '../src/client/game/shardfile/clientSceneHandles';
 import { SceneHandles } from '../src/client/game/shardfile/sceneHandles';
