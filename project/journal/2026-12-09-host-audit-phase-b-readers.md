@@ -300,3 +300,20 @@ have none of.
   For a tape with no `requiredFacts` it should call
   `proveWalkSimulation(shard, assets, plan, { sections, product })`
   with the built folder, and print `moved`.
+
+## HA14: a held row's touch verbs, and no touch mode needed
+
+- An equipment row's `touch` is optional in the engine now, so the
+  format can make it optional and later delete it. `touchModeOf`
+  reads the row's legacy mode while it has one. Otherwise it reads
+  the format's legacy verbs backwards: a drawn attack is a bow, a
+  charged heavy is melee, a charged aim is a throw, anything else is
+  ranged. A row with neither gets the unarmed melee layout. The ammo
+  words and the bow look read through it.
+- The touch layout takes a held row's own verbs. Attack, aim, heavy,
+  lock, reload, jump and dodge stay the layout's discs. The first two
+  verbs past those ride in the verb slots, in a small context above
+  the item's own (`held.verbs.<row>`), pushed and popped with it. A
+  `hold` or `charge` press is a held button.
+- Not yet: a verb re-dressing a disc (its label or icon on attack or
+  aim), and a mount row's verbs (ModeVerbs widgets).

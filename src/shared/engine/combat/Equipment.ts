@@ -27,7 +27,8 @@ export interface WeaponUi {
   /** Magazine readouts offer touch reload; quivers keep their passive ammo chip. */
   ammo?: { label: string; segments: number; magazine?: boolean; kind?: ItemAmmoKind; bagLabel?: string; bagLabelFor?: string };
   inputContext?: string;
-  touch: keyof EquipmentTouchMap;
+  /** Deprecated by HOST-AUDIT HA14: a row says its `verbs`; read through `touchModeOf`, which falls back to them. */
+  touch?: keyof EquipmentTouchMap;
   /** HOST-AUDIT HA14: the item's thumb buttons, the primary first; a row without them draws its touch mode's */
   verbs?: readonly ItemTouchVerb[];
   lockOn: boolean; melee: boolean; tracers: boolean;
@@ -47,11 +48,26 @@ const DECLARED_AMMO: Readonly<Record<ItemAmmoKind, AmmoKind>> = { draw: 'arrow',
  * it says one; else its legacy touch mode: a bow draws from a quiver, a ranged row with no magazine spans one shot at a
  * time, anything else loads rounds. Null with no ammo row.
  */
-export function ammoKindOf(ui: Pick<WeaponUi, 'touch' | 'ammo'>): AmmoKind | null {
+export function ammoKindOf(ui: Pick<WeaponUi, 'touch' | 'ammo' | 'verbs'>): AmmoKind | null {
   if (ui.ammo === undefined) return null;
   if (ui.ammo.kind !== undefined) return DECLARED_AMMO[ui.ammo.kind];
-  if (ui.touch === 'bow') return 'arrow';
-  return ui.touch === 'ranged' && ui.ammo.magazine !== true ? 'bolt' : 'round';
+  const touch = touchModeOf(ui);
+  if (touch === 'bow') return 'arrow';
+  return touch === 'ranged' && ui.ammo.magazine !== true ? 'bolt' : 'round';
+}
+/**
+ * HOST-AUDIT HA14: the touch layout a held row takes. Its legacy `touch` while it has one; else what its verbs press, the
+ * format's legacy verbs read backwards: a drawn attack is a bow, a charged heavy a melee weapon, a charged aim a throw,
+ * and any other a ranged weapon. A row with neither is a melee one (the unarmed layout).
+ */
+export function touchModeOf(ui: Pick<WeaponUi, 'touch' | 'verbs'>): keyof EquipmentTouchMap {
+  if (ui.touch !== undefined) return ui.touch;
+  const verbs = ui.verbs ?? [], press = (action: string): ItemTouchVerb['press'] | undefined => verbs.find(verb => verb.action === action)?.press;
+  if (verbs.length === 0 || press('heavy') !== undefined) return 'melee';
+  if (press('attack') === 'draw') return 'bow';
+  // the game layer merges its throwing layout into the map (equipmentTypes.merge.d.ts); this layer cannot name it
+  if (press('aim') === 'charge') return 'throwing' as keyof EquipmentTouchMap;
+  return 'ranged';
 }
 export interface EquipmentMeta { name: string; icon: EquipmentIcon; blurb: string; category: string }
 /** a weapon's sound cues: fire, reload, impact, and the optional dry, hit, heavy and charge cues */
