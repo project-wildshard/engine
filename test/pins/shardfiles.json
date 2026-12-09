@@ -45,10 +45,10 @@
     },
     {
       "slug": "open-plot-clockwork-canyon",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "33d6adb75b713e5217eec822716395b26582cb9eb6d70a6df37830d3fb33b9b9",
-      "bytes": 12301824
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "afddc80e795ee4b92ba4917417dd8c9955b849f298785e78f3369f19d90a4504",
+      "bytes": 12234752
     },
     {
       "slug": "open-plot-coral-drift",
