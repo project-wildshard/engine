@@ -142,7 +142,7 @@ export class RowBodies {
     return within(() => { draw.finish(); if (frame !== undefined) draw.show(); return this; });
   }
   /** DL24 (J198): park one hidden rig of every model a row can ask for, so the boot's first frame builds its programs.
-   *  Call after the composer is built: a look's compose patches the scene's materials once (Far Reach's haze), and the
+   *  Call after the composer is built: a look's compose patches the scene's materials once (one zone's haze), and the
    *  rows' rigs, which all arrive after it, carry no such patch, so a rig parked before it keys a different program. */
   stageWarmRigs(quickCards = false): void {
     const kinds = [...activeLevel().spawns.map(row => row.kind), ...app.species.kinds()];

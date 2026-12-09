@@ -10,7 +10,7 @@
  *   capsule per leg (the knee stays as it died). Limits are in the bones' own angle space: a bone's bind rotation is
  *   identity, so a body's rotation relative to its parent body IS the bone's local rotation, the angles Animal.ts poses.
  *   A roll torque on the torso (the righting bias, RIGHT_KP) lays it down on its nearest side, legs out, never on its back.
- * - **rigid** (a custom rig with no upright capsule: the crab, Brasscap's Wyrm and bandits): one box body that carries the
+ * - **rigid** (a custom rig with no upright capsule: the crab, one zone's Wyrm and bandits): one box body that carries the
  *   whole mesh — the hit throws and tumbles it — while the species' own keyframed death (or skin `die` clip) still folds
  *   the limbs. An upright spring (UP_KP) lays it down on its base: the clip owns the corpse's pose, so the box never
  *   comes to rest on its head or back (TE-ENG11: the Wyrm landed upside down).

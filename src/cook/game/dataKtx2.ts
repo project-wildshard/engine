@@ -1,5 +1,5 @@
 /**
- * SF17 (J525): a data map is read byte for byte (Sunscar Dunes' sand grain, trail and key-shadow maps), so a lossy encode
+ * SF17 (J525): a data map is read byte for byte (one zone's sand grain, trail and key-shadow maps), so a lossy encode
  * would change what the shader reads. A shardfile carries it as a PNG (8-bit grey for an R8 map, RGB or RGBA for RGBA8), and
  * the cook writes it as a single-level KTX2, R8 or RGBA8 UNORM, linear, its level zstd-supercompressed: decoded, the PNG's
  * texels exactly, which three's KTX2 loader hands the page as a DataTexture (the shape `sand.ts` `rawKtx2` made by hand).

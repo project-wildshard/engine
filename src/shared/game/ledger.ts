@@ -21,7 +21,7 @@ const renamedInstance = (instance: string, old: string, now: string): string =>
 /** What an achievement is today, by its new slug and id; undefined when the reader holds no such rule. */
 export type AchievementRule = (shard: string, id: string) => { readonly title: string; readonly threshold: number } | undefined;
 /** A renamed shard keeps its profile progress (TC-SHIP-g): achievements and catalogue entitlements saved under a retired
- *  slug also count under its replacement (Brasscap Mesa's blender-template). Entries already under the new slug win and
+ *  slug also count under its replacement (one zone's blender-template). Entries already under the new slug win and
  *  the old entries stay, as the page's shard saves do (TC-SHIP-a). An entitlement carries its grants and repeat window
  *  under the instance as it was and as renamed, so neither key pays twice. An achievement carries only when `rule` (the
  *  reader's declared achievements) names it, under the declared title and threshold (a renamed shard may retitle one, and the next grant

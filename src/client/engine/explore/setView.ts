@@ -163,7 +163,7 @@ export function setsOf(model: string, sets: readonly RegisteredSet[]): Registere
 }
 
 /**
- * The objects that draw a set, each once: members drawn into one kit share it (a Nalati place's painted mesh), and an
+ * The objects that draw a set, each once: members drawn into one kit share it (a place's painted mesh), and an
  * object inside another one listed (a fire pit in its building's root) is drawn by that one.
  */
 export function drawnRoots(set: RegisteredSet): THREE.Object3D[] {

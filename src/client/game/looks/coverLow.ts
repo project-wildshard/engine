@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DW3 (mini-dw3, 2026-11-23): the streamed ground cover at phone Low. On the iPhone 13 at phone Low
+ * meta DW3 (mini-dw3, 2026-11-23): the streamed ground cover at phone Low. On the iPhone 13 at phone Low
  * (main 075d23671, DW1's route, cap 30) the west path, the altar and the walk back draw 525 to 606k cover triangles in
  * 12 to 13 draws, three quarters of their 0.82 to 0.95M (the leg census): far ferns 102k, far hibiscus 82k, near bushes
  * 74k, near hibiscus 67k, far bushes 66k, near tufts 61k, near daisies 54k, near ferns 49k, far tufts 36k. Those legs

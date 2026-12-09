@@ -25,7 +25,7 @@ type ShadowRenderer = Pick<Renderer, 'renderBufferDirect'> & { shadowMap: Pick<R
  */
 function depthKind(object: Object3D): string | null {
   // a plain caster has no kind: answered before any fact string is built (this runs for it on every shadow draw)
-  // PF3: a batched caster too (three's batching parameters): Pine's phone shadow pass alternated batches and plain meshes on
+  // PF3: a batched caster too (three's batching parameters): one zone's phone shadow pass alternated batches and plain meshes on
   // the stock material, re-evaluating its program ~7 times a frame (0.38 ms of a 2.4 ms pass at Chromium 4x)
   const base = object instanceof InstancedMesh ? `instanced${object.instanceColor === null ? '' : '+colour'}${object.morphTexture === null ? '' : '+morph'}`
     : object instanceof SkinnedMesh ? 'skinned'

@@ -1,7 +1,6 @@
 /**
  * World pins never cover a control (SHARD-PLATFORM playtest 1, E332). A pin (`hud.pin`, hudAdapters.ts) is projected onto
- * its world point, so a quest marker over an NPC who stands at the screen edge lands on whatever control sits there (Sky
- * Reach's "KEEPER 8 M" over HOVER). The pin pass reads the touch layer's visible controls a few times a second
+ * its world point, so a quest marker over an NPC who stands at the screen edge lands on whatever control sits there (one zone's "KEEPER 8 M" over HOVER). The pin pass reads the touch layer's visible controls a few times a second
  * (`controlRects`) and moves a pin that would overlap one to the nearest clear spot beside it (`placePin`); the controls,
  * slots and bands never move.
  */

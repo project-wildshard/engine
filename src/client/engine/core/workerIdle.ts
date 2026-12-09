@@ -17,7 +17,7 @@ export function decoderIdleMs(): number { return TIER === 'phone' ? PHONE_DECODE
 export function decodePoolSize(desktop: number): number { return TIER === 'phone' ? 1 : desktop; }
 
 /**
- * Whether an idle worker that drew on an OffscreenCanvas retires at all (DRIFTWOOD-FPS DF14). Chromium ends such a
+ * Whether an idle worker that drew on an OffscreenCanvas retires at all (DF14). Chromium ends such a
  * worker by finishing its GPU command buffer, and the page's main thread waits in `DidTerminateWorkerThread` until it
  * does: the far impostor decoder's 30 s retire was a 55 ms frame on the desktop route (a trace, 2026-11-23). The phone
  * tier still retires it, for the jetsam budget above; elsewhere it lives with the page.

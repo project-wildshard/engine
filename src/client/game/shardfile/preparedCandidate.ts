@@ -1,7 +1,7 @@
 /**
  * ONE-FORMAT OF23a: `wildshard prepare` (and `wildshard dev`) serve their shard inline as `ws-shardfile` and at
  * `/shardfiles/<slug>/`, where a release serves it. When this build's verdict table pins that product (an engine-pinned
- * shard such as Pine Hollow), the candidate's new index read as a stale client: the page reloaded, then failed at
+ * shard such as one zone), the candidate's new index read as a stale client: the page reloaded, then failed at
  * admission.modules (StaleClientError), so no pinned shard could prepare a new revision. A page that owns its inline
  * shard takes the candidate's rows out of the table before any descriptor is read: the candidate is then admitted by its
  * own index, as an unlisted product is (folder.ts `checkBuiltIndex`, `readFolderDescriptor`).

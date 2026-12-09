@@ -1,6 +1,6 @@
 /**
  * REMOTE-PLAYERS RP2 (Jake, 2026-11-12: "Jimmy doesn't have a character model"): the castaway's whole body, as another player
- * sees him. First person draws only the castaway's arms (driftwood-fp `fp-arms.glb`): tanned skin, a cream linen shirt with its
+ * sees him. First person draws only the castaway's arms (`fp-arms.glb`): tanned skin, a cream linen shirt with its
  * sleeves rolled to the elbow, bare hands. This is the rest of him in the same colours, read from that GLB's vertex colours and
  * lifted a little for a lit world: hair, face, the shirt, a rope belt, canvas trousers rolled to the shin, bare feet.
  *

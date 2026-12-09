@@ -7,7 +7,7 @@
  *     about the blade itself was seen edge-on), additive with a soft falloff from the blade out, drawn BEFORE the rig
  *     (after the viewmodel's depth clear): the blade and the hands paint over it, so the blade keeps its own colour and the
  *     light shows round it; it breathes (`breath`);
- *   - the edge / rim on the blade itself: the rig's own material (Driftwood's castaway arms, fpArms.ts `toonMaterial`
+ *   - the edge / rim on the blade itself: the rig's own material (one zone's castaway arms, fpArms.ts `toonMaterial`
  *     `blade`), fed the same level through SwordArms.glow — no draw of its own.
  * Cheap on purpose (the phone tier): 2 triangles, one draw, only while the glow is on (by day the quad is hidden: no draw);
  * the vertex shader places the corners from four uniforms, the fragment is a distance to a segment and an exp. No depth

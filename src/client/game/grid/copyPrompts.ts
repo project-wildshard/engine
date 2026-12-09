@@ -6,7 +6,7 @@
  * which runs the scene. The page offers them only while the feet stand in the entered copy (`enteredCopy`), and they go
  * with the region (built at admission, dropped at its disposal).
  *
- * An item scene's prompt (`targets.itemActions`: Brasscap's rack) is offered too (TEMPLATE-E2E TC-E1b): an entered copy holds
+ * An item scene's prompt (`targets.itemActions`: one zone's rack) is offered too (TEMPLATE-E2E TC-E1b): an entered copy holds
  * its declared kit (`dataCellKit.ts`), and the server runs the scene on the held item, as it does a standalone page's.
  */
 import { Vector3 } from 'three';

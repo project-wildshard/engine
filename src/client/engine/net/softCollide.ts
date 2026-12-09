@@ -1,4 +1,4 @@
-// QA-FEEDBACK-2026-11-19 row 54 (Jake, 16:13 Cancún, Driftwood's dock: "we walk through each other"): soft collision between
+// QA-FEEDBACK-2026-11-19 row 54 (Jake, 16:13 Cancún, one zone's dock: "we walk through each other"): soft collision between
 // players. Each player is a body as wide as its capsule. This page steers only its own player, and only through the move it sends:
 // the toward part of a move into another body fades out as the two meet, and two bodies that overlap each steer themselves apart.
 // The server steps that move like any other through the same character controller, so walls hold, nothing reconciles against

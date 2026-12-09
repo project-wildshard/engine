@@ -5,7 +5,7 @@ import { pageScope } from '../../../shared/engine/app/resources';
 interface Context { readonly canvas: EventTarget }
 /** PF3 / P4: a storage call reads the binding it targets from WebGL's own binding state (`getParameter`, the context's
  *  client-side record, no GPU round trip) instead of every bind being wrapped: the bind wrappers ran on every draw, 0.55 ms
- *  a frame of Pine's Developer view at Chromium 4x. Texture target → its binding (a cube face → the cube's). */
+ *  a frame of one zone's Developer view at Chromium 4x. Texture target → its binding (a cube face → the cube's). */
 const TEXTURE_BINDINGS: ReadonlyMap<number, number> = new Map([[0x0de1, 0x8069], [0x8513, 0x8514], [0x806f, 0x806a], [0x8c1a, 0x8c1d]]);
 /** buffer target → its binding (the element array binding follows the bound vertex array, as WebGL keeps it) */
 const BUFFER_BINDINGS: ReadonlyMap<number, number> = new Map([[0x8892, 0x8894], [0x8893, 0x8895], [0x8f36, 0x8f36], [0x8f37, 0x8f37],

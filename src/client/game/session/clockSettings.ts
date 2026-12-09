@@ -58,7 +58,7 @@ export function enterSkyClock(app: Pick<App, 'enterDayCycle'>, owners: readonly 
     return clock;
   };
   app.enterDayCycle(read, entered);
-  // the entry's Developer time reaches a sky published after it (Nalati's painted sky is built at play, G667)
+  // the entry's Developer time reaches a sky published after it (one zone's painted sky is built at play, G667)
   const seen = (): void => { read(); };
   entries.add(seen); entered.onDispose(() => { entries.delete(seen); });
   read();

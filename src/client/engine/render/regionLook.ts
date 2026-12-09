@@ -257,7 +257,7 @@ export function scopeLookChunks(root: THREE.Object3D, look: LookChunks, scope: S
   // The region's draws are patched as they are submitted: a guard on each node that carries a material (the engine's draw
   // admission port, ahead of the program lookup) visits the material it draws, so a swap or an array edited in place is
   // patched before its first program, with no per-frame read of every node (JavaScriptCore ran that read megamorphic: 120
-  // of 4940 samples of a steady Nalati Simulator profile on d587cf1c08). A node attached later is guarded when three's
+  // of 4940 samples of a steady one zone Simulator profile on d587cf1c08). A node attached later is guarded when three's
   // childadded / childremoved (watched on every node of the region) marks the region changed; the next sweep walks it once
   // and patches what it carries now, before any warm-up compiles it. A shadow or override draw (another material than the
   // node's own) and a node no longer under the region are left alone.

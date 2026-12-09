@@ -253,7 +253,7 @@ export class Redial {
     const gap = now - this.tickAt;
     this.tickAt = now;
     if (gap < AWAY_MS && hiddenMs < AWAY_MS) {
-      // SB31: a freeze of the page's own (a long task on arrival: 11.5 s on staging Pine Hollow) is not the link's silence: frames
+      // SB31: a freeze of the page's own (a long task on arrival: 11.5 s on staging one zone) is not the link's silence: frames
       // that came in it are queued behind it, so the watch counts only the time the page could have read them
       if (gap >= STRIP_MS) {
         this.thawedAt = now;

@@ -1,7 +1,7 @@
 // QA-FEEDBACK-2026-11-24 row 20 (J501's last silent exit; Sentry WILDSHARD-GAME-BX and BP): a page older than its zone's world,
 // caught while loading (`spawnDownload.ts`, NB2's `behindRooms`), threw a plain Error. It left through the J501 funnel instead: one
 // reload onto the rooms' revision, then the title's REV-BEHIND modal.
-// QA-FEEDBACK-2026-11-25 row 35 (the OB10 class): on staging v0.1.89 Mossgate's rooms ran r25 before the cook had written its packs
+// QA-FEEDBACK-2026-11-25 row 35 (the OB10 class): on staging v0.1.89 one zone's rooms ran r25 before the cook had written its packs
 // for the build (the cook index 404s), and that funnel looped: REV-BEHIND sent the page to the title, the title's read-ahead of the
 // selected zone hit the same refusal and left again, 76 loads in 90 s, ending black. Now a page that can't load its zone's revision
 // stays where it is: one steady "this zone is updating" card, which checks the cook's index again on a ladder (10, 20, 40, then every

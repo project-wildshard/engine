@@ -11,7 +11,7 @@ import { ambientTick, tap } from '@wildshard/engine/core/harnessTap';
 type Group=VoicePatches['groups'][string];
 interface Live {scope:Scope;gains:Map<string,GainNode>;filters:Map<string,BiquadFilterNode>}
 const mixers=new WeakMap<Audio,AudioVoicePatches>();
-/** each admitted rows object's parse, once (G639: every cell entry re-parsed it inside a ~180 ms Nalati activation frame) */
+/** each admitted rows object's parse, once (G639: every cell entry re-parsed it inside a ~180 ms one zone activation frame) */
 const admitted=new WeakMap<object,VoicePatches>();
 /** Client-only patch interpreter. Native mixers own samples/envelopes; rows own every voice, layer and bed. */
 export class AudioVoicePatches {

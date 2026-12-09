@@ -136,8 +136,7 @@ export async function withModelPlacementVisitor<T>(sky: Sky, visitor: ModelPlace
 }
 
 /**
- * A context for one shard (its sky, and the renderer when there is one). A structure shard has no engine Sky (Nine
- * Dragon, E306 M4): pass null — its models take their look from `once`, and reading `sky` throws.
+ * A context for one shard (its sky, and the renderer when there is one). A structure shard has no engine Sky (one zone, E306 M4): pass null — its models take their look from `once`, and reading `sky` throws.
  */
 export function modelContext(sky: Sky | null, renderer: Renderer | null = null, visitPlacement?: ModelPlacementVisitor): ModelContext {
   const memo = new Map<string, unknown>();

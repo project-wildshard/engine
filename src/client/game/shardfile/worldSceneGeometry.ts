@@ -34,7 +34,7 @@ function requireLive(owner: Scope): void {
 }
 /** MG9/MG11 (mini-webcontent2): a finished lease keeps no path to its template. Every closure here shares one scope, so
  *  `retire` names the asset by id rather than capturing `source`, and `done` drops the release and disposer hooks; a
- *  caller that keeps the lease (worldScenes' finish list did) then holds no template arrays (Pine: ~8 MB at control). */
+ *  caller that keeps the lease (worldScenes' finish list did) then holds no template arrays (one zone: ~8 MB at control). */
 function lease(owner: Scope, assets: Assets, source: BufferGeometry): WorldSceneGeometry {
   requireLive(owner);
   let release: (() => void) | null = assets.acquireResource(source);

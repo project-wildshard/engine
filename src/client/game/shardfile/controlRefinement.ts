@@ -24,7 +24,7 @@ export const SPAWN_VIEW_M = 221;
 export function spawnViewRadius(): number { return runtimePacksOn() ? Infinity : SPAWN_VIEW_M; }
 let spawnView: { readonly radius: number; readonly reference: 'camera' | 'player' } | null = null;
 /** DL21: before control a queue runs this many spawn-view jobs at once (no frame is drawn under the loader, so the one-job
- *  pacing of play only cost time: Pine's cold phone-link fence fetched 143 files the spawn set lacks); after control, one. */
+ *  pacing of play only cost time: one zone's cold phone-link fence fetched 143 files the spawn set lacks); after control, one. */
 export const FENCE_LANES = 4;
 /** Spawn-view jobs finished since the fence opened (the card's count). */
 let fenceDone = 0;
@@ -53,7 +53,7 @@ export async function prepareSpawnView(radius: number = spawnViewRadius(), settl
     // The total never goes back within the fence (sp-x2's review): jobs leave the queue's count as each one finishes.
     known = Math.max(known, fenceDone + waiting);
     // DL21: the settle's tiles count too ('tiles 31 of 48'): with packs on the whole cell attaches here while the fence
-    // holds one job, and Nine's cold Simulator card sat 2.5 s on 'Spawn view · 1 of 1' (8985b4e)
+    // holds one job, and one zone's cold Simulator card sat 2.5 s on 'Spawn view · 1 of 1' (8985b4e)
     const settled = tiles?.() ?? null;
     // the tiles' content stages count first (a tile completes at its last one): 'tiles 0 of 64 · stages 37 of 192'
     const stageCount = settled === null || settled.stagesTotal <= settled.total ? '' : ` · stages ${String(settled.stages)} of ${String(settled.stagesTotal)}`;

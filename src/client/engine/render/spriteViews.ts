@@ -24,7 +24,7 @@ const scratch = new THREE.Box3();
 /**
  * PLAY-IN-30S TP14: `Box3.setFromObject(object, true)`, the same smallest box, without three's per-vertex skinning. Three
  * skins each vertex through `getVertexPosition`: four 4×4 matrix products a vertex (the bone's world times its inverse),
- * 0.34 s of Pine's home step on a phone CPU for the herds' card shots. Here each bone's product is made once and a
+ * 0.34 s of one zone's home step on a phone CPU for the herds' card shots. Here each bone's product is made once and a
  * vertex takes a weighted sum of affine transforms. A skinned mesh with morph targets, any other mesh and an instanced
  * mesh go through three's own path, node by node.
  */

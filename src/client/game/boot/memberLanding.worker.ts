@@ -4,7 +4,7 @@ import { contentHash } from '../../../shared/game/shardfile/contentHash';
  * PLAY-IN-30S TP18: a spawn part member's check and keep, off the page thread. The page hands each member's bytes over
  * (transferred) with the sha256 its manifest lists; here they are hashed, and kept under their own URL in the spawn cache
  * when they match. WebCrypto's digest copies and hashes on the calling thread, and each `Cache.put` costs a fixed slice of
- * it: 0.35 s and 0.27 s of Pine's phone boot at CPU/4, now spent here.
+ * it: 0.35 s and 0.27 s of one zone's phone boot at CPU/4, now spent here.
  *
  * In: `{id, url, hash, type, cache, keep, bytes}`. Out: `{id, match, kept}`, with `failure` (and `quota` for a full disk)
  * when the keep threw; a failure to hash answers `{id, error}`, and the page then checks that member itself.

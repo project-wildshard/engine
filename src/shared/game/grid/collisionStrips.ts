@@ -3,7 +3,7 @@ import type { GeneratedStrip, StripMesh } from '@wildshard/engine/sim/strips';
 /** Native reinstallation data; presentation colours are consumed once by the road builder. */
 export type CollisionMesh = Pick<StripMesh, 'origin' | 'positions' | 'indices'>;
 /** Platform placement and entry metadata without references to render-only colour arrays or seam features. Features
- * (~55k small objects at the Driftwood dock) are read only by the presentation builders before this copy is made, and
+ * (~55k small objects at the dock) are read only by the presentation builders before this copy is made, and
  * every retained object lengthens WebKit's full collection (DF11 relay 7). */
 export type CollisionStrip = Omit<GeneratedStrip, 'mesh' | 'duplicates' | 'features'> & {
   readonly mesh: CollisionMesh;

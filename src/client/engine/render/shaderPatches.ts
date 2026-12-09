@@ -182,7 +182,7 @@ export function patchShader(mat: THREE.Material, id: string, order: number, fn: 
 }
 
 /** per patched material: its patch suffix and keys, and the finished keys by renderer key (a node material is asked for
- *  its key on every draw, and each answer concatenated anew: ~345 MiB in a 20 s steady Nalati window), kept only when every
+ *  its key on every draw, and each answer concatenated anew: ~345 MiB in a 20 s steady window), kept only when every
  *  patch key is a string or declared `pureKey` */
 const nodePatchKeys = new WeakMap<State, { readonly entries: readonly Entry[]; readonly suffix: string; readonly keys: readonly ShaderPatchKey[]; readonly results: Map<string, string> | null;
   /** the last renderer key asked and its result: a node key runs to hundreds of KB, and the warm draw passes the same kept

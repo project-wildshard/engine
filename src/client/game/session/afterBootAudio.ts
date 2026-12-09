@@ -1,5 +1,5 @@
 /** QA 11-25 row 72: the audio a boot decodes after control (the deferred level audio, then the late title music) runs
- * beside the first playable frames, so a reading taken at control can catch it at any point: Nalati's control ledger read
+ * beside the first playable frames, so a reading taken at control can catch it at any point: one zone's control ledger read
  * 2.65 MB of audio or 23.02 MB by timing alone. This names that work's state, so a meter can wait for it to settle. */
 export type AfterBootAudioState = 'none' | 'pending' | 'done';
 

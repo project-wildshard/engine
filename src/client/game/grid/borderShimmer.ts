@@ -196,7 +196,7 @@ function groundNear(cells: readonly ShimmerCell[], x: number, z: number): number
   return 0;
 }
 
-/** NINE-DRAGON-BENCHMAX NB8 (mini-nb8h): the indices, in order, of the sides (of `count`, side k's ends at
+/** NB8 (mini-nb8h): the indices, in order, of the sides (of `count`, side k's ends at
  *  `ends[k * 4 ..]` as x0, z0, x1, z1) with some point within `reach` of (x, z) across the ground. */
 export function nearShimmerSides(ends: Float32Array, count: number, x: number, z: number, reach: number): number[] {
   const near: number[] = [];

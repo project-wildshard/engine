@@ -78,7 +78,7 @@ export class FrameDrawRanges {
       }
       parked.length = 0;
     };
-    // G782: the root's matrices are current from here; its passes' renders skip the scene's own second walk (Nalati's held
+    // G782: the root's matrices are current from here; its passes' renders skip the scene's own second walk (one zone's held
     // crossing spent ~245 ms of updateMatrixWorld in the renders after this one)
     const auto = root.matrixWorldAutoUpdate;
     try {

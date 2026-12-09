@@ -2,7 +2,7 @@ import { recordDrop, type EndContext } from './dropNotice';
 import { markReload, markUnload } from './lastEnd';
 import { replaceFresh } from './freshPage';
 /**
- * The one way the game leaves play by itself (J501, Jake 2026-11-23 ~11:40 Cancún, after Enter MMO into Signal Dunes dropped him
+ * The one way the game leaves play by itself (J501, Jake 2026-11-23 ~11:40 Cancún, after Enter MMO into one zone dropped him
  * to the main menu with no word: "Any mismatch like this should never drop me the main menu ... always show me the fucking error
  * modal"). Every exit the player did not choose names a short code and says why first, so the title opens the drop modal
  * (src/client/app/dropModal.ts) with that code and Retry, and reports the same code to Sentry with its zone, revision, room and step.

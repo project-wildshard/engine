@@ -129,7 +129,7 @@ function variantKey(m: THREE.Material): string {
  * DF8 (`debug.programTwins`, mini-dwfps2): the family materials a plain (unskinned) mesh on `scene`'s page draws. A stand-in
  * for any other live family material links a program no draw uses: a creature's materials draw only on its skinned rig
  * (whose clone the scene jobs warm), and an unplaced one (a shard's default family surface) carries no region look, so a
- * region draw of it later keys another program anyway. On Driftwood's grid page that was nine programs, one per family in
+ * region draw of it later keys another program anyway. On one zone's grid page that was nine programs, one per family in
  * each of three lightings, none drawn on the route.
  */
 function plainlyDrawn(scene: THREE.Object3D): Set<THREE.Material> {

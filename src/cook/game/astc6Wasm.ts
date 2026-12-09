@@ -3,7 +3,7 @@
  * installed) and CI's bake encode what `cook --phone-astc6` encoded with the CLI (S12c). Same steps and flags: the
  * trimmed master's top level decoded to RGBA, encoded as ASTC LDR 6×6 at effort 4 with the role's preset (`-srgb`,
  * `-linear`, `-normal_map`), zstd in a KTX2. The CLI took the master's own lower levels; this build regenerates them from
- * the top one. Probed on Pine's `wood_planks_dirt` at 1024: top level 66–71 dB from the CLI's, the same PSNR against the
+ * the top one. Probed on one zone's `wood_planks_dirt` at 1024: top level 66–71 dB from the CLI's, the same PSNR against the
  * master, sizes within 0.2% (colour, normal) and 5% (ARM).
  *
  * `encode` is synchronous, as `phoneTier` calls it. `record` and `flush` let a cook run the same encodes on worker

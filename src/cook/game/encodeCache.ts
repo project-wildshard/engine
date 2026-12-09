@@ -1,5 +1,5 @@
 /** Standalone shardfiles SF21: the cook's texture encodes kept across jobs. A cook job used to keep no encodes, so a killed
- * or repeated cook of a big zone encoded every texture again (Pine's images-only cook: about 1500 s of textures phase on
+ * or repeated cook of a big zone encoded every texture again (one zone's images-only cook: about 1500 s of textures phase on
  * every try). The two encoders (`imageKtx2Wasm.ts` for the desktop tier, `astc6Wasm.ts` for the phone's 6x6) keep each
  * output in a cache folder, named by a key over everything that output depends on:
  *

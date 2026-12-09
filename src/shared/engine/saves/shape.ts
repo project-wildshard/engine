@@ -35,8 +35,8 @@ function children(s: Node): unknown[] {
   for (const key of ['items', 'options']) if (Array.isArray(s[key])) out.push(...(s[key] as unknown[]).filter(record));
   // A lazy getter's answer can depend on its input: whatever it reaches is unknown until a real value resolves it. One that
   // declares no input can't (the JSON slots' recursive `v.lazy(() => …)`): its answer is walked like any child, so a save of
-  // plain JSON reaches no object and `known` / `keepUnknown` return it as is (NINE-DRAGON-BENCHMAX NB2: walking each boot
-  // trace write cost ~85 ms at CPU x4, ~24 s of Nine's shaders and firstFrame on NB1).
+  // plain JSON reaches no object and `known` / `keepUnknown` return it as is (NB2: walking each boot
+  // trace write cost ~85 ms at CPU x4, ~24 s of one zone's shaders and firstFrame on NB1).
   if (s.type === 'lazy') return [inputFree(s)];
   return out.filter(child => child === OPAQUE || (record(child) && child['kind'] === 'schema'));
 }

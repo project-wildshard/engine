@@ -3,7 +3,7 @@
  * double elements. A plain array built by a parser, `map` or JSON (generic elements) handed to three's `fromArray`
  * teaches that function's optimised code to widen each array it reads to generic elements, the matrices' own included
  * (`clone`, `setFromMatrixColumn`), and the widening spreads through every three method that touches them: from then on
- * each multiply and compose boxes its results (Nalati settled: every scene matrix generic, ~100 MiB of numbers in 20 s).
+ * each multiply and compose boxes its results (one zone settled: every scene matrix generic, ~100 MiB of numbers in 20 s).
  * So a plain array is first copied by a builtin into a double scratch, and three's `fromArray` reads only typed arrays.
  * The values read are unchanged.
  */

@@ -1,5 +1,5 @@
 /**
- * E174: Driftwood's phone rig's shadow maps — depth only, 16-bit depth. Jake picked C of the four variants (6e7fd106); E318
+ * E174: one zone's phone rig's shadow maps — depth only, 16-bit depth. Jake picked C of the four variants (6e7fd106); E318
  * deleted the others (A three's own maps, B depth only at 24-bit, D a half-size far cascade and ghosts) and the Debug row.
  *
  * The rig (Sky.ts PHONE_SHADOW, E123 / E147) is 3 cascades at 2048² plus the sun fade's 2 ghosts (shadowFade.ts) at

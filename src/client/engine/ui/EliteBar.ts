@@ -7,7 +7,7 @@ import { toastArea } from './ToastStack';
 /**
  * EliteBar — the named-elite screen pieces (src/client/game/Elite.ts drives them), styled by `src/client/engine/ui/styles/elite.css` (prefix
  * `ws-elite-`; the boss bar's antique gold, lighter — elites live in the world, bosses own the screen). Mockups:
- * art/nalati-grasslands/round-2/4-named-elites/*.png.
+ * one shard's round-2 named-elites art.
  *
  *   const ui = new EliteBar();                               // mounts into #hud
  *   ui.show('Aqbars the Pale', 'Irbis of the Crags');  ui.hide();

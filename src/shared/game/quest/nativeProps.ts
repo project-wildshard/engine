@@ -17,7 +17,7 @@ const lent = new WeakMap<SimHost, QuestBodyScripts>();
 export function lendQuestBodyScripts(host: SimHost, scripts: QuestBodyScripts): void { lent.set(host, scripts); host.scope.onDispose(() => { lent.delete(host); }); }
 
 /** Renderer-free physical props. Authored rows are the entire content API;
- * body services, native handles, flags and ground resolve from the real host. A declared body's decisions (Driftwood's
+ * body services, native handles, flags and ground resolve from the real host. A declared body's decisions (one zone's
  * tide barrel watch) are the shard's script; this keeps the walk it reads and its saved handle and continuation. */
 export class NativeQuestProps {
   private readonly rows;

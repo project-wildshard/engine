@@ -45,7 +45,7 @@ function binGrid(pitch: number, tileSize?: number): { size: number; offset: numb
 const CELL_EDGE = CHUNK_HALF;
 
 /** IOSMEM (WILDSHARD-GAME-8G): the clip's and bin sort's working lists, growing typed storage off the JS heap. As
- *  number[] they held ~40-90 bytes a triangle of short-lived heap through an install (hundreds of MB on Driftwood's road),
+ *  number[] they held ~40-90 bytes a triangle of short-lived heap through an install (hundreds of MB on one zone's road),
  *  which an iPhone counts against the page until it collects. */
 class Grow<A extends Uint32Array | Float64Array> {
   length = 0;

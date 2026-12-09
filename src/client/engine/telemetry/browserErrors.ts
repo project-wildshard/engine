@@ -92,7 +92,7 @@ const refused = (id: string | undefined): null => { for (const listener of refus
 /**
  * Who a page that may report is: a `player`, or `automation` (navigator.webdriver, harness pins, or a headless or Playwright user
  * agent, since a CDP-attached agent may not set webdriver). Null: this origin never reports. External delivery is opt-in by exact
- * app origin. SENTRY-TRIAGE S21: automation reports too, under its own environment (`browserErrorEnvironment`), because Nalati's
+ * app origin. SENTRY-TRIAGE S21: automation reports too, under its own environment (`browserErrorEnvironment`), because one zone's
  * error card on staging v0.1.33 and v0.1.34 was met only by agent proofs and so never reached Sentry.
  */
 export type BrowserErrorAudience = 'player' | 'automation';

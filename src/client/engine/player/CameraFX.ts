@@ -3,7 +3,7 @@ import type { Game } from '../core/Game';
 import { worldTime } from '../../../shared/engine/core/time';
 
 /**
- * CameraFX — the first-person camera's combat feel (Driftwood C3), layered ON TOP of whatever Player.ts wrote this frame:
+ * CameraFX — the first-person camera's combat feel (one zone C3), layered ON TOP of whatever Player.ts wrote this frame:
  *
  *   • KICK — spring-damped pitch / roll impulses (`kick(pitchDeg, rollDeg)`): the sword leans the view 1–3° along each
  *     swing as its blade comes through (Sword.ts), a little more on contact. Under-damped springs: a snap, one soft

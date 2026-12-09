@@ -9,7 +9,7 @@
 import type { Collider } from '@dimforge/rapier3d-simd';
 import type { GroundSurface } from '../../../client/engine/audio/surface';
 
-/** `felt` (a yurt's walls) and `earth` (a kurgan's turf, a kokpar goal mound): Nalati's soft surfaces — arrows stick, blades thud */
+/** `felt` (a yurt's walls) and `earth` (a kurgan's turf, a kokpar goal mound): one zone's soft surfaces — arrows stick, blades thud */
 export type Material = GroundSurface | 'wood' | 'metal' | 'flesh' | 'shell' | 'ground' | 'edge' | 'felt' | 'earth';
 
 export interface ColliderTag { material: Material; owner: unknown }

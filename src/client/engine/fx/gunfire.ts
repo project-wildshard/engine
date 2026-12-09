@@ -6,7 +6,7 @@ import { CameraFX } from '../player/CameraFX';
 import { Impacts } from './Impacts';
 
 /**
- * Gunfire (meta QA42/QA44, Jake 2026-11-19 on Brasscap: "They're clearly shooting at me, but there's no particle
+ * Gunfire (meta QA42/QA44, Jake 2026-11-19 on one zone: "They're clearly shooting at me, but there's no particle
  * effects ... There's no bullets"): what a shot looks like in the world, for every zone. One per game, pooled, no
  * allocations after construction:
  *

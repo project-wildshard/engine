@@ -5,7 +5,7 @@ import type * as THREE from 'three';
  * `MeshDepthMaterial` (sp-o289). The classic graph back-end (`graph/glslMaterial.ts`'s `classicShadowDepth`) swaps a graph
  * material that moves its vertices (`graphShadowDepth`) for its own depth variant inside the shadow draw; precompile's
  * shadow jobs compiled the stock depth material instead, so every such variant linked inside a travel frame on its first
- * shadow draw (Pine Hollow's road entry: 107–164 ms `getProgramInfoLog` frames on desktop with a cold shader cache).
+ * shadow draw (one zone's road entry: 107–164 ms `getProgramInfoLog` frames on desktop with a cold shader cache).
  *
  * `resolve(source, stock)` configures and returns the variant exactly as the shadow draw would for a caster of `source`
  * whose stock depth material is `stock`, or null when the shadow draw keeps the stock one. The back-end registers it on

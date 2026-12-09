@@ -49,7 +49,7 @@ async function declaredBytes(key: string, file: string, url: string): Promise<Ui
 /**
  * ENGINE-MEMORY EM20: one copy of the zone's navmesh, the server's. Creatures steer in the standalone server's worker (or a
  * room), which builds its own from the same bytes; the page draws and predicts the player and asks no navmesh anything.
- * Built on the page it was a second copy: Nalati 8.69 MB of JS heap [H] in each isolate (271 kB of bytes, 32x as objects).
+ * Built on the page it was a second copy: one zone 8.69 MB of JS heap [H] in each isolate (271 kB of bytes, 32x as objects).
  * The page builds one only for the tools that read it: `?navmesh=debug` (the overlay) or `?navmesh=page` (the Developer
  * probe's `nav`). Its code (navcat) loads only then, off the session bundle.
  */

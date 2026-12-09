@@ -138,7 +138,7 @@ function chainedCopy(chain: () => ChainRun, refusal: unknown, armed?: boolean): 
 /**
  * SHARD-COMPAT CP1 (J486): a stored shard that can migrate keeps working without a re-upload. An original this validator
  * refuses goes through the format's migration chain, as the API's migrated copies do, and the cook cooks that copy, built in
- * memory; the original's bytes are never changed or written (Pine r5 2afc6270, live on production: its `compendiums`
+ * memory; the original's bytes are never changed or written (one zone r5 2afc6270, live on production: its `compendiums`
  * predate `journal-glyph-images`, and v0.1.65/.66 refused it). An original that validates cooks as it is, as before, so no
  * working head pays for a copy. A refusal the chain can't repair is the original's refusal.
  */

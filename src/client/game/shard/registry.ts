@@ -20,7 +20,7 @@ export function setPageZone(slug: string | null): void { pageZone = slug; }
 function pageZoneSlug(): string { return pageZone ?? defaultShard(); }
 
 /** O15: each installed list's slug table, built once (a Map of every manifest per call was ~500 Simulator samples of
- *  Driftwood's road-entry drive: the grid's per-frame readers look shards up by slug) */
+ *  one zone's road-entry drive: the grid's per-frame readers look shards up by slug) */
 const bySlug = new WeakMap<readonly ShardManifest[], Record<string, ShardManifest | undefined>>();
 export function findShard(slug: string): ShardManifest | undefined {
   const list = shards();

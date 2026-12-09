@@ -1,6 +1,6 @@
 /**
  * MEMORY-GATES MG10 (J410): a synthetic physics workload run once, right after Rapier instantiates, so the engine's wasm
- * tier-up of Rapier's hot functions happens then. Measured on Sky Reach (phone tier, Low): V8's tier-up of Rapier landed at
+ * tier-up of Rapier's hot functions happens then. Measured on one zone (phone tier, Low): V8's tier-up of Rapier landed at
  * the first frame, a ~120-130 MB compile spike on top of the loading peak (`--js-flags=--liftoff-only` removed it). The
  * standalone server's worker is now started early in the boot (`prespawnStandalone`), when the page holds far less, and
  * warms Rapier there. The world it builds touches the server's paths: trimesh and heightfield colliders, dynamic bodies,

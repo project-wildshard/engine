@@ -124,7 +124,7 @@ export function beginNavigationShell(name: string, owner: Scope, navigate: () =>
   if (nameField !== null) nameField.textContent = name;
   root.classList.remove('hide'); root.dataset['navigation'] = '';
   // QA 11-19 row 17: Loading counts START from the card's `startedAt`, and an adopted card with none counts from the document's
-  // start. A zone entry runs in a page that has lived for minutes (Jake's Mirror Salt card read START 401.4 s): this entry starts now.
+  // start. A zone entry runs in a page that has lived for minutes (Jake's one zone card read START 401.4 s): this entry starts now.
   const startedBefore = root.dataset['startedAt']; root.dataset['startedAt'] = String(diagnosticNow());
   html.classList.remove('title-first');
   if (card !== undefined && card !== null) { card.disabled = true; card.setAttribute('aria-busy', 'true'); }

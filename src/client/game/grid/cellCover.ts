@@ -6,7 +6,7 @@
  * and the shardfile's L1 / L0 ring tiles, its neighbour life and copy marks. That is what a cell shows from outside. An
  * admitted native runtime (a regional view) draws the cell's own native terrain, forest, buildings and creatures under a
  * separate root, visible only while the runtime is entered. Both at once is wrong: the far proxy is a decimated shell of
- * the same ground, and from inside it encloses the camera (Pine's canyon read as a smooth tan groove over its real
+ * the same ground, and from inside it encloses the camera (one zone's canyon read as a smooth tan groove over its real
  * forest). So while any entry of a regional view lives, the cell's coarse root is hidden, and it comes back when the last
  * entry leaves (the parked runtime is hidden again at the same moment).
  *

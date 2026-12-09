@@ -1,4 +1,4 @@
-/** A night's captain on a server (Nalati's Qara Batyr): the page's `BorrowedElite` script tick over the patrol that already rides there.
+/** A night's captain on a server (one zone's Qara Batyr): the page's `BorrowedElite` script tick over the patrol that already rides there.
  *  He keeps his own rules and his own save beside the world's lairs, so their roster, their records and every tape stay as they are, and
  *  a world saved before he rode here restores with him unspawned. Only a room installs him; a page's own host keeps its own. */
 import * as v from 'valibot';

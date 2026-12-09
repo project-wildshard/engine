@@ -217,7 +217,7 @@ function attributeView(attribute: BufferAttribute): BufferAttribute {
 }
 /**
  * MG11 (mini-webcontent2): a draw geometry over a template's own arrays. Its attribute objects are new, so a release of
- * the CPU copy after upload, a usage change or a GPU buffer stays with the view, but no byte is copied (Nalati's boss
+ * the CPU copy after upload, a usage change or a GPU buffer stays with the view, but no byte is copied (one zone's boss
  * chamber copied a 12 MB static shell beside its template and held both until entry). The caller never writes the arrays.
  * Undefined when the template is not plain storage (a draw grid, morphs, interleaved or typed-subclass channels): copy it.
  */

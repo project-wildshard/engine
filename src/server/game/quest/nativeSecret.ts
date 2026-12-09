@@ -1,5 +1,5 @@
 /**
- * SERVER-PARITY SS5: a chapter signal the page projects near a declared place, run on the server for every player. Pine's hollow
+ * SERVER-PARITY SS5: a chapter signal the page projects near a declared place, run on the server for every player. One zone's hollow
  * log: the page's quest views asked the chapter program `secret` every half second with the player's and the log's positions
  * (`questPageViews.ts`), and its `accept` raised `secret:log` in the page's own flags, so in a room "Find the 3 secrets" never
  * finished. Here the same admitted program, decision rows and cadence run for each seat, and the flags land in that player's

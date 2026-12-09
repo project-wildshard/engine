@@ -81,7 +81,7 @@ export abstract class Synth {
       lfo.connect(lg).connect(o.frequency); lfo.start(t);
       // QA 11-19-mini row 27: an LFO reaches the output only through its tone's frequency, and WebKit renders it only
       // while that tone renders. Stopped after the tone (it was +0.1 s against the tone's +0.05 s), it never reached its
-      // stop, never fired `ended`, and its owner kept it: 15 a 40 s on Driftwood's dock (iPhone 13, main ac5044019).
+      // stop, never fired `ended`, and its owner kept it: 15 a 40 s on one zone's dock (iPhone 13, main ac5044019).
       // It stops as the envelope reaches silence, while the tone still renders.
       lfo.stop(t + (opts.attack ?? 0.002) + (opts.hold ?? 0) + opts.decay);
     }

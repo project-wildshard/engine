@@ -1,5 +1,5 @@
 /**
- * The open arena encounter's answers, renderer-free (CI12: the Nalati chapter tape plays the Storm Titan's tie and clear on
+ * The open arena encounter's answers, renderer-free (CI12: the chapter tape plays the Storm Titan's tie and clear on
  * the real persistence): the fight's tie event (arm the boss, disarming first when told; the toast line it picks) and its
  * boundary answer (the tie prompt's reach and label, a disarm, where the player is held, a wall hit, and the clear: calm
  * weather, then the kill and the feat recorded). `ArenaRoomEncounter` (arenaRoom.ts) applies them through these, in this

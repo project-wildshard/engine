@@ -4,7 +4,7 @@ import { inState } from '../app/systems';
 import type { Bounds } from '../../../shared/engine/level/spec';
 import { CHUNK_HALF } from '../../../shared/engine/core/config';
 
-/** A grid frame's fall floor when its level authors none (Driftwood). */
+/** A grid frame's fall floor when its level authors none (one zone). */
 export const GRID_FALL_FLOOR = -60;
 /**
  * ENG-18: every play has a fall floor. A level's authored bounds win; without them the grid's floor, else the server's own

@@ -8,7 +8,7 @@
  *   core.add(script);                                 // one per elite: its def + its brain
  *   const focus = core.update(dt, t);                 // the nearest aware / engaged elite (the view's bar), or null
  *
- * The rules (docs/design/nalati/elites-and-bosses.md §1): the spawn rule and the one-alive lair, aware → engaged → leash
+ * The rules (a shard's design doc elites-and-bosses.md §1): the spawn rule and the one-alive lair, aware → engaged → leash
  * (walk home, regenerate to full), phase 2 at 50 % (a 1 s invulnerable beat), the banner once per approach (re-armed after
  * 60 s beyond the leash), death → the play-time respawn timer (a dusk / night elite waits for the next dusk), a `once`
  * elite retiring, discovery within 60 m. Persistence is the host's (`EliteCorePersistence`): the page's save slot, or a

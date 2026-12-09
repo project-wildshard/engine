@@ -1,5 +1,5 @@
 /**
- * LastPlace — where a death puts you back on a shard with named places (E295, DRIFTWOOD-TOP10 row 4): the LAST NAMED
+ * LastPlace — where a death puts you back on a shard with named places (E295, TOP10 row 4): the LAST NAMED
  * PLACE YOU REACHED, not the spawn. Walking into a place's radius is what discovers it (quest/core.ts
  * `placesWithDiscovery`), so the newest discovery is always the checkpoint; walking back into an older one (already
  * discovered) makes that one the checkpoint again, so you come back near where you were, not across the island.

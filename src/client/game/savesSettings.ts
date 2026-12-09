@@ -60,7 +60,7 @@ const inventory = (p: NewGameProgress): string => {
 };
 /** A card's two lines ("QUESTS 2 / 5", "12 ITEMS" / "EMPTY"). `total` is the shard's quest count when it is declared. */
 export function cardLines(summary: NewGameSummary, total: number | null = null): [string, string] {
-  // meta QA-FEEDBACK-2026-11-20-mini row 9: a save mid-quest with nothing in its pack is not an empty one (Driftwood's progress is flags)
+  // meta QA-FEEDBACK-2026-11-20-mini row 9: a save mid-quest with nothing in its pack is not an empty one (one zone's progress is flags)
   const held = inventory(summary.before), progress = held === SAVES_STRINGS.empty && summary.before.quests.saved;
   return [SAVES_STRINGS.questsLine(quests(summary.before, total)), progress ? SAVES_STRINGS.inProgress : held];
 }

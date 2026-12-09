@@ -59,7 +59,7 @@ export function watchStuckStep(started: Promise<unknown>, ports: StuckStepPorts,
     if (!live) return;
     const { step, signature, player = false } = ports.progress(), at = now();
     // Only seconds the watch could see count: a gap past two ticks is the page itself blocked (hosted SwiftShader held
-    // Nine's main thread ~23 s, 44272554796; Driftwood's props read "no progress for 61 s", 44276449981), not a stopped boot.
+    // One zone's main thread ~23 s, 44272554796; a second zone's props read "no progress for 61 s", 44276449981), not a stopped boot.
     const watched = Math.min(at - looked, 2000);
     looked = at;
     // a backgrounded page (a phone's app switcher, a locked screen) is not a stopped boot: its seconds never count

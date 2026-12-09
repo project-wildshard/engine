@@ -25,7 +25,7 @@ export type NativeAacPacketConstructor = new (init: { type: 'key'; timestamp: nu
 /** K6c: AacPull keeps at most eight packets in flight and waits for their output; it flushes only at the stream's end.
  *  Linux WebKit (GStreamer, the preparation recorder's `wildshard prepare` on ubuntu) says it supports mp4a.40.2 yet
  *  answers nothing before a flush, so a streamed bed waited forever and the bar stalled at "Prepared audio clips 86 / 91"
- *  (Driftwood, v0.1.57). A decoder that answers none of the first packets within the probe window is not native here. */
+ *  (one zone, v0.1.57). A decoder that answers none of the first packets within the probe window is not native here. */
 export const AAC_PROBE_PACKETS = 8, AAC_PROBE_MS = 3000;
 const unflushedAnswers = new Map<number, Promise<boolean>>();
 /** Test seam: forget the page's probe verdicts. */

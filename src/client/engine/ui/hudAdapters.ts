@@ -6,7 +6,7 @@ import { hudSlots, type DiscSpot, type TouchRelabel } from './hudSlots';
 import { controlRects, placePin, type PinRect } from './pinKeepOut';
 
 /**
- * The page-space offset of the frame pins stand in (QA 2026-11-13, Sky Reach: the Keeper's pin drew ahead while he stood
+ * The page-space offset of the frame pins stand in (QA 2026-11-13, one zone: the Keeper's pin drew ahead while he stood
  * behind). A pin's point is in the frame its content stands in; in a grid frame other than the page's home the live session
  * stands the camera at that frame's render offset (liveSession `applied`, the same offset the interact pick takes off,
  * enteredInteract.ts), so the pass adds it before projecting. Zero on a standalone page and in the home frame.

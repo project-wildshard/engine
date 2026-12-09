@@ -42,7 +42,7 @@ const MOST_ASKS = 10;
 export class NetPlayer implements PlayerLink {
   readonly predictor: Predictor;
   readonly world: PredictionWorld;
-  /** MIRROR-SALT-ZONE MSZ16: each command sent, once the predictor has saved it (a driven vehicle steps on it). */
+  /** MSZ16: each command sent, once the predictor has saved it (a driven vehicle steps on it). */
   onCommand: ((command: NetCommand) => void) | null = null;
   /** Its swings and shots, until the server rules on them (J47). */
   readonly attacks: AttackPrediction = new AttackPrediction();

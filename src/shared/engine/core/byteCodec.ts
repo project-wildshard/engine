@@ -1,4 +1,4 @@
-/** Base64 text as bytes (an inline block): one pass over the decoded text, never a mapper call per byte (G639: Nalati's grass
+/** Base64 text as bytes (an inline block): one pass over the decoded text, never a mapper call per byte (G639: one zone's grass
  *  maps spent ~60 ms of one grid-entry frame in `Uint8Array.from(atob(text), …)`). */
 export function base64Bytes(text: string): Uint8Array<ArrayBuffer> {
   const binary = atob(text), out = new Uint8Array(binary.length);

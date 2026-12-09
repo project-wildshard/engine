@@ -9,7 +9,7 @@ import { apiOrigin } from '@wildshard/engine/core/apiOrigin';
 import { catalogueTitleRow, type TitleManifest } from '../shard/titleList';
 
 /** At most this many entries are asked for at once (a browser's six connections to one HTTP/1.1 origin). Every placed slug the build
- *  lacks is asked for (SHARD-SOURCE SS-JP2: staging placed six uploads after v0.1.34's build, and a four-lookup cap left Glowfen with
+ *  lacks is asked for (SHARD-SOURCE SS-JP2: staging placed six uploads after v0.1.34's build, and a four-lookup cap left one zone with
  *  no card), in turns of this many, all inside `CARD_DEADLINE_MS`. One entry is ~0.7 KB and ~0.1 to 0.3 s from staging's API. */
 export const CARD_PARALLEL = 6;
 /** The lookups' own deadline, inside the placement file's 3 s: a slow API never costs the cells the build already cards. */

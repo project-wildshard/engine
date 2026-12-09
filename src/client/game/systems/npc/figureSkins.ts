@@ -137,7 +137,7 @@ export async function atlasFigureSkin(input: unknown, sky: SkyRig, owner: Scope,
     }
   });
   const map = owner.own(new THREE.CanvasTexture(canvas)); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  // MG11 (J410): nothing redraws the packed atlas, so its canvas goes once the texture is on the GPU (Nalati's camp: 1.6 MB)
+  // MG11 (J410): nothing redraws the packed atlas, so its canvas goes once the texture is on the GPU (one zone's camp: 1.6 MB)
   gpuOnlyTexture(map, 'figure atlas');
   const material = owner.own(painterlyMaterial(sky, { map, rim: row.rim, bands: row.bands })); material.side = THREE.DoubleSide;
   mesh.material = material; mesh.name = row.name; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;

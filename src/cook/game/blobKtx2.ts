@@ -86,7 +86,7 @@ export function blobTextureUses(look: unknown, props: unknown, skins: readonly s
 
 /** Meta ZONE-SIZE-LIMITS ZL25: the image blobs the compendium section (`ui/compendium`) names: each journal's icons, entry
  *  plates (sketch and silhouette) and chalk atlas. The journal draws them by product URL in an `<img>` (`declaredRows.ts`),
- *  never through the KTX2 table, so they are page art: no KTX2 (Pine listed 1.1 MB of KTX2 for them). */
+ *  never through the KTX2 table, so they are page art: no KTX2 (one zone listed 1.1 MB of KTX2 for them). */
 export function compendiumImageRefs(section: unknown): ReadonlySet<string> {
   const out = new Set<string>();
   const note = (value: unknown): void => { if (typeof value === 'string' && HASH.test(value)) out.add(value); };

@@ -1,5 +1,5 @@
 // QA 11-23-b row 19 (Jake, ~11:30 Cancún, staging: "Enter MMO should, ask the server where the fuck I am, and then like load the
-// correct zone, and like not spawn me in Driftwood, and then not teleport me"). Enter MMO on a world build asks the world's door which
+// correct zone, and like not spawn me in one zone, and then not teleport me"). Enter MMO on a world build asks the world's door which
 // cell its next join would seat this player in, and the entry boots that cell, so there is one loading screen. The ask is a socket of
 // its own with no hello (the door's `where` word, `socketFrames.ts`): no seat is taken, and a clean close counts on the door's word
 // budget, as the title's world word does. The title asks once it paints, so a tap usually has the answer already; a tap that

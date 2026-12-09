@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DW3 (mini-dw3, 2026-11-23): the road tile pools merge in slices after the handoff too. Once the road
+ * meta DW3 (mini-dw3, 2026-11-23): the road tile pools merge in slices after the handoff too. Once the road
  * is handed over, every tile publish or retirement re-merged its material's whole pool in one step and drew the new mesh
  * at once: on the iPhone 13 at phone Low (main 075d23671, DW1's route, cap 30) the plateau climb had four to five frames
  * of 51 to 72 ms, each a `grid.road tiles` / `game.grid.frame` update of 22 to 34 ms plus a 3.2 MB upload of the merged

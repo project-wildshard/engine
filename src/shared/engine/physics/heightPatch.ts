@@ -1,6 +1,6 @@
 /**
  * A small heightfield collider re-shaped at run time — a floor that grows and drains (the Golden King's sand drifts in
- * the kurgan dungeon, NALATI-MERGE P1). A registered piece is static, so this is the one moving floor that is not a
+ * the kurgan dungeon, P1). A registered piece is static, so this is the one moving floor that is not a
  * `follows` body: `set(grid)` swaps the collider for one with the new heights (a 41 × 41 grid rebuilds in well under
  * a millisecond), throttled by its caller. Flat (every height ≤ `flat`) means no collider at all: the floor under it
  * is the room's own slab.

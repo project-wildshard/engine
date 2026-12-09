@@ -1,7 +1,6 @@
 /**
  * VIEW IN WORLD's eye (E342): where the World Explorer camera lands to show one copy of a model. The old framing — a
- * three-quarter view 2.2 r out and 0.9 r up, r the copy's bounding sphere (at least 3 m) — stood the camera inside Nine
- * Dragon's stack, a metre from a wall or a pipe, so the copy was hidden and a tap at the centre picked the wall (6 / 20).
+ * three-quarter view 2.2 r out and 0.9 r up, r the copy's bounding sphere (at least 3 m) — stood the camera inside one zone's stack, a metre from a wall or a pipe, so the copy was hidden and a tap at the centre picked the wall (6 / 20).
  *
  *   const eyes = viewCandidates(box);                     // the old framing first, then rings round the copy
  *   const i = firstView(eyes, (eye) => clear(eye));       // the first that passes, in that order (-1: none)

@@ -8,7 +8,7 @@ export function preparationCardLabel(step: string): string {
 }
 /** DL21 (E529: no step sits unchanged without naming its work): while a preparation span runs under the loading card, its
  *  step's detail names it ('Region world · world dressing'), and gets back the step's own detail when it ends (unless a
- *  later report replaced it). Nalati's Region world step read 'Home scenes 0 / 0' for 2.9 s in the DL23 recording while
+ *  later report replaced it). One zone's Region world step read 'Home scenes 0 / 0' for 2.9 s in the DL23 recording while
  *  world dressing (3.1 s) and world assembly (1.3 s) ran. Outside a loading step it does nothing. */
 // The spans running on each step, newest last, the step's own detail before the first, and what they last wrote: spans
 // overlap (regionalWorld's presentation inputs run beside its inputs), so an ending span shows the newest one still running,

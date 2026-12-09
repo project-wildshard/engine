@@ -307,7 +307,7 @@ function textureLine(): string {
 function pct(v: number[], p: number): number { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? 0; }
 
 /** the recording's summary: what Jake pastes back */
-/** meta DRIFTWOOD-FPS DF13 (mini-dwfps2, 2026-11-23): "other" read 1.8 ms on the 2x dock with no part listed, because no single
+/** meta DF13 (mini-dwfps2, 2026-11-23): "other" read 1.8 ms on the 2x dock with no part listed, because no single
  *  part reached 0.3 ms; the reader could not tell spread work from unmeasured work. The line now lists the largest parts (0.1 ms
  *  or more, at most eight), sums the rest, and names what no part claims as `unnamed`. */
 export function namedUpdateParts(parts: ReadonlyMap<string, number>, frames: number, otherMs?: number): string {

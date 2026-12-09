@@ -1,5 +1,5 @@
 /**
- * A chapter story line's readouts, renderer-free (CI12: the Node tapes read Nalati's chapters without the chip, dialogue
+ * A chapter story line's readouts, renderer-free (CI12: the Node tapes read one zone's chapters without the chip, dialogue
  * or caption views): what `presentChapterStory` shows of the line, the chip's label and count, the step toasts, the reward
  * caption's text, the map's quest and the feat events, the same arithmetic in the same order.
  *

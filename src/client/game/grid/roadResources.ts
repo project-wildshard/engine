@@ -17,7 +17,7 @@ export function ownRoadMesh(scope: LookScope, mesh: Mesh, textures: readonly Tex
 /**
  * PZ24 (meta PAGE-SIZE): one upload of each road canvas that depends on the grain only (the asphalt and the junction), shared
  * by every build of one road system: A1's ring-first halves painted and uploaded both twice, 8.4 MB of the iPhone profile's
- * GPU texture on Driftwood. Each user takes a count; the last release disposes the texture, so a half retired before the
+ * GPU texture on one zone. Each user takes a count; the last release disposes the texture, so a half retired before the
  * other never pulls the map from under it.
  */
 export class RoadMapShare {

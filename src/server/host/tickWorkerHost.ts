@@ -188,7 +188,7 @@ export class TickWorkerHost {
   /** Terminal bounded tape produced incrementally. The worker holds at most two
    * recorded segments (the one it runs and the next) while the caller records
    * a third, so neither side waits on the other's slower segment (QA 2026-11-23
-   * row 2b: one in flight left Pine's recorder idle 8% of its story). */
+   * row 2b: one in flight left one zone's recorder idle 8% of its story). */
   async streamVerbTape(observe:readonly string[],source:AsyncIterable<HeadlessTapeSegment>):Promise<HeadlessTapeReport>{
     if(this.deadline!=='advisory')throw new Error('Verb tape requires advisory offline timing');
     if(this.finished)throw new Error('Headless validation already finished');

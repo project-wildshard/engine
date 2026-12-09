@@ -40,7 +40,7 @@ export function instancedMaterial(material: THREE.Material): THREE.Material {
   // DF10 (mini-df10d): a shader material's twin reads the material's uniforms, but holds its own light uniforms. Shared,
   // three pointed them at the arrays of whichever render state last selected a program for either: a precompile of the
   // material (its own scene, lights never set up for a view) left the twin's draws with no sun (direction 0), and its
-  // early-out on an unchanged light-state version never pointed them back. Driftwood's instanced cover, ground cover,
+  // early-out on an unchanged light-state version never pointed them back. One zone's instanced cover, ground cover,
   // gulls and still kit drew unlit (the cove batch, drawing the material itself, did not: DF10 view 9).
   if (material instanceof THREE.ShaderMaterial) {
     let shared: Record<string, THREE.IUniform> | null = null, own: Record<string, THREE.IUniform> = {};

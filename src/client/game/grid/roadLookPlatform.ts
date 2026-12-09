@@ -157,7 +157,7 @@ function* platformRoadSteps(input: PlatformRoadInput, stageSigns?: RoadLookInput
   const allocationKey = input.allocationKey;
   if (allocationKey !== undefined && !/^[a-z][a-z0-9.-]{0,39}$/u.test(allocationKey)) throw new Error('Invalid road allocation namespace');
   // Spawn heap (T10): no closure here may capture `input`. The returned road's hooks share this scope's context, so a
-  // captured input kept the seam look channels (10 MB of normals at the Driftwood spawn) and the strips for the page's life.
+  // captured input kept the seam look channels (10 MB of normals at the spawn) and the strips for the page's life.
   const inputAdmission = input.admission;
   const admission: PlatformRenderAdmission = allocationKey === undefined ? inputAdmission : {
     allocate: (plan, build) => inputAdmission.allocate({ ...plan, id: `${allocationKey}.${plan.id}` }, build),

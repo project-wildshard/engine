@@ -144,7 +144,7 @@ export class FigureRows {
     this.talkPoint.set(0, this.row.talkHeight, 0).applyMatrix4(this.group.matrixWorld);
     // A figure on a borrowed root is placed after it is built (a kit figure's group goes to its feet once made): its body
     // stands where the root is now, so a registry piece that follows the root holds it at the feet, not at the origin
-    // (SERVER-PARITY SS10b, Driftwood's Wendell). A standing person keeps its own collider (`update`).
+    // (SERVER-PARITY SS10b, one zone's Wendell). A standing person keeps its own collider (`update`).
     if (this.person === undefined) {
       const at = rootAt.setFromMatrixPosition(this.group.matrixWorld), box = this.row.collider;
       this.collider.x = at.x; this.collider.z = at.z;

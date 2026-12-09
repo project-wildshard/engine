@@ -8,7 +8,7 @@ export function parseJsonPages(bytes: Uint8Array): Uint8Array {
 
 /* PZ23 (WILDSHARD-GAME-8G): binary tokens, so a number crosses as a float64 and the page thread makes no string for it
  * (the JSON token pages before made a token array and two strings a number: ~400 bytes of garbage, ~211 MB in the
- * first minute on Driftwood). Little-endian, after one version byte:
+ * first minute on one zone). Little-endian, after one version byte:
  *   OBJECT u32 count · ARRAY u32 count · NUMBER f64 · NULL · FALSE · TRUE
  *   UTF8 u8 last, u32 bytes, UTF-8 · UTF16 u8 last, u32 units, UTF-16 units (a string that is not well formed: a lone
  *   surrogate survives JSON.parse, never UTF-8). A string goes in parts of at most PART code units.

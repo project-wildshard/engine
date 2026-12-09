@@ -1,4 +1,4 @@
-/** J141, J106: a story its page used to run, on the server. A shard with a chapter view and no quest host (Nalati) has each player's
+/** J141, J106: a story its page used to run, on the server. A shard with a chapter view and no quest host (one zone) has each player's
  *  chapters here: its decision program is asked on the page's own beat, its flags land in that player's book, a chapter's end files
  *  its fact, and a round of the carried prop (kokpar) runs per player. One program instance serves every player, so a seat costs a
  *  few projections a second and no script. A page shows what these say: `OWNED_ROW.said`, `OWNED_ROW.prop` and the flags. */

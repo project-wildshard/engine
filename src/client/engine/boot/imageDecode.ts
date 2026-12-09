@@ -83,8 +83,8 @@ function post(message: Readonly<Record<string, unknown>>, layer: boolean): Promi
   });
 }
 
-/** NINE-DRAGON-BENCHMAX NB2: one texture-array layer's texels, `size`² RGBA with rows flipped (its top is v = 1) and its
- *  alpha from `alpha`'s red channel (128 without one), decoded and read back in the page's image worker. Nine's paint
+/** NB2: one texture-array layer's texels, `size`² RGBA with rows flipped (its top is v = 1) and its
+ *  alpha from `alpha`'s red channel (128 without one), decoded and read back in the page's image worker. One zone's paint
  *  array decoded and read back its 12 WebPs on the main thread inside props. Null when the worker cannot (no Worker, no
  *  OffscreenCanvas in it, a failed worker): the caller reads the layer back itself, as before. */
 export async function decodeLayerTexels(rgb: Blob, alpha: Blob | null, size: number): Promise<Uint8ClampedArray | null> {

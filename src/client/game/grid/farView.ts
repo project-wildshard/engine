@@ -136,7 +136,7 @@ const FAR_RING_VARIANTS: readonly (readonly [FarLookRuntime['family'], boolean])
  * The far ring's stand-ins to link under the loading card (DF8, `GridSession.warmFarRingPrograms`): every variant while any
  * cell but the home stands in the world; none in a one-cell world. The home's own far views link from its own proxy, so the
  * stand-ins only ever serve neighbours: a one-cell world (J522 (4), a measuring tool's) linked four programs no cell ever
- * drew, the pbr, toon and painterly stand-ins and the haze band (meta QA 11-25 row 105: Brasscap Low 49 programs, 45 now).
+ * drew, the pbr, toon and painterly stand-ins and the haze band (meta QA 11-25 row 105: one zone Low 49 programs, 45 now).
  */
 export function farRingWarmVariants(cells: readonly { readonly instance: string }[], home: string): readonly (readonly [FarLookRuntime['family'], boolean])[] {
   return cells.some((cell) => cell.instance !== home) ? FAR_RING_VARIANTS : [];

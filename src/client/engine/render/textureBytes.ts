@@ -56,7 +56,7 @@ const textureAllocations = new WeakMap<object, Map<string, object>>();
 const gpuSizes = new WeakMap<object, number>();
 /** D227: each charged object's stand-in identity. The residency books (assetResidency.ts) hold an allocation's identity
  *  for as long as it is charged; holding the ArrayBuffer, attribute or image itself kept bytes alive that their owners had
- *  let go (Pine: ~50 MB of array stores retained only by the books' leases and eviction closures). One token per object
+ *  let go (one zone: ~50 MB of array stores retained only by the books' leases and eviction closures). One token per object
  *  while it lives, so deduplication is unchanged; the token keeps nothing alive. */
 const tokens = new WeakMap<object, object>();
 function token(owner: object): object {

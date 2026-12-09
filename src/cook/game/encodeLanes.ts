@@ -1,7 +1,7 @@
 /**
  * SF15: the cook's encoder lanes, bounded by memory as well as count. Each lane is a worker thread holding its own
  * WebAssembly heap, and a heap never shrinks: it keeps the size of the largest encode it ran. A 2048 ASTC 6x6 encode grows
- * a heap by about 1.9 GB (a 2048 UASTC one by about 230 MB), so three lanes on Pine Hollow's kept 2048 rows passed a cook
+ * a heap by about 1.9 GB (a 2048 UASTC one by about 230 MB), so three lanes on one zone's kept 2048 rows passed a cook
  * job's 6 GB. A lane takes a job only while every lane's held heap, its own grown to that job's, stays within `budget`
  * (the lone lane always may, so a job above the budget still runs, by itself), and a lane that ran a job above
  * `recycleAbove` is ended so the next job starts on a small heap.

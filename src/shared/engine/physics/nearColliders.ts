@@ -17,7 +17,7 @@ export function solidReach(points: ArrayLike<number>): number {
 
 /**
  * P1-E5.2b (J68, J78): a phone's server worker holds only the solids near its player, the way the client streams its world. A Rapier
- * heap never shrinks, and hulls are nearly all of it (Nalati: 2021 hulls, 22 of 27 MB), so the rest stay as data here. The ground
+ * heap never shrinks, and hulls are nearly all of it (one zone: 2021 hulls, 22 of 27 MB), so the rest stay as data here. The ground
  * stays whole, so a creature out of range keeps walking on it and its obstacles come back with the player. Its save holds none of
  * these: `suspend` them around a capture, and a restored world `attach`es the same list.
  */

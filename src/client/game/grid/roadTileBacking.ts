@@ -62,7 +62,7 @@ function archiveScratch(mesh: Mesh, indices: number): number {
 /** Retire a whole-road mesh once its tile pool (a child) draws instead; returns the geometry it drew, for disposal. It stays
  *  as the pool's parent but draws in no view (no camera's layers, shadow pass included). RP4: three links a program in
  *  `setProgram` before it reads the draw count, so the empty mesh linked a flat-shaded, position-less variant of each road
- *  material the first frame it drew (Driftwood's west edge, 3 links, 386 ms in Chromium) and again at every light-count move. */
+ *  material the first frame it drew (one zone's west edge, 3 links, 386 ms in Chromium) and again at every light-count move. */
 export function retireWholeRoadMesh(mesh: Mesh): BufferGeometry {
   const previous = mesh.geometry;
   mesh.geometry = new BufferGeometry(); mesh.geometry.setDrawRange(0, 0);

@@ -21,7 +21,7 @@ import { showFailure, clearFailure } from '@wildshard/engine/telemetry/runtime';
 // don't have to show a banner in single player about there being no voice chat … Just don't do that").
 // VOICE-POLISH V10, V11: the key is the `voice.talk` binding (B unless rebound in Controls ▸ Key bindings, a mouse side button
 // too), and in Settings' hold mode it opens the mic only while held: the button stays the tap toggle for joining and leaving.
-// QA 12-01 row 14 (staging v0.1.119: B cycled Pine's crossbow bolts and opened the mic, "No microphone was found"): a talk key
+// QA 12-01 row 14 (staging v0.1.119: B cycled one zone's crossbow bolts and opened the mic, "No microphone was found"): a talk key
 // another live binding takes now (the crossbow's Bolts, while the crossbow is up) is that binding's press, not voice's; its
 // release still closes a held mic.
 

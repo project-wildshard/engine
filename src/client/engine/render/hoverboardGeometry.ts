@@ -21,7 +21,7 @@ function roundedRect(w: number, h: number, r: number): THREE.Shape {
  * The board, built into `g` (the viewmodel's model, or the Model Explorer's specimen: src/client/engine/models/hoverboard.ts, E348): the
  * deck, its grip, the edge strip, the nose lamp and the inlay, the two repulsor discs and their glow halos, in that order.
  * `pulse` and `glow` are the materials the viewmodel animates.
- * NINE-DRAGON-BENCHMAX NB8: two meshes, two draws, not 11 (the board under you added 12 to the phone's walk): every solid
+ * NB8: two meshes, two draws, not 11 (the board under you added 12 to the phone's walk): every solid
  * part in one, each vertex carrying its part's colour, roughness, metalness and emissive kind (`pulse`, whose emissive
  * lights the strip, lamp and inlay only); both halos in the other, drawn over both faces in one pass.
  */

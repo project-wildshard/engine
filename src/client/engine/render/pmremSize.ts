@@ -4,7 +4,7 @@ import { TIER_CONFIG } from '../core/tier';
 /**
  * One PMREM cube size a tier (`TIER_CONFIG.pmremCube`; 0 keeps each source's own). three keys a program by its
  * environment's cube-UV height (the envmap define), so two shards' environments of two sizes compiled every lit material
- * on the road once per size: 17 of the programs of a phone-4x Nine road drive, 256 and 512 (Driftwood's 64 cube beside
+ * on the road once per size: 17 of the programs of a phone-4x Nine road drive, 256 and 512 (one zone's 64 cube beside
  * the HDR backdrops' 128).
  */
 export function tierPmremCube(own: number): number {

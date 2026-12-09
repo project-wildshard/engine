@@ -34,7 +34,7 @@ export function guardObjectDraw(object: Object3D, guard: DrawGuard, scope: Scope
 }
 
 /** An instanced draw of no instances puts no pixel; three skips only its final GL call, after the program switch and the
- *  uniform uploads (Nalati's phone frame drew ~5 a frame: empty dressing kinds, an idle impact pool). The mesh's own fields
+ *  uniform uploads (one zone's phone frame drew ~5 a frame: empty dressing kinds, an idle impact pool). The mesh's own fields
  *  stay its owners' (visibility has many). A warm-up that must draw it (parkedDraws) raises its count first. */
 const noInstances = (object: Object3D): boolean => object instanceof InstancedMesh && object.count === 0;
 

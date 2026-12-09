@@ -209,7 +209,7 @@ export class Predictor {
     }
     s.yaw = yaw; // the view is this client's own: the server sends it back later than the thumb has moved
     // The end of a server-led move and a server teleport must take the authoritative pose, but neither says the
-    // page predicted a command incorrectly. Counting them as corrections made Far Reach's boost report a false B2 miss.
+    // page predicted a command incorrectly. Counting them as corrections made one zone's boost report a false B2 miss.
     if (leadEnded) this.authoritative.leadEnds++;
     if (reset) this.authoritative.resets++;
     if (shoved) this.authoritative.shoves++;

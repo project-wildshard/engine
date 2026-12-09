@@ -5,7 +5,7 @@ import type { BowProfile } from '../../../client/engine/combat/view/bowProfile';
 
 /** A held bow's gameplay law as numbers only: what blocks the draw and the AIM toggle, the saddle's draw rate, spread,
  *  rear (Parthian) shot and carrier velocity, the loose's spread and the arrow's launch speed and muzzle. No view, rig
- *  or input: the page's Bow (combat/view/Bow.ts) and the Node simulation (CI12's Nalati tape) apply the same numbers. */
+ *  or input: the page's Bow (combat/view/Bow.ts) and the Node simulation (CI12's one zone tape) apply the same numbers. */
 
 /** The profile numbers the law reads. */
 export type BowLawProfile = Pick<BowProfile, 'mounted' | 'draw' | 'loose' | 'aimSpread' | 'speedBase' | 'speedDraw'>;

@@ -7,7 +7,7 @@ import { UniformsLib, type IUniform } from 'three';
  * share one of these holders (a cell clip variant and its source, a graph material's copy) hand each other their arrays:
  * the precompile links a variant against its own scene of copied lights, the source's next page draw early-outs and
  * uploads the precompile's arrays to a program built for the page's light count. With fewer lights there, three reads
- * `undefined.position` inside the struct upload and the frame loop dies (the fatal Sunscar Dunes render crash).
+ * `undefined.position` inside the struct upload and the frame loop dies (the fatal one zone render crash).
  */
 export const LIGHT_UNIFORMS: ReadonlySet<string> = new Set(Object.keys(UniformsLib.lights));
 

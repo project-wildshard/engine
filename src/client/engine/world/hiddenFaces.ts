@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Faces nobody can see, found at bake time (T8: Driftwood's over-cap tiles). A merged low-poly model is a heap of closed
+ * Faces nobody can see, found at bake time (T8: one zone's over-cap tiles). A merged low-poly model is a heap of closed
  * parts: crag boulders piled into one another, planks lapped over their neighbours, steps standing on steps. A triangle
  * whose three corners lie inside one other closed part (behind every one of its face planes) is inside that solid, since
  * the region behind all of a closed mesh's planes is convex and lies within it; one resting on such a part's face and

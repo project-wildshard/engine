@@ -5,7 +5,7 @@ import type { Presentation } from '@wildshard/format/presentation';
 
 const imageOwners = new WeakMap<Scope, Map<string, Scope>>();
 /** MF7: the batch's cleanup closes over its own three values only. Registered inside `ownedPresentationImages` it shared
- *  that call's closure context, which holds `assets`: every admitted byte of the product (32 MB on Pine Hollow) lived as
+ *  that call's closure context, which holds `assets`: every admitted byte of the product (32 MB on one zone) lived as
  *  long as the batch, after the boot had released its copy. */
 function forgetOnDispose(batches: Map<string, Scope>, identity: string, scope: Scope): void {
   scope.onDispose(() => { if (batches.get(identity) === scope) batches.delete(identity); });

@@ -169,7 +169,7 @@ export class VolumetricsEffect extends Effect {
 
   setSun(dir: Vector3, color: Color): void { this.marchUniforms.uSunDir.value.copy(dir); this.marchUniforms.uSunColor.value.copy(color); }
   setFogColor(c: Color): void { this.marchUniforms.uFogColor.value.copy(c); }
-  /** the in-scatter's strength (0.55 by default; Pine Hollow's day / night clock keys it) */
+  /** the in-scatter's strength (0.55 by default; one zone's day / night clock keys it) */
   setStrength(s: number): void { this.marchUniforms.uStrength.value = s; }
   /** the in-scatter's strength now */
   strength(): number { return this.marchUniforms.uStrength.value; }

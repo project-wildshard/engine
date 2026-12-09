@@ -85,7 +85,7 @@ export class SlowGpuPacing {
   /** The longest gap after a drawn frame not yet counted (`presented`). */
   private presentedGap = 0;
   /** TR-4b: the last window still cost over the target at the lowest scale. A software rasterizer's frame is then bound
-   *  by its triangles, not its pixels (a hosted runner's Brasscap: 2 fps at 0.5, about the same at 0.25), so the loop
+   *  by its triangles, not its pixels (a hosted runner's one zone: 2 fps at 0.5, about the same at 0.25), so the loop
    *  redraws the shadow maps on one drawn frame in STARVED_SHADOW_EVERY (a 1024 map of 87k triangles: a third of the
    *  frame, measured on a 4-core Linux SwiftShader). Cleared by the first window under the target. */
   starved = false;

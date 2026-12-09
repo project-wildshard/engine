@@ -5,7 +5,7 @@ import { SLAB_LEAF_TRIANGLES, slabFarLevels, spatialSlabRanges, type SlabFarKind
 installWorkerBootTiming('slab-tree');
 
 /**
- * NINE-DRAGON-BENCHMAX NB8 (mini-nb8i): a phone slab chunk's leaf tree split by facing too (`slabRangesJob`'s `faced`),
+ * NB8 (mini-nb8i): a phone slab chunk's leaf tree split by facing too (`slabRangesJob`'s `faced`),
  * built here, off the main thread, while the world loads (`slabLibrary.ts` `facedTree`). The chunk's index and positions
  * come in; its index in the tree's order and the tree go back, transferred. NB23 (b): with `far` (the levels' cells) and
  * `room` (the triangles the chunk's index has free after its own), the far levels too (`slabFarLevels`).

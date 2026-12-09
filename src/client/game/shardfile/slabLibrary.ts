@@ -29,7 +29,7 @@ const EMPTY: ReadonlySet<number> = new Set();
 export const SLAB_GPU_ONLY = 'slab chunks';
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 /** NB8: each phone chunk geometry's leaf tree (`slabRanges.ts`): built on a read in play before its first upload; a read
- *  under the loader's settle (Nine's whole resident bank, ~0.2 s at CPU x4 on NB1's readyFrame) waits in LATE and is
+ *  under the loader's settle (one zone's whole resident bank, ~0.2 s at CPU x4 on NB1's readyFrame) waits in LATE and is
  *  built after the settle, a few chunks a work slice, its reordered index uploaded again */
 const RANGES = new WeakMap<BufferGeometry, SlabRanges>();
 const LATE = new WeakSet<BufferGeometry>();
@@ -95,10 +95,10 @@ async function drainLate(): Promise<void> {
 const FACED = new WeakSet<SlabRanges>();
 const DRAWERS = new WeakMap<BufferGeometry, Map<InstancedMesh, Scope>>();
 /** NB23 (b): the room a phone chunk's index keeps after its own triangles for its far levels, as a share of them (the
- *  levels fill it finest first; one that does not fit is left out). Nine's keys' two levels take 61-74 % */
+ *  levels fill it finest first; one that does not fit is left out). One zone's keys' two levels take 61-74 % */
 export const SLAB_FAR_ROOM = 0.75;
 /** NB23 (b): the channels a far level's clusters keep apart: a vertex's colour (without it, a cluster of a lit window and
- *  its frame painted one across the other: an orange triangle over Nine's gate at 0.005, 1.8 k px to 0.8 k with it) */
+ *  its frame painted one across the other: an orange triangle over one zone's gate at 0.005, 1.8 k px to 0.8 k with it) */
 export const SLAB_FAR_KINDS: readonly string[] = ['color'];
 const FAR = { farAngle: 0 };
 /** the cull options: the far angle read when a part attaches */
@@ -530,8 +530,8 @@ export class SlabLibrary {
   /**
    * The library's one publication cursor: `parts` are prepared (the native warm and its completed-draw fence) before they
    * mount (`mount`, inside the cursor), never while another publication's preparation runs. In play a publication is one queued part list (one part);
-   * NINE-DRAGON-BENCHMAX NB3: under the loader's settle a publication takes every list waiting when it starts, so one warm
-   * covers what was ~50 serialized ones on Nine's spawn view (~75 ms each on a cold phone). A failed preparation fails
+   * NB3: under the loader's settle a publication takes every list waiting when it starts, so one warm
+   * covers what was ~50 serialized ones on one zone's spawn view (~75 ms each on a cold phone). A failed preparation fails
    * every list it covered; a retired holder's part is left out of the next publication.
    */
   private publish(parts: readonly SlabPart[], mount: () => Promise<void>): Promise<void> {
@@ -574,7 +574,7 @@ export class SlabLibrary {
   bind(id: string, mesh: Mesh, lifetime: Scope): TileContent {
     const key = this.keys.get(id); if (key === undefined) throw new Error('Missing slab model');
     // a merged anchor's triangles draw under its key's own anchor. QD1: it never draws itself, but stays visible, since
-    // a scene may hang other meshes under it (Nine's plain walls and flagstones, 3a1b02062a / 1c3b618319) and `visible`
+    // a scene may hang other meshes under it (one zone's plain walls and flagstones, 3a1b02062a / 1c3b618319) and `visible`
     // would hide them too (43 of 45 plain-wall meshes at golden cam 20)
     if (key.sources[0] !== id) { mesh.layers.disableAll(); return { id: `slab:${this.row.id}:${id}:${mesh.uuid}`, tiles: () => EMPTY, ready: () => this.queue.ready, attach: () => Promise.resolve() }; }
     const banks = new Map<number, Set<number>>();
@@ -587,7 +587,7 @@ export class SlabLibrary {
     // NR4 / EP7: the anchor never draws itself, before its key's first chunk or after: its triangle-less draw issued an
     // empty call a frame on a plain-mesh program its instanced chunks no longer use. It keeps its channel-less stand-in,
     // so the precompile skips it too (NR4) instead of linking that plain program and its depth variant. QD1: it is out
-    // of the draw by its layers, never `visible`, so meshes a scene hangs under it (Nine's plain walls and flagstones)
+    // of the draw by its layers, never `visible`, so meshes a scene hangs under it (one zone's plain walls and flagstones)
     // draw before its chunks lay, and for a key that never lays here (far or unresident)
     let laid = false;
     mesh.layers.disableAll();

@@ -1,5 +1,5 @@
 /**
- * An arena room's ground, renderer-free (CI12: the Nalati chapter tape observes the Golden King's kurgan natively): where
+ * An arena room's ground, renderer-free (CI12: the chapter tape observes the Golden King's kurgan natively): where
  * the chamber, the dromos and the room's volume are, the walkable floor (the drifted sand over the chamber floor, the coffin
  * plinth, the pedestal's step and the fallen beams' round tops) and the sand drifts themselves, piled, drained and cleared
  * by the fight, with the 15 Hz clock that publishes them. `BossArenaRoom` (arenaRoomView.ts) keeps the drawn grid and the

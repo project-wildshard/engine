@@ -16,7 +16,7 @@
  * speed — one cycle per `STROKE_PERIOD` at full speed, the same clock Player uses for `onStroke`, so the sound and
  * the pull line up. Fades in / out over ~0.25 s (scale + drop) when swimming starts / stops.
  *
- * A shard with a skinned arm rig hands one in (`ShardManifest.sword` → `ShardSword.swim`, a `SwimArms`: Driftwood's castaway
+ * A shard with a skinned arm rig hands one in (`ShardManifest.sword` → `ShardSword.swim`, a `SwimArms`: one zone's castaway
  * arms, E334): then there are no gloves — the rig plays its own swim clips (swimStroke / swimTread) on the same clock and
  * speed blend, with the water line drawn on the arms, and it is the same pair of arms the sword is held in.
  */

@@ -2,7 +2,7 @@
  * The seams' look (SHARD-PLATFORM SF17b look, phase 2: G74 / G90 / G91 / G99 / G101): the materials the platform's
  * generated deck and seams wear. The generator (`@wildshard/engine/sim/strips`) returns ONE triangle mesh per strip, the
  * same triangles the world collides with, plus ordered feature ranges naming what each run of triangles is (the deck, the
- * neutral buffer, the gradient, a retaining wall, a cliff and its talus, a parapet, Driftwood's dike, a culvert, the road
+ * neutral buffer, the gradient, a retaining wall, a cliff and its talus, a parapet, one zone's dike, a culvert, the road
  * wall and its rail). This look never rebuilds that geometry: it copies the vertices once into the home frame and sorts the
  * index ranges by material; `seamSolid` hands every opaque material to the road system's one solid material
  * (`roadSolid.ts`, the old texture as a grain layer) and the curtain to its own mesh, so the whole platform is two draws.

@@ -3,10 +3,10 @@ import { halfAttribute } from '@wildshard/engine/models/nativeGeometry';
 import { markSlabGrid, slabGrid } from './slabGrid';
 
 /**
- * NINE-DRAGON-BENCHMAX NB8 (mini-nb8e): a slab key's chunks in one bank as one geometry, for the phone. The bake caps a
+ * NB8 (mini-nb8e): a slab key's chunks in one bank as one geometry, for the phone. The bake caps a
  * chunk at 4 MB (`sharddev/bake/slabs.ts`), so a big key is many chunks, each its own draw of the same material under
  * the same anchor; with `WEBGL_multi_draw` and the phone's leaf cut (`slabRanges.ts`) a bigger chunk costs no
- * triangles, only its one draw. Nine's plain architecture is 12 chunks of one key: 12 draws become 1.
+ * triangles, only its one draw. One zone's plain architecture is 12 chunks of one key: 12 draws become 1.
  *
  * Each channel is copied end to end in chunk order and the index is offset by the vertices before it (32-bit once the
  * key passes 65,535 vertices). Chunks whose channels differ in name, class, width, normalisation or storage, or that

@@ -7,7 +7,7 @@
  * - `reflect: 'sky'`, and `planar` on the phone tier: the engine's default water surface (`defaultWaterMaterial`), opaque
  *   in `tint` with the surface's Fresnel and ripple: the look's sky and sun reflected, no second scene draw.
  *
- * The cleanroom pond this ports (mossgate-cleanroom `src/main.js`) is a 1024² reflector, tint `#3a3458`, Fresnel 0.35 +
+ * The cleanroom pond this ports (a cleanroom's `src/main.js`) is a 1024² reflector, tint `#3a3458`, Fresnel 0.35 +
  * 0.65·(1 − v·y)³; the milky pond it replaces was the default surface's 0.7 alpha over a fog-coloured sky.
  */
 import { CircleGeometry, Color, Shape, ShapeGeometry, Vector2, type BufferGeometry, type Mesh, type ShaderMaterial } from 'three';

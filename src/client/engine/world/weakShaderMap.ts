@@ -61,7 +61,7 @@ export class WeakShaderMap<V> {
 export interface CsmShader { readonly uniforms: Record<string, unknown> }
 /**
  * MG9: CSM's map keeps only each compiled shader's uniforms, not the whole onBeforeCompile parameters: those carry the
- * finished vertex and fragment text, which nothing reads after the program is built (Pine kept 23 fragment shaders,
+ * finished vertex and fragment text, which nothing reads after the program is built (one zone kept 23 fragment shaders,
  * 4.6 MB of strings, through play). The uniforms object is the one three's program reads, so refits still land.
  */
 export class CsmShaderMap extends WeakShaderMap<CsmShader> {

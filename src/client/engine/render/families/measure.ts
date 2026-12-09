@@ -9,7 +9,7 @@
  *   moiré far off);
  * - a structure or trim face of at least 1 m × 1 m carries its size in metres ("4×3") as seven-segment glyphs in its
  *   top-left corner, at least 0.3 m below the face's top edge: a cap or roof slab laid into a wall's top hid the glyphs'
- *   top segments, so "2×3" read as a mirrored "ƨ×ɜ" (meta TEMPLATE-E2E LF1-1: Mossgate's hut roof sits 0.2 m into
+ *   top segments, so "2×3" read as a mirrored "ƨ×ɜ" (meta TEMPLATE-E2E LF1-1: one zone's hut roof sits 0.2 m into
  *   its walls).
  * The finish (LF1-1), each knob per role [structure, trim, floor] and off when absent: `tint` keeps a share of the mesh's
  * own colour inside its role (two stone tones, a moss cap), `grain` shades the role colour with world-space value noise,

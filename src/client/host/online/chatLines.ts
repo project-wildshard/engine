@@ -18,7 +18,7 @@ export function chatDock(bandHeight: number): number { return Math.round(Math.mi
 /** A14 (Jake, 2026-11-10: "move the chat bar to just above the bottom HUD, bottom left, directly above MOVE"; QA row 15: "when the
  *  menu is open, can we just hide the chat and the audio?"). On a touch screen the row sits over MOVE as wide as MOVE, above the
  *  stick's SPRINT tag and first hint, with the voice tip and the lines over it (voiceUi.ts appends the mic and the tip; `order`
- *  places them). A disc in MOVE's corner of the thumb row (Sky Reach's GUST, a ride's lean) lifts it over that row, and the USE
+ *  places them). A disc in MOVE's corner of the thumb row (one zone's GUST, a ride's lean) lifts it over that row, and the USE
  *  band yields MOVE's column to it (touch.css). It is never taller than the room under the left edge's HOVER / SWAP column, so
  *  the oldest lines clip first. Landscape steps it right of that column. A keyboard page puts it bottom left too (Jake, 2026-11-10
  *  ~23:15 Cancún: "fix the position of chat and microphones in desktop mode too"; it sat top left under the quest chip):

@@ -114,7 +114,7 @@ export function scopedTilePorts<D extends { readonly scope: Scope }>(owner: Scop
       try {
         const view = publish(tile, prepared);
         // a tile (or the ports' owner) already retiring has nothing left to mask or shade: a level's disposal retires a parent's
-        // mesh before its children re-mask it (ZONE-ENTRY ZE10a3's same-page entry: Sunscar's unload threw "only an installed
+        // mesh before its children re-mask it (ZONE-ENTRY ZE10a3's same-page entry: one zone's unload threw "only an installed
         // coarse (L1) tile can mask quadrants")
         const gone = (): boolean => scope.disposed || scope.disposing || owner.disposed || owner.disposing;
         return { mask: excluded => { if (!gone()) view.mask(excluded); }, shadow: enabled => { if (!gone()) view.shadow(enabled); }, dispose: () => { scope.dispose(); } };

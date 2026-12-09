@@ -23,7 +23,7 @@ export class WaitRegistry {
     try { return await bootTask(`wait:${label}`, () => promise); }
     finally {
       state.pending.delete(id);
-      // DL11: a wait of a second or more is named on the page's timeline, so a stalled step shows what held it (Pine's
+      // DL11: a wait of a second or more is named on the page's timeline, so a stalled step shows what held it (one zone's
       // sky step sat 82 s on a wait the card named only by count); only the injected-clock registry skips it.
       const ended = this.now();
       if (ended - now >= 1000 && this.now === diagnosticNow && typeof performance !== 'undefined') {

@@ -1,5 +1,5 @@
 /**
- * A patrol rider's joint target spheres, renderer-free (CI12: the Nalati native Qara tape hits the same rider spheres the
+ * A patrol rider's joint target spheres, renderer-free (CI12: the native Qara tape hits the same rider spheres the
  * page does): the nearest sphere a ray crosses, nearer than an earlier hit, among living, shown riders within reach. The
  * page's `PatrolEncounterView.target` reads its drawn bones through this; a native host passes its own joint reads.
  *

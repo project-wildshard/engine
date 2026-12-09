@@ -173,7 +173,7 @@ export function setLampFollow(root: THREE.Object3D, resolve: LampFollowResolve):
 }
 const rootOf = (object: THREE.Object3D): THREE.Object3D => { let at = object; while (at.parent !== null) at = at.parent; return at; };
 
-/** meta MOSSGATE-ZONE MZ34: whether a `props.panels` panel shows now, for the lamps that name one (`lamps[].panel`). */
+/** meta MZ34: whether a `props.panels` panel shows now, for the lamps that name one (`lamps[].panel`). */
 export type LampPanelShown = (panel: string) => boolean;
 const lampPanels = new WeakMap<THREE.Object3D, LampPanelShown>();
 /** The page's panel lookup for the lamps drawn under `root` (its scene): a lamp naming a panel is lit only while it shows (a

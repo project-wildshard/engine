@@ -490,7 +490,7 @@ function readSnapshotData(input: unknown, apiVersion: number, physicsBasis: Uint
     : envelope.version === 3 ? migrateV3(envelope.snapshot) : envelope.version === 4 ? migrateV4(envelope.snapshot)
     : envelope.version === 5 ? migrateV5(envelope.snapshot) : envelope.snapshot;
   // Validate metadata/engine/identities before reporting a recoverable basis change. The placeholder is never returned:
-  // the checksummed bytes replace it, as the writer does (a schema walk of Pine's 8.4M bytes was ~2 of a 2.3 s decode).
+  // the checksummed bytes replace it, as the writer does (a schema walk of one zone's 8.4M bytes was ~2 of a 2.3 s decode).
   const metadata = identities(v.parse(snapshot, { ...saved, physics: [0] }), apiVersion);
   const physics = physicsBytes(saved.physics, physicsBasis, () => mismatch?.(saved.levelId, saved.state.tick) ?? new RangeError('Snapshot physics basis mismatch'));
   if (physics.length === 0 || physics.length > maxPhysicsBytes) throw new RangeError('Snapshot physics exceeds byte bounds');

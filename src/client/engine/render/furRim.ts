@@ -1,5 +1,5 @@
 /**
- * The fur's backlit Fresnel rim (Pine Hollow's hull coats, `AnimalFactory`'s fur material): the coat's tips light up
+ * The fur's backlit Fresnel rim (one zone's hull coats, `AnimalFactory`'s fur material): the coat's tips light up
  * looking toward the sun, a close-up detail that fades to a third by 40 m. One GLSL source for both owners, the hull
  * book's fur material and a PBR skin's `rim` (ONE-FORMAT OF27b), so a hull drawn as a skin wears the same rim.
  */

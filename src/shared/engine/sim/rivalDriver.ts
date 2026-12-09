@@ -2,7 +2,7 @@ import type { VehicleHandling } from '@wildshard/format/vehicles';
 import { VEHICLE_GRAVITY, type VehicleCommand, type VehicleState } from './vehicle';
 
 /**
- * MIRROR-SALT-ZONE MSZ33: a rival's AI driver. Pure and deterministic, like `stepVehicle`, whose stick it drives: given where
+ * MSZ33: a rival's AI driver. Pure and deterministic, like `stepVehicle`, whose stick it drives: given where
  * the rival is, how far along his racing line he has come and how far he leads the player, it says how to steer and how hard
  * to drive. He steers at a point ahead on the line (farther the faster he goes), takes each stretch at the speed its bend
  * allows (his tyres' grip, braking in time for the next bend), and keeps within a catch-up band of the player: past it ahead

@@ -9,7 +9,7 @@ import { waitEntryWork } from './entryReadiness';
  *  settle it. Since NF18 every program is a classic one linked by precompile, so the window counts draws only. */
 const QUIET_DRAWS = 3;
 /** FR-A18: a CPU rasterizer links each program in the draw that first uses it, on the main thread, so one draw settles the
- *  view; the two more cost Nalati 18 s of llvmpipe on Linux and linked nothing new. */
+ *  view; the two more cost one zone 18 s of llvmpipe on Linux and linked nothing new. */
 export function entrySettleDraws(cpuRaster: boolean): number { return cpuRaster ? 1 : QUIET_DRAWS; }
 /** Compile the spawn view and observe its drawn frames (three, one on a CPU rasterizer) before reveal, however long linking takes. */
 export async function settleEntryPrograms(game: Game, cpuRaster = false): Promise<{ ms: number; draws: number; stalled: string | null }> {

@@ -87,7 +87,7 @@ export function copyMarks(instance: string, identity: CopyIdentity | undefined):
     pushQuad(plates, m, quads.plate, mark.size, 0.04);
     for (const q of quads.digits) pushQuad(digits, m, q, mark.size, 0.08);
   }
-  // NINE-DRAGON-BENCHMAX NB8 (mini-nb8d): the plates then the digits in one unlit draw, each vertex in its colour (linear,
+  // NB8 (mini-nb8d): the plates then the digits in one unlit draw, each vertex in its colour (linear,
   // as the two materials held them); the digits stand 0.04 in front of their plate, so the order within the draw is the
   // order the two draws had (the number's renderOrder 1)
   const plateColour = new Color(PLATE), digitColour = new Color(ACCENTS[identity.accent]), colours: number[] = [];

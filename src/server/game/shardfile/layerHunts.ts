@@ -35,7 +35,7 @@ export function layerHuntFight(fight: LayerHuntFight): FightRules {
 }
 
 /** Layer-owned hunts reuse the existing controller, cadence and memory codec over actual host bodies.
- * QA 11-25 row 86 (c): `fight` is the shard's authored fight. With none, Driftwood's bears charged with no wind-up (no
+ * QA 11-25 row 86 (c): `fight` is the shard's authored fight. With none, one zone's bears charged with no wind-up (no
  * warning, no dodge hint) and their contact carried no `feel.blow` (no grunt, shove or fight music). */
 export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: ShardCreatures, fight?: LayerHuntFight): void {
   const rules = layerHuntFight(fight);

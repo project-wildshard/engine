@@ -8,7 +8,7 @@ import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
  * on a creature whose species says that weapon class may not hit it is refused before any rule sees it, so a strike or a
  * shot passes through. A hit is `ranged` when its weapon row shoots (a `ranged` policy, or a bow or firearm profile),
  * else `melee`. A species without the declaration takes every hit, as before; creatures' and the world's blows are never
- * refused. There is no aim list: no weapon carries targets (Nalati's `combat.targets` goes at OF38c). */
+ * refused. There is no aim list: no weapon carries targets (one zone's `combat.targets` goes at OF38c). */
 export function installDeclaredAttackable(host: SimHost, shard: Pick<Shardfile, 'rows' | 'items'>): boolean {
   const declared = new Map(shard.rows.species.flatMap(row => row.attackable === undefined ? [] : [[row.id, row.attackable] as const]));
   if (declared.size === 0) return false;

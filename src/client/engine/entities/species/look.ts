@@ -26,7 +26,7 @@ export interface SpeciesLook extends Pick<SpeciesDef, 'rigContract' | 'fur' | 'b
   /** with a graph `material` (a classic copy drops its compile patches): the body every `material()` copy is made from
    *  (for a species of this eye glow). Every rig whose copies share it draws ONE body; each animal's own copy is its
    *  port (its tint, its hit flash), written into the drawn body before each of its draws. A graph (node) body is built
-   *  once per material, so a copy per animal was a node build per animal: 33 frames of Driftwood's road entry on the
+   *  once per material, so a copy per animal was a node build per animal: 33 frames of one zone's road entry on the
    *  Simulator (O15). */
   sharedBody?: (glow?: readonly [number, number, number]) => object;
   /** with `material`: the hull's further groups' materials (1..n), fresh per rig, so the hit flash may write them; a skin

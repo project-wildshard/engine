@@ -1,11 +1,11 @@
 /**
- * NINE-DRAGON-BENCHMAX NB8 (mini-nb8j): a scene step's big front-sided plain mesh draws, on the phone, only the leaves of
+ * NB8 (mini-nb8j): a scene step's big front-sided plain mesh draws, on the phone, only the leaves of
  * its triangles the camera can see, as the slab chunks do (`slabRanges.ts`): out of the frustum, facing away, or specks.
- * Nine's banyan crown core is one 45 k-triangle mesh drawn whole wherever the street sees the tree, two thirds of it
+ * One zone's banyan crown core is one 45 k-triangle mesh drawn whole wherever the street sees the tree, two thirds of it
  * facing away from the camera, which the GPU culls only after shading every vertex. The tree reorders the mesh's index,
  * so it is built only for a mesh inside one tile: the tile driver (`tiledMesh`) leaves such a mesh whole and in its order,
  * where a mesh across tiles has its index sorted by tile. A multi-material, morphing or never-culled mesh stays as it was,
- * as does a geometry two parts of a step share (the caller's check: Nine's crown cards draw twice, blended, in their own
+ * as does a geometry two parts of a step share (the caller's check: one zone's crown cards draw twice, blended, in their own
  * order); a geometry reached again later keeps its one tree.
  */
 import { Box3, type BufferGeometry, FrontSide, type Matrix4, type Mesh } from 'three';

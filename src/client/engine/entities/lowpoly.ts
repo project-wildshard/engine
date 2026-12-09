@@ -4,8 +4,7 @@ import { attachFogUniforms } from '../world/Atmosphere';
 import { PATCH_ORDER, patchShader } from '../render/shaderPatches';
 
 /**
- * Low-poly (faceted, flat-shaded, untextured) rendering of the procedural animals — the Driftwood
- * Isle look (`ShardManifest.style === 'toon'`). The skeleton, stations, bone names, dims and every
+ * Low-poly (faceted, flat-shaded, untextured) rendering of the procedural animals — the look (`ShardManifest.style === 'toon'`). The skeleton, stations, bone names, dims and every
  * bit of Animal.ts stay the same; only what the loft produces and how it is lit changes:
  *
  *   species/loft.ts: setLowPoly(true) → every loft has 4–6 sides (lowPolySides) and no shag noise

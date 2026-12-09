@@ -3,7 +3,7 @@ import type { EncounterPatrolRows, EncounterScheduleRows } from '@wildshard/form
 import { ProjectedState, type ProjectedSnapshot, type ReturnProgram } from '../population/returnProgram';
 
 /**
- * A night patrol's numbers (TimedEncounters riders; Nalati's Qara Batyr), with no scene: the cycle (respawn, phase,
+ * A night patrol's numbers (TimedEncounters riders; one zone's Qara Batyr), with no scene: the cycle (respawn, phase,
  * kills tonight), each line's group projection and each rider's member / fire / retry / dissolve law, the steering memory
  * the roster's brains read, and the aim of a loosed arrow. The page's PatrolEncounterView (encounterView.ts) draws it
  * through `present` and a rider's `view`; a Node simulation (CI12's Qara Batyr tape) runs the same law over its own

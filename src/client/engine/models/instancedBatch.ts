@@ -9,7 +9,7 @@
  * matrices into one mesh, drawn as one instance at the identity (the same instanced program). A still copy may settle
  * (be moved up to STILL_SETTLES times: its owner places it on the floor once the ground is in); moved again, tinted or
  * given another geometry it goes back to its own geometry's mesh for good. One hidden and shown again stays still.
- * Driftwood's interactables were one draw a shape (14 draws of 18 copies at the spawn).
+ * One zone's interactables were one draw a shape (14 draws of 18 copies at the spawn).
  *
  *   const batch = new InstancedBatch(material, { name: 'interact-lit', castShadow: true });
  *   const id = batch.addInstance(batch.addGeometry(geometry)); batch.setMatrixAt(id, matrix);

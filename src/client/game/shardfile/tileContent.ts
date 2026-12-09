@@ -356,7 +356,7 @@ export function clientRingPorts(instances: ReadonlyMap<string, ClientRingInstanc
     return prepared;
   }, (_tile, prepared) => {
     prepared.root.add(prepared.group);
-    // T10: Pine's Simulator drive walked ~240 static tile nodes a frame (three.updateMatrixWorld, the top steady self cost)
+    // T10: one zone's Simulator drive walked ~240 static tile nodes a frame (three.updateMatrixWorld, the top steady self cost)
     if (ports.frame !== undefined) holdStaticMatrices(prepared.group, prepared.scope, checked(ports.frame, prepared.scope));
     return {
       mask: excluded => { for (const tile of prepared.tiles) tile.mask(excluded); },

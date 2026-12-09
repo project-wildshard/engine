@@ -1,6 +1,6 @@
 /**
  * QA 11-24 row 69: a grid data cell's declared post look. Row 59 lays a data zone's declared post look (its level manifest's
- * `bindings.render`: Nine Dragon's rain, ink lines, wash and live frame channels) over its data look on its own shardfile
+ * `bindings.render`: one zone's rain, ink lines, wash and live frame channels) over its data look on its own shardfile
  * page; a grid data cell drew only its data sky (`hangCellDataSky`), so in the grid Nine had none of it. Here the cell builds
  * the same post look and runs its cell composite (`LookCellComposite`, a post-graph look's `cell`) the way a runtime cell
  * runs its level look's (`regionalWorld.ts`, op-frame21): its chain is contributed to the frame for its instance, so it
@@ -70,7 +70,7 @@ export async function hangCellDataPost(request: CellDataPostRequest): Promise<'o
 }
 
 /**
- * QA 11-25 row 133: a post look that composes with a lent uniform set (Nine's `nine-shared`, `borrowedUniforms`) is laid
+ * QA 11-25 row 133: a post look that composes with a lent uniform set (one zone's `nine-shared`, `borrowedUniforms`) is laid
  * once its world lends it. On its own page the world phase lends the set before the post composes; on the grid the cell's
  * region (and this post) is resident before the feet enter, and its world lends the set only then (the plan's world
  * scenes), so composing at once threw `No lent uniforms nine-shared`. The look is laid on each loan, for as long as that

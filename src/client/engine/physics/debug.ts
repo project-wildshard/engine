@@ -42,7 +42,7 @@ export function installPhysicsDebug(physics: Physics, scene: THREE.Scene, params
 /**
  * `?navmesh=debug`: the shard's baked navmesh (src/shared/engine/physics/navmesh.ts, its smallest layer) drawn over the world — navcat's
  * own helper (the polys filled, their edges), lifted 5 cm and drawn over everything, for the bake's authoring views
- * (NALATI-MERGE P3). Dev only: navcat's three helpers load only with the param.
+ * (P3). Dev only: navcat's three helpers load only with the param.
  */
 function installNavmeshDebug(scene: THREE.Scene): void {
   const layer = app.navmesh?.layers[0];

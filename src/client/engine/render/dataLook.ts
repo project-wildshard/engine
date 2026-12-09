@@ -490,7 +490,7 @@ export function painterLightGlsl(row: PainterLightRow, sun: LookVec3): string {
   const floorLine = black(row.floor) ? '' : `
   reflectedLight.indirectDiffuse = max( reflectedLight.indirectDiffuse, material.diffuseColor * ${vec3Glsl(row.floor)} );`;
   // a graph program (WS_GRAPH, the GLSL back-end) lights itself, as a node graph did: a lit graph's lighting stage carries
-  // its own painted light, so the page's would land twice (Sky Reach's islands drew 11-30 % brighter)
+  // its own painted light, so the page's would land twice (one zone's islands drew 11-30 % brighter)
   return `
 #if !defined( ${row.optOut} ) && !defined( WS_GRAPH )
 {

@@ -1,7 +1,7 @@
 /**
  * QA 11-24 row 59: a data zone's declared post look (its level manifest's `bindings.render`, carried in `ui/level`). Since a
- * shard became a plain data zone (ONE-FORMAT OF21, Nine Dragon on 11-19) no discovery document binds `render`, so the page
- * and the grid ran the data look alone and a declared post-graph look (Nine's `weapons/jian-row.json` `look.post`: its rain,
+ * shard became a plain data zone (ONE-FORMAT OF21, one zone on 11-19) no discovery document binds `render`, so the page
+ * and the grid ran the data look alone and a declared post-graph look (one zone's `weapons/jian-row.json` `look.post`: its rain,
  * ink lines, wash and live frame channels) never ran. This reads the binding from the admitted source, as a discovery page
  * reads it from its document (`discovery.ts` `renderPost`).
  *

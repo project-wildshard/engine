@@ -47,3 +47,6 @@ releases; it cuts none.
   Left: comments that cite an identifier that is itself a zone name
   (PINE_PACK_KINDS, PineHollowSfx, PineDayNight in code); renaming those
   is code, not this sweep.
+- Batch 6: the rest of the one-name tail (187 files: loot ui, quest,
+  shardfile, net, cook). Example calls in JSDoc that passed a zone's
+  display name now pass 'Shard Name'.

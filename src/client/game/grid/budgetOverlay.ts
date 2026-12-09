@@ -214,7 +214,7 @@ export function installBudgetOverlay(host: BudgetOverlayHost): BudgetOverlay {
   const crossed = (): void => {
     if (scope.disposed) return;
     // G639: the entry's cost is taken now; its memory snapshot, the trend line and the repaint (allocator table, a second
-    // snapshot, the DOM) wait for the task after it, out of its activation frame (~20 ms of a 250 ms Pine activation frame
+    // snapshot, the DOM) wait for the task after it, out of its activation frame (~20 ms of a 250 ms one zone activation frame
     // at phone 4x). Entries queue in order, so the trend is the same.
     const cost = host.allocator.cost();
     scope.timeout(0, () => {

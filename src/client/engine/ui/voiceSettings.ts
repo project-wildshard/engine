@@ -76,7 +76,7 @@ export const voiceSettings = {
   on(listener: (now: VoiceSettings) => void): () => void { hub.listeners.add(listener); return () => { hub.listeners.delete(listener); }; },
 };
 
-/** QA 12-01 row 14 (B both cycled Pine's crossbow bolts and opened voice): the game lends whether another live binding takes a
+/** QA 12-01 row 14 (B both cycled one zone's crossbow bolts and opened voice): the game lends whether another live binding takes a
  *  key now (the crossbow's Bolts while the crossbow is up), so voice leaves that press alone. Returns the lend's undo. */
 export function lendVoiceKeyOwner(owns: (code: string) => boolean): () => void {
   const owners = hub.owners ??= new Set(); owners.add(owns); return () => { owners.delete(owns); };

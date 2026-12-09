@@ -1,7 +1,7 @@
 import { jsonSlot } from '../saves/slots';
 import { TIER } from './tier';
 /**
- * DRIFTWOOD-FPS DF14, J495 (Jake, 2026-11-23): "For desktops we don't want to change the presets of low & high, we want three
+ * DF14, J495 (Jake, 2026-11-23): "For desktops we don't want to change the presets of low & high, we want three
  * presets for desktop, low, medium, high and you can do whatever you want on those." A desktop's Low is the phone tier (Settings
  * ▸ Quality), High the desktop tier as it ships, and Medium the desktop tier with what a half-speed desktop CPU cannot pay for
  * at 120 fps taken out:

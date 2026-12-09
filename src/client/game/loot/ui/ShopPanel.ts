@@ -12,7 +12,7 @@ import { hudAccent } from '../../session/hudAccent';
  * purse, every good as a big item tile in a 3-up grid (src/client/engine/ui/ItemCard.ts; a tap picks one, ← → step through), and
  * one wide "BUY <NAME> · <price>" bar, all in the shard's HUD accent (session/hudAccent.ts).
  *
- *   const shop = new ShopPanel({ trader: 'Maren', place: 'Driftwood Isle', goods: GOODS, state: (g) => goodState(g, owned, purse.coins),
+ *   const shop = new ShopPanel({ trader: 'Maren', place: 'Shard Name', goods: GOODS, state: (g) => goodState(g, owned, purse.coins),
  *                                coins: () => purse.coins, needs: (g) => 'Whetstone I' });
  *   shop.onBuy = (g) => buyGood(g, owned, purse)     // true: bought (the tile turns OWNED); the host plays the chime / toast
  *   shop.onOpen / shop.onClose                       // the host releases / takes back the pointer lock and the weapons

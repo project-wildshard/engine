@@ -1,7 +1,7 @@
 import type { RoadSign, SignLine } from '../../../shared/game/grid/roadLayout';
 
 export const SIGN_LINE_W = 512, SIGN_LINE_H = 64;
-/** PZ24: the atlas's texel scales. 1 is the painted size; the phone tier's 0.5 holds a quarter of the texels (Driftwood's
+/** PZ24: the atlas's texel scales. 1 is the painted size; the phone tier's 0.5 holds a quarter of the texels (one zone's
  *  two halves' atlases were 28.8 MB of GPU texture at 1, 7.2 MB at 0.5): the same painting, drawn half size. */
 export const SIGN_SCALES: readonly number[] = [1, 0.5];
 export interface RoadSignPaintLayout {

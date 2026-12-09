@@ -1,5 +1,5 @@
 /**
- * A directed species' binding (Nalati's ghost riders), renderer-free (CI12: sp-x8's Node tape drives the real riders with
+ * A directed species' binding (one zone's ghost riders), renderer-free (CI12: sp-x8's Node tape drives the real riders with
  * it): the 10 Hz guest decision that publishes a body's state and motion toward the target the director wrote into its
  * memory, and the hit's damage scale by the player's distance. The program arrives through `program` (the page pages the
  * entry's admitted one at each call; a native host passes its own); no hunt, clock or randomness of its own is added.

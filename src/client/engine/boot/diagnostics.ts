@@ -49,7 +49,7 @@ export const diagnosticBuild=(value:unknown):string=>typeof value==='string'&&/^
  *  any `app:<text>` through). A name not listed here or in OPERATIONS still becomes `operation-N`. */
 const NAMED_OPERATIONS=new Set(['download:cache-check','app:session-code-ready','app:session-start','app:first-game-step-start',
   'app:first-game-frame-opportunity','app:first-game-frame-submitted','app:shader-work-count','worker:configuration-send',
-  // NINE-DRAGON-BENCHMAX NB3: the readyFrame spawn view's parts (game/shardfile/tileDriver.ts, controlRefinement.ts)
+  // NB3: the readyFrame spawn view's parts (game/shardfile/tileDriver.ts, controlRefinement.ts)
   'app:spawn-view-frame','app:spawn-view-tiles','app:spawn-view-fence','app:ready-minimap','app:ready-horizon',
   ...['await-booted','boot-configuration','descriptor-read-and-verification','first-authoritative-frame','first-body-links',
     'first-body-preparation-end','first-body-preparation-start','held-listing','hello-send','launch-complete','rapier-held-bytes','rapier-initialize','rapier-instantiate-shared',

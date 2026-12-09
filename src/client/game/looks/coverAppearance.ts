@@ -67,7 +67,7 @@ class CoverAppearanceBook {
   set(name: string, value: number | readonly number[]): void {
     for (const id of this.graphs) {
       const lend = this.lends.get(id);
-      // a lend retired with its visit (Pine's warm re-entry wrote the left visit's: "Material scope unloaded") falls back
+      // a lend retired with its visit (one zone's warm re-entry wrote the left visit's: "Material scope unloaded") falls back
       if (lend === undefined || !isLent(lend)) { this.lends.delete(id); setLentParam(id, name, value); } else lend.setParam(id, name, value);
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Which target a sword swing lunges onto, renderer- and runtime-free (CI12: the Nalati native polearm / javelin tape picks
+ * Which target a sword swing lunges onto, renderer- and runtime-free (CI12: the native polearm / javelin tape picks
  * the same target the page does): a target's horizontal half-size (`targetRadius`, where a lunge stops short of it) and the
  * pick itself (`pickLunge`). `SweptMelee.findLunge` picks through this with the live aim targets and lock-on; a native host
  * passes its own.

@@ -319,7 +319,7 @@ export function renderCookedMap(source: MapSource, options: {readonly size?: num
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const at = y * size + x, here = top[at] ?? -Infinity, kind = what[at] ?? 0;
     let colour: Rgb;
-    // a sheet of water a few centimetres over solid ground (Mirror Salt's flood) wets the ground, it doesn't hide it
+    // a sheet of water a few centimetres over solid ground (one zone's flood) wets the ground, it doesn't hide it
     const level = wet[at] ?? -Infinity, film = level !== -Infinity && here !== -Infinity && level - here < WATER_FILM;
     if (level !== -Infinity && !film) {
       const depth = Math.min(1, Math.max(0, ((wet[at] ?? 0) - (here === -Infinity ? (wet[at] ?? 0) - 2 : here)) / 2.5));

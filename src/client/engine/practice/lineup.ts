@@ -5,7 +5,7 @@
  * the Model Explorer's card counts them (src/client/engine/models/roster.ts).
  *
  * The centre figure stands forward, the two sides a step back and close in, so all three and their labels fit the
- * narrowest portrait frame (Nalati's) from a spawn the arena picks from the camera's FOV.
+ * narrowest portrait frame (one zone's) from a spawn the arena picks from the camera's FOV.
  */
 import type { Placement } from '../models/model';
 import type { TrainingDummyParams } from '../models/trainingDummy';

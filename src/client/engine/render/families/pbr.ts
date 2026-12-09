@@ -6,7 +6,7 @@
  * Every slot is always filled (a 1×1 white or flat-normal filler where the surface has no map), so every PBR material
  * shares one program per object variant and a missing map is a uniform, not a recompile (the same trick the sky rig
  * plays on loaded models). Program changes come only from `vertexColours`, `faceted`, `doubleSided`, `alphaCutoff > 0` and a
- * procedural `ground` layer (ground.ts: wind ripples, grain and terrain light shaping, Signal Dunes' sand) or `measure`
+ * procedural `ground` layer (ground.ts: wind ripples, grain and terrain light shaping, one zone's sand) or `measure`
  * layer (measure.ts: SF56's dev-map grid, roles and size labels) or `detail` layer (detail.ts: M4.11's world-space
  * mottling, grain, bumps and moss).
  */

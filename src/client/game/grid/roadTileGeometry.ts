@@ -16,7 +16,7 @@ export interface RoadTileGeometry {
 }
 
 /**
- * meta IPHONE13-DRIFTWOOD DW12 (mini-dw12c, 2026-11-21): the capture job's lean storage. In headless WebKit a ~35 MB
+ * meta DW12 (mini-dw12c, 2026-11-21): the capture job's lean storage. In headless WebKit a ~35 MB
  * road source's worker capture (~500 tiles) put WebContent up 157 to 173 MB: every tile built a `Map` of source to local
  * vertex, two growing number arrays and its own output arrays, then an encoded copy and the cache put's copy, and the
  * worker's collector let all of it stand until the job ended. With an arena (`captureJobTiles` when `lean`), a tile

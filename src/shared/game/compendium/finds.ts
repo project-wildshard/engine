@@ -1,5 +1,5 @@
 /**
- * A compendium as the Bag's FINDS tab (E314, Jake's pick C for Pine Hollow: "JOURNAL becomes FINDS"). The shared FINDS
+ * A compendium as the Bag's FINDS tab (E314, Jake's pick C for one zone: "JOURNAL becomes FINDS"). The shared FINDS
  * sticker book (src/client/game/bag/bag.ts renderFinds) shows the journal's contents: the counters (beasts / elites taken, places
  * visited, trophies on the wall), one sticker section per journal tab (found = seen or visited, bright; the rest a
  * dashed ???) and the trophy wall's slots. Every sticker opens the full journal on its page; the OPEN row on top opens

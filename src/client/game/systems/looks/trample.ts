@@ -4,7 +4,7 @@ import { grassBaseHeightAt } from '../../../../shared/game/systems/looks/grassFi
 import { TRAMPLE_SPAN, TRAMPLE_SIZE, TrampleField } from '../../../../shared/game/systems/looks/trampleField';
 
 /**
- * Grass that parts around movers and stays trampled (Nalati, `stealth-and-storms.md` → "Living grass").
+ * Grass that parts around movers and stays trampled (one zone, `stealth-and-storms.md` → "Living grass").
  *
  *   import { trample, grassHeightAt } from './GrassTrample';
  *   trample.push(x, z, radius, strength?, vx?, vz?)   // every frame, for every mover (player, horse, wolves…)

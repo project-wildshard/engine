@@ -96,7 +96,7 @@ export class HerdShelter<T extends Tree> {
     const present = Number(s !== undefined), hasSpot = Number(spot !== undefined && spot !== null), homeX = s?.home.x ?? 0, homeZ = s?.home.z ?? 0,
       spotX = spot?.x ?? 0, spotZ = spot?.z ?? 0;
     // the guest is rewound before every call, so the same observations give the same goal: a frame that changed none of
-    // them reuses the last answer instead of a module call per herd per frame (FC, Pine's update)
+    // them reuses the last answer instead of a module call per herd per frame (FC, one zone's update)
     const last = this.lastGoal.get(hd);
     if (last !== undefined && last.present === present && last.spot === hasSpot && last.homeX === homeX && last.homeZ === homeZ
       && last.spotX === spotX && last.spotZ === spotZ && last.rain === rain) return last.goal;

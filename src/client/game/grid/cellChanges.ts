@@ -1,5 +1,5 @@
 /** Scoped change subscriptions for mutable Three values; no Three prototype edits or frame census. */
-// DF11 (mini-df11g): WebKit's full collection pays per live cell, and cellClip watches ~8k fields at the Driftwood dock.
+// DF11 (mini-df11g): WebKit's full collection pays per live cell, and cellClip watches ~8k fields at the dock.
 // A slot keeps the prior descriptor's enumerability instead of the descriptor, and holds a sole subscriber in `fast` with no
 // Set until a second one arrives; delivery order, snapshots and the getter/setter hot path are unchanged.
 interface Slot { value: unknown; readonly initial: unknown; listeners: Set<() => void> | undefined; delivery: readonly (() => void)[] | undefined; fast: (() => void) | undefined; get: () => unknown; readonly priorEnumerable: boolean | undefined }

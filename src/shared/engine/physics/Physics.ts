@@ -186,7 +186,7 @@ export class Physics {
   /**
    * One fixed step. O15: `World.step` ends with `mapNewSoftBodies`, which wraps the pieces a tearing soft body split off:
    * two full JS walks of every body and every collider (a wasm `contains` call each) after every step, 84 % of the
-   * step's samples on Driftwood's road entry (Simulator). The engine never makes a soft body (the set stays empty), so
+   * step's samples on one zone's road entry (Simulator). The engine never makes a soft body (the set stays empty), so
    * nothing can appear or vanish natively; the pipeline steps the same sets directly and the walks are skipped.
    */
   step(): void {

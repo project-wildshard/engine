@@ -29,7 +29,7 @@ export const STEER_STEP = 0.5;
 const BOW_SPAN = 0.25;
 /** SS-GP5c: a ground-following steer vehicle's ground and whether its bow meets a wall, the server's and its rider's page
  *  alike. `floor` probes down from `fromY` and passes through the vehicle's own hull; `reach` is how far its bow stands
- *  ahead of its centre (`steerReach`). A land-sail driven into Mirror Salt's race cube (2.5 m) stood on its top. */
+ *  ahead of its centre (`steerReach`). A land-sail driven into one zone's race cube (2.5 m) stood on its top. */
 export function steerGround(floor: (x: number, z: number, fromY: number) => number | undefined, at: { readonly x: number; readonly y: number; readonly z: number }, yaw: number, reach: number): { readonly ground: number | undefined; readonly blocked: boolean } {
   const top = at.y + STEER_PROBE.up, under = floor(at.x, at.z, top), forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
   const before = floor(at.x + forwardX * (reach - BOW_SPAN), at.z + forwardZ * (reach - BOW_SPAN), top);

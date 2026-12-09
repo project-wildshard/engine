@@ -37,7 +37,7 @@ export function entryReadPlan(rows: EntryReadSet, tier: RegionEntryReads['tier']
 
 /**
  * T7.14: while the verified approach drives toward `slug`, read what its entry will read, nearest-first, so the hold finds
- * it in the content / HTTP cache instead of downloading ~35 MB (Pine cold on a phone link). Read-only: nothing is
+ * it in the content / HTTP cache instead of downloading ~35 MB (one zone cold on a phone link). Read-only: nothing is
  * constructed, decoded or kept in memory past each read. A turn-away aborts `signal`: no new read starts. A missing or
  * stale record prefetches nothing; a failed read is skipped (the entry reads it as before).
  */

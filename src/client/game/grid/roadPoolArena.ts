@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DW3 (mini-dw3, 2026-11-23): the road tile pools merge into two reused arenas. Every merge of a
+ * meta DW3 (mini-dw3, 2026-11-23): the road tile pools merge into two reused arenas. Every merge of a
  * material's pool allocated new arrays for every attribute and the merged index (the culler's source); the attribute
  * copies went GPU-only at their upload (gpuOnlyRoad), so each was garbage a frame later. On desktop WebKit, DW1's route
  * allocated 1.4 GB of typed arrays, 0.48 GB of them these merged arrays (route-bench --leg-alloc on main d22d0fcfd), and on

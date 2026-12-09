@@ -49,7 +49,7 @@ export function applyDev(host: SimHost, body: string, message: unknown, state: D
   if (isHarnessFlag(message)) {
     questBooks(host).of(body).flags.set(message.flag);
     // A death raised by hand is filed as a kill files it: the player's credit and the world's record of the fall. With only the
-    // credit, Driftwood's chapter (it reads the world's `dead:captain`) never started the reward, and the quest stayed on its last
+    // credit, one zone's chapter (it reads the world's `dead:captain`) never started the reward, and the quest stayed on its last
     // step after the card (meta QA-FEEDBACK-2026-11-20-mini row 10)
     if (isCredit(message.flag)) host.flags.set(message.flag);
     return { ok: true, tick };

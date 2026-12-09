@@ -2,8 +2,8 @@
  * QA 11-25 row 133: where a grid cell's far proxy comes from. A slug the page's inventory lists a baked `far.json` for
  * reads that folder; any other reads its own product's far rows (`readGridShardfileFar`'s `anyWorld`). But the inventory
  * says what the build baked, not what the server serves: `wildshard dev` boots a staging client whose inventory lists
- * Nine's baked far and serves the author's product, not that folder, so the cell's far fetch 404'd and the boot stopped
- * (`[shard-load] (fatal) far.json nine-dragon-stack: 404`). A baked far the server answers 404 for is read from the product,
+ * one zone's baked far and serves the author's product, not that folder, so the cell's far fetch 404'd and the boot stopped
+ * (`[shard-load] (fatal) far.json <slug>: 404`). A baked far the server answers 404 for is read from the product,
  * and the page remembers it, so the slug's later reads (`keepFarFiles`) go to the product too.
  */
 

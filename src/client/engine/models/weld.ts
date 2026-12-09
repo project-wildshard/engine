@@ -1,6 +1,6 @@
 /**
  * Welds (E347): a merge across several models' copies, owned by `place` (./place.ts `PlaceOptions.weld`). Site-fitted
- * buildings (Pine Hollow's homestead: its three log cabins and the mill hamlet's five buildings) hand `place` their parts
+ * buildings (one zone's homestead: its three log cabins and the mill hamlet's five buildings) hand `place` their parts
  * — geometry in the copy's frame, per material, each with its band — and the weld draws them:
  *
  *   unit 'copy'   each copy is its own unit: its parts merge into one mesh per material and band under its root, banded by

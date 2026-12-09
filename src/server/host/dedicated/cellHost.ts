@@ -125,7 +125,7 @@ export function runCells(port: CellPort, options: CellHostOptions): { dispose: (
     return { name: crossing.name, assembly: crossing.assembly, seams: [...crossing.strips.flatMap(strip => strip.duplicates), ...crossing.seams].filter(row => row.instance === instance).map(row => row.mesh) };
   };
   /**
-   * GC30: a cell this worker hosts and whose entryways all have ground at road height. Any other (another worker's, or Far Reach's sky
+   * GC30: a cell this worker hosts and whose entryways all have ground at road height. Any other (another worker's, or one zone's sky
    * islands) is walled on the road: a walker meets the wall and turns back, never falls in with no way out.
    */
   const enterable = (instance: string): boolean => { const room = cells.get(instance)?.room; return room !== undefined && room.entrywaysStand(); };

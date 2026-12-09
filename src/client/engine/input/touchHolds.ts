@@ -2,7 +2,7 @@ import type { Scope } from '../../../shared/engine/app/scope';
 import { listenDom } from './dom';
 
 /**
- * QA-FEEDBACK 11-19 row 21 (Jake, iPhone, Driftwood): the move stick stuck pinned up-left in SPRINT and no touch could
+ * QA-FEEDBACK 11-19 row 21 (Jake, iPhone, one zone): the move stick stuck pinned up-left in SPRINT and no touch could
  * move it. The touch layer holds a pointer per control (stick, look, attack) until its pointerup or pointercancel, and a
  * held control ignores every new finger in its zone. A lift that never arrives (an app switch mid-drag, a lost capture,
  * an overlay opened over the stick) stranded it for good.

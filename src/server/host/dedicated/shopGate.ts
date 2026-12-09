@@ -11,8 +11,7 @@ const away = (a: { readonly x: number; readonly z: number }, b: { readonly x: nu
  * E7.7: a phone may buy only at a seller, with that seller's panel open, because `buy` alone names no seller and a client could spend from
  * anywhere (flip audit N8). A page opens its panel at the seller's prompt and shuts it on walking off, and neither is on the wire, so the
  * server keeps the same rule from the feet it holds. The seller is the shard's one unnamed prompt. A world with goods and no such prompt
- * sells nothing: every shard fails closed. A quest host's seller is its trader's talk prompt (meta QA 12-01 row 11: Pine
- * Hollow's Mott sold nothing online).
+ * sells nothing: every shard fails closed. A quest host's seller is its trader's talk prompt (meta QA 12-01 row 11: one zone's Mott sold nothing online).
  */
 export class ShopGate {
   private readonly host: SimHost;

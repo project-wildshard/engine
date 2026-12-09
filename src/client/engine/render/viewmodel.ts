@@ -32,7 +32,7 @@ export class ViewmodelRoot extends Group {
   /**
    * Mount a camera-space model that draws its own depth clear (a javelin spear, a lever firearm): while its owner is
    * preparing, it waits hidden in that owner's group like `add`; otherwise it is a plain child of `camera`, as before.
-   * Its materials, render order and clear stay its own (op-hitch41: Nalati's spear went straight to the camera
+   * Its materials, render order and clear stay its own (op-hitch41: one zone's spear went straight to the camera
    * mid-afterKit and linked its two programs, 22 ms blocking, on the Simulator).
    */
   mountOwnPass(object: Object3D, camera: Object3D): void {

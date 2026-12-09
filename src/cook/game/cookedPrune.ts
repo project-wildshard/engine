@@ -52,7 +52,7 @@ async function deadObjects(store: Pick<PackStore, 'get'>, keys: readonly string[
 }
 
 /** Keep named indexes and uploads still being published. A bad or missing named index prevents all deletion.
- *  Meta odd jobs F17 (11-30, v0.1.105 held on Pine): a cook bump a day kept every prefill a week, so prefills stacked. A
+ *  Meta odd jobs F17 (11-30, v0.1.105 held on one zone): a cook bump a day kept every prefill a week, so prefills stacked. A
  *  prefill (a cook newer than every named one) that a newer prefill of the same zone version has replaced is kept by
  *  neither the prefill week nor the day's grace, and a file only dead indexes name goes at once: its cook finished (the
  *  index is written last), and a cook that reuses it puts it back after its own index lands (CK6). The day's grace

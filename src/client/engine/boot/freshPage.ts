@@ -1,5 +1,5 @@
 /**
- * Meta IPHONE13-DRIFTWOOD DW12 (mini-dw12e): a navigation the game chooses that boots the game again (a shard switch, a
+ * Meta DW12 (mini-dw12e): a navigation the game chooses that boots the game again (a shard switch, a
  * reload, the title) leaves through the leave page (`/leave?to=<path>`, src/scripts/app-build/isolation.mjs LEAVE_PAGE). The
  * game's document says COOP `same-origin` and the leave page says none, so WebKit starts the next game document in a new
  * WebContent. Without it the next boot runs in the process that held the last world, and on the iPhone 13 that warm boot

@@ -66,7 +66,7 @@ export const ROAD_OVERLAY_LIGHT: readonly [number, number, number] = (() => {
 
 /**
  * G103: the 15 m of road asphalt forced into every shard is the platform's style, so it keeps the road's light inside the
- * cell too. Under a cell's own light (Signal Dunes' dusk key and grade) the dark asphalt read as a black hole at each entry
+ * cell too. Under a cell's own light (one zone's dusk key and grade) the dark asphalt read as a black hole at each entry
  * (W1 grid-ready check, 2026-10-14). The frame tells this the road's weight each frame: at 1 (on the road) the overlays are
  * lit exactly as before; toward 0 (inside a cell) their lit share fades and the same map, as emissive, shows the road's own
  * light on it (`ROAD_OVERLAY_LIGHT`). Uniforms only: the emissive map is part of the program from the build, so nothing

@@ -129,7 +129,7 @@ export class ChangedBatchedMesh extends BatchedMesh {
     super.onBeforeRender(renderer, scene, camera, nativeDrawGeometry(geometry), material, group);
   }
 
-  /** PF13: a shadow map keeps each texel's nearest depth whatever the draw order, so a sorted batch (Pine's needles) culls
+  /** PF13: a shadow map keeps each texel's nearest depth whatever the draw order, so a sorted batch (one zone's needles) culls
    *  for the shadow camera without its distance sort; the view's draw keeps it. Same casters, same depth. */
   override onBeforeShadow(...args: Parameters<BatchedMesh['onBeforeShadow']>): void {
     const sort = this.sortObjects, out = shadowsLeftOut.get(this), held = out?.held, ids = out?.ids, info: unknown = Reflect.get(this, '_instanceInfo');
