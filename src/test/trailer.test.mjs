@@ -70,9 +70,10 @@ test('a page walks to its cell neighbour by neighbour', async () => {
 });
 
 test('every shot file in src/scripts/trailer/shots loads against the live grid', async () => {
-  const shots = await loadShots(['driftwood-isle']);
+  const shots = await loadShots(['alpha-2']);
   expect(shots.length).toBeGreaterThan(0);
-  expect(new Set(shots.map(s => s.zone))).toEqual(new Set(['driftwood-isle']));
+  expect(shots.every(s => gridZones().includes(s.zone))).toBe(true);
+  expect(new Set(shots.map(s => s.zone)).size).toBeGreaterThan(1);
 });
 
 // AT2: the cut, titles, conform and build-beat tools are importable; their pure parts are checked here, the chain itself

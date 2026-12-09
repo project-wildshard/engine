@@ -5,7 +5,7 @@
 //   node src/scripts/trailer/capture.mjs <outDir> --shots <set>[,<set>] --base <serve-build URL> [--only a,b] [--edl <edl.json>]
 //        [--dry] [--sub 2] [--scale 2] [--frames N] [--wall] [--no-lock]
 //
-//   --shots   shot files: zone slugs under src/scripts/trailer/shots/ (driftwood-isle, glowfen …) or paths to .mjs files
+//   --shots   shot files: names under src/scripts/trailer/shots/ (alpha-2 …) or paths to .mjs files; --only picks shots
 //   --base    a served build: src/scripts/serve-build.sh --head (never a dev server; HMR reloads every open page)
 //   --dry     the scouting pass: 3 stills per shot (first, middle, last frame), no sub-frames kept
 //   --edl     write only the frames a cut uses (cut.mjs's edl.json, ±0.25 s handles); the sim still runs every frame

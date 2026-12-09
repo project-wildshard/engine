@@ -1,12 +1,11 @@
-// DW5 reads the DW1 route-bench output alongside IP26's boot and walk captures.
+// DW5 reads the DW1 route-bench output alongside IP26's boot and walk captures: one zone's route (route.mjs routeFor),
+// played at each cap, its legs' frame rates read against the previous release. The suite names the zone (release.mjs).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { median } from '../calibration.mjs';
 import { routeFor } from './route.mjs';
 
-export const DRIFTWOOD = 'driftwood-isle';
-export const DRIFTWOOD_CAPS = [30, 60];
-const names = routeFor(DRIFTWOOD).map(leg => leg.name);
+export const ROUTE_CAPS = [30, 60];
 
 /** @typedef {{fps: number, over50: number}} FrameReading */
 /** @typedef {{name: string, cap: number, error?: string | null, summary?: FrameReading | null}} Leg */
@@ -14,22 +13,23 @@ const names = routeFor(DRIFTWOOD).map(leg => leg.name);
  * boot?: {build?: string | null, outcome?: string, error?: string | null}, legs?: Leg[]}} RouteTrial */
 /** @typedef {{median: number, min: number, max: number}} Spread */
 /** @typedef {{cap: number, name: string, runs: number, fps: Spread, over50: Spread}} Segment */
-/** @typedef {{build: string | null, segments: Segment[], issue?: string}} DriftwoodReading */
+/** @typedef {{zone?: string, build: string | null, segments: Segment[], issue?: string}} RouteReading */
 
 /** @param {number[]} values @returns {Spread} */
 function spread(values) {
   return { median: median(values), min: Math.min(...values), max: Math.max(...values) };
 }
 
-/** @param {Leg} leg @param {number} cap @param {number} index */
-function measuredLeg(leg, cap, index) {
+/** @param {readonly string[]} names @param {Leg} leg @param {number} cap @param {number} index */
+function measuredLeg(names, leg, cap, index) {
   const frames = leg?.summary;
   return leg?.name === names[index] && leg.cap === cap && !leg.error && frames !== null && frames !== undefined
     && Number.isFinite(frames.fps) && frames.fps > 0 && Number.isSafeInteger(frames.over50) && frames.over50 >= 0;
 }
 
-/** @param {string} directory @param {readonly string[]} suiteBuilds @returns {DriftwoodReading} */
-export function readDriftwood(directory, suiteBuilds) {
+/** @param {string} directory @param {readonly string[]} suiteBuilds @param {string} zone @returns {RouteReading} */
+export function readRoute(directory, suiteBuilds, zone) {
+  const names = routeFor(zone).map(leg => leg.name);
   /** @type {RouteTrial[]} */
   let trials;
   try {
@@ -38,7 +38,7 @@ export function readDriftwood(directory, suiteBuilds) {
     trials = parsed;
   } catch (error) {
     const missing = /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT';
-    return { build: null, segments: [], issue: missing ? 'No route capture' : 'Could not read route.json' };
+    return { zone, build: null, segments: [], issue: missing ? 'No route capture' : 'Could not read route.json' };
   }
   const builds = new Set(trials.flatMap(row => {
     const build = row?.boot?.build;
@@ -46,16 +46,16 @@ export function readDriftwood(directory, suiteBuilds) {
   }));
   const build = builds.size === 1 ? [...builds][0] ?? null : null;
   if (build === null) {
-    return { build, segments: [], issue: builds.size > 1 ? 'Several route builds observed' : 'Route build unconfirmed' };
+    return { zone, build, segments: [], issue: builds.size > 1 ? 'Several route builds observed' : 'Route build unconfirmed' };
   }
   if (suiteBuilds.some(suiteBuild => suiteBuild !== build)) {
-    return { build, segments: [], issue: 'Route build differs from the release suite' };
+    return { zone, build, segments: [], issue: 'Route build differs from the release suite' };
   }
-  const segments = DRIFTWOOD_CAPS.flatMap(cap => {
+  const segments = ROUTE_CAPS.flatMap(cap => {
     const complete = trials.filter(row => row?.cap === cap && (row.ab === null || row.ab === undefined) && !row.error
       && row.boot?.outcome === 'control' && row.boot.build === build && !row.boot.error
       && Array.isArray(row.legs) && row.legs.length === names.length
-      && row.legs.every((leg, index) => measuredLeg(leg, cap, index)));
+      && row.legs.every((leg, index) => measuredLeg(names, leg, cap, index)));
     if (complete.length === 0) return [];
     return names.map((name, index) => {
       const readings = complete.map(row => /** @type {FrameReading} */ (row.legs?.[index]?.summary));
@@ -63,7 +63,7 @@ export function readDriftwood(directory, suiteBuilds) {
         over50: spread(readings.map(row => row.over50)) };
     });
   });
-  return { build, segments };
+  return { zone, build, segments };
 }
 
 /** @param {Spread} sample @param {number} digits */
@@ -71,14 +71,17 @@ function spreadText(sample, digits) {
   return `${sample.median.toFixed(digits)} (${sample.min.toFixed(digits)}–${sample.max.toFixed(digits)})`;
 }
 
-/** @param {DriftwoodReading} reading @param {DriftwoodReading | undefined} previous */
-export function driftwoodTable(reading, previous) {
-  const lines = ['', `Driftwood Isle route (report only). Build ${reading.build ?? 'unconfirmed'}.`];
+/** A zone's slug as its title: `some-isle` reads `Some Isle`. @param {string} slug */
+const title = slug => slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+
+/** @param {RouteReading} reading @param {RouteReading | undefined} previous @param {string} zone */
+export function routeTable(reading, previous, zone) {
+  const lines = ['', `${title(reading.zone ?? zone)} route (report only). Build ${reading.build ?? 'unconfirmed'}.`];
   if (reading.issue !== undefined) return [...lines, `${reading.issue}.`];
   if (reading.segments.length === 0) return [...lines, 'No complete route runs.'];
   lines.push('| Cap | Segment | Runs | FPS median (range) | Frames >50 ms median (range) | FPS change | Verdict |',
     '|---:|---|---:|---:|---:|---:|---|');
-  for (const cap of DRIFTWOOD_CAPS) {
+  for (const cap of ROUTE_CAPS) {
     const segments = reading.segments.filter(segment => segment.cap === cap);
     if (segments.length === 0) lines.push(`| ${cap} | No complete route runs | 0 | — | — | — | unavailable |`);
     for (const segment of segments) {

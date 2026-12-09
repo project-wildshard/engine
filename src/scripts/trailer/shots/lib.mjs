@@ -1,7 +1,7 @@
 // The trailer's shot data and the helpers shot files use (docs/trailer.md). Restored from singleplayer
 // scripts/steam-trailer/shots/lib.mjs at cf104912d3^ (Jake, G1014: "trailers in the future that should be generic") and made
-// generic: a shot file is `shots/<zone slug>.mjs` exporting `shots`, an array of plain shot records keyed by the zone they
-// are shot in, so any later trailer reuses them by name.
+// generic: a shot file is `shots/<trailer>.mjs` (alpha-2.mjs) exporting `shots`, an array of plain shot records, each naming
+// the zone it is shot in, so any later trailer reuses them by name (never a file per zone: HOST-AUDIT HA5).
 //
 // A shot:
 //   { name, zone, secs,                      unique kebab name; a slug on the live grid (test/pins/staging.json); seconds

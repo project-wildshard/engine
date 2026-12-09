@@ -104,7 +104,7 @@ export function pendingReruns(state,runs,now=Date.now()){
   }
   return out;
 }
-/** The builds a driftwood-fps.yml run graded, from its run name (`driftwood fps <build> since <sha|none>`).
+/** The builds an fps-nightly.yml run graded, from its run name (`driftwood fps <build> since <sha|none>`).
  * @param {{display_title?:string}} run @returns {{build:string,since:string|null}|null} */
 export function fpsNight(run){
   const match=/^driftwood fps ([0-9a-f]{40}) since ([0-9a-f]{40}|none)$/u.exec(run.display_title??'');
@@ -560,8 +560,8 @@ export function liveIo(env=process.env){
     // FER15: a finished nightly's jobs, so its red receipt names what failed.
     nightlyJobs:(/** @type {number} */id)=>/** @type {{name:string,conclusion:string|null}[]} */(JSON.parse(read(['api',`repos/${repo}/actions/runs/${id}/jobs?per_page=100`])).jobs),
     // DF7 (meta DRIFTWOOD-FPS): the mini's nightly Driftwood floors report; after DF15 a red one is a fix row.
-    fpsRuns:()=>sharedRuns(`${runsCache}.driftwood-fps`,()=>/** @type {Run[]} */(
-      JSON.parse(read(['api',`repos/${repo}/actions/workflows/driftwood-fps.yml/runs?branch=main&per_page=15`])).workflow_runs)),
+    fpsRuns:()=>sharedRuns(`${runsCache}.fps-nightly`,()=>/** @type {Run[]} */(
+      JSON.parse(read(['api',`repos/${repo}/actions/workflows/fps-nightly.yml/runs?branch=main&per_page=15`])).workflow_runs)),
     runSha:(/** @type {number} */id)=>String(JSON.parse(read(['api',`repos/${repo}/actions/runs/${id}`])).head_sha),
     nativeRuns:()=>sharedRuns(`${runsCache}.memory-footprint`,()=>/** @type {Run[]} */(
       JSON.parse(read(['api',`repos/${repo}/actions/workflows/memory-footprint.yml/runs?branch=main&per_page=15`])).workflow_runs)),
@@ -849,7 +849,7 @@ export function sweep(io,hint={}){
       io.receipt(`main FAILMODES ${short(run.head_sha)} run ${run.id} (${run.event}) ${run.conclusion??'unknown'}: a fix row today, never main red (FM11, J229); receipt artifact failmodes-${run.head_sha}`);
     }
     // DF7 (J444, J464): a red Driftwood floors night (DF15 turns the gate on) is a fix row for whoever pushed since the
-    // last green night, never main red. The run name carries both builds (driftwood-fps.yml run-name).
+    // last green night, never main red. The run name carries both builds (fps-nightly.yml run-name).
     let fpsRuns=/** @type {Run[]} */([]);
     try{fpsRuns=io.fpsRuns?.()??[];}catch(error){
       io.receipt(`driftwood fps status unavailable: ${error instanceof Error?error.message.split('\n')[0]:String(error)}`);

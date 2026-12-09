@@ -16,7 +16,7 @@ through zone-entry's `alone`; no URL names a zone, J522), which no player ever s
 
 | File | What it is |
 |---|---|
-| `shots/<zone slug>.mjs` | one zone's shots: light, weather, pose, rig, input |
+| `shots/<trailer>.mjs` | a trailer's shots, each naming its zone: light, weather, pose, rig, input |
 | `shots/lib.mjs` | the loader and the in-page helpers |
 | `capture.mjs` | steps the game frame by frame, writes JPEGs |
 | `party.mjs` | other players for a shot, on a local world |
@@ -32,7 +32,9 @@ through zone-entry's `alone`; no URL names a zone, J522), which no player ever s
 
 ## A shot
 
-A shot file exports `shots`, an array of plain objects. The loader refuses a zone slug that is not a
+A shot file is a trailer's (`shots/alpha-2.mjs`), never a zone's: no engine path names a zone
+(HOST-AUDIT HA5). It exports `shots`, an array of plain objects, each naming its zone; a later trailer
+reuses them by name with `--only`. The loader refuses a zone slug that is not a
 cell of the live grid (`test/pins/staging.json`, J507), a light or weather the game lacks, a rig with
 fewer than two keys, and a duplicate name.
 
@@ -70,14 +72,14 @@ shot: a world keeps a closed page's body a while, and a scout's ghosts stand whe
 
 ```sh
 # 1. scout: three stills a shot, to a sheet; then the real capture of only the frames the cut uses
-node src/scripts/trailer/capture.mjs <frames> --shots <slug>,<slug> --base <url> --dry
-node src/scripts/trailer/capture.mjs <frames> --shots <slugs> --base <url> --edl <cut>/edl.json
+node src/scripts/trailer/capture.mjs <frames> --shots alpha-2 --only <shot>,<shot> --base <url> --dry
+node src/scripts/trailer/capture.mjs <frames> --shots alpha-2 --base <url> --edl <cut>/edl.json
 # a zone drawn whole with AO on, through the MMO card and its cell (exit 1 on a one-colour frame, AT16)
 node src/scripts/trailer/flat-frame-check.mjs --base <url> --zone nalati-grasslands
 # a party shot: the party first (loopback worlds only, a cue port), then the capture on the page's
 # real clock; the shot cues the march itself and its lens follows the bodies the page draws
 node src/scripts/trailer/party.mjs <url> --zone driftwood-isle --at 0,-200 --go 4498 --spread 1 --secs 600 &
-node src/scripts/trailer/capture.mjs <frames> --shots driftwood-isle --only d-party --base <url> --wall --sub 1 --scale 1
+node src/scripts/trailer/capture.mjs <frames> --shots alpha-2 --only d-party --base <url> --wall --sub 1 --scale 1
 # 2. the build beats, from a session transcript (~/.claude/projects/…/<session>.jsonl): the ask from
 # its brief, Claude's answer and the pictures it checked, sized for a phone
 node src/scripts/trailer/transcript-cast.mjs <jsonl> <k>.cast --from HH:MM --to HH:MM --images <k>-img \

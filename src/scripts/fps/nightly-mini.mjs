@@ -2,7 +2,7 @@
 // DF7 (meta DRIFTWOOD-FPS; J464 floors, J467 the mini measures): the Mac mini's nightly Driftwood floors table.
 // The `mini-1` runner is a Linux VM with no Metal, and a native runner on the mini's own account would run any workflow
 // of this public repo beside Jake's files and keys. So the mini measures main's tip itself, from launchd, and hands the
-// hosted driftwood-fps.yml job only its graded night (data, no secret) to print on that run's summary page.
+// hosted fps-nightly.yml job only its graded night (data, no secret) to print on that run's summary page.
 //
 //   node src/scripts/fps/nightly-mini.mjs --install     launchd runs one night at 02:17 Cancún (io.wildshard.driftwood-fps)
 //   node src/scripts/fps/nightly-mini.mjs --uninstall
@@ -12,7 +12,7 @@
 // install, then run that checkout's copy of this script with --measure, so the runner and the measured code are one
 // commit. --measure: a local dev world (dev.mjs --staging --saves memory), `table.mjs --qualify` (each cell is one boot
 // under desktop-gpu.lock, so other lanes interleave), the grade against the last green night (nightly.mjs), then
-// `gh workflow run driftwood-fps.yml` with the night and the table. One receipt line goes to lane-receipts.log.
+// `gh workflow run fps-nightly.yml` with the night and the table. One receipt line goes to lane-receipts.log.
 // A full night is 135 cells (nine variants, three repeats, five legs), each a fresh boot that queues for the GPU lock
 // beside the lanes: about 3 to 5 minutes a cell (the 11-23 smoke), so --hours defaults to 10 and a night still cut
 // short is dispatched as it stands, graded incomplete. A cell whose player died (a creature of the hours-old world) restarts
@@ -30,7 +30,7 @@ import { parseArgs } from 'node:util';
 
 const LABEL = 'io.wildshard.driftwood-fps';
 const REPO = 'project-wildshard/engine';
-const WORKFLOW = 'driftwood-fps.yml';
+const WORKFLOW = 'fps-nightly.yml';
 // GitHub caps a dispatch's inputs at 65,535 characters in all; the night is about 3 KB.
 const TABLE_CHARS = 50_000;
 

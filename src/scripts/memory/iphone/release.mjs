@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { median } from '../calibration.mjs';
-import { DRIFTWOOD, DRIFTWOOD_CAPS, driftwoodTable, readDriftwood } from './release-driftwood.mjs';
+import { ROUTE_CAPS, readRoute, routeTable } from './release-route.mjs';
 
 const STAGING = 'https://staging.wildshard.io/';
 const HISTORY = 'docs/plans/MULTI-REPO-SAGA/MEMORY-SAGA/iphone13/history.jsonl';
@@ -15,6 +15,9 @@ const TASKS = /** @type {const} */ ([
   { key: 'nine', zone: 'nine-dragon-stack', mode: 'boot', runs: 3 },
   { key: 'walk', zone: 'nine-dragon-stack', mode: 'walk', runs: 1 },
 ]);
+/** The zone whose route (route.mjs) the suite plays at each cap (DW5); `--route-zone` picks another. Its reading keeps
+ * the history row's `driftwood` key and folder, so a new row still compares with the rows before it. */
+const ROUTE_ZONE = 'driftwood-isle';
 const METRICS = /** @type {const} */ ([
   ['webPeak', 'WebContent peak', 'MB'], ['webSettled', 'WebContent settled', 'MB'],
   ['gpuPeak', 'GPU peak', 'MB'], ['gpuSettled', 'GPU settled', 'MB'],
@@ -32,7 +35,7 @@ const METRICS = /** @type {const} */ ([
 /** @typedef {ReturnType<typeof observedAttempt>} Attempt */
 /** @typedef {{status: string, attempts: number, control: number, metrics: Record<Metric, number | null>, observations?: Attempt[]}} Stage */
 /** @typedef {{date: string, source: 'phone' | 'recorded', base: string, build: string | null, builds: string[],
- * stages: Record<(typeof TASKS)[number]['key'], Stage>, driftwood?: ReturnType<typeof readDriftwood>}} HistoryRow */
+ * stages: Record<(typeof TASKS)[number]['key'], Stage>, driftwood?: ReturnType<typeof readRoute>}} HistoryRow */
 
 /** @param {string} directory @returns {Trial[]} */
 function readTrials(directory) {
@@ -93,8 +96,8 @@ function stageOf(trials, task, build) {
     observations: attempts.map(({ observation }) => observation) };
 }
 
-/** @param {string} directory @param {{date: string, source: HistoryRow['source'], base: string}} info */
-export function releaseReading(directory, info) {
+/** @param {string} directory @param {{date: string, source: HistoryRow['source'], base: string}} info @param {string} [routeZone] */
+export function releaseReading(directory, info, routeZone = ROUTE_ZONE) {
   const results = TASKS.map(task => ({ task, trials: readTrials(join(directory, task.key)) }));
   const builds = [...new Set(results.flatMap(({ task, trials }) => trials.flatMap(row => {
     const build = pageBuild(row);
@@ -103,7 +106,7 @@ export function releaseReading(directory, info) {
   const build = builds.length === 1 ? builds[0] : null;
   const stages = /** @type {HistoryRow['stages']} */ (Object.fromEntries(results.map(({ task, trials }) =>
     [task.key, stageOf(trials, task, build)])));
-  return { ...info, build, builds, stages, driftwood: readDriftwood(join(directory, 'driftwood'), builds) };
+  return { ...info, build, builds, stages, driftwood: readRoute(join(directory, 'driftwood'), builds, routeZone) };
 }
 
 /** @param {number|null} previous @param {number|null} current */
@@ -149,7 +152,7 @@ export function releaseTable(reading, previous) {
     return `- ${key} ${index + 1}, ${attempt.zone}, build ${attempt.build ?? 'unconfirmed'} · ${attempt.outcome}${time}${detail === '' ? '' : ` · ${detail}`}`;
   }));
   if (observations.length > 0) lines.push('', 'Captured attempts', ...observations);
-  if (reading.driftwood !== undefined) lines.push(...driftwoodTable(reading.driftwood, previous?.driftwood));
+  if (reading.driftwood !== undefined) lines.push(...routeTable(reading.driftwood, previous?.driftwood, ROUTE_ZONE));
   return lines.join('\n');
 }
 
@@ -181,7 +184,7 @@ export async function releaseSuite(args, bench) {
   const { values } = parseArgs({ args, options: {
     base: { type: 'string', default: STAGING }, out: { type: 'string' }, history: { type: 'string' },
     recorded: { type: 'string' }, udid: { type: 'string' }, webdriver: { type: 'string' },
-    trace: { type: 'string' }, 'idle-celsius': { type: 'string' },
+    trace: { type: 'string' }, 'idle-celsius': { type: 'string' }, 'route-zone': { type: 'string', default: ROUTE_ZONE },
     'dry-run': { type: 'boolean' }, 'with-locks': { type: 'boolean' },
   } });
   const base = new URL(values.base).href;
@@ -201,8 +204,9 @@ export async function releaseSuite(args, bench) {
     String(task.runs), '--out', join(out, task.key)].concat(pass));
   const routeScript = join(import.meta.dirname, 'route-bench.mjs');
   const routeOut = join(out, 'driftwood');
-  const routeCommand = ['--base', base, '--zone', DRIFTWOOD, '--driver', 'inspector', '--runs', '3',
-    '--caps', DRIFTWOOD_CAPS.join(','), '--out', routeOut, '--lock-log', join(routeOut, 'lockstate.log')];
+  const routeZone = values['route-zone'];
+  const routeCommand = ['--base', base, '--zone', routeZone, '--driver', 'inspector', '--runs', '3',
+    '--caps', ROUTE_CAPS.join(','), '--out', routeOut, '--lock-log', join(routeOut, 'lockstate.log')];
   if (values.udid !== undefined) routeCommand.push('--udid', values.udid);
   if (values.recorded === undefined) {
     if (values['dry-run']) {
@@ -226,9 +230,9 @@ export async function releaseSuite(args, bench) {
       if (status !== 0) console.log(`Bench ended with ${String(status)} for ${command[3]} ${command[5]}. Keeping its available report.`);
     }
     const routeStatus = await runBench(routeScript, routeCommand);
-    if (routeStatus !== 0) console.log(`Driftwood route bench ended with ${String(routeStatus)}. Keeping its available report.`);
+    if (routeStatus !== 0) console.log(`${routeZone} route bench ended with ${String(routeStatus)}. Keeping its available report.`);
   }
-  const reading = releaseReading(out, { date: new Date().toISOString(), source: values.recorded === undefined ? 'phone' : 'recorded', base });
+  const reading = releaseReading(out, { date: new Date().toISOString(), source: values.recorded === undefined ? 'phone' : 'recorded', base }, routeZone);
   const last = previousRow(history);
   console.log(releaseTable(reading, last?.source === reading.source && last.base === reading.base ? last : null));
   if (!values['dry-run']) {

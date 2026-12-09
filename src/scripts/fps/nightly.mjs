@@ -2,7 +2,7 @@
 // DF7. Grade one pinned full-route table and compare p95 with a qualified night.
 //   node src/scripts/fps/nightly.mjs --table T --build SHA --out night.json [--previous night.json] [--since SHA] [--gate]
 //   node src/scripts/fps/nightly.mjs --receipt night.json [--gate]   the hosted report job: print a night the mini measured
-// The Mac mini measures (src/scripts/fps/nightly-mini.mjs) and the hosted driftwood-fps.yml job prints its night.
+// The Mac mini measures (src/scripts/fps/nightly-mini.mjs) and the hosted fps-nightly.yml job prints its night.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
