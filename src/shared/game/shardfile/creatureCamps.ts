@@ -1,0 +1,149 @@
+import { parsePlaceTags, type PlaceVolume } from '@wildshard/format/placeTags';
+import type { Camp, CREATURE_MOVES, Leash } from '@wildshard/format/population';
+import { fnv1a32, Rng } from '@wildshard/format/seededRng';
+import type { Shardfile } from '@wildshard/format/shardSchema';
+import { outputDescriptor } from './outputDescriptor';
+
+/**
+ * HOST-AUDIT HA15 (G8): the engine stands a shard's `actors/creatures` camps as spawn rows, so every spawn reader (bodies,
+ * brains, conditions, respawns, ranks, leashes) reads a camp's bodies as it reads an authored row's.
+ *
+ * Each camp stands a seeded number of bodies (`count.min` to `count.max`) of its one species, at seeded places in its
+ * area (a disc, a ring, or a `world/tags` volume), each with a seeded variant (a rare roll first, then one of its
+ * `variants`, else the species' first), a seeded yaw and its own seed. The layout is drawn from the camp's `seed`, else
+ * from the population's `seed` and the camp's id, so every reader, the page's included, stands the same bodies. A body's
+ * id is `<camp>.<n>`, from 1. The population's `slots` caps the bodies the camps stand together, in camp order.
+ *
+ * A camp's `when`, `leash` (else the population's), `respawn` (its `after`, `spread` and `away`) and `tags` go on each
+ * row. A camp that rides a mover is laid out in the mover's frame at its rest pose. Its `moves`, `group`, `level`,
+ * `shelter` and a respawn's `scope` and `unseen` are kept beside the rows (`campOf`) for the systems that read them.
+ */
+
+type SpawnRow = Shardfile['creatures']['spawns'][number];
+type CreatureMove = (typeof CREATURE_MOVES)[number];
+
+/** What a camp body keeps of its camp beyond its spawn row. */
+export interface CampBody { readonly camp: Camp; readonly index: number }
+
+const MAX_TRIES = 8;
+// keyed by the camps list, which every copy of the shard (camped, counted) shares, so a reader of any copy finds them
+const camped = new WeakMap<Shardfile, Shardfile>(), stood = new WeakSet<Shardfile>(), bodies = new WeakMap<readonly Camp[], ReadonlyMap<string, CampBody>>();
+
+/** A camp's own seed: its `seed`, else the population's seed and the camp's id. */
+export function campSeed(camp: Pick<Camp, 'id' | 'seed'>, population: number | undefined): number {
+  return camp.seed ?? fnv1a32(`${String(population ?? 0)}:${camp.id}`);
+}
+
+/** A point in a volume's footprint, in the cell's frame (a volume that rides something stands at its declared place). */
+function inVolume(shape: PlaceVolume['shape'], rng: Rng): [number, number, number] {
+  const [x, y, z] = shape.at;
+  if (shape.kind === 'box') {
+    const lx = (rng.next() * 2 - 1) * shape.half[0], lz = (rng.next() * 2 - 1) * shape.half[2], yaw = shape.yaw ?? 0;
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    return [x + lx * cos + lz * sin, y, z - lx * sin + lz * cos];
+  }
+  const r = shape.radius * Math.sqrt(rng.next()), a = rng.next() * Math.PI * 2;
+  return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
+}
+
+/** Where one body of a camp stands, in the camp's frame. */
+function placeIn(camp: Camp, volumes: ReadonlyMap<string, PlaceVolume>, rng: Rng): [number, number, number] {
+  const area = camp.area, y = camp.elevation ?? 0;
+  if (area.kind === 'volume') {
+    const volume = volumes.get(area.volume);
+    if (volume === undefined) throw new Error(`Camp ${camp.id} names the undeclared volume ${area.volume}`);
+    const at = inVolume(volume.shape, rng);
+    return [at[0], camp.elevation ?? at[1], at[2]];
+  }
+  const a = rng.next() * Math.PI * 2;
+  const r = area.kind === 'disc' ? area.radius * Math.sqrt(rng.next())
+    : Math.sqrt(area.inner * area.inner + rng.next() * (area.outer * area.outer - area.inner * area.inner));
+  return [area.at[0] + r * Math.cos(a), y, area.at[1] + r * Math.sin(a)];
+}
+
+/** A camp body's variant: a rare roll first, then one of the camp's variants, else the species' first. */
+function variantOf(camp: Camp, first: string, rng: Rng): string {
+  let roll = rng.next();
+  for (const rare of camp.rare ?? []) { if (roll < rare.chance) return rare.variant; roll -= rare.chance; }
+  const variants = camp.variants ?? [];
+  return variants.length === 0 ? first : variants[Math.floor(rng.next() * variants.length)] ?? first;
+}
+
+/** The spawn rows one shard's camps stand, and what each body keeps of its camp. */
+export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'movers'>, tagsSection: unknown): { rows: SpawnRow[]; bodies: Map<string, CampBody> } {
+  const { camps = [], population } = shard.creatures, rows: SpawnRow[] = [], out = new Map<string, CampBody>();
+  if (camps.length === 0) return { rows, bodies: out };
+  const volumes = new Map<string, PlaceVolume>();
+  if (tagsSection !== undefined) for (const volume of parsePlaceTags(tagsSection).volumes ?? []) volumes.set(volume.id, volume);
+  const species = new Map(shard.rows.species.map(row => [row.id, row])), taken = new Set(shard.creatures.spawns.map(row => row.id));
+  let room = population?.slots ?? Infinity;
+  for (const camp of camps) {
+    const row = species.get(camp.species);
+    if (row === undefined) throw new Error(`Camp ${camp.id} names the undeclared species ${camp.species}`);
+    const rng = new Rng(campSeed(camp, population?.seed)), first = row.variants[0]?.id ?? '';
+    const want = camp.count.min + Math.floor(rng.next() * (camp.count.max - camp.count.min + 1)), count = Math.min(want, room);
+    room -= count;
+    const mover = camp.mover === undefined ? undefined : shard.movers.find(entry => entry.id === camp.mover);
+    if (camp.mover !== undefined && mover === undefined) throw new Error(`Camp ${camp.id} rides the undeclared mover ${camp.mover}`);
+    const leash: Leash | undefined = camp.leash ?? population?.leash;
+    for (let index = 1; index <= count; index++) {
+      const id = `${camp.id}.${String(index)}`;
+      if (taken.has(id)) throw new Error(`Camp body ${id} shares a spawn row's id`);
+      taken.add(id);
+      let at = placeIn(camp, volumes, rng);
+      for (let tries = 1; tries < MAX_TRIES && rows.some(other => Math.hypot(other.at[0] - at[0], other.at[2] - at[2]) < 0.5); tries++) at = placeIn(camp, volumes, rng);
+      if (mover !== undefined) {
+        const yaw = mover.euler.y, cos = Math.cos(yaw), sin = Math.sin(yaw);
+        at = [mover.at.x + at[0] * cos + at[2] * sin, mover.at.y + at[1], mover.at.z - at[0] * sin + at[2] * cos];
+      }
+      const variant = variantOf(camp, first, rng), yaw = rng.next() * Math.PI * 2, seed = (rng.next() * 0x1_0000_0000) >>> 0;
+      rows.push({
+        id, species: camp.species, variant, brain: camp.brain, strike: camp.strike, seed, scale: 1, at, yaw,
+        ...(camp.tags === undefined ? {} : { tags: camp.tags }),
+        ...(camp.when === undefined ? {} : { when: camp.when }),
+        ...(leash === undefined ? {} : { leash }),
+        ...(camp.respawn === undefined ? {} : {
+          respawn: camp.respawn.after,
+          ...(camp.respawn.spread === undefined && camp.respawn.away === undefined ? {} : { respawnWhen: {
+            ...(camp.respawn.spread === undefined ? {} : { spread: camp.respawn.spread }),
+            ...(camp.respawn.away === undefined ? {} : { away: camp.respawn.away }) } }),
+        }),
+      });
+      out.set(id, { camp, index });
+    }
+  }
+  return { rows, bodies: out };
+}
+
+/** HD40: every creature strike row winds up for at least the population's least wind-up, on the server, whoever
+ *  watches. A row already slower keeps its own. */
+export function flooredStrikes(strikes: Shardfile['rows']['strikes'], least: number): Shardfile['rows']['strikes'] {
+  return strikes.some(row => row.windup < least) ? strikes.map(row => row.windup < least ? { ...row, windup: least } : row) : strikes;
+}
+
+/** The shard as the simulation stands it: its camps as spawn rows after its own, and its strikes floored at the least
+ *  wind-up (HD40). A shard with neither is itself. */
+export function campedShard(shard: Shardfile): Shardfile {
+  const camps = shard.creatures.camps ?? [], least = shard.creatures.population?.windup.min ?? 0;
+  const slow = least > 0 && shard.rows.strikes.some(row => row.windup < least);
+  if (stood.has(shard) || (camps.length === 0 && !slow)) return shard;
+  const known = camped.get(shard); if (known !== undefined) return known;
+  const made = campSpawnRows(shard, camps.length === 0 ? undefined : outputDescriptor(shard)?.sections.get('world/tags'));
+  const out: Shardfile = { ...shard, rows: { ...shard.rows, strikes: flooredStrikes(shard.rows.strikes, least) },
+    creatures: { ...shard.creatures, spawns: [...shard.creatures.spawns, ...made.rows] } };
+  camped.set(shard, out); stood.add(out);
+  if (shard.creatures.camps !== undefined) bodies.set(shard.creatures.camps, made.bodies);
+  return out;
+}
+
+/** The camp one stood body came from, or undefined for an authored row (or a shard `campedShard` did not stand). */
+export function campOf(shard: Pick<Shardfile, 'creatures'>, id: string): CampBody | undefined {
+  const camps = shard.creatures.camps;
+  return camps === undefined ? undefined : bodies.get(camps)?.get(id);
+}
+
+/** Whether a shard declares camps: once it does, its one-zone population files stop standing bodies (HA15's fallback). */
+export function declaresCamps(shard: Pick<Shardfile, 'creatures'>): boolean { return (shard.creatures.camps ?? []).length > 0; }
+
+/** The movement modes a camp body uses (walk when its camp names none). */
+export function campMoves(shard: Pick<Shardfile, 'creatures'>, id: string): readonly CreatureMove[] { return campOf(shard, id)?.camp.moves ?? ['walk']; }

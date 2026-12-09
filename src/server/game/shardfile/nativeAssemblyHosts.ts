@@ -1,4 +1,5 @@
 import { pageStateOf } from '../../../shared/game/shardfile/runtimeState';
+import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { prepareCaptain, type CaptainKnock, type NativeCaptain } from '../boss/captainNative';
 import { prepareWindElite, type NativeWindElite } from '../boss/windEliteNative';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
@@ -363,9 +364,11 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
         product.has('actors/strikes') ? product.section('actors/strikes') : []);
       return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), shard.creatures.spawns); };
     }
-    case 'population.environment': { const input = await readAssemblyInput(product, row.rows); return run => { installPopulationEnvironment(run.host, need(at.grid, 'Population environment needs its grid'), input); }; }
-    case 'population.shelter': { const input = await readAssemblyInput(product, row.rows); return run => { installNativeHerdShelter(run.host, rows['shelterTrees'] as Parameters<typeof installNativeHerdShelter>[1], input); }; }
+    case 'population.environment': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installPopulationEnvironment(run.host, need(at.grid, 'Population environment needs its grid'), input); }; }
+    case 'population.shelter': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installNativeHerdShelter(run.host, rows['shelterTrees'] as Parameters<typeof installNativeHerdShelter>[1], input); }; }
     case 'population.roster': {
+      // HOST-AUDIT HA15: a shard that declares camps stands its creatures from them; its named population files stop
+      if (declaresCamps(shard)) return () => undefined;
       const input = await readAssemblyInput<{ step: string }>(product, row.rows);
       // OF30: a roster runs its own named declared species and hunt (FP20: no species programme)
       const population = declaredRosterPopulation(shard.rows, shard.creatures, parseNativePopulationRows(input));

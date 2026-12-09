@@ -1,0 +1,83 @@
+# HOST-AUDIT engine readers, fifth session (2026-12-09, lane ha-engine)
+
+Engine v0.1.130 was live, pinning shard-format 0.95.0. Every Phase B row
+had its F step done and waited on the engine, so this session wrote E
+steps in the order that unblocks the most shards: HA15 creatures first,
+since three zones (Pine, Nalati, Driftwood) wait on it.
+
+## HA15: camps stand as spawn rows
+
+- `creatureCamps.ts` (shared) turns `actors/creatures` camps into spawn
+  rows. Every spawn reader then reads a camp's bodies the way it reads an
+  authored row: bodies, brains, `when`, respawn, ranks, the leash and the
+  page's model preload. The rows go in through `countedShard`, the one
+  sim view, so a save restores the same bodies. The page loads the same
+  rows (`declaredCreatures.ts`).
+- The layout is seeded: the count from `min` to `max`, places in the
+  disc, ring or `world/tags` volume, a rare roll, then a variant, a yaw
+  and a seed per body. The seed is the camp's own, else the population
+  seed plus the camp id. Body ids are `<camp>.<n>`, so they can't collide
+  with a spawn row. `slots` caps the total, in camp order.
+- A camp on a mover is laid out at the mover's rest pose. The bodies
+  don't ride it yet: that's G16's carry.
+- `campOf` keeps what a row has no field for: moves, group, level,
+  shelter, and the respawn's `scope` and `unseen`. It's keyed by the
+  camps list, which every copy of the shard shares.
+- HD40: `campedShard` floors every creature strike row's wind-up at the
+  population's `windup.min`. A slower row keeps its own value.
+- The fallback stops per shard: once a shard declares camps, the server's
+  `population.roster`, `population.shelter` and `population.environment`
+  hosts install nothing, and neither does the page's `population.wildlife`.
+  Elites stay until HA18.
+
+## HA15: the new spawn conditions
+
+- `spawnWorldHolds` reads `night` (the clock's own night phases), `phase`,
+  weather bands, water depth over the ground at the row's `at`, `indoor`,
+  a height band and quest flags. When a row has both `night` and `time`
+  (the format's repair writes both), it reads `night`.
+- Weather is read through `hostWeatherChannel`: the published sky's
+  numbers, then its registers. Cover comes from the new pages index.
+  Ground and cover are read once per row, since a row's `at` never moves.
+
+## HA15: leash and budget
+
+- `declaredLeash.ts` runs after the brains, so it can steer over them.
+  A hit (health dropped) stretches the radius. A stall is no ground
+  gained on the nearest player for `stall` seconds, away from home.
+  - `reset` stands the body home at full health.
+  - `return` walks it home with no strikes and mends `mend` of its health
+    (all of it by default).
+  - `guard` holds the body still and scales each blow by `damageTaken`
+    through `damage.modify`, until a player is back inside the leash.
+
+  The state is one adapter, so a save keeps a body walking home.
+- `attackBudget.ts` answers the brains' `ai.claim` for the declared
+  bodies. Each claim takes a token against the body's nearest player:
+  - the cap is `attackers`, or a `bands` row when a level is served
+    (nothing serves one yet; that's HA30's XP owner);
+  - a kind is also held to its own cap in `kinds`, and only the kinds in
+    `counts` are counted;
+  - a token is held for the strike's wind-up, active and recover time;
+  - a body's kind is `boss` for a boss row, `ranged` past 6 m of reach,
+    else `melee`, because creature strike rows have no kind field.
+
+  Tokens are not saved.
+- Left for HA15: `ring` (the rest circling) and `rouse` are brain
+  behaviour; group brains for a camp's `pack`/`herd`/`flock`; `shelter`;
+  burrow and breach motion (the moves are on `campMoves`); the respawn
+  `scope: camp` and `unseen`; level bands feeding con colours. Each
+  needs a brain hook, a motion mode or HA30's level owner.
+
+## HA12/HA13: the pages index
+
+- `scenePages.ts` (shared) is the one reader of `world/pages`. It
+  answers a point's page (the smallest near page that holds it) and its
+  layer (and what that layer hides, the sky included). It says whether a
+  point is covered: an `indoor` page, an interior or a cave. It also
+  answers an interior's light, look, weather mute and exits, the
+  backdrop pages, the scene steps that must add no collider (a backdrop,
+  or `collide: false`; HD39), and a piece's shadow rule by tag.
+- Wired so far: the spawn `indoor` condition. The renderer half (drawing
+  backdrops, interior light and weather mute, hiding layers, shadow
+  flags) and the collider filter in the scene build are the next steps.

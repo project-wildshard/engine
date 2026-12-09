@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { budgetTierLimits } from '@wildshard/format/budget-tiers';
 import { jsonDataNodes } from '@wildshard/format/json';
 import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
@@ -245,10 +246,14 @@ export const CLIENT_FEATURES: Readonly<Record<LiveKind, ClientFeature>> = {
     await installClientTimedEncounters(ctx, row);
   } },
   'practice.course': { phase: 'play', rank: 100, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('../practice/registration')).installPracticeCourse) },
-  'population.wildlife': { phase: 'world', rank: 49, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('../population/wildlifeFeature')).installClientWildlife),
+  // HOST-AUDIT HA15: a shard that declares camps stands its creatures from them, and its wildlife file stops
+  'population.wildlife': { phase: 'world', rank: 49, lifetime: 'entered', sections: [], install: loadFeature(async () => {
+    const { installClientWildlife } = await import('../population/wildlifeFeature');
+    return (ctx: ShardContext, row: Parameters<typeof installClientWildlife>[1]) => declaresCamps(ctx.product.shardfile) ? undefined : installClientWildlife(ctx, row);
+  }),
     play: { rank: 120, install: async (ctx, row) => {
       if (row.kind !== 'population.wildlife') throw new Error('Invalid wildlife publication');
-      if (row.publish === undefined) return;
+      if (row.publish === undefined || declaresCamps(ctx.product.shardfile)) return;
       const { clientWildlife } = await import('../../../shared/game/population/wildlifeOwner');
       const runtime = ctx.game.runtime;
       if (ctx.scope.disposed || ctx.scope.disposing || runtime === undefined || runtime.world === null || runtime.step === null || runtime.play === null) throw new Error('Wildlife publication requires its entered world and play owner');

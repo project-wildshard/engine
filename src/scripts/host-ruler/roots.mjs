@@ -90,7 +90,7 @@ export const SECTION_HOSTS = Object.freeze({
   'state/migrations': ['src/shared/game/shardfile/logicalState.ts#logicalStateFromLane'],
   'state/modes': ['src/shared/engine/player/modes.ts#playerModes'],
   'sim/runtime-plan': ['src/server/game/shardfile/nativePlan.ts#prepareFolderRuntimePlan'],
-  'world/pages': [], // HOST-AUDIT HA12/HA13 (0.94.0): admitted; the engine reads it at its E step.
+  'world/pages': ['src/shared/game/shardfile/scenePages.ts#scenePages'], // HOST-AUDIT HA12/HA13 (format 0.94.0)
   'world/scenes': ['src/client/game/shardfile/worldScenes.ts#installWorldScenes'],
   'world/targets': ['src/shared/game/shardfile/worldTargets.ts#WorldTargetHost'],
   'sim/scripts': ['src/server/engine/script/decision.ts#DecisionHost', '@wildshard/format/decisionScripts#parseDecisionScripts'],

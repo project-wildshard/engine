@@ -22,8 +22,11 @@ import { installLayerHunts } from './layerHunts';
 import { installDeclaredBrains } from './brainRuntime';
 import { dataGroundBrains } from './dataGroundBrains';
 import { installDataRespawns } from './dataRespawn';
+import { installDeclaredLeash } from './declaredLeash';
+import { installAttackBudget } from './attackBudget';
 import { prepareDeclaredGroupBrains } from './groupRuntime';
-import { installDeclaredSpawnWhen } from './declaredSpawnWhen';
+import { hostSpawnWorld, installDeclaredSpawnWhen } from './declaredSpawnWhen';
+import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { installDeclaredHolds } from './declaredHolds';
 import { installDeclaredAttackable } from './declaredAttackable';
 import { installDeclaredPatrols } from './declaredPatrols';
@@ -168,8 +171,11 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installDeclaredHolds(host, creatures.spawns);
   installDeclaredBrains(host, creatures.spawns.filter(spawn => spawn.brain === null || !groupIds.has(spawn.brain)),
     creatures.brains.filter(brain => brain.kind !== 'script'), brains, resolveCreatureLayers(shard.rows, creatures.brains));
-  installDeclaredSpawnWhen(host, creatures.spawns, ports.restoring, countSlots(shard));
+  installDeclaredSpawnWhen(host, creatures.spawns, ports.restoring, countSlots(shard), hostSpawnWorld(host, outputDescriptor(shard)?.sections.get('world/pages')));
   installDataRespawns(host, creatures.spawns);
+  // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
+  installDeclaredLeash(host, creatures.spawns);
+  installAttackBudget(host, shard);
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
   data.install();
   // One owner per decision row: the keeper's rows stay with its borrowed authority, every other row is the declared host's

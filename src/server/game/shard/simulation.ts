@@ -102,11 +102,13 @@ import { scriptSeats, type ScriptSeats } from './scriptSeats';
 import { registerInstalled } from '../shardfile/installedSides';
 import { installDeclaredRiding, type DeclaredRiding } from '../shardfile/declaredRiding';
 import { installDeclaredHostPortalRide } from '../shardfile/declaredPortalRide';
-import { installDeclaredSpawnWhen } from '../shardfile/declaredSpawnWhen';
+import { hostSpawnWorld, installDeclaredSpawnWhen } from '../shardfile/declaredSpawnWhen';
 import { installDeclaredHolds } from '../shardfile/declaredHolds';
 import { installEncounterAdds } from '../shardfile/encounterAdds';
 import { dataScriptBrains } from '../shardfile/dataScriptBrains';
 import { countedShard, countSlots } from '../shardfile/declaredSpawnCount';
+import { installDeclaredLeash } from '../shardfile/declaredLeash';
+import { installAttackBudget } from '../shardfile/attackBudget';
 import type { PortalRideRows } from '../../../shared/game/shardfile/portalRide';
 import { installDeclaredAttackable } from '../shardfile/declaredAttackable';
 import { declaredGrappleTick, installDeclaredGrapple } from '../shardfile/declaredGrapple';
@@ -769,8 +771,11 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     }
     installDeclaredHolds(host, creatures.spawns); // OF19b: a `hold` row's memory field, before the brains read it
     installDeclaredBrains(host, creatures.spawns.filter((spawn) => spawn.brain === null || (!custom.has(spawn.brain) && !groupIds.has(spawn.brain))), creatures.brains.filter((brain) => brain.kind !== 'script'), ports.brains ?? dataBrains, resolveCreatureLayers(shard.rows, creatures.brains));
-    installDeclaredSpawnWhen(host, creatures.spawns, ports.restoring === true, countSlots(shard)); // OF29a: a `when` row stands only while it holds
+    installDeclaredSpawnWhen(host, creatures.spawns, ports.restoring === true, countSlots(shard), hostSpawnWorld(host, ports.sections?.get('world/pages'))); // OF29a: a `when` row stands only while it holds
     installDataRespawns(host, creatures.spawns);
+    // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
+    installDeclaredLeash(host, creatures.spawns);
+    installAttackBudget(host, shard);
     installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
     dataPorts?.install();
     const decisionRows = decisionScriptsFromSections(ports.sections);

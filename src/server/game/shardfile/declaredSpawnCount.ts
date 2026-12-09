@@ -5,6 +5,7 @@
 // group's member joins that group's roster right after it. The expansion is the simulation's view of the shard: every
 // sim entry point reads the same expanded rows, so a save restores the same bodies.
 import type { Shardfile } from '@wildshard/format/shardSchema';
+import { campedShard } from '../../../shared/game/shardfile/creatureCamps';
 
 type SpawnRow = Shardfile['creatures']['spawns'][number];
 
@@ -17,8 +18,10 @@ export interface CountSlot { readonly slot: number; readonly per: number }
 const expanded = new WeakMap<Shardfile, Shardfile>(), slots = new WeakMap<Shardfile, ReadonlyMap<string, CountSlot>>();
 
 /** The shard as the simulation runs it: each counted row followed by its copies. A shard with no `count` is itself. */
-export function countedShard(shard: Shardfile): Shardfile {
-  if (slots.has(shard)) return shard;
+export function countedShard(source: Shardfile): Shardfile {
+  if (slots.has(source)) return source;
+  // HOST-AUDIT HA15: a shard's camps stand as spawn rows first, so the sim reads them as it reads its own rows
+  const shard = campedShard(source);
   const known = expanded.get(shard); if (known !== undefined) return known;
   if (!shard.creatures.spawns.some(row => row.count !== undefined)) { slots.set(shard, new Map()); return shard; }
   const spawns: SpawnRow[] = [], bySlot = new Map<string, CountSlot>(), copies = new Map<string, string[]>();

@@ -12,6 +12,7 @@ import { clientNativeBook } from './clientNativeBook';
 import { loadStaticModels } from './itemModels';
 import { attachmentRefs, withAttachments } from './clientAttachments';
 import { loadClientSkins, type ClientSkin } from './clientSkins';
+import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 
 /** What a page's declared bodies are drawn with: its materials, skins, rig looks and attachment models. */
 export interface DeclaredCreatureModels {
@@ -36,7 +37,7 @@ export function pageDeclaresOwnSpecies(product: Pick<ShardFolder, 'has' | 'shard
 export function nativeDeclaresOwnSpecies(product: Pick<ShardFolder, 'shardfile'>): boolean {
   const source = product.shardfile;
   if (source.runtime === null || hasDeclaredClientPage(source)) return false;
-  return source.rows.species.length > 0 && source.creatures.spawns.length > 0;
+  return source.rows.species.length > 0 && (source.creatures.spawns.length > 0 || declaresCamps(source));
 }
 
 /** OF23e4 on the grid: a native page's declared species, and the hull book's kit it keeps (held equipment, socket cards),
@@ -80,7 +81,7 @@ export function declarePageCreatures(ctx: ShardContext, source: Shardfile, model
   }
   wirePage.declareSwaps(new Map(swaps.map((swap) => [pageKind(swap.species, source.rows.species.find((row) => row.id === swap.species)?.kind ?? ''), swap])), ctx.scope);
   runtime.hooks.animalsReady = (manager) => {
-    for (const spawn of source.creatures.spawns) {
+    for (const spawn of campedShard(source).creatures.spawns) { // HOST-AUDIT HA15: a camp's bodies' variants load too
       const species = source.rows.species.find((row) => row.id === spawn.species); if (species === undefined) throw new Error('Missing authored creature species');
       manager.factory.model(pageKind(species.id, species.kind), spawn.variant);
     }
@@ -91,7 +92,7 @@ export function declarePageCreatures(ctx: ShardContext, source: Shardfile, model
  *  `population.homes`; the plan's keeper boss, if it keeps one (OF19c0b), gets its fight's name as that feature gave it. */
 export function declarePageSpecies(ctx: ShardContext, source: Shardfile, models: () => DeclaredCreatureModels): void {
   clientNativeBook(ctx).species = true;
-  if (source.creatures.spawns.length === 0) return;
+  if (source.creatures.spawns.length === 0 && !declaresCamps(source)) return;
   declarePageCreatures(ctx, source, models());
   if (ctx.product.has('sim/runtime-plan')) {
     const owner = ctx.product.section('sim/runtime-plan').recipe.population.owner;

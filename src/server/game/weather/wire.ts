@@ -8,8 +8,15 @@ import type { WeatherReactions } from './reactions';
 interface Row { readonly name: string; value: number }
 
 type Sky = Pick<WeatherContinuation, 'n' | 'state' | 'phaseLeft' | 'setMode' | 'force'> & { readonly registers?: Readonly<Record<string, number>>; readonly profile: Pick<WeatherContinuation['profile'], 'states' | 'modes'> };
+const skies = new WeakMap<SimHost, Sky>();
+/** HOST-AUDIT HA15: a weather channel's value on `host` (its sky's number or register), 0 when it has no sky or channel. */
+export function hostWeatherChannel(host: SimHost, channel: string): number {
+  const air = skies.get(host);
+  return air === undefined ? 0 : air.n[channel] ?? air.registers?.[channel] ?? 0;
+}
 /** Publish a sky as `state` rows, read only when a room samples them. A client's `netClimate` reads them back, and its setting and a dev's jump come back as an act. */
 export function publishWeather(host: SimHost, air: Sky): void {
+  skies.set(host, air);
   const phase: Row = { name: WEATHER_ROW.phase, value: 0 }, left: Row = { name: WEATHER_ROW.left, value: 0 };
   const numbers = Object.keys(air.n).map(id => ({ id, row: { name: WEATHER_ROW.number(id), value: 0 } }));
   const registers = Object.keys(air.registers ?? {}).map(id => ({ id, row: { name: WEATHER_ROW.register(id), value: 0 } }));

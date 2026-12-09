@@ -12,6 +12,9 @@ import { questBooks } from '@wildshard/engine/quest/players';
 import { hostDay } from './declaredClimate';
 import { countStanding, type CountSlot } from './declaredSpawnCount';
 import { worldNight } from '../../../shared/game/looks/worldDay';
+import { floorBelow } from '@wildshard/engine/physics/query';
+import { scenePages } from '../../../shared/game/shardfile/scenePages';
+import { hostWeatherChannel } from '../weather/wire';
 
 type SpawnRow = Shardfile['creatures']['spawns'][number];
 type When = NonNullable<SpawnRow['when']>;
@@ -26,9 +29,53 @@ const Saved = v.strictObject({ version: v.literal(1), absent: v.array(v.string()
 export function spawnAbsent(body: object): boolean { return 'hidden' in body && body.hidden === true; }
 
 const waveKey = (set: string, index: number): string => `${set}#${String(index)}`;
+const inBand = (value: number, band: { readonly min?: number; readonly max?: number }): boolean => value >= (band.min ?? -Infinity) && value <= (band.max ?? Infinity);
+
+/** HOST-AUDIT HA15: what a `when` reads of the world beyond quests and waves; a spawn row's own place answers the place
+ *  parts (its `at`: height, water depth over the ground there, roof cover from `world/pages`). */
+export interface SpawnWorld {
+  readonly phase: () => string;
+  readonly night: () => boolean;
+  readonly channel: (id: string) => number;
+  readonly depth: (row: SpawnRow) => number;
+  readonly covered: (row: SpawnRow) => boolean;
+  readonly flag: (id: string) => boolean;
+}
+
+/** The host's own answers: its day (a phase clock's phase, `day` with none), its sky's channels, its water over the
+ *  ground under the row and the shard's pages. Ground and cover are read once per row, since a row's `at` stands still. */
+export function hostSpawnWorld(host: SimHost, pages: unknown): SpawnWorld {
+  const index = scenePages(pages), ground = new Map<string, number>(), cover = new Map<string, boolean>();
+  return {
+    phase: () => hostDay(host)?.dayPhase ?? 'day',
+    night: () => worldNight(hostDay(host), ['dusk', 'night']),
+    channel: id => hostWeatherChannel(host, id),
+    depth: row => {
+      const surface = host.water?.surfaceAt(row.at[0], row.at[2]) ?? null; if (surface === null) return 0;
+      let floor = ground.get(row.id);
+      if (floor === undefined) { floor = floorBelow(host.physics, row.at[0], row.at[2], Math.max(row.at[1], surface) + 1, 500) ?? row.at[1]; ground.set(row.id, floor); }
+      return Math.max(0, surface - floor);
+    },
+    covered: row => { let on = cover.get(row.id); if (on === undefined) { on = index.covered(row.at[0], row.at[1], row.at[2]); cover.set(row.id, on); } return on; },
+    flag: id => host.flags.has(id),
+  };
+}
+
+/** Whether the HA15 parts of a `when` hold for one row: the world phase, weather bands, water depth, cover, height and
+ *  quest flags. A part the row does not name holds. */
+export function spawnWorldHolds(when: When, row: SpawnRow, world: SpawnWorld): boolean {
+  if (when.night !== undefined && when.night !== world.night()) return false;
+  if (when.phase !== undefined && !when.phase.includes(world.phase() as never)) return false;
+  if (when.weather !== undefined && !when.weather.every(band => inBand(world.channel(band.channel), band))) return false;
+  if (when.height !== undefined && !inBand(row.at[1], when.height)) return false;
+  if (when.indoor !== undefined && when.indoor !== world.covered(row)) return false;
+  if (when.water !== undefined && !inBand(world.depth(row), when.water)) return false;
+  if (when.flags !== undefined && (!(when.flags.set ?? []).every(world.flag) || (when.flags.clear ?? []).some(world.flag))) return false;
+  return true;
+}
 
 /** Install the `when` gate for the rows that declare one; nothing when none does (no adapter, so older saves restore). */
-export function installDeclaredSpawnWhen(host: SimHost, rows: readonly SpawnRow[], restoring = false, counted: ReadonlyMap<string, CountSlot> = new Map()): { readonly absent: () => ReadonlySet<string> } | null {
+export function installDeclaredSpawnWhen(host: SimHost, rows: readonly SpawnRow[], restoring = false, counted: ReadonlyMap<string, CountSlot> = new Map(), world?: SpawnWorld): { readonly absent: () => ReadonlySet<string> } | null {
   const gated = rows.filter(row => row.when !== undefined || counted.has(row.id));
   if (gated.length === 0) return null;
   for (const row of gated) if (!host.entities.has(row.id)) throw new Error(`Spawn row ${row.id} names no body`);
@@ -48,11 +95,13 @@ export function installDeclaredSpawnWhen(host: SimHost, rows: readonly SpawnRow[
   };
   // HOST-AUDIT HA6: the row's own night phases, else dusk and night as before
   const night = (): boolean => worldNight(hostDay(host), ['dusk', 'night']);
-  const met = (when: When): boolean => quest(when.quest)
-    && (when.time === undefined || (when.time === 'night') === night())
-    && (when.wave === undefined || when.wave.index === 1 || opened.has(waveKey(when.wave.set, when.wave.index)));
+  const reads = world ?? hostSpawnWorld(host, undefined);
+  const met = (when: When, row: SpawnRow): boolean => quest(when.quest)
+    && (when.time === undefined || when.night !== undefined || (when.time === 'night') === night())
+    && (when.wave === undefined || when.wave.index === 1 || opened.has(waveKey(when.wave.set, when.wave.index)))
+    && spawnWorldHolds(when, row, reads);
   // OF29b: a counted row's copy `slot` stands once the cell's players call for that many bodies
-  const holds = (row: SpawnRow): boolean => { const slot = counted.get(row.id); return (slot === undefined || countStanding(host.players.size, slot.per) >= slot.slot) && (row.when === undefined || met(row.when)); };
+  const holds = (row: SpawnRow): boolean => { const slot = counted.get(row.id); return (slot === undefined || countStanding(host.players.size, slot.per) >= slot.slot) && (row.when === undefined || met(row.when, row)); };
   const leave = (row: SpawnRow, b: Body): void => {
     Object.assign(b, { hidden: true }); b.alive = false; b.position.y = ABSENT_Y; b.motor?.resetAt?.(b.position);
     host.flags.clear(`dead:${row.id}`); absent.add(row.id);
