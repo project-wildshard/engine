@@ -7,6 +7,9 @@ import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 /** Bind the existing declared boss panel; headless hosts omit HUD handles without importing DOM/rendering. */
 export function installDeclaredEncounters(sim: SimHost, rows: readonly PhaseEncounterSpec[], ports: (id: string) => Omit<PhaseEncounterPorts, 'presentation'>, hud?: Pick<DeclaredHudHandles, 'bosses'>, decisionOwned: ReadonlySet<string> = new Set()): ReadonlyMap<string, PhaseEncounter> {
   const result = new Map<string, PhaseEncounter>();
+  // HA18 (format 0.98): a `scripted` fight waits for its decision row's begin verb, which no ABI id names yet; refused by
+  // name rather than started by a player entering its arena
+  for (const row of rows) if ((row as { readonly scripted?: unknown }).scripted === true) throw new Error(`Encounter ${row.id} is scripted, and no verb begins a fight yet`);
   const checked = v.parse(EncountersSchema, rows);
   for (const row of checked) {
     if (!sim.entities.has(row.entity) || sim.adapters.has(`encounter.${row.id}`)) throw new Error('Missing actor or already installed encounter');

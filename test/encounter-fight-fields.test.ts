@@ -4,6 +4,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { PhaseEncounter, type PhaseEncounterPorts, type PhaseEncounterSpec } from '../src/server/engine/ai/phases';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
+import { installDeclaredEncounters } from '../src/server/game/shard/declaredEncounters';
 import { createSimHost, type SimCommand, type SimHost, type SimStrike } from '../src/server/engine/sim';
 import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
@@ -144,5 +145,13 @@ test('HA18: a mover arena rides its mover: its at is in the mover\'s frame, so t
     // the deck sails on 30 m; the player stays, so the arena leaves them and the fight resets
     pose.position.x += 30;
     until(host, () => !fight.boss.engaged, 600);
+  } finally { host.dispose(); }
+});
+
+test('HA18: a scripted fight is refused by name until a verb begins it', () => {
+  const host = createSimHost(LEVEL, { rapier });
+  try {
+    const scripted = { ...BASE, scripted: true } as PhaseEncounterSpec;
+    expect(() => installDeclaredEncounters(host, [scripted], () => PORTS)).toThrow(/arena\.beast is scripted/u);
   } finally { host.dispose(); }
 });

@@ -5,7 +5,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { emptyShardfile } from '../src/shared/host/author';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { createShardfileSim } from '../src/server/game/shard/simulation';
-import { boardOffers, lowerQuestWorlds } from '../src/shared/game/quest/questTable';
+import { boardOffers, lowerQuestWorlds, questTableFlags } from '../src/shared/game/quest/questTable';
 import { parseQuestData, questDataRules } from '@wildshard/format/quests';
 
 // HOST-AUDIT HA19 (G11, format 0.96.0): the quest table's world conditions, goals, fails, happenings and collections.
@@ -89,4 +89,14 @@ test('HA19: a board offers the same seeded pick all period', () => {
   const board = { id: 'daily', title: 'Daily', key: 'daily' as const, pick: 2, offers: ['a', 'b', 'c', 'd'] };
   expect(boardOffers(board, 7)).toEqual(boardOffers(board, 7));
   expect(boardOffers(board, 7)).toHaveLength(2);
+});
+
+test('HA19: a quest with a giver waits for the talk: its start needs the given flag, which each player keeps', () => {
+  // format 0.98's `giver`; built past the 0.96 parse, which has no such field
+  const data = admit({ quests: [quest('q', [step('a', { done: { all: ['f.a'] } })]), quest('r', [step('a', { done: { all: ['f.a'] } })])] });
+  const given = { ...data, quests: data.quests.map(row => row.id === 'q' ? { ...row, giver: 'elder' } : row) };
+  const { data: lowered, worlds } = lowerQuestWorlds(given);
+  expect(lowered.quests.map(row => row.startWhen)).toEqual([{ all: ['#given:q'], none: ['#gaveup:q'] }, { none: ['#gaveup:r'] }]);
+  expect(questTableFlags(lowered, worlds)).toContain('#given:q');
+  expect(questTableFlags(lowered, worlds)).not.toContain('#given:r');
 });

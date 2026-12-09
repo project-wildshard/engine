@@ -22,6 +22,8 @@ import { test } from '@wildshard/engine/world/interact/flags';
  * - **happenings**: one world schedule (`every` plus a seeded `jitter`), started when `when` holds, a player is `near`,
  *   its `queue` is free and its `scope` allows; `active` is up while it runs; `won` or `lost` (or its `lasts` running out)
  *   ends it and its outcome sets or clears world flags. Its schedule rides the world save.
+ * - **givers**: a quest with a `giver` starts only once the player has finished a conversation with that dialogue
+ *   (`#given:<quest>`, added to its `startWhen`), so a giver with no `startWhen` waits for the talk, never starts at once.
  * - **collections**: a count of found flags pays each reward once (its flags and coins).
  * - **boards**: a seeded pick of `pick` offers per period of the board's reset key.
  *
@@ -38,7 +40,9 @@ export interface QuestGoalPorts {
   readonly placeTags?: (player: string) => readonly string[];
 }
 
-const WORLD_FLAG = '#world:', GAVE_UP = '#gaveup:', PAID = '#collected:';
+const WORLD_FLAG = '#world:', GAVE_UP = '#gaveup:', PAID = '#collected:', GIVEN = '#given:';
+/** A quest's `giver` (format 0.98): the dialogue that hands it out. Read off the row, so it reads on either pin. */
+const giverOf = (q: object): string | undefined => 'giver' in q && typeof q.giver === 'string' ? q.giver : undefined;
 /** The table's world parts are read four times a second. */
 const WORLD_EVERY = 15;
 
@@ -68,15 +72,16 @@ export function lowerQuestWorlds(data: QuestData): { readonly data: QuestData; r
   };
   const quests = data.quests.map(q => {
     const lowered = lower(q) as QuestData['quests'][number];
-    // a quest given up never starts again
-    return { ...lowered, startWhen: { ...lowered.startWhen, none: [...lowered.startWhen?.none ?? [], `${GAVE_UP}${q.id}`] } };
+    // a quest given up never starts again; one with a giver waits for the talk
+    const given = giverOf(q) === undefined ? {} : { all: [...lowered.startWhen?.all ?? [], `${GIVEN}${q.id}`] };
+    return { ...lowered, startWhen: { ...lowered.startWhen, ...given, none: [...lowered.startWhen?.none ?? [], `${GAVE_UP}${q.id}`] } };
   });
   return { data: { ...data, quests, triggers: lower(data.triggers) as QuestData['triggers'], dialogue: lower(data.dialogue) as QuestData['dialogue'] }, worlds };
 }
 
 /** The flags the table writes on a player's book (each player keeps their own). */
 export function questTableFlags(data: QuestData, worlds: ReadonlyMap<string, QuestWorld>): string[] {
-  return [...worlds.keys(), ...data.quests.flatMap(q => [`${GAVE_UP}${q.id}`, ...q.steps.flatMap(step => [...step.goal === undefined ? [] : [step.goal.sets], ...step.fail?.sets ?? []])]),
+  return [...worlds.keys(), ...data.quests.flatMap(q => [`${GAVE_UP}${q.id}`, ...giverOf(q) === undefined ? [] : [`${GIVEN}${q.id}`], ...q.steps.flatMap(step => [...step.goal === undefined ? [] : [step.goal.sets], ...step.fail?.sets ?? []])]),
     ...(data.collections ?? []).flatMap(row => row.rewards.flatMap(reward => [`${PAID}${row.id}:${String(reward.count)}`, ...reward.sets ?? []]))];
 }
 
@@ -119,10 +124,14 @@ export class QuestTable {
   /** Count one goal event of `kind` matching `match` for a player (kills come from the host's credit; a WASM row's named
    *  events and the dialogue's talks come through here). */
   count(player: string, kind: StepGoal['kind'], match: string, books: Iterable<QuestBook>): void {
-    for (const book of books) if (book.player === player) for (const state of this.states(book)) {
-      const goal = this.partsOf(state)?.goal; if (goal === undefined || goal.kind !== kind || goal.match !== match) continue;
-      if (goal.where !== undefined && !goal.where.some(tag => (this.goals.placeTags?.(player) ?? []).includes(tag))) continue;
-      const run = this.run(book, state); run.count++;
+    for (const book of books) if (book.player === player) {
+      // a talk with a quest's giver hands the quest out
+      if (kind === 'talk') for (const q of this.data.quests) if (giverOf(q) === match) book.flags.set(`${GIVEN}${q.id}`);
+      for (const state of this.states(book)) {
+        const goal = this.partsOf(state)?.goal; if (goal === undefined || goal.kind !== kind || goal.match !== match) continue;
+        if (goal.where !== undefined && !goal.where.some(tag => (this.goals.placeTags?.(player) ?? []).includes(tag))) continue;
+        const run = this.run(book, state); run.count++;
+      }
     }
   }
   private partsOf(state: QuestState): { readonly goal?: StepGoal; readonly fail?: StepFail } | undefined {

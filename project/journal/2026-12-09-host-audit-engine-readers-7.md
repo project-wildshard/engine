@@ -25,3 +25,17 @@ landing (a land would have cancelled that run again).
   a field. It passes on 0.96 (where neither op is in the table) and on
   0.98 (checked against the format checkout), so it lands before the
   pin.
+
+## Format's two asks before 0.98: scripted fights and quest givers
+
+- A `scripted: true` encounter is refused by name at install. Format
+  0.98 says such a fight waits for its decision row to begin it, but no
+  ABI id names a begin verb yet. Engine would otherwise start it when a
+  player walks into the arena.
+- A quest's `giver` is read. A quest with a giver starts only after the
+  player finishes a conversation with that dialogue: the talk raises
+  `#given:<quest>` on the player's book, and lowering adds it to the
+  quest's `startWhen.all`. A giver with no `startWhen` used to start at
+  once. Each player keeps their own flag.
+- Both read the raw row, so they land on the 0.96 pin. 0.96 has neither
+  field, so nothing changes for a shard on 0.96.
