@@ -603,3 +603,15 @@ have none of.
   gather, craft and daily, the saved XP, the `progress.level`,
   `progress.xp` and `progress.xp.next` reads, and con colours on the
   normal plate all sit on top of this reader.
+
+## The release hold was the API's stored copies
+
+- With 0.95.0 pinned the train still held: the API's stored copies
+  (brasscap-mesa and the open plots) name chain 5959a035…, which is
+  formats 0.87.1 to 0.89.0. Engine's chain on 0.94.0 and 0.95.0 is
+  d28ea075… (0.93.0: 7db53298…, 0.92.0: a3f46893…). The prefill
+  refuses a head whose API copy names another chain, so every pin
+  past 0.89 held the train, whatever the API's own format said.
+- ha-sdk's api-server v0.41.13 adds a migrate job that re-migrates
+  each copy another chain wrote. The train reruns once every head is
+  on d28ea075 or an identity row.
