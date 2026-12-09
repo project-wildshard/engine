@@ -210,3 +210,18 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
   before. It sets motion over the brain the way the leash does.
 - `rouse` (at most so many of a pack roused at once) is still open. It
   needs a pack's notion of roused, and the brains don't share one yet.
+
+## HA19 guard, before the 0.96 pin
+
+- shard-format 0.96.0 adds the quest table (world conditions, step
+  `fail`, counted `goal`). Our reader reads flags only, so a night-only
+  `done` would pass by day. Asked by the coordinator.
+- `refuseUnreadQuestRows` runs on the raw `quests/quests` rows before
+  `DeclaredQuests` parses them, so it holds under either pin. It refuses
+  any `world` key holding an object anywhere in a quest row (a world
+  marker's `poi: 'world'` is a value, so it passes), and any step `fail`
+  or `goal`. Achievements' `goal` text is outside the quest rows, so it
+  passes too. Format's notes: shard-format
+  project/journal/2026-12-09-host-audit-ha18-ha19.md.
+- Queued after it: the senses events and the four world reads, the new
+  encounter fields, and the quest table reader, which lifts this guard.

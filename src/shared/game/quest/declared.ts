@@ -71,6 +71,33 @@ const lapped = (race: Race): boolean => (race.laps ?? 1) > 1 || (race.checkpoint
 const freshRun = (): RaceRun => ({ running: null, last: null, best: null, runs: 0 });
 /** The lead's runs' key in the step snapshot beside its dialogue nodes. */
 const LEAD_RACES = '#races';
+/** Whether a quest row's value holds a world condition anywhere (an object under a `world` key). */
+function readsWorld(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(readsWorld);
+  if (typeof value !== 'object' || value === null) return false;
+  return Object.entries(value).some(([key, item]) => (key === 'world' ? typeof item === 'object' && item !== null : readsWorld(item)));
+}
+/**
+ * HOST-AUDIT HA19 (format 0.96.0): this reader reads flags only. Until it reads the quest table, it refuses a `quests/quests`
+ * row whose conditions read the world or whose steps carry a `fail` or a counted `goal`: a flag-only check would pass a
+ * night-only `done` in the day, and would never fail or count a step. The check runs on the raw rows, so it holds whichever
+ * format the engine pins.
+ */
+export function refuseUnreadQuestRows(input: unknown): void {
+  const quests: unknown = typeof input === 'object' && input !== null ? Reflect.get(input, 'quests') : undefined;
+  if (!Array.isArray(quests)) return;
+  for (const quest of quests as unknown[]) {
+    if (typeof quest !== 'object' || quest === null) continue;
+    const id = String(Reflect.get(quest, 'id')), steps: unknown = Reflect.get(quest, 'steps');
+    if (readsWorld(quest)) throw new Error(`Quest ${id} reads the world (a \`world\` condition); this engine reads quest flags only until its HA19 step`);
+    for (const step of Array.isArray(steps) ? steps as unknown[] : []) {
+      if (typeof step !== 'object' || step === null) continue;
+      for (const key of ['fail', 'goal'] as const) {
+        if (Reflect.get(step, key) !== undefined) throw new Error(`Quest ${id} step ${String(Reflect.get(step, 'id'))} carries a \`${key}\`; this engine reads quest flags only until its HA19 step`);
+      }
+    }
+  }
+}
 /** Bind validated quest graphs to the existing engine journal/marker state and the host's snapshot boundary. */
 export class DeclaredQuests {
   readonly quests: readonly QuestState[];
@@ -84,6 +111,7 @@ export class DeclaredQuests {
   /** MSZ31: per player and race, the last chip (a refused start, a void lap) and the tick it showed. */
   private readonly chips = new Map<string, Map<string, { readonly chip: number; readonly at: number }>>();
   constructor(host: SimHost, input: QuestData, ports: QuestDataPorts = {}) {
+    refuseUnreadQuestRows(input); // HA19: rows this reader cannot keep are refused, never read as flags
     const data = parseQuestData(input), books = questBooks(host), lead = books.lead;
     if (data.quests.some((q) => host.quests.some((existing) => existing.def.id === q.id))) throw new Error('Quest already installed');
     const needsScript = data.triggers.some((t) => t.kind === 'script') || data.quests.some((q) => q.onComplete?.scene !== undefined) || data.dialogue.some((d) => d.nodes.some((n) => n.choices.some((c) => c.scene !== undefined)));
