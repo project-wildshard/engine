@@ -207,3 +207,35 @@ migrations, so a shard that has not rebuilt plays as it did.
   `PLAYER_DOC_VERSION`, and both cases check what they meant to: no
   certificate from a document that cannot import, and parser recovery
   stays unknown.
+
+## HA28 and HA14 E steps on shard-format 0.92.0
+
+The coordinator's new order: the E steps that unblock the format come
+first, then the HA5 leftovers. I shelved the hoverboard decoupling
+half-way (the patch is saved in the session scratchpad). It moves the
+board law behind a seam on the motion world, and about seventeen
+engine tests ride the board through it. That is a full afternoon, and
+it is not one to land this close to the release.
+
+The engine pins 0.92.0 here, but the push gate refuses a pin above what
+api.wildshard.io serves (0.91.0). ha-sdk moves the API first, then this
+lands.
+
+- Core actions `ammo.next` and `mode.toggle` bind the engine's
+  `bolt.cycle` and `hover`. The input service reads either name
+  wherever an action enters (a context's actions, keys, blocks and
+  touch verbs, a press, a bind, a query, a restored snapshot). The old
+  names stay the engine's own until the D step, so a player's saved
+  key overrides keep working. Data may now be renamed.
+- Icon fields accept `<atlas>:<cell>`. The engine's `IconId` widens to
+  include an atlas ref, and `icon()` draws a declared cell: the atlas
+  image under a viewBox around that cell. A shard's `icons` widget rows
+  install with its declared HUD, and their images go through the
+  format's inert-SVG parser. A grid data cell's stay has no admitted
+  assets at hand yet, so there only an inline-data atlas draws, and a
+  hashed one's cells come out as empty glyphs.
+- `ammo.kind` is read: when a row says its kind, the HUD's status
+  words and the bow check follow it, not the touch mode. The reload
+  chip stays on the legacy `magazine` flag until D. The migration
+  fills `magazine` for a throwing row (legacyAmmoKind), and reading
+  that as a reload chip would show one on Nalati's spears.
