@@ -25,6 +25,8 @@ import { playerSeats, type PlayerSeat } from '../weapons/playerSeats';
 import { nativeRangedHit } from '../weapons/nativeItems';
 import { createNativeTargetQueries, type NativeVolumeContact } from '../shard/simulation';
 import { installStatusEffects } from './statusEffects';
+import { declaredTimedEffects } from '../../../shared/game/systems/effects/timedEffects';
+import type { EffectId } from '@wildshard/engine/combat/effects/types';
 import { questBooks } from '@wildshard/engine/quest/players';
 
 /** The page's canonical eye above the feet (`Player.sampleAimCommand`). */
@@ -75,11 +77,12 @@ const finite = (aim: AimCommand): boolean => [aim.origin.x, aim.origin.y, aim.or
 function isStates(value: unknown): value is Record<string, ItemState> { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 
 /** Install a shard's kit items, a seat for each player; null when the shard declares none. */
-export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'items' | 'targets' | 'state'>, hooks: (player: string) => ReadonlyMap<string, ItemHook>): DeclaredKitItems | null {
+export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'items' | 'targets' | 'state'> & Partial<Pick<Shardfile, 'rows'>>, hooks: (player: string) => ReadonlyMap<string, ItemHook>): DeclaredKitItems | null {
   const rows = shard.items.rows.filter(row => SERVER_KIT_FAMILIES.has(row.family));
   if (rows.length === 0) return null;
   // Before this owner's step, so a status put on by a blow ticks a full period later, as the page's did.
   const status = installStatusEffects(host);
+  if (shard.rows !== undefined) status.declare(declaredTimedEffects({ rows: shard.rows })); // HA14: the shard's timed effects a blow may put on
   const levers = new Map<string, { readonly row: LeverRow; readonly profile: LeverProfile; readonly lines: ReturnType<typeof leverLines> }>(rows.flatMap(row => row.kind === 'weapon' && row.family === LEVER_FAMILY ? [[row.id, { row, profile: leverProfile(row), lines: leverLines(row.id) }] as const] : []));
   const runtimeRows = rows.filter(row => !levers.has(row.id));
   // A scene a prompt runs is taken only near that prompt: a page may name the scene, but the server judges where its player stands.
@@ -134,6 +137,9 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
       actor: player.health, combat, targets, hook: own.get(row.id) ?? null,
       // HS5: a blow's status (the whip heavy's poison) goes to the room's status owner, the page's EffectService on the server.
       effect: (target, effect, source) => { status.apply(target, effect, source); }, active: () => player.health.alive,
+      // HA14: an attack's timed effects go on here, the room's status owner; their chance is rolled on its seeded stream
+      hitEffects: { apply: (target, effect, source, seconds) => { if (effect.startsWith('effect.')) status.apply(target, effect as EffectId, source, seconds); },
+        roll: () => host.rng.stream('gameplay').next() },
       // RP6: others see a kit strike start; the owner's confirming seq stays the blow's own `attackSeq`.
       changed: (item, phase, heavy) => {
         if (phase === 'fire') player.swung(0, heavy === true);

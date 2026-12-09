@@ -137,8 +137,8 @@ export class EffectService {
     }
     const current = state.active.get(id);
     if (current !== undefined) {
-      if (typeof def.stacking === 'object') current.stacks = Math.min(def.stacking.max, current.stacks + 1);
-      if (def.kind === 'timed') current.remaining = Math.max(current.remaining, duration);
+      if (typeof def.stacking === 'object' && (def.refresh === undefined || def.refresh === 'add')) current.stacks = Math.min(def.stacking.max, current.stacks + 1);
+      if (def.kind === 'timed') current.remaining = def.refresh === 'extend' ? current.remaining + duration : Math.max(current.remaining, duration);
       current.source = source; current.sourceTags = options.sourceTags ?? [];
     } else {
       for (const mod of def.modifiers) if (!Object.hasOwn(state.bases, mod.attr)) state.bases[mod.attr] = target.attributes[mod.attr] ?? 0;

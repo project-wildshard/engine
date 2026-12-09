@@ -15,6 +15,9 @@ export interface EffectDef {
   cue?: CueId; icon?: string; blockedBy?: readonly CombatTag[]; grants?: readonly CombatTag[];
   /** Exclusive cosmetics and upgrades replace their predecessor without multiplying both. */
   group?: string; removes?: readonly EffectId[];
+  /** HOST-AUDIT HA14 (HD38): what a timed effect put on again does: `renew` its clock (the default), `extend` it by the new
+   *  span, or `add` a stack (to its stacking max) and renew. */
+  refresh?: 'renew' | 'extend' | 'add';
 }
 /** Harm is derived from periodic damage, status/debuff tags or an attribute lowered from its unmodified base. */
 export function harmfulEffect(def: EffectDef, bases: AttributeSet = {}): boolean {

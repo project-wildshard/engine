@@ -340,3 +340,21 @@ have none of.
   `progress.*`, which nothing serves yet. HA30's progression row is
   that owner. Still waiting: purse, slotbar, plate, banner, tab,
   panel, mapLayer, setting, theme and mode verbs.
+
+## HA14: a strike's timed effects
+
+- An item attack's `effects` go on what a blow lands on. Each uses
+  its own `seconds`, else the effect's. A `chance` under one is rolled
+  on the room's seeded gameplay stream. Only the authority puts them
+  on (`hitEffects` on the item ports). A page has no such port, so it
+  shows them as the owned status lines say, and never rolls its own.
+- The shard's `timed` economy effects join the room's status owner
+  (`declaredTimedEffects`, `StatusEffects.declare`). They last their
+  `seconds`. A `tick` that takes health is the owner's periodic
+  damage. A tick on any other attribute is not run yet. An id the
+  starter rows already define keeps the starter's.
+- `refresh` is read: `renew` (the old behaviour), `extend` (adds the
+  new span) and `add` (a stack up to the max, then a renew).
+- Not yet: effects on `combat/strikes` rows and creature strikes,
+  whose hits go through their own owners, and `pull`, `reflects`,
+  `reflectable` and kill `credit`.

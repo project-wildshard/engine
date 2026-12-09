@@ -11,7 +11,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import type { Actor } from '@wildshard/engine/combat/pipeline';
 import { EffectService } from '@wildshard/engine/combat/effects/EffectService';
-import type { ActiveEffect, EffectId, EffectTarget } from '@wildshard/engine/combat/effects/types';
+import type { ActiveEffect, EffectDef, EffectId, EffectTarget } from '@wildshard/engine/combat/effects/types';
 import { STARTER_EFFECTS, statusLine } from '../../../shared/game/systems/effects/starterEffects';
 
 /** A line moves ten times a second, not sixty. */
@@ -22,6 +22,8 @@ export interface StatusEffects {
   /** Put `id` on `target`, from `source`. False: no row declares it, and nothing happens. */
   readonly apply: (target: Actor, id: EffectId, source: Actor, duration?: number) => boolean;
   readonly active: (target: Actor) => readonly ActiveEffect[];
+  /** HOST-AUDIT HA14: a shard's own timed effects join the starter rows (`declaredTimedEffects`); a hit may then put them on. */
+  readonly declare: (defs: readonly EffectDef[]) => void;
 }
 const owners = new WeakMap<SimHost, StatusEffects>();
 
@@ -63,6 +65,8 @@ export function installStatusEffects(host: SimHost): StatusEffects {
       held.add(target); service.apply(target, id, source, duration === undefined ? {} : { duration }); return true;
     },
     active: target => service.active(target),
+    // an id the owner already runs (a starter row, or a second install's) keeps its first definition
+    declare: defs => { const fresh = defs.filter(def => !ids.has(def.id)); service.registerDefinitions(fresh); for (const def of fresh) ids.add(def.id); },
   };
   owners.set(host, owner); return owner;
 }
