@@ -39,3 +39,23 @@ landing (a land would have cancelled that run again).
   once. Each player keeps their own flag.
 - Both read the raw row, so they land on the 0.96 pin. 0.96 has neither
   field, so nothing changes for a shard on 0.96.
+
+## HA7: world fields get an owner (the field feed)
+
+- Every graph that samples a field (`worldField`) now binds one shared
+  pair of uniforms per field id, the cells and the world rectangle,
+  the way the wind's are shared (`render/graph/worldFields.ts`). Before,
+  each program got its own null texture that nothing could fill.
+- `WorldFieldCells` holds a field's RGBA8 cells. Each channel starts at
+  its `rest`. A write keeps whichever value is further from rest, and
+  a written cell relaxes back over `relax` seconds. Only written cells
+  are walked, and the texture uploads at most ten times a second,
+  only while something is off rest.
+- The page installs `look.fields` (`worldFieldsView.ts`). A `bodies`
+  field is stamped each frame by the player and by every living
+  creature and player the wire carries (`wirePage.bodies`). `bake` and
+  `script` fields are lent at rest for now. Reading a baked file needs
+  its byte layout from the format, and script writes need an ABI id.
+- A page without fields installs nothing.
+- Left for HA7: the mask target (an MRT draw of the materials'
+  `surface['mask.<channel>']` writes, bound as the post pass's `mask`).

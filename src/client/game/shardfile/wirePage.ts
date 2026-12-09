@@ -23,7 +23,7 @@ import type { QuestProgress } from '@wildshard/engine/quest/progress';
 import { Flags } from '@wildshard/engine/world/interact/flags';
 import { netEncounterFeed, type EncounterRow } from '../boss/barFeed';
 import { netLootFeed, type LootFeed } from '../loot/feed';
-import { countNetCreatures } from '../population/netCounts';
+import { countNetCreatures, eachNetBody } from '../population/netCounts';
 import type { MoverView } from '../../../server/game/movers/mover';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import type { PageAbility } from './clientRecipes';
@@ -361,6 +361,8 @@ export class WirePage {
   encounters(): readonly EncounterRow[] { return this.encounterRows?.() ?? NO_ROWS; }
   /** Fill the requested kinds from the living creature rows near this player. */
   countCreatures(counts: Map<string, number>): void { countNetCreatures(this.client, counts); }
+  /** HA7: each living body the wire carries near this player (creatures and the other players), by its ground x, z. */
+  bodies(each: (x: number, z: number) => void): void { eachNetBody(this.client, each); }
   /** What this frame's events changed: the server's flags and quest rows, then who they tell. `level` names the entered book, null any; `here` is false while a crossing is under way. */
   frame(level: string | null, here: boolean, clock: DayFollower | null = null): void {
     const { client } = this;

@@ -25,6 +25,7 @@ import { emitGraphGlsl, graphGlslLibraries, type EmitGraphGlslOptions, type Grap
 import { toonGraph } from './presets';
 import type { ToonLook } from '../families/toon';
 import { windUniforms } from '../../world/wind';
+import { worldFieldUniforms } from './worldFields';
 import { fogUniforms } from '../../world/Atmosphere';
 import { worldTime } from '../../../../shared/engine/core/time';
 
@@ -632,8 +633,8 @@ function uniformValue(glsl: GraphGlsl, u: GraphGlslUniform, opts: GraphShaderOpt
         case 'viewForward': return { value: new THREE.Vector3(0, 0, -1) };
         default: throw new Error('material graph: an unknown host uniform');
       }
-    // HA7 (G30): a world field's cells and rectangle, until the look's field owner lends its own
-    case 'field': return u.part === 'cells' ? { value: null } : { value: new THREE.Vector4(0, 0, 1, 1) };
+    // HA7 (G30): a world field's cells and rectangle, shared by every program: the field's owner lends them (worldFields.ts)
+    case 'field': { const field = worldFieldUniforms(u.field); return u.part === 'cells' ? field.cells : field.bounds; }
     default: throw new Error('material graph: an unknown uniform source');
   }
 }

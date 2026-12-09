@@ -568,6 +568,7 @@
     "./render/graphBackend": "./src/client/engine/render/graphBackend.ts",
     "./render/graph/presets": "./src/client/engine/render/graph/presets.ts",
     "./render/graph/viewRay": "./src/client/engine/render/graph/viewRay.ts",
+    "./render/graph/worldFields": "./src/client/engine/render/graph/worldFields.ts",
     "./world/cascadeLights": "./src/client/engine/world/cascadeLights.ts",
     "./world/shadowFade": "./src/client/engine/world/shadowFade.ts",
     "./world/csmLightBlock": "./src/client/engine/world/csmLightBlock.ts",

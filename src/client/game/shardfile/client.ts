@@ -1,6 +1,7 @@
 import { setLampPanels } from '@wildshard/engine/render/lookLight';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { installScenePagesView } from './scenePagesView';
+import { installWorldFields } from './worldFieldsView';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { serveProgressReads, XP_LINE } from './progressReads';
 import {readModuleGroups} from '@wildshard/engine/boot/download';
@@ -563,6 +564,8 @@ export class ShardfileClient {
     if (this.mode === 'full' && this.nativeFeatures && hasDeclaredHud(this.source)) this.nativeHud(ctx);
     // HOST-AUDIT HA12/HA13: a page that declares `world/pages` draws its layers, interiors and cover from them
     if (this.mode === 'full') { const pages = scenePages(outputDescriptor(product.shardfile)?.sections.get('world/pages')); if (pages.declared) installScenePagesView(ctx, pages); }
+    // HOST-AUDIT HA7 (G30): the look's world fields, lent to the graphs that sample them
+    if (this.mode === 'full' && (this.source.look.fields?.length ?? 0) > 0) installWorldFields(ctx, this.source.look.fields ?? [], { each: visit => { wirePage.bodies(visit); } });
     await this.phase(ctx, 'prepare-play');
     await this.phase(ctx, 'play');
   }
