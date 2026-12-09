@@ -81,3 +81,33 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
 - Wired so far: the spawn `indoor` condition. The renderer half (drawing
   backdrops, interior light and weather mute, hiding layers, shadow
   flags) and the collider filter in the scene build are the next steps.
+
+## HA20: senses and stealth
+
+- The species row's new fields are read by `bindCreatureSenses`, the
+  one place every brain asks whether it notices a player:
+  - `height`: a player past the gap goes unnoticed, except within
+    `reveal`;
+  - `behind`: sight outside the cone reaches that share of its range;
+  - `light`: below `light.below` the sight range is scaled. Light is an
+    interior's own (from `world/pages`), else the day phase: night 0.1,
+    dusk 0.4, dawn 0.5, golden 0.8, day 1;
+  - `alert` and `lose` drive the awareness events below.
+- `worldSenses.ts` installs `actors/senses` (nothing without it):
+  - cover in `world/tags` volumes or tagged points' radii, for a crouched
+    or still player, never when mounted or carried, and not during the
+    row's exceptions;
+  - the stance scales;
+  - noise from sprints, strikes and named events (`raise`), which fades;
+  - ambush through `damage.modify` on a body unaware of its striker;
+  - safe volumes, which bar or push creature bodies after their grace,
+    by layer;
+  - the talk grace, which needs `lendTalking` from the talk owner.
+- Each body's awareness of each player emits `senses.noticed`, then
+  `senses.seen` after `alert`, then `senses.lost` after `lose`. The
+  default lose is half a second, since brains ask at their own rate.
+- `PlayerSim.crouching` is new: the walking control kept the crouch
+  private.
+- Left: noise from shots and landings (no server event yet); the
+  ambush `crit`; a safe row's `weather` flag; and the format's event
+  contracts, so scripts and quests can listen to the three events.

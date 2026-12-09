@@ -7,6 +7,7 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import type { DeclaredQuests } from '../../../shared/game/quest/declared';
 import { talkChoice, talkFinish, talkLine, talkStart } from '../../../shared/game/shardfile/talks';
+import { lendTalking } from './worldSenses';
 
 /** A press is judged where the server has the body, a command behind: this much past the talk's reach still counts. */
 const TALK_SLACK = 1.5;
@@ -46,6 +47,8 @@ export function installDeclaredTalks(host: SimHost, shard: Pick<Shardfile, 'targ
       quest.finish(tree.id, player);
     });
   }
+  // HOST-AUDIT HA20: the senses' talk grace reads who is in a talk line
+  lendTalking(host, player => trees.some(({ tree }) => quest.view(tree.id, player) !== null));
   publishOwned(host, 'talks.declared', (player, out) => {
     if (!host.players.has(player)) return;
     for (const { tree } of trees) {

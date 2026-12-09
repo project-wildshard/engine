@@ -109,6 +109,7 @@ import { dataScriptBrains } from '../shardfile/dataScriptBrains';
 import { countedShard, countSlots } from '../shardfile/declaredSpawnCount';
 import { installDeclaredLeash } from '../shardfile/declaredLeash';
 import { installAttackBudget } from '../shardfile/attackBudget';
+import { installWorldSenses, sensesTimers } from '../shardfile/worldSenses';
 import type { PortalRideRows } from '../../../shared/game/shardfile/portalRide';
 import { installDeclaredAttackable } from '../shardfile/declaredAttackable';
 import { declaredGrappleTick, installDeclaredGrapple } from '../shardfile/declaredGrapple';
@@ -776,6 +777,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
     installDeclaredLeash(host, creatures.spawns);
     installAttackBudget(host, shard);
+    // HOST-AUDIT HA20: the world's half of senses (cover, stance, noise, ambush, safe volumes, the talk grace)
+    installWorldSenses(host, ports.sections?.get('actors/senses'), ports.sections?.get('world/tags'), ports.sections?.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
     installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
     dataPorts?.install();
     const decisionRows = decisionScriptsFromSections(ports.sections);

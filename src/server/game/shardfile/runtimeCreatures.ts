@@ -24,6 +24,7 @@ import { dataGroundBrains } from './dataGroundBrains';
 import { installDataRespawns } from './dataRespawn';
 import { installDeclaredLeash } from './declaredLeash';
 import { installAttackBudget } from './attackBudget';
+import { installWorldSenses, sensesTimers } from './worldSenses';
 import { prepareDeclaredGroupBrains } from './groupRuntime';
 import { hostSpawnWorld, installDeclaredSpawnWhen } from './declaredSpawnWhen';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
@@ -176,6 +177,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
   installDeclaredLeash(host, creatures.spawns);
   installAttackBudget(host, shard);
+  installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
   data.install();
   // One owner per decision row: the keeper's rows stay with its borrowed authority, every other row is the declared host's

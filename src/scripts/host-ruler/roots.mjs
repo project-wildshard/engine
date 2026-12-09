@@ -70,7 +70,7 @@ export const SECTION_HOSTS = Object.freeze({
   'actors/npcs': ['src/server/game/shard/simulation.ts#installDeclaredQuestHost'],
   'actors/species': ['src/server/game/ai/brain.ts#speciesResolver', 'src/client/game/shardfile/clientRecipes.ts#clientSpeciesLooks'],
   'actors/spawns': ['src/server/game/shardfile/brainRuntime.ts#installDeclaredBrains'],
-  'actors/senses': [], // HOST-AUDIT HA20 (0.95.0): admitted; the engine reads it at its E step.
+  'actors/senses': ['src/server/game/shardfile/worldSenses.ts#installWorldSenses'], // HOST-AUDIT HA20 (format 0.95.0)
   'actors/strikes': [], // Consumed by the runtime's explicitly imported creature host.
   'held/arms': ['src/client/game/loadout/claims.ts#HeldClaims', 'src/client/game/systems/viewmodel/heldView.ts#HeldView'],
   'held/equipment': ['src/client/game/weapons/heldEquipment.ts#HeldEquipment'],

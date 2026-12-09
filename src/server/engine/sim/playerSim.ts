@@ -308,6 +308,8 @@ export class PlayerSim implements PlayerMotionState {
   get led(): boolean { return this.traversed || this.carried || this.host.respawn.fading(this.id) || this.host.leading.some(leads => leads(this)); }
   /** The body under this player, or null on foot. */
   get ridden(): string | null { return this.ride?.mount() ?? null; }
+  /** HOST-AUDIT HA20: whether the player walks crouched now (the senses' stance and cover read it). */
+  get crouching(): boolean { return this.walking.crouching; }
   /** The ride as the wire's flat words, and how many. 0 on foot. */
   rideWords(out: Float64Array): number { return this.ride?.capture(out, 0) ?? 0; }
   /** The registry's view of this player: the ride slot and the motor state. */

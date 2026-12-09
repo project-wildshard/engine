@@ -6,6 +6,7 @@ import type { ShardCreatures } from '@wildshard/format/creatures';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { SimHost } from '@wildshard/engine/sim';
 import { lineOfSight } from '@wildshard/engine/physics/query';
+import { hostWorldSenses, worldLight } from './worldSenses';
 
 type Player = ReturnType<SimHost['nearestPlayer']>;
 type Origin = Readonly<{ x: number; y: number; z: number }>;
@@ -32,19 +33,26 @@ export function bindCreatureSenses(host: SimHost, actor: AnimalSim, input?: Crea
 } {
   const senses = input === undefined ? undefined : parse(CreatureSensesSchema, input);
   const rangeScale = actor.aggroScale, eye = new Vector3(), chest = new Vector3(), cone = senses?.sight === undefined ? 0 : Math.cos(senses.sight.cone);
-  const notices = (player: Player): boolean => {
+  // HOST-AUDIT HA20: the species' own `behind`, `height` and `light`, and the world's half (`actors/senses`) when declared
+  const sense = (player: Player): boolean => {
     if (host.players.get(player.id) !== player || !player.health.alive || host.parked.has(player.id)) return false;
     if (senses === undefined) return true;
     const dx = player.position.x - origin.x, dy = player.position.y - origin.y, dz = player.position.z - origin.z;
     const distance = dx * dx + dy * dy + dz * dz;
     if (senses.reveal !== undefined && distance <= (senses.reveal * rangeScale) ** 2) return true;
+    if (senses.height !== undefined && Math.abs(dy) > senses.height) return false;
+    const world = hostWorldSenses(host), hidden = world?.cover(player);
+    if (hidden !== undefined) return distance <= (hidden * rangeScale) ** 2;
+    if (world?.heard(player, origin.x, origin.y, origin.z) === true) return true;
+    const scale = rangeScale * (world?.stance(player) ?? 1);
     const sight = senses.sight;
     if (sight === undefined) {
-      if (distance <= (senses.notice * rangeScale) ** 2) return true;
+      if (distance <= (senses.notice * scale) ** 2) return true;
     } else {
-      const range = actor.state === 'graze' ? sight.graze ?? sight.range : sight.range;
-      if (distance <= (range * rangeScale) ** 2
-      && dx * Math.sin(actor.yaw) + dz * Math.cos(actor.yaw) >= Math.hypot(dx, dz) * cone) {
+      const lit = senses.light === undefined || worldLight(host, player.position) >= senses.light.below ? 1 : senses.light.scale;
+      const ahead = dx * Math.sin(actor.yaw) + dz * Math.cos(actor.yaw) >= Math.hypot(dx, dz) * cone;
+      const range = (actor.state === 'graze' ? sight.graze ?? sight.range : sight.range) * lit * (ahead ? 1 : senses.behind ?? 0);
+      if (range > 0 && distance <= (range * scale) ** 2) {
         eye.set(origin.x, origin.y + actor.dims.bodyY * actor.scale, origin.z);
         chest.copy(player.position); chest.y += 1.2;
         if (lineOfSight(host.physics, eye, chest)) return true;
@@ -54,7 +62,12 @@ export function bindCreatureSenses(host: SimHost, actor: AnimalSim, input?: Crea
     if (hearing === undefined) return false;
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
     const radius = speed < 0.4 ? hearing.still : speed < 2.6 ? hearing.crouch : speed < 5.2 ? hearing.walk : hearing.sprint;
-    return distance <= (radius * rangeScale) ** 2;
+    return distance <= (radius * scale) ** 2;
+  };
+  const notices = (player: Player): boolean => {
+    const noticed = sense(player);
+    if (senses !== undefined) hostWorldSenses(host)?.observe(actor.entityId, player.id, noticed);
+    return noticed;
   };
   return { notices, nearest: () => {
     if (senses === undefined) return host.nearestPlayer(origin);
