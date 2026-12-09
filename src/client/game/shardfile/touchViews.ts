@@ -12,7 +12,7 @@ import type { MoverPose } from '@wildshard/format/moverPose';
 import { groups } from '@wildshard/engine/physics/groups';
 import { tagCollider } from '@wildshard/engine/physics/surface';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import type { MoverView } from '../plugin/followedMovers';
+import type { MoverView } from '../movers/followedMovers';
 import { moverLookKey, wirePage } from './wirePage';
 import { moverPanelPose } from '../grid/neighbourPanels';
 

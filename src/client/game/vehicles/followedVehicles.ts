@@ -15,7 +15,7 @@ import type { VehicleDock, VehicleKind, Vehicles } from '@wildshard/format/vehic
 import { dockHulls, dockUnlocked, vehicleGrip } from '../../../shared/game/shardfile/shardVehicles';
 import type { AudioData } from '@wildshard/format/audio';
 import { isRivalVehicle, parseVehicleHornRow, parseVehicleSeatRow, parseVehicleWornRow, parseVehicleWreckRow, playerVehicle, vehicleDockOf, vehicleDockPrompt, vehicleLeavePrompt, vehicleSeatPrompt } from '../../../shared/game/shardfile/wirePrompts';
-import { vehiclePoint, type MoverView } from './followedMovers';
+import { vehiclePoint, type MoverView } from '../movers/followedMovers';
 import { rowState, statePose, VehiclePrediction, type VehicleRow } from './vehiclePrediction';
 import { vehicleSoundSources, VehicleSounds, type VehicleHearing, type VehicleSoundOut, type VehicleSoundState } from './vehicleSounds';
 

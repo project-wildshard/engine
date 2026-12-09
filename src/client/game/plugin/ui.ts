@@ -7,7 +7,7 @@ import { residentWorldScope } from '../shardfile/runtimePagePresentation';
 import { readBorrowedOwner, type BorrowedOwnerPath } from '../../../shared/game/shard/borrowed';
 import { createClientChannels, type ClientChannelObservation, type ClientChannelFrame } from '../../../shared/game/animation/channels';
 import type { World } from '@wildshard/engine/core/bootstrap';
-import { installFollowedMovers, type FollowedMovers, type MoverView } from './followedMovers';
+import { installFollowedMovers, type FollowedMovers, type MoverView } from '../movers/followedMovers';
 import { wirePage } from '../shardfile/wirePage';
 import { liftPrompt } from '../../../shared/game/shardfile/wirePrompts';
 import { vehicleHulls } from '../../../shared/game/shardfile/vehicleHulls';
@@ -50,7 +50,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { npcDef, type NpcRow } from '../../../shared/game/quest/questBridge';
 import { installPivotNpc, pivotNpcParts, type PivotNpcGeometry, type PivotNpcLevel, type PivotNpcPorts } from './geometry';
 import { parseQuestNpcBinding, type QuestNpcTalkBinding } from '@wildshard/format/npcs';
-import { enterMovers } from './moverViews';
+import { enterMovers } from '../movers/moverViews';
 import { finishedAfterSeen } from '../quest/finishedAfterSeen';
 import { installEnteredRuntimeAttachment, installEnteredRuntimeObserver, installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 

@@ -11,11 +11,11 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { Physics } from '@wildshard/engine/physics/Physics';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { FollowedMovers, type MoverView } from '../plugin/followedMovers';
+import { FollowedMovers, type MoverView } from '../movers/followedMovers';
 import { moverLookKey, wirePage } from '../shardfile/wirePage';
 import { vehicleHulls } from '@wildshard/format/vehicleHulls';
 import { shardVehicles } from '../../../shared/game/shardfile/shardVehicles';
-import { FollowedVehicles, type FollowedVehiclePorts, type VehicleDress } from '../plugin/followedVehicles';
+import { FollowedVehicles, type FollowedVehiclePorts, type VehicleDress } from '../vehicles/followedVehicles';
 
 /** MSZ14c: a cell's vehicles and the dress its drawn panels lend them, by instance. The two arrive in either order (the
  *  session admits a cell's physics and draws its panels apart), so whichever comes second dresses the vehicles. */

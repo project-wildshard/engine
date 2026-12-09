@@ -114,7 +114,7 @@ import { resolveLevelBounds } from '../../../shared/game/shard/runtime';
 import { declaredPlayArea } from '@wildshard/engine/game/shardfile/playArea';
 import type { PlayArea } from '@wildshard/format/playArea';
 import { folderClosureFile, type ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';
-import { recordingReader, vehicleSoundPort } from '../plugin/vehicleSounds';
+import { recordingReader, vehicleSoundPort } from '../vehicles/vehicleSounds';
 import type { Bounds } from '@wildshard/engine/level/spec';
 import { pinFrameOffset } from '@wildshard/engine/ui/hudAdapters';
 

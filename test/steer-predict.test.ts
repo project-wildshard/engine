@@ -4,9 +4,9 @@ import { expect, test } from 'vitest';
 import type { SystemSpec } from '../src/client/engine/app/systems';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import { Scope } from '../src/shared/engine/app/scope';
-import { FollowedMovers } from '../src/client/game/plugin/followedMovers';
-import { installSteerRide } from '../src/client/game/plugin/steerRide';
-import type { SteerRow } from '../src/client/game/plugin/steerPrediction';
+import { FollowedMovers } from '../src/client/game/movers/followedMovers';
+import { installSteerRide } from '../src/client/game/vehicles/steerRide';
+import type { SteerRow } from '../src/client/game/vehicles/steerPrediction';
 
 // SHARD-SOURCE SS-MS2a3b: the ride answered W 766 to 857 ms late on staging v0.1.44 (opus-ss4's lag read), against 23 ms on
 // foot: the page drew the sail only where its rows said, a round trip behind the stick. The rider's page now steps the

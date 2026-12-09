@@ -6,7 +6,7 @@ import type { MoverPose } from '@wildshard/format/moverPose';
 import { steerStick } from '@wildshard/engine/sim/moverMotion';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
 import type { PlayerEye } from '@wildshard/engine/player/Player';
-import type { FollowedMovers } from './followedMovers';
+import type { FollowedMovers } from '../movers/followedMovers';
 import { SEAT_PITCH, SeatEye, type SeatNow } from './seatView';
 import type { SteerRow } from './steerPrediction';
 

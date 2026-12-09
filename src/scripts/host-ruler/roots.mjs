@@ -46,7 +46,7 @@ export const SECTION_HOSTS = Object.freeze({
   'world/water': ['src/client/game/shardfile/clientWater.ts#installClientWater', 'src/client/game/shardfile/water.ts#shardfileWater'],
   'world/movers': ['src/server/game/movers/mover.ts#createComposedMoverHost', 'src/client/game/shardfile/clientMoverOwners.ts#installClientMoverOwners'],
   // MIRROR-SALT-ZONE MSZ9b: the server runs its docks' vehicles and every page path follows them off the wire.
-  'world/vehicles': ['src/server/game/vehicles/vehicleRuntime.ts#installVehicles', 'src/client/game/plugin/followedVehicles.ts#FollowedVehicles'],
+  'world/vehicles': ['src/server/game/vehicles/vehicleRuntime.ts#installVehicles', 'src/client/game/vehicles/followedVehicles.ts#FollowedVehicles'],
   'world/traversal': ['src/shared/game/shardfile/portalTraversal.ts#createPortalTraversal'],
   'world/spawn': [], // Level admission metadata.
   'world/field': [], // HOST-AUDIT HA2: no host reads it (no pin carries it); format 0.89.0 deletes the section.

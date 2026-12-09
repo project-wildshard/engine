@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll,expect,test } from 'vitest';
 import { NetClient } from '../src/client/engine/net/client';
 import { netNeighbourRegion } from '../src/client/game/grid/neighbourRows';
-import { NetMovers } from '../src/client/game/plugin/moverViews';
+import { NetMovers } from '../src/client/game/movers/moverViews';
 import { countNetCreatures } from '../src/client/game/population/netCounts';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';

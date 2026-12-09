@@ -32,7 +32,7 @@ import { ITEMS, isItemId } from '../../../shared/game/bag/itemCatalog';
 import type { ItemId } from '../Inventory';
 import type { ShardContext } from '../plugin/context';
 import { QuestViews, bindQuestPageInteractions, enterPageMovers, type QuestPageInteractions } from '../plugin/ui';
-import type { FollowedMovers } from '../plugin/followedMovers';
+import type { FollowedMovers } from '../movers/followedMovers';
 import type { DialogueBox } from '@wildshard/engine/quest/view/ui';
 import { practiceRoom } from '@wildshard/engine/core/practiceRoom';
 import { prepareQuestEntry, buildQuestChapter, type QuestChapter } from './chapter';

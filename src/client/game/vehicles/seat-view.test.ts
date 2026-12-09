@@ -12,7 +12,7 @@ import { app } from '@wildshard/engine/app/runtime';
 import type { PlayerEye } from '@wildshard/engine/player/Player';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import { INPUT_CONTEXTS } from '../inputContexts';
-import { vehiclePoint } from './followedMovers';
+import { vehiclePoint } from '../movers/followedMovers';
 import { CHASE, PORTRAIT_DROP, SEAT_EYE, SEAT_PITCH, SEAT_WIDEN, SeatEye, seatWiden, type SeatNow } from './seatView';
 import { installVehicleRide } from './steerRide';
 

@@ -9,7 +9,7 @@ import { app } from '@wildshard/engine/app/runtime';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import type { FollowedMovers } from '../plugin/followedMovers';
+import type { FollowedMovers } from '../movers/followedMovers';
 import { PLAY_INSTALLS, heldMove, installPlay, playWire, type PlayPort, type PlayViews } from '../shardfile/playInstalls';
 import { wirePage } from '../shardfile/wirePage';
 import type { RegionalRuntimePage } from './regionalRuntime';

@@ -13,7 +13,7 @@ import { parseMovers, type MoverData } from '@wildshard/format/movers';
 import { floorBelow } from '@wildshard/engine/physics/query';
 import { tagOf } from '@wildshard/engine/physics/surface';
 import { STEER_PROBE, steerGround, steerReach, type MoverSteer } from '@wildshard/engine/sim/moverMotion';
-import { SteerPrediction, type SteerRow } from './steerPrediction';
+import { SteerPrediction, type SteerRow } from '../vehicles/steerPrediction';
 import { moverScriptEntities } from '../../../shared/game/shardfile/movers';
 import { carryPrompt } from '../../../shared/game/shardfile/wirePrompts';
 import { wirePage } from '../shardfile/wirePage';

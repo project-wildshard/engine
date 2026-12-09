@@ -2,7 +2,7 @@ import type { GridCellEvents } from '../../../shared/game/grid/cellEvents';
 import { enterDeclaredAudioPhase } from '../audio/sceneDirector';
 import { admittedFolderClientPlan, installClientPhase, type ClientPhase } from './clientPlan';
 import { bindResidentWorldScope, boundResidentWorldScope, residentWorldScope } from './runtimePagePresentation';
-import { enterMovers, type BorrowedMoverRow } from '../plugin/moverViews';
+import { enterMovers, type BorrowedMoverRow } from '../movers/moverViews';
 import { ownerTask, withOwner } from '@wildshard/engine/app/ownership';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { diagnosticNow } from '@wildshard/engine/core/clock';

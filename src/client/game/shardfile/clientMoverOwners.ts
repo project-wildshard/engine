@@ -1,7 +1,7 @@
 /** Concrete entered mover views over construction-owned scene objects and chains. */
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardContext } from '../plugin/context';
-import { installFollowedMovers, type FollowedMovers, type MoverView } from '../plugin/followedMovers';
+import { installFollowedMovers, type FollowedMovers, type MoverView } from '../movers/followedMovers';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { boundResidentWorldScope } from './runtimePagePresentation';
 import { hasLentLook, lentLooksOf, setLentParam, type LentLooks } from './lentLooks';
@@ -9,8 +9,8 @@ import { folderClosureFile } from '../../../shared/game/shardfile/shardFolder';
 import { materialGraphIr } from '@wildshard/format/materials';
 import { vehicleHulls } from '@wildshard/format/vehicleHulls';
 import { folderVehicles } from '../../../shared/game/shardfile/shardVehicles';
-import { FollowedVehicles } from '../plugin/followedVehicles';
-import { recordingReader, vehicleSoundPort } from '../plugin/vehicleSounds';
+import { FollowedVehicles } from '../vehicles/followedVehicles';
+import { recordingReader, vehicleSoundPort } from '../vehicles/vehicleSounds';
 import { wirePage } from './wirePage';
 
 export interface MoverMoorRows {readonly look:string;readonly water:number;readonly cleats:readonly [number,number]}

@@ -4,7 +4,7 @@ import '../src/client/game/audio/sceneEvents.merge';
 import '../src/client/game/equipmentTypes.merge';
 import '../src/client/game/icons.merge';
 import '../src/client/game/nativeItems.merge';
-import '../src/client/game/plugin/moverEvents.merge';
+import '../src/client/game/movers/moverEvents.merge';
 import '../src/client/game/population.merge';
 import '../src/client/game/weather/weatherEvents.merge';
 import '../src/server/game/items.merge';

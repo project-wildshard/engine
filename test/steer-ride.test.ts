@@ -5,8 +5,8 @@ import { expect, test } from 'vitest';
 import type { SystemSpec } from '../src/client/engine/app/systems';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import { Scope } from '../src/shared/engine/app/scope';
-import { FollowedMovers } from '../src/client/game/plugin/followedMovers';
-import { installSteerRide, STEER_RECENTRE } from '../src/client/game/plugin/steerRide';
+import { FollowedMovers } from '../src/client/game/movers/followedMovers';
+import { installSteerRide, STEER_RECENTRE } from '../src/client/game/vehicles/steerRide';
 
 // SHARD-SOURCE SS-MS2a3, the page's half of a steer vehicle: the server leads the rider and steers by the stick (SS-MS2a1b);
 // the page shows the board prompt to whoever may board and the leave prompt only to its rider, both riding with the vehicle,

@@ -3,7 +3,7 @@ import { test, type Flags } from '@wildshard/engine/world/interact/flags';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import { parseDeclaredQuestPage } from '@wildshard/format/declaredQuestPage';
 import type { ShardContext } from '../plugin/context';
-import type { FollowedMovers } from '../plugin/followedMovers';
+import type { FollowedMovers } from '../movers/followedMovers';
 import type { SceneHandles } from '../shardfile/sceneHandles';
 import { WorldTargetHost, type WorldTargetLanding } from '../../../shared/game/shardfile/worldTargets';
 import { InteractionRules } from '../../../shared/game/quest/interactionRows';

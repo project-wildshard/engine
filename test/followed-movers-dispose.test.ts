@@ -5,7 +5,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { Physics } from '../src/shared/engine/physics/Physics';
 import type { MoverPose } from '@wildshard/format/moverPose';
-import { installFollowedMovers } from '../src/client/game/plugin/followedMovers';
+import { installFollowedMovers } from '../src/client/game/movers/followedMovers';
 import { wirePage } from '../src/client/game/shardfile/wirePage';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';

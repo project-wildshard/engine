@@ -31,8 +31,8 @@ import type { NetCommand } from '@wildshard/wire/netCommand';
 import { netSimCommand } from '@wildshard/engine/sim/netMotion';
 import type { SimCommand } from '@wildshard/engine/sim';
 import { vehicleMotionRow } from '../../../shared/game/shardfile/wirePrompts';
-import type { VehicleReport, VehicleWire } from '../plugin/followedVehicles';
-import type { VehicleRow } from '../plugin/vehiclePrediction';
+import type { VehicleReport, VehicleWire } from '../vehicles/followedVehicles';
+import type { VehicleRow } from '../vehicles/vehiclePrediction';
 import type { RoomSave } from '@wildshard/engine/net/socketFrames';
 
 type Live = (client: NetClient) => (() => void) | undefined;

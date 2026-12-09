@@ -1,7 +1,7 @@
 import { Euler, MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { PlayerEye } from '@wildshard/engine/player/Player';
 import type { MoverPose } from '@wildshard/format/moverPose';
-import { vehiclePoint } from './followedMovers';
+import { vehiclePoint } from '../movers/followedMovers';
 
 /**
  * MIRROR-SALT-ZONE MSZ11: the view from a vehicle's seat (Jake's call 7, B). First person, as the game is: the eye sits at the

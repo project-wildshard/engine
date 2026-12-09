@@ -9,7 +9,7 @@ import { FIXED_STEP, MAX_FIXED_STEPS } from '../src/shared/engine/core/fixedStep
 import type { Rapier } from '../src/shared/engine/physics/rapier';
 import { publishScriptBody } from '../src/shared/engine/sim/shardRows';
 import { directLoopback } from '../src/test/engine/netLoopback';
-import { NetMovers } from '../src/client/game/plugin/moverViews';
+import { NetMovers } from '../src/client/game/movers/moverViews';
 import type { MoverView } from '../src/server/game/movers/mover';
 import { HostSide, loadCourseRapier, LOW_DECK, lowDeckAt, PageSide, type MotionScenario } from './fixtures/motion-trace/parity';
 

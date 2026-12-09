@@ -10,7 +10,7 @@ import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { vehicleAt } from '../src/shared/engine/sim/vehicle';
 import { edgeHit, VEHICLE_EDGE, VEHICLE_EDGE_OWNER } from '../src/shared/engine/sim/vehicleHull';
 import { VEHICLE_CAP, VehicleRuntime } from '../src/server/game/vehicles/vehicleRuntime';
-import { VehiclePrediction } from '../src/client/game/plugin/vehiclePrediction';
+import { VehiclePrediction } from '../src/client/game/vehicles/vehiclePrediction';
 import { exportPlayer } from '../src/server/host/dedicated/playerDoc';
 import { playerVehicle, vehicleDockPrompt } from '../src/shared/game/shardfile/wirePrompts';
 import { SIM_LEVEL } from './fixtures/sim-level/level';

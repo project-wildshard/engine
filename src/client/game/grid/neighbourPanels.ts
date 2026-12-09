@@ -17,7 +17,7 @@ import type { ProbeAreaTarget } from '@wildshard/engine/debug/probe';
 import { moverLookKey, wirePage } from '../shardfile/wirePage';
 import { ownedLineFields } from '../shardfile/ownedLines';
 import { shardVehicles } from '../../../shared/game/shardfile/shardVehicles';
-import { vehicleDress } from '../plugin/vehicleFx';
+import { vehicleDress } from '../vehicles/vehicleFx';
 import { dressCellVehicles } from './dataCellMovers';
 
 /** What the panels read of a cell the live host has admitted: the solids of its world, and a field's row where this page has one. */

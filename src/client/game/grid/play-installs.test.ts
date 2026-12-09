@@ -11,7 +11,7 @@ import { app } from '@wildshard/engine/app/runtime';
 import { Scope } from '@wildshard/engine/app/scope';
 import type { SystemSpec } from '@wildshard/engine/app/systems';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { FollowedMovers } from '../plugin/followedMovers';
+import { FollowedMovers } from '../movers/followedMovers';
 import { PLAY_INSTALLS } from '../shardfile/playInstalls';
 import { cellPagePort } from './dataCellPlay';
 

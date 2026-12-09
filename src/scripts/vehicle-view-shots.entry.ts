@@ -1,4 +1,4 @@
-// MIRROR-SALT-ZONE MSZ11: the view from a vehicle's seat, as the page's `SeatEye` poses the camera (src/client/game/plugin/
+// MIRROR-SALT-ZONE MSZ11: the view from a vehicle's seat, as the page's `SeatEye` poses the camera (src/client/game/vehicles/
 // seatView.ts): from the stand-in buggy's driver seat (the vehicles example's seat, `sit`) at rest and at the boosted top
 // speed, from the land-sail's deck (`stand`), and the chase view on open ground and backed against a wall. The vehicles are
 // the vehicles example's shapes (sharddev packages/sdk/src/shards/vehicles/generators/world.ts) with a bonnet and a wheel, as
@@ -6,9 +6,9 @@
 // MSZ14b: a worn buggy's smoke and a wrecked one's break-apart (`VehicleFx`), from a fixed spot beside it.
 import * as THREE from 'three';
 import { Scope } from '@wildshard/engine/app/scope';
-import { SEAT_PITCH, SeatEye, type SeatNow } from '../client/game/plugin/seatView';
-import { panelColours } from '../client/game/plugin/followedVehicles';
-import { VehicleFx } from '../client/game/plugin/vehicleFx';
+import { SEAT_PITCH, SeatEye, type SeatNow } from '../client/game/vehicles/seatView';
+import { panelColours } from '../client/game/vehicles/followedVehicles';
+import { VehicleFx } from '../client/game/vehicles/vehicleFx';
 import type { MoverPose } from '@wildshard/format/moverPose';
 
 const material = (color: string, side: THREE.Side = THREE.FrontSide): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: 0.8, side });

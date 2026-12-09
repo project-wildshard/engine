@@ -13,13 +13,13 @@ import type { Physics } from '@wildshard/engine/physics/Physics';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { FollowedMovers, type MoverView } from '../plugin/followedMovers';
+import { FollowedMovers, type MoverView } from '../movers/followedMovers';
 import { moverPanelPose } from '../grid/neighbourPanels';
 import { wirePage } from './wirePage';
 import { vehicleHulls } from '@wildshard/format/vehicleHulls';
 import { shardVehicles } from '../../../shared/game/shardfile/shardVehicles';
-import { FollowedVehicles, type FollowedVehiclePorts } from '../plugin/followedVehicles';
-import { vehicleDress } from '../plugin/vehicleFx';
+import { FollowedVehicles, type FollowedVehiclePorts } from '../vehicles/followedVehicles';
+import { vehicleDress } from '../vehicles/vehicleFx';
 
 /** What a one-shard page lends its data movers. */
 export interface DataPagePorts {

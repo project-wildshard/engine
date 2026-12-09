@@ -41,3 +41,4 @@ subject already has, one commit per side or family:
 
 - The isolated-declaration tests name modules in a short `shared/plugin/<name>` form that the move script missed; they follow the move now.
 - server/game/plugin/ dissolved the same way: brain to ai/, bossPhase to boss/, mover to movers/, the native weapon seats (nativeItems, nativeSwept, nativeRewind, playerSeats) to weapons/, simulation and scriptSeats to shard/, vehicleRuntime to vehicles/, the quest tests to quest/.
+- client/game/plugin/ dissolved in three commits (one lint budget each). Vehicles first: followed movers, mover views and the mover-events merge to movers/; followed vehicles, vehicle fx, prediction, sounds, the seat view and steering to vehicles/.
