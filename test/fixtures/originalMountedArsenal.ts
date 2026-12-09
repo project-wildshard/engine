@@ -8,7 +8,7 @@ import { ProjectedTrail } from '@wildshard/engine/combat/view/projectedTrail';
 import { parse } from 'valibot';
 import type { ShardContext } from '../../src/client/game/plugin/context';
 import type { Scope } from '@wildshard/engine/app/scope';
-import { HeldFirearm, type HeldFirearmProfile, type HeldFirearmView, type HeldFirearmRows } from '../../src/client/game/plugin/heldFirearm';
+import { HeldFirearm, type HeldFirearmProfile, type HeldFirearmView, type HeldFirearmRows } from '../../src/client/game/weapons/heldFirearm';
 import { FirearmWeaponProfileSchema } from '@wildshard/format/weaponProfiles';
 import { bindRuntimeEquipment } from '../../src/client/game/plugin/headless';
 import { MountedLoadoutSchema, type MountedLoadoutRows } from '@wildshard/format/loadout';

@@ -7,7 +7,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { ItemRuntime } from '../src/shared/engine/combat/items';
 import type { EquipmentRow } from '../src/shared/engine/combat/Equipment';
 import type { Interactable } from '../src/shared/engine/world/interact/types';
-import { declaredKitItemFamilies, declaredLever } from '../src/client/game/plugin/weaponFamily';
+import { declaredKitItemFamilies, declaredLever } from '../src/client/game/weapons/weaponFamily';
 import { installDeclaredTargets, spentUses } from '../src/client/game/shard/declaredTargets';
 
 // TE-ENG6: a use target whose action can no longer run drops its prompt (and so the touch USE band, which shows the picked

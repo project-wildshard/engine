@@ -19,7 +19,7 @@ import { playerModes } from '@wildshard/engine/player/modes';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';
 import { installDeclaredItems, leverLines, rackMeleeRows, rackToolRows, takenLine } from '../../../shared/game/shardfile/items';
-import { declaredItemIcon, declaredKitItemFamilies, declaredLever } from '../plugin/weaponFamily';
+import { declaredItemIcon, declaredKitItemFamilies, declaredLever } from '../weapons/weaponFamily';
 import { itemScene } from '../shardfile/clientItems';
 import { clientMaterials } from '../shardfile/clientMaterials';
 import { loadItemModels } from '../shardfile/itemModels';

@@ -69,7 +69,7 @@ export const SECTION_HOSTS = Object.freeze({
   'actors/spawns': ['src/server/game/shardfile/brainRuntime.ts#installDeclaredBrains'],
   'actors/strikes': [], // Consumed by the runtime's explicitly imported creature host.
   'held/arms': ['src/client/game/loadout/claims.ts#HeldClaims', 'src/client/game/systems/viewmodel/heldView.ts#HeldView'],
-  'held/equipment': ['src/client/game/plugin/heldEquipment.ts#HeldEquipment'],
+  'held/equipment': ['src/client/game/weapons/heldEquipment.ts#HeldEquipment'],
   'held/loadout': ['src/client/game/loadout/held.ts#installHeldLoadout'],
   'held/finishes': ['src/client/game/loadout/finishes.ts#HeldFinishes'],
   'held/gear': ['src/client/game/models/heldGear.ts#heldGear'],

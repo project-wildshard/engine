@@ -11,7 +11,7 @@ import type { AimInfo, WeaponState } from '@wildshard/engine/combat/Weapon';
 import { HeldHandParts } from '@wildshard/engine/player/heldHandParts';
 import { HitscanPresentation, RangedFrame, type RangedFlashShape, type RangedFrameRow, type RangedTraceRow } from '@wildshard/engine/render/viewmodelFeel';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
-import { mergePrimitives, type PrimitiveRow } from './geometry';
+import { mergePrimitives, type PrimitiveRow } from '../plugin/geometry';
 import { HeldPlayback } from './weaponFamily';
 
 /**

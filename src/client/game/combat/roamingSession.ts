@@ -9,7 +9,7 @@ import { installRoamingBossProjection } from '../boss/roamingProjection';
 import { enteredHeldLoadout } from '../loadout/held';
 import { HeldFinishes } from '../loadout/finishes';
 import { HeldLauncher } from '../weapons/heldLauncher';
-import { HeldFirearm } from '../plugin/heldFirearm';
+import { HeldFirearm } from '../weapons/heldFirearm';
 import { Bow } from '../weapons/Bow';
 import { ITEMS } from '../../../shared/game/bag/itemCatalog';
 import type { ItemId } from '../Inventory';

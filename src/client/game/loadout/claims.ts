@@ -32,7 +32,7 @@ import { BladeSet } from '../weapons/mountedBlade';
 import { PolearmSet, type HeldPolearmWorld } from '../weapons/heldPolearm';
 import { Bow } from '../weapons/Bow';
 import { bindHeldBow } from '../weapons/heldLauncher';
-import { HeldFirearm, type HeldFirearmProfile, type HeldFirearmView, type HeldFirearmRows } from '../plugin/heldFirearm';
+import { HeldFirearm, type HeldFirearmProfile, type HeldFirearmView, type HeldFirearmRows } from '../weapons/heldFirearm';
 import type { BowVariantRows } from '@wildshard/format/bowVariantRows';
 import { equipmentActorOwner } from './actors';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';

@@ -22,12 +22,12 @@ import { painterlyMaterial } from '@wildshard/engine/world/painterly';
 import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WIND_DIR, windGustAt } from '@wildshard/engine/world/wind';
 import * as v from 'valibot';
-import { heldFirearmParts, heldGrip, placeHeldFist, type HeldFirearmHands, type HeldFirearmModel, type HeldModelRows } from '../plugin/heldFirearm';
+import { heldFirearmParts, heldGrip, placeHeldFist, type HeldFirearmHands, type HeldFirearmModel, type HeldModelRows } from './heldFirearm';
 import type { ModelLibrary } from '../plugin/geometry';
 import type { HeldBowRowsSchema } from '@wildshard/format/weaponProfiles';
 import { heldBowBase, type HeldBowBase } from '../../../shared/game/weapons/heldBowBase';
 import { createClientScene } from '../plugin/scene';
-import { HeldPlayback } from '../plugin/weaponFamily';
+import { HeldPlayback } from './weaponFamily';
 import { advanceLauncherSpring, type LauncherSpringState } from '../../../shared/game/weapons/launcherSpring';
 
 /**

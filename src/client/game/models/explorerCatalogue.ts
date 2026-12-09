@@ -25,7 +25,7 @@ import { folderSkinUrl } from '../systems/npc/figureSkins';
 import { declaredSocketRigCreatures } from './socketRigCreature';
 import { PosedDraw } from '../looks/posedInstances';
 import { heldGear, heldArmsGear } from './heldGear';
-import { HeldEquipment } from '../plugin/heldEquipment';
+import { HeldEquipment } from '../weapons/heldEquipment';
 import { HeldFinishes } from '../loadout/finishes';
 import { resourceScope } from '@wildshard/engine/app/resources';
 import { cloudBodySpecimen } from '../boss/encounterView';

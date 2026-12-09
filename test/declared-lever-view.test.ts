@@ -7,7 +7,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { ItemRuntime } from '../src/shared/engine/combat/items';
 import type { EquipmentRow } from '../src/shared/engine/combat/Equipment';
 import type { WeaponWire } from '../src/shared/engine/combat/Weapon';
-import { DECLARED_LEVER_CUES, declaredKitItemFamilies, declaredLever } from '../src/client/game/plugin/weaponFamily';
+import { DECLARED_LEVER_CUES, declaredKitItemFamilies, declaredLever } from '../src/client/game/weapons/weaponFamily';
 import { sharedCombatCues } from '../src/client/game/plugin/audio';
 
 // TE-ENG2, the page's half: the held lever is hidden and refuses presses until taken, fills the HUD's ammo strip from its tube,

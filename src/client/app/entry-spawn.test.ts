@@ -164,7 +164,7 @@ function selectedEntry(admissionFailure?: Error, packs = false, authored = false
     '@wildshard/engine/game/models/specimenCatalogue', '@wildshard/engine/game/data/pickupCatalogue', '@wildshard/engine/game/models/interact',
     '@wildshard/engine/game/bag/starter.generated', '@wildshard/engine/game/systems/tools/hoverboard',
     '@wildshard/engine/game/plugin/audio',
-    '@wildshard/engine/game/systems/species/view/boar', '@wildshard/engine/game/plugin/weaponFamily']) modules[name] = kit;
+    '@wildshard/engine/game/systems/species/view/boar', '@wildshard/engine/game/weapons/weaponFamily']) modules[name] = kit;
   const result: unknown = runInNewContext(stripTypeScriptTypes(`${body}; startSelected();`), {
     runtimePacksOn: () => packs, search: new URLSearchParams('mute=1'), inlineCell: null, bootZone: () => 'example', unloadedTitleRow: () => undefined, dataPointer,
     shaderSourceCacheEnabled: () => Promise.resolve(false), releaseInlineCandidate: () => 0,

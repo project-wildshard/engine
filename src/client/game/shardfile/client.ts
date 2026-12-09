@@ -96,7 +96,7 @@ import { clientScene, handledItemInputs, itemScene } from './clientItems';
 import { installShardfileColliders } from '../../../shared/game/shardfile/collisionBindings';
 import type { ClientAssets } from './clientAssets';
 import { installDeclaredItems, leverLines, rackMeleeRows, rackToolRows, standScenes, takenLine, type DeclaredItems } from '../../../shared/game/shardfile/items';
-import { declaredLever } from '../plugin/weaponFamily';
+import { declaredLever } from '../weapons/weaponFamily';
 import { runtimeBinds, runtimeBoundWorldFiles, withoutRuntimeRows } from "../../../shared/game/shardfile/runtimeRows";
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { nearPlaceholderRoots } from '@wildshard/format/nearPlaceholder';

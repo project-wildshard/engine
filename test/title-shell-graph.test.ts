@@ -64,7 +64,7 @@ test('client admission and unused world features do not load presentation owners
 });
 
 test('shared held construction leaves broad UI and quest presentation cold', () => {
-  const files = titleGraph(['src/client/game/plugin/weaponFamily.ts', 'src/client/game/plugin/heldFirearm.ts']);
+  const files = titleGraph(['src/client/game/weapons/weaponFamily.ts', 'src/client/game/weapons/heldFirearm.ts']);
   expect(files.filter(file => /src\/(?:client|cook|server|shared)\/game\/(?:plugin\/(?:ui|bossStorm)|quest\/(?:pageComposition|reward)|loot\/CoinBurst)\.ts$/u.test(file))).toEqual([]);
 });
 

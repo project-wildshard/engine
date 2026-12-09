@@ -7,7 +7,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { ItemRuntime } from '../src/shared/engine/combat/items';
 import type { EquipmentRow } from '../src/shared/engine/combat/Equipment';
 import type { Weapon, WeaponWire } from '../src/shared/engine/combat/Weapon';
-import { declaredKitItemFamilies } from '../src/client/game/plugin/weaponFamily';
+import { declaredKitItemFamilies } from '../src/client/game/weapons/weaponFamily';
 
 // TE-ENG4, the page's half: a `kit.melee` row's held model swings on each strike (opus-mh7: Mossgate's iron sword stood still).
 // A light strike sweeps across, a heavy one chops down; both leave the rest pose and come back to it. On the wire the press

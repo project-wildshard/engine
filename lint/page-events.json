@@ -109,7 +109,7 @@
    ],
    "producers": [
     {
-     "file": "src/client/game/plugin/heldFirearm.ts",
+     "file": "src/client/game/weapons/heldFirearm.ts",
      "emits": "this.equipEvents?.emit('weapon.action'"
     }
    ],
@@ -126,7 +126,7 @@
    ],
    "producers": [
     {
-     "file": "src/client/game/plugin/heldFirearm.ts",
+     "file": "src/client/game/weapons/heldFirearm.ts",
      "emits": "this.equipEvents?.emit('weapon.reload'"
     },
     {
@@ -247,7 +247,7 @@
    "bus": "page",
    "listeners": [
     "src/client/engine/telemetry/runtime.ts",
-    "src/client/game/plugin/heldTool.ts",
+    "src/client/game/weapons/heldTool.ts",
     "src/client/game/session/session.ts"
    ],
    "producers": [

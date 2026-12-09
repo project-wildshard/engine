@@ -2,7 +2,7 @@ import { parse } from 'valibot';
 import { Mesh } from 'three';
 import { ClientHeldMeleeSchema } from '@wildshard/format/clientNative';
 import type { ShardContext } from '../plugin/context';
-import { createDeclaredHeldMelee } from '../plugin/weaponFamily';
+import { createDeclaredHeldMelee } from '../weapons/weaponFamily';
 import { runtimeEquipment } from '../../../shared/game/shardfile/runtimeRows';
 import { resolveSceneHeld } from '../models/sceneSpecimens';
 import { folderPainterLight, folderPaintedImage } from '../looks/paintedLook';

@@ -3,7 +3,7 @@ import type { BufferGeometry, Texture, MeshStandardMaterial } from 'three';
 import { defineSceneModels, type SceneModelRow, type ModelDef } from '@wildshard/engine/models/model';
 import type { PrivateScene } from '@wildshard/format/clientChannels';
 import type { SurfaceLook } from '@wildshard/format/surfaceLooks';
-import { createHeldPresentation, type HeldMeleeRecipe, type HeldPresentationPorts } from '../plugin/weaponFamily';
+import { createHeldPresentation, type HeldMeleeRecipe, type HeldPresentationPorts } from '../weapons/weaponFamily';
 import { questNpcSpecimen, type QuestNpcModelRow, type QuestNpcModelSource } from '../plugin/ui';
 import type { ClientScenePorts } from '../plugin/scene';
 import { applySurfaceLooks } from '../systems/looks/surfaceLooks';

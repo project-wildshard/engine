@@ -96,7 +96,7 @@ export const DONE = {
     'src/client/game/vehicles/vehicleFx.ts': { why: 'meta MIRROR-SALT-ZONE MSZ14b: a wrecked vehicle\'s break-apart chunks, one bounded draw that settles and empties: an effect, like CoinBurst', counts: { InstancedMesh: 1 } },
     'src/client/game/loot/CoinMotion.ts': { why: 'loot coins in flight to the player: an effect, like CoinBurst', counts: { InstancedMesh: 1 } },
     'src/client/game/plugin/scene.ts': { why: "a plugin scene's declared instanced nodes, built from admitted scene data; the shard's data owns what is drawn", counts: { InstancedMesh: 1 } },
-    'src/client/game/plugin/weaponFamily.ts': { why: "a declared weapon family's held frame merged from primitives: held gear, not a thing in the world", counts: { mergeGeometries: 1 } },
+    'src/client/game/weapons/weaponFamily.ts': { why: "a declared weapon family's held frame merged from primitives: held gear, not a thing in the world", counts: { mergeGeometries: 1 } },
     'src/client/game/population/projection.ts': { why: "a population's projectile volley: an effect", counts: { InstancedMesh: 1 } },
     'src/client/game/quest/figures.ts': { why: "G571: a quest page's placed kit figures, built from admitted kit rows; the still part registers once as world", counts: { 'registry add with object': 1 } },
     'src/client/game/shardfile/sceneInstances.ts': { why: "a shard's admitted instanced scene rows, one draw per row: world drawn from data, like bakedKinds", counts: { InstancedMesh: 1 } },

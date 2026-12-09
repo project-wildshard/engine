@@ -588,7 +588,7 @@ async function installInPageEntry(): Promise<void> {
       // uploaded them (a disposed renderer deletes nothing on the GPU): the next home is charged alone
       app.assets.evictIdleCaches();
       (await import('@wildshard/engine/core/assets')).forgetUploadedSources();
-      (await import('@wildshard/engine/game/plugin/heldEquipment')).forgetHeldCatalogues();
+      (await import('@wildshard/engine/game/weapons/heldEquipment')).forgetHeldCatalogues();
       // the session's Game goes; its canvas context stays for the next one (a fresh canvas after a forced loss stalled the next boot)
       app.render?.dispose(true);
       if (url !== undefined) history.replaceState(history.state, '', url);
@@ -720,7 +720,7 @@ async function startSelected(): Promise<void> {
     import('@wildshard/engine/game/models/specimenCatalogue'), import('@wildshard/engine/game/data/pickupCatalogue'),
     import('@wildshard/engine/game/models/interact'), import('@wildshard/engine/game/bag/starter.generated'),
     import('@wildshard/engine/game/systems/tools/hoverboard'), import('@wildshard/engine/game/plugin/audio'),
-    import('@wildshard/engine/game/systems/species/view/boar'), import('@wildshard/engine/game/plugin/weaponFamily'),
+    import('@wildshard/engine/game/systems/species/view/boar'), import('@wildshard/engine/game/weapons/weaponFamily'),
     import('@wildshard/engine/game/shardfile/clientSource'), import('@wildshard/engine/game/shardfile/runtimeFolder'),
     import('@wildshard/engine/game/boot/loadingPaths'),
     import('@wildshard/engine/game/grid/prefetch'),

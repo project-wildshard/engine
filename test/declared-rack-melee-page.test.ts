@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import { EquipmentService } from '../src/client/engine/combat/EquipmentService';
 import type { ItemPorts } from '../src/shared/engine/combat/items';
-import { declaredKitItemFamilies } from '../src/client/game/plugin/weaponFamily';
+import { declaredKitItemFamilies } from '../src/client/game/weapons/weaponFamily';
 import { installDeclaredItems, rackMeleeRows } from '../src/shared/game/shardfile/items';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';

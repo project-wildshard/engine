@@ -19,7 +19,7 @@ import { runtimeAudio, sharedWeaponVoices } from '../plugin/audio';
 import { PLAIN_BOLT, HeldLauncher, type HeldBolt } from '../weapons/heldLauncher';
 import { AmmoPouch } from '../../../shared/game/loadout/pouch';
 import { loadoutLegacySlot } from '../../../shared/game/loadout/persistence';
-import { HeldFirearm } from '../plugin/heldFirearm';
+import { HeldFirearm } from '../weapons/heldFirearm';
 import { Bow } from '../weapons/Bow';
 
 /** The page and quests share one live ammunition/ownership service. */

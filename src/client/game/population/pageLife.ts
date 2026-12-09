@@ -17,7 +17,7 @@ import { ForagerPopulation } from '@wildshard/engine/ai/ambientForager';
 import { installEnteredRuntimeObserver, installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 import { sharedWeaponVoices } from '../plugin/audio';
 import type { ShardContext } from '../plugin/context';
-import { HeldEquipment } from '../plugin/heldEquipment';
+import { HeldEquipment } from '../weapons/heldEquipment';
 import type { CompendiumState } from '../../../shared/game/compendium/state';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { AmbientGroup, type AmbientVisitorPlayer } from '../../../shared/game/ambient/flock';

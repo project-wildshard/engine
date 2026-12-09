@@ -1,7 +1,7 @@
 import type { CueDirector } from '../audio/cueDirector';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardContext } from '../plugin/context';
-import type { createDeclaredHeldMelee } from '../plugin/weaponFamily';
+import type { createDeclaredHeldMelee } from '../weapons/weaponFamily';
 import type { RuntimeHomes, RuntimeCoins } from '../../../shared/game/shardfile/runtimeRows';
 import type { PersistedQuest, PageQuestStages } from '../plugin/ui';
 import type { DeclaredPage } from '../quest/declaredPage';

@@ -16,7 +16,7 @@ import { installHeldLoadout, type HeldLoadout } from './held';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { ClaimedPickupRoster } from '../loot/runtime';
 import { HeldLauncher } from '../weapons/heldLauncher';
-import { HeldFirearm } from '../plugin/heldFirearm';
+import { HeldFirearm } from '../weapons/heldFirearm';
 import { Bow } from '../weapons/Bow';
 import { eliteStream } from '../../../shared/game/quest/eliteStreams';
 import { readPageEliteRows } from '../quest/elitePage';

@@ -5,9 +5,9 @@ import { HeldArmsSchema, HeldGraphCardsSchema } from '@wildshard/format/heldArms
 import { HeldView } from '../systems/viewmodel/heldView';
 import { HeldGearSchema } from '@wildshard/format/heldGear';
 import * as v from 'valibot';
-import { HeldEquipment } from '../plugin/heldEquipment';
+import { HeldEquipment } from '../weapons/heldEquipment';
 import { heldBowArrow, heldBowDisplay, heldLauncherBolt, heldLauncherDisplay } from '../weapons/heldLauncher';
-import { heldToolSpecimen, heldToolRows } from '../plugin/heldTool';
+import { heldToolSpecimen, heldToolRows } from '../weapons/heldTool';
 import { HeldFinishes } from '../loadout/finishes';
 import { loadCatalogueFolder } from '../shardfile/runtimeFolder';
 
