@@ -15,6 +15,18 @@ const SVG_DATA = 'data:image/svg+xml,';
  */
 export const hashedAtlas = (source: { readonly widgets?: readonly UiWidget[] }): boolean =>
   (source.widgets ?? []).some(row => row.kind === 'icons' && !row.image.startsWith(SVG_DATA));
+/** HOST-AUDIT HA28: the atlas cells (`<atlas>:<cell>`) among `icons` that no `ui/ui` `icons` row declares. A blob's icons
+ * (`quests/finds.json`, `held/finishes` cards) are looked up here at admission, since the format cannot see into a blob.
+ * A fixed glyph name passes. */
+export function undeclaredAtlasIcons(icons: readonly string[], widgets: readonly UiWidget[]): string[] {
+  const cells = new Map(widgets.flatMap(row => (row.kind === 'icons' ? [[row.id, row.cells] as const] : [])));
+  return [...new Set(icons.filter(ref => {
+    const at = ref.indexOf(':');
+    if (at === -1) return false;
+    const atlas = cells.get(ref.slice(0, at));
+    return atlas === undefined || !Object.hasOwn(atlas, ref.slice(at + 1));
+  }))];
+}
 export function installDeclaredIcons(widgets: readonly UiWidget[], assets: ReadonlyMap<string, Uint8Array> | null, scope: Scope): string[] {
   const installed: string[] = [];
   for (const row of widgets) {

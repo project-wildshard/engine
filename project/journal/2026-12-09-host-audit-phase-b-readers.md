@@ -535,3 +535,11 @@ have none of.
   post pass binding it; the fields need an owner that bakes or stamps
   `look.fields` and lends cells and bounds. Until then the mask reads
   zero and a field's cells are unbound.
+
+## HA28: atlas icons in blobs
+
+- `quests/finds.json` and the `held/finishes` cards may name an atlas
+  cell (S81), but the format cannot see into a blob. The engine looks
+  them up at admission (`undeclaredAtlasIcons`): a cell no `ui/ui`
+  `icons` row declares refuses the finds install or the finishes
+  prepare, naming the refs. Fixed glyph names pass.

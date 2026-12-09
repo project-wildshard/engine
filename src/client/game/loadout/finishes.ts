@@ -7,6 +7,7 @@ import { GeometryPack } from '@wildshard/engine/models/geometryPack';
 import { packedRows } from '@wildshard/format/geometryPack';
 import { fetchDeflatedBytes } from '@wildshard/engine/core/deflate';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import { undeclaredAtlasIcons } from '../shard/declaredIcons';
 
 const admitted = new Map<string, HeldFinishes>();
 
@@ -41,6 +42,9 @@ export class HeldFinishes {
       cards.add(card.id);
     }
     if (cards.size !== Object.keys(rows.rows).length) throw new Error('Held finish roster differs from its cards');
+    // HOST-AUDIT HA28: a card's atlas icon names a cell a `ui/ui` icons row declares
+    const unknown = undeclaredAtlasIcons(rows.cards.map(card => card.icon), product.shardfile.widgets ?? []);
+    if (unknown.length > 0) throw new Error(`Held finish cards name undeclared atlas icons: ${unknown.join(', ')}`);
     if (rows.order.length !== cards.size || rows.order.some(id => !cards.has(id))) throw new Error('Held finish order differs from its cards');
     for (const id of Object.keys(rows.extras)) if (rows.rows[id] === undefined) throw new Error('Held finish extra has an invalid identity');
     const indices = [...new Set(Object.values(rows.extras).flatMap(extras => extras.map(extra => extra.geometry)))];
