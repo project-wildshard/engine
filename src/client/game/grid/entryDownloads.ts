@@ -1,5 +1,6 @@
 import type {GridMode} from '../../../shared/game/grid/catalogue';
 import {unpackEntryDownloads} from '../../../shared/game/grid/entryDownloadsWire';
+import {gridModeKey} from './menu';
 
 export interface GridEntryDownload { readonly url: string; readonly bytes: number }
 /** The directory and at most 64 blocks' header and body: a home's ring reads 16 at most today. */
@@ -11,7 +12,7 @@ export function gridStripDownloadRows(mode: GridMode, home: string): readonly Gr
   const text = document.getElementById('boot-module-files')?.textContent;
   if (!text) return [];
   try {
-    const input: unknown = JSON.parse(text), key = `${Number(mode.developer)}${Number(mode.devserver)}${Number(mode.nineDragon)}`;
+    const input: unknown = JSON.parse(text), key = gridModeKey(mode);
     const bank: unknown = typeof input === 'object' && input !== null ? Reflect.get(input, 'gridEntryDownloads') : undefined;
     const rows = unpackEntryDownloads(bank, key, home); // QA 11-19 row 19: packed, each file once
     // ZE4: the directory, then each initial block's header and body (bodies shared by content are fetched once)

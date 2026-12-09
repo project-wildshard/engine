@@ -11,7 +11,7 @@ import type {ShardWorld} from '../src/server/game/shard/world';
 import type {ShardRuntime} from '../src/shared/game/shard/runtime';
 import {createShardFolder} from '../src/shared/game/shardfile/shardFolder';
 import {installClientWorldAssembly} from '../src/client/game/shardfile/clientWorldAssembly';
-import {preflightIslandBook} from '../src/client/game/shardfile/islandBook';
+import {preflightWorldAssembly} from '../src/client/game/shardfile/worldAssemblyPreflight';
 import {WorldAssembly} from '../src/client/game/shardfile/worldAssembly';
 import {entryOwner} from '../src/shared/game/shardfile/entryOwners';
 import type {FixedDraws} from '../src/client/game/models/fixedDraws';
@@ -60,7 +60,7 @@ test('native assembly admits only its original prelude and distinct resource rou
   const f=fixture();try{
     expect(()=>parseClientPlan({version:1,features:[{...f.row,library:'other',catalogue:'other'}]})).toThrow('original context');
     const missing={...f.row,rows:v.parse(WorldAssemblySchema,{...rows,construction:{...rows.construction,prelude:{draws:'models/absent.json'}}})};
-    expect(()=>preflightIslandBook(f.product,missing)).toThrow('admitted product file');
+    expect(()=>preflightWorldAssembly(f.product,missing)).toThrow('admitted product file');
     expect(f.prepare).not.toHaveBeenCalled();expect(f.steps).toEqual([]);
   }finally{f.close();}
 });

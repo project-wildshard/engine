@@ -76,7 +76,7 @@ const PICKUP_GRAPHS:Readonly<Record<string,AudioLoopGraph>>={pickup:PICKUP_GRAPH
 export type ImpactKind = 'wood' | 'ground' | 'flesh';
 /** the mixer's own creature calls; a level adds its own ids with `registerCalls` (any string reaches `animal`) */
 export type AnimalSound = 'deer_call' | 'boar_grunt' | 'hoofsteps' | 'boar_squeal' | 'elk_bugle' | 'bear_growl' | 'bear_roar' | 'bear_hurt'
-  | 'crab_click' | 'crab_snap' | 'monkey_chatter' | 'monkey_shriek' | 'sailor_groan' | 'sailor_slash' | 'coconut_hit' | 'coconut_land'   // driftwood, S4.3
+  | 'crab_click' | 'crab_snap' | 'monkey_chatter' | 'monkey_shriek' | 'sailor_groan' | 'sailor_slash' | 'coconut_hit' | 'coconut_land'   // an island's reef creatures and its castaway (S4.3); HA3: to audio/audio synth rows
   | 'king_call' | 'king_hurt';      // a boss's call: the synth falls back to the bear's growl / hurt
 /** an ambient bed id: a sampled bed of that name in the set, else the synth bed a level installed for it */
 export type AmbientBed = string;
@@ -272,7 +272,7 @@ export class Audio extends PlayerVoices {
     g.shade.gain.setTargetAtTime(Math.max(0, Math.min(1, level)), t, 0.1);
     g.shadeLp.frequency.setTargetAtTime(Math.max(200, Math.min(20000, cutoff)), t, 0.1);
   }
-  /** the master low-pass under water: cutoff (Hz) and ramp (s); Driftwood sets 500 / 0.15 (S2), Pine Hollow keeps 520 / 0.3 */
+  /** the master low-pass under water: cutoff (Hz) and ramp (s); a level sets its own (500 / 0.15 or the default 520 / 0.3) */
   underwaterCutoff = 520; underwaterRamp = 0.3;
   /** the graph exists (a gesture has happened) — per-frame callers check this so they never create the context */
   override get ready(): boolean { return this.g !== undefined; }
@@ -515,7 +515,7 @@ export class Audio extends PlayerVoices {
         this.burst({ t: t + 0.05, type: 'lowpass', freq: 1600, gain: 0.3, attack: 0.1, hold: dur * 0.4, decay: dur * 0.5, out: bus });
         break;
       }
-      // ── Driftwood Isle enemies (species/{crab,monkey,sailor}.ts + Enemies.ts) ──
+      // ── reef crab, monkey and castaway calls (HOST-AUDIT HA3: these move to the shard's audio/audio synth rows) ──
       case 'crab_click': { // the reef crab: two to four dry clicks of the mouthparts
         const n = 2 + Math.floor(rnd(0, 2.9));
         for (let i = 0; i < n; i++) { const ti = t + i * rnd(0.06, 0.1); this.burst({ t: ti, type: 'bandpass', freq: rnd(2200, 3200), q: 5, gain: 0.55, decay: 0.03, out: bus }); this.tone({ t: ti, type: 'square', f0: 1800, f1: 900, glide: 0.02, gain: 0.12, decay: 0.025, out: bus }); }

@@ -6,7 +6,8 @@ import { publishClientSceneHandles } from './clientSceneHandles';
 import type { IslandLibrary } from '../models/islandLibrary';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { buildProgress, type ShardContext } from '../plugin/context';
-import { admittedIslandBook, preflightIslandBook } from './islandBook';
+import { admittedIslandBook } from './islandBook';
+import { preflightWorldAssembly } from './worldAssemblyPreflight';
 import { WorldAssembly } from './worldAssembly';
 import { RuntimePageResidentWorld } from './runtimePage';
 import { boundResidentWorldScope } from './runtimePagePresentation';
@@ -31,7 +32,7 @@ const residents = new WeakMap<IslandLibrary<unknown> | ShardFolder, {
  * after it completes. Leaving an entry never cancels a still-live resident. */
 export async function installClientWorldAssembly(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'world.assembly' }>): Promise<void> {
   if (row.native !== undefined) {
-    preflightIslandBook(ctx.product, row);
+    preflightWorldAssembly(ctx.product, row);
     const {product, scope} = ctx, runtime = ctx.game.runtime, world = runtime?.world, step = runtime?.step, id = row.native.groups;
     if (runtime === undefined || world === undefined || world === null || step === undefined || step === null) throw new Error('Native assembly requires its counted world');
     const game = world.game, construction = game.levelScope, read = product.json, file = product.file;
@@ -53,7 +54,7 @@ export async function installClientWorldAssembly(ctx: ShardContext, row: Extract
     if (scope.disposed || scope.disposing || boundResidentWorldScope(scope) !== resident || resident?.disposed === true || resident?.disposing === true
       || piece !== undefined && ctx.piece !== piece || ctx.product !== product || product.shardfile !== source || product.file !== read || product.json !== json || product.section('world/scenes') !== sceneRows || ctx.cube !== cube || ctx.game.runtime !== runtime || runtime.world !== world || world.game !== game || world.registry !== registry || world.sky !== sky || world.physics !== physics) throw new Error('Island entry owner left or changed');
   };
-  live(); preflightIslandBook(product, row);
+  live(); preflightWorldAssembly(product, row);
   if (row.entered !== undefined && enteredScopes.has(scope)) throw new Error('World assembly pieces already entered');
   const libraryId = row.library;
   const book = libraryId === undefined ? undefined : await (resident ?? scope).run(() => admittedIslandBook(product, libraryId)); live();

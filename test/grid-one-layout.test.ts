@@ -6,9 +6,9 @@ import { GridAssembly } from '../src/shared/game/grid/assembly';
 import { installGridCrossing } from '../src/shared/game/grid/crossing';
 import { gridPrefetchOrder } from '../src/client/game/grid/prefetch';
 
-const publicMode = { developer: false, devserver: false, nineDragon: false };
-for (const developer of [false, true]) for (const devserver of [false, true]) for (const nineDragon of [false, true]) {
-  const mode = { developer, devserver, nineDragon };
+const publicMode = { developer: false, devserver: false };
+for (const developer of [false, true]) for (const devserver of [false, true]) {
+  const mode = { developer, devserver };
   test(`G972: one complete placement and prefetch layout ${JSON.stringify(mode)}`, () => {
     const grid = new GridAssembly(mode), canonical = new GridAssembly(publicMode);
     expect(grid.cells).toHaveLength(22);

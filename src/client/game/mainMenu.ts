@@ -23,7 +23,7 @@ import { lastEnd, type LastEnd } from '@wildshard/engine/boot/lastEnd';
 import { endPlay } from '@wildshard/engine/boot/endPlay';
 import { setDev } from '@wildshard/engine/core/devMode';
 import { buildTitleDeck, titleCards, type DeckTab, type TitleDeck, type TitleDeckOptions } from './titleDeck';
-import { menuMode, gridMode } from './grid/menu';
+import { menuMode, gridMode, gridModeKey } from './grid/menu';
 import { dropGridIntent, enterGrid, gridRecoveryLoop } from './grid/pageEntry';
 import { prefetchSeat } from './grid/seatAsk';
 import { pageScope } from '@wildshard/engine/app/resources';
@@ -317,13 +317,13 @@ export function buildTitleMenu(opts: TitleMenuOptions): TitleMenu {
     // launches offline; the worker does it only on a device that held an older build (a first visit reads nothing, S2)
     owner.timeout(10_000, () => { if (!leavingTitle) { document.documentElement.dataset['wsTitleSettled'] = '1'; document.dispatchEvent(new Event('ws:title-settled')); } });
     owner.raf(() => {
-      const choice = titlePrefetchChoice(saves), selectedMode = gridMode(mode().devserver, mode());
+      const choice = titlePrefetchChoice(saves), selectedMode = gridMode(mode());
       const target = titlePrefetchTarget(choice.read(), titleManifests(), mode().developer);
       if (target === undefined) return;
       const load = async (): Promise<void> => {
         const {startTitlePrefetch} = await import('./grid/prefetch');
         if (owner.disposed || leavingTitle) return;
-        const run = startTitlePrefetch(target, choice.flow(), `${Number(selectedMode.developer)}${Number(selectedMode.devserver)}${Number(selectedMode.nineDragon)}`);
+        const run = startTitlePrefetch(target, choice.flow(), gridModeKey(selectedMode));
         if (run === null) return;
         stopReadAhead = run.stop;
         owner.onDispose(run.stop);

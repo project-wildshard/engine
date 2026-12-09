@@ -135,22 +135,22 @@ test('grid tap selects only its mode/home initial blocks, never outer or another
     vi.stubGlobal('document',{getElementById:()=>({textContent:JSON.stringify({gridEntryDownloads:packEntryDownloads(rows)})})});
     const read=vi.spyOn(globalThis,'fetch').mockImplementation(()=>Promise.resolve(new Response(new Uint8Array([1,2,3]))));
     try {
-      expect(gridStripDownloadRows({developer:true,devserver:false,nineDragon:false},'example')).toEqual([directory,header,body].map(({url,bytes})=>({url,bytes})));
+      expect(gridStripDownloadRows({developer:true,devserver:false},'example')).toEqual([directory,header,body].map(({url,bytes})=>({url,bytes})));
       expect(read).not.toHaveBeenCalled();
-      startGridStripDownload({developer:false,devserver:false,nineDragon:false},'example');expect(read).not.toHaveBeenCalled();
-      startGridStripDownload({developer:true,devserver:false,nineDragon:false},'example');
+      startGridStripDownload({developer:false,devserver:false},'example');expect(read).not.toHaveBeenCalled();
+      startGridStripDownload({developer:true,devserver:false},'example');
       expect(read.mock.calls.map(([url])=>url)).toEqual([directory.url,header.url,body.url]);
       for(const [,options]of read.mock.calls)expect(options).toMatchObject({keepalive:true,priority:'low'});
-      startGridStripDownload({developer:true,devserver:false,nineDragon:false},'example:outer');expect(read).toHaveBeenCalledTimes(3);
+      startGridStripDownload({developer:true,devserver:false},'example:outer');expect(read).toHaveBeenCalledTimes(3);
       // ZE4 review: a home reads several blocks; a body two blocks share is fetched once
       const second={url:`/assets/grid-strip-page-${digest('header2').slice(0,8)}.json`,bytes:3};
       vi.stubGlobal('document',{getElementById:()=>({textContent:JSON.stringify({gridEntryDownloads:packEntryDownloads({'100':{example:[directory,header,body,second,body]}})})})});
-      expect(gridStripDownloadRows({developer:true,devserver:false,nineDragon:false},'example')).toEqual([directory,header,body,second].map(({url,bytes})=>({url,bytes})));
+      expect(gridStripDownloadRows({developer:true,devserver:false},'example')).toEqual([directory,header,body,second].map(({url,bytes})=>({url,bytes})));
       vi.stubGlobal('document',{getElementById:()=>({textContent:JSON.stringify({gridEntryDownloads:packEntryDownloads({'100':{example:[directory,header,body,second]}})})})});
-      expect(gridStripDownloadRows({developer:true,devserver:false,nineDragon:false},'example')).toEqual([]);
+      expect(gridStripDownloadRows({developer:true,devserver:false},'example')).toEqual([]);
       vi.stubGlobal('document',{getElementById:()=>({textContent:JSON.stringify({gridEntryDownloads:packEntryDownloads({'100':{example:[directory,header,{url:'/outside.bin',bytes:1}]}})})})});
-      expect(gridStripDownloadRows({developer:true,devserver:false,nineDragon:false},'example')).toEqual([]);
-      startGridStripDownload({developer:true,devserver:false,nineDragon:false},'example');expect(read).toHaveBeenCalledTimes(3);
+      expect(gridStripDownloadRows({developer:true,devserver:false},'example')).toEqual([]);
+      startGridStripDownload({developer:true,devserver:false},'example');expect(read).toHaveBeenCalledTimes(3);
     }finally{
       if (previousDocument === undefined) Reflect.deleteProperty(globalThis, 'document');
       else Object.defineProperty(globalThis, 'document', previousDocument);
@@ -165,7 +165,7 @@ test('grid metadata can cross navigation while geometry waits for code and stays
   const directory = {url: '/assets/grid-strip-book-aaaaaaaa.json', bytes: 3};
   const header = {url: '/assets/grid-strip-page-bbbbbbbb.json', bytes: 3};
   const body = {url: '/assets/grid-strip-mesh-cccccccc.bin', bytes: 3};
-  const mode = {developer: true, devserver: false, nineDragon: false};
+  const mode = {developer: true, devserver: false};
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
   vi.stubGlobal('document', {getElementById: () => ({textContent: JSON.stringify({gridEntryDownloads: packEntryDownloads({'100': {example: [directory, header, body]}})})})});
   const read = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(new Response(new Uint8Array([1, 2, 3]))));

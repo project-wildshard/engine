@@ -33,7 +33,7 @@ import {prefetchSpawnDownload, adoptCompletedSpawnDownload, paintSpawnDownload, 
 import { runtimePacksOn } from '@wildshard/engine/boot/loadingPacks';
 import {installEntryDownloadTap} from '../shardfile/entryTransport';
 import {setting, savedSetting, settingFromUrl} from '@wildshard/engine/ui/Settings';
-import {gridMode, DEVSERVER} from './menu';
+import {gridMode, gridModeKey} from './menu';
 import {holdLeaving} from '@wildshard/engine/boot/lastEnd';
 
 /** Files in flight at once: the page's own reads keep most of the pipe. */
@@ -286,8 +286,8 @@ export function startTitlePrefetch(target: string, flow: 'client' | 'grid' = 'cl
     // Auto desktop still needs its actual GPU pick. Never paint a guessed tier.
     if (picked === 'auto' && !MOBILE_DEVICE) return false;
     const card = document.querySelector<HTMLElement>('.ws-load'); if (card === null) return false;
-    const mode = gridMode(DEVSERVER), selected = adoptCompletedSpawnDownload(slug, selectedFlow, selectedTier,
-      `${Number(mode.developer)}${Number(mode.devserver)}${Number(mode.nineDragon)}`);
+    const mode = gridMode(), selected = adoptCompletedSpawnDownload(slug, selectedFlow, selectedTier,
+      gridModeKey(mode));
     if (selected === null) return false;
     paintSpawnDownload(selected, card)(); return true;
   });

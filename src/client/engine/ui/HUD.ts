@@ -1,6 +1,6 @@
 import { uiScope, mountUi } from './ownership';
 import { engineString } from '../../../shared/engine/strings';
-import type { WeaponUi } from '../../../shared/engine/combat/Equipment';
+import { ammoKindOf, type WeaponUi } from '../../../shared/engine/combat/Equipment';
 import { app } from '../app/runtime';
 import { exploreChannel } from '../app/view/exploreChannel';
 import { tap } from '../../../shared/engine/core/harnessTap';
@@ -415,7 +415,7 @@ export class HUD {
     if (statusKey !== L.statusKey) {
       L.statusKey = statusKey;
       this.ammoStatus.className = `ws-game-status ${statusKey === 'empty' ? 'empty' : statusKey === 'reloading' ? 'reloading' : ''}`;
-      const bow = label === 'Bolts' || label === 'Pitch bolts' || label === 'Broadheads', arrows = label === 'Arrows'; // the crossbow's kinds (Pine Hollow's loadout), the longbow's quiver
+      const kind = ammoKindOf(s.weaponUi), bow = kind === 'bolt', arrows = kind === 'arrow'; // the item row's ammo kind (G7)
       this.ammoStatusText.textContent = statusKey === 'empty' ? (bow ? engineString('s_57bb4fd702ce') : arrows ? engineString('s_c3fd1e1d6aed') : reserve > 0 ? engineString('s_350eeb63fef0') : engineString('s_051534c4e5f7')) : statusKey === 'reloading' ? (bow ? engineString('s_9e0902cd9a2b') : engineString('s_a4b350a14964')) : statusKey === 'loaded' ? (bow ? engineString('s_d01476dfee7e') : arrows ? engineString('s_ef2a15f49495') : engineString('s_5fa7aac5375c')) : (bow ? engineString('s_a210214fc7c6') : engineString('s_01d5aca1d51d'));
       this.syncBar('status');
     }

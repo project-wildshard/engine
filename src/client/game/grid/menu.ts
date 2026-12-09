@@ -43,6 +43,11 @@ export function selectEnters(_slug: string, restricted: boolean, mode: MenuMode 
 }
 
 /** Compatibility entry-accounting flags; all audiences and builds share one cell layout (G972). */
-export function gridMode(devserverCell: boolean, mode: MenuMode = menuMode()): GridMode {
-  return { developer: mode.developer, devserver: mode.devserver, nineDragon: devserverCell };
+export function gridMode(mode: MenuMode = menuMode()): GridMode {
+  return { developer: mode.developer, devserver: mode.devserver };
 }
+/**
+ * The entry-download key of a mode: Developer and devserver as 0/1, then a retired third place that stays 0 (HOST-AUDIT
+ * HA3 deleted the one-zone flag that filled it; every audience reads one layout, G972, so its rows were always the same).
+ */
+export function gridModeKey(mode: GridMode): string { return `${Number(mode.developer)}${Number(mode.devserver)}0`; }

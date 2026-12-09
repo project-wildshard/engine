@@ -59,10 +59,11 @@ const plans = new Map(), seen = new Map(), products = new Map(), sources = new M
 const compiled = [];
 let reach = 0;
 const modes = collisionOnly ? [false] : [false, true];
-for (const developer of modes) for (const devserver of modes) for (const nineDragon of modes) {
-  const assembly = new GridAssembly({ developer, devserver, nineDragon });
+// the key's third place is retired and stays 0 (HOST-AUDIT HA3; menu.ts `gridModeKey`)
+for (const developer of modes) for (const devserver of modes) {
+  const assembly = new GridAssembly({ developer, devserver });
   const key = JSON.stringify(assembly.cells);
-  const mode = `${Number(developer)}${Number(devserver)}${Number(nineDragon)}`;
+  const mode = `${Number(developer)}${Number(devserver)}0`;
   const previous = seen.get(key);
   if (previous !== undefined) { entryModes.set(mode, previous); continue; }
   const empty = assembly.emptyNeighbour.edge;

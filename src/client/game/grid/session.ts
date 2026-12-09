@@ -56,7 +56,7 @@ import { GridAssembly, type GridCell } from '../../../shared/game/grid/assembly'
 import { arrivalPose, bufferAt, walledCells, zoneWallEdges } from '../../../shared/game/grid/zoneWalls';
 import { GateCount, type GateCountState } from '../../../shared/game/grid/gateCount';
 import { GateCard } from './gateCard';
-import { DEVSERVER, gridMode } from './menu';
+import { DEVSERVER, gridMode, gridModeKey } from './menu';
 import { spawnHeld } from '../boot/spawnDownload';
 import { gridCells, pageGridInstance } from '../plugin/context';
 import { prepareHomeMetadata, withInitialHomeMetadata } from './homeMetadata';
@@ -460,7 +460,7 @@ export class GridSession {
     if (host.residency === undefined) throw new Error('Grid session requires the early page residency owner');
     const timing = clientPreparationBatch('grid', 'assembly', ['setup', 'seam-source', 'edge-admission', 'compiled-page', 'worker-wait', 'road-start', 'collider-join', 'session', 'final-yield']);
     const allocator = host.residency.allocator;
-    const assembly = new GridAssembly(gridMode(DEVSERVER)), empty = assembly.emptyNeighbour.edge;
+    const assembly = new GridAssembly(gridMode()), empty = assembly.emptyNeighbour.edge;
     const instance = pageGridInstance();
     if (instance === null) throw new Error('A grid session needs a grid page');
     const home = assembly.cell(instance);
@@ -677,7 +677,7 @@ export class GridSession {
     if (allocator !== undefined && allocator !== residency.allocator) throw new Error('Grid session must share the page allocator');
     this.allocator = residency.allocator;
     const instance = pageGridInstance();
-    this.assembly = new GridAssembly(gridMode(DEVSERVER));
+    this.assembly = new GridAssembly(gridMode());
     if (instance === null) throw new Error('A grid session needs a grid page');
     this.home = this.assembly.cell(instance);
     const home = this.home;
@@ -1359,8 +1359,8 @@ export class GridSession {
     if (typeof navigator === 'undefined' || navigator.onLine) return undefined;
     if (!this.gateHeld.has(instance)) {
       this.gateHeld.set(instance, null);
-      const mode = gridMode(DEVSERVER), slug = this.assembly.cell(instance).slug;
-      void spawnHeld(slug, 'grid', TIER, `${Number(mode.developer)}${Number(mode.devserver)}${Number(mode.nineDragon)}`)
+      const mode = gridMode(), slug = this.assembly.cell(instance).slug;
+      void spawnHeld(slug, 'grid', TIER, gridModeKey(mode))
         .then(held => this.gateHeld.has(instance) && this.gateHeld.set(instance, held), () => this.gateHeld.set(instance, false));
     }
     return this.gateHeld.get(instance) ?? null;

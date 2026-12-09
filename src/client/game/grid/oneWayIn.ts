@@ -11,11 +11,11 @@ import { buildCodeFolder } from '@wildshard/engine/boot/codeFolder';
 import { GridAssembly, type GridCell } from '../../../shared/game/grid/assembly';
 import { hostsGrid } from '../shardfile/serverRoute';
 import { pageGridIntents } from './intent';
-import { DEVSERVER, gridMode } from './menu';
+import { gridMode } from './menu';
 import { GAME_STRINGS } from '../../../shared/game/strings';
 
 /** The grid cell a shard's page enters: the first in catalogue order that runs this shard, or undefined for a shard the grid doesn't place. */
-export function shardCell(slug: string, assembly: GridAssembly = new GridAssembly(gridMode(DEVSERVER))): GridCell | undefined {
+export function shardCell(slug: string, assembly: GridAssembly = new GridAssembly(gridMode())): GridCell | undefined {
   return assembly.cells.find(cell => [slug].includes(cell.slug));
 }
 
@@ -119,7 +119,7 @@ export function worldOpens(world: unknown, memory: RouteMemory = deviceRouteMemo
   if (world === undefined) return () => true;
   const release = releaseOf(world), shards = release === null ? null : memory.shards(release);
   let assembly: GridAssembly | undefined; // one catalogue read for a whole deck of cards
-  return slug => { assembly ??= new GridAssembly(gridMode(DEVSERVER)); return inThisWorld(slug, shards, assembly); };
+  return slug => { assembly ??= new GridAssembly(gridMode()); return inThisWorld(slug, shards, assembly); };
 }
 /** OF3: a page leaving for the title because its shard isn't in this world drops any grid entry it held (a tap's, or the one way in's). */
 export function dropGridEntry(slug: string): void { pageGridIntents().consume(slug); }

@@ -48,7 +48,7 @@ export type CopyIdentity = v.InferOutput<typeof identity>;
 /** Placement-only curtain appearance; collision and readiness keep their independent rules. */
 export type GridEdgeLook = v.InferOutput<typeof edgeLook>;
 /** Compatibility entry-accounting flags only; all audiences and build modes read one cell catalogue (G972). */
-export interface GridMode { developer: boolean; devserver: boolean; nineDragon?: boolean }
+export interface GridMode { developer: boolean; devserver: boolean }
 /** Reject malformed or duplicate placement data before allocating an assembly. */
 export function parseGridCatalogue(input: unknown): GridCatalogue { return v.parse(GridCatalogueSchema, input); }
 

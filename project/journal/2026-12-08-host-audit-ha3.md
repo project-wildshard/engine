@@ -28,3 +28,31 @@ Lane `ha-engine`, meta plan `docs/plans-jake/0review-2026-10-22-opus-host-audit-
   production code (PageCombatSession, Animal binding to AnimalSim) now
   spawn through `RowBodies`, the real `play.animals`, in the same
   fixture.
+
+## Part (b), client and shared
+
+- HUD: the status words (No bolts, Spanning, Nocked...) chose their
+  kind by testing the ammo label against one zone's three bolt names.
+  Now `ammoKindOf(weaponUi)` reads the item row: a `bow` touch row is
+  arrows, a `ranged` row with no magazine spans single shots (bolts),
+  anything else is rounds. Same answer for every pinned weapon; a
+  format `ammo.kind` field (G7) can replace the derivation later.
+- The grid's `nineDragon` mode flag is gone. It only filled the third
+  digit of the entry-download key, and G972 made every layout one, so
+  that digit never changed a row. `gridModeKey()` keeps the key shape
+  (`xx0`), so cooked banks and the `'000'`/`'100'` readers still match.
+- `world.assembly` preflight moved out of `islandBook.ts` into
+  `worldAssemblyPreflight.ts`; `clientPlan.ts` no longer imports the
+  book loader for every zone.
+- 135 engine strings had no reader anywhere (every zone place name,
+  creature name and the old explorer menu rows among them). Deleted.
+- Three legacy save keys of one zone left the reset list (J190; epoch
+  2 never reaches that reset anyway).
+- Kept for `ha-sdk`: `WILDLIFE_FILES` (the zone should write its own
+  `population.wildlife` plan row, a kind that already exists) and the
+  island creature synth calls in `Audio.ts` (the zone should declare
+  them as `audio/audio` synth rows).
+- Not done this session: the cabin/pond/trail globals and the
+  `World.forest` field. The HUD cabin compass and minimap roofs that
+  read them belong to HA28, and the trees field has ~25 readers
+  including generic culling; both need G28/G25 rows first.

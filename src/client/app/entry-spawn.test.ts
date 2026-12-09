@@ -9,6 +9,7 @@ import {prepareBootImports} from './bootDownloads';
 import {reserveScriptMemory, scriptMemoryTopUp, SCRIPT_MEMORY_TOP_UP_SLOT} from './scriptMemoryPlan';
 import {dataPointer} from '@wildshard/engine/game/shard/pointer';
 import {bootAwait,bootMark,bootTask,bootTiming} from '@wildshard/engine/boot/timing';
+import {gridModeKey} from '@wildshard/engine/game/grid/menu';
 
 function deferred(): {ready: Promise<void>; finish: () => void} {
   let finish = (): void => {throw new Error('Missing deferred');};
@@ -56,7 +57,7 @@ test.each([{grid: false, packs: false}, {grid: true, packs: false}, {grid: false
     load: (name: string): Promise<unknown> => {
       if (name === './assetTables') return Promise.resolve({prepareAssetTables: () => tables.ready});
       if (name.endsWith('/core/tier')) return Promise.resolve(tier);
-      if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({developer: true, devserver: false, nineDragon: false})});
+      if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({developer: true, devserver: false}), gridModeKey});
       if (name.endsWith('/boot/spawnDownload')) return Promise.resolve({
         setSpawnPacks: (enabled: boolean) => {transport.push(enabled);},
         startSpawnDownload: (...args: unknown[]) => {transport.push('start'); calls.push(args); started.finish(); return job;},
@@ -81,7 +82,7 @@ test('an early transport refusal rejects its gate wait without hiding the origin
     load: (name: string): Promise<unknown> => {
       if (name === './assetTables') return Promise.resolve({prepareAssetTables: () => Promise.resolve()});
       if (name.endsWith('/core/tier')) return Promise.resolve({TIER: 'phone', initializeTier: () => Promise.resolve()});
-      if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({})});
+      if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({}), gridModeKey});
       if (name.endsWith('/boot/spawnDownload')) return Promise.resolve({setSpawnPacks: () => {throw reason;},
         startSpawnDownload: () => {started.finish(); return null;}, observeSpawnHolds: () => undefined, adoptSpawnReruns: () => undefined});
       throw new Error(`Unexpected early import: ${name}`);
@@ -132,7 +133,7 @@ function selectedEntry(admissionFailure?: Error, packs = false, authored = false
     '@wildshard/engine/ui/Loading': {beginLoading: () => ({waiting: noop, setPrefetchSource: noop, setPath: noop})},
     '@wildshard/engine/core/tier': {TIER: 'phone'},
     '@wildshard/engine/game/grid/pageEntry': grid,
-    '@wildshard/engine/game/grid/menu': {DEVSERVER: devserver, gridMode: () => ({})},
+    '@wildshard/engine/game/grid/menu': {DEVSERVER: devserver, gridMode: () => ({}), gridModeKey},
     '@wildshard/engine/game/boot/spawnDownload': {setSpawnPacks: (enabled: boolean) => {transport.push(enabled);},
       startSpawnDownload: () => {transport.push('start'); return null;}, observeSpawnHolds: () => undefined, adoptSpawnReruns: () => undefined},
     '@wildshard/engine/game/shardfile/clientSource': {configuredShardfile: () => Promise.resolve(null), preparePageResidency: () => page,

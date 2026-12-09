@@ -329,13 +329,13 @@ async function enterPage(): Promise<unknown> {
       if (inlineShard) releaseInlineCandidate(document.getElementById('ws-shardfile')?.textContent);
       if (typeof slug === 'string' && !inlineShard) {
         // CP10: a one-cell world reads its own zone's set, never a neighbour's files (the grid set lists every neighbour's discovery)
-        const mode = menu.gridMode(menu.DEVSERVER), flow = inlineCell === null && (pageGridRecovery() !== null || pendingGridEntry(slug)) ? 'grid' : 'client';
+        const mode = menu.gridMode(), flow = inlineCell === null && (pageGridRecovery() !== null || pendingGridEntry(slug)) ? 'grid' : 'client';
         spawn.setSpawnPacks(runtimePacksOn());
         // LD2 (J208): a Start read this download holds (selected discovery behind the warm check) is named from the tap
         spawn.observeSpawnHolds((held, path) => waitFor('Spawn download', held, 'file', `spawn-download:${path}`));
         noteWorldBoot(0, tier.TIER, slug);
         noteWorldStep('download');
-        const job = spawn.startSpawnDownload(slug, flow, tier.TIER, `${Number(mode.developer)}${Number(mode.devserver)}${Number(mode.nineDragon)}`);
+        const job = spawn.startSpawnDownload(slug, flow, tier.TIER, menu.gridModeKey(mode));
         const card = document.querySelector<HTMLElement>('.ws-load');
         if (job !== null && card !== null) {
           const stop = spawn.paintSpawnDownload(job, card);
@@ -670,7 +670,7 @@ async function startSelected(): Promise<void> {
   const moduleRows: unknown = moduleText === undefined ? undefined : JSON.parse(moduleText);
   const gridEntryModule = import('@wildshard/engine/game/grid/pageEntry');
   const gridMenuModule = import('@wildshard/engine/game/grid/menu');
-  const [gridSelection, { gridMode, DEVSERVER, PREPARATION_ONLY }] = await Promise.all([gridEntryModule, gridMenuModule]);
+  const [gridSelection, { gridMode, gridModeKey, DEVSERVER, PREPARATION_ONLY }] = await Promise.all([gridEntryModule, gridMenuModule]);
   const earlyPath = gridSelection.pageGridRecovery() !== null || gridSelection.pendingGridEntry(arrival.slug)
     ? 'grid' : 'shardfile';
   // MF4: one spawn manifest per shard / tier / flow (grid: per menu mode) is the whole download; the bar reads only it and
@@ -684,8 +684,8 @@ async function startSelected(): Promise<void> {
   // SA43: so does `wildshard prepare`'s, a preparation-only production build; only those two builds own an inline shard
   const inlineOwner = DEVSERVER || PREPARATION_ONLY, authored = inlineOwner && document.getElementById('ws-shardfile') !== null;
   if (authored) releaseInlineCandidate(document.getElementById('ws-shardfile')?.textContent);
-  const spawnMode = gridMode(DEVSERVER), spawnJob = authored ? null : startSpawnDownload(arrival.slug, earlyPath === 'grid' && inlineCell === null ? 'grid' : 'client', TIER,
-    `${Number(spawnMode.developer)}${Number(spawnMode.devserver)}${Number(spawnMode.nineDragon)}`);
+  const spawnMode = gridMode(), spawnJob = authored ? null : startSpawnDownload(arrival.slug, earlyPath === 'grid' && inlineCell === null ? 'grid' : 'client', TIER,
+    gridModeKey(spawnMode));
   if (spawnJob !== null) void loading.setDownloadSource(spawnJob);
   // FM6: a refused download that runs again (finish.ts) paints on the same card
   if (spawnJob !== null) { adoptSpawnReruns(next => { void loading.setDownloadSource(next); }); entryScope.onDispose(() => { adoptSpawnReruns(null); }); }

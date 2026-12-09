@@ -4,7 +4,7 @@
  *  listed once, each distinct home table once, and a mode names its table: about 5 kB. */
 
 export interface EntryDownloadRow { readonly url: string; readonly bytes: number }
-/** mode key (`developer devserver nineDragon` as 0/1) -> home -> its ordered rows */
+/** mode key (`gridModeKey`: Developer, devserver, a retired 0) -> home -> its ordered rows */
 export type EntryDownloadModes = Readonly<Record<string, Readonly<Record<string, readonly EntryDownloadRow[]>>>>;
 /** The packed bank: `files` once each, `tables` of home -> file indexes, `modes` naming a table. */
 export interface PackedEntryDownloads {

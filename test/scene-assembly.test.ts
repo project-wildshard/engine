@@ -12,7 +12,7 @@ import { CLIENT_FEATURES, admitClientPlan } from '../src/client/game/shardfile/c
 import { clientSceneHandles } from '../src/client/game/shardfile/clientSceneHandles';
 import { entryOwner } from '../src/shared/game/shardfile/entryOwners';
 import { bindResidentWorldScope } from '../src/client/game/shardfile/runtimePagePresentation';
-import { preflightIslandBook } from '../src/client/game/shardfile/islandBook';
+import { preflightWorldAssembly } from '../src/client/game/shardfile/worldAssemblyPreflight';
 import { SceneHandles } from '../src/client/game/shardfile/sceneHandles';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { WorldAssembly } from '../src/client/game/shardfile/worldAssembly';
@@ -81,7 +81,7 @@ function hosts(f: ReturnType<typeof fixture>) {
 test('scene-only admission needs no book, cells, catalogue file or reflected host settings', () => {
   const f = fixture();
   try {
-    expect(() => preflightIslandBook(f.product, feature())).not.toThrow();
+    expect(() => preflightWorldAssembly(f.product, feature())).not.toThrow();
     expect(() => admitClientPlan(f.product.section('client/plan'), f.product)).not.toThrow();
     expect(f.read).not.toHaveBeenCalled();
     const assembly = feature();
@@ -92,10 +92,10 @@ test('scene-only admission needs no book, cells, catalogue file or reflected hos
       { ...rows.construction, cells: { phone: 'cell.bin', desktop: 'cell.bin' } },
       { ...rows.construction, publish: { draws: 'draws', collection: 'collection' } },
       { ...rows.construction, looks: { bound: ['missing'], unbound: [] } }]) {
-      expect(() => preflightIslandBook(f.product, feature({ ...rows, construction }))).toThrow();
+      expect(() => preflightWorldAssembly(f.product, feature({ ...rows, construction }))).toThrow();
     }
     const site = feature({ ...rows, stages: [{ kind: 'site', id: 'hut', label: 'Hut', model: 'hut', choice: 'world' }] });
-    expect(() => preflightIslandBook(f.product, site)).toThrow('library');
+    expect(() => preflightWorldAssembly(f.product, site)).toThrow('library');
     expect(f.read).not.toHaveBeenCalled();
     expect(CLIENT_FEATURES['world.assembly'].needsWorldLooks).toBe(false);
   } finally { f.resident.dispose(); }
@@ -187,12 +187,12 @@ test('entered binding refuses unknown roots, missing or duplicate blocks and con
   const f = fixture();
   try {
     for (const entered of [{ root: 'missing', blocks: ['pieces'] }, { root: 'world.root', blocks: ['missing'] }]) {
-      expect(() => preflightIslandBook(f.product, feature(rows, entered))).toThrow('piece-only');
+      expect(() => preflightWorldAssembly(f.product, feature(rows, entered))).toThrow('piece-only');
     }
     expect(() => feature(rows, { root: 'world.root', blocks: ['pieces', 'pieces'] })).toThrow('unique entered blocks');
     const section = f.product.section('world/scenes');
     f.sections.set('world/scenes', { ...section, entry: { blocks: { pieces: [{ kind: 'attach', as: 'group', id: 'closed-door' }] } } });
-    expect(() => preflightIslandBook(f.product, feature(rows, { root: 'world.root', blocks: ['pieces'] }))).toThrow('piece-only');
+    expect(() => preflightWorldAssembly(f.product, feature(rows, { root: 'world.root', blocks: ['pieces'] }))).toThrow('piece-only');
     expect(f.read).not.toHaveBeenCalled();
   } finally { f.resident.dispose(); }
 });

@@ -33,6 +33,17 @@ export interface WeaponUi {
   swapIcon: string; swapName?: string;
   huntersEye?: boolean;
 }
+/** What a held weapon loads, for the HUD's status words: a quiver's arrows, a spanned single shot's bolts, or rounds. */
+export type AmmoKind = 'arrow' | 'bolt' | 'round';
+/**
+ * HOST-AUDIT HA3 (G7): the ammo kind, read from the item row and never from its label: a bow's touch mode draws from a
+ * quiver, a ranged row with no magazine spans one shot at a time, anything else loads rounds. Null with no ammo row.
+ */
+export function ammoKindOf(ui: Pick<WeaponUi, 'touch' | 'ammo'>): AmmoKind | null {
+  if (ui.ammo === undefined) return null;
+  if (ui.touch === 'bow') return 'arrow';
+  return ui.touch === 'ranged' && ui.ammo.magazine !== true ? 'bolt' : 'round';
+}
 export interface EquipmentMeta { name: string; icon: EquipmentIcon; blurb: string; category: string }
 /** a weapon's sound cues: fire, reload, impact, and the optional dry, hit, heavy and charge cues */
 export interface EquipmentCues { fire: CueId; reload: CueId; impact: CueId; dry?: CueId; hit?: CueId; heavy?: CueId; charge?: Readonly<Record<string, CueId>> }

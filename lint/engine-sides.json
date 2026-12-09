@@ -1147,6 +1147,7 @@
     "src/client/game/shardfile/runtimePage.ts": "client",
     "src/client/game/shardfile/runtimePagePresentation.ts": "client",
     "src/client/game/shardfile/islandBook.ts": "client",
+    "src/client/game/shardfile/worldAssemblyPreflight.ts": "client",
     "src/client/game/shardfile/itemModels.ts": "client",
     "src/client/game/shardfile/legacyAsset.ts": "client",
     "src/client/game/shardfile/lentLooks.ts": "client",

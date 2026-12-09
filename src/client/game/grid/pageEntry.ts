@@ -10,7 +10,7 @@ import type { SaveKeyDef, SaveStore } from '@wildshard/engine/saves/store';
 import * as v from 'valibot';
 import { GridAssembly, type GridCell } from '../../../shared/game/grid/assembly';
 import { pageGridIntents } from './intent';
-import { DEVSERVER, gridMode, type MenuMode } from './menu';
+import { gridMode, type MenuMode } from './menu';
 import { gridRecovery, recoveryCatalogue, type GridRecoveryRecord, type GridServerSite } from '../../../shared/game/grid/recovery';
 import { setPageGoto, setPageMode } from '../../../shared/game/grid/pageMode';
 import { onlineGate } from './onlineGate';
@@ -39,7 +39,7 @@ import { seatForEntry, settledSeat } from './seatAsk';
 
 /** the home cell of the grid this device would assemble now (Developer and DEVSERVER apply at grid start) */
 export function gridHome(mode?: MenuMode): GridCell {
-  const assembly = new GridAssembly(gridMode(DEVSERVER, mode));
+  const assembly = new GridAssembly(gridMode(mode));
   const home = assembly.at(0, 0);
   if (home === undefined) throw new Error('The grid catalogue has no home cell at (0, 0)');
   return home;
@@ -50,7 +50,7 @@ let navigating: Scope | null = null;
  * descriptor admission. Metadata already crossed the title handoff; grid readers
  * retain their complete verified geometry/construction readiness barrier. */
 export function startGridEntryContent(home: string): void {
-  startGridStripDownload(gridMode(DEVSERVER), home, 'mesh');
+  startGridStripDownload(gridMode(), home, 'mesh');
 }
 
 /** LS6 (J190): a grid tap resumes at the last durable place, so its card shows that cell's name and placeholder art;
@@ -85,7 +85,7 @@ function reentryAllowed(now: number): boolean {
 /** GO4: the world seats this player in another cell than the page booted. Enter the grid again in that cell, as a title tap enters it:
  *  the intent names the cell, and the page that boots is a grid page with a bare URL, never a one-shard page. */
 export function reenterGrid(instance: string): void {
-  const cell = new GridAssembly(gridMode(DEVSERVER)).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
+  const cell = new GridAssembly(gridMode()).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
   // A cell this build has no page for, or a seat that keeps moving: the title, never a loop of entries.
   if (cell === undefined || target === undefined || !reentryAllowed(Date.now())) {
     // the drop modal on that title says why (Jake, 11-12: Blender Template "go straight to main menu" with no word), with its code (J501)
@@ -105,7 +105,7 @@ export function reenterGrid(instance: string): void {
  *  title path). */
 export function reenterGridInPage(instance: string, handOver: () => void): boolean {
   if (!entersInPage() || (navigating !== null && !navigating.disposed)) return false;
-  const cell = new GridAssembly(gridMode(DEVSERVER)).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
+  const cell = new GridAssembly(gridMode()).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
   if (cell === undefined || target === undefined || !reentryAllowed(Date.now())) return false;
   handOver();
   pageGridIntents().set({ instance: cell.instance, slug: target.slug });
@@ -117,7 +117,7 @@ export function reenterGridInPage(instance: string, handOver: () => void): boole
  *  one-shard page, online, never the solo grid. The page that boots is a one-shard page (the tap names its zone) with no grid intent; Shard select's one way in
  *  keeps it a one-shard page, since the same word (kept a minute, and in the device's route memory) says the world opens one cell. */
 export function reenterShard(instance: string): void {
-  const cell = new GridAssembly(gridMode(DEVSERVER)).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
+  const cell = new GridAssembly(gridMode()).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
   if (cell === undefined || target === undefined) {
     endPlay({ code: 'ONE-CELL', zone: cell?.slug ?? instance, room: instance,
       why: `The world hosts one place, and this build can't open ${cell?.slug ?? instance} on its own, so the game went back to the title.` }, new URL(location.pathname, location.origin));
@@ -150,7 +150,7 @@ export function entryCell(assembly: GridAssembly, store: SaveStore, world: boole
  *  stands, and enters that cell; the device's hint only names the card and starts the read until it comes. */
 export function enterGrid(): void {
   if (navigating !== null && !navigating.disposed) return;
-  const assembly = new GridAssembly(gridMode(DEVSERVER)), world = (globalThis as { __WS_WORLD__?: unknown }).__WS_WORLD__ !== undefined;
+  const assembly = new GridAssembly(gridMode()), world = (globalThis as { __WS_WORLD__?: unknown }).__WS_WORLD__ !== undefined;
   const openable = (cell: GridCell): { readonly cell: GridCell; readonly row: TitleManifest } | undefined => {
     const row = findTitleManifest(cell.slug);
     return row === undefined ? undefined : { cell, row };
@@ -163,7 +163,7 @@ export function enterGrid(): void {
     loadPortrait(shown.art);
     startEntryDownload(to.row.slug, 'grid');
     titlePrefetchChoice(saves).remember(to.row.slug, 'grid');
-    startGridStripDownload(gridMode(DEVSERVER), to.cell.instance, 'metadata');
+    startGridStripDownload(gridMode(), to.cell.instance, 'metadata');
     return shown;
   };
   const guessed = read(guess);
@@ -203,7 +203,7 @@ export function enterGrid(): void {
  *  in memory by construction, the old home released with its document. */
 export function enterZone(instance: string, arrive?: { readonly x: number; readonly z: number; readonly yaw: number }): void {
   if (navigating !== null && !navigating.disposed) return;
-  const cell = new GridAssembly(gridMode(DEVSERVER)).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
+  const cell = new GridAssembly(gridMode()).cells.find(row => row.instance === instance), target = cell === undefined ? undefined : findTitleManifest(cell.slug);
   if (cell === undefined || target === undefined) return; // a cell this build can't open stays behind its gate
   const shown = gridDestination({ slug: target.slug }, target);
   // ZE10c: the target's card art is the target's bytes, so this page never reads it: the card shows plain here, and the fresh page
@@ -213,7 +213,7 @@ export function enterZone(instance: string, arrive?: { readonly x: number; reado
   // form's read-ahead runs across the navigation
   // (a world page whose session lent no gate keeps the fresh page: its read-ahead runs too)
   const world = (globalThis as { __WS_WORLD__?: unknown }).__WS_WORLD__ !== undefined;
-  if (!entersInPage() || (world && onlineGate() === null)) { startEntryDownload(target.slug, 'grid'); startGridStripDownload(gridMode(DEVSERVER), cell.instance, 'metadata'); }
+  if (!entersInPage() || (world && onlineGate() === null)) { startEntryDownload(target.slug, 'grid'); startGridStripDownload(gridMode(), cell.instance, 'metadata'); }
   navigating = beginNavigationShell(shown.name, pageScope, () => {
     if (!gridRecovery(saves).clearLoop()) throw new Error('Grid recovery guard could not be cleared');
     const attempt = navigating;
@@ -296,7 +296,7 @@ export function bootPageMode(slug: string): PageMode {
   if (intent !== null) gridCells.enter({ instance: intent.instance, slug: intent.slug }); // the home cell: the page starts inside it
   if (intent !== null) {
     const target = intent;
-    const assembly = new GridAssembly(gridMode(DEVSERVER));
+    const assembly = new GridAssembly(gridMode());
     const home = assembly.cells.find(cell => cell.instance === target.instance && [target.slug].includes(cell.slug));
     if (home === undefined) throw new Error('Grid entry intent has no current catalogue cell');
     const road = recovery?.road ?? safeGridRecovery(assembly, Date.now()).road;
@@ -335,7 +335,7 @@ export function safeGridRecovery(assembly: GridAssembly, now: number): NonNullab
  * `server`: the server's durable site documents, read only after an unexpected grid end (SR4). */
 export function consumeGridRecovery(options: { assembly?: GridAssembly; saves?: SaveStore; now?: () => number; unexpected?: boolean;
   previous?: LastEnd; search?: URLSearchParams; server?: readonly GridServerSite[] } = {}): NonNullable<GridRecoveryRecord> | null {
-  const assembly = options.assembly ?? new GridAssembly(gridMode(DEVSERVER));
+  const assembly = options.assembly ?? new GridAssembly(gridMode());
   const now = options.now ?? Date.now;
   const store = options.saves ?? saves, service = gridRecovery(store, now);
   if (options.previous?.reload === true) {

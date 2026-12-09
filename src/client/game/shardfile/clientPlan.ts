@@ -6,7 +6,7 @@ import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
 import { checkClientPlanModules } from './clientModules';
 import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
 import { prepareClientReturnModules } from './clientReturnModules';
-import { preflightIslandBook } from './islandBook';
+import { preflightWorldAssembly } from './worldAssemblyPreflight';
 import { enteredAdventurePersistence } from '../../../shared/game/quest/chapterBindings';
 import { timeClientPreparation } from './preparationTiming';
 import { runtimeLookMaterials } from './runtimeFolder';
@@ -286,7 +286,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
         const value = await installWorldScenes(ctx, ctx.product.section('world/scenes'), resident);
         publishClientSceneHandles(ctx.product, resident, value);
         // LD4 / CO6: a scene's tiled parts (T3) draw nothing until a tile driver attaches their tiles. The world.assembly and
-        // forest-page hosts drive their own scenes; a plan with neither (Far Reach) left these hidden: its trees, decorative
+        // forest-page hosts drive their own scenes; a plan with neither left these hidden: its trees, decorative
         // isles and islet bodies drew no instances. Drive them here as those hosts do (spawn ring first, then the player).
         if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.forest-page')) return;
         const source = ctx.product.shardfile, world = ctx.game.runtime?.world;
@@ -391,9 +391,10 @@ function stageCpuMicros(product: ShardFolder): number {
   const source = product.shardfile;
   return (source.runtime === null ? budgetTierLimits(source.budgets) : runtimeTierLimits(source)).cpuMicrosPerFrame;
 }
-/** ONE-FORMAT OF29e (Nalati): the wildlife population's declared files, at the names Nalati ships them. */
+/** ONE-FORMAT OF29e: the wildlife population's files, at the names its writer ships them. HOST-AUDIT HA3: they go once
+ *  every pinned upload that ships them names its own `population.wildlife` plan row. */
 export const WILDLIFE_FILES = { file: 'actors/wildlife.json', crowd: { json: 'actors/sheep.json', binary: 'actors/sheep.bin' } } as const;
-/** The engine's own frame for a wildlife population no plan row names: before the creatures, as Nalati's ran. */
+/** The engine's own frame for a wildlife population no plan row names: before the creatures, as its named row ran. */
 export const WILDLIFE_FRAME = 'engine.population.wildlife';
 /** ONE-FORMAT OF29e: a plan that names no `population.wildlife` row stands it from the product's declared wildlife files
  *  (published as `wildlife`, steering on the nav grid, before the creatures), as OF29e1 stands the server's population
@@ -429,7 +430,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       if (nodes === undefined || nodes > limit) throw new Error(`Owned stage ${row.kind} exceeds its tier limit of ${limit} operations`);
     }
     if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
-    for (const row of plan.features) if (row.kind === 'world.assembly') preflightIslandBook(product, row);
+    for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);
     for (const row of plan.features) {
       if (row.kind === 'held.claims.enter') {
         if (!plan.features.some(owner => owner.kind === 'held.claims.prepare' && owner.id === row.claims)
