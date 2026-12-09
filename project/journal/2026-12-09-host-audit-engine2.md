@@ -282,3 +282,20 @@ What the Codex rounds left on the climate, taken one commit each.
   composed lane's numeric ABI, and the wind would be a new input there.
   The page's arrows, grass and clouds already read the world wind the
   view steers.
+- **Cover.** `climateCover.ts` reads what cover means on both sides.
+  Tag volumes are resolved once, and one that rides a mover is read
+  where the mover stands now: the cover map asks `moved` first and
+  starts over when an anchor has moved (or come, or gone), so a roof on
+  a raft sails off with the raft. A piece anchor has no live reader yet,
+  so it covers nothing, as the tag index already read it. Model shelter
+  is each `world/scenes` placement naming a `models/library` row with a
+  `shelter`: a disc of the row's footprint (a crown by its contact
+  shadow, a roof by its colliders) times the pose's scale. No pinned
+  zone places a library row yet, so it reads none today, but the reader
+  is the format's, not a stub. The map also keeps the last cell asked,
+  so the page's camera standing still asks with no string key. On the
+  page the view stops the rain it serves where the camera stands
+  covered. The grid stay lends it the cell's cover (its followed movers
+  for anchors); the one-shard page's mount in `shardfile/client.ts`
+  passes none yet, as ha-engine has that file in flight: one
+  `cover: climateCoverPorts(...)` there finishes it.

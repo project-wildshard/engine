@@ -6,14 +6,11 @@ import { publishDay } from '@wildshard/engine/sim/shardRows';
 import { declaredDay, declaredWeather } from '../../../shared/game/shard/declaredRows';
 import { publishWeather } from '../weather/wire';
 import { installClimate, type ClimateHostPorts } from '../weather/climate';
-import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
-import type { ClimateCoverPorts } from '../../../shared/game/weather/climate';
+import { climateCoverPorts, moverAnchors } from '../../../shared/game/weather/climateCover';
 import { stepWaterClock, type WaterClock } from '@wildshard/engine/world/water/levelDriver';
 import { FIXED_STEP } from '@wildshard/engine/core/fixedStep';
 import { worldDaySeconds } from '../../../shared/game/looks/worldDay';
 
-/** HOST-AUDIT HA9: a climate's cover volumes, read from the shard's `world/tags`. */
-function climateTagCover(tags: PlaceTagIndex): ClimateCoverPorts { return { inVolume: (tag, x, y, z) => tags.volumeAt(tag, x, y, z) !== undefined }; }
 const climateDays = new WeakMap<SimHost, Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'>>();
 /** HOST-AUDIT HA10: the clock a driven water level reads on this host, the page's own law (`stepWaterClock`): its tick's
  *  fixed-step seconds, and days of the shard's `world/days` length (none without a row, so a tide by days stands still). */
@@ -29,7 +26,7 @@ export function hostDay(host: SimHost): Pick<ReturnType<typeof declaredDay>, 'da
  * Weather draws from its own seed: the host's streams are in a save, and this may not change what one holds.
  */
 export function installDeclaredClimate(host: SimHost, rows: Pick<ShardRows, 'days' | 'weather'> & Partial<Pick<ShardRows, 'strikes'>>,
-  climate: Pick<ClimateHostPorts, 'field'> & { readonly tags?: unknown } = {}): void {
+  climate: Pick<ClimateHostPorts, 'field'> & { readonly sections?: (name: string) => unknown; readonly movers?: Parameters<typeof moverAnchors>[0] } = {}): void {
   const borrowed = host.dayClock, authored = rows.days[0], own = borrowed === undefined && authored !== undefined ? declaredDay(authored) : undefined, day = borrowed ?? own ?? null;
   if (own !== undefined) climateDays.set(host, own);
   // OF23e3: a row that names its program runs in its native assembly (`withProgramWeather`), not here
@@ -42,7 +39,8 @@ export function installDeclaredClimate(host: SimHost, rows: Pick<ShardRows, 'day
   const climateRun = climateRow === undefined || chain === undefined ? null
     : installClimate(host, climateRow, chain, new Rng(fnv1a32(`${String(host.level.seed)}:${climateRow.id}:climate`)), {
       ...(climate.field === undefined ? {} : { field: climate.field }), ...(rows.strikes === undefined ? {} : { strikes: rows.strikes }),
-      ...(climate.tags === undefined ? {} : { cover: climateTagCover(new PlaceTagIndex(climate.tags)) }) });
+      // HOST-AUDIT HA9: cover reads the shard's tag volumes (anchored ones where their anchors stand) and placed shelter
+      ...(climate.sections === undefined || climateRow.climate === undefined ? {} : { cover: climateCoverPorts(climateRow.climate, climate.sections, climate.movers === undefined ? undefined : moverAnchors(climate.movers)) }) });
   // the sky the page reads is the climate's chain when a row has one (it may not be the first), else the first row's
   const model = climateRun?.model;
   if (model !== undefined && chain !== undefined) publishWeather(host, { get n() { return chain.n; }, get state() { return chain.state; }, get phaseLeft() { return chain.phaseLeft; },

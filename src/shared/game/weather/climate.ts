@@ -19,7 +19,8 @@
  *   A sail (a `world/vehicles` kind's `wind`) follows it on both sides (`climateSail`).
  * - **lifts**: upright columns of rising air in their states.
  * - **cover**: where rain and sheltered strikes stop, from `world/tags` volumes with the named tags and placed model
- *   shelter, read per `cell`-metre cell and kept once read (the cover map).
+ *   shelter (`climateCover.ts` reads both), read per `cell`-metre cell and kept once read (the cover map). A volume that
+ *   rides a moving anchor starts the map over when it moves.
  */
 import type { Rng } from '@wildshard/format/seededRng';
 import type { WeatherCell, WeatherClimate, WeatherCondition, WeatherHold, WeatherLift, WeatherStrike } from '@wildshard/format/weatherClimate';
@@ -90,6 +91,8 @@ export interface ClimateCoverPorts {
   /** Whether (x, y, z) stands in a volume tagged `tag`. */
   readonly inVolume?: (tag: string, x: number, y: number, z: number) => boolean;
   readonly shelters?: readonly ClimateShelter[];
+  /** Whether something a volume rides moved since the last ask (`climateCover.ts`): the cover map then starts over. */
+  readonly moved?: () => boolean;
 }
 
 /** What a body reads of a climate's wind now: the heading it blows toward (radians, the world wind's convention), its speed
@@ -170,22 +173,34 @@ export class ClimateCover {
   private readonly size: number;
   private readonly tags: readonly string[];
   private readonly ports: ClimateCoverPorts;
+  /** The cell asked last and its share: a reader that stays in one cell (the page's camera) asks with no lookup. */
+  private readonly last = { ix: Number.NaN, iy: Number.NaN, iz: Number.NaN, share: 0 };
   constructor(cover: WeatherClimate['cover'], ports: ClimateCoverPorts) {
-    this.size = cover?.cell ?? 1; this.tags = cover?.volumes ?? []; this.ports = cover?.models === true ? ports : ports.inVolume === undefined ? {} : { inVolume: ports.inVolume };
+    this.size = cover?.cell ?? 1; this.tags = cover?.volumes ?? [];
+    const volumes = ports.inVolume === undefined ? {} : { inVolume: ports.inVolume, ...(ports.moved === undefined ? {} : { moved: ports.moved }) };
+    this.ports = cover?.models === true ? ports : volumes;
   }
   /** Whether anything covers here at all. */
   get empty(): boolean { return this.tags.length === 0 && (this.ports.shelters?.length ?? 0) === 0; }
   /** The share of rain and sheltered strikes stopped at a point, 0 to 1. */
   at(x: number, y: number, z: number): number {
     if (this.empty) return 0;
-    const ix = Math.floor(x / this.size), iy = Math.floor(y / this.size), iz = Math.floor(z / this.size), key = `${String(ix)},${String(iy)},${String(iz)}`;
-    const kept = this.cells.get(key);
-    if (kept !== undefined) return kept;
-    const cx = (ix + 0.5) * this.size, cy = (iy + 0.5) * this.size, cz = (iz + 0.5) * this.size;
-    let share = this.tags.some(tag => this.ports.inVolume?.(tag, cx, cy, cz) === true) ? 1 : 0;
-    for (const shelter of this.ports.shelters ?? []) if (Math.hypot(cx - shelter.x, cz - shelter.z) <= shelter.radius) share = Math.max(share, shelter.share);
-    if (this.cells.size >= COVER_CELLS) this.cells.clear();
-    this.cells.set(key, share);
+    const { last } = this;
+    // a volume that rides an anchor moved: what the map kept is stale
+    if (this.ports.moved?.() === true) { this.cells.clear(); last.ix = Number.NaN; }
+    const ix = Math.floor(x / this.size), iy = Math.floor(y / this.size), iz = Math.floor(z / this.size);
+    if (ix === last.ix && iy === last.iy && iz === last.iz) return last.share;
+    const key = `${String(ix)},${String(iy)},${String(iz)}`;
+    let share = this.cells.get(key);
+    if (share === undefined) {
+      const cx = (ix + 0.5) * this.size, cy = (iy + 0.5) * this.size, cz = (iz + 0.5) * this.size;
+      share = 0;
+      for (const tag of this.tags) if (this.ports.inVolume?.(tag, cx, cy, cz) === true) { share = 1; break; }
+      for (const shelter of this.ports.shelters ?? []) if (Math.hypot(cx - shelter.x, cz - shelter.z) <= shelter.radius) share = Math.max(share, shelter.share);
+      if (this.cells.size >= COVER_CELLS) this.cells.clear();
+      this.cells.set(key, share);
+    }
+    last.ix = ix; last.iy = iy; last.iz = iz; last.share = share;
     return share;
   }
 }

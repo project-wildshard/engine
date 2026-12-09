@@ -219,8 +219,10 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
   // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` takes the generic placement; one with no posts keeps its own
   const posts = input.product === undefined ? undefined : productPlayerPlaces(input.product);
   installRoomRespawn(host, await dataCellPlaces(input), posts === undefined ? undefined : { places: posts });
-  // HOST-AUDIT HA9: a climate's holds read declared bool fields (the world's, or any present player's), its cover the tag volumes
-  const climateTags = (input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product)))?.get('world/tags');
+  // HOST-AUDIT HA9: a climate's holds read declared bool fields (the world's, or any present player's), its cover the tag
+  // volumes (riding the live movers) and the product's placed library shelter
+  const climateSections = input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product)), product = input.product;
+  const climateSection = (name: string): unknown => climateSections?.get(name) ?? (product !== undefined && (product.has as (section: string) => boolean)(name) ? (product.section as (section: string) => unknown)(name) : undefined);
   const kitLines = new Map<string, number>();
   installDeclaredClimate(host, input.shard.rows, {
     field: (scope, name, player) => {
@@ -233,7 +235,8 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
       if (scope === 'shared') return world.publicField(name);
       return player !== undefined && world.holds(player) ? world.viewField(player, 'player', name) : undefined;
     },
-    ...(climateTags === undefined ? {} : { tags: climateTags }) });
+    sections: climateSection,
+    movers: id => { const movers = sim()?.movers; return movers === undefined || !movers.data.some(row => row.id === id) ? null : movers.pose(id); } });
   bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product));
   bindCompletionSeen(host, completionCardRows(input.product, input.shard));
   host.respawn.served = true; actRoutes(host).introLocks = true;

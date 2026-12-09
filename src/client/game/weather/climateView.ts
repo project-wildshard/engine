@@ -8,6 +8,7 @@
  * - steers the world wind (grass, arrows, clouds) to the climate's gusted speed, with no gusts of its own;
  * - lends the climate's wind to the page's sails (`pageClimateWind`: a driven vehicle's prediction, as its server's);
  * - draws a cell's curtain: `rings` open walls round its shape, `height` tall, fading with the rain in it.
+ * - stops the rain it serves where the camera stands under cover (`cover`: the climate's tag volumes and shelter).
  *
  * Installed only for a row that declares a climate, so a zone without one loads none of this.
  */
@@ -19,7 +20,7 @@ import type { EventMap } from '@wildshard/engine/events/maps';
 import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
 import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WEATHER_ROW } from '../../../shared/game/weather/feed';
-import { BUILT_IN_CHANNELS, CLIMATE_ROW, STRIKE_RING, climateCellWeight, type ClimateCellNow, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
+import { BUILT_IN_CHANNELS, CLIMATE_ROW, ClimateCover, STRIKE_RING, climateCellWeight, type ClimateCellNow, type ClimateCoverPorts, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
 
 /** A curtain's height when its row gives none (metres). */
 const CURTAIN_HEIGHT = 60;
@@ -38,6 +39,8 @@ export interface ClimateViewPorts {
   readonly emit: <K extends 'weather:state' | 'weather:strike'>(name: K, payload: EventMap[K]) => void;
   /** Where the page looks from (its camera): channels and the state are read there, inside a cell its own. */
   readonly at?: () => ClimatePoint;
+  /** What the climate's cover reads (`climateCoverPorts`): no rain is served where the camera stands covered. */
+  readonly cover?: ClimateCoverPorts;
 }
 
 /** The page's climate wind while a view reads one (`hostClimateWind`'s page side), else null. */
@@ -79,6 +82,7 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
     ?? (BUILT_IN_CHANNELS.includes(channel) ? numbers.get(of)?.[channel] ?? global[channel] ?? 0 : rest.get(channel) ?? 0);
 
   const rainOf = new Map(row.states.map(each => [each.id, stateValue(each.id, 'rain')]));
+  const covering = ports.cover === undefined ? null : new ClimateCover(row.climate.cover, ports.cover), cover = covering?.empty === false ? covering : null;
   const curtains: Curtain[] = [];
   for (const cell of row.climate.cells ?? []) {
     if (cell.curtain === undefined) continue;
@@ -137,6 +141,8 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
       if (w > weight) { weight = w; best = cell; }
     }
     for (const id of channelIds) { const value = global[id] ?? 0; values[id] = best === undefined ? value : value + (stateValue(best.state, id) - value) * weight; }
+    // under a roof or a crown the camera sees its rain stop, by the share the cover holds off
+    if (cover !== null && at !== undefined) { const share = cover.at(at.x, at.y, at.z); if (share > 0) values['rain'] = (values['rain'] ?? 0) * (1 - share); }
     here = best !== undefined && weight >= 0.5 ? best.state : state;
     for (const curtain of curtains) {
       const inside = cellStates.get(curtain.id), rain = inside === undefined ? 0 : rainOf.get(inside) ?? 0;
