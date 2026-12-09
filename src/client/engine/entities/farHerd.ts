@@ -5,7 +5,7 @@ import { presenting } from '../../../shared/engine/core/framePacing';
 import { releaseOwned } from '../../../shared/engine/core/ownedBuffer';
 import { trackSkeletonTextureUploads } from '../render/changedTextureUploads';
 
-/** A plain copy of an interleaved attribute: a declared skin's glTF body (Pine r10, OF23e4) shares one vertex buffer. */
+/** A plain copy of an interleaved attribute: a declared skin's glTF body (OF23e4) shares one vertex buffer. */
 function flatAttribute(a: THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
   const n = a.itemSize, Ctor = a.array.constructor as new (length: number) => THREE.TypedArray, arr = new Ctor(a.count * n);
   for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) arr[i * n + k] = a.getComponent(i, k);
@@ -14,7 +14,7 @@ function flatAttribute(a: THREE.InterleavedBufferAttribute): THREE.BufferAttribu
 
 /**
  * The far herd: every animal past TIER_CONFIG.animalFarBatchDist drawn in ONE draw per model (a kind:variant: its own
- * coat), PINE-HOLLOW-REMASTER PH-P2. Past animalOneDrawDist a rig is already one draw (its whole body in its fur material,
+ * coat), remaster PH-P2. Past animalOneDrawDist a rig is already one draw (its whole body in its fur material,
  * Animal.setDrawLod), and ~100 of them at 150–400 m were 90–120 of the desktop's draws at the gate and the lookout. A batch
  * is a SkinnedMesh whose geometry is `cap` copies of the model's geometry, copy `s` skinned by bones `s·B … s·B + B − 1`
  * of one big skeleton; each frame the slots point at the far animals' own bones (the ones their rigs pose), so every animal keeps
@@ -28,7 +28,7 @@ function flatAttribute(a: THREE.InterleavedBufferAttribute): THREE.BufferAttribu
  * the material colour) stay single rigs. A freed slot is skinned to a zero-scale bone (its triangles collapse to a
  * point); the slots are kept packed (the top member moves into a hole) and the draw range ends at the last one.
  *
- * Desktop (tier.ts animalHullBatch) also takes Pine Hollow's generated hulls at every distance: one group, no fur shells,
+ * Desktop (tier.ts animalHullBatch) also takes a shard's generated hulls at every distance: one group, no fur shells,
  * no draw LOD, so the batch is their pixels near as far. It takes members by bearing (begin), so a page can hold a few
  * rigs three's frustum test would have skipped (below the view's bottom edge); each page is frustum-culled per camera by a
  * sphere round its members, so a page holding only those is not drawn (a pond reflection still draws it where it shows).
@@ -41,7 +41,7 @@ function flatAttribute(a: THREE.InterleavedBufferAttribute): THREE.BufferAttribu
  *
  * Paced (op-hitch47, `presenting()`): a model's members fill fixed pages of `PAGE_SLOTS`
  * slots, one draw each, and a herd opens at most one new page a drawn frame; a member with no room yet keeps drawing its own
- * rig (the same pixels) until a page has one. Unpaced, one batch a model grows as members arrive, as before. Pine Hollow's
+ * rig (the same pixels) until a page has one. Unpaced, one batch a model grows as members arrive, as before. One zone's
  * entry frame took every far animal at once: the batches grew 8 → 12 → 18 … slots in one flush (each grow re-copies every
  * slot and repaints every member, 50-70 ms of main thread) and the next frame uploaded tens of MB of new batch geometry
  * (a 100-130 ms GPU-process frame on the desktop).
@@ -101,7 +101,7 @@ class FarBatch {
   private admitted = 0;
   private readonly seen = new Set<FarMember>();
   /** per slot: the tint its colours were written with (r, g, b), in doubles: a float32 copy of the Color's doubles never
-   *  compares equal, and every member repainted its slot every frame (a third of Pine Hollow's gate frame, SF22d) */
+   *  compares equal, and every member repainted its slot every frame (a third of one zone's gate frame, SF22d) */
   private tints = new Float64Array(0);
   /** the members' bounds this frame (each batch's culling sphere) */
   private readonly bounds = new THREE.Box3();
@@ -122,7 +122,7 @@ class FarBatch {
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), material);
     this.mesh.name = shadow ? 'herd-shadow' : 'far-herd';
     // a sphere round its members, per camera: the manager's cull is by azimuth (so a pond reflection keeps its far animals),
-    // and a view batch holding only members off the screen's bottom or behind a hill no longer draws (PF7: Pine's ten coat
+    // and a view batch holding only members off the screen's bottom or behind a hill no longer draws (PF7: one zone's ten coat
     // models drew 10 batches at the gate for 4 models in view)
     this.mesh.frustumCulled = true;
     this.mesh.castShadow = shadow;   // the view batch: past animalShadowDist, no animal casts there
@@ -141,7 +141,7 @@ class FarBatch {
 
   /** Shown with a one-index draw range until its first flush: the next render that reaches it (the entry warm-up's parked
    *  draws) uploads its buffers and draws nothing (one index is no triangle, and an empty page's bones are a zero-scale
-   *  point); an empty range would skip the draw before three binds, and so uploads, the index (~10 MB of Pine's pages
+   *  point); an empty range would skip the draw before three binds, and so uploads, the index (~10 MB of one zone's pages
    *  then went up 325 ms after activate). `flush` hides it again while it has no members. */
   uploadEmpty(): void { this.mesh.geometry.setDrawRange(0, 1); this.mesh.visible = true; }
 
@@ -274,7 +274,7 @@ class FarBatch {
     }
     const idx = new Uint32Array(cap * indices);
     // the source index read once as plain numbers, each slot then an offset copy (getX a slot an index was most of a
-    // page's build: G639, the far herd's pages in Pine's desktop entry frames)
+    // page's build: G639, the far herd's pages in one zone's desktop entry frames)
     const srcIdx = src.getIndex(), base = new Uint32Array(indices);
     for (let i = 0; i < indices; i++) base[i] = srcIdx === null ? i : srcIdx.getX(i);
     for (let s = 0; s < cap; s++) { const at = s * indices, shift = s * verts; for (let i = 0; i < indices; i++) idx[at + i] = (base[i] ?? 0) + shift; }
@@ -367,7 +367,7 @@ export class FarHerd<M extends FarMember = FarMember> {
   /**
    * `m` joined the herd's world (its rig spawned): make sure its batch key has a page slot for every member reserved so
    * far, opened now rather than when the member first goes far. A page opened in play uploads ~9 MB in its first frame;
-   * Pine Hollow's entry opened one a frame right after `activate` (~75 MB in 3 s on the desktop), and a busy GPU process
+   * One zone's entry opened one a frame right after `activate` (~75 MB in 3 s on the desktop), and a busy GPU process
    * (that entry's own pipeline builds) blocked one of those uploads for 1.1-1.8 s (sp-x1's desktop floor 466c98bac7, mine
    * on 450c424db8). A page opened here is drawn once with an empty range, so the entry warm-up's parked draws upload it
    * before the region shows; its first members only write their colours.
@@ -435,7 +435,7 @@ export class FarHerd<M extends FarMember = FarMember> {
     const held = b.pageOf.get(m);
     if (held?.has(m) === true) {
       // PF13: a member that stays in view keeps its page, so a family whose members came and went drew from two half-empty
-      // pages (Pine's cabins: 8 + 2 slots, one draw more). One member a frame moves to an earlier page with room, so the
+      // pages (one zone's cabins: 8 + 2 slots, one draw more). One member a frame moves to an earlier page with room, so the
       // family gathers and its last page empties; the member draws the same pixels from its new slot (its bones, tint, data)
       if (this.moved >= 1) return held;
       const at = b.pages.indexOf(held), lower = b.pages.findIndex((p, k) => k < at && p.room() > 0);

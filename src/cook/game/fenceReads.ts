@@ -1,4 +1,4 @@
-/** DL22: the level files a boot reads before control that its spawn set did not carry (Pine's late models and props
+/** DL22: the level files a boot reads before control that its spawn set did not carry (one zone's late models and props
  * tiles, recorded by a cold boot), kept by a stable identity so the list survives content edits: a props tile file by its
  * tile and slot, a file a section names by that section path (`ref:`), a file with a plain authored name by its name. A
  * name that carries a content hash is not stable (it changes with the bytes, sp-x8's review), so a recording keys such a

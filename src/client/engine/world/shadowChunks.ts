@@ -10,7 +10,7 @@ import { ownedArray } from '../../../shared/engine/core/ownedBuffer';
  *
  * The terrain and the merged vegetation / rock meshes span the island (bounding spheres 160–280 m), so every shadow map
  * whose box they touch drew all of them: the 7 m near cascade drew 236 k triangles, the 22 m one 272 k, the far one
- * 350 k, and each sun-fade ghost as much again (Driftwood's phone rig: 3 cascades + 2 ghosts at 2048²; 1.4–1.5 M
+ * 350 k, and each sun-fade ghost as much again (one zone's phone rig: 3 cascades + 2 ghosts at 2048²; 1.4–1.5 M
  * shadow triangles a frame, 0.32 M before the day's rig changes). Per-cascade culling (cascadeCull.ts) could not help:
  * one draw is one sphere.
  *
@@ -25,7 +25,7 @@ import { ownedArray } from '../../../shared/engine/core/ownedBuffer';
 
 const MIN_RADIUS = 40; // m: smaller meshes are culled well enough whole
 const MIN_TRIS = 2000;
-/** m: a caster this wide splits whatever its triangle count (PF3: Pine's 256-triangle boundary ring, 355 m round the origin,
+/** m: a caster this wide splits whatever its triangle count (PF3: one zone's 256-triangle boundary ring, 355 m round the origin,
  *  passed every cascade's test whole and drew each redraw, ~0.25 ms of a Chromium-4x phone shadow pass, though its shadow
  *  reaches the cascade only at the world's edge). Twice the phone cascade's reach. */
 const WIDE_RADIUS = 120;

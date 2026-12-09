@@ -8,18 +8,18 @@ import { inventorySave, saveSlug } from '../../shared/game/saves';
 import type { ItemRow } from '../../shared/game/bag/items';
 import { DEFAULT_PACK_SLOTS, addInventory, takeInventory } from '../../shared/game/inventoryLaw';
 /**
- * Inventory — the pack: what harvesting a carcass leaves you with (venison, hides, tusks, antlers; on Driftwood Isle
+ * Inventory — the pack: what harvesting a carcass leaves you with (venison, hides, tusks, antlers; on one shard
  * crab claws and coconuts — the drowned sailor and captain fade, nothing to harvest, E318). Counts
  * only, 12 slots, one slot per item kind; persisted per shard ('ws.inventory.v1'). Weapons and ammo are not
  * here — the menu's Inventory tab reads those live from Weapons.
  *
- * Nalati has no pack at all (E314, Jake's pick C, art/loot/round-3-other-shards/board-2-nalati.jpg): its 12 kinds (wolf
+ * A shard may have no pack at all (E314, Jake's pick C, art/loot/round-3-other-shards/): its 12 kinds (wolf
  * pelt / fang, horsehair, balbal shard, grave dust, marmot fur, the 5 elites' trophies, the Golden King's plaque) were
  * never read by anything, so they are gone — an old save's copies are dropped on load (an id not in ITEMS), `slots` is 0
- * there and the Bag shows no PACK tab (src/client/engine/ui/Menu.ts). Nine Dragon Stack neither (E314 A): nothing can ever enter it.
+ * there and the Bag shows no PACK tab (src/client/engine/ui/Menu.ts). Another neither (E314 A): nothing can ever enter it.
  *
- * Pine Hollow's pack (E314, Jake's pick C, art/loot/round-3-other-shards/) holds only the 7 kinds Mott trades for
- * (PINE_PACK_KINDS): everything else a Pine kill or reward used to hand out (boar / elk meat, elk hide, bear claw,
+ * One shard's pack (E314, Jake's pick C, art/loot/round-3-other-shards/) holds only the 7 kinds Mott trades for
+ * (PINE_PACK_KINDS): everything else its kill or reward used to hand out (boar / elk meat, elk hide, bear claw,
  * antlers, amber heartwood, the elites' trophies) never enters it, and an old save's copies are dropped on load. With
  * one slot per kept kind the pack can never be full; the unlocks that used to ride in it ('warden-longbow') live in
  * Owned (src/shared/game/loot/Owned.ts) — `had(id)` lets the loadout move an old save's flag across.
@@ -40,7 +40,7 @@ export function harvestOf(_kind: string, variant?: string, declared?: readonly H
 
 export const PACK_SLOTS: 12 = DEFAULT_PACK_SLOTS;
 const inventoryManifest=(slug:string)=>findShard(slug)??findTitleManifest(slug);
-/** Nalati (E314 C) and Nine Dragon (E314 A): no pack — nothing enters it, the Bag has no PACK tab */
+/** a shard with no pack (E314 C, E314 A): — nothing enters it, the Bag has no PACK tab */
 const isNoPackChunk = (chunkId: string): boolean => inventoryManifest(saveSlug(chunkId))?.bag?.pack.slots === 0; // a level with no pack declares 0 slots (its manifest's bag)
 
 export class Inventory {
@@ -66,7 +66,7 @@ export class Inventory {
     }
   }
 
-  /** does this shard's pack take `id` at all? (Pine Hollow: only PINE_PACK_KINDS; Nalati, Nine Dragon: nothing) */
+  /** does this shard's pack take `id` at all? (one shard: only PINE_PACK_KINDS; a packless shard: nothing) */
   keeps(id: ItemId): boolean { return !isNoPackChunk(this.chunkId) && (inventoryManifest(saveSlug(this.chunkId))?.bag?.pack.keeps?.includes(id) ?? true); }
   /** what this shard's pack takes from a carcass: harvestOf, less the kinds it does not keep (empty = no [E] Harvest) */
   harvest(kind: string, variant?: string, declared?: readonly HarvestDrop[]): ItemId[] { return harvestOf(kind, variant, declared).filter((id) => this.keeps(id)); }
@@ -93,7 +93,7 @@ export class Inventory {
     this.save(); this.onChange?.();
     return true;
   }
-  /** this shard's pack size (0: no pack, no PACK tab — Nalati, Nine Dragon) */
+  /** this shard's pack size (0: no pack, no PACK tab) */
   get slots(): number { return inventoryManifest(saveSlug(this.chunkId))?.bag?.pack.slots ?? (isNoPackChunk(this.chunkId) ? 0 : PACK_SLOTS); }
   /** how many of `id` the pack holds */
   count(id: ItemId): number { return isItemId(id) ? this.counts[id] ?? 0 : 0; }

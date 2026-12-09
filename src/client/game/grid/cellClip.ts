@@ -15,7 +15,7 @@ import { ChangedBatchedMesh, leaveCopiesOutOfShadows } from '@wildshard/engine/r
 
 /** `material.clone()` with its `userData` shallow-copied by reference (G639: three's Material.copy deep-copies userData through
  *  JSON, and a painted ground's userData holds its textures, so every clipped variant serialised them to data URLs: 224 ms
- *  of one desktop Nalati drive frame, for a copy that kept no texture). D189: the clone keeps the source's `alphaTest`
+ *  of one desktop drive frame, for a copy that kept no texture). D189: the clone keeps the source's `alphaTest`
  *  (a material class whose copy drops it still clips as its source). */
 function cloneKeepingData(material: Material): Material {
   const data = material.userData;

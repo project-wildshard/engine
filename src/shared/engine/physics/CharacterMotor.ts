@@ -1,6 +1,6 @@
 /**
  * A character's body in the physics world (PHYSICS.md P2, ENGINE-FIT E3): a capsule and Rapier's kinematic character
- * controller. The player uses it now; near creatures (P6) and the Nalati horse (P10) use the same one.
+ * controller. The player uses it now; near creatures (P6) and a ridden horse (P10) use the same one.
  *
  * The motor owns collision only. The character keeps its own position (feet) and velocity and decides where it wants
  * to go (speeds, jumps, dashes, swimming — game feel stays game code). `move()` puts the capsule at the feet, asks
@@ -8,7 +8,7 @@
  * `maxClimbDeg` are not, the feet snap down onto the ground within `snap`), and writes the result back into the feet.
  * Teleports need no call: the capsule is placed from the feet on every move.
  *
- * A **lying** capsule (`length`: the Nalati horse, NALATI-MERGE R2) runs along the character's heading instead of
+ * A **lying** capsule (`length`: a ridden horse, R2) runs along the character's heading instead of
  * standing up: `radius` is its girth, its bottom touches the ground under the middle. `setYaw` turns it (and refuses a
  * turn that would swing it into a wall), `setClimb` changes the slope limit on the fly (the horse's gait sets it),
  * `passThrough` lets a kind of body through for a while (a stampede through the player on foot), `touching` lists what
@@ -72,7 +72,7 @@ const FEW_DECKS = 16, DECK_SLACK = 0.05;
  * in it, and ends back on the skin. Resting on the skin, the capsule met the floor and any wall it leaned on both at time 0,
  * and Rapier kept whichever hit its query tree visited first. The page's world and the room's never build that tree alike
  * (other colliders, another insertion order), so the same step from the same state slid along a wall differently and
- * corrected the owner (Far Reach's windmill: 8.5 to 18.4 a minute on staging). Clear of the floor, only the wall is hit.
+ * corrected the owner (a windmill: 8.5 to 18.4 a minute on staging). Clear of the floor, only the wall is hit.
  */
 const REST_LIFT = 0.0005;
 const UP = { x: 0, y: 1, z: 0 } as const;
@@ -307,7 +307,7 @@ export class CharacterMotor {
   /**
    * NET-LAG NL14b2: feet on a terrain bank against a wall meet both inside the skin at time 0, and the controller slides off
    * whichever its query tree visits first. The page's world and the room's never build that tree alike, so the same step
-   * from the same state parted: on Driftwood's ramp under the cove cliff the two alternated 3 to 5 cm out of step every tick
+   * from the same state parted: on a ramp under a cove cliff the two alternated 3 to 5 cm out of step every tick
    * and corrected sprints. Start the move high enough that the bank is two skins away (a wall stands as close as before, so
    * only the wall is at time 0), and fall back onto the bank inside the move. The bank is measured from the capsule, not
    * from the tie's contacts. On a bank too steep to climb, what pushes into it is dropped, so it is not climbed.
@@ -428,7 +428,7 @@ export class CharacterMotor {
   }
 
   /** QA 11-24 row 72: no deck can be near when no kinematic body's collider can reach the probe. The deck query cost every
-   *  walking player 1.3 to 1.6 us a tick, almost always to answer false (Driftwood: 2127 colliders, a few movers). While
+   *  walking player 1.3 to 1.6 us a tick, almost always to answer false (one zone: 2127 colliders, a few movers). While
    *  the world holds few kinematic bodies, their colliders are measured against the probe's bounding sphere; a shape with
    *  no simple bound, a near one, or more kinematic bodies asks the query as before. */
   private noDeckNear(center: Vec3): boolean {
@@ -527,7 +527,7 @@ export class CharacterMotor {
     // straight up, time of impact 0), and a dash ended on that "wall" (~1 dodge in 5). Such a stall is retried flat;
     // the snap still keeps the feet on the ground, and anything that really blocks the way blocks the retry too.
     // NL13: a flat-floor hit can also eat only part of the move (35% freedom
-    // on Far Reach). Retry losses over 10%, only for nearly vertical contact normals;
+    // on one zone). Retry losses over 10%, only for nearly vertical contact normals;
     // slopes retain the original severe-stall threshold and walls never qualify.
     let movedH = Math.hypot(m.x, m.z);
     if (wantH > 1e-6 && want.y <= 0 && movedH < wantH * 0.9
@@ -547,7 +547,7 @@ export class CharacterMotor {
       if (retry !== null) { m = retry; grounded = true; }
     }
     // QA-FEEDBACK-2026-11-20-mini row 4: feet perched on a box's top edge (grounded, with no ground under their centre) read
-    // the edge as a slope too steep to climb, not a wall, so the controller never steps up it; between two walls (Driftwood's
+    // the edge as a slope too steep to climb, not a wall, so the controller never steps up it; between two walls (one zone's
     // wreck hull) no move got out, jumps included. Feet on ground that stall (a bank, a wall) keep their stall.
     if (!ignoreGround && this.opts.group === 'PLAYER' && this.opts.length === undefined && lifted === 0 && r.grounded && r.groundCollider === null && want.y <= 0 && wantH > 1e-6 && Math.hypot(m.x, m.z) < wantH * STALLED) {
       const over = this.stepOver(want, pred);
@@ -612,7 +612,7 @@ export class CharacterMotor {
   }
   /**
    * NET-LAG NL14b1: the bank as the terrain's slope across the feet, not the nearest face's normal. In a fold between two
-   * faces either side of the climb limit (Nalati's bank by a boulder, 41 and 34 degrees) the nearest face flips with a
+   * faces either side of the climb limit (a bank by a boulder, 41 and 34 degrees) the nearest face flips with a
    * millimetre, and the move with it: steep, the push into it is dropped and the feet slide along; climbable, they climb back.
    * They chattered there every 3 or 4 ticks, offline too, and the page and the room never chattered in step. Central
    * differences of the terrain's heights a step either side of the nearest point change little when it jumps faces, so

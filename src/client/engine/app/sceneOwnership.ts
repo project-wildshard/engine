@@ -5,7 +5,7 @@ import type { AssetService } from './assets';
 /**
  * Each material's reachable resources (itself, its textures, targets and nested materials), kept until the current task
  * ends: a region's teardown releases its pieces one by one, and every piece's walk re-walked the same shared materials'
- * whole property graphs (node materials' graphs are deep; G639: 400-750 ms frames leaving Nine Dragon at phone 4x). A
+ * whole property graphs (node materials' graphs are deep; G639: 400-750 ms frames leaving one zone at phone 4x). A
  * material is not rewired while its owners tear down in one task, and the next task walks afresh.
  */
 let materialWalks: WeakMap<Material, readonly Disposable3[]> | null = null;
@@ -52,8 +52,8 @@ const delegatedScenes = new WeakMap<Object3D, DelegatedScene>();
 /**
  * Each owned resource's owner, held weakly. A resource can outlive its owner (a cached or shared geometry reused by the
  * next visit), and a strong back-reference kept the owner's closed scope, and through its registries that visit's whole
- * world, alive for the resource's life: every retired grid region stayed resident (live P0, Driftwood -> Sky Reach ->
- * Driftwood on the phone; O18). Read through `ownerOf`: while the scope object lives it is returned as before (closed or
+ * world, alive for the resource's life: every retired grid region stayed resident (live P0, one zone -> another ->
+ * the first on the phone; O18). Read through `ownerOf`: while the scope object lives it is returned as before (closed or
  * closing included); once collected, the owner reads as one closed scope.
  */
 const resourceOwners = new WeakMap<object, WeakRef<Scope>>();

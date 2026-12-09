@@ -13,14 +13,14 @@ import type { MapPoi as MapPoiRow } from '@wildshard/format/minimap';
  *
  * Layers, back to front:
  *   1. terrain — drawn ONCE into an offscreen canvas covering the whole chunk at LAYER_PPM px/m:
- *      hillshaded ground (heightAt), pond (POND), dirt trails (TRAILS), pine crowns stippled from the
+ *      hillshaded ground (heightAt), pond (POND), dirt trails (TRAILS), tree crowns stippled from the
  *      same density noise Forest.ts thins its candidates with, cabin roofs (CABIN_SITES);
  *   2. fog of war — a low-res coverage canvas (COVER_PPM px/m) the player's visited positions stamp a
  *      feathered disc into; unexplored ground shows at FOG_BRIGHTNESS;
  *   3. animal dots — yellow = passive (deer), red = can turn on you (boar, bear: `aggressive`, else the
  *      species registry's flag); a red dot that is charging / stalking / alert (or, without a public state,
  *      wounded) pulses;
- *   3b. marks (`setMarks`): small glass-coloured diamonds a shard asks for — Driftwood's sea chart (E314 stage 2): every
+ *   3b. marks (`setMarks`): small glass-coloured diamonds a shard asks for — a sea chart (E314 stage 2): every
  *      unfound beach sea glass piece; the full map draws the same list;
  *   3c. other players (REMOTE-PLAYERS RP3, `net/othersOnMap.ts`): a magenta teardrop each, nosed the way they face, for every other
  *      live player in the radius; filled by the online world's bodies, empty in single player;

@@ -1,9 +1,9 @@
 import { HORIZON_RADIUS as CONTENT_HORIZON_RADIUS } from '@wildshard/format/contentBounds';
 /**
- * The painted horizon of the low-poly shard (Driftwood Isle — DRIFTWOOD-REMASTER X4, the film matte-painting trick):
+ * The painted horizon of the low-poly shard (one shard's remaster X4, the film matte-painting trick):
  * a 360° band of far sea stacks, distant islands with palms, cloud banks sitting on the sea and sea haze, painted with
  * codex image_gen over real in-game captures at six headings and stitched into one seamless strip
- * (`art/driftwood-isle/round-9-horizon/`). Day + moonlit night versions; the sky's own palette tints and hazes it.
+ * (its art's round-9-horizon). Day + moonlit night versions; the sky's own palette tints and hazes it.
  *
  *   const matte = new HorizonMatte(sky).build();   // null-safe: builds nothing unless the sky backdrop has a palette
  *   scene.add(matte.mesh);
@@ -21,7 +21,7 @@ import { HORIZON_RADIUS as CONTENT_HORIZON_RADIUS } from '@wildshard/format/cont
  *   the sun glow — so it rides every day / night preset without a third texture. The alpha fades into the sky at the top.
  * - **textures**: the shard's strips (its manifest's `horizonStrips`): two 4096 × 512 WebPs with alpha
  *   (`public/assets/horizon/<slug>-{day,night}.webp`, made by scripts/horizon-matte/ with `--shard <slug>`), fetched while
- *   the level loads and shown whole at control (DL17); a later `load()` fades the band in over ~1.5 s. A shard without strips builds nothing; Pine Hollow's
+ *   the level loads and shown whole at control (DL17); a later `load()` fades the band in over ~1.5 s. A shard without strips builds nothing; one shard's
  *   photoreal strips are drawn at infinity by PaintedHorizon (below), not by this class. Always on — the user locked it in (E78); the `?matte=0` switch is gone (E136).
  */
 import * as THREE from 'three';

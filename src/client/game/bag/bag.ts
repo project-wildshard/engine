@@ -12,25 +12,25 @@ import { uiScope } from '@wildshard/engine/ui/ownership';
  *
  *   renderGear(panel, { weapons, skins, loot, onEquip, onWearSkin, onWear })
  *     weapons: the kit (held one first) — the held weapon sits at the figure's hand, the others round it; tap to hold
- *     skins:   the shard's wearable skins — Nalati's SKINS row under the figure; Pine Hollow's FINISHES (every crossbow /
+ *     skins:   the shard's wearable skins — one shard's SKINS row under the figure; another's FINISHES (every crossbow /
  *              lever-action finish, the unowned ones dim with where they come from; `skinsTitle`, E314 C)
- *     loot:    Driftwood's (src/game/loot/install.ts): sharpening pips on the swords, HEALTH + its heart pips, the charm
+ *     loot:    one shard's (src/game/loot/install.ts): sharpening pips on the swords, HEALTH + its heart pips, the charm
  *              slot, the COSMETICS group (captain's hat, sailcloth cape: dim until owned, tap to wear / take off) and the
  *              PURSE. Absent on the other shards.
  *     tools:   metadata cards for gear that is not a weapon (no HOLD), on the figure's carried side
  *   renderFinds(panel, view)
  *     view: counters (SEA GLASS n/15 · PLACES n/9 · GLYPH SHARDS n/3), the next-charm line, sticker sections (TROPHIES,
- *           TREASURES: found bright, missing dashed "???"), and the 15 sea glass chips — Driftwood's (src/shards/driftwood-isle/loot/finds.ts).
- *           Pine Hollow's is its hunter's journal (src/shared/game/compendium/finds.ts, E314 C): BEASTS / ELITES / PLACES /
+ *           TREASURES: found bright, missing dashed "???"), and the 15 sea glass chips — one shard's (its loot/finds.ts).
+ *           Another's is its hunter's journal (src/shared/game/compendium/finds.ts, E314 C): BEASTS / ELITES / PLACES /
  *           TROPHIES, no glass, an OPEN row on top and every sticker a tap onto its journal page.
- *           Nalati's (src/shards/nalati-grasslands/bag.ts, E314 C): ELITES two to a row (`wide`), each with its prize under it (`prize`: the
+ *           A third's (its bag.ts, E314 C): ELITES two to a row (`wide`), each with its prize under it (`prize`: the
  *           skin or the horse, the title — shown found or not), then the 17 PLACES.
  */
 
-/** a GEAR card that is not a weapon, shown and not held (Nine Dragon's Fei Zhua grapple): its name, what it is, its use */
+/** a GEAR card that is not a weapon, shown and not held (a grapple): its name, what it is, its use */
 export interface GearTool { id: string; name: string; kind: string; how: string; icon: IconId }
 
-/** a shard's loot on GEAR (Driftwood); every part optional */
+/** a shard's loot on GEAR; every part optional */
 export interface GearLoot {
   /** whetstones owned, 0…2: pips on every sword */
   sharpen?: number;
@@ -48,12 +48,12 @@ export interface FindsView {
   counters: { label: string; n: number; of: number }[];
   /** "Next charm at 10" — null once every charm is strung */
   next: string | null;
-  /** `dense`: four to a row (Pine Hollow's 18 places); `wide`: two to a row (Nalati's elites); an item with an `id` is a
+  /** `dense`: four to a row (one shard's 18 places); `wide`: two to a row (another's elites); an item with an `id` is a
    *  button when the view has `onPick`; `prize`: lines under the name, shown found or not (what the find pays) */
   sections: { title: string; dense?: boolean; wide?: boolean; items: { id?: string; label: string; icon: CompendiumIcon; found: boolean; prize?: string[] }[] }[];
   /** the beach's sea glass, one chip per piece (none: no SEA GLASS section) */
   glass: { found: boolean; color: string }[];
-  /** a row over the stickers that opens the full book (Pine Hollow's hunter's journal) */
+  /** a row over the stickers that opens the full book (a hunter's journal) */
   open?: { title: string; sub: string; onPick: () => void };
   /** a sticker tapped (its journal page) */
   onPick?: (id: string) => void;
@@ -152,7 +152,7 @@ export function renderGear(p: HTMLElement, o: GearOpts): void {
   doll.classList.toggle('head', loot?.health !== undefined);
   p.append(doll);
 
-  // cosmetics (Driftwood): the captain's hat, the sailcloth cape — worn / taken off here
+  // cosmetics: the captain's hat, the sailcloth cape — worn / taken off here
   const cos = loot?.cosmetics ?? [];
   if (cos.length > 0) {
     p.append(el('ws-gmenu-label', 'Cosmetics'));
@@ -169,7 +169,7 @@ export function renderGear(p: HTMLElement, o: GearOpts): void {
     }
     p.append(row);
   }
-  // the shard's wearable skins (Nalati, B15) / finishes (Pine Hollow, E314 C: the unowned ones dim, where they come from)
+  // the shard's wearable skins (B15) / finishes (E314 C: the unowned ones dim, where they come from)
   if (o.skins.length > 0) {
     p.append(words('ws-gmenu-label', o.skinsTitle ?? 'Skins'));
     const row = el('ws-gmenu-kitrow');
@@ -187,7 +187,7 @@ export function renderGear(p: HTMLElement, o: GearOpts): void {
     }
     p.append(row);
   }
-  // the purse (Driftwood)
+  // the purse
   if (loot?.coins !== undefined) {
     p.append(el('ws-gmenu-purse', `<i class="ws-gmenu-kiticon">${icon(o.icons?.coin ?? 'star')}</i><span class="ws-gmenu-kitname">Purse</span><b class="ws-gmenu-pursenum">${loot.coins}</b>`));
   }

@@ -1,6 +1,6 @@
 /**
  * SF22d (E435): the Memory saver, on for everyone (Jake, G674; G669 DR17 deleted its row and the off path). The
- * engine's memory cuts from the Pine Hollow / Driftwood breakdown (docs/design/mmo/research/e435/memory-pine-driftwood.md,
+ * engine's memory cuts from two pinned zones' breakdown (docs/design/mmo/research/e435/,
  * `4ec64f071`) that change no look:
  *
  * 1. three.js's CPU copies go once they are on the GPU. A texture file's decoded image (loadTexture's ImageBitmap or
@@ -12,7 +12,7 @@
  *    A released array is read back from the GPU the first time any code reads or writes it again (`restore`), and that
  *    attribute then keeps it: a late writer (the far herd's repaint faulted three's same-size check, SF22d) or reader
  *    sees the real bytes. Only static (StaticDrawUsage, no update ranges), plain attributes three uploaded go.
- * 2. A shadow map three made keeps only its depth texture (`dropShadowColour`, as Driftwood's E174 maps).
+ * 2. A shadow map three made keeps only its depth texture (`dropShadowColour`, as one zone's E174 maps).
  * 3. Bloom's luminance pass at half resolution and no depth buffer on the composer's output buffer (Game.buildComposer).
  *
  * A context loss reloads the page (gpuOnly.ts: the released copies cannot be uploaded again).
@@ -46,7 +46,7 @@ function cacheKey(t: THREE.Texture): string {
 /** a released source → the key it was uploaded under (another key would need the pixels again) */
 const released = new WeakMap<THREE.TextureSource<unknown>, string>();
 /** the texture files' sources (assets.ts' loadTexture) → their release hook: only these let go of their image. A GLB's
- *  embedded image stays: shard and kit code reads `map.image` after the upload (Pine Hollow's coat atlases and trophy
+ *  embedded image stays: shard and kit code reads `map.image` after the upload (a shard's coat atlases and trophy
  *  mounts, the NPC atlas packer), and canvases and data textures are redrawn */
 const bitmapRelease = new WeakMap<THREE.TextureSource<unknown>, () => void>();
 let placeholder: THREE.TextureSource<unknown> | null = null;

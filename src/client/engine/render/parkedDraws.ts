@@ -16,7 +16,7 @@ import type { Scope } from '../../../shared/engine/app/scope';
  *
  * Precompile (`precompile.ts`) issues and links every program a parked cell needs, and uploads its textures, but the
  * first draw of each (program × geometry layout × target) still builds the driver's pipeline and touches its buffers.
- * A cell made visible in one frame paid all of that at once: Sky Reach's entry frame was 900 ms on desktop with the
+ * A cell made visible in one frame paid all of that at once: one zone's entry frame was 900 ms on desktop with the
  * main thread idle (GPU process) and 166–1011 ms on the iOS Simulator, all inside the `activate` hook. This replays
  * the entry frame's colour draws ahead of time, spread over frames:
  *
@@ -25,7 +25,7 @@ import type { Scope } from '../../../shared/engine/app/scope';
  *   attachment formats (the program and pipeline keys) equal the entry frame's;
  * - only a 1×1 scissor of the target is written, and the next game frame redraws it;
  * - the slice's shadow casters draw into a stand-in of each light's shadow map (`ShadowStandIns`: the real map's formats,
- *   one texel per cascade), so the depth pipelines are built too and no real map is touched (op-hitch33: Nalati's entry
+ *   one texel per cascade), so the depth pipelines are built too and no real map is touched (op-hitch33: one zone's entry
  *   frame drew its casters' depth variants for the first time);
  * - the subtree is shown, its batch put on a private camera layer and unculled, and each light the entry camera sees put on that layer,
  *   only for the synchronous call; every flag is restored before the slice yields.
@@ -34,7 +34,7 @@ import type { Scope } from '../../../shared/engine/app/scope';
  * stand-ins (a few texels each), disposed when the warm ends.
  */
 
-/** A camera layer no content uses (ModelExplorer 31, diorama 30, shadows 9, Nalati bake 7). */
+/** A camera layer no content uses (ModelExplorer 31, diorama 30, shadows 9, a shard's bake 7). */
 const WARM_LAYER = 29;
 
 type Drawable = THREE.Object3D & { material: THREE.Material | THREE.Material[] };

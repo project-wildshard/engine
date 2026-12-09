@@ -1,20 +1,20 @@
 /**
- * PINE-FLASH (opus-pineflash, 2026-11-13): control never arrives over the entered cell's coarse far proxy.
+ * The spawn flash (2026-11-13): control never arrives over the entered cell's coarse far proxy.
  *
- * Pine's runtime draws its pines, grass and road, but its ground is the cell's own L1 / L0 ring tiles (D189). Since engine
+ * One zone's runtime draws its pines, grass and road, but its ground is the cell's own L1 / L0 ring tiles (D189). Since engine
  * 93e50340 the entered cell admits them, but only once the grid's background opens (T10: 3 s of play after control), so the
  * first seconds of control showed the far proxy's tan canyon walls around the spawn (opus-rel16's GC spawn shots, v0.1.16).
  *
  * The loader's `spawnDetail` step now holds for that ground: the cell's tile views are admitted at once, every L1 quadrant
  * (the far proxy hides region by region as each uploads) and the spawn's L0 ring are pinned, and the step ends when they
  * are published or after `SPAWN_GROUND_LIMIT_MS`, so a slow tile never hangs the load (the rings keep masking the proxy as
- * the rest arrives in play). A cell whose runtime draws its own ground (Nalati's `cellGround: 'world'`, a runtime holding the
- * tile registration) or a page with no runtime-drawn cell holds nothing: today's path. Driftwood's ground is its ring tiles
- * too (its hill showed the proxy's smooth mound, no stairs, at control), so it holds as well: 0.4 s headless, Pine 0.6 s.
+ * the rest arrives in play). A cell whose runtime draws its own ground (`cellGround: 'world'`, a runtime holding the
+ * tile registration) or a page with no runtime-drawn cell holds nothing: today's path. Another zone's ground is its ring tiles
+ * too (its hill showed the proxy's smooth mound, no stairs, at control), so it holds as well: 0.4 s headless, the first 0.6 s.
  */
 import type { TileRequirement } from '@wildshard/engine/world/tileStreamer';
 
-/** The hold's ceiling (ms). Pine's whole wait measured 0.6 s in a headless preview; past this the loader goes on and the rings finish
+/** The hold's ceiling (ms). One zone's whole wait measured 0.6 s in a headless preview; past this the loader goes on and the rings finish
  *  the ground in play, as they did before the hold. */
 export const SPAWN_GROUND_LIMIT_MS = 8000;
 /** The far proxy's 4 x 4 L1 quadrants (`z * 4 + x`), each hiding one far region when it uploads. */
@@ -31,7 +31,7 @@ export function spawnGroundCell(drawn: string | null, registered: boolean, ownGr
 /**
  * QA 82 (staging v0.1.101, phone 402x874): the entered cell's ground is never optional work. Its tile views were admitted
  * only through the neighbours' optional path (`render`: speculative reads that fit the headroom, never evict). On the phone's
- * 1.0 GB envelope, already past it with Pine's 504 MB measured home, nothing fits, so the admission deferred for good: no
+ * 1.0 GB envelope, already past it with one zone's 504 MB measured home, nothing fits, so the admission deferred for good: no
  * L1 / L0 tile, the far proxy never masked, and its shell enclosed the camera as a beige V with no ground under it. When the
  * optional path defers, the admission is made as required (it evicts for the ground under the player, as an entry does).
  */

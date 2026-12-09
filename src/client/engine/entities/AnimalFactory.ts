@@ -32,7 +32,7 @@ import.meta.glob(['../../../shared/engine/entities/species/*.ts', '!../../../sha
  *   const model = factory.model(kind, 'white-stag');     // (kind, variant id) → cached AnimalModel
  *   const rig = factory.instantiate(model, tintSeed);    // { mesh, bones, materials }
  *
- * Style 'toon' (Driftwood Isle, `ShardManifest.style`; AnimalManager reads it from the active chunk): the SAME
+ * Style 'toon' (`ShardManifest.style`; AnimalManager reads it from the active chunk): the SAME
  * species build — stations, bones, dims — is lofted with 4–6 sides (species/loft.ts `setLowPoly`), de-indexed
  * into flat-shaded facets with flat pastel vertex colours, and drawn with a plain flat-shaded
  * MeshStandardMaterial: no fur texture, no fur shells (`model.shells` is empty, `createShells()` returns []).
@@ -76,7 +76,7 @@ import.meta.glob(['../../../shared/engine/entities/species/*.ts', '!../../../sha
 
 export type AnimalKind = string;
 
-/** 'pbr' Pine Hollow (fur texture + shells) · 'toon' Driftwood (faceted) · 'painterly' Nalati (smooth, vertex colour, ONE draw) */
+/** 'pbr' (fur texture + shells) · 'toon' (faceted) · 'painterly' (smooth, vertex colour, ONE draw) */
 export type AnimalStyle = string;
 export const DEFAULT_CREATURE_RENDER: CreatureRenderSpec = { lowPoly: false, waitForModels: true, furRim: true, tintRange: 0.2, oneMaterial: false };
 
@@ -100,7 +100,7 @@ export interface AnimalModel {
   shells: THREE.MeshPhysicalMaterial[];
   /** the fur's backlit rim colour (FurStyle.rim), needed to re-patch a cloned fur material; absent in 'toon' */
   rim?: THREE.Color;
-  /** 'pbr' on a generated hull (Pine Hollow, pineCreatures.ts): one group, the fur material over the hull's PBR atlas +
+  /** 'pbr' on a generated hull (a shard's creature generator): one group, the fur material over the hull's PBR atlas +
    *  normal map, no fur shells; `overgrown` = its eyes glow and its moss clumps take their vertex colour (aOvergrown);
    *  `coatLayer` = its coat as a layer of the hull's coat array (the far herd's one batch per hull, PF7b) */
   hull?: { overgrown: boolean; coatLayer?: CreatureHull['coatLayer'] };

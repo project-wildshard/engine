@@ -92,23 +92,23 @@ export function frameCapAnchor(lastDrawn: number, t: number, cap: number): numbe
 /** E153: the boot's warm-up draws of the world, one per quarter-turn (Game.warmTurn) */
 const WARM_TURNS = 4;
 /** LS8 (J188, J204): a first-frame slice whose fence took longer than this narrows every later slice to one new drawable,
- *  so a slow GPU (CI's SwiftShader at 4x CPU: 1.7-4.9 s for an eight-drawable slice of Driftwood) reports each pipeline
+ *  so a slow GPU (CI's SwiftShader at 4x CPU: 1.7-4.9 s for an eight-drawable slice of one zone) reports each pipeline
  *  build as it completes. A GPU the shaders step measured slow (`firstFrame`'s `narrow`) starts narrow instead: the slow
- *  slice that trips the fallback has already held the bar (Driftwood's fifth, two new materials, 2.3 s). */
+ *  slice that trips the fallback has already held the bar (one zone's fifth, two new materials, 2.3 s). */
 const FIRST_DRAW_NARROW = { afterMs: 400, budget: { drawables: 1, newMaterials: 1, newBindings: 1, bufferBytes: 4_000_000 } } as const;
 /** TEMPLATE-E2E TR-4b: a first frame that starts narrow (`narrow`: the shaders step measured a software rasterizer,
- *  `slowShaderGpu`) still takes one new program a slice, but not one new binding: Brasscap's 770 parked drawables are
+ *  `slowShaderGpu`) still takes one new program a slice, but not one new binding: one zone's 770 parked drawables are
  *  nearly all first-use bindings over programs the shaders step already linked, so the binding fence made 770 one-frame
  *  slices (12.3 to 13.5 s of a 24 to 30 s SwiftShader boot). A real GPU never starts narrow, and the fallback after its
  *  slow slice keeps FIRST_DRAW_NARROW. */
 const SOFTWARE_FIRST_DRAW = { drawables: 32, newMaterials: 1, newBindings: 32, bufferBytes: 4_000_000 } as const;
 /** LS8 (J204, "weight steps by measured cost per kind"): one first-frame unit of each kind, in measured seconds, so the
- *  step's bar share follows where its time goes. Driftwood Isle, headless Chromium at 4x CPU (SwiftShader, the calibration
+ *  step's bar share follows where its time goes. One zone, headless Chromium at 4x CPU (SwiftShader, the calibration
  *  profile of loadingPaths.ts), loading-card-proof --throttle --dump, 2026-11-09: 264 world drawables 41.8 s, 25 shadow
  *  maps 3.8 s, 5 views 0.96 s, 2 post passes 0.32 s. */
 const FIRST_FRAME_SECONDS = { drawable: 0.158, shadowMap: 0.152, view: 0.192, postPass: 0.158, viewPart: 0.28, mapPart: 0.58 } as const;
 /** LS11 (J204): on a GPU the shaders step measured slow, the first full view after the world's slices still cost one
- *  1.3-1.9 s GPU unit (Driftwood, SwiftShader at 4x CPU, fenced: the same programs and draws, 45 ms when drawn again), so
+ *  1.3-1.9 s GPU unit (one zone, SwiftShader at 4x CPU, fenced: the same programs and draws, 45 ms when drawn again), so
  *  the bar sat still through it. Drawn first as growing prefixes of its draw order, the units were 0.15-0.56 s each and the full
  *  view after them 42 ms. The opaque order takes `opaque` parts, then the transparent order `transparent` more: drawn as
  *  one part, the transparent tail (the ocean, the shrine pool, flames, particles) was 1.5 s at load 35 and 3.3 s at load
@@ -171,7 +171,7 @@ function skipRaysOffscreen(rays: GodRaysEffect, camera: THREE.Camera, disc: THRE
 /**
  * An effect whose blend opacity is 0 composites nothing (every blend function mixes by it): its own offscreen passes
  * (`update`: the bloom's luminance and mip chain, the rays' light pass and blur, the volumetric march) wait until it shows
- * again, when its next update runs before the frame composites it. A look that grades in its own passes (Nalati's post
+ * again, when its next update runs before the frame composites it. A look that grades in its own passes (one zone's post
  * graph) keeps the engine chain at opacity 0: its census drew 12 renders a frame, 10 of them full-screen post passes.
  * D178 (G813): while `paused` (a held crossing view) its offscreen passes wait too, and it composites what it last drew:
  * the opacity, and so every program key, stays as it was.
@@ -508,7 +508,7 @@ export class Game {
    * before the composer exists or on a dead context.
    */
   /** A shard's per-frame render uniforms, re-read for the camera as it stands now: a render outside the loop from a
-   *  moved camera (Model Explorer's catalog thumbnail) must call it first. Nine Dragon's silk fog is measured from the
+   *  moved camera (Model Explorer's catalog thumbnail) must call it first. One zone's silk fog is measured from the
    *  camera `frame()` saw, so a thumbnail fogged from the turntable's eye came out a white silhouette (E289). */
   shardFrame(): void { this.camera.updateMatrixWorld(); this.lookStrategy?.frame?.(0, this.clock.elapsedTime); }
 

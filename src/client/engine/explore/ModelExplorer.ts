@@ -19,7 +19,7 @@ import { engineString } from '../../../shared/engine/strings';
  * higher), the lens shifted onto that band (setView.ts lensShift: the orbit still turns round the model), and it is
  * fitted there with a margin — the model and the disc it stands on, from every side as it turns, never nearer than
  * MIN_DIST. The bottom third is the card's: a fixed height for every model (one-line path, name, stats, PART OF, budget).
- * A flat piece drawn from one side (a sign board, a roll shutter, a couplet: Nine Dragon's facade pieces face +z out of
+ * A flat piece drawn from one side (a sign board, a roll shutter, a couplet: one shard's facade pieces face +z out of
  * their wall) opens facing its face, and the idle turn sways round its front instead of turning its blank back to you.
  * While a model is on show, `ws:turntable` lets the shard install its specimen lighting.
  */
@@ -43,7 +43,7 @@ import { LoadProgress } from '../ui/loadProgress';
 
 type View = 'solid' | 'wire' | 'facets' | 'paint' | 'tiers';
 const VIEWS: readonly [View, string][] = [['solid', 'Solid'], ['wire', 'Wireframe'], ['facets', 'Facets'], ['paint', 'Paint'], ['tiers', 'Tiers']];
-/** the light presets: held on the shard's day clock (src/engine/world/WorldClock.ts — a level backdrop's or Nalati's sky rig) */
+/** the light presets: held on the shard's day clock (src/engine/world/WorldClock.ts — a level backdrop's or a shard's sky rig) */
 const LIGHTS: readonly [string, LightPreset][] = [['Dawn', 'dawn'], ['Noon', 'noon'], ['Dusk', 'dusk'], ['Night', 'night']];
 const THUMB_W = 240, THUMB_H = 180;
 /** what the creature viewer can play — a gait speed on the treadmill, or an event (stagger, death) */

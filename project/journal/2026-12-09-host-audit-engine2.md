@@ -21,3 +21,12 @@ releases; it cuts none.
   v0 module's saved memory (old saves still hold one), and the pinned
   return projections keyed on an `abi '1.0'` input (re-keying them needs
   a sharddev refreeze and changes no behaviour).
+
+## HA3: the comment sweep
+
+- Engine comments named zones as their measuring sticks ("Pine's road
+  entry", "Driftwood's 954 draws"). The numbers are the point, the zone
+  is not: each now reads "one zone" or names the mechanic, and plan tags
+  like DRIFTWOOD-FPS DF8 keep only the row id. Comments only; a scratch
+  check compared every file's comment-stripped tokens before and after.
+- Batch 1: render, core, models, entities, boot, bag, physics motor.

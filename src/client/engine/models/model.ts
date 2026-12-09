@@ -1,6 +1,6 @@
 /**
  * The model contract (E306 / E315, project/archive/2026-09-30-model-architecture.md): what a model is, and the migration guide the shard
- * waves (M1 Driftwood · M2 Pine Hollow · M3 Nalati · M4 Nine Dragon · M5 creatures) follow.
+ * waves (M1-M4 one shard each · M5 creatures) follow.
  *
  * ── Definitions ───────────────────────────────────────────────────────────────────────────────────────────────────
  * MODEL     one reusable thing you could lift off the map and set down elsewhere, built by exactly one builder (a code
@@ -17,7 +17,7 @@
  *   A model is a file that calls `defineModel(…)`. Every `defineModel` is in the Model Explorer. Nothing else is.
  *   Models live in `src/client/engine/models/` (used by 2+ shards) or `src/shards/<slug>/models/` (one shard's). A shard never
  *   imports another shard's models; `src/client/engine/models/` never imports a shard. `src/scripts/check-models.mjs` and
- *   test/shards/driftwood-isle/models-contract.test.ts enforce it.
+ *   a shard's models-contract test enforce it.
  *
  * ── Migrating a builder (one model family per commit) ─────────────────────────────────────────────────────────────
  *  1. Find the builder and how it draws today (docs/audits/models-and-model-explorer.md §3 has every one).
@@ -37,17 +37,17 @@
  *     - `variants`: named param sets the Explorer's variant row shows (and `Placement.variant` picks).
  *  3. In the world code, turn the old loop's specs into `Placement`s and call
  *     `place(model, placements, { ctx, draw, … })` (./place.ts). Pick `draw` = what the builder did before:
- *       merged     copies welded into one mesh per material (per `cell` m square if given) — Driftwood's palms / rocks
+ *       merged     copies welded into one mesh per material (per `cell` m square if given) — a shard's palms / rocks
  *       instanced  one InstancedMesh per part (per variant, per LOD) — undergrowth, facade pieces, TRELLIS props
  *       batched    one BatchedMesh per material (WEBGL_multi_draw; falls back to instanced) — the forest, the crags.
  *                  NEVER for facade geometry: facade multi-draw is banned on every shard (E271 / E272,
- *                  docs/audits/nine-dragon-mobile-multidraw.md); any new batched use needs a physical-iPhone memory
+ *                  the mobile multidraw audit in docs/audits/); any new batched use needs a physical-iPhone memory
  *                  reading first
  *       single     one object per copy (THREE.LOD when it has lods) — unique buildings, rigged things
  *     `cull: { far, keepNear, minAngular }` turns on per-copy culling (instanced / batched: only the copies in view
  *     and range are drawn; merged cells: whole cells); LODs switch per copy (per cell when merged). A shard with
  *     culled or LOD'd placements calls `cullPlaced(camera)` once a frame after the camera is posed. What an old
- *     hand-rolled culler did differently is data too (./cull.ts): `view` (the shard's own view drives it: Pine Hollow's
+ *     hand-rolled culler did differently is data too (./cull.ts): `view` (the shard's own view drives it: a shard's
  *     forest frustum), `frustum: false`, `flat`, `from: 'origin'`, `radiusBias`, `step`, `lodBy: 'set'`,
  *     `bounds: 'sphere'`, `cells` (a field's copies bucketed per square: the forest floor), `test` (the shard's own
  *     visibility: the forest's shadow keep); a LOD's `fade` (a dissolve band where both levels draw) and a part's `until`
@@ -273,13 +273,13 @@ export interface ModelDef<P extends object> {
   readonly specimenYaw?: number;
   /**
    * the Explorer's specimen when it can't be `build`'s parts (default: `build`): a field whose shader fades its copies by
-   * the player's distance (Pine Hollow's forest floor) draws them in the world, but the turntable stands one in a plain
+   * the player's distance (a forest floor) draws them in the world, but the turntable stands one in a plain
    * material of the same geometry and texture
    */
   readonly specimen?: (ctx: ModelContext, params: P, rng: Rng) => ModelBuild;
   /**
    * A site-fitted model placed into a weld (`place(…, { draw: 'merged', weld })`, ./weld.ts, E347): one copy as it was
-   * built where it stands — its root, its parts to merge with its unit's, its world-space colliders (Pine Hollow's log
+   * built where it stands — its root, its parts to merge with its unit's, its world-space colliders (a shard's log
    * buildings: their stilts reach the bank under them). `build` stays its Explorer specimen.
    */
   readonly weld?: (ctx: ModelContext, params: P) => WeldBuild;
@@ -339,7 +339,7 @@ export interface Placement<P extends object> {
   readonly leanX?: number;
   readonly leanZ?: number;
   readonly scale?: number;
-  /** a full transform instead of the pose (Nine Dragon's matrices); x, y, z must still be its translation */
+  /** a full transform instead of the pose (a shard's matrices); x, y, z must still be its translation */
   readonly matrix?: THREE.Matrix4;
   /** this copy's params over the variant's and the defaults (merged and single; instanced / batched copies share their variant's shape) */
   readonly params?: Partial<P>;

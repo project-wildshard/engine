@@ -73,7 +73,7 @@ export interface PieceOptions {
   readonly split?: { readonly every: number; readonly yieldTask: () => Promise<void> };
   /**
    * world-space colliders the piece carries besides its copies' own (a baked set's boxes fitted to the ground: the
-   * Driftwood cove's palm trunks and crag plates), registered after them on the same piece
+   * a cove's palm trunks and crag plates), registered after them on the same piece
    */
   readonly colliders?: readonly ColliderDesc[];
   /**
@@ -105,12 +105,12 @@ export interface PlaceOptions {
   readonly sortObjects?: boolean;
   /**
    * batched: add the copies to this BatchedMesh (sized by its owner) instead of a new one, when their material is its
-   * material — models and the world's own geometry in one draw (Pine Hollow's crags, their face skin and the cave).
+   * material — models and the world's own geometry in one draw (a shard's crags, their face skin and the cave).
    * Always batched: there is no instanced fallback for a shared batch.
    */
   readonly batch?: THREE.BatchedMesh;
   /**
-   * The copies are drawn already (M3, Nalati): `place` draws nothing and carries what they made (`DrawnInto`) — their
+   * The copies are drawn already (M3): `place` draws nothing and carries what they made (`DrawnInto`) — their
    * colliders, boxes, count and the model's catalog entry. `draw` still says how they are drawn (the card's fact).
    */
   readonly drawnInto?: DrawnInto;
@@ -128,7 +128,7 @@ export interface PlaceOptions {
 }
 
 /**
- * A shard's own per-copy culler for instanced copies (E306 M4: Nine Dragon's E283 batch culler, its crowd's figure LODs
+ * A shard's own per-copy culler for instanced copies (E306 M4: a shard's E283 batch culler, its crowd's figure LODs
  * and its paper lanterns' buckets keep the culling their draws were tuned with). `place` draws each part as a hand-rolled
  * InstancedMesh was — every copy written into level 0 (its own buffers, its bounding sphere computed), each LOD level a
  * mesh of its own with room for every copy (count 0, hidden) — and hands the part's levels to `take`. The shard culls
@@ -149,7 +149,7 @@ interface HandedBatch {
 }
 
 /**
- * Copies drawn by the set they stand in, not by `place` (M3): each Nalati place is ONE painted mesh — every model of a
+ * Copies drawn by the set they stand in, not by `place` (M3): each such place is ONE painted mesh — every model of a
  * camp or a kurgan field welded into one kit, painted per vertex in world space and AO-baked against the terrain
  * together — and its generated models are instanced per place when their file lands. The
  * object stays where its set put it (the registry's piece goes without it). The model's own-space colliders still go to

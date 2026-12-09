@@ -16,7 +16,7 @@ import { app } from '../app/runtime';
  * Modes:
  *   hub    — a scrolling list (E307): the shared cards first (MODEL EXPLORER, SET EXPLORER, WORLD EXPLORER, the developer-only PRACTICE
  *            ARENA), then the shard's own feature playgrounds (src/client/engine/practice/playground/catalog.ts; developer-only too): Nine
- *            Dragon's grapple course, Nalati's horse track — none on Driftwood Isle or Pine Hollow
+ *            grapple course, a horse track — none on the other shards
  *   world  — god mode in the real scene: FreeCam (desktop: RMB look, WASD, Q/E, Shift, wheel, F) or TouchFly (phone:
  *            FLY stick, drag to spin, pinch, ▲▼); the player is parked far away (bootstrap `freeCamera`), so the
  *            animals run their ambient AI and nothing notices the camera (D6)
@@ -106,7 +106,7 @@ function homeView(world: World): { pos: THREE.Vector3; look: THREE.Vector3 } {
 const SPEEDS = [['Slow', 4], ['Normal', 12], ['Fast', 40]] as const;
 /** VIEW IN WORLD's first eye (E342): the colliders and copy boxes are tried at most this long, ms, then the old framing stands */
 const VIEW_BUDGET_MS = 40;
-/** VIEW IN WORLD's landed search (E342): at most this many other eyes, one tap's pick a frame (Nine Dragon: ~25 ms each) */
+/** VIEW IN WORLD's landed search (E342): at most this many other eyes, one tap's pick a frame (one zone: ~25 ms each) */
 const VIEW_TRIES = 24;
 /** VIEW IN WORLD's landed search (E345): the copies it may try, the landed one and the next nearest it, VIEW_TRIES eyes each */
 const VIEW_COPIES = 3;

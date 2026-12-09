@@ -1,6 +1,6 @@
 /**
  * Per-copy culling and LOD for placed models (E306 / E315): the one implementation of what Culling.ts's
- * CulledInstances / CulledBatch, Nine Dragon's InstanceCuller and the crowd's LOD buckets each did by hand.
+ * CulledInstances / CulledBatch, a shard's InstanceCuller and the crowd's LOD buckets each did by hand.
  *
  * Every culler works only when the view changed (the camera's view-projection compared with the last one) and
  * allocates nothing while it runs: its matrices, bounds and counts are typed arrays made once, at `place` time.
@@ -14,7 +14,7 @@
  *   · WeldCull      — a weld's bands (./weld.ts, E347): tagged objects shown (or casting) by their copy's or unit's
  *     distance, and the instanced copies each unit hosts rewritten when the unit crosses its detail band
  *
- * What a shard's hand-rolled culler did differently is data on the call (M2, Pine Hollow), never a branch here:
+ * What a shard's hand-rolled culler did differently is data on the call (M2), never a branch here:
  * `view` (its own padded frustum and eye, e.g. the forest's), `frustum: false` (range and LOD only; three culls per
  * camera), `flat` (distances on the ground), `from: 'origin'` (measured from the placement, not the bounds' centre),
  * `radiusBias` (a big copy switches later), `step` (re-chosen only once the eye moved that far), `bounds: 'sphere'`.
@@ -33,7 +33,7 @@ export interface CullOptions {
   readonly minAngular?: number;
   /**
    * A view the shard hands in instead of the camera: it calls back with its frustum (padded, say) and eye whenever it
-   * changed — Pine Hollow's forest (`Forest.onViewChange`) drives its props' copies this way. Default: the camera, once a
+   * changed — a shard's forest (`Forest.onViewChange`) drives its props' copies this way. Default: the camera, once a
    * frame through `cullPlaced`.
    */
   readonly view?: CullView;
@@ -52,7 +52,7 @@ export interface CullOptions {
   /** a copy's bounding sphere: around its world box (default) or its parts' own bounding sphere, posed (`'sphere'`) */
   readonly bounds?: 'box' | 'sphere';
   /**
-   * instanced: the copies bucketed once into `size`-metre squares by their placement point (`CelledCopiesCull`: Pine
+   * instanced: the copies bucketed once into `size`-metre squares by their placement point (`CelledCopiesCull`: a
    * Hollow's forest floor, ~22 000 copies in ~250 cells). A view tests each cell's sphere — its ground square, its copies'
    * height span, `pad` metres of a copy's own reach — for range and frustum, then writes the passing cells' copies that are
    * within `far` themselves, in cell order. Distances on the ground; `keepNear` / `minAngular` / `radiusBias` don't apply.
@@ -66,7 +66,7 @@ export interface CullOptions {
   readonly casters?: number;
   /**
    * the shard's own visibility test in place of the frustum / `keepNear` / `minAngular` one: copy i at distance² d2 (on
-   * the ground when `flat`) is drawn when it says so. It reads the shard's view as it last changed — Pine Hollow's forest
+   * the ground when `flat`) is drawn when it says so. It reads the shard's view as it last changed — a shard's forest
    * keeps a tree out of view while its long low-sun shadow can still fall into view (E94). `far` and the LODs still apply.
    * With `cells` it filters after the cell and range tests (a tile ring over a forest floor, tile streaming P4)
    */
@@ -90,7 +90,7 @@ interface CullView {
 /** metres: an eye shift under this (no turn, no zoom) keeps the copies chosen for the last view (`View.changed`) */
 const EYE_JITTER = 0.02;
 /** Legacy camera-driven instance thresholds. The padded view covers turns and translation between choices. */
-/** NINE-DRAGON-BENCHMAX NB8 (mini-nb8i): the tier's padding (degrees; the desktop's 7, the phone's 3). Margin, turn and
+/** NB8: the tier's padding (degrees; the desktop's 7, the phone's 3). Margin, turn and
  *  move scale together, so the padding still covers every pose until the next choice: the phone re-chooses more often for
  *  copies held to a tighter view (Nine's walk p95 0.88 to 0.82 M triangles; a scene A/B 0-13 px at four poses) */
 const VIEW_PAD = TIER_CONFIG.cullViewPad / 7;
@@ -238,7 +238,7 @@ class View {
   /** @frame */
   changed(camera: THREE.Camera): boolean {
     // the camera's own world matrix only: `updateMatrixWorld` also walked its children (the held weapon's whole viewmodel)
-    // once per culler per frame (G639: ~1.4 ms a Signal Dunes drive frame at phone 4x); the render updates them itself
+    // once per culler per frame (G639: ~1.4 ms a drive frame at phone 4x); the render updates them itself
     if (camera !== freshCamera) camera.updateWorldMatrix(false, false);
     // inside a pass, a camera this view already decided for at the same pose: every branch below would return false
     const version = freshCamera === null ? -1 : poseVersion(camera);

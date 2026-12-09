@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DF8 (mini-df8b, 2026-11-21): the device slot `debug.programFold` folds program variants that draw the
+ * meta DF8 (2026-11-21): the device slot `debug.programFold` folds program variants that draw the
  * same pixels into one, so fewer programs exist and fewer link in play. Nothing drawn changes.
  *
  * - **The environment fold** (`installEnvironmentFold`). three keys a lit program by its environment's presence and cube
@@ -25,12 +25,12 @@ import { latestEnvironmentHeight } from './drawnEnvironment';
 
 export const PROGRAM_FOLD_SLOT = 'debug.programFold';
 export const PROGRAM_FOLD_DEFAULT = false;
-/** Unset at phone Low: on (meta DRIFTWOOD-FPS DF8, mini-dwfps2, 2026-11-23). With programReuse, programFold and
- *  bootRoadPrograms on, the calibrated stand-in (headless Chromium, phone Low, cap 30, CPU 2.0x, the driftwood-fps route)
- *  links no program after control and holds fewer programs (meta project/evidence/driftwood-fps/df8-phone-low-defaults-2026-11-23.md). */
+/** Unset at phone Low: on (meta DF8, 2026-11-23). With programReuse, programFold and
+ *  bootRoadPrograms on, the calibrated stand-in (headless Chromium, phone Low, cap 30, CPU 2.0x, the fps route)
+ *  links no program after control and holds fewer programs (meta DF8 evidence, 2026-11-23). */
 export const PROGRAM_FOLD_PHONE_LOW = true;
-/** Unset on desktop: on (meta DRIFTWOOD-FPS DF14, mini-dwfps, 2026-11-23). With the three DF8 program slots on, desktop High's
- *  driftwood-fps quick route linked 2 programs after control, not 73, and lost its village long frames (97 and 71 ms). */
+/** Unset on desktop: on (meta DF14, 2026-11-23). With the three DF8 program slots on, desktop High's
+ *  fps quick route linked 2 programs after control, not 73, and lost its village long frames (97 and 71 ms). */
 export const PROGRAM_FOLD_DESKTOP = true;
 
 /** The slot's value: a boolean (or a capture's `true`/`on`/1) wins; unset, PROGRAM_FOLD_PHONE_LOW at phone Low, PROGRAM_FOLD_DESKTOP on desktop, else PROGRAM_FOLD_DEFAULT. */
@@ -82,7 +82,7 @@ function blackEnvironment(renderer: THREE.WebGLRenderer, height: number): THREE.
  * A scene's `userData` flag: the fold leaves it unlit by any environment (mini-df8c). A creature's card shot (spriteViews.ts)
  * draws its own scene with none, at boot (its warm, AnimalHerdView.stageWarmCards) and in play. Folded, its program keyed
  * on whether the page had recorded a cube height yet, so the boot's warm linked the unfolded program and the first shot in
- * play the folded one (31.5 s into the Driftwood route). Exempt, both are the one unfolded program; the pixels are those
+ * play the folded one (31.5 s into one zone's route). Exempt, both are the one unfolded program; the pixels are those
  * of an environment of zero either way.
  */
 export const FOLD_EXEMPT = 'programFold.exempt';

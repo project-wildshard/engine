@@ -82,7 +82,7 @@ export interface MemberLanding {readonly match: boolean; readonly kept: boolean;
  * fetches) are answered from the part instead of the network. A member that failed is null and reads fall through. */
 const members = new Map<string, Promise<Uint8Array<ArrayBuffer> | null>>();
 /** DL13's default-path slice (DL22): before the worker controls the page, its reads of a file the spawn download stored go
- * to the network again (the page's HTTP cache evicted them: Pine re-fetched 25.4 MB before control). Until control, a GET
+ * to the network again (the page's HTTP cache evicted them: one zone re-fetched 25.4 MB before control). Until control, a GET
  * of a stored URL is answered from that same store. */
 const storedUrls = new Map<string, {readonly bytes: number; readonly hash: string}>();
 let storeRead: ((url: string) => Promise<Response | undefined>) | null = null;
@@ -118,11 +118,11 @@ const downloadFetch = (): typeof fetch => beneath ?? fetch;
  *  (wildshard-new, after sp-x2's re-review). The download's own requests (by their abort signal) pass straight through. */
 let jobWaits: ReadonlyMap<string, Promise<boolean>> | null = null;
 /** DL11: the running job's demand: a page read waiting on a listed file the job has not started moves it to the front of
- *  the job's queue, so a loader never waits behind the rest of the set (Pine's boot tables were 649th of 651: setup waited
+ *  the job's queue, so a loader never waits behind the rest of the set (one zone's boot tables were 649th of 651: setup waited
  *  86 s for them on the phone link). Set and cleared with `jobWaits`. */
 let jobDemand: ((url: string) => void) | null = null;
-/** DL11: the current job's listed URL for each of its files by origin and path (`/assets/pine-hollow-C8hPt5PZ.jpg` →
- *  `…?v=bf08299f`). A page read of the bare path is that file: keyed by the listed URL only, Pine's card art read as
+/** DL11: the current job's listed URL for each of its files by origin and path (`/assets/card-C8hPt5PZ.jpg` →
+ *  `…?v=bf08299f`). A page read of the bare path is that file: keyed by the listed URL only, one zone's card art read as
  *  unlisted and held the sky step until the whole set landed (89 s). Owned by its job (sp-x2's review of c7e739c346):
  *  current from the job's listing, replaced by the next job's, dropped when its job fails or is cancelled, kept after a
  *  completed job until control. */
@@ -160,7 +160,7 @@ let unlistedWait: Promise<void> | null = null;
 /** TP14: the zone the held download is for. */
 let unlistedSlug: string | null = null, unlistedKnown = false;
 /** TP14: a zone's file (its `shardfiles/` folder, or an `/assets/` folder named for a zone), which the download might yet
- *  serve from a part; any other unlisted page read is the engine's own (Pine's 9 grid strip meshes, a pickup's baked bin),
+ *  serve from a part; any other unlisted page read is the engine's own (one zone's 9 grid strip meshes, a pickup's baked bin),
  *  which no part holds, so holding it for the whole set only stalled its step until the last byte (4.7 s at phone speed). */
 function zoneFile(path: string): boolean {
   if (path.startsWith('/shardfiles/')) return true;
@@ -168,7 +168,7 @@ function zoneFile(path: string): boolean {
   return folders.some(folder => (unlistedSlug !== null && bareSlug(folder) === unlistedSlug) || cookedZoneSlug(folder));
 }
 /** PLAY-IN-30S TP3: the entry's download is listed (its manifest read), or settled. A level read that comes before the listing
- *  waits for it, then for its own file: Pine's selected discovery read came 0.6 s into the boot, before the manifest, and sat
+ *  waits for it, then for its own file: one zone's selected discovery read came 0.6 s into the boot, before the manifest, and sat
  *  behind the whole set (33.2 s of Jake's 34.3 s Start; 7.6 s of a local 8.2 s). Only a file the listing lacks waits for the set. */
 let unlistedListing: Promise<void> | null = null;
 /** LD2: warm checks still running (a listed read waits on its own lookup while one is). */
@@ -764,7 +764,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
         storeRead ??= ports.cached;
         storedUrls.set(file.url, {bytes: file.bytes, hash: file.hash});
       };
-      // DL21: a warm visit's check is one cache lookup a file (Nine 1.2-1.7 s on the Simulator, Pine 1.5 s). Each file counts,
+      // DL21: a warm visit's check is one cache lookup a file (1.2-1.7 s on the Simulator for one zone, 1.5 s for another). Each file counts,
       // and its page read goes on, as its own lookup lands: the card read '0.00 MB of 42.1 MB' and setup sat behind the
       // slowest lookup until the whole list had answered.
       const counted = new Set<string>();
@@ -831,7 +831,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
       const loose = missing.filter(file => !packedFiles.has(file)), looseByUrl = new Map(loose.map(file => [file.url, file]));
       let partsRunning = parts !== undefined && parts.length > 0;
       // DL11: a demanded file gets the link, not only the next free lane. While one is in flight, manifest-order files run
-      // on at most MANIFEST_FLOOR lanes (the pipe stays full), so a page read is not split eight ways (Pine's sky models
+      // on at most MANIFEST_FLOOR lanes (the pipe stays full), so a page read is not split eight ways (one zone's sky models
       // crawled at an eighth of the link: control 126-132 s against 121 s).
       const MANIFEST_FLOOR = 2;
       const nextLoose = async (): Promise<{readonly file: (typeof loose)[number]; readonly demanded: boolean} | undefined> => {

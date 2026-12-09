@@ -25,7 +25,7 @@ import { engineString } from '../../../shared/engine/strings';
  *    is its visual, lit while a drag that started in the bar is looking.
  *  - ATTACK disc, in the LOOK section with its left edge on the divider, on the bar's centre line; a touch on the disc is
  *    ATTACK, never a look. Touch-down fires at once (`weapons.tryFire()`, the disc flashes); the disc then captures the touch, so a
- *    drag from it turns the camera while the finger is held. With a MELEE weapon (the Driftwood swords, `MELEE`, polled
+ *    drag from it turns the camera while the finger is held. With a MELEE weapon (the swords, `MELEE`, polled
  *    from `weapons.current.id`, the layer carries `.melee`), holding it still (under HOLD_PX of travel) for HOLD_MS starts
  *    the heavy charge (`weapons.adsHeld = true`, the `.ws-touch-charge` ring fills with `weapons.current.charge`) and lifting
  *    releases the chop (`adsHeld = false`; Sword.ts queues an early release). Only a lift or a cancel ends the hold — no
@@ -46,13 +46,13 @@ import { engineString } from '../../../shared/engine/strings';
  *    (--cd), a cyan flash when it is back (.ready), and a tap before then only shakes the disc (.deny). While the player swims (`player.onSwimChange`) JUMP gives its spot to DIVE, a HELD button
  *    (`player.touchDive` → `player.diveHeld`); once the eye is under (`player.submerged`, polled) SURFACE appears in
  *    DODGE's spot (`player.touchSurface`, hold to come up) and hides again on surfacing.
- *  - LOCK shows while a weapon that locks is held (`.lockable` — LockOnTarget's LOCK_WEAPONS: the swords, Nalati's sabre and
- *    spear, NALATI-MERGE H3) and there is something to lock (E319: a target in reach, or locked on — else `.lock-idle`
- *    hides it and its slot stays empty; a shard verb's hint keeps it up); in Nalati's saddle (`player.ride`, `.riding`) MOVE steers the horse, so it never reads ORBIT.
+ *  - LOCK shows while a weapon that locks is held (`.lockable` — LockOnTarget's LOCK_WEAPONS: the swords, one shard's sabre and
+ *    spear, H3) and there is something to lock (E319: a target in reach, or locked on — else `.lock-idle`
+ *    hides it and its slot stays empty; a shard verb's hint keeps it up); in a saddle (`player.ride`, `.riding`) MOVE steers the horse, so it never reads ORBIT.
  *  - AIM (ranged kit only): the iron-sights toggle latch (`weapons.adsHeld`, tap on / tap off, lit `.on`) sits up-right of
  *    the FIRE disc, clear of the pill, left of DODGE, on the same thumb. Crossing between melee and ranged drops the latch, so a sword never
  *    comes up charging and a crossbow never comes up sighted.
- *  - Nalati's bow (`.bow`, NALATI-MERGE H4 / N18): FIRE reads "HOLD = DRAW" and is the draw — held = `weapons.altHeld`,
+ *  - A bow (`.bow`, H4 / N18): FIRE reads "HOLD = DRAW" and is the draw — held = `weapons.altHeld`,
  *    its `.ws-touch-charge` ring fills with the draw and glows `.ready` at full; lifting at full looses (`.fire` flash),
  *    lifting early lets the arrow down (`.letdown`: no shot, the ring unwinds). A drag from it aims while drawing. AIM is
  *    the zoom toggle (the same `adsHeld` latch): down the arrow, tap again to come out. No quick-fire.
@@ -76,7 +76,7 @@ import { engineString } from '../../../shared/engine/strings';
  * every look drag (the LOOK side, the free-look area, a drag from ATTACK) is the ±10° glance that springs back, a FLICK on
  * the LOOK side (≥ 28 px at ≥ 600 px/s within 200 ms) switches target, the LOOK pad reads SWITCH ‹ ›, MOVE reads ORBIT
  * with an arc lit on the pushed side, and aim assist / the lunge turn stand down. A short tap on an enemy above the bar
- * locks it. A shard's traversal verb may re-dress LOCK and JUMP (`relabel()`, ShardManifest TouchRelabel, E286: Nine Dragon's
+ * locks it. A shard's traversal verb may re-dress LOCK and JUMP (`relabel()`, ShardManifest TouchRelabel, E286: one shard's
  * GRAPPLE / LOCKED / ZIP in the grapple's gold); every other shard keeps them as they are.
  * Talks to the player through `player.touchMove / touchSprint / touchJump / touchDodge / touchDive / touchSurface`
  * (analog, summed with WASD) and to the held weapon through the EquipmentService manager's `tryFire() / adsHeld / enabled / swap()`

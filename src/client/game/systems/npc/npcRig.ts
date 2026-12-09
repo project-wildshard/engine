@@ -1,6 +1,6 @@
 import { bindRig } from '@wildshard/engine/anim/rig';
 /**
- * E322 F-M3 — the Pine Hollow people's rig (Jake picked B; A, the upper-body-only rig that was in npcModels.ts, went with
+ * E322 F-M3 — one shard's people rig (Jake picked B; A, the upper-body-only rig that was in npcModels.ts, went with
  * its Debug row — git 4da54ccc has it). Built at load from the hull like A was, so any head grafted above the neck
  * (E304) rigs the same. What B adds over A:
  *
@@ -17,7 +17,7 @@ import { bindRig } from '@wildshard/engine/anim/rig';
  *             (spine, chest, clavicles, shoulders, twists) are blurred along the welded surface within 0.18 H of either
  *             joint (`diffuse`), across the armpit. A's stretch on a raise was the armpit's crease: one vertex on the arm,
  *             its neighbour on the chest. (Blurring in the A-pose bind instead spread the web between arm and coat into a
- *             grey membrane as the arms lowered to hang: hence the hang bind.) Measured (test/shards/pine-hollow/pine-npc-rig.test.ts), the
+ *             grey membrane as the arms lowered to hang: hence the hang bind.) Measured (the shard's npc-rig test), the
  *             edges within 0.2 H of the shoulders on Hale's point: A p99 2.4–5.5×, worst 16–25× · B p99 1.5–2.1×, worst
  *             5.6–13×; B's idle moves no edge there past 1.6×.
  *   clips     A's idle / talk / point, the same poses (A's shoulder Euler measured from the hang, split over clavicle ·
@@ -26,13 +26,13 @@ import { bindRig } from '@wildshard/engine/anim/rig';
  *             before toe-off, a swing arc 0.04 H high), two-bone IK per leg solved in the hips' frame (so the idle weight
  *             shift and the walk's hip roll / yaw never slide a foot), the hips' bob of the compass gait (≈ 0.02 H), the
  *             torso's counter-twist and the arms' counter-swing. The root travels at `walkSpeed`; `walkCycle` metres of
- *             travel = one cycle of `phase`. Measured (test/shards/pine-hollow/pine-npc-rig.test.ts): the planted ball's slide ≤ 0.01 H.
+ *             travel = one cycle of `phase`. Measured (the shard's npc-rig test): the planted ball's slide ≤ 0.01 H.
  *
  * E350 F-X3, the webs: the generator fused each hanging forearm (and Hale's lantern) to the coat; the fitter splits those
  * triangles at the seam, so Hale's point no longer drags a grey sheet from his sleeve to his coat.
  *
- * The fitter itself (`rigLegs`: weights, hang bind, `diffuse`, web split) runs offline in Pine's skin generator
- * (src/shards/pine-hollow/generators/npcSkin.ts); this module keeps the bones, the walk and the pose.
+ * The fitter itself (`rigLegs`: weights, hang bind, `diffuse`, web split) runs offline in the shard's skin generator
+ * (its generators/npcSkin.ts); this module keeps the bones, the walk and the pose.
  *
  * Also: the ranger's lantern is found under his right hand (|x − hand.x| < 0.08 H), not by "anything left of the torso"
  * as in A, which also caught the outside of his right shin.

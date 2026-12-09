@@ -33,23 +33,23 @@ import { jsonSlot } from '../saves/slots';
 import { TIER } from '../core/tier';
 import { isDev } from '../core/devMode';
 
-// meta IPHONE13-DRIFTWOOD DW3 / DRIFTWOOD-FPS DF8 (mini-driftwood13, 2026-11-19): link the zone's whole program inventory
+// meta DW3 / DF8 (2026-11-19): link the zone's whole program inventory
 // under the loading card instead of in play. The boot's Shaders step links only what its first frame draws (S1); the
 // undrawn materials and every root's exterior (road) variants then link in play (finish.ts `warmRest`). On iOS a link is a
-// synchronous ~77 ms (150 to 270 ms cold, G639), and Driftwood linked 40 programs after control, 33 of them in the first
-// 1.2 s (DRIFTWOOD-FPS DF1): the dock's spikes over 50 ms. With the device slot on, the boot's world-frame stage links them
+// synchronous ~77 ms (150 to 270 ms cold, G639), and one pinned zone linked 40 programs after control, 33 of them in the first
+// 1.2 s (DF1): the dock's spikes over 50 ms. With the device slot on, the boot's world-frame stage links them
 // all before the reveal; the load is longer by their link time, play starts with none left.
 
 /** The device slot (true or false); with none, BOOT_ROAD_PROGRAMS_PHONE_LOW at phone Low, BOOT_ROAD_PROGRAMS_DESKTOP on desktop, else BOOT_ROAD_PROGRAMS_DEFAULT. */
 export const BOOT_ROAD_PROGRAMS_SLOT = 'debug.bootRoadPrograms';
 /** Off until the iPhone 13 pairs decide (load time against the dock's spikes). */
 export const BOOT_ROAD_PROGRAMS_DEFAULT = false;
-/** Unset at phone Low: on (meta DRIFTWOOD-FPS DF8, mini-dwfps2, 2026-11-23). With programReuse, programFold and
- *  bootRoadPrograms on, the calibrated stand-in (headless Chromium, phone Low, cap 30, CPU 2.0x, the driftwood-fps route)
- *  links no program after control and holds fewer programs (meta project/evidence/driftwood-fps/df8-phone-low-defaults-2026-11-23.md). */
+/** Unset at phone Low: on (meta DF8, 2026-11-23). With programReuse, programFold and
+ *  bootRoadPrograms on, the calibrated stand-in (headless Chromium, phone Low, cap 30, CPU 2.0x, the fps route)
+ *  links no program after control and holds fewer programs (meta DF8 evidence, 2026-11-23). */
 export const BOOT_ROAD_PROGRAMS_PHONE_LOW = true;
-/** Unset on desktop: on (meta DRIFTWOOD-FPS DF14, mini-dwfps, 2026-11-23). With the three DF8 program slots on, desktop High's
- *  driftwood-fps quick route linked 2 programs after control, not 73, and lost its village long frames (97 and 71 ms). */
+/** Unset on desktop: on (meta DF14, 2026-11-23). With the three DF8 program slots on, desktop High's
+ *  fps quick route linked 2 programs after control, not 73, and lost its village long frames (97 and 71 ms). */
 export const BOOT_ROAD_PROGRAMS_DESKTOP = true;
 
 let picked: boolean | undefined;

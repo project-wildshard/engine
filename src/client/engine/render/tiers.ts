@@ -19,8 +19,8 @@ export const TIER_TABLE = {
     // one draw (30 deer: 31 draws → 2 on the bench); from animalHideDist to animalSpriteDist as its cards. 0 = off
     animalBakedDist: 40, animalSpriteDist: 300,
     // the far herd (farHerd.ts): past this, a rig is drawn in one draw per model with every other far animal; 0 = off (the
-    // phone hides its animals at 150 m). Tried at 100 (cd9034c1d8): Nalati's rigs never batch (no vertex colours) and
-    // only one stood in 100–150 m, while every coloured rig spawned would reserve GPU pages (Pine: 25 on the desktop)
+    // phone hides its animals at 150 m). Tried at 100 (cd9034c1d8): one zone's rigs never batch (no vertex colours) and
+    // only one stood in 100–150 m, while every coloured rig spawned would reserve GPU pages (one zone: 25 on the desktop)
     animalFarBatchDist: 0,
     // the far herd takes the generated hulls at every distance (one draw per model); off here: the batch keeps a
     // copy of the hull per animal on the GPU
@@ -28,7 +28,7 @@ export const TIER_TABLE = {
     // the shadow herd (farHerd.ts { shadow }): the casting animals' shadows in one draw per model per cascade
     animalShadowBatch: true,
     // a far-herd page's slots (farHerd.ts): every spawned rig reserves one, so a page is memory whether drawn or not. PF7b:
-    // Pine's 8 coat families held 14 pages of 16 (~113 MB of geometry); a family rarely shows 8 animals at once
+    // One zone's 8 coat families held 14 pages of 16 (~113 MB of geometry); a family rarely shows 8 animals at once
     animalFarPageSlots: 8,
     // trees: hi cards → lo cards → far card beyond loDist (Forest dissolves lo → far over its last 12 m, twigs over 6 m).
     // E94: the hi cards reach the shadow cascade's edge (80 m; they swapped at 55 m, inside it, so a crown and its
@@ -46,17 +46,17 @@ export const TIER_TABLE = {
     // post: god rays samples / resolution scale, volumetric march steps, SMAA preset
     // 3 full-res SMAA passes are the dearest part of the chain and DPR 1.0 is upscaled ×3 on the screen anyway;
     // volumetrics march at half res into their own target; god rays at a quarter
-    // FC9 / FC10: bloom's mip chain at 2 levels (was 4): 4 fewer render-target switches a frame on Driftwood and Pine, same
+    // FC9 / FC10: bloom's mip chain at 2 levels (was 4): 4 fewer render-target switches a frame on two pinned zones, same
     // frames day and night on the board (art/frame-cost/round-4-fc10-bloom)
     godRaysSamples: 24, godRaysScale: 0.25, volumetricSteps: 8, volumetricScale: 0.5, smaa: 'low' as 'off' | 'low' | 'high', bloomLevels: 2, // SMAA low back on: at DPR 1.0 the viewmodel's edges stair-step without it
     // every PMREM environment's cube size (pmremSize.ts; 0 = each source's own): one size, so no lit program compiles twice
-    // for two shards' environments (the HDR backdrops' 128 cube, a 512-wide equirect, drawn at Driftwood's 64)
+    // for two shards' environments (the HDR backdrops' 128 cube, a 512-wide equirect, drawn at another's 64)
     pmremCube: 64,
-    // NINE-DRAGON-BENCHMAX NB5 (mini-ninefps, 2026-11-15): a placed model's LOD start distances times this. The phone's
+    // NB5 (2026-11-15): a placed model's LOD start distances times this. The phone's
     // portrait camera (vertical FOV ~100°, 874 px at 1×) draws a copy at 0.36× the desktop window's pixels per metre
     // (1496x717 @2, ~70°), 0.72× at 2×: at 0.6 every level still switches at about the projected size the desktop switches at
     placedLodScale: 0.6,
-    // NINE-DRAGON-BENCHMAX NB8 (mini-ninetris, 2026-11-15): a resident slab chunk's triangles in k-d order, drawn as the run
+    // NB8 (2026-11-15): a resident slab chunk's triangles in k-d order, drawn as the run
     // its camera can see (`slabRanges.ts`): Nine's phone spawn view 0.56 to ~0.47 M slab triangles, other views ~half
     slabRanges: true,
     // NB8 (mini-nb8d): with WEBGL_multi_draw, each slab chunk draws only its visible k-d leaves, each leaf cut to its
@@ -76,14 +76,14 @@ export const TIER_TABLE = {
     // NB8 (mini-nb8i): each slab chunk's tree also splits by facing, built in a worker as the chunk is read
     // (`slabLibrary.ts`), so a leaf showing the camera only its backs is left out: Nine's spawn 0.81 to 0.78 M
     slabFacing: true,
-    // NINE-DRAGON-BENCHMAX NB23 (b), far slab decimation (Jake 2026-11-16): a slab leaf at least a far level's cell / this
+    // NB23 (b), far slab decimation (Jake 2026-11-16): a slab leaf at least a far level's cell / this
     // away draws that level's coarse copy (`slabRanges.ts` `slabFarLevels`, built with the faced tree): a corner moves
     // at most ~1.7 × this of the view. Nine's street-route walk p95 0.96 to 0.90 M, same-instant 41-388 px at the look
     // poses, all on far towers; 0.005 drew 0.88 M but moved Nine's gate at ~90 m (776 px). 0 = off
     slabFarAngle: 0.004,
-    // STAGING-BUGBASH SB47 (Jake's iPhone, Driftwood 67 s): no warm turns in the first frame. The parked draws (DL23) draw
+    // STAGING-BUGBASH SB47 (Jake's iPhone, one zone 67 s): no warm turns in the first frame. The parked draws (DL23) draw
     // every drawable in or out of view with its shadow-depth pipelines, so the four turned world draws (E153) only
-    // re-rasterized the world and its shadow map on a GPU-bound phone: 246 of Driftwood's 954 first-frame draws
+    // re-rasterized the world and its shadow map on a GPU-bound phone: 246 of one zone's 954 first-frame draws
     warmTurns: 0,
   },
   desktop: {

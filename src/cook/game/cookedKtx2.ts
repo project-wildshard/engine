@@ -46,7 +46,7 @@ export function halveKtx2(bytes: Uint8Array, floor: number = DESKTOP_HALF_FLOOR)
 }
 
 /** Meta ZONE-SIZE-LIMITS ZL19: a tier the cook gives KTX2 rows loads them. Its sets list the KTX2 alone (ZL14), so a tier left
- *  to the client's guess read raw images its sets never counted: Nalati, whose `data.tiers` names no `textures`, booted a
+ *  to the client's guess read raw images its sets never counted: one zone, whose `data.tiers` names no `textures`, booted a
  *  desktop as images ("has no KTX2 set for this tier", staging 0.1.104). A tier's own `textures` stays as its author set it. */
 function declareKtx2(json: Json, tier: 'desktop' | 'phone'): void {
   const document: unknown = json;
@@ -79,7 +79,7 @@ export function roleOfImage(url: string): TextureRole {
 }
 
 /** Whether a standalone image's loader drew it flipped (`flipY = true`): all but a glTF's external texture (glTF's own
- *  convention), a lightmap (loaded `flipY = false`, as Driftwood's are) and a creature coat (a rig's skin map). */
+ *  convention), a lightmap (loaded `flipY = false`, as some shards' are) and a creature coat (a rig's skin map). */
 export function flipsImage(url: string, gltfFolders: ReadonlySet<string>): boolean {
   const folder = url.slice(0, url.lastIndexOf('/')), parent = folder.slice(0, folder.lastIndexOf('/'));
   if (folder.endsWith('/textures') && gltfFolders.has(parent)) return false;
@@ -113,7 +113,7 @@ export function heldMapRoles(index: {readonly files: readonly Pick<OutputIndex['
 
 /** Meta ZONE-SIZE-LIMITS ZL20: the GLBs a figure atlas row names as its `sources`. The atlas reads each one in image form
  *  (`atlasFigureSkin` copies its pixels onto a canvas), so a KTX2 copy of it is never read; with one, a cooked zone's sets
- *  listed the copy and not the source, and Nalati's desktop boot failed on five 404s for its people. */
+ *  listed the copy and not the source, and one zone's desktop boot failed on five 404s for its people. */
 export function figureAtlasSources(index: {readonly files: readonly Pick<OutputIndex['files'][number], 'kind' | 'path'>[]},
   read: (path: string) => Uint8Array): ReadonlySet<string> {
   const out = new Set<string>();
@@ -133,7 +133,7 @@ export function figureAtlasSources(index: {readonly files: readonly Pick<OutputI
 /** Meta ZONE-SIZE-LIMITS ZL23: the files named only as an atlas (`atlas` or `phoneAtlas` of a specimen asset row, or ZL24 a posed
  *  library tier's `atlas`) in the
  *  shard's JSON. On a page that loads KTX2 the specimen reads the atlas's cooked KTX2 by its hash and never the image, so the
- *  download lists the KTX2 alone. A name any other row names too (a skin's map: Nalati's horse atlas) is left out, since that
+ *  download lists the KTX2 alone. A name any other row names too (a skin's map: a horse atlas) is left out, since that
  *  reader decodes the image. */
 export function atlasOnlyFiles(index: {readonly files: readonly Pick<OutputIndex['files'][number], 'kind' | 'path'>[]},
   read: (path: string) => Uint8Array): ReadonlySet<string> {
@@ -143,7 +143,7 @@ export function atlasOnlyFiles(index: {readonly files: readonly Pick<OutputIndex
     if (Array.isArray(value)) { for (const child of value) walk(child, undefined); return; }
     if (typeof value !== 'object' || value === null) return;
     // ZL24: and a posed library tier's atlas (`tiers.<tier>.atlas` beside its `geometry`), which `posedAtlasSource` reads as its
-    // KTX2 by URL, or by its own fetch on a page that reads images (Pine's birds, 1.6 MB)
+    // KTX2 by URL, or by its own fetch on a page that reads images (one zone's birds, 1.6 MB)
     const row = value as Record<string, unknown>;
     if (typeof row['atlas'] === 'string' && typeof row['geometry'] === 'string') atlas.set(row['atlas'], (atlas.get(row['atlas']) ?? 0) + 1);
     if ((key === 'atlas' || key === 'phoneAtlas') && v.is(SpecimenAtlasSchema, value)) { const file: unknown = value.file; if (typeof file === 'string') atlas.set(file, (atlas.get(file) ?? 0) + 1); }
