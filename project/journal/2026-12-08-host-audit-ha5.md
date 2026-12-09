@@ -55,3 +55,4 @@ subject already has, one commit per side or family:
 ## ShardPlugin goes
 
 - The abstract ShardPlugin class is the PageStages interface (optional world, kit, play). GridPageShellPlugin and RuntimePagePlugin are GridPageShellStages and RuntimePageStages. A resident runtime is a factory (`PageRuntime`) rather than a constructor, so the empty ClientPlanRuntime class became a function returning no stages.
+- Fix forward (main red, run 48234646929): the client move wrote the `./game/shard/context` export key twice in package.json; wrangler warns on the duplicate and test/page-workers.test.ts fails. One copy goes; no other key repeats.

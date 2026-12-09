@@ -1146,7 +1146,6 @@
     "./game/weapons/heldLauncher": "./src/client/game/weapons/heldLauncher.ts",
     "./game/animation/creaturePoses": "./src/shared/game/animation/creaturePoses.ts",
     "./game/shard/simulation": "./src/server/game/shard/simulation.ts",
-    "./game/shard/context": "./src/client/game/shard/context.ts",
     "./game/shard/headless": "./src/client/game/shard/headless.ts",
     "./game/shardfile/runtimeRows": "./src/shared/game/shardfile/runtimeRows.ts",
     "./game/ai/brain": "./src/server/game/ai/brain.ts",
