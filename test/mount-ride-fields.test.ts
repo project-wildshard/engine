@@ -7,6 +7,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
+import { snapshotSimHost } from '@wildshard/engine/sim/snapshot';
 import type { SimCommand } from '../src/server/engine/sim';
 
 // HOST-AUDIT HA17 (G9): a species `mount` row's ride fields: stamina, taming, release with its hook, turn and jump.
@@ -112,4 +113,35 @@ test('HA17: a row with no jump never leaves the ground on a jump press', () => {
     for (let i = 0; i < 40; i++) { sim.host.step(commands); top = Math.max(top, horse.position.y); }
     expect(top - ground).toBeLessThan(0.2);
   } finally { sim.dispose(); }
+});
+
+test('HA17: a mount that takes two riders seats a passenger behind its driver, who gets off when the driver does', () => {
+  const sim = createShardfileSim(horseShard({ gaits: GAITS, riders: 2 }), new Map(), { rapier });
+  try {
+    const player = lead(sim), routes = actRoutes(sim.host), friend = sim.host.addPlayer('bot:1', { x: 2, y: 0, z: 1 }), third = sim.host.addPlayer('bot:2', { x: 1, y: 0, z: 1 });
+    routes.ride?.(player.id, 'mount'); sim.host.step();
+    routes.ride?.(friend.id, 'mount');
+    expect(sim.riding?.carried(friend.id)?.entityId).toBe('fixture.horse:1');
+    routes.ride?.(third.id, 'mount');
+    expect(sim.riding?.carried(third.id), 'two riders: no third').toBeNull();
+    ride(sim, 1, reins(0.6, false));
+    const horse = sim.host.entities.get('fixture.horse:1'); if (horse === undefined) throw new Error('Missing horse');
+    expect(Math.hypot(friend.position.x - horse.position.x, friend.position.z - horse.position.z), 'carried along').toBeLessThan(2);
+    expect(JSON.stringify(snapshotSimHost(sim.host)), 'the save keeps the passenger').toContain('"passengers"');
+    routes.ride?.(player.id, 'dismount'); sim.host.step();
+    expect(sim.riding?.carried(friend.id)).toBeNull();
+  } finally { sim.dispose(); }
+});
+
+test('HA17: a saddle in the bag that fits the mount adds its speed share', () => {
+  const run = (bag: Map<string, number>): number => {
+    const sim = createShardfileSim(horseShard({ gaits: GAITS, saddles: [{ item: 'saddle.fast', speed: 0.5 }] }), new Map(), { rapier });
+    try {
+      registerHostBags(sim.host, { of: () => ({ count: id => bag.get(id) ?? 0, take: () => false }) });
+      const player = lead(sim); actRoutes(sim.host).ride?.(player.id, 'mount');
+      return ride(sim, 2, reins(0.3, false));
+    } finally { sim.dispose(); }
+  };
+  const plain = run(new Map()), saddled = run(new Map([['saddle.fast', 1]]));
+  expect(saddled).toBeGreaterThan(plain * 1.3);
 });

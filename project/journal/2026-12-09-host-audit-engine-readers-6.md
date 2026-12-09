@@ -59,3 +59,23 @@ collider filter, then the creature and mount leftovers.
   are on the body's memory (`under`, `breach`), which its save holds.
   Nothing draws them yet: the page needs a look or channel binding to
   sink the body, which is a renderer step of its own.
+
+## HA17: riders and saddles; the deck waits on a driver
+
+- `riders`: a player who mounts a ridden mount whose row takes more
+  riders than sit on it boards as a passenger, in a numbered place
+  behind the driver (0.7 m apart at scale 1). The passenger has no
+  reins: its ride sits it each step behind the driver's seat, and the
+  server leads it as it leads the driver. It gets off on dismount, or
+  when the mount falls or nobody drives it. Passengers are in the
+  ride's save (an optional field, so older saves restore).
+  `DeclaredRiding.carried(player)` answers who sits where.
+- `saddles`: the fastest fitting saddle in the rider's bag adds its
+  `speed` share to every gait (0.5 is half again). It's read when the
+  rider sits down and on a restore. There's no equip slot yet (HA14's
+  slots), so the bag is the owner, as the taming item is.
+- `deck` is left. A deck is a native movers row that a huge mount
+  carries. Native movers are posed by their own driver each tick, and
+  no driver kind follows a creature body. It needs a format answer
+  first: a `follow` driver, or the deck stating that the engine poses
+  the mover from the body. Asked through the coordinator.
