@@ -126,7 +126,6 @@ export class GameMenu {
     this.tabBar = el('ws-gmenu-tabs');
     for (const t of TABS) {
       const b = tabButton(t.label, t.icon); b.dataset['tab'] = t.id;
-      if (t.id === 'map') b.dataset['order'] = '0';
       listenTap(this.scope, b, () => this.select(t.id));
       this.tabBar.append(b);
     }
@@ -354,8 +353,8 @@ export class GameMenu {
     const remove = (): void => { off(); panel.remove(); button.remove(); delete this.panels[spec.id]; if (this._tab === spec.id) this.select('gear'); else this.syncTabs(); };
     scope.onDispose(remove); return () => { scope.dispose(); };
   }
-  /** a play tab's place: before the first play tab of a greater order (map, registered and action tabs alike), else
-   *  before Settings */
+  /** a play tab's place: before the first play tab of a greater order (registered and action tabs, and the map once a row
+   *  orders it; an unordered map stays first), else before Settings */
   private placeTab(button: HTMLElement, order: number): void {
     button.dataset['order'] = String(order);
     const before = [...this.tabBar.children].find((child) => {
@@ -375,17 +374,17 @@ export class GameMenu {
     this.placeTab(button, look.order); this.syncTabs();
     return () => {
       if (this.scope.disposed) return;
-      button.replaceChildren(...original); button.dataset['order'] = '0';
+      button.replaceChildren(...original); delete button.dataset['order'];
       this.tabBar.insertBefore(button, next?.parentNode === this.tabBar ? next : this.tabBar.firstChild); this.syncTabs();
     };
   }
-  /** HOST-AUDIT HA28: a play tab that runs an owner's action (a book, a declared panel) instead of showing a panel here:
-   *  the menu closes and `run` opens it. */
+  /** HOST-AUDIT HA28: a play tab that runs an owner's action (a book, a declared panel) instead of showing a panel here.
+   *  The owner says what becomes of the menu: a book closes it and resumes play itself, a panel opens over it. */
   addActionTab(spec: { readonly id: string; readonly title: string; readonly icon?: IconId; readonly order: number }, run: () => void): () => void {
     const scope = this.scope.child(`action.${spec.id}`);
     const button = tabButton(spec.title, spec.icon);
     button.dataset['action'] = spec.id; button.dataset['group'] = 'play';
-    listenTap(scope, button, () => { this.close(); run(); });
+    listenTap(scope, button, () => { run(); });
     this.placeTab(button, spec.order); this.syncTabs();
     scope.onDispose(() => { button.remove(); if (!this.scope.disposed) this.syncTabs(); });
     return () => { scope.dispose(); };

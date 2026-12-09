@@ -12,6 +12,8 @@ import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
 import { bagMenu } from '../bag/tabs';
 import type { Tab } from '@wildshard/format/uiWidgets';
+import { parsePanelDefinition } from '@wildshard/format/panelTemplate';
+import { DataPanel } from '../ui/dataPanels';
 
 type HudSource = Pick<Shardfile, 'ui' | 'encounters' | 'state' | 'targets' | 'sim' | 'widgets'>;
 /** The stay's HUD, Bag, frame clock and boss panels' page: the page's (`enterDataCellHud`), or a test's. */
@@ -38,7 +40,18 @@ export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePa
   const at = stayContext(page.context, stay, instance);
   // HOST-AUDIT HA28: the cell's tab rows shape the page's bag for the stay; the page's come back when the feet leave
   const tabs = (source.widgets ?? []).filter((row): row is Tab => row.kind === 'tab');
-  if (tabs.length > 0) bagMenu(page.play.menu).declare(tabs, stay);
+  if (tabs.length > 0) {
+    const bag = bagMenu(page.play.menu);
+    bag.declare(tabs, stay);
+    // its declared panels open from its tabs while the feet are in it
+    for (const row of source.widgets ?? []) if (row.kind === 'panel') {
+      let panel: DataPanel | null = null;
+      stay.onDispose(bag.offerPanel(row.id, () => {
+        panel ??= new DataPanel(parsePanelDefinition(row.panel), { scope: stay.child(`panel.${row.id}`) });
+        panel.open();
+      }));
+    }
+  }
   // HOST-AUDIT HA28: the cell's admitted assets, where its icon atlas image is read, as a one-shard page reads its own
   installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), ...pageMode(page.context), boss: {
     lock: on => { page.play.weapons.setEnabled(!on); },

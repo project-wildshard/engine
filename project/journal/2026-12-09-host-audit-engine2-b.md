@@ -244,3 +244,17 @@ the worktree until the coordinator says the cut is done.
   cell (`BagMenu.declare`); the page's rows come back when they leave.
 - A grid cell whose theme declares fonts hands its HUD the copy's
   assets, as a cell with a hashed atlas already did.
+
+### Codex on the tab rows (NO, five findings, all fixed)
+
+- MAP stays first until a `map` row orders it: a plugin tab with a
+  negative order no longer slips ahead of it in a zone with no rows.
+- An action tab no longer closes the menu (that resumed play and took
+  the pointer before the overlay opened). The owner decides: the book
+  closes the menu silently and resumes play itself on its own close; a
+  declared panel opens over the menu.
+- A grid stay offers its own declared panels for its tab rows, on the
+  stay's scope; the latest offer of a name opens it and the page's
+  comes back when the stay ends.
+- The retained compendium offers the journal too.
+- An open bag stays on its tab when an owner's offer reshapes it.

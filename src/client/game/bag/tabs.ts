@@ -46,7 +46,7 @@ const text = (node: HTMLElement, selector: string, value: string): void => {
   const child = node.querySelector(selector); if (child === null) throw new Error(`Missing Bag text slot ${selector}`); child.textContent = value;
 };
 const words = (cls: string, value: string): HTMLElement => { const node = el(cls); node.textContent = value; return node; };
-type BagHost = Pick<GameMenu, 'scope' | 'isOpen' | 'refresh' | 'close' | 'addTab' | 'addTabFragment'> & Partial<Pick<GameMenu, 'dressMap' | 'addActionTab'>>;
+type BagHost = Pick<GameMenu, 'scope' | 'isOpen' | 'refresh' | 'close' | 'addTab' | 'addTabFragment'> & Partial<Pick<GameMenu, 'dressMap' | 'addActionTab' | 'tab' | 'open'>>;
 /** The bag's own tabs by the format's panel names; any other a row opens is an owner's (`offerPanel`). */
 const OWN_PANELS = new Set(['gear', 'finds', 'pack', 'feats', 'map']);
 const installed = new WeakMap<BagHost, BagMenu>();
@@ -64,8 +64,9 @@ export class BagMenu {
   private declaredRows: readonly Tab[];
   /** what the rows in force put up (the gear, pack and feats tabs, the map's dress, action tabs), taken down to reshape */
   private readonly shaped: (() => void)[] = [];
-  /** the panels other owners open from a tab (the journal's book, a declared panel), by the format's panel name */
-  private readonly openers = new Map<string, () => void>();
+  /** the panels other owners open from a tab (the journal's book, a declared panel), by the format's panel name; the
+   *  latest offer of a name opens it (a grid stay's panel over the page's), the earlier back when it ends */
+  private readonly openers = new Map<string, (() => void)[]>();
   constructor(menu: BagHost, opts: BagMenuOptions) {
     this.menu = menu; this.opts = opts; this.declaredRows = opts.declared ?? [];
     if (installed.has(menu)) throw new Error('Bag tabs already installed');
@@ -77,6 +78,8 @@ export class BagMenu {
   }
   /** Put up the tabs the rows in force ask for (taking down the last shape first). */
   private shape(): void {
+    // an open bag stays on its tab across the reshape (GEAR when that tab is gone)
+    const was = this.menu.isOpen ? this.menu.tab : undefined;
     for (const off of this.shaped.splice(0)) off();
     if (this.findsOff !== null) { this.findsOff(); this.findsOff = null; }
     const opts = this.opts;
@@ -93,11 +96,12 @@ export class BagMenu {
     // HOST-AUDIT HA28: a row opening a panel the bag does not draw (the journal, a declared panel) is a tab that runs
     // its owner's opener; with no owner on this page it adds nothing
     for (const row of this.declaredRows) {
-      const open = this.openers.get(row.panel);
+      const open = this.openers.get(row.panel)?.at(-1);
       if (OWN_PANELS.has(row.panel) || open === undefined || this.menu.addActionTab === undefined) continue;
       this.shaped.push(this.menu.addActionTab({ id: row.id, title: row.title ?? row.panel, ...(row.icon === undefined ? {} : { icon: row.icon as IconId }), order: row.order }, open));
     }
     this.syncFinds();
+    if (was !== undefined && this.menu.isOpen) this.menu.open?.(was);
   }
   /** HOST-AUDIT HA28: a grid stay's own tab rows in force while `scope` lasts; the page's come back after it. */
   declare(rows: readonly Tab[], scope: { onDispose: (fn: () => void) => void }): void {
@@ -107,12 +111,14 @@ export class BagMenu {
   }
   /** HOST-AUDIT HA28: an owner opens `panel` (the format's name: `journal`, a declared panel's id) when a tab row asks. */
   offerPanel(panel: string, open: () => void): () => void {
-    if (this.openers.has(panel)) throw new Error(`Duplicate Bag panel opener: ${panel}`);
-    this.openers.set(panel, open);
+    const offers = this.openers.get(panel) ?? [], offer = (): void => { open(); };
+    offers.push(offer); this.openers.set(panel, offers);
     if (this.declaredRows.some(row => row.panel === panel)) this.shape();
     return () => {
-      if (this.openers.get(panel) !== open) return;
-      this.openers.delete(panel);
+      const at = offers.indexOf(offer);
+      if (at === -1) return;
+      offers.splice(at, 1);
+      if (offers.length === 0 && this.openers.get(panel) === offers) this.openers.delete(panel);
       if (!this.menu.scope.disposed && this.declaredRows.some(row => row.panel === panel)) this.shape();
     };
   }

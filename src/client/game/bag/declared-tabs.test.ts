@@ -80,3 +80,13 @@ test('panel rows join the named panels; a name in both is refused', async () => 
   expect(Object.keys(await readDataPanels(product([{ kind: 'panel', id: 'count', panel: FRAME }], { board: FRAME })))).toEqual(['board', 'count']);
   await expect(readDataPanels(product([{ kind: 'panel', id: 'board', panel: FRAME }], { board: FRAME }))).rejects.toThrow(/declared twice/u);
 });
+
+test('an open bag keeps its tab when an owner reshapes it', () => {
+  const reopened: string[] = [];
+  const menu = { scope: new Scope('menu'), isOpen: true, tab: 'gear', open: (tab: string) => { reopened.push(tab); }, refresh: () => undefined, close: () => undefined,
+    addTab: () => () => undefined, addTabFragment: () => () => undefined, addActionTab: () => () => undefined };
+  const bag = new BagMenu(menu, { declared: [{ kind: 'tab', id: 'tab.book', panel: 'journal', order: 60 }], inventory: { slots: 0 }, progress: { rows: [] } } as unknown as ConstructorParameters<typeof BagMenu>[1]);
+  reopened.length = 0;
+  bag.offerPanel('journal', () => undefined);
+  expect(reopened).toEqual(['gear']);
+});

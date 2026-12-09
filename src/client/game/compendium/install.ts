@@ -141,6 +141,7 @@ function installRetainedCompendium(host: CompendiumHost, context: ShardContext, 
     disc.innerHTML = `${GLYPH_BOOK}Journal`;
     hudSlots.pill(disc, () => { if (hud.entered) journal.open(); }, journal.scope);
     scope.onDispose(bagMenu(menu).addFinds('compendium', () => compendiumFinds(state, (id) => { journal.open(id); })));
+    scope.onDispose(bagMenu(menu).offerPanel('journal', () => { journal.open(); })); // HOST-AUDIT HA28: a `journal` tab row
     context.app.input.bind('journal', () => { journal.open(); }, journal.scope, () => hud.entered && !menu.isOpen && !journal.isOpen);
     let holdScope = journal.scope.child('resume-hold'), stillScope = journal.scope.child('still');
     journal.onOpen = () => {

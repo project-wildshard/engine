@@ -34,6 +34,10 @@ test('a map row retitles and moves the MAP tab; its end puts it back', () => {
   const menu = menuOf();
   menu.addTab({ id: 'gear', title: 'GEAR', icon: 'pack', order: 10 });
   menu.addTab({ id: 'inventory', title: 'PACK', icon: 'pack', order: 30 });
+  // an unordered map stays first, even ahead of a tab of a negative order
+  const early = menu.addTab({ id: 'early', title: 'EARLY', icon: 'pack', order: -5 });
+  expect(order(menu).slice(0, 4)).toEqual(['map', 'early', 'gear', 'inventory']);
+  early();
   expect(order(menu).slice(0, 3)).toEqual(['map', 'gear', 'inventory']);
   const undress = menu.dressMap({ title: 'Chart', order: 20 });
   expect(order(menu).slice(0, 3)).toEqual(['gear', 'map', 'inventory']);
@@ -43,7 +47,7 @@ test('a map row retitles and moves the MAP tab; its end puts it back', () => {
   expect(menu.root.querySelector('[data-tab="map"] .ws-gmenu-tword')?.textContent).not.toBe('Chart');
 });
 
-test('an action tab takes its place, closes the menu and runs its owner', () => {
+test('an action tab takes its place and runs its owner', () => {
   const menu = menuOf(), run = vi.fn();
   menu.addTab({ id: 'gear', title: 'GEAR', icon: 'pack', order: 10 });
   const off = menu.addActionTab({ id: 'tab.journal', title: 'Book', icon: 'book', order: 15 }, () => { run(); });
@@ -53,7 +57,7 @@ test('an action tab takes its place, closes the menu and runs its owner', () => 
   expect(button?.hidden).toBe(false);
   button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(run).toHaveBeenCalledTimes(1);
-  expect(menu.isOpen).toBe(false);
+  expect(menu.isOpen).toBe(true);
   off();
   expect(menu.root.querySelector('[data-action="tab.journal"]')).toBeNull();
 });
