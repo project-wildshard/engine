@@ -206,3 +206,17 @@ Left:
 - a theme font the phone's boot defers (`late`) isn't in the retained
   bytes, so it keeps the engine's face; reading it through the client
   assets' reader is the next step.
+
+### Codex round 3 on HA28 (NO, one finding, fixed)
+
+- A repaint read the already-themed token and lost the fallback faces.
+  Each root and token now keeps the face list it had before any theme,
+  and every repaint puts the winning family ahead of that.
+
+Three rounds done.
+
+### Land held
+
+At 22:3x the coordinator asked every lane to hold lands while ha-engine
+cuts v0.1.133 from main's CI run on 38cfd2cdf. These commits wait in
+the worktree until the coordinator says the cut is done.

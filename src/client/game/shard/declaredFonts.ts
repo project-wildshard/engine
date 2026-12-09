@@ -5,6 +5,8 @@ import type { Scope } from '@wildshard/engine/app/scope';
 interface TokenState {
   readonly before: string;
   readonly priority: string;
+  /** the token's face list before any theme wrote it (inline or from the stylesheet): every theme's fallbacks */
+  readonly fallback: string;
   readonly installs: { readonly serial: number; family: string | undefined }[];
 }
 const tokens = new WeakMap<HTMLElement, Map<string, TokenState>>();
@@ -17,9 +19,7 @@ function paint(root: HTMLElement, token: string, state: TokenState): void {
     if (state.before === '') root.style.removeProperty(token); else root.style.setProperty(token, state.before, state.priority);
     return;
   }
-  const computed = state.before === '' ? getComputedStyle(root).getPropertyValue(token).trim() : state.before.trim();
-  const fallback = computed.includes("'ws-theme-") ? '' : computed;
-  root.style.setProperty(token, fallback === '' ? `'${family}'` : `'${family}', ${fallback}`, state.priority);
+  root.style.setProperty(token, state.fallback === '' ? `'${family}'` : `'${family}', ${state.fallback}`, state.priority);
 }
 
 /**
@@ -44,7 +44,9 @@ export async function installThemeFonts(widgets: readonly UiWidget[], assets: Re
     if (byToken === undefined) { byToken = new Map(); tokens.set(root, byToken); }
     let state = byToken.get(token);
     if (state === undefined) {
-      state = { before: root.style.getPropertyValue(token), priority: root.style.getPropertyPriority(token), installs: [] };
+      const before = root.style.getPropertyValue(token);
+      state = { before, priority: root.style.getPropertyPriority(token), installs: [],
+        fallback: before === '' ? getComputedStyle(root).getPropertyValue(token).trim() : before.trim() };
       byToken.set(token, state);
     }
     const install: TokenState['installs'][number] = { serial, family: undefined }, held = state, map = byToken;

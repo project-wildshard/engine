@@ -55,6 +55,7 @@ test('a newer theme wins whatever order the loads finish in, and the last to lea
   const older = new Scope('older'), newer = new Scope('newer');
   const a = installThemeFonts(widgets, assets, older, root, fonts), b = installThemeFonts(widgets, assets, newer, root, fonts);
   gates[1]?.(); await b; const newest = root.style.getPropertyValue('--ws-display');
+  expect(newest).toMatch(/, 'Rajdhani'$/u);
   gates[0]?.(); await a;
   expect(root.style.getPropertyValue('--ws-display')).toBe(newest);
   newer.dispose();
