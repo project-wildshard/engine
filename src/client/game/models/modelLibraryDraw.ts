@@ -1,0 +1,293 @@
+import { Color, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D, type Texture } from 'three';
+import type { ModelCollider, ModelRow } from '@wildshard/format/modelLibrary';
+import type { ColliderSpec, ModelDef, ModelPart } from '@wildshard/engine/models/model';
+import type { ModelCategory } from '@wildshard/engine/world/registry';
+import { patchShader, PATCH_ORDER } from '@wildshard/engine/render/shaderPatches';
+import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
+import { libraryChannelAttribute } from '../../../shared/game/models/libraryGlb';
+
+/**
+ * HOST-AUDIT HA11 (G6): a `models/library` row as an ordinary model, so `place` draws it the way it draws every other
+ * model (instanced or merged, culled, its levels by distance, its colliders registered):
+ *
+ * - **source**: the row's GLB (`mesh` picks one object of it, with what hangs under it), or a `card`;
+ * - **lods**: each level's GLB or mesh from its `from` metres on this tier;
+ * - **far**: past its `from`, a far `card` (one quad facing the camera, or turning upright about +Y) or an `impostor` (an
+ *   atlas of views, `grid` columns of azimuth from +z towards +x, rows of elevation, the image's top row first; the quad
+ *   shows the view nearest the camera's);
+ * - **shadow**: `self` casts from what it draws, `none` casts nothing, `proxy` casts from the proxy alone (a lod level, a
+ *   file or a mesh) through a material that writes no colour and no depth, so the near levels cast nothing themselves;
+ * - **channels**: each declared vertex channel `aName` is the GLB's `_NAME` attribute, handed to the material as `aName`;
+ * - **colliders**: boxes, spheres and capsules as they are; a mesh collider is its mesh's triangles;
+ * - **variants**: a placement's `variant` names one; its `palette` tints the GLB materials of that name, its `parts` hide
+ *   the objects of a name set false.
+ *
+ * Lights, sockets, camera fade and the contact shadow are the row's too, read by `libraryLights` and `librarySocket` for
+ * the systems that own them; they draw nothing here.
+ */
+
+/** A placed copy's choice: the variant it shows (`''`: the row as authored). */
+export interface LibraryParams { readonly variant: string }
+
+/** What the library draws from: the loaded GLBs, images and look materials. All read synchronously after `prepare`. */
+export interface LibrarySources {
+  /** the loaded scene of a product GLB; undefined: not loaded */
+  readonly scene: (file: string) => Object3D | undefined;
+  /** a loaded product image */
+  readonly image: (file: string) => Texture | undefined;
+  /** a `look.materials` surface graph's material by id; undefined: none (the GLB's own materials draw) */
+  readonly material?: (id: string) => Material | undefined;
+  /** load every file named (GLBs and images) */
+  readonly load: (glbs: readonly string[], images: readonly string[]) => Promise<void>;
+  readonly tier: 'phone' | 'desktop';
+}
+
+const CATEGORY: Readonly<Record<NonNullable<ModelRow['category']>, ModelCategory>> = {
+  buildings: 'buildings', nature: 'nature', creatures: 'creatures', people: 'people', gear: 'gear', props: 'props', cards: 'props',
+};
+const TURN = Math.PI * 2;
+
+const distance = (value: number | { readonly phone: number; readonly desktop: number }, tier: LibrarySources['tier']): number =>
+  typeof value === 'number' ? value : value[tier];
+
+/** The GLB files and images a row draws from. */
+export function libraryRowFiles(row: ModelRow): { readonly glbs: string[]; readonly images: string[] } {
+  const glbs = new Set<string>(), images = new Set<string>();
+  if (row.file !== undefined) glbs.add(row.file);
+  for (const lod of row.lods ?? []) if (lod.file !== undefined) glbs.add(lod.file);
+  if (row.shadow?.cast === 'proxy' && row.shadow.file !== undefined) glbs.add(row.shadow.file);
+  for (const collider of row.colliders ?? []) if (collider.kind === 'mesh') glbs.add(collider.file);
+  if (row.far !== undefined) images.add(row.far.file);
+  if (row.card?.image !== undefined) images.add(row.card.image);
+  return { glbs: [...glbs], images: [...images] };
+}
+
+function isMesh(node: Object3D): node is Mesh { return node instanceof Mesh; }
+
+/** The meshes an object name picks in a loaded scene (that object and what hangs under it; all of them with no name). */
+function picked(scene: Object3D, name: string | undefined): Mesh[] {
+  const root = name === undefined ? scene : scene.getObjectByName(name);
+  const out: Mesh[] = [];
+  root?.traverse(node => { if (isMesh(node)) out.push(node); });
+  return out;
+}
+
+/** Whether a mesh, or an object it hangs under, is a part the variant hides. */
+function hidden(mesh: Object3D, parts: Readonly<Record<string, boolean>> | undefined): boolean {
+  if (parts === undefined) return false;
+  for (let node: Object3D | null = mesh; node !== null; node = node.parent) if (parts[node.name] === false) return true;
+  return false;
+}
+
+/**
+ * A row as a model (see the module comment). `id` is `library/<row id>`; the shard's scenes place it by the row's id.
+ * Each copy's geometry is the GLB's, moved into the scene root's space once and shared by every copy.
+ */
+export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDef<LibraryParams> {
+  const shadow = row.shadow ?? { cast: 'self' as const };
+  const variants = new Map((row.variants ?? []).map(variant => [variant.id, variant]));
+  const geometries = new Map<Mesh, BufferGeometry>();
+  const tinted = new Map<string, Material>();
+  let shadowOnly: Material | undefined;
+  let far: { readonly geometry: BufferGeometry; readonly material: Material } | undefined;
+
+  /** a mesh's geometry in its scene's space, its channels under the names the graph reads */
+  const geometryOf = (mesh: Mesh): BufferGeometry => {
+    let geometry = geometries.get(mesh);
+    if (geometry === undefined) {
+      mesh.updateWorldMatrix(true, false);
+      geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+      for (const channel of row.channels ?? []) {
+        const name = libraryChannelAttribute(channel.name).toLowerCase(), attribute = geometry.getAttribute(name);
+        if (attribute !== undefined) { geometry.setAttribute(channel.name, attribute); geometry.deleteAttribute(name); }
+      }
+      geometry.computeBoundingSphere();
+      geometries.set(mesh, geometry);
+    }
+    return geometry;
+  };
+  /** the material a mesh draws with under a variant: the row's look graph, else its own, tinted by the palette */
+  const materialOf = (mesh: Mesh, variant: string): Material => {
+    const own = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const base = (row.material === undefined ? undefined : sources.material?.(row.material)) ?? own;
+    if (base === undefined) throw new Error(`models/library ${row.id}: a mesh with no material`);
+    const colour = variants.get(variant)?.palette?.[base.name];
+    if (colour === undefined) return base;
+    const key = `${variant}\u0000${base.uuid}`;
+    let made = tinted.get(key);
+    if (made === undefined) {
+      made = base.clone();
+      const tint: unknown = 'color' in made ? made.color : undefined;
+      if (tint instanceof Color) tint.setRGB(colour[0], colour[1], colour[2]);
+      tinted.set(key, made);
+    }
+    return made;
+  };
+  const meshesOf = (file: string | undefined, mesh: string | undefined, part: string): Mesh[] => {
+    if (file === undefined) throw new Error(`models/library ${row.id} ${part}: no file`);
+    const scene = sources.scene(file);
+    if (scene === undefined) throw new Error(`models/library ${row.id} ${part}: ${file} is not loaded`);
+    const meshes = picked(scene, mesh);
+    if (meshes.length === 0) throw new Error(`models/library ${row.id} ${part}: ${file} holds no mesh ${mesh ?? ''}`);
+    return meshes;
+  };
+  const shadowMaterial = (): Material => (shadowOnly ??= new MeshBasicMaterial({ colorWrite: false, depthWrite: false, name: `library ${row.id} shadow` }));
+  const proxyParts = (): ModelPart[] => {
+    if (shadow.cast !== 'proxy') return [];
+    const level = shadow.lod === undefined ? undefined : row.lods?.[shadow.lod];
+    const meshes = level === undefined ? meshesOf(shadow.file ?? row.file, shadow.mesh, 'shadow proxy') : meshesOf(level.file ?? row.file, level.mesh ?? (level.file === undefined ? row.mesh : undefined), 'shadow proxy');
+    return meshes.map(mesh => ({ geometry: geometryOf(mesh), material: shadowMaterial(), castShadow: true, receiveShadow: false }));
+  };
+  /** one level's parts: its meshes under the variant, casting by the shadow rule, then the proxy */
+  const level = (file: string | undefined, mesh: string | undefined, part: string, params: LibraryParams): ModelPart[] => {
+    const parts = variants.get(params.variant)?.parts;
+    const drawn: ModelPart[] = meshesOf(file, mesh, part).filter(node => !hidden(node, parts))
+      .map(node => ({ geometry: geometryOf(node), material: materialOf(node, params.variant), castShadow: shadow.cast === 'self', receiveShadow: true }));
+    return [...drawn, ...proxyParts()];
+  };
+  const farParts = (): ModelPart[] => {
+    if (row.far === undefined) return [];
+    if (far === undefined) {
+      const image = sources.image(row.far.file);
+      if (image === undefined) throw new Error(`models/library ${row.id} far: ${row.far.file} is not loaded`);
+      far = { geometry: cardGeometry(row.far.size), material: farMaterial(image, row.far, row.id) };
+    }
+    return [{ geometry: far.geometry, material: far.material, castShadow: false, receiveShadow: false }];
+  };
+  const cardParts = (): ModelPart[] => {
+    const card = row.card;
+    if (card === undefined) return [];
+    if (far === undefined) {
+      const graph = card.material === undefined ? undefined : sources.material?.(card.material);
+      const image = card.image === undefined ? undefined : sources.image(card.image);
+      let material: Material;
+      if (graph !== undefined) material = graph;
+      else if (image !== undefined) material = farMaterial(image, { kind: 'card', facing: card.facing === 'fixed' ? undefined : card.facing }, row.id);
+      else throw new Error(`models/library ${row.id} card: nothing to show`);
+      if (graph !== undefined && card.facing !== 'fixed') faceCamera(material, card.facing, undefined);
+      far = { geometry: cardGeometry(card.size), material };
+    }
+    return [{ geometry: far.geometry, material: far.material, castShadow: shadow.cast === 'self', receiveShadow: false }];
+  };
+
+  const lods = (row.lods ?? []).map((lod, i) => ({
+    from: distance(lod.from, sources.tier),
+    build: (_ctx: unknown, params: LibraryParams) => level(lod.file ?? row.file, lod.mesh ?? (lod.file === undefined ? row.mesh : undefined), `lod ${String(i)}`, params),
+  }));
+  if (row.far !== undefined) lods.push({ from: distance(row.far.from, sources.tier), build: () => farParts() });
+  const files = libraryRowFiles(row);
+  return {
+    id: `library/${row.id}`,
+    name: row.id,
+    category: CATEGORY[row.category ?? 'props'],
+    pipeline: 'blender',
+    file: row.file ?? row.card?.image ?? row.id,
+    defaults: { variant: '' },
+    variants: (row.variants ?? []).map(variant => ({ id: variant.id, label: variant.id, params: { variant: variant.id } })),
+    prepare: () => sources.load(files.glbs, files.images),
+    build: (_ctx, params) => (row.card === undefined ? level(row.file, row.mesh, 'file', params) : cardParts()),
+    ...(lods.length === 0 ? {} : { lods }),
+    ...(row.colliders === undefined ? {} : { colliders: () => (row.colliders ?? []).flatMap(collider => libraryCollider(collider, row.id, sources)) }),
+  };
+}
+
+/** A quad `size` metres, standing on its bottom edge's middle, facing +z. */
+function cardGeometry(size: readonly [number, number]): BufferGeometry {
+  return new PlaneGeometry(size[0], size[1]).translate(0, size[1] / 2, 0);
+}
+
+/** A far form's lit, alpha-cut material over its image, turned to the camera in the vertex shader. */
+function farMaterial(image: Texture, far: { readonly kind: 'card' | 'impostor'; readonly facing?: 'camera' | 'upright' | undefined; readonly views?: 'ring' | 'hemisphere' | 'sphere'; readonly grid?: readonly [number, number] }, id: string): Material {
+  const material = new MeshStandardMaterial({ map: image, alphaTest: 0.5, roughness: 1, metalness: 0, name: `library ${id} far` });
+  const facing = far.kind === 'impostor' ? (far.views === 'ring' ? 'upright' : 'camera') : far.facing;
+  if (facing !== undefined) faceCamera(material, facing, far.kind === 'impostor' ? { views: far.views ?? 'ring', grid: far.grid ?? [1, 1] } : undefined);
+  return material;
+}
+
+/**
+ * Turn a quad to the camera in its vertex shader, per copy (instanced and batched copies too): `camera` faces it whole,
+ * `upright` turns it about +Y only. An impostor also picks its atlas cell from the camera's direction in the copy's own
+ * frame. The copy's scale sizes the quad; its lighting normal faces the camera.
+ */
+function faceCamera(material: Material, facing: 'camera' | 'upright', impostor: { readonly views: 'ring' | 'hemisphere' | 'sphere'; readonly grid: readonly [number, number] } | undefined): void {
+  const [columns, rows] = impostor?.grid ?? [1, 1];
+  const elevation = impostor?.views === 'sphere' ? '(asin(clamp(wsLocal.y, -1.0, 1.0)) + 1.5707963) / 3.1415927'
+    : impostor?.views === 'hemisphere' ? 'max(asin(clamp(wsLocal.y, -1.0, 1.0)), 0.0) / 1.5707963' : '0.0';
+  const key = `library-face|${facing}|${impostor === undefined ? '-' : `${impostor.views}|${String(columns)}x${String(rows)}`}`;
+  patchShader(material, 'library.face', PATCH_ORDER.decorate, shader => {
+    const cell = impostor === undefined ? '' : `
+      vec3 wsLocal = transpose(mat3(normalize(wsWorld[0].xyz), normalize(wsWorld[1].xyz), normalize(wsWorld[2].xyz))) * normalize(cameraPosition - wsCentre);
+      float wsColumn = mod(floor(atan(wsLocal.x, wsLocal.z) / ${TURN.toFixed(7)} * ${columns.toFixed(1)} + 0.5), ${columns.toFixed(1)});
+      float wsRow = floor(${elevation} * ${(rows - 1).toFixed(1)} + 0.5);
+      #ifdef USE_MAP
+        vMapUv = vec2((wsColumn + uv.x) / ${columns.toFixed(1)}, 1.0 - (wsRow + 1.0 - uv.y) / ${rows.toFixed(1)});
+      #endif`;
+    const turn = facing === 'camera' ? `
+      vec4 mvPosition = viewMatrix * vec4(wsCentre, 1.0);
+      mvPosition.xy += transformed.xy * wsScale;
+      #ifndef FLAT_SHADED
+        vNormal = vec3(0.0, 0.0, 1.0);
+      #endif` : `
+      vec3 wsToCamera = cameraPosition - wsCentre; wsToCamera.y = 0.0;
+      wsToCamera = length(wsToCamera) > 1e-5 ? normalize(wsToCamera) : vec3(0.0, 0.0, 1.0);
+      vec3 wsAt = wsCentre + vec3(wsToCamera.z, 0.0, -wsToCamera.x) * transformed.x * wsScale.x + vec3(0.0, transformed.y * wsScale.y, 0.0);
+      vec4 mvPosition = viewMatrix * vec4(wsAt, 1.0);
+      #ifndef FLAT_SHADED
+        vNormal = normalize((viewMatrix * vec4(wsToCamera, 0.0)).xyz);
+      #endif`;
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
+      mat4 wsCopy = mat4(1.0);
+      #ifdef USE_BATCHING
+        wsCopy = batchingMatrix;
+      #endif
+      #ifdef USE_INSTANCING
+        wsCopy = instanceMatrix * wsCopy;
+      #endif
+      mat4 wsWorld = modelMatrix * wsCopy;
+      vec3 wsCentre = (wsWorld * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      vec2 wsScale = vec2(length(wsWorld[0].xyz), length(wsWorld[1].xyz));${cell}${turn}
+      gl_Position = projectionMatrix * mvPosition;`);
+  }, { key: prior => `${prior}|${key}`, pureKey: true });
+}
+
+const UP = new Vector3(0, 1, 0);
+/** A row's collider as the registry takes it. A mesh collider is its mesh's triangles, in the row's space. */
+export function libraryCollider(collider: ModelCollider, id: string, sources: Pick<LibrarySources, 'scene'>): ColliderSpec[] {
+  switch (collider.kind) {
+    case 'box': return [{ kind: 'box', x: collider.centre[0], y: collider.centre[1], z: collider.centre[2], hx: collider.half[0], hy: collider.half[1], hz: collider.half[2], ...(collider.yaw === undefined ? {} : { yaw: collider.yaw }) }];
+    case 'sphere': return [{ kind: 'ball', x: collider.centre[0], y: collider.centre[1], z: collider.centre[2], radius: collider.radius }];
+    case 'capsule': {
+      const from = new Vector3(...collider.from), to = new Vector3(...collider.to), axis = to.clone().sub(from), length = axis.length();
+      const rot = length > 0 ? new Quaternion().setFromUnitVectors(UP, axis.divideScalar(length)) : new Quaternion();
+      const mid = from.add(to).multiplyScalar(0.5);
+      return [{ kind: 'capsule', x: mid.x, y: mid.y, z: mid.z, halfHeight: length / 2, radius: collider.radius, rot: { x: rot.x, y: rot.y, z: rot.z, w: rot.w } }];
+    }
+    case 'mesh': {
+      const scene = sources.scene(collider.file);
+      if (scene === undefined) throw new Error(`models/library ${id} collider: ${collider.file} is not loaded`);
+      return picked(scene, collider.mesh).map(mesh => trimeshOf(mesh));
+    }
+    default: return [];
+  }
+}
+
+function trimeshOf(mesh: Mesh): ColliderSpec {
+  mesh.updateWorldMatrix(true, false);
+  const position = mesh.geometry.getAttribute('position'), at = new Vector3(), world = new Matrix4().copy(mesh.matrixWorld);
+  const label = { owner: 'game/model-library', asset: 'collider', kind: 'geometry-cpu' } as const;
+  const vertices = ownedArray(Float32Array, position.count * 3, label);
+  for (let i = 0; i < position.count; i++) { at.fromBufferAttribute(position, i).applyMatrix4(world); vertices.set([at.x, at.y, at.z], i * 3); }
+  const index = mesh.geometry.getIndex();
+  const indices = ownedArray(Uint32Array, index === null ? position.count : index.count, label);
+  for (let i = 0; i < indices.length; i++) indices[i] = index === null ? i : index.getX(i);
+  return { kind: 'trimesh', x: 0, y: 0, z: 0, vertices, indices };
+}
+
+/** A row's lights in its own space, for the owner of light points. */
+export function libraryLights(row: ModelRow): NonNullable<ModelRow['lights']> { return row.lights ?? []; }
+
+/** A socket's place in the row's space (its bone's, when it names one, is the rig's to resolve), or undefined. */
+export function librarySocket(row: ModelRow, id: string): { readonly at: readonly [number, number, number]; readonly yaw: number; readonly bone?: string } | undefined {
+  const socket = row.sockets?.find(entry => entry.id === id);
+  return socket === undefined ? undefined : { at: socket.at, yaw: socket.yaw ?? 0, ...(socket.bone === undefined ? {} : { bone: socket.bone }) };
+}

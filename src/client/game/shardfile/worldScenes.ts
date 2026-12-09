@@ -18,7 +18,7 @@ import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 import { SceneHandles } from './sceneHandles';
 import { assertSceneProfile } from './sceneProfile';
 import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedMesh, type Material, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Sphere, Vector3 } from 'three';
-import { sharedModelContext } from '@wildshard/engine/models/model';
+import { sharedModelContext, type ModelDef } from '@wildshard/engine/models/model';
 import { modelSpaceDrawPosition, type OwnedDrawGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { bindWorldSceneModelSources, defineWorldSceneCatalogue } from '../models/worldSceneCatalogue';
 import { defineSpecimenCatalogue,prepareSpecimenCatalogue } from '../models/specimenCatalogue';
@@ -56,6 +56,7 @@ import type { ModelLibrary } from '../models/geometry';
 import { admittedWorldScenePool, tierFile } from './scenePools';
 import { createWorldScene, bindWorldSceneParts } from '../models/scene';
 import { hasLentLook, lentLook, lentMappedLook, lendLooks, sceneMaterial } from './lentLooks';
+import { shardLibraryModels } from './libraryModels';
 import { runtimeLookMaterials } from './runtimeFolder';
 import { loadingUnits } from '@wildshard/engine/boot/waits';
 import { timeClientPreparation } from './preparationTiming';
@@ -268,6 +269,9 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
   }
   const placements: WorldScenePlacementRow[] = [], declaredModels = new Map((catalogue?.models ?? []).map(model => [model.key, model]));
   const specimenKeys = new Set((section.specimens ?? []).map(model => model.key));
+  // HOST-AUDIT HA11: a placement may name a `models/library` row, drawn as an ordinary model
+  const libraryModels = shardLibraryModels({ product, owner: resident, tier: TIER,
+    material: id => sceneMaterial(resident, product.slug, id) ?? (hasLentLook(id) ? lentLook(id) : undefined) });
   const admissionSlice = workSlice(undefined, resident);
   await timeClientPreparation(product.slug, 'scene.placement-admission', async () => {
     const declarations = section.placements ?? [];
@@ -291,7 +295,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       if (row.id !== declared.id) throw new Error('Scene placement blob identity differs');
       placements.push(row);
       const model = declaredModels.get(row.model);
-      if (model === undefined && !specimenKeys.has(row.model)) throw new Error(`Missing scene placement model: ${row.model}`);
+      if (model === undefined && !specimenKeys.has(row.model) && libraryModels?.has(row.model) !== true) throw new Error(`Missing scene placement model: ${row.model}`);
       if (row.batch !== undefined) {
         const batch = batches.get(row.batch);
         if (batch === undefined || row.draw !== 'batched' || model === undefined || model.choices.some(choice => [choice.draws, ...choice.lods.map(level => level.draws)].some(draws => draws.length !== 1 || draws.some(draw => draw.material !== batch.material)))) throw new Error('Scene placement cannot share the declared batch');
@@ -711,9 +715,11 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       bindWorldSceneModelSources(sharedModelContext(sky), product.shardfile.identity.slug, { catalogue, geometries, materials, plumbing: product.shardfile.plumbing, scenes: modelScenes }, owner);
       // G3: a placement names a site model, or one of the section's code-built specimens (the specimen catalogue host)
       const sites = defineWorldSceneCatalogue(catalogue), specimens = section.specimens === undefined ? null : defineSpecimenCatalogue<Record<string, Record<string, unknown>>>(section.specimens,undefined,{},specimenFiles);
-      const definitions = { model: (key: string) => specimens !== null && section.specimens?.some(model => model.key === key) === true ? specimens.model(key) : sites.model(key),
+      const definitions = { model: (key: string) => libraryModels?.has(key) === true ? libraryModels.model(key) as unknown as ModelDef<Record<string, unknown>>
+        : specimens !== null && section.specimens?.some(model => model.key === key) === true ? specimens.model(key) : sites.model(key),
         // NT6: a site model's horizontal reach from its origin (its widest choice's diagonal: any origin inside its box)
         reach: (key: string) => Math.max(0, ...(catalogue?.models.find(model => model.key === key)?.choices.map(choice => Math.hypot(choice.size[0], choice.size[2])) ?? [])) };
+      if (libraryModels !== undefined) await libraryModels.prepare(placements.flatMap(row => (libraryModels.has(row.model) ? [row.model] : [])));
       for (const row of placements) {
         const model = catalogue.models.find(entry => entry.key === row.model);
         const needed = new Set(model?.choices.flatMap(choice => choice.draws.concat(choice.lods.flatMap(level => level.draws)).map(draw => draw.material)));

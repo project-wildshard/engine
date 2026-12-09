@@ -20,3 +20,35 @@ main and rides ha-engine's releases; it cuts none and moves no pin.
   `attribute` reads) is the custom attribute `_NAME`: glTF wants the
   underscore, and the format's sway already calls its channel `_SWAY`.
   Format should say so in the row's doc comment.
+
+## HA11: library rows draw
+
+- A `world/scenes` placement may name a `models/library` row by id. It
+  draws through `place` like every other model (instanced or merged,
+  culled, levels by distance, colliders on the registry), so a library
+  row costs what a catalogue model costs: two hundred copies of a
+  three-part row are three instanced draws (a test says so).
+  - `models/modelLibraryDraw.ts` turns a row into a `ModelDef`: the
+    named mesh and what hangs under it, moved into the row's space once
+    and shared; channels renamed from `_name` to `aName`; the row's look
+    graph (`sceneMaterial`, else a lent look), else the GLB's own;
+    variants as the model's variants (palette tints the GLB material of
+    that name, `parts: false` hides an object and what hangs under it).
+  - Levels at the tier's `from`. The far form is the last level: a quad
+    turned in its vertex shader (`camera` whole, `upright` about +Y) per
+    copy, instanced copies too; an impostor picks its atlas cell from
+    the camera's direction in the copy's frame (columns of azimuth from
+    +z towards +x, rows of elevation, the image's top row first; format
+    should write the row order down). Far forms cast and take no shadow.
+  - Shadow `proxy`: the drawn levels cast nothing, and the proxy casts
+    through a material that writes no colour or depth.
+  - Colliders: box, sphere (ball), capsule (centre, half height, turned
+    from +Y to its axis) and mesh (its triangles).
+  - `shardfile/libraryModels.ts` loads each file once (the bounded rig
+    parser; images as upright bitmaps), for the scene's resident scope.
+- A shard with no library, or placements that name none, runs exactly
+  the code it ran: the library is undefined and every check falls back.
+- Left: lights, sockets, camera fade and contact shadows are read
+  (`libraryLights`, `librarySocket`) but have no owner wired; the server
+  doesn't register library colliders yet (HD39's one set needs the
+  server's placement collider path to read the rows too).
