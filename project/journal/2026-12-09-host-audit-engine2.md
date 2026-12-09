@@ -143,3 +143,26 @@ Left, and why:
 - the page serves global channel values, not the local cell blend at
   the camera, and rain does not sample cover yet. Model shelter and
   sky keys are as above. Bodies do not read the climate wind.
+
+### Codex round 2 (NO, twelve findings)
+
+Fixed:
+- a lift's top-up ran outside every lift too (rise 0 beat any falling
+  impulse) and cancelled downward shoves everywhere; it now runs only
+  inside a lift;
+- a hold naming a `player.` field reads only against present players,
+  so `none: ['player.x']` can't pass on a playerless record. A quest
+  hold reads the world's flags alone, and each player's book whole in
+  a room;
+- a mode that pinned a state before a climate hold gets it back when
+  the hold lets go;
+- climate rows live under `weather.cl.*`, beside the sky's `weather.*`
+  rows, out of the `climate.*` names a field could take;
+- the page's wind gusts only when the climate declares a gust;
+- hold channel ids and the curtains' rain per state are read once.
+
+Left, the same as round 1: ordered events and the script ABI ids,
+native, runtime-plan and grid paths, local channel sampling at the
+camera and sky keys, cover feeds (model placements, anchored volumes,
+rain), bodies reading the wind, and a strike `hit`'s timed effects
+(only damage and tags are carried).

@@ -7,7 +7,7 @@
  */
 import { Vector3 } from 'three';
 import type { ShardRows } from '@wildshard/format/rows';
-import type { WeatherClimate } from '@wildshard/format/weatherClimate';
+import type { WeatherClimate, WeatherCondition } from '@wildshard/format/weatherClimate';
 import type { Rng } from '@wildshard/format/seededRng';
 import type { SimHost } from '@wildshard/engine/sim';
 import { publishWorldState, type StateNetRow } from '@wildshard/engine/sim/shardRows';
@@ -34,16 +34,24 @@ export function climateHostCondition(host: Pick<SimHost, 'flags' | 'quests' | 'p
     const dot = flag.indexOf('.'), scope = flag.slice(0, dot), name = flag.slice(dot + 1);
     return (scope === 'shared' || (scope === 'player' && player !== undefined)) && field?.(scope, name, player) === 1;
   };
+  /** Whether a condition names a player's own field, so it reads only against present players (cached per row). */
+  const perPlayer = new WeakMap<WeatherCondition, boolean>();
+  const namesPlayer = (condition: WeatherCondition): boolean => {
+    let names = perPlayer.get(condition);
+    if (names === undefined) {
+      names = [condition.all, condition.any, condition.none, condition.count?.of].some(list => list?.some(flag => flag.startsWith('player.')) === true);
+      perPlayer.set(condition, names);
+    }
+    return names;
+  };
   return (condition, quest) => {
     if (quest !== undefined) {
-      book = host.flags;
-      if (climateConditionHolds(condition, inBook)) return true;
-      if (host.players.size <= 1) return false;
+      // alone, the world's flags are the lead's book; in a room each present player's own book is read whole
+      if (host.players.size <= 1) { book = host.flags; return climateConditionHolds(condition, inBook); }
       for (const each of questBooks(host).each()) { book = each.flags; if (climateConditionHolds(condition, inBook)) return true; }
       return false;
     }
-    player = undefined;
-    if (climateConditionHolds(condition, inFields)) return true;
+    if (!namesPlayer(condition)) { player = undefined; return climateConditionHolds(condition, inFields); }
     for (const id of host.players.keys()) { player = id; if (climateConditionHolds(condition, inFields)) return true; }
     return false;
   };
@@ -92,7 +100,7 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
     }
     if (climate.lifts !== undefined) for (const player of standing) {
       const rise = model.liftAt(player.position);
-      if (rise > player.impulse.y) player.addImpulse(impulse.set(0, rise - player.impulse.y, 0));
+      if (rise > 0 && rise > player.impulse.y) player.addImpulse(impulse.set(0, rise - player.impulse.y, 0));
     }
   };
   const cellRows = model.cells.map(cell => ({ cell, x: { name: CLIMATE_ROW.cellX(cell.row.id), value: 0 }, z: { name: CLIMATE_ROW.cellZ(cell.row.id), value: 0 }, s: { name: CLIMATE_ROW.cellState(cell.row.id), value: -1 } }));

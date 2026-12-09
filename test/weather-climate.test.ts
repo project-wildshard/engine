@@ -77,6 +77,13 @@ test('a hold that starts mid-phase draws nothing from the chain, and a mode hold
   run(held, 0.5, flagged(() => true));
   run(held, 0.5, none);
   expect(held.chain.hold).toBe(true); expect(held.chain.climateHold).toBe(false);
+  // a mode pinned `cloudy`; a hold took it to `storm`; letting go hands `cloudy` back
+  const pinned = model({ holds: [{ id: 'h', while: { all: ['shared.on'] }, state: 'storm', priority: 1 }] });
+  pinned.chain.force('cloudy', 0); pinned.chain.hold = true;
+  run(pinned, 0.2, flagged(() => true));
+  expect(pinned.chain.state).toBe('storm');
+  run(pinned, 0.2, none);
+  expect(pinned.chain.state).toBe('cloudy');
 });
 
 test('a strike on a built-in channel flashes the chain number the wire sends, then fades', () => {

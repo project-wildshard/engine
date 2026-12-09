@@ -43,10 +43,10 @@ const CELL_HOLDS = 0.5;
 /** Cover map cells kept before the map starts over (a bound on what a long walk can keep). */
 const COVER_CELLS = 65_536;
 
-/** The rows the server publishes a climate under: `state:climate.…` (wind speed, the last strike, each cell). */
+/** The rows the server publishes a climate under, beside the sky's own `weather.…` rows: wind speed, the last strike, each cell. */
 export const CLIMATE_ROW = {
-  wind: 'climate.wind', strikeSerial: 'climate.strike.#', strikeIndex: 'climate.strike.i', strikeX: 'climate.strike.x', strikeZ: 'climate.strike.z',
-  cellX: (id: string): string => `climate.c.${id}.x`, cellZ: (id: string): string => `climate.c.${id}.z`, cellState: (id: string): string => `climate.c.${id}.s`,
+  wind: 'weather.cl.wind', strikeSerial: 'weather.cl.strike.#', strikeIndex: 'weather.cl.strike.i', strikeX: 'weather.cl.strike.x', strikeZ: 'weather.cl.strike.z',
+  cellX: (id: string): string => `weather.cl.c.${id}.x`, cellZ: (id: string): string => `weather.cl.c.${id}.z`, cellState: (id: string): string => `weather.cl.c.${id}.s`,
 } as const;
 
 /** A point in the world (metres). */
@@ -58,7 +58,8 @@ export type ClimateCondition = (condition: WeatherCondition, quest: string | und
 export interface ClimateChain {
   readonly state: string;
   readonly n: Record<string, number>;
-  /** The climate's own hold, apart from a mode's. */
+  /** A mode's hold, and the climate's own. */
+  readonly hold: boolean;
   climateHold: boolean;
   force: (state: string, at?: number) => void;
 }
@@ -177,6 +178,10 @@ export class ClimateModel {
   private gustLeft = 0;
   private gustAt = -1;
   private lastState: string;
+  /** The state the chain stood in when a climate hold took it. */
+  private heldFrom: string | undefined;
+  /** Each hold's channel ids, read once. */
+  private readonly holdChannels = new Map<WeatherHold, readonly string[]>();
   private readonly forcedValues = new Map<string, number>();
   /** Built-in channels a strike flashed: the flash's level, which fades at FLASH_FADE and lifts the chain's number. */
   private readonly flashes = new Map<string, number>();
@@ -228,7 +233,13 @@ export class ClimateModel {
    *  the chain draw a transition it would not keep. */
   hold(condition: ClimateCondition): void {
     const global = this.winningHolds(condition).global;
-    if (global?.state === undefined) { this.chain.climateHold = false; return; }
+    if (global?.state === undefined) {
+      // a mode that pinned a state before the hold gets it back
+      if (this.chain.climateHold && this.chain.hold && this.heldFrom !== undefined && this.chain.state !== this.heldFrom) this.chain.force(this.heldFrom, 0);
+      this.chain.climateHold = false; this.heldFrom = undefined;
+      return;
+    }
+    if (!this.chain.climateHold) this.heldFrom = this.chain.state;
     if (this.chain.state !== global.state) this.chain.force(global.state, 0);
     this.chain.climateHold = true;
   }
@@ -324,7 +335,9 @@ export class ClimateModel {
       if (!condition(hold.while, hold.quest)) continue;
       if (hold.cell !== undefined) { if (wins(out.cells.get(hold.cell), hold)) out.cells.set(hold.cell, hold); continue; }
       if (hold.state !== undefined && wins(out.global, hold)) out.global = hold;
-      for (const channel of Object.keys(hold.values ?? {})) if (wins(out.values.get(channel), hold)) out.values.set(channel, hold);
+      let channels = this.holdChannels.get(hold);
+      if (channels === undefined) { channels = Object.keys(hold.values ?? {}); this.holdChannels.set(hold, channels); }
+      for (const channel of channels) if (wins(out.values.get(channel), hold)) out.values.set(channel, hold);
     }
     return out;
   }

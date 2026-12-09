@@ -59,6 +59,7 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
   serveRead('weather.state', () => state, scope);
   serveRead('weather.intensity', () => values['rain'] ?? 0, scope);
 
+  const rainOf = new Map(row.states.map(each => [each.id, each.numbers['rain'] ?? 0]));
   const curtains: Curtain[] = [];
   for (const cell of row.climate.cells ?? []) {
     if (cell.curtain === undefined) continue;
@@ -101,13 +102,13 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
       cellStates.set(cell.id, inside);
     }
     for (const curtain of curtains) {
-      const inside = cellStates.get(curtain.id), rain = inside === undefined ? 0 : row.states.find(s => s.id === inside)?.numbers['rain'] ?? 0;
+      const inside = cellStates.get(curtain.id), rain = inside === undefined ? 0 : rainOf.get(inside) ?? 0;
       curtain.group.visible = rain > 0;
       if (!curtain.group.visible) continue;
       curtain.group.position.set(read(CLIMATE_ROW.cellX(curtain.id)) ?? 0, 0, read(CLIMATE_ROW.cellZ(curtain.id)) ?? 0);
       curtain.material.opacity = CURTAIN_OPACITY * Math.min(1, rain);
     }
     const wind = row.climate.wind, speed = read(CLIMATE_ROW.wind);
-    if (wind !== undefined && speed !== undefined) worldWind.setTarget(speed, wind.direction, wind.gust?.strength ?? worldWind.gustiness, 2);
+    if (wind !== undefined && speed !== undefined) worldWind.setTarget(speed, wind.direction, wind.gust?.strength ?? 0, 2);
   };
 }
