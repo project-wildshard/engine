@@ -507,3 +507,16 @@ have none of.
   declared. Its `level`, `con` and `status`, and the elite and boss
   plates, still wait: the page has no creature levels or status feed
   yet.
+
+## Pin shard-format 0.93.0
+
+- The API serves 0.93.0 (api-server v0.41.10), so engine pins it.
+  0.93.0 adds HA7 `look.style`, HA11 `models/library` and HA9
+  `climate`. All three migration steps are `affects: []`, so a cooked
+  preparation stays good. That makes the cook record a same-output
+  declaration at 1.39.0, not a bump (`cookVersion.ts --same`).
+- Typecheck is clean against it. The engine reads none of the three
+  new sections yet. They are the next E steps: lower `sceneMask` and
+  `worldField` and merge `GRAPH_STYLE_OPS`, read `models/library` and
+  add its asset admission checks, read `climate`, and look up atlas
+  icons in finds and finishes against `ui/ui` at folder admission.

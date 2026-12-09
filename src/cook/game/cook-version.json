@@ -1,6 +1,7 @@
 {
   "cookVersion": "1.39.0",
-  "cookHash": "aa4723d4937ac82cfafee51903e53e73f662343afe61fc801cea47dd8354d225",
+  "cookHash": "2500936f24bce2860e2d2d86db2db6b12bacce8d27dea5957b5787b037a8d46f",
   "formatVersion": "0.1.0.6",
-  "goldenDigest": "6d3b86ffcdbb8499a12ff0f466340686e4336eaeee78ce44aed641575f6f5040"
+  "goldenDigest": "6d3b86ffcdbb8499a12ff0f466340686e4336eaeee78ce44aed641575f6f5040",
+  "sameOutputFrom": "aa4723d4937ac82cfafee51903e53e73f662343afe61fc801cea47dd8354d225"
 }
