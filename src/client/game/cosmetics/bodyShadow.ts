@@ -1,6 +1,6 @@
 /**
  * The player's body shadow (E314 stage 3, Jake 2026-09-30: "a simple body shadow — an invisible low-poly castaway that only
- * casts a shadow"; project/archive/2026-09-30-driftwood-loot.md). The game is first person with no body, so the sand under you was empty.
+ * casts a shadow"; the 2026-09-30 loot plan in project/archive). The game is first person with no body, so the sand under you was empty.
  * Now a plain low-poly figure (legs, hips, torso, arms, neck, head: ~330 triangles) stands on your feet, turns with the
  * camera and walks — its legs and arms swing with the distance you cover (one morph target, played −1 … +1 so one pose
  * mirrors the other) and it bobs a little with each step. It draws nothing to the screen: its material writes no colour and
@@ -12,14 +12,14 @@
  * sand under you: swimming or under water, on the hoverboard, in the saddle, on the zipline (carried), in a practice room
  * or when the shard is not in play.
  *
- * Shared code: any shard can have it; `ShardManifest.bodyShadow` switches it on (Driftwood only for now; main.ts installs it).
+ * Shared code: any shard can have it; `ShardManifest.bodyShadow` switches it on (one zone only for now; main.ts installs it).
  *
  *   const body = installBodyShadow({ game, player });     // main.ts, once per shard
- *   body.wardrobe.wear('hat', hatMesh)                     // src/shards/driftwood-isle/loot/keepsakes.ts dresses it from GEAR
+ *   body.wardrobe.wear('hat', hatMesh)                     // a shard's loot/keepsakes.ts dresses it from GEAR
  *   body.enabled = false                                   // dev / the cost capture: take it out of the frame
  *
  * Cost (E314 stage 3, scripts/e314-keepsakes-capture.mjs --measure, phone tier): it sits on SHADOW_LAYER, so NO draw in the
- * view; one draw of ~330 triangles in each shadow map the frame renders (3 on Driftwood's phone frame: 3 draws, 984 tris;
+ * view; one draw of ~330 triangles in each shadow map the frame renders (3 on one zone's phone frame: 3 draws, 984 tris;
  * with the hat + cape 6 draws); the GPU time difference was below the measurement noise (±0.4 ms at 804 × 1748 on the M5).
  */
 import * as THREE from 'three';

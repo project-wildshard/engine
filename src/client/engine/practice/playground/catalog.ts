@@ -3,7 +3,7 @@
  * arena"): the Explore hub lists the shared entries (Model explorer, World explorer, Practice arena), then the current
  * shard's own playgrounds. Plugins register pure card data and lazy scene constructors, loaded on the tap.
  *
- * Driftwood Isle (melee) and Pine Hollow (crossbow) have no feature of their own that needs one (Jake): none listed.
+ * One zone (melee) and a second zone (crossbow) have no feature of their own that needs one (Jake): none listed.
  */
 
 import type { PlaygroundSpec } from '../../../../server/engine/level/context';
@@ -32,7 +32,7 @@ export function registerPlayground(levelId: string, spec: PlaygroundSpec): () =>
 export function registeredPlayground(id: string): PlaygroundSpec | undefined { return registered.get(id)?.spec; }
 function cards(): readonly PlaygroundCard[] { return [...PLAYGROUND_CARDS, ...[...registered.values()].map((entry) => entry.card)]; }
 
-/** the playgrounds the hub lists on `slug` (none on Driftwood Isle and Pine Hollow) */
+/** the playgrounds the hub lists on `slug` (none on one zone and a second zone) */
 export function playgroundsFor(levelId: string): PlaygroundCard[] {
   return cards().filter((c) => c.levelId === levelId);
 }

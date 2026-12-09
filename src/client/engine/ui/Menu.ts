@@ -25,7 +25,7 @@ import { withOwner } from '../../../shared/engine/app/ownership';
 type BuiltInTab = 'map' | 'settings' | 'feedback';
 export type MenuTab = string;
 /** the BAG's tabs are icon tabs, one short word each (E314, Jake's pick board 8 A): MAP · GEAR · FINDS · PACK · FEATS on
- *  every shard (FINDS only where the shard has finds: Driftwood today; `inventory` is PACK, `achievements` FEATS) */
+ *  every shard (FINDS only where the shard has finds: one zone today; `inventory` is PACK, `achievements` FEATS) */
 const TABS: { id: MenuTab; label: string; icon?: IconId }[] = [
   { id: 'map', label: engineString('s_be176b0015c4'), icon: 'map' }, { id: 'settings', label: engineString('s_74a883a037bc') },
 ]; // SR13: Feedback has no tab of its own; System ▸ Feedback opens its panel while the review inbox is unlocked
@@ -303,7 +303,7 @@ export class GameMenu {
     if (!silent) this.onClose?.();
   }
   toggle(tab: MenuTab): void { if (this._open && this._tab === tab) this.close(); else this.open(tab); }
-  /** a BAG tab this shard doesn't have lands on GEAR: no pack (Nalati, Nine Dragon) — I / PACK; no feats (Nine Dragon) */
+  /** a BAG tab this shard doesn't have lands on GEAR: no pack (one zone, a second zone) — I / PACK; no feats (a second zone) */
   private land(want: MenuTab): MenuTab {
     if (this.panels[want] === undefined) return 'gear';
     return want;

@@ -3,8 +3,8 @@ import { drawNeutral } from '@wildshard/engine/render/drawNeutral';
 import { ownedArray, type OwnedLabel } from '@wildshard/engine/core/ownedBuffer';
 
 /**
- * NINE-DRAGON-BENCHMAX NB8: a slab chunk draws only the run of its triangles the camera can see. A resident cell's slab
- * chunk (`sharddev/bake/slabs.ts`) is up to 4 MB of one key in source order, so its bounds span the fragment (Nine's
+ * NB8: a slab chunk draws only the run of its triangles the camera can see. A resident cell's slab
+ * chunk (`sharddev/bake/slabs.ts`) is up to 4 MB of one key in source order, so its bounds span the fragment (one zone's
  * kit chunks reach 190 m) and the object's frustum test keeps nearly every chunk: the phone's spawn view drew 37 of 49
  * chunks, 0.56 M triangles. Splitting chunks in the bake does not pay (NB9: more draws, the spawn view keeps its
  * triangles); ordering each chunk's triangles along a k-d tree of their centroids, then drawing the one contiguous run
@@ -31,7 +31,7 @@ export interface SlabRanges {
 }
 
 /**
- * NINE-DRAGON-BENCHMAX NB23 (b), far slab decimation (Jake, 2026-11-16 ~23:20 Cancún: "probably b) yeah"): each leaf of a
+ * NB23 (b), far slab decimation (Jake, 2026-11-16 ~23:20 Cancún: "probably b) yeah"): each leaf of a
  * phone slab chunk also has coarser copies of its triangles, one per level, laid after the chunk's own triangles in its
  * index (`slabLibrary.ts` reserves the room before the first upload). A level clusters the chunk's vertices on a grid of
  * `cells[k]` metres, apart by the way their face looks (`SLAB_FACINGS`, so a wall's corner keeps both its faces), and
@@ -51,7 +51,7 @@ export interface SlabFar {
 /** NB23 (b): a vertex channel two vertices must share to join one cluster (its colour, its surface kind), so a far level
  *  never paints one face's colour or kind across another's */
 export interface SlabFarKind { readonly array: ArrayLike<number>; readonly itemSize: number }
-/** NB23 (b): the far levels' cells (m): on Nine's plain slab key (0.52 M triangles) ~49 % and ~12 % of its triangles; a
+/** NB23 (b): the far levels' cells (m): on one zone's plain slab key (0.52 M triangles) ~49 % and ~12 % of its triangles; a
  *  first cell of 0.15 m drew at the phone spawn's mid towers (~40-80 m), whose window frames it merged (3.7 k px) */
 export const SLAB_FAR_CELLS: readonly number[] = [0.3, 0.8];
 /** a leaf keeps its own triangles at a level that keeps more than this share of them (the index room is better spent) */
@@ -274,7 +274,7 @@ export function slabFarLevels(corners: ArrayLike<number>, xyz: ArrayLike<number>
     if ((looks[c] ?? 0) < 0) looks[c] = cell;
   }
   // MG10 (mini-ninemem7): the ids below come from typed hash tables, not Maps: a Map entry cost a worker ~60 bytes, and
-  // Nine's largest chunk (~0.5 M vertices, five tables of them) took ~180 MB of WebKit for 0.3 s. Ids are handed out in
+  // One zone's largest chunk (~0.5 M vertices, five tables of them) took ~180 MB of WebKit for 0.3 s. Ids are handed out in
   // the order keys are first seen, as the Maps did, so the levels are the same bytes.
   const table = new IdTable(vertices);
   // and its kinds: the look becomes one id per facing cell and kind values (FNV-1a over the values' float32 bits)
@@ -379,7 +379,7 @@ function coneOf(normals: Int8Array, order: ArrayLike<number>, from: number, to: 
 
 /** a triangle's size: its longest edge. NB8 (mini-nb8g): not its thickness (its height off that edge): a long thin
  *  triangle under a pixel thick still draws as a line, and the thickness cut at 0.001 rad visibly dropped cables, the
- *  tree's ribbons and the gate's trim on Nine's phone spawn (same-instant A/B, ~2.1 k px); only a triangle short every
+ *  tree's ribbons and the gate's trim on one zone's phone spawn (same-instant A/B, ~2.1 k px); only a triangle short every
  *  way is a speck */
 function sizeOf(xyz: ArrayLike<number>, a: number, b: number, c: number): number {
   const ax = xyz[a * 3] ?? 0, ay = xyz[a * 3 + 1] ?? 0, az = xyz[a * 3 + 2] ?? 0;
@@ -430,7 +430,7 @@ export function visibleSlabRun(ranges: SlabRanges, world: Matrix4, camera: Camer
 }
 
 /**
- * NINE-DRAGON-BENCHMAX NB8 (mini-nb8d): the phone's draw of a slab chunk as one multi-draw of exactly its visible leaves,
+ * NB8 (mini-nb8d): the phone's draw of a slab chunk as one multi-draw of exactly its visible leaves,
  * each cut to its triangles at least `angle` × the leaf's distance long (`SlabRanges.size`: a leaf runs largest first,
  * so its kept triangles are a prefix). A triangle shorter than that every way is a speck under a pixel where it stands
  * (0.001 rad is ~0.7 device pixels at the phone's ~100° portrait at DPR 2), so it only shimmers; the shadow passes, warms and raycasts

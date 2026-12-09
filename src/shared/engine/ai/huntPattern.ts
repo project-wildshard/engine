@@ -239,7 +239,7 @@ export interface HuntGround {
   pond: () => { readonly x: number; readonly z: number; readonly r: number } | null;
   /** the level has an open sea */
   sea: () => boolean;
-  /** a shard's own water the water line cannot see (Nalati's river corridor) */
+  /** a shard's own water the water line cannot see (one zone's river corridor) */
   wetAt: (x: number, z: number) => boolean;
   trees: (x: number, z: number, radius: number) => readonly HuntTree[];
   /** a shard with no forest trees: every spot is a clearing, a canopy ask is moot */
@@ -395,7 +395,7 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
     if (g.sea()) return false; // the open sea (the level's registered water body)
     const pond = g.pond();
     if (pond === null) {
-      // no pond to measure against (Nalati): the navmesh bake's own wet test — walkable on it = dry
+      // no pond to measure against (one zone): the navmesh bake's own wet test — walkable on it = dry
       const nav = this.ports.nav();
       if (nav === null) return false;
       const p = nav.closestWalkable(_navFrom.set(x, y, z), 0, _navTo);
@@ -824,7 +824,7 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
    */
   /** A body's herd: the roster's by `a.herd`, else a declared one (`HuntPorts.herdOf`), else none. A declared body keeps
    *  AnimalSim's `herd = 0` and a layer hunt rolls no herds, so a missing roster herd still asks the port (OF23c: without
-   *  it a declared herd had no centre, and Pine's den bears walked a random walk 30 m out onto the trail). */
+   *  it a declared herd had no centre, and one zone's den bears walked a random walk 30 m out onto the trail). */
   private herdFor(a: A): HuntHerd<A> | null {
     return (a.herd >= 0 ? this.herds[a.herd] : undefined) ?? this.ports.herdOf?.(a) ?? null;
   }

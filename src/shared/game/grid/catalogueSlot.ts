@@ -59,7 +59,7 @@ export function titleStatus(row: {readonly slug: string; readonly status?: strin
   return placedStatus(row) ?? row.status;
 }
 /** Hidden from a player: a `hidden` status, or a `_` prototype. J313 let the catalogue open the old `_` Template while that slug was
- *  Mossgate; Mossgate Hollow is `mossgate` now, so a prototype is Developer only whatever its placement says (SB46). */
+ *  a zone's slug; that zone has its own slug now, so a prototype is Developer only whatever its placement says (SB46). */
 export function playerHidden(row: {readonly slug: string; readonly status?: string}): boolean {
   return titleStatus(row) === 'hidden' || row.slug.startsWith('_');
 }

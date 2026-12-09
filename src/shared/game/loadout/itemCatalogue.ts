@@ -3,7 +3,7 @@ import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
 import { ItemCatalogue as FormatItemCatalogue } from '@wildshard/format/itemCatalogue';
 
 /** One admitted item catalogue for equipment, ammunition and native inventory: format's reader (SDK-SPLIT SP5c, Q35), shared
- * with the build. Pine, Driftwood, Nalati and Nine share it; no state, clock or callback is installed. This types its rows as
+ * with the build. Four pinned zones share it; no state, clock or callback is installed. This types its rows as
  * the engine's `EquipmentRow` and `AmmoRow`, which shards widen by declaration merging. */
 export class ItemCatalogue {
   private readonly catalogue: FormatItemCatalogue;

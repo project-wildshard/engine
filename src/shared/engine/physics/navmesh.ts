@@ -7,7 +7,7 @@
  * Renderer-free (SF72): the format, the parse and the queries, which the browser and the headless runtimes (Node) share;
  * the app binding (the active level's navmesh and its fetch) is src/client/engine/physics/navmeshLoad.ts.
  *
- * The file holds one layer per agent class (Driftwood: 0.3 m for crabs / monkeys / sailors, 0.5 m for the rest; Pine Hollow: 0.5 m);
+ * The file holds one layer per agent class (one zone: 0.3 m for crabs / monkeys / sailors, 0.5 m for the rest; a second zone: 0.5 m);
  * a query takes the creature's radius and runs on the smallest layer that covers it (the largest when none does).
  * Points are world space; a path's y is the navmesh's (loose — ~0.8 m on hills: the creature's own ground / motor
  * decides its height). The character motor still resolves every move: the navmesh only says where to head.
@@ -169,7 +169,7 @@ export class Navmesh {
 
 /**
  * `parseNavmesh` over layers a caller already decoded (and checked), its tiles built under `slice`: a region's navigation
- * built every tile in one task (~90 ms of Nalati's and Nine Dragon's crossing at phone 4× CPU). Same tiles, same order.
+ * built every tile in one task (~90 ms of one zone's and a second zone's crossing at phone 4× CPU). Same tiles, same order.
  */
 export async function buildNavmesh(layers: readonly NavigationLayerData[], bytes: number, slice: WorkSlice): Promise<Navmesh> {
   const built: NavLayer[] = [];

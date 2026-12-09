@@ -9,8 +9,8 @@ import { app } from '../app/runtime';
 
 /**
  * WeaponStrip — the one weapon-swap control of every shard, built once by main.ts.
- * E303: Jake picked B (tap = next, hold = a wheel). It replaced Pine Hollow's and Nalati's left-edge slot tabs (E154), which
- * ran into HOVER, and the SWAP pill on Driftwood and Nine Dragon. E319 (progress/e319-hud/): Jake moved it off the bar
+ * E303: Jake picked B (tap = next, hold = a wheel). It replaced one zone's and a second zone's left-edge slot tabs (E154), which
+ * ran into HOVER, and the SWAP pill on a third zone and a fourth zone. E319 (progress/e319-hud/): Jake moved it off the bar
  * ("far too easy to press by accident") to the left edge under HOVER, and picked its look — the placement board's C ring
  * and the wheel board's C pie, driven by A's touch. The left edge is the traversal column: HORSE (RideHUD) · HOVER · SWAP.
  *

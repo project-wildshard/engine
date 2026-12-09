@@ -8,7 +8,7 @@ import type { VehicleCommand, VehicleHit } from './vehicle';
 import { CHUNK_HALF } from '../core/config';
 
 /**
- * MIRROR-SALT-ZONE MSZ16: what the server's `VehicleRuntime` and its driver's page both need to step a vehicle alike: the
+ * MSZ16: what the server's `VehicleRuntime` and its driver's page both need to step a vehicle alike: the
  * hull's reach, its shape cast (MSZ13) and the driver's command read off a tick's command (MSZ12). The server reads its
  * hits against everything (walkers, creatures, other vehicles); a page against what it has, and its rows correct the rest.
  */
@@ -16,7 +16,7 @@ import { CHUNK_HALF } from '../core/config';
 /** The hull's cast box rides this far over the vehicle's base (m), clear of the ground's bumps, and is this tall: a kerb or a
  *  ramp is the floor probe's, a wall, a vehicle or a walker the cast's. MSZ32: it rides the ground's pitch and roll too (the
  *  vehicle's, from under its wheels), or on a grade past `HULL_LIFT` over its bow's reach its front edge sank into the ramp
- *  ahead and the cast met the ground as a wall (Mirror Salt's rim road stalled a buggy at a grade of 0.22). */
+ *  ahead and the cast met the ground as a wall (one zone's rim road stalled a buggy at a grade of 0.22). */
 export const HULL_LIFT = 0.35, HULL_HEIGHT = 1.2;
 /** A ground normal shorter than this is a floor or a ramp, not a wall: the cast leaves it to the floor probe. */
 const WALL_NORMAL = 0.5;
@@ -25,7 +25,7 @@ const WALL_NORMAL = 0.5;
  *  pushed aside, so gives nothing back. */
 export const VEHICLE_RESTITUTION = { solid: 0.35, vehicle: 0.3, walker: 0 } as const;
 
-/** MIRROR-SALT-ZONE MSZ18: m inside its cell's edge a vehicle's centre stays (its hull and a margin): the gate roads begin at the
+/** MSZ18: m inside its cell's edge a vehicle's centre stays (its hull and a margin): the gate roads begin at the
  *  edge, and a vehicle stays in its cell, so the cell server needs no hand-over. What the edge is, as a hit's owner. */
 export const VEHICLE_EDGE = 6;
 export const VEHICLE_EDGE_OWNER = 'cell.edge';

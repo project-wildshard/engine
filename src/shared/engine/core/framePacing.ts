@@ -5,7 +5,7 @@
  * The engine's loop reports each frame it draws (`noteFrameDrawn`); while it keeps drawing, the page is *presenting*, and a
  * sliced build ends a stretch with `paceYield()`: a plain macrotask while the next frame is not yet due, or — when it is —
  * a wait until the loop has drawn one. A timer or message hop alone does not guarantee that: Blink may run several queued
- * tasks back to back before its rendering update (measured on Nine Dragon's cell entry, op-hitch23 / op-hitch26).
+ * tasks back to back before its rendering update (measured on one zone's cell entry, op-hitch23 / op-hitch26).
  *
  * Not presenting (the loading screen, a frozen title, Node bakers and tests): nothing changes, every yield is the caller's
  * own macrotask and `presenting()` is false, so a loader keeps its own budgets. Quiet frame floors back pacing on by default.
@@ -50,7 +50,7 @@ const HELD_SLICE_MIN_MS = 4;
 let heldSliceAt = Number.NEGATIVE_INFINITY;
 /** Frames drawn while held, for `heldFrameTurn`. */
 let heldFrames = 0;
-/** GRID-CROSSING GC6 (QA 11-14 row 6, Jake on staging: a 37 s card crossing into Nalati at 2992x1434@2): a build the traveller
+/** GRID-CROSSING GC6 (QA 11-14 row 6, Jake on staging: a 37 s card crossing into one zone at 2992x1434@2): a build the traveller
  *  is about to need (the world of the cell ahead, its entry on the road) is on the crossing's critical path. Its slices then
  *  get URGENT_BUILD_MS after each drawn frame, whatever the display's rate and whether the next vsync is due: the ordinary
  *  quarter of the fastest display interval gave a 120 Hz screen 2 ms a frame, and at 30 fps that is 6% of the wall clock, so
@@ -67,7 +67,7 @@ export function setBuildHeld(on: boolean): void {
 }
 /** The latest a held frame may start: HELD_FRAME_FLOOR_MS after the last drawn one started, less the due slack. A capped
  *  loop's cadence anchor (`lastFrameAt`) can precede the vsync the frame actually ran at (`lastVsyncAt`) by up to a vsync,
- *  and the next frame cannot start before the next vsync after it anyway: counting from the anchor left Pine's held slices
+ *  and the next frame cannot start before the next vsync after it anyway: counting from the anchor left one zone's held slices
  *  ~10 ms idle every frame (G782), so the floor counts from the later of the two. */
 const heldDeadline = (): number => Math.max(lastFrameAt, lastVsyncAt) + HELD_FRAME_FLOOR_MS - DUE_SLACK_MS;
 /** A build stretch's budget: `budgetMs`, or HELD_BUILD_MS while the traveller is held. */
@@ -121,7 +121,7 @@ export function frameBudgetSpent(budgetMs: number, now: number = diagnosticNow()
 
 /** G782: whether the engine loop may skip this vsync: the traveller is held, a CPU build slice has run since the last
  *  drawn frame and the held frame floor (HELD_FRAME_FLOOR_MS) is not yet due. Held frames still cost a whole update and a
- *  draw of the nearby world (Pine's forest page: 3.1 of its 7.8 s), so a frame at every desktop vsync left the slices only
+ *  draw of the nearby world (one zone's forest page: 3.1 of its 7.8 s), so a frame at every desktop vsync left the slices only
  *  the gaps between; never past the floor. */
 export function heldDrawDeferred(now: number = diagnosticNow()): boolean {
   return held && heldSliceAt > lastDrawn && now < heldDeadline();

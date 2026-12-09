@@ -1,6 +1,6 @@
 /**
- * bowDraw — the Nalati bow's draw as a pure state machine (NALATI-MERGE H4, the user's ask N18; research and numbers:
- * docs/design/nalati/bow-research.md). No THREE, no DOM: Bow.ts feeds it one `step()` per frame and acts on the event.
+ * bowDraw — the bow's draw as a pure state machine (H4, the user's ask N18; research and numbers:
+ * a shard's design doc bow-research.md). No THREE, no DOM: Bow.ts feeds it one `step()` per frame and acts on the event.
  *
  *   hold  (FIRE disc / LMB)            the string comes back over DRAW_TIME (× 1/rate); the ring fills with `p`
  *   reach full (`drawT` = 1)           'full' — the ring is closed, the arrow is at the anchor

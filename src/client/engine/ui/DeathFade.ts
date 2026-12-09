@@ -5,7 +5,7 @@ import { listenPage, listenTap } from '../input/dom';
 import './styles/combat.css';
 
 /**
- * DeathFade — death on every shard's baseline HUD (E295, DRIFTWOOD-TOP10 row 4): the view fades to dark, a small glass
+ * DeathFade — death on every shard's baseline HUD (E295, TOP10 row 4): the view fades to dark, a small glass
  * card says who killed you and where you come back ("Mauled by a brown bear" / "respawning at Wreck Cove"), the
  * respawn happens under the dark, and the view fades back in. DOM in `#hud`, styled in `src/client/engine/ui/styles/combat.css`
  * (prefix `ws-combat-death`). Driven by the game's dt, so a paused game holds the fade where it is.
@@ -15,13 +15,13 @@ import './styles/combat.css';
  *   game.onUpdate((dt) => death.update(dt));
  *   death.active                  // true from play() to done: input frozen, no damage taken
  *
- * QA 11-13 (Jake, Sky Reach on an iPhone: "Respawning when you fell, that modal took forever. It needs a button, a Respawn now
+ * QA 11-13 (Jake, one zone on an iPhone: "Respawning when you fell, that modal took forever. It needs a button, a Respawn now
  * button"): the card carries a Respawn now button (a tap, or Enter / Space on a keyboard). It runs `dark` at once and fades back
  * in over `SKIP_IN`. `ready` (optional) says whether the respawn point can take the player yet: until it does, neither the
  * timer nor the button respawns, and the button says it is waiting and fires the moment it can (never longer than `READY_WAIT`).
  * The wait itself is only what the card needs: 0.35 s to dark, the card readable to 0.9 s, back by 1.35 s (was 1.8 s).
  *
- * A boss fight's death (Nalati's King / Titan, Pine Hollow's Antler King) keeps its own checkpoint and never plays this.
+ * A boss fight's death (a second zone's King / Titan, a third zone's Antler King) keeps its own checkpoint and never plays this.
  */
 
 /** s: the fade to dark (hides the respawn's jump) */

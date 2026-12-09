@@ -411,7 +411,7 @@ export function buildTitleDeck(opts: TitleDeckOptions): TitleDeck {
     }
     slideStrip(smooth);
     // the card's own thumbnail (already on screen in the card) under the hero: until the hero's bytes arrive and decode
-    // (a phone network, a busy page), the backdrop is the card's picture, never black (Jake's Pine Hollow, ab93dccfe)
+    // (a phone network, a busy page), the backdrop is the card's picture, never black (Jake's one zone, ab93dccfe)
     hero.style.backgroundImage = `url('${heroUrl(c)}'), url('${titleAssetURL(c.thumbnail)}')`;
     hero.classList.add('show');
     const open = canEnter(c, mode()), single = opts.single;
@@ -574,7 +574,7 @@ export function buildTitleDeck(opts: TitleDeckOptions): TitleDeck {
   observed.observe(list);
   // QA 12-01 row 3 (t24's zone review, at Jake's request): the deck pages by its track's transform, so the strip itself must never
   // scroll. A focus or a scrollIntoView (a keyboard Tab, a driver's click) scrolled it natively, and the next page then showed card
-  // 2i under card i's hero and ENTER ZONE line (Pine Hollow's card read NALATI GRASSLANDS). The list tab scrolls natively (J469)
+  // 2i under card i's hero and ENTER ZONE line (one zone's card read another zone's name). The list tab scrolls natively (J469)
   listenDom(scope, list, 'scroll', () => { if (!listMode() && list.scrollLeft !== 0) list.scrollLeft = 0; });
   scope.onDispose(() => { observed.disconnect(); });
 

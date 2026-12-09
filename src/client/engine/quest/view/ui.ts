@@ -168,7 +168,7 @@ const DRIVE_GLYPHS = {
 } as const;
 
 /**
- * MIRROR-SALT-ZONE MSZ12: a vehicle seat's touch controls. The `drive` input context blocks the walk's verbs, so their discs
+ * MSZ12: a vehicle seat's touch controls. The `drive` input context blocks the walk's verbs, so their discs
  * hide (TouchControls shows a disc only while its action is live), and these take their places. BRAKE stands where ATTACK
  * does (held, it brakes; held on, the handbrake), BOOST where JUMP does, HORN where DODGE does, and LEAVE on the left edge
  * where the HOVER tab does, while the USE band (which would read the same *Get out*) hides. Each holds its `drive.*` action.
@@ -234,20 +234,20 @@ export class SteerChip {
     for (const [letter, g] of this.gear) g.classList.toggle('on', ride.gear === letter);
     this.kmh.textContent = ride.kmh === undefined ? '' : engineString('s_drive_kmh', [ride.kmh]);
   }
-  /** MIRROR-SALT-ZONE MSZ12: a vehicle seat is taken or left: the gauge shows its gear and the seat's hints, and on a phone the
+  /** MSZ12: a vehicle seat is taken or left: the gauge shows its gear and the seat's hints, and on a phone the
    *  seat's discs (BRAKE, BOOST, HORN, LEAVE) take the walk's places (`DriveDiscs`). */
   seated(on: boolean): void {
     this.root.classList.toggle('seated', on);
     if (on) this.discs ??= new DriveDiscs(this.scope);
     this.discs?.show(on);
   }
-  /** MIRROR-SALT-ZONE MSZ18: the cell's edge turned the vehicle back: say vehicles stay in the zone for `STAY_MS`. */
+  /** MSZ18: the cell's edge turned the vehicle back: say vehicles stay in the zone for `STAY_MS`. */
   stays(): void {
     this.stayNote.textContent = engineString('s_vehicle_stays'); this.root.classList.add('staying');
     this.scope.cancelTimer(this.stayTimer);
     this.stayTimer = this.scope.timeout(STAY_MS, () => { this.stayTimer = undefined; this.root.classList.remove('staying'); });
   }
-  /** MIRROR-SALT-ZONE MSZ11: a tap or click on the chip runs `run` (a vehicle seat swaps its view by it). */
+  /** MSZ11: a tap or click on the chip runs `run` (a vehicle seat swaps its view by it). */
   tap(run: () => void): void {
     this.root.classList.add('tappable');
     this.scope.listen(this.root, 'pointerdown', (event: PointerEvent) => { event.preventDefault(); event.stopPropagation(); run(); });

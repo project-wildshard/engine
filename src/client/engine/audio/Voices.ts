@@ -25,9 +25,9 @@ import { graphicsMode } from '../core/graphicsMode';
 import type { Vector3 } from 'three';
 import { FAMILIES, type Family, type FamilyName, type VoiceWork } from './voiceFamilies';
 
-/** meta IPHONE13-DRIFTWOOD DW3 (mini-driftwood13b, 2026-11-19): iOS Safari 18.6 has no requestIdleCallback, so the prewarm's
+/** meta DW3 (mini-driftwood13b, 2026-11-19): iOS Safari 18.6 has no requestIdleCallback, so the prewarm's
  *  "idle" slices fall back to this timer. At 16 ms they ran between nearly every pair of frames: about 375 ms of the main
- *  thread in Driftwood's first 3 s of play on the iPhone 13 (impulse responses 200 ms of it). The device slot
+ *  thread in one zone's first 3 s of play on the iPhone 13 (impulse responses 200 ms of it). The device slot
  *  `debug.audioWarmPaceMs` (0 to 2000) sets the gap; unset, 16 until the phone pairs decide. */
 export const AUDIO_WARM_PACE_SLOT = 'debug.audioWarmPaceMs';
 export const AUDIO_WARM_PACE_DEFAULT_MS = 16;
@@ -39,9 +39,9 @@ function audioWarmPaceMs(): number {
   try { return audioWarmPace(jsonSlot(AUDIO_WARM_PACE_SLOT, 'device').read()); } catch { return AUDIO_WARM_PACE_DEFAULT_MS; }
 }
 
-/** meta IPHONE13-DRIFTWOOD DW3 (mini-driftwood13d): the prewarm renders in a worker (voiceRender.worker.ts) when the device
+/** meta DW3 (mini-driftwood13d): the prewarm renders in a worker (voiceRender.worker.ts) when the device
  *  slot `debug.audioWarmWorker` is true; a play that finds its family unrendered still renders on the main thread. Unset,
- *  it is on at phone Low and off elsewhere: in three alternating cooled iPhone 13 pairs on Driftwood at the 30 cap
+ *  it is on at phone Low and off elsewhere: in three alternating cooled iPhone 13 pairs on one zone at the 30 cap
  *  (engine 951d19829 plus this slot, 2026-11-19) the pier leg had 4, 3 and 5 frames over 50 ms with it on against 18, 23
  *  and 13 off (29.4 to 29.8 fps against 28.2 to 28.9), and the dock was unchanged. It changes no samples.
  *  DF8 (mini-driftwood13f): unset, it is on for every phone, not only phone Low. The pick is read once, at the first
@@ -78,7 +78,7 @@ export function resetAudioWarmWorker(on?: boolean, port?: () => VoiceRenderPort 
 }
 /** a worker render that takes longer than this is given up and rendered on the main thread */
 const WORKER_RENDER_DEADLINE_MS = 5000;
-/** meta DRIFTWOOD-FPS DF8 (mini-driftwood13f): the render deadline runs only once the worker has said it is up. On a cold
+/** meta DF8 (mini-driftwood13f): the render deadline runs only once the worker has said it is up. On a cold
  *  first load the ENTER ZONE tap arms the hurt/death prewarm 1.5 s into the zone download, and the worker's own script
  *  queued behind it: the first job passed 5 s before the worker ran, the pool dropped the worker for the page, and the
  *  rest of the prewarm rendered on the page thread (iPhone 13, public build 522275ccb, cold boot: vocal-sailor 153 ms,

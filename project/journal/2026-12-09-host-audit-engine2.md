@@ -36,3 +36,7 @@ releases; it cuts none.
   scanner saw 850. Display names now go through a scratch rewriter (one
   zone / a second zone, kept apart within a comment so a repeat still
   reads as the same zone); slugs, paths and plan files by hand.
+- Batch 3: grid, shardfile, ui, physics, loot. Jake's quoted QA lines
+  keep their words with the zone in brackets ("[one zone] is fucked on
+  desktop"); plan tags with no row id (DRIFTWOOD-TOP10 row 1) keep the
+  row.

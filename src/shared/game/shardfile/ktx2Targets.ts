@@ -1,13 +1,13 @@
 /** S11 (meta `docs/plans/SENTRY-TRIAGE-PLAN.md`): a product's KTX2 table (`discovery.json` `native.ktx2`: a plain
  *  `GPU_FILES` table or `pageModeKtx2` rows, shard and grid, phone and desktop) maps a source URL to the file a GPU tier
  *  loads instead. A target the product does not carry 404s on every host that serves the page, and a phone that needs that
- *  texture never finishes entering (Pine Hollow rev 1, Nine Dragon). Admission refuses such a product, naming the first
+ *  texture never finishes entering (one zone rev 1, a second zone). Admission refuses such a product, naming the first
  *  missing target in the table's own order.
  *
  *  A target is served when it is a file under `mounts/`, a `cook.json` mount row over a file the product holds, a product
  *  file at `/shardfiles/<slug>/<path>`, or an engine file: the caller says which URLs its host serves itself. A `phone` row's
  *  target is also served when its source is (SHARD-SIZE S12d): the cook makes that phone file from the source, as a shard that
- *  dropped its hand-made phone set (Sky Reach rev 2 on) expects. */
+ *  dropped its hand-made phone set (a third zone rev 2 on) expects. */
 
 /** Read access to one product: the paths it holds and the bytes of one of them. */
 export interface Ktx2TableFolder {

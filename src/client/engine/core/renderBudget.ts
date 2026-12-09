@@ -1,6 +1,6 @@
 /**
- * NINE-DRAGON-BENCHMAX NB5, widened (meta QA-FEEDBACK-2026-11-14 rows 2, 3 and 5; Jake, desktop Chrome on his Mac:
- * "nine dragon is fucked on desktop", "nalati is shist too 30 fps", "driftwood all over the place 40-70 FPS"). The J343 bar
+ * NB5, widened (meta QA-FEEDBACK-2026-11-14 rows 2, 3 and 5; Jake, desktop Chrome on his Mac:
+ * "[one zone] is fucked on desktop", "[another] is shist too 30 fps", "[a third] all over the place 40-70 FPS"). The J343 bar
  * is 60 fps on desktop. The desktop's drawing buffer, in two parts:
  *
  *  - a pixel budget: the buffer never holds more than DESKTOP_PIXEL_BUDGET pixels, whatever the window. The tier's 1.5 cap

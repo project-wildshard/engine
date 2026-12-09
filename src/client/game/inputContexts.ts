@@ -17,7 +17,7 @@ export const INPUT_CONTEXTS: readonly InputContextDef[] = [
       ...slots.map((slot): Action => `swap.slot.${slot}`), 'lock', 'tab', 'pause', 'bag', 'map', 'journal', 'note', 'quickNote', 'hover', 'help', 'voice.talk'],
     keys: { ...footMoveKeys, ...slotKeys, jump: ['Space'], sprint: ['ShiftLeft', 'ShiftRight'],
       dodge: ['KeyV', 'AltLeft'], use: ['KeyE'], swap: ['KeyQ'], lock: ['Mouse1', 'KeyZ'], pause: ['Escape'], bag: ['KeyI'], tab: ['Tab'], map: ['KeyM'], journal: ['KeyJ'], note: ['KeyN'], quickNote: ['F8'], hover: ['KeyH'], help: ['F1', 'Slash'],
-      // VOICE-POLISH V11: voice chat's talk key (src/client/host/online/voiceUi.ts reads it); a shard binding B too (Pine's
+      // VOICE-POLISH V11: voice chat's talk key (src/client/host/online/voiceUi.ts reads it); a shard binding B too (one zone's
       // crossbow Bolts) takes it while its context is live, and voice leaves that press alone (QA 12-01 row 14)
       'voice.talk': ['KeyB'] } },
   { id: 'weapon.melee', actions: ['attack', 'heavy', 'lock'], keys: { attack: ['Mouse0', 'KeyF'], heavy: ['Mouse2'] }, touch: { mode: 'melee', lockable: true, relabel: { r0: { label: engineString('s_852b889c1d23'), tone: 'rest' } } } },
@@ -27,7 +27,7 @@ export const INPUT_CONTEXTS: readonly InputContextDef[] = [
   { id: 'swim', actions: [...movement, 'dive', 'surface'], blocks: ['attack', 'heavy', 'aim', 'reload', 'jump', 'dodge', 'sprint', 'crouch'],
     keys: { dive: ['Space'], surface: ['ShiftLeft', 'ShiftRight'] }, touch: { relabel: { jump: { label: engineString('s_1d7cf9037135'), tone: 'rest' }, r1: { label: engineString('s_15c0f7da1543'), tone: 'rest' } } } },
   { id: 'board', actions: ['hover', 'jump'], blocks: ['dodge', 'crouch', 'crouch.hold', 'sprint'], keys: { hover: ['KeyH'], jump: ['Space'] } },
-  // MIRROR-SALT-ZONE MSZ11 / MSZ12: a vehicle seat (`steerRide.ts` pushes it while seated). W and S (the move stick) throttle,
+  // MSZ11 / MSZ12: a vehicle seat (`steerRide.ts` pushes it while seated). W and S (the move stick) throttle,
   // brake and reverse, A and D steer, Shift boosts, Space is the handbrake, H the horn, V swaps the seat's view and the chase
   // view, E (`use`) gets out. The walk's verbs stand down, so their touch discs hide and the seat's (BRAKE, BOOST, HORN,
   // LEAVE: quest/view/ui.ts `DriveDiscs`) take their places; BRAKE has no key (S brakes).
@@ -40,7 +40,7 @@ export const INPUT_CONTEXTS: readonly InputContextDef[] = [
   // J473 (Jake, 2026-11-19 grill wave 1: controls stay live in a talk): an NPC's dialogue box takes E, Enter and Escape and blocks
   // nothing, so FIRE, AIM, DODGE and JUMP keep working and the stick walks off (firing or walking off closes the box)
   { id: 'dialog', actions: ['use', 'confirm', 'back'], keys: { use: ['KeyE'], confirm: ['Enter'], back: ['Escape'] } },
-  // QA 11-24 row 37 (Jake, ~15:10 Cancún: "talking to the sherfiff in brasscap shoot the gun instead"; staging, desktop: E opened
+  // QA 11-24 row 37 (Jake, ~15:10 Cancún: "talking to the sherfiff in [one zone] shoot the gun instead"; staging, desktop: E opened
   // Sheriff Brass's talk and the click that should read on fired the lever-action and closed the box): in a person's talk reach, and
   // while the talk is open, the fire buttons talk (`use`: open it, then read on; the left mouse button and F) and fire nothing. On a
   // touch HUD nothing changes (J473: FIRE stays live in a talk; the USE band talks). Pushed by src/client/game/session/talkReach.ts

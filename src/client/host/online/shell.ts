@@ -252,8 +252,8 @@ export function connectOnline(config: OnlineConfig, view: OnlineView): OnlineShe
     arrive({ tick: client.latest?.tick ?? 0, restored: true });
   });
   // Meta FAST-ENGINE-RELEASE FER27: on a grid page a goto names the cell to be seated in until the page stands there; from then a
-  // redial comes back where the body stands. v0.1.112's gate proof took Driftwood from Zone Select, its link dropped on Driftwood's
-  // road, and each redial's goto (still Driftwood) moved the body the road held back into Driftwood (GO7), so it never reached the
+  // redial comes back where the body stands. v0.1.112's gate proof took one zone from Zone Select, its link dropped on one zone's
+  // road, and each redial's goto (still one zone) moved the body the road held back into one zone (GO7), so it never reached the
   // gate. `stood` is the last cell a frame put the page in; a gate's `arrive` clears it, so a redial mid-entry asks for the cell.
   let stood: string | undefined;
   client.onFrame(() => { const frame = client.latest?.cell, cell = frame === undefined || frame === 0 ? undefined : config.gridCells?.[frame - 1]; if (cell !== undefined) stood = cell; });

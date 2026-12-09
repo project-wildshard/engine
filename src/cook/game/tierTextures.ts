@@ -6,7 +6,7 @@
  * Cuttable: UASTC (`vkFormat` 0) and raw ASTC, with Zstandard or no supercompression, whose levels stand alone.
  * BasisLZ (ETC1S) shares a codebook across levels, so it stays as it is until the cook re-encodes (S12c).
  *
- * GLBs carry their images inside (57 of Pine's 102 MB of `.glb`). `glbImages` takes them out, and `tierGlb` puts each
+ * GLBs carry their images inside (57 of one zone's 102 MB of `.glb`). `glbImages` takes them out, and `tierGlb` puts each
  * back at the tier's size, moving every other buffer view and meshopt stream by whole 16-byte steps so no alignment
  * changes. Pure bytes in, bytes out: no file system, no shardfile. `phoneTier` (S12b) gives a shard's KTX2 table its phone
  * files, which `shardHalf` lists in the phone manifests. */
@@ -259,8 +259,8 @@ export function ktx2GpuBytes(bytes: Uint8Array): number {
 /** S12b: the largest side a phone draws from one KTX2 table row, or undefined to keep the file as it is. The table's source
  *  key is the author's hint (D5): a `#layer` twin (a terrain layer, tiled at a texel a metre), a horizon strip and a painted
  *  sky panorama (a `panorama` file or a `sky/` folder: the whole sky, seen at screen size) are kept on purpose; every other
- *  row is 512 on a phone. The panorama was cut to 258 x 47 from its 4128 x 760 phone file and Nalati's sky drew as a blur
- *  (SHARD-REPOS SH-nalati-6, 2026-11-15). */
+ *  row is 512 on a phone. The panorama was cut to 258 x 47 from its 4128 x 760 phone file and one zone's sky drew as a blur
+ *  (SHARD-REPOS, 2026-11-15). */
 export const PHONE_TIER_MAX = 512;
 /** S12d: the cap a kept row (a `#layer` twin, a horizon) is encoded under: none it reaches, so it keeps its own size and only
  *  its encoding changes to 6×6, as S4's hand-made set had it. */
@@ -343,7 +343,7 @@ export function phoneTier(discovery: Uint8Array, read: (url: string) => Uint8Arr
     // S12d: a row kept at its size is still encoded 6×6 from its own file when the cook encodes, which retires the hand sets.
     const sized = size(source), own = sized === undefined && counted !== undefined, max = sized ?? (own ? KEPT_ENCODE_MAX : undefined);
     const match = /^(.*?)(?:-[a-f0-9]{8})?\.(glb|ktx2)$/u.exec(target), held = max === undefined || match === null ? undefined : read(target);
-    // S12d: a shard that dropped its hand-made phone set (Sky Reach) names a target its product no longer carries; the row's own
+    // S12d: a shard that dropped its hand-made phone set (one zone) names a target its product no longer carries; the row's own
     // source, the file desktops load, is then its master, and the cook makes the phone's file from it (`phoneRowSources`).
     const absent = held === undefined && match !== null && max !== undefined, bytes = held ?? (absent && source.endsWith(`.${match[2] ?? ''}`) ? read(source) : undefined);
     if (max === undefined || match === null || bytes === undefined) { kept.add(target); continue; }

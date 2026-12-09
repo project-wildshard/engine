@@ -39,7 +39,7 @@ export const unsizedFiles = (files: ChunkFiles): string[] => [...new Set(Object.
 const sizeOf = (f: string): number | undefined => EXTRA[f] ?? publicBytes()[f];
 
 /** Meta QA 11-26 row 86: a zone's hand-made phone copy that nothing on this page holds, by the original it reads instead.
- *  A shard may still name its phone copy itself (Nalati's ground material, `texture.phoneUrl`). The cook ships no such copy
+ *  A shard may still name its phone copy itself (one zone's ground material, `texture.phoneUrl`). The cook ships no such copy
  *  (SF7j: a phone samples the original's KTX2, and the desktop's part holds the original), so a phone in images mode that
  *  declared and fetched it stopped its one-shard boot on "declares … but public/assets has no such file". */
 const PHONE_ORIGINALS = new Map<string, string>();
@@ -85,7 +85,7 @@ function ktx2StandIn(url: string, tex: TexMode): string | undefined {
   return standIn(path, tex);
 }
 /** the tier's copy of a file (`.phone.webp` / `.phone.glb`), whatever the textures ride as. SF7c: a copy the zone's
- *  cooked download lists counts too (`zoneFileListed`): a cooked zone's page holds no copy of it, so Nine's phone asked
+ *  cooked download lists counts too (`zoneFileListed`): a cooked zone's page holds no copy of it, so one zone's phone asked
  *  `paint/concrete.jpg`, which its prepared phone set (recorded on a page that did hold `concrete.phone.webp`) leaves out. */
 export function phoneUrl(url: string): string { return PHONE_ORIGINALS.get(url) ?? phoneCopy(url, file => known(file) || zoneFileListed(file)); }
 
@@ -101,9 +101,9 @@ export function phoneCopyOriginals(url: string): string[] {
  *
  *  Meta FAST-ENGINE-RELEASE FER15: on a page that loads KTX2, an image nothing sizes is declared as the KTX2 the registered
  *  table stands in for it, when `size` answers for that file. A cooked zone's discovery rows were resolved against its shard
- *  build's own table, which holds none of the cook's KTX2, so Pine's `ktx2` rows name `….sky.jpg`; since the cook lists a
+ *  build's own table, which holds none of the cook's KTX2, so one zone's `ktx2` rows name `….sky.jpg`; since the cook lists a
  *  cooked image as its KTX2 alone (ZL14), nothing sized it and the phone Explorer stopped on "sky declares … but public/assets
- *  has no such file". The loaders already read that KTX2 (`gpuFile`), or a ground layer's (`#layer`: Pine's phone reads
+ *  has no such file". The loaders already read that KTX2 (`gpuFile`), or a ground layer's (`#layer`: one zone's phone reads
  *  `fir_bark/diffuse.jpg` only as its layer KTX2, so no set lists the plain one). An image the download lists itself (a
  *  glTF's own texture, which its loader reads raw) stays declared as the image. */
 export async function sizeDeclaredFiles(files: ChunkFiles, size: (url: string) => Promise<number | undefined>, tex: TexMode = texMode()): Promise<void> {
@@ -153,7 +153,7 @@ const pathOf = (url: string): string => { try { return new URL(url, location.hre
 
 /**
  * The URL the network sees for a file under public/assets whose name is not content-addressed (vite.config.ts
- * `writeVersionsModule`; E160 — it was public/assets/nalati/ alone): `<path>?v=<content hash>`, so a changed file is a new
+ * `writeVersionsModule`; E160 — it was one zone's public/assets/ folder alone): `<path>?v=<content hash>`, so a changed file is a new
  * URL to the HTTP cache and the service worker, and an unchanged one keeps its URL and its cached copy across deploys.
  * Everything above the network (the byte counter, the pack, the prefetch queue) keys files by path and never sees the
  * query. A content-named file (a pack, the audio), any other URL, or one that already carries a query: as is.

@@ -39,8 +39,8 @@ export function scatterLayer(name: string, geometry: THREE.BufferGeometry, mater
   mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const matrices = new Float32Array(list.length * 16), colours = new Float32Array(list.length * 3), spheres = new Float32Array(list.length * 4), ranges = new Float32Array(list.length);
   const transform = new THREE.Matrix4(), rotation = new THREE.Quaternion(), angles = new THREE.Euler(), point = new THREE.Vector3(), scale = new THREE.Vector3(), sphere = new THREE.Sphere();
-  // T10 (Nalati cold tail): written straight into the typed arrays, and cells keyed by number (an array literal per copy
-  // and a string per row were most of this build: 59 ms of a Nalati entry's dressing at phone 4x)
+  // T10 (one zone cold tail): written straight into the typed arrays, and cells keyed by number (an array literal per copy
+  // and a string per row were most of this build: 59 ms of a entry's dressing at phone 4x)
   const radius = geometry.boundingSphere?.radius ?? 1;
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
@@ -52,7 +52,7 @@ export function scatterLayer(name: string, geometry: THREE.BufferGeometry, mater
   }
   // 24 m cells, each with the box round its instances' spheres and the xz bounds of their centres: a cell wholly past
   // keepNear and outside the frustum skips its instances in one test (G639: per-instance sphere tests and string-keyed
-  // cell reads were ~2 ms of a Nalati look frame at phone 4x). Cells list in the old window's order, nearest first.
+  // cell reads were ~2 ms of a look frame at phone 4x). Cells list in the old window's order, nearest first.
   const buckets = new Map<number | string, { cx: number; cz: number; members: number[] }>();
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
@@ -123,7 +123,7 @@ export function instanceBoxes(geometry: THREE.BufferGeometry, list: readonly Sca
   list.forEach((it, i) => {
     if (empty) { out[i * 6] = lo.x; out[i * 6 + 1] = lo.y; out[i * 6 + 2] = lo.z; out[i * 6 + 3] = hi.x; out[i * 6 + 4] = hi.y; out[i * 6 + 5] = hi.z; return; }
     const e = _m.compose(_p.set(it.x, it.y, it.z), _q.setFromEuler(_e.set(it.tiltX ?? 0, it.yaw, it.tiltZ ?? 0, 'YXZ')), _s.set(it.sx, it.sy, it.sz)).elements;
-    // Box3.applyMatrix4 inlined (T10: its eight Vector3s through setFromPoints were most of 26 ms of a Nalati entry's
+    // Box3.applyMatrix4 inlined (T10: its eight Vector3s through setFromPoints were most of 26 ms of a entry's
     // dressing at phone 4x): each corner by Vector3.applyMatrix4's arithmetic, then the same min / max
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (let c = 0; c < 8; c++) {

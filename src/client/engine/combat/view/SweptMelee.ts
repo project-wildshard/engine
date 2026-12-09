@@ -42,9 +42,9 @@ export interface SwordOptions {
   profile: MeleeProfile;
   inputContext: string;
   allowUnlocked?: boolean; blade?: 'wood' | 'iron';
-  /** the rigid viewmodel (optional when animated arms are supplied, SF54: Driftwood's wooden / iron sword `swordRig`, the sabre's, the jian's) + moves + numbers */
+  /** the rigid viewmodel (optional when animated arms are supplied, SF54: one zone's wooden / iron sword `swordRig`, the sabre's, the jian's) + moves + numbers */
   rig?: SwordRig; moves?: SwordMoveSet; damage?: number; reach?: number;
-  /** portrait phone: how far the hands are pulled in from the right (× portrait; default 0.32) — the sabre pulls further, clear of the Nalati discs */
+  /** portrait phone: how far the hands are pulled in from the right (× portrait; default 0.32) — the sabre pulls further, clear of the discs */
   portraitPullX?: number;
   /** portrait screens: the hip FOV's base before Hor+ (ShardManifest.camera.portraitFov; default FOV_HIP, 72° → ~94° vertical at 9:19.5) */
   portraitFov?: number;
@@ -165,7 +165,7 @@ export class SweptMelee extends Melee {
   /** base damage per light hit: wooden 12, iron 28 (the finisher ×1.33, the heavy ×2) */
   get damage(): number { return this.attributes['damage'] ?? this.profile.damage; }
   set damage(value: number) { this.attributes['damage'] = value; }
-  /** E314 the bear claw: the heavy's damage × this (src/shards/driftwood-isle/loot/perks.ts; 1 = as built) */
+  /** E314 the bear claw: the heavy's damage × this (a shard's loot/perks.ts; 1 = as built) */
   get heavyMult(): number { return this.attributes['heavyDamageMul'] ?? 1; }
   set heavyMult(value: number) { this.attributes['heavyDamageMul'] = value; }
   /** E314 sea glass charm III: 0…1, the sea-glass glow round the blade (src/client/engine/player/bladeGlow.ts); 0 = none, no draw */
@@ -648,7 +648,7 @@ export class SweptMelee extends Melee {
     if (dodgeFx.t >= 0 && dodgeFx.back) pos.z += 0.06 * dodgeEnv(dodgeFx.t);
 
     // portrait phone: the wider FOV + narrow frame put the hands mid-screen — hold the sword lower, further out, smaller,
-    // and (0.6, the mockup art/driftwood-fp-sword-wooden.png) short and low-right: the whole pose drops and slides right and
+    // and (0.6, the wooden sword's first-person mockup in art/) short and low-right: the whole pose drops and slides right and
     // the blade tips forward about the hands, so at rest its tip sits below-right of the crosshair instead of on it
     this.poseExtra(pos, q, dt);
     const portrait = cam.aspect < 1 ? Math.min(1, (1 - cam.aspect) * 1.6) : 0;

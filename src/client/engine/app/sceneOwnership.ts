@@ -100,7 +100,7 @@ function rememberOwnerPath(node: Object3D, root: Object3D | null): void {
     parent.addEventListener('added', ownerPathChanged); parent.addEventListener('removed', ownerPathChanged);
   }
   // STR20: any add or remove on a watched path moves the generation, and then every draw re-resolves its path: the
-  // entry is refreshed in place and keeps its WeakRef while the root is the same (Pine's walk made both per draw)
+  // entry is refreshed in place and keeps its WeakRef while the root is the same (one zone's walk made both per draw)
   const known = ownerPaths.get(node);
   if (known === undefined) { ownerPaths.set(node, { generation: ownerGeneration, parent: node.parent, root: root === null ? null : new WeakRef(root) }); return; }
   known.generation = ownerGeneration; known.parent = node.parent;
@@ -200,7 +200,7 @@ export function ownSceneTree(root: Object3D, scope: Scope, assets: Pick<AssetSer
   };
   delegatedScenes.set(root, { scope, capture });
   ownerGeneration++;
-  // G598: a sliced retirement walks the subtree 256 nodes a step, then frees its resources 16 a step (Driftwood's world held
+  // G598: a sliced retirement walks the subtree 256 nodes a step, then frees its resources 16 a step (one zone's world held
   // single 9-15 ms steps); `dispose()` runs it whole, in the same order. A stepped owner hides its tree first (a retiring
   // region's root)
   scope.onDisposeSteps(function* releaseSceneTree() {
@@ -253,8 +253,8 @@ function* walkSceneResources(root: Object3D, owner: Scope | undefined, delegated
 export class SceneOwnership {
   /** The page's own nodes, held weakly: a node retained with the page can still leave with a narrower owner. The camera's
    *  subtree at the kit's retain holds the boot resident's held weapon, and a strong hold kept that weapon's material, and
-   *  through its lighting hooks the boot resident's whole world, for the page's life (live P0, Driftwood -> Sky Reach ->
-   *  Driftwood). `engineRefs` is the same census, walkable; refs to collected or forgotten nodes drop as it is walked. */
+   *  through its lighting hooks the boot resident's whole world, for the page's life (live P0, one zone -> a second zone ->
+   *  one zone). `engineRefs` is the same census, walkable; refs to collected or forgotten nodes drop as it is walked. */
   private readonly engineNodes = new WeakSet<Object3D>();
   private readonly engineRefs = new Set<WeakRef<Object3D>>();
   private readonly nodeOwners = new WeakMap<Object3D, Scope>();

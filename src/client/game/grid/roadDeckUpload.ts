@@ -1,7 +1,7 @@
 /**
- * meta IPHONE13-DRIFTWOOD DW12 (mini-dw12, 2026-11-21): the outer road deck's GPU upload, spread over frames.
+ * meta DW12 (mini-dw12, 2026-11-21): the outer road deck's GPU upload, spread over frames.
  *
- * After control on Driftwood the WebKit peak (WebContent + GPU process) came from installing the outer road: its one
+ * After control on one zone the WebKit peak (WebContent + GPU process) came from installing the outer road: its one
  * ~20 MB `grid-deck` mesh went up in a single frame, every vertex channel and the drawn index in one burst of `bufferData`
  * (mini-bugbash, 2026-11-21: 22 MB in that second, ~230 MB of transient footprint with the outer road knocked out).
  *
@@ -15,7 +15,7 @@
  * its vertex-array state, never the deck's buffers.
  *
  * Off by default (`debug.roadDeckPaced` true turns it on): three alternating pairs of the SB38a WebKit probe (402x874 @3,
- * phone tier, local dev --staging Driftwood, 30 s still after control) put the deck up in 4 bands of at most 8.2 MB
+ * phone tier, local dev --staging one zone, 30 s still after control) put the deck up in 4 bands of at most 8.2 MB
  * (24.6 MB in all), and the WebContent + GPU peak did not move: off 1,614 / 1,553 / 1,566 MB, on 1,596 / 1,598 /
  * 1,631 MB (mini-dw12, 2026-11-21). The transient the outer road's install adds is its construction, not this upload.
  */

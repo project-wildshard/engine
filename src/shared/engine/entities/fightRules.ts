@@ -1,6 +1,6 @@
 /**
- * Fight rules (E297, DRIFTWOOD-TOP10 row 1) — one set of rules for every enemy on a shard that sets
- * `ShardManifest.fight.attackers` (Driftwood Isle; Nalati and Pine Hollow keep their own fights):
+ * Fight rules (E297, TOP10 row 1) — one set of rules for every enemy on a shard that sets
+ * `ShardManifest.fight.attackers` (one zone; a second zone and a third zone keep their own fights):
  *
  *   • ATTACK TOKENS: an attack (a charge's wind-up + run, a crab snap, a monkey bite or coconut throw, a cutlass swing)
  *     needs one of `maxAttackers` tokens. The rest hold back on a ring round you and wait their turn, so three crabs or

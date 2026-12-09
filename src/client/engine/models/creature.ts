@@ -1,11 +1,11 @@
 /**
  * Creatures on the species rigs as models (E306 / E315 M5). A species (src/engine/entities/species/<kind>.ts,
  * `registerSpecies`) is the rig — bones, gaits, AI, variants — and the AnimalFactory builds it in the shard's style
- * (Driftwood's faceted low-poly, Pine Hollow's fur or its generated hulls, Nalati's painterly hulls). `creature(kind)` is
+ * (one zone's faceted low-poly, a second zone's fur or its generated hulls, a third zone's painterly hulls). `creature(kind)` is
  * the model's fields for one species, so every shard's creature is a plain `defineModel` with its own id, file and
  * pipeline:
  *
- *   export const crab = defineModel<CreatureParams>({ id: 'driftwood-isle/crab', file: FILE, pipeline: 'code', ...creature(kind) });
+ *   export const crab = defineModel<CreatureParams>({ id: '<slug>/crab', file: FILE, pipeline: 'code', ...creature(kind) });
  *
  * Its variants are the species' coats (and its spawn-by-name ones), its rig names the species (the Explorer stands it up
  * as an Animal and plays the gaits), its `build` is one rig from the shard's factory — `creatureFactory(ctx)`, which the

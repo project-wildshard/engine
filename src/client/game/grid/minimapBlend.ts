@@ -26,8 +26,8 @@ export const ROAD_TERRAIN_ALPHA = 0.5;
 /** Where a cell's name sits on the road minimap: this far inside its edge, on its own ground, beside the feet. */
 const NAME_IN = 12;
 /** STAGING-BUGBASH SB32c (Jake's option 3): the cells' names show only on the road between cells, each while its spot is inside
- *  the minimap's disc (the engine minimap's 110 m view less its 9 m rim). Inside a cell no name shows: at Pine Hollow's spawn,
- *  5 m from the road, "DRIFTWOOD ISLE" across it read as the minimap's own title (as in Sky Reach before E435 narrowed it). */
+ *  the minimap's disc (the engine minimap's 110 m view less its 9 m rim). Inside a cell no name shows: at one zone's spawn,
+ *  5 m from the road, the zone's name across it read as the minimap's own title (as in a second zone before E435 narrowed it). */
 const NAME_RANGE = 101;
 /** A neighbour's baked map is kept at this many px a side (0.8 px per metre, 0.64 MB): the minimap shows it ~110 m across */
 export const CELL_PX = 400;
@@ -203,7 +203,7 @@ export function cellMap(host: MinimapBlendHost, cell: GridCell, atlas: AtlasTile
 export function minimapOverlay(host: MinimapBlendHost, rects: readonly MapExtraRect[], atlas?: AtlasTile): MapExtras {
   const { assembly, home } = host, feet = host.worldFeet(), ox = home.origin.x, oz = home.origin.z;
   const inside = host.cells.cell === null ? undefined : assembly.at(feet.x, feet.z);
-  // MN14: every cell's ground is cellMap's choice, the home's too (its atlas tile before painted ground: Mossgate's green disc)
+  // MN14: every cell's ground is cellMap's choice, the home's too (its atlas tile before painted ground: one zone's green disc)
   const homeMap = cellMap(host, home, atlas, true);
   const images: MapExtraImage[] = [];
   if (inside === undefined) {

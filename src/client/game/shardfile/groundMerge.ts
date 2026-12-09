@@ -33,7 +33,7 @@ const KEYED_CHANNELS: ReadonlySet<string> = new Set(['position', 'normal', 'tang
 /** an attribute's change count (an interleaved one counts on its buffer) */
 const versionOf = (attribute: BufferAttribute | InterleavedBufferAttribute): number => attribute instanceof InterleavedBufferAttribute ? attribute.data.version : attribute.version;
 /** an attribute's float storage and layout when three's readers would return its stored values unchanged (not normalized,
- *  Float32 storage), else null (T10: per-component getComponent reads were a third of a Nalati entry's merges at phone 4x) */
+ *  Float32 storage), else null (T10: per-component getComponent reads were a third of a entry's merges at phone 4x) */
 function plainFloats(attribute: BufferAttribute | InterleavedBufferAttribute): { array: Float32Array; stride: number; offset: number } | null {
   if (attribute.normalized) return null;
   if (attribute instanceof InterleavedBufferAttribute) return attribute.data.array instanceof Float32Array ? { array: attribute.data.array, stride: attribute.data.stride, offset: attribute.offset } : null;
@@ -108,7 +108,7 @@ export class GroundMerge {
    * A mesh attached under a tree that is not under the parent yet (a ring tile prepared in its own group, published under
    * the ring's root later) joins when that tree is added under the parent, rebuilding its block then: never drawn before
    * its tile is, and placed by the transform it is published with (FC16: the ring tiles had merged per tile group, one
-   * draw a tile, 22 of Pine's ground draws a frame). */
+   * draw a tile, 22 of one zone's ground draws a frame). */
   add(mesh: Mesh, scope: Scope, coarse?: { readonly x: number; readonly z: number }): (hidden: ReadonlySet<number>) => void {
     const corner = coarse === undefined ? null : { x: -HALF + coarse.x * COARSE, z: -HALF + coarse.z * COARSE };
     const member: Member = { mesh, corner, hidden: new Set(), attributes: new Map(), triangles: null, bounds: null };
@@ -341,7 +341,7 @@ export function propMerge(parent: Object3D, material: Material, draw: PropDraw):
 }
 
 /** Meta ZONE-SIZE-LIMITS ZL31 (D3: the engine draws a material once): a prop material merges over the whole 500 m cell
- *  (`region`) until that merge holds this many vertices, then its later members merge by 250 m block. Mossgate's hollow
+ *  (`region`) until that merge holds this many vertices, then its later members merge by 250 m block. One zone's hollow
  *  centre drew 63 block merges a frame where 25 cell merges draw the same; uncapped, its biggest cell merge was 4.6 MB,
  *  re-sent on every tile arrival (a 3.4 MB re-send cost a phone 38 ms, memorySaver.ts). */
 export const REGION_VERTICES = 24_000;

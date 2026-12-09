@@ -134,7 +134,7 @@ function shardfileHaze(fog: ShardfileFarRows['fog']): FarPrepared['look'] {
 
 const IDENTITY = new Matrix4();
 /** GC6: a mesh's geometry in its scene pose. The loader's accessor bounds would be recomputed from every vertex by
- *  `applyMatrix4` (two passes; ~45 % of the near bake's main-thread time on Driftwood to Nalati, where the neighbours' near
+ *  `applyMatrix4` (two passes; ~45 % of the near bake's main-thread time on one zone to a second zone, where the neighbours' near
  *  views load on the road beside the entry's preparation), and nothing reads a part's bounds: the merged draw computes its
  *  own once. An identity pose is no transform at all. */
 export function bakePose(node: Mesh): BufferGeometry {
@@ -156,7 +156,7 @@ export async function loadShardfileNear(rows: ShardfileNearRows, read: (ref: str
   if (near.content.length === 0) throw new Error('Shardfile declares no near content');
   const cost = nearPlaceholderCost(near, rows.inventory), loader = (await prepareRigLoader()).createRigLoader(), parts: BufferGeometry[] = [], lights: BufferGeometry[] = [], colours: BufferGeometry[] = [];
   // GC36 / RP4: a neighbour's near placeholder loads while the traveller walks to its edge. Baking every mesh's pose in one
-  // go held the frame 60 to 170 ms per content file (Chromium, Driftwood to Sunscar); it now lets a frame through between meshes.
+  // go held the frame 60 to 170 ms per content file (Chromium, one zone to a second zone); it now lets a frame through between meshes.
   const slice = workSlice();
   try {
     for (const ref of near.content) {

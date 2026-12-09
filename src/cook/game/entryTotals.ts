@@ -57,7 +57,7 @@ export function withShardMounts(tables: AssetTables, rows: readonly {readonly ur
 export function ownMountRows(half: Pick<ShardHalf, 'mountRows' | 'publishedMount'>): (url: string) => SpawnFile | undefined {
   const rows = new Map([...half.mountRows('desktop', 'whole'), ...half.mountRows('phone', 'entry'), ...half.mountRows('phone', 'whole')]
     .map(row => [row.url.split('?')[0] ?? row.url, row] as const));
-  // ZL14: a glb mount with a cooked desktop copy is in no whole set, but the zone's boot inventory still names it (Sunscar's
+  // ZL14: a glb mount with a cooked desktop copy is in no whole set, but the zone's boot inventory still names it (one zone's
   // brazier-hd.glb): the cook publishes it, so the build lists it from the shardfile, never from public/
   return url => rows.get(url.split('?')[0] ?? url) ?? half.publishedMount(url.split('?')[0] ?? url);
 }
@@ -315,9 +315,9 @@ export async function writeSpawnManifests(outDir: string, input: unknown,
       // `/assets` entries, and a section reference that names an /assets file rather than a product file.
       // A shard's own images are its product's now (`shardHalf`'s card rows): a record from before C3 still names their sources.
       const shell = [...reads.files.filter(row => row.startsWith('asset') && !row.startsWith('asset-source:src/shards/')), ...resolved.unresolved.filter(row => row.startsWith('ref:'))];
-      // `/assets` reads (Pine's asset packs, gpu models, sfx, music): this build's emitted files and pack tables.
+      // `/assets` reads (one zone's asset packs, gpu models, sfx, music): this build's emitted files and pack tables.
       const urls = publicAssets(), members = [...packParts().values()].flatMap(part => part.members);
-      // Section references, then the boot tables' audio slots (Pine's colliding sfx revisions).
+      // Section references, then the boot tables' audio slots (one zone's colliding sfx revisions).
       const refs = joinRefs(sectionRefs(sections, new Set([...urls, ...members].map(url => url.split('?')[0] ?? url))),
         audioTableRefs(JSON.parse(build.tables(root).common.source) as {sfx?: unknown; music?: unknown}), standInRefs({...build.gpuFiles, phone: {...build.gpuFiles['phone'], ...overlay}}));
       // An identity is one file or none: one naming two distinct files (two vendor versions, sp-x9) refuses, never the first.

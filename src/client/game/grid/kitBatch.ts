@@ -20,8 +20,8 @@ import { FarBatch } from './farBatch';
 
 /**
  * DF10 (mini-df10e): the level's plain meshes drawn as one multi-draw batch per material. After the static merge, the
- * phone-Low route still drew 6 to 9 `driftwood-kit` meshes (the hibiscus and palm slabs, the lookout, the trader's parts),
- * 5 to 8 `driftwood-kit-still` ones (the hut, the cove kit, the merged props) and 4 `driftwood-kit-rock` ones, each a draw:
+ * phone-Low route still drew 6 to 9 kit meshes (the hibiscus and palm slabs, the lookout, the trader's parts),
+ * 5 to 8 still-kit ones (the hut, the cove kit, the merged props) and 4 rock-kit ones, each a draw:
  * most give their CPU copies up at upload (`gpuOnlyAttributes`), draw a slab's range or move, so the merge refuses them.
  *
  * Under the loading card (`primeKitBatches`, before the shaders step, so the batched programs link and upload there),
@@ -145,7 +145,7 @@ export class KitBatch extends ChangedBatchedMesh {
   private readonly memberInSpace = new THREE.Matrix4();
   /**
    * DF8 (mini-df8c, `debug.programFold`): the cell patches its material ran when the batch was built. A cell's look patch
-   * (`region.look`) leaves with the cell's scope, while the batch is the level's: as Driftwood
+   * (`region.look`) leaves with the cell's scope, while the batch is the level's: as one zone
    * left (~183 s on the route) its members still showed for a frame mid-teardown, and the batch, which no cell guard
    * refuses, drew them with the patches gone, linking a no-look program at draw. Once one has left, the batch draws
    * nothing again (its members go with their cell). Null: the slot is off.

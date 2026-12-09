@@ -94,8 +94,8 @@ export const FAR_REGIONS = 4, FAR_QUADS = 12;
 /** Skirt depth (m) under every region edge: hides the cracks against L1 tiles and neighbouring regions. */
 export const FAR_SKIRT = 8;
 /**
- * The cell's outer edge drops to this height (m) instead: a shard whose border stands high (Pine Hollow's north ridge,
- * Nalati's snow-ring berm) reads as a solid cliff down past road level from a neighbour, never as ground over a void.
+ * The cell's outer edge drops to this height (m) instead: a shard whose border stands high (one zone's north ridge,
+ * a second zone's snow-ring berm) reads as a solid cliff down past road level from a neighbour, never as ground over a void.
  */
 export const FAR_EDGE_FLOOR = -20;
 /** SF88c (G526): the platform's corner-to-corner sightline across its outer road (`DRAWN_GRID_RADIUS`, the 7 × 7: ≈ 5.6 km). */
@@ -113,7 +113,7 @@ export const FAR_RING: { readonly count: 9; readonly viewDistance: number; reado
   drawDistance: 6000, domeRadius: Math.ceil(GRID_SIGHTLINE / 100) * 100 + 200 } as const;
 
 /**
- * G342 near round 5 (sp-o67's open row 1: the tall grey cliff where Nalati's mountains meet its cell edge): how a near
+ * G342 near round 5 (sp-o67's open row 1: the tall grey cliff where one zone's mountains meet its cell edge): how a near
  * placeholder's ground leans back from the cell border instead of standing there as a 60–120 m boundary face. Over `top`
  * metres (the seam's tallest face, `SEAM_FACE_TOP`, so the seam's own cliff carries the ground up to it) the surface may
  * rise at most `grade` metres per metre in from each border, that grade varied ±`jitter` along the border (two octaves of

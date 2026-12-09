@@ -171,7 +171,7 @@ export async function clientMaterials(shard: Shardfile, input: ReadonlyMap<strin
   const splatTier = splatDrawTier();
   const splatRefs = new Set(splat === undefined ? [] : splatTextureRefs(splat, splatTier));
   const refs = new Set([...materialTextureRefs(sampledMaterials), ...keptGraphFileTextureRefs(sampledMaterials, (hash) => assets.get(hash)), ...(shard.props?.textures.map((entry) => entry.colour) ?? []), ...propMaterialTextureRefs(named), ...splatRefs, ...skinTextureRefs(shard)]);
-  // LS8 (J204): a caller's loading step (a sky backdrop's looks: 1.5 s of Driftwood's sky at 4x CPU) may count each
+  // LS8 (J204): a caller's loading step (a sky backdrop's looks: 1.5 s of one zone's sky at 4x CPU) may count each
   // texture transcoded and the graph compiler loaded, so it moves while they land
   const loadsCompiler = graphsOn && carriesGraph(shard, assets);
   const units = options.units?.(refs.size + (loadsCompiler ? 1 : 0)) ?? ((): void => undefined);
@@ -236,7 +236,7 @@ export async function clientMaterials(shard: Shardfile, input: ReadonlyMap<strin
   // Lazy catalogue/skin graph compiles need JSON, never the preparation's GLB,
   // texture or Wasm Map. Grid input leases retain and charge this same subset.
   // EM24: only JSON a graph file can be (`graphFileCandidate`); the session no longer
-  // keeps a zone's layout and placement documents for a compile (Pine 6.0, Nine 11.4 MB [L] at control).
+  // keeps a zone's layout and placement documents for a compile (one zone 6.0, Nine 11.4 MB [L] at control).
   const graphFiles = new Map(shard.files.filter(graphFileCandidate).flatMap(file => {
     const bytes = assets.get(file.hash); return bytes === undefined ? [] : [[file.hash, bytes] as const];
   }));
@@ -261,7 +261,7 @@ export async function clientMaterials(shard: Shardfile, input: ReadonlyMap<strin
   };
   const moving: { material: Material; base: ReturnType<typeof parseFamilyMaterial>; rows: NonNullable<Shardfile['look']['curves']>[string]; seen: Map<string, number> }[] = [];
   // G639: a param set on a look nothing has drawn yet waits for its compile instead of forcing it (a per-frame look update
-  // compiled every deferred painterly look in Nalati's cell-activation frame)
+  // compiled every deferred painterly look in one zone's cell-activation frame)
   const early = new Map<string, Map<string, GraphLiteral>>();
   for (const [id, entry] of Object.entries(shard.look.materials)) {
     const rows = shard.look.curves?.[id];

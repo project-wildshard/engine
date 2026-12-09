@@ -7,8 +7,8 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
  * crack, refused the well's oil without a word. Such a kit takes the road's wire, as a data cell's does (TC-E1b); a cell
  * whose server holds no weapon keeps its kit's own contacts.
  *
- * A native-assembly cell (Driftwood, Pine Hollow, Nalati: the server's `nativeCell`) runs its held weapon too. Its assembly
- * file is server-only, so the page knows it by the shardfile's bound `runtime`. Off the wire the Driftwood sword swung on the
+ * A native-assembly cell (one zone, a second zone, a third zone: the server's `nativeCell`) runs its held weapon too. Its assembly
+ * file is server-only, so the page knows it by the shardfile's bound `runtime`. Off the wire the sword swung on the
  * page alone and no crab, sailor or captain ever took a hit on the grid (meta QA-FEEDBACK-2026-11-20-mini, mini-dw-play).
  */
 export function regionalKitOnWire(product: Pick<ShardFolder, 'has' | 'shardfile'>): boolean {

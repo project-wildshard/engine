@@ -6,7 +6,7 @@
  *   and the animal is simply the nearer hit.
  * - **bodies** — animals near the player (the creature physics LOD: within NEAR m, released past FAR) get a
  *   `CharacterMotor` capsule: their walk, charge and knock-back move through it, so they stop at walls, rocks,
- *   trunks, the player and each other. Far animals move as before (nobody sees them; 140 Pine Hollow animals on
+ *   trunks, the player and each other. Far animals move as before (nobody sees them; 140 one zone animals on
  *   controllers would blow the phone's physics budget).
  */
 import * as THREE from 'three';
@@ -61,7 +61,7 @@ interface VolumeBoxes {
 /**
  * FC16: a hitbox is written only when its pose differs from the one sync last wrote. Most of a shard's creatures stand still
  * or hold a frozen far pose, and every write was a wasm call that Rapier also counts as a moved collider for its next step
- * (Pine: ~170 creatures, 2-3 colliders each, every frame). Equal numbers leave the collider exactly where it was.
+ * (one zone: ~170 creatures, 2-3 colliders each, every frame). Equal numbers leave the collider exactly where it was.
  */
 function moveTo(collider: Collider, pose: Float64Array, at: number, x: number, y: number, z: number): void {
   if (pose[at] === x && pose[at + 1] === y && pose[at + 2] === z) return;
@@ -107,7 +107,7 @@ export class CreatureBodies<C extends Creature = Creature> {
   /**
    * Every AnimalManager update: pose every hitbox from the bones, hand out / take back bodies by distance to `player`.
    * `asleep`: a creature that is not updated this frame (the manager's dormant ones). One asleep at this sync and the last
-   * keeps the pose it was given then, unread (PF6: Pine's ~200 rigs, most outside the resident ring, every frame).
+   * keeps the pose it was given then, unread (PF6: one zone's ~200 rigs, most outside the resident ring, every frame).
    */
   sync(creatures: readonly C[], player: THREE.Vector3, asleep?: (c: C) => boolean): void {
     const { R, world } = this.physics;

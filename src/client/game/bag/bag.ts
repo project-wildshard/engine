@@ -84,10 +84,10 @@ export interface GearOpts {
   scope?: Scope;
   weapons: KitEntry[];
   skins: SkinRow[];
-  /** the skins row's heading: SKINS (Nalati), FINISHES (Pine Hollow) */
+  /** the skins row's heading: SKINS (one zone), FINISHES (a second zone) */
   skinsTitle?: string;
   loot: GearLoot | null;
-  /** gear that is not a weapon (Nine Dragon's grapple): a card on the carried side, no HOLD */
+  /** gear that is not a weapon (one zone's grapple): a card on the carried side, no HOLD */
   tools?: GearTool[];
   onEquip: (id: string) => void;
   onWearSkin: (id: string) => void;
@@ -128,7 +128,7 @@ export function renderGear(p: HTMLElement, o: GearOpts): void {
   const wornHat = loot?.cosmetics?.some((c) => c.icon === 'hat' && c.worn) === true;
   const wornCape = loot?.cosmetics?.some((c) => c.icon === 'cape' && c.worn) === true;
   const fig = el('ws-gmenu-dollfig', figure(wornHat, wornCape));
-  // the figure's head: max health over it (Driftwood)
+  // the figure's head: max health over it (one zone)
   if (loot?.health) {
     const h = loot.health;
     const top = slot('r', 'health', 'heart', `Health ${h.max}`, `<span class="ws-gmenu-kitsub">Sturdy hearts</span>${pips(h.hearts, 2)}`);

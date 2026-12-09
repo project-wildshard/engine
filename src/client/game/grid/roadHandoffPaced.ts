@@ -1,6 +1,6 @@
 /**
- * meta DRIFTWOOD-FPS DF8 / IPHONE13-DRIFTWOOD DW3 (mini-driftwood13m, 2026-11-20): the road's whole-mesh to tile handoff,
- * paced. About 20 s after control at Driftwood's dock the road tile ring is ready, and the backing (roadTileBacking.ts)
+ * meta DF8 / DW3 (mini-driftwood13m, 2026-11-20): the road's whole-mesh to tile handoff,
+ * paced. About 20 s after control at one zone's dock the road tile ring is ready, and the backing (roadTileBacking.ts)
  * revealed every material's tile pool and retired every whole road mesh in one step: on the iPhone 13 a 32 ms
  * `grid.road tiles` lap in the grid's late step, a 32 ms render, then about 170 ms with the main thread held and no
  * callback running (a 245 ms frame). With the device slot `debug.roadHandoffPaced` on, the handoff takes one material a
@@ -15,7 +15,7 @@ export const ROAD_HANDOFF_PACED_SLOT = 'debug.roadHandoffPaced';
 export const ROAD_HANDOFF_PACED_DEFAULT = false;
 /** Unset at phone Low: on (mini-driftwood13n, 2026-11-20). With the hidden pools merging once (engine 9e587428f), three
  *  cooled iPhone 13 dock pairs had no road lap over 18 ms on (off: 9 to 28 ms laps) and 3/3/3 frames over 50 ms against
- *  6/3/3 (meta project/evidence/driftwood-fps/df8-road-pools-2026-11-20.md). */
+ *  6/3/3 (meta DF8 road-pools evidence, 2026-11-20). */
 export const ROAD_HANDOFF_PACED_PHONE_LOW = true;
 
 /** The slot's value: a boolean wins; unset, ROAD_HANDOFF_PACED_PHONE_LOW at phone Low, else ROAD_HANDOFF_PACED_DEFAULT. */

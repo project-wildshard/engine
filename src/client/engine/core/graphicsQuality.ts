@@ -11,11 +11,11 @@ import { jsonSlot } from '../saves/slots';
  *   density   1× / 1.25× / 1.5× / 2×   drawing pixels per CSS pixel (never past the screen's own; the browser stretches to it)
  *   shadows   on / off                 the sun's shadow cascades (off: cleared once, then never drawn)
  *   bloom     on / off                 bloom in the colour chain (the phone's shipped chain has none, G945)
- *   rays      on / off                 god rays in the colour chain (Driftwood's phone tier has none, E189)
- *   aa        on / off                 the level's FXAA (Driftwood ships it on)
+ *   rays      on / off                 god rays in the colour chain (one zone's phone tier has none, E189)
+ *   aa        on / off                 the level's FXAA (one zone ships it on)
  *
  * Low and High are presets: pressing one sets every control. High is yesterday's game exactly (2×, shadows on, the level's
- * bloom / rays / AA: on Driftwood bloom off, rays off, AA on; cost 1.00, never more). Low takes from it: 1× and no sun
+ * bloom / rays / AA: on one zone bloom off, rays off, AA on; cost 1.00, never more). Low takes from it: 1× and no sun
  * shadows (LOW). A control never touched since a preset reads that preset's value; the label is read off the values.
  * Replaces MG2's 1× / 2× and folds in the boot-time render scale and AA prefs (tier.ts) and QA 25's screen × density
  * (devPixels.ts, now a Developer-only override with no menu: Jake sees one pixel control).
@@ -110,7 +110,7 @@ export function applyPreset(mode: GraphicsMode): boolean {
  * frameCapFps), never the sim step or a server tick.
  */
 export function frameCapFor(label: PresetLabel, lowPower: boolean): 30 | 60 { return label === 'low' && !lowPower ? 60 : 30; }
-/** QA 2026-11-24 row 31 (Jake: *"Driftwood FPS is still dogshit"*): the cap in force on a phone. Low Power Mode counts only while
+/** QA 2026-11-24 row 31 (Jake: *"one zone FPS is still dogshit"*): the cap in force on a phone. Low Power Mode counts only while
  *  its reading holds (lowPowerHolds, off since QA 11-23-b row 8), never on the title's guess: a busy title or a flagship that
  *  reads "likely" kept exactly-Low at 30 for the whole tab (the reading clears only when the page comes back into view). A
  *  phone truly in Low Power Mode loses nothing: Safari delivers its animation frames at 30 Hz there, so a 60 cap draws 30. */

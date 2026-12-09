@@ -8,7 +8,7 @@ import { BufferGeometry, DoubleSide, FrontSide, Group, InstancedBufferAttribute,
  * (`@wildshard/sharddev/bake/kinds`). A piece is one static GLB (one instanced node per kind, one draw each, never multi-draw)
  * and its rows (`data/<piece>.json`: the kinds' materials, the collider boxes). The client reads the GLB's geometry and
  * transforms and puts its own materials on them; the colliders never wait on the GLB, so a GLB that fails to load leaves
- * the piece undrawn but solid. Promoted from Signal Dunes' `world/baked.ts`.
+ * the piece undrawn but solid. Promoted from one zone's `world/baked.ts`.
  */
 
 /** A baked kind's row, as the bake writes it; a shard's own extra fields ride along (`K` in the calls below). */
@@ -268,7 +268,7 @@ export interface WorldPieces {
   readonly colliders: (id: string | readonly BakedColliderInput[], expectedSurface?: Material) => ColliderDesc[];
 }
 /**
- * Place world pieces from rows, shared by Signal Dunes and Sky Reach (G345): each row poses its object, adds it under `root`
+ * Place world pieces from rows, shared by one zone and a second zone (G345): each row poses its object, adds it under `root`
  * and registers it with the level's one world registry (`register`, the level's `ctx.piece`), in the order the shard calls.
  */
 export function worldPieces<B extends string>(register: (piece: Piece) => void, root: Object3D, rows: readonly WorldPieceRow<B>[], bake?: (piece: B) => BakedPart, colliderRows: readonly { readonly id: string; readonly colliders: readonly BakedColliderInput[] }[] = []): WorldPieces {
