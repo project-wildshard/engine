@@ -183,8 +183,6 @@ Fixed:
 - wind push ignores cover (cover is for rain and sheltered strikes).
 
 Left open, for the next E pass on HA9:
-- a hold on a kit-owned public field (`lit`, `taken`) reads the
-  script record, not the kit's live value;
 - strikes reach the page as snapshot rows, so two strike rows with the
   same fixed interval show as one fall (round 1's ordered-events item);
 - the page wind takes the speed under the gusts and makes its own gust
@@ -201,3 +199,6 @@ Left open, for the next E pass on HA9:
   Before, gravity spent the rise: a test player standing in a 4 m/s
   column fell 1.7 m in 3 s, and now rises more than 8 m. A ridden,
   carried or locked player keeps its own velocity.
+- a hold on a player field the kit projects (a light's `lit`, a
+  lever's `taken`) reads the kit's live line (`KIT_OWNED`), not the
+  script record.

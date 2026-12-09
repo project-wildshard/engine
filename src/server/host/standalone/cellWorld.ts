@@ -39,7 +39,7 @@ import { pageOpenDoors } from '@wildshard/engine/game/shardfile/buildingDoor';
 import { pageRuntimeState } from '@wildshard/engine/game/shardfile/runtimeState';
 import { commandsOf } from '@wildshard/engine/game/grid/roomNet';
 import { pageSavedFlags } from '@wildshard/engine/world/interact/flags';
-import { installDeclaredKitItems, type DeclaredKitItems } from '@wildshard/engine/game/shardfile/declaredKitItems';
+import { installDeclaredKitItems, KIT_OWNED, type DeclaredKitItems } from '@wildshard/engine/game/shardfile/declaredKitItems';
 import { installCellLoot } from '@wildshard/engine/game/loot/personal';
 import { createNativeHeadlessResident, type HeadlessRuntimeInput, type NativeHeadlessResident } from '../headlessRuntime';
 import { registerInstalled } from '@wildshard/engine/game/shardfile/installedSides';
@@ -220,10 +220,14 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
   installRoomRespawn(host, await dataCellPlaces(input), posts === undefined ? undefined : { places: posts });
   // HOST-AUDIT HA9: a climate's holds read declared bool fields (the world's, or any present player's), its cover the tag volumes
   const climateTags = (input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product)))?.get('world/tags');
+  const kitLines = new Map<string, number>();
   installDeclaredClimate(host, input.shard.rows, {
     field: (scope, name, player) => {
       const world = sim()?.lane?.world, field = input.shard.state[scope].find(row => row.name === name);
       if (field?.privacy !== 'public') return undefined;
+      // a field the kit projects (a light's `lit`, a lever's `taken`) is the kit's live value, not the script record's
+      const kitRead = player === undefined ? undefined : shardRows(host).owned.get(KIT_OWNED);
+      if (kitRead !== undefined && player !== undefined) { kitLines.clear(); kitRead(player, kitLines); const line = kitLines.get(name); if (line !== undefined) return line; }
       if (world === undefined) return typeof field.default === 'number' ? field.default : Number(field.default === true); // no script lane: its declared defaults
       if (scope === 'shared') return world.publicField(name);
       return player !== undefined && world.holds(player) ? world.viewField(player, 'player', name) : undefined;

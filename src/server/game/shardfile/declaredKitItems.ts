@@ -76,6 +76,8 @@ function restoreLever(seat: LeverSeat, value: unknown): void {
 
 /** The most rounds a lever's reserve holds from its rack's restocks (TC-E1d). */
 export const RESTOCK_CAP = 999;
+/** The owned rows the kit projects its declared fields under (a light's `lit`, a lever's `taken`): the live values. */
+export const KIT_OWNED = 'items.declared-kit';
 const finite = (aim: AimCommand): boolean => [aim.origin.x, aim.origin.y, aim.origin.z, aim.direction.x, aim.direction.y, aim.direction.z].every(Number.isFinite);
 function isStates(value: unknown): value is Record<string, ItemState> { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 
@@ -197,7 +199,7 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
   });
   // Joined: a save made before this owner existed restores, and its items start fresh.
   host.onStep('items.declared-kit', dt => { for (const id of pressed.keys()) if (!host.players.has(id)) pressed.delete(id); seats.step(dt); }, { ...seats.adapter, joined: true });
-  if (fields.length > 0) publishOwned(host, 'items.declared-kit', (id, out) => {
+  if (fields.length > 0) publishOwned(host, KIT_OWNED, (id, out) => {
     const player = host.players.get(id); if (player === undefined) return;
     const { runtimes, levers: held } = seats.of(player);
     for (const field of fields) {
