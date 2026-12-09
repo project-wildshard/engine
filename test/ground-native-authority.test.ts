@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { dataGroundBrains } from '../src/server/game/shardfile/dataGroundBrains';
 import { bindGroundTemperament } from '../src/server/game/shardfile/groundTemperament';
 import { groundFixture, skirmisherTuning } from './fixtures/plain-ground';

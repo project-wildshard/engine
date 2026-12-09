@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert';
 import { expect, test, vi } from 'vitest';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { DirectorStageLane } from '../src/shared/game/shard/director';
 import { directorDayRange, type DirectorStagesData } from '@wildshard/format/directorStages';
 import { inNormalizedDayRange } from '../src/shared/engine/world/dayCycle';

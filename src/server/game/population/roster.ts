@@ -8,7 +8,7 @@ import { CreatureRefill, syncRefillState } from '@wildshard/engine/entities/crea
 import type { AnimalSim, AnimalSimSpec } from '@wildshard/engine/entities/AnimalSim';
 import { spawnRolls, type HuntBody, type HuntNav } from '@wildshard/engine/ai/hunt';
 import { speciesHealth, variantMods } from '@wildshard/engine/entities/species/registry';
-import { createNativeHunt } from '../plugin/brain';
+import { createNativeHunt } from '../ai/brain';
 import { NativeManager } from './nativeManager';
 import { admitNativeRosterServices, createNativeCreatureRoster, type NativeCreatureSlot, type NativeRosterSaved } from '../shardfile/homeKeeper';
 import { parseNativePopulationRows } from '@wildshard/format/populationRoster';

@@ -255,7 +255,7 @@
       "$call": [
         {
           "$ref": [
-            "@wildshard/engine/game/plugin/mover",
+            "@wildshard/engine/game/movers/mover",
             "proveTerrainEntries"
           ]
         },

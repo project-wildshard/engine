@@ -8,9 +8,9 @@ import { decodeSimSnapshot, serializeSimSnapshot, snapshotSimHostBytes } from '.
 import { shardRows } from '../src/shared/engine/sim/shardRows';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { serverInputFiles } from '../src/shared/game/shardfile/serverSkinRigs';
-import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { installDeclaredKitItems, type DeclaredKitItems } from '../src/server/game/shardfile/declaredKitItems';
-import { exportSeats, importSeats } from '../src/server/game/plugin/playerSeats';
+import { exportSeats, importSeats } from '../src/server/game/weapons/playerSeats';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import type { HeadlessRuntimeInput } from '../src/server/host/headlessRuntime';

@@ -13,7 +13,7 @@ import type { SpeciesDef } from '@wildshard/engine/entities/species/registry';
 import { parseBossProfile } from '@wildshard/format/bossProfiles';
 import { ArenaRoomSpeciesControlSchema } from '@wildshard/format/speciesBookRows';
 import type { BoundedArenaFight } from '../../../shared/game/boss/arenaRoomRows';
-import { bossFight, type BossViewBinding, type PhasedBossBody, type PhasedBossBrain, type PhasedBossFight, type PhasedBossPorts } from '../plugin/bossPhase';
+import { bossFight, type BossViewBinding, type PhasedBossBody, type PhasedBossBrain, type PhasedBossFight, type PhasedBossPorts } from './bossPhase';
 
 /** The body of an arena fight, the page's or a host's: what the strike rows and the reach test read of it. */
 export type ArenaFightBody = PhasedBossBody & StrikeContext['actor'] & ReachActor & { readonly kind: string; readonly label: string };

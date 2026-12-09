@@ -1,4 +1,4 @@
-import { nativeRangedAim, nativeRangedHit } from '@wildshard/engine/game/plugin/nativeItems';
+import { nativeRangedAim, nativeRangedHit } from '@wildshard/engine/game/weapons/nativeItems';
 import type { Vector3 } from 'three';
 import type { SimHost } from '@wildshard/engine/sim';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';

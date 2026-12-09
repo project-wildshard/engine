@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { installDeclaredKitItems } from '../src/server/game/shardfile/declaredKitItems';
 import { creatureVolumeFixture } from './fixtures/creature-volume-skin';
 

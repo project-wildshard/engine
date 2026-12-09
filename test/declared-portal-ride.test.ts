@@ -7,7 +7,7 @@ import { PropsSchema } from '@wildshard/format/props';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { planPortalRide } from '../src/server/game/shardfile/declaredPortalRide';
 import { installedKeys } from '../src/server/game/shardfile/installedSides';
 import { HeadlessSimulation } from '../src/server/host/headless';

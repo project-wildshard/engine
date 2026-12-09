@@ -4,7 +4,7 @@ import { parseRows } from '@wildshard/format/rows';
 import type { ShardCreatures } from '@wildshard/format/creatures';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import type { SimCommand } from '../src/server/engine/sim';
 
 // ONE-FORMAT OF37b (Q-S10: a separate patrol primitive, shard-format OF37a): a `creatures.patrols` row walks its members

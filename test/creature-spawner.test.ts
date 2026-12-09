@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { Rng } from '@wildshard/format/seededRng';
-import { createCreatureSpawner } from '../src/server/game/plugin/brain';
+import { createCreatureSpawner } from '../src/server/game/ai/brain';
 import { ReturnGate } from '../src/shared/game/population/respawn';
 import { installBoarWorldFixture } from './fixtures/boar-world';
 

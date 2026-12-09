@@ -1,4 +1,4 @@
-import { MoverScriptDriver, playerGrounds, type MoverRuntime } from '../../src/server/game/plugin/mover';
+import { MoverScriptDriver, playerGrounds, type MoverRuntime } from '../../src/server/game/movers/mover';
 import type { MoverData } from '@wildshard/format/movers';
 import type { SimHost } from '../../src/server/engine/sim';
 

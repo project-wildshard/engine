@@ -29,7 +29,7 @@ import { numericCreaturePoseFromBook } from '../../../shared/game/animation/chan
 import { poseRidingEnvelopes } from '../../../shared/game/riding/presentation';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { PATROL_SHOT, PATROL_TEAR } from '../../../shared/game/shardfile/wirePrompts';
-import type { nativeRangedHit } from '../plugin/nativeItems';
+import type { nativeRangedHit } from '../weapons/nativeItems';
 import type { EncounterIntake } from '../population/encounterIntake';
 import { readEncounterIntake } from '../population/encounterBook';
 import { DirectedLaw } from '../population/directedLaw';

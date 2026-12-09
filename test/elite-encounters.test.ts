@@ -9,7 +9,7 @@ import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { installCableModes } from '../src/shared/engine/player/modes';
-import { createNativeCombatFrame } from '../src/server/game/plugin/nativeItems';
+import { createNativeCombatFrame } from '../src/server/game/weapons/nativeItems';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { prepareFolderPlan } from '../src/test/game/headlessNative';
 import { canonicalSimDigest } from '../src/test/engine/simState';

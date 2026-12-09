@@ -5,7 +5,7 @@ import {
   createShardfileSim,
   bindShardfileSim,
   prepareShardfileSimRestore,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { createSimHost } from "../src/server/engine/sim";
 import { SkirmisherBrain } from "../src/server/engine/ai/skirmisher";
 import { dataGroundBrains } from "../src/server/game/shardfile/dataGroundBrains";

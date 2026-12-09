@@ -8,7 +8,7 @@ import {
   createShardfileSim,
   prepareShardfileSimRestore,
   bindShardfileSim,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { createSimHost } from "../src/server/engine/sim";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { Rng } from "@wildshard/format/seededRng";

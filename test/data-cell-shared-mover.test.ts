@@ -7,7 +7,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { serverInputFiles } from '../src/shared/game/shardfile/serverSkinRigs';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';
 

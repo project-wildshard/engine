@@ -7,7 +7,7 @@ import {
   createShardfileSim,
   prepareShardfileSimRestore,
   type ShardfileSimulation,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { Rng } from "@wildshard/format/seededRng";
 import { Bodies } from "../src/shared/engine/physics/bodies";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
@@ -15,7 +15,7 @@ import { leadCommands, leadPlayer } from "../src/shared/engine/sim/leadPlayer";
 import { shardRows } from "../src/shared/engine/sim/shardRows";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { perchFixture } from "./fixtures/plain-perch";
-import { createNativeHunt, createNativeSpeciesContext } from "../src/server/game/plugin/brain";
+import { createNativeHunt, createNativeSpeciesContext } from "../src/server/game/ai/brain";
 import { flatPopulationEnvironment } from "./fixtures/population-environment";
 import { populationEnvironment } from "../src/server/game/population/environment";
 import { preparePerchBody } from "../src/server/game/population/perchBody";

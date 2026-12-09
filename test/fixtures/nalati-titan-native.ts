@@ -2,7 +2,7 @@ import { nalatiNativeAssembly } from './nalati-native-assembly';
 import * as v from 'valibot';
 import type {SimHost} from '../../src/server/engine/sim';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
-import {ledgerPorts} from '../../src/server/game/plugin/simulation';
+import {ledgerPorts} from '../../src/server/game/shard/simulation';
 import {openArenaArrows,openArenaOf,prepareOpenArena,type NativeOpenArena} from '../../src/server/game/boss/openArenaNative';
 import {HEADLESS_ARENA} from '../../src/server/game/boss/headlessArenaViews';
 import {prepareNalatiPatrol,nalatiPatrolOf,type NalatiPatrolExtras} from './nalati-patrol-native';

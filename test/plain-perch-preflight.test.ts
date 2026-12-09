@@ -8,7 +8,7 @@ import { SimHost } from '../src/server/engine/sim'
 import {
   createShardfileSim,
   prepareShardfileSimRestore,
-} from '../src/server/game/plugin/simulation'
+} from '../src/server/game/shard/simulation'
 import { dataPerchBrains, preflightPlainPerches } from '../src/server/game/shardfile/dataPerchBrains'
 import { prepareReturns } from '../src/server/game/shardfile/nativeRuntimeLoans'
 import { Scope } from '../src/shared/engine/app/scope'

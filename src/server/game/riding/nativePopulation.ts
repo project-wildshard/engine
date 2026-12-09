@@ -22,7 +22,7 @@ import { BondedMountRoster } from './roster';
 import { mountedPlayerOf } from './native';
 import { nativeTamingOf } from './nativeTaming';
 import { installWildRefill } from './wildRefill';
-import { createNativeHunt } from '../plugin/brain';
+import { createNativeHunt } from '../ai/brain';
 import type { NativeBakedActor, NativePhysicsBake } from '../population/nativeBake';
 import { NativePopulationField } from '../population/environment';
 import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';

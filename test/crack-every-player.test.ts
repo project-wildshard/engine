@@ -8,7 +8,7 @@ import { parseInteractionRows } from '@wildshard/format/questInteractions';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
-import { installNativeMelee,type NativeMeleeInput } from '../src/server/game/plugin/simulation';
+import { installNativeMelee,type NativeMeleeInput } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { installInteractionRows,InteractionRules,playerInteractionRules } from '../src/shared/game/quest/interactionRows';

@@ -13,7 +13,7 @@ import {ReturnProgram} from '../../src/shared/game/population/returnProgram';
 import {nativePopulationOf} from '../../src/server/game/riding/nativePopulation';
 import {mountedPlayerOf} from '../../src/server/game/riding/native';
 import {attachNativeCreaturePose,type NativeCreaturePose} from '../../src/shared/game/animation/creaturePoses';
-import type {PhasedBossBrain} from '../../src/server/game/plugin/bossPhase';
+import type {PhasedBossBrain} from '../../src/server/game/boss/bossPhase';
 import type {NalatiKingData} from './nalati-king-data';
 import type {ChapterRecords as NalatiChapterRecords} from '../../src/server/game/quest/chapterRecords';
 import {nalatiWeaponsOf} from './nalati-weapons-native';

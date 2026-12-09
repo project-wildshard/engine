@@ -7,7 +7,7 @@ import {loadRapier} from '../src/shared/engine/physics/rapier';
 import {createSimHost} from '../src/server/engine/sim';
 import {PerchHunterBrain} from '../src/server/engine/ai/perchHunter';
 import {strikeFromData} from '../src/shared/engine/ai/strikeRows';
-import {createNativeSpeciesContext} from '../src/server/game/plugin/brain';
+import {createNativeSpeciesContext} from '../src/server/game/ai/brain';
 import {createNativeCreatureRoster} from '../src/server/game/shardfile/homeKeeper';
 import {bindPerchBody, preparePerchBody} from '../src/server/game/population/perchBody';
 import {stepPerchBodyRoot} from '../src/shared/game/population/perchRoot';

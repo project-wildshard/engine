@@ -3,7 +3,7 @@ import { parseItems } from '@wildshard/format/items';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
-import { installNativeMelee,type NativeMeleeCommand } from '../src/server/game/plugin/simulation';
+import { installNativeMelee,type NativeMeleeCommand } from '../src/server/game/shard/simulation';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { builtFolder } from './fixtures/engine-lift/folder';

@@ -3,7 +3,7 @@ import { parse } from 'valibot';
 import { parseRows, type ShardRows } from '@wildshard/format/rows';
 import { CreaturesSchema, type ShardCreatures } from '@wildshard/format/creatures';
 import { CREATURE_SKELETONS } from '@wildshard/format/creatureSkeletons';
-import { speciesResolver } from '../plugin/brain';
+import { speciesResolver } from '../ai/brain';
 import { prepareCreaturePolicies, resolveCreatureLayers } from './creatureLayers';
 
 function fixture(layered = true): ShardRows {

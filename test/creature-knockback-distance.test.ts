@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { authoredStrikeFixture } from './fixtures/authored-strike';
 

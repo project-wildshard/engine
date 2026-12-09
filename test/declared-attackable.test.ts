@@ -6,7 +6,7 @@ import type { ShardCreatures } from '@wildshard/format/creatures';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 
 // ONE-FORMAT OF38b (J420 (2)): held melee and ranged read each creature's own `attackable` row. No weapon carries a
 // target list. The ranged weapon is TE-ENG2's rows-only lever rifle; any other weapon id strikes in reach (melee).

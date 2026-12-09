@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
 import { expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
-import { shardLevel } from '../src/server/game/plugin/simulation';
+import { shardLevel } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { nalatiPin } from './fixtures/engine-lift/pins';

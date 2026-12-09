@@ -1,4 +1,4 @@
-import { createNativeHunt } from '../../src/server/game/plugin/brain';
+import { createNativeHunt } from '../../src/server/game/ai/brain';
 import { admitNativeRosterServices } from '../../src/server/game/shardfile/homeKeeper';
 import { populationEnvironment } from '../../src/server/game/population/environment';
 import { flatPopulationEnvironment } from './population-environment';

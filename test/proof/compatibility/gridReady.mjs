@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { TEMPLATE_SOURCE as template, templateAssets as readTemplateAssets } from '../../fixtures/templateSource.ts';
 import catalogue from '../../../test/pins/catalogue.json' with { type: 'json' };
-import { createShardfileSim } from '../../../src/server/game/plugin/simulation.ts';
+import { createShardfileSim } from '../../../src/server/game/shard/simulation.ts';
 import { loadRapier } from '../../../src/shared/engine/physics/rapier.ts';
 import { snapshotSimHost } from '../../../src/shared/engine/sim/snapshot.ts';
 import { installAppIdentity } from '../../../src/shared/engine/app/identity.ts';

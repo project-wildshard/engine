@@ -8,7 +8,7 @@ import { numericCreaturePose } from '../../../shared/game/animation/channelProgr
 import * as v from 'valibot';
 import { Vector3 } from 'three';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
-import { admitSpeciesProgram, createMemoryActionBrain, type SpeciesDecision, type SpeciesDecisionAuthority } from '../plugin/brain';
+import { admitSpeciesProgram, createMemoryActionBrain, type SpeciesDecision, type SpeciesDecisionAuthority } from '../ai/brain';
 import type { SpeciesProgramData } from '@wildshard/format/speciesPrograms';
 import type { SpeciesRow } from '@wildshard/engine/ai/species';
 import type { ShardContext } from '../../../client/game/plugin/context';

@@ -4,7 +4,7 @@ import { hasStaticGround } from '@wildshard/engine/physics/query';
 import { combatSpeedFactor } from '@wildshard/engine/player/combatMotion';
 import type { SimHost } from '@wildshard/engine/sim';
 import { onSimHostRestored } from '@wildshard/engine/sim/snapshot';
-import type { NativeCombatFrame } from '../plugin/nativeItems';
+import type { NativeCombatFrame } from '../weapons/nativeItems';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installNativeBodyScripts } from '../quest/nativeBodyScripts';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';

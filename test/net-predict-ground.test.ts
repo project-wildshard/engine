@@ -9,7 +9,7 @@ import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { clientPageGround } from '../src/shared/game/shardfile/clientGround';
-import { admittedTerrain } from '../src/server/game/plugin/simulation';
+import { admittedTerrain } from '../src/server/game/shard/simulation';
 import { Physics } from '../src/shared/engine/physics/Physics';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { addLevelTerrain } from '../src/shared/engine/physics/terrain';

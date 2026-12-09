@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { buildPlatformSpawns } from '../src/server/engine/ai/platform'
 import { createSimHost } from '../src/server/engine/sim'
 import { restoreSimHost } from '../src/server/engine/sim/restore'
-import { speciesResolver, simStrikes } from '../src/server/game/plugin/brain'
+import { speciesResolver, simStrikes } from '../src/server/game/ai/brain'
 import {
   installPerchBodyPools,
   PERCH_POOLS_STEP,

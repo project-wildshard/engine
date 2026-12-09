@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { LoadoutSchema, type LoadoutRows } from '@wildshard/format/loadout';
-import { otherCombatFrame, readNativeRangedItem, seatedBolt, seatedBow, seatedCycle, type NativeCombatFrame, type NativeBoltItem, type NativeCycleItem, type NativeBowItem } from '../plugin/nativeItems';
+import { otherCombatFrame, readNativeRangedItem, seatedBolt, seatedBow, seatedCycle, type NativeCombatFrame, type NativeBoltItem, type NativeCycleItem, type NativeBowItem } from '../weapons/nativeItems';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { parseItems } from '@wildshard/format/items';

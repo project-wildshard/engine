@@ -4,7 +4,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { NativeInventory } from '../../../shared/game/inventoryLaw';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { bindQuestTableSpots } from '../../../shared/game/quest/questBridge';
-import { installDeclaredQuestHost, type QuestHostPorts } from '../plugin/simulation';
+import { installDeclaredQuestHost, type QuestHostPorts } from '../shard/simulation';
 import { nativeQuestInputs } from './nativeInputs';
 import { AchievementCounterBook, type AchievementCounterRows } from '../../../shared/game/achievements';
 import * as v from 'valibot';

@@ -11,7 +11,7 @@ import { createSimHost, type SimHost, type SimLevel } from '@wildshard/engine/si
 import { SIM_API_VERSION } from '@wildshard/engine/sim/apiVersion';
 import type { GridCell } from '@wildshard/engine/game/grid/assembly';
 import type { GridCollisionStrip } from '@wildshard/engine/game/grid/gridCollision';
-import { HOST_PROBE } from '@wildshard/engine/game/plugin/simulation';
+import { HOST_PROBE } from '@wildshard/engine/game/shard/simulation';
 import { installVoidFloor, voidFloorBoxes } from '@wildshard/engine/game/grid/voidFloor';
 import { FALL_FLOOR } from './fallFloor';
 import { installEntrySockets } from '@wildshard/engine/physics/entrySockets';

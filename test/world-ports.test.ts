@@ -9,7 +9,7 @@ import { countNetCreatures } from '../src/client/game/population/netCounts';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
 import { createSimHost,type SimHost } from '../src/server/engine/sim';
-import { MoverScriptDriver,type MoverView } from '../src/server/game/plugin/mover';
+import { MoverScriptDriver,type MoverView } from '../src/server/game/movers/mover';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';

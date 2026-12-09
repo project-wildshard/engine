@@ -5,7 +5,7 @@ import { NetClient } from '../src/client/engine/net/client';
 import { abilityRows } from '../src/client/game/shardfile/clientRecipes';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { ANIMAL_CLASS } from '../src/shared/engine/net/netSchemas';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { creatureClipName } from '../src/shared/game/shardfile/creatureClipChoice';

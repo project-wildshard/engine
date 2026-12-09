@@ -16,7 +16,7 @@ import { declaredFightOwns } from './declaredHerds';
 import { sizeCreatureSpawns } from './creatureSizes';
 import { dataPerchBrains, preflightPlainPerches } from './dataPerchBrains';
 import { dataCreaturePorts } from '../../../shared/game/shardfile/dataCreaturePorts';
-import { speciesResolver, simStrikes } from '../plugin/brain';
+import { speciesResolver, simStrikes } from '../ai/brain';
 import { prepareCreaturePolicies, resolveCreatureLayers } from './creatureLayers';
 import { installLayerHunts } from './layerHunts';
 import { installDeclaredBrains } from './brainRuntime';

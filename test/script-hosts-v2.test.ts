@@ -10,7 +10,7 @@ import { ScriptHost } from '../src/shared/engine/script/host';
 import { ScriptWorld, type ScriptEffect, type EffectTransaction } from '../src/shared/engine/script/effects';
 import { scriptItemHook } from '../src/shared/engine/combat/items';
 import { ClientScriptLane } from '../src/client/engine/script/client';
-import { SpeciesScriptLane, SPECIES_SCRIPT_PHASE } from '../src/server/game/plugin/brain';
+import { SpeciesScriptLane, SPECIES_SCRIPT_PHASE } from '../src/server/game/ai/brain';
 import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 const source = (name: string): string => readFileSync(new URL(`./fixtures/numeric-ports/${name}.as`, import.meta.url), 'utf8');

@@ -6,7 +6,7 @@ import { emptyShardfile } from '../src/shared/host/author';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { parseActorMoves } from '@wildshard/format/actorMoves';
-import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 

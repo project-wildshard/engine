@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { tagCollider } from '../src/shared/engine/physics/surface';
-import { installQuestHost } from '../src/server/game/plugin/simulation';
+import { installQuestHost } from '../src/server/game/shard/simulation';
 import { bindHeadlessPrompts, type HeadlessPrompt } from '../src/shared/game/quest/interactionRows';
 import { parseQuestHost } from '@wildshard/format/questHost';
 import { SIM_LEVEL } from './fixtures/sim-level/level';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'valibot';
 import { expect, test } from 'vitest';
 import { CreaturesSchema } from '@wildshard/format/creatures';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { groundFixture } from './fixtures/plain-ground';

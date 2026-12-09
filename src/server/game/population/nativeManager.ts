@@ -15,7 +15,7 @@ import type { PackBrain } from '@wildshard/engine/ai/pack';
 import type { HerdBrain } from '@wildshard/engine/ai/herd';
 import type { FlockBrain, FlockThreat } from '@wildshard/engine/ai/flock';
 import { canReach } from '@wildshard/engine/ai/reach';
-import { createNativeSpeciesContext } from '../plugin/brain';
+import { createNativeSpeciesContext } from '../ai/brain';
 import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';

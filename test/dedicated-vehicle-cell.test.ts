@@ -4,7 +4,7 @@ import { shardRows } from '../src/shared/engine/sim/shardRows';
 import { VEHICLE_EDGE } from '../src/shared/engine/sim/vehicleHull';
 import { roadName } from '../src/server/host/dedicated/gridCells';
 import type { WorkerReading } from '../src/server/host/dedicated/cellProtocol';
-import { hostVehicles, VEHICLE_CAP } from '../src/server/game/plugin/vehicleRuntime';
+import { hostVehicles, VEHICLE_CAP } from '../src/server/game/vehicles/vehicleRuntime';
 import { playerVehicle, vehicleDockPrompt, vehicleSeatRow } from '../src/shared/game/shardfile/wirePrompts';
 import { folderInput, roomBench, type RoomBench } from './fixtures/dedicated/roomBench';
 import { RoomBot, type BotThumb } from './fixtures/dedicated/roomBot';

@@ -6,7 +6,7 @@ import { NetClient } from '../src/client/engine/net/client';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
 import { createSimHost } from '../src/server/engine/sim';
-import { MoverScriptDriver } from '../src/server/game/plugin/mover';
+import { MoverScriptDriver } from '../src/server/game/movers/mover';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { DeclaredScriptWorld } from '../src/shared/engine/script/state';
 import { publishShardState } from '../src/shared/engine/sim/shardRows';

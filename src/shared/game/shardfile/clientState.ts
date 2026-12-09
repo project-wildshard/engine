@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import type { ShardfileSimulation } from '../../../server/game/plugin/simulation';
+import type { ShardfileSimulation } from '../../../server/game/shard/simulation';
 import type { DeclaredItems } from './items';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { migrateLogicalState } from '@wildshard/format/migrations';

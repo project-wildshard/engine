@@ -11,7 +11,7 @@ import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import type { BakedGrid } from '@wildshard/format/bakedTerrainBytes';
 import type { NativeAssemblyPlan, NativeAssemblyRead } from '@wildshard/format/nativeAssembly';
-import type { NativeCombatFrame } from '../plugin/nativeItems';
+import type { NativeCombatFrame } from '../weapons/nativeItems';
 import type { NativePopulationField } from '../population/environment';
 import type { PastureCues } from '../../../shared/game/riding/pastureCues';
 import type { WeatherReactions } from '../weather/reactions';

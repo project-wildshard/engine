@@ -12,7 +12,7 @@ import { STARTER_BLADE } from '../../../shared/game/weapons/starterMoves';
 import { seenBodies, seenRay, seenRequest, type SeenHit } from './nativeRewind';
 import { playerSeats } from './playerSeats';
 import { ownedWeaponAttribute } from '../loadout/ownedEffects';
-import { createNativeLoadout, createNativeTargetQueries, type NativeVolumeContact } from './simulation';
+import { createNativeLoadout, createNativeTargetQueries, type NativeVolumeContact } from '../shard/simulation';
 
 /** One player's input for this tick; target selection remains with the entered runtime. */
 export interface NativeSweptMeleeInput {

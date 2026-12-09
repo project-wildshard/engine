@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { parseRows } from '@wildshard/format/rows';
 import { parseDecisionScripts, type DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import { SCRIPT_V1_COMMANDS as DO, SCRIPT_V1_EVENTS as ON } from '@wildshard/format/scriptAbiV1';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { groundFixture } from './fixtures/plain-ground';

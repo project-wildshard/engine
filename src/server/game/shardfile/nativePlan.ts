@@ -1,5 +1,5 @@
 import { parseNativeRuntimePlan } from '@wildshard/format/nativeRuntimePlan';
-import { prepareRuntimePlan, type NativeRuntimeRecipe } from '../plugin/simulation';
+import { prepareRuntimePlan, type NativeRuntimeRecipe } from '../shard/simulation';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { serverReadsFile } from '@wildshard/format/serverReads';

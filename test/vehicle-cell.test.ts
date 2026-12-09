@@ -9,7 +9,7 @@ import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { vehicleAt } from '../src/shared/engine/sim/vehicle';
 import { edgeHit, VEHICLE_EDGE, VEHICLE_EDGE_OWNER } from '../src/shared/engine/sim/vehicleHull';
-import { VEHICLE_CAP, VehicleRuntime } from '../src/server/game/plugin/vehicleRuntime';
+import { VEHICLE_CAP, VehicleRuntime } from '../src/server/game/vehicles/vehicleRuntime';
 import { VehiclePrediction } from '../src/client/game/plugin/vehiclePrediction';
 import { exportPlayer } from '../src/server/host/dedicated/playerDoc';
 import { playerVehicle, vehicleDockPrompt } from '../src/shared/game/shardfile/wirePrompts';

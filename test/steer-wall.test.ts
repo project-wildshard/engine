@@ -7,7 +7,7 @@ import { leadCommands } from '@wildshard/engine/sim/leadPlayer';
 import { steerGround, steerReach } from '@wildshard/engine/sim/moverMotion';
 import { expect, test } from 'vitest';
 import { createSimHost, type SimHost } from '../src/server/engine/sim';
-import { MoverScriptDriver, type MoverRuntime } from '../src/server/game/plugin/mover';
+import { MoverScriptDriver, type MoverRuntime } from '../src/server/game/movers/mover';
 import { FollowedMovers } from '../src/client/game/plugin/followedMovers';
 import { Scope } from '../src/shared/engine/app/scope';
 import { Physics } from '../src/shared/engine/physics/Physics';

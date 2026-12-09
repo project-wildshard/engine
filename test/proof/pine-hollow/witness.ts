@@ -2,7 +2,7 @@ import {pineTape as createPineTape,kingRow,type PineTape,type TapeState} from '.
 import { simMismatchError } from '../../fake/simMismatch';
 import { installCableModes } from '../../../src/shared/engine/player/modes';
 import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescriptor';
-import { createNativeCombatFrame, type NativeCombatFrame } from '../../../src/server/game/plugin/nativeItems';
+import { createNativeCombatFrame, type NativeCombatFrame } from '../../../src/server/game/weapons/nativeItems';
 import { ItemCatalogue } from '../../../src/shared/game/loadout/itemCatalogue';
 // oxlint-disable-next-line import/no-nodejs-modules -- The witness reads Pine's native bakes and the native physics module.
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';

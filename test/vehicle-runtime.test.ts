@@ -6,7 +6,7 @@ import { Physics } from '../src/shared/engine/physics/Physics';
 import { floorBelow } from '../src/shared/engine/physics/query';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import type { VehicleCommand } from '../src/shared/engine/sim/vehicle';
-import { VEHICLE_IDLE_DESPAWN, VehicleRuntime } from '../src/server/game/plugin/vehicleRuntime';
+import { VEHICLE_IDLE_DESPAWN, VehicleRuntime } from '../src/server/game/vehicles/vehicleRuntime';
 import { VEHICLES_EXAMPLE } from './fixtures/vehiclesExample';
 
 // MIRROR-SALT-ZONE MSZ8: the vehicles example's docks (sharddev c4b321f6): a per-player salt buggy at (-6, 0, 20) and a shared

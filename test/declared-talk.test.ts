@@ -8,7 +8,7 @@ import { shardRows } from '../src/shared/engine/sim/shardRows';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { questBooks } from '../src/shared/engine/quest/players';
 import { talkChoice, talkFinish, talkLine, talkStart } from '../src/shared/game/shardfile/talks';
-import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';

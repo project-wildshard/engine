@@ -13,7 +13,7 @@ import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { stepVehicle, vehicleAt, type VehicleCommand, type VehicleState, type VehicleWorld } from '../src/shared/engine/sim/vehicle';
 import { vehicleCommandOf } from '../src/shared/engine/sim/vehicleHull';
-import { VehicleRuntime } from '../src/server/game/plugin/vehicleRuntime';
+import { VehicleRuntime } from '../src/server/game/vehicles/vehicleRuntime';
 import { FollowedVehicles } from '../src/client/game/plugin/followedVehicles';
 import { statePose, VEHICLE_EASE, VehiclePrediction, type VehicleRow } from '../src/client/game/plugin/vehiclePrediction';
 import { playerVehicle, vehicleDockPrompt, vehicleMotionRow, vehicleSeatRow } from '../src/shared/game/shardfile/wirePrompts';

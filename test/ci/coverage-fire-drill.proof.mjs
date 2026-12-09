@@ -49,7 +49,7 @@ timed('host',async()=>{
 });
 
 timed('door',async()=>{
-  const {createShardfileSim}=await import('../../src/server/game/plugin/simulation.ts');
+  const {createShardfileSim}=await import('../../src/server/game/shard/simulation.ts');
   const {leadPlayer}=await import('../../src/shared/engine/sim/leadPlayer.ts');
   const input=await folderInput(GAMEPLAY),facts=[];
   const sim=createShardfileSim(input.shard,input.assets,{rapier:input.rapier,quest:{fact:(...args)=>facts.push(args),coins:(...args)=>facts.push(args)}});
@@ -92,7 +92,7 @@ timed('broken-tar',async()=>{
 });
 
 timed('save-field',async()=>{
-  const {createShardfileSim,bindShardfileSim}=await import('../../src/server/game/plugin/simulation.ts');
+  const {createShardfileSim,bindShardfileSim}=await import('../../src/server/game/shard/simulation.ts');
   const {leadPlayer}=await import('../../src/shared/engine/sim/leadPlayer.ts');
   const {serializeSimSnapshot,snapshotSimHostBytes,decodeSimSnapshot}=await import('../../src/shared/engine/sim/snapshot.ts');
   const {restoreSimHost}=await import('../../src/server/engine/sim/restore.ts');

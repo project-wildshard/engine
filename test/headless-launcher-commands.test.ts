@@ -8,7 +8,7 @@ import * as v from 'valibot';
 import { beforeAll,expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { createNativeCombatFrame,installNativeItems } from '../src/server/game/plugin/nativeItems';
+import { createNativeCombatFrame,installNativeItems } from '../src/server/game/weapons/nativeItems';
 import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { pinePin } from './fixtures/engine-lift/pins';

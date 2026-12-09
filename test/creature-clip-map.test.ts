@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { parseRows } from '@wildshard/format/rows';
 import { Scope } from '../src/shared/engine/app/scope';
 import { loadClientSkins, SkinDriver } from '../src/client/game/shardfile/clientSkins';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { creatureVolumeFixture } from './fixtures/creature-volume-skin';
 

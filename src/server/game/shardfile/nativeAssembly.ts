@@ -6,8 +6,8 @@ import { parseNativeAssembly, NATIVE_ASSEMBLY_FILE, type NativeAssemblyBake, typ
 import { decodeTerrainTile, terrainTileHeight } from '@wildshard/format/terrainTileBytes';
 import { nativeArenaSealSolids } from '../boss/nativeArenaSeal';
 import type { ArenaSealDimensions } from '../../../shared/game/boss/arenaCollision';
-import { proveTerrainEntries } from '../plugin/mover';
-import { shardLevel } from '../plugin/simulation';
+import { proveTerrainEntries } from '../movers/mover';
+import { shardLevel } from '../shard/simulation';
 import { createNativeBakeReader, installNativeCollision, nativeBakeGround, type NativeCollisionBake, type NativeCollisionSolid } from '../population/nativeBake';
 import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/format/populationEnvironment';
 import { parse } from 'valibot';

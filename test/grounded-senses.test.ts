@@ -4,7 +4,7 @@ import { parseRows } from "@wildshard/format/rows";
 import {
   createShardfileSim,
   prepareShardfileSimRestore,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 import { fixture, requireBrain } from "./fixtures/plain-brain-roster";

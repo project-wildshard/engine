@@ -22,7 +22,7 @@ import { parseActorMoves } from '@wildshard/format/actorMoves';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { emptyShardfile } from '../../src/shared/host/author';
 import { hashImmutableBytes } from '../../src/shared/host/immutable';
-import { createShardfileSim, type ShardfileSimulation, type ShardfileSimPorts } from '../../src/server/game/plugin/simulation';
+import { createShardfileSim, type ShardfileSimulation, type ShardfileSimPorts } from '../../src/server/game/shard/simulation';
 import { loadRapier } from '../../src/shared/engine/physics/rapier';
 import type { ShardDecisions } from '../../src/server/game/shardfile/decisions';
 import { SIM_LEVEL } from './sim-level/level';

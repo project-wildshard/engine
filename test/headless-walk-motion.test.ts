@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {expect,test,vi} from 'vitest';
 import {SIM_CREATURE_RECIPE} from '../src/test/game/creatureRecipe';
 import {loadRapier} from '../src/shared/engine/physics/rapier';
-import {createShardfileSim} from '../src/server/game/plugin/simulation';
+import {createShardfileSim} from '../src/server/game/shard/simulation';
 import {emptyShardfile} from '../src/shared/host/author';
 import {walkVelocity,walkingSpeed} from '../src/shared/engine/player/walk';
 import {runHeadlessJourney} from '../src/shared/host/headlessJourney';

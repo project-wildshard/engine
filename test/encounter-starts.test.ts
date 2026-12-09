@@ -6,7 +6,7 @@ import type { ShardCreatures } from '@wildshard/format/creatures';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { primitivesOf } from '../src/server/game/shardfile/hostPrimitives';
 import type { SimCommand } from '../src/server/engine/sim';
 

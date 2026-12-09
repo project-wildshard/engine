@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { emptyShardfile } from '../src/shared/host/author';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { proveAuthoredGrid } from '../src/server/game/plugin/simulation';
+import { proveAuthoredGrid } from '../src/server/game/shard/simulation';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 // meta MU6 (NE6, mini QA 2026-11-15 row 37): an author proof counted only a native pack (`nativeInventories`), so a scene or

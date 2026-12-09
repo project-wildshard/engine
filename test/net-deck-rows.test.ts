@@ -10,7 +10,7 @@ import type { Rapier } from '../src/shared/engine/physics/rapier';
 import { publishScriptBody } from '../src/shared/engine/sim/shardRows';
 import { directLoopback } from '../src/test/engine/netLoopback';
 import { NetMovers } from '../src/client/game/plugin/moverViews';
-import type { MoverView } from '../src/server/game/plugin/mover';
+import type { MoverView } from '../src/server/game/movers/mover';
 import { HostSide, loadCourseRapier, LOW_DECK, lowDeckAt, PageSide, type MotionScenario } from './fixtures/motion-trace/parity';
 
 // A deck a client can't work out for itself: its pose comes up the wire as a `script` row, and the rider stands on it. This is the

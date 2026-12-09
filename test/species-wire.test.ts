@@ -12,7 +12,7 @@ import { ANIMAL_CLASS } from '../src/shared/engine/net/netSchemas';
 import { createSimHost } from '../src/server/engine/sim';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { emptyShardfile } from '../src/shared/host/author';
 import type { Shardfile } from '../src/shared/host/shardfile';

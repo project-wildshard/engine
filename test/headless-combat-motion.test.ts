@@ -5,7 +5,7 @@ import { parseItems } from '@wildshard/format/items';
 import { readFileSync } from 'node:fs';
 import { beforeAll,expect,test } from 'vitest';
 import { createSimHost,type SimPlayerMotionSample } from '../src/server/engine/sim';
-import { createNativeCombatFrame,installNativeItems,otherCombatFrame } from '../src/server/game/plugin/nativeItems';
+import { createNativeCombatFrame,installNativeItems,otherCombatFrame } from '../src/server/game/weapons/nativeItems';
 import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { pinePin } from './fixtures/engine-lift/pins';

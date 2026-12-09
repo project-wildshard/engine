@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { parseRows } from '@wildshard/format/rows';
 import { parseSkinFile } from '@wildshard/format/skinAssets';
 import { hashImmutableBytes } from '../src/shared/host/immutable';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import deer from './fixtures/kit-wildlife/deer.json';

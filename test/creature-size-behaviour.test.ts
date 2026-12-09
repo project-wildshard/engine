@@ -6,7 +6,7 @@ import { CREATURE_SIZES } from '@wildshard/format/creatureSizes';
 import type { CreatureSize } from '@wildshard/format/creatureLayers';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
 import { creatureVolumeFixture } from './fixtures/creature-volume-skin';
 import { huntFixture } from './fixtures/layer-hunt';
 

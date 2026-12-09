@@ -8,7 +8,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { questBooks } from '../src/shared/engine/quest/players';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { ABSENT_Y, SPAWN_WHEN_STEP, spawnAbsent } from '../src/server/game/shardfile/declaredSpawnWhen';
 import { hostDay, installDeclaredClimate } from '../src/server/game/shardfile/declaredClimate';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';

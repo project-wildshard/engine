@@ -2,7 +2,7 @@
  * damage ownership, reward flags and save continuation are shared platform law. */
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { nativeDecisions } from '../shardfile/borrowedDecisions';
-import { bindSpeciesBody, type BorrowedSpeciesControl } from '../plugin/brain';
+import { bindSpeciesBody, type BorrowedSpeciesControl } from '../ai/brain';
 import { fnv1a32, Rng } from '@wildshard/format/seededRng';
 import { populationRoster, type NativePopulationActor } from '../population/roster';
 import { grantNativeInventory } from '../../../shared/game/inventoryLaw';

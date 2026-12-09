@@ -4,7 +4,7 @@ import { parseRows } from '@wildshard/format/rows';
 import type { ShardCreatures } from '@wildshard/format/creatures';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, prepareShardfileSimRestore, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import type { SimCommand } from '../src/server/engine/sim';

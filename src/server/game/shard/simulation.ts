@@ -55,7 +55,7 @@ import { declaredWaterBody } from "@wildshard/engine/world/water/declared";
 import { WaterBodies } from "@wildshard/engine/world/water/body";
 import { floorBelow } from "@wildshard/engine/physics/query";
 import { creatureFloor } from "../shardfile/homeKeeper";
-import { playerSeats } from './playerSeats';
+import { playerSeats } from '../weapons/playerSeats';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { installDeclaredTalks } from '../shardfile/declaredTalks';
 import { pressTalk, talkPress, tapeTargets } from '../shardfile/talkPress';
@@ -70,7 +70,7 @@ import { declaredItemScriptEntities, type DeclaredItemPorts } from "../../../sha
 import { syncTargetColliders } from "../../../shared/game/shardfile/targets";
 import { scriptPhysicsQueries } from "@wildshard/engine/script/queries";
 import { createQuestScriptPorts, DeclaredQuests, type QuestDataPorts, type QuestScriptBindings } from "../../../shared/game/quest/declared";
-import { installDeclaredEncounters } from "../shard/declaredEncounters";
+import { installDeclaredEncounters } from "./declaredEncounters";
 import type { Shardfile } from "@wildshard/format/shardSchema";
 import { prepareCreaturePolicies, resolveCreatureLayers } from "../shardfile/creatureLayers";
 import { installLayerHunts } from "../shardfile/layerHunts";
@@ -85,8 +85,8 @@ import { prepareDeclaredCrowds, type DeclaredCrowdPorts, type PreparedCrowds } f
 import { installLadders, type LadderClientPorts } from '../../../shared/game/shardfile/ladder';
 import { vehicleHulls } from '@wildshard/format/vehicleHulls';
 import { shardVehicles } from '../../../shared/game/shardfile/shardVehicles';
-import { hostVehicles, installVehicles, type VehicleRuntime } from './vehicleRuntime';
-import { MoverScriptDriver, playerGrounds, proveTerrainEntries, type TerrainEntryWalk, type DeclaredMoverComposition, type MoverRuntime } from "./mover";
+import { hostVehicles, installVehicles, type VehicleRuntime } from '../vehicles/vehicleRuntime';
+import { MoverScriptDriver, playerGrounds, proveTerrainEntries, type TerrainEntryWalk, type DeclaredMoverComposition, type MoverRuntime } from "../movers/mover";
 import { socketLiftEntries } from "@wildshard/format/socketLiftAssets";
 import { createClientChannels } from "../../../shared/game/animation/channels";
 import type { MoverPose } from "@wildshard/format/moverPose";

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
 import { groups } from '../src/shared/engine/physics/groups';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';

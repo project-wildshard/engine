@@ -6,7 +6,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { installedKeys } from '../src/server/game/shardfile/installedSides';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import source from './fixtures/engine-lift/grapple.json' with { type: 'json' };
 
 // ONE-FORMAT OF41c, engine half: a plain `state/modes` grapple row that carries its tool profile and hooks installs the

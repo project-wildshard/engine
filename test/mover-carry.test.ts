@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { expect,test } from 'vitest';
 import { createSimHost,type SimHost } from '../src/server/engine/sim';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { MoverScriptDriver,type MoverRuntime } from '../src/server/game/plugin/mover';
+import { MoverScriptDriver,type MoverRuntime } from '../src/server/game/movers/mover';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';

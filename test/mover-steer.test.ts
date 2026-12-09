@@ -5,7 +5,7 @@ import { parseMovers, type MoverData } from '@wildshard/format/movers';
 import { leadCommands, leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { expect, test } from 'vitest';
 import { createSimHost, type SimHost } from '../src/server/engine/sim';
-import { MoverScriptDriver, type MoverRuntime } from '../src/server/game/plugin/mover';
+import { MoverScriptDriver, type MoverRuntime } from '../src/server/game/movers/mover';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { SIM_LEVEL } from './fixtures/sim-level/level';

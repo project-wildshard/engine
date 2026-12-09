@@ -2,7 +2,7 @@ import type { AnimalRigContext } from '@wildshard/engine/entities/animalRig';
 import { numericCreaturePose } from '@wildshard/engine/game/animation/channelPrograms';
 import { parse, tuple, unknown } from 'valibot';
 import { MathUtils, Vector3 } from 'three';
-import { selectCreatureSites } from '@wildshard/engine/game/plugin/brain';
+import { selectCreatureSites } from '@wildshard/engine/game/ai/brain';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 

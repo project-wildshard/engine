@@ -6,7 +6,7 @@ import { CreaturesSchema } from '@wildshard/format/creatures';
 import { parse } from 'valibot';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 
 const tuning = { thinkDivisor: 3, wakeRadius: 9, guardRadius: 24, approachRadius: 16, swingRadius: 2,

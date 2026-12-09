@@ -6,7 +6,7 @@ import { CreaturesSchema, type ShardCreatures } from '@wildshard/format/creature
 import { parse } from 'valibot';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { requireHuntTuning } from '../src/shared/engine/ai/huntPattern';
 import { speciesHealth } from '../src/shared/engine/entities/species/registry';

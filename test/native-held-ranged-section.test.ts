@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { NATIVE_ASSEMBLY_FILE } from '@wildshard/format/nativeAssembly';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
-import { readNativeRangedItem } from '../src/server/game/plugin/nativeItems';
+import { readNativeRangedItem } from '../src/server/game/weapons/nativeItems';
 import { rangedKind } from '../src/server/game/shardfile/nativeAssemblyHosts';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';

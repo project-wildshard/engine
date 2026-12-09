@@ -10,7 +10,7 @@ import { NativeWildEnvironment } from '../population/nativeManager';
 import { mountedPlayerOf } from '../riding/native';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { installWeatherReactions, weatherWorldLight, type nativeWeatherBundle, type WeatherListener, type WeatherReactions } from './reactions';
-import type { NativeCombatFrame } from '../plugin/nativeItems';
+import type { NativeCombatFrame } from '../weapons/nativeItems';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { publishStorm, publishWeather } from './wire';
 

@@ -4,12 +4,12 @@ import { parse } from "valibot";
 import { parseRows } from "@wildshard/format/rows";
 import { bindCreatureSenses } from "../src/server/game/shardfile/creatureSenses";
 import { CreaturesSchema, type ShardCreatures } from "@wildshard/format/creatures";
-import type { SpeciesBrain } from "../src/server/game/plugin/brain";
+import type { SpeciesBrain } from "../src/server/game/ai/brain";
 import {
   createShardfileSim,
   prepareShardfileSimRestore,
   type ShardfileSimPorts,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 import { hashImmutableBytes } from "../src/shared/host/immutable";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";

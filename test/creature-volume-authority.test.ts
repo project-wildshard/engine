@@ -5,13 +5,13 @@ import * as v from 'valibot';
 import { ItemsSchema } from '@wildshard/format/items';
 import type { NetCommand } from '@wildshard/wire/netCommand';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
-import { nativeRangedHit } from '../src/server/game/plugin/nativeItems';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
+import { nativeRangedHit } from '../src/server/game/weapons/nativeItems';
 import { installDeclaredKitItems } from '../src/server/game/shardfile/declaredKitItems';
 import { declaredKitSlots } from '../src/shared/game/shardfile/items';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { keepHitHistory } from '../src/server/engine/net/hitHistory';
-import { seenBodies, seenRay } from '../src/server/game/plugin/nativeRewind';
+import { seenBodies, seenRay } from '../src/server/game/weapons/nativeRewind';
 import { creatureVolumeFixture, creatureVolumeGlb, volumeJoints } from './fixtures/creature-volume-skin';
 import { creatureRestRig } from '@wildshard/format/creatureRestRig';
 

@@ -18,7 +18,7 @@ const work=mkdtempSync(join(out,'run-')),tree=join(work,'tree');
 const faults=[
   {id:'host',ring:1,owner:'engine:src/server/game/riding/nativeTaming.ts',file:'src/server/game/riding/nativeTaming.ts',
     find:'    originalUpdate(dt);',plant:'    void dt; // TC26 planted sleeping taming owner',reason:/TC26_HOST_PROGRESS/u},
-  {id:'door',ring:1,owner:'engine:src/server/game/plugin/simulation.ts',file:'src/server/game/plugin/simulation.ts',
+  {id:'door',ring:1,owner:'engine:src/server/game/shard/simulation.ts',file:'src/server/game/shard/simulation.ts',
     find:'      if (decisions?.interact(id) === true) return true;',
     plant:"      if (row.scene === 'template.door.toggle') return true; // TC26 dropped actual door script\n      if (decisions?.interact(id) === true) return true;",reason:/TC26_DOOR_OPEN/u},
   {id:'export',ring:3,owner:'engine:package.json',file:'package.json',find:'',plant:'',reason:/ERR_PACKAGE_PATH_NOT_EXPORTED/u},

@@ -17,7 +17,7 @@ import type { NpcDialogueRow } from '@wildshard/format/npcs';
 import type { ContractCatalogue } from '@wildshard/format/contracts';
 import type { AchievementCounterData } from '@wildshard/format/achievementCounters';
 import { QuestRewardController, installNativeQuestProps, createReadingRoster, bindQuestDeathEffects, type QuestReadingRows } from '../../../shared/game/quest/questBridge';
-import { nativeMeleeItem, otherCombatFrame, readNativeRangedItem, seatedBolt, type NativeBoltItem } from '../plugin/nativeItems';
+import { nativeMeleeItem, otherCombatFrame, readNativeRangedItem, seatedBolt, type NativeBoltItem } from '../weapons/nativeItems';
 import { nativeHeldAmmunition, NativeAmmunitionSavedSchema } from '../loadout/nativeAmmunition';
 import { nativeInventorySchema, type NativeInventory } from '../../../shared/game/inventoryLaw';
 import { cableModes } from '@wildshard/engine/player/modes';

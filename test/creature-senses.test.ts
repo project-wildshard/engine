@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { Vector3 } from "three";
-import { createShardfileSim } from "../src/server/game/plugin/simulation";
+import { createShardfileSim } from "../src/server/game/shard/simulation";
 import { bindCreatureSenses } from "../src/server/game/shardfile/creatureSenses";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 import { addPiece } from "../src/shared/engine/physics/pieces";

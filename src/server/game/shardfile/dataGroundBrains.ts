@@ -6,7 +6,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import type { ShardRows } from '@wildshard/format/rows';
 import type { ShardCreatures } from '@wildshard/format/creatures';
 import { stepCreatureLift } from '../../../shared/game/animation/creaturePoses';
-import { createMemoryActionBrain } from '../plugin/brain';
+import { createMemoryActionBrain } from '../ai/brain';
 import type { DeclaredBrainPorts } from './brainRuntime';
 import { bindCreatureSenses } from './creatureSenses';
 

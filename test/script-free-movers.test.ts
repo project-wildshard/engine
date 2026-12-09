@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { lowerMoverMotion } from '@wildshard/format/moverMotion';
 import { parseMovers } from '@wildshard/format/movers';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 
 // SHARD-SOURCE SS-GF2a: a scene shard with a raft (a native track mover) and no sim scripts. The server installed declared

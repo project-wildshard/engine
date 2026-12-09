@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { Vector3 } from "three";
-import { createShardfileSim, prepareShardfileSimRestore } from "../src/server/game/plugin/simulation";
+import { createShardfileSim, prepareShardfileSimRestore } from "../src/server/game/shard/simulation";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { canonicalSimDigest } from "../src/test/engine/simState";
 import { loadRapier } from "../src/shared/engine/physics/rapier";

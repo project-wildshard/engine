@@ -12,7 +12,7 @@ import { SweptMeleeCore } from '../src/shared/engine/combat/sweptMeleeCore';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { directLoopback } from '../src/test/engine/netLoopback';
-import { readNativeRangedItem } from '../src/server/game/plugin/nativeItems';
+import { readNativeRangedItem } from '../src/server/game/weapons/nativeItems';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { STARTER_MELEE_PROFILE } from '../src/shared/game/weapons/starterCombat';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';

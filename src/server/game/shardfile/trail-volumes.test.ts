@@ -1,7 +1,7 @@
 // ONE-FORMAT CC23b: a serpent's volumes ride its trail bones; buried segments are off, surfaced ones are hit.
 import { expect, test } from 'vitest';
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { createNativeTargetQueries, type NativeTargetBody } from '../plugin/simulation';
+import { createNativeTargetQueries, type NativeTargetBody } from '../shard/simulation';
 import { TrailCreatureVolumes } from '../../../shared/game/shardfile/trailCreatureVolumes';
 
 const SAND = 0;

@@ -5,7 +5,7 @@ import { snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { debitNativeInventory } from '../src/shared/game/inventoryLaw';
 import { nativeQuestPromptRoster } from '../src/server/game/quest/nativeComposition';
-import { nativeMeleeItem } from '../src/server/game/plugin/nativeItems';
+import { nativeMeleeItem } from '../src/server/game/weapons/nativeItems';
 import { heldArmsOf } from '../src/server/game/weapons/nativeHeld';
 import { mountedPlayerOf } from '../src/server/game/riding/native';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';

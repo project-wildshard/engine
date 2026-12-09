@@ -10,7 +10,7 @@ import { configureLevel } from '../src/shared/engine/level/selection';
 import type { LevelSpec } from '../src/shared/engine/level/spec';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { ANIMAL_CLASS } from '../src/shared/engine/net/netSchemas';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { directLoopback } from '../src/test/engine/netLoopback';

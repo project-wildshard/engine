@@ -16,7 +16,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { canReach } from '@wildshard/engine/ai/reach';
 import { sayFightView } from '@wildshard/engine/sim/shardRows';
 import { BOSS_STRIKE } from '../../../shared/game/shardfile/wirePrompts';
-import type { BorrowedSpeciesControl, SpeciesDecisionAuthority, SpeciesDecisionObservation } from '../plugin/brain';
+import type { BorrowedSpeciesControl, SpeciesDecisionAuthority, SpeciesDecisionObservation } from '../ai/brain';
 
 /** Existing world services and fixed-step registration, lent by the page/native owner.
  * No body, physics world, encounter, interval or simulation is allocated here.

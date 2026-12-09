@@ -5,7 +5,7 @@ import { parseRows } from '@wildshard/format/rows';
 import { CreaturesSchema } from '@wildshard/format/creatures';
 import { parse } from 'valibot';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { groundFixture } from './fixtures/plain-ground';
 
 type Family = 'skirmisher' | 'guardian';

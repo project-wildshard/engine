@@ -1,7 +1,7 @@
 /** Native roaming boss binding: rows supply identity, streams and strike names;
  * the existing AS guest owns choices and the platform owns native effects. */
 import type { SpeciesProgramData } from '@wildshard/format/speciesPrograms';
-import type { BorrowedSpeciesControl, SpeciesDecisionAuthority } from '../plugin/brain';
+import type { BorrowedSpeciesControl, SpeciesDecisionAuthority } from '../ai/brain';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { BossBrain } from '@wildshard/engine/ai/BossBrain';
 import { fnv1a32, Rng, type RngState } from '@wildshard/format/seededRng';
@@ -9,7 +9,7 @@ import type { RoamingEncounterRow } from '@wildshard/format/bossEncounter';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
 import { StrikeRunner } from '@wildshard/engine/ai/strikes';
 import type { LaneState } from '../../../shared/game/boss/lane';
-import { bossFight, type RoamingBossFight, type RoamingBossPorts } from '../plugin/bossPhase';
+import { bossFight, type RoamingBossFight, type RoamingBossPorts } from './bossPhase';
 
 const contact = new StrikeRunner();
 

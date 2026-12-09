@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
 import {loadRapier} from '../src/shared/engine/physics/rapier';
 import {floorBelow} from '../src/shared/engine/physics/query';
-import {createShardfileSim} from '../src/server/game/plugin/simulation';
+import {createShardfileSim} from '../src/server/game/shard/simulation';
 import {emptyShardfile} from '../src/shared/host/author';
 import {installNativeWalkBounds,registerNativeWalkBounds} from '../src/test/game/headless/nativeBounds';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';

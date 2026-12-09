@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll,expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { shardLevel } from '../src/server/game/plugin/simulation';
+import { shardLevel } from '../src/server/game/shard/simulation';
 import { hasStaticGround } from '../src/shared/engine/physics/query';
 import { loadRapier,type Rapier } from '../src/shared/engine/physics/rapier';
 import { tagCollider } from '../src/shared/engine/physics/surface';

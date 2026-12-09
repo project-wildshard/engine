@@ -10,7 +10,7 @@ import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import { StealthCrouch, sampleStealthSources } from '../../../shared/game/stealth/stealthLaw';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { playerSeats, type PlayerSeat, type PlayerSeats } from '../plugin/playerSeats';
+import { playerSeats, type PlayerSeat, type PlayerSeats } from '../weapons/playerSeats';
 import { mountedPlayerOf } from '../riding/native';
 import { nativeTamingControls, nativeTamingOf } from '../riding/nativeTaming';
 import type { NativeGroupCollection } from '../shardfile/groupRuntime';

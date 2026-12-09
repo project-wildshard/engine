@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { parseRows } from '@wildshard/format/rows';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { installDeclaredClimate } from '../src/server/game/shardfile/declaredClimate';
 import { shardRows } from '../src/shared/engine/sim/shardRows';
 

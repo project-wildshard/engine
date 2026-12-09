@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { parseRows } from '@wildshard/format/rows';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { primitivesOf, productPrimitives } from '../src/server/game/shardfile/hostPrimitives';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { folderServerRoots, nativeAssemblyRoots } from '../src/scripts/host-ruler/server-roots.mjs';

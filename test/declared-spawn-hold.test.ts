@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { emptyShardfile } from '../src/shared/host/author';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { SPAWN_HOLD_STEP } from '../src/server/game/shardfile/declaredHolds';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { questBooks } from '../src/shared/engine/quest/players';

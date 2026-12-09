@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { emptyShardfile } from '../src/shared/host/author';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { proveAuthoredGrid } from '../src/server/game/plugin/simulation';
+import { proveAuthoredGrid } from '../src/server/game/shard/simulation';
 
 // SHARD-SOURCE SS-MS1b: a race (`quests.races`) files its own fact, from no quest's onComplete. The author proof read every
 // fact as a quest's and refused Mirror Salt's timed arches: "Missing native quest fact provenance".

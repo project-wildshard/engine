@@ -10,7 +10,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { GridWallet } from '../../../shared/game/grid/wallet';
 import { clientStateFromRegion, clientStateSave, restoreClientState } from '../../../shared/game/shardfile/clientState';
 import { ClientCheckpointSchema, type ClientCheckpoint } from '@wildshard/format/clientState';
-import type { ShardfileSimulation } from '../plugin/simulation';
+import type { ShardfileSimulation } from '../shard/simulation';
 import { saveRevision } from '@wildshard/engine/game/shardfile/saveRevision';
 
 const schema = v.nullable(v.looseObject({ revision: v.pipe(v.number(), v.integer(), v.minValue(1)),

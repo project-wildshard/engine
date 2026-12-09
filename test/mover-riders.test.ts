@@ -11,7 +11,7 @@ import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
 import { createSimHost,type SimHost } from '../src/server/engine/sim';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { MoverScriptDriver,playerGrounds,type MoverRuntime } from '../src/server/game/plugin/mover';
+import { MoverScriptDriver,playerGrounds,type MoverRuntime } from '../src/server/game/movers/mover';
 import { installPlayerOwned } from '../src/server/game/loot/playerOwned';
 import { PlayerStore } from '../src/server/host/dedicated/playerStore';
 import { DeclaredQuests } from '../src/shared/game/quest/declared';

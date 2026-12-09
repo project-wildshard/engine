@@ -10,7 +10,7 @@ import { createNativeHeadlessResident } from '../server/host/headlessRuntime.ts'
 import { HeadlessSimulation } from '../server/host/headless.ts';
 import { outputDescriptor } from '../shared/game/shardfile/outputDescriptor.ts';
 import { serializeSimSnapshot, snapshotSimHostBytes } from '../shared/engine/sim/snapshot.ts';
-import { createShardfileSim } from '../server/game/plugin/simulation.ts';
+import { createShardfileSim } from '../server/game/shard/simulation.ts';
 import { installDeclaredKitItems } from '../server/game/shardfile/declaredKitItems.ts';
 import { planPortalRide } from '../server/game/shardfile/declaredPortalRide.ts';
 import { serverInputFiles, serverSkinRigs } from '../shared/game/shardfile/serverSkinRigs.ts';

@@ -4,7 +4,7 @@ import {expect,test} from 'vitest';
 import {arenaSealCollider} from '../src/shared/game/boss/arenaCollision';
 import {installNativeCollision,type NativeCollisionSolid} from '@wildshard/engine/game/population/nativeBake';
 import {loadRapier} from '../src/shared/engine/physics/rapier';
-import {createShardfileSim} from '../src/server/game/plugin/simulation';
+import {createShardfileSim} from '../src/server/game/shard/simulation';
 import {emptyShardfile} from '../src/shared/host/author';
 import {nativeArenaSealSolids} from '@wildshard/engine/game/boss/nativeArenaSeal';
 

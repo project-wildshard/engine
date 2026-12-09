@@ -14,7 +14,7 @@ import { NetPlayer } from '../src/client/engine/net/netPlayer';
 import type { EquipmentPickup } from '../src/server/engine/combat/EquipmentPickup';
 import { NetRoom,type NetTickInput } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';
-import { readNativeRangedItem } from '../src/server/game/plugin/nativeItems';
+import { readNativeRangedItem } from '../src/server/game/weapons/nativeItems';
 import { Scope } from '../src/shared/engine/app/scope';
 import type { EquipmentRow } from '../src/shared/engine/combat/Equipment';
 import { Weapon,type OwnHit,type WeaponWire } from '../src/shared/engine/combat/Weapon';

@@ -6,7 +6,7 @@ import { Physics } from '../src/shared/engine/physics/Physics';
 import { groups } from '../src/shared/engine/physics/groups';
 import { tagCollider } from '../src/shared/engine/physics/surface';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
-import { addBakedPieces } from '../src/server/game/plugin/simulation';
+import { addBakedPieces } from '../src/server/game/shard/simulation';
 import captured from './fixtures/net-predict-windmill.json';
 
 let R: Rapier;

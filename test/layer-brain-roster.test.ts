@@ -5,7 +5,7 @@ import { canonical, fixture } from "./fixtures/plain-brain-roster";
 import {
   createShardfileSim,
   prepareShardfileSimRestore,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 

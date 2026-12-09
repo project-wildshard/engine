@@ -15,7 +15,7 @@ import { HeightPatch } from '@wildshard/engine/physics/heightPatch';
 import type { WorldRegistry } from '@wildshard/engine/world/registry';
 import { readColliderRows } from '@wildshard/engine/models/colliders';
 import { createClientScene } from '../plugin/scene';
-import type { BossViewBinding } from '../../../server/game/plugin/bossPhase';
+import type { BossViewBinding } from '../../../server/game/boss/bossPhase';
 import type { ShardContext } from '../plugin/context';
 import type { FixedDraws } from '../models/fixedDraws';
 import type { BossBar } from '@wildshard/engine/ui/BossBar';

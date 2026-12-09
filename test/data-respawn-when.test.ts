@@ -10,7 +10,7 @@ import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
-import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { bindShardfileSim, createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { DATA_RESPAWN_STEP } from '../src/server/game/shardfile/dataRespawn';
 import { hostDay, installDeclaredClimate } from '../src/server/game/shardfile/declaredClimate';
 import { SIM_LEVEL } from './fixtures/sim-level/level';

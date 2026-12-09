@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { emptyShardfile } from '../src/shared/host/author';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { proveAuthoredGrid } from '../src/server/game/plugin/simulation';
+import { proveAuthoredGrid } from '../src/server/game/shard/simulation';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 // opus-ss16q, 2026-11-16: sharddev's Template failed every stand-still tape with `restored regional suffix diverged in

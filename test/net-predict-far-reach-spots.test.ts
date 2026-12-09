@@ -2,7 +2,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- Read the immutable Far Reach bake through its shipping collider installer.
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test, vi } from 'vitest';
-import { addBakedPieces } from '../src/server/game/plugin/simulation';
+import { addBakedPieces } from '../src/server/game/shard/simulation';
 import { CharacterMotor, PLAYER_BODY, PLAYER_CAPSULE } from '../src/shared/engine/physics/CharacterMotor';
 import { Physics } from '../src/shared/engine/physics/Physics';
 import { groups } from '../src/shared/engine/physics/groups';

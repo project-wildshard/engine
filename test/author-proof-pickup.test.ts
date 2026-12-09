@@ -5,7 +5,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { serverInputFiles } from '../src/shared/game/shardfile/serverSkinRigs';
-import { proveAuthoredGrid, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { proveAuthoredGrid, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { installDeclaredKitItems } from '../src/server/game/shardfile/declaredKitItems';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';

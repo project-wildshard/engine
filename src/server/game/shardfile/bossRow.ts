@@ -7,7 +7,7 @@ import { silentBossPresentation } from '@wildshard/engine/ai/phases';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { SimBodyBands, SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
-import type { SpeciesProgramRows } from '../plugin/brain';
+import type { SpeciesProgramRows } from '../ai/brain';
 import { BossContenders } from '@wildshard/engine/ai/bossContenders';
 import { BossBounty } from '../boss/bounty';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';

@@ -5,7 +5,7 @@ import { Events } from '@wildshard/engine/events/events';
 import { Scope } from '@wildshard/engine/app/scope';
 import { CombatPipeline, type Actor } from '@wildshard/engine/combat/pipeline';
 import type { CreatureVolumePose } from '@wildshard/engine/physics/creatureVolumes';
-import { createNativeTargetQueries, type NativeTargetBody } from '../plugin/simulation';
+import { createNativeTargetQueries, type NativeTargetBody } from '../shard/simulation';
 import { PartHealth } from '../../../shared/game/shardfile/partHealth';
 
 /** A mech's front: an armour plate (x0) half a metre in front of its body ball. */

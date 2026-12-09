@@ -24,7 +24,7 @@ import { Flags } from '@wildshard/engine/world/interact/flags';
 import { netEncounterFeed, type EncounterRow } from '../boss/barFeed';
 import { netLootFeed, type LootFeed } from '../loot/feed';
 import { countNetCreatures } from '../population/netCounts';
-import type { MoverView } from '../../../server/game/plugin/mover';
+import type { MoverView } from '../../../server/game/movers/mover';
 import type { MoverPose } from '@wildshard/format/moverPose';
 import type { PageAbility } from './clientRecipes';
 import type { NetCommand } from '@wildshard/wire/netCommand';

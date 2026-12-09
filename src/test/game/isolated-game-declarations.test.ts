@@ -57,7 +57,7 @@ test('game expressions retain save fields, readonly limits and borrowed uniforms
 });
 
 describe('isolated-game-presentation-field-declarations',()=>{
-for(const name of ["client/boss/encounterView","client/looks/keyedSky","client/models/collectionWall","client/plugin/heldFirearm","client/plugin/heldTool","server/plugin/mover","shared/quest/eliteDecisions","client/riding/hud","client/riding/reins","server/riding/roster","client/shardfile/emptyEquipment","client/shardfile/sceneDressing","client/shardfile/sceneMotion","client/systems/looks/particles","client/systems/looks/waterSurface","client/systems/npc/figureRows","client/systems/npc/kitFigure","client/systems/tools/hoverboard"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["client/boss/encounterView","client/looks/keyedSky","client/models/collectionWall","client/plugin/heldFirearm","client/plugin/heldTool","server/movers/mover","shared/quest/eliteDecisions","client/riding/hud","client/riding/reins","server/riding/roster","client/shardfile/emptyEquipment","client/shardfile/sceneDressing","client/shardfile/sceneMotion","client/systems/looks/particles","client/systems/looks/waterSurface","client/systems/npc/figureRows","client/systems/npc/kitFigure","client/systems/tools/hoverboard"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
@@ -81,7 +81,7 @@ test('game presentation owners retain mutable resources and readonly handles',()
 });
 
 describe('isolated-game-runtime-port-declarations',()=>{
-for(const name of ["shared/weapons/starterCombat","server/plugin/nativeItems","client/shardfile/clientForestPage","client/Boss"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["shared/weapons/starterCombat","server/weapons/nativeItems","client/shardfile/clientForestPage","client/Boss"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/game/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
@@ -89,7 +89,7 @@ for(const name of ["shared/weapons/starterCombat","server/plugin/nativeItems","c
 
 test('game runtime ports retain contact arguments, combat owners and generic entry results',()=>{
  const consumer=resolve('src/test/game/t4-isolated-game-runtime-port-declarations-consumer.ts');
- let source="import type {Scope} from '@wildshard/engine/app/scope';\nimport type {Player} from '@wildshard/engine/player/Player';\nimport {STARTER_MELEE_PROFILE,IRON_MELEE_PROFILE} from '../../shared/game/weapons/starterCombat';\nimport {nativeRangedHit} from '../../server/game/plugin/nativeItems';\nimport {FOREST_PAGE_PORTS} from '../../client/game/shardfile/clientForestPage';\nimport type {CaveInterior} from '../../client/game/shardfile/caveInterior';\nimport type {PageCombatSession} from '../../client/game/Boss';\ndeclare const scope:Scope;\ndeclare const combat:PageCombatSession;\nexport const family:\"melee\"=STARTER_MELEE_PROFILE.family;\nexport const damage:number=IRON_MELEE_PROFILE.damage;\nexport const player:Player=combat.context.player;\nexport const dusk:number=combat.context.dusk();\nexport const cave:CaveInterior=FOREST_PAGE_PORTS.entryOwner(scope,\"cave\",\"id\");\ndeclare const args:Parameters<typeof nativeRangedHit>;\nexport const hit=nativeRangedHit(...args);\n";
+ let source="import type {Scope} from '@wildshard/engine/app/scope';\nimport type {Player} from '@wildshard/engine/player/Player';\nimport {STARTER_MELEE_PROFILE,IRON_MELEE_PROFILE} from '../../shared/game/weapons/starterCombat';\nimport {nativeRangedHit} from '../../server/game/weapons/nativeItems';\nimport {FOREST_PAGE_PORTS} from '../../client/game/shardfile/clientForestPage';\nimport type {CaveInterior} from '../../client/game/shardfile/caveInterior';\nimport type {PageCombatSession} from '../../client/game/Boss';\ndeclare const scope:Scope;\ndeclare const combat:PageCombatSession;\nexport const family:\"melee\"=STARTER_MELEE_PROFILE.family;\nexport const damage:number=IRON_MELEE_PROFILE.damage;\nexport const player:Player=combat.context.player;\nexport const dusk:number=combat.context.dusk();\nexport const cave:CaveInterior=FOREST_PAGE_PORTS.entryOwner(scope,\"cave\",\"id\");\ndeclare const args:Parameters<typeof nativeRangedHit>;\nexport const hit=nativeRangedHit(...args);\n";
  const options:ts.CompilerOptions={strict:true,exactOptionalPropertyTypes:true,noUncheckedIndexedAccess:true,
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,
   types:[],skipLibCheck:true,noEmit:true};

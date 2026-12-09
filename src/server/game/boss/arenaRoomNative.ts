@@ -11,7 +11,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { parseBossProfile } from '@wildshard/format/bossProfiles';
-import type { PhasedBossFight } from '../plugin/bossPhase';
+import type { PhasedBossFight } from './bossPhase';
 import { installBossRow } from '../shardfile/bossRow';
 import { sandWireName, type ArenaRoomGround } from '../../../shared/game/boss/arenaGround';
 import { declareStandingLooks, publishWorldState, sayFightView } from '@wildshard/engine/sim/shardRows';

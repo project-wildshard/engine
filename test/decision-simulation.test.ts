@@ -9,7 +9,7 @@ import { hashImmutableBytes } from '../src/shared/host/immutable';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { buildDecisionRegistries } from '@wildshard/format/decisionBindings';
 import { parseActorMoves } from '@wildshard/format/actorMoves';
-import { createShardfileSim, bindShardfileSim, prepareShardfileSimRestore, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, bindShardfileSim, prepareShardfileSimRestore, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { restoreSimHost } from '../src/server/engine/sim/restore';

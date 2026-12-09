@@ -5,7 +5,7 @@ import {emptyShardfile} from '../src/shared/host/author';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import {numericGuest} from './fixtures/sdk-built/scriptGuests';
 import {hashImmutableBytes} from '../src/shared/host/immutable';
-import {createShardfileSim,bindShardfileSim,prepareShardfileSimRestore} from '../src/server/game/plugin/simulation';
+import {createShardfileSim,bindShardfileSim,prepareShardfileSimRestore} from '../src/server/game/shard/simulation';
 import { snapshotSimHost, onSimHostRestored, isSimHostRestoring, serializeSimSnapshot } from '../src/shared/engine/sim/snapshot';
 import { prepareSimHostRestore, restoreSimHost } from '../src/server/engine/sim/restore';
 import {loadRapier} from '../src/shared/engine/physics/rapier';

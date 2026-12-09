@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, vi } from 'vitest'
 
 import { PerchHunterBrain } from '../src/server/engine/ai/perchHunter'
-import { createShardfileSim } from '../src/server/game/plugin/simulation'
+import { createShardfileSim } from '../src/server/game/shard/simulation'
 import { loadRapier } from '../src/shared/engine/physics/rapier'
 import { shardRows } from '../src/shared/engine/sim/shardRows'
 import { perchFixture } from './fixtures/plain-perch'

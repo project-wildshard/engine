@@ -84,7 +84,7 @@ it('runs check-css, agent-markers and the host-ruler tables on every code push, 
 
 it('steps every Ring 1 slug when sim-state source changes, as FP53b needed (run 45597738510)', () => {
   const digests = { 'linux-x64': { 240: { 'far-reach': ['a'], 'sunscar-dunes': ['b'] } }, 'darwin-arm64': { 240: { 'pine-hollow': ['c'] } } };
-  for (const file of ['src/server/game/plugin/simulation.ts', 'src/shared/engine/sim/snapshot.ts', 'src/server/engine/sim.ts', 'src/server/game/shardfile/homeKeeper.ts'])
+  for (const file of ['src/server/game/shard/simulation.ts', 'src/shared/engine/sim/snapshot.ts', 'src/server/engine/sim.ts', 'src/server/game/shardfile/homeKeeper.ts'])
     expect(simRingSlugs([file], digests, 'linux-x64')).toEqual(['far-reach', 'sunscar-dunes']);
   expect(simRingSlugs(['src/client/engine/ui/hud.ts', 'src/server/game/plugin/brain.test.ts', 'docs/dev.md'], digests, 'linux-x64')).toEqual([]);
   expect(simRingSlugs(['src/server/engine/sim.ts'], digests, 'win32-x64')).toEqual([]);

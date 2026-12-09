@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, prepareShardfileSimRestore } from '../src/server/game/shard/simulation';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { NetClient } from '../src/client/engine/net/client';
 import { NetRoom } from '../src/server/engine/net/room';

@@ -1,5 +1,5 @@
 import { ScriptBossProfileSchema, type BossProfile } from '@wildshard/format/bossProfiles';
-import { EliteScriptLane } from './brain';
+import { EliteScriptLane } from '../ai/brain';
 import { bodyBossFight, type BodyBossActor, type HeldBossFight, type HeldBossPorts, type HeldBossRow, type SpawnedBossFight, type SpawnedBossPorts, type SpawnedBossRow } from '../../../shared/game/boss/bodyBoss';
 import { createRoamingBossFight } from "../shardfile/phasedBossRoaming";
 import type { BossScript } from '@wildshard/engine/ai/BossBrain';

@@ -10,7 +10,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- reads the pinned shard's physics plan and the shipped Rapier
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { addBakedPieces } from '../src/server/game/plugin/simulation';
+import { addBakedPieces } from '../src/server/game/shard/simulation';
 import { CharacterMotor, PLAYER_BODY, PLAYER_CAPSULE } from '../src/shared/engine/physics/CharacterMotor';
 import { Physics } from '../src/shared/engine/physics/Physics';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';

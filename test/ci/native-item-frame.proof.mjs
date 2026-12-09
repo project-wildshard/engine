@@ -11,7 +11,7 @@ import { restoreSimHost } from "../../src/server/engine/sim/restore.ts";
 import {
   createNativeCombatFrame,
   installNativeItems,
-} from "../../src/server/game/plugin/nativeItems.ts";
+} from "../../src/server/game/weapons/nativeItems.ts";
 import { loadHeadlessFolder } from "../../src/server/host/headlessFolder.ts";
 import { fillNativeCombatFrame } from "../../src/server/host/headlessRuntime.ts";
 import { loadRapier } from "../../src/shared/engine/physics/rapier.ts";

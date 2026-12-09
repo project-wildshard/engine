@@ -2,7 +2,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- Drive the pinned Far Reach collision through the real delayed link.
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { addBakedPieces } from '../src/server/game/plugin/simulation';
+import { addBakedPieces } from '../src/server/game/shard/simulation';
 import { NetPlayer } from '../src/client/engine/net/netPlayer';
 import type { Rapier } from '../src/shared/engine/physics/rapier';
 import { loadCourseRapier, type MotionScenario } from './fixtures/motion-trace/parity';

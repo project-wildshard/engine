@@ -40,3 +40,4 @@ subject already has, one commit per side or family:
   quest bridge to `quest/questBridge.ts`; runtime rows to `shardfile/`.
 
 - The isolated-declaration tests name modules in a short `shared/plugin/<name>` form that the move script missed; they follow the move now.
+- server/game/plugin/ dissolved the same way: brain to ai/, bossPhase to boss/, mover to movers/, the native weapon seats (nativeItems, nativeSwept, nativeRewind, playerSeats) to weapons/, simulation and scriptSeats to shard/, vehicleRuntime to vehicles/, the quest tests to quest/.

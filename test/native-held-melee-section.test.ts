@@ -9,7 +9,7 @@ import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import type { AnimalSim } from '../src/shared/engine/entities/AnimalSim';
-import { nativeMeleeItem } from '../src/server/game/plugin/nativeItems';
+import { nativeMeleeItem } from '../src/server/game/weapons/nativeItems';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';

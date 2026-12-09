@@ -10,8 +10,8 @@ import { portalLinkEntries } from '@wildshard/format/portalLinkAssets';
 import type { LiftApproachSource } from '@wildshard/format/liftApproach';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { provePortalLinks } from '../shardfile/portalLinkProof';
-import type { MoverRuntime } from '../plugin/mover';
-import { commandSocketLift, createShardfileSim, type ShardfileSimulation, type ShardfileSimPorts } from '../plugin/simulation';
+import type { MoverRuntime } from '../movers/mover';
+import { commandSocketLift, createShardfileSim, type ShardfileSimulation, type ShardfileSimPorts } from '../shard/simulation';
 
 type Physics = SimHost['physics'];
 

@@ -15,11 +15,11 @@ import { NetRoom } from "../../src/server/engine/net/room.ts";
 import { SimNetWorld } from "../../src/server/engine/net/simWorld.ts";
 import { createSimHost } from "../../src/server/engine/sim.ts";
 import { nativeGroundBossObservation } from "../../src/server/game/boss/native.ts";
-import { createNativeCombatFrame } from "../../src/server/game/plugin/nativeItems.ts";
+import { createNativeCombatFrame } from "../../src/server/game/weapons/nativeItems.ts";
 import {
   bindNativeLoadout,
   createNativeLoadout,
-} from "../../src/server/game/plugin/simulation.ts";
+} from "../../src/server/game/shard/simulation.ts";
 import { PlayerStore } from "../../src/server/host/dedicated/playerStore.ts";
 import { loadHeadlessFolder } from "../../src/server/host/headlessFolder.ts";
 import { openCellWorld } from "../../src/server/host/standalone/cellWorld.ts";

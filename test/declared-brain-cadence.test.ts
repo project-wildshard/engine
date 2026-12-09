@@ -9,7 +9,7 @@ import { RamGrazerBrain } from "../src/server/engine/ai/ramGrazer";
 import {
   createShardfileSim,
   prepareShardfileSimRestore,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { groundFixture } from "./fixtures/plain-ground";

@@ -1,4 +1,4 @@
-// WASM-HOST H13: an ABI-v0 species brain (SHARD-PLATFORM SF27, engine game/plugin/brain.ts): one pure call per decision.
+// WASM-HOST H13: an ABI-v0 species brain (SHARD-PLATFORM SF27, engine game/ai/brain.ts): one pure call per decision.
 // Inputs: 0 tick, 1 dt, 2 phase (1 think, 2 act), 3 entity, 4 alive, 5 calm, 6 clock, 7 distance, 8 yaw to the player,
 // 9-10 player x z, 11-12 actor x z, 13 yaw, 14 seed hash, 15 strike phase, 16 strike busy, 17 slot 0, 18 memory 0.
 // Answers: slot 0 counts calls, memory 0 keeps the distance, a steer toward the player (yaw from the math query's atan2)

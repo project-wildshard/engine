@@ -2,7 +2,7 @@
  *  with, listens to and rides on arrives as `ArenaRoomPage` (arenaRoomView.ts), so this file imports no view. */
 import { Vector3, type Object3D, type PointLight, type Scene } from 'three';
 import * as v from 'valibot';
-import type { BossViewBinding } from '../../../server/game/plugin/bossPhase';
+import type { BossViewBinding } from '../../../server/game/boss/bossPhase';
 import { canReach } from '@wildshard/engine/ai/reach';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';

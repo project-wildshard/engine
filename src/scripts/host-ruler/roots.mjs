@@ -44,9 +44,9 @@ export const SECTION_HOSTS = Object.freeze({
   'world/navigation': ['src/client/game/shardfile/folderNavigation.ts#installFolderNavigation'],
   'world/props': ['src/shared/game/shardfile/props.ts#propColliderDescriptors'],
   'world/water': ['src/client/game/shardfile/clientWater.ts#installClientWater', 'src/client/game/shardfile/water.ts#shardfileWater'],
-  'world/movers': ['src/server/game/plugin/mover.ts#createComposedMoverHost', 'src/client/game/shardfile/clientMoverOwners.ts#installClientMoverOwners'],
+  'world/movers': ['src/server/game/movers/mover.ts#createComposedMoverHost', 'src/client/game/shardfile/clientMoverOwners.ts#installClientMoverOwners'],
   // MIRROR-SALT-ZONE MSZ9b: the server runs its docks' vehicles and every page path follows them off the wire.
-  'world/vehicles': ['src/server/game/plugin/vehicleRuntime.ts#installVehicles', 'src/client/game/plugin/followedVehicles.ts#FollowedVehicles'],
+  'world/vehicles': ['src/server/game/vehicles/vehicleRuntime.ts#installVehicles', 'src/client/game/plugin/followedVehicles.ts#FollowedVehicles'],
   'world/traversal': ['src/shared/game/shardfile/portalTraversal.ts#createPortalTraversal'],
   'world/spawn': [], // Level admission metadata.
   'world/field': [], // HOST-AUDIT HA2: no host reads it (no pin carries it); format 0.89.0 deletes the section.
@@ -64,8 +64,8 @@ export const SECTION_HOSTS = Object.freeze({
   'actors/moves': ['src/server/engine/ai/moves.ts#ActorMoveRunner', '@wildshard/format/actorMoves#parseActorMoves'],
   'actors/creatures': ['src/server/game/shardfile/brainRuntime.ts#installDeclaredBrains'],
   'actors/crowds': ['src/shared/game/shardfile/crowdRuntime.ts#prepareDeclaredCrowds'],
-  'actors/npcs': ['src/server/game/plugin/simulation.ts#installDeclaredQuestHost'],
-  'actors/species': ['src/server/game/plugin/brain.ts#speciesResolver', 'src/client/game/shardfile/clientRecipes.ts#clientSpeciesLooks'],
+  'actors/npcs': ['src/server/game/shard/simulation.ts#installDeclaredQuestHost'],
+  'actors/species': ['src/server/game/ai/brain.ts#speciesResolver', 'src/client/game/shardfile/clientRecipes.ts#clientSpeciesLooks'],
   'actors/spawns': ['src/server/game/shardfile/brainRuntime.ts#installDeclaredBrains'],
   'actors/strikes': [], // Consumed by the runtime's explicitly imported creature host.
   'held/arms': ['src/client/game/loadout/claims.ts#HeldClaims', 'src/client/game/systems/viewmodel/heldView.ts#HeldView'],
@@ -75,10 +75,10 @@ export const SECTION_HOSTS = Object.freeze({
   'held/gear': ['src/client/game/models/heldGear.ts#heldGear'],
   'held/melee': ['src/server/game/shardfile/nativeAssemblyHosts.ts#prepareSectionMelee'],
   'combat/items': ['src/shared/game/shardfile/items.ts#installDeclaredItems'],
-  'combat/encounters': ['src/server/game/plugin/simulation.ts#createShardfileSim'],
-  'combat/strikes': ['src/server/game/plugin/simulation.ts#createShardfileSim'],
+  'combat/encounters': ['src/server/game/shard/simulation.ts#createShardfileSim'],
+  'combat/strikes': ['src/server/game/shard/simulation.ts#createShardfileSim'],
   'quests/quests': ['src/shared/game/quest/declared.ts#DeclaredQuests'],
-  'quests/host': ['src/server/game/plugin/simulation.ts#installDeclaredQuestHost'],
+  'quests/host': ['src/server/game/shard/simulation.ts#installDeclaredQuestHost'],
   'quests/directors': ['src/shared/game/shard/director.ts#DirectorStageLane'],
   'economy/ledger': ['src/shared/game/ledger.ts#Ledger', 'src/shared/game/ledger.ts#installLedgerEmitter'],
   'economy/loot': ['src/shared/game/shard/declaredRows.ts#declaredLootPresentation'],

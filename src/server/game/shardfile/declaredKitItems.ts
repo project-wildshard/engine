@@ -21,9 +21,9 @@ import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import { declaredKitSlots, LEVER_FAMILY, leverLines, leverProfile, rackMeleeRows, rackToolRows, SERVER_KIT_FAMILIES, standScenes, takenLine, type LeverProfile } from '../../../shared/game/shardfile/items';
-import { playerSeats, type PlayerSeat } from '../plugin/playerSeats';
-import { nativeRangedHit } from '../plugin/nativeItems';
-import { createNativeTargetQueries, type NativeVolumeContact } from '../plugin/simulation';
+import { playerSeats, type PlayerSeat } from '../weapons/playerSeats';
+import { nativeRangedHit } from '../weapons/nativeItems';
+import { createNativeTargetQueries, type NativeVolumeContact } from '../shard/simulation';
 import { installStatusEffects } from './statusEffects';
 import { questBooks } from '@wildshard/engine/quest/players';
 

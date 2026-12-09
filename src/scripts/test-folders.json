@@ -134,7 +134,7 @@
   "test/client-plan-boundary.test.ts": [],
   "test/client-plan-platform.test.ts": [],
   "test/pine-night-emits.test.ts": ["pine-hollow", "nalati-grasslands"],
-  "src/server/game/plugin/creature-group-sampling.test.ts": [],
+  "src/server/game/ai/creature-group-sampling.test.ts": [],
   "test/contracts-platform.test.ts": [],
   "test/world-scenes-platform.test.ts": [],
   "test/nalati-spear-pool.test.ts": [],

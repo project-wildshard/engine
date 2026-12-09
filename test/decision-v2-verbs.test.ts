@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { parseRows } from '@wildshard/format/rows';
 import { parseDecisionScripts, type DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import type { DecisionRegistries } from '@wildshard/format/decisionBindings';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { installStatusEffects } from '../src/server/game/shardfile/statusEffects';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { hashImmutableBytes } from '../src/shared/host/immutable';

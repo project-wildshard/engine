@@ -14,7 +14,7 @@ import { worldHit, floorBelow } from '@wildshard/engine/physics/query';
 import { fieldGustAt, type WindFieldSpec } from '@wildshard/engine/world/windField';
 import { BowWeaponProfileSchema, parseNativeFirearmProfile } from '@wildshard/format/weaponProfiles';
 import { NativeRangedRowSchema } from '@wildshard/format/nativeItems';
-import { createNativeTargetQueries, type NativeTargetPose, type NativeTargetHit } from './simulation';
+import { createNativeTargetQueries, type NativeTargetPose, type NativeTargetHit } from '../shard/simulation';
 import { installNativeSweptMelee, type NativeSweptMeleeOwner } from './nativeSwept';
 import { seenBodies, seenRay, seenRequest, seenShift } from './nativeRewind';
 import { playerSeats } from './playerSeats';

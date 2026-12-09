@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import { BoxGeometry, MeshBasicMaterial, Vector3 } from 'three';
-import { createShardfileSim } from '../src/server/game/plugin/simulation';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { CreatureBodies, type Creature } from '../src/shared/engine/physics/creatures';
 import { hitscan } from '../src/client/engine/combat/view/hitscan';

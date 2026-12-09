@@ -8,7 +8,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import type { VehicleCommand } from '../src/shared/engine/sim/vehicle';
-import { VEHICLE_SMOKE, VehicleRuntime } from '../src/server/game/plugin/vehicleRuntime';
+import { VEHICLE_SMOKE, VehicleRuntime } from '../src/server/game/vehicles/vehicleRuntime';
 import { parseVehicleWornRow, parseVehicleWreckRow, playerVehicle, vehicleDockPrompt } from '../src/shared/game/shardfile/wirePrompts';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { VEHICLES_EXAMPLE } from './fixtures/vehiclesExample';

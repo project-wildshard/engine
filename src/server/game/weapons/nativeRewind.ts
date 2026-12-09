@@ -4,7 +4,7 @@ import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { RewoundBody } from '@wildshard/engine/net/hitHistory';
 import type { SimHost } from '@wildshard/engine/sim';
-import { createNativeTargetQueries, type NativeTargetHit } from './simulation';
+import { createNativeTargetQueries, type NativeTargetHit } from '../shard/simulation';
 import type {HitRewind} from '@wildshard/engine/net/measurements';
 
 /** A contact read from where the shooter saw the body. `point` is where it lands on the living body, as damage lands now. */

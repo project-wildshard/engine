@@ -9,7 +9,7 @@ import { groups } from '../src/shared/engine/physics/groups';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { bounce, stepVehicle, vehicleAt, type VehicleHit, type VehicleState, type VehicleStepOut, type VehicleWorld } from '../src/shared/engine/sim/vehicle';
-import { VehicleRuntime } from '../src/server/game/plugin/vehicleRuntime';
+import { VehicleRuntime } from '../src/server/game/vehicles/vehicleRuntime';
 import { playerVehicle, vehicleDockPrompt } from '../src/shared/game/shardfile/wirePrompts';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { VEHICLES_EXAMPLE } from './fixtures/vehiclesExample';

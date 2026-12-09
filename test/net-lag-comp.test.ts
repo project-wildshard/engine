@@ -11,7 +11,7 @@ import { SimNetWorld } from '../src/server/engine/net/simWorld';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { ConditionedTransport, directLoopback } from '../src/test/engine/netLoopback';
-import { readNativeRangedItem } from '../src/server/game/plugin/nativeItems';
+import { readNativeRangedItem } from '../src/server/game/weapons/nativeItems';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';

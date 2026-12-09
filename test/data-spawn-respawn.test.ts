@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { emptyShardfile } from '../src/shared/host/author';
-import { createShardfileSim, bindShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
+import { createShardfileSim, bindShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { restoreSimHost } from '../src/server/engine/sim/restore';

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { parse, object, boolean, number } from "valibot";
 import type { CreatureSenses } from "@wildshard/format/creatureLayers";
 import { parseRows } from "@wildshard/format/rows";
-import { createShardfileSim } from "../src/server/game/plugin/simulation";
+import { createShardfileSim } from "../src/server/game/shard/simulation";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 import { addPiece } from "../src/shared/engine/physics/pieces";
 import { huntFixture as source } from "./fixtures/layer-hunt";

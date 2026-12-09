@@ -17,7 +17,7 @@ import {connectOnline} from '../src/client/host/online/shell';
 import {NetPlayer} from '../src/client/engine/net/netPlayer';
 import {PlaytestFile} from '../src/server/host/dedicated/playtest';
 import {hitHistoryOf} from '../src/server/engine/combat/rewind';
-import {seenRequest} from '../src/server/game/plugin/nativeRewind';
+import {seenRequest} from '../src/server/game/weapons/nativeRewind';
 import type {NetRecord} from '../src/shared/engine/net/measurements';
 import {roomBench} from './fixtures/dedicated/roomBench';
 import {RoomBot,stillThumb} from './fixtures/dedicated/roomBot';

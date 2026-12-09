@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { decodeTerrainTile, encodeTerrainTile, terrainTileHeight } from '@wildshard/format/terrainTileBytes';
-import { tileHeightAt } from '../src/server/game/plugin/simulation';
+import { tileHeightAt } from '../src/server/game/shard/simulation';
 
 // `boot-smoke --case-group=grid` on the flip: a road-hover into a Template cell stood at x -254 on a tile that ends at -250, and
 // the height query threw "Point outside terrain", which stopped the whole server.

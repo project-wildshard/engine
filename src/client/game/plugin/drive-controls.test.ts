@@ -14,7 +14,7 @@ import { DriveDiscs, SteerChip } from '@wildshard/engine/quest/view/ui';
 import { netSimCommand } from '@wildshard/engine/sim/netMotion';
 import { stepVehicle, vehicleAt } from '@wildshard/engine/sim/vehicle';
 import type { MoverPose } from '@wildshard/format/moverPose';
-import { driverStick } from '../../../server/game/plugin/vehicleRuntime';
+import { driverStick } from '../../../server/game/vehicles/vehicleRuntime';
 import { INPUT_CONTEXTS } from '../inputContexts';
 import { HANDBRAKE_HOLD, installVehicleRide, seatButtons } from './steerRide';
 

@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { Flags } from '@wildshard/engine/world/interact/flags';
-import { bindQuestWorldReactions } from './simulation';
+import { bindQuestWorldReactions } from '../shard/simulation';
 import { parseQuestWorldReactions } from '@wildshard/format/questInteractions';
 
 test('contact phase gates crank actions and cones turn an unlocked vane once', () => {

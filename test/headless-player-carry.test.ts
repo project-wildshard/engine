@@ -4,7 +4,7 @@ import {expect,test,vi} from 'vitest';
 import {loadRapier} from '../src/shared/engine/physics/rapier';
 import {rideable} from '../src/shared/engine/physics/CharacterMotor';
 import {groups} from '../src/shared/engine/physics/groups';
-import {createShardfileSim} from '../src/server/game/plugin/simulation';
+import {createShardfileSim} from '../src/server/game/shard/simulation';
 import {emptyShardfile} from '../src/shared/host/author';
 import { leadCommands, leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 

@@ -6,7 +6,7 @@ import {
   createShardfileSim,
   bindShardfileSim,
   prepareShardfileSimRestore,
-} from "../src/server/game/plugin/simulation";
+} from "../src/server/game/shard/simulation";
 import { snapshotSimHost } from "../src/shared/engine/sim/snapshot";
 import { createSimHost } from "../src/server/engine/sim";
 import { dataCreaturePorts } from "../src/shared/game/shardfile/dataCreaturePorts";

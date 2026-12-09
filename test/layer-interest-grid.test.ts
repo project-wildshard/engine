@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { GridAssembly } from "../src/shared/game/grid/assembly";
 import { GridSimulation } from "../src/server/game/grid/simulation";
 import { createSimHost } from "../src/server/engine/sim";
-import { createShardfileSim } from "../src/server/game/plugin/simulation";
+import { createShardfileSim } from "../src/server/game/shard/simulation";
 import { loadRapier } from "../src/shared/engine/physics/rapier";
 import { groundFixture } from "./fixtures/plain-ground";
 

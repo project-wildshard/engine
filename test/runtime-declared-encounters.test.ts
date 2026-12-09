@@ -17,7 +17,7 @@ import { loadHeadlessFolder } from '@wildshard/engine/host/headlessFolder';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { createSimHost, type SimHost } from '../src/server/engine/sim';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
-import { prepareRuntimePlan, prepareRuntimeWorld, type NativeRuntimeRecipe } from '../src/server/game/plugin/simulation';
+import { prepareRuntimePlan, prepareRuntimeWorld, type NativeRuntimeRecipe } from '../src/server/game/shard/simulation';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
