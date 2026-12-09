@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.132 (2026-12-09)
+
+- Release v0.1.132: 29 green commits since v0.1.131.
+- Route arenas travel their points
+- Interior and tagged arenas
+- Windup floor on the body's strike
+- HA9 climate review round 3
+
 ## v0.1.131 (2026-12-09)
 
 - Release v0.1.131: 7 green commits since v0.1.130.
