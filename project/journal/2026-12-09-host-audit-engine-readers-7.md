@@ -80,3 +80,17 @@ landing (a land would have cancelled that run again).
   lost 5 open-plot sources. So the hold is staging's zone state, not
   this release's code. Reported to the coordinator. The train resumes
   once staging's coral drift matches a cooked upload.
+
+## The pins catch up with today's uploads
+
+- The cause, found by the coordinator: ha-sdk uploaded new heads
+  today, and the pin path (shard-sweep, then shard-pin per revision)
+  had not run since 06:55Z. Every one of those uploads was unpinned,
+  so the build baked the old bytes while staging's rooms ran the new
+  ones. Production on v0.1.131 was checked and is fine: coral drift,
+  glowfen, ember forge and mirror salt all reach play in 18-20 s.
+- This batch carries the first ten pin branches, cherry-picked onto
+  one line. Their `staging.json` conflicts kept the line's own copy,
+  and `pins.ts refresh --channel staging` then confirmed it matches
+  the live release. The other ten open plots wait on the prod cook's
+  indexes and ride the next release.
