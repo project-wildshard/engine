@@ -10,3 +10,12 @@ reader in engine, and each is byte-identical to a file its shard
 already tracks (`shard-nalati` `src/explore/compare/`,
 `shard-nine-dragon` `src/explore/`). So this is a plain delete;
 nothing to hand to a shard repo.
+
+## steppeWind to worldWind (S58)
+
+`shared/engine/world/steppeWind.ts` is the one wind every world reads
+(grass, arrows, clouds, weather), named after the steppe it was first
+written for. It is `worldWind.ts` now (`windField.ts` was taken, and
+`world/wind` is the client's export key), export `./world/worldWind`,
+and the local `steppeWind` aliases follow. Its comments cite the
+mechanic, not Nalati or Pine.

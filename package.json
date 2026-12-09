@@ -724,7 +724,7 @@
     "./world/pondGrid": "./src/client/engine/world/pondGrid.ts",
     "./world/registry": "./src/client/engine/world/registry.ts",
     "./world/skyRig": "./src/client/engine/world/skyRig.ts",
-    "./world/steppeWind": "./src/shared/engine/world/steppeWind.ts",
+    "./world/worldWind": "./src/shared/engine/world/worldWind.ts",
     "./world/terrainHeight": "./src/shared/engine/world/terrainHeight.ts",
     "./world/water/body": "./src/shared/engine/world/water/body.ts",
     "./world/water/ripples": "./src/client/engine/world/water/ripples.ts",

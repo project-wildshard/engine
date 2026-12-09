@@ -4,7 +4,7 @@ import { WeatherContinuation } from '@wildshard/engine/world/weatherContinuation
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import * as v from 'valibot';
 import { Vector3 } from 'three';
-import { Wind } from '@wildshard/engine/world/steppeWind';
+import { Wind } from '@wildshard/engine/world/worldWind';
 import { WeatherWorldSchema, WindStateSchema, type WeatherProgram } from '@wildshard/format/weatherProgram';
 import { NativeWildEnvironment } from '../population/nativeManager';
 import { mountedPlayerOf } from '../riding/native';

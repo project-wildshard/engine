@@ -14,7 +14,7 @@ import { hasLentLook, lendLooks } from './lentLooks';
 import { TIER } from '@wildshard/engine/core/tier';
 import { Color } from 'three';
 import { syncPainterlySun,updatePainterly,setPainterlyLook,painterlyUniforms } from '@wildshard/engine/world/painterly';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { windUniforms } from '@wildshard/engine/world/TreeFactory';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { clientNativeBook } from './clientNativeBook';

@@ -17,7 +17,7 @@ import { app } from '@wildshard/engine/app/runtime';
 import { TIER } from '@wildshard/engine/core/tier';
 import { listenPage } from '@wildshard/engine/input/dom';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { canReach } from '@wildshard/engine/ai/reach';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';

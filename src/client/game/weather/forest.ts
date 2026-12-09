@@ -13,7 +13,7 @@ import { fogUniforms, weatherUniforms, volumetricFog } from '@wildshard/engine/w
 import * as v from 'valibot';
 import { ForestWeatherSchema, type ForestWeatherRows } from '@wildshard/format/forestWeather';
 import { windBoost, windUniforms, WIND_DIR } from '@wildshard/engine/world/wind';
-import { wind as steppeWind } from '@wildshard/engine/world/steppeWind';
+import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import type { ClimateFeed, StormReading, WeatherReading } from '../../../shared/game/weather/feed';
 import { paintedSky, skyFaceOf, type PaintedSky, type SkyFace } from '../looks/keyedSky';
 import { pageSky } from './pageSky';
@@ -157,14 +157,14 @@ function installWeatherPresentation(ctx: ShardContext, world: ShardWorld, skies:
     const { reactions, rows } = storm;
     indoors = game.app.events.ask('weather.indoors', 0) > 0;
     climate.frame(dt, null);
-    const hud = reactions.hud(steppeWind.speed, indoors);
+    const hud = reactions.hud(worldWind.speed, indoors);
     if (hud !== null) game.app.events.emit('weather.changed', hud);
     audio ??= playAudio();
     bedT -= dt;
     if (bedT <= 0 && audio !== null) {
       bedT = rows.beds.every;
       audio.setGroup(rows.beds.group, { [rows.beds.rain]: indoors ? 0 : weather.rain,
-        [rows.beds.wind]: indoors || weather.state === rows.idle ? 0 : smoothstep(rows.beds.range[0], rows.beds.range[1], steppeWind.speed) });
+        [rows.beds.wind]: indoors || weather.state === rows.idle ? 0 : smoothstep(rows.beds.range[0], rows.beds.range[1], worldWind.speed) });
     }
   };
 
@@ -255,7 +255,7 @@ async function weatherParts(ctx: ShardContext, world: ShardWorld, rows: Parts, s
   let lane: ReturnType<typeof installChannelPrograms> | null = null, reading: Record<string, number> | null = null;
   return { group,
     update(dt: number, weather: WeatherReading, storm: StormReading | null, idle: string | null, indoors: boolean): void {
-      airWind.x = steppeWind.dirX * steppeWind.speed; airWind.z = steppeWind.dirZ * steppeWind.speed;
+      airWind.x = worldWind.dirX * worldWind.speed; airWind.z = worldWind.dirZ * worldWind.speed;
       if (lane === null || reading === null) {
         // the weather as one reading: its numbers, its registers and the reactions' flash (the lane reads `weather.*`)
         reading = { ...weather.n, ...weather.registers, flash: 0 }; owners.set('weather', reading);

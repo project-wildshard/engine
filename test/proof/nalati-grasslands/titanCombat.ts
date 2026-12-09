@@ -9,7 +9,7 @@ import {WeatherWorldSchema,WindStateSchema} from '@wildshard/format/weatherProgr
 import {heldBowBase} from '../../../src/shared/game/weapons/heldBowBase';
 import {bowLaunchSpeed,bowMuzzle,bowMount} from '../../../src/shared/engine/combat/bowLaw';
 import {projectileFlightStep} from '../../../src/shared/engine/combat/projectileFlight';
-import {Wind} from '../../../src/shared/engine/world/steppeWind';
+import {Wind} from '../../../src/shared/engine/world/worldWind';
 import {mountedPlayerOf} from '../../../src/server/game/riding/native';
 import {nalatiTitanOf} from '../../fixtures/nalati-titan-native';
 import {readArenaScriptData} from '../../../src/shared/game/boss/openArenaFight';

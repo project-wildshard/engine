@@ -1899,7 +1899,7 @@
     "src/shared/engine/world/interact/types.ts": "shared",
     "src/shared/engine/world/interact/validate.ts": "shared",
     "src/shared/engine/world/scalarChannel.ts": "shared",
-    "src/shared/engine/world/steppeWind.ts": "shared",
+    "src/shared/engine/world/worldWind.ts": "shared",
     "src/shared/engine/world/terrainHeight.ts": "shared",
     "src/shared/engine/world/water/body.ts": "shared",
     "src/shared/engine/world/water/declared.ts": "shared",

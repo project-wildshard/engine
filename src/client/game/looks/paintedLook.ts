@@ -7,7 +7,7 @@ import { paintedLookFromRow, painterLight, painterLightPatch, type PaintedDressi
 import { instancedQuad } from '@wildshard/engine/render/instancedGeometry';
 import type { LookStrategy, SkyDressing } from '@wildshard/engine/render/look';
 import { addFogUniforms } from '@wildshard/engine/world/Atmosphere';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { GraphIr } from '@wildshard/format/materialGraph';
 import { parsePaintedLook } from '@wildshard/format/paintedLook';

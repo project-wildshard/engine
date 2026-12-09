@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { windStrength } from './windStrength';
 
 /**
- * The one wind of the world (Nalati: grass, arrows, clouds, flags, smoke, trees, storms).
+ * The one wind of the world (grass, arrows, clouds, flags, smoke, trees, storms).
  *
- *   import { wind } from './steppeWind';
+ *   import { wind } from './worldWind';
  *   wind.speed            // m/s, the smoothed base speed (the WIND chip reads this)
  *   wind.dir              // radians, the heading the wind blows TOWARD, in the Player.yaw convention
  *                         //   (forward = (−sin yaw, 0, −cos yaw)), so `wind.dir − player.yaw` is the chip arrow
@@ -23,11 +23,10 @@ import { windStrength } from './windStrength';
  * Without a target the wind wanders on its own (a slow ±20 % breathing in speed, ±0.2 rad in heading) around
  * the last target. `update(dt)` is called once a frame by whoever owns the frame loop for the shard (the
  * painterly grass does it); it also bridges the legacy `windUniforms.uWindStrength` (TreeFactory) so trees and
- * undergrowth sway with the same strength. Nothing calls `update` on Pine Hollow / Driftwood, so they keep
- * their fixed wind.
+ * undergrowth sway with the same strength. A world with no frame owner calling `update` keeps its fixed wind.
  */
 
-/** metres per second that equals the old `uWindStrength = 1` (Pine Hollow's calm day) */
+/** metres per second that equals the old `uWindStrength = 1` (a calm day) */
 const REF_SPEED = 5;
 
 /**
@@ -46,7 +45,7 @@ export class Wind {
   /** m/s, smoothed base speed (no gusts) */
   speed = 5;
   /** radians, heading the wind blows toward (Player.yaw convention) */
-  dir = 1.95; // from the WSW (the Ili valley), toward the ENE — Nalati's prevailing westerly
+  dir = 1.95; // from the WSW (the Ili valley), toward the ENE, a prevailing westerly
   dirX: number = -Math.sin(1.95);
   dirZ: number = -Math.cos(1.95);
   /** 0..1, how strongly the gust fronts add to the base speed */
@@ -137,7 +136,7 @@ export class Wind {
     u.uWindGustiness.value = this.gustiness;
     u.uWindTravel.value = this.travel;
     u.uWindTime.value = this.time;
-    // bridge: trees / undergrowth / Pine-Hollow-style grass sway with the same strength
+    // bridge: trees / undergrowth / card grass sway with the same strength
     this.#strength.value = Math.min(4, Math.max(0.25, this.speed / REF_SPEED));
   }
 

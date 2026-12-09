@@ -5,7 +5,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import type { TargetAnimal, TargetHit } from '@wildshard/engine/combat/types';
 import type { AimTarget } from '@wildshard/engine/player/AimTargets';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import type { ArenaScriptData, ArenaScriptFightFile, ArenaScriptRows } from '@wildshard/format/arenaScriptRows';
 import { ARENA_BURNT_PER_FRAME, ARENA_VIEW } from '@wildshard/format/arenaView';
 import { ARENA_TELL_CALLS, OPEN_ARENA_VIEW } from '../shardfile/wirePrompts';

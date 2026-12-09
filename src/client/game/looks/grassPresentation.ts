@@ -12,7 +12,7 @@ import { renderCount } from '@wildshard/engine/render/frameCounter';
 import type { Forest } from '@wildshard/engine/world/forest/Forest';
 import { painterlyUniforms } from '@wildshard/engine/world/painterly';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
 import { trample } from '@wildshard/engine/game/systems/looks/trample';
 import { TrampleTrail } from '@wildshard/engine/game/systems/looks/trampleField';

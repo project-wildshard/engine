@@ -17,7 +17,7 @@
 import { Color, Vector3, type Vector4 } from 'three';
 import { fogUniforms, weatherFogUniforms, weatherUniforms } from '@wildshard/engine/world/Atmosphere';
 import { painterlyUniforms } from '@wildshard/engine/world/painterly';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import type { AtmosphereSpec, SkySpec } from '@wildshard/engine/level/data';
 import type { ShardWorld } from '../../../server/game/shard/world';
 

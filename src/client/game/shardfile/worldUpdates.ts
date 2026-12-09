@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { WorldUpdatesSchema } from '@wildshard/format/worldUpdates';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { updateWind } from '@wildshard/engine/world/wind';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { practiceRoom } from '@wildshard/engine/core/practiceRoom';
 import { clientWildlife } from '../../../shared/game/population/wildlifeOwner';
 import type { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';

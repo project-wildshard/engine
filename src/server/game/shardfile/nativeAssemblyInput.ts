@@ -8,7 +8,7 @@ import type { Rapier } from '@wildshard/engine/physics/rapier';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';
 import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
-import type { Wind } from '@wildshard/engine/world/steppeWind';
+import type { Wind } from '@wildshard/engine/world/worldWind';
 import type { BakedGrid } from '@wildshard/format/bakedTerrainBytes';
 import type { NativeAssemblyPlan, NativeAssemblyRead } from '@wildshard/format/nativeAssembly';
 import type { NativeCombatFrame } from '../plugin/nativeItems';

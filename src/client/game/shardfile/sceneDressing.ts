@@ -14,7 +14,7 @@ import { modelContext, defineModel, type ModelDef } from '@wildshard/engine/mode
 import { place, type Placed } from '@wildshard/engine/models/place';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { painterlyMaterial, painterlyUniforms } from '@wildshard/engine/world/painterly';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { Rng } from '@wildshard/format/seededRng';
 import { buildYield, workSlice } from '@wildshard/engine/core/workSlice';
 import { scatterLayer, instanceBoxes, type ScatterLayer, type ScatterPose } from '@wildshard/engine/render/scatterInstances';

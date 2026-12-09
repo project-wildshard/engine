@@ -13,7 +13,7 @@ import { BladeSweep, bladeInReach, sweptBladeDirs, type BladeKey } from '@wildsh
 import { pickLunge, targetRadius } from '@wildshard/engine/combat/lungeTarget';
 import { bladeBlocked } from '@wildshard/engine/player/MeleeSweep';
 import { worldHit, floorBelow } from '@wildshard/engine/physics/query';
-import { Wind } from '@wildshard/engine/world/steppeWind';
+import { Wind } from '@wildshard/engine/world/worldWind';
 import { WindStateSchema, WeatherWorldSchema } from '@wildshard/format/weatherProgram';
 import { MeleeWeaponProfileSchema, ThrownWeaponProfileSchema, HeldBowFileSchema } from '@wildshard/format/weaponProfiles';
 import { BladeRowsSchema, PolearmRowsSchema, type BladeRows } from '@wildshard/format/heldMelee';

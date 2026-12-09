@@ -1,6 +1,6 @@
 import { macrotask } from '@wildshard/engine/boot/plan';
 import { buildYield } from '@wildshard/engine/core/workSlice';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { installPopulationSignals } from './signals';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { RayTargets } from '@wildshard/engine/combat/targets';

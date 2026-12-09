@@ -19,7 +19,7 @@ import { RangedFrame, type RangedFrameRow, type RangedTraceRow } from '@wildshar
 import { getSetting } from '@wildshard/engine/ui/Settings';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import { painterlyMaterial } from '@wildshard/engine/world/painterly';
-import { wind as steppeWind } from '@wildshard/engine/world/steppeWind';
+import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WIND_DIR, windGustAt } from '@wildshard/engine/world/wind';
 import * as v from 'valibot';
 import { heldFirearmParts, heldGrip, placeHeldFist, type HeldFirearmHands, type HeldFirearmModel, type HeldModelRows } from '../plugin/heldFirearm';
@@ -428,7 +428,7 @@ export function heldBowProfile(base: HeldBowBase, rows: HeldBowRows, model: Held
   const w = rows.wind, a = rows.arrow;
   return { ...base, arrowX: look.arrowX, arrowY: look.arrowY, arrowLength: arrowLength(rows),
     poses: { rest: gripPose(p.rest), drawn: gripPose(p.drawn), restPort: gripPose(p.restPort), drawnPort: gripPose(p.drawnPort), aim: gripPose(p.aim), aimPort: gripPose(p.aimPort) },
-    wind: 'field' in w ? steppeWind : { vecAt: (x, z, out) => { const s = w.base + w.gust * windGustAt(x, z); out.x = WIND_DIR.x * s; out.z = WIND_DIR.z * s; return out; } },
+    wind: 'field' in w ? worldWind : { vecAt: (x, z, out) => { const s = w.base + w.gust * windGustAt(x, z); out.x = WIND_DIR.x * s; out.z = WIND_DIR.z * s; return out; } },
     arrow: (sky): ProjectileKind => ({ geometry: part(model, rows.parts.arrow), material: bowMaterial(sky, rows.materials.arrow), length: arrowLength(rows),
       gravity: a.gravity, drag: a.drag, windCoupling: a.windCoupling, bury: a.bury, recover: a.recover, maxFlying: a.maxFlying, maxStuck: a.maxStuck }),
     build: sky => {

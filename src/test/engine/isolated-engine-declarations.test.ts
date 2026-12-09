@@ -401,7 +401,7 @@ test('UI scope owners retain readonly lifetime contracts',()=>{
 });
 
 describe('isolated-engine-world-uniform-declarations',()=>{
-for(const name of ["server/ai/hunt","shared/core/config","shared/world/BakedTerrain","client/world/wind","shared/world/waves","shared/physics/groups","client/player/LockOnTarget","client/ui/saveStrings","client/world/Atmosphere","client/world/Horizon","client/world/TreeFactory","client/world/painterly","client/world/skyBackdrop","shared/world/steppeWind","client/world/forest/Forest","client/audio/gen"])test(`${name} emits isolated declarations`,()=>{
+for(const name of ["server/ai/hunt","shared/core/config","shared/world/BakedTerrain","client/world/wind","shared/world/waves","shared/physics/groups","client/player/LockOnTarget","client/ui/saveStrings","client/world/Atmosphere","client/world/Horizon","client/world/TreeFactory","client/world/painterly","client/world/skyBackdrop","shared/world/worldWind","client/world/forest/Forest","client/audio/gen"])test(`${name} emits isolated declarations`,()=>{
  const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);

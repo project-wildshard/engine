@@ -10,7 +10,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { onSimHostRestored } from '@wildshard/engine/sim/snapshot';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
-import type { Wind } from '@wildshard/engine/world/steppeWind';
+import type { Wind } from '@wildshard/engine/world/worldWind';
 import { OpenArenaFight, readArenaScriptData, type ArenaDraw, type ArenaSupportRider, type OpenArenaViews } from '../../../shared/game/boss/openArenaFight';
 import type { ViewCamera } from '@wildshard/engine/script/viewProgram';
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';

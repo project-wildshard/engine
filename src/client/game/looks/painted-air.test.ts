@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, expect, test } from 'vitest';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { installAtmosphere } from '@wildshard/engine/world/Atmosphere';
 import { paintedAir } from './paintedLook';
 

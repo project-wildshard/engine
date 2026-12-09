@@ -29,7 +29,7 @@ import { prepareHeldArms } from '../weapons/nativeHeld';
 import { prepareOpenArenaHost, type OpenArenaRuntime } from '../boss/openArenaNative';
 import { preparePatrol } from '../boss/patrolNative';
 import { prepareSlots } from '../boss/slotsNative';
-import type { Wind } from '@wildshard/engine/world/steppeWind';
+import type { Wind } from '@wildshard/engine/world/worldWind';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { readDirectorDocument } from '../../../shared/game/plugin/director';

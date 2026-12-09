@@ -5,7 +5,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import type { LevelAudioBank } from '@wildshard/engine/audio/levelAudio';
 import type { App } from '@wildshard/engine/app/app';
 import type { Player } from '@wildshard/engine/player/Player';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import { ENGINE_MUSIC_STYLE } from '@wildshard/engine/audio/bootAudio';
 import { AudioSceneDirector } from '../audio/sceneDirector';
 

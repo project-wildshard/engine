@@ -1,5 +1,5 @@
 import { STARTER_BOW } from './starter.generated';
-import { wind } from '@wildshard/engine/world/steppeWind';
+import { wind } from '@wildshard/engine/world/worldWind';
 import type { BowProfile as PlatformBowProfile } from '@wildshard/engine/combat/view/bowProfile';
 
 /** The starter view recipes keep their existing repaint vocabulary. */
