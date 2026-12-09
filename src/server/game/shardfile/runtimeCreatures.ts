@@ -174,7 +174,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installDeclaredBrains(host, creatures.spawns.filter(spawn => spawn.brain === null || !groupIds.has(spawn.brain)),
     creatures.brains.filter(brain => brain.kind !== 'script'), brains, resolveCreatureLayers(shard.rows, creatures.brains));
   installDeclaredSpawnWhen(host, creatures.spawns, ports.restoring, countSlots(shard), hostSpawnWorld(host, outputDescriptor(shard)?.sections.get('world/pages')));
-  installDataRespawns(host, creatures.spawns);
+  installDataRespawns(host, creatures.spawns, shard);
   // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
   installDeclaredLeash(host, creatures.spawns);
   installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band

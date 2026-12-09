@@ -198,3 +198,34 @@ test('HA15: the attack budget lets so many bodies strike one player at once, and
     expect(ask('wolf:3')).toBe(true);
   } finally { sim.dispose(); }
 });
+
+const respawnSim = (respawn: NonNullable<Camp['respawn']>, at: [number, number]) => createShardfileSim(shard([camp({ id: 'den', area: { kind: 'disc', at, radius: 1 }, respawn })]), new Map(), { rapier });
+const fell = (sim: ReturnType<typeof respawnSim>, id: string): void => {
+  const lead = [...sim.host.players.values()][0], body = sim.host.entities.get(id); if (lead === undefined || body === undefined) throw new Error('Missing fixture');
+  sim.host.combat.hit({ source: lead.health, sourceTags: ['actor.player', 'dmg.melee'], target: body.combatActor(), amount: 10_000, point: body.position.clone(), dir: new Vector3(0, 0, 1) });
+};
+const steps = (sim: ReturnType<typeof respawnSim>, n: number): void => { for (let i = 0; i < n; i++) sim.host.step(); };
+const alive = (sim: ReturnType<typeof respawnSim>) => ['den.1', 'den.2', 'den.3'].map(id => sim.host.entities.get(id)?.alive);
+
+test('HA15: a camp-scoped respawn stands its bodies together once all are down', () => {
+  const sim = respawnSim({ after: 1, scope: 'camp' }, [150, 150]);
+  try {
+    fell(sim, 'den.1'); steps(sim, 150);
+    expect(alive(sim), 'one down: it waits for its camp').toEqual([false, true, true]);
+    fell(sim, 'den.2'); fell(sim, 'den.3'); steps(sim, 150);
+    expect(alive(sim)).toEqual([true, true, true]);
+  } finally { sim.dispose(); }
+});
+
+test('HA15: an unseen respawn waits while a player near it faces its spot', () => {
+  const sim = respawnSim({ after: 1, scope: 'body', unseen: true }, [0, -12]);
+  try {
+    const lead = [...sim.host.players.values()][0]; if (lead === undefined) throw new Error('Missing player');
+    const face = (yaw: number) => { lead.position.set(0, lead.position.y, 0); lead.yaw = yaw; };
+    face(0); fell(sim, 'den.1');
+    for (let i = 0; i < 150; i++) { face(0); sim.host.step(); }
+    expect(alive(sim)[0], 'faced: it waits').toBe(false);
+    for (let i = 0; i < 10; i++) { face(Math.PI); sim.host.step(); }
+    expect(alive(sim)[0]).toBe(true);
+  } finally { sim.dispose(); }
+});

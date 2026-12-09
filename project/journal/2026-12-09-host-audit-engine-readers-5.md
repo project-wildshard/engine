@@ -178,3 +178,16 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
   count, not the confirming seq, so a declared kit strike (seq 0) is
   heard too. A shot is heard as a shot, not also as a strike.
 - Still left in HA20: `ambush.crit`, the safe row's `weather` flag.
+
+## HA15: camp respawn scope and unseen
+
+- `installDataRespawns` takes the shard and reads each body's camp. A
+  `scope: camp` respawn stands the camp's bodies together, once all are
+  down and every wait and fade is spent. They stand as a group, so the
+  first body back can't block the rest.
+- `unseen` waits while any unparked player within 60 m faces the spot
+  (within 70 degrees of their yaw). It's a facing test, not a ray: cheap,
+  and it's enough to stop a body popping in front of someone.
+- HA20 crit and the safe row's `weather` stay open. The engine has no
+  crit owner, and the `weather` flag's meaning isn't written in format.
+  Ask ha-format.

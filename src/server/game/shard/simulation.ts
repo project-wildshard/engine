@@ -776,7 +776,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     installDeclaredHolds(host, creatures.spawns); // OF19b: a `hold` row's memory field, before the brains read it
     installDeclaredBrains(host, creatures.spawns.filter((spawn) => spawn.brain === null || (!custom.has(spawn.brain) && !groupIds.has(spawn.brain))), creatures.brains.filter((brain) => brain.kind !== 'script'), ports.brains ?? dataBrains, resolveCreatureLayers(shard.rows, creatures.brains));
     installDeclaredSpawnWhen(host, creatures.spawns, ports.restoring === true, countSlots(shard), hostSpawnWorld(host, ports.sections?.get('world/pages'))); // OF29a: a `when` row stands only while it holds
-    installDataRespawns(host, creatures.spawns);
+    installDataRespawns(host, creatures.spawns, shard);
     // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
     installDeclaredLeash(host, creatures.spawns);
     installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band

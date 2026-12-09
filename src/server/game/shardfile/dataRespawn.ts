@@ -11,6 +11,12 @@ import { spawnAbsent } from './declaredSpawnWhen';
 import { roomRefillRate } from '@wildshard/engine/entities/creatureRefill';
 import { hostDay } from './declaredClimate';
 import { worldNight } from '../../../shared/game/looks/worldDay';
+import type { Shardfile } from '@wildshard/format/shardSchema';
+import { campOf } from '../../../shared/game/shardfile/creatureCamps';
+
+/** HOST-AUDIT HA15: how far, and how wide either side of where a player faces, a player sees a camp's spawn spot. */
+export const UNSEEN_RANGE = 60;
+const UNSEEN_COS = Math.cos((70 * Math.PI) / 180);
 
 /** OF22b3: what else a return waits for once its seconds are spent (the format's `respawnWhen`, shard-format 0.54.0). */
 export interface RespawnWhen { readonly spread?: number; readonly away?: number; readonly night?: true; readonly fade?: number }
@@ -25,7 +31,7 @@ const Saved = v.strictObject({ version: v.literal(1), waits: Pairs, fades: v.exa
 export const DATA_RESPAWN_STEP = 'data.respawn';
 
 /** Install the respawn clocks for the rows that declare one; nothing when none does (no adapter, so old saves restore). */
-export function installDataRespawns(host: SimHost, rows: readonly RespawnRow[]): { readonly waits: () => ReadonlyMap<string, number> } | null {
+export function installDataRespawns(host: SimHost, rows: readonly RespawnRow[], shard?: Pick<Shardfile, 'creatures'>): { readonly waits: () => ReadonlyMap<string, number> } | null {
   const timed = new Map(rows.flatMap((row) => (row.respawn === undefined ? [] : [[row.id, row] as const])));
   if (timed.size === 0) return null;
   for (const id of timed.keys()) if (!host.entities.has(id)) throw new Error(`Respawn row ${id} names no body`);
@@ -33,9 +39,23 @@ export function installDataRespawns(host: SimHost, rows: readonly RespawnRow[]):
   // OF22b3: a `spread` adds one draw a death from the respawn stream, made only by a row that declares one (the spawn stream, saved with the world)
   const due = (row: RespawnRow): number => (row.respawn ?? 0) + ((row.respawnWhen?.spread ?? 0) > 0 ? (row.respawnWhen?.spread ?? 0) * host.rng.stream('spawn').next() : 0);
   // OF22b3: no player within `away` of the spawn, and night for a night return (the day the `when: night` rows read)
+  // HOST-AUDIT HA15: a camp's respawn `scope: camp` stands its bodies together, once every one is down and every one's
+  // wait (and fade) is spent; `unseen` waits until no player within UNSEEN_RANGE faces the spot
+  const camp = (id: string) => (shard === undefined ? undefined : campOf(shard, id));
+  const mates = new Map<string, string[]>();
+  for (const row of rows) { const of = camp(row.id); if (of?.camp.respawn?.scope === 'camp') mates.set(of.camp.id, [...(mates.get(of.camp.id) ?? []), row.id]); }
+  const seen = (row: RespawnRow): boolean => [...host.players.values()].some(player => {
+    if (host.parked.has(player.id)) return false;
+    const dx = row.at[0] - player.position.x, dz = row.at[2] - player.position.z, d = Math.hypot(dx, dz);
+    if (d > UNSEEN_RANGE) return false;
+    return d < 1e-6 || (-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d >= UNSEEN_COS;
+  });
   const ready = (row: RespawnRow): boolean => {
-    const away = row.respawnWhen?.away ?? 0;
+    const away = row.respawnWhen?.away ?? 0, of = camp(row.id)?.camp;
     if (row.respawnWhen?.night === true && !worldNight(hostDay(host), ['night'])) return false;
+    if (of?.respawn?.unseen === true && seen(row)) return false;
+    if (of?.respawn?.scope === 'camp' && (mates.get(of.id) ?? []).some(id => id !== row.id
+      && (host.entities.get(id)?.alive === true || (waits.get(id) ?? 0) > 0 || (fades.get(id) ?? 0) > 0))) return false;
     return away <= 0 || [...host.players.values()].every(player => host.parked.has(player.id) || Math.hypot(player.position.x - row.at[0], player.position.z - row.at[2]) >= away);
   };
   host.events.on('actor.died', ({ actor }) => { const row = timed.get(actor.id); if (row?.respawn !== undefined) { fades.delete(row.id); waits.set(row.id, due(row)); } }, host.scope);
@@ -43,7 +63,7 @@ export function installDataRespawns(host: SimHost, rows: readonly RespawnRow[]):
     for (const [id, left] of waits) waits.set(id, Math.max(Number.MIN_VALUE, left - seconds));
     for (const [id, left] of fades) fades.set(id, Math.max(0, left - seconds));
   }, host.scope);
-  const revive = (row: RespawnRow): void => {
+  const stand = (row: RespawnRow): void => {
     const body = host.entities.get(row.id); if (body === undefined) return;
     body.place(row.at[0], row.at[2], row.yaw, row.at[1]);
     body.revive();
@@ -53,6 +73,14 @@ export function installDataRespawns(host: SimHost, rows: readonly RespawnRow[]):
     body.motor?.resetAt?.(body.position);
     // SB34c: the world sees the body alive again; each player's credit for the kill stays in their own book
     host.flags.clear(`${CREDIT_PREFIX}${row.id}`);
+  };
+  const revive = (row: RespawnRow): void => {
+    const group = camp(row.id)?.camp;
+    if (group?.respawn?.scope === 'camp') {
+      for (const id of mates.get(group.id) ?? []) { const mate = timed.get(id); waits.delete(id); fades.delete(id); if (mate !== undefined && host.entities.get(id)?.alive === false) stand(mate); }
+      return;
+    }
+    stand(row);
   };
   host.onStep(DATA_RESPAWN_STEP, (dt) => {
     // Logical revision migration carries body health and flags, without adapter clocks or death events.
