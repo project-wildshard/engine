@@ -77,7 +77,7 @@ export interface LiveGridPorts {
      *  a pressure eviction), while the traveller is within this many metres of it (the page passes Infinity: the whole road),
      *  and is retired before any other cell's allocation. Absent: every cell expires. */
     readonly keepHome?: number;
-    /** QA 11-23-b row 17 (J500, Jake 2026-11-23: re-entering Signal Dunes from the road swapped its far placeholder for the zone at the
+    /** QA 11-23-b row 17 (J500, Jake 2026-11-23: re-entering one zone from the road swapped its far placeholder for the zone at the
      *  gate): any departed zone, home or not, stays resident and needed while the traveller is within this many metres of it (the
      *  page passes one road cell). Past it, it retires. Absent: only the home is kept. */
     readonly keepNear?: number;
@@ -248,8 +248,8 @@ export class LiveGridHost {
       } catch (error) {
         this.tileMetadata.delete(instance);
         const refused = error instanceof ApproachInputsDeferredError || (error instanceof Error && error.message.includes(PRODUCT_DEFERRED));
-        // GC6 (QA 11-14 row 6): inside Driftwood the page held 3 to 5 neighbours' radial products (1199 of 1200 MB), pinned
-        // while held, so Nalati's demand read was refused the whole approach and its world was built only on the road. A
+        // GC6 (QA 11-14 row 6): inside one zone the page held 3 to 5 neighbours' radial products (1199 of 1200 MB), pinned
+        // while held, so one zone's demand read was refused the whole approach and its world was built only on the road. A
         // refused demand read lets the speculative products of other cells go, farthest first, and is read again.
         if (required && speculative && refused) { if (this.releaseSpeculative(instance) > 0) this.deferredDemand.delete(instance); else { this.deferredDemand.set(instance, this.ports.allocator.revision); if (this.demanded === instance) this.demanded = null; } }
         else if (!required && refused) this.deferredFolders.set(instance, this.ports.allocator.revision);
@@ -290,7 +290,7 @@ export class LiveGridHost {
    * QA 11-23-b row 17 (free at upload): a world retired or built ahead on the road leaves its build's garbage (decode
    * scratch, file bytes, the retired world's arrays) to JSC's next full collection, which unforced waits until the page
    * has grown by about what it already holds: WebKit's footprint climbed a zone at a time (0.88, 1.0, 1.22, 1.51 GB past
-   * Pine, Dunes and Sky Reach with free at upload alone). MG10's hint (`collectBeforeShaders`, WebKit only, off with
+   * three zones in a row with free at upload alone). MG10's hint (`collectBeforeShaders`, WebKit only, off with
    * `debug.collectionHint` 0) starts that collection now, when the garbage is greatest.
    */
   private collectOnRoad(): number { const bytes = collectBeforeShaders(); if (bytes > 0) this.roadCollections++; return bytes; }
@@ -389,7 +389,7 @@ export class LiveGridHost {
   private retainedFits(instance: string): boolean {
     const policy = this.ports.lastCell;
     // J500 rule 1: a world just played is kept up to the policy's own line, not the envelope: the traveller already played it
-    // there (Driftwood plays 1.18 GB against the 1.0 GB envelope on a phone), and its bound eviction still yields it to an entry
+    // there (one zone plays 1.18 GB against the 1.0 GB envelope on a phone), and its bound eviction still yields it to an entry
     return policy !== undefined && this.ports.allocator.ownerCost(instance).playing <= policy.playingBytes;
   }
   /** Call only after entered leave hooks finish. Keep the same ready world,

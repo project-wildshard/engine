@@ -260,7 +260,7 @@ function patchFur(fur: THREE.MeshPhysicalMaterial, rim: THREE.Color, shell?: She
 }
 
 /**
- * A rigged hull's fur material (Pine Hollow PH-M1, the hull book's draw): one group drawn with the procedural fur's own
+ * A rigged hull's fur material (one zone PH-M1, the hull book's draw): one group drawn with the procedural fur's own
  * program over the hull's photoreal atlas (the variant's coat) and normal map, its sheen and backlit rim from `style`.
  * `selfLight` (traits.selfLight) feeds the coat back as emissive (the Antler King's night fight).
  */
@@ -286,7 +286,7 @@ export class AnimalFactory {
   /** PF7b: the far herd's coat families, by everything their one material must share (farFamily) */
   private farFamilies = new Map<string, { readonly key: object; readonly material: THREE.Material | null }>();
   /** PF6: farFamily's answer per model while every input of its id is unchanged (the far herd asks it per rig, per frame;
-   *  the id string cost Pine's phone 0.16 ms a frame at 4x) */
+   *  the id string cost one zone's phone 0.16 ms a frame at 4x) */
   private farFamilyMemo = new WeakMap<AnimalModel, FarFamilyMemo>();
 
   /** the hull for `key` has loaded: swap the cached model and every rig already made from it onto the skinned hull */
@@ -318,7 +318,7 @@ export class AnimalFactory {
 
   readonly style: AnimalStyle;
   readonly render: CreatureRenderSpec;
-  /** resolves once the generated hulls this factory may use have loaded (Pine Hollow's rigs; at once elsewhere): a model
+  /** resolves once the generated hulls this factory may use have loaded (one zone's rigs; at once elsewhere): a model
    *  made before it is the procedural one for good, so AnimalManager.buildAsync waits for it before the first herd */
   readonly ready: Promise<void>;
 
@@ -362,7 +362,7 @@ export class AnimalFactory {
     for (const row of rows) for (const variant of row.variant === undefined || row.variant === null ? speciesDef(row.kind).variants.map(entry => entry.id) : [row.variant]) { this.model(row.kind, variant); yield 1; }
   }
 
-  /** DL24: every model a row of these kinds can ask for, its spawn-only variants included (Far Reach's slate roc is one). */
+  /** DL24: every model a row of these kinds can ask for, its spawn-only variants included (one zone's slate roc is one). */
   everyModel(kinds: Iterable<string>): AnimalModel[] {
     const models = new Set<AnimalModel>();
     for (const kind of new Set(kinds)) {
@@ -406,7 +406,7 @@ export class AnimalFactory {
     try {
       const look = app.species.look(kind);
       if (look?.material !== undefined) {
-        // Nalati: the smooth loft, vertex colours only, no fur texture / shells — and fur, hooves and eyes in ONE group so a
+        // One zone: the smooth loft, vertex colours only, no fur texture / shells — and fur, hooves and eyes in ONE group so a
         // wolf / horse is a single draw call; the view supplies the material and its soft light
         const mat = look.material(this.sky, species.eyeGlow, species.eyeGlowIntensity, v);
         // a generated hull skinned to this skeleton (Debug ▸ Creatures = Models, glbCreatures.ts). While it is still loading the
@@ -448,7 +448,7 @@ export class AnimalFactory {
       }
 
       let style: FurStyle = { ...species.fur, ...v.fur };
-      // a generated hull skinned to this skeleton (Pine Hollow PH-M1, pineCreatures.ts; Debug ▸ Creatures = Procedural = the procedural
+      // a generated hull skinned to this skeleton (PH-M1, the shard's creature generator; Debug ▸ Creatures = Procedural = the procedural
       // animal): one group drawn with the same fur material over the hull's photoreal atlas (the variant's coat) + normal
       // map, so the program is the procedural fur's own; no fur shells
       const hull = app.species.look(kind)?.skin?.(v, sp.bones, eyes) ?? null;
@@ -518,7 +518,7 @@ export class AnimalFactory {
       sh.castShadow = false; sh.receiveShadow = true;
       sh.frustumCulled = false; sh.visible = false;
       // bound before it joins the tree: a rig already in a cell fires the cell clip's childadded watch at once, and a shell
-      // with no skeleton yet threw there and in the renderer (staging v0.1.33, Nalati: "reading 'bones'", the animal system off)
+      // with no skeleton yet threw there and in the renderer (staging v0.1.33, one zone: "reading 'bones'", the animal system off)
       sh.bind(rig.mesh.skeleton, rig.mesh.bindMatrix);
       rig.mesh.add(sh);
       out.push(sh);
@@ -527,7 +527,7 @@ export class AnimalFactory {
   }
 
   /**
-   * The far herd's material for `model` (farHerd.ts, PINE-HOLLOW PH-P2): the rig's own fur (cloned, patched and set up
+   * The far herd's material for `model` (farHerd.ts, PH-P2): the rig's own fur (cloned, patched and set up
    * exactly as `instantiate` does — the same program) in white, the per-animal tint going into the batch's vertex
    * colours. null where a batch would not draw the rig's pixels: low-poly rigs and overgrown hulls (their shader reads the colour).
    */
@@ -550,7 +550,7 @@ export class AnimalFactory {
   /**
    * PF7b: the variants of one hull whose coats are layers of one array (render/layeredMaps.ts) and whose fur is otherwise
    * the same (its sheen, rim, roughness, normal map, emissive) draw in one far-herd batch: the fur with its map read from
-   * the array at each slot's layer. Pine's ~10 coat variants on 4 hulls were ~10 batches. Variants of a hull with no coat
+   * the array at each slot's layer. One zone's ~10 coat variants on 4 hulls were ~10 batches. Variants of a hull with no coat
    * array that wear one map share a batch too (the same material).
    */
   private farFamily(model: AnimalModel): { readonly key: object; readonly material: THREE.Material | null } | null {
@@ -636,7 +636,7 @@ export class AnimalFactory {
     // family slots, no second patch
     if (Reflect.get(fur, 'isGraphShaderMaterial') !== true) this.sky.setupMaterial(fur);
     // low-poly rigs are one group (oneMaterial): one draw, and the per-animal body clone is the whole body (the hit flash)
-    // a generated hull (Pine Hollow) is one group too: one draw, and one shadow draw without animalShadow's caster
+    // a generated hull (one zone) is one group too: one draw, and one shadow draw without animalShadow's caster
     // a `sharedBody` look (O15): every rig whose body copies the same one (and wears the same hull map and side) draws
     // one body, made from the first animal's; `fur` stays this animal's port, copied in per draw
     const shared = look?.material === undefined ? undefined : look.sharedBody?.(model.species.eyeGlow);

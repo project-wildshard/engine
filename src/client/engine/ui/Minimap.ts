@@ -266,7 +266,7 @@ export class Minimap {
   get bakedBytes(): number { const img = this.baked?.image; return img ? img.width * img.height * 4 : 0; }
 
   /**
-   * A shard's own map features (Pine Hollow, C9) for the painted ground: its real trees and extra roofs. A level with a baked
+   * A shard's own map features (one zone, C9) for the painted ground: its real trees and extra roofs. A level with a baked
    * map shows them from the world itself, so they only matter on the painted terrain.
    */
   setFeatures(f: MapFeatures): void { this.features = f; if (this.baked === null) this.layerDirty = true; }
@@ -290,7 +290,7 @@ export class Minimap {
   /** the room whose map is up (the full map draws it too), or null on the shard */
   get room(): RoomMap | null { return this.roomMap; }
 
-  /** small diamonds at world points, read every frame (Driftwood's sea chart: the unfound sea glass, E314); null clears.
+  /** small diamonds at world points, read every frame (one zone's sea chart: the unfound sea glass, E314); null clears.
    *  The full map (src/client/engine/ui/Map.ts) draws the same list. Not drawn over a practice room's map. */
   setMarks(source: (() => readonly MapMark[]) | null): void { this.markSource = source; }
   /** Additional scoped marks coexist with the base map source. */
@@ -362,7 +362,7 @@ export class Minimap {
   private releasePainted(): void { if (this.painted !== null) { this.painted.width = this.painted.height = 0; this.painted = null; } }
 
   /**
-   * The day badge (a shard's `ShardManifest.hud.dayBadge`; Nalati — N16 wave 6, the user's pick: no text): the sun or the moon
+   * The day badge (a shard's `ShardManifest.hud.dayBadge`; one zone — N16 wave 6, the user's pick: no text): the sun or the moon
    * in a small glass notch on the rim at 4 o'clock, from the world clock (`activeClock()`), redrawn only on a change.
    */
   showDayBadge(): void {
@@ -575,7 +575,7 @@ export class Minimap {
   }
   /**
    * Whether the label font has loaded: remembered once it has, and until then asked every FONT_ASK_PAINTS paints, not on
-   * each (WebKit matches the whole font list on every `check`: 160 of 5980 samples of a steady Nalati Simulator profile).
+   * each (WebKit matches the whole font list on every `check`: 160 of 5980 samples of a steady one zone Simulator profile).
    */
   private fontLoaded(font: string): boolean {
     if (font === this.readyFont) return true;
@@ -657,7 +657,7 @@ export class Minimap {
     this.paintRegion(ctx, u0, v0, sizeM, px, Math.max(0.125, (2 * sizeM) / px));
   }
 
-  /** the pine crowns as (u, v, r) metre triples — the same Rng walk every time, so a tile draws the crowns the layer does */
+  /** the tree crowns as (u, v, r) metre triples — the same Rng walk every time, so a tile draws the crowns the layer does */
   private crowns: number[] | null = null;
   private crownList(): number[] {
     if (this.crowns) return this.crowns;
@@ -769,7 +769,7 @@ export class Minimap {
     };
     stroke(8, TRAIL_EDGE); stroke(5, TRAIL);
 
-    // pine crowns (shadows go under every crown, so two passes), only those that touch the square
+    // tree crowns (shadows go under every crown, so two passes), only those that touch the square
     const crowns = this.crownList();
     const sprite = this.buildCrownSprite(Math.ceil(6 * ppm));
     const touches = (u: number, v: number, r: number): boolean => u + r > 0 && v + r > 0 && u - r < px && v - r < px;

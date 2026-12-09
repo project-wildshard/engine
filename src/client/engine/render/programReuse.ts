@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DF8 (mini-df8, 2026-11-21): the device slot `debug.programReuse` keeps compiled programs in use where
+ * meta DF8 (mini-df8, 2026-11-21): the device slot `debug.programReuse` keeps compiled programs in use where
  * the page would otherwise link a byte-identical one again. Nothing drawn changes: every reused program has the GL source
  * the new link would have had.
  * - The client build's three transform (vite/threeHeldShaderStages.ts): a live custom-shader program holds the shader
@@ -14,12 +14,12 @@ import { TIER } from '../core/tier';
 
 export const PROGRAM_REUSE_SLOT = 'debug.programReuse';
 export const PROGRAM_REUSE_DEFAULT = false;
-/** Unset at phone Low: on (meta DRIFTWOOD-FPS DF8, mini-dwfps2, 2026-11-23). With programReuse, programFold and
- *  bootRoadPrograms on, the calibrated stand-in (headless Chromium, phone Low, cap 30, CPU 2.0x, the driftwood-fps route)
- *  links no program after control and holds fewer programs (meta project/evidence/driftwood-fps/df8-phone-low-defaults-2026-11-23.md). */
+/** Unset at phone Low: on (meta DF8, mini-dwfps2, 2026-11-23). With programReuse, programFold and
+ *  bootRoadPrograms on, the calibrated stand-in (headless Chromium, phone Low, cap 30, CPU 2.0x, the fps route)
+ *  links no program after control and holds fewer programs (meta DF8 evidence, 2026-11-23). */
 export const PROGRAM_REUSE_PHONE_LOW = true;
-/** Unset on desktop: on (meta DRIFTWOOD-FPS DF14, mini-dwfps, 2026-11-23). With the three DF8 program slots on, desktop High's
- *  driftwood-fps quick route linked 2 programs after control, not 73, and lost its village long frames (97 and 71 ms). */
+/** Unset on desktop: on (meta DF14, mini-dwfps, 2026-11-23). With the three DF8 program slots on, desktop High's
+ *  fps quick route linked 2 programs after control, not 73, and lost its village long frames (97 and 71 ms). */
 export const PROGRAM_REUSE_DESKTOP = true;
 
 /** The slot's value: a boolean (or a capture's `true`/`on`/1) wins; unset, PROGRAM_REUSE_PHONE_LOW at phone Low, PROGRAM_REUSE_DESKTOP on desktop, else PROGRAM_REUSE_DEFAULT. */

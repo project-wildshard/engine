@@ -130,7 +130,7 @@ function* split(mesh: THREE.Mesh): Generator<void, number> {
   const nTri = triangles(g);
   // the arrays themselves (what getX / getZ / fromBufferAttribute read for an unnormalised attribute): in the page those
   // accessors see every attribute class, and the walks over every vertex of an island-wide caster were the chunking's
-  // largest cost (Nine's home region, 4x CPU)
+  // largest cost (one zone's home region, 4x CPU)
   const indices = src === null ? null : src.array, xyz = pos instanceof THREE.BufferAttribute && !pos.normalized && pos.itemSize === 3 ? pos.array : null;
   const vert = (t: number, k: number): number => (indices !== null ? indices[3 * t + k] ?? 0 : 3 * t + k);
   yield* geometryBoundsSteps(g, 'box');
@@ -211,8 +211,8 @@ function* split(mesh: THREE.Mesh): Generator<void, number> {
   return pieces.children.length;
 }
 
-// meta DRIFTWOOD-FPS DF9 / IPHONE13-DRIFTWOOD DW3 (mini-driftwood13c, 2026-11-19): island-wide meshes drawn in the VIEW by
-// pieces too. Driftwood's ground (108k triangles, a 354 m sphere), its merged palms, rocks, kit and cove props were drawn
+// meta DF9 / DW3 (mini-driftwood13c, 2026-11-19): island-wide meshes drawn in the VIEW by
+// pieces too. One zone's ground (108k triangles, a 354 m sphere), its merged palms, rocks, kit and cove props were drawn
 // whole at every yaw: at the dock 742k triangles facing the island and still 439k facing the open sea, where at most a
 // quarter of each mesh is in view. With the device slot on, each opaque, static, single-material mesh at least MIN_RADIUS
 // wide and MIN_TRIS big gets up to VIEW_CELLS view pieces (drawRanges into one index of its own, sorted by square, sharing
@@ -228,10 +228,10 @@ export const VIEW_PIECES_SLOT = 'debug.viewPieces';
 export const VIEW_PIECES_DEFAULT = false;
 /** squares per mesh at most (4 x 4): a view piece is a draw */
 export const VIEW_CELLS = 16;
-/** a view frame that sees at least this share of a mesh's triangles draws it whole, in one draw (facing Driftwood's
+/** a view frame that sees at least this share of a mesh's triangles draws it whole, in one draw (facing one zone's
  *  island every piece is in view: the pieces would only add draws) */
 export const VIEW_WHOLE_SHARE = 0.75;
-/** triangles a view piece holds at least (Driftwood at the dock facing the island: 16 squares a mesh drew 137 calls
+/** triangles a view piece holds at least (one zone at the dock facing the island: 16 squares a mesh drew 137 calls
  *  against 79 for 8 % fewer triangles) */
 export const VIEW_TRIS_PER_CELL = 6000;
 let viewPicked: boolean | undefined;

@@ -1,7 +1,7 @@
 /**
- * meta DRIFTWOOD-FPS DF10 (mini-driftwood df10): a region's still set pieces drawn as one view mesh per material. Driftwood's
- * route spent 9 to 11 of its ~95 phone-Low draws on `driftwood-kit-still` meshes alone (piers, hut, decks, shrine, plaques,
- * boat), each a mesh of its own, and 3 to 7 on its swaying `driftwood-kit` pieces and rocks.
+ * meta DF10: a region's still set pieces drawn as one view mesh per material. One zone's
+ * route spent 9 to 11 of its ~95 phone-Low draws on its kit's still meshes alone (piers, hut, decks, shrine, plaques,
+ * boat), each a mesh of its own, and 3 to 7 on its swaying kit pieces and rocks.
  *
  * With the device slot `debug.staticMerge` on (unset: STATIC_MERGE_PHONE_LOW at phone Low), a region view sweeps its root
  * every SWEEP_STEPS fixed steps. A plain mesh that has held one pose relative to the root for a whole sweep, on a material

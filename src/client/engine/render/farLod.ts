@@ -1,8 +1,8 @@
 /**
- * meta DRIFTWOOD-FPS DF9 (mini-df9, 2026-11-20): far copies of the wide static meshes at phone Low, by square, in their
- * own index. Driftwood's ground, its merged palms, rocks, coconuts, crags, bushes, props and kit span the island in one
+ * meta DF9 (mini-df9, 2026-11-20): far copies of the wide static meshes at phone Low, by square, in their
+ * own index. One zone's ground, its merged palms, rocks, coconuts, crags, bushes, props and kit span the island in one
  * draw each, so every one of their triangles draws at every distance: at the dock 240k of the 570k on the phone's Low
- * frame lie past 100 m (the grid rig's census, meta project/evidence/driftwood-fps/df9-far-lod-2026-11-20.md).
+ * frame lie past 100 m (the grid rig's census, meta DF9 far-lod evidence, 2026-11-20).
  *
  * With the device slot `debug.farLod` on, each such mesh's triangles are sorted into squares of its local xz at its
  * first draw (before the Memory saver lets its arrays go): `SQUARE` m, or the tiles of a tiled mesh (tiledMesh.ts, whose
@@ -117,7 +117,7 @@ function refusal(mesh: THREE.Object3D, geometry: THREE.BufferGeometry): string |
   if (Array.isArray(mesh.material) || mesh.material.transparent) return 'material';
   if (mesh.userData[MERGED_VIEW] === true) return 'merge';
   // meta ZONE-SIZE-LIMITS ZL34: a shadow-only caster (a tile's folded shadow, tileShadowFold.ts) never draws in the view,
-  // so a far copy of it is memory for nothing (Brasscap's control read 3.2 MB of them)
+  // so a far copy of it is memory for nothing (one zone's control read 3.2 MB of them)
   if ((mesh.layers.mask & 1) === 0) return 'shadow';
   if (mesh.geometry !== geometry || geometry.groups.length > 1 || Object.keys(geometry.morphAttributes).length > 0) return 'groups';
   if (geometry.drawRange.start !== 0 || geometry.drawRange.count < count) return 'range'; // a piece of a shared buffer, or a reveal
@@ -202,7 +202,7 @@ function track(mesh: THREE.Mesh, squares: Square[], positions: Float32Array | nu
 
 /**
  * DF9b (mini-df9b): built squares by content, so the copies are built once a page. On the route's road return the grid
- * admits Driftwood again and every wide mesh comes back as a new geometry with the same arrays (the desktop census caught 20
+ * admits one zone again and every wide mesh comes back as a new geometry with the same arrays (the desktop census caught 20
  * captures at ~201 s); each one was cut and built again, its old copies garbage. Its key hashes the mesh's positions, index,
  * look channels, tiles and scale; squares are kept here once built, up to BUILT_TRIANGLES of them, the oldest dropped first.
  */
@@ -533,7 +533,7 @@ function copyOf(simplify: Simplifier['simplify'], positions: Float32Array, full:
 let simplifier: Simplifier | null = null, loading: Promise<void> | null = null, building = false, started = false;
 
 /**
- * DRIFTWOOD-FPS DF9 (mini-dfload): the loading card's pace. On the iPhone 13 the copies built for 5.7 s after control (1.2 s
+ * DF9 (mini-dfload): the loading card's pace. On the iPhone 13 the copies built for 5.7 s after control (1.2 s
  * on the desktop) and their slices sat in the dock's long frames. From `beginFarCopies` (the boot, once its first frame is
  * planned) the builder runs LOAD_SLICE_MS slices with no gap and no start delay, beside the card's waits on GPU links and
  * tiles, and `settleFarCopies` (the boot's last step before control) builds what is left before the card goes. After it,

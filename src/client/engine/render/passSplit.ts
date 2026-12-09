@@ -17,15 +17,15 @@
  * count, 0 for off (`--device-save=debug.passSplit=0` in the Simulator harness). It was briefly off (`c22afcdd`) for a
  * Simulator "60 -> 30 fps" that turned out to be the explorer readout's last 0.5 s window, which reads 30 unsplit too. rAF
  * frame times, iPhone Simulator, 2 runs each, unsplit / 400 k / 800 k: explorer p50 17 ms all, p99 19-38 / 19-20 / 18-19;
- * play p50 17, p99 34 / 34-36 / 32-33, frames over 17.5 ms 8 / 10-12 / 8-9 %. Phone Low (codex-nalati, 5 cold pairs):
- * playing upper Nalati 1116 -> 1090 MB, Driftwood 1148 -> 1027, spawn p99 19 ms both ways.
+ * play p50 17, p99 34 / 34-36 / 32-33, frames over 17.5 ms 8 / 10-12 / 8-9 %. Phone Low (5 cold pairs):
+ * playing upper one zone 1116 -> 1090 MB, a second zone 1148 -> 1027, spawn p99 19 ms both ways.
  * On top of the loading-card split below (Nine, 6 alternating cold WebKit [K] runs each, loading-only vs this): settled
  * GPU 489 (486-490) -> 452 (450-455) MB, EM11 playing 1.01 -> 0.99 GB (upper 1.125 -> 1.09), loading peak 1.50 both.
  *
  * **On while a loading card covers the world** (MG9/MG11, mini-shadermem 2026-11-18): the boot's shaders, warm-turn and
  * hidden frames draw heavier passes than any play frame, so without the split the buffer is sized at control for the boot,
- * not for play (`loadingLimit` keeps that when `debug.passSplit` is 0). Driftwood held 146-155 MB of it at the settled reading and 79 MB once the driver let the extra go, 10.5 s
- * later; with the split under the card it holds ~97 MB there (Pine 76 -> 66).
+ * not for play (`loadingLimit` keeps that when `debug.passSplit` is 0). A second zone held 146-155 MB of it at the settled reading and 79 MB once the driver let the extra go, 10.5 s
+ * later; with the split under the card it holds ~97 MB there (a third zone 76 -> 66).
  */
 import { webKitEngine } from './drawHooks';
 import { jsonSlot } from '../saves/slots';

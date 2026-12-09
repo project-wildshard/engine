@@ -20,7 +20,7 @@ import type { SpeciesFlight } from '../../ai/flight';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 
 /** SB25 (STAGING-BUGBASH): the built-in health every species had before d39d6c1d, 60 for a grazer and 100 for a
- * charger (the old DEER_TUNING / BOAR_TUNING hp). Shipped shards (Pine Hollow's deer) author no hp, and d39d6c1d's
+ * charger (the old DEER_TUNING / BOAR_TUNING hp). Shipped shards (one zone's deer) author no hp, and d39d6c1d's
  * throw stopped them loading at all. Same lifetime as huntPattern's LEGACY_*_TUNING: until those shards author it. */
 export const LEGACY_HEALTH = { grazer: 60, charger: 100 } as const;
 
@@ -132,7 +132,7 @@ export interface RigAnimCtx {
 }
 
 /**
- * What the shard hands the enemy species' AI (`AnimalManager.enemyWorld`, filled by main.ts / src/shards/driftwood-isle/creatures/Enemies.ts):
+ * What the shard hands the enemy species' AI (`AnimalManager.enemyWorld`, filled by main.ts / a shard's creatures/Enemies.ts):
  * palm crowns for the monkeys to perch in, the coconut thrower, the wreck's hold for the sailor. Everything optional —
  * a species falls back to ground behaviour when its piece is missing.
  */
@@ -171,7 +171,7 @@ export interface ThinkCtx {
   heightAt: (x: number, z: number) => number;
   waterLevel: () => number;
   /** the manager's steering with trunk / edge / slope avoidance (sets the animal's motion) — on a shard that sets
-   *  `AnimalManager.navSteer` (Nalati), round what the navmesh walls off */
+   *  `AnimalManager.navSteer` (one zone), round what the navmesh walls off */
   steer: (a: Animal, yaw: number, speed: number, turnRate: number) => void;
   /** Air steering: height uses the species' flight.above reference, without ground/nav avoidance. */
   flight: { steer: (a: Animal, yaw: number, speed: number, altitude: number, turnRate?: number) => void };
@@ -183,7 +183,7 @@ export interface ThinkCtx {
   /** melee shards: nothing solid (a wall, a beam, a deck, a rock) between it and the player — `hurt` lands only then
    *  (E296); a species asks before it starts a swing it could not land. Always true on a ranged shard */
   reach: (a: Animal) => boolean;
-  /** E297 fight rules (`ShardManifest.fight.attackers`, Driftwood): take an attack token before `startAttack` — false = the others
+  /** E297 fight rules (`ShardManifest.fight.attackers`, one zone): take an attack token before `startAttack` — false = the others
    *  hold them all, so wait (hold back on a ring). The token goes back by itself once the attack is over (attackPhase < 0).
    *  Always true on a shard without the rules */
   claim: (a: Animal) => boolean;
@@ -261,7 +261,7 @@ export interface SpeciesDef {
   /** the weighted variant table; the first entry is the fallback when spawn() is given an unknown id */
   variants: VariantDef[];
   /** variants that are only ever spawned by id (`animals.spawn(kind, x, z, yaw, id)`): never rolled, not in the hunt
-   *  tables or the journal — the Antler King's thralls (Pine Hollow PH-M2, species/thrall.ts) */
+   *  tables or the journal — the Antler King's thralls (one zone PH-M2, species/thrall.ts) */
   spawnOnly?: VariantDef[];
   fur: FurStyle;
   /** build the mesh parts for one variant; called once per (kind, variant) and cached by the factory */
@@ -296,7 +296,7 @@ export interface SpeciesDef {
    *  on top (a horse's mane / tail chain, rearing, a wolf's jaw and howl). Bone rotations Animal.ts sets are rewritten
    *  every frame, so add to them; extra bones are the species' own to set. Same RigAnimCtx the custom rigs get. */
   postPose?: (ctx: RigAnimCtx) => void;
-  // ── custom rigs + enemy AI (Driftwood Isle's crab / monkey / sailor; see RigAnimCtx / ThinkCtx above) ──
+  // ── custom rigs + enemy AI (one zone's crab / monkey / sailor; see RigAnimCtx / ThinkCtx above) ──
   /** 'quadruped' (default: the deer skeleton, Animal.ts poses it) or 'custom' (only `body` (root) + `head` bones are
    *  required; `animate` poses the rest every frame) */
   rig?: 'quadruped' | 'custom';

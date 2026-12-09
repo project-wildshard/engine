@@ -1,11 +1,11 @@
 /**
- * The Compendium engine's data contract (PINE-HOLLOW-REMASTER PH-C5). A shard registers ONE `ShardCompendium` — its
+ * The Compendium engine's data contract (PH-C5). A shard registers ONE `ShardCompendium` — its
  * entries, its trophy wall and a skin — and the engine does the rest: the per-entry state machine and its save
  * (state.ts), the game hooks that feed it (tracker.ts), the book (Journal.ts) and the wall (trophyWall.ts).
  *
- *   registerCompendium({ chunkId, skin, entries, trophies })   // registry.ts; Pine Hollow's is shards/pine-hollow.ts
+ *   registerCompendium({ chunkId, skin, entries, trophies })   // registry.ts; one zone's is in its shard folder
  *
- * Nothing here is Pine Hollow's: Driftwood / Nalati adopt it by registering their own table and skin.
+ * Nothing here is one zone's: a second zone / a third zone adopt it by registering their own table and skin.
  */
 import type { Rarity } from '@wildshard/engine/entities/species/registry';
 import type { IconId } from '@wildshard/engine/ui/icons';

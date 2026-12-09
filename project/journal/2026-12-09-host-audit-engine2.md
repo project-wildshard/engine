@@ -30,3 +30,9 @@ releases; it cuts none.
   like DRIFTWOOD-FPS DF8 keep only the row id. Comments only; a scratch
   check compared every file's comment-stripped tokens before and after.
 - Batch 1: render, core, models, entities, boot, bag, physics motor.
+- Batch 2: the same files again plus audio, ui, world, grid, cook.
+  The first pass's scanner tripped on regex literals and missed most
+  comments; a parser-based one found 1025 comment names where the
+  scanner saw 850. Display names now go through a scratch rewriter (one
+  zone / a second zone, kept apart within a comment so a repeat still
+  reads as the same zone); slugs, paths and plan files by hand.

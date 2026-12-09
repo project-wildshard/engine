@@ -1,5 +1,5 @@
 // SHARD-COMPAT NB2 (J494, Jake 2026-11-22: "the page should always run the server revision"). The rooms are the one source of truth
-// for which bytes a zone runs. P1, 2026-11-22: an upload moved staging's Driftwood cell to r9 (`uploadActivation.ts` moves a catalogue
+// for which bytes a zone runs. P1, 2026-11-22: an upload moved staging's one zone cell to r9 (`uploadActivation.ts` moves a catalogue
 // cell's hash; the signed placement file names only the cells the baked grid lacks), while the page drew its own baked r8, and every
 // enemy was invisible. The door's world word now names each cell's upload hash (`revisions`); a page that runs other bytes for its zone
 // keeps the rooms' word for this build and reloads once, and the next boot draws the rooms' upload (`placedCells.ts`) or refuses with
@@ -50,7 +50,7 @@ const NONE = { revisions: {}, reloaded: {} };
 const flat = (value: unknown): Record<string, string> => typeof value === 'object' && value !== null
   ? Object.fromEntries(Object.entries(value).filter((pair): pair is [string, string] => typeof pair[1] === 'string' && HEX.test(pair[1]))) : {};
 type TabStore = Pick<Storage, 'getItem' | 'setItem'>;
-/** The tab's own session storage. v0.1.75 K4 (staging, Pine r12 baked, its rooms on r13): the online door hears the world word
+/** The tab's own session storage. v0.1.75 K4 (staging, one zone r12 baked, its rooms on r13): the online door hears the world word
  *  before (or without) the page installing its save environment, whose default keeps nothing, so the one-reload guard never held
  *  and every boot reloaded again, nine times in 90 s. The browser's own store is read when the save environment has none. */
 function tabStore(): TabStore | null {
@@ -81,12 +81,11 @@ export function sessionHints(build: unknown = Reflect.get(globalThis, '__WS_BUIL
  *  and `spawnDownload.ts` refuses entry with Reload). */
 export type RoomsHeard = 'same' | 'reload' | 'behind';
 /** QA 11-25 row 63: the end a rooms-ahead reload leaves with. It goes out through the shell's seat-elsewhere path, but it is no
- *  seat: v0.1.91's K2 read 'online seat elsewhere (driftwood-isle)' as a seat regression when Driftwood r13 went live after the cut. */
+ *  seat: v0.1.91's K2 read 'online seat elsewhere (<slug>)' as a seat regression when one zone r13 went live after the cut. */
 export function roomsAheadEnd(zone: string, hash: string): string { return `rooms ahead (${zone} runs ${hash.slice(0, 12)})`; }
 /** On every world word: keep the rooms' revisions for this build, and reload once when the zone this page plays (`loaded`) runs other
  *  bytes than the rooms. A second word that still disagrees for the same hash never reloads again.
- *  QA 11-23-b rows 18 and 20 (Jake, staging, Signal Dunes r6 live at 16:28 UTC: thrown to the main menu, and ENTER THE MMO's Signal
- *  Dunes card dropping to the menu): `reload` leaves on purpose back into `zone` (the shell's seat-elsewhere path: a marked end and
+ *  QA 11-23-b rows 18 and 20 (Jake, staging, one zone r6 live at 16:28 UTC: thrown to the main menu, and ENTER THE MMO's one zone card dropping to the menu): `reload` leaves on purpose back into `zone` (the shell's seat-elsewhere path: a marked end and
  *  the tab's arrival). A bare `location.reload()` read as the player's own, and the QA 11-12 row 35 rule sent it to a quiet title. */
 export function heardRooms(word: unknown, loaded: string | undefined, reload: (zone: string, hash: string) => void, hints: RoomsHints = sessionHints()): RoomsHeard {
   const revisions = roomsWord(word);

@@ -33,8 +33,8 @@ const frame = (): Promise<void> => new Promise(resolve => {
 /** STAGING-BUGBASH SB32b (opus-pineload, 2026-11-16): under the loader (nothing presenting, no game frame on show) consecutive
  *  uploads share one painted frame until this long has passed since the batch's first, then the batch paints before the
  *  next upload. Each upload's error round trip still waits for the GPU (WebKit drains its queue there), so the clock sees
- *  the real cost. One upload a painted frame on each side cost Pine's arrival two frames for each of ~180 textures: 6 of
- *  its 16 s in a headless preview, its shaders step 2.4 s for 63 programs (Driftwood 0.29 s for 57). In play every upload
+ *  the real cost. One upload a painted frame on each side cost one zone's arrival two frames for each of ~180 textures: 6 of
+ *  its 16 s in a headless preview, its shaders step 2.4 s for 63 programs (a second zone 0.29 s for 57). In play every upload
  *  keeps its own paint on each side. */
 export const LOADING_UPLOAD_SLICE_MS = 32;
 /** The current loading batch's painted frame, shared by every upload in it. The batch closes when that frame starts, so an
@@ -46,7 +46,7 @@ function batchPaint(queue: UploadState): Promise<void> {
   return queue.paint;
 }
 
-/** QA 11-25 row 151: the most uploads one boot batch read covers (sp-o291 timed 16 Pine uploads on the Simulator). */
+/** QA 11-25 row 151: the most uploads one boot batch read covers (sp-o291 timed 16 one zone uploads on the Simulator). */
 export const BOOT_BATCH_UPLOADS = 16;
 /** QA 11-25 row 151: loading cards covering the world. Each holds the boot upload batch check (`ui/Loading.ts`) until it ends. */
 let loadingCards = 0;
@@ -130,11 +130,11 @@ export function uploadCompressedTexture(renderer: UploadTarget, texture: THREE.T
     recordBootCheckpoint('texture:upload', { id: texture.id, version, name: texture.name, format: texture.format,
       mips: texture.mipmaps.length, width: texture.mipmaps[0]?.width ?? 0, height: texture.mipmaps[0]?.height ?? 0 });
     // The error round trip is synchronous: on WebKit `getError` waits for the GPU process to drain every queued command,
-    // the upload and the frame before it (sp-o291: 16 Pine road-entry uploads waited 247 ms on the Simulator, one 54 ms
+    // the upload and the frame before it (sp-o291: 16 one zone road-entry uploads waited 247 ms on the Simulator, one 54 ms
     // stall inside a travel frame). Loading keeps the check; a live upload between drawn frames skips the wait (the
     // format was already vetted by the KTX2 probe). An error already queued before the upload (a draw, a uniform, a link
     // since the last read) fails the same way but says so: one read after the upload could not tell them apart (the
-    // public Pine smoke's 'Graphics error 1282 after compressed texture 37808' named no stage or texture).
+    // public smoke's 'Graphics error 1282 after compressed texture 37808' named no stage or texture).
     // QA 11-25 row 151: the grid boot draws frames while it loads, so it is presenting, yet a refused upload there is a
     // blank texture nobody hears of. While a loading card covers the world (`holdLoadingUploadChecks`: the grid boot's
     // card, under which Nine assembles; the boot trace runs only on traced phone boots), uploads queued back to back are

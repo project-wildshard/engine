@@ -12,14 +12,14 @@
  *                           are needed: the art, then the selected style + set, then every other style and set.
  *  - `startMenuPreload()`   title art fetched during the bar. On phones only the selected card is decoded and kept in
  *                           memory; the other cards' and the Explore viewer's compressed files remain in the offline
- *                           cache until shown (round 39: decoding Driftwood's ten Explore and compare pictures held
+ *                           cache until shown (round 39: decoding one zone's ten Explore and compare pictures held
  *                           Jake's phone 13.8 s on this step, one 10.8 s frame). On desktop the Explore panels are
  *                           decoded into <img>s that the viewer's own <img>s reuse; awaited by the 'menu' step.
  *                           Explore and Feedback code loads only on use, with preparation progress (G713/G729).
  *  - `startAudioPreload()`  only selected profile audio downloaded (the worker caches each on its way in),
  *                           the selected music style (title + this shard's slot +
  *                           stings) and sound-effect set decoded on an OfflineAudioContext as their bytes land; awaited by
- *                           the 'audio' step, which closes the `music` and `sfx` byte sources. On Pine Hollow its own
+ *                           the 'audio' step, which closes the `music` and `sfx` byte sources. On a second zone its own
  *                           music (the selected style) and SFX set ride along (src/client/engine/boot/audioFiles.ts), and the set's
  *                           one-shots + barks are decoded here too (PineHollowSfx `decodePineShots`) — nothing of the
  *                           shard's sound is fetched after the bar (E44).
@@ -211,7 +211,7 @@ const downloaded = new Set<string>();
 function serialDecoder(decoded?: (bytes: ArrayBuffer) => void): AudioDecode {
   let tail: Promise<void> = Promise.resolve(), clips = 0;
   return (bytes, purpose) => {
-    // DL21c: each clip's wait carries its number, so the foot moves clip by clip (one label for all held Nine Dragon's
+    // DL21c: each clip's wait carries its number, so the foot moves clip by clip (one label for all held one zone's
     // card 1.2 s at 'Audio · music + sound effects' on the Simulator, 11-23)
     const clip = ++clips;
     const next = tail.then(async () => {

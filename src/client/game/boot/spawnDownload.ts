@@ -86,9 +86,9 @@ const members = new Map<string, Promise<Uint8Array<ArrayBuffer> | null>>();
  * of a stored URL is answered from that same store. */
 const storedUrls = new Map<string, {readonly bytes: number; readonly hash: string}>();
 let storeRead: ((url: string) => Promise<Response | undefined>) | null = null;
-/** mini QA 2026-11-17 row 19 (Jake's iPhone 17 Pro killed Nine's page right after the shaders step, staging v0.1.36): a member
+/** mini QA 2026-11-17 row 19 (Jake's iPhone 17 Pro killed one zone's page right after the shaders step, staging v0.1.36): a member
  *  the store also holds, by URL. Its bytes leave `members` on its first read, and every one before the shaders step
- *  (dropStoredSpawnMembers), so its part can go: kept until control, Nine's 48 parts held 106.5 MB through compile and the
+ *  (dropStoredSpawnMembers), so its part can go: kept until control, one zone's 48 parts held 106.5 MB through compile and the
  *  first frames. A later read is the store's copy, checked against the manifest (storedUrls). */
 const keptSpawnMembers = new Map<string, {readonly bytes: number; readonly hash: string}>();
 /** The member's bytes leave the page; its reads go to the store. False when the store does not hold it. */
@@ -220,7 +220,7 @@ function installMemberLayer(): boolean {
       else if (unlistedWait !== null && address.origin === new URL(document.baseURI).origin && levelRead(address.pathname)
         && (!unlistedKnown || zoneFile(address.pathname))) {
         // held for the whole set: named on the page's timeline, so a step it stalls shows which file its spawn list is
-        // missing (Pine's sky step, DL11)
+        // missing (one zone's sky step, DL11)
         const held = performance.mark('wildshard.prepare:unlisted');
         await (holdObserver?.(unlistedWait, address.pathname) ?? unlistedWait);
         performance.measure(`wildshard.prepare:unlisted:${address.pathname}`, {start: held.startTime});
@@ -250,7 +250,7 @@ function installMemberLayer(): boolean {
       if (cache === 'reload' || cache === 'no-store') {
         return readCookedResponse(url, member, native(member.part, {credentials: 'omit', cache, ...(signal === undefined || signal === null ? {} : {signal})}));
       }
-      // QA 11-28 row 2: a cold Pine boot fetched one 2.87 MB desktop part 33 times, once per member read (121 MB of
+      // QA 11-28 row 2: a cold boot fetched one 2.87 MB desktop part 33 times, once per member read (121 MB of
       // repeats). A member comes from this tier's own part first (read once, its members kept), else from the index's
       // part, which every reader of its members shares.
       // PV22 (11-29): only a part, never the manifest's loose copy: a loose row resolves at the page origin until its zone's
@@ -289,7 +289,7 @@ const keptMembers = new Set<string>();
 const memoryPartMembers = new ResidentByteCache<string, Uint8Array<ArrayBuffer>>(CACHE_BYTE_LIMITS.packedFallback);
 let partTier: 'phone' | 'desktop' = 'phone';
 /** TP11: the whole manifests this page's downloads read, by URL (the last few): a part table reads its manifest from here, not the
- *  network a second time (a phone fetched Pine's 190 KB whole manifest twice a boot). */
+ *  network a second time (a phone fetched one zone's 190 KB whole manifest twice a boot). */
 const readManifests = new Map<string, SpawnManifest>();
 function noteManifest(url: string, manifest: SpawnManifest): void {
   readManifests.delete(url); readManifests.set(url, manifest);
@@ -308,7 +308,7 @@ async function partTable(slug: string, tier: 'phone' | 'desktop'): Promise<PartM
   })();
   if (manifest === null) return null;
   const files = new Map<string, {file: SpawnManifest['files'][number]; part?: SpawnPart; offset: number}>();
-  // a file no part holds (a fence file the entry reads loose: Pine's sky, Nalati's cover textures) sits beside the parts
+  // a file no part holds (a fence file the entry reads loose: one zone's sky, a second zone's cover textures) sits beside the parts
   for (const file of manifest.files) files.set(new URL(file.url, document.baseURI).pathname, {file, offset: 0});
   for (const part of manifest.parts ?? []) for (const [index, offset] of part.members) {
     const file = manifest.files[index]; if (file !== undefined) files.set(new URL(file.url, document.baseURI).pathname, {file, part, offset});
@@ -333,8 +333,8 @@ function lookupPartTable(slug: string, tier: 'phone' | 'desktop' = partTier): Pr
 }
 /** SF11: the part that holds a zone's file. A page reads a zone's file past its download from that tier's whole level, else
  *  from the other tier's: every mount is in one of them (a phone-only mount in the phone's, cook 1.19.0; any other in the
- *  desktop's), and no pin copies a zone's mounts under public/ any more. A phone Explorer (Pine's sky) or a phone read past a
- *  fence (Nine's lab textures) reads the desktop part that holds it, as a zone-table page reads its cooked member (PV4). */
+ *  desktop's), and no pin copies a zone's mounts under public/ any more. A phone Explorer (one zone's sky) or a phone read past a
+ *  fence (a second zone's lab textures) reads the desktop part that holds it, as a zone-table page reads its cooked member (PV4). */
 async function partRow(slug: string, path: string): Promise<{table: PartMembers; row: NonNullable<ReturnType<PartMembers['files']['get']>>} | null> {
   for (const tier of [partTier, partTier === 'phone' ? 'desktop' : 'phone'] as const) {
     const table = await lookupPartTable(slug, tier), row = table?.files.get(path);
@@ -453,7 +453,7 @@ async function partMember(url: URL, loose = true): Promise<Response | null> {
 }
 /** PLAY-IN-30S TP11: a member this device already keeps, as its manifest's exact bytes: the spawn download's `keep` stores it under
  *  its listed URL (`?v=`), a page's part read under its bare path. A return visit's model and texture reads fetched 23 whole
- *  parts (54 MB of Pine's 128 MB) that the store held, because only this page's own part reads were looked up. */
+ *  parts (54 MB of one zone's 128 MB) that the store held, because only this page's own part reads were looked up. */
 async function keptCopy(table: PartMembers, file: SpawnManifest['files'][number], path: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const store = await table.store;
   for (const key of new Set([new URL(file.url, document.baseURI).href, new URL(path, document.baseURI).href])) {
@@ -589,7 +589,7 @@ export function neighbourOf(url: string, zone: string | undefined): string | und
   return bareSlug(folder) === bareSlug(zone) ? undefined : folder;
 }
 /** row 23: a neighbour's bad file never blocks this zone's boot: it is skipped (its page read falls through to the network) and
- *  reported to Sentry with its code, NEIGHBOUR-FILE (staging Driftwood stuck at `finish` on brasscap-mesa's discovery.json). */
+ *  reported to Sentry with its code, NEIGHBOUR-FILE (staging stuck at `finish` on a neighbour's discovery.json). */
 function reportNeighbourFile(zone: string, neighbour: string, url: string, failure: unknown): void {
   console.warn(`[spawn] skipped ${neighbour}'s ${new URL(url, 'https://x.invalid').pathname} for ${zone}:`, failure);
   const build: unknown = Reflect.get(globalThis, '__WS_BUILD_ID__');
@@ -826,7 +826,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
       publish(); let cursor = 0;
       // DL11 slice 4: the loose files (code, the product header, the transcoder) are read on their own lanes from the
       // start. While parts run those lanes take only files a page read waits on; manifest order follows the parts.
-      // Read only after the parts, Nine's packs setup waited 31 s for its 67 kB shard.json.
+      // Read only after the parts, one zone's packs setup waited 31 s for its 67 kB shard.json.
       const packedFiles = new Set(parts?.flatMap(part => part.members.flatMap(([index]) => files[index] ?? [])));
       const loose = missing.filter(file => !packedFiles.has(file)), looseByUrl = new Map(loose.map(file => [file.url, file]));
       let partsRunning = parts !== undefined && parts.length > 0;
@@ -895,7 +895,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
       }));
       // DL5: parts holding missing members, members cut out as their bytes land. A part is its members' only copy (DL20):
       // a read that fails is read again, and a part that keeps failing fails the job with its name, as a loose file's
-      // refusal does. DL11 slice 4: parts run on PART_LANES lanes in manifest order, and a page read waiting on a member moves its part to the front (all at once, Nine's dozen parts
+      // refusal does. DL11 slice 4: parts run on PART_LANES lanes in manifest order, and a page read waiting on a member moves its part to the front (all at once, one zone's dozen parts
       // each got a twelfth of the link: Props waited 25.5 s on 'Read audio 1/10' in Chromium).
       const partsWork = (async () => {
         if (parts === undefined || parts.length === 0) return;
@@ -1413,7 +1413,7 @@ function nativeCacheCall<T>(read: () => Promise<T>): Promise<T> {
 }
 /** SF29: the page's module loader reads this code file itself: it already read it over HTTP (a resource entry for its URL
  *  that no fetch made; a fetch's entry, the download's own or a worker's, is no proof the loader holds it), or it is the
- *  bank's optional code, which the loader imports on demand (Nalati's two startup chunks at control). */
+ *  bank's optional code, which the loader imports on demand (one zone's two startup chunks at control). */
 export function pageLoadedCode(url: string, entries: readonly Pick<PerformanceResourceTiming, 'name' | 'initiatorType'>[], optional: ReadonlySet<string> = new Set()): boolean {
   if (!spawnCode(url)) return false;
   const page = typeof location === 'undefined' ? undefined : location.href, want = new URL(url, page);

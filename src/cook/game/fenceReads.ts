@@ -87,7 +87,7 @@ export function sectionRefs(sections: ReadonlyMap<string, unknown>, paths: Reado
 }
 /** DL22: the boot tables' audio manifests as a reference source (sfx sets and music styles: set → a definition naming
  *  its files, served at `/assets/<kind>/<set>/<file>`, audioFiles.ts). Each file is named by its slot in the table,
- *  `ref:boot-<kind>:/<set>/<JSON Pointer>`: two revisions of one clip (Pine's 8 stem collisions) are told apart by the
+ *  `ref:boot-<kind>:/<set>/<JSON Pointer>`: two revisions of one clip (one zone's 8 stem collisions) are told apart by the
  *  slot that names the shipped one, which section references cannot do (sp-x1). */
 export function audioTableRefs(tables: {readonly sfx?: unknown; readonly music?: unknown}): ReadonlyMap<string, readonly string[]> {
   const refs = new Map<string, string[]>(), segment = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -111,7 +111,7 @@ export function audioTableRefs(tables: {readonly sfx?: unknown; readonly music?:
  *  A vendor source (the key starts at the install root: `node_modules/…`, or above the project: `../../../../node_modules/
  *  .pnpm/three@0.186.0/node_modules/three/…`, or pnpm's global virtual store outside the checkout: `../../…/pnpm/store/v10/
  *  links/@/three/0.186.0/<hash>/node_modules/three/…`, GVS G9) is keyed by its package path, `node_modules/three/…`: the
- *  relative prefix and the store layout depend on where the build ran (a local mirror vs CI's checkout broke Pine's list on
+ *  relative prefix and the store layout depend on where the build ran (a local mirror vs CI's checkout broke one zone's list on
  *  CI, 5591d76604). Any other key, even one with a `node_modules/` folder inside the project, keeps its project path (sp-x9). */
 export function bundlerSources(manifest: unknown): ReadonlyMap<string, readonly string[]> {
   const found = new Map<string, string[]>();
@@ -128,8 +128,8 @@ export function bundlerSources(manifest: unknown): ReadonlyMap<string, readonly 
   return found;
 }
 /** DL11: the engine's KTX2 stand-in map (tier → authored source → the GPU file shipped for it, ktx2.generated.ts) as a
- *  reference source: each GPU file named by every authored source it stands in for, `ref:gpu-<tier>:/<source>`. Pine packs
- *  two variants of one texture set (`pine_bark/diffuse_1k.phone.webp` and its `#layer` array layer) whose stems collide;
+ *  reference source: each GPU file named by every authored source it stands in for, `ref:gpu-<tier>:/<source>`. One zone packs
+ *  two variants of one texture set (`<bark>/diffuse_1k.phone.webp` and its `#layer` array layer) whose stems collide;
  *  the source key tells them apart, and stays put when the bytes change. */
 export function standInRefs(files: Readonly<Record<string, Readonly<Record<string, string>>>>): ReadonlyMap<string, readonly string[]> {
   const refs = new Map<string, string[]>(), segment = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -170,7 +170,7 @@ export function packMembers(packs: unknown): ReadonlyMap<string, PackPart> {
   }
   return parts;
 }
-/** DL22 (Pine's 54.8 MB of `/assets` reads after its spawn download): each `/assets` URL's identities, or none (a
+/** DL22 (one zone's 54.8 MB of `/assets` reads after its spawn download): each `/assets` URL's identities, or none (a
  *  recording refuses it). A pack part is named by its members, `asset-pack-member:<bank>:<pack>:<member stem>`, so a
  *  member a rebuild moves re-resolves to its new part and a gone one is stale. A part is refused when a member has no
  *  stable name: a stem that still carries a hash with no section reference, or a stem two members of its pack share (two
@@ -187,7 +187,7 @@ export function assetIdentities(urls: readonly string[], packs: ReadonlyMap<stri
   const identities = new Map<string, readonly string[]>();
   for (const url of urls) {
     const path = url.split('?')[0] ?? url, part = packs.get(path), stem = assetStem(url, digests), source = sources.get(path);
-    // the bundler's own files (`pine-hollow-C8hPt5PZ.jpg`): named by every source module the build's manifest maps to them,
+    // the bundler's own files (`card-C8hPt5PZ.jpg`): named by every source module the build's manifest maps to them,
     // so when a shared output splits, the source that changed no longer resolves to the unchanged peer (sp-x2's review)
     if (source !== undefined && source.length > 0) { identities.set(url, source.map(key => `asset-source:${key}`)); continue; }
     if (part !== undefined) {
@@ -195,7 +195,7 @@ export function assetIdentities(urls: readonly string[], packs: ReadonlyMap<stri
         const memberStem = assetStem(member, digests), key = `${part.bank}:${part.pack}:${memberStem}`;
         if (stableStem(memberStem) && memberStems.get(key) === 1) return [`asset-pack-member:${key}`];
         // a member named by a reference is named inside its pack: its loose copy carries the same reference, and one name
-        // for two files is ambiguous (Pine's rock_ground part was refused that way, DL11)
+        // for two files is ambiguous (one zone's rock_ground part was refused that way, DL11)
         const memberRefs = refs.get(member.split('?')[0] ?? member);
         return memberRefs === undefined ? null : memberRefs.map(id => `asset-pack-ref:${part.bank}:${part.pack}:${id}`);
       });

@@ -60,7 +60,7 @@ const edges = new WeakMap<ResidencyAllocator, {
  *  sections a manifest's admission already parsed from this exact index (QA 11-25 row 116), read from nowhere again. */
 interface GridFolderIndex { readonly index: OutputIndex; readonly url: string; readonly options: FolderOptions; readonly packed: PackReads; readonly admitted?: ReadonlyMap<string, unknown> }
 /** each index's parse by its bytes' hash: a cell's far, near and edge reads each parsed the same index (G639: ~0.9 ms a
- *  frame over a Sky Reach drive at phone 4x). A checked (network) index is still read and its stale-client check still
+ *  frame over a drive at phone 4x). A checked (network) index is still read and its stale-client check still
  *  runs every time; only the parse of the same bytes is kept, under an estimated heap byte limit. A build-owned index is
  *  kept by its versioned address and not read again while kept (QA 11-25 row 116). */
 const parsedIndexes = new ResidentByteCache<string, OutputIndex>(CACHE_BYTE_LIMITS.gridIndexes);
@@ -75,7 +75,7 @@ function builtGridIndex(input: unknown, hash: string, options: FolderOptions): i
   return typeof input === 'object' && input !== null && (options.buildRead!==undefined||options.built?.indexes.has(hash) === true);
 }
 /** QA 11-25 row 116: one build-owned index read per address in flight; the far bytes, kept rows, far view and edges of one
- *  cell each asked for it at once (Nine's one-cell boot read its index three times in 300 ms besides its admission's). */
+ *  cell each asked for it at once (one zone's one-cell boot read its index three times in 300 ms besides its admission's). */
 const nativeIndexReads = new Map<string, Promise<OutputIndex>>();
 async function readNativeGridIndex(native: NonNullable<FolderOptions['buildRead']>, address: string, declared: string | undefined, options: FolderOptions): Promise<OutputIndex> {
   const bytes = await native(address, undefined, undefined, declared);
@@ -228,8 +228,8 @@ export async function readGridFolderKept(url: string, identity: string, options:
 }
 /** Fix preview PV33 (J494, "the page should always run the server revision"): a zone whose rooms run an upload this page has not
  *  installed yet (NB2, `behindRooms`) is read from nowhere. Its baked copy is another upload and its spawn rows are withheld, so a
- *  read fell through to the page origin and 404ed: on 11-28 Glowfen's rooms moved to 0.0.9 under a page that baked 0.0.8, and grid
- *  entry into Pine stopped at "Cell edges 24/25 · a file isn't there". A neighbour's edges, kept rows, far and near views refuse
+ *  read fell through to the page origin and 404ed: on 11-28 one zone's rooms moved to 0.0.9 under a page that baked 0.0.8, and grid
+ *  entry into a second zone stopped at "Cell edges 24/25 · a file isn't there". A neighbour's edges, kept rows, far and near views refuse
  *  instead, so its cell stays closed like any zone the page can't load, and entering it shows the updating card. */
 export function behindZoneRead(slug: string): Promise<never> | undefined {
   const hash = behindRooms(slug);
@@ -302,7 +302,7 @@ export function gridLookSource(section: unknown): LevelLookSource | null {
 /** A shardfile far proxy's rows and a verified reader for its declared far files. */
 export interface GridShardfileFar { readonly rows: ShardfileFarRows; readonly read: (ref: string) => Promise<Uint8Array> }
 /** `readGridShardfileFar` for one product URL (null: no mesh-collision world, unless `anyWorld`, so its far proxy is the baked folder's).
- *  `anyWorld`: the build baked no far folder for this slug, so any world's own far row is read (TEMPLATE-E2E: Brasscap rev 5
+ *  `anyWorld`: the build baked no far folder for this slug, so any world's own far row is read (TEMPLATE-E2E: one zone rev 5
  *  has no mesh collision and no repo bake; null then only when its tiles carry no far row). */
 export async function readGridFolderFar(url: string, identity: string, options: FolderOptions, anyWorld = false): Promise<GridShardfileFar | null> {
   const at = await readGridFolderIndex(url, identity, options);
@@ -483,7 +483,7 @@ export function gridShardfileFolder(slug: string, owner: GridFolderOwner, mode?:
     const input = installed ?? (options.buildRead===undefined
       ? await readIndexBytes(await boundedResponse(await options.fetch(url.href), limits.sourceBytes), options)
       : await readFolderDescriptor(options,url));
-    // GC9: the runtime-only wires released below are never read here (Pine's read fetched and hashed ~1,500 files twice)
+    // GC9: the runtime-only wires released below are never read here (one zone's read fetched and hashed ~1,500 files twice)
     const admitted = await timeClientPreparation(slug, 'product.read', () => admitFolder(input, { ...options, reserve, deferred: source => neighbourFolderFilesPaced(source, options.pause) }));
     // GC9: the files admission left unread stay selected inputs (approach and tile admissions read them back by name)
     const selectedInputs = [...admitted.assets.keys(), ...admitted.unread ?? []];

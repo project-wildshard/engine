@@ -35,8 +35,8 @@ export function useZoneDownloadListing(listed: (url: string) => boolean): void {
 export const zoneFileListed = (url: string): boolean => url in publicBytes() || downloadListed(url);
 
 /** `/assets/<slug>/<rest>` when this page lists it (the zone carries its own copy: built in, or in its cook's download),
- *  else `legacy`. A cooked zone's own copy wins over the engine-wide one the page still has (Far Reach entered from a local
- *  cook read its far view from the page's `/assets/baked/far-reach/`). */
+ *  else `legacy`. A cooked zone's own copy wins over the engine-wide one the page still has (one zone entered from a local
+ *  cook read its far view from the page's `/assets/baked/<slug>/`). */
 export function zoneFirst(slug: string, rest: string, legacy: string): string {
   if (!ZONE_SLUG.test(slug)) return legacy;
   const own = `/assets/${slug}/${rest}`;
@@ -86,9 +86,9 @@ export function isAudioUrl(url: string): 'music' | 'sfx' | null {
   return match?.[1] === 'music' || match?.[1] === 'sfx' ? match[1] : null;
 }
 
-/** SF23: a zone's own slot set. A score slot whose set is the zone's slug (`sets: { pine: '<slug>' }`) plays the zone's copy
- *  of that slot from `/assets/<slug>/music/<slug>-<style>/` (Pine Hollow's night and boss, Mossgate's and Mirror Salt's
- *  pine and island): shard-format counts only a slot set `base` as engine music. Null for a set that is no slug. */
+/** SF23: a zone's own slot set. A score slot whose set is the zone's slug (`sets: { <slot>: '<slug>' }`) plays the zone's copy
+ *  of that slot from `/assets/<slug>/music/<slug>-<style>/` (one zone's night and boss, a second zone's and a third zone's
+ *  forest and island slots): shard-format counts only a slot set `base` as engine music. Null for a set that is no slug. */
 export function zoneScoreSet(set: string, style: string): { readonly dir: string; readonly manifestKey: string } | null {
   if (set === 'base' || !ZONE_SLUG.test(set)) return null;
   const manifestKey = `${set}-${style}`;

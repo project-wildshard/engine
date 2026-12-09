@@ -106,7 +106,7 @@ function copySpheres(sphere: Sphere, m: ArrayLike<number>, count: number, target
  *  moved by its instance matrix and the draw's world matrix, settles a copy well inside the cell; only a copy whose sphere
  *  crosses takes its exact box (its geometry's box through both matrices). The union is inside exactly when every copy's exact
  *  box is, as three's whole walk (`computeBoundingBox`, eight corners of every copy) would say, without the walk: a forest
- *  re-choosing its copies as the feet came back in from the road re-walked thousands (46 to 75 ms of Pine's edge frame). */
+ *  re-choosing its copies as the feet came back in from the road re-walked thousands (46 to 75 ms of one zone's edge frame). */
 interface CopyScratch { readonly box: Box3; readonly copy: Matrix4; readonly composed: Matrix4; readonly sphere: Sphere; readonly local: Box3 }
 function worldScale(world: Matrix4): number {
   const w = world.elements;
@@ -177,14 +177,14 @@ function projectBounds(local: Box3, world: Matrix4, target: Box3): Box3 {
 
 export interface CellClipOptions {
   /** The page's precompile for one draw (the session's `prepareView`): a clip variant made after its cell's warm-up links its
-   *  program here, its piece held from drawing until it settles, instead of linking at its first draw (G639: a Nalati
+   *  program here, its piece held from drawing until it settles, instead of linking at its first draw (G639: one zone
    *  dressing slab's variant linked in a 150 ms look frame). Absent, a variant draws at once. */
   readonly prepare?: (node: Object3D) => Promise<void>;
 }
 /** how long a clipped piece waits for its variant's link before it draws anyway */
 const LINK_FALLBACK_MS = 3000;
 
-/** a far herd member's reach from its joints (metres): the largest Pine / Nalati animal is well inside it */
+/** a far herd member's reach from its joints (metres): the largest one zone / a second zone animal is well inside it */
 const BORROWED_REACH = 6;
 const _joint = new Vector3();
 
@@ -256,7 +256,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
       if (geometry !== node.geometry) return false;
       // a triangle draw of at most one index puts no pixel anywhere: admitted unchecked, so three binds (uploads) its index
       // ahead of its first real draw (a reserved far-herd page: farHerd.ts uploadEmpty; refused, its ~1.5 MB index went up
-      // with its first members, eight pages at once 1.3 s after Pine's activate)
+      // with its first members, eight pages at once 1.3 s after one zone's activate)
       if (geometry.drawRange.count <= 1 && node instanceof Mesh && !(Array.isArray(node.material) ? node.material.some(m => wireframe(m)) : wireframe(node.material))) return true;
       const moved = dirty.size > 0 || attached;
       submitting = true;
@@ -313,7 +313,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
       box.setFromCenterAndSize(node.getWorldPosition(new Vector3()), new Vector3(radius * 2, radius * 2, radius * 2));
     } else if (isSkin(node) && borrowedSkins.has(node)) {
       // a far herd page: its members' joints (the uploaded bone matrices' translations) padded by a body's reach, never a
-      // scan of its batched geometry (sixteen rigs a page, rebuilt as it grows: 199 ms of Pine's desktop entry frames)
+      // scan of its batched geometry (sixteen rigs a page, rebuilt as it grows: 199 ms of one zone's desktop entry frames)
       projectBounds(borrowedBounds(node, alternate), node.matrixWorld, box);
     } else if (isSkin(node)) {
       if (!submitted) {
@@ -341,7 +341,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
       return;
     } else if (node instanceof InstancedMesh || node instanceof BatchedMesh) {
       // Most copies lie well inside the cell: their spheres, moved by their matrices, settle it without the exact walk over
-      // eight corners of every copy (25 ms of Pine's entry frames at 4x CPU, where its copies had just moved).
+      // eight corners of every copy (25 ms of one zone's entry frames at 4x CPU, where its copies had just moved).
       const shape: unknown = node.geometry;
       if (shape instanceof BufferGeometry && shape.boundingSphere === null) shape.computeBoundingSphere();
       const sphere: unknown = shape instanceof BufferGeometry ? shape.boundingSphere : null;
@@ -383,7 +383,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     // Refuse a crossing shadow caster as a whole: clipping only its colour
     // program would still upload its out-of-cell triangles into shadow maps.
     // QA 11-29 row 7: a batched caster decided copy by copy keeps every copy inside: its crossing copies leave its shadow pass
-    // instead, and its colour program is clipped below. Refused whole, one edge tree hid Pine's near forest (918 trees).
+    // instead, and its colour program is clipped below. Refused whole, one edge tree hid one zone's near forest (918 trees).
     if (node.castShadow && node instanceof ChangedBatchedMesh && batchedCopies) { leaveCopiesOutOfShadows(node, crossingCopies); leftOut.add(node); }
     else if (node.castShadow) { if (!refused.has(node)) refused.set(node, node.visible); node.visible = false; return; }
     const source: unknown = node.material;
@@ -402,7 +402,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
         variant = cloneKeepingData(material); ownedVariants.add(variant); copyShaderPatches(material, variant); fresh.push(variant);
         // G639: Material.copy carries no defines (only ShaderMaterial's does): the cascades' USE_CSM / CSM_CASCADES / CSM_FADE
         // set on the source (Sky.setupMaterial) went missing, so a clipped piece drew unshadowed on a program of its own
-        // that linked on its first sight (161 ms of a Nalati look frame at phone 4x)
+        // that linked on its first sight (161 ms of a look frame at phone 4x)
         if (material.defines !== undefined) variant.defines = { ...variant.defines, ...material.defines };
         // Shared content keeps its original material. Animated colours and shader
         // uniform cells remain borrowed; the clip uniform belongs to this variant.
@@ -524,7 +524,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     const moved = (): void => { node.matrixWorldNeedsUpdate = true; mark(node, true); };
     if (node instanceof Bone) {
       // A rig is hooked once, at its skin: the skin's skeleton.update hook compares the uploaded bone matrices and every draw
-      // under a bone is gated at its draw, so a bone keeps only its child listeners (T10: Pine's herd spawns hooked ~30
+      // under a bone is gated at its draw, so a bone keeps only its child listeners (T10: one zone's herd spawns hooked ~30
       // setters on every bone of every rig, ~100 ms across a Simulator drive, and its animated bones fired them every frame)
       undo.push(scope.listenEmitter(node, 'childadded', (event: { child: Object3D }): void => { watch(event.child); }));
       undo.push(scope.listenEmitter(node, 'childremoved', (event: { child: Object3D }): void => { unwatch(event.child); }));
@@ -566,7 +566,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     }
     // Matrix-auto objects already emit via position/scale/quaternion, and their matrix is recomposed from those at every
     // update, so a write through its methods never stands: explicit matrix writers are hooked only while the node is manual
-    // (T10: ~25 method wrappers on every node of every Pine herd rig were ~40 ms of its cold spawn at phone 4x). Renderer
+    // (T10: ~25 method wrappers on every node of every herd rig were ~40 ms of its cold spawn at phone 4x). Renderer
     // compose is excluded.
     const matrixMethods = ['set', 'identity', 'copy', 'copyPosition', 'setPosition', 'multiply', 'premultiply', 'multiplyMatrices', 'multiplyScalar', 'transpose', 'invert', 'scale', 'makeTranslation', 'makeRotationX', 'makeRotationY', 'makeRotationZ', 'makeRotationAxis', 'makeScale', 'makeShear', 'fromArray'];
     let manualStop: () => void = () => undefined;
@@ -638,7 +638,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
       // enveloped draw's count is a culler's per-frame copy choice
       for (const key of ['castShadow', 'count']) if (Object.hasOwn(node, key)) undo.push(onCellField(node, key, () => { if (!checking && !(key === 'count' && enveloped.has(node))) mark(node); }));
       for (const key of ['instanceMatrix', 'morphTargetInfluences']) if (Object.hasOwn(node, key)) undo.push(onCellField(node, key, () => { if (!checking) { bind(); mark(node); } }));
-      // G639 (it threw here: the throw left Pine's whole grid animal system switched off, its herds frozen and undrawn by
+      // G639 (it threw here: the throw left one zone's whole grid animal system switched off, its herds frozen and undrawn by
       // the far herd, 106 + 100 draws of 20-bone rigs a desktop frame)
       if (isSkin(node) && borrowsBones(node)) borrowedSkins.add(node);
       if (isSkin(node)) {
@@ -677,7 +677,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     }
     for (const child of node.children) watch(child);
   };
-  // G598: a retiring cell's whole tree is unwatched 16 nodes a step (Driftwood's root held one 14 ms step, 64 nodes still
+  // G598: a retiring cell's whole tree is unwatched 16 nodes a step (one zone's root held one 14 ms step, 64 nodes still
   // 11 ms); `dispose()` runs it whole
   scope.onDisposeSteps(function* releaseClip() {
     const nodes: Object3D[] = []; root.traverse(node => { nodes.push(node); });

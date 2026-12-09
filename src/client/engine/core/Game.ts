@@ -702,8 +702,8 @@ export class Game {
   private colourPass(composer: EffectComposer, engineChain: (kind: EngineChainKind) => BuiltChain, aa: Effect | null): { pass: EffectPass; merged: boolean } {
     // FC9: FXAA joins the colour pass, one full-frame pass fewer, where nothing in it is another convolution or moves UVs
     // (postprocessing allows one of either per pass and runs it first, on the pass's input: the lit frame before grading),
-    // and only with no shard pass in the composer: around a shard's own passes (Nine's ink graph) the colour pass's input
-    // is not the frame the player sees, and a merged FXAA left Nine's wires stair-stepped (art/frame-cost/round-3-fc9-fxaa)
+    // and only with no shard pass in the composer: around a shard's own passes (one zone's ink graph) the colour pass's input
+    // is not the frame the player sees, and a merged FXAA left one zone's wires stair-stepped (art/frame-cost/round-3-fc9-fxaa)
     const pass = (effects: Effect[]): { pass: EffectPass; merged: boolean } => {
       const C = this.composition, shardPasses = C !== null && [C.beforeScene, C.afterScene, C.beforeChain, C.afterChain].some(passes => (passes?.length ?? 0) > 0);
       // G4: an empty chain (a shard's composite drew the frame into the composer's buffer) makes the FXAA pass the colour pass:
@@ -774,7 +774,7 @@ export class Game {
     ownComposerDepth(composer);
     // the scene pass keeps the world's depth for the depth readers below (AO, the volumetric march, the god rays' sun mask):
     // the viewmodels' depth clear used to leave them the weapon alone (worldDepth.ts)
-    // E142: on Pine Hollow's phone tier the viewmodels draw into near depth slices instead of clearing, so the world's
+    // E142: on one zone's phone tier the viewmodels draw into near depth slices instead of clearing, so the world's
     // depth needs no mid-pass copy (worldDepth.ts)
     const knobs = this.renderKnobs();
     const slices = knobs.slices ?? false; // E142 / E189: a level's tier knob (its phone tier's `slices`)
@@ -816,7 +816,7 @@ export class Game {
     // out the god rays (the warm iPhone's grass frame was 48 ms with the post chain and 17 without)
     // G749 (Jake's pick of the G713 lighter render targets): anti-aliasing is one FXAA pass on the graded frame wherever the
     // tier or level has it on (SMAA's edge and weight targets are gone, E189's phone option for every tier)
-    // FC9 / QB20: the phone frame runs no FXAA pass by default (a full 2x-frame read and write, ~47 % of Driftwood's post
+    // FC9 / QB20: the phone frame runs no FXAA pass by default (a full 2x-frame read and write, ~47 % of one zone's post
     // GPU time); Settings ▸ Graphics ▸ Anti-aliasing On keeps the old look, and an explicit player choice beats a level's
     // MG8: on a phone, Settings ▸ Graphics ▸ Anti-aliasing replaces the boot-time AA pref, so High's AA is the level's own
     const levelAa = knobs.aa ?? (TIER === 'phone' || TIER_CONFIG.smaa === 'off' ? 'off' : 'fxaa');
@@ -855,15 +855,15 @@ export class Game {
         const chroma = new ChromaticAberrationEffect({ offset: new THREE.Vector2(CINEMATIC_FX.chroma, CINEMATIC_FX.chroma), radialModulation: true, modulationOffset: CINEMATIC_FX.chromaModulation });
         const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
         grain.blendMode.opacity.value = CINEMATIC_FX.grain;
-        this.sky.attachPost({ vol, rays: godRays, hueSat: grade }); // Pine Hollow's clock (PH-L2) turns the shafts, the rays and the saturation with the hour; a fixed sky ignores it
-        // a PBR shard's learned LUT (lut.ts, per shard — PINE-HOLLOW PH-L4) ends its grade, before the grain; no file = no
+        this.sky.attachPost({ vol, rays: godRays, hueSat: grade }); // One zone's clock (PH-L2) turns the shafts, the rays and the saturation with the hour; a fixed sky ignores it
+        // a PBR shard's learned LUT (lut.ts, per shard — PH-L4) ends its grade, before the grain; no file = no
         // LUT, the chain as before
         const lut = this.sky.lut ? new LUT3DEffect(this.sky.lut, { inputColorSpace: THREE.SRGBColorSpace, tetrahedralInterpolation: true }) : null;
         // one EffectPass for the whole chain: one program and one full-screen pass fewer per frame
         const order: Effect[] = [vol, ...(raysOn ? [godRays] : []), ...(bloomOn ? [bloom] : []), chroma, vignette, tone, grade, contrast, split, ...(lut ? [lut] : []), grain];
         return { clean, order, fx: { ao: aoPass, vol, godRays, bloom, chroma, vignette, tone, saturation: grade, contrast, grade: split, lut, grain } };
       }
-      // the clean look (DRIFTWOOD-REMASTER L5): no volumetric haze, grain or fringe washing the toon bands to low
+      // the clean look (L5): no volumetric haze, grain or fringe washing the toon bands to low
       // contrast — the colour-ramp fog does the aerial perspective; the god rays stay faint, the vignette light
       godRays.blendMode.opacity.value = tuning.rays; // faint (ENGINE_CHAIN_TUNING): looking into a midday sun must not wash the sand and lagoon to white
       // bloom only what is really over 1.0 (the def's threshold): the sun, glints, glyphs, fireflies; the vignette light (both set above from the table)
@@ -1053,11 +1053,11 @@ export class Game {
   aoLeanTransparency = true;
   /** skip both n8ao transparency pre-passes when nothing would draw in them (aoTransparency.ts; SF69) — a live switch for A/B captures */
   aoSkipEmptyTransparency = true;
-  /** the pre-passes' hidden objects come back as the pass's own restore, not a reveal (passVisibility.ts; DRIFTWOOD-FPS DF14) — a live
+  /** the pre-passes' hidden objects come back as the pass's own restore, not a reveal (passVisibility.ts; DF14) — a live
    *  switch for A/B captures, off with the device slot `debug.aoQuietRestore: false` */
   aoQuietRestore: boolean = jsonSlot('debug.aoQuietRestore', 'device').read() !== false;
   /** a transparent that writes depth (water) takes AO as an opaque does: n8ao's depth-writing pre-pass is skipped (aoTransparency.ts;
-   *  DRIFTWOOD-FPS DF14, J430 board passed 2026-11-23) — a live switch, off with the device slot `debug.aoOpaqueDepthWriters: false` */
+   *  DF14, J430 board passed 2026-11-23) — a live switch, off with the device slot `debug.aoOpaqueDepthWriters: false` */
   aoOpaqueDepthWriters: boolean = jsonSlot('debug.aoOpaqueDepthWriters', 'device').read() !== false;
   /**
    * A cinematic chain's shafts, fringe and grain for a page that runs another chain (`regionCinematic.ts`; the grid's frame);
@@ -1087,7 +1087,7 @@ export class Game {
    * Before buildComposer, ordinary boot shader/first-frame stages own preparation; attachment
    * and its environment remain valid without reading the not-yet-created composer. */
   /** G639 frame floor: every attached sky layer's domes under the page's lights now (a grid crossing's settled lighting, a
-   *  new cell PMREM): a layer prepared under another cell's lights linked its dome again on the road (Pine's sky dome, a
+   *  new cell PMREM): a layer prepared under another cell's lights linked its dome again on the road (one zone's sky dome, a
    *  524 ms desktop link at its first road frame). No shader change: the same programs, keyed by the lights they draw under. */
   async warmSkyLayers(): Promise<void> {
     if (this._sky === null) return;
@@ -1111,7 +1111,7 @@ export class Game {
    * The existing whole-world warm-up still sees them under the camera. Early boot has no live composer to draw.
    * The returned identity group is owned by the supplied scope. (sp-o6: unstaged on Chromium, a region's weapons built
    * mid-afterKit drew on the live camera between construction tasks, uploading their textures inside a travel frame,
-   * the likely source of the Pine road's 200 ms draw-time upload of two 1024² bitmaps; staged, the warm-up uploads them.) */
+   * the likely source of the road's 200 ms draw-time upload of two 1024² bitmaps; staged, the warm-up uploads them.) */
   stageViewmodels(owner: Scope): THREE.Group | null {
     if (this._composer === null || this.frameCount === 0) return null;
     return this.viewmodel.stage(owner);
@@ -1264,7 +1264,7 @@ export class Game {
       // the crossing warm-up here would add parked/offscreen frame variants.
       if (this.frameCount === 0) { trace.completed = true; return; }
       // GC6 (QA 11-14 row 6): a display transform's preparation that never settles (a lost link, a dead owner's frame
-      // wait) held Nalati's on-road entry at afterPlay for ever: in the cell, no control. Past POST_PREPARATION_WAIT_MS
+      // wait) held one zone's on-road entry at afterPlay for ever: in the cell, no control. Past POST_PREPARATION_WAIT_MS
       // the entry goes on and that pass links on its first draw (D196: a stall reveals with what had linked).
       const postStarted = diagnosticNow();
       for (;;) {
@@ -1326,7 +1326,7 @@ export class Game {
   }
 
   /**
-   * DRIFTWOOD-FPS DF10 (mini-dfload): link `roots`' programs now, unpaced, under the loading card: their scene programs and
+   * DF10 (mini-dfload): link `roots`' programs now, unpaced, under the loading card: their scene programs and
    * their exterior (road) variants, one per page environment height. The far ring's and the kit's batches draw in place of
    * entered content but hang on the page scene, outside every entered root, so no root's warm-up linked their road variants:
    * on the iPhone 13 they linked in one draw each after control (1.1 to 1.4 s frames, the kit's three materials twice).
@@ -1343,7 +1343,7 @@ export class Game {
    * RP4: link the road (exterior) variants of an entered grid cell's content, as the boot's entry roots' are
    * (`warmDeferredEntryRoots`: nearest first, spaced by drawn frames, dropped once `owner` leaves). Past its sky layer's half
    * weight the road draws the cell with the page's own environment (none on a grid page), not the cell's PMREM: without
-   * these, every program of the cell linked in one frame 2 m before its edge (Driftwood's west edge: about 17 links, 2.5 to
+   * these, every program of the cell linked in one frame 2 m before its edge (one zone's west edge: about 17 links, 2.5 to
    * 4.3 s in Chromium). `roots` are not registered exterior roots (those are left out of the road's variants).
    */
   async warmExteriorRoots(owner: Scope, roots: readonly THREE.Object3D[], current: () => boolean): Promise<void> {
@@ -1404,7 +1404,7 @@ export class Game {
     const uploadBudget = isolateImageUploads ? LIVE_UPLOAD_BUDGET : undefined;
     const sliceMs = this.frameCount > 0 ? LIVE_PRECOMPILE_SLICE_MS : undefined;
     // Camera equipment takes its road (exterior) variants too: a grid page keeps its home, and its owner's equipment, on the
-    // road (ZE21), so they draw there (ZE2f: Driftwood's first step out relinked the first-person iron sword for 418 ms).
+    // road (ZE21), so they draw there (ZE2f: one zone's first step out relinked the first-person iron sword for 418 ms).
     // A page with no road registers no exterior lighting, so this adds no programs there.
     await precompileLevel(this, progress, { chunkCasters: false, current: live, owner, futureLighting, isolateImageUploads, onStage, drawnOnly: this.frameCount === 0,
       ...(arrival === undefined || futureRoot === undefined ? {} : { arrival: arrivalPrograms(futureRoot, arrival.at, arrival.radius) }),
@@ -1440,7 +1440,7 @@ export class Game {
     const drawBudget = isolateImageUploads && this.frameCount > 0 ? { budget: buildHeld() ? HELD_WEBKIT_PARKED_BUDGET : LIVE_PARKED_BUDGET }
       : buildHeld() ? { budget: HELD_PARKED_BUDGET } : {};
     // Held, off WebKit (pipelines build outside the main thread): several planned slices may share a completed frame's
-    // draw while held frames keep the 30 fps floor (Pine's afterPlay idled 3.2 s at one slice a frame); WebKit keeps its fences.
+    // draw while held frames keep the 30 fps floor (one zone's afterPlay idled 3.2 s at one slice a frame); WebKit keeps its fences.
     const widen = !isolateImageUploads && buildHeld() ? { widen: { max: 8, frameMs: 1000 / 30 + 2, bytes: HELD_PARKED_BUDGET.bufferBytes ?? 6 * 1024 * 1024 } } : {};
     const drawnPause = this.frameCount > 0 ? () => waitForDrawnFrame(owner, () => this.frameCount, current) : (): Promise<void> => new Promise(resolve => { this.engineScope.raf(() => { this.engineScope.timeout(0, resolve); }); });
     // Camera models live outside the parked world. Compilation linked them, but
@@ -1453,7 +1453,7 @@ export class Game {
         drawnPause, { ...drawBudget, onProgress: (done, total) => { progress(done, total, `${done} / ${total} held models warmed`); }, environment: futureEnvironment, revealChildren: true, ...(futureRoot === undefined ? {} : { lightingRoot: futureRoot }) });
       onStage('parked-viewmodels', diagnosticNow() - start, drawn);
     }
-    // op-hitch31: a parked root's first draws (pipelines, buffers) were the entry frame's whole cost (Sky Reach 900 ms
+    // op-hitch31: a parked root's first draws (pipelines, buffers) were the entry frame's whole cost (one zone 900 ms
     // desktop, up to 1011 ms Simulator, in `activate`); draw it a few objects a frame into a 1×1 scissor first.
     if (futureRoot !== undefined && futureRoot !== this.rootScene && !futureRoot.visible && !bootDrawn) {
       enter('parked-draws');
@@ -1475,7 +1475,7 @@ export class Game {
         if (rest.length > 0) void this.warmArrivalRest(owner, composer, futureRoot, rest, arrival.at, futureEnvironment);
       }
     }
-    // op-hitch37: a registered offscreen pass (Nalati's look bake) built its casters' pipelines on its first real
+    // op-hitch37: a registered offscreen pass (one zone's look bake) built its casters' pipelines on its first real
     // update, after entry; draw each once into a 1×1 stand-in of its target first.
     enter('offscreen-draws');
     const offscreenStart = diagnosticNow();
@@ -1498,8 +1498,8 @@ export class Game {
    * a slice at a time into a 1×1 scissor, then the world draw, the warm turns, and the full composer one pass at a time
    * (screen-quad shaders compileAsync cannot reach). LS7 (J188): each unit is counted only once a GPU fence says the GPU
    * finished it, so the loading bar moves on completed work; the next unit is already submitted by then (FencedUnits),
-   * so the fences cost the GPU no idle frames (waiting on each one cost about 1.5 s on Sunscar Dunes). Unsplit, the world draw and the
-   * composer draw were each one GPU flush: 2.0 s and 3.3 s on Sunscar Dunes in headless Chromium (SwiftShader), with
+   * so the fences cost the GPU no idle frames (waiting on each one cost about 1.5 s on one zone). Unsplit, the world draw and the
+   * composer draw were each one GPU flush: 2.0 s and 3.3 s on one zone in headless Chromium (SwiftShader), with
    * the page's main thread blocked in the canvas read-back for both.
    */
   async firstFrame(onProgress?: (done: number, total: number, detail: string) => void, narrow = false): Promise<void> {
@@ -1625,7 +1625,7 @@ export class Game {
   /** LS7: three allocates a light's shadow map only at its first render. Allocate the due maps with no casters (an empty
    *  scene), so the first draws below find them: until then the parked slices had no stand-in to build the casters'
    *  depth pipelines into, and every lit draw was dropped on its unbound shadow sampler (E153), leaving all of it to
-   *  the first full draw (1.6 s of one GPU flush on Sunscar Dunes, headless Chromium). The flags are put back. */
+   *  the first full draw (1.6 s of one GPU flush on one zone, headless Chromium). The flags are put back. */
   private allocateShadowMaps(cam: THREE.Camera): number {
     // SHARD-SOURCE SS-NE16: a held cascade too (autoUpdate off, not due): three binds its sampler all the same, and an
     // unallocated map's stand-in is an RGBA texture, so every lit slice logged GL_INVALID_OPERATION and was dropped
@@ -1695,7 +1695,7 @@ export class Game {
   /**
    * LS7: one boot draw of the world split at its real seams, each unit waiting on the GPU fence before the next: every
    * shadow map the draw is due to render, alone (the view goes into a 1×1 scissor of its target, so it rasterizes
-   * nothing), then the view with those maps held. The same maps and the same view as one `render`; on Sunscar Dunes in
+   * nothing), then the view with those maps held. The same maps and the same view as one `render`; on one zone in
    * headless Chromium the unsplit first draw was one 1.75–2.1 s GPU flush.
    * LS11 (J204): with `onMapPart`, the first map is drawn first as FIRST_MAP_PARTS - 1 growing prefixes of the scene's
    * casters (in the order the shadow pass meets them), each a fenced unit reported to `onMapPart`, then whole as before.

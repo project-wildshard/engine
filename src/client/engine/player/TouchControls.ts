@@ -136,16 +136,16 @@ export class TouchControls {
   private lookFrameDist = 0; private lookSpeed = 0; // px dragged on any look surface since the last frame / smoothed px/s
   private wasSubmerged = false; // the SURFACE disc follows player.submerged
   private wasMelee = false; // the AIM disc hides while a melee weapon is held
-  private wasBow = false; // a bow is held (.bow — Pine Hollow's Warden's Longbow, Nalati's bow): FIRE is hold-to-draw with the draw ring
+  private wasBow = false; // a bow is held (.bow — one zone's Warden's Longbow, a second zone's bow): FIRE is hold-to-draw with the draw ring
   private drawHeld = false; // the FIRE touch is the bow's draw (weapons.altHeld is ours to release)
   private chargeShown = -1; // the ATTACK disc's heavy ring (--charge) as last painted
   private cdShown = -1; // the DODGE disc's cooldown sweep (--cd) as last painted
   private lockShown = ''; private orbitShown = 0; // the lock-on state / the lit ORBIT arc as last painted (E50)
   private readonly flick = new FlickTracker(); private lookT0 = 0; private lookDown = { x: 0, y: 0 }; private lookInBar = false;
   private wasThrowing = false; // THROW replaces AIM while a throwing weapon is held (touch mode 'throwing')
-  private wasLockable = false; // the LOCK disc shows while a weapon that locks is held (LOCK_WEAPONS: the swords, Nalati's sabre + spear)
+  private wasLockable = false; // the LOCK disc shows while a weapon that locks is held (LOCK_WEAPONS: the swords, one zone's sabre + spear)
   private lockLinger = 0; private lockIdle = false; // E319: s left before LOCK hides with nothing to lock / `.lock-idle` as last painted
-  private wasRiding = false; // in Nalati's saddle MOVE steers the horse: it never reads ORBIT (`.riding`)
+  private wasRiding = false; // in one zone's saddle MOVE steers the horse: it never reads ORBIT (`.riding`)
   private hintLock?: HintDisc; private hintJump?: HintDisc; // LOCK / JUMP as a shard's traversal verb re-dresses them (E286)
   private hintAttackMelee?: HintDisc; private hintAttackRanged?: HintDisc;
 
@@ -514,7 +514,7 @@ export class TouchControls {
   private readonly verbMarkup: Partial<Record<'verb.1' | 'verb.2', { button: HTMLElement; icon: string; label: string }>> = {};
 
   /**
-   * A shard re-dresses ATTACK/FIRE (r0), LOCK and JUMP (scoped HUD relabels, E286: Nine Dragon's
+   * A shard re-dresses ATTACK/FIRE (r0), LOCK and JUMP (scoped HUD relabels, E286: one zone's
    * GRAPPLE / LOCKED / ZIP): the label, the icon and a tone class (`.hint.hint-rest|ready|active`, accent `--hint`); null
    * gives the disc its own back. Only a change touches the DOM. A no-op without the touch layer.
    */

@@ -173,7 +173,7 @@ function nodeResources(node: Object3D, label: Label): void {
   }
 }
 /** The scene walk's generic owner. SF64: a node under it is charged to its nearest owned ancestor, else to its first named
- *  ancestor below the drawn root (`scene:grid-deck`, `scene:region:pine-hollow`), so "engine/scene" keeps only unnamed paths. */
+ *  ancestor below the drawn root (`scene:grid-deck`, `scene:region:<slug>`), so "engine/scene" keeps only unnamed paths. */
 const SCENE_OWNER = 'engine/scene';
 function subtreeOwner(name: string): string { return `scene:${name.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+\/?/iu, '').split('?')[0] ?? name}`; }
 function walkOwner(owner: string, parent: Label | undefined, name: string): string {
@@ -225,7 +225,7 @@ function due(cache: WeakMap<object, Walked>, node: Object3D, geometry: unknown, 
 }
 /**
  * The scene walk outside the census, swept in slices (op-floor, 2026-10-09). Visiting every node on every render, even
- * only to ask `due()`, was still ≈ 28 % of Pine Hollow's Developer main thread (work p95 15 ms against 8.5 ms with
+ * only to ask `due()`, was still ≈ 28 % of one zone's Developer main thread (work p95 15 ms against 8.5 ms with
  * Developer off; its cabin pose is GPU-bound at vsync, so the stalled submission doubled frames,
  * progress/frame-floor/2026-10-09-head/). The scene is flattened (pre-order, so a parent's label precedes its children)
  * once per sweep window (`SWEEP_WINDOW`, four refresh windows), and each render labels the next slice of that list. The
@@ -235,17 +235,17 @@ function due(cache: WeakMap<object, Walked>, node: Object3D, geometry: unknown, 
 interface Sweep { nodes: Object3D[]; parents: (Object3D | null)[]; indices: number[]; cursor: number; built: number }
 const sweeps = new WeakMap<Object3D, Sweep>();
 // G639 frame floor: the sweep re-walks the scene once every four refresh windows (≈ 4–8 s), not every window (~0.75 ms of a
-// Developer Pine grid frame at 3080f174e5); explicit census frames still inspect every drawn object immediately
+// Developer one zone grid frame at 3080f174e5); explicit census frames still inspect every drawn object immediately
 const SWEEP_WINDOW = REFRESH * 4;
 const SWEEP_SLICES = SWEEP_WINDOW / 2;
 // nodes a render labels at least, so a small scene is labelled within its first renders (G639: 64 a render was ~1.4 ms of a
-// Pine frame at phone 4x, mostly on bones; the remaining scene still sweeps in well under a second)
+// One zone frame at phone 4x, mostly on bones; the remaining scene still sweeps in well under a second)
 const SWEEP_MIN = 16;
 const onlyBones = (node: Object3D): boolean => node instanceof Bone && node.children.every(onlyBones);
 function flatten(root: Object3D, built: number): Sweep {
   const sweep: Sweep = { nodes: [], parents: [], indices: [], cursor: 0, built };
   const visit = (node: Object3D, parent: Object3D | null, index: number): void => {
-    // a hidden bone subtree (entities/animalMatrices.ts hides an animal's all-bone chains, ~80 % of Pine's scene graph)
+    // a hidden bone subtree (entities/animalMatrices.ts hides an animal's all-bone chains, ~80 % of one zone's scene graph)
     // holds nothing to label: bones own no resources, their skeleton's bone texture is labelled as it is allocated, and a
     // child attached later shows its chain again
     if (parent !== null && !node.visible && onlyBones(node)) return;
@@ -385,7 +385,7 @@ export function installGpuLabels(renderer: LabelRenderer, developer: () => boole
     // three keeps the GL handles (GL_HANDLES) only in a texture's or a render target's properties: a material's, a
     // geometry's or an object's stay the plain object. Proxied, every field three reads of them on every draw (setProgram's
     // dozens) went through the proxy, which JavaScriptCore runs off its inline caches: the top render frame of a steady
-    // Nalati Simulator profile with Developer on (sp-x1, b17146eb2f: NodeProgramVariants.select 217 of 5980 samples).
+    // One zone Simulator profile with Developer on (sp-x1, b17146eb2f: NodeProgramVariants.select 217 of 5980 samples).
     // Assets initialized before joining a scene acquire their authored identity later; update the existing GL tag.
     for (let index = 0; index < GL_HANDLES.length; index++) {
       const key = GL_HANDLES[index], role = GL_ROLES[index];

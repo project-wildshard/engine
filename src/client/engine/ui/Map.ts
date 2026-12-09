@@ -26,12 +26,12 @@ import { engineString } from '../../../shared/engine/strings';
  *   fullMap.mount(frame)                    // the menu puts it in its map frame (Menu.ts); show()/hide() are the menu's
  *   fullMap.setZoom(2) / fullMap.zoom / fullMap.onZoom / fullMap.fit()
  *   fullMap.stops                          // the zoom chips: { label, zoom }[] (gridStops on the grid, else SHARD_STOPS)
- *   fullMap.setPois(() => MapPoi[])        // a shard's own points of interest (Driftwood: its places with discovery + the
- *                                          // quest's markers, src/shards/driftwood-isle/quest/Places.ts); unset = the cabins / pond as before
+ *   fullMap.setPois(() => MapPoi[])        // a shard's own points of interest (one zone: its places with discovery + the
+ *                                          // quest's markers, a shard's quest/Places.ts); unset = the cabins / pond as before
  *   fullMap.setPois(src, { tally: true })  // + "PLACES n / N" (found / all places) in the frame's bottom-left corner (E309 A)
- *   (the minimap's marks, Minimap.setMarks — Driftwood's sea chart — are drawn here too: small ringed beads, no label)
+ *   (the minimap's marks, Minimap.setMarks — one zone's sea chart — are drawn here too: small ringed beads, no label)
  *   fullMap.setQuest(() => MapQuest|null)  // the quest in full — title, objective, sub-steps — for the MAP tab's card (E51)
- *   fullMap.setZones(MapZone[])            // the shard's zone names under the pins (Pine Hollow, PH-C9)
+ *   fullMap.setZones(MapZone[])            // the shard's zone names under the pins (a second zone, PH-C9)
  *   fullMap.setFeatures({ trees, roofs })  // the shard's real trees + extra roofs on the ground layer (Minimap.setFeatures)
  *
  * Labels (E130 C): a quest marker is labelled with its short name behind a small cyan ◆ (the glyph says "a shard / goal waits
@@ -129,7 +129,7 @@ export class FullMap {
 
   get isOpen(): boolean { return this.open; }
   /** replace the default points of interest (cabins, pond) with the shard's own list, read every frame the map is open.
-   *  (`declutter` is kept for its callers: every label is laid out apart now, E130 — NALATI-MERGE F11's elder included) */
+   *  (`declutter` is kept for its callers: every label is laid out apart now, E130 — F11's elder included) */
   setPois(source: () => MapPoi[], opts: { declutter?: boolean; tally?: boolean } = {}): void {
     this.poiSource = source; this.tally = opts.tally === true;
     // SF57: a shard's list (and the world it closes over) goes with its owner — a resident's, through its ownedFacade —
@@ -151,7 +151,7 @@ export class FullMap {
   private readonly poiSources = new Set<() => MapPoi[]>();
   private tally = false;
   private dash: number[] = [3, 2.5];
-  /** the shard's zone names (Pine Hollow: THE RIDGE, THE OLD-GROWTH, …), big faint caps under the pins up to 2.5× */
+  /** the shard's zone names (one zone: THE RIDGE, THE OLD-GROWTH, …), big faint caps under the pins up to 2.5× */
   setZones(zones: readonly MapZone[]): void { this.zones = zones; }
   private zones: readonly MapZone[] = [];
   /** the shard's real trees + extra roofs for the ground layer (Minimap.setFeatures) */

@@ -31,11 +31,11 @@ export const PART_BYTES = 12_000_000, PART_TARGET = 10, OVER_FETCH = 0.1;
 export interface PartLimits {readonly max: number; readonly target: number}
 /** A part's average decoded size: a key boundary falls after a member with probability size / PART_TARGET_BYTES (DL18). */
 export const PART_TARGET_BYTES = 9_000_000;
-/** Files no public (phone) entry reads keep the 12 MB rule: a desktop's whole level (Pine 333 MB) in 4 MiB parts would
+/** Files no public (phone) entry reads keep the 12 MB rule: a desktop's whole level (one zone 333 MB) in 4 MiB parts would
  *  pass the manifest's 128 parts. */
 export const WHOLE_PART_LIMITS: PartLimits = {max: PART_BYTES, target: PART_TARGET_BYTES};
 /** S12e: what a phone entry reads goes in parts of at most 4 MiB, about 3 MiB on average, the boot pack's own cap
- *  (`boot-pack-parts.mjs` PART_MAX). Measured on Pine rev2 with the phone tier on: a one-texture edit re-downloads
+ *  (`boot-pack-parts.mjs` PART_MAX). Measured on one zone rev2 with the phone tier on: a one-texture edit re-downloads
  *  3.28 MB of phone parts on average (9.19 MB at 12 MB, 3.77 at 5 MB), for 45 phone parts instead of 17 and the same
  *  wire bytes (69.24 MB against 69.20). */
 export const PART_LIMITS: PartLimits = {max: 4 << 20, target: 3 << 20};
@@ -119,7 +119,7 @@ export function placeByKey(urls: readonly string[], size: (url: string) => numbe
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   const sorted = [...urls].sort((a, b) => order(key(a), key(b)) || order(a, b));
   // SF6e: a key several members share (content-named blobs whose name is only their hashes, such as a cook's phone
-  // KTX2) draws each member's boundary from its URL too; on the key alone they all cut, or none did. Nalati's phone set
+  // KTX2) draws each member's boundary from its URL too; on the key alone they all cut, or none did. One zone's phone set
   // cut after each of its ~150 KB blobs into 142 parts, past a manifest's 128.
   const shared = new Set<string>(), seen = new Set<string>();
   for (const url of sorted) { const name = key(url); if (seen.has(name)) shared.add(name); seen.add(name); }
@@ -139,7 +139,7 @@ export function placeByKey(urls: readonly string[], size: (url: string) => numbe
 /** A member's placement key: `section|` for sections and schemas, `volatile|` for build assets (`/assets`), `content|`
  *  for level files; then its stable name (a model's, a section's, or where a section names an unnamed blob), else its URL
  *  without content hashes. DL11 slice 4: setup reads the sections first, so they run apart from the build assets; sharing
- *  one run, Nine's sections sat behind its 3.9 MB of boot audio in one part ('Read Product data section' waited 7.2 s on
+ *  one run, one zone's sections sat behind its 3.9 MB of boot audio in one part ('Read Product data section' waited 7.2 s on
  *  the phone link), and every rebuild's restamped sections rewrote that audio part too (DL18). */
 export function placementKey(url: string, stable: string | undefined): string {
   // Build keys carry the product prefix (`/shardfiles/<shard>/section:world/scenes`).
@@ -179,7 +179,7 @@ export async function writeSpawnParts(outDir: string, manifests: readonly SpawnP
       if (bytes.length !== sizes.get(url)) throw new Error(`Spawn part member size differs: ${url}`);
       body.set(bytes, cursor); offsets.set(url, cursor); cursor += bytes.length;
     }
-    // The same bytes under two URLs of one manifest (Far Reach's prepared models, a blob and a mount) would name one part
+    // The same bytes under two URLs of one manifest (one zone's prepared models, a blob and a mount) would name one part
     // twice at offset 0, which no reader takes, so the second copy keeps a part of its own.
     let hash = createHash('sha256').update(body).digest('hex');
     const twin = bodies.get(hash)?.filter(other => !batch.includes(other)) ?? [];
@@ -227,9 +227,9 @@ export async function writeSpawnParts(outDir: string, manifests: readonly SpawnP
     });
     for (const part of parts.values()) part.members.sort((a, b) => a[1] - b[1]);
     // DL11 slice 4 / DL5: the reader fetches parts in this order on two lanes, so setup's first reads come first: the
-    // sections, then every other part smallest wire first, first appearance between equals. Driftwood's sections sat in the
+    // sections, then every other part smallest wire first, first appearance between equals. One zone's sections sat in the
     // sixth part behind 18 MB of level content (setup started 21 s after the tap on the Simulator, 2.7 s on Shardfile);
-    // with build assets ahead of content (4dc4022b10), Pine's product data (a 1.0 MB part setup reads in step 1) sat 14th
+    // with build assets ahead of content (4dc4022b10), one zone's product data (a 1.0 MB part setup reads in step 1) sat 14th
     // behind 58 MB of its asset packs, and setup started at 23 s (3.5 s on Shardfile; sp-x2's gzip n=3). Small parts carry
     // the boot tables, product data and transcoders; the big texture packs follow, and a read waiting on a member still
     // moves its part ahead. Bodies and membership are unchanged (DL18).

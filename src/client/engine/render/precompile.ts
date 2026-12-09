@@ -201,9 +201,9 @@ function* exteriorJobSteps(scene: THREE.Scene, rt: THREE.WebGLRenderTarget | nul
   const lights = new CompileLights();
   // the road draws with the page's own environment (a layer swaps a cell's in only while it renders, `BackdropLayer.apply`):
   // the declared one keys the exterior variant, and the live one (a cell's PMREM, swapped in by its layer at half weight, so
-  // drawn on the road beside the cell; G639: Driftwood's road programs linked on the first road frame without it) one more
+  // drawn on the road beside the cell; G639: one zone's road programs linked on the first road frame without it) one more
   // below. RP4: keyed with the live PMREM alone, between frames inside a cell, a grid page (declared none) had no variant
-  // for the road past the layer's half weight, and every program of the cell linked again 2 m before its edge (Driftwood's
+  // for the road past the layer's half weight, and every program of the cell linked again 2 m before its edge (one zone's
   // west edge: about 17 links in one frame, 2.5 to 4.3 s in Chromium)
   target.fog = scene.fog; target.environment = state.environment;
   const live = scene.environment;
@@ -231,7 +231,7 @@ function* exteriorJobSteps(scene: THREE.Scene, rt: THREE.WebGLRenderTarget | nul
   for (const job of jobs) if (job.target === scene) { job.target = target; job.lights = lights; }
   // Also the variant for every other environment the road may draw with, one per cube height (three keys a program by the
   // PMREM's height, and by none): the live one, and for a view root's warm-up (`roots`) every one the page recorded (a
-  // cell's layer swaps its PMREM in by weight; G639: Driftwood's, Nalati's and Pine's ring and road views linked their
+  // cell's layer swaps its PMREM in by weight; G639: one zone's, a second zone's and a third zone's ring and road views linked their
   // 256 / 512 / 1024 variants on the first road frame beside each, 150-270 ms each with a cold shader cache)
   const height = (t: THREE.Texture | null): unknown => (t === null ? null : Reflect.get(t.image ?? {}, 'height'));
   const keyed = new Set<unknown>([height(target.environment)]);
@@ -268,7 +268,7 @@ export function programObjectKey(o: BatchedLike, positionOnly = false): string {
   const morph = g?.morphAttributes ? Object.keys(g.morphAttributes).map((k) => `${k}${g.morphAttributes[k as 'position']?.length ?? 0}`).join('') : '';
   // The facade shares one material between its shell and a colored BatchedMesh.
   // Both batching bits are shader defines; omitting them skips the batch until its first draw.
-  // An RGBA colour channel is three's vertexAlphas bit: Nine's coarse facades share one material between RGB and RGBA pieces.
+  // An RGBA colour channel is three's vertexAlphas bit: one zone's coarse facades share one material between RGB and RGBA pieces.
   return `${o.isBatchedMesh ? 'B' : ''}${o.isBatchedMesh && o._colorsTexture ? 'K' : ''}${o.isInstancedMesh ? 'I' : ''}${o.instanceColor ? 'C' : ''}${o.isSkinnedMesh ? `S${String(o.skeleton?.bones.length ?? 0)}` : ''}${o.isPoints ? 'P' : ''}${o.isLine ? 'L' : ''}${o.isSprite ? 'Q' : ''}${o.receiveShadow ? 'R' : ''}` +
     `|${positionOnly ? '' : `${a['uv1'] ? 1 : 0}${a['uv2'] ? 1 : 0}${a['uv3'] ? 1 : 0}${a['tangent'] ? 1 : 0}${a['color'] ? a['color'].itemSize === 4 ? 2 : 1 : 0}${a['normal'] ? 1 : 0}`}|${morph}`;
 }
@@ -312,7 +312,7 @@ function materialPrograms(renderer: Renderer, material: THREE.Material): readonl
   return programs instanceof Map ? [...programs.values()] : [currentProgram(renderer, material)];
 }
 /** The objects with a material no pass has built yet: `arrival`'s filter for a second pass over a scene that gained a few, which
- *  costs what they cost and not the whole scene's walk (a server's first bodies: 2.4 s of Pine's warm load at phone CPU). */
+ *  costs what they cost and not the whole scene's walk (a server's first bodies: 2.4 s of one zone's warm load at phone CPU). */
 export function unbuiltObjects(renderer: Renderer): (object: THREE.Object3D) => boolean {
   return object => materialsOf(object).some(material => materialPrograms(renderer, material).every(program => program === undefined));
 }
@@ -439,7 +439,7 @@ function prepareInstances(mesh: MeshLike): void {
 /**
  * MEMORY-GATES MG9: `clone(false)`, except that a BatchedMesh stand-in shares its source's geometry. three's
  * BatchedMesh.copy clones the whole batch geometry, every vertex and index array of every packed model, for a copy that
- * is only compiled (never drawn: `renderer.compile` reads the geometry's channels, it uploads nothing). On Pine's phone
+ * is only compiled (never drawn: `renderer.compile` reads the geometry's channels, it uploads nothing). On one zone's phone
  * Low boot that was 90 MB of copies made between spawnDetail and control, garbage at the load's peak.
  */
 function cloneSharingGeometry(mesh: MeshLike): THREE.Object3D {
@@ -498,7 +498,7 @@ function* sceneJobSteps(scene: THREE.Scene, rt: THREE.WebGLRenderTarget | null, 
     if (list.length === 0) { yield; continue; }
     // DL23: every included mesh takes its white instance colours before its key is read, not only the first of its
     // (material, key) pair: a second colourless twin kept the colourless key the first had left, drew colourless at its
-    // first parked draw and linked that program there (Nine's instanced architecture, Simulator frames of 456-711 ms)
+    // first parked draw and linked that program there (one zone's instanced architecture, Simulator frames of 456-711 ms)
     prepareInstances(mesh);
     const ok = programObjectKey(mesh) + (merged === null ? '' : `|merged:${merged.join(',')}`);
     const wanted = list.filter((m) => { mats.add(m); const k = m.uuid + ok; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -571,7 +571,7 @@ async function pacedPreparation<T>(steps: Generator<void, T>, current: () => boo
 /**
  * sp-o100: the bound for a live warm-up on a paced page that does not isolate its uploads (desktop Chromium's entered
  * frame). The 12 ms boot bound is checked after the fact, so a slice ran 12 ms plus its last unit (a six-material job, a
- * 15 ms first link query) on top of the frame's own 3-5 ms of game work: Pine's road entry drew five of its ten
+ * 15 ms first link query) on top of the frame's own 3-5 ms of game work: one zone's road entry drew five of its ten
  * double-vsync travel frames in its warm-up. Live slices also issue one material a job.
  */
 export const LIVE_PRECOMPILE_SLICE_MS = 6;
@@ -610,7 +610,7 @@ export async function prepareSceneRoots(renderer: Renderer, camera: THREE.Camera
   const { jobs, materials } = !scenePrograms ? { jobs: [], materials: 0 } : pause === undefined
     ? sceneJobs(scene, target, 1, roots)
     : await pacedPreparation(sceneJobSteps(scene, target, 1, roots), current, pageScope, pause);
-  // a parked region's content compiles against the lights its first visible frame has (G639: a Nalati clip variant made
+  // a parked region's content compiles against the lights its first visible frame has (G639: a clip variant made
   // during entry was prepared under the road's lights and linked again at its first lit draw, 134 ms)
   if (futureLighting !== undefined) includeFutureLights(jobs, scene, futureLighting, futureEnvironment);
   // Discovery only constructs detached jobs. Cheap phases share the CPU slice;
@@ -682,7 +682,7 @@ export function includeFutureLights(jobs: readonly CompileJob[], target: THREE.S
     for (const child of object.children) visit(child);
   };
   visit(future);
-  // G808: the jobs share one copy of each future light, re-parented into each job's root as it compiles (a Pine entry
+  // G808: the jobs share one copy of each future light, re-parented into each job's root as it compiles (a entry
   // cloned every future light for each of its ~480 jobs: ~80 ms of light.clone at 4x)
   const shared = new CompileLights();
   for (const job of jobs) if (job.target === target) {
@@ -891,7 +891,7 @@ export async function warmPostJobs(renderer: Pick<Renderer, 'getRenderTarget' | 
   // materials to their real pass rather than inventing values or advancing it.
   // A material that samples its stand-in target's own attachment (the depth-sliced colour pass reads the scene target's
   // depth, and its stand-in target is that scene target) is a feedback loop: WebGL refuses the draw with
-  // INVALID_OPERATION, which then fails the next texture upload's error check (the public Pine smoke's 'Graphics error
+  // INVALID_OPERATION, which then fails the next texture upload's error check (the public smoke's 'Graphics error
   // 1282 before compressed texture'). The real composer draws it into its other buffer; it is left to that draw.
   const feedback = (value: unknown, rt: THREE.WebGLRenderTarget | null): boolean => rt !== null && value instanceof THREE.Texture
     && (value === rt.depthTexture || rt.textures.some(texture => texture === value));
@@ -1004,7 +1004,7 @@ export const LIVE_PROGRAMS_PER_FRAME = 1;
 export const queuedLinks = (): boolean => navigator.userAgent.includes('AppleWebKit') && !/Chrome|Chromium|Edg/.test(navigator.userAgent);
 /** CO1: an in-play warm-up's pacing. On WebKit, one program and one upload budget per painted frame (as the grid's live
  *  warm-up); a 6 ms slice alone issued every link at once there, and each drawn frame waited behind the GPU process's
- *  queue (Jake's Driftwood spawn: 3 fps for ~30 s after the reveal). Elsewhere the driver links off the main thread.
+ *  queue (Jake's one zone spawn: 3 fps for ~30 s after the reveal). Elsewhere the driver links off the main thread.
  *  The ordinary paint pause stays: a paused game that draws nothing still links one program a paint, never rejects. */
 export function liveWarmPacing(): { isolateImageUploads?: true; uploadBudget?: UploadBudget } {
   return queuedLinks() ? { isolateImageUploads: true, uploadBudget: LIVE_UPLOAD_BUDGET } : {};
@@ -1025,7 +1025,7 @@ export function setParkedMatricesFrozen(frozen: boolean): void { parkedFrozen = 
 export function parkedMatricesFrozen(): boolean { return parkedFrozen; }
 /**
  * G580 T2: three recomputes every matrix under an invisible root each frame (`updateMatrixWorld` ignores visibility): a
- * parked destination world cost Pine's warm-up 8 s of its 27 s. Bring `root`'s subtree up to date once, then skip it while
+ * parked destination world cost one zone's warm-up 8 s of its 27 s. Bring `root`'s subtree up to date once, then skip it while
  * the root stays invisible (a warm-up draw that shows it updates it as usual; `shown: 'skip'` skips those too, for a
  * warm-up whose draws only need its pipelines). The returned thaw restores the root's own update and refreshes the
  * subtree.
@@ -1043,7 +1043,7 @@ export function freezeParkedMatrices(root: THREE.Object3D, options: { shown?: 'u
 /**
  * O14: how long live preparation leaves an unfinished link before it asks again (ms). WebKit answers COMPLETION_STATUS
  * through its GPU process, behind every compile still queued there: ~20 ms a query on the Simulator. Asked once a slice,
- * Nine Dragon's entry polled one Lambert program 154 times (3.2 s), one long frame each, before its link finished.
+ * one zone's entry polled one Lambert program 154 times (3.2 s), one long frame each, before its link finished.
  * Only while the page presents (a build in play): a loading screen or first frame waits on the link itself, and a 4 Hz
  * poll stretched the native shard select's first frame from ~300 ms to 1.5 s.
  */
@@ -1055,22 +1055,22 @@ const linkPollMs = (): number => (presenting() ? LIVE_LINK_POLL_MS : 0);
 
 /**
  * DL21b: how many programs a boot warm-up issues before it waits for their links. WebKit's GPU process reports no link of
- * a batch done until the whole batch is: Nine Dragon's 61 entry programs held the card 3.6 s on 'Link 61 shader programs'
+ * a batch done until the whole batch is: one zone's 61 entry programs held the card 3.6 s on 'Link 61 shader programs'
  * on the iPhone Simulator (11-23), then all landed at once. A chunk lands as one, so the card moves every chunk. The first
- * chunk is this size; later ones follow LINK_CHUNK_TARGET_MS: a fixed 8 took up to 1.0 s on Sky Reach (Simulator, load 10),
- * and a fixed 4 cost Pine's cold boot 2.6 s in waits. A first 8 still held Sky Reach's home region 1.2 s (no chunk before it
+ * chunk is this size; later ones follow LINK_CHUNK_TARGET_MS: a fixed 8 took up to 1.0 s on a second zone (Simulator, load 10),
+ * and a fixed 4 cost a third zone's cold boot 2.6 s in waits. A first 8 still held a second zone's home region 1.2 s (no chunk before it
  * to size from), so the first is 4 and the sizing grows it from there (at most 1.5x a chunk).
  */
 export const BOOT_LINK_CHUNK = 4;
 /** DL21b: the next chunk is sized so it lands in about this long (ms), from how long the last one took: 2 to 16 programs, and
- *  at most half again the last (programs differ: Pine's 8 landed fast, then 19 took 1.6 s on the Simulator). */
+ *  at most half again the last (programs differ: one zone's 8 landed fast, then 19 took 1.6 s on the Simulator). */
 export const LINK_CHUNK_TARGET_MS = 500;
 /** How long a parallel link is waited on before its caller links it synchronously (ms; `boundedLinkWait`). */
 export const LINK_WAIT_MS = 10_000;
 /**
  * Wait for parallel links to report done (`ready`), asking again after each `wait`, for at most `capMs`. WebKit can leave
- * a link's COMPLETION_STATUS unreported (O14: Nine Dragon's entry warm-up then stalled past its 30 s bound on the
- * Simulator; O15: Driftwood's offscreen sky): false past the bound, and the caller links what is left synchronously
+ * a link's COMPLETION_STATUS unreported (O14: one zone's entry warm-up then stalled past its 30 s bound on the
+ * Simulator; O15: a second zone's offscreen sky): false past the bound, and the caller links what is left synchronously
  * (three's `getUniforms()`: the link-status check, one long frame instead of no frame). Never waits forever.
  * `since` (DL23) moves the bound's start to the caller's last progress, so a batch still landing links keeps waiting.
  */
@@ -1296,12 +1296,12 @@ async function runPrecompileWork(renderer: Renderer, camera: THREE.Camera, jobs:
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
   // LS11 (J204): without parallel compile (SwiftShader reports serial) the GPU process compiles and links each program in
   // the order issued, so issuing a run's every job before its first resolve left that resolve waiting on all of them:
-  // Driftwood's shaders step at 4x CPU, 123 jobs issued in 0.2 s, then the main thread held 0.74 s in the first link
+  // One zone's shaders step at 4x CPU, 123 jobs issued in 0.2 s, then the main thread held 0.74 s in the first link
   // query, and the bar sat still while its total grew by 75 programs. Under a loading screen each job's new programs are
   // resolved inside its own slice, so the slice clock counts the link and the painted pause follows it.
   const linkPerJob = serialLoading(renderer, isolateImageUploads), settledPause = gpuSettled(renderer, pause, current);
   // DL21b: under a loading card, parallel links are waited on in chunks as they are issued (BOOT_LINK_CHUNK). Also on the
-  // isolated path (a home region's warm-up under the card): Sky Reach's 'Link 32 shader programs' held its card 3.1 s on
+  // isolated path (a home region's warm-up under the card): one zone's 'Link 32 shader programs' held its card 3.1 s on
   // the Simulator, its resolve counting links that WebKit reported only once all had landed (opus-phone1, 11-23)
   const chunkLinks = parallel && onProgress !== undefined && !presenting();
   let linkChunk: ProgramLike[] = [], chunkLinked = 0, chunkSize = BOOT_LINK_CHUNK;
@@ -1496,7 +1496,7 @@ async function runPrecompileWork(renderer: Renderer, camera: THREE.Camera, jobs:
     onProgress?.(i + 1, total(), `${materials} materials · ${i + 1} / ${jobs.length} batches · ${mode}`);
     // op-hitch37: a live WebKit warm-up also yields once a slice has issued LIVE_PROGRAMS_PER_FRAME programs: WebKit
     // queues compile/link to its GPU process, so the JS slice is cheap but the frame that presents it waits for all of
-    // them (Sky Reach's entry: 18 programs in one 217 ms Simulator frame of afterPlay).
+    // them (one zone's entry: 18 programs in one 217 ms Simulator frame of afterPlay).
     const capped = isolateImageUploads && programCount(renderer) - programsAtFrame >= programsPerFrame();
     // A held frame may share its existing native-time budget with cheap jobs
     // that only revisit fully resolved programs. Do not rebase a slice that
@@ -1509,8 +1509,8 @@ async function runPrecompileWork(renderer: Renderer, camera: THREE.Camera, jobs:
     // D176: where the driver compiles off the main thread (not WebKit's queued GPU process: its new units keep the explicit
     // slice and the programs-per-frame cap), a held frame's slice keeps issuing cheap jobs to the held build budget
     // (HELD_BUILD_MS past the drawn frame, as builds have since 18736fc479): a 6 ms slice in a 33 ms held frame left a
-    // Nalati crossing's shader warm-up 40 % idle. G808: a slow job no longer ends the held slice by itself: each node
-    // material's build (~11 ms at 4x) ended one, and a Nalati crossing's compile window still sat ~35 % idle; a slice runs
+    // One zone crossing's shader warm-up 40 % idle. G808: a slow job no longer ends the held slice by itself: each node
+    // material's build (~11 ms at 4x) ended one, and a crossing's compile window still sat ~35 % idle; a slice runs
     // to the held budget, overrunning it by at most one job.
     const sliceDone = !isolateImageUploads && buildHeld() && presenting()
       ? performance.now() - tFrame >= heldBudget(sliceMs) || nativeBudgetSpent(sliceMs)
@@ -1566,7 +1566,7 @@ async function runPrecompileWork(renderer: Renderer, camera: THREE.Camera, jobs:
     // every remaining program through the mandatory native first use below.
     // DL23: the bound counts from the last link that landed. The boot census is the first frame's whole inventory
     // (86-107 programs), which a loaded iPhone Simulator links at about 4 a second: still landing links, the batch
-    // passed 10 s from its issue, and the resolve below forced the rest in one frame (Driftwood 5.2 s, Pine 3.3 s).
+    // passed 10 s from its issue, and the resolve below forced the rest in one frame (one zone 5.2 s, a second zone 3.3 s).
     // A link that never reports (O14) still ends the wait LINK_WAIT_MS after the last one landed.
     let landedAt = performance.now();
     const report = (): void => { onProgress?.(jobs.length + linked.size, jobs.length + units + textures.length, `${linked.size} / ${n} programs linked · parallel`); };
@@ -1593,14 +1593,14 @@ async function runPrecompileWork(renderer: Renderer, camera: THREE.Camera, jobs:
   // link-status + info-log checks, every uniform / attribute location), which the first draw of each
   // program otherwise ran inside the first frame (~45 ms of onFirstUse at 4x CPU).
   // op-hitch37: a live WebKit warm-up resolves at most LIVE_PROGRAMS_PER_FRAME a slice. Its queries return quickly on the
-  // main thread, so the 12 ms box never closed, but the frame waited for every library they forced (Nine Dragon's entry:
+  // main thread, so the 12 ms box never closed, but the frame waited for every library they forced (one zone's entry:
   // 759 uniforms resolved in one 699 ms Simulator frame of afterPlay).
   let tSlice = performance.now(), resolvedInSlice = 0;
   // DL21: the phase names itself as it opens: its first link wait holds until the GPU process has compiled everything
-  // queued before it (Pine's step 29 sat 3.5 s on '474 / 474 batches' in the DL23 recording on 2477dc4)
+  // queued before it (one zone's step 29 sat 3.5 s on '474 / 474 batches' in the DL23 recording on 2477dc4)
   if (n > 0) onProgress?.(jobs.length + (parallel && !isolateImageUploads ? n : 0), jobs.length + units + textures.length, `0 / ${n} programs resolved · ${mode}`);
   // DL21: under the loader a resolve waits on one program while the GPU process links the rest, and they land in a burst behind it
-  // (Pine's step 29 held '2 / 28 programs resolved' 1.2-7.3 s, its foot naming nothing). No frame is on show here, so each wait's
+  // (one zone's step 29 held '2 / 28 programs resolved' 1.2-7.3 s, its foot naming nothing). No frame is on show here, so each wait's
   // poll also asks one program further on, and the card counts the links as they land, on a named wait.
   const counted = parallel && isolateImageUploads && !presenting() && n > 1 ? countedWait(`Link ${n} shader programs`, 'linked', 'shader') : undefined;
   const landed = new Set<ProgramLike>();
@@ -1680,7 +1680,7 @@ async function runPrecompileWork(renderer: Renderer, camera: THREE.Camera, jobs:
     const settles = linkPerJob && imageUpload && !compressed && batch === undefined;
     if (!settles) credit();
     if (imageUpload) { imageBytes += bytes; slowestUpload = Math.max(slowestUpload, performance.now() - tUpload); }
-    // DL21: name an upload that held a loading frame (Nine's Shardfile cold card sat 1.0 s on '30 / 33 textures uploaded')
+    // DL21: name an upload that held a loading frame (one zone's Shardfile cold card sat 1.0 s on '30 / 33 textures uploaded')
     if (isDev() && performance.now() - tUpload >= SLOW_UPLOAD_MS) slowUpload(tex, tUpload, compressed ? 0 : bytes);
     if (compressed) { checkCurrent(); tSlice = performance.now(); batch?.reset(); }
     else if (batch !== undefined) { if (imageUpload) batch.add(bytes, performance.now() - tUpload); }
@@ -1727,7 +1727,7 @@ export async function compileOffscreenPass(renderer: Renderer, pass: OffscreenPa
   try { materials = renderer.compile(pass.scene, pass.camera); } finally { renderer.setRenderTarget(prior, face, mip); }
   await compileSlice.check(); checkCurrent();
   // O15: three's compileAsync asked each link's COMPLETION_STATUS every 10 ms with no limit (~20 ms a query through
-  // WebKit's GPU process on the Simulator), and a link WebKit never reported held Driftwood's region sky, so its entry
+  // WebKit's GPU process on the Simulator), and a link WebKit never reported held one zone's region sky, so its entry
   // warm-up stalled in before-warm past 30 s. The links are asked at LIVE_LINK_POLL_MS for at most LINK_WAIT_MS; then
   // each one still pending is linked synchronously (its first use, `getUniforms`), as the live resolve does.
   const unready = async (): Promise<unknown[]> => {
@@ -1878,7 +1878,7 @@ export async function precompileLevel(game: Pick<Game, 'renderer' | 'camera' | '
     if (game.renderer.shadowMap.type === THREE.PCFSoftShadowMap) game.renderer.shadowMap.type = THREE.PCFShadowMap;
     // E153: island-wide casters draw into each shadow map in pieces, culled per cascade (shadowChunks.ts)
     if (options.chunkCasters !== false) {
-      // SF67: sliced with a painted frame between (it was one 0.3 s task on Driftwood at 4×); the pieces are the same
+      // SF67: sliced with a painted frame between (it was one 0.3 s task on one zone at 4×); the pieces are the same
       let tChunk = performance.now();
       const pauseChunking = async (): Promise<void> => {
         await (options.pause ?? frame)();
@@ -1896,9 +1896,9 @@ export async function precompileLevel(game: Pick<Game, 'renderer' | 'camera' | '
     // target, not on which, so a 1 x 1 stand-in gives the composer input buffer's programs (linear output, no tone mapping)
     const rt = game.composerBuilt ? game.composer.inputBuffer : earlyTarget();
     // A live warm-up builds its jobs in work slices too (its compile slices start only in runPrecompile): the setup below
-    // was one 190-220 ms task when a crossing prepared a resident (Driftwood and Pine drives on the phone at 4x)
+    // was one 190-220 ms task when a crossing prepared a resident (one zone and a second zone drives on the phone at 4x)
     // its owner taken now, and its setup's yields on the page's scope: after an await the ambient owner can be any
-    // task's, even a retired cell's closed scope, whose timers never fire (a setup yield on one stalled Driftwood's
+    // task's, even a retired cell's closed scope, whose timers never fire (a setup yield on one stalled one zone's
     // warm-up for 9,103 frames); `current` ends an abandoned warm-up at its next step
     const owner = options.owner ?? resourceScope();
     const live = options.sliceMs !== undefined, setup = workSlice(undefined, pageScope);

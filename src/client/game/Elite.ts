@@ -35,9 +35,9 @@ import { EliteCore, type EliteCoreEntry, type EliteCoreRule, type EliteCoreScrip
 import { EliteView, GroundTell, type EliteEnteredOwners, type EliteViewEntered } from './eliteView';
 
 /**
- * Elite — the engine's NAMED ELITE system (docs/design/nalati/elites-and-bosses.md §1; plan NALATI.md row B12). "Elites
+ * Elite — the engine's NAMED ELITE system (a shard's design doc elites-and-bosses.md §1; its plan's row B12). "Elites
  * live in the world, bosses own the screen." This is the generic half every shard reuses — each elite's own AI is an
- * `EliteScript` (Nalati's five: src/shards/nalati-grasslands/combat/elites.ts).
+ * `EliteScript` (one zone's five, in its combat/elites.ts).
  *
  *   const elites = new Elites(host, bar);            // bar = new EliteBar() (src/client/engine/ui/EliteBar.ts)
  *   elites.add(script);                              // one per elite: its EliteDef + its brain
@@ -80,7 +80,7 @@ export interface EliteDef {
   /** the phase-2 caption ("ENRAGED") */
   phase2: string;
   /** the first-kill drop (cosmetic) and the trophy every kill leaves. `skin: null` — no skin, the prize is something
-   *  else (Argymaq: the horse himself, E314 C); no `trophyName` — no trophy (Nalati: no pack, E314 C) */
+   *  else (Argymaq: the horse himself, E314 C); no `trophyName` — no trophy (one zone: no pack, E314 C) */
   drop: { skin: string | null; skinName: string; weapon: string; blurb: string; trophyName?: string };
 }
 

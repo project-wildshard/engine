@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * The animals' group, whose world-matrix pass skips what did not change (E142 aggro-perf).
  *
  * three recomputes every object's world matrix every frame (`scene.updateMatrixWorld` in `renderer.render`), visible or
- * not: ~170 animals × ~20 bones = ~3 500 matrix composes + multiplies, the largest single item of Pine Hollow's frame on
+ * not: ~170 animals × ~20 bones = ~3 500 matrix composes + multiplies, the largest single item of one zone's frame on
  * the CPU (a Performance trace at 4× CPU, the Imperial Bull fight: 2.5 ms of the frame's ~17 ms; the calm spot 1.5 ms).
  * Most of those animals stand past 140 m, where Animal.update leaves the skeleton's pose as it was (the far LOD moves
  * only the root), and many of them stand still — so their bones' world matrices come out the same, frame after frame.
@@ -21,18 +21,18 @@ import * as THREE from 'three';
  *
  * A near animal whose pose was not frozen is skipped too when every node's local transform under its root equals the
  * one of its last full update (op-pineperf, 2026-10-09): most of the near herd is not ticked on a given frame (the
- * scheduler's body rates), and at Pine Hollow's cabin 107–161 of the ~157 animals updated a frame had moved nothing.
+ * scheduler's body rates), and at one zone's cabin 107–161 of the ~157 animals updated a frame had moved nothing.
  *
  * The group also hides each animal's bone subtrees that hold nothing to draw (op-pineperf, 2026-10-09). Bones are ~80 %
- * of Pine Hollow's scene graph (~3 400 of ~4 300 nodes), and every render walk visits every visible node: the scene
+ * of one zone's scene graph (~3 400 of ~4 300 nodes), and every render walk visits every visible node: the scene
  * pass's projection, each shadow cascade's caster walk, n8ao's pre-pass and its transparency census. A bone draws
  * nothing and is no light, so a hidden all-bone subtree changes no pixel; the skinning reads the bones' world matrices,
  * which `updateMatrixWorld` still computes for hidden objects. Anything attached under a bone later (a stuck bolt)
- * shows its bone chain again (the childadded watch below). ~1.2–2.5 ms of main thread a frame at Pine's spawn / cabin.
+ * shows its bone chain again (the childadded watch below). ~1.2–2.5 ms of main thread a frame at one zone's spawn / cabin.
  */
 /** what the group needs of an animal (src/engine/entities/Animal.ts). `poseVersion` counts the animal's pose updates (its
  *  bones are posed only there): a version the group has seen with its recorded pose needs no comparison (G639: the
- *  comparison walk was 3.1 ms of Pine's frame at phone 4x, mostly animals the body rates had not ticked) */
+ *  comparison walk was 3.1 ms of one zone's frame at phone 4x, mostly animals the body rates had not ticked) */
 export interface MatrixOwner { readonly mesh: THREE.Object3D; readonly poseFrozen: boolean; readonly lastHitT: number; readonly poseVersion?: number }
 /** `version`: the animal's poseVersion when its bones last matched `pose` (-1: none proved) */
 interface Keep { root: Float64Array; parent: Float64Array; dirty: boolean; hitT: number; pose: Float64Array; version: number }

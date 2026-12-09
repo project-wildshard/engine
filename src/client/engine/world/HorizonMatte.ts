@@ -238,12 +238,12 @@ async function loadTexture(url: string): Promise<THREE.Texture> {
 }
 
 /**
- * The photoreal shard's painted horizon (Pine Hollow, PINE-HOLLOW-REMASTER PH-L5): far boreal country — rolling forested
+ * The photoreal shard's painted horizon (one zone, PH-L5): far boreal country — rolling forested
  * ridges in aerial perspective, the snow-capped range to the north, lakes and valley mist — painted with codex image_gen
  * over the clock's own sky seen from the fire lookout's deck (six chained edits, stitched and keyed:
- * `art/pine-hollow/round-10-horizon/`, scripts/horizon-matte/ `--shard pine-hollow`). Day + moonlit night, same silhouettes.
+ * its art's round-10-horizon, scripts/horizon-matte/ `--shard <slug>`). Day + moonlit night, same silhouettes.
  *
- *   const far = new PaintedHorizon(strips).build();   // Horizon.ts builds it on Pine Hollow instead of the ridge rings
+ *   const far = new PaintedHorizon(strips).build();   // Horizon.ts builds it on one zone instead of the ridge rings
  *   group.add(far.mesh); … far.load() after boot; far.update(dt, fogColor, night) every frame
  *
  * - **at infinity**: the mesh is a unit sleeve around the eye (elMax down to the nadir) whose vertex shader drops it on the
@@ -254,7 +254,7 @@ async function loadTexture(url: string): Promise<THREE.Texture> {
  *   itself. The day painting is tinted by the clock's far haze and light relative to midday (golden hour warms it, dusk
  *   dims it) and cross-fades into the night painting on the clock's `night`. Toward and below the horizon it drifts into the
  *   live fog colour with the fog's own sun in-scatter — the same haze Atmosphere.ts' `fogEdge` thickens the slab's last
- *   metres into, so the 3D edge, the haze under it and the painted valleys read as one band (Nalati N19's method).
+ *   metres into, so the 3D edge, the haze under it and the painted valleys read as one band (a second zone N19's method).
  * - **before the paintings load** (and if they fail) the band still draws the haze below the horizon: never the dome's
  *   underside, never the old white cloud sea.
  */
@@ -263,7 +263,7 @@ export class PaintedHorizon {
   private fade = 0;
   private loaded = false;
   private ready = false;
-  /** the weather's veil (PH-L10, src/shards/pine-hollow/world/weather.ts): x a rain deck over the whole band, y the dawn fog on its low rows */
+  /** the weather's veil (PH-L10, the shard's world/weather.ts): x a rain deck over the whole band, y the dawn fog on its low rows */
   readonly veil: {value:THREE.Vector2} = { value: new THREE.Vector2(0, 0) };
   private readonly u = {
     tDay: { value: placeholder() },
@@ -364,7 +364,7 @@ export class PaintedHorizon {
     if (this.ready && this.fade < 1) { this.fade = Math.min(1, this.fade + dt / FADE_IN); this.u.uFade.value = this.fade * this.fade * (3 - 2 * this.fade); }
     this.u.uFog.value.copy(fog);
     this.u.uNight.value = night;
-    // relative to midday (PineDayNight's day preset: far 0.55 / 0.64 / 0.8, light 1 / 0.96 / 0.9)
+    // relative to midday (the shard day-night clock's day preset: far 0.55 / 0.64 / 0.8, light 1 / 0.96 / 0.9)
     const t = this.u.uTint.value;
     t.setRGB(Math.min(far.r / 0.55, 1.5), Math.min(far.g / 0.64, 1.5), Math.min(far.b / 0.8, 1.5));
     t.r *= 0.65 + 0.35 * Math.min(light.r / 1.0, 1.2); t.g *= 0.65 + 0.35 * Math.min(light.g / 0.96, 1.2); t.b *= 0.65 + 0.35 * Math.min(light.b / 0.9, 1.2);

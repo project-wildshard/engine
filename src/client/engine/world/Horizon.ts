@@ -10,8 +10,8 @@ import type { LevelSpec } from '../../../shared/engine/level/spec';
 import { PATCH_ORDER, patchShader } from '../render/shaderPatches';
 
 /**
- * The far light, shared by every ring and the cloud sea: the fixed skies keep these values; Pine Hollow's day / night clock
- * (PineDayNight.ts) turns them with the hour (uniform objects, so no program changes).
+ * The far light, shared by every ring and the cloud sea: the fixed skies keep these values; one zone's day / night clock
+ * (the shard's day-night clock) turns them with the hour (uniform objects, so no program changes).
  */
 export const horizonLight: { uHazeCol: { value: THREE.Color; }; uSeaSky: { value: THREE.Color; }; uSeaSun: { value: THREE.Color; }; uSeaSunDir: { value: THREE.Vector3; }; } = {
   uHazeCol: { value: new THREE.Color(0.5, 0.58, 0.74) },
@@ -29,7 +29,7 @@ export const horizonLight: { uHazeCol: { value: THREE.Color; }; uSeaSky: { value
  */
 export class Horizon {
   group: THREE.Group = new THREE.Group();
-  /** Pine Hollow's painted horizon (PH-L5), in place of the rings and the cloud sea */
+  /** One zone's painted horizon (PH-L5), in place of the rings and the cloud sea */
   painted: PaintedHorizon | null = null;
   private cloudSea!: THREE.Mesh;
   private cloudU = { uTime: { value: 0 } };
@@ -48,7 +48,7 @@ export class Horizon {
       return this;
     }
     const ocean = (level.ground.water ?? []).some((body) => body.id === 'sea'); // an open-water level (its registered sea)
-    // Pine Hollow (PH-L5): the photoreal painting at infinity (from the lookout a flat white cloud sheet read as paper);
+    // One zone (PH-L5): the photoreal painting at infinity (from the lookout a flat white cloud sheet read as paper);
     // the slab's edge thickens into the painting's haze (Atmosphere fogEdge). On open water the strips are HorizonMatte's.
     const strips = ocean ? null : levelHorizonStrips(level);
     if (strips) {
@@ -62,7 +62,7 @@ export class Horizon {
   }
 
   /**
-   * `ShardManifest.horizon` (Nalati): each ring's height profile is shaped by compass bands — the snow range big and white
+   * `ShardManifest.horizon` (one zone): each ring's height profile is shaped by compass bands — the snow range big and white
    * across the south, the plateau rolling on as low green hills at slab height, the valley opening flat to the west,
    * a gorge in the east — instead of one noise profile the same all the way round. A ring is a three-row strip
    * (hidden foot · a shoulder at 55 % · the ridge line) with a colour ramp foot → `color` → `top`, snow above

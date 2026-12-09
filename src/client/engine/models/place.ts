@@ -603,7 +603,7 @@ function envelopeOf(boxes: Float32Array, indices: Iterable<number>): THREE.Box3 
 }
 
 /** A culler's two entry points (MEMORY-GATES MG9). Made here, their closures hold the culler alone; made inside a draw,
- *  they held that draw's whole frame for the placed model's life, every copy's placement and pose among it (Pine Hollow's
+ *  they held that draw's whole frame for the placed model's life, every copy's placement and pose among it (one zone's
  *  22,250 floor-cover copies and 918 trees: 44,000 matrices and their numbers, about 20 MB of JS heap at control). */
 function cullersOf(c: { update: (camera: THREE.Camera) => void; updateWith: (frustum: THREE.Frustum, eye: THREE.Vector3) => void }): { cull: NonNullable<Drawn['cull']>; cullWith: NonNullable<Drawn['cullWith']> } {
   return { cull: (camera) => { c.update(camera); }, cullWith: (f, e) => { c.updateWith(f, e); } };
@@ -825,7 +825,7 @@ function drawBatched<P extends object>(def: ModelDef<P>, pls: readonly Placement
   // also keeps its parts' draw flags apart (PF1: a tree's far level shares the near level's bark and needles but casts no
   // shadow on the phone; one batch per material cast every far tree's shadow, as instancing per part never did); a
   // classic look's batches are as they were. A graph on the GLSL back-end (a classic ShaderMaterial) keys the same way:
-  // as one batch per material it cast every far tree's shadow again (PF3, Pine's mill: 54 shadow trees, TSL 17)
+  // as one batch per material it cast every far tree's shadow again (PF3, one zone's mill: 54 shadow trees, TSL 17)
   interface Group { part: ModelPart; geos: { v: number; l: number; g: THREE.BufferGeometry; until: number | undefined }[] }
   const byMat = new Map<THREE.Material | string, Group>();
   const flagged = (material: THREE.Material): boolean => Reflect.get(material, 'isGraphShaderMaterial') === true;
@@ -1307,7 +1307,7 @@ export const CLAIM_MARGIN = 0.15;
  *  inside one frame's shared build budget; the loading screen keeps each caller's `every`. */
 export const LIVE_SPLIT_EVERY = 12;
 /** In play, a piece with more colliders than this and no `split` of its own splits by LIVE_SPLIT_EVERY on the engine's
- *  paced yield (OP5): Pine's 69 stump hulls landed as one unsplit registration inside a grid cell's travel window. */
+ *  paced yield (OP5): one zone's 69 stump hulls landed as one unsplit registration inside a grid cell's travel window. */
 export const LIVE_SPLIT_OVER: number = 2 * LIVE_SPLIT_EVERY;
 const _claim = new THREE.Box3();
 
@@ -1388,7 +1388,7 @@ function* placeSteps<P extends object>(def: ModelDef<P>, placements: readonly Pl
   if (extra !== undefined) drawn.colliders = [...drawn.colliders, ...extra];
   // where each copy stands, for `nearest` (float64: exact) — the placements themselves are not kept alive: no closure
   // names `placements`, `poses` or `params` (MG9: a closure that did held every copy's placement and pose for the
-  // life of the record, 22,250 floor-cover copies on Pine)
+  // life of the record, 22,250 floor-cover copies on one zone)
   const copies = placements.length;
   const points = new Float64Array(copies * 3);
   placements.forEach((pl, i) => { points[i * 3] = pl.x; points[i * 3 + 1] = pl.y; points[i * 3 + 2] = pl.z; });
@@ -1398,7 +1398,7 @@ function* placeSteps<P extends object>(def: ModelDef<P>, placements: readonly Pl
 /**
  * MG9 (WebKit): the record and its closures are made here, outside the `placeSteps` generator. JavaScriptCore keeps a
  * generator's parameters in a scope every closure made in its body holds, so a `nearest` or `copyBox` made there kept
- * `placements` (every copy's placement, 22,250 floor-cover copies on Pine) for the life of the record. V8 does not.
+ * `placements` (every copy's placement, 22,250 floor-cover copies on one zone) for the life of the record. V8 does not.
  */
 function placedOf<P extends object>(def: ModelDef<P>, o: PlaceOptions, drawn: Drawn, points: Float64Array, firstParams: P | undefined): Placed {
   const w = o.weld;

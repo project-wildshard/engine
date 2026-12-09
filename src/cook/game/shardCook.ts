@@ -200,7 +200,7 @@ function glbJson(bytes: Uint8Array): Uint8Array | undefined {
 export const ownFarView = (url: string, slug: string): boolean => url.startsWith(`/assets/${slug.replace(/^_/u, '')}/baked/far`) && /\/baked\/far(?:-impostor)?\.(?:json|glb|png)$/u.test(url);
 /** SF11: a zone's own sound-effect set folders (`/assets/<slug>/sfx/<set>/`, each beside its `sfx.json`). With no pin
  *  copying them under public/, the boot reads a set's manifest and default variants from the zone's own mounts only, so
- *  a fence shard's phone whole set carries each folder as it carries an own score (Driftwood's 16 variants). */
+ *  a fence shard's phone whole set carries each folder as it carries an own score (one zone's 16 variants). */
 export const ownSfxDirs = (urls: readonly string[], slug: string): readonly string[] => urls.flatMap(url => {
   const row = audioManifestRow(url);
   return row?.kind === 'sfx' && row.dir?.startsWith(`/assets/${slug.replace(/^_/u, '')}/sfx/`) === true ? [row.dir] : [];
@@ -208,7 +208,7 @@ export const ownSfxDirs = (urls: readonly string[], slug: string): readonly stri
 
 /** A mount's tier by its name: `.desktop`, `.phone` and a shard's `astc6/` overlay say so, and a file with a `.phone` sibling is the desktop's. */
 /** Which tiers carry a mount. SF7j (J525): a phone keeps a shard's original even beside a hand-made `.phone` copy. The client
- *  never names a shard's copy (`phoneUrl` knows the engine's own files only), so a phone set holding Nine's `scroll.phone.png`
+ *  never names a shard's copy (`phoneUrl` knows the engine's own files only), so a phone set holding one zone's `scroll.phone.png`
  *  in place of `scroll.png` answered the page's `scroll.png` with two 404s and an abort. The copy still rides on the phone,
  *  where its KTX2 row is keyed by both names (SF5d); the cook makes the tier forms, so a hand-made copy is legacy. */
 function mountTiers(): (url: string, tier: CookTier) => boolean {
@@ -248,7 +248,7 @@ export interface ShardHalf {
 
 /** DL14: whether a build writes `url`, one of a product's mounts, loose at its URL: what no part may hold, and a mount a
  *  set may name by a cooked form alone (`imageForms`), which a page that reads images fetches as itself. QA 12-06 row 1:
- *  Nalati's sets named its crowd rig `sheep.phone.rigged.glb` by its `.t512-` KTX2 GLB alone, and a phone whose GPU
+ *  one zone's sets named its crowd rig `sheep.phone.rigged.glb` by its `.t512-` KTX2 GLB alone, and a phone whose GPU
  *  vetoed KTX2 died on "Crowd rig failed" when the raw rig 404ed. */
 export function looseMount(url: string, half: Pick<ShardHalf, 'imageForms'>): boolean {
   return !(packable(url) && url.startsWith('/assets/')) || half.imageForms.has(url);
@@ -296,9 +296,9 @@ export async function preparedShardHalf(shard: OpenShardfile, wireBytes: WireByt
 export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: string = shard.slug, tiers: CookTiers = {}): ShardHalf {
   const prefix = `/shardfiles/${folder}/`, {index, source, sections} = shard, named = namedPlaces(sections);
   // D5-4: a preparation-only preview lists the default set alone (no stored fence), so `wildshard prepare` sees the boot's
-  // own reads beyond it. Listing the whole level there made every recorded fence the whole level (Pine, Nalati).
+  // own reads beyond it. Listing the whole level there made every recorded fence the whole level (one zone, a second zone).
   // SF5d: an unprepared build (cook data version 1) records no fence (FP23), so a `fence` pack set there would leave the
-  // phone's whole set without the level's mounts: Pine 0.0.18's phone asked code-parts and the navmesh from the page.
+  // phone's whole set without the level's mounts: one zone 0.0.18's phone asked code-parts and the navmesh from the page.
   const fence = fenceHints(shard), fenceSet = shard.preparationOnly === true || (shard.cook?.packs === 'fence' && shard.cook.version !== 1);
   // S3: a shard's `fence` set is a phone's recorded reads, so a desktop always lists its whole level.
   const wholeSet = (tier: CookTier, set: CookSet): boolean => set === 'whole' && (!fenceSet || tier === 'desktop');
@@ -322,7 +322,7 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   // S12b: the phone tier's files, made from the KTX2 table's own targets; the discovery document names them.
   const onTier = mountTiers(), mountByURL = new Map(mounts.map(row => [row.url, row])), mountOf = (url: string): Uint8Array | undefined => { const row = mountByURL.get(url); return row === undefined ? undefined : shard.read(row.path); };
   const mountUrls = new Set(mounts.map(row => row.url));
-  // PLAY-IN-30S TP11: and a product glTF does too, by an absolute URI (Pine's cabin-materials crate, barrel, bucket and
+  // PLAY-IN-30S TP11: and a product glTF does too, by an absolute URI (one zone's cabin-materials crate, barrel, bucket and
   // hatchet name their 1k JPG mounts): a phone that listed none of them read 2.2 MB past its download, on every visit
   // (only a shard with image mounts can name one; a preparation-only corpus indexes blobs its tarball does not hold)
   const imageMounts = mounts.some(row => /\.(?:jpe?g|png|webp)$/iu.test(row.url));
@@ -401,14 +401,14 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
   const tiered = (tier: CookTier, url: string): readonly string[] => {
     if (tier === 'desktop') {
       // Meta ZONE-SIZE-LIMITS ZL14 (J547): a desktop samples a cooked image mount's KTX2 too (texMode `ktx2` once its zone has a
-      // KTX2 set), so its sets list the KTX2 alone, as a phone's do: Pine's desktop whole set carried 53.8 MB of `tex/` JPGs beside
+      // KTX2 set), so its sets list the KTX2 alone, as a phone's do: one zone's desktop whole set carried 53.8 MB of `tex/` JPGs beside
       // their KTX2. The image stays published as a mount, so a GPU that can't sample KTX2 still reads it, and a raw reader keeps it.
-      // ZL24: a glTF's loader fetches the images it names raw, so their KTX2 is never read (Pine's cabin props, 3.3 MB)
+      // ZL24: a glTF's loader fetches the images it names raw, so their KTX2 is never read (one zone's cabin props, 3.3 MB)
       const targets = gltfImages.has(url) && !ownFarView(url, shard.slug) ? [] : (images?.desktopTargets.get(url) ?? []).filter(target => listsTexTarget(setReads, url, target));
       const cookedOnly = targets.length > 0 && !ownFarView(url, shard.slug) && !gltfImages.has(url);
       return [...(cookedOnly ? [] : [url]), ...targets.map(target => `cooked:${target}`)];
     }
-    // TP17 (meta PLAY-IN-30S D1): a phone's glTF loaders read a product GLB's image as its phone KTX2 (the 1k JPGs of Pine's crate, barrel,
+    // TP17 (meta PLAY-IN-30S D1): a phone's glTF loaders read a product GLB's image as its phone KTX2 (the 1k JPGs of one zone's crate, barrel,
     // bucket and hatchet, 2.2 MB, leave the phone set), and no phone reads a glTF image's phone copy (the fire pit's
     // `.phone.webp` brought its unread 512 KTX2)
     if (gltfCopies.has(url)) return [];
@@ -437,9 +437,9 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     return out;
   };
   // SF28: a phone that loads KTX2 reads a material's image as the cook's KTX2 of it (`standInRead.ts`), so its lists name
-  // the KTX2 (`blobRows`) and never the image (Pine 30 images, 7.5 MB; Nalati 19, 9.5 MB). A named image stays listed: a
-  // reader that names it decodes it raw (Nalati's horse atlas is a skin's map and a posed specimen's atlas)
-  // Meta ZONE-SIZE-LIMITS ZL23: and a specimen atlas no other row names, which reads its KTX2 by hash (Nalati's desktop listed 29
+  // the KTX2 (`blobRows`) and never the image (one zone 30 images, 7.5 MB; a second zone 19, 9.5 MB). A named image stays listed: a
+  // reader that names it decodes it raw (one zone's horse atlas is a skin's map and a posed specimen's atlas)
+  // Meta ZONE-SIZE-LIMITS ZL23: and a specimen atlas no other row names, which reads its KTX2 by hash (one zone's desktop listed 29
   // atlas PNGs, 36.7 MB, beside their KTX2)
   const atlasOnly = blobs === undefined ? new Set<string>() : atlasOnlyFiles(shard.index, path => shard.read(path));
   const standInsOf = (tier: CookTier): ReadonlySet<string> => {
@@ -449,10 +449,10 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
         || (tier === 'desktop' && layerBlobs.has(row.hash)))).map(row => row.hash));
   };
   // Meta ZONE-SIZE-LIMITS ZL21: a desktop that loads KTX2 reads them the same way, and listed every one of them beside its KTX2
-  // (Pine 114 images, 28.7 MB asked raw in a local desktop boot); a desktop the probe sends to images reads the published image
+  // (one zone 114 images, 28.7 MB asked raw in a local desktop boot); a desktop the probe sends to images reads the published image
   const phoneStandIns = standInsOf('phone'), desktopStandIns = standInsOf('desktop');
   // PLAY-IN-30S TP15: an entry or fence set (`entryReadSet` not whole) follows each recorded file's dependencies with no
-  // tier check, so Pine's phone, which reads its looks' desktop skin and variant table JSON, listed the desktop GLBs and
+  // tier check, so one zone's phone, which reads its looks' desktop skin and variant table JSON, listed the desktop GLBs and
   // 1024 maps under them (19.7 MB) beside the phone skins it draws. Those sets drop what tier selection says this tier
   // never fetches (`tierLibrarySteps`: the other tier's skins, horizons, scene models and texture variants), as a whole
   // set does; a file the fence recorded itself is a fact and stays (DL22).
@@ -466,10 +466,10 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     return off;
   };
   // PLAY-IN-30S TP16: a shard that declares L1 props tiles draws every one of them before entry (`wholeRefinementCover`:
-  // "every parent precedes entry"), so a set that is not whole carries them and what they need. Pine's fence predates
+  // "every parent precedes entry"), so a set that is not whole carries them and what they need. One zone's fence predates
   // that read: a phone fetched its 16 LOD 1 props tiles (0.99 MB) one by one in world assembly, past its download.
   // A shard whose ring is 'cell' draws every fine tile in full and never retires one (`ringRadius`), so a phone reads all of
-  // its LOD 0 tiles: the spawn's ring before PLAY (17 of Pine's, 0.25 MB, fetched one by one past the download) and the
+  // its LOD 0 tiles: the spawn's ring before PLAY (17 of one zone's, 0.25 MB, fetched one by one past the download) and the
   // rest just after. Its sets carry every one, so the download holds them and nothing streams in after PLAY (J546).
   const coverTiles: string[] = [];
   for (const tile of source.props?.tiles ?? []) if (tile.lod === 1 || source.ring === 'cell') coverTiles.push(tile.file, ...tile.additionalFiles ?? []);
@@ -498,9 +498,9 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
     },
     mountRows: (tier, set) => {
       // SF4: a fence shard's phone whole set also carries its own far view, which the grid reads outside any fence (the
-      // preparation records the client flow): without it a cooked Driftwood's phone read the page's engine-wide copy.
+      // preparation records the client flow): without it a cooked one zone's phone read the page's engine-wide copy.
       const music = source.audio.music;
-      // SF23: and a slots score's own sets (`sets: { pine: '<slug>' }`): the night or race slot plays outside the fence.
+      // SF23: and a slots score's own sets (`sets: { <slot>: '<slug>' }`): the night or race slot plays outside the fence.
       // a set's folder is named for its zone, so the slug filter below drops another zone's set
       const ownSets = Object.values(music?.sets ?? {}).flatMap(name => zoneScoreSet(name, ENGINE_MUSIC_STYLE)?.dir ?? []);
       const scoreDirs = [...(music?.catalogue?.mode === 'bank' && music.source ? [music.source.dir] : []), ...ownSets]
@@ -508,13 +508,13 @@ export function shardHalf(shard: OpenShardfile, wireBytes: WireBytes, folder: st
       // Muted author preparation can read the score manifest without playing its recordings.
       const ownScore = (url: string): boolean => scoreDirs.some(dir => url.startsWith(dir));
       const sfxDirs = ownSfxDirs(mounts.map(row => row.url), shard.slug), ownSfx = (url: string): boolean => sfxDirs.some(dir => url.startsWith(dir));
-      // SF11: and every phone-only mount past its fence (Pine's `baked/rain.phone.bin`, its props' `.phone.glb` LODs): no desktop
+      // SF11: and every phone-only mount past its fence (one zone's `baked/rain.phone.bin`, its props' `.phone.glb` LODs): no desktop
       // set carries a phone-only file and no pin copies it under public/ any more, so outside this set no phone could read it.
       const phoneOnly = (url: string): boolean => onTier(url, 'phone') && !onTier(url, 'desktop');
       const picked = wholeSet(tier, set) ? mounts.map(row => row.url).filter(url => onTier(url, tier))
         : set === 'whole' ? [...new Set([...fence.mounts, ...mounts.map(row => row.url).filter(url => (ownFarView(url, shard.slug) || ownScore(url) || ownSfx(url) || phoneOnly(url)) && onTier(url, tier))])] : fence.mounts;
       // a listed glTF brings the images it names: a fence that recorded the document alone left its loader fetching them
-      // from the page (Pine's props, 15 textures in a WebKit phone boot)
+      // from the page (one zone's props, 15 textures in a WebKit phone boot)
       // and a listed product glTF the images it names (TP11)
       const products = blobTextures.size === 0 ? new Set<string>() : entryReadSet(source, tier, index, sections, wholeSet(tier, set), fence.hashes);
       const urls = [...new Set([...picked, ...picked.flatMap(url => gltfTextures.get(url) ?? []), ...[...blobTextures].flatMap(([hash, uris]) => products.has(hash) ? uris : [])])];
@@ -561,7 +561,7 @@ function textureBlobs(shard: OpenShardfile, prefix: string): readonly TextureBlo
 }
 
 /** S12f2b1: the splat ground's phone colour and normal layers (`splat.phone`), as product blobs; a file the desktop set names
- *  too (Pine's phone masters are its desktop layers) is one a phone reads cooked and a desktop reads as it is. Its ARM
+ *  too (one zone's phone masters are its desktop layers) is one a phone reads cooked and a desktop reads as it is. Its ARM
  *  layers stay as they are, as the hand-made 6×6 set had them. */
 function splatPhoneLayers(shard: OpenShardfile, prefix: string): readonly SplatPhoneLayer[] {
   const splat = shard.source.props === null ? undefined : splatTerrainOf(shard.source.props);

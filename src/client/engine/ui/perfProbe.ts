@@ -3,7 +3,7 @@ import { engineString } from '../../../shared/engine/strings';
 /**
  * The on-device perf probe (E142, the heavy GPU lane): where a real phone's frame goes, measured ON the phone.
  *
- * The desktop rulers (scripts/pine-hollow-gpu.mjs) time the WebGL frame on the M5 — 1.9 ms at the iPhone's own pixel
+ * The desktop rulers (a shard's scripts/*-gpu.mjs) time the WebGL frame on the M5 — 1.9 ms at the iPhone's own pixel
  * count, ~37× under Jake's 71 ms, while the A18's GPU is only ~7–9× narrower; the iOS Simulator runs the same frame's
  * JavaScript (Safari's JSC) in 3.8 ms. What the rest is (the GPU under thermal load, iOS compositing, WebKit's WebGL
  * path) can only be read on the device. This does it in ~60 s, from the fps pill's panel (developer mode: tap the pill ▸
@@ -15,9 +15,9 @@ import { engineString } from '../../../shared/engine/strings';
  *   no HUD           the whole DOM HUD hidden (iOS compositing of the overlay)
  *   flat terrain     the ground's splat shader swapped for a flat-coloured lit material (the splat fetches + noise)
  *   no cards         the forest's needle cards hidden (the alpha-tested crown layers)
- *   no cover …       (E189, Driftwood) the ground cover hidden: all of it, its near set, its far set; `no terrain` the island's
+ *   no cover …       (E189, one zone) the ground cover hidden: all of it, its near set, its far set; `no terrain` the island's
  *                    terrain; `no viewmodel` the first-person hands and weapon. A row with nothing to hide on the shard is left out
- *                    (as are `flat terrain` / `no cards` off Pine Hollow).
+ *                    (as are `flat terrain` / `no cards` off a second zone).
  *   no shadows       the shadow map not redrawn
  *   no post          the scene straight to the canvas (no colour chain, bloom, god rays, SMAA)
  *   no scene         nothing drawn but the post chain (the floor: JS + post + compositing)
@@ -61,7 +61,7 @@ export const probeSamples: ProbeSample[] = [];
 
 interface Phase { name: string; set: (on: boolean) => void; /** false = nothing on this shard to switch: the row is left out */ applies?: () => boolean }
 
-/** the scene's top-level objects named `name` (Driftwood's 'ground-cover', 'blender-island') */
+/** the scene's top-level objects named `name` (one zone's 'ground-cover', 'blender-island') */
 function topNamed(scene: THREE.Object3D, name: string): THREE.Object3D[] { return scene.children.filter((o) => o.name === name); }
 
 /** a pass's effects (postprocessing keeps EffectPass.effects private); [] for a pass without */
@@ -113,7 +113,7 @@ function lastPassRow(name: string, passes: readonly Pass[], pick: (p: Pass) => b
   };
 }
 
-/** a row that hides `targets()` while it runs (E189: the Driftwood rows) */
+/** a row that hides `targets()` while it runs (E189: the rows) */
 function hideRow(name: string, targets: () => THREE.Object3D[]): Phase {
   const hidden: THREE.Object3D[] = [];
   return {
@@ -176,7 +176,7 @@ export async function runPerfProbe(game: Game, progress: (line: string) => void)
         else { for (const m of hiddenCards) m.visible = true; hiddenCards.length = 0; }
       },
     },
-    // E189 (Driftwood, the warm phone's grass frame): the ground cover, its near and far sets, the island's terrain, the viewmodel
+    // E189 (one zone, the warm phone's grass frame): the ground cover, its near and far sets, the island's terrain, the viewmodel
     hideRow('no cover', () => topNamed(game.scene, 'ground-cover')),
     hideRow('no near cover', () => topNamed(game.scene, 'ground-cover').flatMap((g) => g.children.filter((o) => o.name.startsWith('ground-cover-') && !o.name.endsWith('-far') && o.userData['coverProp'] !== true))),
     hideRow('no far cover', () => topNamed(game.scene, 'ground-cover').flatMap((g) => g.children.filter((o) => o.name.endsWith('-far')))),

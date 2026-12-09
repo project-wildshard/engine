@@ -95,7 +95,7 @@ function parkedDrawables(root: THREE.Object3D, camera: THREE.Camera, reveal: Set
   };
   visit(root, []);
   // G743 / G782: a drawable hidden while the destination is parked (a far placement's other LOD level, an alternate
-  // shown later) first drew at the reveal, building its pipeline in that frame (Pine 19 programs, Nalati 9). One of
+  // shown later) first drew at the reveal, building its pipeline in that frame (one zone 19 programs, a second zone 9). One of
   // each pipeline no shown drawable covers is warmed too, shown for its slice's draw only.
   const covered = new Set(out.map(object => pipelineKey(object, camera)));
   for (const { object, chain } of hidden) {
@@ -124,7 +124,7 @@ function parkedDrawables(root: THREE.Object3D, camera: THREE.Camera, reveal: Set
  * DL23 (J198, "warm shaders before control"): what `Game.firstFrame`'s parked warm will draw over `root` from `camera`,
  * the same inventory `warmParkedDraws` takes: every shown drawable in or out of the view, and one hidden drawable per
  * pipeline none of them covers. The boot's shaders step links exactly their programs; a census of the view and its warm
- * turns left 25 of Nalati's to link synchronously inside the parked draws (desktop WebKit), and the iPhone Simulator's
+ * turns left 25 of one zone's to link synchronously inside the parked draws (desktop WebKit), and the iPhone Simulator's
  * first-frame step drew frames of 348-866 ms against the 250 ms bar.
  */
 export function firstFrameDrawables(root: THREE.Object3D, camera: THREE.Camera): (object: THREE.Object3D) => boolean {
@@ -141,7 +141,7 @@ export interface ParkedDrawBudget { readonly drawables: number; readonly newMate
  *  one draw a completed frame gets, while those frames keep their cadence. The merge doubles after a frame no longer than
  *  `frameMs` and halves after a longer one (the GPU process's native work shows only as a late frame), and a merged draw's
  *  new buffers stay under `bytes`. Still one submission per completed frame: 490e215711's two submissions a frame
- *  stalled Pine's GPU process (0cea9b55cc). */
+ *  stalled one zone's GPU process (0cea9b55cc). */
 export interface ParkedDrawWiden { readonly max: number; readonly frameMs: number; readonly bytes: number }
 /** LS8: a slow slice's measured pause narrows the slices after it (`warmParkedDraws` `narrow`). */
 export interface ParkedDrawNarrow { readonly afterMs: number; readonly budget: ParkedDrawBudget }
@@ -167,7 +167,7 @@ function drawBindingKey(object: THREE.Object3D): string {
 /** The typed arrays a drawable's first draw uploads with `bufferData`: its geometry's attributes (an interleaved buffer
  * once), its index and an instanced mesh's per-instance matrices and colours. An attribute the memory saver released is
  * already on the GPU (it uploads nothing) and is never read: reading its `array` reads it back from the GPU and keeps
- * it on the CPU for good (T10: a Nalati after-reveal plan ran one 57 ms Simulator task of such read-backs). */
+ * it on the CPU for good (T10: a after-reveal plan ran one 57 ms Simulator task of such read-backs). */
 function drawBuffers(object: THREE.Object3D): ArrayBufferView[] {
   const out = new Set<ArrayBufferView>();
   const geometry: unknown = (object as THREE.Object3D & { geometry?: unknown }).geometry;
@@ -207,7 +207,7 @@ export function parkedDrawSlices<T extends THREE.Object3D>(drawables: readonly T
     const buffers = drawBuffers(object).filter(buffer => !uploaded.has(buffer));
     const size = buffers.reduce((sum, buffer) => sum + buffer.byteLength, 0);
     // G808: an exact copy (no new material, binding or buffer) builds and uploads nothing, so it rides along without a
-    // drawables place: 8-drawable cuts ahead of copies were about 9 of a Nalati arrival's 56 one-frame slices
+    // drawables place: 8-drawable cuts ahead of copies were about 9 of a arrival's 56 one-frame slices
     const costs = unseen.length > 0 || firstUse > 0 || size > 0 ? 1 : 0;
     if (slice.length > 0 && (counted + costs > budget.drawables || fresh + unseen.length > budget.newMaterials || bytes + size > byteCap
       || freshBindings + firstUse > (budget.newBindings ?? Number.POSITIVE_INFINITY))) {
@@ -305,7 +305,7 @@ export function standInTarget(real: THREE.RenderTarget, width: number, height: n
 }
 
 /** the game renderer's stand-ins, kept across warms per light shadow: each new one was a framebuffer to set up and
- *  validate (checkFramebufferStatus, 168 ms in one desktop Pine drive frame) at every warm-up that drew it */
+ *  validate (checkFramebufferStatus, 168 ms in one desktop drive frame) at every warm-up that drew it */
 const keptStandIns = new WeakMap<THREE.LightShadow, { readonly real: THREE.RenderTarget; readonly target: THREE.WebGLRenderTarget }>();
 
 /**
@@ -381,22 +381,22 @@ export type ParkedDrawRenderer = Pick<Renderer, 'render' | 'getRenderTarget' | '
 const DEFAULT_BUDGET: ParkedDrawBudget = { drawables: 8, newMaterials: 2, bufferBytes: 4 * 1024 * 1024 };
 /** Two cold bindings per live frame. Bounded copies reuse them; new buffer data stays below 512 KiB per slice.
  * A single oversized drawable still goes alone, as before. Every submitted slice waits for a completed game frame.
- * G782 (D152): raised from 1 binding and 256 KiB on an iOS Simulator Pine road entry (HEAD d99dc72ced): crossing
+ * G782 (D152): raised from 1 binding and 256 KiB on an iOS Simulator one zone road entry (HEAD d99dc72ced): crossing
  * 16.85 -> 13.35 s, held 27.6 -> 28.9 fps (median 30.3 both), longest drive frame 230 -> 115 ms, frames over 50 ms
  * 34 -> 19, no context loss; the iPhone check is the plan's device reading. */
 export const LIVE_PARKED_BUDGET: ParkedDrawBudget = { drawables: 8, newMaterials: 2, newBindings: 2, bufferBytes: 512 * 1024 };
 /** The live budget while the traveller is held at the wall on WebKit: the same pipeline fences, 2 MiB of new buffers a
- *  slice. G808: a Nalati arrival uploads 21.6 MB, so 512 KiB slices made its warm upload-bound (23 of 56 slices one
- *  0.5-3.5 MB mesh each). iOS Simulator Nalati road entry (5e4dc308c0, one run each, frame-floor --surface=sim --quiet):
+ *  slice. G808: a arrival uploads 21.6 MB, so 512 KiB slices made its warm upload-bound (23 of 56 slices one
+ *  0.5-3.5 MB mesh each). iOS Simulator one zone road entry (5e4dc308c0, one run each, frame-floor --surface=sim --quiet):
  *  crossing 7.77 -> 6.65 s, held 26.7 -> 27.7 fps, parked 1.90 -> 1.58 s (49 -> 45 slices), held models 426 -> 145 ms,
  *  drive p95 43 / max 147 both, playing 1471 -> 1473 MB, no context loss. Driving keeps LIVE_PARKED_BUDGET. */
 export const HELD_WEBKIT_PARKED_BUDGET: ParkedDrawBudget = { ...LIVE_PARKED_BUDGET, bufferBytes: 2 * 1024 * 1024 };
 /** G580 T5: while the traveller waits at the wall (engine/core/framePacing buildHeld), a slice may draw four times as
  *  many drawables: each slice costs a drawn frame, and the held view's longer frames cost no movement. Its new buffers
- *  stay under 6 MiB (G743): a cold Driftwood crossing's held slices of 12.8 and 15.6 MB filled Chromium's transfer
+ *  stay under 6 MiB (G743): a cold crossing's held slices of 12.8 and 15.6 MB filled Chromium's transfer
  *  buffer, and one 0.6-0.85 MB `bufferData` waited 125-145 ms for the GPU process (200 / 250 ms afterPlay frames).
  *  D12: its new pipelines keep the live fences (two new materials, two first-use layouts): eight a slice, widened up to
- *  eight slices a frame, put ~1 s of the GPU process's pipeline builds into four frames of 100-617 ms on a desktop Pine
+ *  eight slices a frame, put ~1 s of the GPU process's pipeline builds into four frames of 100-617 ms on a desktop one zone
  *  crossing (the frames are held, but the floor holds them to 60 / 30 fps all the same). */
 export const HELD_PARKED_BUDGET: ParkedDrawBudget = { drawables: 32, newMaterials: 2, newBindings: 2, bufferBytes: 6 * 1024 * 1024 };
 
@@ -705,7 +705,7 @@ export async function warmParkedDraws(renderer: ParkedDrawRenderer, scene: THREE
     await prepareParkedBounds(drawables, current, pause);
     await prepareParkedInstanceBounds(drawables, current, pause);
     // One slice per completed frame: a slice's native first draws (pipelines, buffer uploads) are bounded per frame, and
-    // a CPU clock cannot see them (two slices a frame under 6 ms of JavaScript stalled Pine's GPU process past 30 s).
+    // a CPU clock cannot see them (two slices a frame under 6 ms of JavaScript stalled one zone's GPU process past 30 s).
     // A drawable an earlier warm already drew exactly (G782) is left out; a slice left empty costs no frame.
     const widen = options.widen, narrow = options.narrow, seen = new Set<THREE.Material>();
     let width = 1, frameAt = Number.NaN, narrowed = false;
@@ -829,7 +829,7 @@ export type OffscreenWarmRenderer = Pick<Renderer, 'render' | 'getRenderTarget' 
  * into a 1×1 stand-in of its target, before its owner's first real update (op-hitch37, E435).
  *
  * Precompile links the pass's programs, but its first real draw still built a driver pipeline for every caster layout
- * it drew (Nalati's static look bake: about 11 between hooks right after entry, on its RGBA8 + depth-texture target).
+ * it drew (one zone's static look bake: about 11 between hooks right after entry, on its RGBA8 + depth-texture target).
  * This draws the pass the way its owner does (its scene, its camera and layers, its material as the scene's override, no
  * background, shadow maps not redrawn), but only one caster per program-and-layout key, unculled, with an instanced
  * caster's count cut to one, into a stand-in with the target's formats (`standInTarget`). The real target is never

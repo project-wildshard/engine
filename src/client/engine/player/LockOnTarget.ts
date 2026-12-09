@@ -2,8 +2,8 @@ import { app } from '../app/runtime';
 import type { InputService } from '../input/InputService';
 /**
  * LockOnTarget — the Zelda-style lock-on (E50, project/archive/2026-09-23-lock-on.md; Jake's picks: the J disc, the N locked HUD, a
- * toggle, auto-next within 8 m, a Gentle camera, melee only). Nalati (NALATI-MERGE H3): the sabre and the spear lock too
- * on every authored lockable Nalati hostile, on foot and in the saddle (Mount.pose holds its re-centring while
+ * toggle, auto-next within 8 m, a Gentle camera, melee only). One zone (H3): the sabre and the spear lock too
+ * on every authored lockable one zone hostile, on foot and in the saddle (Mount.pose holds its re-centring while
  * locked, so the view tracks the target and the stick still steers the horse); Jel Ata locks from the arena (`lockRange`).
  * It runs the shared `lockOn` state in AimTargets.ts:
  *
@@ -63,7 +63,7 @@ readonly REFRACTORY: 0.25; } = {
   OFF_YAW: 10 * DEG, OFF_PITCH: 6 * DEG, OFF_RETURN: 12, // /s: the glance springs back in ~0.25 s
   REFRACTORY: 0.25,      // s after a switch before the next flick counts
 } as const;
-/** the weapons that lock: the Driftwood swords and Nalati's sabre + spear (H3). The bow waits for its own lock (H4 / N18) */
+/** the weapons that lock: the swords and one zone's sabre + spear (H3). The bow waits for its own lock (H4 / N18) */
 
 export type FlickDir = 'left' | 'right' | 'up' | 'down';
 const SECTOR = Math.tan(60 * DEG); // a flick takes what lies within ±60° of its direction

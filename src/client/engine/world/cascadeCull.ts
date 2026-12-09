@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CSM } from 'three/examples/jsm/csm/CSM.js';
 
 /**
- * Per-cascade shadow culling (PINE-HOLLOW-REMASTER PH-P2). three culls each cascade's casters against that cascade's
+ * Per-cascade shadow culling (PH-P2). three culls each cascade's casters against that cascade's
  * shadow camera — an ortho box CSM sizes to the slice's 3D diagonal, square, and stretched toward the sun — so a small
  * caster is drawn into every cascade whose box it sits in, although a cascade's depth is only ever read by the fragments
  * of its own slice of the view. A caster's depth is read where its shadow falls: at its own position in the shadow
@@ -25,7 +25,7 @@ const _s = new THREE.Sphere();
 
 /**
  * D12: an instanced caster is one draw whose sphere spans every copy (the cove's palms, cliffs and coconuts reach across
- * the island), so it passed every cascade although most cascades hold none of its copies: at Driftwood's spawn 43 of
+ * the island), so it passed every cascade although most cascades hold none of its copies: at one zone's spawn 43 of
  * the near cascade's 60 shadow draws, and as many of each sun-fade ghost's. It is tested by its copies instead, as
  * spheres round each CELL × CELL square of them (its own space; rebuilt when its matrices, count or geometry change).
  * A cascade that holds any copy still draws them all, so every shadow texel any fragment reads is the same depth.
@@ -198,7 +198,7 @@ export function installCascadeCull(csm: CSM, camera: THREE.PerspectiveCamera): v
 }
 
 /**
- * meta DRIFTWOOD-FPS DF9 (mini-driftwood13c, 2026-11-19): a mesh drawn in the view by its pieces (shadowChunks.ts
+ * meta DF9 (mini-driftwood13c, 2026-11-19): a mesh drawn in the view by its pieces (shadowChunks.ts
  * `debug.viewPieces`) is drawn whole in a view frame only when `view` says so (most of it in view), else by its pieces;
  * every shadow pass still sees it as before (its own test, or the last cascade's).
  */
@@ -209,9 +209,9 @@ export function drawWholeOnlyInShadows(mesh: THREE.Mesh, view: (frustum: THREE.F
 }
 
 /**
- * DW (Driftwood draw budget, engine-performance §10): the last cascade draws a chunked island-wide caster (shadowChunks.ts)
+ * DW (one zone draw budget, engine-performance §10): the last cascade draws a chunked island-wide caster (shadowChunks.ts)
  * whole, in one draw, and skips its pieces; every other cascade and ghost keeps the pieces. The last cascade's footprint
- * reaches the camera's far plane, so it took most of a mesh's pieces anyway (18 + 5 of Driftwood's spawn's 62 far draws).
+ * reaches the camera's far plane, so it took most of a mesh's pieces anyway (18 + 5 of one zone's spawn's 62 far draws).
  * The whole mesh is the pieces' own triangles, material, depth material and transform, so every texel a fragment reads
  * holds the same depth; the extra triangles fall only on texels no fragment of that slice reads. The view's culling is
  * the mesh's own (the override acts only inside a shadow pass).

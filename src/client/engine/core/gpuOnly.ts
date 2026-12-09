@@ -1,5 +1,5 @@
 /**
- * Content rendered into a texture once at load (a runtime bake: the pine impostor atlas, the branch-card fallback) lives
+ * Content rendered into a texture once at load (a runtime bake: a tree impostor atlas, the branch-card fallback) lives
  * only on the GPU, so an in-place WebGL restore brings it back empty. A module that makes such a bake marks it here, and
  * src/client/engine/core/GpuRecovery.ts reloads the page on a context loss instead of restoring in place (E54).
  */
@@ -20,9 +20,9 @@ const pageLabels = new Set<string>();
 export function markGpuOnly(label: string): void { (enteredOwner() === null ? pageLabels : labels).add(label); }
 
 /**
- * A runtime bake that can paint itself again (Nalati's painted range, look v2's shadow / contact bake) registers its
+ * A runtime bake that can paint itself again (one zone's painted range, look v2's shadow / contact bake) registers its
  * re-bake here instead of marking itself GPU-only: an in-place restore calls it after re-linking the programs, before
- * the first frame (NALATI-MERGE F7), so the restore stays in place instead of reloading the page.
+ * the first frame (F7), so the restore stays in place instead of reloading the page.
  */
 const rebakes = new Set<() => void>();
 /** Repaint callback owned by its captured resource lifetime; disposal removes its captured scene and textures. */
@@ -40,12 +40,12 @@ export function gpuOnlyContent(): readonly string[] { return [...pageLabels, ...
 /**
  * QA 11-23-b row 17 (coordinator's default, "free at upload"): a released CPU copy that is the whole of its own ArrayBuffer
  * is detached at once (`ArrayBuffer.prototype.transfer(0)`), so its bytes leave now rather than when JSC next collects:
- * unforced, WebKit's footprint climbed 0.98 to 2.53 GB by Sky Reach on the garbage of each world built ahead. A view of part
+ * unforced, WebKit's footprint climbed 0.98 to 2.53 GB by one zone on the garbage of each world built ahead. A view of part
  * of a buffer (a channel read in place from its file), a buffer a cache holds (`heldBytes.ts`), a shared or resizable one, or
  * a browser with no `transfer` keeps the old path: the collector frees it.
  * The detach waits for a microtask: an upload wrapper may still hold the array past three's upload callback (vertexPack.ts
  * defers a Float32 `bufferData` to the draw's `vertexAttribPointer`, or to the microtask it queued before this callback ran),
- * and a detached array uploads as nothing (the road, Pine's ground and every packed channel drew empty when it went at once).
+ * and a detached array uploads as nothing (the road, a second zone's ground and every packed channel drew empty when it went at once).
  */
 let freedAtUpload = 0;
 export function gpuOnlyFreedBytes(): number { return freedAtUpload; }

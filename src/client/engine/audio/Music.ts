@@ -30,12 +30,12 @@ import { tap, ambientTick } from '../../../shared/engine/core/harnessTap';
 // plays one style, piano (MiniMax-Music3 stems in public/assets/music/piano/; J304, AUDIO AU16: no style choice). Its files are
 // downloaded at the loading bar and its title + this shard's slot + stings are decoded there (project/archive/2026-09-23-preload-offline.md;
 // `useBank`), so play() starts the stems at once; the synth plays only for a slot the build lacks or that failed to decode.
-// Slots: menu → 'title' (main.ts starts the music on the title screen's first gesture), Pine Hollow → 'pine', Driftwood → 'island';
+// Slots: menu → 'title' (main.ts starts the music on the title screen's first gesture), one zone → 'pine', a second zone → 'island';
 // ENTER WORLD / exit-to-menu crossfade between them over a bar. calm / alert / combat drive the tension stem's gain (0 / 0.5 / 1)
 // on the deck's bar grid. Underwater is the same low-pass (the stems run through the engine's bus). A slot change crossfades
 // over at least a bar; a retired title is decoded again from the offline cache (Cache Storage, never the network) while the
 // deck plays on. `music.duck(k)` scales the whole bus
-// (the Driftwood shrine's −3 dB, src/shards/driftwood-isle/audio/shrineHum.ts).
+// (the shrine's −3 dB, a shard's audio/shrineHum.ts).
 //
 import type { Audio } from './Audio';
 import { audioUnlocked, whenAudioUnlocked } from './unlock';
@@ -694,7 +694,7 @@ export class Music {
     if (name === 'theme') this.sync();
   }
   private stemsReady(): boolean {
-    // Pine Hollow's night / boss live in their own set: the base bank must hold the theme they fall back to
+    // One zone's night / boss live in their own set: the base bank must hold the theme they fall back to
     const b = this.bank, slot = this.source ? this.baseSlot() : this.wantSlot();
     return b !== undefined && b.genre === this._genre && slot !== null && b.slots.has(slot);
   }

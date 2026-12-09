@@ -1,5 +1,5 @@
 /**
- * Owned — what a shard's player has for good (E314, project/archive/2026-09-30-driftwood-loot.md): the trader's upgrades and cosmetics
+ * Owned — what a shard's player has for good (E314, project/archive/2026-09-30, the loot plan): the trader's upgrades and cosmetics
  * (stage 2 writes them), the sea glass charms and the trophies (stage 3), the found iron sword (stage 1), and which
  * cosmetics are worn. Saved per shard in localStorage ('ws.owned.v1': { owned: id[], worn: id[] }). The Bag's GEAR and
  * FINDS tabs read it; nothing here applies an effect (the fights read `has()` when their stage lands).
@@ -17,7 +17,7 @@
  *
  * ONE-FORMAT OF31f2 (Q37): which ids a shard keeps, their kind, label and Bag gauge come from that shard's own items
  * section (`kept` rows, `keptItems(items)`); a shard that declares none keeps nothing (OF31f5 deleted the old engine
- * table once Driftwood r9 and Pine r11 carried theirs). A saved id the shard's rows don't name is never dropped: it stays
+ * table once one zone r9 and a second zone r11 carried theirs). A saved id the shard's rows don't name is never dropped: it stays
  * in the save, unread, so a missing row costs a player nothing.
  */
 import { ownedSave, saveSlug } from '../saves';
@@ -49,8 +49,8 @@ export class KeptItems {
 const NONE = new KeptItems([]);
 /**
  * SHARD-COMPAT CP16: the kept rows a shard written before items carried `kept` (OF31f3) kept: the old engine table OF31f5
- * deleted. Kept originals Driftwood r4 (prod's head) to r8 and Pine r5 to r10 declare no kept rows yet name these ids (their
- * loadout effects, shop, progression rewards and trophies), so a room refused Driftwood r4 ("Unknown progression reward
+ * deleted. Kept originals one zone r4 (prod's head) to r8 and a second zone r5 to r10 declare no kept rows yet name these ids (their
+ * loadout effects, shop, progression rewards and trophies), so a room refused one zone r4 ("Unknown progression reward
  * charm-1"). A shard with no kept rows whose items section names one of its goods (not a trophy) keeps the whole table, as it did when
  * stored; one naming none keeps nothing.
  */
@@ -72,7 +72,7 @@ const STORED_KEPT = new KeptItems([
   { id: 'warden-longbow', kind: 'gear', label: "The Warden's Longbow" },
   { id: 'lever-rifle', kind: 'gear', label: 'Lever-action' },
 ]);
-/** The trophies are ordinary drop ids too (Mossgate's boar tusk), so only the table's own goods mark a stored shard. */
+/** The trophies are ordinary drop ids too (one zone's boar tusk), so only the table's own goods mark a stored shard. */
 const TROPHIES = new Set(['bear-claw', 'boar-tusk']);
 /** Whether `value` holds, anywhere, a string that is one of the stored table's goods. */
 function namesStoredKept(value: unknown, depth = 0): boolean {

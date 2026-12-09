@@ -211,7 +211,7 @@ export async function prepareCompressedTexture<T extends THREE.Texture>(texture:
 
 /**
  * Once a compressed texture is on the GPU its transcoded mips are dead weight in the JS heap (about as big again as the
- * GPU copy: +85–130 MB on Pine Hollow's phone boot before this): drop the texture's own reference after its upload.
+ * GPU copy: +85–130 MB on one zone's phone boot before this): drop the texture's own reference after its upload.
  * Clones share the mip data, so it is freed when the last of them has uploaded. An in-place WebGL restore could not
  * re-upload it, so a context loss reloads the page instead (gpuOnly.ts, GpuRecovery.ts — as iOS's GPU-process loss already does).
  */
@@ -273,7 +273,7 @@ export function installGltfKtx2(type: typeof GLTFLoader): void {
       },
     });
   }
-  // WILDSHARD-GAME-89: a stand-in the host does not serve (Pine Hollow rev 1 names desktop NPC GLBs it left out) must not
+  // WILDSHARD-GAME-89: a stand-in the host does not serve (one zone rev 1 names desktop NPC GLBs it left out) must not
   // end the entry: retire it for the page, report it once and load the tier's own file (embedded images) instead.
   const fetchGltf: unknown = Object.getOwnPropertyDescriptor(type.prototype, 'load')?.value;
   if (typeof fetchGltf === 'function') {
@@ -332,7 +332,7 @@ const sources = new Ktx2Sources();
  *  transcode on the buffer) one texture, as three's FileLoader shares them. */
 const reading = new Map<string, Promise<ArrayBuffer>>();
 /** `target.loadAsync(url)` without three's FileLoader, which re-streams every response chunk through a progress
- *  ReadableStream nobody here listens to (T10: its enqueue / close were ~200 ms of a Pine cold entry at phone 4x). Same
+ *  ReadableStream nobody here listens to (T10: its enqueue / close were ~200 ms of a cold entry at phone 4x). Same
  *  URL resolution (the page's modifier on the default manager), credentials, headers and status rule, then the loader's
  *  own parse. */
 export function loadKtx2(target: Pick<KTX2Loader, 'manager' | 'path' | 'requestHeader' | 'withCredentials' | 'parse'>, url: string, signal?: AbortSignal): Promise<THREE.CompressedTexture> {
@@ -434,7 +434,7 @@ export async function ktx2Texture(served: string, maxSize: typeof Infinity = Inf
  * The image fallback's one compressed exception (E435 img-fallback): on a page the capability probe turned to images
  * because sRGB ASTC / ETC2 mips read as zeros (the iOS Simulator), linear ASTC 4×4 still samples right, so a LINEAR UASTC
  * file (a tangent-space normal map, a lightmap, the cloud field: bake-ktx2's `normal` / `linear` classes) keeps its KTX2
- * stand-in — the same file and look as the KTX2 path, 1 byte a texel instead of the image's 4 (Pine Hollow's phone
+ * stand-in — the same file and look as the KTX2 path, 1 byte a texel instead of the image's 4 (one zone's phone
  * normal maps: ~110 MB of RGBA8). Its own loader with ASTC on (the page's loader has the whole family off); anything
  * that does not come back as linear ASTC (an sRGB or ETC1S file) is dropped and the caller loads the image. Null on every
  * other page: the KTX2 path and the plain images path are unchanged.
@@ -532,7 +532,7 @@ export function layerArrayMips(layers: readonly ({ readonly format: THREE.Compre
  * sRGB target, rows top-first like a canvas's getImageData; null without a renderer. The read waits on a GPU fence
  * instead of the main thread. A synchronous read
  * waits for every draw queued before it: on a software GPU (CI's SwiftShader) the painted horizon's floor read held the
- * Explorer's Pine page for 7-9 s behind the frames still rasterizing.
+ * Explorer's one zone page for 7-9 s behind the frames still rasterizing.
  */
 export async function readTexturePixelsAsync(tex: THREE.Texture, w: number, h: number, renderer: Renderer | null = gameRenderer): Promise<Uint8Array | null> {
   if (renderer === null) return null;
@@ -570,7 +570,7 @@ function topRowsFirst(out: Uint8Array, w: number, h: number): Uint8Array {
 }
 
 // OF17 (one texture form per device and tier): a texture read in its page's form gives way to the other form when its
-// read fails and the cache holds the other one. Nine Dragon's grid page read `scroll.phone-<h>.ktx2` and its offline one-shard
+// read fails and the cache holds the other one. One zone's grid page read `scroll.phone-<h>.ktx2` and its offline one-shard
 // page asked for `scroll.phone.webp`, which nothing had cached, so the read parked LOAD on RETRY for good. A stand-in's read
 // fails at once offline; an image's read fails twice and then, instead of waiting on RETRY (boot/contentRead.ts `instead`),
 // turns to the stand-in. Models (the GLTF load hook above) and terrain arrays (core/assets.ts loadPBRArray) do the same.

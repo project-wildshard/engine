@@ -429,7 +429,7 @@ export class ModelExplorer implements ExplorePane {
     const keep = new Set<THREE.Object3D>([this.studio]);
     if (this.savedBackground === undefined) {
       this.savedBackground = scene.background; scene.background = studioBackdrop();
-      // the studio is indoors: a shard's weather drawn in its post (Nine Dragon's drizzle) stops while a model is on show (E306)
+      // the studio is indoors: a shard's weather drawn in its post (one zone's drizzle) stops while a model is on show (E306)
       document.dispatchEvent(new CustomEvent('ws:studio-active', { detail: true }));
     this.world.game.app.events.emit('explore.studio', true);
       // (the Model Explorer's own: a shard's specimen light, keyed from the side the turntable opens on — frameModel)
@@ -444,7 +444,7 @@ export class ModelExplorer implements ExplorePane {
         if (node.parent === this.studio && !this.fresh.has(c)) continue; // the studio's own children are the stage
         if (!this.hidden.has(c)) this.hidden.set(c, c.visible);
         c.visible = c instanceof THREE.Light;
-        // (and every drawn thing under it off the camera's layer: Pine Hollow's forest bands and cells are culled per frame,
+        // (and every drawn thing under it off the camera's layer: one zone's forest bands and cells are culled per frame,
         // their cullers set `visible` back on, never `layers` — they floated behind the turntable)
         if (!(c instanceof THREE.Light)) c.traverse((d) => { if (drawn(d) && !this.layered.has(d)) { this.layered.set(d, d.layers.mask); d.layers.set(HIDDEN_LAYER); } });
       }
@@ -550,7 +550,7 @@ export class ModelExplorer implements ExplorePane {
   }
 
   /**
-   * A rig's reach over its idle loop (Nalati's Qyran spreads its wings past its rest pose): its first RIG_FRAMES frames on
+   * A rig's reach over its idle loop (one zone's Qyran spreads its wings past its rest pose): its first RIG_FRAMES frames on
    * show, every sixth, the posed box widens what is framed (and the fit, the zoom keeping its ratio); then the fit check.
    */
   private sampleRig(e: CatalogEntry): void {
@@ -987,13 +987,13 @@ export class ModelExplorer implements ExplorePane {
     const d = fitOrbit(bb, this.scratch, this.pitch, { x0: -(sw / src.width) * 0.84, x1: (sw / src.width) * 0.84, y0: -(sh / src.height) * 0.8, y1: (sh / src.height) * 0.8 }, 1, this.yaw, 0);
     cam.position.set(this.target.x + Math.sin(this.yaw) * cp * d, this.target.y + Math.sin(this.pitch) * d, this.target.z + Math.cos(this.yaw) * cp * d);
     cam.lookAt(this.target);
-    game.shardFrame(); // the shard's per-frame uniforms for this eye (Nine Dragon's fog), not the last frame's
+    game.shardFrame(); // the shard's per-frame uniforms for this eye (one zone's fog), not the last frame's
     game.composer.render(0);
     const c = document.createElement('canvas'); c.width = THUMB_W; c.height = THUMB_H;
     const g = c.getContext('2d');
     if (g) {
       g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, THUMB_W, THUMB_H);
-      // the frame is premultiplied and not always opaque: Nine Dragon's materials keep the view depth in alpha for its
+      // the frame is premultiplied and not always opaque: one zone's materials keep the view depth in alpha for its
       // post chain, so a copy kept those pixels translucent and they came out white once exported (E289). The screen
       // shows the frame over black: flatten it the same way
       g.globalCompositeOperation = 'destination-over';
@@ -1012,7 +1012,7 @@ export class ModelExplorer implements ExplorePane {
 
 /**
  * The box of what a model draws: its visible meshes only (a card's other weapons, a rig's hidden parts don't widen it —
- * Nine Dragon's arms read small on a disc sized for all of them), from their vertices up to 200 k of them (a rig's
+ * one zone's arms read small on a disc sized for all of them), from their vertices up to 200 k of them (a rig's
  * as posed now), else their geometry's box.
  */
 function visibleBox(o: THREE.Object3D): THREE.Box3 {
