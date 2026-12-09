@@ -60,6 +60,7 @@ export const SECTION_HOSTS = Object.freeze({
   'look/materials': ['src/client/game/shardfile/clientMaterials.ts#clientMaterials'],
   'look/keyed-sky': ['src/client/game/looks/keyedSky.ts#keyedSkyBackdrop'],
   'actors/spawn-scripts': ['src/server/game/population/spawnScript.ts#SpawnScript', '@wildshard/format/spawnScripts#parseSpawnScript'],
+  'player/levels': [], // HOST-AUDIT HA30 (0.94.0): admitted; the engine reads it at its E step.
   'player/stealth': ['src/client/game/stealth/controller.ts#StealthController', '@wildshard/format/stealth#StealthRowsSchema'],
   'view/modules': ['@wildshard/format/scriptContract#ViewModulesSchema', '@wildshard/format/scriptContract#admitScriptContract'],
   'actors/return-scripts': ['src/shared/game/population/returnProgram.ts#ReturnProgram', '@wildshard/format/decisionScripts#parseDecisionScripts'],
@@ -88,6 +89,7 @@ export const SECTION_HOSTS = Object.freeze({
   'state/migrations': ['src/shared/game/shardfile/logicalState.ts#logicalStateFromLane'],
   'state/modes': ['src/shared/engine/player/modes.ts#playerModes'],
   'sim/runtime-plan': ['src/server/game/shardfile/nativePlan.ts#prepareFolderRuntimePlan'],
+  'world/pages': [], // HOST-AUDIT HA12/HA13 (0.94.0): admitted; the engine reads it at its E step.
   'world/scenes': ['src/client/game/shardfile/worldScenes.ts#installWorldScenes'],
   'world/targets': ['src/shared/game/shardfile/worldTargets.ts#WorldTargetHost'],
   'sim/scripts': ['src/server/engine/script/decision.ts#DecisionHost', '@wildshard/format/decisionScripts#parseDecisionScripts'],

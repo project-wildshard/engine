@@ -567,3 +567,16 @@ have none of.
   strikes as `weather:strike`, wind, lifts, the cover map, declared
   channel rests and sky keys, `weather:state`) and weather in the
   world-phase read.
+
+## Pin shard-format 0.94.0
+
+- The API serves 0.94.0 (api-server v0.41.11). Engine pins it after
+  the 13:00 cut, as the coordinator asked. Every 0.94.0 step is
+  `affects: []` (spawn `time` stays read until the engine reads
+  `night`), so the cook record is again a same-output declaration at
+  1.39.0.
+- The section-host table names `world/pages` and `player/levels` with
+  no host yet. Next E steps: HA15 camps, population row, attack
+  budget, leash modes, conditions, least wind-up, burrow and breach
+  (the named population files stay the fallback); HA12/13
+  `world/pages`; HA30 `player/levels`.
