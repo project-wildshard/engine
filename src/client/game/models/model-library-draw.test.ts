@@ -7,7 +7,7 @@ import type { ModelRow } from '@wildshard/format/modelLibrary';
 import { modelContext, type ModelPart } from '@wildshard/engine/models/model';
 import { place } from '@wildshard/engine/models/place';
 import { Rng } from '@wildshard/format/seededRng';
-import { libraryCollider, libraryModelDef, libraryRowFiles, type LibrarySources } from './modelLibraryDraw';
+import { libraryCollider, libraryModelDef, libraryReach, libraryRowFiles, type LibrarySources } from './modelLibraryDraw';
 
 function isInstanced(node: Object3D): node is InstancedMesh { return node instanceof InstancedMesh; }
 
@@ -23,7 +23,13 @@ function hut(): Group {
 }
 const sources = (loaded: string[] = []): LibrarySources => {
   const scenes = new Map<string, Object3D>([['hut.glb', hut()]]), image = new Texture();
-  return { scene: file => scenes.get(file), image: file => (file.endsWith('.png') ? image : undefined), tier: 'desktop',
+  const meshes = (file: string, name: string | undefined): Mesh[] | undefined => {
+    const root = scenes.get(file), out: Mesh[] = [];
+    if (root === undefined) return undefined;
+    (name === undefined ? root : root.getObjectByName(name))?.traverse(node => { if (node instanceof Mesh) out.push(node as Mesh); });
+    return out;
+  };
+  return { meshes, image: file => (file.endsWith('.png') ? image : undefined), tier: 'desktop',
     load: (glbs, images) => { loaded.push(...glbs, ...images); return Promise.resolve(); } };
 };
 const ROW: ModelRow = { id: 'hut', category: 'buildings', file: 'hut.glb', mesh: 'body', channels: [{ name: 'aSway', size: 1 }],
@@ -72,6 +78,7 @@ describe('models/library rows draw as models', () => {
   test('levels stand at the tier distance, then the far card', () => {
     const def = libraryModelDef(ROW, sources());
     expect(def.lods?.map(lod => lod.from)).toEqual([40, 120]);
+    expect(def.lods?.every(lod => lod.tierScaled === false)).toBe(true);
     expect(libraryModelDef(ROW, { ...sources(), tier: 'phone' }).lods?.map(lod => lod.from)).toEqual([20, 120]);
     const far = def.lods?.[1]?.build(modelContext(null), { variant: '' }, new Rng(1)) ?? [];
     expect(far).toHaveLength(1);
@@ -81,18 +88,36 @@ describe('models/library rows draw as models', () => {
     expect(far[0]?.geometry.boundingBox?.max.y).toBeCloseTo(4);
   });
 
-  test('colliders keep their shapes; a capsule stands between its ends', () => {
-    expect(libraryModelDef(ROW, sources()).colliders?.({ variant: '' }, modelContext(null))).toEqual([
+  test('colliders keep their shapes for the cook; the model registers none itself (HD39)', () => {
+    expect(libraryModelDef(ROW, sources()).colliders).toBeUndefined();
+    expect((ROW.colliders ?? []).flatMap(collider => libraryCollider(collider, 'hut', sources()))).toEqual([
       { kind: 'box', x: 0, y: 1, z: 0, hx: 1, hy: 1, hz: 1 },
       { kind: 'capsule', x: 0, y: 1, z: 0, halfHeight: 1, radius: 0.3, rot: { x: 0, y: 0, z: 0, w: 1 } },
     ]);
+    expect(libraryCollider({ kind: 'capsule', from: [1, 1, 1], to: [1, 1, 1], radius: 0.5 }, 'hut', sources())).toEqual([{ kind: 'ball', x: 1, y: 1, z: 1, radius: 0.5 }]);
+    expect(() => libraryCollider({ kind: 'mesh', file: 'hut.glb', mesh: 'nope' }, 'hut', sources())).toThrow(/holds no mesh/u);
     const [mesh] = libraryCollider({ kind: 'mesh', file: 'hut.glb', mesh: 'proxy' }, 'hut', sources());
     expect(mesh?.kind).toBe('trimesh');
   });
 
-  test('a card row draws one quad', () => {
+  test('a card row draws one quad; a turning card casts only through its proxy', () => {
     const parts = build({ id: 'reed', card: { image: 'reed.png', size: [1, 2], facing: 'upright' } });
     expect(parts).toHaveLength(1);
+    expect(parts[0]?.castShadow).toBe(false);
+    const proxied = build({ id: 'reed', card: { image: 'reed.png', size: [1, 2], facing: 'upright' }, shadow: { cast: 'proxy', file: 'hut.glb', mesh: 'proxy' } });
+    expect(proxied.map(part => part.castShadow)).toEqual([false, true]);
+  });
+
+  test('a row reaches as far as its widest level or far form', () => {
+    const def = libraryModelDef(ROW, sources());
+    expect(libraryReach(def)).toBeGreaterThan(Math.hypot(1.5, 4) - 1e-6);
+  });
+
+  test('a variant palette never tints a look graph', () => {
+    const graph = new MeshStandardMaterial({ name: 'graph' });
+    const def = libraryModelDef({ ...ROW, material: 'stone', variants: [{ id: 'red', palette: { wood: [1, 0, 0] } }] }, { ...sources(), material: () => graph });
+    const red = def.build(modelContext(null), { variant: 'red' }, new Rng(1)) as readonly ModelPart[];
+    expect(red[0]?.material).toBe(graph);
   });
 
   test('two hundred copies of a three-part row are three instanced draws', () => {

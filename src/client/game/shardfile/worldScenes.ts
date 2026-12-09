@@ -56,7 +56,6 @@ import type { ModelLibrary } from '../models/geometry';
 import { admittedWorldScenePool, tierFile } from './scenePools';
 import { createWorldScene, bindWorldSceneParts } from '../models/scene';
 import { hasLentLook, lentLook, lentMappedLook, lendLooks, sceneMaterial } from './lentLooks';
-import { shardLibraryModels } from './libraryModels';
 import { runtimeLookMaterials } from './runtimeFolder';
 import { loadingUnits } from '@wildshard/engine/boot/waits';
 import { timeClientPreparation } from './preparationTiming';
@@ -270,7 +269,8 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
   const placements: WorldScenePlacementRow[] = [], declaredModels = new Map((catalogue?.models ?? []).map(model => [model.key, model]));
   const specimenKeys = new Set((section.specimens ?? []).map(model => model.key));
   // HOST-AUDIT HA11: a placement may name a `models/library` row, drawn as an ordinary model
-  const libraryModels = shardLibraryModels({ product, owner: resident, tier: TIER,
+  // HOST-AUDIT HA11: a shard with no library loads none of its reader
+  const libraryModels = !product.has('models/library') ? undefined : (await import('./libraryModels')).shardLibraryModels({ product, owner: resident, tier: TIER,
     material: id => sceneMaterial(resident, product.slug, id) ?? (hasLentLook(id) ? lentLook(id) : undefined) });
   const admissionSlice = workSlice(undefined, resident);
   await timeClientPreparation(product.slug, 'scene.placement-admission', async () => {
@@ -296,6 +296,8 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       placements.push(row);
       const model = declaredModels.get(row.model);
       if (model === undefined && !specimenKeys.has(row.model) && libraryModels?.has(row.model) !== true) throw new Error(`Missing scene placement model: ${row.model}`);
+      // a library row's geometry is shared by its copies, and its far form turns per copy: it draws single or instanced
+      if (model === undefined && libraryModels?.has(row.model) === true && row.draw !== 'single' && row.draw !== 'instanced') throw new Error(`Scene placement ${row.id} draws library row ${row.model} ${row.draw}; a library row places single or instanced`);
       if (row.batch !== undefined) {
         const batch = batches.get(row.batch);
         if (batch === undefined || row.draw !== 'batched' || model === undefined || model.choices.some(choice => [choice.draws, ...choice.lods.map(level => level.draws)].some(draws => draws.length !== 1 || draws.some(draw => draw.material !== batch.material)))) throw new Error('Scene placement cannot share the declared batch');
@@ -718,7 +720,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       const definitions = { model: (key: string) => libraryModels?.has(key) === true ? libraryModels.model(key) as unknown as ModelDef<Record<string, unknown>>
         : specimens !== null && section.specimens?.some(model => model.key === key) === true ? specimens.model(key) : sites.model(key),
         // NT6: a site model's horizontal reach from its origin (its widest choice's diagonal: any origin inside its box)
-        reach: (key: string) => Math.max(0, ...(catalogue?.models.find(model => model.key === key)?.choices.map(choice => Math.hypot(choice.size[0], choice.size[2])) ?? [])) };
+        reach: (key: string) => libraryModels?.has(key) === true ? libraryModels.reach(key) : Math.max(0, ...(catalogue?.models.find(model => model.key === key)?.choices.map(choice => Math.hypot(choice.size[0], choice.size[2])) ?? [])) };
       if (libraryModels !== undefined) await libraryModels.prepare(placements.flatMap(row => (libraryModels.has(row.model) ? [row.model] : [])));
       for (const row of placements) {
         const model = catalogue.models.find(entry => entry.key === row.model);

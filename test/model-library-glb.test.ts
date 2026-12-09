@@ -14,12 +14,16 @@ function glb(json: object): Uint8Array {
 }
 
 const HUT = glb({
+  scenes: [{ nodes: [0, 1, 2, 3] }],
   nodes: [{ name: 'body', mesh: 0 }, { name: 'far', mesh: 1 }, { name: 'Hand' }, { name: 'Root' }],
   meshes: [{ name: 'body-mesh', primitives: [{ attributes: { POSITION: 0, _SWAY: 1 } }] }, { primitives: [{ attributes: { POSITION: 0 } }] }],
-  accessors: [{ type: 'VEC3' }, { type: 'SCALAR' }],
+  accessors: [{ type: 'VEC3', count: 8 }, { type: 'SCALAR', count: 8 }],
   skins: [{ joints: [2] }],
 });
-const files = new Map([['hut.glb', HUT], ['card.png', new Uint8Array(24).fill(0x89)], ['proxy.glb', glb({ meshes: [{ name: 'p', primitives: [] }] })]]);
+const files = new Map([['hut.glb', HUT], ['card.png', new Uint8Array(24).fill(0x89)], ['proxy.glb', glb({ scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ name: 'p', primitives: [] }] })],
+  ['group.glb', glb({ scenes: [{ nodes: [0, 3] }], nodes: [{ name: 'house', children: [1, 2] }, { name: 'wall', mesh: 0 }, { name: 'roof', mesh: 1 }, { name: 'rig', mesh: 0, skin: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, _SWAY: 1 } }] }, { primitives: [{ attributes: { POSITION: 0, _SWAY: 2 } }] }],
+    accessors: [{ type: 'VEC3', count: 8 }, { type: 'SCALAR', count: 8 }, { type: 'SCALAR', count: 4 }], skins: [{ joints: [0] }] })]]);
 const errors = (models: ModelLibrary['models']): string[] => modelLibraryGlbErrors({ models }, file => files.get(file));
 
 describe('model library GLB checks', () => {
@@ -58,6 +62,18 @@ describe('model library GLB checks', () => {
     // a lod draws with the row's material, so it carries the channels too
     expect(errors([{ id: 'a', file: 'hut.glb', mesh: 'body', channels: [{ name: 'aSway', size: 1 }], lods: [{ from: 40, mesh: 'far' }] }]))
       .toEqual(['models/library a lod 0 mesh 1 primitive 0 lacks vertex channel aSway (_SWAY)']);
+  });
+
+  test('a group name picks every mesh under it, and their channels are checked one value per vertex', () => {
+    expect(errors([{ id: 'g', file: 'group.glb', mesh: 'house', channels: [{ name: 'aSway', size: 1 }] }]))
+      .toEqual(['models/library g file mesh 1 primitive 0 carries aSway (_SWAY) for 4 vertices, not its 8']);
+    expect(errors([{ id: 'g', file: 'group.glb', mesh: 'wall', channels: [{ name: 'aSway', size: 1 }] }])).toEqual([]);
+  });
+
+  test('a skinned mesh, and two channels on one attribute, are refused', () => {
+    expect(errors([{ id: 'g', file: 'group.glb', mesh: 'rig' }])).toEqual(['models/library g file: group.glb node rig is skinned; a library mesh is a plain mesh']);
+    expect(errors([{ id: 'g', file: 'group.glb', mesh: 'wall', channels: [{ name: 'aSway', size: 1 }, { name: 'aSWAY', size: 1 }] }])[0])
+      .toBe('models/library g file: vertex channels aSway and aSWAY both ride _SWAY');
   });
 
   test('a socket bone must be a skin joint', () => {

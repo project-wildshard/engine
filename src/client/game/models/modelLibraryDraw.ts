@@ -1,4 +1,4 @@
-import { Color, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D, type Texture } from 'three';
+import { BufferAttribute, Color, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type InterleavedBufferAttribute, type Material, type Mesh, type Object3D, type Texture } from 'three';
 import type { ModelCollider, ModelRow } from '@wildshard/format/modelLibrary';
 import type { ColliderSpec, ModelDef, ModelPart } from '@wildshard/engine/models/model';
 import type { ModelCategory } from '@wildshard/engine/world/registry';
@@ -18,9 +18,10 @@ import { libraryChannelAttribute } from '../../../shared/game/models/libraryGlb'
  * - **shadow**: `self` casts from what it draws, `none` casts nothing, `proxy` casts from the proxy alone (a lod level, a
  *   file or a mesh) through a material that writes no colour and no depth, so the near levels cast nothing themselves;
  * - **channels**: each declared vertex channel `aName` is the GLB's `_NAME` attribute, handed to the material as `aName`;
- * - **colliders**: boxes, spheres and capsules as they are; a mesh collider is its mesh's triangles;
+ * - **colliders**: not registered here (HD39: one set, which the server stands from its bake); `libraryCollider` gives
+ *   the registry's shapes for the cook that writes them onto the placement;
  * - **variants**: a placement's `variant` names one; its `palette` tints the GLB materials of that name, its `parts` hide
- *   the objects of a name set false.
+ *   the objects of a name set false. A row drawn with a look graph takes no palette.
  *
  * Lights, sockets, camera fade and the contact shadow are the row's too, read by `libraryLights` and `librarySocket` for
  * the systems that own them; they draw nothing here.
@@ -31,8 +32,8 @@ export interface LibraryParams { readonly variant: string }
 
 /** What the library draws from: the loaded GLBs, images and look materials. All read synchronously after `prepare`. */
 export interface LibrarySources {
-  /** the loaded scene of a product GLB; undefined: not loaded */
-  readonly scene: (file: string) => Object3D | undefined;
+  /** the meshes a name picks in a loaded product GLB, by the file's own names (`glbPick`): undefined, not loaded */
+  readonly meshes: (file: string, name: string | undefined) => readonly Mesh[] | undefined;
   /** a loaded product image */
   readonly image: (file: string) => Texture | undefined;
   /** a `look.materials` surface graph's material by id; undefined: none (the GLB's own materials draw) */
@@ -40,6 +41,8 @@ export interface LibrarySources {
   /** load every file named (GLBs and images) */
   readonly load: (glbs: readonly string[], images: readonly string[]) => Promise<void>;
   readonly tier: 'phone' | 'desktop';
+  /** keep a resource the library made (a moved geometry, a tinted material, a far form) until the library ends */
+  readonly own?: (resource: { dispose: () => void }) => void;
 }
 
 const CATEGORY: Readonly<Record<NonNullable<ModelRow['category']>, ModelCategory>> = {
@@ -62,16 +65,6 @@ export function libraryRowFiles(row: ModelRow): { readonly glbs: string[]; reado
   return { glbs: [...glbs], images: [...images] };
 }
 
-function isMesh(node: Object3D): node is Mesh { return node instanceof Mesh; }
-
-/** The meshes an object name picks in a loaded scene (that object and what hangs under it; all of them with no name). */
-function picked(scene: Object3D, name: string | undefined): Mesh[] {
-  const root = name === undefined ? scene : scene.getObjectByName(name);
-  const out: Mesh[] = [];
-  root?.traverse(node => { if (isMesh(node)) out.push(node); });
-  return out;
-}
-
 /** Whether a mesh, or an object it hangs under, is a part the variant hides. */
 function hidden(mesh: Object3D, parts: Readonly<Record<string, boolean>> | undefined): boolean {
   if (parts === undefined) return false;
@@ -79,14 +72,29 @@ function hidden(mesh: Object3D, parts: Readonly<Record<string, boolean>> | undef
   return false;
 }
 
+/** A copy of an attribute in floats (a quantized or normalized GLB attribute moves exactly only as floats). */
+function floats(geometry: BufferGeometry, name: string): void {
+  const attribute = geometry.getAttribute(name) as BufferAttribute | InterleavedBufferAttribute | undefined;
+  if (attribute === undefined || (attribute instanceof BufferAttribute && attribute.array instanceof Float32Array)) return;
+  const values = ownedArray(Float32Array, attribute.count * attribute.itemSize, { owner: 'game/model-library', asset: name, kind: 'geometry-cpu' });
+  for (let i = 0; i < attribute.count; i++) for (let c = 0; c < attribute.itemSize; c++) values[i * attribute.itemSize + c] = attribute.getComponent(i, c);
+  geometry.setAttribute(name, new BufferAttribute(values, attribute.itemSize));
+}
+
+const reaches = new WeakMap<object, () => number>();
+/** A row's horizontal reach from its origin (m), for the tiles a copy touches: its widest loaded level or far form. */
+export function libraryReach(def: ModelDef<LibraryParams>): number { return reaches.get(def)?.() ?? 0; }
+
 /**
  * A row as a model (see the module comment). `id` is `library/<row id>`; the shard's scenes place it by the row's id.
- * Each copy's geometry is the GLB's, moved into the scene root's space once and shared by every copy.
+ * Each copy's geometry is the GLB's, moved into the file's root space once (in floats) and shared by every copy, so a
+ * library row places `single` or `instanced` (the scene admission says so); merging or batching would pose it in place.
  */
 export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDef<LibraryParams> {
   const shadow = row.shadow ?? { cast: 'self' as const };
   const variants = new Map((row.variants ?? []).map(variant => [variant.id, variant]));
   const geometries = new Map<Mesh, BufferGeometry>();
+  const own = <T extends { dispose: () => void }>(resource: T): T => { sources.own?.(resource); return resource; };
   const tinted = new Map<string, Material>();
   let shadowOnly: Material | undefined;
   let far: { readonly geometry: BufferGeometry; readonly material: Material } | undefined;
@@ -95,8 +103,11 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
   const geometryOf = (mesh: Mesh): BufferGeometry => {
     let geometry = geometries.get(mesh);
     if (geometry === undefined) {
+      if (mesh instanceof SkinnedMesh || mesh instanceof InstancedMesh) throw new Error(`models/library ${row.id}: ${mesh.name} is skinned or instanced; a library mesh is a plain mesh`);
       mesh.updateWorldMatrix(true, false);
-      geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+      geometry = own(mesh.geometry.clone());
+      for (const name of ['position', 'normal', 'tangent']) floats(geometry, name);
+      geometry.applyMatrix4(mesh.matrixWorld);
       for (const channel of row.channels ?? []) {
         const name = libraryChannelAttribute(channel.name).toLowerCase(), attribute = geometry.getAttribute(name);
         if (attribute !== undefined) { geometry.setAttribute(channel.name, attribute); geometry.deleteAttribute(name); }
@@ -106,32 +117,33 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
     }
     return geometry;
   };
-  /** the material a mesh draws with under a variant: the row's look graph, else its own, tinted by the palette */
+  /** the material a mesh draws with under a variant: the row's look graph as it is (a graph's patches don't survive a
+   *  clone, so a palette never tints one), else the GLB's own, tinted by the palette slot of the GLB material's name */
   const materialOf = (mesh: Mesh, variant: string): Material => {
-    const own = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-    const base = (row.material === undefined ? undefined : sources.material?.(row.material)) ?? own;
+    const graph = row.material === undefined ? undefined : sources.material?.(row.material);
+    if (graph !== undefined) return graph;
+    const base = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     if (base === undefined) throw new Error(`models/library ${row.id}: a mesh with no material`);
     const colour = variants.get(variant)?.palette?.[base.name];
     if (colour === undefined) return base;
     const key = `${variant}\u0000${base.uuid}`;
     let made = tinted.get(key);
     if (made === undefined) {
-      made = base.clone();
+      made = own(base.clone());
       const tint: unknown = 'color' in made ? made.color : undefined;
       if (tint instanceof Color) tint.setRGB(colour[0], colour[1], colour[2]);
       tinted.set(key, made);
     }
     return made;
   };
-  const meshesOf = (file: string | undefined, mesh: string | undefined, part: string): Mesh[] => {
+  const meshesOf = (file: string | undefined, mesh: string | undefined, part: string): readonly Mesh[] => {
     if (file === undefined) throw new Error(`models/library ${row.id} ${part}: no file`);
-    const scene = sources.scene(file);
-    if (scene === undefined) throw new Error(`models/library ${row.id} ${part}: ${file} is not loaded`);
-    const meshes = picked(scene, mesh);
+    const meshes = sources.meshes(file, mesh);
+    if (meshes === undefined) throw new Error(`models/library ${row.id} ${part}: ${file} is not loaded`);
     if (meshes.length === 0) throw new Error(`models/library ${row.id} ${part}: ${file} holds no mesh ${mesh ?? ''}`);
     return meshes;
   };
-  const shadowMaterial = (): Material => (shadowOnly ??= new MeshBasicMaterial({ colorWrite: false, depthWrite: false, name: `library ${row.id} shadow` }));
+  const shadowMaterial = (): Material => (shadowOnly ??= own(new MeshBasicMaterial({ colorWrite: false, depthWrite: false, name: `library ${row.id} shadow` })));
   const proxyParts = (): ModelPart[] => {
     if (shadow.cast !== 'proxy') return [];
     const level = shadow.lod === undefined ? undefined : row.lods?.[shadow.lod];
@@ -150,7 +162,7 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
     if (far === undefined) {
       const image = sources.image(row.far.file);
       if (image === undefined) throw new Error(`models/library ${row.id} far: ${row.far.file} is not loaded`);
-      far = { geometry: cardGeometry(row.far.size), material: farMaterial(image, row.far, row.id) };
+      far = { geometry: own(cardGeometry(row.far.size)), material: own(farMaterial(image, row.far, row.id)) };
     }
     return [{ geometry: far.geometry, material: far.material, castShadow: false, receiveShadow: false }];
   };
@@ -160,23 +172,27 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
     if (far === undefined) {
       const graph = card.material === undefined ? undefined : sources.material?.(card.material);
       const image = card.image === undefined ? undefined : sources.image(card.image);
+      // a graph card stands as authored: its graph owns its vertex stage, so it isn't turned here (and the shared look
+      // is never patched in place)
       let material: Material;
       if (graph !== undefined) material = graph;
-      else if (image !== undefined) material = farMaterial(image, { kind: 'card', facing: card.facing === 'fixed' ? undefined : card.facing }, row.id);
+      else if (image !== undefined) material = own(farMaterial(image, { kind: 'card', facing: card.facing === 'fixed' ? undefined : card.facing }, row.id));
       else throw new Error(`models/library ${row.id} card: nothing to show`);
-      if (graph !== undefined && card.facing !== 'fixed') faceCamera(material, card.facing, undefined);
-      far = { geometry: cardGeometry(card.size), material };
+      far = { geometry: own(cardGeometry(card.size)), material };
     }
-    return [{ geometry: far.geometry, material: far.material, castShadow: shadow.cast === 'self', receiveShadow: false }];
+    // a turning card casts from its proxy only: the shadow pass would see the unturned quad
+    const casts = shadow.cast === 'self' && (card.facing === 'fixed' || card.material !== undefined);
+    return [{ geometry: far.geometry, material: far.material, castShadow: casts, receiveShadow: false }, ...proxyParts()];
   };
 
+  // the distances are already this tier's: `place` must not scale them again
   const lods = (row.lods ?? []).map((lod, i) => ({
-    from: distance(lod.from, sources.tier),
+    from: distance(lod.from, sources.tier), tierScaled: false as const,
     build: (_ctx: unknown, params: LibraryParams) => level(lod.file ?? row.file, lod.mesh ?? (lod.file === undefined ? row.mesh : undefined), `lod ${String(i)}`, params),
   }));
-  if (row.far !== undefined) lods.push({ from: distance(row.far.from, sources.tier), build: () => farParts() });
+  if (row.far !== undefined) lods.push({ from: distance(row.far.from, sources.tier), tierScaled: false as const, build: () => farParts() });
   const files = libraryRowFiles(row);
-  return {
+  const def: ModelDef<LibraryParams> = {
     id: `library/${row.id}`,
     name: row.id,
     category: CATEGORY[row.category ?? 'props'],
@@ -187,8 +203,16 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
     prepare: () => sources.load(files.glbs, files.images),
     build: (_ctx, params) => (row.card === undefined ? level(row.file, row.mesh, 'file', params) : cardParts()),
     ...(lods.length === 0 ? {} : { lods }),
-    ...(row.colliders === undefined ? {} : { colliders: () => (row.colliders ?? []).flatMap(collider => libraryCollider(collider, row.id, sources)) }),
+    // HD39: no colliders here. The server stands a scene's solids from its bake, so a row's colliders reach play through
+    // the placement's own `colliders` (the cook writes them from the row, `libraryCollider`), the one set both sides read
   };
+  reaches.set(def, () => {
+    if (row.file !== undefined && sources.meshes(row.file, row.mesh) !== undefined) for (const mesh of meshesOf(row.file, row.mesh, 'file')) geometryOf(mesh);
+    let reach = Math.max(row.far === undefined ? 0 : Math.hypot(row.far.size[0] / 2, row.far.size[1]), row.card === undefined ? 0 : Math.hypot(row.card.size[0] / 2, row.card.size[1]));
+    for (const geometry of geometries.values()) reach = Math.max(reach, (geometry.boundingSphere?.radius ?? 0) + Math.hypot(geometry.boundingSphere?.center.x ?? 0, geometry.boundingSphere?.center.z ?? 0));
+    return reach;
+  });
+  return def;
 }
 
 /** A quad `size` metres, standing on its bottom edge's middle, facing +z. */
@@ -252,20 +276,22 @@ function faceCamera(material: Material, facing: 'camera' | 'upright', impostor: 
 
 const UP = new Vector3(0, 1, 0);
 /** A row's collider as the registry takes it. A mesh collider is its mesh's triangles, in the row's space. */
-export function libraryCollider(collider: ModelCollider, id: string, sources: Pick<LibrarySources, 'scene'>): ColliderSpec[] {
+export function libraryCollider(collider: ModelCollider, id: string, sources: Pick<LibrarySources, 'meshes'>): ColliderSpec[] {
   switch (collider.kind) {
     case 'box': return [{ kind: 'box', x: collider.centre[0], y: collider.centre[1], z: collider.centre[2], hx: collider.half[0], hy: collider.half[1], hz: collider.half[2], ...(collider.yaw === undefined ? {} : { yaw: collider.yaw }) }];
     case 'sphere': return [{ kind: 'ball', x: collider.centre[0], y: collider.centre[1], z: collider.centre[2], radius: collider.radius }];
     case 'capsule': {
       const from = new Vector3(...collider.from), to = new Vector3(...collider.to), axis = to.clone().sub(from), length = axis.length();
-      const rot = length > 0 ? new Quaternion().setFromUnitVectors(UP, axis.divideScalar(length)) : new Quaternion();
       const mid = from.add(to).multiplyScalar(0.5);
+      if (length < 1e-6) return [{ kind: 'ball', x: mid.x, y: mid.y, z: mid.z, radius: collider.radius }];
+      const rot = new Quaternion().setFromUnitVectors(UP, axis.divideScalar(length));
       return [{ kind: 'capsule', x: mid.x, y: mid.y, z: mid.z, halfHeight: length / 2, radius: collider.radius, rot: { x: rot.x, y: rot.y, z: rot.z, w: rot.w } }];
     }
     case 'mesh': {
-      const scene = sources.scene(collider.file);
-      if (scene === undefined) throw new Error(`models/library ${id} collider: ${collider.file} is not loaded`);
-      return picked(scene, collider.mesh).map(mesh => trimeshOf(mesh));
+      const meshes = sources.meshes(collider.file, collider.mesh);
+      if (meshes === undefined) throw new Error(`models/library ${id} collider: ${collider.file} is not loaded`);
+      if (meshes.length === 0) throw new Error(`models/library ${id} collider: ${collider.file} holds no mesh ${collider.mesh ?? ''}`);
+      return meshes.map(mesh => trimeshOf(mesh));
     }
     default: return [];
   }

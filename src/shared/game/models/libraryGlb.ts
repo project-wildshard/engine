@@ -15,10 +15,12 @@ const GLB_MAGIC = 0x46546c67, GLB_VERSION = 2, JSON_CHUNK = 0x4e4f534a, HEADER =
 const WIDTHS: Readonly<Record<string, number>> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
 /** The parts of a glTF document the checks read. */
-interface GlbDocument {
-  readonly nodes?: readonly { readonly name?: string; readonly mesh?: number }[];
+export interface GlbDocument {
+  readonly scene?: number;
+  readonly scenes?: readonly { readonly nodes?: readonly number[] }[];
+  readonly nodes?: readonly { readonly name?: string; readonly mesh?: number; readonly children?: readonly number[]; readonly skin?: number; readonly extensions?: Readonly<Record<string, unknown>> }[];
   readonly meshes?: readonly { readonly name?: string; readonly primitives?: readonly { readonly attributes?: Readonly<Record<string, number>> }[] }[];
-  readonly accessors?: readonly { readonly type?: string }[];
+  readonly accessors?: readonly { readonly type?: string; readonly count?: number }[];
   readonly skins?: readonly { readonly joints?: readonly number[] }[];
 }
 
@@ -45,14 +47,41 @@ export function libraryChannelAttribute(channel: string): string {
   return `_${channel.slice(1).toUpperCase()}`;
 }
 
-/** The meshes (indices) a name picks in a document: a node of that name's mesh, else a mesh of that name. All of them
- *  when no name is given. Empty: the name picks nothing. */
-function meshesNamed(doc: GlbDocument, name: string | undefined): number[] {
-  const meshes = doc.meshes ?? [];
-  if (name === undefined) return meshes.map((_, i) => i);
-  const byNode = (doc.nodes ?? []).flatMap(node => node.name === name && typeof node.mesh === 'number' && meshes[node.mesh] !== undefined ? [node.mesh] : []);
-  if (byNode.length > 0) return [...new Set(byNode)];
-  return meshes.flatMap((mesh, i) => (mesh.name === name ? [i] : []));
+/** The nodes of the default scene, each with its subtree, in order. */
+function sceneNodes(doc: GlbDocument): number[] {
+  const nodes = doc.nodes ?? [], out: number[] = [], seen = new Set<number>();
+  const walk = (index: number): void => {
+    if (seen.has(index) || nodes[index] === undefined) return;
+    seen.add(index); out.push(index);
+    for (const child of nodes[index].children ?? []) walk(child);
+  };
+  for (const root of doc.scenes?.[doc.scene ?? 0]?.nodes ?? []) walk(root);
+  return out;
+}
+
+/**
+ * The mesh nodes a name picks in a document's default scene, by the file's own names: every mesh node under a node of
+ * that name (the node itself included), else every node drawing a mesh of that name; every mesh node with no name.
+ * Empty: the name picks nothing. The drawing side picks the same nodes (`modelLibraryDraw`).
+ */
+export function glbPick(doc: GlbDocument, name: string | undefined): number[] {
+  const nodes = doc.nodes ?? [], meshes = doc.meshes ?? [], inScene = sceneNodes(doc);
+  const drawing = (index: number): boolean => { const mesh = nodes[index]?.mesh; return typeof mesh === 'number' && meshes[mesh] !== undefined; };
+  if (name === undefined) return inScene.filter(drawing);
+  const under = new Set<number>();
+  const walk = (index: number): void => { if (under.has(index)) return; under.add(index); for (const child of nodes[index]?.children ?? []) walk(child); };
+  for (const index of inScene) if (nodes[index]?.name === name) walk(index);
+  const byNode = inScene.filter(index => under.has(index) && drawing(index));
+  if (byNode.length > 0) return byNode;
+  return inScene.filter(index => drawing(index) && meshes[nodes[index]?.mesh ?? -1]?.name === name);
+}
+
+/** Why a picked node can't be a library mesh: a skinned or GPU-instanced node draws through its rig or its instances. */
+function nodeRefusal(doc: GlbDocument, index: number): string | undefined {
+  const node = doc.nodes?.[index];
+  if (node?.skin !== undefined) return 'is skinned';
+  if (node?.extensions?.['EXT_mesh_gpu_instancing'] !== undefined) return 'is GPU-instanced';
+  return undefined;
 }
 
 /** Whether `bone` names a node that is a joint of some skin. */
@@ -61,19 +90,29 @@ function isJoint(doc: GlbDocument, bone: string): boolean {
   return (doc.nodes ?? []).some((node, i) => node.name === bone && joints.has(i));
 }
 
-/** What a set of drawn meshes gets wrong against the row's channels. */
-function channelErrors(doc: GlbDocument, meshes: readonly number[], channels: NonNullable<ModelRow['channels']>, at: string): string[] {
+/** What a set of drawn nodes gets wrong against the row's channels: each primitive carries each channel at its width,
+ *  one value per vertex. */
+function channelErrors(doc: GlbDocument, picked: readonly number[], channels: NonNullable<ModelRow['channels']>, at: string): string[] {
   const errors: string[] = [];
+  const attributes = new Map<string, string>();
+  for (const channel of channels) {
+    const attribute = libraryChannelAttribute(channel.name), other = attributes.get(attribute);
+    if (other !== undefined) errors.push(`${at}: vertex channels ${other} and ${channel.name} both ride ${attribute}`);
+    attributes.set(attribute, channel.name);
+  }
+  const meshes = [...new Set(picked.map(index => doc.nodes?.[index]?.mesh ?? -1))];
   for (const channel of channels) {
     const attribute = libraryChannelAttribute(channel.name);
     for (const index of meshes) {
       const mesh = doc.meshes?.[index];
       for (const [p, primitive] of (mesh?.primitives ?? []).entries()) {
-        const accessor = primitive.attributes?.[attribute];
-        const width = accessor === undefined ? undefined : WIDTHS[doc.accessors?.[accessor]?.type ?? ''];
+        const accessor = primitive.attributes?.[attribute], position = primitive.attributes?.['POSITION'];
+        const row = accessor === undefined ? undefined : doc.accessors?.[accessor];
+        const width = WIDTHS[row?.type ?? ''];
         const where = `${at} mesh ${mesh?.name ?? String(index)} primitive ${String(p)}`;
         if (accessor === undefined) errors.push(`${where} lacks vertex channel ${channel.name} (${attribute})`);
         else if (width !== channel.size) errors.push(`${where} carries ${channel.name} (${attribute}) ${String(width ?? 'of no type')} wide, not ${String(channel.size)}`);
+        else if (position !== undefined && row?.count !== doc.accessors?.[position]?.count) errors.push(`${where} carries ${channel.name} (${attribute}) for ${String(row?.count ?? 0)} vertices, not its ${String(doc.accessors?.[position]?.count ?? 0)}`);
       }
     }
   }
@@ -100,8 +139,12 @@ export function modelLibraryGlbErrors(library: Pick<ModelLibrary, 'models'>, byt
       const doc = read(file);
       if (doc === undefined) return undefined;
       if (typeof doc === 'string') { errors.push(`${at(part)}: ${file} ${doc}`); return undefined; }
-      const meshes = meshesNamed(doc, mesh);
+      const meshes = glbPick(doc, mesh);
       if (meshes.length === 0) { errors.push(mesh === undefined ? `${at(part)}: ${file} holds no mesh` : `${at(part)}: ${file} holds no mesh named ${mesh}`); return undefined; }
+      for (const index of meshes) {
+        const refusal = nodeRefusal(doc, index);
+        if (refusal !== undefined) { errors.push(`${at(part)}: ${file} node ${doc.nodes?.[index]?.name ?? String(index)} ${refusal}; a library mesh is a plain mesh`); return undefined; }
+      }
       return { doc, meshes };
     };
     const own = pick('file', row.file, row.mesh);

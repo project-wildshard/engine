@@ -49,9 +49,50 @@ main and rides ha-engine's releases; it cuts none and moves no pin.
 - A shard with no library, or placements that name none, runs exactly
   the code it ran: the library is undefined and every check falls back.
 - Left: lights, sockets, camera fade and contact shadows are read
-  (`libraryLights`, `librarySocket`) but have no owner wired; the server
-  doesn't register library colliders yet (HD39's one set needs the
-  server's placement collider path to read the rows too).
+  (`libraryLights`, `librarySocket`) but have no owner wired.
+
+### Codex round 1 (NO, twelve findings)
+
+Fixed:
+- colliders were client-only, so a copy blocked the page and not the
+  server (HD39). The model registers none now: the server stands a
+  scene's solids from its bake, so a row's colliders must reach play as
+  the placement's own `colliders`, written by the cook from the row
+  (`libraryCollider` gives the shapes; a capsule with one end is a
+  ball, a mesh collider naming nothing throws);
+- admission and drawing picked meshes differently. Both now pick by the
+  file's own names (`glbPick`): the default scene's nodes, a node name
+  taking every mesh under it, else a mesh name. The page maps node
+  indices to objects through the loader's associations
+  (`loadedMeshes`), so three's renames don't matter. Admission also
+  checks a channel's vertex count, two channels on one attribute, and
+  refuses skinned or GPU-instanced nodes;
+- a library row places `single` or `instanced` only (refused by name
+  otherwise): merged and batched draws pose shared geometry in place
+  and lose the per-copy frame a far form turns by;
+- quantized positions and normals become floats before the move;
+- a look graph is never cloned or patched: a graph card stands as
+  authored, and a palette tints only the GLB's own materials, found by
+  their own names;
+- a turning card casts no shadow of its own (the shadow pass would see
+  the unturned quad); card rows build their proxy too;
+- level distances are the tier's already: `tierScaled: false`;
+- a row's reach (for tiles) is its widest level or far form;
+- resources: the GLB's geometries, materials and textures, the moved
+  geometry, tints and far forms all end with the scene's resident
+  scope; a load landing after that is let go at once; a bitmap closes
+  with its texture;
+- a shard with no library imports none of it (a dynamic import behind
+  `has('models/library')`).
+
+Left, said here:
+- the byte checks run on an unreceipted folder load. A build receipt
+  says the format's asset admission passed, so the check belongs in
+  the format's `validateShardfileAssets` too; format should take it;
+- the shadow proxy costs one main-pass draw (it writes nothing); a
+  shadow-only layer is an engine-wide change;
+- a far image is one for every variant; the format says nothing of
+  per-variant far forms.
 
 ## HA28: tab and panel rows
 
