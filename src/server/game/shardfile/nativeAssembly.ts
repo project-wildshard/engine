@@ -34,12 +34,12 @@ import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
 import { countedShard } from './declaredSpawnCount';
 import { DayCycle, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { declaredWaterBody } from '@wildshard/engine/world/water/declared';
-import { waveHeight } from '@wildshard/engine/world/waves';
 import { TOON_DAY_PRESET } from '@wildshard/format/toonLook';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { declaredDay } from '../../../shared/game/shard/declaredRows';
 import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
+import { hostWaterClock } from './declaredClimate';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -135,10 +135,11 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec.curves : keyed?.curves;
   const meadow = families.has('water') ? null : field;
   const sea = families.has('water') || meadow !== null ? undefined : shard.water.find(row => row.kind === 'sea');
-  const body = sea === undefined ? undefined : declaredWaterBody(structuredClone(sea));
+  const row = sea === undefined ? undefined : structuredClone(sea);
   return host => {
     if (meadow !== null) host.useWater({ surfaceAt: meadow.queries.surfaceAt });
-    else if (body !== undefined) host.useWater({ surfaceAt: body.restAt, ...(sea?.waves === true ? { bob: (x: number, z: number) => waveHeight(x, z, host.clock.now) } : {}) });
+    // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`) and its driven level, on this host's clock
+    else if (row !== undefined) { const body = declaredWaterBody(row, hostWaterClock(host)), swell = body.swellAt; host.useWater({ surfaceAt: body.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
     if (days !== undefined) return host.useDayClock(declaredDay(days, lookCurves));
     if (toon !== undefined) { const clock = new DayCycle(dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec); clock.cycle = toon.cycleSeconds; return host.useDayClock(clock); }
     if (keyed !== undefined) return host.useDayClock(new DayCycle(keyed));

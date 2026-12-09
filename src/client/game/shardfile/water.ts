@@ -5,4 +5,4 @@ import type { WaterBody } from '@wildshard/engine/world/water/body';
 import { WaterSchema } from '@wildshard/format/water';
 
 /** Validate untrusted declarations and return fresh motor-compatible bodies for one level instance. */
-export function shardfileWater(input: unknown): WaterBody[] { return v.parse(WaterSchema, input).map(declaredWaterBody); }
+export function shardfileWater(input: unknown): WaterBody[] { return v.parse(WaterSchema, input).map(row => declaredWaterBody(row)); }

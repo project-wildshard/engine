@@ -67,3 +67,26 @@ migrations, so a shard that has not rebuilt plays as it did.
   shadow) is a renderer job of its own, and `ease` (a scripted time
   blending in) waits for it. Nalati's clock in its named weather file
   moves when Nalati rebuilds (Z).
+
+## HA10, one swell and a driven level
+
+- `waves.ts` no longer keeps its own Gerstner arithmetic: its terms
+  are the format's `swellTerms(LAGOON_SWELL)`, and `waveDisplace` /
+  `waveHeight` take any body's terms (the zero-allocation loop stays,
+  since boats and foam call it every frame). A test holds them to the
+  format's `swellDisplace` / `swellHeight` bit for bit, and `seaDamp`
+  is `shoreDamp`.
+- A declared body's swell is its own `swell`, else the lagoon's for a
+  sea's deprecated `waves: true`. The format's `ha10-sea-swell` writes
+  that same swell, so a migrated Driftwood rides the same sea: the
+  test holds a flagged sea and a migrated one equal at every point.
+- `driver` (`levelDriver.ts`): a tide reads `tideLevel` on the clock
+  it is handed (server: the host's fixed-step seconds, and its day
+  clock's days for `per: 'days'`); states stand at `start` and ease by
+  `statesLevel` when moved, a move turned back retracing its curve.
+  Both are pure functions of the clock, so the server, the page and a
+  replay agree without stepping anything. `bodyDepth` is the format's
+  `waterDepth` over a body.
+- Server: the three places that gave the swimmer a `bob` from the
+  lagoon sum now read the body's own swell (`water.sea`'s native host
+  keeps the lagoon when its sea declares none, as it always did).

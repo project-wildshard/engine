@@ -5,9 +5,15 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishDay } from '@wildshard/engine/sim/shardRows';
 import { declaredDay, declaredWeather } from '../../../shared/game/shard/declaredRows';
 import { publishWeather } from '../weather/wire';
+import type { WaterClock } from '@wildshard/engine/world/water/levelDriver';
 
 const climateDays = new WeakMap<SimHost, Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'>>();
 /** The day `host` runs: its own clock, else the shard's authored `world/days` row this installed (OF29a's `time` reads it). */
+/** HOST-AUDIT HA10: the clock a driven water level reads on this host: its fixed-step seconds, and the days of its day
+ *  clock (seconds over the day's length; none without a clock, so a tide by days stands at its start). */
+export function hostWaterClock(host: SimHost): WaterClock {
+  return { seconds: () => host.clock.now, days: () => { const minutes = host.dayClock?.dayMinutes; return minutes === undefined || minutes <= 0 ? 0 : host.clock.now / (minutes * 60); } };
+}
 export function hostDay(host: SimHost): Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'> | undefined { return host.dayClock ?? climateDays.get(host); }
 
 /**

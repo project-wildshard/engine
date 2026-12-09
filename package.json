@@ -778,6 +778,7 @@
     "./audio/cueRouting": "./src/client/engine/audio/cueRouting.ts",
     "./audio/declared": "./src/client/engine/audio/declared.ts",
     "./world/water/declared": "./src/shared/engine/world/water/declared.ts",
+    "./world/water/levelDriver": "./src/shared/engine/world/water/levelDriver.ts",
     "./world/yawFrame": "./src/shared/engine/world/yawFrame.ts",
     "./world/declaredProps": "./src/client/engine/world/declaredProps.ts",
     "./physics/declaredProps": "./src/shared/engine/physics/declaredProps.ts",

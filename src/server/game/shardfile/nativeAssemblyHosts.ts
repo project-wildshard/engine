@@ -73,6 +73,7 @@ import { installNativeGroupRows } from './groupRuntime';
 import { need, readAssemblyInput, type AssemblyPrepared, type NativeAssemblyContext } from './nativeAssemblyInput';
 import { installBodyScripts, installCombatMotion } from './nativeRuntimeLoans';
 import { registerInstalled } from './installedSides';
+import { hostWaterClock } from './declaredClimate';
 
 /** What one install's hosts hand each other, in the plan's order. A later host reads what an earlier one left. */
 export interface AssemblyRun<C extends NativeAssemblyContext> {
@@ -325,7 +326,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'day.declared': { const clock = await readAssemblyInput<ConstructorParameters<typeof DayCycle>[0]>(product, row.clock); return run => { run.day = run.host.useDayClock(new DayCycle(clock)); }; }
     case 'water.sea': {
       const body = structuredClone(need(shard.water.find(water => water.id === row.id && water.kind === 'sea'), 'Native assembly requires its admitted sea'));
-      return run => { const sea = declaredWaterBody(body); run.host.useWater({ surfaceAt: sea.restAt, bob: (x: number, z: number) => waveHeight(x, z, run.host.clock.now) }); };
+      // HOST-AUDIT HA10: the sea's own swell when it declares one (else the lagoon's, as this host always rode), its level driven
+      return run => { const sea = declaredWaterBody(body, hostWaterClock(run.host)), swell = sea.swellAt; run.host.useWater({ surfaceAt: sea.restAt, bob: (x: number, z: number) => swell === undefined ? waveHeight(x, z, run.host.clock.now) : swell(x, z, run.host.clock.now) }); };
     }
     case 'water.field': return run => { run.host.useWater({ surfaceAt: fieldOf(at).queries.surfaceAt }); };
     case 'combat.motion': return run => { installCombatMotion(run.host, run.context, row.speed); };

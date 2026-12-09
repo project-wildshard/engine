@@ -1,3 +1,5 @@
+import type { GerstnerTerms } from '../waves';
+import type { WaterLevel } from './levelDriver';
 import type { Scope } from '../../app/scope';
 /** A registered body's eye or Explorer map view; shading remains body-owned. */
 export type WaterView = 'eye' | 'top-down';
@@ -17,6 +19,10 @@ export interface WaterBody {
   /** The swell at (x, z) at `seconds` on the fixed step, as the motion law floats on it: `surfaceAt` reads the drawn clock, which
    *  a replay is not on. Omitted: a body with no swell of its own (P1-E5.3-A14). */
   readonly swellAt?: (x: number, z: number, seconds: number) => number;
+  /** HOST-AUDIT HA10: the body's swell terms (the drawn surface feeds the same ones), when it has a swell */
+  readonly swell?: GerstnerTerms;
+  /** HOST-AUDIT HA10: what moves the body's level (`world/water` `driver`), when it names one */
+  readonly driver?: WaterLevel;
   /** whether the point (x, y, z) is under this body's surface */
   readonly inside: (x: number, z: number, y: number) => boolean;
   /** the rest surface over (x, z) — what the player swims and wades against — or null where the body doesn't reach */

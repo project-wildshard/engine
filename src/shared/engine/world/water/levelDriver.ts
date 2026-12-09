@@ -1,0 +1,64 @@
+import { statesLevel, tideLevel, type WaterDriver, type WaterStates } from '@wildshard/format/waterMotion';
+
+/**
+ * HOST-AUDIT HA10 (G4): what moves a water body's level (`world/water` `driver`), read on the clock it is handed, so
+ * the server, the page and a replay read the same level at the same second without stepping anything:
+ *
+ * - a `tide` stands at the format's `tideLevel` at the clock's seconds (or its days, `per: 'days'`, on the one day
+ *   clock);
+ * - `states` stand at the `start` state until moved; a move eases over `ease` seconds by the format's `statesLevel`, and
+ *   a move back mid-way runs the same move backward, so the level retraces its curve.
+ */
+
+/** The clock a driven level reads: seconds on the fixed step, and the day clock's days when the shard has one. */
+export interface WaterClock { readonly seconds: () => number; readonly days?: () => number }
+
+/** One move of a states driver: from, to, where it stood when it last turned, and which way it runs. */
+interface StatesMove { from: string; to: string; progress: number; at: number; direction: 1 | -1 }
+
+/** A body's driven level. */
+export interface WaterLevel {
+  /** The level now. */
+  readonly level: () => number;
+  /** The state a states driver stands in or heads for (undefined for a tide). */
+  readonly state: () => string | undefined;
+  /** Move a states driver to a named state; false for a tide or an unknown state. */
+  readonly move: (state: string) => boolean;
+  /** The highest the driver lifts the level (entry clearance reads it). */
+  readonly highest: number;
+}
+
+function clampUnit(value: number): number { return Math.min(1, Math.max(0, value)); }
+
+/** A states driver's level, moved by `move` and read at the clock's seconds. */
+function statesDriver(row: Readonly<WaterStates>, clock: WaterClock): WaterLevel {
+  if (!row.states.some(state => state.id === row.start)) throw new Error(`Water states start ${row.start} is not one of its states`);
+  const ease = Math.max(row.ease, 1e-6);
+  let move: StatesMove = { from: row.start, to: row.start, progress: 1, at: clock.seconds(), direction: 1 };
+  const progress = (): number => clampUnit(move.progress + move.direction * (clock.seconds() - move.at) / ease);
+  return {
+    level: () => statesLevel(row, { from: move.from, to: move.to, progress: progress() }),
+    state: () => move.direction === 1 ? move.to : move.from,
+    move: (state: string): boolean => {
+      if (!row.states.some(entry => entry.id === state)) return false;
+      const now = clock.seconds(), at = progress();
+      const heading = move.direction === 1 ? move.to : move.from;
+      if (state === heading) return true;
+      // a move back to where this move came from runs it backward from where it stands
+      if (state === (move.direction === 1 ? move.from : move.to)) { move = { ...move, progress: at, at: now, direction: move.direction === 1 ? -1 : 1 }; return true; }
+      // a new state starts from the state it stands nearer
+      const standing = at >= 0.5 ? move.to : move.from;
+      move = { from: standing, to: state, progress: 0, at: now, direction: 1 };
+      return true;
+    },
+    highest: Math.max(...row.states.map(state => state.level)),
+  };
+}
+
+/** The driven level of a body declared at `rest`, or undefined when it names no driver (its level stands). */
+export function waterLevelDriver(driver: Readonly<WaterDriver> | undefined, clock: WaterClock): WaterLevel | undefined {
+  if (driver === undefined) return undefined;
+  if (driver.kind === 'states') return statesDriver(driver, clock);
+  const reading = driver.per === 'days' ? (): number => clock.days?.() ?? 0 : clock.seconds;
+  return { level: () => tideLevel(driver, reading()), state: () => undefined, move: () => false, highest: Math.max(driver.low, driver.high) };
+}

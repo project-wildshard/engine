@@ -1,5 +1,7 @@
 import type { WaterBody } from './body';
-import { waterExtent, waveHeight } from '../waves';
+import { LAGOON_SWELL, waterDepth, type WaterDriver, type WaterSwell } from '@wildshard/format/waterMotion';
+import { swellTermsOf, waterExtent, waveClock, waveHeight, type GerstnerTerms } from '../waves';
+import { waterLevelDriver, type WaterClock } from './levelDriver';
 import { SHORE_REVETMENT_INNER_FACE } from '../../sim/shore';
 import { insidePolygon } from '../yawFrame';
 import { CHUNK_HALF, ENTRY_WIDTH, ENTRY_ASPHALT } from '../../core/config';
@@ -19,8 +21,8 @@ export function dryEntryContains(edge: DryEntryEdge, x: number, z: number): bool
 
 /** One bounded water region in the shard's local frame; stream point heights describe a sloping rest surface. */
 export type WaterDeclaration = (
-  | { id: string; kind: 'pool'; level: number; shape: { kind: 'circle'; x: number; z: number; radius: number } | { kind: 'polygon'; points: readonly (readonly [number, number])[] } }
-  | { id: 'sea'; kind: 'sea'; level: number; waves: boolean }
+  | { id: string; kind: 'pool'; level: number; shape: { kind: 'circle'; x: number; z: number; radius: number } | { kind: 'polygon'; points: readonly (readonly [number, number])[] }; swell?: WaterSwell | undefined; driver?: WaterDriver | undefined }
+  | { id: 'sea'; kind: 'sea'; level: number; waves: boolean; swell?: WaterSwell | undefined; driver?: WaterDriver | undefined }
   | { id: string; kind: 'stream'; width: number; points: readonly { x: number; z: number; level: number; under?: string | undefined }[];
       levels?: Readonly<Record<string, number>> | undefined }
 ) & { dryEntries?: readonly DryEntryEdge[] | undefined };
@@ -36,11 +38,25 @@ export function setLiveWaterLevel(name: string, level: number): void {
   LIVE.set(name, level);
 }
 
+/** HOST-AUDIT HA10 (G4): a body's swell: its own `swell`, else the lagoon swell a sea's deprecated `waves: true` meant
+ *  (the format's `ha10-sea-swell` writes that same swell), else none. */
+export function declaredSwell(input: WaterDeclaration): GerstnerTerms | undefined {
+  if (input.kind === 'stream') return undefined;
+  if (input.swell !== undefined) return swellTermsOf(input.swell);
+  return input.kind === 'sea' && input.waves ? swellTermsOf(LAGOON_SWELL) : undefined;
+}
+
+/** The drawn clock: what a body with no clock of its own reads its driven level on. */
+const DRAWN: WaterClock = { seconds: () => waveClock.t };
+
 /** Compile validated data into the existing swim/wade port, with no renderer or import-time registration. A sea stops
- *  at the shore revetment's inner face when a grid cell confines the water (`waterExtent`; unbounded standalone). */
-export function declaredWaterBody(input: WaterDeclaration): WaterBody {
+ *  at the shore revetment's inner face when a grid cell confines the water (`waterExtent`; unbounded standalone).
+ *  HOST-AUDIT HA10: a body's `swell` rides its surface, and its `driver` moves its level on `clock`. */
+export function declaredWaterBody(input: WaterDeclaration, clock: WaterClock = DRAWN): WaterBody {
   const data = structuredClone(input);
   const level = data.kind === 'stream' ? data.points[0]?.level ?? 0 : data.level;
+  const terms = declaredSwell(data), driven = data.kind === 'stream' ? undefined : waterLevelDriver(data.driver, clock);
+  const standing = driven === undefined ? (): number => level : driven.level;
   // Keep lookup metadata in the body; every sample still reads live levels.
   const rest = data.kind === 'stream' ? data.levels : undefined;
   // FC16: each stream segment's box widened by half the stream's width (min x, max x, min z, max z). A point outside it is
@@ -71,12 +87,12 @@ export function declaredWaterBody(input: WaterDeclaration): WaterBody {
       if (edge === undefined) throw new Error('Invalid dry entryway');
       if (dryEntryContains(edge, x, z)) return null;
     }
-    if (data.kind === 'sea') return Math.max(Math.abs(x), Math.abs(z)) <= waterExtent.uWaterHalf.value - SHORE_REVETMENT_INNER_FACE ? data.level : null;
+    if (data.kind === 'sea') return Math.max(Math.abs(x), Math.abs(z)) <= waterExtent.uWaterHalf.value - SHORE_REVETMENT_INNER_FACE ? standing() : null;
     if (data.kind === 'pool') {
       const shape = data.shape;
-      if (shape.kind === 'circle') return Math.hypot(x - shape.x, z - shape.z) < shape.radius ? data.level : null;
+      if (shape.kind === 'circle') return Math.hypot(x - shape.x, z - shape.z) < shape.radius ? standing() : null;
       if (z < back || z > front) return null;
-      return insidePolygon(shape.points, x, z) ? data.level : null;
+      return insidePolygon(shape.points, x, z) ? standing() : null;
     }
     // A point outside the union's bounds fails every existing segment-box
     // check below. Live heights, nearest ties and interpolation stay unchanged.
@@ -100,7 +116,15 @@ export function declaredWaterBody(input: WaterDeclaration): WaterBody {
     }
     return distance < data.width / 2 ? height : null;
   };
-  const surfaceAt = (x: number, z: number): number => !Number.isFinite(x) || !Number.isFinite(z) ? level : (restAt(x, z) ?? level) + (data.kind === 'sea' && data.waves ? waveHeight(x, z) : 0);
-  return { id: data.id, level, restAt, surfaceAt, ...(data.kind === 'sea' && data.waves ? { swellAt: (x: number, z: number, seconds: number) => waveHeight(x, z, seconds) } : {}),
+  const surfaceAt = (x: number, z: number): number => !Number.isFinite(x) || !Number.isFinite(z) ? level : (restAt(x, z) ?? standing()) + (terms === undefined ? 0 : waveHeight(x, z, waveClock.t, 1, terms));
+  return { id: data.id, level, restAt, surfaceAt, ...(terms === undefined ? {} : { swellAt: (x: number, z: number, seconds: number) => waveHeight(x, z, seconds, 1, terms), swell: terms }),
+    ...(driven === undefined ? {} : { driver: driven }),
     inside: (x, z, y) => Number.isFinite(y) && restAt(x, z) !== null && y < surfaceAt(x, z) };
+}
+
+/** HOST-AUDIT HA10: how deep the water stands over `ground` at (x, z): the body's rest level there plus its swell at
+ *  `seconds`, 0 where it does not reach (the format's `waterDepth`). */
+export function bodyDepth(body: Pick<WaterBody, 'restAt' | 'swellAt'>, x: number, z: number, ground: number, seconds: number): number {
+  const rest = body.restAt(x, z);
+  return waterDepth(rest === null ? undefined : rest + (body.swellAt?.(x, z, seconds) ?? 0), ground);
 }

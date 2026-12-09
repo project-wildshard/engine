@@ -43,7 +43,6 @@ import { DirectorStageLane, bindDirectorActions, type DirectorActionBinding } fr
 import { directorDayRange, directorDataHostIssues } from '@wildshard/format/directorStages';
 import { DEFAULT_NORMALIZED_DAY, normalizedDayClock, inNormalizedDayRange, type DayCycle } from '@wildshard/engine/world/dayCycle';
 import { SIM_API_VERSION } from '@wildshard/engine/sim/apiVersion';
-import { waveHeight } from '@wildshard/engine/world/waves';
 import { createSimHost, type SimHost, type SimCommand, type SimHostPorts, type SimLevel, type SimStrike, type SimValue } from "@wildshard/engine/sim";
 import { addBakedTerrainCollider } from "@wildshard/engine/physics/terrainTiles";
 import { decodeTerrainTile, terrainTileHeight, type TerrainTileData } from "@wildshard/format/terrainTileBytes";
@@ -116,6 +115,7 @@ import { installDeclaredPatrols } from '../shardfile/declaredPatrols';
 import { installDeclaredRanks } from '../shardfile/declaredRanks';
 import { recordPrimitives } from '../shardfile/hostPrimitives';
 import { saveRevision } from '@wildshard/engine/game/shardfile/saveRevision';
+import { hostWaterClock } from '../shardfile/declaredClimate';
 
 type Physics = SimHost['physics'];
 type PropColliderPort = NonNullable<ReturnType<ReturnType<typeof installShardfileColliders>['get']>>;
@@ -524,11 +524,12 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const liftEntries = socketLiftEntries(shard.entryways), resetMovers = new Set(liftEntries.flatMap(entry => [entry.lift.mover, entry.lift.gate]));
     if (liftEntries.length > 0 && !host.embedded && !ports.restoring && !ports.entrySocketsProvided) installEntrySockets(host.physics, host.scope, [{ x: 0, z: 0 }]);
     const water = ports.water ?? new WaterBodies();
-    if (ports.water === undefined) for (const row of [...shard.water].sort((a, b) => Number(a.kind === 'sea') - Number(b.kind === 'sea'))) water.add(declaredWaterBody(row), host.scope);
+    if (ports.water === undefined) for (const row of [...shard.water].sort((a, b) => Number(a.kind === 'sea') - Number(b.kind === 'sea'))) water.add(declaredWaterBody(row, hostWaterClock(host)), host.scope);
     // ONE-FORMAT OF40a: the `water.sea` primitive from a plain upload. A declared sea row gives the player its water (wade,
     // swim, the swell), as Driftwood's native host does; a native product keeps installing its own.
     const sea = ports.water === undefined && shard.runtime === null && !host.embedded && !host.hasWater ? water.sea : null;
-    if (sea !== null) { const waves = shard.water.some(row => row.kind === 'sea' && row.waves); host.useWater({ surfaceAt: sea.restAt, ...(waves ? { bob: (x: number, z: number) => waveHeight(x, z, host.clock.now) } : {}) }); }
+    // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`)
+    if (sea !== null) { const swell = sea.swellAt; host.useWater({ surfaceAt: sea.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
     const ids = shardfileColliderIds(shard);
     if (portals.length > 0) {
       const safe = () => { if (portalTransitioning(host.physics)) throw new Error('Cannot step or snapshot during a portal transfer'); };
