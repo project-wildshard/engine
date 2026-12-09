@@ -21,3 +21,15 @@ export function serveRead(read: EngineRead, value: Served, scope: Scope): void {
 export function engineRead(read: EngineRead): number | string | undefined {
   return served.get(read)?.();
 }
+
+/** HOST-AUDIT HA28: the HUD's banner lane, where a declared `banner` says its moment's words. Served by the HUD for its life. */
+let lane: { readonly say: (text: string) => void } | null = null;
+export function serveBanner(say: (text: string) => void, scope: Scope): void {
+  const own = { say }; lane = own;
+  scope.onDispose(() => { if (lane === own) lane = null; });
+}
+/** Say `text` in the banner lane; false when no HUD serves one. */
+export function engineBanner(text: string): boolean {
+  if (lane === null) return false;
+  lane.say(text); return true;
+}

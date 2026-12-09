@@ -1,4 +1,6 @@
-import type { Badge, Binding, Chip, HudSlot, Meter, Readout, ShowRule, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Banner, Binding, Chip, HudSlot, Meter, Purse, Readout, ShowRule, UiWidget } from '@wildshard/format/uiWidgets';
+import { app } from '../app/runtime';
+import { engineBanner } from './engineReads';
 import type { Scope } from '../../../shared/engine/app/scope';
 import { engineString } from '../../../shared/engine/strings';
 import type { SystemSpec } from '../app/systems';
@@ -8,7 +10,8 @@ import { icon } from './icons';
 /**
  * HOST-AUDIT HA28 (G25): the HUD widgets a shard declares (`ui/ui` `widgets` rows), drawn in the engine's own look. A row
  * says what a widget shows and which named slot it sits in; the engine places it. This first cut draws the status
- * widgets, `meter`, `readout`, `chip` and `badge`, in the HUD's bands; the other kinds are listed in `waiting` until they draw.
+ * widgets, `meter`, `readout`, `chip` and `badge`, in the HUD's bands, and says the `banner` moments it tells; the other
+ * kinds are listed in `waiting` until they draw.
  */
 
 /** What a widget reads: a declared state field (the player's or the shared world's) or one of the engine's own values.
@@ -21,6 +24,23 @@ export interface DeclaredWidgetPorts {
   readonly read: WidgetRead;
   /** whether the player is in a fight now (a `show: 'fight'` widget shows only then); never, when absent */
   readonly fighting?: () => boolean;
+  /** the engine's moments a `banner` says (the app's events by default) */
+  readonly moments?: (on: (moment: Banner['moment']) => void, scope: Scope) => void;
+  /** a `ui/strings` key's words (the level's strings by default); undefined: no such key, and the banner keeps quiet */
+  readonly say?: (key: string) => string | undefined;
+  /** the banner lane (the HUD's, `engineBanner`, by default) */
+  readonly banner?: (text: string) => void;
+  /** a currency's name and the player's balance of it; undefined: this page holds none, and its purse row stays hidden */
+  readonly currency?: (id: string) => { readonly name: string; readonly count: number } | undefined;
+}
+
+/**
+ * The moments this engine tells now, from its events: a quest's last step (`quest-complete`) and a boss fight's start
+ * (`boss`). `level-up`, `discovered`, `area` and `happening` have no owner that tells them yet.
+ */
+export function appMoments(on: (moment: Banner['moment']) => void, scope: Scope): void {
+  app.events.on('quest.step', ({ step, previous }) => { if (step === null && previous !== null) on('quest-complete'); }, scope);
+  app.events.on('boss.attempt', ({ outcome }) => { if (outcome === 'started') on('boss'); }, scope);
 }
 export interface DeclaredWidgetHandles {
   /** the drawn widgets' rows, by widget id */
@@ -142,27 +162,56 @@ function badgeRow(d: Badge, read: WidgetRead): Drawn {
   } };
 }
 
-/** The HUD band each kind takes when its row names no slot: the chip sits in the tracker's band. */
-const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4' };
+/** One purse line: a currency's name and balance, shown a moment after it changes (`show: 'change'`). */
+function purseRows(d: Purse, currency: DeclaredWidgetPorts['currency']): Drawn[] {
+  return d.currencies.map(id => {
+    const row = element('div', 'ws-touch-declared-readout ws-touch-row ws-touch-declared-widget ws-touch-declared-purse');
+    row.dataset['widget'] = d.id; row.dataset['currency'] = id;
+    const label = element('span', 'ws-touch-declared-readout-label'), value = element('b', 'ws-touch-declared-readout-value');
+    row.append(label, value);
+    return { row, rule: { show: 'change' }, shown: '', changedAt: Number.NEGATIVE_INFINITY, paint: () => {
+      const held = currency?.(id);
+      if (held === undefined) return null;
+      const count = String(Math.round(held.count));
+      if (label.textContent !== held.name) label.textContent = held.name;
+      if (value.textContent !== count) value.textContent = count;
+      return undefined;
+    } };
+  });
+}
+
+/** The HUD band each kind takes when its row names no slot: the chip sits in the tracker's band, the purse in the status one. */
+const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4', purse: 'band.2' };
 /** The kinds this engine draws in a HUD band. */
-const BAND_KINDS: ReadonlySet<UiWidget['kind']> = new Set(['meter', 'readout', 'chip', 'badge']);
+const BAND_KINDS: ReadonlySet<UiWidget['kind']> = new Set(['meter', 'readout', 'chip', 'badge', 'purse']);
 
 /** Draw the declared widgets this engine draws, for the scope's life; their values refresh in the late phase. */
 export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: DeclaredWidgetPorts): DeclaredWidgetHandles {
   const drawn = new Map<string, Drawn>(), waiting: string[] = [];
   let order = 0;
+  const banners = widgets.filter((d): d is Banner => d.kind === 'banner');
+  if (banners.length > 0) {
+    const say = ports.say ?? (key => app.levelRegistrations.findText(key, app.levelScope ?? undefined));
+    const lane = ports.banner ?? (text => { engineBanner(text); });
+    (ports.moments ?? appMoments)(moment => {
+      for (const d of banners) if (d.moment === moment) { const text = say(d.text); if (text !== undefined) lane(text); }
+    }, ports.scope);
+  }
   for (const d of widgets) {
+    if (d.kind === 'banner') continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere; everything else draws in a later step
       if (d.kind !== 'icons') waiting.push(d.id);
       continue;
     }
-    const row = d.kind === 'meter' ? meterRow(d, ports.read) : d.kind === 'readout' ? readoutRow(d, ports.read)
-      : d.kind === 'chip' ? chipRow(d, ports.read) : d.kind === 'badge' ? badgeRow(d, ports.read) : null;
-    if (row === null) continue;
-    ports.hud.widget(band, row.row, 30 + order++);
-    drawn.set(d.id, row);
+    const rows = d.kind === 'meter' ? [meterRow(d, ports.read)] : d.kind === 'readout' ? [readoutRow(d, ports.read)]
+      : d.kind === 'chip' ? [chipRow(d, ports.read)] : d.kind === 'badge' ? [badgeRow(d, ports.read)]
+      : d.kind === 'purse' ? purseRows(d, ports.currency) : [];
+    for (const row of rows) {
+      ports.hud.widget(band, row.row, 30 + order++);
+      drawn.set(rows.length === 1 ? d.id : `${d.id}:${row.row.dataset['currency'] ?? ''}`, row);
+    }
   }
   // the widgets' own clock: the late phase's steps, for a `show: 'change'` widget's linger
   let now = 0;

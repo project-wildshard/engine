@@ -16,7 +16,7 @@ import { ItemCardPop, type ItemCardSpec } from './ItemCard';
 import { ROW, hudSlots } from './hudSlots';
 import { listenReloadChip } from './reloadChip';
 import { FightMark } from './fightMark';
-import { serveRead } from './engineReads';
+import { serveBanner, serveRead } from './engineReads';
 
 /**
  * HUD — DOM overlay in `#hud`, styled by `src/client/engine/ui/styles/game.css` / `menu.css` (the in-game menu is src/client/engine/ui/Menu.ts + gmenu.css) on top of `base.css` (Wildshard glass identity; one class prefix per screen, see src/scripts/check-css.mjs).
@@ -373,6 +373,8 @@ export class HUD {
     serveRead('ammo.reserve', () => armed() ? L.reserve ?? 0 : undefined, this.scope);
     serveRead('clock.hour', () => app.dayCycle?.hour, this.scope);
     serveRead('clock.phase', () => app.dayCycle?.phase, this.scope);
+    // HA28: a declared banner's words go through the toast queue, the engine's one lane for moments
+    serveBanner(text => { this.toast(text); }, this.scope);
   }
   setState(s: HUDState): void {
     const L = this.last;

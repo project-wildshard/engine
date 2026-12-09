@@ -6,6 +6,7 @@ import { BossRowBar, type EncounterRow } from '../boss/barFeed';
 import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
 import { formatReadout, mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
+import { enteredPurse } from '../../../shared/game/loot/Purse';
 import { engineRead, serveRead } from '@wildshard/engine/ui/engineReads';
 
 /** Which book a declared field is in. */
@@ -65,7 +66,7 @@ export interface DeclaredHudInstall extends DeclaredUiPorts {
 
 /** Mount `source.ui` for the ports' scope. C10: a declared boss panel has one driver, its encounter's row (J130), as every
  *  native bar does: its bar, name card and retry. */
-export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'>, ports: DeclaredHudInstall): DeclaredHudHandles {
+export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
   const { encounters, boss, assets, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
@@ -75,7 +76,13 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
     if (!('state' in binding)) return engineRead(binding.read);
     try { return hud.read(binding.state); } catch { return undefined; }
   };
-  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read });
+  // HA28: a purse reads the shard's one currency (its loot economy's `currency`) from the purse the loot owner entered
+  const coin = source.rows?.loot.flatMap(row => row.economy !== undefined && 'currency' in row.economy && row.economy.currency !== undefined ? [row.economy.currency] : [])[0];
+  const currency = (id: string): { name: string; count: number } | undefined => {
+    if (coin === undefined || coin.id !== id) return undefined;
+    try { return { name: coin.name, count: enteredPurse(ports.scope).coins }; } catch { return undefined; }
+  };
+  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read, currency });
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);

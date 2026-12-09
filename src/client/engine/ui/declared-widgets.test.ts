@@ -66,11 +66,11 @@ test('HA28: a badge draws the level and the XP against the next mark, and waits 
 
 test('HA28: the kinds this engine does not draw yet are listed, the look rows are not', () => {
   const { handles } = mount([
-    { kind: 'purse', id: 'w.purse', currencies: ['coins'] },
+    { kind: 'slotbar', id: 'w.slots', slots: ['main'] },
     { kind: 'icons', id: 'kit', image: 'a'.repeat(64), size: 32, cells: { a: [0, 0] } },
     { kind: 'meter', id: 'w.boss', label: 'X', slot: 'boss', value: { read: 'boss.health' }, max: 1 },
   ], new Map());
-  expect(handles.waiting).toEqual(['w.purse', 'w.boss']);
+  expect(handles.waiting).toEqual(['w.slots', 'w.boss']);
   expect(handles.drawn.size).toBe(0);
 });
 
@@ -81,4 +81,31 @@ test('HA28: readout formats', () => {
   expect(formatReadout('number', 2.345)).toBe('2.35');
   expect(formatReadout('text', 'North Gate')).toBe('North Gate');
   expect(formatReadout('number', undefined)).toBe('');
+});
+
+test('HA28: a banner says its ui/strings words at its moment, keeps quiet without them, and draws no row', () => {
+  const said: string[] = [];
+  const tell: { on?: (moment: 'boss' | 'quest-complete' | 'area') => void } = {};
+  const handles = mountDeclaredWidgets([
+    { kind: 'banner', id: 'w.won', moment: 'quest-complete', text: 'banner.won' },
+    { kind: 'banner', id: 'w.boss', moment: 'boss', text: 'banner.missing' },
+  ], { hud: { widget: () => { throw new Error('A banner takes no band'); } }, system: () => undefined, scope, read: () => undefined,
+    moments: on => { tell.on = on; }, say: key => (key === 'banner.won' ? 'Quest done' : undefined), banner: text => { said.push(text); } });
+  expect(handles.waiting).toEqual([]);
+  tell.on?.('quest-complete'); tell.on?.('boss'); tell.on?.('area');
+  expect(said).toEqual(['Quest done']);
+});
+
+test('HA28: a purse shows the shard\'s currency a moment after its balance moves; one this page holds none of stays hidden', () => {
+  const systems: SystemSpec[] = [], placed: string[] = [];
+  let coins = 5;
+  const handles = mountDeclaredWidgets([{ kind: 'purse', id: 'w.purse', currencies: ['shell', 'gem'] }], {
+    hud: { widget: (band, el) => { placed.push(band); document.body.append(el); } }, system: spec => { systems.push(spec); }, scope, read: () => undefined,
+    currency: id => (id === 'shell' ? { name: 'Shells', count: coins } : undefined) });
+  const frame = (dt: number): void => { for (const system of systems) system.run(dt, 0); };
+  const shell = handles.drawn.get('w.purse:shell'), gem = handles.drawn.get('w.purse:gem');
+  expect(placed).toEqual(['band.2', 'band.2']);
+  expect(shell?.textContent).toBe('Shells5'); expect(shell?.hidden).toBe(true); expect(gem?.hidden).toBe(true);
+  coins = 12; frame(0.1); expect(shell?.textContent).toBe('Shells12'); expect(shell?.hidden).toBe(false);
+  frame(4); expect(shell?.hidden).toBe(true);
 });

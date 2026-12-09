@@ -373,3 +373,17 @@ have none of.
 - The hit clocks are a joined host adapter (`host.kill-credit`), so a
   resumed room credits a death the same way, and an older save
   without it still restores.
+
+## HA28: banner and purse
+
+- A `banner` says its `ui/strings` words when the engine tells its
+  moment. They go through the HUD's toast queue, which is the one
+  lane for moments (`serveBanner` / `engineBanner`). The engine tells
+  two moments today: `quest-complete` (a quest's step goes to none)
+  and `boss` (a fight starts). `level-up`, `discovered`, `area` and
+  `happening` have no owner yet. A key the shard's strings don't
+  hold stays quiet.
+- A `purse` row shows the shard's one currency (its loot economy's
+  `currency`), with its name and the entered purse's balance. It
+  shows for a moment after the balance moves. Any other id stays
+  hidden, since a shard has one currency today.
