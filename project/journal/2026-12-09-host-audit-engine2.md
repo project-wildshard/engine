@@ -187,13 +187,17 @@ Left open, for the next E pass on HA9:
   board's own velocity, so a 6 m/s column lifts a still board about a
   metre. A lift needs a movement-step input, like the updraft mode's
   acceleration, not an impulse;
-- releasing a climate hold over a mode's pinned state restores the
-  state at phase 0, not the pinned phase, and a mode chosen during the
-  hold can come back as the older mode's state;
-- quest books are per player, but parked players' books still count;
 - a hold on a kit-owned public field (`lit`, `taken`) reads the
   script record, not the kit's live value;
 - strikes reach the page as snapshot rows, so two strike rows with the
   same fixed interval show as one fall (round 1's ordered-events item);
 - the page wind takes the speed under the gusts and makes its own gust
   pattern; `gust.every` steers the server push only.
+
+### After round 3: two leftovers closed
+
+- a climate hold remembers the state, phase and mode it took the chain
+  from. Letting go under the same mode hands back that state at that
+  phase. A mode chosen during the hold pins its own state;
+- parked seats' quest books no longer satisfy a quest hold, and with
+  no one standing a quest hold reads the world's flags.

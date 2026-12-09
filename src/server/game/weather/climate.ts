@@ -46,9 +46,15 @@ export function climateHostCondition(host: Pick<SimHost, 'flags' | 'quests' | 'p
   };
   return (condition, quest) => {
     if (quest !== undefined) {
-      // alone, the world's flags are the lead's book; in a room each present player's own book is read whole
-      if (host.players.size <= 1) { book = host.flags; return climateConditionHolds(condition, inBook); }
-      for (const each of questBooks(host).each()) { book = each.flags; if (climateConditionHolds(condition, inBook)) return true; }
+      // alone (or with no one standing), the world's flags are the lead's book; in a room each standing player's own book
+      // is read whole, and a parked seat's book does not count
+      let active = 0;
+      for (const id of host.players.keys()) if (!host.parked.has(id)) active++;
+      if (active === 0 || host.players.size <= 1) { book = host.flags; return climateConditionHolds(condition, inBook); }
+      for (const each of questBooks(host).each()) {
+        if (host.parked.has(each.player)) continue;
+        book = each.flags; if (climateConditionHolds(condition, inBook)) return true;
+      }
       return false;
     }
     if (!namesPlayer(condition)) { player = undefined; return climateConditionHolds(condition, inFields); }

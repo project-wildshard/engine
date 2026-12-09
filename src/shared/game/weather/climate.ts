@@ -62,7 +62,12 @@ export interface ClimateChain {
   /** A mode's hold, and the climate's own. */
   readonly hold: boolean;
   climateHold: boolean;
+  /** The mode its hold pins, and where in the phase it stands. */
+  readonly mode: string;
+  phaseT: number;
+  phaseLen: number;
   force: (state: string, at?: number) => void;
+  setMode: (mode: string) => void;
 }
 /** A cell as it stands now. */
 export interface ClimateCellNow { readonly row: WeatherCell; x: number; z: number; active: boolean; state: string }
@@ -179,8 +184,8 @@ export class ClimateModel {
   private gustLeft = 0;
   private gustAt = -1;
   private lastState: string;
-  /** The state the chain stood in when a climate hold took it. */
-  private heldFrom: string | undefined;
+  /** Where the chain stood when a climate hold took it: its state, phase and mode. */
+  private heldFrom: { state: string; t: number; len: number; mode: string } | undefined;
   private readonly flashChannels: ReadonlySet<string>;
   /** Each hold's channel ids, read once. */
   private readonly holdChannels = new Map<WeatherHold, readonly string[]>();
@@ -238,11 +243,16 @@ export class ClimateModel {
     const global = this.winningHolds(condition).global;
     if (global?.state === undefined) {
       // a mode that pinned a state before the hold gets it back
-      if (this.chain.climateHold && this.chain.hold && this.heldFrom !== undefined && this.chain.state !== this.heldFrom) this.chain.force(this.heldFrom, 0);
+      const from = this.heldFrom;
       this.chain.climateHold = false; this.heldFrom = undefined;
+      if (from !== undefined && this.chain.hold) {
+        // the mode chosen during the hold pins its own state; the same mode gets back the state and phase it stood at
+        if (this.chain.mode !== from.mode) this.chain.setMode(this.chain.mode);
+        else if (this.chain.state !== from.state) { this.chain.force(from.state, 0); this.chain.phaseLen = from.len; this.chain.phaseT = from.t; }
+      }
       return;
     }
-    if (!this.chain.climateHold) this.heldFrom = this.chain.state;
+    if (!this.chain.climateHold) this.heldFrom = { state: this.chain.state, t: this.chain.phaseT, len: this.chain.phaseLen, mode: this.chain.mode };
     if (this.chain.state !== global.state) this.chain.force(global.state, 0);
     this.chain.climateHold = true;
   }

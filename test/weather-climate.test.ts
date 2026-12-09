@@ -89,6 +89,11 @@ test('a hold that starts mid-phase draws nothing from the chain, and a mode hold
   expect(pinned.chain.state).toBe('storm');
   run(pinned, 0.2, none);
   expect(pinned.chain.state).toBe('cloudy');
+  // and the phase it stood at, not a fresh one
+  pinned.chain.phaseT = 7; const len = pinned.chain.phaseLen;
+  run(pinned, 0.2, flagged(() => true));
+  run(pinned, 1 / 60, none);
+  expect(pinned.chain.state).toBe('cloudy'); expect(pinned.chain.phaseLen).toBe(len); expect(pinned.chain.phaseT).toBeCloseTo(7, 5);
 });
 
 test('a strike on a built-in channel flashes the chain number the wire sends, then fades', () => {
