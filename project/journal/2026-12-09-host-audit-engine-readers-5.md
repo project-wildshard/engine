@@ -111,3 +111,31 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
 - Left: noise from shots and landings (no server event yet); the
   ambush `crit`; a safe row's `weather` flag; and the format's event
   contracts, so scripts and quests can listen to the three events.
+
+## HA17: the ride fields on the one riding primitive
+
+- The declared riding primitive (`declaredRiding.ts`, CC40b1) already
+  rode any species with a `mount` row. It now reads the HA17 fields:
+  - `turn` (degrees a second) scales the reins' turn rate at every gait;
+  - `jump` (metres) sets the take-off speed, and 0 never jumps;
+  - `stamina` replaces the reins' own steed rates as a share of the
+    steed, so `winded` and its 25 % resume carry over, and the steed is
+    already in the body's save;
+  - `tame`: a mount act on an untamed body starts a hold. After `hold`
+    seconds in reach the player tames it and is seated, and only they
+    may ride it. Tamed bodies are in the ride's save (an optional field,
+    so older saves restore);
+  - `release`: a hit (the rider's health dropped), a fall, water over
+    the feet, or cover with `indoors: false` ends the ride. Every end
+    (dismount and death too) emits `mount.released` with the row's
+    `hook` and the cause;
+  - `indoors: false` also refuses a mount under cover (the pages index).
+- Left:
+  - `riders` (passengers), `deck` (G16 movers carrying riders) and
+    `saddles` (no server bag query here);
+  - `tame.item` and `tame.calm`;
+  - the nine `riding.*` hosts. Their outputs feed elites, weather and
+    stealth (`run.groups`, `run.wild`, `run.taming`), so switching them
+    off per shard has to happen with the shard's Z, when its hunt, herd
+    and elite rules move to its WASM. Until then a shard should not
+    declare `mount` rows beside them: both would claim the ride act.

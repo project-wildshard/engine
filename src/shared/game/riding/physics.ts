@@ -155,6 +155,8 @@ const reinsSECTOR = 0.38;                 // the stick's forward / back sectors:
 const reinsPIVOT_SPEED = 0.6, reinsBACK_SPEED = 1.1;   // m/s: the stick beside you from a stand (a turn on the spot), reining back
 /** rad/s turn at full rein per gait (between them it blends by speed) — at a gallop 0.62 rad/s = a ~21 m radius */
 const reinsTURN = { stand: 1.5, walk: 1.35, trot: 1.1, canter: 0.85, gallop: 0.62 };
+/** The reins' standing turn rate (rad/s): a mount row's `turn` scales every gait's from it (HOST-AUDIT HA17). */
+export const REINS_STAND_TURN: number = reinsTURN.stand;
 const reinsDRAW_TURN = 0.6;               // the rein's turn while you draw (a steadier line to shoot from)
 const reinsSKID_MIN = 7, reinsSKID_TIME = 1.2, reinsSKID_TURN = 1.6;
 const reinsPANIC_SPEED = 9.5, reinsPANIC_TURN = 2;
@@ -183,6 +185,8 @@ export class MountedReins {
   onRoad = false; beat = false; spurFlash = 0; turnLead = 0;
   readonly spur: RhythmSpur = new RhythmSpur();
   private readonly speeds: HorseSpeeds;
+  /** HOST-AUDIT HA17: a mount row's own `turn` over the reins' standing rate (1: the reins' own). Not saved: the row sets it. */
+  turnScale = 1;
   constructor(speeds: HorseSpeeds) { this.speeds = speeds; }
   /** All decision clocks and queued input edges; physical motor and presentation continuation belong to their drivers. */
   snapshot(): MountedReinsState {
@@ -284,10 +288,10 @@ export class MountedReins {
   maxRate(): number {
     const HORSE_SPEED = this.speeds;
     const sp = Math.abs(this.speed);
-    return sp < HORSE_SPEED.walk ? reinsLerp(reinsTURN.stand, reinsTURN.walk, sp / HORSE_SPEED.walk)
+    return this.turnScale * (sp < HORSE_SPEED.walk ? reinsLerp(reinsTURN.stand, reinsTURN.walk, sp / HORSE_SPEED.walk)
       : sp < HORSE_SPEED.trot ? reinsLerp(reinsTURN.walk, reinsTURN.trot, (sp - HORSE_SPEED.walk) / (HORSE_SPEED.trot - HORSE_SPEED.walk))
       : sp < HORSE_SPEED.canter ? reinsLerp(reinsTURN.trot, reinsTURN.canter, (sp - HORSE_SPEED.trot) / (HORSE_SPEED.canter - HORSE_SPEED.trot))
-      : reinsLerp(reinsTURN.canter, reinsTURN.gallop, Math.min(1, (sp - HORSE_SPEED.canter) / (HORSE_SPEED.gallop - HORSE_SPEED.canter)));
+      : reinsLerp(reinsTURN.canter, reinsTURN.gallop, Math.min(1, (sp - HORSE_SPEED.canter) / (HORSE_SPEED.gallop - HORSE_SPEED.canter))));
   }
 
 }
@@ -318,7 +322,7 @@ export interface MountedRider {
 const mountSTEED_MAX = 100, mountSTEED_GALLOP = 12, mountSTEED_WALK = 15, mountSTEED_CANTER = 5;
 const mountBODY = { length: 2.4, radius: 0.42, step: 0.45, snap: 0.5, kg: 450 };
 const mountCLIMB = { walk: 47, gallop: 35 };   // degrees: the steepest ground climbed at a walk → at a full gallop (between: by speed)
-const mountGRAVITY = 19.7, mountJUMP_V = 7.7;       // m/s², m/s: a 1.5 m arc over 0.78 s (clears the corral's 1.3 m rail)
+export const mountGRAVITY = 19.7; const mountJUMP_V = 7.7;       // m/s², m/s: a 1.5 m arc over 0.78 s (clears the corral's 1.3 m rail)
 const mountJUMP_APEX_T = mountJUMP_V / mountGRAVITY;     // s to the top of the arc (the auto jump takes off this far out, in time)
 const mountJOSTLE_CD = 0.45, mountUNSEAT_CLOSING = 9;
 const mountTURN_EASE = 4.5;               // 1/s: the turn's rate eases toward the rein (~0.22 s) — no snap, and the head leads it
@@ -391,6 +395,10 @@ export class MountedBody extends MountedReins {
     this.contactHit = o; return false;
   };
   private readonly bodySpeeds: HorseSpeeds;
+  /** HOST-AUDIT HA17: the take-off speed of a mount row's own `jump` height (0: it never jumps). Not saved: the row sets it. */
+  jumpV: number = mountJUMP_V;
+  /** HOST-AUDIT HA17: a mount row's `stamina` (most, drain and regen a second), or null for the reins' own steed. Not saved. */
+  stamina: { readonly most: number; readonly drain: number; readonly regen: number } | null = null;
   constructor(bodySpeeds: HorseSpeeds) { super(bodySpeeds); this.bodySpeeds = bodySpeeds; }
 
   /** Scalar continuation; the native capsule is captured separately and reconnected after world replacement. */
@@ -519,7 +527,7 @@ export class MountedBody extends MountedReins {
     // ── the jump: Space, or by itself at a canter+ over a rail / log / the brook a jump's reach ahead ──
     const wantJump = this.jumpQueued || (this.speed > 6 && this.grounded && this.obstacleAhead(world, a.scale));
     this.jumpQueued = false;
-    if (wantJump && this.grounded && !this.breaking && !this.swimming) { this.vy = mountJUMP_V; this.grounded = false; this.airT = 0; }
+    if (wantJump && this.jumpV > 0 && this.grounded && !this.breaking && !this.swimming) { this.vy = this.jumpV; this.grounded = false; this.airT = 0; }
     // on the ground no push down into it (the capsule's long flat underside snags on the ground's own contact if it
     // is pressed into it every step — the snap to ground takes it down slopes); in the air, gravity
     if (!this.grounded || this.vy > 0) this.vy -= mountGRAVITY * dt;
@@ -590,7 +598,11 @@ export class MountedBody extends MountedReins {
     // ── STEED ──
     this.gait = this.speed < 0.3 ? 'stand' : this.speed < 3 ? 'walk' : this.speed < 6.5 ? 'trot' : this.speed < 11 ? 'canter' : 'gallop';
     const rhythm = this.spur.latched;   // B1: a gallop the rhythm holds is almost free
-    this.steed = MathUtils.clamp(this.steed + dt * (this.galloping && this.speed > 9 ? -(rhythm ? mountSTEED_RHYTHM : mountSTEED_GALLOP) : this.gait === 'canter' ? mountSTEED_CANTER : mountSTEED_WALK), 0, mountSTEED_MAX);
+    // HOST-AUDIT HA17: a mount row's own stamina drains while it gallops and comes back otherwise, as a share of the steed
+    const own = this.stamina;
+    const rate = own === null ? (this.galloping && this.speed > 9 ? -(rhythm ? mountSTEED_RHYTHM : mountSTEED_GALLOP) : this.gait === 'canter' ? mountSTEED_CANTER : mountSTEED_WALK)
+      : (this.galloping ? -own.drain : own.regen) / own.most * mountSTEED_MAX;
+    this.steed = MathUtils.clamp(this.steed + dt * rate, 0, mountSTEED_MAX);
     // ── the rider rides along: the carrier velocity for the bow, no walk of his own ──
     this.vel.set(sx * this.speed, this.vy, sz * this.speed);
     p.velocity.copy(this.vel);

@@ -110,6 +110,7 @@ import { countedShard, countSlots } from '../shardfile/declaredSpawnCount';
 import { installDeclaredLeash } from '../shardfile/declaredLeash';
 import { installAttackBudget } from '../shardfile/attackBudget';
 import { installWorldSenses, sensesTimers } from '../shardfile/worldSenses';
+import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import type { PortalRideRows } from '../../../shared/game/shardfile/portalRide';
 import { installDeclaredAttackable } from '../shardfile/declaredAttackable';
 import { declaredGrappleTick, installDeclaredGrapple } from '../shardfile/declaredGrapple';
@@ -816,7 +817,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       if (lane === undefined) throw new Error('Interaction requires an admitted scene lane');
       seats.step(); createQuestScriptPorts(lane, hooks, actors).scene(row.scene, player); return true;
     };
-    const riding = installDeclaredRiding(host, shard);
+    const pages = scenePages(ports.sections?.get('world/pages')); // HOST-AUDIT HA17: a mount row's `indoors` reads the pages' cover
+    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z));
     installDeclaredHostPortalRide(host, shard, portalRide, ports.quest?.fact ?? (() => undefined)); // OF41b: the `portal` primitive
     const grapple = installDeclaredGrapple(host, shard, ports.grapple ?? declaredGrappleTick(host, ports.commands, ports.quest?.fact ?? (() => undefined)), ports.restoring === true); // OF41c: the `grapple` primitive
     installDeclaredAttackable(host, shard); // OF38b: each creature's own `attackable` row, never a weapon's target list

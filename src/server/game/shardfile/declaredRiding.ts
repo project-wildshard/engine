@@ -8,12 +8,23 @@ import { CharacterMotor } from '@wildshard/engine/physics/CharacterMotor';
 import { tagOf } from '@wildshard/engine/physics/surface';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
-import { commandReins, MountedBody, mountedMotorOptions, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow } from '../../../shared/game/riding/physics';
+import { commandReins, MountedBody, mountedMotorOptions, mountGRAVITY, REINS_STAND_TURN, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow } from '../../../shared/game/riding/physics';
 
 /** ONE-FORMAT CC40b1 (Q27, Q-S3, Q-C7): the one riding primitive on the declared path. Any spawned creature whose species
  * row carries `mount` (shard-format CC40a) takes a rider: a `ride` act's `mount` seats the player on the nearest one in
  * reach, the reins drive it at the row's gaits (walk, then gallop on sprint) on `MountedBody`, and `dismount` stands the
  * player beside it. No shard program decides anything: the rules are the row's. Saves carry each seat and its capsule. */
+declare module '../../../client/engine/events/maps' {
+  interface EventMap {
+    /** HOST-AUDIT HA17: a ride ended for a mount whose row names a `release` hook: why (dismount, death, hit, fall, water,
+     *  indoors) and the hook the zone listens for. */
+    'mount.released': { player: string; mount: string; hook: string; cause: string };
+  }
+}
+
+/** HOST-AUDIT HA17's ride fields of a species `mount` row (riders, turn, jump, stamina, taming, release, indoors). */
+type MountRow = NonNullable<Shardfile['rows']['species'][number]['mount']>;
+
 export interface DeclaredRiding {
   /** The creature a player rides, or null on foot. */
   readonly ridden: (player: string) => AnimalSim | null;
@@ -39,7 +50,8 @@ const num = v.pipe(v.number(), v.finite());
 const FlightSaved = v.strictObject({ lift: num, phase: v.picklist(['climb', 'cruise', 'descend']) });
 const SeatSaved = v.strictObject({ player: v.string(), horse: v.string(), body: v.unknown(), motor: v.unknown(),
   rider: v.strictObject({ velocity: v.tuple([num, num, num]), onGround: v.boolean() }), flight: v.exactOptional(v.nullable(FlightSaved)) });
-const Saved = v.strictObject({ version: v.literal(1), seats: v.pipe(v.array(SeatSaved), v.maxLength(64)) });
+const Saved = v.strictObject({ version: v.literal(1), seats: v.pipe(v.array(SeatSaved), v.maxLength(64)),
+  tamed: v.exactOptional(v.pipe(v.array(v.tuple([v.string(), v.string()])), v.maxLength(1024))) });
 
 /** CC40b2: a flying mount's air state. `lift` is metres above the ground under it; null on the ground. */
 interface Flight { lift: number; phase: 'climb' | 'cruise' | 'descend' }
@@ -49,15 +61,26 @@ interface Wings { readonly altitude: number; readonly climb: number; readonly di
 interface Seat {
   readonly player: PlayerSim; readonly body: MountedBody; readonly rider: MountedRider;
   horse: AnimalSim | null; flight: Flight | null; jumpWas: boolean; savedMotor: NonNullable<ConstructorParameters<typeof CharacterMotor>[2]> | null;
+  /** HA17: the rider's health when last looked at (a drop is a hit). */
+  hp: number;
 }
+/** A taming in progress: the player holds still by the mount for the row's `hold` seconds. */
+interface Taming { readonly player: string; readonly mount: string; held: number }
 
 /** Install the riding primitive when any species declares a mount; null when none does. */
-export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'rows'>): DeclaredRiding | null {
+export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'rows'>, covered: (x: number, y: number, z: number) => boolean = () => false): DeclaredRiding | null {
   const gaits = new Map(shard.rows.species.flatMap(row => row.mount === undefined ? [] : [[row.id, mountSpeeds(row.mount.gaits)] as const]));
   if (gaits.size === 0) return null;
   const wings = new Map(shard.rows.species.flatMap(row => row.mount?.fly !== true || row.flight === undefined ? []
     : [[row.id, { altitude: Math.max(MIN_ALTITUDE, row.flight.altitude), climb: row.flight.climbRate, dive: row.flight.diveRate }] as const]));
   const seats = new Map<string, Seat>();
+  const mounts = new Map<string, MountRow>(shard.rows.species.flatMap(row => row.mount === undefined ? [] : [[row.id, row.mount] as const]));
+  /** HA17: who tamed each tamed mount body, and the tamings under way. */
+  const tamed = new Map<string, string>(), taming = new Map<string, Taming>();
+  const released = (seat: Seat, a: AnimalSim, cause: string): void => {
+    const hook = mounts.get(a.species)?.release?.hook;
+    if (hook !== undefined) host.events.emit('mount.released', { player: seat.player.id, mount: a.entityId, hook, cause });
+  };
   const heightAt = (x: number, z: number): number => host.groundHeightAt(x, z);
   const world: MountedWorld = { get physics() { return host.physics; }, heightAt, waterLevel: () => -Infinity, wetAt: undefined,
     stampede: () => null, thrown: () => undefined };
@@ -83,12 +106,13 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     player.modes.register({ id: 'ride', hud: 'ride' }, host.scope);
     const speeds = { walk: 1, trot: 2, canter: 3, gallop: 4 };
     const seat: Seat = { player, body: new MountedBody(speeds), rider: { position: player.position, velocity: new Vector3(), onGround: true, sprinting: false, crouching: false, speedFactor: 1 },
-      horse: null, savedMotor: null, flight: null, jumpWas: false };
+      horse: null, savedMotor: null, flight: null, jumpWas: false, hp: player.health.attributes.health };
     seats.set(player.id, seat);
     return seat;
   };
-  const dismountSeat = (seat: Seat): void => {
+  const dismountSeat = (seat: Seat, cause = 'dismount'): void => {
     const a = seat.horse; if (a === null) return;
+    released(seat, a, cause);
     const side = a.yaw + Math.PI / 2, x = a.position.x + Math.cos(side) * 1.5, z = a.position.z - Math.sin(side) * 1.5;
     free(seat);
     seat.rider.position.set(x, heightAt(x, z), z); seat.rider.velocity.set(0, 0, 0); seat.rider.onGround = true;
@@ -123,7 +147,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     capture: () => 0,
     read: (command, dt) => {
       const a = seat.horse; if (a === null) return;
-      if (!a.alive) { dismountSeat(seat); return; }
+      if (!a.alive) { dismountSeat(seat, 'death'); return; }
       if (command !== undefined) seat.player.yaw = command.yaw;
       seat.player.impulse.set(0, 0, 0);
       commandReins(frame, command); frame.feet = seat.body.feet; frame.moveScale = seat.player.moveScale;
@@ -145,12 +169,23 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
   });
   const rides = new Map<Seat, SimRide>();
   const rideFor = (seat: Seat): SimRide => { const known = rides.get(seat); if (known !== undefined) return known; const ride = rideOf(seat); rides.set(seat, ride); return ride; };
-  const canTake = (a: AnimalSim | undefined): a is AnimalSim => a !== undefined && a.alive && !a.driven && gaits.has(a.species) && riddenBy(a) === undefined;
+  /** HA17: the row's own turn rate (degrees a second) and jump height (metres) on a mounted body. */
+  const rideFields = (body: MountedBody, a: AnimalSim): void => {
+    const row = mounts.get(a.species);
+    if (row?.turn !== undefined) body.turnScale = row.turn * Math.PI / 180 / REINS_STAND_TURN;
+    if (row?.jump !== undefined) body.jumpV = Math.sqrt(2 * mountGRAVITY * row.jump);
+    if (row?.stamina !== undefined) body.stamina = row.stamina;
+  };
+  const canTake = (a: AnimalSim | undefined): a is AnimalSim => a !== undefined && a.alive && !a.driven && gaits.has(a.species) && riddenBy(a) === undefined
+    && (mounts.get(a.species)?.indoors !== false || !covered(a.position.x, a.position.y, a.position.z));
+  /** HA17: a mount whose row tames is ridden only by whoever tamed it. */
+  const tameFor = (a: AnimalSim, player: string): boolean => mounts.get(a.species)?.tame === undefined || tamed.get(a.entityId) === player;
   const seatOn = (seat: Seat, a: AnimalSim): void => {
     const speeds = gaits.get(a.species); if (speeds === undefined) throw new Error('Mount species lost its gaits');
     const body = new MountedBody(speeds);
     Object.assign(seat, { body });
     seat.flight = null; seat.jumpWas = false;
+    rideFields(body, a); seat.hp = seat.player.health.attributes.health;
     seat.horse = a; a.driven = true; a.yOffset = 0; a.setMotion(a.yaw, 0, 2); holdOwnBody(a, true);
     body.heading = a.yaw; body.speed = 0; body.feet.copy(a.position);
     body.motor = withOwner(null, () => new CharacterMotor(host.physics, mountedMotorOptions(a.scale, a)));
@@ -167,6 +202,11 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       .sort((a, b) => Math.hypot(a.position.x - p.position.x, a.position.z - p.position.z) - Math.hypot(b.position.x - p.position.x, b.position.z - p.position.z));
     const a = near.find(canTake);
     if (a === undefined || Math.hypot(a.position.x - p.position.x, a.position.z - p.position.z) > REACH * Math.max(1, a.scale)) return false;
+    if (!tameFor(a, player)) {
+      // an untamed mount: a taming starts, and the ride begins once the player has held by it for the row's `hold`
+      if (!tamed.has(a.entityId) && ![...taming.values()].some(row => row.mount === a.entityId)) taming.set(player, { player, mount: a.entityId, held: 0 });
+      return false;
+    }
     seatOn(seat, a);
     return true;
   };
@@ -176,15 +216,36 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
   const routes = actRoutes(host);
   routes.ride = (player, action) => { if (action === 'mount') mount(player); else if (action === 'dismount') dismount(player); };
   routes.mountable = id => canTake(host.entities.get(id));
-  host.onStep(STEP_ID, () => {
+  host.onStep(STEP_ID, dt => {
     for (const [id, seat] of seats) if (!host.players.has(id) || host.players.get(id) !== seat.player) { free(seat); seats.delete(id); }
+    // HA17: tamings under way, and what else ends a ride
+    for (const [player, row] of taming) {
+      const p = host.players.get(player), a = host.entities.get(row.mount), tame = a === undefined ? undefined : mounts.get(a.species)?.tame;
+      if (p === undefined || a === undefined || tame === undefined || !a.alive || !p.health.alive
+        || Math.hypot(a.position.x - p.position.x, a.position.z - p.position.z) > REACH * Math.max(1, a.scale)) { taming.delete(player); continue; }
+      row.held += dt;
+      if (row.held >= tame.hold) { taming.delete(player); tamed.set(a.entityId, player); mount(player, a.entityId); }
+    }
+    for (const seat of seats.values()) {
+      const a = seat.horse; if (a === null) continue;
+      const row = mounts.get(a.species), on = row?.release?.on ?? [], hp = seat.player.health.attributes.health, feet = seat.body.feet;
+      const hit = hp < seat.hp; seat.hp = hp;
+      const surface = host.water?.surfaceAt(feet.x, feet.z) ?? null;
+      const cause = on.includes('hit') && hit ? 'hit'
+        : on.includes('fall') && !seat.rider.onGround && seat.flight === null && seat.rider.velocity.y < -mountGRAVITY * 0.6 ? 'fall'
+        : on.includes('water') && surface !== null && surface > feet.y + 0.5 ? 'water'
+        : row?.indoors === false && covered(feet.x, feet.y, feet.z) ? 'indoors' : undefined;
+      if (cause !== undefined) dismountSeat(seat, cause);
+    }
   }, {
     snapshot: (): SimValue => ({ version: 1, seats: [...seats.values()].flatMap(seat => seat.horse === null ? [] : [{ player: seat.player.id, horse: seat.horse.entityId,
       body: seat.body.snapshotBody() as unknown as SimValue, motor: (seat.body.motor?.snapshot() ?? null) as unknown as SimValue,
       rider: { velocity: seat.rider.velocity.toArray(), onGround: seat.rider.onGround },
-      ...(seat.flight === null ? {} : { flight: { ...seat.flight } }) }]) }),
+      ...(seat.flight === null ? {} : { flight: { ...seat.flight } }) }]),
+      ...(tamed.size === 0 ? {} : { tamed: [...tamed].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0) }) }),
     restore: value => {
       const saved = v.parse(Saved, value);
+      tamed.clear(); for (const [mountId, player] of saved.tamed ?? []) tamed.set(mountId, player);
       for (const row of saved.seats) {
         const p = host.players.get(row.player), a = host.entities.get(row.horse), speeds = a === undefined ? undefined : gaits.get(a.species);
         if (p === undefined || a === undefined || speeds === undefined) throw new Error('Invalid declared ride continuation');
@@ -192,6 +253,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
         Object.assign(seat, { body }); seat.horse = a; seat.savedMotor = row.motor as Seat['savedMotor'];
         seat.rider.velocity.fromArray(row.rider.velocity); seat.rider.onGround = row.rider.onGround;
         seat.flight = row.flight === undefined || row.flight === null ? null : { ...row.flight };
+        rideFields(body, a); seat.hp = p.health.attributes.health;
         a.driven = true; holdOwnBody(a, true); p.motor.setEnabled(false); rides.delete(seat); p.modes.enter('ride', rideFor(seat));
       }
     },
