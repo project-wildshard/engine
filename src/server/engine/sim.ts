@@ -391,12 +391,18 @@ export class SimHost {
     this.crediting = true;
     try { this.flags.set(flag); } finally { this.crediting = false; }
     if (this.players.size === 0 || this.players.has(id)) return; // a player's fall is nobody's kill
-    let credited = this.damage.meaningful(id).filter(player => this.players.has(player));
+    const ruled = this.creditRule?.(id, req);
+    let credited = (ruled ?? this.damage.meaningful(id)).filter(player => this.players.has(player));
     if (credited.length === 0) { const by = req === undefined ? null : landedBy(req, this.players); credited = by === null ? [...this.players.keys()] : [by]; }
     this.give(credited, flag);
     for (const raised of this.loose) this.give(credited, raised);
     this.loose.clear(); this.dying = credited;
   }
+  /**
+   * HOST-AUDIT HA14: a shard's kill-credit rule (`items.credit`, `killCredit.ts`): the players a death a player's blow did not
+   * land counts for, or none for the default (each player with a meaningful share). An empty list is nobody's hand: everyone.
+   */
+  creditRule: ((body: string, req: DamageRequest | undefined) => readonly string[] | undefined) | null = null;
   /** The players credited for the death being told now, and credit-shaped world flags raised away from any death. */
   private dying: readonly string[] | null = null;
   private readonly loose = new Set<string>();

@@ -25,6 +25,7 @@ import { playerSeats, type PlayerSeat } from '../weapons/playerSeats';
 import { nativeRangedHit } from '../weapons/nativeItems';
 import { createNativeTargetQueries, type NativeVolumeContact } from '../shard/simulation';
 import { installStatusEffects } from './statusEffects';
+import { installKillCredit } from './killCredit';
 import { declaredTimedEffects } from '../../../shared/game/systems/effects/timedEffects';
 import type { EffectId } from '@wildshard/engine/combat/effects/types';
 import { questBooks } from '@wildshard/engine/quest/players';
@@ -78,6 +79,7 @@ function isStates(value: unknown): value is Record<string, ItemState> { return t
 
 /** Install a shard's kit items, a seat for each player; null when the shard declares none. */
 export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'items' | 'targets' | 'state'> & Partial<Pick<Shardfile, 'rows'>>, hooks: (player: string) => ReadonlyMap<string, ItemHook>): DeclaredKitItems | null {
+  installKillCredit(host, shard.items.credit); // HA14: whose a death is, by the items section's `credit`
   const rows = shard.items.rows.filter(row => SERVER_KIT_FAMILIES.has(row.family));
   if (rows.length === 0) return null;
   // Before this owner's step, so a status put on by a blow ticks a full period later, as the page's did.

@@ -358,3 +358,18 @@ have none of.
 - Not yet: effects on `combat/strikes` rows and creature strikes,
   whose hits go through their own owners, and `pull`, `reflects`,
   `reflectable` and kill `credit`.
+
+## HA14: kill credit
+
+- `items.credit` is read on the server (`killCredit.ts`). The room
+  notes the last player blow on each body and the tick it landed.
+  When a death has no player's killing blow, it is the causer's if it
+  comes within `seconds`. A world death (`env`) counts only with
+  `environment`. Outside that window, or for a world death without
+  `environment`, it is nobody's hand, so everyone present gets it.
+- A player's own killing blow is untouched. A shard with no `credit`
+  keeps the old rule, where a meaningful share counts for as long as
+  the body lives.
+- The hit clocks are a joined host adapter (`host.kill-credit`), so a
+  resumed room credits a death the same way, and an older save
+  without it still restores.
