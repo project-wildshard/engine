@@ -58,3 +58,16 @@ test('the start line is the tick within a window, never 0, and the clock reads a
   lines.set('race:arch', raceStartLine(3 * RACE_TICK_WINDOW - 30)); at(3 * RACE_TICK_WINDOW + 30); frame();
   expect(shown.at(-1)).toBe(raceTime(60 * FIXED_STEP));
 });
+
+// HOST-AUDIT HA28: the running race serves its clock and lap as the activity reads, for the install's life.
+test('a running race serves activity.timer and activity.laps', async () => {
+  const { Scope } = await import('../src/shared/engine/app/scope');
+  const { engineRead } = await import('../src/client/engine/ui/engineReads');
+  const lines = new Map<string, number>(), scope = new Scope('race-reads');
+  let tick: number | null = 200;
+  installRaceClock([{ id: 'arch', laps: 3 }], { system: () => undefined, line: name => lines.get(name) ?? 0, tick: () => tick, view: { show: () => undefined }, scope });
+  expect(engineRead('activity.timer')).toBeUndefined();
+  lines.set('race:arch', raceStartLine(200)); lines.set('race:arch.lap', 2); tick = 200 + Math.round(4 / FIXED_STEP);
+  expect(engineRead('activity.timer')).toBeCloseTo(4, 5); expect(engineRead('activity.laps')).toBe(2);
+  scope.dispose(); expect(engineRead('activity.timer')).toBeUndefined();
+});

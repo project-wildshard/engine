@@ -1,6 +1,8 @@
 import { FIXED_STEP } from '@wildshard/engine/core/fixedStep';
 import type { SystemSpec } from '@wildshard/engine/app/systems';
 import { engineString } from '@wildshard/engine/strings';
+import type { Scope } from '@wildshard/engine/app/scope';
+import { serveRead } from '@wildshard/engine/ui/engineReads';
 import { RACE_CHIP, raceElapsedTicks } from '@wildshard/engine/game/quest/raceWire';
 
 /** What the page shows a race in: one line of text, or nothing. */
@@ -26,8 +28,19 @@ export function raceTime(seconds: number): string {
  */
 export function installRaceClock(races: readonly RaceRow[], page: {
   system: (spec: SystemSpec) => void; line: (name: string) => number; tick: () => number | null; view: RaceClockView;
+  /** HOST-AUDIT HA28: the install's life, for the `activity.timer` and `activity.laps` reads; none served when absent */
+  scope?: Scope;
 }): void {
   if (races.length === 0) return;
+  if (page.scope !== undefined) {
+    // the running race: its clock (s) and its lap, as a declared chip or readout reads them
+    const run = (): RaceRow | undefined => races.find(race => page.line(`race:${race.id}`) > 0);
+    serveRead('activity.timer', () => {
+      const race = run(), now = page.tick();
+      return race === undefined || now === null ? undefined : raceElapsedTicks(page.line(`race:${race.id}`), now) * FIXED_STEP;
+    }, page.scope);
+    serveRead('activity.laps', () => { const race = run(); return race === undefined ? undefined : page.line(`race:${race.id}.lap`); }, page.scope);
+  }
   const seen = new Map<string, number>(), chips = new Map<string, number>();
   let chip: { text: string; left: number } | null = null;
   let finish: { text: string; left: number } | null = null, shown: string | null = null;

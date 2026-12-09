@@ -485,3 +485,17 @@ have none of.
   row spreads the brain mappers already do. A turned flight saves its
   `by`, so a resume keeps it turned. A save made before reflects
   stays valid, since `by` is optional.
+
+## HA28: quest reads
+
+- A story's chapter line serves `quest.step`, `quest.count` and
+  `quest.count.max` (`serveQuestReads`). The step is the active
+  chapter's objective line with its counter filled in. A quest chip
+  or readout widget can now follow the story.
+
+## HA28: activity reads from the race clock
+
+- A running race serves `activity.timer` (seconds since its start
+  tick) and `activity.laps` (its current lap). Both come from the same
+  owned lines the race clock draws, so a declared chip can show a
+  race. `activity.score`, `wave` and `waves` have no owner yet.

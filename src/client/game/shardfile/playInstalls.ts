@@ -97,7 +97,7 @@ export const hasItemLines = (source: Pick<Shardfile, 'targets'>): boolean => (so
 
 /** SS-MS1a3 / SS-MS1b: a declared race's clock, off this player's race lines. */
 const races: PlayInstall = { id: 'races', wants: hasRaces, install: (source, port) => {
-  installRaceClock(source.quests.races ?? [], { system: port.system, line: port.line, tick: port.tick, view: port.views.raceClock() });
+  installRaceClock(source.quests.races ?? [], { system: port.system, line: port.line, tick: port.tick, view: port.views.raceClock(), scope: port.scope });
 } };
 
 /** TE-ENG3 / TC-E8: a quest-giver from rows. The server keeps each player's node and says it as an owned line. */

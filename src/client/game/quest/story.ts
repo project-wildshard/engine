@@ -14,6 +14,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { QuestLine, questMessageHandlers, type QuestState, type NpcDef } from '@wildshard/engine/quest/core';
 import type { Progress } from '../Progress';
 import { progressSave } from '../../../shared/game/saves';
+import { serveRead } from '@wildshard/engine/ui/engineReads';
 import { createAchievementCounters } from '../../../shared/game/achievements';
 import { bindRuntimeQuest } from '../../../shared/game/quest/pageState';
 import { bindRuntimeLedger, bindRuntimeJsonRecord, type RuntimeFacts } from '../../../shared/game/shardfile/runtimeRows';
@@ -35,7 +36,20 @@ export function bindStoryChapters(ctx: Parameters<typeof bindRuntimeQuest>[0], s
     else { quest.onStep = step; quest.onComplete = complete; }
     line.chapters.push(quest);
   }
+  serveQuestReads(line, ctx.scope);
   return line;
+}
+
+/** HOST-AUDIT HA28: a declared widget's quest reads, for the scope's life: the active chapter's step as its objective
+ *  line (its counter filled in), and that counter. */
+export function serveQuestReads(line: Pick<QuestLine, 'active'>, scope: Scope): void {
+  const count = (): { n: number; of: number } | null => { const quest = line.active; return quest === null ? null : quest.counter(quest.current); };
+  serveRead('quest.step', () => {
+    const at = line.active?.current ?? null, counter = count();
+    return at === null ? undefined : at.objective.replace('{n}', String(counter?.n ?? '')).replace('{of}', String(counter?.of ?? ''));
+  }, scope);
+  serveRead('quest.count', () => count()?.n, scope);
+  serveRead('quest.count.max', () => count()?.of, scope);
 }
 
 /** Existing world figures and update order remain caller-owned. */
