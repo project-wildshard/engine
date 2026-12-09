@@ -24,8 +24,8 @@ export interface RoomPlacement {
 }
 
 /** Where a capsule settles at a place: clear standing there, else the place itself when nothing solid fills its capsule
- *  (a respawn is placed as the old placement placed it: Sunscar Dunes' spawn stands on ground no floor ray reads, and moving
- *  it 0.75 m changed the Matriarch fight, HOST-AUDIT), else the nearest open ground, else the place itself. */
+ *  (a respawn is placed as the old placement placed it: a spawn on ground no floor ray reads was moved 0.75 m, which
+ *  changed a boss fight a repaired product played, HOST-AUDIT), else the nearest open ground, else the place itself. */
 export function settledStand(host: SimHost, player: PlayerSim, at: { x: number; y: number; z: number }, placement: RoomPlacement): { x: number; y: number; z: number } {
   const dimensions = player.motor.opts, y = clearStand(host.physics, at.x, at.z, at.y, dimensions, player.motor.collider);
   if (y !== undefined && placement.skip?.(at.x, y, at.z) !== true) return { x: at.x, y, z: at.z };
