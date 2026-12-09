@@ -122,3 +122,22 @@ migrations, so a shard that has not rebuilt plays as it did.
   stamp; a save shape change wants the lock, a version and a
   migration), travel's host command, a skip volume tag for the
   open-ground search, and the settle on the dedicated join seat.
+
+## HA29: the save holds the place by id (PlayerDoc v2)
+
+- `PLAYER_DOC_VERSION` is 2. The new optional `place` is the format's
+  `SavedPlace`: posts reached, respawn post, position, world stamp.
+  Migration 1 to 2 is the identity, because a v1 doc has no place and
+  loads at its `at` as before. `parseDoc` climbs the steps, and
+  saves.lock records migrate[1].
+- Rollback: an old (v1) server meets a v2 save and answers "Server
+  updating" (WR7). That is by design, but it means v0.1.130 and later
+  cannot be rolled back without players seeing a retry.
+- `PlayerPlaces` (server/game/playerPlaces.ts) watches reached posts on
+  the respawn book's observe ticks, writes the place, and restores it
+  through `restoreSavedPlace`. A save under another stamp loses its
+  position and its respawn footing, and the player stands at their
+  post. A `world/waypoints` with no `save` keeps positions, as every
+  save did. Only `save.place: 'post'` stands players at their post on
+  reload.
+- Every import onto a shard with posts settles on open ground.

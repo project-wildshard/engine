@@ -24,7 +24,7 @@ import { netInteractCommands, netRide, netTickCommands } from '../../shared/host
 import { residentFallNet, shardPlayArea } from './standalone/fallFloor';
 import { installPersonalLoot, personalCoinTable, personalItemTable } from '@wildshard/engine/game/loot/personal';
 import { installRoomRespawn, type RoomPlacement } from '@wildshard/engine/game/roomRespawn';
-import { productWaypoints } from '@wildshard/engine/game/shardfile/waypoints';
+import { productPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
 import type { GrappleTickContext } from '@wildshard/engine/game/grapple/native';
 import { serverPlaces } from '@wildshard/engine/game/quest/serverPlaces';
 import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
@@ -218,7 +218,8 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
     places = await serverPlaces(product);
     // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` respawns at its checkpoint posts too, and takes the generic
     // placement (settle on open ground, two-step Unstuck); one with no posts keeps its places and placement as before
-    if (product.has('world/waypoints')) { places = [...productWaypoints(product).checkpoints(), ...places]; placement = {}; }
+    const posts = productPlayerPlaces(product);
+    if (posts !== undefined) { places = [...posts.posts.checkpoints(), ...places]; placement = { places: posts }; }
   }
   const identity = { id: source.identity.slug, seed: source.identity.seed };
   if (plan.level.id !== identity.id || plan.level.seed !== identity.seed) throw new Error('Native runtime simulation identity mismatch');

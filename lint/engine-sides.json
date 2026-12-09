@@ -1496,6 +1496,7 @@
     "src/server/game/riding/roster.ts": "server",
     "src/server/game/riding/wildRefill.ts": "server",
     "src/server/game/roomRespawn.ts": "server",
+    "src/server/game/playerPlaces.ts": "server",
     "src/server/game/shard/declaredEncounters.ts": "server",
     "src/server/game/shard/portShares.generated.ts": "server",
     "src/server/game/shard/world.ts": "server",

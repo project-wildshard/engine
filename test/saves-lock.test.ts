@@ -12,7 +12,7 @@ import { expect, test } from 'vitest';
 import type { SaveKeyDef } from '../src/shared/engine/saves/store';
 import { saveShape } from '../src/shared/engine/saves/shape';
 import { definitions } from './fixtures/saveDefinitions';
-import { PLAYER_DOC_VERSION, PlayerDocSchema } from '../src/server/host/dedicated/playerDoc';
+import { PLAYER_DOC_MIGRATIONS, PLAYER_DOC_VERSION, PlayerDocSchema } from '../src/server/host/dedicated/playerDoc';
 import { SIM_SNAPSHOT_CONTRACT } from '../src/shared/engine/sim/snapshotData';
 
 const LOCK = 'src/shared/engine/saves/saves.lock.json';
@@ -73,7 +73,7 @@ function generate(defs: ReadonlyMap<string, SaveKeyDef<unknown>>): Record<string
       migrations: Object.keys(definition.migrate ?? {}).map(Number).sort((a, b) => a - b) }])),
     ...jsonSlots(),
     // Saves outside SaveStore: the dedicated server's player doc and the sim snapshot (WIRE-STABILITY section 6).
-    'server/player-doc': { version: PLAYER_DOC_VERSION, shape: hash(JSON.stringify(saveShape(PlayerDocSchema))), migrations: [] },
+    'server/player-doc': { version: PLAYER_DOC_VERSION, shape: hash(JSON.stringify(saveShape(PlayerDocSchema))), migrations: Object.keys(PLAYER_DOC_MIGRATIONS).map(Number).sort((a, b) => a - b) },
     'shared/sim.snapshot': { version: SIM_SNAPSHOT_CONTRACT.version, shape: hash(JSON.stringify(saveShape(SIM_SNAPSHOT_CONTRACT.schema))), migrations: [...SIM_SNAPSHOT_CONTRACT.migrations] },
   };
 }

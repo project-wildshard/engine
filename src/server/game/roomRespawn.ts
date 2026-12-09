@@ -1,4 +1,5 @@
 import { clearStand, floorBelow, openGroundNear } from '@wildshard/engine/physics/query';
+import { bindPlayerPlaces, type PlayerPlaces } from './playerPlaces';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
@@ -15,7 +16,11 @@ const SECOND_PRESS_TICKS = 480;
 /** HA29 (G26): a shard that declares `world/waypoints` takes the generic placement: every respawn settles on open ground,
  *  and Unstuck is two presses (the first to open ground near where the player is, a second soon after to their
  *  checkpoint). `skip` refuses a place no player is put in. A shard with no posts keeps the old placement. */
-export interface RoomPlacement { readonly skip?: (x: number, y: number, z: number) => boolean }
+export interface RoomPlacement {
+  readonly skip?: (x: number, y: number, z: number) => boolean;
+  /** The players' posts reached and saved places (playerPlaces.ts), watched on the book's observe ticks. */
+  readonly places?: PlayerPlaces;
+}
 
 /** Where a capsule settles at a place: clear standing there, else the nearest open ground, else the place itself. */
 export function settledStand(host: SimHost, player: PlayerSim, at: { x: number; y: number; z: number }, placement: RoomPlacement): { x: number; y: number; z: number } {
@@ -36,14 +41,20 @@ function feetOf(host: SimHost, player: PlayerSim): { x: number; y: number; z: nu
  * (`BossContenders.fell`); this only starts its fade. A lone player outside a net room is left to its caller, as it always was.
  */
 export function installRoomRespawn(host: SimHost, places: readonly PlaceArea[], placement?: RoomPlacement): void {
-  const book = host.respawn, serves = (): boolean => host.players.size > 1 || book.served;
+  const book = host.respawn, serves = (): boolean => host.players.size > 1 || book.served, posts = placement?.places;
   book.places = places;
+  if (posts !== undefined) bindPlayerPlaces(host, posts);
   host.onStep('room.respawn', () => {
     if (!serves()) return;
     for (const player of host.players.values()) book.rebind(player.id, player.health);
     if (host.state.tick % OBSERVE_TICKS !== 0) return;
     book.keep(host.players);
-    for (const player of host.players.values()) if (player.hasMotor && !player.borrowed && !host.parked.has(player.id) && !book.fading(player.id)) book.observe(player.id, feetOf(host, player));
+    posts?.keep(host.players);
+    for (const player of host.players.values()) if (player.hasMotor && !player.borrowed && !host.parked.has(player.id) && !book.fading(player.id)) {
+      const feet = feetOf(host, player);
+      book.observe(player.id, feet);
+      posts?.observe(player.id, feet.x, feet.z);
+    }
   });
   /** Where a fall puts a player: their own last place, else the shard's spawn, off any mount. */
   const place = (player: PlayerSim): void => {

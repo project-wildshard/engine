@@ -19,6 +19,7 @@ import { bindShardfileSim, createShardfileSim, type ShardfileSimPorts, type Shar
 import { hostVehicles } from '@wildshard/engine/game/vehicles/vehicleRuntime';
 import { installRoomRespawn } from '@wildshard/engine/game/roomRespawn';
 import { productWaypoints } from '@wildshard/engine/game/shardfile/waypoints';
+import { productPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
 import { hasNativeAssembly } from '@wildshard/engine/game/shardfile/nativeAssembly';
 import { installDeclaredClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
 import { planPortalRide } from '@wildshard/engine/game/shardfile/declaredPortalRide';
@@ -213,7 +214,8 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
   const effects: HeadlessEffect[] = [], { host, dispose, sim, kit } = await bootTask(snapshot === undefined ? 'server:data-simulation-and-collision' : 'server:data-continuation-restore', () => openDataCell(input, snapshot, effects, options.pageless === true || !lone));
   if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
   // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` takes the generic placement; one with no posts keeps its own
-  installRoomRespawn(host, await dataCellPlaces(input), input.product?.has('world/waypoints') === true ? {} : undefined);
+  const posts = input.product === undefined ? undefined : productPlayerPlaces(input.product);
+  installRoomRespawn(host, await dataCellPlaces(input), posts === undefined ? undefined : { places: posts });
   installDeclaredClimate(host, input.shard.rows);
   bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product));
   bindCompletionSeen(host, completionCardRows(input.product, input.shard));

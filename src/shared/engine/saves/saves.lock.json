@@ -860,9 +860,11 @@
       "migrations": []
     },
     "server/player-doc": {
-      "version": 1,
-      "shape": "77f6372593cb48a2",
-      "migrations": []
+      "version": 2,
+      "shape": "0d6eeda0956cf05b",
+      "migrations": [
+        1
+      ]
     },
     "shared/sim.snapshot": {
       "version": 6,

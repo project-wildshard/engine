@@ -1031,6 +1031,7 @@
     "./game/loot/personal": "./src/server/game/loot/personal.ts",
     "./game/loot/playerOwned": "./src/server/game/loot/playerOwned.ts",
     "./game/roomRespawn": "./src/server/game/roomRespawn.ts",
+    "./game/playerPlaces": "./src/server/game/playerPlaces.ts",
     "./game/quest/serverPlaces": "./src/server/game/quest/serverPlaces.ts",
     "./game/quest/completionSeen": "./src/server/game/quest/completionSeen.ts",
     "./game/loadout/itemCatalogue": "./src/shared/game/loadout/itemCatalogue.ts",

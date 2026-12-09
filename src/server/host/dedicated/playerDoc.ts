@@ -16,10 +16,17 @@ import type { RespawnRowFields } from '@wildshard/engine/sim/respawn';
 import { keepUnknown, known } from '@wildshard/engine/saves/shape';
 import { validPlayerStore } from './playerStore';
 import type { RoomSave } from '@wildshard/engine/net/socketFrames';
+import { SavedPlaceSchema, type SavedPlace } from '@wildshard/format/waypoints';
+import { hostPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
+import { settledStand } from '@wildshard/engine/game/roomRespawn';
 
 /** Bumped only with a migration. A doc at this version that does not parse boots from `previous`, then fresh, and is reported
- *  as a contract failure; a doc from a newer server is never loaded, migrated or overwritten here (WIRE-STABILITY WR7). */
-export const PLAYER_DOC_VERSION = 1;
+ *  as a contract failure; a doc from a newer server is never loaded, migrated or overwritten here (WIRE-STABILITY WR7).
+ *  2: HOST-AUDIT HA29 (G26) adds `place`, the player's place by post id on a shard that declares `world/waypoints`. */
+export const PLAYER_DOC_VERSION = 2;
+/** Each step from a version to the next, by the version it reads. 1 to 2: a v1 doc holds no `place`, and reads back as
+ *  before (the player stands at its `at`). */
+export const PLAYER_DOC_MIGRATIONS: Readonly<Record<number, (doc: unknown) => unknown>> = { 1: doc => doc };
 /** A newer server wrote this player's save: the door answers `retry` ("Server updating") and writes nothing. */
 export class SaveNewerError extends Error { override name = 'SaveNewerError'; }
 /** Where a player stands in a doc. */
@@ -34,6 +41,9 @@ export interface PlayerDoc {
   /** Their own store's documents: purse, pack, gear and facts. */
   readonly store: Readonly<Record<string, string>>;
   readonly ledger: { readonly serial: number; readonly rows: readonly NetLedger[] };
+  /** HA29: the player's place by id (posts reached, respawn post, position under a world stamp); absent on a shard with
+   *  no posts and in a v1 doc. */
+  readonly place?: SavedPlace;
 }
 const finite = v.pipe(v.number(), v.finite()), natural = v.pipe(finite, v.integer(), v.minValue(0));
 // A defensive numeric envelope before a room checks its own authored extent.
@@ -48,10 +58,17 @@ export const PlayerDocSchema: v.GenericSchema<unknown, PlayerDoc> = v.pipe(v.loo
   seats: v.array(v.unknown()),
   store: v.record(v.string(), v.string()),
   ledger: PlayerLedger,
+  place: v.optional(SavedPlaceSchema),
 }), v.transform(doc => doc as unknown as PlayerDoc));
 /** A read doc, or null if it is not fit to load. Fields it does not name ride along, so the next write keeps them. */
-export function parseDoc(doc: unknown, version: number, shard?: string): PlayerDoc | null {
-  if (version !== PLAYER_DOC_VERSION) return null;
+export function parseDoc(read: unknown, version: number, shard?: string): PlayerDoc | null {
+  if (!Number.isInteger(version) || version < 1 || version > PLAYER_DOC_VERSION) return null;
+  let doc = read;
+  for (let step = version; step < PLAYER_DOC_VERSION; step++) {
+    const migrate = PLAYER_DOC_MIGRATIONS[step];
+    if (migrate === undefined) return null;
+    doc = migrate(doc);
+  }
   const parsed = v.safeParse(PlayerDocSchema, known(PlayerDocSchema, doc));
   return parsed.success && validPlayerStore(parsed.output.store, shard, parsed.output.ledger.rows.some(row => row.grant === 'coins')) ? keepUnknown(PlayerDocSchema, doc, parsed.output) as PlayerDoc : null;
 }
@@ -94,16 +111,32 @@ export function exportPlayer(host: SimHost, player: PlayerSim, stores: DocStores
   const mounted = mountedPlayerOf(host, player.id);
   const { x, y, z } = mounted?.mounted === true ? mounted.body.feet : player.position, { lastHurt, attributes, ...rest } = player.health.snapshot();
   const state = { ...rest, attributes: Object.fromEntries(Object.entries(attributes).filter(([, value]) => Number.isFinite(value))) as typeof attributes };
-  const docked = hostVehicles(host)?.docPlace(player.id);
-  return { at: docked ?? { x, y, z, yaw: player.yaw }, health: { state, sinceHurt: host.clock.now * NOW_MS - lastHurt }, book: packed(questBooks(host).exportOf(player.id)),
-    respawn: host.respawn.rowOf(player.id), seats: exportSeats(host, player), store: stores.store, ledger: stores.ledger };
+  const docked = hostVehicles(host)?.docPlace(player.id), at = docked ?? { x, y, z, yaw: player.yaw }, respawn = host.respawn.rowOf(player.id);
+  const place = hostPlayerPlaces(host)?.save(player.id, at, respawn?.last.inside ?? null);
+  return { at, health: { state, sinceHurt: host.clock.now * NOW_MS - lastHurt }, book: packed(questBooks(host).exportOf(player.id)),
+    respawn, seats: exportSeats(host, player), store: stores.store, ledger: stores.ledger, ...(place === undefined ? {} : { place }) };
+}
+/** HA29 (G26): where a doc stands a player on a shard with posts: a v1 doc (no place) at its `at`; a place whose position
+ *  held (same world stamp, the shard keeps positions) there; else at its respawn post, else the start. Settled on open
+ *  ground either way. A stale stamp also drops the respawn book's own footing, a position under the old world. */
+function placedFrom(host: SimHost, player: PlayerSim, doc: PlayerDoc): { pose: DocPlace; respawn: PlayerDoc['respawn'] } {
+  const places = hostPlayerPlaces(host);
+  if (places === undefined) return { pose: doc.at, respawn: doc.respawn };
+  let pose: DocPlace = doc.at, respawn = doc.respawn;
+  if (doc.place !== undefined) {
+    const restored = places.restore(player.id, doc.place), moved = doc.place.stamp !== undefined && doc.place.stamp !== places.reader.stamp;
+    if (restored.at === undefined && (moved || !places.posts.keepsPosition)) pose = places.posts.standOf(restored);
+    if (moved && respawn !== null) respawn = { ...respawn, last: { ...respawn.last, stand: null } };
+  }
+  const settled = settledStand(host, player, pose, {});
+  return { pose: { ...settled, yaw: pose.yaw }, respawn };
 }
 /** A doc onto a seat, in a world that has been running without them. Health's clock is the host's, so it is moved onto this one. */
 export function importPlayer(host: SimHost, player: PlayerSim, doc: PlayerDoc): void {
-  const { at, health } = doc;
-  player.resetPose(at, at.yaw);
+  const { health } = doc, { pose, respawn } = placedFrom(host, player, doc);
+  player.resetPose(pose, pose.yaw);
   player.health.restore({ ...health.state, attributes: { ...player.health.attributes, ...health.state.attributes }, lastHurt: host.clock.now * NOW_MS - health.sinceHurt });
   questBooks(host).importOf(player.id, unpacked(doc.book));
-  host.respawn.seatRow(player.id, doc.respawn);
+  host.respawn.seatRow(player.id, respawn);
   importSeats(host, player, doc.seats);
 }

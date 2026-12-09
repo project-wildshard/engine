@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { restoreSavedPlace, SavedPlaceSchema, WaypointsSchema, type PlaceReader, type SavedPlace, type WaypointPost, type Waypoints } from '@wildshard/format/waypoints';
 import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
+import type { Shardfile } from '@wildshard/format/shardSchema';
 import { PlaceTagIndex, productPlaceTags, type PlacePose, type PlaceTagSource } from './placeTags';
 
 /**
@@ -42,8 +43,9 @@ export class WaypointPlaces {
   }
   /** Whether the shard declares any post. */
   get declared(): boolean { return this.section.posts.length > 0; }
-  /** Whether a save keeps the player's position too, or only the post. */
-  get keepsPosition(): boolean { return this.section.save?.place === 'position'; }
+  /** Whether a save keeps the player's position too, or only the post. A section that says nothing keeps it, as every
+   *  save did before posts (a reload stands where the player was). */
+  get keepsPosition(): boolean { return this.section.save?.place !== 'post'; }
   /** One post resolved now; undefined when there is none, or what it stands on is not there. */
   post(id: string): ResolvedPost | undefined {
     const row = this.section.posts.find(post => post.id === id);
@@ -145,4 +147,9 @@ export interface StampSource {
 export function worldStamp(source: StampSource): string {
   const fixed = source.colliders.filter(row => row.panel === null && row.initialActive).map(row => [row.id, row.shapes]);
   return `w${fnv(JSON.stringify([source.terrain ?? null, fixed, source.collision ?? null]))}`;
+}
+
+/** The world stamp of a shard file: its terrain, its prop colliders and its mesh collision. */
+export function shardStamp(shard: Pick<Shardfile, 'terrain' | 'props' | 'meshCollision'>): string {
+  return worldStamp({ terrain: shard.terrain, colliders: shard.props?.colliders ?? [], collision: shard.meshCollision });
 }

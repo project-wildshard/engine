@@ -106,7 +106,7 @@ test('a same-version PlayerDoc keeps fields this server does not know, and a bro
   expect(back.doc).toMatchObject({ pets: ['otter'], at: { floor: 2 } });
   const told: string[] = [];
   expect(admitDoc({ ...doc, at: 'nowhere' }, PLAYER_DOC_VERSION, SHARD, issue => { told.push(issue); })).toBeNull();
-  expect(admitDoc(doc, PLAYER_DOC_VERSION - 1, SHARD, issue => { told.push(issue); })).toBeNull();
+  expect(admitDoc(doc, 0, SHARD, issue => { told.push(issue); })).toBeNull(); // no version reads it (1 migrates: HA29)
   expect(told).toEqual([`PlayerDoc v${String(PLAYER_DOC_VERSION)} on ${SHARD} does not parse`]);
 });
 

@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { PLAYER_DOC_VERSION } from '../src/server/host/dedicated/playerDoc';
 import { Redial } from '../src/client/engine/net/redial';
 import { WebSocketTransport } from '../src/client/engine/net/webSocketTransport';
 import { memoryPlayerSaves, playerSavesOver } from '../src/server/host/dedicated/playerSaves';
@@ -43,7 +44,7 @@ test('the gateway carries recovered grants into the actual room and next save', 
     const room = bench.room('driftwood-isle'), body = room?.bodyOf('device:seed');
     if (room === undefined || body === undefined) throw new Error('No source room');
     const doc = exportPlayer(room.host, body, { store: {}, ledger: { serial: 0, rows: [] } });
-    const write = { player: 'device:recover-door', name: 'R', shard: 'driftwood-isle', build: 'bench', saveVersion: 1, reason: 'test', receipts: [] };
+    const write = { player: 'device:recover-door', name: 'R', shard: 'driftwood-isle', build: 'bench', saveVersion: PLAYER_DOC_VERSION, reason: 'test', receipts: [] };
     await writeSave(db, 0, { ...write, seq: 1, doc });
     await writeSave(db, 0, { ...write, seq: 2, doc: 'damaged', receipts: [{ serial: 1, factId: 'old.coins', grant: 'coins', name: 'coins', amount: 500 }] });
     back = new RoomBot(bench.url, 'bench', write.player);
@@ -73,7 +74,7 @@ test('an import fallback crosses the worker boundary and promotes only its check
     // its save message may still be crossing the real port.
     const saved = await vi.waitFor(async () => { const durable = await saves.read('device:import', 'driftwood-isle'); expect(durable.doc).not.toBeNull(); return durable; });
     const doc = saved.doc; if (doc === null) throw new Error('No checkpoint');
-    const write = { player: 'device:import', name: 'I', shard: 'driftwood-isle', build: 'bench', saveVersion: 1, reason: 'test', receipts: [] };
+    const write = { player: 'device:import', name: 'I', shard: 'driftwood-isle', build: 'bench', saveVersion: PLAYER_DOC_VERSION, reason: 'test', receipts: [] };
     await writeSave(db, 0, { ...write, seq: saved.seq + 1, doc: { ...doc, book: { ...doc.book, quests: [] } } });
     back = new RoomBot(bench.url, 'bench', 'device:import'); expect(await back.arrived()).toBe(true); expect(back.client.owned.get(OWNED_ROW.coins)).toBe(500);
     await vi.waitFor(async () => { expect((await db.query('select doc from player_save where player_id = $1', [write.player])).rows).toEqual([{ doc }]); });
