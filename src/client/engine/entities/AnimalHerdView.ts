@@ -168,9 +168,9 @@ interface FarRig extends FarMember {
 }
 
 /** GC16 (GRID-CROSSING): a parked warm rig (DL24) borrows its level's materials and textures but sits on the page scene,
- *  so on the grid it outlived the cell that owns them: walking out of Driftwood freed the captain's coat, and the next
+ *  so on the grid it outlived the cell that owns them: walking out of a zone freed its captain's coat, and the next
  *  cell's entry preparation, which walks hidden roots too, met the freed texture ('lost its allocation after mip
- *  retirement') and held the player at Sunscar's edge. The rig leaves the scene the moment one of its materials, or a
+ *  retirement') and held the player at a zone's edge. The rig leaves the scene the moment one of its materials, or a
  *  texture they hold (fields, uniforms, patch samplers), is freed. Render-target textures (PMREM, shadow maps) are the page's, replaced
  *  while the level lives, so they never take a rig out. Returns the release for a rig its owner takes out first. */
 export function leaveWithResources(rig: THREE.Object3D): () => void {
@@ -232,7 +232,7 @@ export class AnimalHerdView implements RowBodiesDraw {
   /**
    * A level's override of TIER_CONFIG.animalShadowBatch (null: the tier's): false casts each animal from its own visible
    * rig (its one-draw caster) instead of the shadow herd's skinned copies — one shadow draw per animal per cascade, and
-   * none of the batch's geometry (G180 B5, Pine Hollow's memory trim: ~−7.9 MB of GL, −12.8 MB of JS arrays)
+   * none of the batch's geometry (G180 B5, a zone's memory trim: ~−7.9 MB of GL, −12.8 MB of JS arrays)
    */
   shadowBatch: boolean | null = null;
   private readonly pbr: boolean;
@@ -270,7 +270,7 @@ export class AnimalHerdView implements RowBodiesDraw {
   private warmRigs: THREE.Group | null = null;
   private readonly warmLeases: (() => void)[] = [];
   /**
-   * DL24 (J198, "warm shaders before control"): a body the server spawns after control (Far Reach's, 153 m out, 13 s
+   * DL24 (J198, "warm shaders before control"): a body the server spawns after control (one zone's, 153 m out, 13 s
    * in, at boost) built its rig's program in that frame: 390-406 ms on the Simulator. Each prepared model gets one rig
    * here, hidden in the scene, with its one-draw shadow caster as `adopt` gives a real one. The first frame's parked
    * draws warm every hidden pipeline no shown drawable covers (parkedDraws.ts), so these build under the loader, counted
@@ -303,7 +303,7 @@ export class AnimalHerdView implements RowBodiesDraw {
 
   /**
    * DF8 (mini-df8c; every tier with cards since QA 11-22 row 8, `warmCreatureCards`): the far cards' two programs link here, under the loader, not at the first card
-   * (~42 s into the Driftwood route, two links at draw). Each model's card shot runs once, one view of 4², through the
+   * (~42 s into one zone's route, two links at draw). Each model's card shot runs once, one view of 4², through the
    * real shot (`lodViews`: its kept material, lights and target kind), so the shot program of every rig layout exists;
    * one parked card (a HerdSprites of one copy, hidden in `group`) is drawn by the first frame's parked draws, so the card
    * material's program exists and is held for the level's life, as the warm rigs' are.
@@ -344,7 +344,7 @@ export class AnimalHerdView implements RowBodiesDraw {
   }
 
   adopt(a: Animal, player: THREE.Vector3, asleep: (a: Animal) => boolean): void {
-    // one shadow draw per animal instead of one per material group (animalShadow.ts; PINE-HOLLOW PH-P1 / P2)
+    // one shadow draw per animal instead of one per material group (animalShadow.ts; PH-P1 / P2)
     const caster = attachShadowCaster(a.mesh);
     if (caster !== null) this.casters.set(a, caster);
     const made = this.rigs.get(a), fur = made?.fur;
@@ -353,7 +353,7 @@ export class AnimalHerdView implements RowBodiesDraw {
       const far: FarRig = { mesh: a.mesh, tint: fur.color, model, mask: null, ...(slotData === undefined ? {} : { slotData }) };
       this.farRigs.set(a, far);
       // its far-herd page, opened now so the entry warm-up uploads it (farHerd.ts reserve), when it can draw from here
-      if (TIER_CONFIG.animalFarBatchDist > 0) this.holdFarSlot(a, this.inFarReach(a, player, asleep));
+      if (TIER_CONFIG.animalFarBatchDist > 0) this.holdFarSlot(a, this.inFarBand(a, player, asleep));
     }
     this.group.add(a.mesh); this.group.own(a);
   }
@@ -365,7 +365,7 @@ export class AnimalHerdView implements RowBodiesDraw {
     a.mesh.removeFromParent();
   }
 
-  /** E322 F-L4: every moving animal within 70 m of the player parts the grass and flattens a track (Nalati's trample map) */
+  /** E322 F-L4: every moving animal within 70 m of the player parts the grass and flattens a track (the trample map) */
   trample(animals: readonly Animal[], p: THREE.Vector3): void {
     if (app.world.trample === null || practiceRoom.open) return;
     for (const a of animals) {
@@ -378,14 +378,14 @@ export class AnimalHerdView implements RowBodiesDraw {
   }
 
   /** whether `a` can be drawn from `from`: shown, awake and within animalHideDist */
-  private inFarReach(a: Animal, from: THREE.Vector3, asleep: (a: Animal) => boolean): boolean {
+  private inFarBand(a: Animal, from: THREE.Vector3, asleep: (a: Animal) => boolean): boolean {
     const hide = TIER_CONFIG.animalHideDist;
     return !a.hidden && !a.concealed && !asleep(a) && a.position.distanceToSquared(from) < hide * hide;
   }
 
   /**
    * PF7b: a rig holds a far-herd slot (farHerd.ts reserve) only while it can be drawn. Its page stays open for the next,
-   * so the herd's geometry follows the most rigs ever in reach at once, not every rig spawned (Pine's phone: ~200 spawned
+   * so the herd's geometry follows the most rigs ever in reach at once, not every rig spawned (one zone's phone: ~200 spawned
    * rigs reserved ~91 MB of pages).
    */
   private holdFarSlot(a: Animal, hold: boolean): void {
@@ -433,7 +433,7 @@ export class AnimalHerdView implements RowBodiesDraw {
   }
 
   reach(a: Animal, from: THREE.Vector3, asleep: (a: Animal) => boolean): void {
-    if (TIER_CONFIG.animalFarBatchDist > 0) this.holdFarSlot(a, this.inFarReach(a, from, asleep));
+    if (TIER_CONFIG.animalFarBatchDist > 0) this.holdFarSlot(a, this.inFarBand(a, from, asleep));
   }
 
   sleep(a: Animal): void { a.mesh.visible = false; (this.casters.get(a) ?? a.mesh).castShadow = false; }

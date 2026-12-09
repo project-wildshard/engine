@@ -63,3 +63,16 @@ Lane `ha-engine`, meta plan `docs/plans-jake/0review-2026-10-22-opus-host-audit-
   `islandBook.ts#preflightIslandBook` (moved; key renamed to the new
   module), and the nine-dragon save/restore walk, which passes alone
   and in its file (3.2 s of a 10 s budget) and timed out at load 15.
+
+## The sweep and its lint
+
+- `src/scripts/zone-words-guard.mjs` runs in full lint: zone names
+  (slugs and display names, camelCase/kebab/snake split, comments
+  included) in src/client, src/shared, src/server and src/cook, tests
+  and generated files left out. Shrink-only baseline beside it, like the
+  chunk-param guard. Starts at 1,678 names in 606 files: almost all
+  comments citing which zone a measurement or fix came from.
+- First sweep batch: Atmosphere (`pineWeather` is `wetWeather`, it was
+  always the `wetSurfaces` policy), AnimalHerdView (`inFarReach` is
+  `inFarBand`), HUD comments. Code hits outside comments in production
+  are down to one: `'pine_bark'`, a tree's texture id, not the zone.

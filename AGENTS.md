@@ -22,6 +22,8 @@ Zone-generic code
    primitives, never shard WASM.
  - What is already silly, and the plan that fixes it: meta `docs/plans-jake/0review-2026-10-22-opus-host-audit-PLAN.md`
    and `docs/plans-jake/support/host-audit/SILLY-LIST.md` (`~/projects/games/project-wildshard-meta`).
+ - `src/scripts/zone-words-guard.mjs` (full lint) holds engine source, comments included, to a shrink-only count of zone
+   names; after removing some, `node src/scripts/zone-words-guard.mjs --prune` lowers the baseline (HOST-AUDIT HA3).
 
 Git hygiene
 

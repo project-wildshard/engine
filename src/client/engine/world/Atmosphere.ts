@@ -8,10 +8,10 @@ import { FOG_SLOT, installFogPatch, type FogPanorama } from '../render/fogPatche
 export const fogUniforms: { fogSunDir: { value: THREE.Vector3; }; fogSunColor: { value: THREE.Color; }; fogHeight: { value: number; }; // metres; fog is densest below this
 fogHeightFalloff: { value: number; }; fogHeightDensity: { value: number; }; fogDistDensity: { value: number; };
 /**
- * The slab's edge dissolving into the horizon's haze (Pine Hollow PH-L5, after Nalati N19's method): x = strength (0 =
+ * The slab's edge dissolving into the horizon's haze (PH-L5, after N19's method): x = strength (0 =
  * off, the other shards), y / z = where it starts / is full (m from the slab centre, the larger of
  * |x| |z|), w = how far below the eye the ground must lie for it (looking down over the edge from the lookout, not along
- * the ground). Compiled into the fog chunk on Pine Hollow only, so no other shard's program source changes.
+ * the ground). Compiled into the fog chunk only where a level turns it on, so no other shard's program source changes.
  */
 fogEdge: { value: THREE.Vector4; }; } = {
   fogSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -21,10 +21,10 @@ fogEdge: { value: THREE.Vector4; }; } = {
   fogHeightDensity: { value: 0.005 },
   fogDistDensity: { value: 0.00045 },
   /**
-   * The slab's edge dissolving into the horizon's haze (Pine Hollow PH-L5, after Nalati N19's method): x = strength (0 =
+   * The slab's edge dissolving into the horizon's haze (PH-L5, after N19's method): x = strength (0 =
    * off, the other shards), y / z = where it starts / is full (m from the slab centre, the larger of
    * |x| |z|), w = how far below the eye the ground must lie for it (looking down over the edge from the lookout, not along
-   * the ground). Compiled into the fog chunk on Pine Hollow only, so no other shard's program source changes.
+   * the ground). Compiled into the fog chunk only where a level turns it on, so no other shard's program source changes.
    */
   fogEdge: { value: new THREE.Vector4(0, 236, 252, 10) },
 };
@@ -42,7 +42,7 @@ export const weatherUniforms: { uWet: { value: number; }; fogBlob: { value: THRE
   fogBlob: { value: new THREE.Vector4(0, -1e4, 0, 1) },
   fogBlobAmt: { value: 0 },
 };
-let pineWeather = false;
+let wetWeather = false;
 
 /** A painted panorama's live re-grade (`FogPanorama['tint']`): × key, a cool monochrome by moon, × light, into
  *  veilColour by veil, + flash. One set per page, shared by the panorama fog, the panorama dome and a painted sky's rows. */
@@ -86,7 +86,7 @@ export function weatherFog(scope: { onDispose: (fn: () => void) => void }, spec:
 }
 /**
  * The volumetric shafts' own height fog (core/Volumetrics.ts reads it before `fogUniforms`): null = follow the geometry
- * fog. Pine Hollow's dawn fog (PH-L10) lifts the geometry fog's floor into the bowl, which the march — tuned for a thin
+ * fog. A level's dawn fog (PH-L10) lifts the geometry fog's floor into the bowl, which the march — tuned for a thin
  * haze — would turn into a white-out; the weather keeps the march on the clear-sky floor.
  */
 export const volumetricFog: { height: number | null; falloff: number | null } = { height: null, falloff: null };
@@ -115,9 +115,9 @@ export function installAtmosphere(policy: { edgeHaze?: boolean; wetSurfaces?: bo
 function writeAtmosphere(policy: { edgeHaze?: boolean; wetSurfaces?: boolean; weather?: boolean }): void {
   const weather = policy.weather === true;
   weatherFogOn = weather;
-  // Pine Hollow's slab edge haze (fogEdge): only its fog chunk carries it, every other shard's source stays byte-for-byte
+  // a level's slab edge haze (fogEdge): only its fog chunk carries it, every other shard's source stays byte-for-byte
   const edge = policy.edgeHaze === true;
-  pineWeather = policy.wetSurfaces === true;
+  wetWeather = policy.wetSurfaces === true;
 
   THREE.ShaderChunk.fog_pars_vertex = /* glsl */`
     #ifdef USE_FOG
@@ -292,7 +292,7 @@ export class ColourRampFog {
 
 export function attachFogUniforms(shader: { uniforms: Record<string, THREE.IUniform> }): void {
   for (const k of Object.keys(fogUniforms) as (keyof typeof fogUniforms)[]) shader.uniforms[k] = fogUniforms[k];
-  if (pineWeather) for (const k of Object.keys(weatherUniforms) as (keyof typeof weatherUniforms)[]) shader.uniforms[k] = weatherUniforms[k];
+  if (wetWeather) for (const k of Object.keys(weatherUniforms) as (keyof typeof weatherUniforms)[]) shader.uniforms[k] = weatherUniforms[k];
   if (weatherFogOn) for (const k of Object.keys(weatherFogUniforms) as (keyof typeof weatherFogUniforms)[]) shader.uniforms[k] = weatherFogUniforms[k];
   for (const set of fogExtras) for (const k of Object.keys(set)) { const u = set[k]; if (u !== undefined) shader.uniforms[k] = u; }
 }
@@ -311,7 +311,7 @@ const _c = new THREE.Color();
 
 /** the eye went under (true) / came back up (false) */
 export function setUnderwater(on: boolean): void { underTarget = on ? 1 : 0; }
-/** is the eye under? (Pine Hollow's clock reads it: PineDayNight keeps the underwater fog while diving) */
+/** is the eye under? (a level's day clock reads it to keep the underwater fog while diving) */
 export function isUnderwater(): boolean { return underTarget === 1; }
 
 /** every frame (Player.update does it): lerps the fog uniforms + `fog.color` toward the underwater / dry set */

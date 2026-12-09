@@ -26,6 +26,9 @@ if(asked.length===0){
  // CHUNK-PARAM-REMOVAL CP23 (J522): no new chunk param read or write beyond the shrink-only baseline.
  const chunkGuard=spawnSync(process.execPath,['src/scripts/chunk-param-guard.mjs'],{stdio:'inherit'});
  if(chunkGuard.status!==0)process.exit(chunkGuard.status??1);
+ // HOST-AUDIT HA3: engine source names no zone, code or comments, beyond the shrink-only baseline.
+ const zoneWords=spawnSync(process.execPath,['src/scripts/zone-words-guard.mjs'],{stdio:'inherit'});
+ if(zoneWords.status!==0)process.exit(zoneWords.status??1);
  // Meta QA 11-25 rows 82 and 84 (J505): no script pointing where nothing is (the kit's .githooks/script-paths.mjs, an
  // empty baseline: enforced).
  const scriptPaths=spawnSync(process.execPath,['.githooks/script-paths.mjs'],{stdio:'inherit'});

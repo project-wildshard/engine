@@ -39,7 +39,7 @@ import { FightMark } from './fightMark';
  * (`CABIN_SITES` — static, so the HUD reads them itself) and a "CABIN · 180 m" readout under it; the paw marker comes
  * from `state.nearest` (bearing in compass degrees, 0 = north) when the caller has one, else from `setAnimals`.
  *
- * Weather (Nalati, src/shards/nalati-grasslands/weather.ts): a `ws:weather` document event (`WeatherHUD` detail, `WEATHER_EVENT`) shows the
+ * Weather (a level's weather owner): a `ws:weather` document event (`WeatherHUD` detail, `WEATHER_EVENT`) shows the
  * small STORM chip under the minimap ("STORM IN 0:45 · WIND 14 m/s", "STORM 2:10 · WIND 22 m/s") and the amber
  * "LIGHTNING — GET LOW" warning top-centre. Nothing is built until the first event, so other shards never see either.
  *
@@ -53,7 +53,7 @@ export interface HUDState {
   /** bolts carried; undefined = no ammo on this weapon (melee) → the ammo readouts are hidden */
   bolts?: number | undefined; loaded: boolean; reloading: boolean; reloadProgress?: number | undefined;
   health: number; pos: { x: number; z: number }; yaw: number; kills: number;
-  /** the health bar's full mark (default 100; Driftwood's sturdy hearts raise it to 120 / 140, E314 stage 2) */
+  /** the health bar's full mark (default 100; a level's sturdy hearts raise it to 120 / 140, E314 stage 2) */
   maxHealth?: number | undefined;
   prompt?: string | undefined; speed?: number | undefined; ads?: boolean | undefined; maxBolts?: number | undefined;
   /** generic ammo strip (Weapons.ts): `reserve` rounds beyond the magazine (hidden when 0), `ammoLabel` "Bolts" / "Rounds",
@@ -63,7 +63,7 @@ export interface HUDState {
   nearest?: { bearing: number; distance: number; kind: string } | undefined;
 }
 export interface HUDOptions { pointerLock?: boolean; weaponUi: WeaponUi; maxBolts: number; developerBanner?: string }
-/** the `ws:weather` event's detail — sent on change only (src/shards/nalati-grasslands/weather.ts) */
+/** the `ws:weather` event's detail — sent on change only (the level's weather owner) */
 export interface WeatherHUD {
   /** the chip under the minimap: `title` "STORM IN 0:45" / "STORM 2:10", `sub` "WIND 22 m/s"; null hides it */
   chip: { title: string; sub: string; tone: 'soon' | 'storm' | 'clearing' } | null;
