@@ -240,4 +240,4 @@ lands.
   fills `magazine` for a throwing row (legacyAmmoKind), and reading
   that as a reload chip would show one on Nalati's spears.
 
-Commits: the pin; the action aliases (InputService);
+Commits: the pin; the action aliases (InputService); the atlas icons (icons, declaredIcons, declaredHud);

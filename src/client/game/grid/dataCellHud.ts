@@ -11,7 +11,7 @@ import { wirePage } from '../shardfile/wirePage';
 import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
 
-type HudSource = Pick<Shardfile, 'ui' | 'encounters' | 'state' | 'targets' | 'sim'>;
+type HudSource = Pick<Shardfile, 'ui' | 'encounters' | 'state' | 'targets' | 'sim' | 'widgets'>;
 /** The stay's HUD, Bag, frame clock and boss panels' page: the page's (`enterDataCellHud`), or a test's. */
 export type DataCellHudPorts = Omit<DeclaredHudInstall, 'read' | 'encounters' | 'scope'>;
 

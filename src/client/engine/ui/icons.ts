@@ -8,7 +8,10 @@
 /** The icon ids: the engine's UI glyphs; a content library merges its own in (the game's, src/client/game/icons.ts: creatures, items,
  *  weapons; E405: the engine names no content) with `declare module '@wildshard/engine' { interface IconMap { … } }`. */
 export interface IconMap { lock: true; check: true; poi: true; you: true; map: true; pack: true; star: true; book: true; heart: true; pin: true; laurel: true }
-export type IconId = keyof IconMap;
+/** HOST-AUDIT HA28 (S81): a cell of an icon atlas the shard declares (a `ui/ui` `icons` widget row), `<atlas>:<cell>`. */
+export type AtlasIconRef = `${string}:${string}`;
+/** An icon field: one of the engine's glyphs (or a content library's), or a declared atlas cell. */
+export type IconId = keyof IconMap | AtlasIconRef;
 
 const wrap = (body: string, extra = '') => `<svg viewBox="0 0 64 64" fill="currentColor" stroke="none" ${extra}>${body}</svg>`;
 const S = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
@@ -52,11 +55,35 @@ const SVG = new Map<string, string>(Object.entries({
 
 /** a content library's icons, full SVGs by id (the game's installKitIcons) */
 export function registerIcons(table: Partial<Readonly<Record<IconId, string>>>): void {
-  for (const [id, svg] of Object.entries(table)) SVG.set(id, svg);
+  for (const [id, svg] of Object.entries(table)) if (svg !== undefined) SVG.set(id, svg);
 }
 
-/** the icon's SVG; an id nothing registered draws an empty box */
-export function icon(id: IconId): string { return SVG.get(id) ?? wrap(''); }
+/** A declared icon atlas: its image (a data URL) and pixel size, the square cell size, and each cell's column and row. */
+export interface IconAtlas {
+  readonly image: string; readonly width: number; readonly height: number; readonly size: number;
+  readonly cells: Readonly<Record<string, readonly [number, number]>>;
+}
+const ATLASES = new Map<string, IconAtlas>();
+/** Install a shard's atlas under its id; the returned function takes it away again (if it is still the one installed). */
+export function registerIconAtlas(id: string, atlas: IconAtlas): () => void {
+  if (id.includes(':')) throw new Error(`Invalid icon atlas id: ${id}`);
+  ATLASES.set(id, atlas);
+  return () => { if (ATLASES.get(id) === atlas) ATLASES.delete(id); };
+}
+const attr = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+/** An atlas cell's SVG: the atlas image under a viewBox that frames the one cell; undefined for a glyph id. */
+function atlasCell(ref: string): string | undefined {
+  const at = ref.indexOf(':');
+  if (at === -1) return undefined;
+  const atlas = ATLASES.get(ref.slice(0, at)), name = ref.slice(at + 1);
+  const cell = atlas !== undefined && Object.hasOwn(atlas.cells, name) ? atlas.cells[name] : undefined;
+  if (atlas === undefined || cell === undefined) return wrap('');
+  const [column, row] = cell, size = atlas.size;
+  return `<svg viewBox="${column * size} ${row * size} ${size} ${size}" preserveAspectRatio="xMidYMid meet"><image href="${attr(atlas.image)}" width="${atlas.width}" height="${atlas.height}"/></svg>`;
+}
+
+/** the icon's SVG; an id nothing registered (a glyph, an atlas or its cell) draws an empty box */
+export function icon(id: IconId): string { return atlasCell(id) ?? SVG.get(id) ?? wrap(''); }
 
 /** the pieces a content icon is drawn from: the 64×64 SVG frame, the stroke attributes, legs and circles */
 export const iconParts: { readonly svg: (body: string, extra?: string) => string; readonly stroke: "fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\""; readonly legs: (xs: number[], top: number, h: number, w?: number) => string; readonly circle: (cx: number, cy: number, r: number) => string; } = { svg: wrap, stroke: S, legs, circle } as const;

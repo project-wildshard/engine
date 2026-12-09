@@ -4,6 +4,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import { BossRowBar, type EncounterRow } from '../boss/barFeed';
 import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
+import { installDeclaredIcons } from '../shard/declaredIcons';
 
 /** Which book a declared field is in. */
 export type FieldScope = 'shared' | 'player';
@@ -19,8 +20,8 @@ export interface DeclaredFields {
   readonly named: (name: string) => number;
 }
 
-/** Whether a source declares any HUD row (markers, counters, Bag panels, boss panels, relabels). */
-export const hasDeclaredHud = (source: Pick<Shardfile, 'ui'>): boolean => source.ui.length > 0;
+/** Whether a source declares any HUD row (markers, counters, Bag panels, boss panels, relabels) or widget row (HA28). */
+export const hasDeclaredHud = (source: Pick<Shardfile, 'ui'> & Partial<Pick<Shardfile, 'widgets'>>): boolean => source.ui.length > 0 || (source.widgets?.length ?? 0) > 0;
 
 /** A field a player may see, on this page: the server's row where it sends one. Only public shared fields have rows, so a
  *  player's own stands at its authored default: no such row, and none invented here (RETIRE-FEED A6). */
@@ -56,12 +57,16 @@ export interface BossPanelPorts {
 export interface DeclaredHudInstall extends DeclaredUiPorts {
   readonly encounters: () => readonly EncounterRow[] | null;
   readonly boss: BossPanelPorts;
+  /** HOST-AUDIT HA28: the page's admitted assets, where a hashed icon atlas image is read; none on a grid stay */
+  readonly assets?: ReadonlyMap<string, Uint8Array>;
 }
 
 /** Mount `source.ui` for the ports' scope. C10: a declared boss panel has one driver, its encounter's row (J130), as every
  *  native bar does: its bar, name card and retry. */
-export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters'>, ports: DeclaredHudInstall): DeclaredHudHandles {
-  const { encounters, boss, ...hud } = ports, handles = mountDeclaredUi(source.ui, hud);
+export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'>, ports: DeclaredHudInstall): DeclaredHudHandles {
+  const { encounters, boss, assets, ...hud } = ports;
+  installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
+  const handles = mountDeclaredUi(source.ui, hud);
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);
