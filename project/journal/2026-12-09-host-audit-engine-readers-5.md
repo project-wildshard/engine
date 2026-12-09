@@ -200,3 +200,13 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
   owned book straight from riding made an import cycle. Without bags (a
   room with no owned book) an item taming never starts.
 - `tame.calm` is still open: format doesn't say what calm holds.
+
+## HA15: the budget's ring
+
+- A body the attack budget refuses is kept on `budget.ring` for 0.75 s
+  after its last claim. Inside `inner` it backs out; between inner and
+  outer it circles at half speed, and a hash of its id picks which way,
+  so a pack splits both ways. Outside `outer` the brain closes in as
+  before. It sets motion over the brain the way the leash does.
+- `rouse` (at most so many of a pack roused at once) is still open. It
+  needs a pack's notion of roused, and the brains don't share one yet.

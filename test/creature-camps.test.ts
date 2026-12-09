@@ -229,3 +229,18 @@ test('HA15: an unseen respawn waits while a player near it faces its spot', () =
     expect(alive(sim)[0]).toBe(true);
   } finally { sim.dispose(); }
 });
+
+test('HA15: a body the budget refuses backs out to its ring and circles there', () => {
+  const source = shard([], [{ at: [1, 0, 1] }, { at: [1, 0, -1] }]);
+  source.creatures.population = { windup: { min: 0.2 }, budget: { attackers: 1, ring: { inner: 5, outer: 9 } } };
+  const sim = createShardfileSim(source, new Map(), { rapier });
+  try {
+    const lead = [...sim.host.players.values()][0]; if (lead === undefined) throw new Error('Missing player');
+    const ask = (id: string): unknown => sim.host.events.ask('ai.claim', sim.host.entities.get(id) as object);
+    const far = () => { const b = sim.host.entities.get('wolf:2'); return b === undefined ? 0 : Math.hypot(b.position.x - lead.position.x, b.position.z - lead.position.z); };
+    expect([ask('wolf:1'), ask('wolf:2')]).toEqual([true, false]);
+    sim.host.step(); const before = far();
+    for (let i = 0; i < 120; i++) { ask('wolf:2'); sim.host.step(); }
+    expect(far(), 'backed out').toBeGreaterThan(before + 1);
+  } finally { sim.dispose(); }
+});

@@ -10,6 +10,7 @@
 import type { ATTACK_KINDS, Population } from '@wildshard/format/population';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { SimHost } from '@wildshard/engine/sim';
+import { fnv1a32 } from '@wildshard/format/seededRng';
 import { spawnAbsent } from './declaredSpawnWhen';
 
 type SpawnRow = Shardfile['creatures']['spawns'][number];
@@ -20,6 +21,10 @@ export type AttackKind = (typeof ATTACK_KINDS)[number];
 export const MELEE_REACH = 6;
 /** How long a claim holds when its body names no strike row (seconds). */
 const DEFAULT_HOLD = 1.5;
+/** The step that walks refused bodies on the budget's ring. */
+export const RING_STEP = 'data.budget.ring';
+/** How long a refusal keeps a body on the ring after its last claim (a brain claims each beat it would strike). */
+const RING_HOLD = 0.75;
 
 interface Holder { readonly target: string; readonly kind: AttackKind; readonly until: number }
 
@@ -43,7 +48,7 @@ export function installAttackBudget(host: SimHost, shard: Pick<Shardfile, 'creat
   }));
   const counted = new Set<AttackKind>(budget.counts ?? ['melee', 'ranged', 'cast', 'adds', 'boss']);
   const caps = new Map((budget.kinds ?? []).map(row => [row.kind, row.attackers]));
-  const holders = new Map<string, Holder>();
+  const holders = new Map<string, Holder>(), refused = new Map<string, { target: string; at: number }>();
   const sweep = (now: number): void => {
     for (const [id, holder] of holders) {
       const body = host.entities.get(id);
@@ -67,7 +72,8 @@ export function installAttackBudget(host: SimHost, shard: Pick<Shardfile, 'creat
     const target = nearest(body.position.x, body.position.z); if (target === undefined) return true;
     let all = 0, same = 0;
     for (const holder of holders.values()) if (holder.target === target) { all++; if (holder.kind === row.kind) same++; }
-    if (all >= budgetAttackers(budget, level(target)) || same >= (caps.get(row.kind) ?? Infinity)) return false;
+    if (all >= budgetAttackers(budget, level(target)) || same >= (caps.get(row.kind) ?? Infinity)) { refused.set(id, { target, at: now }); return false; }
+    refused.delete(id);
     holders.set(id, { target, kind: row.kind, until: now + row.hold });
     return true;
   };
@@ -76,5 +82,20 @@ export function installAttackBudget(host: SimHost, shard: Pick<Shardfile, 'creat
     const id: unknown = value.entityId;
     return typeof id === 'string' ? claim(id) : true;
   }, host.scope);
+  // the budget's ring: a refused body keeps between `inner` and `outer` of its target, circling, until it gets a token
+  const ring = budget.ring;
+  if (ring !== undefined) host.onStep(RING_STEP, () => {
+    const now = host.clock.now;
+    for (const [id, row] of refused) {
+      const body = host.entities.get(id), player = host.players.get(row.target);
+      if (now - row.at > RING_HOLD || holders.has(id) || body === undefined || !body.alive || player === undefined) { refused.delete(id); continue; }
+      const dx = body.position.x - player.position.x, dz = body.position.z - player.position.z, d = Math.hypot(dx, dz), speed = Math.max(1, body.speed);
+      if (d > ring.outer) continue; // outside the ring the brain closes in
+      const out = Math.atan2(dx, dz);
+      body.cancelAttack();
+      if (d < ring.inner) body.setMotion(out, speed, 4); // too close: back out to the ring
+      else body.setMotion(out + ((fnv1a32(id) & 1) === 0 ? 1 : -1) * Math.PI / 2, speed * 0.5, 4); // on it: circle, half the pack each way
+    }
+  });
   return { holders: () => new Map([...holders].map(([id, holder]) => [id, holder.target])) };
 }
