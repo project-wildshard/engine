@@ -22,7 +22,7 @@ const stream = v.strictObject({ version: v.literal(1), state: uint, initial: uin
 const savedScript = v.strictObject({ id: v.string(), program: v.string(), spawn: stream, phase2: v.boolean() });
 const root = v.strictObject({ t: v.pipe(finite, v.minValue(0)), x: finite, y: finite, z: finite });
 
-/** Read admitted JSON and exact v1 bytes using the same owned-script catalogue as population directors. */
+/** Read admitted JSON and exact Wasm bytes using the same owned-script catalogue as population directors. */
 export async function readEliteFeature(product: ShardFolder, name: string): Promise<EliteFeatureRows> {
   const rows = parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name))));
   const fights = await Promise.all(rows.fights.map(async fight => {
@@ -33,7 +33,7 @@ export async function readEliteFeature(product: ShardFolder, name: string): Prom
   return { ...rows, fights };
 }
 
-/** Native named encounters take only the real simulation/clock authorities and rows. Fight decisions run in v1 guests. */
+/** Native named encounters take only the real simulation/clock authorities and rows. Fight decisions run in admitted script guests. */
 export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, input: unknown, declared: readonly { readonly id: string; readonly group?: string | undefined }[] = []): {
   readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[]; readonly initialize: () => void;
 } {

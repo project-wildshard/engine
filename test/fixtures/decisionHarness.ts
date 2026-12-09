@@ -1,5 +1,5 @@
 /** CC59h: the decision-script test harness. A test writes a few lines of AssemblyScript, gets a real admitted
- * ABI-1 guest, and runs it through the real ShardDecisions host on a small shardfile, so each `Do.*` verb row can
+ * decision guest, and runs it through the real ShardDecisions host on a small shardfile, so each `Do.*` verb row can
  * have a failing test first.
  *
  * Tests load no compiler: the guest bytes are source-keyed snapshots in `sdk-built/script-guests` (scriptGuests.ts).
@@ -28,12 +28,12 @@ import type { ShardDecisions } from '../../src/server/game/shardfile/decisions';
 import { SIM_LEVEL } from './sim-level/level';
 import { frozenDecisionGuestV2, frozenLegacyGuest } from './sdk-built/scriptGuests';
 
-/** The guest's I/O base address, the one every existing ABI-1 test guest uses. */
+/** The guest's I/O base address, the one every existing test guest uses. */
 export const GUEST_IO = 16384;
 /** Actor handles and ids the default world admits: `actor.a` is 1, `actor.b` is 2, field `phase` is 89. */
 export const HARNESS_IDS = { a: 1, b: 2, phase: 89 } as const;
 
-/** AssemblyScript source of a minimal ABI-1 decision guest; `body` runs on every call. */
+/** AssemblyScript source of a minimal decision guest; `body` runs on every call. */
 export function guestSource(body: string, shape: { states?: number; params?: number } = {}): string {
   const io = scriptV1Layout(shape.states ?? 1, shape.params ?? 0), scratch = GUEST_IO + 4096;
   return `@external("env","ws_read") declare function read(op:i32,a:f64,b:f64):f64;

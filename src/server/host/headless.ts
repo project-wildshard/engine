@@ -135,7 +135,7 @@ export async function validateSimulation(shard: Shardfile, assets: ReadonlyMap<s
 
 /** Prove author data in an isolated native worker; native runtime bindings and injected facts are refused. */
 /** `sections` are the checked project's output sections, as `validateSimulation` takes them (TC-NE5b): a shard without an
- * engine output descriptor otherwise admits every Wasm as ABI 0, and a v1 decision fails `Import signature outside ABI`. */
+ * engine output descriptor has none otherwise, and its decision Wasm is not admitted. */
 export async function proveAuthorSimulation(shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, input: AuthorProofPlan, sections?: ReadonlyMap<string, unknown>): Promise<AuthorProofReport> {
   const plan = v.parse(AuthorProofPlanSchema, input);
   if (shard.runtime !== null) throw new Error('Author proof requires data-only gameplay');

@@ -39,7 +39,7 @@ function bucket(frame) {
   if (name === '(idle)' || name === '(program)' || name === '(root)') return name;
   if (name === 'wasm-to-js' || name === 'js-to-wasm') return 'wasm boundary';
   if (file.includes('rapier')) return 'physics: rapier js';
-  if (/\/script\/(?:queries|queriesV2)\.ts$/u.test(file) || /ws_read|ws_list/u.test(name)) return 'script: host-port reads';
+  if (/\/script\/(?:queries|queriesV2)\.ts$/u.test(file) || /ws_list/u.test(name)) return 'script: host-port reads';
   if (/\/script\/(?:observationsV2|observationColumnsV2|inputInboxV2)\.ts$/u.test(file)) return 'script: observation fill';
   if (/\/script\/(?:ownedSimBatchV2|simBatchV2|groupStepV2|groupBankV2|decisionModuleV2)\.ts$/u.test(file) || /scriptWireV2|scriptAbiV1/u.test(file)) return 'script: batch marshalling';
   if (/^(?:rewind|snapshot|restore)$/u.test(name) || /\/script\/fixedMemory\.ts$/u.test(file)) return 'script: reset copies';
