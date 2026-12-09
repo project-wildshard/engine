@@ -61,3 +61,14 @@ test('a day-driven level counts the shard day on seconds', () => {
   expect(clock.days?.()).toBe(1.5);
   expect(stepWaterClock(() => seconds, undefined).days?.()).toBe(0);
 });
+
+test('a graph-drawn surface follows its driven level', async () => {
+  const { MeshBasicMaterial, PlaneGeometry } = await import('three');
+  const { WaterSurface } = await import('../src/client/game/systems/looks/waterSurface');
+  const surface = new WaterSurface({ look: 'ocean-look', name: 'ocean', renderOrder: 4 }, { material: new MeshBasicMaterial() }).draw(new PlaneGeometry(1, 1), { level: 2 });
+  let level = 2;
+  surface.follow(() => level);
+  level = 2.75; surface.update(FIXED_STEP);
+  expect(surface.mesh.position.y).toBe(2.75);
+  expect(surface.level).toBe(2.75);
+});

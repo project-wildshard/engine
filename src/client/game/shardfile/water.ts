@@ -9,8 +9,11 @@ import { worldDaySeconds } from '../../../shared/game/looks/worldDay';
 
 /** HOST-AUDIT HA10 (G4): the page's water clock, the server's law (`stepWaterClock`): the fixed-step seconds of its
  *  player's tick (the server's tick once the predictor adopts a frame), else the drawn swell's, and the shard's day. */
-export function pageWaterClock(rows: Pick<ShardRows, 'days'>): WaterClock {
-  return stepWaterClock(() => waveClock.stepped ?? waveClock.t, worldDaySeconds(rows));
+export function pageWaterClock(rows: Partial<Pick<ShardRows, 'days'>> | undefined): WaterClock {
+  // the day's length is read once, when a driven level first asks for days
+  let clock: WaterClock | undefined;
+  const seconds = (): number => waveClock.stepped ?? waveClock.t;
+  return { seconds, days: () => (clock ??= stepWaterClock(seconds, worldDaySeconds(rows))).days?.() ?? 0 };
 }
 
 /** Validate untrusted declarations and return fresh motor-compatible bodies for one level instance, driven levels on `clock`. */

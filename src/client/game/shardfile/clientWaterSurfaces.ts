@@ -16,6 +16,8 @@ import { hasLentLook,lendLooks,lentLooksOf } from './lentLooks';
 import { runtimeLookMaterials } from './runtimeFolder';
 import { toonLookState } from '../looks/toonLook';
 import { readContent } from '@wildshard/engine/boot/contentRead';
+import { waterLevelDriver } from '@wildshard/engine/world/water/levelDriver';
+import { pageWaterClock } from './water';
 
 type WaterRow = Extract<ClientFeatureRow,{kind:'world.water'}>['rows'][number];
 const gridWaterTrim = jsonSlot('debug.waterGridTrim', 'device');
@@ -149,6 +151,11 @@ export async function installClientWaterSurfaces(ctx:ShardContext,row:ClientFeat
       check();const surface=await drawRow(ctx,water,check,water===first?prepared:undefined);check();
       surfaces.set(water.id,surface);root.add(surface.group);scope.onDispose(()=>{surface.group.removeFromParent();});
       installGridWaterTrim(ctx, surface);
+      // HOST-AUDIT HA10 (G4): the declared body this row draws, when its level is driven, moves the drawn surface on the
+      // page's water clock (the one its swim reads)
+      const body=product.shardfile.water.find(entry=>entry.id===water.id);
+      const driver=body===undefined||body.kind==='stream'?undefined:waterLevelDriver(body.driver,pageWaterClock(product.shardfile.rows));
+      if(driver!==undefined&&body!==undefined&&body.kind!=='stream'){const drawnAt=surface.level,rest=body.level;surface.follow(()=>drawnAt+driver.level()-rest);}
     }
     products.set(product,surfaces);const installed=products;
     scope.onDispose(()=>{installed.delete(product);});

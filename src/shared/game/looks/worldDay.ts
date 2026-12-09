@@ -62,7 +62,7 @@ export function worldNight(clock: { readonly dayPhase: string; readonly nightPha
 
 /** HOST-AUDIT HA10 (G4): a shard's day length in seconds (its first `world/days` row's schedule over its rate), the day a
  *  driven water level counts `per: 'days'` on both sides; undefined with no row. */
-export function worldDaySeconds(rows: Pick<ShardRows, 'days'>): number | undefined {
-  const row = rows.days?.[0];
+export function worldDaySeconds(rows: Partial<Pick<ShardRows, 'days'>> | undefined): number | undefined {
+  const row = rows?.days?.[0];
   return row === undefined ? undefined : new DayCycle(worldDaySpec(row)).cycle;
 }

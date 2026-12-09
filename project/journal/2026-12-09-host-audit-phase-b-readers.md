@@ -186,3 +186,10 @@ migrations, so a shard that has not rebuilt plays as it did.
     like the day's);
   - a graph-drawn surface (a client plan's `world.water`, Driftwood's
     ocean) does not follow a driver.
+- The first land of the clock went red: test pages with no `rows`
+  broke the page clock, which read the day length on build. It now
+  reads the day length lazily, the first time a driven level asks for
+  days, and accepts a source with no rows.
+- Graph-drawn surfaces (a client plan's `world.water` rows) now follow
+  their body's driver on the same page clock, unless the surface has
+  its own lowered/full transition.

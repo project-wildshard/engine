@@ -131,6 +131,14 @@ export class WaterSurface {
     this.lowered = lowered;
     if (instant) { this.travel = lowered ? 1 : 0; this.applyLevel(); }
   }
+  /** HOST-AUDIT HA10 (G4): stand the drawn mesh at a driven level, read each update (a body's `driver` on the page's water
+   *  clock). A surface with its own level transition keeps that instead. */
+  follow(level: () => number): void {
+    if (this.row.transition !== undefined) return;
+    this.following = level;
+    if (this.drawn !== null) { this.level = level(); this.drawn.position.y = this.level; }
+  }
+  private following: (() => number) | null = null;
   /** the eased level between full and lowered (the surface's look stands its vertices at it) */
   private applyLevel(): void {
     const t = this.row.transition;
@@ -138,6 +146,7 @@ export class WaterSurface {
   }
 
   update(dt: number): void {
+    if (this.following !== null && this.drawn !== null) { this.level = this.following(); this.drawn.position.y = this.level; }
     const t = this.row.transition, goal = this.lowered ? 1 : 0;
     if (t !== undefined && this.travel !== goal) {
       this.travel = goal > this.travel ? Math.min(1, this.travel + dt / t.seconds) : Math.max(0, this.travel - dt / t.seconds);
