@@ -1,0 +1,101 @@
+// oxlint-disable-next-line import/no-nodejs-modules -- Rapier is a shipped binary.
+import { readFileSync } from 'node:fs';
+import { beforeAll, expect, test } from 'vitest';
+import { Vector3 } from 'three';
+import { PhaseEncounter, type PhaseEncounterPorts, type PhaseEncounterSpec } from '../src/server/engine/ai/phases';
+import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
+import { createSimHost, type SimCommand, type SimHost, type SimStrike } from '../src/server/engine/sim';
+import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
+import { SIM_LEVEL } from './fixtures/sim-level/level';
+
+// HOST-AUDIT HA18 (G10, format 0.96.0): an encounter row's fight fields: grace, modifiers, hazards, phase moves, the leash
+// and resume, read by the one generic fight.
+let rapier: Rapier;
+beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
+
+const ARENA = { x: 12, z: 12 }, BODY = SIM_CREATURE_RECIPE.id;
+const LEVEL = { ...SIM_LEVEL, entities: [{ ...SIM_CREATURE_RECIPE, at: { x: ARENA.x, y: 0, z: ARENA.z } }] };
+const BASE: PhaseEncounterSpec = { id: 'arena.beast', entity: BODY, kind: 'boss', panel: null, name: 'Beast', title: 'of the test', retry: 'Again',
+  arena: { at: [ARENA.x, 0, ARENA.z], radius: 6 }, intro: 0.1, introShort: 0.1, respawn: { at: [-4, 0, -4], yaw: 1 },
+  phases: [{ at: 1, name: 'I', caption: 'one', speed: 0, stopDistance: 1.2, turnRate: 6 }, { at: 0.5, name: 'II', caption: 'two', speed: 0, stopDistance: 1.2, turnRate: 6 }] };
+const BURN: SimStrike = { id: 'burn', shape: { kind: 'point', radius: 2 }, windup: 0.2, active: 0.1, recover: 0.2, cooldown: 0, range: 2, damage: 7, tags: [] };
+const PORTS: PhaseEncounterPorts = { saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined,
+  fight: { strike: id => id === 'burn' ? BURN : undefined } };
+const still: SimCommand = { moveX: 0, moveZ: 0, yaw: 0 };
+const tick = (host: SimHost, count = 1): void => { for (let i = 0; i < count; i++) host.step(new Map([...host.players.keys()].map(id => [id, still]))); };
+function until(host: SimHost, done: () => boolean, limit = 1800): void { for (let i = 0; i < limit && !done(); i++) tick(host); expect(done()).toBe(true); }
+function arena(extra: Partial<PhaseEncounterSpec>) {
+  const host = createSimHost(LEVEL, { rapier }), lead = [...host.players.values()][0], body = host.entities.get(BODY);
+  if (lead === undefined || body === undefined) throw new Error('No lead or body');
+  const fight = new PhaseEncounter(host, { ...BASE, ...extra }, PORTS);
+  lead.position.set(ARENA.x + 3, 0, ARENA.z); lead.motor.resetAt(lead.position);
+  return { host, lead, body, fight };
+}
+const shoot = (host: SimHost, body: NonNullable<ReturnType<SimHost['entities']['get']>>, amount: number): void => {
+  host.combat.hit({ source: 'env', sourceTags: ['actor.player'], target: body.combatActor(), amount, point: body.position.clone(), dir: new Vector3(), cause: { kind: 'test', label: 'test' } });
+};
+
+test('HA18: grace keeps the boss whole for its first seconds of fight, then blows land', () => {
+  const { host, body, fight } = arena({ grace: 1 });
+  try {
+    until(host, () => fight.boss.state === 'fight');
+    shoot(host, body, 1); tick(host);
+    expect(body.hp, 'in grace').toBe(body.maxHp);
+    tick(host, 61); shoot(host, body, 1); tick(host);
+    expect(body.hp).toBeLessThan(body.maxHp);
+  } finally { host.dispose(); }
+});
+
+test('HA18: an hp modifier picked for the run scales the boss\'s health', () => {
+  const plain = arena({}), base = plain.body.maxHp; plain.host.dispose();
+  const { host, body } = arena({ modifiers: { rows: [{ id: 'tough', label: 'Tough', hp: 2 }], pick: 1, key: 'run' } });
+  try { expect(body.maxHp).toBe(base * 2); expect(body.hp).toBe(base * 2); } finally { host.dispose(); }
+});
+
+test('HA18: a phase starts its disc hazard, which strikes the players inside it every so often', () => {
+  const { host, lead, body, fight } = arena({ hazards: [{ id: 'fire', shape: 'disc', radius: 5, strike: 'burn', every: 0.5 }],
+    phases: [{ ...BASE.phases[0]!, hazards: ['fire'] }, BASE.phases[1]!] });
+  try {
+    until(host, () => fight.boss.state === 'fight');
+    const before = lead.health.attributes.health;
+    tick(host, 31);
+    expect(lead.health.attributes.health).toBe(before - 7);
+    expect(body.alive).toBe(true);
+  } finally { host.dispose(); }
+});
+
+test('HA18: a `full` resume sends a wipe back to the first phase; the default keeps the checkpoint', () => {
+  for (const [mode, phase] of [['full', 0], ['phase', 1]] as const) {
+    const { host, body, fight } = arena({ resume: { mode } });
+    try {
+      until(host, () => fight.boss.state === 'fight');
+      shoot(host, body, body.maxHp * 0.6);
+      until(host, () => fight.boss.phase === 1 && fight.boss.state === 'fight');
+      expect(fight.retry()).toBe(true);
+      expect([fight.boss.phase, fight.boss.checkpoint], mode).toEqual([phase, phase]);
+    } finally { host.dispose(); }
+  }
+});
+
+test('HA18: a drawn leash resets the fight past `leash` metres, not the radius', () => {
+  const { host, body, fight } = arena({ arena: { ...BASE.arena, reset: 'drawn', leash: 20 } });
+  try {
+    until(host, () => fight.boss.state === 'fight');
+    const home = (): number => Math.hypot(body.position.x - ARENA.x, body.position.z - ARENA.z);
+    body.place(ARENA.x + 10, ARENA.z, 0, 0); tick(host);
+    expect([fight.boss.state, Math.round(home())], 'inside the leash').toEqual(['fight', 10]);
+    body.place(ARENA.x + 25, ARENA.z, 0, 0); tick(host);
+    expect(fight.boss.state, 'reset, and fought again from the start').not.toBe('fight');
+    expect(home(), 'back home').toBeLessThan(1);
+  } finally { host.dispose(); }
+});
+
+test('HA18: a fight\'s clocks ride its snapshot', () => {
+  const { host, fight } = arena({ hazards: [{ id: 'fire', shape: 'disc', radius: 5, strike: 'burn', every: 0.5 }], phases: [{ ...BASE.phases[0]!, hazards: ['fire'] }, BASE.phases[1]!] });
+  try {
+    until(host, () => fight.boss.state === 'fight'); tick(host, 5);
+    const saved = fight.snapshot();
+    fight.restore(saved);
+    expect(fight.snapshot()).toEqual(saved);
+  } finally { host.dispose(); }
+});

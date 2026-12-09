@@ -184,3 +184,33 @@ collider filter, then the creature and mount leftovers.
 - A probe on the Dunes fixture now settles the spawn at exactly
   (0, 18.15, 0). The bisect showed that an unmoved spawn gives 7428
   ticks, so shard c4c73c2's 300-tick rest can go back to 30.
+
+## HA18: the fight fields in the one generic fight
+
+- `PhaseEncounter` reads an encounter row's HA18 fields. No boss host
+  or zone file is involved.
+  - `grace`: no damage in the fight's first seconds.
+  - `arena.reset`/`leash`: `left` is the old `room`, `drawn` the old
+    `open`, reset past `leash` metres.
+  - `resume`: on a wipe, `full` goes back to the first phase, `phase`
+    (the default) keeps the checkpoint, and `keep` holds the wounds
+    for `keep` seconds, then the boss is whole.
+  - `modifiers`: `pick` rows seeded per key period. `run` counts the
+    fight's runs; `daily` and `weekly` read a platform port, 0 until
+    one exists. They scale hp, the boss's own blows, its run speed, and
+    its moves' wind-ups (never shorter).
+  - `windup`: a floor on the moves' wind-ups.
+  - A phase's `moves`: the latest phase that names moves picks them in
+    turn, through a strike catalogue bound from the shard's strike
+    rows. A decision-owned fight keeps its own.
+  - `hazards`: a phase starts them; disc, ring or tag volume. Each
+    strikes the players inside with its strike row's damage every
+    `every` seconds, until `lasts` or the fight's end.
+- The fight's clocks (since, runs, keep, hazards) ride its snapshot as
+  an optional part, so older saves restore.
+- Left:
+  - the `interior`, `mover` and `route` arena kinds (`inside` is still
+    the sphere);
+  - `persist` (the snapshot already carries the fight; keeping it
+    between restarts is the platform's save);
+  - the windup floor on the body's own strike before any moves.

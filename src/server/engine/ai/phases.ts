@@ -2,17 +2,20 @@ import * as v from 'valibot';
 import { Vector3 } from 'three';
 import { BossBrain, type BossSaved, type BossPresentation } from '../../../shared/engine/ai/BossBrain';
 import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
-import type { SimHost, SimValue } from '../sim';
+import type { SimHost, SimStrike, SimValue } from '../sim';
 import type { DamageRequest } from '../../../shared/engine/combat/pipeline';
 import { BossContenders } from './bossContenders';
 import { NO_MOMENTS, publishEncounter } from '../../../shared/engine/sim/encounterRows';
+import type { ArenaPlace, EncounterFight, Modifier, PhaseFight } from '@wildshard/format/bossArena';
+import { fnv1a32 } from '@wildshard/format/seededRng';
+import { FIXED_STEP } from '../../../shared/engine/core/fixedStep';
 
 /** One ordered phase: health threshold, steering and a presentation caption, authored without callbacks. */
-export interface EncounterPhase { at: number; name: string; caption: string; speed: number; stopDistance: number; turnRate: number }
+export interface EncounterPhase extends PhaseFight { at: number; name: string; caption: string; speed: number; stopDistance: number; turnRate: number }
 /** Elite and boss fights share this data table; zero intro and one phase describes the simple elite. */
-export interface PhaseEncounterSpec {
+export interface PhaseEncounterSpec extends EncounterFight {
   id: string; entity: string; kind: 'elite' | 'boss'; panel: string | null; name: string; title: string; retry: string;
-  arena: { at: readonly [number, number, number]; radius: number; bounds?: EncounterBounds }; intro: number; introShort: number;
+  arena: { at: readonly [number, number, number]; radius: number; bounds?: EncounterBounds } & ArenaPlace; intro: number; introShort: number;
   respawn: { at: readonly [number, number, number]; yaw: number }; phases: readonly EncounterPhase[];
   /** OF34b: how the fight starts (absent: `placed`), and whether the boss's blows skip the fight cap. */
   start?: EncounterStart; capExempt?: true;
@@ -30,11 +33,16 @@ export interface PhaseEncounterPorts { saved: BossSaved; persist: (saved: BossSa
   summoned?: boolean;
   /** OF20c: the fight's own victory, each win, before its record persists and its first reward (a runtime plan's owner row
    *  files its flag and fact here). */
-  victory?: () => void }
+  victory?: () => void;
+  /** HOST-AUDIT HA18: the declared strike rows (a phase's `moves`, a hazard's strike), a tag volume test (a `volume` hazard)
+   *  and the platform's reset period for a `daily` or `weekly` modifier key (absent: period 0). */
+  fight?: { readonly strike: (id: string) => SimStrike | undefined; readonly inTags?: (tags: readonly string[], x: number, y: number, z: number) => boolean;
+    readonly period?: (key: 'daily' | 'weekly') => number } }
 const finite = v.pipe(v.number(), v.finite(), v.minValue(0));
 const natural = v.pipe(finite, v.integer());
 const continuation = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: natural, checkpoint: natural, attempts: natural, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: natural }) });
-const checkpointSchema = v.strictObject({ contract: v.string(), boss: continuation, shield: v.boolean(), engaged: v.exactOptional(natural), guard: v.exactOptional(v.picklist([1, 2, 3])) });
+const checkpointSchema = v.strictObject({ contract: v.string(), boss: continuation, shield: v.boolean(), engaged: v.exactOptional(natural), guard: v.exactOptional(v.picklist([1, 2, 3])),
+  fight: v.exactOptional(v.strictObject({ since: v.number(), runs: natural, keep: v.nullable(v.number()), hazards: v.record(v.string(), v.number()) })) });
 /** TE-ENG1: an encounter's damage window, set by its decision as `Do.encounter(ENCOUNTER_GUARD_VERB, guard)`. Which hits on
  *  the body land: `open` every hit (the default), `shut` none, `melee` only melee hits (`dmg.melee`: sword, spear),
  *  `ranged` only the others (shots, arrows). Reset to `open` at every checkpoint reset and at victory. */
@@ -61,18 +69,43 @@ export class PhaseEncounter {
   private readonly actor: AnimalSim;
   private readonly presentation: BossPresentation;
   private readonly party: BossContenders;
+  private readonly sim: SimHost;
   /** OF34b: a resident boss was struck while armed; a spawned boss is out of the world. */
   private struck = false;
   private absent = false;
   private readonly settleSpawn: (restoring?: boolean) => void;
+  /** HA18: the tick the fight began (grace), the runs it has had (a `run` modifier's pick), when a `keep` resume's held wounds
+   *  lapse, and each started hazard's start tick. */
+  private fight = { since: 0, runs: 0, keep: null as number | null, hazards: new Map<string, number>() };
   constructor(sim: SimHost, spec: PhaseEncounterSpec, ports: PhaseEncounterPorts, decisionOwned = false) {
     const actor = sim.entities.get(spec.entity);
     if (![ports.saved.defeated, ports.saved.rewardTaken].every((n) => typeof n === 'boolean') || !Number.isSafeInteger(ports.saved.kills) || ports.saved.kills < 0) throw new Error('Invalid encounter persistence');
     if (!actor || spec.phases.length === 0 || spec.phases[0]?.at !== 1 || spec.phases.some((p, i) => ![p.at, p.speed, p.stopDistance, p.turnRate].every(Number.isFinite) || p.at <= 0 || p.at > 1 || p.speed < 0 || p.speed > 15 || p.stopDistance < 0 || p.turnRate < 0 || (i > 0 && p.at >= (spec.phases[i - 1]?.at ?? 0)))
       || !Number.isFinite(spec.arena.radius) || spec.arena.radius <= 0 || spec.arena.radius > 500 || ![...spec.arena.at, ...spec.respawn.at, spec.respawn.yaw, spec.intro, spec.introShort].every(Number.isFinite) || spec.intro < 0 || spec.introShort < 0) throw new Error('Invalid phase encounter');
-    this.actor = actor; this.spec = structuredClone(spec); this.contract = JSON.stringify(this.spec); this.presentation = ports.presentation ?? silentBossPresentation();
+    this.sim = sim; this.actor = actor; this.spec = structuredClone(spec); this.contract = JSON.stringify(this.spec); this.presentation = ports.presentation ?? silentBossPresentation();
     const focus = new Vector3(...spec.arena.at), saved = { ...ports.saved };
-    const start = spec.start ?? 'placed', bounds = spec.arena.bounds, home = actor.position.clone(), homeYaw = actor.yaw;
+    const start = spec.start ?? 'placed', home = actor.position.clone(), homeYaw = actor.yaw;
+    // HA18: `reset` is the leash (`left` is the old `room`, `drawn` the old `open`, past `leash` metres or the radius)
+    const bounds: EncounterBounds | undefined = spec.arena.reset === 'left' ? 'room' : spec.arena.reset === 'drawn' ? 'open' : spec.arena.bounds;
+    const leash = spec.arena.leash ?? spec.arena.radius;
+    // HA18: the modifiers this run carries, picked by their key's period (or the run), and what they multiply
+    const picked = (): readonly Modifier[] => {
+      const mods = spec.modifiers; if (mods === undefined) return [];
+      const period = mods.key === 'run' ? this.fight.runs : ports.fight?.period?.(mods.key) ?? 0;
+      return mods.rows.map((row, at) => ({ row, key: fnv1a32(`${spec.id}:${mods.key}:${String(period)}:${String(at)}`) })).sort((a, b) => a.key - b.key).slice(0, mods.pick).map(entry => entry.row);
+    };
+    const scale = (part: 'hp' | 'damage' | 'speed' | 'windup'): number => picked().reduce((product, row) => product * (row[part] ?? 1), 1);
+    const baseMaxHp = actor.maxHp;
+    // HA18: a phase's moves (the strikes it uses from then on), floored at this fight's wind-up and never shortened by a modifier
+    const floor = spec.windup ?? 0, strikes = ports.fight?.strike;
+    const moveIds = [...new Set(spec.phases.flatMap(row => row.moves ?? []))];
+    if (moveIds.length > 0 && strikes === undefined) throw new Error('Encounter phase moves need the strike rows');
+    const moveRows = moveIds.map(id => { const row = strikes?.(id); if (row === undefined) throw new Error(`Missing encounter move strike ${id}`); return row; });
+    const withFloor = (row: SimStrike): SimStrike => ({ ...row, windup: Math.max(row.windup, floor) * Math.max(1, scale('windup')) });
+    if (moveRows.length > 0 && !decisionOwned) sim.bindStrikeCatalogue(actor.entityId, moveRows.map(withFloor));
+    let moveTurn = 0;
+    /** The fight's state at its last step: a reset from a fight a death ended is a wipe (`resume`). */
+    let was = 'dormant';
     if (spec.capExempt === true) actor.capExempt = true; // OF34b: the boss's blows skip the fight cap
     // A resident or open-ground boss fights wherever it stands: its contenders are the players near its body.
     const nearBody = start === 'resident' || bounds === 'open';
@@ -88,13 +121,23 @@ export class PhaseEncounter {
       phases: spec.phases.map((p) => ({ at: p.at, name: p.name, caption: p.caption })), reward: {} }, {
       // OF34b: a resident boss's fight starts at the first player blow, never by standing in its arena
       inArena: (point) => start === 'resident' ? this.struck : point.distanceTo(focus) < spec.arena.radius,
-      reset: (index) => { const value = spec.phases[index]; if (!value) throw new Error('Missing checkpoint'); this.struck = false; actor.hp = actor.maxHp * value.at; actor.alive = !held(); actor.cancelAttack(); sim.strikes.get(actor.entityId)?.cancel(); actor.setMotion(actor.yaw, 0, 4); this.guard = ENCOUNTER_GUARD.open; },
+      reset: (checkpoint) => {
+        // HA18 resume after a wipe: `full` back to the first phase, `keep` the wounds held a while, `phase` (the default) the checkpoint
+        const wounds = actor.hp, wiped = (was === 'fight' || was === 'beat') && this.boss.attempts > 1, mode = spec.resume?.mode ?? 'phase', index = wiped && mode === 'full' ? 0 : checkpoint;
+        if (index !== checkpoint) this.boss.checkpoint = 0;
+        actor.maxHp = baseMaxHp * scale('hp');
+        const value = spec.phases[index]; if (!value) throw new Error('Missing checkpoint'); this.struck = false; actor.hp = actor.maxHp * value.at;
+        if (wiped && mode === 'keep' && actor.alive) { actor.hp = Math.min(actor.hp, wounds); this.fight.keep = sim.state.tick + Math.round((spec.resume?.keep ?? 0) / FIXED_STEP); } actor.alive = !held(); actor.cancelAttack(); sim.strikes.get(actor.entityId)?.cancel(); actor.setMotion(actor.yaw, 0, 4); this.guard = ENCOUNTER_GUARD.open; },
       seal: () => undefined, intro: () => focus, begin: () => undefined, enterPhase: () => undefined,
       update: (_dt, _t, fighting) => {
         if (decisionOwned) return;
         const foe = sim.nearestPlayer(actor.position), player = foe.position, tune = phase(), dx = player.x - actor.position.x, dz = player.z - actor.position.z;
-        actor.setMotion(Math.atan2(dx, dz), fighting && actor.alive && Math.hypot(dx, dz) > tune.stopDistance ? tune.speed : 0, tune.turnRate);
-        if (fighting && actor.alive && foe.health.alive) sim.startStrike(actor.entityId, foe.id);
+        actor.setMotion(Math.atan2(dx, dz), fighting && actor.alive && Math.hypot(dx, dz) > tune.stopDistance ? Math.min(15, tune.speed * scale('speed')) : 0, tune.turnRate);
+        if (!fighting || !actor.alive || !foe.health.alive) return;
+        // HA18: the latest phase that names moves picks them in turn; before any, the body's own strike
+        const moves = this.spec.phases.slice(0, this.boss.phase + 1).reverse().find(row => (row.moves ?? []).length > 0)?.moves;
+        if (moves === undefined) { sim.startStrike(actor.entityId, foe.id); return; }
+        if (sim.startDeclaredStrike(actor.entityId, foe.id, moves[moveTurn % moves.length] ?? '')) moveTurn++;
       }, get hpFrac() { return actor.hp / actor.maxHp; }, get shielded() { return false; }, get dead() { return !actor.alive && !held(); },
       clampHp: (fraction) => { actor.hp = actor.maxHp * fraction; }, setInvulnerable: (on) => { this.shield = on; },
       victory: () => { actor.setMotion(actor.yaw, 0, 4); this.guard = ENCOUNTER_GUARD.open; ports.victory?.(); }, rewardPoint: () => focus,
@@ -108,11 +151,18 @@ export class PhaseEncounter {
       if (request.target !== actor.combatActor()) return request;
       if (start === 'resident' && this.boss.state === 'armed' && request.source !== 'env' && sim.players.has(request.source.id)) this.struck = true;
       if (this.shield || this.boss.state !== 'fight' || !guardAdmits(this.guard, request)) return null;
+      // HA18: the fight's grace, its first seconds, in which the boss takes no damage
+      if (spec.grace !== undefined && (sim.state.tick - this.fight.since) * FIXED_STEP < spec.grace) return null;
       const next = this.spec.phases[this.boss.phase + 1];
       // A large hit cannot skip a checkpoint or kill through the next phase threshold.
       const scaled = party.scaled(request);
       return next ? { ...scaled, amount: Math.min(scaled.amount, Math.max(0, actor.hp - actor.maxHp * next.at)) } : scaled;
     }, sim.scope, { order: 100 });
+    // HA18: a damage modifier scales the boss's own blows
+    if (spec.modifiers?.rows.some(row => row.damage !== undefined) === true) sim.events.answer('damage.modify', (request) => {
+      if (request === null || request.source !== actor.combatActor() || !this.boss.engaged) return request;
+      return { ...request, amount: request.amount * scale('damage') };
+    }, sim.scope, { order: 90 });
     sim.events.on('damage.dealt', ({ req }) => { if (req.source === actor.combatActor()) party.echo(req, actor, sim.combat); }, sim.scope);
     sim.events.on('actor.died', ({ actor: dead }) => { if (sim.players.size > 1) party.fell(dead.id, this.boss); else if (sim.players.has(dead.id)) this.boss.onPlayerDeath(); }, sim.scope);
     // OF19d: a room's death the engaged fight owns is the fight's to place (`fell`, at `respawn`), as a boss row's is; unanswered,
@@ -134,28 +184,63 @@ export class PhaseEncounter {
       }
     };
     const reset = (): void => { this.boss.disarm(); this.boss.arm(); };
+    const hazards = new Map((spec.hazards ?? []).map(row => [row.id, row]));
+    const hazardStrikes = new Map([...hazards.values()].map(row => { const strike = strikes?.(row.strike); if (strike === undefined) throw new Error(`Missing hazard strike ${row.strike}`); return [row.id, strike]; }));
+    const stepFight = (): void => {
+      const now = sim.state.tick, state = this.boss.state;
+      if (state === 'fight' && was !== 'fight' && was !== 'beat') { this.fight.since = now; this.fight.runs++; this.fight.hazards.clear(); }
+      if (state !== 'fight' && state !== 'beat') this.fight.hazards.clear();
+      if (state === 'armed' && this.fight.keep !== null && now >= this.fight.keep) { this.fight.keep = null; this.boss.checkpoint = 0; this.boss.phase = 0; actor.hp = actor.maxHp; }
+      if (state === 'fight' || state === 'beat') this.fight.keep = null;
+      was = state;
+      if (state !== 'fight') return;
+      // HA18: a phase starts its hazards; each strikes the players in its shape every `every` seconds until `lasts` or the end
+      for (const id of this.spec.phases[this.boss.phase]?.hazards ?? []) if (!this.fight.hazards.has(id)) this.fight.hazards.set(id, now);
+      for (const [id, began] of this.fight.hazards) {
+        const row = hazards.get(id), strike = hazardStrikes.get(id); if (row === undefined || strike === undefined) continue;
+        const ticks = now - began, every = Math.max(1, Math.round(row.every / FIXED_STEP));
+        if (row.lasts !== undefined && ticks * FIXED_STEP > row.lasts) continue;
+        if (ticks === 0 || ticks % every !== 0) continue;
+        const [cx, , cz] = row.at ?? spec.arena.at;
+        for (const player of sim.players.values()) {
+          if (!player.health.alive) continue;
+          const { x, y, z } = player.position, d = Math.hypot(x - cx, z - cz);
+          const struck = row.shape === 'volume' ? ports.fight?.inTags?.(row.tags ?? [], x, y, z) ?? false : row.shape === 'ring' ? d <= (row.radius ?? 0) && d >= (row.inner ?? 0) : d <= (row.radius ?? 0);
+          if (struck) sim.combat.hit({ source: 'env', sourceTags: [...strike.tags, `hazard.${id}`, 'feel.blow'], target: player.health, amount: strike.damage * scale('damage'), point: player.position.clone(), dir: new Vector3(), cause: { kind: 'hazard', label: spec.name } });
+        }
+      }
+    };
     sim.onStep(`encounter.${spec.id}`, (_dt) => {
       if (this.boss.state === 'victory' && actor.alive) { this.boss.returnBeaten(); this.boss.arm(); }
       party.observe(this.boss);
       // OF34b bounds: `room` once nobody is inside (a room of several already resets in `observe`), `open` once the boss is drawn out
       if (this.boss.engaged && bounds === 'room' && ![...sim.players.values()].some(player => inside(player.position))) reset();
-      if (this.boss.engaged && bounds === 'open' && actor.position.distanceTo(focus) > spec.arena.radius) {
+      if (this.boss.engaged && bounds === 'open' && actor.position.distanceTo(focus) > leash) {
         reset(); actor.place(home.x, home.z, homeYaw, home.y); actor.motor?.resetAt?.(actor.position);
       }
       this.boss.update(1 / 60, sim.clock.now);
+      stepFight();
       this.settleSpawn();
     }, { snapshot: () => this.snapshot(), restore: (value) => { this.restore(value); } });
     sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true) this.boss.arm(); this.settleSpawn();
     publishEncounter(sim, spec.id, () => ({ ...NO_MOMENTS, kind: spec.kind === 'boss' ? 'boss' : 'elite', state: this.boss.state, hp: actor.hp / actor.maxHp, phase: this.boss.phase, shield: this.shield, body: actor.entityId }));
   }
   /** Damage modification and phase transitions use the existing shared combat/clock; no raw health callback is authored. */
-  snapshot(): SimValue { const { engaged } = this.party; return JSON.stringify({ contract: this.contract, boss: this.boss.snapshot(), shield: this.shield, ...(engaged === 0 ? {} : { engaged }), ...(this.guard === 0 ? {} : { guard: this.guard }) }); }
+  snapshot(): SimValue {
+    const { engaged } = this.party, { since, runs, keep, hazards } = this.fight, now = this.sim.state.tick;
+    const fight = runs === 0 && keep === null && hazards.size === 0 ? {} : { fight: { since: since - now, runs, keep: keep === null ? null : keep - now, hazards: Object.fromEntries([...hazards].map(([id, at]) => [id, at - now])) } };
+    return JSON.stringify({ contract: this.contract, boss: this.boss.snapshot(), shield: this.shield, ...(engaged === 0 ? {} : { engaged }), ...(this.guard === 0 ? {} : { guard: this.guard }), ...fight });
+  }
   /** Restore does not grant rewards or persist again; presentation is refreshed from the recovered phase. */
   restore(value: SimValue): void {
     if (typeof value !== 'string') throw new Error('Invalid encounter snapshot');
     const input: unknown = JSON.parse(value), saved = v.parse(checkpointSchema, input);
     if (saved.contract !== this.contract) throw new Error('Incompatible encounter snapshot');
-    this.boss.restore(saved.boss); this.settleSpawn(true); this.shield = saved.shield; this.guard = saved.guard ?? ENCOUNTER_GUARD.open; this.party.restoreEngaged(saved.engaged ?? 0);
+    this.boss.restore(saved.boss); this.settleSpawn(true);
+    const now = this.sim.state.tick, fight = saved.fight;
+    this.fight.since = now + (fight?.since ?? 0); this.fight.runs = fight?.runs ?? 0; this.fight.keep = fight?.keep === undefined || fight.keep === null ? null : now + fight.keep;
+    this.fight = { ...this.fight, hazards: new Map(Object.entries(fight?.hazards ?? {}).map(([id, at]) => [id, now + at])) };
+    this.shield = saved.shield; this.guard = saved.guard ?? ENCOUNTER_GUARD.open; this.party.restoreEngaged(saved.engaged ?? 0);
     this.presentation.hideBar(); this.presentation.hideNameCard(); this.presentation.hideReward();
     if (this.boss.state === 'fight' || this.boss.state === 'beat') {
       const phase = this.spec.phases[this.boss.phase];

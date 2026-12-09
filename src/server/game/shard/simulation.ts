@@ -805,7 +805,11 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const decisionRows = decisionScriptsFromSections(ports.sections);
     const decisionActors = new Set(decisionRows.flatMap(row => Object.values(row.actors)));
     const decisionEncounters = new Set(shard.encounters.filter(row => decisionActors.has(row.entity)).map(row => row.id));
-    const encounters = installDeclaredEncounters(host, shard.encounters, ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined })), ports.hud, decisionEncounters); later.encounters = encounters;
+    // HOST-AUDIT HA18: a fight's moves and hazards strike with the shard's strike rows; a volume hazard reads `world/tags`
+    const encounterStrikes = new Map(shard.rows.strikes.map(row => [row.id, row]));
+    const encounterPorts = ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined }));
+    const encounters = installDeclaredEncounters(host, shard.encounters, id => ({ ...encounterPorts(id), fight: { strike: strike => encounterStrikes.get(strike),
+      inTags: (tags, x, y, z) => questTags.tagsAt(x, y, z).some(tag => tags.includes(tag)) } }), ports.hud, decisionEncounters); later.encounters = encounters;
     const adds = installEncounterAdds(host, shard.encounters, creatures.spawns, encounters, ports.restoring === true); // CC59c: phase adds wait for their phase
     const decisions = decisionRows.length === 0 ? undefined : new ShardDecisions(decisionRuntime(host, sceneFields(lane), adds ?? undefined), shard, assets, ports.sections ?? new Map(), encounters, quest, movers, ports.quest?.fact, ports.restoring ?? false, ports.navigation, ports.scriptDisabled);
     installSimReads(host, ports.sections?.get('sim/reads')); // H18: what the sim reads of a body or a slot, as project modules
