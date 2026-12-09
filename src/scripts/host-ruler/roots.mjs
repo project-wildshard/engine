@@ -49,7 +49,7 @@ export const SECTION_HOSTS = Object.freeze({
   'world/vehicles': ['src/server/game/vehicles/vehicleRuntime.ts#installVehicles', 'src/client/game/vehicles/followedVehicles.ts#FollowedVehicles'],
   'world/traversal': ['src/shared/game/shardfile/portalTraversal.ts#createPortalTraversal'],
   'world/spawn': [], // Level admission metadata.
-  'world/tags': [], // HOST-AUDIT HA8 (format 0.90.0): tagged points, links and volumes; its reader lands next.
+  'world/tags': ['src/shared/game/shardfile/placeTags.ts#productPlaceTags'], // HOST-AUDIT HA8 (format 0.90.0)
   'world/waypoints': [], // HOST-AUDIT HA29 (format 0.91.0): respawn, checkpoint and travel posts; its reader lands next.
   'world/physics': [], // Handed to the runtime's explicitly imported native host.
   'world/days': ['src/shared/game/shard/declaredRows.ts#declaredDay'],
