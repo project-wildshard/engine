@@ -1,4 +1,4 @@
-import { ShardPlugin, type ShardContext } from './context';
+import type { PageStages, ShardContext } from './context';
 import type { prepareRuntimePage as PrepareRuntimePage } from '../shardfile/runtimePage';
 
 /** A shard's declared home/stage ownership (its manifest's `bindings.entry`): Driftwood false/declared, Nalati and Nine
@@ -9,7 +9,7 @@ export interface ClientPlanEntryPolicy { readonly retainHomeRuntime: boolean; re
  * with the declared ownership. The page's residency owner and image scope come from the boot context. An injected
  * preparation port preserves native fixture/host admission checks. */
 export async function prepareClientPlanShard(ctx: ShardContext, policy: ClientPlanEntryPolicy,
-  prepare?: typeof PrepareRuntimePage): Promise<ShardPlugin> {
+  prepare?: typeof PrepareRuntimePage): Promise<PageStages> {
   if (!ctx.product.has('client/plan') || ctx.product.shardfile.runtime === null) throw new Error('Client-plan entry requires its compiled runtime declaration');
   // the runtime admission stays its own lazy chunk, fetched when world() runs (as before LD9)
   return (prepare ?? (await import('../shardfile/runtimePage')).prepareRuntimePage)(ctx.product, { granted: true }, { residencyContext: ctx,
@@ -23,20 +23,20 @@ export async function prepareClientPlanShard(ctx: ShardContext, policy: ClientPl
  * staged order world → native world → world-bindings, native kit → plan kit, prepare-play → native play → plan play. No
  * service runs on import; an injected preparation port keeps native fixture/host admission checks. */
 export function declaredClientPlanEntry(policy: ClientPlanEntryPolicy,
-  prepare: (ctx: ShardContext, policy: ClientPlanEntryPolicy) => Promise<ShardPlugin> = prepareClientPlanShard): {
-  default: new () => Required<ShardPlugin>;
+  prepare: (ctx: ShardContext, policy: ClientPlanEntryPolicy) => Promise<PageStages> = prepareClientPlanShard): {
+  default: new () => Required<PageStages>;
 } {
-  return { default: class extends ShardPlugin {
-    private composite: ShardPlugin | undefined;
-    override async world(ctx: ShardContext): Promise<void> {
+  return { default: class implements Required<PageStages> {
+    private composite: PageStages | undefined;
+    async world(ctx: ShardContext): Promise<void> {
       this.composite = await prepare(ctx, policy);
       await this.composite.world?.(ctx);
     }
-    override async kit(ctx: ShardContext): Promise<void> {
+    async kit(ctx: ShardContext): Promise<void> {
       if (this.composite === undefined) throw new Error('Client-plan world is not admitted');
       await this.composite.kit?.(ctx);
     }
-    override async play(ctx: ShardContext): Promise<void> {
+    async play(ctx: ShardContext): Promise<void> {
       if (this.composite === undefined) throw new Error('Client-plan world is not admitted');
       await this.composite.play?.(ctx);
     }

@@ -5,7 +5,7 @@ import { readFileInputs } from '../../../shared/game/shardfile/fileInputs';
 import { ScalarLatticeSchema,ScalarTripletSchema,type ScalarLatticeRows,type ScalarTripletRows } from '@wildshard/format/scalarChannel';
 import { bakedSamplers } from '@wildshard/format/bakedTerrainSampling';
 import { basinBody,type WaterBody } from '@wildshard/engine/world/water/body';
-import type { ShardPlugin } from "./context";
+import type { PageStages } from "./context";
 import type { Ktx2Table } from '@wildshard/engine/boot/gpuFiles';
 import type { SwordArms, SwordFraming, SwordMoveSet, SwordRig } from '@wildshard/engine/combat/view/melee';
 import type { Noise2D } from '@wildshard/format/noise';
@@ -468,8 +468,8 @@ export interface ShardManifest {
   scalarBlocks?: ScalarLatticeBindings;
   blender?: { area: { x0: number; x1: number; z0: number; z1: number }; models: readonly string[] };
   /** Migrated manifests declare their plugin and level policy; legacy hooks retire per shard phase. */
-  load?: () => Promise<{ default: new () => ShardPlugin;
-    resolveNativeRuntime?: (entry: string) => new () => ShardPlugin }>;
+  load?: () => Promise<{ default: new () => PageStages;
+    resolveNativeRuntime?: (entry: string) => new () => PageStages }>;
   kitLook?: LevelSpec['kitLook'];
   /** the first-person hands' style; 'pbr' when absent (E405 AG25) */
   hands?: LevelSpec['hands'];

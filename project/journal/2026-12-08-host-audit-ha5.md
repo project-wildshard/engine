@@ -51,3 +51,7 @@ subject already has, one commit per side or family:
 - The guard a world piece reads (`grappleGuard`) moves to grapple/guard.ts, so worldEntry no longer pulls the tool in. The practice course finds the tool the same structural way.
 - The page grapple and the data-cell grapple were already dynamic imports behind a `modes.grapple` row with a profile. The ruler follows those imports, so it still names Driftwood and Nalati as reaching tool.ts; at run time only Nine (the one pin with a grapple row) loads it.
 - Left: the server. simulation.ts installs the declared grapple synchronously from a static import (all 27 products reach server/game/grapple/native.ts); making it lazy needs an async prepare step. Noted for later.
+
+## ShardPlugin goes
+
+- The abstract ShardPlugin class is the PageStages interface (optional world, kit, play). GridPageShellPlugin and RuntimePagePlugin are GridPageShellStages and RuntimePageStages. A resident runtime is a factory (`PageRuntime`) rather than a constructor, so the empty ClientPlanRuntime class became a function returning no stages.

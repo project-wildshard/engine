@@ -7,7 +7,7 @@ import { ownerTask, withOwner } from '@wildshard/engine/app/ownership';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { diagnosticNow } from '@wildshard/engine/core/clock';
 import { createLevelInstallation, type LevelInstallation } from '@wildshard/engine/level/installation';
-import { shardContext, type ShardContext, gridCells, gridHomeSim, pageGridInstance, type GridCellRef, ShardPlugin } from '../shard/context';
+import { shardContext, type ShardContext, gridCells, gridHomeSim, pageGridInstance, type GridCellRef, type PageStages } from '../shard/context';
 
 import type { ShardRuntime } from '../../../shared/game/shard/runtime';
 import { bindScopedRuntime, createScopedRuntimeBinding, type ScopedRuntimeBinding } from '../shard/scopedRuntime';
@@ -34,9 +34,11 @@ async function runtimeClientPhase(ctx: ShardContext, phase: ClientPhase, residen
   await installClientPhase(ctx, plan, phase, resident, lifetime);
 }
 
+/** A factory for a page's stages: a resident's own runtime, made fresh per entry. */
+export type PageRuntime = () => PageStages;
 /** A finite data runtime has no source entry or hooks of its own. */
-class ClientPlanRuntime extends ShardPlugin {}
-function preparePageRuntime(product: ShardFolder): new () => ShardPlugin {
+const ClientPlanRuntime: PageRuntime = () => ({});
+function preparePageRuntime(product: ShardFolder): PageRuntime {
   if (!product.has('client/plan')) throw new Error('Data resident requires its admitted client plan');
   admittedFolderClientPlan(product);
   return ClientPlanRuntime;
@@ -171,7 +173,7 @@ export interface RuntimePageCellBinding {
 }
 
 interface CustomRuntime {
-  plugin: ShardPlugin;
+  plugin: PageStages;
   installation: LevelInstallation & { context: ShardContext };
   active: boolean;
   ready: boolean;
@@ -179,19 +181,18 @@ interface CustomRuntime {
 }
 
 /** Standalone staged composition keeps the resident data plugin and native hooks on the existing Game boot path. */
-export class RuntimePagePlugin extends ShardPlugin {
-  private readonly data: ShardPlugin;
-  private readonly Runtime: new () => ShardPlugin;
+export class RuntimePageStages implements PageStages {
+  private readonly data: PageStages;
+  private readonly Runtime: PageRuntime;
   private custom: CustomRuntime | undefined;
   private readonly binding: RuntimePageCellBinding | undefined;
   private generation = 0;
   private readonly declaredAudio: AudioData | undefined;
-  constructor(data: ShardPlugin, Runtime: new () => ShardPlugin, binding?: RuntimePageCellBinding,
+  constructor(data: PageStages, Runtime: PageRuntime, binding?: RuntimePageCellBinding,
     declaredAudio?: AudioData) {
-    super();
     this.declaredAudio = declaredAudio; this.data = data; this.Runtime = Runtime; this.binding = binding;
   }
-  override async world(provided: ShardContext): Promise<void> {
+  async world(provided: ShardContext): Promise<void> {
     const ctx = this.declaredAudio === undefined ? provided : { ...provided, get progress() { return provided.progress; },
       game: { ...provided.game, declaredAudio: this.declaredAudio } };
     await this.data.world?.(ctx);
@@ -235,7 +236,7 @@ export class RuntimePagePlugin extends ShardPlugin {
       // R12: while entered, the runtime's own sky clock is the day cycle (a painted sky's, published on its runtime)
       if (hooks !== undefined) { const owned = hooks.context; installEnteredRuntimeService(owned, (entered) => { enterSkyClock(owned.app, [owned.scope], entered); }); }
       const installation = hooks === undefined ? base : { ...base, context: hooks.context };
-      const plugin = withOwner(scope, () => new this.Runtime());
+      const plugin = withOwner(scope, () => this.Runtime());
       const custom: CustomRuntime = { plugin, installation, active: true, ready: false,
         ...(slots === undefined || hooks === undefined ? {} : { retained: { slots, hooks } }),
       }; this.custom = custom;
@@ -253,7 +254,7 @@ export class RuntimePagePlugin extends ShardPlugin {
       throw error;
     }
   }
-  override async kit(ctx: ShardContext): Promise<void> {
+  async kit(ctx: ShardContext): Promise<void> {
     await this.data.kit?.(ctx);
     await this.runtimeKit();
   }
@@ -265,7 +266,7 @@ export class RuntimePagePlugin extends ShardPlugin {
     finally { custom.installation.closeKit(); }
     if (custom.installation.context.scope.disposed) throw new Error('Runtime left during kit installation');
   }
-  override async play(ctx: ShardContext): Promise<void> {
+  async play(ctx: ShardContext): Promise<void> {
     await this.data.play?.(ctx);
     await this.runtimePlay();
     // The shell creates creature motors between kit and play. Release their host-owned dependants before those later
@@ -308,7 +309,7 @@ export async function prepareRuntimePage(product: ShardFolder, options: FolderOp
     /** A compiled runtime installs every admitted world, kit and play declaration.
      * Admission and residency still run; the data client must not install a second simulation. */
     readonly stagesOwner?: 'declared' | 'runtime';
-  }): Promise<ShardPlugin> {
+  }): Promise<PageStages> {
   // Every entry passes the product already loaded before its hooks.
   const folderOptions = 'base' in options ? options : browserShardfileOptions(folderBase(product.slug), options.granted);
   const source = product.shardfile;
@@ -338,7 +339,7 @@ export async function prepareRuntimePage(product: ShardFolder, options: FolderOp
     .then(data => ({ load: data.load, mapImage: data.minimap?.image }));
   if (load === undefined) throw new Error('Missing admitted runtime data plugin');
   const installed = await load().then(({ default: Data }) => new Data());
-  const mapped: ShardPlugin = source.map === undefined ? installed : {
+  const mapped: PageStages = source.map === undefined ? installed : {
     async world(ctx) {
       const allocator = clientBindings.residency?.allocator ?? clientBindings.allocator;
       if (allocator === undefined) throw new Error('Runtime map requires its page allocator');
@@ -349,14 +350,14 @@ export async function prepareRuntimePage(product: ShardFolder, options: FolderOp
     },
     kit: ctx => installed.kit?.(ctx), play: ctx => installed.play?.(ctx),
   };
-  return new RuntimePagePlugin(mapped, Runtime, gridInstance === null ? undefined : { instance, cells: gridCells, ...(retainHomeRuntime === undefined ? {} : { retainHomeRuntime }) }, source.audio);
+  return new RuntimePageStages(mapped, Runtime, gridInstance === null ? undefined : { instance, cells: gridCells, ...(retainHomeRuntime === undefined ? {} : { retainHomeRuntime }) }, source.audio);
 }
 
 
 /** Only the entered cell owns gameplay callbacks. Neighbour prefetch admits modules and data only. */
 export class RuntimePageSession {
   private readonly residents: ReadonlyMap<string, RuntimePageResident>;
-  private readonly prepared = new Map<string, Promise<new () => ShardPlugin>>();
+  private readonly prepared = new Map<string, Promise<PageRuntime>>();
   private readonly retained = new Map<string, ActiveRuntime>();
   private readonly installations = new Map<string, Promise<boolean>>();
   private active: ActiveRuntime | undefined;
@@ -375,7 +376,7 @@ export class RuntimePageSession {
     });
   }
   /** Module admission can run while a neighbour is frozen; no constructor or world/kit/play hook runs here. */
-  prepare(instance: string): Promise<new () => ShardPlugin> {
+  prepare(instance: string): Promise<PageRuntime> {
     if (this.disposed) return Promise.reject(new Error('Runtime session is disposed'));
     const resident = this.residents.get(instance);
     if (resident === undefined) return Promise.reject(new Error('Missing runtime resident'));
@@ -467,7 +468,7 @@ export class RuntimePageSession {
       }
       const renderReady = resident.renderReady;
       if (renderReady !== undefined) rendering = Promise.allSettled([renderReady]);
-      const Plugin = await this.prepare(cell.instance);
+      const makeStages = await this.prepare(cell.instance);
       if ((!preparing && generation !== this.generation) || resident.scope.disposed || signal?.aborted === true) return false;
       // Ordinary entry keeps the original fence before any runtime aliases
       // activate. Only neutral-road private construction overlaps rendering.
@@ -496,7 +497,7 @@ export class RuntimePageSession {
         construction = installation.prepareConstruction(context);
       }
       await this.stage(scope, cell.instance, 'beforeWorld', () => ownerTask(scope, () => installation.beforeWorld?.(context))); if (!live()) return false;
-      const plugin = await this.stage(scope, cell.instance, 'constructor', () => withOwner(scope, () => new Plugin()));
+      const plugin = await this.stage(scope, cell.instance, 'constructor', () => withOwner(scope, makeStages));
       if (!live()) return false;
       await this.stage(scope, cell.instance, 'world', () => ownerTask(scope, async () => {
         await runtimeClientPhase(context, 'world', resident.scope); await plugin.world?.(context);

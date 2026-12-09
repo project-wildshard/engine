@@ -51,7 +51,7 @@ import type { PageResidency } from '../grid/pageResidency';
 import type { MemoryAdmission } from '@wildshard/format/memoryAdmission';
 import { readGridShardfileLook } from '../grid/folders';
 import type { LevelLookSource } from '../shardfile/declaredLook';
-import { gridPageShell, gridPageShellLevel, selectGridPageShell, GridPageShellPlugin, useOwnedGridHome } from '../grid/pageShell';
+import { gridPageShell, gridPageShellLevel, selectGridPageShell, GridPageShellStages, useOwnedGridHome } from '../grid/pageShell';
 
 declare const __BUILD_ID__: string;
 
@@ -145,7 +145,7 @@ async function buildSession(entry: ShardManifest, stage: LoadStage, kit: KitPort
   const boot: StagedBoot = { handoff: null, items: new Map(), featTotal: undefined, skins: [],
     runtime: { world: null, step: null, play: null, interactables: [], overhead: [], objects: {}, hooks: {}, viewer: () => new THREE.Vector3(), horizonVeil: null },
     progress: { set: () => undefined, detail: () => undefined }, worldHook: (work) => work() };
-  const loadPlugin = session.ownedGridHome ? () => Promise.resolve({ default: GridPageShellPlugin }) : entry.load;
+  const loadPlugin = session.ownedGridHome ? () => Promise.resolve({ default: GridPageShellStages }) : entry.load;
   if (loadPlugin === undefined) {
     const sequence = sessionStages({ kit, manifest: entry, slug: entry.slug, stage, session, boot, product: absentShardFolder(entry.slug) });
     let next = await sequence.next();

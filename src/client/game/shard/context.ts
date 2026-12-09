@@ -191,9 +191,10 @@ export function sourceManifest(source: Pick<Shardfile, 'identity' | 'accent' | '
   };
 }
 
-/** Staged native plugin hooks; invoked only by the owning session. */
-export abstract class ShardPlugin {
-  world?(ctx: ShardContext): Promise<void> | void;
-  kit?(ctx: ShardContext): Promise<void> | void;
-  play?(ctx: ShardContext): Promise<void> | void;
+/** A page's staged hooks, world then kit then play; invoked only by the owning session. HOST-AUDIT HA5: an interface,
+ *  once the abstract ShardPlugin class. */
+export interface PageStages {
+  readonly world?: (ctx: ShardContext) => Promise<void> | void;
+  readonly kit?: (ctx: ShardContext) => Promise<void> | void;
+  readonly play?: (ctx: ShardContext) => Promise<void> | void;
 }

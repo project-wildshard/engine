@@ -157,7 +157,7 @@ CI runs these two cases explicitly; local hooks and Vitest discovery do
 not add them. Happy DOM supplies the complete page environment; this is
 not a renderer, road-travel or phone-layout claim.
 
-The real grid cell event producer drives `RuntimePagePlugin` entry,
+The real grid cell event producer drives `RuntimePageStages` entry,
 leave, neighboring-cell entry and retained-home return. A minimal authored
 plugin opens a real dialogue through `QuestViews`; no retained hook is
 activated directly. It proves closed DOM/input, cancellation of a due

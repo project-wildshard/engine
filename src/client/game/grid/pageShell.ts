@@ -1,6 +1,6 @@
 import type { LevelSpec } from '@wildshard/engine/level/spec';
 import { configureLevel, selectedLevel } from '@wildshard/engine/level/selection';
-import { type ShardContext, type PageMode, ShardPlugin } from '../shard/context';
+import type { ShardContext, PageMode, PageStages } from '../shard/context';
 
 import type { ShardManifest } from '../shard/manifest';
 import { runtimePagePointer } from '../shard/pointer';
@@ -97,8 +97,8 @@ export function selectGridPageShell(home: ShardManifest, product?: LevelLookSour
 }
 
 /** Mandatory shell equipment is inert; actual shard equipment lives only in the owned region's kit scope. */
-export class GridPageShellPlugin extends ShardPlugin {
-  override kit(context: ShardContext): void {
+export class GridPageShellStages implements PageStages {
+  kit(context: ShardContext): void {
     const runtime = context.game.runtime;
     if (runtime === undefined) throw new Error('Grid page shell requires its staged runtime');
     runtime.buildEquipment = () => Promise.resolve({ primary: new EmptyEquipment(), rifle: null, secondary: null });

@@ -17,12 +17,12 @@ for (const name of ['window', 'document', 'location', 'localStorage', 'HTMLEleme
 const { Scope } = await import('../../src/shared/engine/app/scope.ts');
 const { app } = await import('../../src/client/engine/app/runtime.ts');
 const { createLevelInstallation } = await import('../../src/client/engine/level/installation.ts');
-const { shardContext, sourceManifest, ShardPlugin } = await import('../../src/client/game/shard/context.ts');
+const { shardContext, sourceManifest } = await import('../../src/client/game/shard/context.ts');
 const { QuestViews } = await import('../../src/client/game/ui/scriptViews.ts');
 const { installQuestInteractables } = await import('../../src/client/game/quest/chapter.ts');
 const { DialogueBox } = await import('../../src/client/engine/quest/view/ui.ts');
 const { GridCellEvents } = await import('../../src/shared/game/grid/cellEvents.ts');
-const { RuntimePagePlugin } = await import('../../src/client/game/shardfile/runtimePage.ts');
+const { RuntimePageStages } = await import('../../src/client/game/shardfile/runtimePage.ts');
 const { emptyShardfile } = await import('../../src/shared/host/author.ts');
 const { createShardFolder } = await import('../../src/shared/game/shardfile/shardFolder.ts');
 const limit = 9500;
@@ -46,7 +46,7 @@ void test('actual grid home leave and reentry retire dialogue input and timers w
   const events = [], faults = [];
   let views, dialogue, constructions = 0, ready;
   app.events.on('fault', fault => { faults.push(fault); }, scope);
-  class DialogueHome extends ShardPlugin {
+  class DialogueHome {
     play(entered) {
       constructions++;
       views = new QuestViews(entered);
@@ -55,7 +55,7 @@ void test('actual grid home leave and reentry retire dialogue input and timers w
       views.leave(() => { events.push('leave'); });
     }
   }
-  const plugin = new RuntimePagePlugin(new ShardPlugin(), DialogueHome, {
+  const plugin = new RuntimePageStages({}, () => new DialogueHome(), {
     instance: home.instance, cells, retainHomeRuntime: true,
     readiness(value) { if (value) ready?.resolve(); },
   });
