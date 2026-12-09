@@ -52,10 +52,10 @@
     },
     {
       "slug": "open-plot-coral-drift",
-      "uploadNumber": 5,
-      "shardVersion": "0.0.4",
-      "hash": "4396da4d8c503317b6763c03b918a80c1c92740df3f7e564302d646cb25cb5cf",
-      "bytes": 15013376
+      "uploadNumber": 6,
+      "shardVersion": "0.0.5",
+      "hash": "2c2461b78c6edab292f4b78170ecfbe69082389e30a8b13eb1f6e320408693d6",
+      "bytes": 14908416
     },
     {
       "slug": "open-plot-desert-ruin",
