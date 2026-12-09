@@ -1,4 +1,5 @@
 /** Transitional quest bridge: retire when quest behavior is expressed by authored rows. */
+import type { QuestWorldPort } from './questTable';
 import { MathUtils, Vector3 } from "three";
 import * as v from "valibot";
 import * as npcs from '@wildshard/format/npcs';
@@ -174,6 +175,8 @@ export interface QuestGraphRows {
 }
 /** What a quest graph is lent: the baked spots, the cracking item, the tick's commands and the platform's effect ports. */
 export interface QuestGraphPorts {
+  /** HOST-AUDIT HA19: what a quest condition's `world` part reads (a table that reads the world needs it). */
+  readonly world?: QuestWorldPort;
   readonly spots: { readonly interact: readonly QuestGraphSpot[]; readonly crack: readonly QuestGraphSpot[] };
   /** the item that cracks: its light / heavy reach and the act its lash reached this tick */
   readonly crack?: { readonly reach: { readonly light: number; readonly heavy: number }; readonly cracked: (player: string) => number | null };
@@ -205,7 +208,7 @@ export function installQuestGraph(host: SimHost, rows: QuestGraphRows, ports: Qu
   if (actions.size > 0 && summon === undefined) throw new Error('A quest graph summons a boss but has no summon port');
   if (ports.drive === 'external' && rows.interactions.marks.length > 0) throw new Error('Externally driven quest marks need an explicit continuation owner');
   if (ports.prompts !== undefined && ports.prompts.length > 1024) throw new Error('Quest prompt roster exceeds its finite bound');
-  const quests = new DeclaredQuests(host, rows.quests, { fact: ports.fact, coins: ports.coins });
+  const quests = new DeclaredQuests(host, rows.quests, { fact: ports.fact, coins: ports.coins, ...(ports.world === undefined ? {} : { world: ports.world }) });
   const rules = new InteractionRules(host.flags, rows.interactions), books = questBooks(host), rulesOf = playerInteractionRules(host, rules);
   const groundAt = (x: number, z: number): number => host.groundHeightAt(x, z);
   const spots = Object.fromEntries([...rows.npcs.map(npc => [npc.spot, npcSpot(npc, groundAt)] as const),

@@ -1,0 +1,92 @@
+// oxlint-disable-next-line import/no-nodejs-modules -- The declared simulation runs the shipped Rapier bytes.
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import type { Shardfile } from '@wildshard/format/shardSchema';
+import { emptyShardfile } from '../src/shared/host/author';
+import { loadRapier } from '../src/shared/engine/physics/rapier';
+import { createShardfileSim } from '../src/server/game/shard/simulation';
+import { boardOffers, lowerQuestWorlds } from '../src/shared/game/quest/questTable';
+import { parseQuestData, questDataRules } from '@wildshard/format/quests';
+
+// HOST-AUDIT HA19 (G11, format 0.96.0): the quest table's world conditions, goals, fails, happenings and collections.
+const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
+const step = (id: string, extra: object) => ({ id, objective: 'Go', ...extra });
+const quest = (id: string, steps: object[]) => ({ id, title: id, steps, completeFlag: `${id}.done` });
+/** Every flag the rows name (conditions, sets and clears, active flags, finds, completions). */
+const FLAG_KEYS = new Set(['all', 'any', 'none', 'sets', 'clears', 'active', 'finds', 'flag', 'completeFlag']);
+function named(value: unknown, out: Set<string>): Set<string> {
+  if (Array.isArray(value)) for (const item of value) named(item, out);
+  else if (typeof value === 'object' && value !== null) for (const [key, item] of Object.entries(value)) {
+    if (FLAG_KEYS.has(key)) for (const flag of [item].flat()) { if (typeof flag === 'string') out.add(flag); }
+    else named(item, out);
+  }
+  return out;
+}
+/** The rows, with every flag they name declared. */
+function admit(rows: object) {
+  const data = { flags: [...named(rows, new Set())], triggers: [], dialogue: [], ...rows };
+  const errors = questDataRules(data as never); if (errors.length > 0) throw new Error(errors.join('; '));
+  return parseQuestData(data);
+}
+function sim(quests: object[], table: object = {}) {
+  const shard: Shardfile = emptyShardfile({ slug: 'quest-table', name: 'Quest table', author: 'Test', seed: 5, revision: 1 });
+  shard.quests = admit({ quests, ...table });
+  return createShardfileSim(shard, new Map(), { rapier });
+}
+const steps = (run: ReturnType<typeof sim>, n: number): void => { for (let i = 0; i < n; i++) run.host.step(); };
+
+test('HA19: a world part lowers to one derived flag per distinct part, kept in the condition', () => {
+  const data = admit({ quests: [quest('q', [step('a', { done: { all: ['f.a'], world: { night: true } } }), step('b', { done: { world: { night: true } } })])] });
+  const { data: lowered, worlds } = lowerQuestWorlds(data);
+  expect([...worlds.keys()]).toEqual(['#world:0']);
+  expect(lowered.quests[0]?.steps.map(row => row.done)).toEqual([{ all: ['f.a', '#world:0'] }, { all: ['#world:0'] }]);
+});
+
+test('HA19: a step done on a world part moves when the part holds for the player, and not before', () => {
+  const run = sim([quest('low', [step('s', { done: { world: { height: { max: 50 } } } })]), quest('high', [step('s', { done: { world: { height: { min: 50 } } } })])]);
+  try {
+    steps(run, 20);
+    expect(run.host.flags.has('low.done')).toBe(true);
+    expect(run.host.flags.has('high.done')).toBe(false);
+  } finally { run.dispose(); }
+});
+
+test('HA19: a counted goal raises its flag at need; a timed fail gives the quest up', () => {
+  const run = sim([quest('hunt', [step('s', { done: { all: ['f.three'] }, goal: { kind: 'event', match: 'ping', need: 3, sets: 'f.three' } })]),
+    quest('race', [step('s', { done: { all: ['f.never'] }, fail: { after: 1, sets: ['f.late'], retry: false } })])]);
+  try {
+    const player = [...run.host.players.keys()][0] ?? '';
+    steps(run, 2);
+    for (let i = 0; i < 2; i++) run.quest.goal(player, 'event', 'ping');
+    steps(run, 2); expect(run.host.flags.has('hunt.done'), 'two of three').toBe(false);
+    run.quest.goal(player, 'event', 'ping'); steps(run, 2);
+    expect(run.host.flags.has('hunt.done')).toBe(true);
+    steps(run, 70);
+    expect(run.host.flags.has('f.late')).toBe(true);
+    expect(run.quest.quests.find(row => row.def.id === 'race')?.current, 'given up').toBeNull();
+  } finally { run.dispose(); }
+});
+
+test('HA19: a happening starts on its schedule, holds its active flag, and its won outcome sets world flags', () => {
+  const run = sim([], { happenings: [{ id: 'storm', title: 'Storm', at: [0, 0, 0], radius: 10, every: 60, lasts: 30, active: 'h.on', won: { all: ['h.won'] }, outcome: { won: { sets: ['w.saved'] } } }] });
+  try {
+    steps(run, 60 * 60 - 30); expect(run.host.flags.has('h.on'), 'before its time').toBe(false);
+    steps(run, 60); expect(run.host.flags.has('h.on')).toBe(true);
+    run.host.flags.set('h.won'); steps(run, 20);
+    expect([run.host.flags.has('h.on'), run.host.flags.has('w.saved')]).toEqual([false, true]);
+  } finally { run.dispose(); }
+});
+
+test('HA19: a collection pays each reward once its count of finds is up', () => {
+  const run = sim([], { collections: [{ id: 'shells', title: 'Shells', finds: ['c.a', 'c.b', 'c.c'], rewards: [{ count: 2, sets: ['c.two'] }] }] });
+  try {
+    run.host.flags.set('c.a'); steps(run, 20); expect(run.host.flags.has('c.two')).toBe(false);
+    run.host.flags.set('c.b'); steps(run, 20); expect(run.host.flags.has('c.two')).toBe(true);
+  } finally { run.dispose(); }
+});
+
+test('HA19: a board offers the same seeded pick all period', () => {
+  const board = { id: 'daily', title: 'Daily', key: 'daily' as const, pick: 2, offers: ['a', 'b', 'c', 'd'] };
+  expect(boardOffers(board, 7)).toEqual(boardOffers(board, 7));
+  expect(boardOffers(board, 7)).toHaveLength(2);
+});

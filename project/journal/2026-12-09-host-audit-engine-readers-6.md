@@ -117,3 +117,46 @@ collider filter, then the creature and mount leftovers.
   install now does the same, before the cable modes and the plan.
 - `test/native-proof-sim-reads.test.ts` stands Nalati's proof resident
   and finds its first read covered. It fails without the fix.
+
+## HA19: the quest table reader; the guard is gone
+
+- The flag-only quest graph stays as it was. A condition's `world` part
+  is lowered to a derived flag (`#world:<n>`, one per distinct part),
+  added to the condition's `all`. Each player's book raises it while the
+  part holds for that player, read four times a second. So a night-only
+  `done` waits for night, and the graph moves the moment the world does,
+  with no second matcher. The derived flags are claimed as personal, so
+  each player keeps their own.
+- The world reads live in `server/game/quest/questWorld.ts`, as a
+  spawn's `when` reads them: the day's world phase, the sky's channels,
+  depth at the player, cover and layer from `world/pages`, height, plus
+  the water's level at the player (`tide`), riding (driver, passenger
+  or vehicle seat), the XP owner's level, and a fight on the player (an
+  engaged encounter whose arena holds them). A host without the port
+  refuses a table that reads the world, so nothing passes by flags
+  alone.
+- A step's `goal` counts events since the step began, in `where`'s
+  tagged places when it names them. `kill` comes from the host's credit
+  rule (the body's id or species), `reach` from the player entering a
+  place carrying the tag, `collect` from the bag's count rising, and
+  `talk` from a conversation ending. `interact` and `event` come in
+  through `DeclaredQuests.goal(player, kind, match)`: format has no quest
+  event registry yet, so the WASM row or interaction owner calls it.
+- A step's `fail`: `when` holding or `after` seconds raise `sets`.
+  `retry` starts the step's goal and clock over; otherwise the quest is
+  given up (`#gaveup:<quest>` sits in its `startWhen.none`).
+- A `sense` trigger raises its flag on the player a foe noticed, saw
+  or lost, filtered by species and `when`.
+- Happenings run on one world schedule: `every` plus a seeded `jitter`.
+  One starts when `when` holds, a player is `near`, its `queue` is free
+  and its `scope` allows (no fight on anyone, the layers). `active` is
+  up while it runs. `won`, `lost` or `lasts` running out ends it, and
+  its outcome sets and clears world flags. The schedule and the steps'
+  counts ride a joined `quest.table` step, so older saves restore.
+- Collections pay each reward once its count of finds is up (its flags
+  and coins). Boards have a seeded pick per period (`boardOffers`).
+  Nothing serves a period key or draws a board yet: the platform's
+  daily and weekly key isn't in the engine. Chapters are the page's
+  chapter view, so they're still read only by the format.
+- Left: the beacon (the page draws it), board and chapter HUDs, and an
+  `event` goal's registry (format).

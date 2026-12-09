@@ -7,6 +7,7 @@ import { questBooks, type QuestBook, type QuestBooks } from '@wildshard/engine/q
 import { FIXED_STEP } from '@wildshard/engine/core/fixedStep';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import { RACE_CHIP, raceStartLine } from './raceWire';
+import { lowerQuestWorlds, QuestTable, questTableFlags, type QuestGoalPorts, type QuestWorldPort } from './questTable';
 
 /** Hooks read atomically published script fields or queue declared events for the next script tick. */
 export interface QuestScriptPorts {
@@ -38,6 +39,10 @@ export function createQuestScriptPorts(lane: Pick<ScriptLane, 'world' | 'enqueue
 }
 /** Platform-owned fact/reward ports; authored quests never write the profile or progress store. A quest's fact is filed under the quest's id, coins under the player's. */
 export interface QuestDataPorts {
+  /** HOST-AUDIT HA19: what a condition's `world` part reads; a table that reads the world needs it. */
+  world?: QuestWorldPort;
+  /** HA19: the items and places a step's goal counts. */
+  goals?: QuestGoalPorts;
   script?: QuestScriptPorts;
   fact?: (name: string, entity: string) => void;
   coins?: (quantity: number, entity: string) => void;
@@ -71,33 +76,6 @@ const lapped = (race: Race): boolean => (race.laps ?? 1) > 1 || (race.checkpoint
 const freshRun = (): RaceRun => ({ running: null, last: null, best: null, runs: 0 });
 /** The lead's runs' key in the step snapshot beside its dialogue nodes. */
 const LEAD_RACES = '#races';
-/** Whether a quest row's value holds a world condition anywhere (an object under a `world` key). */
-function readsWorld(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(readsWorld);
-  if (typeof value !== 'object' || value === null) return false;
-  return Object.entries(value).some(([key, item]) => (key === 'world' ? typeof item === 'object' && item !== null : readsWorld(item)));
-}
-/**
- * HOST-AUDIT HA19 (format 0.96.0): this reader reads flags only. Until it reads the quest table, it refuses a `quests/quests`
- * row whose conditions read the world or whose steps carry a `fail` or a counted `goal`: a flag-only check would pass a
- * night-only `done` in the day, and would never fail or count a step. The check runs on the raw rows, so it holds whichever
- * format the engine pins.
- */
-export function refuseUnreadQuestRows(input: unknown): void {
-  const quests: unknown = typeof input === 'object' && input !== null ? Reflect.get(input, 'quests') : undefined;
-  if (!Array.isArray(quests)) return;
-  for (const quest of quests as unknown[]) {
-    if (typeof quest !== 'object' || quest === null) continue;
-    const id = String(Reflect.get(quest, 'id')), steps: unknown = Reflect.get(quest, 'steps');
-    if (readsWorld(quest)) throw new Error(`Quest ${id} reads the world (a \`world\` condition); this engine reads quest flags only until its HA19 step`);
-    for (const step of Array.isArray(steps) ? steps as unknown[] : []) {
-      if (typeof step !== 'object' || step === null) continue;
-      for (const key of ['fail', 'goal'] as const) {
-        if (Reflect.get(step, key) !== undefined) throw new Error(`Quest ${id} step ${String(Reflect.get(step, 'id'))} carries a \`${key}\`; this engine reads quest flags only until its HA19 step`);
-      }
-    }
-  }
-}
 /** Bind validated quest graphs to the existing engine journal/marker state and the host's snapshot boundary. */
 export class DeclaredQuests {
   readonly quests: readonly QuestState[];
@@ -110,16 +88,19 @@ export class DeclaredQuests {
   private readonly races = new Map<string, Map<string, RaceRun>>();
   /** MSZ31: per player and race, the last chip (a refused start, a void lap) and the tick it showed. */
   private readonly chips = new Map<string, Map<string, { readonly chip: number; readonly at: number }>>();
+  /** HA19: the quest table's reader (world flags, goals, fails, happenings, collections). */
+  private readonly table: QuestTable;
   constructor(host: SimHost, input: QuestData, ports: QuestDataPorts = {}) {
-    refuseUnreadQuestRows(input); // HA19: rows this reader cannot keep are refused, never read as flags
-    const data = parseQuestData(input), books = questBooks(host), lead = books.lead;
+    // HOST-AUDIT HA19: the table's world parts lower to derived flags each book raises; goals, fails, happenings and
+    // collections are the table reader's (`questTable.ts`)
+    const parsed = parseQuestData(input), lowered = lowerQuestWorlds(parsed), data = lowered.data, books = questBooks(host), lead = books.lead;
     if (data.quests.some((q) => host.quests.some((existing) => existing.def.id === q.id))) throw new Error('Quest already installed');
     const needsScript = data.triggers.some((t) => t.kind === 'script') || data.quests.some((q) => q.onComplete?.scene !== undefined) || data.dialogue.some((d) => d.nodes.some((n) => n.choices.some((c) => c.scene !== undefined)));
     if (needsScript && ports.script === undefined) throw new Error('Missing admitted quest script ports');
     if ((data.quests.some((q) => q.onComplete?.fact !== undefined) || (data.races ?? []).length > 0) && ports.fact === undefined) throw new Error('Missing quest fact port');
     if (data.quests.some((q) => (q.onComplete?.coins ?? 0) > 0) && ports.coins === undefined) throw new Error('Missing local coin port');
     this.host = host; this.data = data; this.ports = ports; this.books = books;
-    books.claim(declaredFlags(data));
+    books.claim([...declaredFlags(data), ...questTableFlags(data, lowered.worlds)]);
     const complete = (q: QuestData['quests'][number], player: string): void => {
       if (q.onComplete?.scene !== undefined && ports.script?.knows?.(player) !== false) ports.script?.scene(q.onComplete.scene, player);
       // a quest's fact names the quest, as the page's bindRuntimeQuest files it: one ledger key headless and in the browser;
@@ -133,22 +114,40 @@ export class DeclaredQuests {
       return state;
     });
     host.quests.push(...this.quests);
+    const owned = new Map<string, QuestState[]>([[lead.player, [...this.quests]]]);
+    this.table = new QuestTable(host, data, lowered.worlds, book => owned.get(book.player) ?? [], ports.world, ports.goals ?? {}, ports.coins);
     for (const d of data.dialogue) this.dialogue.set(d.id, d.start);
     books.install(book => {
-      for (const q of data.quests) book.adopt(q).observe({ complete: () => { complete(q, book.player); } });
+      owned.set(book.player, data.quests.map(q => { const state = book.adopt(q); state.observe({ complete: () => { complete(q, book.player); } }); return state; }));
       const nodes = new Map(data.dialogue.map(d => [d.id, d.start]));
       this.dialogues.set(book.player, nodes);
       book.part(`dialogue:${data.quests[0]?.id ?? ''}`, { read: () => JSON.stringify(Object.fromEntries(nodes)), write: saved => { this.restoreNodes(nodes, JSON.parse(saved) as SimValue); } });
     });
     this.installRaces(data.races ?? [], lead);
     books.lead.part(`dialogue:${data.quests[0]?.id ?? ''}`, { read: () => JSON.stringify(Object.fromEntries(this.dialogue)), write: saved => { this.restoreNodes(this.dialogue, JSON.parse(saved) as SimValue); } });
+    // HA19: a kill goal counts each death credited to its player, by the body's species or its id
+    host.credited.push((body, players) => {
+      const species = host.entities.get(body)?.species;
+      for (const player of players) { this.table.count(player, 'kill', body, books.each()); if (species !== undefined && species !== '' && species !== body) this.table.count(player, 'kill', species, books.each()); }
+    });
+    // HA19: a sense trigger raises its flag on the player a foe noticed, saw or lost (HA20's senses events)
+    for (const sense of ['noticed', 'seen', 'lost'] as const) host.events.on(`senses.${sense}`, ({ actor, player }) => {
+      const book = books.each().find(row => row.player === player); if (book === undefined) return;
+      const species = host.entities.get(actor)?.species;
+      for (const t of data.triggers) if (t.kind === 'sense' && t.sense === sense && (t.species === undefined || t.species === species) && test(book.flags, t.when)) book.flags.set(t.flag);
+    }, host.scope);
     host.events.on('actor.died', ({ actor }) => {
       // A selector names an exact spawn or one of its actor tags; credit stays per player and condition.
       for (const book of books.each()) for (const t of data.triggers) if (t.kind === 'death' && (actor.id === t.tag || actor.tags.some((tag) => tag === t.tag)) && test(book.flags, t.when)) book.flags.set(t.flag);
     }, host.scope);
     host.onStep('quest.declared', () => {
       for (const book of books.each()) { this.watch(book); this.lapseRaces(book); }
+      this.table.step(books.each());
     }, { snapshot: () => this.snapshot(), restore: (state) => { this.restore(state); } });
+    if (data.quests.some(q => q.steps.some(step => step.goal !== undefined || step.fail !== undefined)) || (data.happenings ?? []).length > 0) {
+      // joined: a save from before the table restores, its steps and happenings starting fresh
+      host.onStep('quest.table', () => undefined, { snapshot: () => this.table.snapshot(), restore: value => { this.table.restore(value); }, joined: true });
+    }
   }
   /** SS-MS1a2: per player, the start flag rising starts the clock and the stop flag rising files the fact with the time, keeping the
    *  best; a finish or a lapse past the cap lowers both flags, so the run can be run again. The running start tick and the best (ms)
@@ -302,6 +301,7 @@ export class DeclaredQuests {
     if (choice.scene !== undefined && this.ports.script?.knows?.(player) !== false) this.ports.script?.scene(choice.scene, player);
     for (const flag of [...(node.sets ?? []), ...(choice.sets ?? [])]) flags.set(flag);
     nodes.set(id, choice.next);
+    if (choice.next === null) this.goal(player, 'talk', id);
   }
   /** A new conversation starts at the tree's entry; a saved null closes only the previous conversation. */
   reopen(id: string, player: string = this.books.lead.player): void {
@@ -317,7 +317,12 @@ export class DeclaredQuests {
     if (node === undefined || node.choices.length > 0) throw new Error('Dialogue requires an available choice');
     for (const flag of node.sets ?? []) flags.set(flag);
     nodes.set(id, null);
+    this.goal(player, 'talk', id);
   }
+  /** HA19: one goal event for a player: a talk, an interaction, or a named event a WASM row signals. */
+  goal(player: string, kind: 'talk' | 'interact' | 'event' | 'collect' | 'reach' | 'kill', match: string): void { this.table.count(player, kind, match, this.books.each()); }
+  /** HA19: the quest table's happenings: whether one runs now. */
+  happening(id: string): boolean { return this.table.running(id); }
   /** The lead's dialogue nodes and, when the shard declares races, the lead's runs under `#races` (no dialogue id starts
    *  with `#`): a one-player region save holds no book parts, so a run the lead had going finishes after a restore. */
   snapshot(): SimValue {

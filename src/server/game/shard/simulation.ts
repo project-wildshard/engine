@@ -111,6 +111,9 @@ import { installDeclaredLeash } from '../shardfile/declaredLeash';
 import { installAttackBudget } from '../shardfile/attackBudget';
 import { hostWeatherChannel } from '../weather/wire';
 import { installCampBurrow } from '../shardfile/campBurrow';
+import { hostQuestWorld } from '../quest/questWorld';
+import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
+import { hostBags } from '../loot/ownedBooks';
 import { installCampShelter } from '../shardfile/campShelter';
 import { installWorldSenses, sensesTimers } from '../shardfile/worldSenses';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
@@ -711,7 +714,17 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
         physicsRestored: () => { restoreLiftRider(shard, { host, movers, water }, rider); },
       });
     }
+    // HOST-AUDIT HA19: the quest table's world reads, and the items and places its goals count
+    const questTags = new PlaceTagIndex(ports.sections?.get('world/tags'));
+    // the ride and the fights are installed below; the quest's world reads them once the room steps
+    const later: { riding: ReturnType<typeof installDeclaredRiding>; encounters: ReadonlyMap<string, { readonly boss: { readonly engaged: boolean } }> } = { riding: null, encounters: new Map() };
     const quest = new DeclaredQuests(host, shard.quests, { ...ports.quest,
+      world: hostQuestWorld(host, ports.sections?.get('world/pages'), {
+        mounted: player => (later.riding?.ridden(player) ?? null) !== null || (later.riding?.carried(player) ?? null) !== null || hostVehicles(host)?.seatOf(player) !== undefined,
+        fighting: player => { const at = host.players.get(player)?.position; return at !== undefined && shard.encounters.some(row => later.encounters.get(row.id)?.boss.engaged === true && Math.hypot(at.x - row.arena.at[0], at.z - row.arena.at[2]) <= row.arena.radius); },
+      }),
+      goals: { items: (player, item) => hostBags(host)?.of(player).count(item) ?? 0,
+        placeTags: player => { const at = host.players.get(player)?.position; return at === undefined ? [] : questTags.tagsAt(at.x, at.y, at.z); } },
       // MIRROR-SALT-ZONE MSZ31: a race's `ride` reads a seat in a vehicle, the hoverboard, or foot (the vehicles install below)
       ride: player => hostVehicles(host)?.seatOf(player) !== undefined ? 'vehicle' : host.players.get(player)?.board.on === true ? 'board' : 'foot',
       // MSZ33: a race's rival is a vehicle the server's runtime drives for each run
@@ -792,7 +805,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const decisionRows = decisionScriptsFromSections(ports.sections);
     const decisionActors = new Set(decisionRows.flatMap(row => Object.values(row.actors)));
     const decisionEncounters = new Set(shard.encounters.filter(row => decisionActors.has(row.entity)).map(row => row.id));
-    const encounters = installDeclaredEncounters(host, shard.encounters, ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined })), ports.hud, decisionEncounters);
+    const encounters = installDeclaredEncounters(host, shard.encounters, ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined })), ports.hud, decisionEncounters); later.encounters = encounters;
     const adds = installEncounterAdds(host, shard.encounters, creatures.spawns, encounters, ports.restoring === true); // CC59c: phase adds wait for their phase
     const decisions = decisionRows.length === 0 ? undefined : new ShardDecisions(decisionRuntime(host, sceneFields(lane), adds ?? undefined), shard, assets, ports.sections ?? new Map(), encounters, quest, movers, ports.quest?.fact, ports.restoring ?? false, ports.navigation, ports.scriptDisabled);
     installSimReads(host, ports.sections?.get('sim/reads')); // H18: what the sim reads of a body or a slot, as project modules
@@ -825,7 +838,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       seats.step(); createQuestScriptPorts(lane, hooks, actors).scene(row.scene, player); return true;
     };
     const pages = scenePages(ports.sections?.get('world/pages')); // HOST-AUDIT HA17: a mount row's `indoors` reads the pages' cover
-    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z));
+    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z)); later.riding = riding;
     installDeclaredHostPortalRide(host, shard, portalRide, ports.quest?.fact ?? (() => undefined)); // OF41b: the `portal` primitive
     const grapple = installDeclaredGrapple(host, shard, ports.grapple ?? declaredGrappleTick(host, ports.commands, ports.quest?.fact ?? (() => undefined)), ports.restoring === true); // OF41c: the `grapple` primitive
     installDeclaredAttackable(host, shard); // OF38b: each creature's own `attackable` row, never a weapon's target list
@@ -1489,7 +1502,7 @@ export function installQuestHost(host: SimHost, quests: QuestData, input: QuestH
     });
   }
   const graph = installQuestGraph(host, { quests, graph: row.graph, interactions: row.interactions, npcs: row.npcs }, {
-    ...ports, drive: row.drive, summon: target => { requests.get(target)?.advance(); },
+    ...ports, drive: row.drive, summon: target => { requests.get(target)?.advance(); }, world: hostQuestWorld(host, undefined),
   });
   // A net client names what it uses; the route it takes is the tick command a tape would send.
   const named = actRoutes(host).interactions;
