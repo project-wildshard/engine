@@ -1,5 +1,5 @@
 /**
- * wind — Driftwood Isle's one wind (remaster M5): a clock and a slow GUST (0 calm … 1 gusting) that everything that
+ * wind — the page's one wind (remaster M5): a clock and a slow GUST (0 calm … 1 gusting) that everything that
  * sways reads — palm fronds, bushes, ground cover, sails, the lookout banner, hanging weed and flags — and that the sound
  * agent reads too (`palms.gust`). Palms.update(dt) advances it once a frame (main.ts already calls it).
  *
@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { clockGust, fieldGustAt } from '../../../shared/engine/world/windField';
 
 export const windUniforms = { uWindTime: { value: 0 }, uGust: { value: 0.5 } };
-/** 0 … 1 wind the weather adds (Pine Hollow's rain, PH-L10: src/shards/pine-hollow/world/weather.ts); 0 = the wind exactly as before */
+/** 0 … 1 wind the weather adds (a shard's rain, PH-L10); 0 = the wind exactly as before */
 export const windBoost = { value: 0 };
 
 /** how many times the clock has advanced (SS8a's fallback reads it) */
@@ -76,18 +76,18 @@ export function swayByHeight(g: THREE.BufferGeometry, w: number, y0: number, y1:
   g.setAttribute('aSway', new THREE.BufferAttribute(a, 2));
 }
 
-// ---------------------------------------------------------------- the forest's wind field (Pine Hollow, PH-L6)
+// ---------------------------------------------------------------- the forest's wind field (PH-L6)
 /*
  * The same clock and the same slow gust (`windUniforms`), spread over the ground as a GUST FRONT: a band of stronger
  * wind, FRONT_LEN metres from one to the next, rolling downwind at FRONT_SPEED m/s. Each front has a sharp leading edge
  * and a long tail (a warped cosine, squared), a second, shorter family breaks up the rhythm, and a slow cross-wind bend +
  * strength modulation keeps the fronts from being straight lines. Pines, grass, flowers and undergrowth all sample
  * `windGustAt(worldXZ)` (≈0.1 in a lull … ≈1 under a front in a gust), so one front visibly crosses the canopy and the
- * meadow together. Driftwood's `patchSway` above is untouched: this is a separate chunk on the same two uniforms.
+ * meadow together. The `patchSway` above is untouched: this is a separate chunk on the same two uniforms.
  */
 /** metres between gust fronts, their speed downwind (m/s), and the second front family's length (× FRONT_LEN) */
 export const FRONT_LEN = 150, FRONT_SPEED = 11, FRONT2_LEN: number = 0.61 * FRONT_LEN;
-/** the prevailing wind, unit xz, blowing toward (x, z) — the same as Driftwood's sway */
+/** the prevailing wind, unit xz, blowing toward (x, z) — the same as `patchSway`'s */
 export const WIND_DIR: { readonly x: number; readonly z: number } = { x: WX, z: WZ };
 const TAU = 6.283185307;
 
@@ -116,7 +116,7 @@ export const WIND_FIELD_GLSL: GlslSource = /* glsl */`
 `;
 
 /** add the wind field (uniforms + GLSL helpers) to a vertex shader, inside onBeforeCompile — the same uniform objects as
- * Driftwood's sway, so everything that sways is on one clock */
+ * `patchSway`, so everything that sways is on one clock */
 export function patchWindField(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string }): void {
   shader.uniforms['uWindTime'] = windUniforms.uWindTime;
   shader.uniforms['uGust'] = windUniforms.uGust;

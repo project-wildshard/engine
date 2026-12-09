@@ -39,7 +39,7 @@ import type { Physics } from '../../../shared/engine/physics/Physics';
 /** Frame-local surfaces supplied with a motor rebind; null restores the standalone level's existing queries. */
 /** A step's controls, as a wire command before it has a `seq` (P1-E5.3-C6). */
 export type PlayerWireInput = Pick<NetCommand, 'steer' | 'yaw' | 'pitch' | 'buttons'>;
-/** MIRROR-SALT-ZONE MSZ11: an eye that poses the camera in place of the feet's (a vehicle seat's: first person from the seat,
+/** MSZ11: an eye that poses the camera in place of the feet's (a vehicle seat's: first person from the seat,
  *  or its chase view). The look (yaw, pitch) stays the player's; the walk's bob, crouch and dodge feel stand down. */
 export interface PlayerEye { pose: (camera: THREE.PerspectiveCamera, dt: number) => void }
 /** Where a controls step goes when a server owns this body: `client/net/netPlayer.ts`. False: the step did not run. */
@@ -194,7 +194,7 @@ export class Player {
   onStep?: (sprinting: boolean) => void;
   /** runs first thing in update(), before input is read and the camera is posed — the touch aim assist nudges yaw/pitch here */
   preUpdate?: (dt: number) => void;
-  /** riding (Nalati B7, src/shards/nalati-grasslands/ride/Mount.ts): while set, the frame is handed to it — `drive` reads the input (input
+  /** riding (B7, a shard's mount): while set, the frame is handed to it — `drive` reads the input (input
    *  phase), `step` moves the horse on its own motor (each fixed step), `pose` places the rider and the camera from the
    *  interpolated saddle (update, `alpha`) — and walking / swimming / the board are skipped */
   ride: PlayerModeDriver | null = null;
@@ -207,7 +207,7 @@ export class Player {
   // ── dash: dodge + lunge (see `dodge()` / `dash()`) ──
   /** the DODGE disc was tapped (TouchControls) — consumed next update, like `touchJump` */
   touchDodge = false;
-  /** walking speed multiplier a weapon may pin (the Nalati spear's BRACE: 0 = planted, the view still turns) */
+  /** walking speed multiplier a weapon may pin (a spear's BRACE: 0 = planted, the view still turns) */
   get moveScale(): number { return this.motionState.moveScale; }
   set moveScale(value: number) { this.motionState.moveScale = value; }
   /** Grid driver supplies a position-dependent board limit; standalone cruise retains HOVER_TOP. */
@@ -221,7 +221,7 @@ export class Player {
   effectMoveLocked = false;
   /** a sword swing is running (Sword.ts sets it every frame): the look speed takes the 'swingLook' factor */
   swinging = false;
-  /** the held weapon's zoom slows the look by this (Nalati's bow sets 1 / its AIM zoom; nothing else touches it) */
+  /** the held weapon's zoom slows the look by this (a bow sets 1 / its AIM zoom; nothing else touches it) */
   zoomLook = 1;
   /** look-speed multiplier for mouse AND touch (Settings 'look', × 'swingLook' while swinging, × `zoomLook`) — TouchControls reads it too */
   get lookMult(): number { return getNumber('look') * (this.swinging ? getNumber('swingLook') : 1) * this.zoomLook; }
@@ -275,9 +275,9 @@ export class Player {
   get dashing(): boolean { return this.dashState.t > 0; }
   /** the dodge cooldown still to run, 1 → 0 (0 = ready) — the touch DODGE disc's clock sweep (E59) */
   get dodgeCooldown(): number { return this.dodgeState.cd / (DODGE_COOLDOWN * this.dodgeCooldownScale); }
-  /** E314 sea glass charm II: the dodge's cooldown × this (1 = DODGE_COOLDOWN; src/shards/driftwood-isle/loot/perks.ts) */
+  /** E314 sea glass charm II: the dodge's cooldown × this (1 = DODGE_COOLDOWN; a shard's perk rows) */
   dodgeCooldownScale = 1;
-  /** true while a DODGE's burst carries you (not a lunge) — the boar tusk's i-frames (src/shards/driftwood-isle/loot/perks.ts) */
+  /** true while a DODGE's burst carries you (not a lunge) — a perk's i-frames (a shard's perk rows) */
   get dodging(): boolean { return this.dodgeState.t > 0; }
 
   public camera: THREE.PerspectiveCamera;
@@ -315,7 +315,7 @@ export class Player {
       heightAt: (x, z) => this.groundHeightAt(x, z),
       get platforms() { return walkable(); },
       floor: (x, z, fromY, maxDrop, minNormalY) => floorBelow(this.physics, x, z, fromY, maxDrop, this.motor.collider, this.motor.solidOnly, minNormalY),
-      // the open sea: ride the Ocean's own Gerstner swell (DRIFTWOOD-REMASTER W3); the pond keeps its gentle sine bob
+      // the open sea: ride the Ocean's own Gerstner swell (remaster W3); the pond keeps its gentle sine bob
       bob: (x, z) => {
         const sea = app.world.water.sea, seconds = this.swellSeconds;
         return sea === null ? pondBob(seconds) : sea.swellAt?.(x, z, seconds) ?? sea.surfaceAt(x, z) - sea.level;

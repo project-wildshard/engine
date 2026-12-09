@@ -1,4 +1,4 @@
-/** A wind-borne elite on a server (Nalati's Qyran): the page's `DiverBrain` wind law over a body the population raises for it, its rows read
+/** A wind-borne elite on a server (a steppe's great bird): the page's `DiverBrain` wind law over a body the population raises for it, its rows read
  *  from the page's own plan, so no new file ships and the world's roster, records and tapes stay as they are. It keeps its own rules and
  *  its own save, and a world saved before it flew here restores with it unspawned. Only a room installs it; a page's own host keeps its own. */
 import * as v from 'valibot';

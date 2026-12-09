@@ -19,7 +19,7 @@ import { DEFAULT_PACK_SLOTS, addInventory, takeInventory } from '../../shared/ga
  * there and the Bag shows no PACK tab (src/client/engine/ui/Menu.ts). Another neither (E314 A): nothing can ever enter it.
  *
  * One shard's pack (E314, Jake's pick C, art/loot/round-3-other-shards/) holds only the 7 kinds Mott trades for
- * (PINE_PACK_KINDS): everything else its kill or reward used to hand out (boar / elk meat, elk hide, bear claw,
+ * (its manifest's `bag.pack.keeps`): everything else its kill or reward used to hand out (boar / elk meat, elk hide, bear claw,
  * antlers, amber heartwood, the elites' trophies) never enters it, and an old save's copies are dropped on load. With
  * one slot per kept kind the pack can never be full; the unlocks that used to ride in it ('warden-longbow') live in
  * Owned (src/shared/game/loot/Owned.ts) — `had(id)` lets the loadout move an old save's flag across.
@@ -66,7 +66,7 @@ export class Inventory {
     }
   }
 
-  /** does this shard's pack take `id` at all? (one shard: only PINE_PACK_KINDS; a packless shard: nothing) */
+  /** does this shard's pack take `id` at all? (a keeping shard: only its `bag.pack.keeps`; a packless shard: nothing) */
   keeps(id: ItemId): boolean { return !isNoPackChunk(this.chunkId) && (inventoryManifest(saveSlug(this.chunkId))?.bag?.pack.keeps?.includes(id) ?? true); }
   /** what this shard's pack takes from a carcass: harvestOf, less the kinds it does not keep (empty = no [E] Harvest) */
   harvest(kind: string, variant?: string, declared?: readonly HarvestDrop[]): ItemId[] { return harvestOf(kind, variant, declared).filter((id) => this.keeps(id)); }

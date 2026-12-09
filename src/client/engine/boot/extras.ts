@@ -21,7 +21,7 @@
  *                           stings) and sound-effect set decoded on an OfflineAudioContext as their bytes land; awaited by
  *                           the 'audio' step, which closes the `music` and `sfx` byte sources. On a second zone its own
  *                           music (the selected style) and SFX set ride along (src/client/engine/boot/audioFiles.ts), and the set's
- *                           one-shots + barks are decoded here too (PineHollowSfx `decodePineShots`) — nothing of the
+ *                           one-shots + barks are decoded here too (the set's own shot decoder) — nothing of the
  *                           shard's sound is fetched after the bar (E44).
  *  - `startDeferredAudioPreload()`  the same selected counted downloads and offline cache, with selected
  *                           decoding serialized after the loader fades and the world starts (E246 memory A/B).

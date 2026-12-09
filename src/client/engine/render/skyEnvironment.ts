@@ -2,7 +2,7 @@ import { Vector3, WebGLRenderer, WebGLRenderTarget, type Camera, type PMREMGener
 import { tierPmremCube, tierPmremGenerator } from './pmremSize';
 
 /**
- * A day clock's sky as the scene's image-based light (SHARD-PLATFORM W2 C2; Pine Hollow's keyed sky and Driftwood's faceted
+ * A day clock's sky as the scene's image-based light (SHARD-PLATFORM W2 C2; a keyed sky and a faceted
  * day): the sky drawn into a PMREM environment and refreshed as the clock moves on, in place. After the first build the
  * same cube-UV target is filled again, so `scene.environment` keeps its identity (every program its envmap define) and no
  * second target is allocated beside the old one. Nothing here knows a shard or its sky: the caller hands over what to draw

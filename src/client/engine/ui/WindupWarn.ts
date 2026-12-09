@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import './styles/combat.css';
 
 /**
- * WindupWarn — E297 (DRIFTWOOD-TOP10 row 1): the warning BEFORE an off-screen hit. When an enemy starts its wind-up (a
+ * WindupWarn — E297 (a TOP10 row 1): the warning BEFORE an off-screen hit. When an enemy starts its wind-up (a
  * boar or bear pawing before a charge, a crab raising its claws, the cutlass drawn back, a monkey's throw) and it is
  * outside the view or behind you, an amber chevron sits on the screen edge toward it — pulsing, growing as the attack
  * comes — until the attack lands, misses or is broken, or the attacker comes into view. It is the "look out" half of

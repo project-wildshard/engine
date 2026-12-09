@@ -156,7 +156,7 @@ export class SkyRig {
     this.texelBias = shadows?.texelBias === 'phone' && rig.phone;
     // NB5 (QA-FEEDBACK-2026-11-14 rows 2, 3, 5): the desktop's three 2048² cascades take the phone's staggered cadence too
     // (BA-3's A / B, shadowCadence.ts): near every frame, middle every 2nd, far every 4th. Desktop frames run at 60-120, so a
-    // far moving caster steps at 15-30 Hz; the shadow pass was ~110 of Driftwood's ~320 draws a frame
+    // far moving caster steps at 15-30 Hz; the shadow pass was ~110 of a remastered zone's ~320 draws a frame
     this.farEveryOther = (this.texelBias || TIER_CONFIG.cascadeStagger) && this.csm.lights.length > 1;
     // DF14: the staggered cascades, one map a frame (shadowCadence.ts cascadeRedrawsOneMap): desktop Medium's cadence (J495,
     // desktopPreset.ts), or a set slot; never the phone rig
@@ -327,7 +327,7 @@ export class SkyRig {
    */
   /** Fetch the common cloud bake before a `scopeLevelLook` whose sky dressing reads the cloud field: a grid page's sky has
    *  no cloud layer of its own, so nothing else loads it and the region's look marched the fbm in its world step (~215 ms of
-   *  Nalati's and Nine Dragon's at phone 4× CPU). */
+   *  two open zones' at phone 4× CPU). */
   loadCloudField(): Promise<void> { return this.visual.loadCloudField(); }
 
   scopeLevelLook(root: THREE.Object3D, level: { readonly id: string }, look: RegionLookParts, scope: Scope, options: LookScopeOptions = {}): ScopedLook | null {
@@ -438,7 +438,7 @@ export class SkyRig {
   private farEveryOther = false;
   private farTick = 0;
   /**
-   * PF3 (Pine's phone row, `shadowEvery`): every cascade redraws on every Nth drawn frame; -1 while every frame. Pine's one
+   * PF3 (a zone's phone row, `shadowEvery`): every cascade redraws on every Nth drawn frame; -1 while every frame. A forest zone's one
    * 1024² cascade cost ~1.8-2.2 ms of a Chromium-4x phone frame for ~10 casters (the batched trees' per-draw cost,
    * not the walk); a held frame keeps its map and its matrix, so only the swaying crowns and the animals step (15 Hz at 30).
    */

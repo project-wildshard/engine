@@ -10,8 +10,8 @@ import { toonLighting } from './toonLighting';
 import { TIER } from '@wildshard/engine/core/tier';
 import { graphicsMode } from '@wildshard/engine/core/graphicsMode';
 
-/** meta DRIFTWOOD-FPS DF9 (mini-driftwood13e): at phone Low the cumulus is drawn from a one-step icosahedron. The sky is
- *  never frustum culled, so Driftwood's 191 puffs at detail 2 were 34k triangles in every frame at every yaw; detail 1
+/** meta DF9 (an FPS pass): at phone Low the cumulus is drawn from a one-step icosahedron. The sky is
+ *  never frustum culled, so one zone's 191 puffs at detail 2 were 34k triangles in every frame at every yaw; detail 1
  *  is 15k. The puffs are lit by their smooth centre normal, so the bands stay round; only the rim is coarser. */
 export function cloudDetail(detail: number | undefined, phoneLow: boolean): number {
   const d = detail ?? 1;

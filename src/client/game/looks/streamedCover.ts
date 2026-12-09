@@ -174,7 +174,8 @@ class StreamedCover {
         const f = k.far, [fn, ff] = f.reach, keep = Math.min(f.keep, low.keep), fcap = Math.round(f.cap * keep * capK);
         farSpan.set(fn * K, ff * K, (ff - fn) * K * row.growShare);
         this.rFar = Math.max(this.rFar, farSpan.y * sr.up + row.farSlack + row.eyeSlack);
-        const set = instanceTier(this.group, `${row.meshPrefix}${k.name}-far`, geometry(f.geometry, `${row.look}-${k.name}-far`), material(`${row.look}-${k.name}-far`, reach, farSpan, MODE_FAR), fcap, attrs, options);
+        const farKey = `${k.name}-far`;
+        const set = instanceTier(this.group, `${row.meshPrefix}${farKey}`, geometry(f.geometry, `${row.look}-${farKey}`), material(`${row.look}-${farKey}`, reach, farSpan, MODE_FAR), fcap, attrs, options);
         applyVertex(set, MODE_FAR, Math.max(...k.scale));
         farTier = { set, cap: fcap, reach: farSpan, keep };
       }

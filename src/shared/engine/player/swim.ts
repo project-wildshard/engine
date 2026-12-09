@@ -184,7 +184,7 @@ export function swimStroke(state: SwimState, v: Vec3, dt: number, stroke: () => 
 /**
  * Deep water at (x, z), where a dash ends on the spot (off a pier edge): more than WADE_MAX of water over the ground and no
  * deck over it, neither a floor function nor a collider floor (from over the surface, or the feet's own height however
- * high: the practice arena stands 900 m over Driftwood's sea, E285).
+ * high: the practice arena stands 900 m over a zone's sea, E285).
  */
 export function deepWater(x: number, z: number, feetY: number, water: number | null, ground: number,
   platforms: readonly ((x: number, z: number) => number | undefined)[], floor: (x: number, z: number, fromY: number, maxDrop: number) => number | undefined): boolean {

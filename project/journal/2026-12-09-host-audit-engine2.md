@@ -212,3 +212,14 @@ Left open, for the next E pass on HA9:
   `channelAt`), and names the state at half weight or more. Graphs and
   the HUD see the squall the camera is in. Sky keys (`channel.sky`)
   are still unbound.
+
+## HA3: a second comment sweep
+
+The first sweep skipped files ha-engine touched in two days. With
+lands held for the release, I swept the 14 baseline files nobody
+touched in 24 hours, plus Inventory's and extras' dead symbol names
+(`PINE_PACK_KINDS`, `PineHollowSfx`, both gone from code). One code
+hit was a false pair: streamedCover's `-far`, reach` read as a zone
+name, so the far key is a named const now. Baseline 462 → 415 names
+in 143 files. Every file left is one ha-engine is moving, or a skip
+path.

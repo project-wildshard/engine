@@ -1,6 +1,6 @@
 /** Meta WASM-HOST H19 (v0.1.127's prefill, 12-07): a re-cook of a held index keeps that index's spawn part encodings.
  *  A part is named by its decoded body, but its q11 Brotli bytes depend on the Brotli that Node bundles: the box cooked
- *  driftwood-isle on Node 24 (Brotli 1.1.0), the MacBook re-judged it on Node 26 (Brotli 1.2.1), one part's encoding came
+ *  one zone on Node 24 (Brotli 1.1.0), the MacBook re-judged it on Node 26 (Brotli 1.2.1), one part's encoding came
  *  out 36 bytes longer, the whole manifests' wireBytes moved with it, and the key refused the re-judge with "Cook output
  *  differs". The part encoder reads a kept encoding before it encodes (`createPartEncoder`), so the cook puts the held
  *  index's own encodings there first, and any host's re-cook of the same bodies writes the bytes the key already holds. */

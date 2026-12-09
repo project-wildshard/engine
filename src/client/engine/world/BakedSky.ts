@@ -54,7 +54,7 @@ async function pixels(blob: Blob): Promise<ImageData> {
  * The decode, off the main thread: createImageBitmap + canvas readback + the per-pixel lookup ran as one 120 ms task
  * at 4x CPU in the sky step (drawImage + getImageData of two 2048x1024 planes, then 2 M lookups). The worker builds
  * its own half-float table and hands back the RGBA half buffer (transferred, not copied). Kept as a source string so
- * the build emits no extra file (Driftwood's boot is budgeted by request count).
+ * the build emits no extra file (a zone's boot is budgeted by request count).
  */
 const WORKER_SRC = `
 const GAIN_MAX = ${GAIN_MAX};

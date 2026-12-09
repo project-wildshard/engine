@@ -138,7 +138,7 @@ export function objectHeaders(key: string): ObjectHeaders {
   return {type, cache: CONTENT_NAMED.test(key) || ZONE_STORE.test(key) || key.startsWith(LOOSE) ? IMMUTABLE : 'public, max-age=300'};
 }
 
-/** QA29: Pine r6's cold cook hit 900 s on the shared VPS. Its 144 phone texture encodes precede all cold pack work. */
+/** QA29: one zone's r6 cold cook hit 900 s on the shared VPS. Its 144 phone texture encodes precede all cold pack work. */
 /** Meta QA 11-26 row 93: whether an index's page admission row was made by `validator`. A versioned index carries to a moved cook
  *  hash only when it was: v0.1.103 carried 27 indexes from 9042bac8 whose verdicts named the old validator (4f8ad4ee), and its
  *  page (validator 4076dcca) refused every zone. Without a worker validator nothing is judged. */
@@ -461,7 +461,7 @@ const FAILED_RETRY_MS = 10 * 60_000, FAILED_RETRY_MAX_MS = 6 * 3_600_000;
 /** A retry can't change these: another clock runs out the same way (unless that try kept new encodes, SF21), and a store stays full. */
 const FINAL = /^(?:past |Over the pack budget|Missing raw shardVersion|Cook output changed|Cook object bytes differ)/u;
 /** SF21: a cook that ran out of its clock while it kept new texture encodes is tried again, up to this many more times: each
- *  try starts from the encodes the last one kept (`encodeCache.ts`), so a big zone's first cold cook on a small box (Pine's
+ *  try starts from the encodes the last one kept (`encodeCache.ts`), so a big zone's first cold cook on a small box (the largest zone's
  *  images-only cook, about 1650 s of a 1500 s clock) finishes on a later try. A try that kept nothing new is final. */
 export const PROGRESS_TRIES = 4;
 const TIMED_OUT = /^past \d+(?:\.\d+)? s$/u;
@@ -573,7 +573,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     return relist();
   };
   // FAST-RELEASE FR-A2, second half (opus-rel86, 11-25): a publish whose listing had aged out listed the whole bucket after
-  // its cook (v0.1.85's recook: Pine published 5.2 min after an 820 s cook). A job starts the listing it will need, so it
+  // its cook (v0.1.85's recook: a zone published 5.2 min after an 820 s cook). A job starts the listing it will need, so it
   // runs while the job cooks. A failed prefetch is the publish's to report: it lists again.
   const prefetch = (): void => {
     if (listingNext === undefined && (listing === undefined || clock() - listing.at >= LISTING_MAX_AGE_MS / 2)) relist().catch(() => undefined);
@@ -625,7 +625,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
       log(`pack store reclaimed before ${hash}: freed ${reclaimed.freedBytes} B in ${reclaimed.deleted} objects; ${reclaimed.usage.bytes} of ${budget} B used`);
       ({fresh, used} = measure(held = await bucket(true)));
     }
-    // QA 11-24 row 62: on 11-23 a full store (3.99 of 4 GB) failed far-reach for hours, and the only signal was the API's
+    // QA 11-24 row 62: on 11-23 a full store (3.99 of 4 GB) failed one zone's cook for hours, and the only signal was the API's
     // stall alarm. An upload that can never fit is refused (its verdict goes back); a full store alarms once a day.
     if (fresh > budget) throw new PackBudgetError(`Over the pack budget: ${report.slug} needs ${fresh} B, more than the whole ${budget} B store`, true);
     if (used + fresh > budget) {
@@ -642,7 +642,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     // is written again, which GC reads as new.
     const current = (key: string): boolean => clock() - (held.get(key)?.modified ?? 0) < GC_GRACE_MS / 2;
     const order = (key: string): number => (key.includes('/parts/') ? 0 : key.startsWith('assets/spawn/') ? 2 : 1);
-    // FAST-RELEASE FR-A2 (J505): one PUT at a time took Pine's packs 1,100 to 4,580 s to reach R2 after its cook had
+    // FAST-RELEASE FR-A2 (J505): one PUT at a time took one zone's packs 1,100 to 4,580 s to reach R2 after its cook had
     // finished, and the box's one cook queue waited behind each. Each order group goes PUT_PARALLEL at a time; the groups
     // stay in order (parts, then the rest, then spawn), the loose files after them and the index last (below).
     for (const group of [0, 1, 2]) {
@@ -837,7 +837,7 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
     const canaries = new Map(smallestCanaries([...held.values()]).map(row => [row.head.slug, row]));
     if (canaries.size !== 2) return false;
     const samples = [...canaries.values()].map(({head, index}) => ({slug: head.slug, outputDigest: index.outputDigest}));
-    // v0.1.119 held at production go-live: the box's canary of driftwood-isle cooked other bytes than the MacBook's cook it
+    // v0.1.119 held at production go-live: the box's canary zone cooked other bytes than the MacBook's cook it
     // held (the MacBook, v0.1.118 and v0.1.119 all cook 3ffcdfc7 locally), and the thrown proof failed the two production
     // heads only the box carries, every retry, from this memo. A carry is only a shortcut: a refused proof alarms and the head
     // cooks fresh at this cook hash, as a head with no donor does. `check:cook-record`'s golden cook guards a missed bump.
@@ -968,8 +968,8 @@ export function createCookWorker(options: CookWorkerOptions): CookWorker {
   // One cook at a time (a cook takes every core it is given, and J29's clock is the deploy's), in two lines: an upload no build
   // has indexed goes before a known head this build has yet to recook (opus-ss16g: a release's 33 recooks held a new upload
   // for 2 h). A hash already waiting is never queued twice; asked again as new, it moves up.
-  // FAST-RELEASE FR-A20 (11-25): after v0.1.90's cook move an upload no channel advertises (an old pine-hollow, 849 s) jumped all
-  // 37 recooks while Brasscap r19, the head staging QA needed, waited 33rd. Order: an advertised head no build has indexed (a
+  // FAST-RELEASE FR-A20 (11-25): after v0.1.90's cook move an upload no channel advertises (an old zone upload, 849 s) jumped all
+  // 37 recooks while the head staging QA needed, waited 33rd. Order: an advertised head no build has indexed (a
   // new pin), then advertised heads in catalogue order, then anything no catalogue advertises (a bare upload notice), last.
   interface Job {readonly head: CookHead; fresh: boolean; refresh: CookStage | undefined; readonly seq: number; readonly done: Promise<CookRow>; readonly settle: (row: CookRow) => void}
   const waiting: Job[] = [], pending = new Map<string, Job>();

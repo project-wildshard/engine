@@ -7,7 +7,7 @@ import type { DayLookPreset } from '../../../shared/game/looks/dayLookPresets';
 import type { DayLookSchema } from '@wildshard/format/dayLook';
 
 /**
- * A keyed day clock on a page (SHARD-PLATFORM W2 C2; Pine Hollow's keyed sky and Driftwood's faceted day): the backdrop's
+ * A keyed day clock on a page (SHARD-PLATFORM W2 C2; a keyed sky, a faceted day): the backdrop's
  * side of `dayClock` — the clock started where the URL or Settings ▸ Time of day put it (`runDayClock`) and the scene's key
  * lights turned with it (`driveDayLight`). The clock itself stays renderer-free (`./dayClock`, the headless host's).
  */
@@ -100,7 +100,7 @@ const airTint = new THREE.Color();
  * The air at the hour (beside `driveDayLight`): the scene's image-based light, the fog (its colour, sun in-scatter and
  * densities; left alone while the eye is under water, where the atmosphere owns it), the disc and its corona, the cloud
  * layer, the far ridges' haze and sea glint, and the post chain's shafts, god rays and saturation. Uniforms, colours and
- * intensities only: no program changes. Pine Hollow's keyed sky is its user; G441's W3 match is Nalati's `look/skyRig.ts`
+ * intensities only: no program changes. A keyed sky is its user; G441's W3 match is a shard's own sky rig
  * `apply` (its environment, fog, disc, corona and cloud-light writes).
  */
 export function driveDayAir(T: SkyBackdropTargets, post: SkyBackdropPost | null, scene: { environmentIntensity: number }, row: DayAirRow, f: DayAirFrame): void {
