@@ -99,3 +99,23 @@ test('HA20: a safe volume bars a creature body from entering it', () => {
     expect(Math.hypot(body.position.x, body.position.z - 20)).toBeGreaterThan(3);
   } finally { s.dispose(); }
 });
+
+test('HA20: a shot and a landing make their own sounds; a swing is heard as a strike', () => {
+  const noise = [{ id: 'shot', from: 'shot', radius: 30, fade: 2 }, { id: 'land', from: 'land', radius: 8, fade: 1 }];
+  const s = sim({ notice: 5 }, new Map<string, unknown>([['actors/senses', { version: 1, noise }]]));
+  try {
+    const { lead } = parts(s), senses = hostWorldSenses(s.host);
+    if (senses === undefined) throw new Error('Missing world senses');
+    lead.position.set(0, 0, 0); s.host.step();
+    expect(senses.heard(lead, 20, 0, 0)).toBe(false);
+    lead.swung(0, false); s.host.step();
+    expect(senses.heard(lead, 20, 0, 0), 'a strike row is not declared: a swing is silent').toBe(false);
+    lead.swung(0, false, true); s.host.step();
+    expect(senses.heard(lead, 20, 0, 0)).toBe(true);
+    expect(senses.heard(lead, 40, 0, 0)).toBe(false);
+    for (let i = 0; i < 150; i++) s.host.step();
+    expect(senses.heard(lead, 20, 0, 0), 'faded').toBe(false);
+    lead.deeds.lands++; s.host.step();
+    expect([senses.heard(lead, 6, 0, 0), senses.heard(lead, 20, 0, 0)]).toEqual([true, false]);
+  } finally { s.dispose(); }
+});

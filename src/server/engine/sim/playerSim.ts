@@ -61,6 +61,8 @@ export class PlayerSim implements PlayerMotionState {
   /** For the wire (P1-E5.3-E1): seconds into the running swing, null with none, and the `seq` of the last swing or shot that left. The seats write it each tick and keep the saved truth.
    *  For others (REMOTE-PLAYERS RP6): `count` moves by one on each swing or shot, wrapping at 256, and `heavy` says whether that swing was the heavy. Never saved: a restore starts the count again. */
   readonly swing: { t: number | null; seq: number; count: number; heavy: boolean } = { t: null, seq: 0, count: 0, heavy: false };
+  /** HOST-AUDIT HA20: counts of the deeds a sense hears (a shot that left, a landing from a fall). Never saved. */
+  readonly deeds: { shots: number; lands: number } = { shots: 0, lands: 0 };
   /** Transient world velocity (m/s), the client Player's impulse law (player/impulse.ts). */
   readonly impulse: Vector3 = new Vector3();
   /** The one world velocity (m/s, y negative = falling) through every mode, the client Player's `velocity`. */
@@ -93,8 +95,9 @@ export class PlayerSim implements PlayerMotionState {
   /** The dodge clocks (cooldown, the burst's i-frames read by its health's `dodging`). */
   readonly dodge: DodgeState = { cd: 0, t: 0 };
   /** A swing or shot left on the command `seq` (0: none named it): the owner's block confirms it, and others see the count move. */
-  swung(seq: number, heavy: boolean): void {
+  swung(seq: number, heavy: boolean, shot = false): void {
     if (seq !== 0) this.swing.seq = seq;
+    if (shot) this.deeds.shots++;
     this.swing.count = (this.swing.count + 1) & 0xff; this.swing.heavy = heavy;
   }
   /** The fixed step the swell reads: the host's own. */
@@ -373,7 +376,7 @@ export class PlayerSim implements PlayerMotionState {
       lunged: () => undefined,
       dodgeScale: () => this.health.attributes['dodgeCooldownMul'] ?? 1,
       // a hard landing files the client's fall hit (Player.onLand(hard) → PlayerHurt.fall)
-      landed: (hard) => { if (hard) this.host.combat.hit(hardFallHit(this.health, this.position)); },
+      landed: (hard) => { this.deeds.lands++; if (hard) this.host.combat.hit(hardFallHit(this.health, this.position)); },
       boardLanded: (speed) => { if (speed > HOVER_HARD_LANDING) this.host.combat.hit(hardFallHit(this.health, this.position)); },
       swimChanged: (on) => { this.host.events.emit('player.swim', on); },
       stroked: () => undefined,

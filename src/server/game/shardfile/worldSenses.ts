@@ -4,7 +4,7 @@
 //     the row takes a crouch) or still (when it takes stillness), is noticed only within the row's `notice` metres. Never
 //     while mounted or carried aboard, nor while one of the row's own exceptions holds (sprinting, striking);
 //   - stance: a crouched player is noticed at `crouch` of every range, a sprinting one at `sprint`;
-//   - noise: a sprint, a strike or a named event makes a sound at the player with the row's radius; it fades over `fade`
+//   - noise: a sprint, a strike, a shot, a landing or a named event makes a sound at the player with the row's radius; it fades over `fade`
 //     seconds, and a sensing body inside a fresh sound notices its maker;
 //   - ambush: a blow on a body that has not noticed its striker deals `damage` times as much;
 //   - safe: a creature body inside a safe volume (on one of its layers) is barred (stood back where it was) or pushed out
@@ -83,7 +83,7 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
   timers: ReadonlyMap<string, { readonly alert?: number | undefined; readonly lose?: number | undefined }>): WorldSenses | undefined {
   if (section === undefined) return undefined;
   const rows = parse(SensesSchema, section), tags = new PlaceTagIndex(tagsSection), pages = scenePages(pagesSection);
-  const sounds: Sound[] = [], awareness = new Map<string, Map<string, Awareness>>(), swings = new Map<string, number>();
+  const sounds: Sound[] = [], awareness = new Map<string, Map<string, Awareness>>(), swings = new Map<string, { count: number; shots: number; lands: number }>();
   const inTags = (list: readonly string[], x: number, y: number, z: number): boolean => list.some(tag => tags.volumeAt(tag, x, y, z) !== undefined
     || tags.pointsTagged(tag).some(point => point.radius !== undefined && Math.hypot(point.pose.x - x, point.pose.z - z) <= point.radius));
   const hides = (row: CoverRow, player: Player): boolean => {
@@ -142,9 +142,12 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     // noise from what players do this step
     for (const player of host.players.values()) {
       if (speedOf(player) >= SPRINT) noise('sprint', player);
-      const seq = player.swing.seq;
-      if (seq !== (swings.get(player.id) ?? seq)) noise('strike', player);
-      swings.set(player.id, seq);
+      // a swing or a shot moves the count; a shot also moves the shot deeds (a shot is heard as a shot, not a strike)
+      const count = player.swing.count, shots = player.deeds.shots, lands = player.deeds.lands, was = swings.get(player.id);
+      if (was !== undefined && shots !== was.shots) noise('shot', player);
+      else if (was !== undefined && count !== was.count) noise('strike', player);
+      if (was !== undefined && lands !== was.lands) noise('land', player);
+      swings.set(player.id, { count, shots, lands });
     }
     for (let i = sounds.length - 1; i >= 0; i--) { const sound = sounds[i]; if (sound !== undefined && now - sound.at > sound.fade) sounds.splice(i, 1); }
     // the awareness timers

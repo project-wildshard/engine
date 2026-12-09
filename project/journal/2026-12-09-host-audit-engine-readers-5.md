@@ -169,3 +169,12 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
   and the test's product double had no shard file. The double now
   carries one with no camps. Every other test that touches the gated
   population paths (24 files) passes locally.
+
+## HA20: shot and landing noise
+
+- The player now counts its deeds (`deeds.shots`, `deeds.lands`), and the
+  senses hear `shot` and `land` noise rows from them. `swung(seq, heavy,
+  shot)` marks a native ranged shot. Strike noise now reads the swing
+  count, not the confirming seq, so a declared kit strike (seq 0) is
+  heard too. A shot is heard as a shot, not also as a strike.
+- Still left in HA20: `ambush.crit`, the safe row's `weather` flag.
