@@ -5,7 +5,7 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { declaredFields, installDeclaredHud, type DeclaredHudInstall } from '../shardfile/declaredHud';
+import { declaredFields, installDeclaredHud, pageMode, type DeclaredHudInstall } from '../shardfile/declaredHud';
 import { ownedLineFields } from '../shardfile/ownedLines';
 import { wirePage } from '../shardfile/wirePage';
 import type { RegionalRuntimePage } from './regionalRuntime';
@@ -35,7 +35,7 @@ export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePa
   assets?: ReadonlyMap<string, Uint8Array>): void {
   const at = stayContext(page.context, stay, instance);
   // HOST-AUDIT HA28: the cell's admitted assets, where its icon atlas image is read, as a one-shard page reads its own
-  installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), boss: {
+  installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), ...pageMode(page.context), boss: {
     lock: on => { page.play.weapons.setEnabled(!on); },
     attempt: (boss, outcome) => { at.app.events.emit('boss.attempt', { boss, outcome }); },
     died: then => { at.on('player.died', ({ actor }) => { if (actor === at.app.player) then(); }); } } });

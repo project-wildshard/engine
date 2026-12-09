@@ -444,3 +444,15 @@ have none of.
   it hit creatures. The creature strike rows also reach StrikeSpec
   through several brain mappers, and each of those would need to
   carry `reflectable`.
+
+## HA28: mode verbs on the grid
+
+- A grid stay's HUD now gets the page player's mode too, through
+  `pageMode`, the same helper the one-shard page uses. So a mode's
+  `verbs` row works in a data cell and in an entered native cell.
+
+## HA28: text fields
+
+- A widget that reads a text state field shows the field's authored
+  default. Its privacy must let a player see it. The wire carries no
+  words yet, so a script can't change the text until it does.

@@ -7,6 +7,8 @@ import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
 import { formatReadout, mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
 import { enteredPurse } from '../../../shared/game/loot/Purse';
+import { playerModes } from '@wildshard/engine/player/modes';
+import type { ShardContext } from '../shard/context';
 import { engineRead, serveRead } from '@wildshard/engine/ui/engineReads';
 
 /** Which book a declared field is in. */
@@ -68,7 +70,7 @@ export interface DeclaredHudInstall extends DeclaredUiPorts {
 
 /** Mount `source.ui` for the ports' scope. C10: a declared boss panel has one driver, its encounter's row (J130), as every
  *  native bar does: its bar, name card and retry. */
-export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
+export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows' | 'state'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
   const { encounters, boss, assets, mode, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
@@ -76,7 +78,11 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
   // a text field, or a read no owner serves yet, leaves the widget hidden
   const read: WidgetRead = binding => {
     if (!('state' in binding)) return engineRead(binding.read);
-    try { return hud.read(binding.state); } catch { return undefined; }
+    try { return hud.read(binding.state); } catch {
+      // a text field: the wire says no words yet, so a readout shows the field's authored default
+      const field = source.state?.[binding.scope].find(row => row.name === binding.state);
+      return typeof field?.default === 'string' && field.privacy !== 'host' ? field.default : undefined;
+    }
   };
   // HA28: a purse reads the shard's one currency (its loot economy's `currency`) from the purse the loot owner entered
   const coin = source.rows?.loot.flatMap(row => row.economy !== undefined && 'currency' in row.economy && row.economy.currency !== undefined ? [row.economy.currency] : [])[0];
@@ -109,4 +115,10 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
     for (const sub of subs) sub.show(formatReadout('number', read(sub.binding)));
   } });
   return handles;
+}
+
+/** HOST-AUDIT HA28: the page player's movement mode, for a mode's declared touch verbs; none before the world has a player. */
+export function pageMode(ctx: Pick<ShardContext, 'game'>): { mode?: () => string } {
+  const player = ctx.game.runtime?.world?.player;
+  return player === undefined ? {} : { mode: () => playerModes(player).current() };
 }

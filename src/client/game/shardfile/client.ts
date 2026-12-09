@@ -31,7 +31,6 @@ import { installPageItemContexts } from './pageItems';
 import { ktx2TranscodeSupport } from '@wildshard/engine/core/ktx2';
 import { pickPrompt } from '@wildshard/engine/world/interact/prompts';
 import { renderCount } from '@wildshard/engine/render/frameCounter';
-import { playerModes } from '@wildshard/engine/player/modes';
 import { enteredOwner, withOwner } from '@wildshard/engine/app/ownership';
 import { macrotask } from '@wildshard/engine/boot/plan';
 import { loadingUnits } from '@wildshard/engine/boot/waits';
@@ -39,7 +38,8 @@ import { Mesh, Object3D, Vector3 } from 'three';
 import { installDeclaredQuests } from './declaredQuests';
 import { enteredLandingPorts, installQuestLandings } from '../quest/questLanding';
 import { placementLedger, recordWireFacts } from './wireFacts';
-import { declaredFields, hasDeclaredHud, installDeclaredHud, type BossPanelPorts } from './declaredHud';
+import { playerModes } from '@wildshard/engine/player/modes';
+import { declaredFields, hasDeclaredHud, installDeclaredHud, pageMode, type BossPanelPorts } from './declaredHud';
 import { Flags } from '@wildshard/engine/world/interact/flags';
 import type { Actor, CombatTarget } from '@wildshard/engine/combat/pipeline';
 import { fovForAspect } from '@wildshard/engine/combat/blocks/melee';
@@ -220,12 +220,6 @@ export function worldStep(ctx: Pick<ShardContext, 'progress'>, label: string): v
   // the card held 'Region world · world data' for 1.0 s on a warm Pine while the library, materials, looks, item
   // models and skins finished one by one. Each part now moves the card's current step.
   loadingUnits('World data', WORLD_STEPS)(Math.min(done, WORLD_STEPS), label);
-}
-
-/** HOST-AUDIT HA28: the page player's movement mode, for a mode's declared touch verbs; none before the world has a player. */
-function modeOf(ctx: ShardContext): { mode?: () => string } {
-  const player = ctx.game.runtime?.world?.player;
-  return player === undefined ? {} : { mode: () => playerModes(player).current() };
 }
 
 export class ShardfileClient {
@@ -571,7 +565,7 @@ export class ShardfileClient {
     const play = ctx.game.runtime?.play, source = this.source, lines = ownedLineFields(source);
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
     const { named } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
-    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...modeOf(ctx) });
+    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
   }
 
   private *playSteps(ctx: ShardContext, presentation: typeof ScriptPresentation | null, lootPresentation: typeof LootPresentation | null, compendium: typeof CompendiumPresentation | null): Generator<void, void> {
@@ -636,7 +630,7 @@ export class ShardfileClient {
     };
     // SS-GP3: one field reader and one HUD install with a grid data cell's (`grid/dataCellHud.ts`)
     const { value: fieldValue, read, named } = declaredFields(source, { row: name => wirePage.row(name), line: itemLine });
-    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...modeOf(ctx) });
+    installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
     yield;
     let simulationActive = true;
     // This page's flags are the server's, followed by `wirePage`: nothing here saves them.

@@ -90,3 +90,21 @@ test('HA28: the fought boss serves its reads, and its panel\'s sub-line reads it
   expect(meter.hidden).toBe(true);
   stay.dispose();
 });
+
+// HOST-AUDIT HA28: a text field a readout reads shows its authored words (the wire carries no words yet).
+test('HA28: a readout of a text state field shows its default words', () => {
+  vi.spyOn(wirePage, 'row').mockImplementation(() => undefined);
+  vi.spyOn(wirePage, 'encounters').mockImplementation(() => []);
+  const worded = { ...source, ui: [], state: { ...source.state, shared: [...source.state.shared,
+    { id: 90, name: 'motto', type: 'text', default: 'Hold the line', privacy: 'public' }] },
+    widgets: [{ kind: 'readout', id: 'w.motto', slot: 'status', value: { state: 'motto', scope: 'shared' }, format: 'text' }] } as unknown as Shardfile;
+  const stay = new Scope('grid.data-hud.text'), shelf = document.createElement('div'), systems: SystemSpec[] = [];
+  document.body.append(shelf);
+  installCellHud(worded, stay, () => true, {
+    hud: { pin: (_at, el) => { shelf.append(el); }, widget: (_band, el) => { shelf.append(el); }, relabel: () => () => undefined },
+    bag: { tab: () => undefined, fragment: () => undefined }, bossRoot: shelf, system: (spec) => { systems.push(spec); },
+    boss: { lock: () => undefined, attempt: () => undefined, died: () => undefined } });
+  for (const system of systems) system.run(1 / 60, 0);
+  expect(shelf.querySelector<HTMLElement>('[data-widget="w.motto"]')?.textContent).toContain('Hold the line');
+  stay.dispose();
+});
