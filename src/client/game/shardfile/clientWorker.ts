@@ -65,7 +65,7 @@ import { lendOnlineGate } from '../grid/onlineGate';
 import type { ShardSlug } from '../../../shared/game/shard/slug';
 import { DAY_ROW, NET_POSE } from '@wildshard/engine/sim/shardRows';
 import { POSE_NAMES } from '@wildshard/engine/net/acts';
-import { poseInputNames } from '../../../shared/game/plugin/channelPrograms';
+import { poseInputNames } from '../../../shared/game/animation/channelPrograms';
 import type { EncounterRow } from '../boss/barFeed';
 import { wirePage, type DayFollower, type RoomSaves } from './wirePage';
 import type { VehicleReport } from '../plugin/followedVehicles';

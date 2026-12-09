@@ -1,4 +1,4 @@
-import { sha256 } from '../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../src/shared/game/shard/moduleHash';
 
 /** Name the test's immutable inputs at the real product-file boundary. */
 export function fixtureBlob(name: string, format: string, bytes: Uint8Array, metadata: Readonly<Record<string, unknown>> = {}) {

@@ -9,7 +9,7 @@ import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import type { InteractSfx } from '@wildshard/engine/audio/interactSfx';
 import type { ShardContext } from '../plugin/context';
-import { bindRuntimeState } from '../../../shared/game/plugin/runtimeRows';
+import { bindRuntimeState } from '../../../shared/game/shardfile/runtimeRows';
 import { QuestViews } from '../plugin/ui';
 import { enteredHeldLoadout } from '../loadout/held';
 import { HeldFinishes } from '../loadout/finishes';

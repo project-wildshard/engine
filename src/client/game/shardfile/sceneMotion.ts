@@ -5,7 +5,7 @@ import type { FollowedMovers } from '../plugin/followedMovers';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { parseSceneMotion, type SceneMotion } from '@wildshard/format/sceneMotion';
 import { bindClientChannels } from '../plugin/ui';
-import { createClientChannels } from '../../../shared/game/plugin/channels';
+import { createClientChannels } from '../../../shared/game/animation/channels';
 import type { ShardContext } from '../plugin/context';
 import type { DeclaredPage } from '../quest/declaredPage';
 import type { SceneHandles } from './sceneHandles';

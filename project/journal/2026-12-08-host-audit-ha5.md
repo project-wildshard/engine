@@ -27,3 +27,14 @@ generic: every world with trees uses them. The folder was named for a
 biome. Both sides' `world/forest/` are `world/trees/` now, export keys
 `./world/trees/*`; the `Forest` class and the `World.forest` field keep
 their names (HA28 takes the field).
+
+## game/plugin/ dissolved (S61)
+
+`game/plugin/` was the name of the old hybrid-runtime host; what was
+left under it is ordinary game code. Every file went to the folder its
+subject already has, one commit per side or family:
+
+- shared: creature poses, channels and the creature frame to
+  `animation/`; the boss body and record to `boss/`; borrowed
+  capabilities, module hashes and the director lane to `shard/`; the
+  quest bridge to `quest/questBridge.ts`; runtime rows to `shardfile/`.

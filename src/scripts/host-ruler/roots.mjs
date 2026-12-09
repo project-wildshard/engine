@@ -79,7 +79,7 @@ export const SECTION_HOSTS = Object.freeze({
   'combat/strikes': ['src/server/game/plugin/simulation.ts#createShardfileSim'],
   'quests/quests': ['src/shared/game/quest/declared.ts#DeclaredQuests'],
   'quests/host': ['src/server/game/plugin/simulation.ts#installDeclaredQuestHost'],
-  'quests/directors': ['src/shared/game/plugin/director.ts#DirectorStageLane'],
+  'quests/directors': ['src/shared/game/shard/director.ts#DirectorStageLane'],
   'economy/ledger': ['src/shared/game/ledger.ts#Ledger', 'src/shared/game/ledger.ts#installLedgerEmitter'],
   'economy/loot': ['src/shared/game/shard/declaredRows.ts#declaredLootPresentation'],
   'state/state': ['src/server/game/shardfile/scripts.ts#numericScriptState'],

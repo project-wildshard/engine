@@ -6,7 +6,7 @@ import type { CreatureVolume } from '@wildshard/format/creatureVolumes';
 import type { CreatureHitVolume, CreatureVolumePose } from '@wildshard/engine/physics/creatureVolumes';
 import { trailPose, trailPush, trailRing, trailSampleDue, trailSeed, type TrailRing, type TrailSpec } from '@wildshard/engine/entities/trailBones';
 import { ownedArray, type OwnedLabel } from '@wildshard/engine/core/ownedBuffer';
-import { CollisionPose } from '../plugin/animation';
+import { CollisionPose } from '../animation/creaturePoses';
 import { bodyContract } from './creatureContract';
 import { RestCreatureVolumes, type CreatureRestJoint } from './creatureVolumes';
 

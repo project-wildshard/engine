@@ -5,9 +5,9 @@ import type { SaveSlot, SaveStore } from '@wildshard/engine/saves/store';
 import type { Progress } from '../../../client/game/Progress';
 import * as v from 'valibot';
 import { bossesSave } from '../saves';
-import { bossFlagRecord, parseBossRecord, type BossRecordRow, type BossRowFlags } from '../plugin/bossRecord';
+import { bossFlagRecord, parseBossRecord, type BossRecordRow, type BossRowFlags } from '../boss/bossRecord';
 import { installRuntimeState } from '../shardfile/runtimeState';
-import { projectRuntimeFacts, type RuntimeFacts } from '../plugin/runtimeRows';
+import { projectRuntimeFacts, type RuntimeFacts } from '../shardfile/runtimeRows';
 import { createQuestLedger } from './ledger';
 
 /** Bind the existing declared state owner, including its original legacy read.

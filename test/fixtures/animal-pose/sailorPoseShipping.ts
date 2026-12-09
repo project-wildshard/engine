@@ -1,7 +1,7 @@
 /** Frozen predecessor pose; do not update to follow the data implementation. */
 import type { AnimalRigContext, AnimalRigJoint } from '../../../src/shared/engine/entities/animalRig';
 import { bump, clamp, lookAngles, smooth01, squashBody, step } from '../../../src/shared/engine/entities/species/rigs';
-import { stepCreatureLift } from '../../../src/shared/game/plugin/animation';
+import { stepCreatureLift } from '../../../src/shared/game/animation/creaturePoses';
 import { poseCreatureStride } from '@wildshard/engine/test/creatureStride';
 import { sampleCreatureSwing } from '../creatureSwing';
 

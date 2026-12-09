@@ -9,7 +9,7 @@ import { serverInputFiles } from '../src/shared/game/shardfile/serverSkinRigs';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { nativeQuestChannels } from '../src/server/game/quest/nativeInputs';
-import { QuestRewardController } from '../src/shared/game/plugin/quests';
+import { QuestRewardController } from '../src/shared/game/quest/questBridge';
 import { builtFolder } from '../src/test/game/builtFolder';
 
 // meta QA-FEEDBACK-2026-11-20-mini row 8 (IPHONE13-DRIFTWOOD DW10 recheck). On the grid the room's reward beat took the

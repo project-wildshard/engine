@@ -2,7 +2,7 @@
 // generators so their initial poses and instance matrices cannot drift.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedMesh, Material, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
 import { compileTubeCurve, parseClientChannels, type ClientChannelProgram } from '@wildshard/format/clientChannels';
-import { createClientChannels, type ClientTubeFrame, type ClientConnectorFrame, type ClientChannelObservation } from '../../../shared/game/plugin/channels';
+import { createClientChannels, type ClientTubeFrame, type ClientConnectorFrame, type ClientChannelObservation } from '../../../shared/game/animation/channels';
 
 function clientInstance(value: unknown): value is InstancedMesh {
   return value instanceof InstancedMesh && value.geometry instanceof BufferGeometry

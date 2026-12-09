@@ -31,7 +31,7 @@ import { Rng } from '@wildshard/format/seededRng';
 import { DECISION_PLAYER_HANDLE, decisionBindingMap } from '@wildshard/format/decisionBindings';
 import { parseSpawnScript, SpawnScriptsSchema, spawnScriptRegistries, type SpawnScriptRows } from '@wildshard/format/spawnScripts';
 import { SCRIPT_V1_EVENTS, SCRIPT_V1_READS, SCRIPT_V1_LISTS, type ScriptV1Command, type ScriptV1ReadName, type ScriptV1ListName } from '@wildshard/format/scriptAbiV1';
-import { sha256 } from '../../../shared/game/plugin/moduleHash';
+import { sha256 } from '../../../shared/game/shard/moduleHash';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
 import { decisionContract } from '@wildshard/format/decisionFrameV2';
 import { populationRoster } from './roster';

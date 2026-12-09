@@ -15,7 +15,7 @@ import type { ShardContext } from '../plugin/context';
 import { createOwnedGeometry, type OwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { createClientScene } from '../plugin/scene';
 import { bindRuntimeEquipment, bindRuntimeItems } from '../plugin/headless';
-import { sameRuntimeProfile } from '../../../shared/game/plugin/runtimeRows';
+import { sameRuntimeProfile } from '../../../shared/game/shardfile/runtimeRows';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { heldArmsGear } from '../models/heldGear';
 import { HeldView } from '../systems/viewmodel/heldView';

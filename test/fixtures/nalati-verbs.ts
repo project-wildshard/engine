@@ -8,7 +8,7 @@ import {pickPrompt} from '../../src/shared/engine/world/interact/prompts';
 import {ChapterViewSchema,type ChapterViewRows} from '@wildshard/format/questPageComposition';
 import {FigureRowSchema} from '@wildshard/format/figures';
 import {parseChapterStoryPresentation} from '@wildshard/format/questStory';
-import {createReadingRoster} from '../../src/shared/game/plugin/quests';
+import {createReadingRoster} from '../../src/shared/game/quest/questBridge';
 import {eyeReaches} from '../../src/shared/game/quest/interactionRows';
 import {stepFigureOrbit} from '../../src/client/game/quest/figureOrbit';
 import {prepareFolderPlan as prepareNalati} from '../../src/test/game/headlessNative';

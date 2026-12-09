@@ -1,7 +1,7 @@
 import { installPageItems, installPageItemContexts } from '../shardfile/pageItems';
 import { macrotask, slicer } from '@wildshard/engine/boot/plan';
 import { parseItems } from '@wildshard/format/items';
-import { requireBound, sameRuntimeProfile } from '../../../shared/game/plugin/runtimeRows';
+import { requireBound, sameRuntimeProfile } from '../../../shared/game/shardfile/runtimeRows';
 import type { EquipmentIcon } from '@wildshard/engine/combat/Equipment';
 import type { ItemFamily, ItemFamilyPresentation } from '@wildshard/engine/combat/itemFamilies';
 import type { ShardContext } from './context';

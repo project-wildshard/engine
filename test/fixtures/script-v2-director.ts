@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 import * as v from 'valibot';
 import { parseDirector,type DirectorEvent } from '@wildshard/format/director';
 import { scriptV1Identifier } from '@wildshard/format/decisionScripts';
-import { prepareEmbeddedDirector,embeddedDirectorBytes } from '../../src/shared/game/plugin/director';
+import { prepareEmbeddedDirector,embeddedDirectorBytes } from '../../src/shared/game/shard/director';
 import { compileScript } from '../../src/sharddev/bake/compileScript';
 import { generateDirectorAbi } from '../../src/sharddev/directorAbi';
 import { simulationPair } from './script-v2-projection';

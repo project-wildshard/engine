@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { withoutRuntimeRows } from '../src/shared/game/plugin/runtimeRows';
+import { withoutRuntimeRows } from '../src/shared/game/shardfile/runtimeRows';
 import { emptyShardfile } from '@wildshard/engine/host/author';
 import { FIXTURE_RUNTIME_COST } from './fixtures/clientPlanRuntime';
 

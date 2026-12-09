@@ -6,7 +6,7 @@ import * as v from 'valibot';
 import {WeatherReactionsSchema} from '@wildshard/format/weatherProgram';
 import {DecisionScriptsSchema} from '@wildshard/format/decisionScripts';
 import {ReturnProjectionV2Schema} from '@wildshard/format/returnProjectionV2';
-import {sha256} from '../../src/shared/game/plugin/moduleHash';
+import {sha256} from '../../src/shared/game/shard/moduleHash';
 
 const reactions=v.parse(v.object({reactions:v.unknown()}),liveJson('nalati-grasslands','world/weather.json')).reactions;
 const parsed=v.parse(v.object({...WeatherReactionsSchema.entries,script:DecisionScriptsSchema.pipe[2].item}),reactions);

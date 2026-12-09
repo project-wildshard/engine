@@ -3,7 +3,7 @@ import type { ShardContext } from '../../../client/game/plugin/context';
 import { QuestState, type QuestMarker, type QuestStep } from '@wildshard/engine/quest/core';
 import { installCableModes } from '@wildshard/engine/player/modes';
 import { publishBoundQuest } from './boundState';
-import { requireBound, runtimeBinds, type RuntimeFacts } from '../plugin/runtimeRows';
+import { requireBound, runtimeBinds, type RuntimeFacts } from '../shardfile/runtimeRows';
 import type { Flags } from '@wildshard/engine/world/interact/flags';
 
 /** Bind a declared quest to the actual flag/ledger owners. The caller chooses

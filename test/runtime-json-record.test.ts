@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { expect,test } from 'vitest';
 import { app } from '../src/client/engine/app/runtime';
 import { Scope } from '../src/shared/engine/app/scope';
-import { bindRuntimeJsonRecord } from '../src/shared/game/plugin/runtimeRows';
+import { bindRuntimeJsonRecord } from '../src/shared/game/shardfile/runtimeRows';
 import { bindAdventurePersistence } from '../src/shared/game/quest/persistence';
 import { bossesSave,elitesSave } from '../src/shared/game/saves';
 import rows from './fixtures/engine-lift/pine-persistence.json' with { type: 'json' };

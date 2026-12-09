@@ -3,7 +3,7 @@ import { Mesh } from 'three';
 import { ClientHeldMeleeSchema } from '@wildshard/format/clientNative';
 import type { ShardContext } from '../plugin/context';
 import { createDeclaredHeldMelee } from '../plugin/weaponFamily';
-import { runtimeEquipment } from '../../../shared/game/plugin/runtimeRows';
+import { runtimeEquipment } from '../../../shared/game/shardfile/runtimeRows';
 import { resolveSceneHeld } from '../models/sceneSpecimens';
 import { folderPainterLight, folderPaintedImage } from '../looks/paintedLook';
 import { sceneModelSource } from './sceneSources';

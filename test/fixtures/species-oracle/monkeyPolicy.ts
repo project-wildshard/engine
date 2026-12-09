@@ -1,5 +1,5 @@
 import type { AnimalRigContext } from '@wildshard/engine/entities/animalRig';
-import { numericCreaturePose } from '@wildshard/engine/game/plugin/channelPrograms';
+import { numericCreaturePose } from '@wildshard/engine/game/animation/channelPrograms';
 import { parse, tuple, unknown } from 'valibot';
 import { MathUtils, Vector3 } from 'three';
 import { selectCreatureSites } from '@wildshard/engine/game/plugin/brain';

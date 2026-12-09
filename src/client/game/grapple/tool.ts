@@ -1,7 +1,7 @@
 import { type GrapplePorts, type GrappleCourse, type GrappleTarget, type GrappleView, type Side, GrappleSim, DEFAULT_GRAPPLE_MODE, NONE, hookVisible, landingFor, targetFor } from '../../../shared/game/grapple/sim';
 import { Tool } from '@wildshard/engine/combat/Tool';
 import type { EquipmentRow, EquipContext } from '@wildshard/engine/combat/Equipment';
-import { bindRuntimeLedger, projectRuntimeFacts } from '../../../shared/game/plugin/runtimeRows';
+import { bindRuntimeLedger, projectRuntimeFacts } from '../../../shared/game/shardfile/runtimeRows';
 import { grappleCourse } from '../../../shared/game/grapple/course';
 import type { GrappleClaw } from '../../../shared/game/grapple/feed';
 import type { GrappleRows, GrappleProfile, GrappleCourseRow } from '@wildshard/format/grapple';

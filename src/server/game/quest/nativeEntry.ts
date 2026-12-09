@@ -3,7 +3,7 @@ import type { InteractTable } from '@wildshard/format/interactTable';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { NativeInventory } from '../../../shared/game/inventoryLaw';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
-import { bindQuestTableSpots } from '../../../shared/game/plugin/quests';
+import { bindQuestTableSpots } from '../../../shared/game/quest/questBridge';
 import { installDeclaredQuestHost, type QuestHostPorts } from '../plugin/simulation';
 import { nativeQuestInputs } from './nativeInputs';
 import { AchievementCounterBook, type AchievementCounterRows } from '../../../shared/game/achievements';

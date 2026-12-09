@@ -2,7 +2,7 @@ import type { SpeciesRow } from '@wildshard/engine/ai/species';
 import type { AnimalRigContext } from '@wildshard/engine/entities/animalRig';
 import { MixedPopulationSchema } from '@wildshard/format/mixedPopulation';
 import * as v from 'valibot';
-import { numericCreaturePose } from '../../../shared/game/plugin/channelPrograms';
+import { numericCreaturePose } from '../../../shared/game/animation/channelPrograms';
 import { stepPerchRoot } from '../../../shared/game/population/perchRoot';
 
 /** Species a server drives: their rows as a page draws them. A brain is the server's, and says when a body strikes by its attack phase. */

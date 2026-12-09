@@ -13,7 +13,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import * as v from 'valibot';
 import { ReturnModulesSchema, type ReturnModuleRow, admitScriptContract } from '@wildshard/format/scriptContract';
-import { loanedSha256, sha256 } from '../plugin/moduleHash';
+import { loanedSha256, sha256 } from '../shard/moduleHash';
 import { isJsonData } from '@wildshard/format/json';
 import { checkReturnProjectionV2Rows } from '@wildshard/format/returnProjectionV2';
 import { ReturnProjectionV2,type PreparedProjectionV2,type ProjectionRequestV2 } from './returnProjectionV2';

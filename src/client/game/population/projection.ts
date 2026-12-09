@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as v from 'valibot';
-import { poseInputNames } from '../../../shared/game/plugin/channelPrograms';
+import { poseInputNames } from '../../../shared/game/animation/channelPrograms';
 import { PopulationProjectionSchema, type PopulationProjectionRows } from '@wildshard/format/populationProjection';
 import { wirePage } from '../shardfile/wirePage';
 import { volleyRow } from '../../../shared/game/shardfile/wirePrompts';

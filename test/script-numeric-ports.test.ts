@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { ScriptHost } from '../src/shared/engine/script/host';
 import { ScriptWorld, type ScriptEffect, type EffectTransaction } from '../src/shared/engine/script/effects';
 import { numericGuest } from './fixtures/sdk-built/scriptGuests';
-import { sha256 } from '../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../src/shared/game/shard/moduleHash';
 
 class RecordingWorld extends ScriptWorld {
   readonly calls: ScriptEffect[][] = [];

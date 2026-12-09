@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
-import { QuestRewardController, applyQuestRewardPose } from '../../../shared/game/plugin/quests';
+import { QuestRewardController, applyQuestRewardPose } from '../../../shared/game/quest/questBridge';
 import { questPhaseSpan, questPhaseAt } from '../../../shared/game/quest/storyLaw';
 
 const player = () => ({ position: new Vector3(2, 3, 4), velocity: new Vector3(1, 0, 1), yaw: 0.3, pitch: 0.1, carried: false });

@@ -6,7 +6,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { BOSS_RETURN_S } from '../src/server/engine/ai/bossContenders';
 import { arenaEntryOf } from '../src/server/game/boss/arenaRoomEntry';
-import { bossFlagRecord } from '../src/shared/game/plugin/bossRecord';
+import { bossFlagRecord } from '../src/shared/game/boss/bossRecord';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';

@@ -4,7 +4,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { easeField } from '@wildshard/engine/world/easedFields';
 import type { ShardContext } from '../plugin/context';
 import { bossStorm } from '../plugin/bossStorm';
-import { stormGoal } from '../../../shared/game/plugin/bodyBoss';
+import { stormGoal } from '../../../shared/game/boss/bodyBoss';
 import { wirePage } from './wirePage';
 
 /**

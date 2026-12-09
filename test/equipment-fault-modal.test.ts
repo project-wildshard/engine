@@ -8,7 +8,7 @@ import {EquipmentService} from '../src/client/engine/combat/EquipmentService';
 import {installErrorModal} from '../src/client/engine/ui/ErrorModal';
 import {isDev,setDev} from '../src/client/engine/core/devMode';
 import {emitFault,setLoopState,onFault,type Fault} from '../src/shared/engine/core/faults';
-import {bindClientChannelInputs} from '../src/shared/game/plugin/channels';
+import {bindClientChannelInputs} from '../src/shared/game/animation/channels';
 import {SWORD_WOOD} from '../src/shared/game/weapons/starterMeleeProfile';
 
 class TestWeapon extends Weapon {

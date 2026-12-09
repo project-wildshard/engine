@@ -5,7 +5,7 @@ import type { OffscreenPass, SkyBackdrop, SkyBackdropContext, SkyBackdropFactory
 import { prepareOffscreenBuild, warmOffscreenBuild } from '@wildshard/engine/render/offscreenBuild';
 import { SkyEnvironment, type SkyEnvironmentRefresh, type SkyEnvironmentSource } from '@wildshard/engine/render/skyEnvironment';
 import type { DayCycle } from '@wildshard/engine/world/dayCycle';
-import { admittedChannelTable, installChannelPrograms } from '@wildshard/engine/game/plugin/channelPrograms';
+import { admittedChannelTable, installChannelPrograms } from '@wildshard/engine/game/animation/channelPrograms';
 import { lookGraphMaterials } from '@wildshard/engine/game/plugin/shaderFamily';
 import * as THREE from 'three';
 import { tierPmremCube, tierPmremGenerator } from '@wildshard/engine/render/pmremSize';
@@ -25,7 +25,7 @@ import { tierPmremCube, tierPmremGenerator } from '@wildshard/engine/render/pmre
  * the material's tone map (the post chain grades it), built by the host and handed to `build`.
  *
  * THE CHANNELS (`channels`, H4): the shard's declared numeric channel group (`clientChannels` rows,
- * `@wildshard/engine/game/plugin/channelPrograms`) is the sky's frame as data. From `bind` on, after the shard's `drive`, the host
+ * `@wildshard/engine/game/animation/channelPrograms`) is the sky's frame as data. From `bind` on, after the shard's `drive`, the host
  * fills the `clock` owner (`phase`, `day` 1 / 0, `night`, `sunX…Z`, `moonX…Z`), evaluates the group over it, the shard's
  * own numeric owners (`owners`: its blended preset, its uniforms) and the backdrop's targets (`sky.fog` `{ color }`,
  * `sky.fogSun`, `sky.disc` (its transform), `sky.discColour` `{ color }`, `sky.planetSun`, `sky.planetHaze`), then pushes

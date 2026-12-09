@@ -1,8 +1,8 @@
 import { BladeMoves, type BladeBody, type BladePorts } from './bladeMoves';
 import { createClientChannelView, type ClientGeometryKernels } from './clientChannelView';
 import { admitHeldRecipe } from './heldRecipe';
-import { createClientChannels, bindClientChannelInputs } from '../../../shared/game/plugin/channels';
-import { readBorrowedOwner, type BorrowedOwnerPath } from '../../../shared/game/plugin/borrowed';
+import { createClientChannels, bindClientChannelInputs } from '../../../shared/game/animation/channels';
+import { readBorrowedOwner, type BorrowedOwnerPath } from '../../../shared/game/shard/borrowed';
 import { createClientScene, createHeldMeleeBinding, type ClientScene, type ClientScenePorts } from './scene';
 import { Object3D, BufferGeometry, Group, Mesh, BoxGeometry, ConeGeometry, CylinderGeometry, TorusGeometry, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PointLight, Vector2, Vector3, MathUtils, PlaneGeometry, AdditiveBlending, DoubleSide } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";

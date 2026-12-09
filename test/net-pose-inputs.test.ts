@@ -10,7 +10,7 @@ import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { NET_POSE } from '../src/shared/engine/sim/shardRows';
 import { directLoopback } from '../src/test/engine/netLoopback';
-import { numericCreaturePose, poseInputNames } from '../src/shared/game/plugin/channelPrograms';
+import { numericCreaturePose, poseInputNames } from '../src/shared/game/animation/channelPrograms';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';

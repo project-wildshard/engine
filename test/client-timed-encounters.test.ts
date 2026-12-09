@@ -26,7 +26,7 @@ import { clientNativeBook } from '../src/client/game/shardfile/clientNativeBook'
 import { entryOwner, publishEntryOwner } from '../src/shared/game/shardfile/entryOwners';
 import { installClientTimedEncounters } from '../src/client/game/shardfile/clientTimedEncounters';
 import { lendLooks } from '../src/client/game/shardfile/lentLooks';
-import { sha256 } from '../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../src/shared/game/shard/moduleHash';
 import { emptyShardfile } from '../src/shared/host/author';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { withWeatherWitness } from './fixtures/weatherInlineWitness';

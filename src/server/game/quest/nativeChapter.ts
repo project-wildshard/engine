@@ -5,7 +5,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { isJsonData } from '@wildshard/format/json';
 import { ChapterDirectorSchema, parseChapterDirector } from '@wildshard/format/chapterDirector';
 import { WakeEncounterSchema, parseWakeEncounter } from '@wildshard/format/bossEncounter';
-import type { DirectorScriptStageLane, readDirectorDocument } from '../../../shared/game/plugin/director';
+import type { DirectorScriptStageLane, readDirectorDocument } from '../../../shared/game/shard/director';
 import { installNativeQuestChannels } from './nativeInputs';
 import { ChapterClock } from '../../../shared/game/quest/chapterClock';
 import { questBooks, type QuestBook } from '@wildshard/engine/quest/players';

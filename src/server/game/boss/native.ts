@@ -12,7 +12,7 @@ import { Vector3 } from 'three';
 import { canReach } from '@wildshard/engine/ai/reach';
 import type { SimHost } from '@wildshard/engine/sim';
 import { installBossRow } from '../shardfile/bossRow';
-import { bossFlagRecord } from '../../../shared/game/plugin/bossRecord';
+import { bossFlagRecord } from '../../../shared/game/boss/bossRecord';
 import { parseRoamingEncounter, NativeBossBindingSchema, type NativeBossBinding, type RoamingEncounterRow } from '@wildshard/format/bossEncounter';
 import { groundBossDormant, createGroundBossFight, groundBossPresence, type GroundBossEnv, type GroundBossFight } from './roaming';
 import { roamingFightState, restoreRoamingFight } from './continuation';

@@ -37,7 +37,7 @@ import { GrassPresentation, GrassPresentationProfile } from './grassPresentation
 import { GrassPresentationSchema, grassPresentationFiles } from '@wildshard/format/fieldPresentation';
 import { readFileInputs } from '../../../shared/game/shardfile/fileInputs';
 import { StaticCapture, staticCaptureUniforms, type StaticCaptureUniforms } from './staticCapture';
-import { installChannelPrograms } from '../../../shared/game/plugin/channelPrograms';
+import { installChannelPrograms } from '../../../shared/game/animation/channelPrograms';
 import { graphParamRoots } from './graphDaySky';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { readCookedDocument } from '../shardfile/cookedDocument';

@@ -9,7 +9,7 @@ import { Purse } from "../loot/Purse";
 import type { RuntimeBoundSection } from "@wildshard/format/runtimeBinds";
 import type { RuntimeActorRow, RuntimeBossRow } from "@wildshard/format/runtimeSpawns";
 import type { Shardfile } from "@wildshard/format/shardSchema";
-import { installRuntimeState, type RuntimeState, type RuntimeStateValue } from "../shardfile/runtimeState";
+import { installRuntimeState, type RuntimeState, type RuntimeStateValue } from "./runtimeState";
 
 /** The runtime binds both sides read: which sections a runtime owns, its host state, ledger, coins and spawns. */
 

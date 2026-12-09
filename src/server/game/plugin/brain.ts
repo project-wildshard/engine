@@ -1,4 +1,4 @@
-import { sha256 } from '../../../shared/game/plugin/moduleHash';
+import { sha256 } from '../../../shared/game/shard/moduleHash';
 import { emitFault } from '@wildshard/engine/core/faults';
 import { BorrowedDecisionSchema, type BorrowedDecision } from '@wildshard/format/decisionScripts';
 import type { CombatTag } from '@wildshard/engine/combat/pipeline';

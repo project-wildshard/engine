@@ -13,7 +13,7 @@ import type { Flags } from '@wildshard/engine/world/interact/flags';
 import type { FullMap } from '@wildshard/engine/ui/Map';
 import type { DialogueBox, ObjectiveLine } from '@wildshard/engine/quest/view/ui';
 import { parseQuestStory, parseChapterStoryPresentation } from '@wildshard/format/questStory';
-import { NpcDialogueRowSchema, bindQuestDeathEffects } from '../../../shared/game/plugin/quests';
+import { NpcDialogueRowSchema, bindQuestDeathEffects } from '../../../shared/game/quest/questBridge';
 import { chapterTalkFigures, completionMarkers, installInteractablesView, installQuestCableView, questBoardPage, questTalkFigures, questViews, type QuestCableView } from './chapterView';
 import type { ContractBoardPage } from './contractBoardPage';
 import type { ContractBoardPageRows } from '@wildshard/format/contracts';

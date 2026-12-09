@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { parseGlbData } from '@wildshard/format/glbCost';
 import { glbBuffers } from '@wildshard/format/glbBuffers';
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
-import { CollisionPose } from '../plugin/animation';
+import { CollisionPose } from '../animation/creaturePoses';
 import type { CreatureRestJoint } from './creatureVolumes';
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4_000_000));

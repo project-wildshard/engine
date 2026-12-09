@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { Vector3 } from 'three';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { SimHost } from '@wildshard/engine/sim';
-import { NativeCreaturePose, type NativeCreaturePoseRecipe } from '@wildshard/engine/game/plugin/animation';
+import { NativeCreaturePose, type NativeCreaturePoseRecipe } from '@wildshard/engine/game/animation/creaturePoses';
 import { newLimbPose, type LimbPose } from '../../../shared/game/animation/limbRig';
 import { LimbAnimator } from '../../../shared/game/animation/limbBlend';
 import { LimbPopulationSchema } from '@wildshard/format/limbPopulation';

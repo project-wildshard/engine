@@ -2,8 +2,8 @@
  * Live products enter closed chapter rows and cannot import this fixture. */
 import * as v from 'valibot';
 import type { SimHost } from '../../src/server/engine/sim';
-import { bindBorrowedMethod, readBorrowedOwner } from '../../src/shared/game/plugin/borrowed';
-import { DirectorScriptStageLane } from '../../src/shared/game/plugin/director';
+import { bindBorrowedMethod, readBorrowedOwner } from '../../src/shared/game/shard/borrowed';
+import { DirectorScriptStageLane } from '../../src/shared/game/shard/director';
 
 const borrowedPath = { owner: v.pipe(v.string(), v.minLength(1), v.maxLength(96)), path: v.pipe(v.array(v.union([v.string(), v.number()])), v.minLength(1), v.maxLength(16)) };
 const argument = v.union([v.string(), v.number(), v.boolean(), v.null()]);

@@ -25,7 +25,7 @@ const OUTSIDE: Readonly<Record<string, string>> = {
   'src/e2e/t1/journey.ts': 'browser journey helper seeds the existing devMode device key; it defines no persisted save contract',
   'src/shared/game/loadout/persistence.ts': 'a shard file supplies its key, fields and version (rows.persistence): the shard owns that ABI',
   'src/client/game/pageSaveKeys.ts': 'stubs: they only name keys an import keeps',
-  'src/shared/game/plugin/director.ts': 'a director queue scope, not a save key',
+  'src/shared/game/shard/director.ts': 'a director queue scope, not a save key',
   'src/shared/engine/saves/legacy.ts': 'the epoch carry, not a save key',
   'src/shared/engine/saves/store.ts': 'the store itself',
 };

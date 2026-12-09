@@ -5,7 +5,7 @@ import { deepStrictEqual } from 'node:assert';
 import { expect, test, vi } from 'vitest';
 import { emptyShardfile } from '../src/shared/host/author';
 import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/plugin/simulation';
-import { DirectorStageLane } from '../src/shared/game/plugin/director';
+import { DirectorStageLane } from '../src/shared/game/shard/director';
 import { directorDayRange, type DirectorStagesData } from '@wildshard/format/directorStages';
 import { inNormalizedDayRange } from '../src/shared/engine/world/dayCycle';
 import { loadRapier } from '../src/shared/engine/physics/rapier';

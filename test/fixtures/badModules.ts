@@ -14,7 +14,7 @@ import { loadRapier } from '../../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
 import { installPopulationRoster } from '../../src/server/game/population/roster';
 import { installNativeSpawnScript, type SpawnScript } from '../../src/server/game/population/spawnScript';
-import { sha256 } from '../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../src/shared/game/shard/moduleHash';
 import { frozenLegacyGuest, frozenSimGuest } from './sdk-built/scriptGuests';
 import { sdkBuiltJson } from './sdk-built/snapshots';
 import { flatPopulationEnvironment } from './population-environment';

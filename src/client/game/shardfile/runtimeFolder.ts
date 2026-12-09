@@ -24,7 +24,7 @@ import { standInPort } from './standInRead';
 import { TIER, TIER_CONFIG } from '@wildshard/engine/core/tier';
 import { readFolderDescriptor, browserContentHash, type AdmittedFolder, type FolderOptions } from './folder';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { runtimeBoundWorldFiles } from '../../../shared/game/plugin/runtimeRows';
+import { runtimeBoundWorldFiles } from '../../../shared/game/shardfile/runtimeRows';
 import { clientMaterials } from './clientMaterials';
 import { skinTextureRefs } from './clientSkins';
 import { materialTextureRefs } from '@wildshard/format/materials';

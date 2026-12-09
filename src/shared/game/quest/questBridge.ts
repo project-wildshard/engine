@@ -6,14 +6,14 @@ import * as graphContracts from '@wildshard/format/questGraph';
 
 import type { NpcDef } from "@wildshard/engine/quest/core";
 import type { SimHost } from "@wildshard/engine/sim";
-import { DeclaredQuests } from "../quest/declared";
+import { DeclaredQuests } from "./declared";
 import { questBooks } from '@wildshard/engine/quest/players';
-import { playerInteractionRules, bindHeadlessPrompts, createHeadlessPromptPicker, type HeadlessPrompt, type PromptRegistration, eyeReaches, installInteractionRows, InteractionRules, type InteractionRowsData, type InteractionSpot } from "../quest/interactionRows";
+import { playerInteractionRules, bindHeadlessPrompts, createHeadlessPromptPicker, type HeadlessPrompt, type PromptRegistration, eyeReaches, installInteractionRows, InteractionRules, type InteractionRowsData, type InteractionSpot } from "./interactionRows";
 import type { InteractTable } from "@wildshard/format/interactTable";
 import { bindInteractionState, type Flags } from "@wildshard/engine/world/interact/flags";
 import type { QuestData } from "@wildshard/format/quests";
-import { NativeQuestProps } from '../quest/nativeProps';
-import { questPhaseSpan, questPhaseAt } from '../quest/storyLaw';
+import { NativeQuestProps } from './nativeProps';
+import { questPhaseSpan, questPhaseAt } from './storyLaw';
 
 /** Bind physical quest prop declarations to the existing native world. */
 export function installNativeQuestProps(host: SimHost, input: unknown, restoring: boolean): NativeQuestProps {

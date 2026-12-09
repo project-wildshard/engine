@@ -1,6 +1,6 @@
 import {parse,object,string,array,tuple,unknown} from 'valibot';
 import {parseShardfile,type Shardfile} from '@wildshard/format/shardSchema';
-import {sha256} from '../../../src/shared/game/plugin/moduleHash';
+import {sha256} from '../../../src/shared/game/shard/moduleHash';
 import {sdkBuiltJson} from './snapshots';
 const pin=parse(object({inputSha256:string(),shard:unknown(),assets:array(tuple([string(),string()]))}),sdkBuiltJson('decision-worker-folder.json'));
 /** Exact SDK fixture output; engine still runs its actual native worker and admission. */

@@ -13,7 +13,7 @@ import {prepareNalatiWorld} from './fixtures/nalati-world';
 import {readPatrolIntake,readPatrolPoses} from '../src/server/game/boss/patrolNative';
 import {canonicalSimDigest} from '../src/test/engine/simState';
 import {AnimalSim} from '../src/shared/engine/entities/AnimalSim';
-import {NativeCreaturePose} from '../src/shared/game/plugin/animation';
+import {NativeCreaturePose} from '../src/shared/game/animation/creaturePoses';
 import {Vector3} from 'three';
 import * as v from 'valibot';
 import {TimedEncountersSchema} from '@wildshard/format/encounterRows';

@@ -1,5 +1,5 @@
 import type { Matrix4, Vector3 } from 'three';
-import { CollisionPose, type CollisionJoint } from '@wildshard/engine/game/plugin/animation';
+import { CollisionPose, type CollisionJoint } from '@wildshard/engine/game/animation/creaturePoses';
 import type { LimbPose } from '../../../shared/game/animation/limbRig';
 
 /** The four authored collision joints, parent-first; measured from the actual GLB by the native bake. */

@@ -1,4 +1,4 @@
-import { sameRuntimeProfile } from '../src/shared/game/plugin/runtimeRows';
+import { sameRuntimeProfile } from '../src/shared/game/shardfile/runtimeRows';
 import { parseItems } from '@wildshard/format/items';
 import { expect, test } from 'vitest';
 import { encodeCanonicalJson } from '../src/shared/host/immutable';

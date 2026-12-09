@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { sha256 } from '../../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../../src/shared/game/shard/moduleHash';
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts';
 import { parse, object, string, unknown, optional, array } from 'valibot';
 

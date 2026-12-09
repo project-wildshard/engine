@@ -1,7 +1,7 @@
 import type { SaveStore } from '@wildshard/engine/saves/store';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { Ledger, LedgerEmitter, type LedgerReceipt, type LedgerCatalogueItem } from '../ledger';
-import type { RuntimeFacts } from '../plugin/runtimeRows';
+import type { RuntimeFacts } from '../shardfile/runtimeRows';
 import { saveRevision } from '../shardfile/saveRevision';
 
 /** Check the profile slot without invoking its fresh-state fallback or granting a fact. */

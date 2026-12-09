@@ -11,7 +11,7 @@ import { Color, Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import type { ViewCamera } from '@wildshard/engine/script/viewProgram';
 import { parsePrivateScene } from '@wildshard/format/clientChannels';
 import type { CloudBodyRows } from '@wildshard/format/encounterRows';
-import { installChannelPrograms } from '@wildshard/engine/game/plugin/channelPrograms';
+import { installChannelPrograms } from '@wildshard/engine/game/animation/channelPrograms';
 
 /** One rig part: a scene node's transform and parent, which is all a pose program writes and the focus reads. */
 class RigPart {

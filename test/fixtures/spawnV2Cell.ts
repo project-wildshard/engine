@@ -5,7 +5,7 @@ import { createSimHost, type SimHost } from '../../src/server/engine/sim';
 import { installNativeSpawnScript, type SpawnScript } from '../../src/server/game/population/spawnScript';
 import { installPopulationRoster } from '../../src/server/game/population/roster';
 import { loadRapier } from '../../src/shared/engine/physics/rapier';
-import { sha256 } from '../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../src/shared/game/shard/moduleHash';
 import { readSpeciesPrograms, SpeciesSchema } from '@wildshard/format/speciesPrograms';
 import { parseSpawnScript } from '@wildshard/format/spawnScripts';
 import { SCRIPT_V2_REVISIONS } from '@wildshard/format/scriptAdmissionV2';

@@ -7,7 +7,7 @@ import type { AnimalSim, AnimalSimSpec } from '@wildshard/engine/entities/Animal
 import type { SimHost, SimSpawn, SimValue } from '@wildshard/engine/sim';
 import { castRay } from '@wildshard/engine/physics/query';
 import { HuntBrain, type HuntBody } from '@wildshard/engine/ai/hunt';
-import { isNativeCreaturePoseService, type createNativeCreaturePoses } from '../../../shared/game/plugin/animation';
+import { isNativeCreaturePoseService, type createNativeCreaturePoses } from '../../../shared/game/animation/creaturePoses';
 import { CharacterMotor } from '@wildshard/engine/physics/CharacterMotor';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { creatureBodyDistance, keepsCreatureBody } from '@wildshard/engine/sim/bands';

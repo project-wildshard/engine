@@ -6,9 +6,9 @@ import { nativeBodySchema } from '@wildshard/format/nativePhysics';
 import { parsePackedCreatureLooks } from '@wildshard/format/speciesLooks';
 import { variantMods } from '@wildshard/engine/entities/species/registry';
 import type { AnimalRigContext } from '@wildshard/engine/entities/animalRig';
-import { numericCreaturePoseFromBook } from '../../../shared/game/plugin/channelPrograms';
-import { creatureFrame } from '../../../shared/game/plugin/creatureFrame';
-import type { NativeCreaturePoseRecipe } from '../../../shared/game/plugin/animation';
+import { numericCreaturePoseFromBook } from '../../../shared/game/animation/channelPrograms';
+import { creatureFrame } from '../../../shared/game/animation/creatureFrame';
+import type { NativeCreaturePoseRecipe } from '../../../shared/game/animation/creaturePoses';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { EncounterIntake } from './encounterIntake';
 

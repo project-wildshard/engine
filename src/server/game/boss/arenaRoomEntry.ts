@@ -1,7 +1,7 @@
 /** A room fight from its product rows (P1-E3.4): the page's `combat/room-entry.json` on a SimHost. `installArenaRoom` is the
  *  fight; this lends it the shard's bodies, door collider and reward. Only a net room installs it: a tape's or a page's
  *  host has no such fight, so a one-player save keeps its adapters. */
-import { pageBoss } from '../../../shared/game/plugin/bossRecord';
+import { pageBoss } from '../../../shared/game/boss/bossRecord';
 import * as v from 'valibot';
 import type { BossSaved } from '@wildshard/engine/ai/BossBrain';
 import type { AnimalSimSpec } from '@wildshard/engine/entities/AnimalSim';
@@ -18,7 +18,7 @@ import { nativePopulationOf } from '../riding/nativePopulation';
 import { slotsOf } from './slotsNative';
 import { readEncounterIntake, type readEncounterPoses } from '../population/encounterBook';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { attachNativeCreaturePose, type NativeCreaturePose } from '../../../shared/game/plugin/animation';
+import { attachNativeCreaturePose, type NativeCreaturePose } from '../../../shared/game/animation/creaturePoses';
 
 const Entry = v.object({ room: v.unknown(), encounter: v.object({ definition: v.record(v.string(), v.unknown()), page: v.unknown(), portal: v.unknown(), program: v.unknown() }) });
 /** How far a press reaches the orb, and the eye it's judged from. */

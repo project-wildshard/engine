@@ -24,7 +24,7 @@ import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
 import { modelContext, type ModelDef } from '@wildshard/engine/models/model';
 import { Rng } from '@wildshard/format/seededRng';
 import type { ShardContext } from '../../src/client/game/plugin/context';
-import { installChannelPrograms } from '../../src/shared/game/plugin/channelPrograms';
+import { installChannelPrograms } from '../../src/shared/game/animation/channelPrograms';
 import type { WeatherReactions } from '../../src/server/game/weather/reactions';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 import { installBossEncounter, type Boss } from '../../src/client/game/Boss';

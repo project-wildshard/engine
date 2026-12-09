@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { bindQuestTableSpots } from '../../../shared/game/plugin/quests';
+import { bindQuestTableSpots } from '../../../shared/game/quest/questBridge';
 import { Flags, bindInteractionTransitions } from '@wildshard/engine/world/interact/flags';
 import type { InteractTable } from '@wildshard/format/interactTable';
 

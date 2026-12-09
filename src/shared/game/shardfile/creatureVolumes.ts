@@ -5,7 +5,7 @@ import { MIN_VOLUME_RADIUS } from '@wildshard/format/creatureSkeletons';
 import { bodyContract } from './creatureContract';
 import type { CreatureVolume } from '@wildshard/format/creatureVolumes';
 import type { CreatureVolumePose, CreatureHitVolume } from '@wildshard/engine/physics/creatureVolumes';
-import { CollisionPose, type CollisionJoint } from '../plugin/animation';
+import { CollisionPose, type CollisionJoint } from '../animation/creaturePoses';
 
 export interface CreatureRestJoint extends CollisionJoint { readonly name: string }
 interface Root { readonly position: Vector3; readonly yaw: number; readonly scale: number }

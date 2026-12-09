@@ -30,7 +30,7 @@ import { pageAir } from '../population/pageAir';
 import { wirePage } from '../shardfile/wirePage';
 import { rowFightScript } from './barFeed';
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
-import { bindRuntimeBoss } from '../../../shared/game/plugin/runtimeRows';
+import { bindRuntimeBoss } from '../../../shared/game/shardfile/runtimeRows';
 import type { BossScript } from '@wildshard/engine/ai/BossBrain';
 import { ArenaFightPageSchema, ArenaRoomPortalSchema, type BoundedArenaFight } from '../../../shared/game/boss/arenaRoomRows';
 import type { ArenaRoomPortal, ArenaRoomPortalWorld, BossArenaRoom } from './arenaRoomView';

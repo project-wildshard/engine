@@ -2,7 +2,7 @@ import { liveBytes, liveJson } from '../fixtures/livePin';
 import { parse } from 'valibot';
 import { SpeciesActorsFileSchema, type SpeciesActorsFileRows } from '@wildshard/format/speciesActorsFile';
 import { registeredJsonSchema } from '@wildshard/engine/host/formatJsonSchema';
-import { sha256 } from '../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../src/shared/game/shard/moduleHash';
 import { fixtureFolderFile } from '../fixtures/folderFile';
 import { emptyShardfile } from '@wildshard/engine/host/author';
 import { createShardFolder, type ShardFolder } from '../../src/shared/game/shardfile/shardFolder';

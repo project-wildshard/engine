@@ -2,7 +2,7 @@ import { ForwardedStorage } from '@wildshard/engine/saves/forwardedStorage';
 import { SaveStore } from '@wildshard/engine/saves/store';
 import { installedIdentity } from '@wildshard/engine/app/identity';
 import { admittedQuestLedger, createQuestLedger } from '@wildshard/engine/game/quest/ledger';
-import type { RuntimeFacts } from '@wildshard/engine/game/plugin/runtimeRows';
+import type { RuntimeFacts } from '@wildshard/engine/game/shardfile/runtimeRows';
 import { playerSlots } from '@wildshard/engine/game/saves';
 import { PlayerOwned, type OwnedSlots } from '@wildshard/engine/game/loot/playerOwned';
 import * as v from 'valibot';

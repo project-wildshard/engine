@@ -33,9 +33,9 @@ import type { SurfaceLook } from "@wildshard/format/surfaceLooks";
 import { Rng } from "@wildshard/format/seededRng";
 import type { SpeciesLook } from "@wildshard/engine/entities/species/look";
 import { NO_FUR } from "@wildshard/engine/entities/species/rigs";
-import { clipAnimate, type SpeciesClips } from "../../../shared/game/plugin/animation";
+import { clipAnimate, type SpeciesClips } from "../../../shared/game/animation/creaturePoses";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { NpcMotion, NpcRow } from "../../../shared/game/plugin/quests";
+import type { NpcMotion, NpcRow } from "../../../shared/game/quest/questBridge";
 
 type AnimalSpecies = ReturnType<SpeciesLook['build']>;
 

@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { parseBossOwnerRow } from '@wildshard/format/bossProfiles';
-import { DirectorBossBrain } from '../../../shared/game/plugin/director';
-import { bossFlagRecord, type BossRecordRow } from '../../../shared/game/plugin/bossRecord';
+import { DirectorBossBrain } from '../../../shared/game/shard/director';
+import { bossFlagRecord, type BossRecordRow } from '../../../shared/game/boss/bossRecord';
 import { BossBrain, type BossContinuation, type BossDefinition, type BossSaved, type BossScript } from '@wildshard/engine/ai/BossBrain';
 import { silentBossPresentation } from '@wildshard/engine/ai/phases';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';

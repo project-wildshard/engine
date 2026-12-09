@@ -1,7 +1,7 @@
 // ZONE-SNAPSHOTS ZS9 (J507): GLB and KTX2 bakes of made-up recipes (recipes in assets/manifest.json), each checked
 // against its pinned size and sha256. No zone bytes live here.
 import { readFileSync } from 'node:fs';
-import { sha256 } from '../../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../../src/shared/game/shard/moduleHash';
 import { parse, object, record, string, number } from 'valibot';
 import pins from './assets/manifest.json' with { type: 'json' };
 const nativeModuleUrl=import.meta.url;

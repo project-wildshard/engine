@@ -16,7 +16,7 @@ import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescr
 import { prepareNativeRuntime, type HeadlessRuntimeInstallation, type HeadlessRuntimePlan } from '../../../src/server/host/headlessRuntime';
 import type { HeadlessCommand, HeadlessEffect } from '../../../src/shared/host/tickProtocol';
 import { HeadlessSimulation } from '../../../src/server/host/headless';
-import type { QuestGraphSpot as SignalSpot } from '../../../src/shared/game/plugin/quests';
+import type { QuestGraphSpot as SignalSpot } from '../../../src/shared/game/quest/questBridge';
 import { SIGNAL_ACT, SIGNAL_INTERACT, SIGNAL_INTERACTIONS } from '../../../src/shards/sunscar-dunes/generators/signalInteractions';
 import { MATRIARCH_ID } from '../../../src/shards/sunscar-dunes/generators/rows/matriarchEncounter';
 import { readRuntimeWorldMetadata, nativeMeleeVolumeHit } from '../../../src/server/game/plugin/simulation';

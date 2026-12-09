@@ -15,7 +15,7 @@ import { nativeGroundBossObservation } from '../src/server/game/boss/native';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
-import { withoutRuntimeRows } from '../src/shared/game/plugin/runtimeRows';
+import { withoutRuntimeRows } from '../src/shared/game/shardfile/runtimeRows';
 import { serverInputFiles } from '../src/shared/game/shardfile/serverSkinRigs';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { loadRapier } from '../src/shared/engine/physics/rapier';

@@ -1,6 +1,6 @@
 // ZONE-SNAPSHOTS ZS9 (J507): SDK outputs of made-up inputs, each checked against its pinned size and sha256.
 import { readFileSync } from 'node:fs';
-import { sha256 } from '../../../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../../../src/shared/game/shard/moduleHash';
 import { parse, object, record, string, number } from 'valibot';
 import pins from './runtime-manifest.json' with { type: 'json' };
 const manifest = parse(object({files: record(string(), object({bytes: number(), sha256: string()}))}), pins);

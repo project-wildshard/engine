@@ -2,7 +2,7 @@
  * native rain presentation and herd shelter. Shards provide rows and resource ids. */
 import { forestWeatherObservations, type ForestWeatherObservations } from '../looks/forestWeather';
 import type { Scope } from '@wildshard/engine/app/scope';
-import { installChannelPrograms } from '../../../shared/game/plugin/channelPrograms';
+import { installChannelPrograms } from '../../../shared/game/animation/channelPrograms';
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 import * as THREE from 'three';
 import { SEED } from '@wildshard/engine/core/config';

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { bindBorrowedMethod } from '../../../shared/game/plugin/borrowed';
+import { bindBorrowedMethod } from '../../../shared/game/shard/borrowed';
 import { expect, test } from 'vitest';
 
 test('a borrowed method keeps its receiver and resolution does not run it', () => {

@@ -1,4 +1,4 @@
-import { sha256 } from '../src/shared/game/plugin/moduleHash';
+import { sha256 } from '../src/shared/game/shard/moduleHash';
 /** WASM-HOST H13: an event decision row ported to ABI v2 behaves exactly as its v1 build. The same authored
  * AssemblyScript (shard-dunes' skitterer pack, a spawn-group row with actor state, reads, random draws and
  * move/strike/stop/field commands) is compiled by sharddev under both ABIs; two DecisionHosts run it against one

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { SaveStore } from '../src/shared/engine/saves/store';
 import { Scope } from '../src/shared/engine/app/scope';
 import { installRuntimeState } from '../src/shared/game/shardfile/runtimeState';
-import { bindRuntimeState } from '../src/shared/game/plugin/runtimeRows';
+import { bindRuntimeState } from '../src/shared/game/shardfile/runtimeRows';
 import { installShards, shards } from '../src/client/game/shard/list';
 import { sourceManifest, type ShardContext } from '../src/client/game/plugin/context';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';

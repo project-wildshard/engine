@@ -16,7 +16,7 @@ import type { Progress } from '../Progress';
 import { progressSave } from '../../../shared/game/saves';
 import { createAchievementCounters } from '../../../shared/game/achievements';
 import { bindRuntimeQuest } from '../../../shared/game/quest/pageState';
-import { bindRuntimeLedger, bindRuntimeJsonRecord, type RuntimeFacts } from '../../../shared/game/plugin/runtimeRows';
+import { bindRuntimeLedger, bindRuntimeJsonRecord, type RuntimeFacts } from '../../../shared/game/shardfile/runtimeRows';
 import { chapterFlow } from '../../../shared/game/quest/chapterFlow';
 import type { ShardContext } from '../plugin/context';
 import { QuestViews, installDeclaredNpcTalks, type QuestNpcTalkPorts, type QuestTalkFigure, type NpcTalkInstallation, presentQuest, type QuestPresentation, type QuestPresentationHost, type QuestPresentationOptions } from '../plugin/ui';

@@ -6,6 +6,6 @@
     "src/client/game/shardfile/lentLooks.ts": 2,
     "src/client/game/shardfile/slabRanges.ts": 3,
     "src/client/game/shardfile/tileDriver.ts": 10,
-    "src/shared/game/plugin/channelPrograms.ts": 2
+    "src/shared/game/animation/channelPrograms.ts": 2
   }
 }

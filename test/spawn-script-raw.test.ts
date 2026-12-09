@@ -12,7 +12,7 @@ import {loadRapier} from '../src/shared/engine/physics/rapier';
 import {SIM_LEVEL} from './fixtures/sim-level/level';
 import {fixtureBytes} from '@wildshard/engine/test/nativeBytes';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
-import {sha256} from '../src/shared/game/plugin/moduleHash';
+import {sha256} from '../src/shared/game/shard/moduleHash';
 import {emptyShardfile} from '../src/shared/host/author';
 import { parseOutputIndex } from '@wildshard/format/outputIndex';
 import { outputSectionPayloads } from '@wildshard/format/outputFields';

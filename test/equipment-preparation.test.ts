@@ -6,7 +6,7 @@ import { EquipmentService } from '@wildshard/engine/combat/EquipmentService';
 import type { EquipmentRow } from '@wildshard/engine/combat/Equipment';
 import { SWORD_WOOD } from '../src/shared/game/weapons/starterMeleeProfile';
 import {NumericInputError, onFault} from '@wildshard/engine/core/faults';
-import {bindClientChannelInputs} from '../src/shared/game/plugin/channels';
+import {bindClientChannelInputs} from '../src/shared/game/animation/channels';
 
 type Slot = 'sword' | 'bow' | 'spear';
 const row = (slot: Slot | `declared.weapon.${Slot}`): EquipmentRow => ({ ...SWORD_WOOD, id: `weapon.${slot.replace('declared.weapon.', '')}` });

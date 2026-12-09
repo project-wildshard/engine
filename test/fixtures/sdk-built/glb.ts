@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {BufferAttribute,Float16BufferAttribute,MeshBasicMaterial,type BufferGeometry,type InterleavedBufferAttribute,type MeshStandardMaterial,type Matrix4,type Color} from 'three';
-import {sha256} from '../../../src/shared/game/plugin/moduleHash';
+import {sha256} from '../../../src/shared/game/shard/moduleHash';
 import {parse,object,string,number,array} from 'valibot';
 import manifestJson from './glb/manifest.json' with {type:'json'};
 const manifest=parse(object({entries:array(object({inputSha256:string(),bytes:number(),sha256:string()}))}),manifestJson);

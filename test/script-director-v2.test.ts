@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parseDirector, type DirectorEvent } from '@wildshard/format/director';
-import { DirectorLane } from '../src/shared/game/plugin/director';
+import { DirectorLane } from '../src/shared/game/shard/director';
 import { numericGuest } from './fixtures/sdk-built/scriptGuests';
 
 const read = (name: string): string => readFileSync(new URL(`./fixtures/numeric-ports/${name}`, import.meta.url), 'utf8');

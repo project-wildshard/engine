@@ -26,7 +26,7 @@ import { preflightFolder } from './folderPreflight';
 
 import { SHARDFILE_ADMISSION_LIMITS as limits } from '@wildshard/format/admissionLimits';
 import { admittedShardInstance, assertShardSlug } from '../../../shared/game/shardfile/identity';
-import { runtimeBoundWorldFiles } from '../../../shared/game/plugin/runtimeRows';
+import { runtimeBoundWorldFiles } from '../../../shared/game/shardfile/runtimeRows';
 import { neighbourFolderFilesPaced, runtimeOnlyFolderFilesPaced, tierLibrarySourcePaced, tierFolderFilesPaced, urlImageLibrarySourcePaced, scopedSpecimenLibrarySourcePaced, playLibrarySourcePaced, deviceLibraryCostPaced } from './folderCost';
 import { carryOutputDescriptor, IncompleteOutputCacheError, isBuildValidatedOutput, outputBlobUrl, outputDescriptor, resolveOutputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { checkedFolderCosts, parseCheckedFolder, prepareCheckedFolder, validateCheckedFolderAssets } from './folderChecks';

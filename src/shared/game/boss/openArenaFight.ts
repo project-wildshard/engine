@@ -11,7 +11,7 @@ import { ARENA_BURNT_PER_FRAME, ARENA_VIEW } from '@wildshard/format/arenaView';
 import { ARENA_TELL_CALLS, OPEN_ARENA_VIEW } from '../shardfile/wirePrompts';
 import { V2_ACTION_OPS, type V2ActionBinding } from '@wildshard/format/scriptActionsV2';
 import { ReturnProgram, ProjectedState, type ProjectedSnapshot } from '../population/returnProgram';
-import { installChannelPrograms } from '../plugin/channelPrograms';
+import { installChannelPrograms } from '../animation/channelPrograms';
 import { CellField, type CellFieldSnapshot } from '../systems/cellField';
 import { prepareV2WorldActions, type V2WorldActionLoan } from '../shardfile/worldActionsV2';
 import type { ViewCamera, ViewTell } from '@wildshard/engine/script/viewProgram';

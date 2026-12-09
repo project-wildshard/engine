@@ -19,7 +19,7 @@ import { SceneDressingSchema } from '@wildshard/format/sceneDressing';
 import { SpeciesActorsFileSchema } from '@wildshard/format/speciesBookRows';
 import { declaredProjections } from '../../../shared/game/shardfile/declaredProjections';
 import { SlotEncounterLaw, slotAwakeRows, type SlotTell } from '../../../shared/game/boss/slotLaw';
-import { attachNativeCreaturePose, type NativeCreaturePose } from '../../../shared/game/plugin/animation';
+import { attachNativeCreaturePose, type NativeCreaturePose } from '../../../shared/game/animation/creaturePoses';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { ActorProjectionV2, type ActorProjectionContext } from '../population/actorProjectionV2';

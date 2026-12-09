@@ -1,6 +1,6 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import { RewardCaption } from '@wildshard/engine/quest/view/ui';
-import { QuestRewardController, type QuestRewardPosePlayer, type QuestRewardPoseTarget } from '../../../shared/game/plugin/quests';
+import { QuestRewardController, type QuestRewardPosePlayer, type QuestRewardPoseTarget } from '../../../shared/game/quest/questBridge';
 
 export interface QuestRewardPlayer extends QuestRewardPosePlayer { carried: boolean }
 export interface QuestRewardSpec extends QuestRewardPoseTarget {

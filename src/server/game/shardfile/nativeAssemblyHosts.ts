@@ -32,7 +32,7 @@ import { prepareSlots } from '../boss/slotsNative';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
-import { readDirectorDocument } from '../../../shared/game/plugin/director';
+import { readDirectorDocument } from '../../../shared/game/shard/director';
 import { installNativeItems, otherCombatFrame } from '../plugin/nativeItems';
 import { addBakedPieces, bindNativeLoadout, weaponRow } from '../plugin/simulation';
 import { installHostPortalRide, type PortalRideRows } from '../../../shared/game/shardfile/portalRide';

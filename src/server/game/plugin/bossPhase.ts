@@ -1,6 +1,6 @@
 import { ScriptBossProfileSchema, type BossProfile } from '@wildshard/format/bossProfiles';
 import { EliteScriptLane } from './brain';
-import { bodyBossFight, type BodyBossActor, type HeldBossFight, type HeldBossPorts, type HeldBossRow, type SpawnedBossFight, type SpawnedBossPorts, type SpawnedBossRow } from '../../../shared/game/plugin/bodyBoss';
+import { bodyBossFight, type BodyBossActor, type HeldBossFight, type HeldBossPorts, type HeldBossRow, type SpawnedBossFight, type SpawnedBossPorts, type SpawnedBossRow } from '../../../shared/game/boss/bodyBoss';
 import { createRoamingBossFight } from "../shardfile/phasedBossRoaming";
 import type { BossScript } from '@wildshard/engine/ai/BossBrain';
 import { MathUtils, Vector3 } from 'three';

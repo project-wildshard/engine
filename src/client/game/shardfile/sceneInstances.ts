@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SceneInstancesRows } from '@wildshard/format/sceneInstances';
-import { createClientChannels, type ClientChannelFrame } from '../../../shared/game/plugin/channels';
+import { createClientChannels, type ClientChannelFrame } from '../../../shared/game/animation/channels';
 import { Rng } from '@wildshard/format/seededRng';
 import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import { setLentParam } from './lentLooks';

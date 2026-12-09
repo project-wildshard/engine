@@ -15,7 +15,7 @@ import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import { TIER } from '@wildshard/engine/core/tier';
 import { inLastView, updateLeanOn } from '@wildshard/engine/core/updateLean';
 import { FigureRowSchema } from '@wildshard/format/figures';
-import { installChannelPrograms } from '../../../shared/game/plugin/channelPrograms';
+import { installChannelPrograms } from '../../../shared/game/animation/channelPrograms';
 import { atlasFigureSkin, folderSkinUrl } from '../systems/npc/figureSkins';
 import { QuestFiguresSchema, type QuestFigureRows, type QuestFiguresRows } from '@wildshard/format/questFigures';
 import type { Scope } from '@wildshard/engine/app/scope';

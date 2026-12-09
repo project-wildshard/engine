@@ -91,7 +91,7 @@ import { buildRegionSky, type RegionBackdrop, type RegionSkyOutcome } from './re
 import { publishSkyClock } from '../session/clockSettings';
 import { imagesFirstPlayingBytes } from './runtimeCost';
 import { provideRuntimeFolder, runtimeFolder, shardFolderFromAdmission } from '../shardfile/runtimeFolder';
-import { withoutRuntimeRows } from '../../../shared/game/plugin/runtimeRows';
+import { withoutRuntimeRows } from '../../../shared/game/shardfile/runtimeRows';
 import { loadDeclaredCreatureModels, nativeDeclaresOwnSpecies, type DeclaredCreatureModels } from '../shardfile/declaredCreatures';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { AdmittedFolder } from '../shardfile/folder';
