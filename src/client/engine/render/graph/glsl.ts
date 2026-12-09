@@ -395,6 +395,8 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
         case 'acc': return scope.acc?.t ?? 'float';
         case 'attribute': return n.type ?? 'float';
         case 'input': case 'cameraBillboard': case 'instanceTransform': case 'point3': case 'pointPair': case 'sceneTap': return spec.type ?? 'float';
+        // HA7: the style ops (`sceneMask`, `worldField`) sit in GRAPH_STYLE_OPS, which this lowering does not take yet
+        case 'field': throw new Error(`material graph: style op ${n.op} is not lowered yet`);
         default: throw new Error(`material graph: no type rule for ${n.op}`);
       }
     }

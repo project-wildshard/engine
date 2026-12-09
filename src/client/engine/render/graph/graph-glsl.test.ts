@@ -31,6 +31,7 @@ function inputsOf(op: string): readonly GraphRef[] {
     case 'texture': return op === 'textureArray' ? [[0.5, 0.5], 1] : op === 'texture3D' ? [[0.5, 0.5, 0.5]] : op === 'textureLod' ? [[0.5, 0.5], 0]
       : op === 'textureGrad' ? [[0.5, 0.5], [0.01, 0], [0, 0.01]] : [[0.5, 0.5]];
     case 'acc': case 'attribute': case 'const': case 'index': case 'input': case 'param': case undefined: return [];
+    case 'field': throw new Error(`no probe inputs for style op ${op}`); // HA7's style ops are not in GRAPH_OPS
     default: throw new Error(`no probe inputs for ${op}`);
   }
 }
