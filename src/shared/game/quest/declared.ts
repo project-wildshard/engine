@@ -131,11 +131,14 @@ export class DeclaredQuests {
       for (const player of players) { this.table.count(player, 'kill', body, books.each()); if (species !== undefined && species !== '' && species !== body) this.table.count(player, 'kill', species, books.each()); }
     });
     // HA19: a sense trigger raises its flag on the player a foe noticed, saw or lost (HA20's senses events)
-    for (const sense of ['noticed', 'seen', 'lost'] as const) host.events.on(`senses.${sense}`, ({ actor, player }) => {
+    const sensed = (sense: 'noticed' | 'seen' | 'lost', actor: string, player: string): void => {
       const book = books.each().find(row => row.player === player); if (book === undefined) return;
       const species = host.entities.get(actor)?.species;
       for (const t of data.triggers) if (t.kind === 'sense' && t.sense === sense && (t.species === undefined || t.species === species) && test(book.flags, t.when)) book.flags.set(t.flag);
-    }, host.scope);
+    };
+    host.events.on('senses.noticed', ({ actor, player }) => { sensed('noticed', actor, player); }, host.scope);
+    host.events.on('senses.seen', ({ actor, player }) => { sensed('seen', actor, player); }, host.scope);
+    host.events.on('senses.lost', ({ actor, player }) => { sensed('lost', actor, player); }, host.scope);
     host.events.on('actor.died', ({ actor }) => {
       // A selector names an exact spawn or one of its actor tags; credit stays per player and condition.
       for (const book of books.each()) for (const t of data.triggers) if (t.kind === 'death' && (actor.id === t.tag || actor.tags.some((tag) => tag === t.tag)) && test(book.flags, t.when)) book.flags.set(t.flag);

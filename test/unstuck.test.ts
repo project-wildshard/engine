@@ -118,3 +118,14 @@ test('HOST-AUDIT HA29: with posts, a first Unstuck finds open ground near, a sec
   expect(Math.hypot(lead.position.x - at.x, lead.position.z - at.z)).toBeGreaterThan(1);
   host.dispose();
 });
+
+test('HOST-AUDIT HA29: a respawn whose capsule meets nothing solid stands where it is placed, as the old placement stood it', () => {
+  const host = createSimHost(SIM_LEVEL, { rapier }); installRoomRespawn(host, [], {}); host.respawn.served = true;
+  const lead = [...host.players.values()][0];
+  if (lead === undefined) throw new Error('No lead');
+  host.step();
+  // no floor a ray reads under its rim (here: in the air), yet nothing fills the capsule: the point itself, never 0.75 m off
+  const air = { x: 4, y: lead.position.y + 3, z: 4 };
+  expect(host.respawn.settle?.(lead.id, air)).toEqual(air);
+  host.dispose();
+});

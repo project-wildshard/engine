@@ -1,4 +1,5 @@
-import { clearStand, floorBelow, openGroundNear } from '@wildshard/engine/physics/query';
+import { CLEAR_STAND, clearStand, floorBelow, openGroundNear } from '@wildshard/engine/physics/query';
+import { GROUP } from '@wildshard/engine/physics/groups';
 import { bindPlayerPlaces, type PlayerPlaces } from './playerPlaces';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
@@ -22,11 +23,29 @@ export interface RoomPlacement {
   readonly places?: PlayerPlaces;
 }
 
-/** Where a capsule settles at a place: clear standing there, else the nearest open ground, else the place itself. */
+/** Where a capsule settles at a place: clear standing there, else the place itself when nothing solid fills its capsule
+ *  (a respawn is placed as the old placement placed it: Sunscar Dunes' spawn stands on ground no floor ray reads, and moving
+ *  it 0.75 m changed the Matriarch fight, HOST-AUDIT), else the nearest open ground, else the place itself. */
 export function settledStand(host: SimHost, player: PlayerSim, at: { x: number; y: number; z: number }, placement: RoomPlacement): { x: number; y: number; z: number } {
   const dimensions = player.motor.opts, y = clearStand(host.physics, at.x, at.z, at.y, dimensions, player.motor.collider);
   if (y !== undefined && placement.skip?.(at.x, y, at.z) !== true) return { x: at.x, y, z: at.z };
+  if (placement.skip?.(at.x, at.y, at.z) !== true && capsuleClear(host, at, dimensions, player.motor.collider)) return { ...at };
   return openGroundNear(host.physics, at, dimensions, placement.skip, player.motor.collider) ?? at;
+}
+
+/** Whether an upright capsule standing at `at` meets no solid world collider and stands on no ground above its feet (a
+ *  heightfield answers no shape test from below, so a point sunk in the ground is read by its floor ray). */
+function capsuleClear(host: SimHost, at: { x: number; y: number; z: number }, dimensions: { readonly radius: number; readonly height: number }, exclude: PlayerSim['motor']['collider']): boolean {
+  const over = floorBelow(host.physics, at.x, at.z, at.y + dimensions.height, dimensions.height, exclude ?? undefined);
+  if (over !== undefined && over > at.y + CLEAR_STAND.skin) return false;
+  const { R } = host.physics, shape = new R.Capsule(Math.max(0.01, dimensions.height / 2 - dimensions.radius), dimensions.radius);
+  const centre = { x: at.x, y: at.y + dimensions.height / 2 + 0.03, z: at.z }, rotation = { x: 0, y: 0, z: 0, w: 1 };
+  let clear = true;
+  host.physics.world.forEachCollider(collider => {
+    if (!clear || !collider.isEnabled() || collider.isSensor() || collider.handle === exclude?.handle || ((collider.collisionGroups() >>> 16) & GROUP.WORLD) === 0) return;
+    if (collider.intersectsShape(shape, centre, rotation)) clear = false;
+  });
+  return clear;
 }
 
 /** The page's footing test: on foot on the ground, clear of the water. A headless shard's ground may be a height query, so the motor says. */

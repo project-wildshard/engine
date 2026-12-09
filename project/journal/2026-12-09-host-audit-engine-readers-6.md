@@ -160,3 +160,27 @@ collider filter, then the creature and mount leftovers.
   chapter view, so they're still read only by the format.
 - Left: the beacon (the page draws it), board and chapter HUDs, and an
   `event` goal's registry (format).
+
+## The Dunes Matriarch regression (0.1.130): HA29's settle moved the spawn
+
+- The coordinator asked why Sunscar Dunes' Matriarch fight went from
+  7428 to 6963 ticks on 0.1.130, with skitterers pushing the player off
+  the stair. A bisect ran headless against Dunes' own route.
+- The cause is 287e264f2 (HA29 placement reads `world/waypoints`), not
+  245cb7d05. Dunes authors no posts, but format's `ha29-spawn-posts`
+  repair writes `world/waypoints` into every rebuilt product. That
+  switches on the generic placement, and every respawn settles.
+  `clearStand` refuses Dunes' spawn, (0, 18.15, 0), because no floor
+  ray there reads the ground. So `openGroundNear` moved each respawn
+  0.75 m, and the fight's deaths, boss HP and creature places drifted.
+  That's a regression: the repair is data-only and the bar is "plays
+  unchanged".
+- The fix is in `settledStand`. A point whose standing capsule meets
+  nothing solid, and that has no ground above its feet, is placed as
+  given, as the old placement placed it. Only a point inside geometry
+  or sunk in the ground moves to open ground. A heightfield answers no
+  shape test from below, so a sunk point is read by its floor ray.
+  Unstuck's first press still uses `openGroundNear` directly.
+- A probe on the Dunes fixture now settles the spawn at exactly
+  (0, 18.15, 0). The bisect showed that an unmoved spawn gives 7428
+  ticks, so shard c4c73c2's 300-tick rest can go back to 30.

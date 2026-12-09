@@ -860,6 +860,57 @@
    ],
    "proof": "flow:creature-hit",
    "why": "Server code in shared: the host's own combat settles the death that drops a quest prop, such as the sailor's key."
+  },
+  {
+   "id": "host.senses.noticed.quests",
+   "kind": "event",
+   "name": "senses.noticed",
+   "bus": "host",
+   "listeners": [
+    "src/shared/game/quest/declared.ts"
+   ],
+   "producers": [
+    {
+     "file": "src/server/game/shardfile/worldSenses.ts",
+     "emits": "host.events.emit('senses.noticed'"
+    }
+   ],
+   "proof": "flow:creature-hit",
+   "why": "Server code in shared (HOST-AUDIT HA19): a quest table's sense trigger raises its flag when a foe's senses (HA20) mark the player noticed; a creature that strikes the player noticed them first."
+  },
+  {
+   "id": "host.senses.seen.quests",
+   "kind": "event",
+   "name": "senses.seen",
+   "bus": "host",
+   "listeners": [
+    "src/shared/game/quest/declared.ts"
+   ],
+   "producers": [
+    {
+     "file": "src/server/game/shardfile/worldSenses.ts",
+     "emits": "host.events.emit('senses.seen'"
+    }
+   ],
+   "proof": "flow:creature-hit",
+   "why": "Server code in shared (HOST-AUDIT HA19): a quest table's sense trigger raises its flag when a foe's senses (HA20) mark the player seen; a creature that strikes the player noticed them first."
+  },
+  {
+   "id": "host.senses.lost.quests",
+   "kind": "event",
+   "name": "senses.lost",
+   "bus": "host",
+   "listeners": [
+    "src/shared/game/quest/declared.ts"
+   ],
+   "producers": [
+    {
+     "file": "src/server/game/shardfile/worldSenses.ts",
+     "emits": "host.events.emit('senses.lost'"
+    }
+   ],
+   "proof": "flow:creature-hit",
+   "why": "Server code in shared (HOST-AUDIT HA19): a quest table's sense trigger raises its flag when a foe's senses (HA20) mark the player lost; a creature that strikes the player noticed them first."
   }
  ],
  "ignore": [
