@@ -261,3 +261,6 @@ Commits: the pin; the action aliases (InputService); the atlas icons (icons, dec
   `ha28-hud-rows`) write data into products a cook migrates, so this is
   a cook bump, 1.39.0, not a same-output record. The golden digest is
   unchanged.
+- The second land stopped at lint: `IconId` now includes atlas refs, so the
+  achievements row's icon name counts as authored text in its markup.
+  The name now joins the class list instead.

@@ -179,8 +179,10 @@ export class BagMenu {
     p.append(el('ws-gmenu-label', engineString('s_da4ea1a751fa')));
     if (!n) p.append(el('ws-gmenu-empty', engineString('s_86170799a9ce')));
     for (const r of rows) {
-      const row = el(`ws-gmenu-ach${r.earned ? ' earned' : ''}${r.active ? ' active' : ''}`, engineString('s_7f1998be1049', [r.def.icon, icon(r.def.icon), '', '', r.count, r.def.count, (r.count / r.def.count) * 100, icon(r.earned ? 'check' : 'lock'), '', r.active ? engineString('s_c965a4b3b12e') : '']), 'button');
+      const row = el(`ws-gmenu-ach${r.earned ? ' earned' : ''}${r.active ? ' active' : ''}`, engineString('s_7f1998be1049', ['', icon(r.def.icon), '', '', r.count, r.def.count, (r.count / r.def.count) * 100, icon(r.earned ? 'check' : 'lock'), '', r.active ? engineString('s_c965a4b3b12e') : '']), 'button');
       text(row, '.ws-gmenu-aname', r.def.name); text(row, '.ws-gmenu-agoal', `${r.def.goal} · ${r.count} / ${r.def.count}`); text(row, '.ws-gmenu-atitle', r.def.title);
+      // HOST-AUDIT HA28: an icon may be a shard's atlas cell, so its name joins the class list, never the markup
+      if (!/\s/u.test(r.def.icon)) row.querySelector('.ws-gmenu-aicon')?.classList.add(r.def.icon);
       (row as HTMLButtonElement).type = 'button';
       this.menu.scope.listen(row, 'click', () => { if (r.earned) pr.wear(r.def.id); });
       p.append(row);
