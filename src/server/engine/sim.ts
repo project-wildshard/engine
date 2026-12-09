@@ -488,6 +488,12 @@ export class SimHost {
     }
     return true;
   }
+  /** HOST-AUDIT HA18: a fight's least wind-up for a body's own strike (a slower strike keeps its own), lengthened by
+   *  `factor` (a modifier's, never below 1). */
+  floorWindup(id: string, least: number, factor = 1): void {
+    const spec = this.weapons.get(id);
+    if (spec !== undefined) this.weapons.set(id, { ...spec, windup: Math.max(spec.windup, least) * Math.max(1, factor) });
+  }
   /** Exact restore resolves pending strikes from the currently installed static or host-owned dynamic recipe. */
   strikeSpecifications(id: string): readonly StrikeSpec[] {
     const spec = this.weapons.get(id);

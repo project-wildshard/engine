@@ -213,7 +213,6 @@ collider filter, then the creature and mount leftovers.
     the sphere);
   - `persist` (the snapshot already carries the fight; keeping it
     between restarts is the platform's save);
-  - the windup floor on the body's own strike before any moves.
 
 ## Fix forward: a restored fight counted a new run
 
@@ -238,3 +237,9 @@ collider filter, then the creature and mount leftovers.
   - dropping `heldBoss` from SERVER_INSTALLERS;
   - refusing `scripted: true` encounters until a verb starts the fight;
   - reading quest `giver` (a giver with no `startWhen` starts at once).
+
+## HA18: the windup floor on the body's own strike
+
+- `SimHost.floorWindup(id, least, factor)` floors a body's own strike
+  at the fight's `windup`, lengthened by a modifier's. A slower strike
+  keeps its own. It closes the HA18 leftover listed above.

@@ -99,3 +99,8 @@ test('HA18: a fight\'s clocks ride its snapshot', () => {
     expect(fight.snapshot()).toEqual(saved);
   } finally { host.dispose(); }
 });
+
+test('HA18: the fight\'s windup floors the body\'s own strike; a slower one keeps its own', () => {
+  const { host } = arena({ windup: 2 });
+  try { expect(host.strikeSpecifications(BODY).find(row => row.id === SIM_CREATURE_RECIPE.strike?.id)?.windup).toBe(2); } finally { host.dispose(); }
+});

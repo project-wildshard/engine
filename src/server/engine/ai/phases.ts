@@ -105,6 +105,7 @@ export class PhaseEncounter {
     const moveRows = moveIds.map(id => { const row = strikes?.(id); if (row === undefined) throw new Error(`Missing encounter move strike ${id}`); return row; });
     const withFloor = (row: SimStrike): SimStrike => ({ ...row, windup: Math.max(row.windup, floor) * Math.max(1, scale('windup')) });
     if (moveRows.length > 0 && !decisionOwned) sim.bindStrikeCatalogue(actor.entityId, moveRows.map(withFloor));
+    if (floor > 0 || scale('windup') > 1) sim.floorWindup(actor.entityId, floor, scale('windup')); // the body's own strike too
     let moveTurn = 0;
 
     if (spec.capExempt === true) actor.capExempt = true; // OF34b: the boss's blows skip the fight cap
