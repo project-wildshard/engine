@@ -56,3 +56,10 @@ Lane `ha-engine`, meta plan `docs/plans-jake/0review-2026-10-22-opus-host-audit-
   `World.forest` field. The HUD cabin compass and minimap roofs that
   read them belong to HA28, and the trees field has ~25 readers
   including generic culling; both need G28/G25 rows first.
+
+## Land 1
+
+- The push gate went red on two files: the host register still named
+  `islandBook.ts#preflightIslandBook` (moved; key renamed to the new
+  module), and the nine-dragon save/restore walk, which passes alone
+  and in its file (3.2 s of a 10 s budget) and timed out at load 15.
