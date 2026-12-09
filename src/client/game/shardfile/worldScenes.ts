@@ -725,6 +725,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       const definitions = { model: (key: string) => libraryModels !== undefined && fromLibrary(key) ? libraryModels.model(key) as unknown as ModelDef<Record<string, unknown>>
         : specimens !== null && section.specimens?.some(model => model.key === key) === true ? specimens.model(key) : sites.model(key),
         // NT6: a site model's horizontal reach from its origin (its widest choice's diagonal: any origin inside its box)
+        library: fromLibrary,
         reach: (key: string) => libraryModels !== undefined && fromLibrary(key) ? libraryModels.reach(key) : Math.max(0, ...(catalogue?.models.find(model => model.key === key)?.choices.map(choice => Math.hypot(choice.size[0], choice.size[2])) ?? [])) };
       if (libraryModels !== undefined) await libraryModels.prepare(placements.flatMap(row => (fromLibrary(row.model) ? [row.model] : [])));
       for (const row of placements) {

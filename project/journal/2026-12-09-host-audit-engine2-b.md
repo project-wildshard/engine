@@ -131,9 +131,11 @@ owns that bound for every model.
 - An instanced or batched placement of a model with levels and no
   `cull` drew copies outside the resident tile ring: tile compaction
   skipped its empty buffers, then the level culler refilled them. It
-  now takes the resident filter, as a culled row does. This is generic
-  (catalogue models with levels too), so a zone with such a row draws
-  fewer far copies now: only those its resident tiles hold.
+  now takes the resident filter, as a culled row does. The coordinator
+  held me to "plays and looks unchanged": this is for `models/library`
+  rows only (the catalogue says which keys are the library's), so a
+  catalogue model with levels draws as it did, and a zone declaring no
+  library looks the same.
 - A primitive with morph targets is refused at admission (the draw
   flattens vertices, so weights would be dropped).
 - A mirrored node negates its tangents' `w` as well as turning its

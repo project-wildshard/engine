@@ -52,7 +52,7 @@ test('a placement whose catalogue states no reach keeps each copy in its origin 
   finally { owner.dispose(); registry.retire(); }
 });
 
-test('an instanced model with levels and no cull still draws only its resident copies', async () => {
+test('an instanced library row with levels and no cull draws only its resident copies; a catalogue model keeps its old draw', async () => {
   const owner = new Scope('levels'), registry = new WorldRegistry(), sky: unknown = Object.create(SkyRig.prototype), game = {};
   if (!(sky instanceof SkyRig)) throw new Error('Missing sky');
   const context = { scope: owner, app: { registry }, game } as ShardContext;
@@ -66,8 +66,11 @@ test('an instanced model with levels and no cull still draws only its resident c
   const resident: { filter: CullOptions['resident'] } = { filter: undefined };
   const original = place.placeSliced;
   vi.spyOn(place, 'placeSliced').mockImplementation((...args) => { resident.filter ??= args[2].cull?.resident; return original(...args); });
-  const handle = new WorldScenePlacement(context, row, { model: () => model }, owner, new Map(), []);
+  const old = new WorldScenePlacement(context, row, { model: () => model }, owner, new Map(), []);
+  const handle = new WorldScenePlacement(context, row, { model: () => model, library: () => true }, owner, new Map(), []);
   try {
+    expect(await old.attach(0, owner.child('old tile 0'), new Group())).not.toBeNull();
+    expect(resident.filter).toBeUndefined();
     expect(await handle.attach(0, owner.child('ring tile 0'), new Group())).not.toBeNull();
     const filter = resident.filter; if (filter === undefined) throw new Error('Missing resident filter');
     expect(filter.has(0)).toBe(true); expect(filter.has(1)).toBe(false);

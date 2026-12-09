@@ -85,7 +85,7 @@ export class WorldScenePlacement {
   private residentVersion = 0;
   private readonly ctx: ShardContext;
   private readonly row: WorldScenePlacementRow;
-  private readonly catalogue: Pick<ReturnType<typeof defineWorldSceneCatalogue>, 'model'> & { readonly reach?: (key: string) => number };
+  private readonly catalogue: Pick<ReturnType<typeof defineWorldSceneCatalogue>, 'model'> & { readonly reach?: (key: string) => number; readonly library?: (key: string) => boolean };
   private readonly owner: Scope;
   private readonly materials: Map<string, Material>;
   private readonly sources: readonly Extract<WorldScenesSection['materials'][number], { kind: 'source' }>[];
@@ -93,7 +93,7 @@ export class WorldScenePlacement {
   private readonly coarseMaterials: { readonly slots: ReadonlySet<string>; readonly origin: { readonly x: number; readonly z: number };
       readonly later: (at: { readonly x: number; readonly z: number }, run: () => Promise<void>) => void } | undefined;
   constructor(ctx: ShardContext, row: WorldScenePlacementRow,
-    catalogue: Pick<ReturnType<typeof defineWorldSceneCatalogue>, 'model'> & { readonly reach?: (key: string) => number }, owner: Scope,
+    catalogue: Pick<ReturnType<typeof defineWorldSceneCatalogue>, 'model'> & { readonly reach?: (key: string) => number; readonly library?: (key: string) => boolean }, owner: Scope,
     materials: Map<string, Material>, sources: readonly Extract<WorldScenesSection['materials'][number], { kind: 'source' }>[], handles?: Pick<SceneHandles, 'object'>,
     coarseMaterials?: { readonly slots: ReadonlySet<string>; readonly origin: { readonly x: number; readonly z: number };
       readonly later: (at: { readonly x: number; readonly z: number }, run: () => Promise<void>) => void }) {
@@ -214,10 +214,12 @@ export class WorldScenePlacement {
    *  draws while any tile its span touches is resident (and its coarse stand-in hides then) */
   private spans(): boolean { return this.byResident() && this.ranged(); }
   /** HA11: whether the placement's copies draw by the resident filter: a declared `cull`, or an instanced or batched
-   *  model with levels (its level culler would refill the copies a tile range left out, so it gets the filter too) */
+   *  `models/library` row with levels (its level culler would refill the copies a tile range left out, so it gets the
+   *  filter too). Other models keep their old draw: a zone that declares no library looks as it did. */
   private byResident(): boolean {
     this.residentCull ??= this.row.cull !== undefined
-      || (this.row.draw === 'instanced' || this.row.draw === 'batched') && (this.catalogue.model(this.row.model).lods?.length ?? 0) > 0;
+      || (this.row.draw === 'instanced' || this.row.draw === 'batched') && this.catalogue.library?.(this.row.model) === true
+        && (this.catalogue.model(this.row.model).lods?.length ?? 0) > 0;
     return this.residentCull;
   }
   private residentCull: boolean | undefined;
