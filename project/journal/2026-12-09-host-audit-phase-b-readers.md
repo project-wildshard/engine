@@ -193,3 +193,17 @@ migrations, so a shard that has not rebuilt plays as it did.
 - Graph-drawn surfaces (a client plan's `world.water` rows) now follow
   their body's driver on the same page clock, unless the surface has
   its own lowered/full transition.
+
+## Main went red on f00122704: fixed forward
+
+- test/durable-checkpoint-witness.test.ts (hosted-only, so the push
+  gate never ran it) wrote its tampered documents at `saveVersion: 1`
+  over a row the room had just written at v2. The save store refuses
+  an older version over a newer one (WR7), so the tampered write never
+  landed. The "cannot import" case then certified from the good v1
+  row, and the parser-recovery case had no previous copy and was
+  quarantined.
+- The engine was right and the test was stale. It now writes at
+  `PLAYER_DOC_VERSION`, and both cases check what they meant to: no
+  certificate from a document that cannot import, and parser recovery
+  stays unknown.

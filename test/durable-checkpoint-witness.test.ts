@@ -1,4 +1,5 @@
 import {afterAll,afterEach,beforeAll,expect,test,vi} from 'vitest';
+import {PLAYER_DOC_VERSION} from '../src/server/host/dedicated/playerDoc';
 import {playerSavesOver} from '../src/server/host/dedicated/playerSaves';
 import {migrate} from '../src/server/host/dedicated/saves/migrate';
 import {checkpointCertificate,checkpointWord} from '../src/server/host/dedicated/checkpointWitness';
@@ -51,14 +52,14 @@ test('a held-body rejoin never reuses an earlier database certificate',{timeout:
 });
 test('a current document that cannot import cannot certify fallback progress',{timeout:60000},async()=>{
  const f=await fixture(),doc=f.saved?.doc;if(!doc)throw Error('Missing seed');
- f.saves.write({player:device,name:'witness',build:'bench',receipts:[],shard,seq:2,reason:'checkpoint',doc:{...doc,at:{...doc.at,x:99999}},saveVersion:1});
+ f.saves.write({player:device,name:'witness',build:'bench',receipts:[],shard,seq:2,reason:'checkpoint',doc:{...doc,at:{...doc.at,x:99999}},saveVersion:PLAYER_DOC_VERSION});
  expect(await f.saves.drain(3000)).toBe(true);
  const second=await f.bench(),bot=join(second);await vi.waitFor(()=>{expect(bot.read().tick).not.toBeNull();});
  expect(bot.read().checkpoint).toBeNull();expect(bot.read().coins).toBe(17);
 });
 test('a parser recovery from the previous durable copy remains unknown',{timeout:60000},async()=>{
  const f=await fixture(),doc=f.saved?.doc;if(!doc)throw Error('Missing seed');
- f.saves.write({player:device,name:'witness',build:'bench',receipts:[],shard,seq:2,reason:'checkpoint',doc,saveVersion:1});expect(await f.saves.drain(3000)).toBe(true);
+ f.saves.write({player:device,name:'witness',build:'bench',receipts:[],shard,seq:2,reason:'checkpoint',doc,saveVersion:PLAYER_DOC_VERSION});expect(await f.saves.drain(3000)).toBe(true);
  await f.db.query('update player_save set doc = $1 where player_id = $2',[JSON.stringify({broken:true}),device]);
  const recovered=await f.saves.readWitness?.(device,shard);expect(recovered?.checkpoint).toBeUndefined();
 });
