@@ -2181,6 +2181,7 @@
     "src/shared/game/weapons/starterMoves.ts": "shared",
     "src/shared/game/weather/climate.ts": "shared",
     "src/shared/game/weather/climateCover.ts": "shared",
+    "src/shared/game/models/libraryGlb.ts": "shared",
     "src/shared/game/weather/feed.ts": "shared",
     "src/shared/host/author.ts": "shared",
     "src/shared/host/formatJsonSchema.ts": "shared",
