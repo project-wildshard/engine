@@ -1,5 +1,5 @@
 /**
- * Low-poly model kit — the shared toolbox for Driftwood Isle's faceted, flat-shaded, vertex-coloured
+ * Low-poly model kit — the shared toolbox for one zone's faceted, flat-shaded, vertex-coloured
  * models (E8: model fidelity). Every static prop / building / wreck is one merged non-indexed mesh on
  * one shared material, so detail costs triangles, never draw calls.
  *
@@ -245,7 +245,7 @@ function patchShadowNormal(shader: { uniforms: Record<string, THREE.IUniform>; v
 }
 
 /**
- * The one flat-shaded vertex-colour material every Driftwood model shares (so they batch into one
+ * The one flat-shaded vertex-colour material every model shares (so they batch into one
  * program and the scene pays one material state). `variant` keys an extra copy (e.g. 'glow' with an
  * emissive), everything else should take the default.
  */

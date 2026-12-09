@@ -1,7 +1,7 @@
 /**
  * G639 frame floor: a KTX2 whose levels are raw texels (a GPU or plain format, not Basis) zstd-supercompressed
  * (scheme 2: the SDK's byte-exact RGBA8 / R8 bakes, sharddev/bake/texture.ts) is decoded by three's KTX2Loader on the page's
- * thread (`createRawTexture` → zstddec, ~100 ms of one Nalati drive frame at phone 4x). `unsupercompressKtx2` decodes its
+ * thread (`createRawTexture` → zstddec, ~100 ms of one drive frame at phone 4x). `unsupercompressKtx2` decodes its
  * levels in one page-owned worker first and hands three the same file with those levels stored plain (scheme 0), so its
  * parse only copies them. Anything else (Basis, no supercompression, a failed worker) passes through unchanged: three then
  * decodes it as before.
@@ -74,7 +74,7 @@ export function prepareKtx2Zstd(files: Iterable<Uint8Array | undefined>): void {
   }
 }
 /** ENGINE-MEMORY EM19: at most this many files' levels are copied out and posted at once. The worker decodes one file at a
- *  time, so every further file's copies only waited in its queue (Pine's worker held 25.35 MB [H] of them at its peak); now
+ *  time, so every further file's copies only waited in its queue (one zone's worker held 25.35 MB [H] of them at its peak); now
  *  they wait on the page as the views into their own file they already were. Two keep the worker busy between replies. */
 const IN_FLIGHT = 2;
 let inFlight = 0;

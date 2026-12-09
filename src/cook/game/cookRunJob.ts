@@ -17,7 +17,7 @@ import type {ExpectedCopy} from './cookProvenance';
 import {installedRuntimeReads} from './installedRuntimeReads';
 
 /** A failed job's stderr in one line: its first error line ahead of the rest, so a code frame or report-only lines printed
- *  before it can't push the message out of the 600 characters (SF7: three tries of Nine Dragon said only "Invalid spawn file"). */
+ *  before it can't push the message out of the 600 characters (SF7: three tries of one zone said only "Invalid spawn file"). */
 export function stderrSummary(stderr: string): string {
   const lines = stderr.trim().split('\n'), error = lines.find(line => /^\w*Error(?: \[\w+\])?: /u.test(line));
   return [...error === undefined ? [] : [error], ...lines.filter(line => line !== error).slice(0, 6)].join(' | ').slice(0, 600);
@@ -69,7 +69,7 @@ async function rssMB(pid: number): Promise<number> {
 }
 const CAPTURE_BYTES = 2_000_000;
 /** SF6e: a failed job's whole captured stderr goes to `<scratch>/logs/<job>.stderr.log` beside its work folder, which the
- *  worker removes, so the error's full stack outlives the 600-character summary (Nalati's "Invalid spawn parts" hid its
+ *  worker removes, so the error's full stack outlives the 600-character summary (one zone's "Invalid spawn parts" hid its
  *  caller). Returns the file, or undefined when nothing was printed or it could not be written. */
 export function keepJobStderr(work: string, stderr: string): string | undefined {
   if (stderr.trim() === '') return undefined;

@@ -1,5 +1,5 @@
 /**
- * The javelins' law, renderer-free (CI12: the Nalati tape throws, lands and recovers real javelins without the spear's
+ * The javelins' law, renderer-free (CI12: the tape throws, lands and recovers real javelins without the spear's
  * view): the pool's slots, a throw's start, the flight (gravity at 120 Hz substeps, the head's sweep against the world and
  * the creatures), and how a javelin comes to rest: dropped beside a creature it hit, sunk in water, stuck in what takes a
  * point, or lying on what does not. three's vector maths only (no renderer, no page runtime); the world, the creatures,

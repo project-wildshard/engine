@@ -47,7 +47,7 @@ function needsWhite(object: THREE.Object3D): boolean {
 /**
  * White instance colours for `mesh`, given once this frame has drawn: three creates an instanced attribute's buffer in
  * its object update, before the draw hooks run, so colours set inside the hook were bound to no buffer, and the vertex
- * array three caches for the geometry and program kept them unbound (read as 0: Nine's mahjong diners drew black). This
+ * array three caches for the geometry and program kept them unbound (read as 0: one zone's mahjong diners drew black). This
  * frame draws the mesh as it was; the next uploads the colours before it binds them.
  */
 function giveWhiteColours(object: THREE.Object3D): void {
@@ -115,7 +115,7 @@ export class GraphShaderMaterial extends THREE.ShaderMaterial {
   castDepth: GraphShaderMaterial | null = null;
   /** EP7: the graph reads `instanceColour`. An instanced mesh drawn with no colours gets white ones at its first draw (the
    *  same pixels: `wsInstanceColour()` is white without them), so it shares the coloured instances' program instead of
-   *  compiling its own (Nine's architecture drew instanced sets and sitters apart from its walkers and plants) */
+   *  compiling its own (one zone's architecture drew instanced sets and sitters apart from its walkers and plants) */
   instanceColour = false;
   /** ZE7c: the graph reads the mesh's colour (`vertexColour`). One that does not is never multiplied by it: a props family
    *  variant keeps three's `vertexColors` off for it (declaredProps), or baked measure grey turned Pastel's rock grey */
@@ -331,7 +331,7 @@ function shaderMaterial(glsl: GraphGlsl, opts: GraphShaderOptions): GraphShaderM
   m.positionGridCompatible = !readsCodec(shaders.vertexShader.replaceAll(POSITION_DECODE, '')) && !readsObjectOrigin(ir.nodes);
   m.readsModelSpace = readsModelSpace(ir.nodes);
   m.readsNormals = readsNormals(ir.nodes);
-  // an offset turned out of world axes (`worldToLocal`, Driftwood's swaying kit) moves the same way in any mesh's space
+  // an offset turned out of world axes (`worldToLocal`, one zone's swaying kit) moves the same way in any mesh's space
   const offset = ir.stages['vertex.offset']?.offset;
   m.movesVertices = ir.stages['vertex.position'] !== undefined || (offset !== undefined && !(typeof offset === 'string' && ir.nodes[offset]?.op === 'worldToLocal'));
   m.instanceColour = readsInstanceColour(ir.nodes);
@@ -363,10 +363,10 @@ function shaderMaterial(glsl: GraphGlsl, opts: GraphShaderOptions): GraphShaderM
   return m;
 }
 
-/** NINE-DRAGON-BENCHMAX NB2: a validated graph's lowering, by its validated IR's identity and the emitter's options. The
+/** NB2: a validated graph's lowering, by its validated IR's identity and the emitter's options. The
  *  lowering is a pure function of the two (param values become uniforms, read at material creation, never in the text),
  *  and nothing writes a GraphGlsl after emission, so every compile of one validated IR under the same options (a shard's
- *  graph file compiled by each of its material catalogues: Nine's architecture graphs three times, ~110 ms each at CPU
+ *  graph file compiled by each of its material catalogues: one zone's architecture graphs three times, ~110 ms each at CPU
  *  x8) shares it. Keyed weakly: it lives as long as the validated IR that its caller holds (clientGraphs' file memo). */
 const emissions = new WeakMap<object, Map<string, GraphGlsl>>(), EMISSIONS_PER_GRAPH = 4;
 function emittedGraph(input: unknown, emit: Omit<ClassicGraphOptions, 'toon' | 'textures' | 'fog' | 'weighted'>, toon: ToonLook | undefined): GraphGlsl {

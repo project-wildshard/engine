@@ -23,7 +23,7 @@ export interface NearPlanOptions {
 /**
  * J500 rule 3 (Jake, 2026-11-23 ~13:05 Cancún: the far placeholder is only for zones that are genuinely far): the metres from
  * a cell's content square within which its far proxy is never drawn, one road cell (the road between two cells, its
- * diagonal at a crossing). Jake's Dunes clip showed a far proxy as a flat brown wedge at arm's length, Nalati's as a grey wall
+ * diagonal at a crossing). Jake's Dunes clip showed a far proxy as a flat brown wedge at arm's length, one zone's as a grey wall
  * across the road.
  */
 export function nearReach(pitch: number): number { return (pitch - CHUNK_HALF * 2) * Math.SQRT2; }
@@ -79,7 +79,7 @@ export function placeholderBlocksTiles(instance:string,entered:string|null,regis
 
 /** DL17 (G872) with D189: the cell the player is in, drawn by its regional runtime, skips its tile-view admission only when
  *  that runtime draws its own ground, through the tile registration (`registered`) or its manifest's `cellGround: 'world'`.
- *  A runtime whose ground is the cell's ring tiles (Pine) admits them like any neighbour: skipped, its far proxy stayed over
+ *  A runtime whose ground is the cell's ring tiles (one zone) admits them like any neighbour: skipped, its far proxy stayed over
  *  the spawn and its ground never drew. */
 export function admitsCellTiles(instance:string,drawn:string|null,registered:boolean,ownGround:boolean):boolean {
   return instance!==drawn||(!registered&&!ownGround);

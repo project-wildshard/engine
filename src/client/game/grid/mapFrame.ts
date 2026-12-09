@@ -2,7 +2,7 @@
  * A grid resident's maps in the home frame (playtest round 3). The page's minimap and full map draw in the home cell's
  * metres (the grid's overlays, `mapAt` in play.ts), while a resident shard registers its points of interest, zone names and
  * marks in its own cell's metres, as it does standalone. These facades move what a resident registers by its cell's offset
- * from the home, so Pine Hollow's THE RIDGE lands in Pine Hollow's cell and not in the home's. Everything else passes through.
+ * from the home, so one zone's THE RIDGE lands in one zone's cell and not in the home's. Everything else passes through.
  *
  *   const fullMap = shiftedFullMap(page.fullMap, cell.origin.x - home.x, cell.origin.z - home.z);
  */

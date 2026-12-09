@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DF8 / IPHONE13-DRIFTWOOD DW3 (mini-driftwood13m, 2026-11-20): name the work that runs outside the game's
+ * meta DF8 / DW3 (mini-driftwood13m, 2026-11-20): name the work that runs outside the game's
  * frame. On the iPhone 13 a third of the dock's frames over 50 ms had no update, render, link, upload or collection in them
  * ("other"), and WebKit's Timeline answers every record with a zero timestamp on iOS 18.6.2. With `debug.taskStamp` on, the
  * page stamps every callback the browser hands it (timers, animation frames, microtasks, event listeners and `on*`

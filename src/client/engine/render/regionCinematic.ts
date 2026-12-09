@@ -1,7 +1,7 @@
 /**
  * A cinematic level's own post inside a page that runs another chain (SHARD-PLATFORM SF63 follow-up, E435): its volumetric
  * shafts, its colour fringe and its film grain, the three effects the cinematic engine chain has and the clean one has not
- * (`Game.buildComposer`). A grid page shell runs the clean chain; a cinematic region (Pine Hollow's chain, Nalati's) carries
+ * (`Game.buildComposer`). A grid page shell runs the clean chain; a cinematic region (one zone's chain, a second zone's) carries
  * these into its cell, faded by its owner weight, and its sky clock drives the shafts as it does standalone.
  *
  * - **Compiled once, neutral.** The three effects join the page's one colour pass at install (`place`), in the cinematic

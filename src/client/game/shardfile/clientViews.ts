@@ -84,8 +84,8 @@ interface ViewPorts { terrain: string | NonNullable<Shardfile['terrain']> | null
 
 /** G784: absent `terrain.order`, the ground draws before the opaque surfaces laid on it (a road, a yard, a path), so a
  *  surface at the ground's depth always wins its tie. At renderOrder 0 three broke those ties by material id: a world's
- *  road showed on a cold entry, but a warm return rebuilt the tiles with newer materials and the ground won (Nalati's
- *  green road). Sunscar already asked for this (`order: -1`) to stay ahead of the horizon's rings. */
+ *  road showed on a cold entry, but a warm return rebuilt the tiles with newer materials and the ground won (one zone's
+ *  green road). A second zone already asked for this (`order: -1`) to stay ahead of the horizon's rings. */
 const TERRAIN_ORDER = -1;
 
 /**

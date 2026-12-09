@@ -34,10 +34,10 @@ export function declaredLevel(manifest: LevelLook, source: LevelLookSource): Lev
 }
 
 /**
- * QA 11-25 row 52 (FORMAT-PRUNE FP47b): a runtime page's level look (a discovery naming its client-plan entry, Nalati's
+ * QA 11-25 row 52 (FORMAT-PRUNE FP47b): a runtime page's level look (a discovery naming its client-plan entry, one zone's
  * kind) is its product's (`look.level`) over its discovery document's, as a declared page's is. SDK 0.4.32 on carries
  * no level look in discovery, so a runtime page that read discovery alone drew the plain sky with no HDRI, and its sky
- * rig refused at level.world (Nalati on SDK 0.4.34).
+ * rig refused at level.world (one zone on SDK 0.4.34).
  */
 export function nativePageLevel<M extends LevelLook>(manifest: M, source: LevelLookSource): Omit<M, 'horizon'> & LevelLook {
   return { ...withoutHorizon(manifest), ...declaredLevel(manifest, source) };

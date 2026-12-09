@@ -15,7 +15,7 @@ export type HeldKit = (slot: number) => HeldLook | null;
 export interface HeldProp { readonly row: string; readonly prop: THREE.Group; readonly hand: 'right' | 'left'; readonly kit: number }
 
 /** The server's slot for each row a page can hold: its slot map (kit melee, levers, ranged), or, for a native kit with none
- *  (Driftwood's swords, Nalati's bow, sabre and spear), each row's place in the kit's order, which is the server's
+ *  (one zone's swords, a second zone's bow, sabre and spear), each row's place in the kit's order, which is the server's
  *  (`selection.slots`). The one numbering a page sends a swap by, follows the server's word by, and draws others' hands by. */
 export function kitSlots(slots: ReadonlyMap<string, number>, kit: readonly string[]): ReadonlyMap<string, number> {
   return slots.size > 0 ? slots : new Map(kit.map((row, at) => [row, at]));

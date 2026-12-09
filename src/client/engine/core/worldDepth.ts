@@ -1,5 +1,5 @@
 /**
- * The scene pass that keeps the world's depth for the post chain (PINE-HOLLOW-REMASTER, the render-fix lane).
+ * The scene pass that keeps the world's depth for the post chain (a shard remaster's render-fix lane).
  *
  * Every first-person viewmodel (the crossbow, the rifles, the longbow, the sword, the swim hands, the hoverboard, the
  * skinning knife) draws a clearer at renderOrder 999 whose `onBeforeRender` calls `renderer.clearDepth()`, so the weapon
@@ -31,7 +31,7 @@ import type { Renderer } from '../render/renderer';
  * read it directly (Game.buildComposer). Same colour for the world; on the weapon only the pixels where two of its own
  * parts meet can round the other way (the crossbow's arrow on its rail: ~0.01–0.03 % of the frame), and the march /
  * god rays see the weapon ~0.1 m away instead of ~0.4 m (no visible difference: 0.4 m of air). −0.07…−0.17 ms on the
- * M5 at 1206×2622 (scripts/pine-hollow-gpu.mjs, the old `depthcopy` subtraction), more on the phone's narrower memory.
+ * M5 at 1206×2622 (a shard's scripts/*-gpu.mjs, the old `depthcopy` subtraction), more on the phone's narrower memory.
  */
 const DEPTH_SLICES: readonly (readonly [number, number])[] = [[0.225, 0.3], [0.15, 0.225], [0.075, 0.15], [0, 0.075]];
 

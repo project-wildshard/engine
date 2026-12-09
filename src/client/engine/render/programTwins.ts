@@ -1,5 +1,5 @@
 /**
- * meta DRIFTWOOD-FPS DF8 (mini-dwfps2, 2026-11-23): the device slot `debug.programTwins` leaves out program variants the
+ * meta DF8 (mini-dwfps2, 2026-11-23): the device slot `debug.programTwins` leaves out program variants the
  * grid page builds but never draws, and draws define-only twins with one program, so fewer programs exist at phone Low.
  * - **The page's warm rigs on the grid** (game/session/finish.ts): on a grid page every row draws in a region's creature
  *   manager (in a cell, and on the road the home region's, `LiveGridSession.roadAnimals`), whose own warm rigs carry the
@@ -17,7 +17,7 @@ import { TIER } from '../core/tier';
 
 export const PROGRAM_TWINS_SLOT = 'debug.programTwins';
 export const PROGRAM_TWINS_DEFAULT = false;
-/** Unset at phone Low: on (meta DRIFTWOOD-FPS DF8, mini-dwfps2, 2026-11-23). */
+/** Unset at phone Low: on (meta DF8, mini-dwfps2, 2026-11-23). */
 export const PROGRAM_TWINS_PHONE_LOW = true;
 
 /** The slot's value: a boolean (or a capture's `true`/`on`/1) wins; unset, PROGRAM_TWINS_PHONE_LOW at phone Low, else PROGRAM_TWINS_DEFAULT. */

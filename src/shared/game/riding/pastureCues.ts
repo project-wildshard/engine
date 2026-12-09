@@ -1,5 +1,5 @@
 /**
- * A pasture raid's presentation cues, renderer-free (CI12: the Nalati tape reads the same "Wolves are raiding…" rows the page
+ * A pasture raid's presentation cues, renderer-free (CI12: the tape reads the same "Wolves are raiding…" rows the page
  * toasts): the raid controller's cue keys (start, taken, drivenOff, crack) mapped through the admitted pasture actor's cue
  * rows into ordered cue values, with the actor a cue names. `PagePastureRaid` and the native population (its
  * `pastureCues` port) both read them; a restore cues nothing.

@@ -18,8 +18,8 @@ import { ARM_CLIPS, SWIM_CLIPS, armClipNames } from './armClips';
 //                   weapons as children of R_weapon, the clips' metadata in vm_root's extras) played on the two
 //                   channels, or — `swim` — its looping swim clips blended by speed with the stroke's phase set from outside
 //   swordArmsOf     a RigArms as the engine Sword's animated rig (Sword.ts `SwordArms`)
-//   RigArmsOptions  the rig's clip aliases (default ARM_CLIPS + SWIM_CLIPS), held moves, walk rate, look lag and blade; Driftwood's
-//                   castaway arms use the defaults, Nine's ink rig (G441, W3) its own row
+//   RigArmsOptions  the rig's clip aliases (default ARM_CLIPS + SWIM_CLIPS), held moves, walk rate, look lag and blade; one zone's
+//                   castaway arms use the defaults, one zone's ink rig (G441, W3) its own row
 import {
   type AnimationAction, type AnimationClip, Bone, DetachedBindMode, Float32BufferAttribute, Group, Matrix4, type Mesh, type Object3D, Skeleton,
   SkinnedMesh, Uint16BufferAttribute, type Vector2, Vector3,
@@ -36,7 +36,7 @@ export function vmScale(worldFov: number, vmFov: number = VM_FOV): number {
   return Math.tan((worldFov * Math.PI) / 360) / Math.tan((vmFov * Math.PI) / 360);
 }
 
-// ───────────────────────────── a baked rig (Driftwood's castaway arms) ─────────────────────────────
+// ───────────────────────────── a baked rig (one zone's castaway arms) ─────────────────────────────
 
 /** vm_root's extras (bake.mjs): each clip's side / loop / the engine's timing, the blade per weapon, the swim water line */
 export interface RigMeta {
@@ -72,7 +72,7 @@ const DEFAULTS = { aliases: { ...ARM_CLIPS, ...SWIM_CLIPS }, holdRight: ['charge
 /**
  * NF15: `mesh`, a rigid part, as a skinned mesh in its place on one identity bone that no scene holds (detached, identity
  * bind): skinning multiplies by identity, the same pixels, drawn through the skinned meshes' program instead of one of its
- * own (Nine's sword hulls shared nothing with the arm hulls but the skinning). Its geometry (shared by the rig's clones)
+ * own (one zone's sword hulls shared nothing with the arm hulls but the skinning). Its geometry (shared by the rig's clones)
  * takes the single-bone channels once.
  */
 export function skinRigid(mesh: Mesh): SkinnedMesh {

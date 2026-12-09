@@ -396,7 +396,7 @@ export class GrazerBrain<A extends AnimalSim> extends GroupBrain<A> {
   trust = 0;
   /** the stallion's ALERT, 0..100 */
   alert = 0;
-  /** true while taming (B8, src/shards/nalati-grasslands/ride/Taming.ts) owns `alert` — the herd stops writing it */
+  /** true while taming (B8, a shard's ride/Taming.ts) owns `alert` — the herd stops writing it */
   alertOwned = false;
   get calm(): number { return 1 - this.alert / 100; }
   ridden: A | null = null;
@@ -847,7 +847,7 @@ export class GrazerBrain<A extends AnimalSim> extends GroupBrain<A> {
   /** the stallion leads the herd away from (x, z) at a gallop (taming: ALERT maxed with some trust) — not a stampede */
   leadAway(x: number, z: number): void { this.requireHerd(); if (this.runHerdGuest('leadAway',undefined,undefined,false,{'context.argX':x,'context.argZ':z})) return; this.startFlight(x, z, false); }
   /** the stallion leaves the herd for good (tamed): the herd grazes on without a guard */
-  /** a stallion of another kind joins this herd as its stallion (the elite Argymaq, src/shards/nalati-grasslands/combat/elites.ts). Without the
+  /** a stallion of another kind joins this herd as its stallion (an elite, a shard's combat/elites.ts). Without the
    *  registration his brain (thinkHorse → forThink) found no herd and built a fresh one every tick — he was never BEATEN
    *  and the mares were re-homed into throwaway herds (GrazerBrain<A>.all grew at 10 Hz) */
   adoptStallion(a: A): void { this.requireHerd(); if (this.runHerdGuest('adopt',undefined,a)) return; if (!this.members.includes(a)) this.members.push(a); this.stallion = a; this.setStallion('watch'); }

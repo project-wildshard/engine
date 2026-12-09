@@ -1,6 +1,6 @@
 /**
- * meta DRIFTWOOD-FPS DF13 (mini-df13, 2026-11-20): the steady per-frame update cuts, each behind its own device slot.
- * Driftwood's phone Low update was 3.8 to 4.6 ms p50 at the bench's 3x CPU against a 3.0 ms line; the frame meter names
+ * meta DF13 (mini-df13, 2026-11-20): the steady per-frame update cuts, each behind its own device slot.
+ * One zone's phone Low update was 3.8 to 4.6 ms p50 at the bench's 3x CPU against a 3.0 ms line; the frame meter names
  * every system (core/frameCost.ts), and these slots take the largest steady ones that a frame can skip or cache without
  * changing what the player sees. Each slot is read once per page: a saved boolean wins; unset, it follows
  * UPDATE_LEAN_PHONE_LOW at phone Low and is off everywhere else. Every default is off until cooled iPhone pairs decide.

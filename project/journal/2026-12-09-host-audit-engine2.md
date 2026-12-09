@@ -43,3 +43,7 @@ releases; it cuts none.
 - Batch 4: the long tail of one- and two-name files (sim, loot, quest,
   explore, settings). Usage examples in JSDoc take `<slug>` where they
   named a zone's slug.
+- Batch 5: one-name files across server ai, cook, audio, input, core.
+  Left: comments that cite an identifier that is itself a zone name
+  (PINE_PACK_KINDS, PineHollowSfx, PineDayNight in code); renaming those
+  is code, not this sweep.

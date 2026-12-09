@@ -23,7 +23,7 @@ export const LOW_PIXEL_RATIO = 1;
 /** Long edge of shard textures prepared for phone Low. */
 export const LOW_TEXTURE_EDGE = 512;
 /** Edge of a repeat-wrapped layered (array) texture prepared for phone Low: at 1 drawing pixel per CSS pixel a 2-3 m
- * paint repeat at 256 texels still out-resolves a wall at arm's length (MG10: Nine's 9-layer paint array 12.6 -> 3.1 MB). */
+ * paint repeat at 256 texels still out-resolves a wall at arm's length (MG10: one zone's 9-layer paint array 12.6 -> 3.1 MB). */
 export const LOW_LAYER_EDGE = 256;
 /** the page hears this when a pick that sizes the drawing buffer changes (Game applies it in its next drawn frame) */
 export const PIXELS_EVENT = 'ws:pixels';
@@ -52,9 +52,9 @@ export function noteFastFrames(): void {
 }
 /** MG3: whether Low Power Mode looks on (the idle title read rAF capped near 30 Hz this tab, and nothing faster since) */
 export function lowPowerOn(): boolean { return lowPowerReading()?.verdict === 'likely' && (outrun === null || outrun !== titleReading()); }
-/** QA 2026-11-23-b row 8 (Jake on his iPhone 17 Pro, staging v0.1.74: *"Graphics feel pretty bad and pixelated on driftwood"*; the
+/** QA 2026-11-23-b row 8 (Jake on his iPhone 17 Pro, staging v0.1.74: *"Graphics feel pretty bad and pixelated on [one zone]"*; the
  *  card read "low power likely"): the guess no longer holds a phone on Low. MG3's hold ran Low (1 drawing pixel per CSS pixel and
- *  every DRIFTWOOD-FPS phone Low cut) on a rAF cadence read off the title, a guess a busy title or a flagship can trip. Low is
+ *  every fps-plan phone Low cut) on a rAF cadence read off the title, a guess a busy title or a flagship can trip. Low is
  *  now only a pick (Settings, or a bench's saved `graphics`); the reading stays diagnostics (the loading card, Copy
  *  diagnostics). A Low that Low Power Mode forces comes back only behind a measured frame-rate need of the play itself. */
 const GUESS_HOLDS_LOW = false;

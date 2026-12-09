@@ -36,7 +36,7 @@ export function scopedSpecimenLibrarySource(source: Shardfile, assets: ReadonlyM
 }
 
 /** Run `steps` to its result, pausing after each 8 ms of them, or sooner once the frame's shared build budget is spent:
- *  the grid admits several products at once, and their own clocks alone stacked 45-65 ms of steps into one Pine frame
+ *  the grid admits several products at once, and their own clocks alone stacked 45-65 ms of steps into one frame
  *  (a live admission paints in between). */
 const drive = <T>(steps: Generator<void, T>): T => { for (;;) { const step = steps.next(); if (step.done === true) return step.value; } };
 
@@ -332,7 +332,7 @@ export function folderPostCost(source:Shardfile,bytes:(hash:string)=>Uint8Array|
 }
 /** The wire a product claim holds: every file's and common's compressed bytes. The grid's transport release
  * (`accountTransportRelease`) shrinks the claim by each released file's `compressed`, so a claim below this would
- * shrink past zero. A build-stamped residency is static evidence that a repack can carry stale (Brasscap rev 3's
+ * shrink past zero. A build-stamped residency is static evidence that a repack can carry stale (one zone rev 3's
  * receipt says 2.93 MB over 4.67 MB of wire), so it never claims less than this floor. */
 function shardfileWireBytes(source: Shardfile): number {
   return source.files.reduce((sum, file) => sum + file.compressed, 0)
@@ -410,7 +410,7 @@ const NEIGHBOUR_UNREAD: ReadonlySet<string> = new Set(['world/scenes']);
 /** Neighbours stream terrain, props tiles and placeholders through ClientAssets.read; bound whole geometry belongs to the entered runtime.
  * Keep every synchronous panel, material, physics and simulation reference, including dependencies shared with a tile.
  * World scenes read every file through the product's asynchronous `file()` (a released file is read again from the
- * cache or the network), so a neighbour holds none of its scene-only bytes (Nine's world GLBs were ~100 MB of a phone
+ * cache or the network), so a neighbour holds none of its scene-only bytes (one zone's world GLBs were ~100 MB of a phone
  * renderer). */
 export function neighbourFolderFiles(source: Shardfile): readonly string[] {
   const steps = runtimeOnlyFolderFilesSteps(neighbourSource(source), NEIGHBOUR_UNREAD);

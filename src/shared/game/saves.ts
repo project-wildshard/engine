@@ -13,7 +13,7 @@ export const purseSave: SaveSlot<number> = saves.define(purseKey);
 const OwnedSchema = v.object({ owned: strings, worn: strings });
 const ownedKey: SaveKeyDef<{ owned: string[]; worn: string[]; }> = { key: 'owned', scope: 'shard', version: 1, schema: OwnedSchema, initial: () => ({ owned: [], worn: [] }) };
 export const ownedSave: SaveSlot<{ owned: string[]; worn: string[]; }> = saves.define(ownedKey);
-/** MIRROR-SALT-ZONE MSZ19: a player's vehicles on one shard. A vehicle itself is never saved (a dock makes it): the kinds and
+/** MSZ19: a player's vehicles on one shard. A vehicle itself is never saved (a dock makes it): the kinds and
  *  colours a player has unlocked, colours by kind id, and the kind they last picked at a dock. */
 export interface VehicleGarageState { kinds: string[]; colours: Record<string, string[]>; last: string | null }
 const vehicleGarageKey: SaveKeyDef<VehicleGarageState> = { key: 'vehicles', scope: 'shard', version: 1, schema: v.object({ kinds: strings, colours: v.record(v.string(), strings), last: v.nullable(v.string()) }), initial: () => ({ kinds: [], colours: {}, last: null }) };

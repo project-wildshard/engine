@@ -30,7 +30,7 @@ const chunks = new Map<string, { raw: string; resolved: string }>();
 const chunkText: Readonly<Record<string, string | undefined>> = THREE.ShaderChunk;
 
 /** STR35: each chunk's source key, kept while the chunk's own text is the same, so a replayed program's chunk check hashes a
- *  chunk once and not once per request (Pine's warm boot made 231 finishing requests of about 71 chunks each) */
+ *  chunk once and not once per request (one zone's warm boot made 231 finishing requests of about 71 chunks each) */
 const chunkKeys = new Map<string, { raw: string; key: string }>();
 function chunkKey(name: string, raw: string): string {
   const known = chunkKeys.get(name);
@@ -118,6 +118,6 @@ export function finishShaderText(shader: ShaderText): void {
   byCounts.set(counts, { vertex: shader.vertexShader, fragment: shader.fragmentShader, chunks: read });
 }
 
-/** MG9: forget every finished program text and resolved chunk (once the boot's programs are built: Pine held 26 finished
+/** MG9: forget every finished program text and resolved chunk (once the boot's programs are built: one zone held 26 finished
  *  fragment shaders, 4.4 MB of strings, through play). A program built later resolves its text again, as the first did. */
 export function forgetShaderText(): void { finished.clear(); entries = 0; chunks.clear(); chunkKeys.clear(); }

@@ -39,7 +39,7 @@ export async function stepRingsUntil<T>(entry: Promise<T>, ports: LoadingRingPor
   return result;
 }
 
-/** GO7, Signal Dunes: a client-page home (sunscar-dunes, entered from the deck) enters its tiles from its regional presentation,
+/** GO7, one zone: a client-page home (a data-only zone, entered from the deck) enters its tiles from its regional presentation,
  *  through the registration's `enter` (regionalWorld.ts), and the home waits on that render readiness in loading step `home` just
  *  as a data home waits on `enterOffered`. The page hands its regions this registration: every entry steps the rings until the
  *  page loop runs, and in play (the loop running) it adds nothing. Entries waiting together share one pump (Codex: one each

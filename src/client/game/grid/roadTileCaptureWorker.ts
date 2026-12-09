@@ -21,13 +21,13 @@ export interface CaptureJob {
 export interface CaptureResult { readonly fine: readonly RoadTileReference[]; readonly coarse: readonly RoadTileReference[] }
 
 /**
- * meta IPHONE13-DRIFTWOOD DW12 (mini-dw12c, 2026-11-21): the capture job through reused arenas (`roadTileGeometry.ts`
+ * meta DW12 (mini-dw12c, 2026-11-21): the capture job through reused arenas (`roadTileGeometry.ts`
  * `RoadTileArena`), its cache puts without a second copy, and its worker retired once each road's capture drains. Device
  * slot `debug.roadCaptureLean`; unset, ROAD_CAPTURE_LEAN_DEFAULT.
  *
  * Off by default: alone in headless WebKit a ~35 MB job's capture went from +156..173 MB of WebContent to +37..39, but in
  * the page the deck's capture adds only ~20 to 65 MB over its window, and three alternating pairs of the SB38a probe on
- * Driftwood (402x874 @3, phone Low, 30 s still) did not move the WebContent + GPU peak: off 1,528 / 1,493 / 1,400 MB, on
+ * one zone (402x874 @3, phone Low, 30 s still) did not move the WebContent + GPU peak: off 1,528 / 1,493 / 1,400 MB, on
  * 1,512 / 1,500 / 1,440 (the outer road's own rise 195 / 195 / 140 against 182 / 179 / 133).
  */
 export const ROAD_CAPTURE_LEAN_SLOT = 'debug.roadCaptureLean';

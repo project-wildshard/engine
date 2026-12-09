@@ -205,7 +205,7 @@ export class MapPainter {
     const px = sx(pos.x), py = sz(pos.z), r = Math.max(7 * this.view.dpr(), fs * 0.6);
     const tally = this.view.tally() ? this.layTally(list, ox, oy + side, side) : null;
     if (tally !== null) held.push(tally);
-    // the minimap's marks (Driftwood's sea chart: every unfound sea glass piece, E314) — under the pins, no labels, not
+    // the minimap's marks (one zone's sea chart: every unfound sea glass piece, E314) — under the pins, no labels, not
     // tallied; a bead in the piece's colour inside a white ring (a quest marker is a cyan diamond, a place a white dot)
     const marks = this.view.minimap.marks;
     if (marks.length > 0) {
@@ -277,7 +277,7 @@ export class MapPainter {
    *  then every label, placed where it covers no other label, marker or your arrow (`you`) */
   private drawPois(list: Pin[], sx: (x: number) => number, sz: (z: number) => number, fs: number, you: { x: number; y: number; r: number }, avoid: readonly Box[], named = true): void {
     const ctx = this.view.ctx, d = this.view.dpr();
-    // the shard's zone names (setZones — Pine Hollow's THE RIDGE, THE OLD-GROWTH, …): big faint caps under everything, up to 2.5×
+    // the shard's zone names (setZones — one zone's THE RIDGE, THE OLD-GROWTH, …): big faint caps under everything, up to 2.5×
     if (this.view._zoom() <= 2.5 && this.view.zones().length > 0) {
       const zfs = fs * 1.15;
       ctx.font = `600 ${zfs}px Rajdhani, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

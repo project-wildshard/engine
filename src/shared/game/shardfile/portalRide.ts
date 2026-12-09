@@ -118,7 +118,7 @@ interface SeatSaved { held: Point | null; ride: PortalRideState }
 
 const releases = new WeakMap<object, Set<(player: string) => void>>();
 /** A seat a player left rides anew, as its next page does: a page's ride starts with no road entered, so a room that kept the
- *  last occupant's road sent a player who left from the menu and came back out of Nine Dragon's shared square pad by the old
+ *  last occupant's road sent a player who left from the menu and came back out of one zone's shared square pad by the old
  *  road while the page showed the first (v0.1.81, opus-fp21: the page drew the north deck, the room seated the south one). A
  *  room calls this when a seat empties; a body it removes rides anew already. */
 export function releasePortalRides(host: object, player: string): void { for (const run of releases.get(host) ?? []) run(player); }

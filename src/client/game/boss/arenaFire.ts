@@ -40,7 +40,7 @@ export function lendOpenArenaView(fight: OpenArenaFight, scope: Scope): void {
 }
 
 /** The phase-3 fire's instanced flames and smoke (each copy's aInst: the flames' heat, front and seed, the smoke's age,
- *  glow and seed) and their looks. The fight's fire view module draws them (Nalati zero R6: behaviour/titanFireView). */
+ *  glow and seed) and their looks. The fight's fire view module draws them (one zone zero R6: behaviour/titanFireView). */
 export class ArenaFireView {
   readonly flames: THREE.InstancedMesh;
   readonly smoke: THREE.InstancedMesh;
@@ -74,7 +74,7 @@ export class ArenaFireView {
 
 /** Whirlwinds: their laws and gate are ArenaWhirls (arenaWhirls.ts, renderer-free); this view holds the caller's funnel
  *  meshes (one per law) and debris (its instanced mesh), shows each funnel above .02 of its ease, and lends them to the
- *  fight's whirl view module, which draws their turn, breathe and sink and the debris spiral (Nalati zero R6:
+ *  fight's whirl view module, which draws their turn, breathe and sink and the debris spiral (one zone zero R6:
  *  behaviour/titanWhirlsView) from what `drawn` holds after each update. */
 export class ArenaWhirlsView {
   private readonly rows: ArenaWhirlsRows;

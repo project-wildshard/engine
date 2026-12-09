@@ -12,8 +12,8 @@
  *
  * A model on the species rigs (`rig.species`) is stood up by the Explorer as an Animal of that kind, so its clip row
  * plays the species' gaits. A `shared/…` model (src/client/engine/models/) used by several shards says so on its card; `pipeline`
- * tells how THIS shard makes it when the model's own list covers them all (a boar: a lofted code rig on Driftwood, a
- * Hunyuan3D-2 hull on that rig in Pine Hollow).
+ * tells how THIS shard makes it when the model's own list covers them all (a boar: a lofted code rig on one zone, a
+ * Hunyuan3D-2 hull on that rig in a second zone).
  */
 import { app } from '../app/runtime';
 import * as THREE from 'three';

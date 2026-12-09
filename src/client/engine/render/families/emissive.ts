@@ -2,9 +2,9 @@
  * The emissive material family (SHARD-PLATFORM SF10a part 2): unlit light. Three shapes on three's MeshBasicMaterial:
  * - a **surface**: tint × intensity (HDR) × the vertex colours × a colour map, opaque or additive; lit windows, light
  *   boxes, lamps;
- * - a **tube** (Nine Dragon's neon calligraphy): a glyph drawn from a distance field with a whitened core, a darker
+ * - a **tube** (one zone's neon calligraphy): a glyph drawn from a distance field with a whitened core, a darker
  *   glass rim, an optional seam and a short halo, added over what is behind it;
- * - a **sky** (Signal Dunes' painted dusk): a dome at infinity from one or two seamless panorama strips, blended by the
+ * - a **sky** (a second zone's painted dusk): a dome at infinity from one or two seamless panorama strips, blended by the
  *   look's `blend` (a runtime adapter feeds it: the dusk), with a held horizon, a soft top and crisp stars.
  * Every shape flickers by a seed (0 = steady) on the look's clock and takes a share of the fog: transmittance ^ `fog`
  * (an additive emitter only dims; an opaque one also takes that share of the fog's colour). The share is measured from

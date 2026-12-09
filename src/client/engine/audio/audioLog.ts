@@ -1,6 +1,6 @@
 /**
- * The audio trigger log (PINE-HOLLOW-REMASTER A-rows, the audio-wiring lane): every music scene / phase / sting / deck, every
- * Pine Hollow one-shot and bark, every ambience bed coming up or going down, pushed as one small record — a headless check
+ * The audio trigger log (a shard remaster's A-rows, the audio-wiring lane): every music scene / phase / sting / deck, every
+ * one zone one-shot and bark, every ambience bed coming up or going down, pushed as one small record — a headless check
  * reads `window.__audioLog` to prove a trigger fired (and whether its sound was decoded: `ok`). A ring of the last 400;
  * nothing else reads it and it never touches the audio graph.
  *

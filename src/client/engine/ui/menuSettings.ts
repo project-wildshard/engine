@@ -21,7 +21,7 @@ import { nameSettingRows } from './namePrompt';
 
 // The talk key the online shell's voice card reads comes from the game's own bindings (voiceSettings.ts lendVoiceTalkKeys)
 lendVoiceTalkKeys(() => app.input.bindings.entries());
-// QA 12-01 row 14: and whether another live binding takes a key now, so B with Pine's crossbow up cycles bolts and opens no mic
+// QA 12-01 row 14: and whether another live binding takes a key now, so B with one zone's crossbow up cycles bolts and opens no mic
 lendVoiceKeyOwner(code => app.input.ownsOther(code, VOICE_TALK));
 
 export interface SettingsCtx { weapons: ReadonlySet<string>; melee: boolean; tracers: boolean; huntersEye: boolean; chunk: LevelSpec }
@@ -111,7 +111,7 @@ export function buildMenuSettings(host: MenuSettingsHost, state: MenuSettingsSta
     put('controls.lock', picker('lockCam', engineString('s_21ed7056ff10'), lockCams, () => (getNumber('lockCam') >= 0.75 ? '1' : getNumber('lockCam') > 0.1 ? '0.5' : '0'), (v) => { setNumber('lockCam', Number(v)); }),
       sw('autoLock', engineString('s_c436a89a4252')), el('ws-gmenu-note', engineString('s_c12db72ef23e')));
     put('controls.aim', sw('aimAssist', engineString('s_714896153134')), [(c) => c.huntersEye, sw('huntersEye', engineString('s_80f6259cced8'))],
-      [(c) => c.tracers, sw('tracers', engineString('s_702cb41e280a'))]); // NALATI-MERGE F7: the bow draws no tracers
+      [(c) => c.tracers, sw('tracers', engineString('s_702cb41e280a'))]); // F7: the bow draws no tracers
     put('controls.touch', ...touchRows(host.scope, applyPending), [() => CAN_VIBRATE, sw('haptics', engineString('s_59e1fd02f6c2'))]); // vibrate: Android only
     // the title's panel outlives a level, so it owns its key bindings
     state.controlsPanel = buildControlsPanel(host.title === true ? host.scope : (app.levelScope ?? app.engineScope)); put('controls.keys', state.controlsPanel);

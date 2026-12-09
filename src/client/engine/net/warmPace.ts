@@ -1,7 +1,7 @@
 /**
- * meta DRIFTWOOD-FPS DF10 (mini-df10): the warm other-player body (NET-LAG NL4, otherPlayers.ts) drawn one frame in
+ * meta DF10 (mini-df10): the warm other-player body (NET-LAG NL4, otherPlayers.ts) drawn one frame in
  * WARM_EVERY once it has settled. It is drawn under the world every frame so a first other player never links its programs
- * in the frame it appears: 8 draws a frame across Driftwood's whole route at phone Low, with nobody else there. Drawn on a
+ * in the frame it appears: 8 draws a frame across one zone's whole route at phone Low, with nobody else there. Drawn on a
  * pace, its programs still stay built and current (a lighting change relinks them on its next drawn frame, never on a
  * player's first). With the device slot `debug.warmPace` on (unset: WARM_PACE_PHONE_LOW at phone Low) the body draws every
  * frame for WARM_SETTLE frames after its kit's items fill its hand (the boot's and the road's warm-ups take it then), then

@@ -4,7 +4,7 @@ type Attribute = BufferAttribute | InterleavedBufferAttribute;
 interface Scan { readonly parts: readonly { readonly index: number; readonly centre: Vector3; readonly extent: Vector3 }[]; readonly minSum: number; readonly maxSum: number }
 interface Scanned { readonly inputs: readonly Attribute[]; readonly versions: readonly number[]; readonly bones: number; readonly bind: readonly number[]; readonly scan: Scan | null }
 /** One scan per geometry, uploaded attribute versions, bone count and bind matrix: a herd's skinned copies share their
- *  geometry and bind pose, so the vertex walk runs once rather than once per copy (Pine's afterKit, G590). */
+ *  geometry and bind pose, so the vertex walk runs once rather than once per copy (one zone's afterKit, G590). */
 const scans = new WeakMap<BufferGeometry, Scanned[]>();
 const version = (attribute: Attribute): number => 'isInterleavedBufferAttribute' in attribute ? attribute.data.version : attribute.version;
 
@@ -18,7 +18,7 @@ function plainChannel(attribute: Attribute, width: number): { array: ArrayLike<n
 }
 
 /** scanSkin over plain typed arrays: the same values and the same float operations in the same order as the accessor walk
- *  (Vector3.applyMatrix4's homogeneous divide, Box3.expandByPoint's min / max), several times faster: Pine's roaming herd
+ *  (Vector3.applyMatrix4's homogeneous divide, Box3.expandByPoint's min / max), several times faster: one zone's roaming herd
  *  scan was one 124 ms task at phone CPU speed. */
 function scanPlainSkin(mesh: SkinnedMesh, position: Attribute, indices: Attribute, weights: Attribute): Scan | null | undefined {
   const p = plainChannel(position, 3), s = plainChannel(indices, 4), w = plainChannel(weights, 4);

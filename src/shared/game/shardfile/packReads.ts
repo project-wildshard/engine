@@ -72,7 +72,7 @@ export function readPackWhole(owner: object, pack: Pack,
 }
 
 /** MF7: let a product's verified whole packs go once its boot has built what they fed, from every table that holds them
- *  (admission's phase reader keys its own copy of the index: on the Simulator all 11 of Pine Hollow's, 41.8 MB, stayed
+ *  (admission's phase reader keys its own copy of the index: on the Simulator all 11 of one zone's, 41.8 MB, stayed
  *  there), and keep none read later: each later wave reads and verifies its pack again (from the content cache when it
  *  is there), as every released member does. */
 export function releasePackWholes(packs: readonly Pack[]): void {

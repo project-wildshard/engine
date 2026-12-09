@@ -6,7 +6,7 @@ import { outputDescriptor } from './outputDescriptor';
 import type { ShardFolder } from './shardFolder';
 
 /**
- * MIRROR-SALT-ZONE MSZ6: a product's `world/vehicles` section (format 0.53.0), read on every install path: the one-shard
+ * MSZ6: a product's `world/vehicles` section (format 0.53.0), read on every install path: the one-shard
  * page, the scene client plan, the grid data cell and the dedicated cell server.
  *
  * MSZ9b: the server's `VehicleRuntime` runs its docks' vehicles and each page follows them (`FollowedVehicles`); format's

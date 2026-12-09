@@ -22,7 +22,7 @@ const heldRefs = new WeakMap<THREE.Texture, WeakRef<THREE.Texture>>();
 /** QA 11-30 row 7: a retired texture's pixels live only in the renderer that drew it. A same-page zone entry (ZONE-ENTRY ZE10a2)
  *  disposes that renderer and builds the next zone on a new one over the same context; a page cache that still held the
  *  texture then handed the new renderer a texture with no mip chain and no storage ("Compressed texture Image_0 has no
- *  mipmaps and is not resident on this renderer", phone WebKit's Nalati arrival from Driftwood). So the renderer's disposal
+ *  mipmaps and is not resident on this renderer", phone WebKit's one zone arrival from a second zone). So the renderer's disposal
  *  disposes every texture it retired, first, while its storage is still known: the GL texture is deleted on the kept context
  *  and every cache that keeps a texture until it is disposed forgets it, so the next zone reads it again. */
 function retireWithRenderer(renderer: DrawTarget, held: Set<WeakRef<THREE.Texture>>, retired: WeakMap<THREE.Texture, unknown>): void {

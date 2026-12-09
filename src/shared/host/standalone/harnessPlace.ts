@@ -9,7 +9,7 @@ export interface HarnessHits { readonly hits: number }
 export interface HarnessGod { readonly god: true }
 export const isHarnessGod = (value: unknown): value is HarnessGod => typeof value === 'object' && value !== null && 'god' in value && value.god === true;
 /** A golden camera's spectator: every creature in the world the player stands in holds where it is, from now on, so none
- * wakes, charges or bites the player the camera streams round (Pine's bear den killed it, and the shot streamed round spawn). */
+ * wakes, charges or bites the player the camera streams round (one zone's bear den killed it, and the shot streamed round spawn). */
 export interface HarnessStill { readonly still: true }
 export const isHarnessStill = (value: unknown): value is HarnessStill => typeof value === 'object' && value !== null && 'still' in value && value.still === true;
 /** Raise one of this player's flags, for a door whose quest step a proof can't reach in its minutes (a thrall hunt at night). */

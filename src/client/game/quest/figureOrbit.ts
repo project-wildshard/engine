@@ -1,5 +1,5 @@
-/** A quest figure's walk round its ring (Nalati's child Ayan), as numbers only: no scene, renderer or prompt. The page's
- *  figure group (figures.ts) moves its feet and moving piece by it, and the Node simulation (CI12's Nalati tape) drives
+/** A quest figure's walk round its ring (one zone's child Ayan), as numbers only: no scene, renderer or prompt. The page's
+ *  figure group (figures.ts) moves its feet and moving piece by it, and the Node simulation (CI12's one zone tape) drives
  *  the same step without a renderer. */
 
 /** The admitted orbit row (format/figures.ts `motion.orbit`): the ring's centre and radius (m), its angular speed

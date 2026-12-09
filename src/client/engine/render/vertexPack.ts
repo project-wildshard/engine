@@ -3,7 +3,7 @@
  *
  * Most of a zone's vertex bytes reach the GPU as Float32 even where the file held them compact: the intake widens a
  * quantized model back to plain floats for its CPU readers (welds, tiling, colliders, the rest pools), and generated
- * meshes (terrain splats, creature skins, held items) never were compact. Pine at phone Low held 8.8 MB of Float32
+ * meshes (terrain splats, creature skins, held items) never were compact. One zone at phone Low held 8.8 MB of Float32
  * normals, 7.5 MB of UVs, 6.1 MB of colours and 4.3 MB of skin weights in GL buffers.
  *
  * `installVertexPack` keeps every CPU reader as it is and changes only what the GPU holds. A static Float32 vertex
@@ -51,7 +51,7 @@ function format(type: PackFormat['type'], size: number): PackFormat {
 export function packFormat(name: string, data: Float32Array, size: number): PackFormat | null {
   if (size < 2 || size > 4 || data.length === 0 || data.length % size !== 0 || /position/iu.test(name) || name.startsWith('instance')) return null;
   // DW3 (mini-driftwood13e): an indexed loop, not `for…of`: on the iPhone the array iterator made this scan most of the
-  // Driftwood road deck's 250 ms first draw (24.5 MB of channels, packed in one task)
+  // One zone road deck's 250 ms first draw (24.5 MB of channels, packed in one task)
   let min = Infinity, max = -Infinity;
   for (let i = 0, n = data.length; i < n; i++) {
     const value = data[i] ?? Number.NaN;

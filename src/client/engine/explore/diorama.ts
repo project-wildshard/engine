@@ -35,7 +35,7 @@ export interface DioramaVolume {
 }
 
 /**
- * The set's ground and a margin round it (25 %, at least 12 m). `stacked`: a structure-first shard (Nine Dragon), a set
+ * The set's ground and a margin round it (25 %, at least 12 m). `stacked`: a structure-first shard (one zone), a set
  * down among towers — the circle gets a lid just over the set, so it shows no slice of city standing far over the set
  * (Jake's night market row).
  */
@@ -148,7 +148,7 @@ export class Diorama {
     this.exit();
     const { game } = this.world;
     const sea = app.world.water.level ?? -Infinity;
-    const built = game.level.spawn.y !== undefined; // a structure-first shard (Nine Dragon): its ground is what it built, not heightAt
+    const built = game.level.spawn.y !== undefined; // a structure-first shard (one zone): its ground is what it built, not heightAt
     const ground = (x: number, z: number): number => (built ? bounds.min.y : Math.max(heightAt(x, z), sea));
     const vol = dioramaVolume(bounds, ground, built);
     this.vol = vol;

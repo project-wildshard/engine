@@ -5,7 +5,7 @@
  *   const hit = pickTarget(raycaster, targets);   // { target, point, box } | null
  *   copyInTheWay(ray, far, look, targets)         // VIEW IN WORLD (E342): another copy between the eye and the one it frames
  *
- * Each object is raycast once per tap, however many targets share it (a Nine Dragon kit carries seven models' copies:
+ * Each object is raycast once per tap, however many targets share it (a kit carries seven models' copies:
  * it was raycast seven times). The nearest surface hit is what the finger touched. On that object a target with `claim`
  * takes the hit only where one of its copies stands (the smallest copy box holding the point wins), a target without one
  * takes any hit on its object, and a hit nobody claims picks nothing: a bare facade or Well wall belongs to the world,
@@ -13,7 +13,7 @@
  * hit, a copy box the ray entered in front of it does: the tap threaded that copy's open shape — between a mahjong
  * table's legs, past a laundry line's cloth — and landed on the world behind. A box behind the surface never does.
  *
- * E345: a target drawn inside another target's object (a Pine Hollow cabin's root holds its fire pit and its porch
+ * E345: a target drawn inside another target's object (a cabin's root holds its fire pit and its porch
  * lantern: both raycasts hit the pit's stones at the same distance) is weighed with every target on the hit's own chain
  * of parents — the smallest copy box holding the point wins, else the innermost plain target — so the pit is the pit's,
  * not the cabin's that happened to be registered first. And a copy smaller than MIN_PICK takes a tap whose ray passes

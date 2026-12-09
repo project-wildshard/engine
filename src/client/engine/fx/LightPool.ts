@@ -25,7 +25,7 @@ import type { Scope } from '../../../shared/engine/app/scope';
  * nothing (a grid region's own lights would otherwise leave with its root and recompile every lit program on the road).
  *
  * A pool of a scene nested in another (a grid region's own scene, whose content asks `LightPool.for(its scene)`) counts in
- * three's light hash only while its root shows: showing Pine Hollow's region added its five cabin lights to every lit
+ * three's light hash only while its root shows: showing one zone's region added its five cabin lights to every lit
  * program on the page (each rebuilt: 1 → 6 point lights, ~40 builds of its after-play). The page `reserve`s that many
  * dark lights of its own before its first render, and `mirrorInto` takes the nested pool's lights out of three's count
  * (no layer: no camera sees them) and copies each shown one onto a reserved page light on every page render (colour,
@@ -119,7 +119,7 @@ export class LightPool {
    *  lights as a pooled one does, while it and its ancestors show. Only as many as the reserve can show alongside this
    *  pool's own lights; a shadow caster, or one past that, stays counted as before, and so does one that finds the shared
    *  reserve full when it shows (another region's lights took it: `showMirrors` gives it back to three's count). Again on the same root takes only new
-   *  ones. Returns how many it took. Sunscar's two counted whenever its region showed: arriving moved the page from 6 to
+   *  ones. Returns how many it took. One zone's two counted whenever its region showed: arriving moved the page from 6 to
    *  7 and 8 point lights and every lit program in view linked again (Chromium, 117 to 216 ms a link). */
   adopt(root: THREE.Object3D): number {
     const page = this.mirroredBy;

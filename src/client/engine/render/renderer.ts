@@ -55,7 +55,7 @@ export function createRenderer(canvas: HTMLCanvasElement, context: WebGL2Renderi
   const stopJournal = installDiagnosticJournal(context);
   const renderer = labelledCreation('engine/renderer', 'builtin/renderer-initialization', () => new THREE.WebGLRenderer({ canvas, context, antialias: false, stencil: false, depth: true }));
   // D176: three's link check read three driver info logs on every program's first use (~1.4 ms of sync round-trips a
-  // program: 175 ms of a Nalati crossing's shader warm-up); the warm-up reads one link status instead and reports a
+  // program: 175 ms of a crossing's shader warm-up); the warm-up reads one link status instead and reports a
   // failure as three would (precompile.ts reportLinkFailure)
   renderer.debug.checkShaderErrors = false;
   // DF8: a live custom program holds its shader stages (`debug.programReuse`, off; vite/threeHeldShaderStages.ts), so a
@@ -91,7 +91,7 @@ export function createRenderer(canvas: HTMLCanvasElement, context: WebGL2Renderi
 }
 
 /** T10: the GPU labels are Developer's (and the census harnesses'), like the allocation journal: the public build's draws,
- *  renders and compiles skip their wrappers altogether (an extra call layer on every draw of a Pine frame). Turning
+ *  renders and compiles skip their wrappers altogether (an extra call layer on every draw of a frame). Turning
  *  Developer on installs them from then on (a new diagnostic interval); they stay until the renderer goes. */
 function installDeveloperLabels(renderer: Renderer): () => void {
   const census = typeof window !== 'undefined' && typeof Reflect.get(window, '__sc_label_gl') === 'function';

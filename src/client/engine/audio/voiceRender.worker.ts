@@ -1,5 +1,5 @@
-// meta IPHONE13-DRIFTWOOD DW3 (mini-driftwood13d): the prewarm's voice renders, off the main thread. On the iPhone 13 a
-// first footstep on Driftwood's pier armed the declared bank's prewarm, and its renders (vocal-sailor 66-96 ms a slice,
+// meta DW3 (mini-driftwood13d): the prewarm's voice renders, off the main thread. On the iPhone 13 a
+// first footstep on one zone's pier armed the declared bank's prewarm, and its renders (vocal-sailor 66-96 ms a slice,
 // windup-sailor 105-171 ms) held the main thread for about 1.1 s of the next 2 s: 60-164 ms gaps with no WebGL work while
 // the GPU's longest pass was 9 ms (Metal System Trace). Each request is one channel of one variant; the reply transfers it.
 import { installWorkerBootTiming } from '../../../shared/engine/boot/workerTiming';

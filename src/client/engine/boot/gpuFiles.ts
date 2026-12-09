@@ -6,7 +6,7 @@
  * (1 byte a texel), ASTC 4×4 on an Apple Silicon Mac's Chrome too (ANGLE Metal exposes no BPTC), BC7 on a desktop GPU that
  * has it, ETC2 for the ETC1S planes (½ byte; BC1 / BC3 where there is no ETC2). Same pictures, a quarter of the memory,
  * no decode on the main thread and no mipmap generation — which is what lets several shards stay resident on a phone.
- * Both tiers have their own set (E173: the desktop's at the full-res files' size; Pine Hollow 950 → 360 MB of textures).
+ * Both tiers have their own set (E173: the desktop's at the full-res files' size; one zone 950 → 360 MB of textures).
  *
  * `gpuFile(served)` maps a URL the tier already fetches (after `tierUrl`: the phone's `.phone.webp` / `.phone.glb`) to its
  * KTX2 stand-in (`/assets/gpu/…-<hash8>.ktx2|glb|gltf`, content-addressed), or undefined — no stand-in, or this page
@@ -31,7 +31,7 @@
  * when this GPU samples mipmapped compressed textures wrong in every compressed format the transcoder could target.
  * OF17 (one form per device and tier): a shard this device has read as KTX2 stays KTX2 on every page of this tier, where the
  * page's own rule would pick images (a grid page's over-cap estimate counts its residents, a one-shard page's doesn't, so
- * the two disagreed on Nine Dragon and the offline page asked for images it never cached). Only towards KTX2: it is never
+ * the two disagreed on a second zone and the offline page asked for images it never cached). Only towards KTX2: it is never
  * the bigger form. And when one form of a file fails to read and the cache holds the other, the loader reads the held
  * one (core/ktx2.ts `readHeldForm`), so a form the warm visit never read can't park LOAD on RETRY.
  * Resolved once per SHARD BUILD, on the build's first question (`texMode()`), and never changed inside it: no swap in a

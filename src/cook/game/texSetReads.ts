@@ -1,6 +1,6 @@
 /** Meta ZONE-SIZE-LIMITS ZL16 (J544, D1): the cook makes two desktop KTX2 of a ground set image (`/assets/<slug>/tex/<set>/
  * diffuse|nor_gl|arm.jpg`): its plain file, which a mesh's PBR material reads (`loadPBR`, `gpu()`), and its unflipped `#layer`
- * twin, which a texture array reads (`loadPBRArray`, `ktx2Layers`: the terrain's ground layers, a tree set's bark). Pine Hollow's
+ * twin, which a texture array reads (`loadPBRArray`, `ktx2Layers`: the terrain's ground layers, a tree set's bark). One zone's
  * desktop whole set listed both for every set, 51 MB it never read: its bark sets are read only as layers, its cabin, door and
  * rock sets only plain.
  *
@@ -11,7 +11,7 @@
  *
  * Pure: JSON in, a map out. */
 
-/** Each set's reads, by set name (`pine_bark`); absent when the document never names it. */
+/** Each set's reads, by set name (`<bark>`); absent when the document never names it. */
 export type TexSetReads = ReadonlyMap<string, {readonly plain: boolean; readonly layer: boolean}>;
 
 const SET = /\/assets\/[a-z0-9-]+\/tex\/([a-z0-9_]+)(?:\/|$)/u;

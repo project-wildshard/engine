@@ -1,6 +1,6 @@
 /**
  * Entering Infinite Wildshard (SHARD-PLATFORM SF21a, Jake's G98 "B Sky-down reveal"; G622 D1: 3 s, any touch skips):
- * the camera comes down from about 400 m over Driftwood's pier to the player's eye at the spawn, showing the road and
+ * the camera comes down from about 400 m over one zone's pier to the player's eye at the spawn, showing the road and
  * the neighbours on the way.
  *
  * - It runs in the page's late phase, after the player has placed the camera: each frame reads that pose as the landing
@@ -73,7 +73,7 @@ export function installGridReveal(host: GridRevealHost): () => boolean {
   let viewmodelWas = true;
   // read when the reveal begins; the end gives them back only if nothing turned them on meanwhile: the title's ENTER turns the
   // weapons on after `entered` starts the reveal, and an end that restored the earlier "off" left them off for good (TEMPLATE-E2E
-  // TC-E1b: Brasscap's lever never fired on the grid; bare hands never showed it)
+  // TC-E1b: one zone's lever never fired on the grid; bare hands never showed it)
   let wasEnabled = host.weapons.enabled, wasVisible = host.weapons.visible;
   const land = new Vector3(), landQ = new Quaternion(), sky = new Vector3(), skyQ = new Quaternion(), look = new Vector3(), fwd = new Vector3(), m = new Matrix4();
   const now = (): number => app.clock.mode === 'capture' ? app.clock.real * 1000 : diagnosticNow();

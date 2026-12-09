@@ -6,7 +6,7 @@ import { lin } from '../math/color';
 import { floorBelow } from '../../../shared/engine/physics/query';
 
 /**
- * Impacts — the sword's contact debris (Driftwood C4): one pooled InstancedMesh of tiny faceted chunks (POOL instances,
+ * Impacts — the sword's contact debris (one zone C4): one pooled InstancedMesh of tiny faceted chunks (POOL instances,
  * ONE draw call, unlit — the chunks live half a second and read by colour and motion, and the bright sparks feed the
  * bloom), spawned per material:
  *
@@ -14,7 +14,7 @@ import { floorBelow } from '../../../shared/engine/physics/query';
  *   'wood'   splinters (the drowned sailor's waterlogged timbers)
  *   'shell'  red-and-white shell shards (the reef crab)
  *   'sparks' hot white-yellow sparks, gravity-light and fast (the iron blade on shell or timber)
- *   'dirt'   dark forest earth and needle litter (a bolt into Pine Hollow's ground, PH-F1; Old Blackpaw leaving his cave)
+ *   'dirt'   dark forest earth and needle litter (a bolt into a second zone's ground, PH-F1; Old Blackpaw leaving his cave)
  *   'stone'  grey granite chips (a bolt glancing off the Ridge's rock, PH-F1)
  *
  *   const impacts = Impacts.for(game);                  // one per game; built into the scene at boot (so it is precompiled)

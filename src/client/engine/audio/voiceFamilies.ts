@@ -1,5 +1,5 @@
 // The procedural voice families and what renders one variant channel, apart from the pool (Voices.ts) so the render
-// worker (voiceRender.worker.ts) can import them with no DOM: meta IPHONE13-DRIFTWOOD DW3 (mini-driftwood13d).
+// worker (voiceRender.worker.ts) can import them with no DOM: meta DW3 (mini-driftwood13d).
 import type { AudioPcmProgram } from '@wildshard/format/audioProfiles';
 import { footstep, whoosh, impact, hurt, death, plunge, bubbleBed, noiseLoop, impulseChannel, interact, renderPcm, STEP_KINDS, MATERIALS, INTERACT_SOUNDS, type Material, type Room } from './gen';
 
@@ -32,7 +32,7 @@ export const FAMILIES: Record<string, Family> = {
   'noise-pink': fam(1, (sr, s) => noiseLoop(sr, s, true)),
   ...Object.fromEntries(INTERACT_SOUNDS.map((k) => [`ui-${k}`, fam(k === 'glyph' ? 1 : 2, (sr, s) => interact(k, sr, s))])),
   'ir-hold': room('hold'), 'ir-cave': room('cave'), 'ir-shrine': room('shrine'),
-  'ir-cabin': room('cabin'), 'ir-den': room('den'), 'ir-oldgrowth': room('oldgrowth'), 'ir-bowl': room('bowl'), // Pine Hollow (PH-A5)
+  'ir-cabin': room('cabin'), 'ir-den': room('den'), 'ir-oldgrowth': room('oldgrowth'), 'ir-bowl': room('bowl'), // One zone (PH-A5)
 };
 export type FamilyName = keyof typeof FAMILIES;
 

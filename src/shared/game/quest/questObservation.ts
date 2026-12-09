@@ -1,5 +1,5 @@
 /**
- * A quest observation read, renderer- and page-free (CI12: the Nalati chapter tape answers the same flag, quest, step,
+ * A quest observation read, renderer- and page-free (CI12: the chapter tape answers the same flag, quest, step,
  * boss and elite reads the page does): a flag of the observing quest, a quest's state (complete, active on the observing
  * chapter's line, or at a step), or a saved boss / elite record. `readQuestObservation` (chapterBindings.ts) reads through
  * this with the page's bound quests, chapter line and adventure persistence; a native host passes its own.

@@ -22,7 +22,7 @@ export interface PlacedSpawn {
   readonly programs: boolean;
   /** J450: whether the cook drew this upload's map (`cookedMapPath`, both sizes, under `loose`); an index from before J450 has none. */
   readonly maps?: boolean;
-  /** The page paths this upload's loose folder holds (the cook index's `keys`). v0.1.75 K4 (staging, Pine r12 baked, its rooms on
+  /** The page paths this upload's loose folder holds (the cook index's `keys`). v0.1.75 K4 (staging, one zone r12 baked, its rooms on
    *  r13): r13's manifests list 1,809 content-named blobs its folder does not hold, the ones r12 already had, which the build serves
    *  itself; read from the folder they 404ed and the world never downloaded. Absent (an older row): every path is the folder's. */
   readonly listed?: ReadonlySet<string>;
@@ -34,7 +34,7 @@ export function installPlacedSpawn(row: PlacedSpawn): void { placed.set(bare(row
 export function placedSpawn(slug: string): PlacedSpawn | undefined { return placed.get(bare(slug)); }
 /** SHARD-COMPAT NB2 (J494, Jake 2026-11-22: "the page should always run the server revision"): a slug this build baked whose rooms
  *  run other bytes (the signed placement file's hash), until the page installs the rooms' own copy (`placedCells.ts`). P1: staging's
- *  rooms ran Driftwood r9 while the page drew its baked r8 and every enemy was invisible. Entering it refuses with Reload instead. */
+ *  rooms ran one zone r9 while the page drew its baked r8 and every enemy was invisible. Entering it refuses with Reload instead. */
 const behind = new Map<string, string>(), rechecks = new Map<string, () => Promise<boolean>>();
 /** `recheck` (QA 11-25 row 35): asks again whether the page can load those bytes now (the cook's index is written), for the
  *  updating card (`roomsAhead.ts`). */

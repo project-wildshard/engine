@@ -246,9 +246,9 @@ function releaseGeometry(g: THREE.BufferGeometry, label: string, uploads: Upload
 /** mini QA 2026-11-17 row 19: each installed renderer's release of every drawn geometry now (`releaseDrawnGeometry`) */
 const releasesNow = new WeakMap<object, () => number>();
 /**
- * Mini QA 2026-11-17 row 19 (Jake's iPhone 17 Pro killed Nine's page at boot): under the loading card the world is drawn a
+ * Mini QA 2026-11-17 row 19 (Jake's iPhone 17 Pro killed one zone's page at boot): under the loading card the world is drawn a
  * handful of times, never the 240 renders a geometry waits before its CPU copy goes, so every attribute array stayed beside
- * its GPU copy through the boot's peak (Nine's phone tier: 88 MB at firstFrame, 147 MB at worldPrograms). The boot calls
+ * its GPU copy through the boot's peak (one zone's phone tier: 88 MB at firstFrame, 147 MB at worldPrograms). The boot calls
  * this after its first frames: every geometry drawn so far, unchanged since its first draw, lets go now, as the settle
  * would later. A later read or write brings an array back from the GPU. A geometry
  * that changed waits for the ordinary settle. Returns the bytes let go.
@@ -386,13 +386,13 @@ export function installMemorySaver(renderer: Renderer, releaseShape = false): vo
       if (frame !== lastFrame) { lastFrame = frame; settle(frame); }
     }
     // A rig's geometry stays whole: the far and shadow herds copy every attribute of it when a batch grows, and reading
-    // a released array back from the GPU (restore) stalled a desktop Pine drive 1.4 s in one frame (gl.isBuffer
+    // a released array back from the GPU (restore) stalled a desktop drive 1.4 s in one frame (gl.isBuffer
     // waiting on the GPU, then getBufferSubData)
     // Three shares one quad between all sprites, including the next renderer's sprites. postprocessing shares one fullscreen
     // triangle between every composer: a composer's dispose deletes its buffers and a same-page zone entry's next composer
     // uploads it again from its arrays (J451: released, they came back zero-filled and the final pass drew a transparent world)
     // AT16 (meta ALPHA-2-TRAILER): n8ao's FullScreenTriangle is the same kind of module geometry, shared by every AO pass, and
-    // each of its quads' dispose disposes it: a composer rebuild in the page (Nalati on the grid) re-uploaded its released uv
+    // each of its quads' dispose disposes it: a composer rebuild in the page (one zone on the grid) re-uploaded its released uv
     // zero-filled, every AO quad sampled one texel and the frame drew one flat colour. `screenGeometry` keeps every such one.
     if (seenGeometry.has(geometry) || geometry === composerTriangle() || screenGeometry(geometry, object) || object instanceof THREE.SkinnedMesh || object instanceof THREE.Sprite
       || (object instanceof THREE.BatchedMesh && !(releaseShape && fixedBatchGeometry(geometry)))) return;

@@ -12,7 +12,7 @@ export type StartSource = Pick<Shardfile, 'spawn' | 'audio' | 'items' | 'manifes
  * an older product's manifest still carries them and they are read at the door (format `levelStart`). The start is the
  * product's own, as the level look is (`declaredLevel`), so a page stands where its product says even when the discovery
  * document is older or newer, or (since OF9b5) carries none. FORMAT-PRUNE FP35: a product with no level manifest (the
- * open plots, Mirror Salt, Mossgate) stands where its `world/spawn` says too, the discovery's spawn only when the product
+ * open plots, one zone, a second zone) stands where its `world/spawn` says too, the discovery's spawn only when the product
  * never declared one; its loadout and audio are its sections' when it has them, else the discovery's.
  * A spawn on terrain has no height: the page stands the player on the ground (`manifest.ground.structures` keeps it).
  * SF22: a product with terrain tiles whose `world/spawn` is the format's default (never declared: `y: 2` is no floor)

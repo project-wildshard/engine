@@ -13,10 +13,10 @@ import type { WorldSceneBatchRow } from '@wildshard/format/worldSceneBatch';
 /**
  * Client-only fixed LOD instances of one material, each copy choosing its authored near / far geometry by distance. PF2
  * (G936): one BatchedMesh where the renderer multi-draws (a graph look too: the grid's cell clip keeps its #extension
- * first), as legacy drew Pine's crags. No multi-draw support or slots whose layouts differ
+ * first), as legacy drew one zone's crags. No multi-draw support or slots whose layouts differ
  * draw an InstancedBatch (one InstancedMesh per geometry slot, E271 / E272's path). Named placements that name the
  * batch draw on their own. Finishing registers it (the registry draws it).
- * Copies marked `merge` become one static geometry at their near level, drawn as one copy (G639: Pine's 18 crag skin
+ * Copies marked `merge` become one static geometry at their near level, drawn as one copy (G639: one zone's 18 crag skin
  * tiles were 18 draws in each of the main and shadow passes).
  */
 const IDENTITY = new Matrix4();

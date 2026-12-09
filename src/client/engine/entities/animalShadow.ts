@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { SHADOW_LAYER } from '../core/shadowLayer';
 
 /**
- * One shadow draw per animal (PINE-HOLLOW-REMASTER PH-P1 / P2). A PBR rig is one skinned mesh with three material
+ * One shadow draw per animal (PH-P1 / P2). A PBR rig is one skinned mesh with three material
  * groups (fur / hard / eye, Animal.setDrawLod), and three.js draws a multi-material mesh into the shadow map once per
  * group — 3 depth draws per animal per cascade, the same depth program each time (every group is FrontSide, opaque,
  * no alpha test). The caster is a second SkinnedMesh on the rig's own skeleton and the rig's own vertex / index
  * buffers, without the groups, on SHADOW_LAYER (drawn by the shadow pass only): the same triangles in one draw. The
  * rig itself stops casting; the caster hides / fades / ragdolls with it (a child with an identity transform).
  *
- * Measured with scripts/pine-hollow-drawcalls.mjs: phone cabin pose 41 animal shadow draws → 17, desktop 354 → 118.
+ * Measured with a shard's scripts/*-drawcalls.mjs: phone cabin pose 41 animal shadow draws → 17, desktop 354 → 118.
  */
 
 const ungroupedOf = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();

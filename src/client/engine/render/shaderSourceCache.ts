@@ -12,8 +12,8 @@ let active: SourceSession | undefined;
 
 export const shaderSourceCacheActive = (): boolean => active !== undefined;
 /** A 64-bit content key over the text's UTF-16 units (two seeded 32-bit multiply-xor lanes, cross-mixed) plus its length.
- *  Meta IPHONE13-DRIFTWOOD DW7 (mini-dw-boot, 2026-11-20): it was a JS SHA-256 of the UTF-8 bytes, 183 of 2050 profiler
- *  samples in Driftwood's home step on the iPhone 13. The book is per build and zone (shaderSourceStore), so a key never
+ *  Meta DW7 (mini-dw-boot, 2026-11-20): it was a JS SHA-256 of the UTF-8 bytes, 183 of 2050 profiler
+ *  samples in one zone's home step on the iPhone 13. The book is per build and zone (shaderSourceStore), so a key never
  *  crosses builds, and a few hundred keys in 64 bits do not collide. */
 export function sourceKey(text: string): string {
   let a = 0xdeadbeef ^ text.length, b = 0x41c6ce57 ^ text.length;

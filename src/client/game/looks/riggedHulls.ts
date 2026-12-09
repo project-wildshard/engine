@@ -33,7 +33,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
  * to its hull in the same single draw (`parts`, merged once per variant and flagged `overgrown`), e.g. glowing eyes.
  */
 
-/** ONE-FORMAT OF30: a crowd's own rig, named by its file, with no rigged-hull book section (Nalati's sheep). `file` is the
+/** ONE-FORMAT OF30: a crowd's own rig, named by its file, with no rigged-hull book section (one zone's sheep). `file` is the
  *  desktop rig (`<hull>.rigged.glb`); the phone tier reads its `<hull>.phone.rigged.glb` twin, as a family's tiers did.
  *  It loads exactly as a family's rig does (vertex colours, its own atlas, no coats), once per file. */
 export function isCrowdRigFile(hull: string): boolean { return hull.endsWith('.rigged.glb'); }
@@ -50,7 +50,7 @@ export function crowdRig(file: string): Promise<RiggedHullAsset> {
     const name = file.slice(file.lastIndexOf('/') + 1).replace(/\.rigged\.glb$/u, '');
     const made = riggedHulls({ label: 'crowd', rigs: [name], hulls: {} }, { files: { [name]: url }, coats: {}, vertexColours: true }).load(name);
     // QA 11-30 row 7: forgotten once a resource of it retires, not only on a failed load. A same-page zone entry disposes
-    // the renderer that drew Nalati's sheep (their atlas's mips retired at its first draw, so its pixels lived only there);
+    // the renderer that drew one zone's sheep (their atlas's mips retired at its first draw, so its pixels lived only there);
     // a rig kept here past that handed the next zone's renderer an atlas it could not upload
     void cacheUntilDisposed(made, () => { if (crowdRigs.get(url) === made) crowdRigs.delete(url); });
     crowdRigs.set(url, made); loading = made;

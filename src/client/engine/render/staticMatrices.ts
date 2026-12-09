@@ -5,14 +5,14 @@ import type { Scope } from '../../../shared/engine/app/scope';
  * Static scene pieces off the per-frame matrix walk (G639 / G669).
  *
  * three recomposes every node's local matrix each frame (`matrixAutoUpdate`) and, because that marks it changed, multiplies
- * every child's world matrix again too: Nalati's look window spent ~2.6 ms a frame on that walk at phone 4x, for pieces that
+ * every child's world matrix again too: one zone's look window spent ~2.6 ms a frame on that walk at phone 4x, for pieces that
  * never move. `holdStaticMatrices` brings a subtree up to date once and turns its nodes' auto update off, so the walk only
  * visits them. A node that does move after all (code that sets its pose without being a registered mover) is caught by a
  * check every step for its first `EAGER_STEPS`, then every `CHECK_FRAMES`: its matrix is brought up to date, its auto update comes back for good, and it is
  * reported once.
  *
  * A held subtree also leaves the walk itself: three still visited and multiplied every node of it each frame (the parent's
- * own update forces its children), the region's share of the largest render frame left of a steady Nalati Simulator
+ * own update forces its children), the region's share of the largest render frame left of a steady one zone Simulator
  * profile (Three.updateMatrixWorld 192 of 4940 samples). Its root skips the walk while the matrices it would compute are
  * the ones it holds: walked again (whole, as three would) once the parent's world matrix differs from the one it was
  * walked under, or anything marks the root's world stale; and for good once a held node moves (the check above) or

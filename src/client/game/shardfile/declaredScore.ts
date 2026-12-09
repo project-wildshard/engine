@@ -1,4 +1,4 @@
-// Meta MOSSGATE-ZONE MZ23: a shard's declared score of the engine's own piano slots (J304: no recordings of its own), as a
+// Meta MZ23: a shard's declared score of the engine's own piano slots (J304: no recordings of its own), as a
 // scene-SDK shard writes it (`world.music`). It plays while its owner lives, its scene `day` or `night` by the page's clock
 // and its lifecycle `bossScene` while one of the wire's boss rows fights. A grid data cell installs it for a stay
 // (`grid/dataCellAudio.ts`); a one-shard page with no catalogue installers of its own for its play (`client.ts`).
@@ -14,7 +14,7 @@ import type { AudioData } from '@wildshard/format/audio';
 import { wirePage } from './wirePage';
 
 /** A score a page plays by itself: slot mode, a lifecycle, and no recordings or set catalogue of its own (the engine
- *  style's slots, which the format holds to title, island and pine). */
+ *  style's slots, which the format holds to its title, island and forest slots). */
 export function cellScore(music: NonNullable<AudioData['music']>): boolean {
   return music.catalogue?.mode === 'slots' && music.lifecycle !== undefined && music.source === null && music.setCatalogue === undefined;
 }

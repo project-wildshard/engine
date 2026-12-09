@@ -1,6 +1,6 @@
 /**
  * A feature playground (E307): a standalone dev level for one shard's own verb, entered from the Explore hub the way the
- * Practice arena is (main.ts `enterPlayground`), with the shard's real code — Nine Dragon's Fei Zhua, Nalati's riding.
+ * Practice arena is (main.ts `enterPlayground`), with the shard's real code — one zone's Fei Zhua, a second zone's riding.
  *
  *   const pg = await loadPlayground('grapple', host)   // src/client/engine/practice/playground/load.ts: the scene's module on the tap
  *   pg.enter()        // built on first entry (its colliders registered then), the player put on its start

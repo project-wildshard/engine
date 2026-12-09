@@ -96,7 +96,7 @@ const HELD_JIAN_CONTRACT = '@wildshard/format/heldJianDocument#HeldJianDocumentS
 /** SF7h: each held rig map URL a shard's held documents name, with its role. The held view (`heldView.ts` `loadMap`) reads
  *  these unflipped as `NoColorSpace` data, so the cook encodes them in the file's orientation: the packed `maps` plane
  *  linear, the `nrm` plane a normal map. By its URL alone (`roleOfImage`, `flipsImage`) the `maps` plane would be colour
- *  and both would be flipped (Nine's SF7f board: about 8 dB against the hand-made set). */
+ *  and both would be flipped (one zone's SF7f board: about 8 dB against the hand-made set). */
 export function heldMapRoles(index: {readonly files: readonly Pick<OutputIndex['files'][number], 'kind' | 'jsonSchema' | 'path'>[]},
   read: (path: string) => Uint8Array): ReadonlyMap<string, 'linear' | 'normal'> {
   const roles = new Map<string, 'linear' | 'normal'>();
@@ -321,7 +321,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
     return [...urls].find(other => other !== url && PHONE_COPY.test(other) && (other.startsWith(`${stem}.phone.`) || other.startsWith(`${stem}-phone.`))) ?? url;
   };
   /** The URLs a phone may ask in a file's place: the one it serves, the file's own name (`loadPBR` asks a slab's `arm.jpg` on the
-   *  phone too: Pine's phone entry 404ed on it while its `arm.phone.webp` copy held the row, SF5d), and a ground layer's `_1k`
+   *  phone too: one zone's phone entry 404ed on it while its `arm.phone.webp` copy held the row, SF5d), and a ground layer's `_1k`
    *  name (`texUrl` on the phone), which a shard carrying one image per texture no longer holds. */
   const phoneKeys = (url: string, served: string): readonly string[] => {
     const small = LAYER_FILE.test(url) && !/_1k\.[a-z]+$/iu.test(url) ? url.replace(/(\.[a-z]+)$/iu, '_1k$1') : undefined;
@@ -379,7 +379,7 @@ export function desktopKtx2(discovery: Uint8Array, mounts: readonly CookImageMou
       const target = file(key, `${stem}.layer`, lit ?? desktop, 'ktx2'), phoneTarget = lit === undefined ? target : file(key, `${stem}.layer`, desktop, 'ktx2');
       desktopRow(key, url, target);
       // SF5g: the phone reads the trimmed layer too, a kept row encoded 6x6 at its own size (`phoneTierSize`). It read the whole
-      // one, so Pine's nine 2048 ground maps reached a phone at 2048, past desktop's 1024, where its hand-made phone sets were 1k.
+      // one, so one zone's nine 2048 ground maps reached a phone at 2048, past desktop's 1024, where its hand-made phone sets were 1k.
       for (const asked of phoneKeys(url, served)) phoneRow(`${asked}#layer`, served, phoneTarget);
     }
   }

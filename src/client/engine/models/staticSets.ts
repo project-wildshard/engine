@@ -25,7 +25,7 @@ const normalMatrix = new Matrix3();
 const plainVectors = (attribute: BufferAttribute | InterleavedBufferAttribute | undefined): attribute is BufferAttribute & { array: Float32Array } =>
   attribute instanceof BufferAttribute && !attribute.normalized && attribute.itemSize === 3 && attribute.array instanceof Float32Array;
 /** `geometry.applyMatrix4(matrix)` on a private merge copy with no bounds: the same float math, read and written straight on
- *  Float32 positions and normals (T10: three's per-vertex reads and writes were 24 ms of a Nalati entry's dressing at phone
+ *  Float32 positions and normals (T10: three's per-vertex reads and writes were 24 ms of a entry's dressing at phone
  *  4x). A tangent, or any other storage, takes three's own path. */
 function transformCopy(geometry: BufferGeometry, matrix: Matrix4): void {
   const position = geometry.attributes['position'], normal = geometry.attributes['normal'];
@@ -62,7 +62,7 @@ function signature(node: Mesh<BufferGeometry, Material>): string {
 }
 
 /** Merge `root`'s mergeable sibling meshes, per material and draw state, into one mesh each, under `slice`: it yields after
- *  each member's transformed copy, each bounds chunk and each merged group (one task was ~84 ms of Nalati's dressing in a cold crossing's
+ *  each member's transformed copy, each bounds chunk and each merged group (one task was ~84 ms of one zone's dressing in a cold crossing's
  *  world step at phone 4× CPU). Returns the merged geometries (for the caller to own) and how many draws that removed. */
 export async function mergeStaticSiblingsSliced(root: Object3D, slice: WorkSlice): Promise<{ readonly geometries: readonly BufferGeometry[]; readonly saved: number }> {
   const steps = mergeSteps(root);

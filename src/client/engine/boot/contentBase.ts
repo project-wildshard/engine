@@ -19,8 +19,8 @@ let bankRead: { readonly element: Element; readonly first: ChildNode | null; rea
 
 /**
  * The boot bank's text (`#boot-module-files`), or undefined with no bank. Read once per element and text node: `textContent`
- * copies the whole bank (160 kB on Driftwood) and the fetch layers ask for it several times a request, which was 5 ms of a
- * 63 ms frame as the grid's downloads started (DRIFTWOOD-FPS DF14). Replacing the element or its text re-reads it.
+ * copies the whole bank (160 kB on one zone) and the fetch layers ask for it several times a request, which was 5 ms of a
+ * 63 ms frame as the grid's downloads started (DF14). Replacing the element or its text re-reads it.
  */
 export function bootBankText(): string | undefined {
   if (typeof document === 'undefined') return undefined;

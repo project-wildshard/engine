@@ -1,5 +1,5 @@
 /**
- * The spear's thrust / lance / javelin decisions, renderer-free (CI12: the Nalati tape steps the spear without its view or
+ * The spear's thrust / lance / javelin decisions, renderer-free (CI12: the tape steps the spear without its view or
  * the page runtime). It owns the decision state the admitted guest law (`HeldDecision`) reads and writes: the thrust,
  * wind-up and throw clocks, the queued thrust and release, the lance, what was asked since the last snapshot, and each
  * target's last seen place and last lance hit. `decide` builds the guest's frame and candidates from what the weapon

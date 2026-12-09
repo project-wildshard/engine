@@ -5,7 +5,7 @@ import { NativeAttributesSchema } from '@wildshard/format/nativeGeometryChannels
 const NO_WORDS = new Uint16Array(0);
 /** MEMORY-GATES MG10: a half-float attribute over `words` itself. three's Float16BufferAttribute constructor copies its
  *  array (`new Uint16Array(array)`), so every half channel made from words already in hand cost a second buffer and left
- *  the first as garbage (Nine's slab merge and whole shapes: ~37 MB of dead copies at its loading peak). */
+ *  the first as garbage (one zone's slab merge and whole shapes: ~37 MB of dead copies at its loading peak). */
 export function halfAttribute(words: Uint16Array, itemSize: number, normalized?: boolean): Float16BufferAttribute {
   const attribute = new Float16BufferAttribute(NO_WORDS, itemSize, normalized);
   attribute.array = words; Reflect.set(attribute, 'count', words.length / itemSize); // three types count read-only; its constructor sets it the same way
@@ -101,8 +101,8 @@ export function admitNativeWholeGeometry(node: Mesh, ownership: 'borrow' | 'take
 /**
  * D154: a native node drawn as parsed keeps every portable channel, but one it stores only as its typed copy has no
  * attribute under the name three reads: a vec4 shader normal is never a glTF NORMAL (`sharddev/bake/glb.ts`), so a lit
- * material normalized a zero normal to NaN, which bloom spread into black blocks (Nine Dragon's L0 ring tiles seen from
- * Nalati). Each drawn channel the geometry lacks is restored under its own name from its stored accessor (the stored
+ * material normalized a zero normal to NaN, which bloom spread into black blocks (one zone's L0 ring tiles seen from
+ * a second zone). Each drawn channel the geometry lacks is restored under its own name from its stored accessor (the stored
  * copy goes, so nothing uploads twice). Custom application channels follow the same explicit metadata: glTF lowercases
  * `_AFACE` to `_aface`, while its original declared name can be `aFace`. Restore those names and exact typed storage
  * too, without inferring names from semantics. A node without native metadata is unchanged.

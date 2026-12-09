@@ -1,11 +1,11 @@
 /**
  * PLAY-IN-30S TP17 (D1, Jake 2026-11-30: "Swap"): a phone reads a glTF texture's listed KTX2 in place of the image the
- * glTF names by URI. Pine's cabin-materials crate, barrel, bucket and hatchet name twelve 1k JPGs (2.2 MB on the wire,
+ * glTF names by URI. One zone's cabin-materials crate, barrel, bucket and hatchet name twelve 1k JPGs (2.2 MB on the wire,
  * 5.6 MB of GPU memory each) while the cook's phone table names each one's 512 ASTC KTX2 (0.16 MB). The cook encodes a
  * glTF's external texture in glTF's own orientation (`cookedKtx2.ts` `flipsImage`), so the KTX2 samples as the image did
  * with three's glTF `flipY = false`. Desktop is unchanged: only a phone page that loads KTX2 asks, and only for a texture
  * whose image has a `#gltf` row in the phone table (the cook writes one for each image a product GLB names, so a `.gltf`
- * mount's own textures, as Pine's fire pit's, read as before); anything else (a data URI, an embedded image, a KHR_texture_basisu texture)
+ * mount's own textures, as one zone's fire pit's, read as before); anything else (a data URI, an embedded image, a KHR_texture_basisu texture)
  * loads as three does. A KTX2 that fails to read gives way to the image, which stays published.
  */
 import * as THREE from 'three';

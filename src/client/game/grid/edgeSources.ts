@@ -5,7 +5,7 @@
  *
  * - **rows**: a shardfile shard's admitted `edge` rows; a legacy shard's committed terrain bake
  *   (`public/assets/baked/<slug>/terrain.bin`, the WSTR lattice, only for the shards `bakesTerrain` names); a structures
- *   world's own terrain heights, or, with no landscape at all (Sky Reach), a void at road level that the platform closes
+ *   world's own terrain heights, or, with no landscape at all (one zone), a void at road level that the platform closes
  *   with G99's road wall and guard rail; coloured by its own map palette's ground ramp, and the platform's neutral grey
  *   when it declares none.
  * - **entries**: admitted shardfile midpoint declarations open their exact width; undeclared legacy edges stay closed.
@@ -112,7 +112,7 @@ export async function readGridEdges(cell: GridCell, reader: GridEdgeReaderPorts)
   };
   const ground = manifest?.ground;
   // Only a terrain-only shard ships a bake (bakesTerrain, the baker's own rule); a structures world is read from its manifest,
-  // never fetched (C4-R1-C13: Sky Reach's never-committed terrain.bin 404'd and closed its edges at the fallback).
+  // never fetched (C4-R1-C13: one zone's never-committed terrain.bin 404'd and closed its edges at the fallback).
   if (ground !== undefined && !bakesTerrain(ground)) {
     const terrain = ground.terrain;
     // no landscape at all (islands over the void): every edge is a void at road level, so the platform builds G99's road

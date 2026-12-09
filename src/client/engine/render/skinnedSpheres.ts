@@ -1,7 +1,7 @@
 /**
  * An unculled skinned mesh's sphere without skinning it. three's render sort reads `object.boundingSphere` of every drawn
  * object, culled or not, and a SkinnedMesh computes it by skinning every vertex on the CPU, once, at its first draw: the
- * Nalati camp people (42k vertices) cost 84 ms of one phone-4x frame, the first-person arms 27 ms, Driftwood's rope deck
+ * one zone camp people (42k vertices) cost 84 ms of one phone-4x frame, the first-person arms 27 ms, a second zone's rope deck
  * 10 ms. With `frustumCulled` off the sphere only places the sort and raycasting's early-out, so it is the bones' centroid
  * (in the mesh's space) with an unbounded radius: never a missed ray or a culled draw. The bind-pose sphere would not
  * do: the camp's bones place every person around the camp, far from where their vertices sit at bind. A culled

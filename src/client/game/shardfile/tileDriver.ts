@@ -46,7 +46,7 @@ const VIEW_DEFER_MS = 3000;
 export async function settleTileDrivers(frame?: () => void, stallMs = 20000): Promise<void> {
   loaderMode = true;
   try {
-    // NINE-DRAGON-BENCHMAX NB3: the readyFrame's spawn view names its parts in the boot timeline (the phone's paste had
+    // NB3: the readyFrame's spawn view names its parts in the boot timeline (the phone's paste had
     // ~4.6 s of it unnamed): the hidden frame that asks for the ring's content, then the tile attaches it waits on
     if (frame !== undefined) bootWork('app:spawn-view-frame', frame);
     await bootTask('app:spawn-view-tiles', async () => { for (const driver of Array.from(liveDrivers)) await driver.settle(stallMs); });
@@ -144,7 +144,7 @@ export class TileDriver {
       else if ((stalled += watched) > stallMs) throw new Error(`Tile fence stalled: ${String(open.length)} tiles inside it made no progress for ${String(Math.round(stallMs / 1000))} s (first: ${open.slice(0, 4).join(', ')})`);
       // DL21: wait on the attaches in flight (re-checking the stall at least every SETTLE_POLL_MS), then one fresh task, so
       // the next tile starts as one lands. Polling on timer hops spent the browser's 4 ms nested-timer clamp per turn: the
-      // whole cell's 64 tiles attach here with packs on (Nine's step 27, 3.0-3.5 s on the phone link, ~17 % of it idle)
+      // whole cell's 64 tiles attach here with packs on (one zone's step 27, 3.0-3.5 s on the phone link, ~17 % of it idle)
       // (nothing in flight: a content not ready yet; the timer hop keeps that wait from spinning)
       if (this.inflight.size === 0) { await task(); continue; }
       await Promise.race([...[...this.inflight].map(run => run.then(() => undefined, () => undefined)),
@@ -154,7 +154,7 @@ export class TileDriver {
   }
 
   /** The render tiles inside the loader's fence (the settle's `open` rule), how many are complete, and their content stages
-   *  done (`settlingTiles`). DL21: on Nine's HEAD recording the card sat 2.6 s on 'tiles 0 of 64' while the settle's tiles
+   *  done (`settlingTiles`). DL21: on one zone's HEAD recording the card sat 2.6 s on 'tiles 0 of 64' while the settle's tiles
    *  read, decoded and warmed in parallel: a tile is complete only at its last stage, so the stages count first. */
   fenceTiles(): { readonly done: number; readonly total: number; readonly stages: number; readonly stagesTotal: number } {
     if (this.last === null || this.plan === null) return { done: 0, total: 0, stages: 0, stagesTotal: 0 };
@@ -382,9 +382,9 @@ export class TileDriver {
         tile.done.add(content);
         return true;
       };
-      // NINE-DRAGON-BENCHMAX NB3: under the loader a tile's contents attach together, so the slab keys' publications queue
+      // NB3: under the loader a tile's contents attach together, so the slab keys' publications queue
       // at once and publish as one warm (slabLibrary.ts `publish`); one after another, each waited on its own (~50 serialized
-      // warms on Nine's spawn view, ~75 ms each on a cold phone). In play they stay in order, one at a time.
+      // warms on one zone's spawn view, ~75 ms each on a cold phone). In play they stay in order, one at a time.
       // allSettled: a failed content rethrows only once its siblings have finished, so the settle's retry never starts a
       // second attach of this key while the first is still running on the scope the catch disposes
       if (loaderMode) {
@@ -485,12 +485,12 @@ export function residentTiles(resident: Scope, contents: readonly TileContent[],
     live();
     const entry = residentTileEntry(resident), at = entry ?? spawn;
     const driver = drivers.get(resident) ?? new TileDriver(resident, contents, radius, () => buildYield(resident), tileBounds.get(resident)), order = tileOrder(at);
-    // DL21: the card counts the spawn's tiles, then names the coarse cover (Nine's 'assembly resident tiles' held
+    // DL21: the card counts the spawn's tiles, then names the coarse cover (one zone's 'assembly resident tiles' held
     // 1.7-2.8 s on the Simulator with no count)
     const keys = tileKeys(order.tiles.filter(tile => order.rank(tile) === 0)), units = loadingUnits('Spawn tiles', keys.length);
     units(0);
     // DL21: the coarse cover starts once the first spawn tile is attached, beside the rest of them, whose count
-    // moves the card meanwhile. Warm Nine's cover re-reads its kit's files through the service worker, and WebKit's
+    // moves the card meanwhile. Warm one zone's cover re-reads its kit's files through the service worker, and WebKit's
     // Cache Storage held the first of them 1.0 s (a hit, its cache handle already open) after the spawn tiles' ~2 s
     // without one: 'Spawn tiles 9 / 9 · coarse cover' sat still for that second. A failed tile still refuses the boot
     // once the cover has settled, so no cover work outlives it; with no spawn tile the cover starts after them as before.

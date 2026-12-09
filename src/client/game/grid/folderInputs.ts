@@ -92,10 +92,10 @@ export class FolderInputs {
         const bytes = missing.reduce((sum, ref) => sum + (source.files.find(file => file.hash === ref)?.compressed ?? source.requires.commonsWire[ref.replace(/^commons:/u, '')] ?? 0), 0);
         const lease = this.reserve(bytes, signal !== undefined), loaded = new Map<string, Uint8Array>();
         try {
-          // GC9: a cell's world reads its inputs back from the cache before it builds (Pine: about 1,500 files); one at a time
+          // GC9: a cell's world reads its inputs back from the cache before it builds (one zone: about 1,500 files); one at a time
           // that read was most of the build behind a moving player's loading wall.
           // GC6 (QA 11-14 row 6): each read is a cache round trip that waits on drawn frames, so it is latency-bound, not
-          // byte-bound: Nalati's ~860 inputs in lockstep batches of four took 20 s of its world's 30 s at Jake's 2992x1434@2.
+          // byte-bound: one zone's ~860 inputs in lockstep batches of four took 20 s of its world's 30 s at Jake's 2992x1434@2.
           // A sliding window keeps INPUT_READS (a cancellable approach APPROACH_INPUT_READS) in flight; the bytes held are
           // the same (all of them are kept, and the lease above already charges them).
           await readWindow(missing, signal === undefined ? INPUT_READS : APPROACH_INPUT_READS, active, async ref => { loaded.set(ref, await this.reader.read(ref)); });

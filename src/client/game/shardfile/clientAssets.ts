@@ -193,7 +193,7 @@ export class ClientAssets {
   /** Forget only decoded or runtime-owned transport copies; future reads still check immutable cache/network bytes. */
   releaseTransport(refs: Iterable<string>): void { for (const ref of refs) this.wire.delete(ref); }
   /** js-heap H6: once the boot has played, release decoded member transport: a probe saw no read of a retained root in 20 s of
-   *  play on the Template or Driftwood. MF7: the verified whole packs go too (41.8 MB held on Pine Hollow's phone
+   *  play on the Template or one zone. MF7: the verified whole packs go too (41.8 MB held on a second zone's phone
    *  play); a later read verifies its member from the content cache or one more whole-pack read. */
   releaseAll(): void {
     this.wire.clear();

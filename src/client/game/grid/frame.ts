@@ -521,7 +521,7 @@ export class GridFrame {
     if (this.displays.has(instance) || this.cellPasses.has(instance)) throw new Error(`Grid frame already has a display for ${instance}`);
     const display = post.display, passes = [...(post.passes ?? [])];
     // op-frame22: the shell's tone mapping already includes three's tone-mapping chunk; a second copy in the merged colour
-    // pass redefines it, the pass never compiles and the frame freezes on its last image (Sky Reach's first composite)
+    // pass redefines it, the pass never compiles and the frame freezes on its last image (one zone's first composite)
     if (TONE_CHUNK.test(display.getFragmentShader())) throw new Error(`Grid frame refuses ${instance}'s display: three's tone-mapping chunk is already in the colour pass`);
     display.blendMode.blendFunction = BlendFunction.NORMAL; display.blendMode.opacity.value = 0;
     for (const p of passes) p.enabled = false;
@@ -839,7 +839,7 @@ export class GridFrame {
 
   /**
    * G321: the camera each owner draws with. A live region's kit (equipped inside its cell) writes the field of view its own
-   * standalone boot would (a sword's Hor+ widening, a level's `camera.portraitFov`), or never touches it (Sky Reach's fan:
+   * standalone boot would (a sword's Hor+ widening, a level's `camera.portraitFov`), or never touches it (one zone's fan:
    * the boot camera's `CAMERA_FOV`); the road's kit writes the road's. A write since the frame's own last one belongs to the
    * owner holding the frame; the camera then draws the owners' fields of view blended by their weights, so the road's wider
    * sword view never carries into a cell, and leaving puts the road's back exactly (its writer's cache still matches).

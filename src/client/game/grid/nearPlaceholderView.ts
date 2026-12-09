@@ -90,7 +90,7 @@ export class NearPlaceholders {
       ...(this.host.limit === undefined ? {} : { limit: this.host.limit, ...(this.host.reach === true ? { reach: nearReach(this.host.pitch) } : {}) }) });
     this.eye = { x: Math.round(eye.x * 10) / 10, z: Math.round(eye.z * 10) / 10 };
     const wanted = new Map(plan.cells.map(c => [c.instance, c.distance]));
-    // QA 2026-11-13 (Jake, Driftwood from the road): a cell turns live a few metres before its runtime draws it (the entry
+    // QA 2026-11-13 (Jake, one zone from the road): a cell turns live a few metres before its runtime draws it (the entry
     // waits at its wall). An owning near view already drawn stays until the runtime covers the cell (its root hides);
     // dropped at once, its far proxy and props-only tiles drew the props over holes. Never started for the entered cell.
     const held = entered === null ? undefined : this.slots.get(entered);
@@ -103,7 +103,7 @@ export class NearPlaceholders {
       if (slot === undefined) {
         const revision = this.host.allocator.revision;
         if (this.deferred.get(instance) === revision) continue;
-        // DF11: a view refused for room is not fetched and decoded again until its known size fits (Driftwood's route
+        // DF11: a view refused for room is not fetched and decoded again until its known size fits (one zone's route
         // re-read four neighbours' near GLBs ~50 times, each refused: ~400 MB of promoted garbage, most full collections)
         const known = this.sizes.get(instance);
         if (known !== undefined && this.host.root(instance) !== undefined
@@ -144,7 +144,7 @@ export class NearPlaceholders {
   owns(instance: string): boolean { const slot = this.slots.get(instance); return slot?.ready === true && slot.owns; }
 
   /** Live P0 (Jake, ab93dccfe): true once the cell's shard turned out to have no near view. Its own L1 / L0 tiles are pieces
-   *  of its world drawn in its own looks, which only its entered world lights (Nine's night city drew huge black blocks at its
+   *  of its world drawn in its own looks, which only its entered world lights (one zone's night city drew huge black blocks at its
    *  gate), so the rings keep its far proxy instead, as for a near view that owns the cell. */
   absent(instance: string): boolean { return this.missing.has(instance); }
 

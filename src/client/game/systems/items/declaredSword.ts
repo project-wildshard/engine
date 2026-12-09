@@ -4,7 +4,7 @@ import { lin } from '@wildshard/engine/math/color';
 import { REST } from '../../../../shared/game/weapons/starterMoves';
 
 /**
- * SF54: a private, byte-identical copy of the low-poly sword builder (the original moved to Driftwood's
+ * SF54: a private, byte-identical copy of the low-poly sword builder (the original moved to one zone's
  * weapons/swordView.ts with its only shard user), kept for the declared `kit.sword` item view (declared.ts: the template /
  * standalone boot's iron sword). Delete it when the declared item families graduate to the SDK (sp-x3's slice).
  */
@@ -84,7 +84,7 @@ function fist(w: number, h: number, d: number, round = 0.45): THREE.BufferGeomet
  * Sword model space: origin at the middle of the grip (between the two fists), +Y up the blade, +X across the
  * guard (the edges), +Z the flat facing the player's eye at rest. Blade 0.56 m, whole sword ≈ 0.78 m.
  * `sword` is the blade, guard, grip, pommel and the two fists on it (one draw); `arms` the forearms. The viewmodel's build
- * and the Model Explorer's gear cards (src/client/engine/models/gear.ts, src/shards/driftwood-isle/models/gear.ts) are this one function.
+ * and the Model Explorer's gear cards (src/client/engine/models/gear.ts, a shard's models/gear.ts) are this one function.
  */
 export function buildSword(blade: 'wood' | 'iron'): { sword: THREE.BufferGeometry; arms: THREE.BufferGeometry; tipY: number; baseY: number } {
   const parts: THREE.BufferGeometry[] = [], armParts: THREE.BufferGeometry[] = [];

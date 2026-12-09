@@ -8,10 +8,10 @@ export function listenDom<K extends string>(scope: Scope, target: EventTarget | 
 }
 // When the last tap was answered on its pointerup, page-wide: iOS hit-tests the click that follows a touch again after
 // that answer ran, so a tap that swaps a screen also clicks whatever the new screen put under the finger (QC2: title
-// SHARD SELECT clicked the picker's ENTER WORLD and loaded Driftwood).
+// SHARD SELECT clicked the picker's ENTER WORLD and loaded one zone).
 // The click is that same touch, so it lands where the tap was; a new tap or click elsewhere in the same half second is its
 // own gesture and acts.
-// QA 28 (Jake, 2026-11-10, preview on an iPhone: "pressing shard select loads me instantly into driftwood"): the half second
+// QA 28 (Jake, 2026-11-10, preview on an iPhone: "pressing shard select loads me instantly into [one zone]"): the half second
 // was too short. That click comes after the tap's own answer has run, and on a busy page (the deck and its hero art built in
 // that answer) it came later than 500 ms. At 402 px ENTER WORLD sits under SHARD SELECT's lower quarter, so it entered
 // the selected shard. A new gesture always starts with a press, so the rule is now: a pointer click where the last answered

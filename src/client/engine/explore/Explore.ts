@@ -305,7 +305,7 @@ export class Explore {
    * VIEW IN WORLD: the World Explorer flies to the model (a real copy of it, E306) and looks at it. The eye (E342,
    * viewPoint.ts) is the old three-quarter view, a little above, wherever that is clear, else the first clear one round
    * the copy: no collider at the eye or on the line to the copy, no other drawn-into copy's box in front. Once it lands, a
-   * tap's own pick checks the view as drawn (Nine Dragon's facade shells have no colliders, a bush none either): when the
+   * tap's own pick checks the view as drawn (one zone's facade shells have no colliders, a bush none either): when the
    * centre would pick something else, the other eyes are tried, one pick a frame, and it hops to the first that picks it.
    */
   viewInWorld(e: CatalogEntry): void {
@@ -360,7 +360,7 @@ export class Explore {
     if (this.host.world.game.camera.position.distanceToSquared(s.from) > 0.25) { this.search = null; this.select?.selectEntry(s.l.entry, s.landed); return; }
     const i = s.queue.shift(), eye = i === undefined ? undefined : s.l.eyes[i];
     if (i === undefined || eye === undefined) {
-      // this copy's eyes are spent: the model's next copy nearest the landed one (E345: Nine Dragon's scooter nearest the
+      // this copy's eyes are spent: the model's next copy nearest the landed one (E345: one zone's scooter nearest the
       // spawn is parked between two market booths, under both canopies — the next one is seen from under a canopy's edge)
       s.next ??= otherCopies(s.l.entry.id, s.landed, VIEW_COPIES - 1);
       const box = s.next.shift();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * An overcast laid over a day look, as rows (SHARD-PLATFORM W2 C2; Pine Hollow's keyed-sky weather, and the law Nalati's
+ * An overcast laid over a day look, as rows (SHARD-PLATFORM W2 C2; one zone's keyed-sky weather, and the law a second zone's
  * steppe storm moves onto in W3): a cloud deck `s` (0 clear … 1 full) turns the hour's blended look in place — the key light
  * dimmed, the fill raised, colours greyed or pulled toward a storm palette, the shafts and rays put out, the fog thickened,
  * the lamps lit early. The look's own keyed numbers are never edited: the rows run over the copy the clock blended this

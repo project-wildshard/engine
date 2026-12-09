@@ -135,7 +135,7 @@ function loadTextureSource(url: string, srgb: boolean, maxSize: number, instead?
 
 /**
  * One texture file. `maxSize` (default: the tier's cap) is the largest edge it keeps: a level's own memory trim may ask
- * for less (Pine Hollow's 512² building sets, G180); a KTX2 stand-in drops its top mips, an image decodes smaller.
+ * for less (one zone's 512² building sets, G180); a KTX2 stand-in drops its top mips, an image decodes smaller.
  * Configure a custom sampler before its compressed upload fence, while its mip chain still exists.
  */
 export async function loadTexture(url: string, srgb = false, repeat = 1, requestedMaxSize: number = TIER_CONFIG.maxTexture,
@@ -247,7 +247,7 @@ export async function loadPBRArray(ids: string[], size: number = TIER_CONFIG.lay
     t.source.dataReady = false;          // allocate the storage (texStorage3D, all mip levels), upload nothing
     renderer.initTexture(t);
     let ctx: CanvasRenderingContext2D | null = null;
-    // SF63: a layer's copy is a native upload (Pine's twelve were one 26 ms stretch of a 133 ms task on the desktop, entering
+    // SF63: a layer's copy is a native upload (one zone's twelve were one 26 ms stretch of a 133 ms task on the desktop, entering
     // the cell in play): a frame may pass between layers. Nothing samples the array before it resolves.
     const slice = workSlice();
     for (const [i, layer] of layers.entries()) {

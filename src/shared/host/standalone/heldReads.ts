@@ -4,7 +4,7 @@
 // to trust: the worker's own checks run on these bytes as on any others.
 
 // QA 11-25 row 68r: every answer waits for the page's main thread, which a boot keeps busy (a software-GL first frame held
-// it 25 s on a 4-core Linux runner). Asked file by file, Nalati's world create waited 22.7 s of its 28.9 s on the page saying
+// it 25 s on a 4-core Linux runner). Asked file by file, one zone's world create waited 22.7 s of its 28.9 s on the page saying
 // "not mine" 63 times. So the worker first asks once which of a product's files the page lists at all (`listed`), and asks
 // for bytes only for those; the rest go straight to the network.
 
