@@ -25,22 +25,31 @@ export type EquipmentId = `weapon.${string}` | ToolId;
 export interface WeaponUi {
   name: string; icon: EquipmentIcon;
   /** Magazine readouts offer touch reload; quivers keep their passive ammo chip. */
-  ammo?: { label: string; segments: number; magazine?: boolean; bagLabel?: string; bagLabelFor?: string };
+  ammo?: { label: string; segments: number; magazine?: boolean; kind?: ItemAmmoKind; bagLabel?: string; bagLabelFor?: string };
   inputContext?: string;
   touch: keyof EquipmentTouchMap;
+  /** HOST-AUDIT HA14: the item's thumb buttons, the primary first; a row without them draws its touch mode's */
+  verbs?: readonly ItemTouchVerb[];
   lockOn: boolean; melee: boolean; tracers: boolean;
   /** The existing 24px swap glyph and short label; menu icons use the shared 64px icon library. */
   swapIcon: string; swapName?: string;
   huntersEye?: boolean;
 }
+/** HOST-AUDIT HA14 (G7): how an item row says it loads: one drawn from a pool per shot, one shot at a time, a magazine. */
+export type ItemAmmoKind = 'draw' | 'single' | 'magazine';
+/** HOST-AUDIT HA14: one thumb button an item row declares: its action, how it reads a press, its label and icon. */
+export interface ItemTouchVerb { readonly action: string; readonly press: 'tap' | 'hold' | 'toggle' | 'draw' | 'charge'; readonly label?: string; readonly icon?: string }
 /** What a held weapon loads, for the HUD's status words: a quiver's arrows, a spanned single shot's bolts, or rounds. */
 export type AmmoKind = 'arrow' | 'bolt' | 'round';
+const DECLARED_AMMO: Readonly<Record<ItemAmmoKind, AmmoKind>> = { draw: 'arrow', single: 'bolt', magazine: 'round' };
 /**
- * HOST-AUDIT HA3 (G7): the ammo kind, read from the item row and never from its label: a bow's touch mode draws from a
- * quiver, a ranged row with no magazine spans one shot at a time, anything else loads rounds. Null with no ammo row.
+ * HOST-AUDIT HA3 (G7): the ammo kind, read from the item row and never from its label. HA14: the row's `ammo.kind` when
+ * it says one; else its legacy touch mode: a bow draws from a quiver, a ranged row with no magazine spans one shot at a
+ * time, anything else loads rounds. Null with no ammo row.
  */
 export function ammoKindOf(ui: Pick<WeaponUi, 'touch' | 'ammo'>): AmmoKind | null {
   if (ui.ammo === undefined) return null;
+  if (ui.ammo.kind !== undefined) return DECLARED_AMMO[ui.ammo.kind];
   if (ui.touch === 'bow') return 'arrow';
   return ui.touch === 'ranged' && ui.ammo.magazine !== true ? 'bolt' : 'round';
 }

@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 import { Scope } from '../../../shared/engine/app/scope';
 import { emitFault } from '../../../shared/engine/core/faults';
-import type { Equipment, WeaponId } from '../../../shared/engine/combat/Equipment';
+import { ammoKindOf, type Equipment, type WeaponId } from '../../../shared/engine/combat/Equipment';
 import type { OwnHit, Weapon, WeaponHooks, WeaponState, AimInfo, WeaponWire } from '../../../shared/engine/combat/Weapon';
 import { Tool } from '../../../shared/engine/combat/Tool';
 import type { EquipmentInput } from '../input/equipmentInput';
@@ -372,7 +372,7 @@ export class EquipmentService implements WeaponHooks {
   /** RP5: an item as other players' bodies draw it (net/heldOnOthers.ts): its first-person model, by row. */
   heldLook(row: string): HeldLook | null {
     const weapon = this.list.find(w => w.row.id === row);
-    return weapon === undefined ? null : { row: weapon.row.id, model: weapon.model, bow: weapon.row.ui.touch === 'bow' };
+    return weapon === undefined ? null : { row: weapon.row.id, model: weapon.model, bow: ammoKindOf(weapon.row.ui) === 'arrow' || (weapon.row.ui.ammo === undefined && weapon.row.ui.touch === 'bow') };
   }
   /** The kit's rows in its order (a native kit's slots: Nalati's bow, sabre, spear), the list's where the kit names none
    *  (Driftwood): what `kitSlots` numbers a native kit by, as its server does. */
