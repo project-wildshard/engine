@@ -241,3 +241,9 @@ lands.
   that as a reload chip would show one on Nalati's spears.
 
 Commits: the pin; the action aliases (InputService); the atlas icons (icons, declaredIcons, declaredHud); ammo.kind (Equipment).
+- A marker's `mark` sets its pin's look (`data-mark`, `ws-mark-<mark>`),
+  and its `when` shows it only while that declared bool holds, read
+  in the late phase with the counters. A boss panel's `phases` are
+  where its bar marks the phases; without them, the encounter's own
+  phase shares. The panel's `sub` line waits for the widget bindings
+  (an engine read such as `boss.phase` needs the read table first).

@@ -46,6 +46,8 @@ export interface BossBarCard {
   readonly id: string; readonly name: string; readonly title: string; readonly retryTitle: string;
   /** `name` is a phase's line in the kill feed. */
   readonly phases: readonly { readonly at: number; readonly caption: string; readonly name?: string }[];
+  /** HOST-AUDIT HA28: where the bar marks its phases (health shares, high to low), when the panel says; else its phases' own */
+  readonly marks?: readonly number[];
 }
 /** What a boss's moments say past its bar, as `BossBrain`'s host hears them on a page: all of it is this page's, none of it is law. */
 export interface BossRowVoice {
@@ -137,7 +139,7 @@ export class BossRowBar {
   }
   /** `moment`: the row was in view already, so this change happened now. */
   private enter(state: string, was: string, row: EncounterRow | undefined, moment: boolean): void {
-    const { bar, card, voice } = this, phases = card.phases.slice(1).map(phase => phase.at);
+    const { bar, card, voice } = this, phases = card.marks === undefined ? card.phases.slice(1).map(phase => phase.at) : [...card.marks];
     if (was === 'intro') voice.lock?.(false);
     if (engaged(was) && !engaged(state) && !this.deathNoted) voice.attempt?.(state === 'victory' ? 'won' : state === 'armed' ? 'died' : 'left');
     if (state === 'intro') {

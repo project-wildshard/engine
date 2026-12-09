@@ -70,7 +70,7 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);
-    const bar = new BossRowBar(panel.presentation, { id, ...panel.definition, phases: encounter.phases.map(phase => ({ at: phase.at, caption: phase.caption, name: phase.name })) }, null, {
+    const bar = new BossRowBar(panel.presentation, { id, ...panel.definition, phases: encounter.phases.map(phase => ({ at: phase.at, caption: phase.caption, name: phase.name })), ...(panel.marks === undefined ? {} : { marks: panel.marks }) }, null, {
       lock: boss.lock, attempt: outcome => { boss.attempt(id, outcome === 'died' ? 'lost' : outcome); } });
     boss.died(() => { bar.playerDied(); });
     return bar;

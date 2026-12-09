@@ -16,7 +16,13 @@ import type { TabFragment } from './tabs';
  */
 
 /** a label pinned over a world point (the shared `hud.pin` projection) */
-export interface DeclaredMarker { readonly kind: 'marker'; readonly id: string; readonly label: string; readonly at: readonly [number, number, number] }
+export interface DeclaredMarker {
+  readonly kind: 'marker'; readonly id: string; readonly label: string; readonly at: readonly [number, number, number];
+  /** HOST-AUDIT HA28: what it marks (the pin's look: a quest giver, a quest's target, a place, a waypoint) */
+  readonly mark?: 'giver' | 'quest' | 'place' | 'waypoint';
+  /** HOST-AUDIT HA28: shown only while this declared bool holds */
+  readonly when?: { readonly state: string; readonly scope: 'player' | 'shared' };
+}
 /** a meter row in the status column, its value read from a declared numeric field */
 export interface DeclaredCounter {
   readonly kind: 'counter'; readonly id: string; readonly label: string;
@@ -24,7 +30,11 @@ export interface DeclaredCounter {
   readonly min: number; readonly max: number; readonly field: string;
 }
 /** the engraved boss bar, name card and retry card for one encounter */
-export interface DeclaredBossPanel { readonly kind: 'bossPanel'; readonly id: string; readonly encounter: string; readonly name: string; readonly title: string; readonly retry: string }
+export interface DeclaredBossPanel {
+  readonly kind: 'bossPanel'; readonly id: string; readonly encounter: string; readonly name: string; readonly title: string; readonly retry: string;
+  /** HOST-AUDIT HA28: where the bar marks its phases, health shares high to low */
+  readonly phases?: readonly number[];
+}
 /** a label (and optional engine icon) on one of the shared touch discs */
 export interface DeclaredRelabel { readonly kind: 'relabel'; readonly id: string; readonly spot: DiscSpot; readonly label: string; readonly icon: IconId | null }
 /** a text section inside a menu tab */
@@ -37,6 +47,8 @@ export interface DeclaredBoss {
   readonly presentation: BossPresentation;
   /** the panel's strings in the shape the boss brain shows them */
   readonly definition: Pick<BossDefinition, 'name' | 'title' | 'retryTitle'>;
+  /** HOST-AUDIT HA28: where the bar marks its phases, when the panel says */
+  readonly marks?: readonly number[];
 }
 /** the shared HUD verbs, frame systems, scope and field reads a declaration set draws with */
 export interface DeclaredHudPorts {
@@ -89,10 +101,12 @@ function paintCounter(c: CounterRow, value: number): void {
 /** Draw each declaration on the shared HUD for the scope's life; counters refresh in the late phase. */
 export function mountDeclaredHud(list: readonly DeclaredHud[], ports: DeclaredHudPorts): DeclaredHudHandles {
   const markers = new Map<string, HTMLElement>(), counters = new Map<string, CounterRow>();
-  const bosses = new Map<string, DeclaredBoss>();
+  const bosses = new Map<string, DeclaredBoss>(), gated: { el: HTMLElement; field: string }[] = [];
   for (const d of list) {
     if (d.kind === 'marker') {
       const el = document.createElement('span'); el.textContent = d.label;
+      if (d.mark !== undefined) { el.dataset['mark'] = d.mark; el.classList.add(`ws-mark-${d.mark}`); }
+      if (d.when !== undefined) { gated.push({ el, field: d.when.state }); el.hidden = ports.read(d.when.state) === 0; }
       ports.hud.pin(new Vector3(d.at[0], d.at[1], d.at[2]), el); markers.set(d.id, el);
     } else if (d.kind === 'counter') {
       const { row, counter } = counterRow(d, ports.read(d.field));
@@ -100,11 +114,12 @@ export function mountDeclaredHud(list: readonly DeclaredHud[], ports: DeclaredHu
     } else if (d.kind === 'bossPanel') {
       const bar = ports.bossRoot === undefined ? new BossBar() : new BossBar(ports.bossRoot);
       ports.scope.onDispose(() => { bar.scope.dispose(); });
-      bosses.set(d.encounter, { presentation: bar, definition: { name: d.name, title: d.title, retryTitle: d.retry } });
+      bosses.set(d.encounter, { presentation: bar, definition: { name: d.name, title: d.title, retryTitle: d.retry }, ...(d.phases === undefined ? {} : { marks: d.phases }) });
     } else ports.hud.relabel(d.spot, d.label, d.icon === null ? '' : icon(d.icon));
   }
-  if (counters.size > 0) ports.system({ id: 'engine.declared.counters', phase: 'late', run: () => {
+  if (counters.size > 0 || gated.length > 0) ports.system({ id: 'engine.declared.counters', phase: 'late', run: () => {
     for (const counter of counters.values()) paintCounter(counter, ports.read(counter.field));
+    for (const { el, field } of gated) { const hidden = ports.read(field) === 0; if (el.hidden !== hidden) el.hidden = hidden; }
   } });
   return { markers, counters: new Map([...counters].map(([id, c]) => [id, c.el])), bosses };
 }
