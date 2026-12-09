@@ -401,7 +401,10 @@ export class SimHost {
     this.give(credited, flag);
     for (const raised of this.loose) this.give(credited, raised);
     this.loose.clear(); this.dying = credited;
+    for (const told of this.credited) told(id, credited);
   }
+  /** HOST-AUDIT HA30: told each death and the players it counts for (the XP owner pays kills from it). */
+  readonly credited: ((body: string, players: readonly string[]) => void)[] = [];
   /**
    * HOST-AUDIT HA14: a shard's kill-credit rule (`items.credit`, `killCredit.ts`): the players a death a player's blow did not
    * land counts for, or none for the default (each player with a meaningful share). An empty list is nobody's hand: everyone.

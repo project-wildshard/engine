@@ -1,4 +1,5 @@
 import { setLampPanels } from '@wildshard/engine/render/lookLight';
+import { serveProgressReads, XP_LINE } from './progressReads';
 import {readModuleGroups} from '@wildshard/engine/boot/download';
 import { whenControl } from '@wildshard/engine/boot/prefetch';
 import { forgetFinishedShaders } from '@wildshard/engine/render/shaderPatches';
@@ -566,6 +567,8 @@ export class ShardfileClient {
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
     const { named } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
+    // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
+    if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
   }
 
   private *playSteps(ctx: ShardContext, presentation: typeof ScriptPresentation | null, lootPresentation: typeof LootPresentation | null, compendium: typeof CompendiumPresentation | null): Generator<void, void> {
@@ -631,6 +634,8 @@ export class ShardfileClient {
     // SS-GP3: one field reader and one HUD install with a grid data cell's (`grid/dataCellHud.ts`)
     const { value: fieldValue, read, named } = declaredFields(source, { row: name => wirePage.row(name), line: itemLine });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
+    // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
+    if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
     yield;
     let simulationActive = true;
     // This page's flags are the server's, followed by `wirePage`: nothing here saves them.

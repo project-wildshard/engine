@@ -111,6 +111,7 @@ import { installDeclaredLeash } from '../shardfile/declaredLeash';
 import { installAttackBudget } from '../shardfile/attackBudget';
 import { installWorldSenses, sensesTimers } from '../shardfile/worldSenses';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
+import { hostPlayerXp, installPlayerXp } from '../shardfile/playerXp';
 import type { PortalRideRows } from '../../../shared/game/shardfile/portalRide';
 import { installDeclaredAttackable } from '../shardfile/declaredAttackable';
 import { declaredGrappleTick, installDeclaredGrapple } from '../shardfile/declaredGrapple';
@@ -716,6 +717,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       ...(lane === undefined ? {} : { script: createQuestScriptPorts(lane, hooks, actors) }),
     });
     installDeclaredTalks(host, shard, quest); // TE-ENG3: a no-code quest-giver's answers and each player's node
+    installPlayerXp(host, shard, ports.sections?.get('player/levels')); // HOST-AUDIT HA30: the XP owner on player/levels
     const needsDay = (shard.directors ?? []).some(data => Object.values(data.inputs).some(binding => directorDayRange(binding) !== null));
     let day: (() => number) | undefined;
     if (needsDay) {
@@ -777,7 +779,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     installDataRespawns(host, creatures.spawns);
     // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
     installDeclaredLeash(host, creatures.spawns);
-    installAttackBudget(host, shard);
+    installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
     // HOST-AUDIT HA20: the world's half of senses (cover, stance, noise, ambush, safe volumes, the talk grace)
     installWorldSenses(host, ports.sections?.get('actors/senses'), ports.sections?.get('world/tags'), ports.sections?.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
     installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);

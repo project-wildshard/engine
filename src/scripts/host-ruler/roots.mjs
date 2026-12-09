@@ -60,7 +60,7 @@ export const SECTION_HOSTS = Object.freeze({
   'look/materials': ['src/client/game/shardfile/clientMaterials.ts#clientMaterials'],
   'look/keyed-sky': ['src/client/game/looks/keyedSky.ts#keyedSkyBackdrop'],
   'actors/spawn-scripts': ['src/server/game/population/spawnScript.ts#SpawnScript', '@wildshard/format/spawnScripts#parseSpawnScript'],
-  'player/levels': [], // HOST-AUDIT HA30 (0.94.0): admitted; the engine reads it at its E step.
+  'player/levels': ['src/server/game/shardfile/playerXp.ts#installPlayerXp', 'src/client/game/shardfile/progressReads.ts#serveProgressReads'], // HOST-AUDIT HA30 (format 0.94.0)
   'player/stealth': ['src/client/game/stealth/controller.ts#StealthController', '@wildshard/format/stealth#StealthRowsSchema'],
   'view/modules': ['@wildshard/format/scriptContract#ViewModulesSchema', '@wildshard/format/scriptContract#admitScriptContract'],
   'actors/return-scripts': ['src/shared/game/population/returnProgram.ts#ReturnProgram', '@wildshard/format/decisionScripts#parseDecisionScripts'],

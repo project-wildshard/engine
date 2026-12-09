@@ -24,6 +24,7 @@ import { dataGroundBrains } from './dataGroundBrains';
 import { installDataRespawns } from './dataRespawn';
 import { installDeclaredLeash } from './declaredLeash';
 import { installAttackBudget } from './attackBudget';
+import { hostPlayerXp } from './playerXp';
 import { installWorldSenses, sensesTimers } from './worldSenses';
 import { prepareDeclaredGroupBrains } from './groupRuntime';
 import { hostSpawnWorld, installDeclaredSpawnWhen } from './declaredSpawnWhen';
@@ -176,7 +177,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installDataRespawns(host, creatures.spawns);
   // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
   installDeclaredLeash(host, creatures.spawns);
-  installAttackBudget(host, shard);
+  installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
   installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
   data.install();

@@ -139,3 +139,23 @@ since three zones (Pine, Nalati, Driftwood) wait on it.
     off per shard has to happen with the shard's Z, when its hunt, herd
     and elite rules move to its WASM. Until then a shard should not
     declare `mount` rows beside them: both would claim the ride act.
+
+## HA30: the XP owner
+
+- `playerXp.ts` (server) sits on the `player/levels` reader. It pays:
+  - `kill` to every player the host credits a death to, through the new
+    `host.credited` listeners that the host's credit rule tells. A camp
+    body pays at its camp band's low level, any other foe at level 1;
+  - `quest` when a player's quest step goes to none;
+  - `award` for the other kinds' owners (find, gather, craft, daily).
+
+  Each player's XP rides their own line, `progress.xp`. It's a joined
+  host adapter, so a room's save keeps it and older saves restore.
+- The page serves `progress.level`, `progress.xp` (into the level) and
+  `progress.xp.next` from the row and that line (`progressReads.ts`), on
+  both declared-HUD installs. The badge and XP bar widgets from HA28 now
+  have their owner.
+- Left: XP across rooms. It lives in the room save, not the PlayerDoc
+  (that needs a store slot and a save-lock bump). Also left: the grid
+  data cell's HUD, level bands feeding the attack budget (the `level`
+  port is ready), and con colours on creature names.
