@@ -2,7 +2,6 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { tagOf } from '@wildshard/engine/physics/surface';
 import type { SimHost } from '@wildshard/engine/sim';
 import { installGrapple, type GrappleTickContext, type NativeGrapple } from '../grapple/native';
-import { registerInstalled } from './installedSides';
 import { declaredGrappleMode, declaredGrappleProfile, declaredGrappleRow } from '../../../shared/game/grapple/declared';
 
 /** ONE-FORMAT OF41c: the `grapple` primitive from a plain upload. A `state/modes` grapple row that carries its tool
@@ -18,7 +17,6 @@ export function installDeclaredGrapple(host: SimHost, shard: Pick<Shardfile, 'mo
   // a restore's guard handles come from its save, as the native host's do
   const guard = restoring || owner === undefined ? [] : host.physics.world.colliders.getAll().filter(collider => tagOf(collider)?.owner === owner).map(collider => collider.handle);
   const grapple = installGrapple(host, context, profile, mode, hooks, guard, rise === true);
-  registerInstalled(host, 'grapple');
   return grapple;
 }
 

@@ -94,3 +94,18 @@ landing (a land would have cancelled that run again).
   and `pins.ts refresh --channel staging` then confirmed it matches
   the live release. The other ten open plots wait on the prod cook's
   indexes and ride the next release.
+
+## The 0.99 pin, held until the API serves it
+
+- Format 0.99 skips 0.98 on the API. Pinned here first, so the asks can
+  be built against it, and landed only once the API moves (the
+  format-api-gate would refuse it sooner).
+- 0.98 dropped `boss.held` and `held.claims.enter` from the feature
+  sides. With nothing left that declares them, their server keys
+  (`heldBoss`, `grapple`) leave `SERVER_INSTALLERS`. The grapple itself
+  still installs from its row; it just no longer registers a server
+  half that no feature asks for.
+- A quest event goal now has to name a declared `quests.events` entry,
+  so the counted-goal test declares `ping`.
+- The cook records a same-output declaration at 1.39.0: the golden
+  cook is byte-identical on 0.99.

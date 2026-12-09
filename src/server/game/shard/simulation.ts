@@ -351,7 +351,7 @@ export async function prepareRuntimePlan(shard: Shardfile, assets: ReadonlyMap<s
     if (ownsTargets) bindNativeWorldTargets(host, melee, questRuntime, targets, context.emit);
     // SS3: the runtime plan's world holds the scenes' solids and the boss; its held melee and quest host are the page's halves.
     // Its one-slot loadout is no catalogue kit, so it registers no `loadout`.
-    for (const key of ['collision', 'heldBoss', 'melee', 'questHost'] as const) registerInstalled(host, key);
+    for (const key of ['collision', 'melee', 'questHost'] as const) registerInstalled(host, key);
     if (row.columns) bindPlayerColumns(host, shard.modes?.traverse ?? []);
   } };
   const entries = row.entries;

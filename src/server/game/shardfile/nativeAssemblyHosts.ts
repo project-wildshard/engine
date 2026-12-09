@@ -214,7 +214,6 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, rows: Readonly<Record<string, unknown>> = at.bake, bake: unknown = at.bake;
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- HOST-AUDIT HA2: a host with no installer (the island population's, which the format deletes) falls to the default's refusal, unnamed here so its deletion breaks nothing
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -297,7 +296,6 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       return run => {
         const { context } = run, guard = context.restoring ? [] : run.host.physics.world.colliders.getAll().filter(collider => tagOf(collider)?.owner === row.guard).map(collider => collider.handle);
         installGrapple(run.host, at.ports.grappleTick(context), profile, mode, hooks, guard, row.rise === true);
-        registerInstalled(run.host, 'grapple');
       };
     }
     case 'riding.taming': {

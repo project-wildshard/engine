@@ -5,7 +5,6 @@ import { ModesSchema } from '@wildshard/format/modes';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
-import { installedKeys } from '../src/server/game/shardfile/installedSides';
 import { createShardfileSim } from '../src/server/game/shard/simulation';
 import source from './fixtures/engine-lift/grapple.json' with { type: 'json' };
 
@@ -34,7 +33,6 @@ test('OF41c: a plain grapple mode locks, fires and crosses to its hook, and file
   try {
     const { grapple, host } = sim;
     if (grapple === null) throw new Error('A plain grapple mode installs no grapple');
-    expect(installedKeys(host).has('grapple')).toBe(true);
     const player = host.players.values().next().value;
     if (player === undefined) throw new Error('Missing player');
     host.step(); grapple.press(player.id, { lock: true }); host.step();
@@ -67,7 +65,6 @@ test('OF41c: a timing-only grapple mode installs nothing, and a second tool is r
   const plain = createShardfileSim(quarryShard([{ id: 'hook', ...timings }]), new Map(), { rapier });
   try {
     expect(plain.grapple).toBeNull();
-    expect(installedKeys(plain.host).has('grapple')).toBe(false);
   } finally { plain.dispose(); }
   expect(() => createShardfileSim(quarryShard([{ id: 'a', ...timings, profile: tool, hooks: [HOOK] }, { id: 'b', ...timings, profile: tool, hooks: [HOOK] }]),
     new Map(), { rapier })).toThrow('one grapple tool');

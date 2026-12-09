@@ -53,7 +53,7 @@ test('HA19: a step done on a world part moves when the part holds for the player
 
 test('HA19: a counted goal raises its flag at need; a timed fail gives the quest up', () => {
   const run = sim([quest('hunt', [step('s', { done: { all: ['f.three'] }, goal: { kind: 'event', match: 'ping', need: 3, sets: 'f.three' } })]),
-    quest('race', [step('s', { done: { all: ['f.never'] }, fail: { after: 1, sets: ['f.late'], retry: false } })])]);
+    quest('race', [step('s', { done: { all: ['f.never'] }, fail: { after: 1, sets: ['f.late'], retry: false } })])], { events: ['ping'] });
   try {
     const player = [...run.host.players.keys()][0] ?? '';
     steps(run, 2);
