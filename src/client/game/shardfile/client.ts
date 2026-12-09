@@ -549,7 +549,7 @@ export class ShardfileClient {
     if (this.mode === 'full' && this.source.modes?.grapple?.some(row => row.profile !== undefined) === true) {
       const { declaredGrapplePageOwns, installDeclaredGrapplePage } = await import('../grapple/declaredGrapple');
       if (ctx.scope !== scope || ctx.product !== product || scope.disposed || scope.disposing) throw new Error('Shardfile left during grapple import');
-      if (declaredGrapplePageOwns(this.source, this.plan?.features ?? [])) await installDeclaredGrapplePage(ctx, this.source);
+      if (declaredGrapplePageOwns(this.source)) await installDeclaredGrapplePage(ctx, this.source);
     }
     // ONE-FORMAT OF20c / OF19c1: a runtime-plan page's declared boss (its owner row on a declared spawn) has no page feature:
     // the page draws its declared `ui` rows, boss panels among them, off the wire as an ordinary page does

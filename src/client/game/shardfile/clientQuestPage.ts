@@ -59,14 +59,11 @@ export function installClientQuestPage(ctx: ShardContext, input: unknown, reside
   runtime.hooks.questFlags = () => quest.quest.isComplete ? [quest.quest.def.completeFlag] : [];
 }
 
-/** Who answers a quest page's `{ spawn }` summon: the page's own fight for the plan keeper's boss (`page`), or the server's
- *  declared encounter, which the page then draws from the wire (`wire`; OF19c0). OF19d: a declared encounter the plan's owner
- *  row also names (Dunes rev 5's Matriarch: her owner row files her flag, fact and coins) binds no page fight, so it is the
- *  server's too. Anything else is a summon of nothing. */
-export function questSummonOwner(target: string, page: { owner: string | undefined; fight: boolean; encounters: readonly { entity: string }[] }): 'page' | 'wire' {
-  if (page.fight && target === page.owner) return 'page';
-  if (page.encounters.some(encounter => encounter.entity === target)) return 'wire';
-  throw new Error('Quest summon requires its actual encounter');
+/** A quest page's `{ spawn }` summon is the server's declared encounter, which the page draws from the wire (OF19c0, OF19d:
+ *  one the plan's owner row also names is the server's too). HOST-AUDIT HA2 retired the page's own keeper fight, so
+ *  anything else is a summon of nothing. */
+export function requireSummonEncounter(target: string, encounters: readonly { entity: string }[]): void {
+  if (!encounters.some(encounter => encounter.entity === target)) throw new Error('Quest summon requires its actual encounter');
 }
 
 /** Stage installation follows the original held/spawned encounter boundary.
@@ -77,11 +74,10 @@ export function finishClientQuestPage(ctx: ShardContext, input: unknown): void {
   if (quest === null || page === null || native === undefined || host === undefined || host === null || book.stages !== null)
     throw new Error('Page stages require their actual quest, interactions and native motion');
   const bindings = new Map<string, DirectorActionBinding[]>();
-  const owner = ctx.product.section('sim/runtime-plan').recipe.population.owner;
   for (const request of host.summons) {
-    const fight = book.fight, actions = bindings.get(request.director) ?? [];
-    const by = questSummonOwner(request.target, { owner: owner?.actor, fight: fight !== null, encounters: source.encounters });
-    actions.push({ action: { spawn: request.target }, run: by === 'page' && fight !== null ? fight.summon : () => undefined });
+    const actions = bindings.get(request.director) ?? [];
+    requireSummonEncounter(request.target, source.encounters);
+    actions.push({ action: { spawn: request.target }, run: () => undefined });
     bindings.set(request.director, actions);
   }
   book.stages = bindPageQuestStages(ctx, source, { flags: quest.flags, actor: id => clientPopulationActor(ctx, id), bindings, motion: native });

@@ -92,13 +92,9 @@ test('OF41c page: a plain upload binds no page ledger for its fact; a native run
 test('OF21 page: a client-plan page with a declared grapple and no held claw entry draws the declared claw', () => {
   const nine = { ...shard([{ id: 'fei-zhua', ...timings, profile: tool, hooks: HOOKS }]),
     items: { version: 1, rows: [{ id: 'weapon.jian', kind: 'weapon' }, { id: 'tool.fei-zhua', kind: 'tool' }] } } as unknown as Shardfile;
-  const plan = [{ kind: 'world.sets' }, { kind: 'practice.course' }, { kind: 'portal.ride' }];
-  expect(declaredGrapplePageOwns(nine, plan)).toBe(true);
-  expect(declaredGrapplePageOwns(nine, [])).toBe(true);
-  // a held play entry that carries the claw keeps it: the page never builds a second grapple
-  expect(declaredGrapplePageOwns(nine, [...plan, { kind: 'held.claims.enter', grapple: { item: 'tool.fei-zhua' } }])).toBe(false);
-  expect(declaredGrapplePageOwns(nine, [...plan, { kind: 'held.claims.enter' }])).toBe(true);
-  expect(declaredGrapplePageOwns(shard([{ id: 'hook', ...timings }]), plan)).toBe(false);
+  expect(declaredGrapplePageOwns(nine)).toBe(true);
+  // a grapple mode row without a profile draws no claw
+  expect(declaredGrapplePageOwns(shard([{ id: 'hook', ...timings }]))).toBe(false);
 });
 
 // P1 OF21 (v0.1.58 staging): a grid page enters Nine r6 (no runtime, no page entry) as a data cell, whose kit

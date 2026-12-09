@@ -3,7 +3,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardContext } from '../plugin/context';
 import type { createDeclaredHeldMelee } from '../plugin/weaponFamily';
 import type { RuntimeHomes, RuntimeCoins } from '../../../shared/game/shardfile/runtimeRows';
-import type { PersistedQuest, bindDeclaredFight, PageQuestStages } from '../plugin/ui';
+import type { PersistedQuest, PageQuestStages } from '../plugin/ui';
 import type { DeclaredPage } from '../quest/declaredPage';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
@@ -14,7 +14,6 @@ export interface ClientNativeBook {
   species: boolean;
   population: RuntimeHomes | null;
   quest: (PersistedQuest & { readonly coins: RuntimeCoins }) | null;
-  fight: ReturnType<typeof bindDeclaredFight> | null;
   page: DeclaredPage | null;
   stages: PageQuestStages | null;
   capture: ((name: string) => void) | null;
@@ -31,7 +30,7 @@ export function clientNativeBook(ctx: ShardContext, scope: Scope = ctx.scope): C
   if (products === undefined) { products = new WeakMap(); owners.set(scope, products); }
   const previous = products.get(ctx.product); if (previous !== undefined) return previous;
   const book: ClientNativeBook = { held: null, species: false, population: null, quest: null,
-    fight: null, page: null, stages: null, capture: null, presentations: new Map(), returnModules:null, decisionAssets: new Map() };
+    page: null, stages: null, capture: null, presentations: new Map(), returnModules:null, decisionAssets: new Map() };
   products.set(ctx.product, book);
   scope.onDispose(() => { book.decisionAssets.clear(); book.presentations.clear(); products.delete(ctx.product); });
   return book;

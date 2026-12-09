@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import * as v from 'valibot';
-import { isJsonData } from '@wildshard/format/json';
 import { cacheUntilDisposed } from '@wildshard/engine/app/disposalCache';
 import { Rng } from '@wildshard/format/seededRng';
 import { emitFault } from '@wildshard/engine/core/faults';
@@ -14,8 +13,7 @@ import { HeldArmsSchema, parseHeldSlots, type HeldSlotsRows, type HeldArmsRows }
 import type { ShardContext } from '../plugin/context';
 import { createOwnedGeometry, type OwnedGeometry } from '@wildshard/engine/models/ownedGeometry';
 import { createClientScene } from '../plugin/scene';
-import { bindRuntimeEquipment, bindRuntimeItems } from '../plugin/headless';
-import { sameRuntimeProfile } from '../../../shared/game/shardfile/runtimeRows';
+import { bindRuntimeEquipment } from '../plugin/headless';
 import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { heldArmsGear } from '../models/heldGear';
 import { HeldView } from '../systems/viewmodel/heldView';
@@ -24,8 +22,6 @@ import { Sword } from '../weapons/Sword';
 import { type HeldBowFileRows, MeleeWeaponProfileSchema, FirearmWeaponProfileSchema } from '@wildshard/format/weaponProfiles';
 import type { SwordWorld } from '@wildshard/engine/combat/view/melee';
 import type { Targets, TargetAnimal } from '@wildshard/engine/combat/types';
-import { GrappleTool, grappleGuard } from '../grapple/tool';
-import { parseGrappleProfile, GrappleProfileSchema, GrappleHooksSchema, type GrappleRows } from '@wildshard/format/grapple';
 import { QuestStepRunner, type QuestStepFrame } from '../../../shared/game/quest/steps';
 
 import { macrotask } from '@wildshard/engine/boot/plan';
@@ -179,10 +175,6 @@ type Claim = ToonRows['claims'][number];
 function requireHeldOwner(context: ShardContext, reason: string): void {
   if (context.scope.disposed || context.scope.disposing) throw new Error(reason);
 }
-const HeldPlaySchema = v.strictObject({ grapple: v.union([
-  v.strictObject({ item: v.string(), profile: GrappleProfileSchema, hooks: GrappleHooksSchema, presentation: v.string() }),
-  v.strictObject({ item: v.string(), source: v.string(), presentation: v.string() }),
-]) });
 const PrimaryPresentationSchema = v.object({ portraitFov: v.pipe(v.number(), v.finite(), v.minValue(1), v.maxValue(179)) });
 /** A claim's guard evaluates rows over facts; no executable shard guard or notice callback is accepted. */
 export class HeldClaimGuard {
@@ -304,14 +296,13 @@ export class HeldClaims {
   private slotRows: HeldSlotsRows|null;
   private readonly blades=new Map<string,BladeSet>();
   private readonly polearms=new Map<string,PolearmSet>();
-  private readonly kits=new WeakMap<Scope,{context:ShardContext;kit:HeldSlotKit|null;started:boolean;entered:boolean}>();
+  private readonly kits=new WeakMap<Scope,{context:ShardContext;kit:HeldSlotKit|null;started:boolean}>();
   /** Original claim/primary wire; slot owners expose their defining slot rows. */
   get rows():HeldArmsRows {if(this.originalRows===null)throw new Error('Held slots have no claim wire');return this.originalRows;}
   get slots():HeldSlotsRows {if(this.slotRows===null)throw new Error('Held claims have no slot wire');return this.slotRows;}
   private get context():ShardContext {if(this.owner===null)throw new Error('Held slots require their concrete entered context');return this.owner;}
   private readonly arms: HeldView | null;
   private primary: HeldMeleeOwner | null = null;
-  private entered = false;
   private portraitFov: number | null = null;
   private readonly geometries = new Map<string, { file: string; source: OwnedGeometry }>();
   private readonly drops = new Map<string, HeldClaim>();
@@ -507,7 +498,7 @@ export class HeldClaims {
     else for(const {row,profile} of profiles){if(row.kind==='tool')ctx.rows.tool(profile);else ctx.rows.weapon(profile);}
     for(const tool of tools)ctx.rows.tool(tool);
     if(this.originalRows!==null&&'kind' in this.originalRows)this.primary=primaryMelee;
-    const record:{context:ShardContext;kit:HeldSlotKit|null;started:boolean;entered:boolean}={context:ctx,kit:null,started:false,entered:false};
+    const record:{context:ShardContext;kit:HeldSlotKit|null;started:boolean}={context:ctx,kit:null,started:false};
     this.kits.set(scope,record);scope.onDispose(()=>{this.kits.delete(scope);});
     runtime.buildEquipment=async(targets,allowUnlocked,viewmodel)=>{
       check();if(record.started)throw new Error('Held slot construction has already started');record.started=true;
@@ -660,67 +651,6 @@ export class HeldClaims {
     if (this.primary === null) throw new Error('Declared primary is not installed');
     return this.primary;
   }
-  private requireUnentered(context:ShardContext): void {
-    if(this.slotRows!==null){const record=this.kits.get(context.scope);if(record===undefined||record.entered)throw new Error('Held play is already installed or missing');}
-    else if(this.entered)throw new Error('Held play is already installed');
-  }
-  /** Bind the already-built declared primary and one declared grapple tool at entered play. */
-  async enter(context: ShardContext, input: unknown): Promise<void> {
-    if (!isJsonData(input)) throw new Error('Held play input must be JSON data');
-    requireHeldOwner(context, 'Held play owner has ended');
-    const scope = context.scope, product = context.product, app = context.app;
-    const slotRecord=this.slotRows===null?null:this.kits.get(scope);
-    if(slotRecord===null){if(scope!==this.context.scope||product!==this.context.product)throw new Error('Held play requires its original entered owner');}
-    else if(slotRecord===undefined||product!==slotRecord.context.product||context.game!==slotRecord.context.game||app!==slotRecord.context.app)throw new Error('Held play requires its original entered owner');
-    const primarySlot=this.slotRows?.slots.find(row=>row.id===this.slotRows?.equipment.primary);
-    let rows:{primary:{item:string};tools:readonly string[]};
-    const original=this.originalRows;
-    if(original!==null){
-      if(!('kind' in original))throw new Error('Held play requires a declared primary');
-      rows=original;
-    } else {
-      if(primarySlot===undefined)throw new Error('Held play requires a declared primary');
-      rows={primary:{item:primarySlot.item},tools:this.slots.slots.filter(row=>row.kind==='tool').map(row=>row.item)};
-    }
-    if(this.originalRows===null&&this.slotRows!==null&&(this.slotRows.bindAt!=='entered'||primarySlot?.kind!=='blade'||primarySlot.source.kind!=='starter'))throw new Error('Held play requires its declared starter primary');
-    this.requireUnentered(context);
-    const { grapple: spec } = v.parse(HeldPlaySchema, input), source = product.shardfile, items = source.items;
-    if(this.originalRows===null&&this.slotRows!==null){const tool=this.slotRows.slots.find(row=>row.kind==='tool'&&row.item===spec.item);if(tool?.kind!=='tool'||!('source' in spec)||tool.source!==spec.source||tool.presentation!==spec.presentation)throw new Error('Held play differs from its admitted tool');}
-    if (rows.tools.length !== 1 || rows.tools[0] !== spec.item) throw new Error('Held play requires its one declared grapple');
-    const declaration = items.rows.find(row => row.id === spec.item), weapon = items.rows.find(row => row.id === rows.primary.item);
-    if (declaration?.kind !== 'tool' || weapon?.kind !== 'weapon') throw new Error('Held play requires its declared primary and tool');
-    if (items.rows.some(row => row.id !== weapon.id && row.id !== declaration.id)) throw new Error('Held play cannot bind an undeclared equipment family');
-    if (![...('source' in spec ? [spec.source] : []), spec.presentation].every(file => product.hasFile(file))) throw new Error('Held play requires its admitted grapple files');
-    const equipment = app.equipment;
-    if (equipment === null) throw new Error('Held play requires its loadout');
-    const melee = this.melee(context), { primary: built, profile } = melee, primary = built();
-    if (primary.row.id !== rows.primary.item || !sameRuntimeProfile(weapon.profile, profile)) throw new Error('Held play primary differs from its original item');
-    const equipmentRow = new ItemCatalogue(items).equipment(spec.item);
-    const [content, presentation] = await Promise.all([
-      'source' in spec ? product.json<{ readonly hooks: unknown; readonly grappleProfile: unknown }>(spec.source)
-        : Promise.resolve({ hooks: spec.hooks, grappleProfile: spec.profile }),
-      product.json<GrappleRows>(spec.presentation),
-    ]);
-    const hooks = v.parse(GrappleHooksSchema, content.hooks), grappleProfile = parseGrappleProfile(content.grappleProfile);
-    if (grappleProfile.id !== spec.item) throw new Error('Held play grapple profile and item differ');
-    if (context.scope !== scope || scope.disposed || scope.disposing) throw new Error('Held play owner ended during preparation');
-    if (context.product !== product || product.shardfile !== source || context.app !== app || app.equipment !== equipment) throw new Error('Held play owner was replaced during preparation');
-    const current = this.melee(context);
-    if (current !== melee || current.primary() !== primary || current.profile !== profile || !sameRuntimeProfile(weapon.profile, profile)) throw new Error('Held play primary was replaced during preparation');
-    this.requireUnentered(context);
-    const grapple = new GrappleTool(context, { equipment: equipmentRow, profile: grappleProfile, presentation, hooks }), tool = grapple.row;
-    grappleGuard(scope).bind(grapple);
-    if(slotRecord===null)this.entered=true;else slotRecord.entered=true;
-    bindRuntimeEquipment(context, { ...source, items: { ...items, rows: items.rows.filter(row => row.kind === 'weapon'), loadout: { ...items.loadout, tools: [] } } },
-      [{ id: primary.row.id, weapon: primary, profile }]);
-    bindRuntimeItems(context, source, {
-      kit: new Map([[weapon.family, { kind: 'weapon', profiles: ['melee'], create: () => primary }]]),
-      families: new Map([[declaration.family, { kind: 'tool', presentation: { ui: tool.ui }, create: row => { grapple.row = { ...row, meta: tool.meta }; return grapple; } }]]),
-      icon: name => { const row = [primary.row, tool].find(entry => entry.ui.icon === name); if (row === undefined) throw new Error(`Unknown held item icon ${name}`); return row.ui.icon; },
-    });
-    equipment.add(grapple, { locked: false });
-  }
-
   /** Normalize the retained held wire once, then use the finite native slot
    * factory. Existing cards, claims, source rows and entered API stay original. */
   install(context?:ShardContext,id?:string):void {

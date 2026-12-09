@@ -45,7 +45,7 @@ test('standalone session bootstrap leaves grid construction behind its assembly 
 
 test('client phase admission keeps unused feature constructors outside its static graph', () => {
   const files = titleGraph(['src/client/game/session/session.ts', 'src/client/game/shardfile/client.ts']);
-  expect(files.filter(file => /src\/(?:client|cook|server|shared)\/game\/shardfile\/(?:clientCatalogue|clientMeadow|clientHeldMelee|clientSpeciesProgram|clientQuestPage|clientPopulation|clientBossFight|clientBossTelegraph|clientPlayerEnter)\.ts$/u.test(file))).toEqual([]);
+  expect(files.filter(file => /src\/(?:client|cook|server|shared)\/game\/shardfile\/(?:clientCatalogue|clientMeadow|clientHeldMelee|clientSpeciesProgram|clientQuestPage|clientPopulation|clientBossTelegraph|clientPlayerEnter)\.ts$/u.test(file))).toEqual([]);
 });
 
 test('selected discovery composition has no static shard or complete-list dependency',()=>{

@@ -1,6 +1,6 @@
 // ONE-FORMAT OF22e1: the quest hosts read the declared population. A native assembly's kill steps and its quest's
 // guard read the mixed population's bodies (`run.island`); once a shard's creatures are declared spawns (OF22b) and
-// its plan names no `population.mixed`, they read the declared bodies instead: a body's kind is its species row's.
+// its plan names no population roster, they read the declared bodies instead: a body's kind is its species row's.
 import type { SimHost } from '@wildshard/engine/sim';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { countedShard } from '../shardfile/declaredSpawnCount';

@@ -110,9 +110,6 @@ export function prepareSectionMelee<C extends NativeAssemblyContext>(product: Sh
 }
 
 /** The held hosts whose families (format `primitiveOfHost`: `held.melee`, `held.ranged`) a section now stands. */
-/** ONE-FORMAT OF22c3: an island population (its reserved Captain, item reactions, settle and poses) is declared rows
- *  since OF22b4 and OF22c2, so no writer names these hosts; FORMAT-PRUNE FP20 and FP53 refuse all four (no live pin names one). */
-export const ISLAND_HOSTS: ReadonlySet<string> = new Set(['population.mixed', 'population.reactions', 'population.settle', 'population.poses']);
 export const HELD_HOSTS: ReadonlySet<string> = new Set(['item.swept', 'held.arms', 'item.ranged', 'loadout', 'combat.motion', 'ammunition']);
 /** The engine's sprint speed (`walkingSpeed`), the motion a held ranged kit scales its spread and sway against. */
 export const SPRINT_SPEED = 7.2;
@@ -203,9 +200,16 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
     elites.bindProjected(row.projected, ReturnProgram.native(host, boot.admission), core); elites.install(); run.nativeElites = elites; run.eliteCore = core;
   };
 }
+/** HOST-AUDIT HA2: the island population's hosts (FORMAT-PRUNE FP20, FP53) have no installer and no pin names one; the
+ *  format deletes them next, and then this guard narrows nothing and goes. */
+type RetiredHost = 'population.mixed' | 'population.reactions' | 'population.settle' | 'population.poses';
+const RETIRED_HOSTS: ReadonlySet<string> = new Set<RetiredHost>(['population.mixed', 'population.reactions', 'population.settle', 'population.poses']);
+type Live<T> = T extends { readonly host: infer H } ? [Exclude<H, RetiredHost>] extends [never] ? never : Omit<T, 'host'> & { readonly host: Exclude<H, RetiredHost> } : never;
+const liveFeature = (row: NativeAssemblyFeature): row is Live<NativeAssemblyFeature> => !RETIRED_HOSTS.has(row.host);
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, rows: Readonly<Record<string, unknown>> = at.bake, bake: unknown = at.bake;
+  if (!liveFeature(row)) throw new Error(`${row.host} is retired (HOST-AUDIT HA2): declare the creatures`);
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -368,12 +372,6 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'population.elites': { const input = await readEliteFeature(product, row.file); return run => { run.elites = installNativeEliteFeature(run.host, dayOf(run), input, shard.creatures.spawns); }; }
     case 'population.spawn-script': { const input = await readSpawnScript(product, row.id); return run => { installNativeSpawnScript(run.host, dayOf(run), input, undefined, undefined, undefined, { spawns: shard.creatures.spawns, restoring: run.context.restoring }); }; }
     case 'population.elites-ready': return run => { need(run.elites, 'Native elites are not installed').initialize(); };
-    // FORMAT-PRUNE FP20: ONE-FORMAT OF22c3 retired the island population (its writers declare the creatures since
-    // OF22b4, OF22c2); only two early uploads named it, with the species programme it needed, and neither is live (J507)
-    case 'population.mixed': throw new Error('population.mixed is retired (FORMAT-PRUNE FP20): declare the creatures');
-    // FORMAT-PRUNE FP53: the island population's hosts ran only on `population.mixed`'s roster
-    case 'population.reactions': case 'population.settle': case 'population.poses':
-      throw new Error(`${row.host} is retired with population.mixed (FORMAT-PRUNE FP53): declare the creatures`);
     case 'quest.composition': return prepareQuest(row, at);
     case 'quest.body-scripts': return run => { installBodyScripts(run.host, run.context, { product, assets: at.assets }); };
     case 'quest.kill-steps': {

@@ -90,12 +90,11 @@ export function declaredGrappleTool(shard: ShardContext, source: Pick<Shardfile,
   return { tool, looks: [...new Set(Object.values(profile.looks))] };
 }
 
-/** Whether the page draws the declared grapple claw (OF41c; P1 OF21): a grapple mode row with a profile, unless a held play
- *  entry (`held.claims.enter` with its `grapple`) already builds the claw. A client-plan page (Nine's portal ride and
- *  course) draws it as well: v0.1.57 skipped it there, and Nine r6, which has no held entry, lost its Fei Zhua. */
-export function declaredGrapplePageOwns(source: Pick<Shardfile, 'modes'>, features: readonly { readonly kind: string; readonly grapple?: unknown }[]): boolean {
-  if (source.modes?.grapple?.some(row => row.profile !== undefined) !== true) return false;
-  return !features.some(row => row.kind === 'held.claims.enter' && row.grapple !== undefined);
+/** Whether the page draws the declared grapple claw (OF41c; P1 OF21): a grapple mode row with a profile. A client-plan
+ *  page draws it as well (v0.1.57 skipped it there and a world lost its claw). HOST-AUDIT HA2 retired the held play entry
+ *  that once built the claw itself. */
+export function declaredGrapplePageOwns(source: Pick<Shardfile, 'modes'>): boolean {
+  return source.modes?.grapple?.some(row => row.profile !== undefined) === true;
 }
 
 /** Install a plain upload's grapple on the page (OF41c): its looks compiled and lent from the shard's `look.materials`, the
@@ -113,7 +112,7 @@ export type GrappleLooks = (ids: readonly string[]) => ReturnType<typeof runtime
  *  whose kit `enterDataCellKit` builds; `ShardfileClient.play` never runs there, so the claw it draws on a one-shard page
  *  never came to hand from the road: the staging walk held jian and hoverboard only. The kit takes the same claw. */
 export function installDataCellGrapple(ctx: ShardContext, source: Shardfile, kit: Pick<EquipmentService, 'add' | 'has'>, looks: GrappleLooks): Promise<GrappleTool | null> {
-  return declaredGrapplePageOwns(source, []) ? installDeclaredGrappleInto(ctx, source, kit, looks) : Promise.resolve(null);
+  return declaredGrapplePageOwns(source) ? installDeclaredGrappleInto(ctx, source, kit, looks) : Promise.resolve(null);
 }
 
 async function installDeclaredGrappleInto(ctx: ShardContext, source: Shardfile, equipment: Pick<EquipmentService, 'add' | 'has'>, looks: GrappleLooks): Promise<GrappleTool | null> {

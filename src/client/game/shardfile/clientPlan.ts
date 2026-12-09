@@ -59,8 +59,13 @@ function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident
     await install(ctx, row, resident);
   };
 }
+/** HOST-AUDIT HA2: kinds no pin or kept upload declares; admission refuses them, and the format deletes them next. */
+type RetiredKind = 'boss.held' | 'boss.spawned' | 'held.claims.enter';
+const RETIRED_KINDS: ReadonlySet<string> = new Set<RetiredKind>(['boss.held', 'boss.spawned', 'held.claims.enter']);
+type LiveKind = Exclude<AdmittedFeatureRow['kind'], RetiredKind>;
+const isLive = (kind: AdmittedFeatureRow['kind']): kind is LiveKind => !RETIRED_KINDS.has(kind);
 /** Compiled-in client-only registry. Adding a kind requires its strict format schema and a reviewed platform host. */
-export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], ClientFeature>> = {
+export const CLIENT_FEATURES: Readonly<Record<LiveKind, ClientFeature>> = {
   'content.catalogue': { phase: 'kit', rank: 15, lifetime: 'entered',
     // Item/quest/journal envelopes are root data; finishes are streamed separately.
     sections: ['held/finishes'], install: loadFeature(async () => (await import('./clientCatalogue')).installClientCatalogue) },
@@ -217,11 +222,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     const { installHeldClaimsEntry } = await import('./heldClaimsEntry');
     installHeldClaimsEntry(ctx, row.claims, row.preparation);
   } },
-  'held.claims.enter': { phase: 'play', rank: -50, lifetime: 'entered', sections: ['held/arms'], install: async (ctx, row) => {
-    if (row.kind !== 'held.claims.enter') throw new Error('Invalid held claims entry feature');
-    const { entryOwner } = await import('../../../shared/game/shardfile/entryOwners');
-    await entryOwner(ctx.scope, 'claims', row.claims).enter(ctx, { grapple: row.grapple });
-  } },
   'portal.ride': { phase: 'play', rank: -40, lifetime: 'entered', sections: [], install: async (ctx, row) => {
     if (row.kind !== 'portal.ride') throw new Error('Invalid portal ride feature');
     const { installDeclaredPortalRide } = await import('./portalRideBinding');
@@ -327,8 +327,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   'quest.page': { phase: 'play', rank: 10, lifetime: 'entered', sections: ['world/scenes', 'world/targets', 'look/painted'], install: loadFeature(async () => (await import('./clientQuestPage')).installClientQuestPage),
     play: { rank: 80, install: loadFeature(async () => (await import('./clientQuestPage')).finishClientQuestPage) },
     pageHomes: loadFeature<PageHomesRow>(async () => (await import('./clientPopulation')).installClientPopulation) },
-  'boss.spawned': { phase: 'play', rank: 50, lifetime: 'entered', sections: ['sim/runtime-plan'], install: loadFeature(async () => (await import('./clientBossFight')).installClientBossFight) },
-  'boss.held': { phase: 'play', rank: 70, lifetime: 'entered', sections: ['sim/runtime-plan'], install: loadFeature(async () => (await import('./clientBossFight')).installClientBossFight) },
   'boss.telegraph': { phase: 'play', rank: 75, lifetime: 'entered', sections: ['sim/runtime-plan', 'actors/strikes'], install: loadFeature(async () => (await import('./clientBossTelegraph')).installClientBossTelegraph) },
   'weather.fields': { phase: 'play', rank: 40, lifetime: 'entered', sections: [],
     install: loadFeature(async () => {
@@ -368,6 +366,11 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     } else ctx.debug.expose(row.name, ctx.game.runtime);
   } },
 };
+/** The installer of an admitted row's kind; a retired kind never passes admission. */
+function featureOf(kind: AdmittedFeatureRow['kind']): ClientFeature {
+  if (!isLive(kind)) throw new Error(`${kind} is retired (HOST-AUDIT HA2)`);
+  return CLIENT_FEATURES[kind];
+}
 /** ONE-FORMAT OF29e8: the engine's own page population row. A quest page always binds its population from the declared
  *  files under the engine's system (FORMAT-PRUNE FP43: the format's `population.homes` kind is retired, no pin names it). */
 export interface PageHomesRow {
@@ -431,14 +434,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     }
     if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
     for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);
-    for (const row of plan.features) {
-      if (row.kind === 'held.claims.enter') {
-        if (!plan.features.some(owner => owner.kind === 'held.claims.prepare' && owner.id === row.claims)
-          || !plan.features.some(owner => owner.kind === 'held.claims.install' && owner.claims === row.claims && owner.preparation!=='world')) throw new Error('Held play entry requires matching declared claims');
-        if (![row.grapple.presentation].every(file => product.hasFile(file))) throw new Error('Held play entry requires its admitted grapple files');
-        if (!product.shardfile.items.rows.some(item => item.id === row.grapple.item && item.kind === 'tool')) throw new Error('Held play entry requires its declared tool');
-      }
-    }
+    for (const row of plan.features) if (RETIRED_KINDS.has(row.kind)) throw new Error(`${row.kind} is retired (HOST-AUDIT HA2): no pinned or kept upload declares it`);
     const prepare = plan.features.find(row => row.kind === 'held.claims.prepare'), install = plan.features.find(row => row.kind === 'held.claims.install');
     if(install?.preparation==='world'){
       if(prepare!==undefined&&(prepare.source===undefined||prepare.id!==install.claims))throw new Error('World-prepared held claims cannot repeat kit preparation');
@@ -513,7 +509,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
         if (!product.hasFile(row.source)) throw new Error('Quest spawns require their admitted runtime file');
         if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
       }
-      const required = row.kind === 'world.updates' && !row.rows.some(update => update.kind === 'toon-look') ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : CLIENT_FEATURES[row.kind].sections;
+      const required = row.kind === 'world.updates' && !row.rows.some(update => update.kind === 'toon-look') ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
       for (const name of required) {
         if (!product.has(name)) throw new Error(`Missing feature section ${name}`);
         product.section(name); // A listed stream section is not an admitted boot dependency.
@@ -553,9 +549,9 @@ const phaseKey=(row:AdmittedFeatureRow|PageHomesRow):string=>row.kind==='debug.e
 export async function installClientPhase(ctx: ShardContext, plan: AdmittedClientPlan, phase: ClientPhase, resident: Scope, lifetime?: 'resident' | 'entered'): Promise<void> {
   if(lifetime!=='resident'&&(phase==='world'||phase==='kit'))await prepareClientReturnModules(ctx);
   const step = (row: AdmittedFeatureRow, rank: number, install: ClientFeature['install']): Step =>
-    ({ row, rank, looks: CLIENT_FEATURES[row.kind].needsWorldLooks !== false, run: () => install(ctx, row, resident) });
+    ({ row, rank, looks: featureOf(row.kind).needsWorldLooks !== false, run: () => install(ctx, row, resident) });
   const rows: Step[] = plan.features.flatMap(row => {
-    const feature = CLIENT_FEATURES[row.kind];
+    const feature = featureOf(row.kind);
     if (lifetime !== undefined && feature.lifetime !== lifetime) return [];
     return [...((feature.phaseFor?.(row) ?? feature.phase) === phase ? [step(row, feature.rankFor?.(row) ?? feature.rank, feature.install)] : []),
       ...(phase === 'world' && feature.world?.when(row) === true ? [step(row, feature.world.rank, feature.world.install)] : []),

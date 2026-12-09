@@ -13,7 +13,7 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { declaredWakeFight, HELD_HOSTS, ISLAND_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { parseChapterWake } from '@wildshard/format/chapterDirector';
 import { NativeBossBindingSchema } from '@wildshard/format/bossEncounter';
@@ -289,7 +289,6 @@ export function keptHostHome(host: string, plan: Pick<NativeAssemblyPlan, 'bake'
   if (host === 'weather.native' || host === 'weather.program') return 'kept: weather (s4)';
   if (HELD_HOSTS.has(host)) return 'kept: held (s5)';
   if (host === 'portal.ride' || host === 'grapple') return 'kept: traversal (s7)';
-  if (ISLAND_HOSTS.has(host)) return 'kept: island population (s8)';
   if (host.startsWith('population.')) return 'kept: population (s1)';
   return undefined;
 }
