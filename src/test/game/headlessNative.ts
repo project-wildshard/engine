@@ -19,6 +19,7 @@ import { simPlayerCommand, type HeadlessCommand, type HeadlessEffect } from '../
 import type { TickWorkerAdapter } from '../../server/host/tickWorkerLoop';
 import { leadCommands, leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { saveRevision } from '../../shared/game/shardfile/saveRevision';
+import { installSimReads, simReadsSection } from '../../server/game/shardfile/simReads';
 
 /** The world a product's own native plan builds: what the tick worker runs, for proofs that wrap or drive it. */
 export const prepareFolderPlan: PrepareHeadlessRuntime = ({ product, assets, rapier }) => prepareFolderRuntimePlan(product, assets, headlessAssemblyPorts(rapier));
@@ -33,7 +34,11 @@ export async function prepareNativeProof(provided: HeadlessRuntimeInput, prepare
   const source=product.shardfile,plan=await prepare(preparation);
   const identity = { id: source.identity.slug, seed: source.identity.seed };
   if (plan.level.id !== identity.id || plan.level.seed !== identity.seed) throw new Error('Native runtime simulation identity mismatch');
+  const reads = simReadsSection(provided.sections, product);
   return { ...plan, install: (host, context) => {
+    // H18, as the tick worker's resident does first: the server runs no view module, so a product's sim reads go in before
+    // its plan, or an open arena or slots owner refuses a world whose reads it can't find
+    installSimReads(host, reads);
     installCableModes(host.scope, source.modes?.traverse ?? [], host.flags).bindNative(host);
     const carried = source.runtime?.binds?.includes('movers') === true || hasDeclaredClientPage(source)
       ? source.movers.filter(row => row.carry !== undefined) : [];

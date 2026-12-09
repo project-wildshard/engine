@@ -106,3 +106,14 @@ collider filter, then the creature and mount leftovers.
   no clock, sky or water reads full light, day, nothing.
 - The runner checks their arguments as it checks the others': an
   observed actor, a declared weather id, zeros.
+
+## The proof resident installs its sim reads (coordinator ask)
+
+- `createNativeProofResident` (and every caller of `prepareNativeProof`)
+  ran the product's plan straight away. The tick worker's resident
+  installs the product's `sim/reads` first (H18's `first`), since the
+  server runs no view module. So a shard proof with an open arena or
+  slots threw "needs a sim read covering arena.frame". The proof's
+  install now does the same, before the cable modes and the plan.
+- `test/native-proof-sim-reads.test.ts` stands Nalati's proof resident
+  and finds its first read covered. It fails without the fix.
