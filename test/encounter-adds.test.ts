@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO, SCRIPT_V1_EVENTS as ON } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO, SCRIPT_EVENTS as ON } from '@wildshard/format/scriptAbiIds';
 import { spawnAbsent } from '../src/server/game/shardfile/declaredSpawnWhen';
 import { decisionGuest, decisionWorld, runDecisionWorld, type DecisionWorld } from './fixtures/decisionHarness';
 

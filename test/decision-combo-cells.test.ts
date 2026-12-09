@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { parseActorMoves } from '@wildshard/format/actorMoves'
 import { buildDecisionRegistries } from '@wildshard/format/decisionBindings'
 import { parseDecisionScripts } from '@wildshard/format/decisionScripts'
-import { SCRIPT_V1_LAYOUT } from '@wildshard/format/scriptAbiV1'
+import { SCRIPT_LAYOUT } from '@wildshard/format/scriptAbiIds'
 import { expect, test } from 'vitest'
 
 import {
@@ -337,7 +337,7 @@ test(
     expect(
       written.every(
         tick =>
-          (tick - (written[0] ?? 0)) % SCRIPT_V1_LAYOUT.decisionDivisor === 0,
+          (tick - (written[0] ?? 0)) % SCRIPT_LAYOUT.decisionDivisor === 0,
       ),
     ).toBe(true)
     expect(

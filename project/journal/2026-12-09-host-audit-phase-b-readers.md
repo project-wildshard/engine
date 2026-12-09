@@ -90,3 +90,14 @@ migrations, so a shard that has not rebuilt plays as it did.
 - Server: the three places that gave the swimmer a `bob` from the
   lagoon sum now read the body's own swell (`water.sea`'s native host
   keeps the lagoon when its sea declares none, as it always did).
+
+## The script ids move with the format (HA27's engine half)
+
+- 0.91.0 renamed the script ABI ids (`SCRIPT_V1_*`, `ScriptV1*`,
+  `scriptV1Layout`, `scriptV1Identifier`) and kept the old names one
+  release as deprecated aliases. The commit lane's lint has no types,
+  so it passed; the push gate's typed lint refused 115 uses. Every
+  engine use, tests and fixtures included, now imports the new names
+  from `@wildshard/format/scriptAbiIds`, so the aliases can go next
+  format release. The scenario fingerprint reads the table where it
+  now lives (`script-abi-ids.ts`).

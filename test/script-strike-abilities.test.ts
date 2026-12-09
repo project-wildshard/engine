@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO, SCRIPT_V1_EVENTS as ON } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO, SCRIPT_EVENTS as ON } from '@wildshard/format/scriptAbiIds';
 import { decisionGuest, decisionWorld, runDecisionWorld, HARNESS_IDS } from './fixtures/decisionHarness';
 
 // ONE-FORMAT AC6: a script-driven creature (the stranger mech) strikes from its own catalogue; a strike its species also

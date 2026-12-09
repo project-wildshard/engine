@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO, SCRIPT_V1_EVENTS as ON } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO, SCRIPT_EVENTS as ON } from '@wildshard/format/scriptAbiIds';
 import { installStatusEffects } from '../src/server/game/shardfile/statusEffects';
 import { decisionGuest, decisionWorld, runDecisionWorld, HARNESS_IDS } from './fixtures/decisionHarness';
 

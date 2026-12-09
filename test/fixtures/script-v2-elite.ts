@@ -4,8 +4,8 @@ import common from '../../src/shards/pine-hollow/behaviour/elites/common.as?raw'
 import { ELITE_FEATURE_ROWS } from '../../src/shards/pine-hollow/generators/eliteFeatureRows';
 import { parseSpawnScript,spawnScriptRegistries } from '@wildshard/format/spawnScripts';
 import { decisionBindingMap } from '@wildshard/format/decisionBindings';
-import { scriptV1Identifier } from '@wildshard/format/decisionScripts';
-import { SCRIPT_V1_COMMANDS } from '@wildshard/format/scriptAbiV1';
+import { scriptIdentifier } from '@wildshard/format/decisionScripts';
+import { SCRIPT_COMMANDS } from '@wildshard/format/scriptAbiIds';
 import { simulationPair } from './script-v2-projection';
 import type { DualPortFixture } from './script-v2-port';
 
@@ -31,10 +31,10 @@ export function elitePort(id: string,source: string,verify: (shadow: EliteShadow
   const names = [['actors','Actor'],['moves','Move'],['strikes','Strike'],['fields','Field'],['cues','Cue'],['channels','Channel'],['spawns','Spawn']] as const;
   const fieldWidth = program.fields.length+1;
   const boundary = `let io:usize=0;export function begin(base:usize):void{io=base;}
-${names.map(([kind,name]) => `export namespace ${name}{${Object.entries(binding.ids[kind] ?? {}).map(([alias,value]) => `export const ${scriptV1Identifier(alias)}:i32=${value};`).join('')}}`).join('')}
-export namespace Params{${Object.entries(script.params).map(([name,value]) => `export const ${scriptV1Identifier(name)}:f64=${String(value)};`).join('')}}
+${names.map(([kind,name]) => `export namespace ${name}{${Object.entries(binding.ids[kind] ?? {}).map(([alias,value]) => `export const ${scriptIdentifier(alias)}:i32=${value};`).join('')}}`).join('')}
+export namespace Params{${Object.entries(script.params).map(([name,value]) => `export const ${scriptIdentifier(name)}:f64=${String(value)};`).join('')}}
 export class State{${script.state.map((slot,i) => {
-    const at = 256+i*8, name = scriptV1Identifier(slot.name);
+    const at = 256+i*8, name = scriptIdentifier(slot.name);
     return `static get ${name}():${slot.type}{return ${slot.type === 'bool' ? `load<f64>(io+${at})==1` : `${slot.type}(load<f64>(io+${at}))`};}static set ${name}(value:${slot.type}){store<f64>(io+${at},${slot.type === 'bool' ? 'value?1.0:0.0' : 'f64(value)'});}`;
   }).join('')}}
 export class Clock{static get self():i32{return i32(load<f64>(io+16));}}
@@ -59,15 +59,15 @@ export namespace List{export function at(i:i32):f64{if(i!=0)unreachable();return
  store<f64>(at,f64(op));store<f64>(at+8,f64(a));store<f64>(at+16,f64(b));store<f64>(at+24,c);store<f64>(at+32,0);store<f64>(io+3000,f64(n+1));
 }
 export namespace Do{
- export function field(a:i32,b:i32,c:f64):void{emit(${SCRIPT_V1_COMMANDS.field},a,b,c);}
- export function move(a:i32,b:i32,c:i32=0):void{emit(${SCRIPT_V1_COMMANDS.move},a,b,f64(c));}
- export function strike(a:i32,b:i32,c:i32=0):void{emit(${SCRIPT_V1_COMMANDS.strike},a,b,f64(c));}
- export function stop(a:i32):void{emit(${SCRIPT_V1_COMMANDS.stop},a);}
- export function cue(cue:i32,a:i32=0):void{emit(${SCRIPT_V1_COMMANDS.cue},a,cue);}
- export function channel(channel:i32,v:f64):void{emit(${SCRIPT_V1_COMMANDS.channel},0,channel,v);}
- export function spawn(spawn:i32):void{emit(${SCRIPT_V1_COMMANDS.spawn},0,spawn);}
+ export function field(a:i32,b:i32,c:f64):void{emit(${SCRIPT_COMMANDS.field},a,b,c);}
+ export function move(a:i32,b:i32,c:i32=0):void{emit(${SCRIPT_COMMANDS.move},a,b,f64(c));}
+ export function strike(a:i32,b:i32,c:i32=0):void{emit(${SCRIPT_COMMANDS.strike},a,b,f64(c));}
+ export function stop(a:i32):void{emit(${SCRIPT_COMMANDS.stop},a);}
+ export function cue(cue:i32,a:i32=0):void{emit(${SCRIPT_COMMANDS.cue},a,cue);}
+ export function channel(channel:i32,v:f64):void{emit(${SCRIPT_COMMANDS.channel},0,channel,v);}
+ export function spawn(spawn:i32):void{emit(${SCRIPT_COMMANDS.spawn},0,spawn);}
 }`;
-  const path = script.source.replace(/^behaviour\//u,'').replace(/\.as$/u,'.ts'), header = `generated/${scriptV1Identifier(script.id)}.ts`;
+  const path = script.source.replace(/^behaviour\//u,'').replace(/\.as$/u,'.ts'), header = `generated/${scriptIdentifier(script.id)}.ts`;
   const adapter = `import {onStart,onSignal,onTick} from './${path.slice(0,-3)}';import {begin} from './${header.slice(0,-3)}';
 export function handle(io:usize):void{begin(io);const event=i32(load<f64>(io));if(event==0)onStart();else if(event==1)onSignal(0,load<f64>(io+24),0);else if(event==2)onTick(load<f64>(io+8));else unreachable();}`;
   const sources = { [header]: boundary,'adapter.ts': adapter };
@@ -99,7 +99,7 @@ export function handle(io:usize):void{begin(io);const event=i32(load<f64>(io));i
     const namespaces = { field: 'fields',move: 'moves',strike: 'strikes',cue: 'cues',channel: 'channels',spawn: 'spawns' } as const;
     const matches = (answer: EliteAnswer,kind: Kind,name: string): number[][] => {
       const identity = binding.ids[namespaces[kind]]?.[name];if (identity === undefined) throw new Error('Unknown elite command binding');
-      return answer.commands.filter(row => row[0] === SCRIPT_V1_COMMANDS[kind] && row[2] === identity);
+      return answer.commands.filter(row => row[0] === SCRIPT_COMMANDS[kind] && row[2] === identity);
     };
     verify({ params,run,has: (answer,kind,name) => matches(answer,kind,name).length > 0,last: (answer,kind,name) => matches(answer,kind,name).at(-1)?.[3] });
     return Promise.resolve();

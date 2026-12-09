@@ -2,7 +2,7 @@
  * commands. Arena, collision, summons, lanes and saves keep their native owners. */
 import king from '../../../src/shards/pine-hollow/behaviour/king.as?raw';
 import { KING_FIELDS, KING_DECISION } from '../../../src/shards/pine-hollow/generators/kingDecision';
-import { SCRIPT_V1_COMMANDS } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS } from '@wildshard/format/scriptAbiIds';
 import { expect } from 'vitest';
 import { simulationPair } from '../script-v2-projection';
 import type { DualPortFixture } from '../script-v2-port';
@@ -31,9 +31,9 @@ export namespace Read{
  store<f64>(at,f64(op));store<f64>(at+8,f64(actor));store<f64>(at+16,f64(b));store<f64>(at+24,c);store<f64>(at+32,0);store<f64>(io+1024,f64(n+1));
 }
 export namespace Do{
- export function field(actor:i32,field:i32,value:f64):void{emit(${SCRIPT_V1_COMMANDS.field},actor,field,value);}
- export function move(actor:i32,move:i32,target:i32=0):void{emit(${SCRIPT_V1_COMMANDS.move},actor,move,f64(target));}
- export function stop(actor:i32):void{emit(${SCRIPT_V1_COMMANDS.stop},actor);}
+ export function field(actor:i32,field:i32,value:f64):void{emit(${SCRIPT_COMMANDS.field},actor,field,value);}
+ export function move(actor:i32,move:i32,target:i32=0):void{emit(${SCRIPT_COMMANDS.move},actor,move,f64(target));}
+ export function stop(actor:i32):void{emit(${SCRIPT_COMMANDS.stop},actor);}
 }`;
 const adapter = `import {onStart,onTick,onMoveDone,onThreshold,onStop,onDeath} from './king';
 import {begin} from './generated/pineKingDecision';
@@ -75,12 +75,12 @@ export const port = { input,verify: pair => {
   type Answer = ReturnType<typeof evaluate>;
   const field = (answer: Answer,name: string): number | undefined => {
     const row = fields.find(value => value.alias === name);if (row === undefined) throw new Error('Unknown King field');
-    for (let i = answer.commands.length-1; i >= 0; i--) if (answer.commands[i]?.[0] === SCRIPT_V1_COMMANDS.field && answer.commands[i]?.[2] === row.id) return answer.commands[i]?.[3];
+    for (let i = answer.commands.length-1; i >= 0; i--) if (answer.commands[i]?.[0] === SCRIPT_COMMANDS.field && answer.commands[i]?.[2] === row.id) return answer.commands[i]?.[3];
     return undefined;
   };
   const move = (answer: Answer,name: string): void => {
     if (!moves.includes(name)) throw new Error('Unknown King move');
-    expect(answer.commands.some(row => row[0] === SCRIPT_V1_COMMANDS.move && row[2] === moves.indexOf(name)+1)).toBe(true);
+    expect(answer.commands.some(row => row[0] === SCRIPT_COMMANDS.move && row[2] === moves.indexOf(name)+1)).toBe(true);
   };
   const active = { mode: 3,modeT: 0,strikeCd: 2,burstCd: 4,summonCd: 20,chain: 0 };
   move(evaluate(0),'reset');
@@ -117,7 +117,7 @@ export const port = { input,verify: pair => {
   const actor: Record<string,number> = {};let state: Columns = {};
   const run = (event: number,observations: Partial<Record<typeof samples[number],number>> = {}): Answer => {
     const answer = evaluate(event,actor,state,observations);state = answer.state;
-    for (const command of answer.commands) if (command[0] === SCRIPT_V1_COMMANDS.field) {
+    for (const command of answer.commands) if (command[0] === SCRIPT_COMMANDS.field) {
       const row = fields.find(value => value.id === command[2]), value = command[3];
       if (row === undefined || value === undefined) throw new Error('Invalid King field command');actor[row.alias] = value;
     }

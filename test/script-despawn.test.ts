@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO, SCRIPT_V1_EVENTS as ON } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO, SCRIPT_EVENTS as ON } from '@wildshard/format/scriptAbiIds';
 import { decisionGuest, decisionWorld, runDecisionWorld, HARNESS_IDS } from './fixtures/decisionHarness';
 
 // ONE-FORMAT AC6 (Q-CC48 (b)): a shape-shifter whose skeleton changes despawns and its other form spawns in its place,

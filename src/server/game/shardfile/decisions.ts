@@ -6,7 +6,7 @@ import { buildDecisionRegistries, decisionBindingMap, decisionSpawnGroups, DECIS
 import { parseActorMoves, actorMoveRules, type ActorMove } from '@wildshard/format/actorMoves';
 import { readCreatureStrikes } from '@wildshard/format/creatures';
 import { parseWorldTargets, worldTargetSpots } from '@wildshard/format/worldTargets';
-import { SCRIPT_V1_COMMANDS, SCRIPT_V1_READS, SCRIPT_V1_LISTS, type ScriptV1Event, type ScriptV1Command, type ScriptV1ReadName, type ScriptV1ListName } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS, SCRIPT_READS, SCRIPT_LISTS, type ScriptEvent, type ScriptCommand, type ScriptReadName, type ScriptListName } from '@wildshard/format/scriptAbiIds';
 import type { DeclaredBodyOps } from '../quest/bodyOps';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
 import { decisionContract } from '@wildshard/format/decisionFrameV2';
@@ -141,8 +141,8 @@ const continuation = v.strictObject({ contract: v.string(), decision: v.custom<D
 });
 function requireValue<T>(value: T | undefined, reason: string): T { if (value === undefined) throw new Error(`Decision world: ${reason}`); return value; }
 function inverse(registry: ReadonlyMap<string, number> | undefined): ReadonlyMap<number, string> { return new Map([...registry ?? []].map(([name, id]) => [id, name])); }
-function readName(name: string): name is ScriptV1ReadName { return Object.hasOwn(SCRIPT_V1_READS, name); }
-function listName(name: string): name is ScriptV1ListName { return Object.hasOwn(SCRIPT_V1_LISTS, name); }
+function readName(name: string): name is ScriptReadName { return Object.hasOwn(SCRIPT_READS, name); }
+function listName(name: string): name is ScriptListName { return Object.hasOwn(SCRIPT_LISTS, name); }
 
 /** One renderer-free v1 decision owner over the existing simulation, move and strike mechanics.
  * Only verified platform section payloads reach this installer. No shard callbacks or author module imports.
@@ -375,7 +375,7 @@ export class ShardDecisions {
     const point = this.position(actor); return Math.hypot(point.x - row.x, point.z - row.z) <= row.radius;
   }
   private read(op: number, a: number, b: number, _context?: DecisionContext): number {
-    if (op >= SCRIPT_V1_READS.bodyX && op <= SCRIPT_V1_READS.playerIntent) return requireValue(this.bodies, 'body authority').read(op, a, b);
+    if (op >= SCRIPT_READS.bodyX && op <= SCRIPT_READS.playerIntent) return requireValue(this.bodies, 'body authority').read(op, a, b);
     if (op === 10) return Number(this.sim.flags.has(this.name('flags', a)));
     if (op === 17) { if (a !== DECISION_PLAYER_HANDLE) throw new Error('Decision player kind'); this.name('flags', b); return Number(this.playerFlags.has(b)); }
     if (op === 14) return Number(this.inside(this.name('zones', a), DECISION_PLAYER_HANDLE));
@@ -406,7 +406,7 @@ export class ShardDecisions {
     throw new Error('Decision read has no authoritative mechanic');
   }
   private list(op: number, a: number, b: number, output: Float64Array): number {
-    if (op === SCRIPT_V1_LISTS.declaredFloor) return requireValue(this.bodies, 'body authority').list(op, a, b, output);
+    if (op === SCRIPT_LISTS.declaredFloor) return requireValue(this.bodies, 'body authority').list(op, a, b, output);
     if (op === 6) {
       if (b < 0 || b > 10000) throw new Error('Radial query bounds');
       if (output.length < 2) return 0;
@@ -466,14 +466,14 @@ export class ShardDecisions {
     const row = requireValue(this.rows[binding - 1], 'move binding'), names = Object.values(row.strikes);
     return names.length === 1 ? this.strikes.get(names[0] ?? '') : undefined;
   }
-  private prepare(commands: readonly ScriptV1Command[], context: DecisionContext) {
-    const apply: (() => void)[] = [], bodyCommands: ScriptV1Command[] = [];
-    for (const command of commands) if (command[0] >= SCRIPT_V1_COMMANDS['body.spawn'] && command[0] <= SCRIPT_V1_COMMANDS['body.retire']) bodyCommands.push(command);
+  private prepare(commands: readonly ScriptCommand[], context: DecisionContext) {
+    const apply: (() => void)[] = [], bodyCommands: ScriptCommand[] = [];
+    for (const command of commands) if (command[0] >= SCRIPT_COMMANDS['body.spawn'] && command[0] <= SCRIPT_COMMANDS['body.retire']) bodyCommands.push(command);
     // G566: one transaction; declared body commands validate before anything here commits, and apply in order with the rest
     const body = bodyCommands.length === 0 ? null : requireValue(this.bodies, 'body authority').prepare(bodyCommands);
     if (body !== null) apply.push(() => { body.commit(); });
     for (const [op, target, a, b] of commands) {
-      if (op === 8 || (op >= SCRIPT_V1_COMMANDS['body.spawn'] && op <= SCRIPT_V1_COMMANDS['body.retire'])) continue; // Timers are the DecisionHost's transaction, not another clock.
+      if (op === 8 || (op >= SCRIPT_COMMANDS['body.spawn'] && op <= SCRIPT_COMMANDS['body.retire'])) continue; // Timers are the DecisionHost's transaction, not another clock.
       if (op === 4 && target === 0) {
         const scene = requireValue(this.sim.scene, 'scene field owner'); this.validateField(a, b);
         apply.push(() => { scene.write(a, b); }); continue;
@@ -523,35 +523,35 @@ export class ShardDecisions {
         apply.push(() => { this.events.push({ kind: 'cue', actor: target, id: a, target: 0 }); const at = target > 0 ? this.position(target) : null; this.sim.say?.(decisionCueWord(cue), at === null ? [] : [at.x, at.y, at.z]); });
       } else if (op === 13) {
         const channel = this.name('channels', a); apply.push(() => { this.channels.set(a, b); this.sim.say?.(decisionChannelWord(channel), [b]); });
-      } else if (op === SCRIPT_V1_COMMANDS.lockable) {
+      } else if (op === SCRIPT_COMMANDS.lockable) {
         const actor = requireValue(this.sim.entities.get(this.owned(target, context)), 'lockable actor');
         apply.push(() => { this.locks.set(target, a === 1); actor.lockOverride = a === 1; });
-      } else if (op === SCRIPT_V1_COMMANDS.actorChannel) {
+      } else if (op === SCRIPT_COMMANDS.actorChannel) {
         const actor = requireValue(this.sim.entities.get(this.owned(target, context)), 'channel actor');
         if (a >= actor.channelCount) throw new Error('Decision actor channel is not declared');
         apply.push(() => { const values = this.actorChannels.get(target) ?? new Map<number, number>(); values.set(a, b); this.actorChannels.set(target, values); actor.channels[a] = b; });
-      } else if (op === SCRIPT_V1_COMMANDS.spawn) {
+      } else if (op === SCRIPT_COMMANDS.spawn) {
         // CC59c: `spawn` calls a phase's adds (one row, or every member of a group) out before their phase
         const adds = requireValue(this.sim.adds, 'encounter adds'), name = this.name('spawns', a), members = this.spawnGroups.get(name) ?? [name];
         if (!members.every(id => adds.has(id))) throw new Error('Decision spawn names only encounter adds');
         apply.push(() => { for (const id of members) adds.call(id); });
-      } else if (op === SCRIPT_V1_COMMANDS.ability) {
+      } else if (op === SCRIPT_COMMANDS.ability) {
         const actor = requireValue(this.sim.entities.get(this.owned(target, context)), 'ability actor'), strike = this.name('strikes', a);
         apply.push(() => { actor.nextAbility = strike; });
-      } else if (op === SCRIPT_V1_COMMANDS.despawn) {
+      } else if (op === SCRIPT_COMMANDS.despawn) {
         // AC6 (Q-CC48): `despawn` [own actor, the owned actor that takes its place or 0]; the arrival keeps the hp %
         const form = requireValue(this.sim.entities.get(this.owned(target, context)), 'despawn actor');
         const next = a === 0 ? undefined : requireValue(this.sim.entities.get(this.owned(a, context)), 'despawn form');
         if (next === form) throw new Error('Decision despawn names its own form');
         apply.push(() => { this.despawn(target, form, a, next); });
-      } else if (op === SCRIPT_V1_COMMANDS.heal) {
+      } else if (op === SCRIPT_COMMANDS.heal) {
         const actor = requireValue(this.sim.entities.get(this.owned(target, context)), 'heal actor');
         apply.push(() => { if (actor.alive) actor.hp = Math.min(actor.maxHp, actor.hp + a); });
-      } else if (op === SCRIPT_V1_COMMANDS.pull || op === SCRIPT_V1_COMMANDS.root) {
+      } else if (op === SCRIPT_COMMANDS.pull || op === SCRIPT_COMMANDS.root) {
         const verbs = requireValue(this.sim.playerVerbs, 'player motion owner');
         if (target !== DECISION_PLAYER_HANDLE || !context.observed.has(target)) throw new Error('Decision player verb authority');
         const player = this.player.id;
-        if (op === SCRIPT_V1_COMMANDS.pull) {
+        if (op === SCRIPT_COMMANDS.pull) {
           const actor = requireValue(this.sim.entities.get(this.owned(b, context)), 'pull actor');
           apply.push(() => { verbs.pull(player, actor.position.x, actor.position.z, a); });
         } else {
@@ -684,7 +684,7 @@ export class ShardDecisions {
     if (this.movers !== undefined) for (const event of this.movers.drainEndEvents()) { const signal = this.registries.signals?.get(event.mover); if (signal !== undefined) this.publish([13, signal, Number(event.atEnd), 0, 0, 0]); }
   }
   /** Existing combat/interactions feed this queue; events never execute Wasm synchronously. */
-  publish(event: ScriptV1Event, tags?: readonly string[]): void {
+  publish(event: ScriptEvent, tags?: readonly string[]): void {
     for (const [id, active] of this.enabled) {
       const row = this.rows[id - 1];
       if (row !== undefined && ('spawnGroup' in row.binding || 'brain' in row.binding) && [7, 8, 9, 19].includes(event[0])

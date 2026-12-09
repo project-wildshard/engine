@@ -3,7 +3,7 @@
 import { expect } from 'vitest';
 import * as v from 'valibot';
 import { parseDirector,type DirectorEvent } from '@wildshard/format/director';
-import { scriptV1Identifier } from '@wildshard/format/decisionScripts';
+import { scriptIdentifier } from '@wildshard/format/decisionScripts';
 import { prepareEmbeddedDirector,embeddedDirectorBytes } from '../../src/shared/game/shard/director';
 import { compileScript } from '../../src/sharddev/bake/compileScript';
 import { generateDirectorAbi } from '../../src/sharddev/directorAbi';
@@ -26,7 +26,7 @@ export function directorPort(options: {
   if (options.parameters.length !== data.parameters.length) throw new Error('Incomplete director parameter samples');
   const boundary = `let io:usize=0;let tick:i32=0;export function begin(base:usize,now:i32):void{io=base;tick=now;}
 export class Clock{static get tick():i32{return tick;}static get dt():f64{return load<f64>(io+16);}}
-export class Inputs{${data.inputs.map((row,i) => `static get ${scriptV1Identifier(row.key)}():f64{return load<f64>(io+${1024+i*8});}`).join('')}}
+export class Inputs{${data.inputs.map((row,i) => `static get ${scriptIdentifier(row.key)}():f64{return load<f64>(io+${1024+i*8});}`).join('')}}
 export class Params{${options.parameters.map((name,i) => `static get ${name}():f64{return load<f64>(io+${768+i*8});}`).join('')}}
 export class Incoming{static get count():i32{return i32(load<f64>(io+32));}static type(i:i32):i32{if(i<0||i>=Incoming.count)unreachable();return i32(load<f64>(io+64+usize(i)*8));}}
 export class State{${states.map((row,i) => `static get ${row.name}():${row.type}{return ${row.type === 'bool' ? `load<f64>(io+${512+i*8})==1` : `load<f64>(io+${512+i*8})`};}static set ${row.name}(value:${row.type}){store<f64>(io+${512+i*8},${row.type === 'bool' ? 'value?1.0:0.0' : 'value'});}`).join('')}}

@@ -2,7 +2,7 @@
  * the supplied actor snapshot, while pending reset columns update immediately. */
 import captain from '../../../src/shards/driftwood-isle/behaviour/captain.as?raw';
 import { CAPTAIN_FIELDS } from '../../../src/shards/driftwood-isle/generators/captainFields';
-import { SCRIPT_V1_COMMANDS } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS } from '@wildshard/format/scriptAbiIds';
 import { expect } from 'vitest';
 import { simulationPair } from '../script-v2-projection';
 import type { DualPortFixture } from '../script-v2-port';
@@ -35,10 +35,10 @@ export namespace Read{
  store<f64>(at,f64(op));store<f64>(at+8,f64(a));store<f64>(at+16,f64(b));store<f64>(at+24,c);store<f64>(at+32,d);store<f64>(io+1024,f64(n+1));
 }
 export namespace Do{
- export function field(actor:i32,field:i32,value:f64):void{self(actor);emit(${SCRIPT_V1_COMMANDS.field},actor,field,value);}
- export function move(actor:i32,move:i32,target:i32=0):void{self(actor);emit(${SCRIPT_V1_COMMANDS.move},actor,move,f64(target));}
- export function strike(actor:i32,strike:i32,target:i32=0):void{self(actor);emit(${SCRIPT_V1_COMMANDS.strike},actor,strike,f64(target));}
- export function stop(actor:i32):void{self(actor);emit(${SCRIPT_V1_COMMANDS.stop},actor);}
+ export function field(actor:i32,field:i32,value:f64):void{self(actor);emit(${SCRIPT_COMMANDS.field},actor,field,value);}
+ export function move(actor:i32,move:i32,target:i32=0):void{self(actor);emit(${SCRIPT_COMMANDS.move},actor,move,f64(target));}
+ export function strike(actor:i32,strike:i32,target:i32=0):void{self(actor);emit(${SCRIPT_COMMANDS.strike},actor,strike,f64(target));}
+ export function stop(actor:i32):void{self(actor);emit(${SCRIPT_COMMANDS.stop},actor);}
 }`;
 const adapter = `import {onStart,onTick,onStrikeDone,onMoveDone,onStop,onDeath} from './captain';
 import {begin,Move} from './generated/driftwoodCaptainDecision';
@@ -83,15 +83,15 @@ export const port = { input,verify: pair => {
   const field = (answer: Answer,name: string): number | undefined => {
     const id = fields.indexOf(name)+1;if (id === 0) throw new Error('Unknown captain field');
     for (let i = answer.commands.length-1; i >= 0; i--) {
-      const row = answer.commands[i];if (row?.[0] === SCRIPT_V1_COMMANDS.field && row[2] === id) return row[3];
+      const row = answer.commands[i];if (row?.[0] === SCRIPT_COMMANDS.field && row[2] === id) return row[3];
     }
     return undefined;
   };
   const move = (answer: Answer,name: typeof moves[number]): void => {
-    expect(answer.commands.some(row => row[0] === SCRIPT_V1_COMMANDS.move && row[2] === moves.indexOf(name)+1)).toBe(true);
+    expect(answer.commands.some(row => row[0] === SCRIPT_COMMANDS.move && row[2] === moves.indexOf(name)+1)).toBe(true);
   };
   const strike = (answer: Answer,name: typeof strikes[number]): void => {
-    expect(answer.commands.some(row => row[0] === SCRIPT_V1_COMMANDS.strike && row[2] === strikes.indexOf(name)+1)).toBe(true);
+    expect(answer.commands.some(row => row[0] === SCRIPT_COMMANDS.strike && row[2] === strikes.indexOf(name)+1)).toBe(true);
   };
   const start = evaluate(0,{}, { x: 10,z: 11 });move(start,'rise');expect(field(start,'init')).toBe(1);expect(field(start,'poolX')).toBe(10);expect(start.pending).toEqual([1,0]);
   for (const [hp,phase,stalk,home,swing] of [[1,1,'stalk','home','swing'],[0.66,2,'stalkFast','homeFast','fast'],[0.33,3,'stalkRage','homeRage','rage']] as const) {
@@ -99,7 +99,7 @@ export const port = { input,verify: pair => {
     const outside = evaluate(1,{ st: 2,arena: 22 },{ hp,playerX: 22 });move(outside,home);expect(field(outside,'phase')).toBe(phase);
     const attack = evaluate(1,{ st: 2 },{ hp,distance: 2.299 });strike(attack,swing);expect(field(attack,'st')).toBe(3);
   }
-  expect(evaluate(1,{ st: 2 },{ target: 0 }).commands.every(row => row[0] === SCRIPT_V1_COMMANDS.field)).toBe(true);
+  expect(evaluate(1,{ st: 2 },{ target: 0 }).commands.every(row => row[0] === SCRIPT_COMMANDS.field)).toBe(true);
   const edge = evaluate(1,{ st: 2 },{ distance: 2.3 });move(edge,'stalk');expect(field(edge,'st')).toBeUndefined();
   for (const [hp,subt] of [[0.5,7.1],[0.3,5.1]] as const) {
     const sink = evaluate(1,{ st: 2,subt },{ hp });move(sink,'sink');expect(field(sink,'st')).toBe(4);
@@ -117,13 +117,13 @@ export const port = { input,verify: pair => {
   move(evaluate(1,{ st: 5,subt: 1.1 },{ dt: 0.1 }),'relocate');
   expect(field(evaluate(1,{ st: 5,subt: 1.1 },{ dt: 0 }),'st')).toBeUndefined();
   const relocated = evaluate(3,{ st: 1 },{ move: moves.indexOf('relocate')+1 });strike(relocated,'burst');move(relocated,'rise');
-  for (const event of [4,5]) expect(evaluate(event).commands).toEqual([[SCRIPT_V1_COMMANDS.stop,1,0,0,0]]);
+  for (const event of [4,5]) expect(evaluate(event).commands).toEqual([[SCRIPT_COMMANDS.stop,1,0,0,0]]);
   // The host publishes field commands only after the entry, then lends that
   // snapshot and the pending reset columns to the next step of the fight.
   const actor: Record<string,number> = {};let pending = [-1,0];
   const run = (event: number,observations: Partial<Record<typeof samples[number],number>> = {}): Answer => {
     const answer = evaluate(event,actor,{ hp: 0.3,...observations },pending);pending = answer.pending;
-    for (const command of answer.commands) if (command[0] === SCRIPT_V1_COMMANDS.field) {
+    for (const command of answer.commands) if (command[0] === SCRIPT_COMMANDS.field) {
       const name = fields[(command[2] ?? 0)-1], value = command[3];
       if (name === undefined || value === undefined) throw new Error('Invalid captain field command');actor[name] = value;
     }

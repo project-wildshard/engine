@@ -1,7 +1,7 @@
 /** ABI2 execution over an existing DecisionHost. The native owner retains its
  * state, RNG, staged commands and timers; this object owns only the saved input
  * inbox and the disposable Wasm transport. It installs no clock or body owner. */
-import type { ScriptV1Event,ScriptV1Command } from '@wildshard/format/scriptAbiV1';
+import type { ScriptEvent,ScriptCommand } from '@wildshard/format/scriptAbiIds';
 import type { V2QueryBinding,V2QueryOperation } from '@wildshard/format/scriptQueriesV2';
 import type { V2QuerySnapshot } from '@wildshard/format/scriptQueryStateV2';
 import { QueryRingV2 } from './queriesV2';
@@ -102,7 +102,7 @@ export class OwnedSimBatchV2 {
   snapshot(): OwnedV2Input { return { input: this.inbox.snapshot(),failures: this.batch.failures,...(this.queryRing === undefined ? {} : { queries: this.queryRing.snapshot() }) }; }
   /** Event subjects are resolved at their original receipt, not at a later
    * frame. Payloads in this actor protocol are scalar recipe/move/signal values. */
-  enqueue(tick: number,binding: number,event: ScriptV1Event,observed: ReadonlyMap<number,string>): void {
+  enqueue(tick: number,binding: number,event: ScriptEvent,observed: ReadonlyMap<number,string>): void {
     if (this.batch.disabled) return;
     const subject = event[1] === 0 ? null : required(observed.get(event[1]));
     this.inbox.event(tick,{ binding: String(binding),kind: event[0],subject,player: null,values: [event[2],event[3],event[4],event[5]] });
@@ -202,7 +202,7 @@ export class OwnedSimBatchV2 {
       if (this.queryRing === undefined && candidate.counts[10] !== 0) throw new Error('Undeclared native v2 query output');
       for (const kind of [17,18,20]) if (candidate.counts[kind-1] !== 0) throw new Error('Unsupported native v2 output bank');
       const due = new Set(bindings.filter(row => row.due && row.handle !== candidate.excluded).map(row => row.handle));
-      const random = rng.readCandidate(candidate.view,candidate.counts[21] ?? 0,due), commands = new Map<number,ScriptV1Command[]>(), external = new Map<number,DecisionExternalCommand[]>();
+      const random = rng.readCandidate(candidate.view,candidate.counts[21] ?? 0,due), commands = new Map<number,ScriptCommand[]>(), external = new Map<number,DecisionExternalCommand[]>();
       const commandRegion = required(this.layout.regions[9]), stateRegion = required(this.layout.regions[2]);
       if ((candidate.counts[9] ?? 0) > 128 || candidate.counts[2] !== bindings.reduce((sum,row) => sum+row.state.length,0)) throw new Error('Native v2 candidate quota');
       let previousBinding = 0;
@@ -218,7 +218,7 @@ export class OwnedSimBatchV2 {
           if (!row.every(Number.isFinite)) throw new Error('Non-finite native v2 command');
           const list = external.get(binding) ?? [];list.push(row);if (list.length > 32) throw new Error('Native v2 binding command quota');external.set(binding,list);continue;
         }
-        const row: ScriptV1Command = [op,target,view.getFloat64(at+16,true),view.getFloat64(at+24,true),view.getFloat64(at+32,true)];
+        const row: ScriptCommand = [op,target,view.getFloat64(at+16,true),view.getFloat64(at+24,true),view.getFloat64(at+32,true)];
         if (!row.every(Number.isFinite)) throw new Error('Non-finite native v2 command');
         const list = commands.get(binding) ?? [];list.push(row);if (list.length > 32) throw new Error('Native v2 binding command quota');commands.set(binding,list);
       }

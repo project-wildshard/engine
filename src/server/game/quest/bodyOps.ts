@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { DeclaredBodyOpsSchema, declaredBodyRegistries, type DeclaredBodyOpsRows } from '@wildshard/format/bodySlots';
-import { SCRIPT_V1_COMMANDS as Commands, SCRIPT_V1_READS as Reads, SCRIPT_V1_LISTS as Lists, type ScriptV1Command } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as Commands, SCRIPT_READS as Reads, SCRIPT_LISTS as Lists, type ScriptCommand } from '@wildshard/format/scriptAbiIds';
 import { Bodies, Body, type BodySpec } from '@wildshard/engine/physics/bodies';
 import { staticBoxCollider } from '@wildshard/engine/physics/query';
 import type { SimHost } from '@wildshard/engine/sim';
@@ -150,7 +150,7 @@ export class DeclaredBodyOps {
   }
   /** Validate the complete ordered transaction before allocating or mutating.
    * Spawn and placement publish together at the caller's existing commit phase. */
-  prepare(commands: readonly ScriptV1Command[]): DecisionCommit {
+  prepare(commands: readonly ScriptCommand[]): DecisionCommit {
     if (commands.length > 32) throw new Error('Declared body command bound');
     const pending: (() => void)[] = [], alive = new Map([...this.slots].map(([id, slot]) => [id, slot.actor !== null || slot.body?.alive === true]));
     let spawns = 0;

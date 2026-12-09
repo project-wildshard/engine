@@ -30,7 +30,7 @@ import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { Rng } from '@wildshard/format/seededRng';
 import { DECISION_PLAYER_HANDLE, decisionBindingMap } from '@wildshard/format/decisionBindings';
 import { parseSpawnScript, SpawnScriptsSchema, spawnScriptRegistries, type SpawnScriptRows } from '@wildshard/format/spawnScripts';
-import { SCRIPT_V1_EVENTS, SCRIPT_V1_READS, SCRIPT_V1_LISTS, type ScriptV1Command, type ScriptV1ReadName, type ScriptV1ListName } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_EVENTS, SCRIPT_READS, SCRIPT_LISTS, type ScriptCommand, type ScriptReadName, type ScriptListName } from '@wildshard/format/scriptAbiIds';
 import { sha256 } from '../../../shared/game/shard/moduleHash';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
 import { decisionContract } from '@wildshard/format/decisionFrameV2';
@@ -170,8 +170,8 @@ export class SpawnScript {
     for (const row of actorDecisionRows(rows.script)) {
       const state: DecisionScript['state'][number][] = [...row.state];
       scripts.push({ ...simDecisionRow(row), ids: decisionBindingMap(row, registries).ids, state,
-        reads: row.reads.filter((name): name is ScriptV1ReadName => Object.hasOwn(SCRIPT_V1_READS, name)),
-        lists: row.reads.filter((name): name is ScriptV1ListName => Object.hasOwn(SCRIPT_V1_LISTS, name)),
+        reads: row.reads.filter((name): name is ScriptReadName => Object.hasOwn(SCRIPT_READS, name)),
+        lists: row.reads.filter((name): name is ScriptListName => Object.hasOwn(SCRIPT_LISTS, name)),
       });
     }
     const bindings = scripts.map((script, index) => {
@@ -194,7 +194,7 @@ export class SpawnScript {
       const modern = Uint8Array.from(atob(selected.bytes), byte => byte.codePointAt(0) ?? 0);
       admitScriptContract(modern,{ abi: 2,lane: 'sim',pages: selected.artifact.pages,ioBytes: selected.artifact.ioBytes,compilerRevision: selected.artifact.compilerRevision,admissionRevision: selected.artifact.admissionRevision });
       this.v2 = new OwnedSimBatchV2(modern,{ ordinal: scriptOrdinalV2(rows.step),host: this.host,bindings: this.v2Bindings,layout: layoutV2(selected.io,selected.artifact.pages,new Map(selected.capacities.map(row => [row.kind,row.capacity]))),
-        divisor: selected.divisor,fuel: selected.fuel,initFuel: selected.initFuel,seed: [rows.seed >>> 0,0],eventKinds: new Set(rows.script.on.map(name => (name as string) === 'wake' ? SCRIPT_WAKE_EVENT : SCRIPT_V1_EVENTS[name])),externalCommands: selected.effects !== undefined,...(selected.queries === undefined ? {} : { queries: { pending: selected.queries.pending,operations: new Map(selected.queries.operations.map(row => [row.op,row.scalars])) } }) });
+        divisor: selected.divisor,fuel: selected.fuel,initFuel: selected.initFuel,seed: [rows.seed >>> 0,0],eventKinds: new Set(rows.script.on.map(name => (name as string) === 'wake' ? SCRIPT_WAKE_EVENT : SCRIPT_EVENTS[name])),externalCommands: selected.effects !== undefined,...(selected.queries === undefined ? {} : { queries: { pending: selected.queries.pending,operations: new Map(selected.queries.operations.map(row => [row.op,row.scalars])) } }) });
     }
     if ('shard' in rows.script.binding) for (const binding of bindings) {
       if (this.v2 === undefined) this.host.enqueue(binding.id,[1,0,0,0,0,0]);
@@ -424,7 +424,7 @@ export class SpawnScript {
     }
   }
   /** Validate the complete batch and resolve its row/species/site identities before any draw, body or flag changes. */
-  private prepare(commands: readonly ScriptV1Command[], context: DecisionContext): { commit: () => void } {
+  private prepare(commands: readonly ScriptCommand[], context: DecisionContext): { commit: () => void } {
     const operations = this.prepareOperations(commands,context);
     return { commit: () => { for (const operation of operations) operation(); } };
   }
@@ -438,7 +438,7 @@ export class SpawnScript {
       const actual = this.bodies.pageActor?.(body.entityId);
       if (actual !== body) throw new Error('Foreign page effect actor');return actual;
     });
-    const actorRows: ScriptV1Command[] = [],worldRows: V2WorldAction[] = [],eliteRows: EliteOutput[] = [];
+    const actorRows: ScriptCommand[] = [],worldRows: V2WorldAction[] = [],eliteRows: EliteOutput[] = [];
     const order: { readonly kind: 'actor' | 'world' | 'elite'; readonly index: number }[] = [];
     const world = capabilities.world;
     const rights: V2ActionBinding | undefined = world === undefined ? undefined : { identity: String(context.binding.id),handle: context.binding.id,
@@ -490,7 +490,7 @@ export class SpawnScript {
       else for (const operation of operations) operation();
     } };
   }
-  private prepareOperations(commands: readonly ScriptV1Command[], context: DecisionContext): readonly (() => void)[] {
+  private prepareOperations(commands: readonly ScriptCommand[], context: DecisionContext): readonly (() => void)[] {
     const fields = new Map(this.fields), pending = new Set<number>(), retiring = new Set<number>(), operations: (() => void)[] = [];
     let capacity = this.bodies.available();
     const slot = (name: string): number => value(this.rows.slots.find(row => row.id === name), 'slot').handle;
@@ -638,7 +638,7 @@ export class SpawnScript {
   private enqueue(actor: number, event: Parameters<DecisionHost['enqueue']>[1]): void {
     const binding = value(this.bindings.get('spawnGroup' in this.rows.script.binding ? actor : 0), 'binding actor');
     if (this.v2 === undefined) this.host.enqueue(binding,event);
-    else if (this.rows.script.on.some(name => SCRIPT_V1_EVENTS[name] === event[0])) this.v2.enqueue(this.tick,binding,event,this.v2Identities());
+    else if (this.rows.script.on.some(name => SCRIPT_EVENTS[name] === event[0])) this.v2.enqueue(this.tick,binding,event,this.v2Identities());
   }
   private emitCue(actor: number, name: string): void {
     const id = this.registries.cues?.get(name) ?? 0; if (id < 1) throw new Error('Missing owned cue');

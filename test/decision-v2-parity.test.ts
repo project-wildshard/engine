@@ -5,7 +5,7 @@ import { sha256 } from '../src/shared/game/shard/moduleHash';
  * scripted world and must stage the same commands, keep the same state and draw the same random stream. */
 import { beforeAll, expect, test } from 'vitest';
 import { decisionBindingMap, type DecisionRegistries } from '@wildshard/format/decisionBindings';
-import { SCRIPT_V1_LISTS, SCRIPT_V1_READS, type ScriptV1Command } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_LISTS, SCRIPT_READS, type ScriptCommand } from '@wildshard/format/scriptAbiIds';
 import type { DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import { DecisionHost, SCRIPT_WAKE_EVENT, type DecisionScript } from '../src/server/engine/script/decision';
 import { decisionGuest, decisionWorld, runDecisionWorld, HARNESS_IDS } from './fixtures/decisionHarness';
@@ -70,25 +70,25 @@ const V1_RECORDED = { calls: 600, trace: '3bf708f19f15d4087d959347a57a01f8f528a6
   states: '0607f4bce94a434b41ddc850dba59346f601ae1e83e398c292a3ca45780ce490' };
 const digest = (value: unknown): string => sha256(new TextEncoder().encode(JSON.stringify(value)));
 
-interface Trace { tick: number; binding: number; commands: ScriptV1Command[] }
+interface Trace { tick: number; binding: number; commands: ScriptCommand[] }
 /** One host over a scripted world: every read is a pure function of the tick and its arguments. */
 function run(bytes: Uint8Array, row: DecisionScriptRow, ticks: number): { trace: Trace[]; states: string[] } {
   const map = decisionBindingMap(row, REGISTRIES), module = 'blobs/wasm/skitterer.wasm';
-  const script: DecisionScript = { ...row, side: 'sim', module, state: [...row.state], ids: map.ids, reads: row.reads.filter(name => Object.hasOwn(SCRIPT_V1_READS, name)) as DecisionScript['reads'],
-    lists: row.reads.filter(name => Object.hasOwn(SCRIPT_V1_LISTS, name)) as DecisionScript['lists'] };
+  const script: DecisionScript = { ...row, side: 'sim', module, state: [...row.state], ids: map.ids, reads: row.reads.filter(name => Object.hasOwn(SCRIPT_READS, name)) as DecisionScript['reads'],
+    lists: row.reads.filter(name => Object.hasOwn(SCRIPT_LISTS, name)) as DecisionScript['lists'] };
   const actors = Object.values(map.ids.actors ?? {}), trace: Trace[] = [];
   let tick = 0;
   const host: DecisionHost = new DecisionHost({ scripts: [script], bindings: actors.map((actor, index) => ({ id: index + 1, script: script.id, self: actor, actors: [actor], instance: 0 })),
     modules: new Map([[module, bytes]]), seed: [7, 11], world: { player: PLAYER,
       read: (op, a, b) => {
-        if (op === SCRIPT_V1_READS.nearestPlayer) return (tick + a * 7) % 50 < 40 ? PLAYER : 0;
-        if (op === SCRIPT_V1_READS.distance) return Math.abs(((tick * 0.37 + a * 5 + (b === PLAYER ? 0 : b)) % 40) - 1);
-        if (op === SCRIPT_V1_READS.strikeState) return (tick + a) % 3 === 0 ? 0 : 2;
-        if (op === SCRIPT_V1_READS.moving) return Number((tick + a) % 4 === 0);
+        if (op === SCRIPT_READS.nearestPlayer) return (tick + a * 7) % 50 < 40 ? PLAYER : 0;
+        if (op === SCRIPT_READS.distance) return Math.abs(((tick * 0.37 + a * 5 + (b === PLAYER ? 0 : b)) % 40) - 1);
+        if (op === SCRIPT_READS.strikeState) return (tick + a) % 3 === 0 ? 0 : 2;
+        if (op === SCRIPT_READS.moving) return Number((tick + a) % 4 === 0);
         throw new Error(`Unscripted read ${op}`);
       },
       list: () => 0,
-      prepare: (commands, context) => { trace.push({ tick, binding: context.binding.id, commands: commands.map(command => [...command] as unknown as ScriptV1Command) }); return { commit: () => undefined }; },
+      prepare: (commands, context) => { trace.push({ tick, binding: context.binding.id, commands: commands.map(command => [...command] as unknown as ScriptCommand) }); return { commit: () => undefined }; },
       failed: (_mode, _context, reason) => { throw new Error(`Skitterer failed: ${reason}`); } } });
   const states: string[] = [];
   for (const [index] of actors.entries()) { host.setEnabled(index + 1, true); host.enqueue(index + 1, [1, 0, 0, 0, 0, 0]); }
@@ -139,8 +139,8 @@ test('the shardfile decision host admits and runs an abi 2.0 row', async () => {
 test('WASM-HOST H25: only a subscribed v1 binding queues the wake event, and its timers and tick stay put', () => {
   const map = decisionBindingMap(v2.row, REGISTRIES), module = 'blobs/wasm/skitterer.wasm', actors = Object.values(map.ids.actors ?? {});
   const host = (on: readonly string[]): DecisionHost => {
-    const script = { ...v2.row, on, side: 'sim', module, state: [...v2.row.state], ids: map.ids, reads: v2.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_READS, name)),
-      lists: v2.row.reads.filter(name => Object.hasOwn(SCRIPT_V1_LISTS, name)) } as unknown as DecisionScript;
+    const script = { ...v2.row, on, side: 'sim', module, state: [...v2.row.state], ids: map.ids, reads: v2.row.reads.filter(name => Object.hasOwn(SCRIPT_READS, name)),
+      lists: v2.row.reads.filter(name => Object.hasOwn(SCRIPT_LISTS, name)) } as unknown as DecisionScript;
     const made = new DecisionHost({ scripts: [script], bindings: actors.map((actor, index) => ({ id: index + 1, script: script.id, self: actor, actors: [actor], instance: 0 })),
       modules: new Map([[module, v2.bytes]]), seed: [7, 11], world: { player: PLAYER, read: () => 0, list: () => 0, prepare: () => ({ commit: () => undefined }),
         failed: (_mode, _context, reason) => { throw new Error(`Skitterer failed: ${reason}`); } } });

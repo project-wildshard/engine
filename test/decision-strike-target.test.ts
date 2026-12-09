@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO, SCRIPT_V1_READS as READ } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO, SCRIPT_READS as READ } from '@wildshard/format/scriptAbiIds';
 import { decisionGuest, decisionWorld, runDecisionWorld, HARNESS_IDS } from './fixtures/decisionHarness';
 
 // Meta MOSSGATE-ZONE MZ20: a decision's strike lands on the player its script reads (OF25a: the one nearest its creature),

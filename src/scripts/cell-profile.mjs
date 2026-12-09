@@ -41,7 +41,7 @@ function bucket(frame) {
   if (file.includes('rapier')) return 'physics: rapier js';
   if (/\/script\/(?:queries|queriesV2)\.ts$/u.test(file) || /ws_list/u.test(name)) return 'script: host-port reads';
   if (/\/script\/(?:observationsV2|observationColumnsV2|inputInboxV2)\.ts$/u.test(file)) return 'script: observation fill';
-  if (/\/script\/(?:ownedSimBatchV2|simBatchV2|groupStepV2|groupBankV2|decisionModuleV2)\.ts$/u.test(file) || /scriptWireV2|scriptAbiV1/u.test(file)) return 'script: batch marshalling';
+  if (/\/script\/(?:ownedSimBatchV2|simBatchV2|groupStepV2|groupBankV2|decisionModuleV2)\.ts$/u.test(file) || /scriptWireV2|scriptAbiV1|script-abi-ids/u.test(file)) return 'script: batch marshalling';
   if (/^(?:rewind|snapshot|restore)$/u.test(name) || /\/script\/fixedMemory\.ts$/u.test(file)) return 'script: reset copies';
   if (/\/script\/scriptClock\.ts$/u.test(file)) return 'script: meter';
   if (/\/engine\/script\//u.test(file) || /node_modules\/@wildshard\/format\/.*script/iu.test(file)) return `script host: ${file.split('/').at(-1)}`;

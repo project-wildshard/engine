@@ -2,7 +2,7 @@
 // the wire already; a decision's `cue` and global `channel` went only into `publication()`, which only the bake read,
 // so from a cell they never reached a page. They now go out as view calls (`decision.cue:<id>`, `decision.channel:<id>`).
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO } from '@wildshard/format/scriptAbiIds';
 import { parseClientChannels } from '@wildshard/format/clientChannels';
 import type { NetView } from '../src/shared/engine/net/messages';
 import { NetClient } from '../src/client/engine/net/client';

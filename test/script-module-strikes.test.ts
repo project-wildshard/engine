@@ -9,7 +9,7 @@ import { ScriptFaultError, SCRIPT_STRIKES } from '../src/shared/engine/script/sc
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { OwnedSimBatchV2 } from '../src/server/engine/script/ownedSimBatchV2';
 import { SCRIPT_WAKE_EVENT, type DecisionHost, type DecisionSnapshot } from '../src/server/engine/script/decision';
-import { SCRIPT_V1_EVENTS } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_EVENTS } from '@wildshard/format/scriptAbiIds';
 import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
@@ -153,6 +153,6 @@ test('an owned v2 module hears the wake event once per binding only when it subs
 });
 // shard-format main names kind 20 `wake`; the engine's constant must be that number once it takes that format
 test('the wake kind matches shard-format whenever the format names it', () => {
-  expect((SCRIPT_V1_EVENTS as Readonly<Record<string, number>>)['wake'] ?? SCRIPT_WAKE_EVENT).toBe(SCRIPT_WAKE_EVENT);
-  expect(Object.entries(SCRIPT_V1_EVENTS as Readonly<Record<string, number>>).filter(([name, kind]) => kind === SCRIPT_WAKE_EVENT && name !== 'wake')).toEqual([]);
+  expect((SCRIPT_EVENTS as Readonly<Record<string, number>>)['wake'] ?? SCRIPT_WAKE_EVENT).toBe(SCRIPT_WAKE_EVENT);
+  expect(Object.entries(SCRIPT_EVENTS as Readonly<Record<string, number>>).filter(([name, kind]) => kind === SCRIPT_WAKE_EVENT && name !== 'wake')).toEqual([]);
 });

@@ -4,8 +4,8 @@ import night from '../../../src/shards/pine-hollow/behaviour/night.as?raw';
 import { NIGHT_SPAWN } from '../../../src/shards/pine-hollow/generators/nightSpawn';
 import { decisionBindingMap } from '@wildshard/format/decisionBindings';
 import { spawnScriptRegistries } from '@wildshard/format/spawnScripts';
-import { scriptV1Identifier } from '@wildshard/format/decisionScripts';
-import { SCRIPT_V1_COMMANDS } from '@wildshard/format/scriptAbiV1';
+import { scriptIdentifier } from '@wildshard/format/decisionScripts';
+import { SCRIPT_COMMANDS } from '@wildshard/format/scriptAbiIds';
 import { expect } from 'vitest';
 import { simulationPair } from '../script-v2-projection';
 import type { DualPortFixture } from '../script-v2-port';
@@ -14,10 +14,10 @@ const script = NIGHT_SPAWN.script, binding = decisionBindingMap(script,spawnScri
 const names = [['actors','Actor'],['spawns','Spawn'],['fields','Field'],['flags','Flag'],['cues','Cue'],['channels','Channel'],['moves','Move']] as const;
 const boundary = `let io:usize=0;let tick:i32=0;
 export function begin(base:usize,now:i32):void{io=base;tick=now;}
-${names.map(([kind,name]) => `export namespace ${name}{${Object.entries(binding.ids[kind] ?? {}).map(([alias,value]) => `export const ${scriptV1Identifier(alias)}:i32=${value};`).join('')}}`).join('')}
-export namespace Params{${Object.entries(script.params).map(([name,value]) => `export const ${scriptV1Identifier(name)}:f64=${String(value)};`).join('')}}
+${names.map(([kind,name]) => `export namespace ${name}{${Object.entries(binding.ids[kind] ?? {}).map(([alias,value]) => `export const ${scriptIdentifier(alias)}:i32=${value};`).join('')}}`).join('')}
+export namespace Params{${Object.entries(script.params).map(([name,value]) => `export const ${scriptIdentifier(name)}:f64=${String(value)};`).join('')}}
 export class State{${script.state.map((slot,i) => {
-  const at = 256+i*8, name = scriptV1Identifier(slot.name);
+  const at = 256+i*8, name = scriptIdentifier(slot.name);
   return `static get ${name}():${slot.type}{return ${slot.type === 'bool' ? `load<f64>(io+${at})==1` : `${slot.type}(load<f64>(io+${at}))`};}static set ${name}(value:${slot.type}){store<f64>(io+${at},${slot.type === 'bool' ? 'value?1.0:0.0' : 'f64(value)'});}`;
 }).join('')}}
 export class Clock{static get tick():i32{return tick;}}
@@ -41,14 +41,14 @@ export namespace List{export function at(i:i32):f64{if(i<0||i>1)unreachable();re
  store<f64>(at,f64(op));store<f64>(at+8,f64(a));store<f64>(at+16,f64(b));store<f64>(at+24,c);store<f64>(at+32,0);store<f64>(io+3000,f64(n+1));
 }
 export namespace Do{
- export function field(a:i32,b:i32,c:f64):void{emit(${SCRIPT_V1_COMMANDS.field},a,b,c);}
- export function move(a:i32,b:i32,c:i32=0):void{emit(${SCRIPT_V1_COMMANDS.move},a,b,f64(c));}
- export function stop(a:i32):void{emit(${SCRIPT_V1_COMMANDS.stop},a);}
- export function cue(cue:i32,a:i32=0):void{emit(${SCRIPT_V1_COMMANDS.cue},a,cue);}
- export function channel(channel:i32,v:f64):void{emit(${SCRIPT_V1_COMMANDS.channel},0,channel,v);}
- export function spawn(spawn:i32):void{emit(${SCRIPT_V1_COMMANDS.spawn},0,spawn);}
- export function despawn(a:i32):void{emit(${SCRIPT_V1_COMMANDS.despawn},a);}
- export function flag(flag:i32,v:bool):void{emit(${SCRIPT_V1_COMMANDS.flag},0,flag,v?1.0:0.0);}
+ export function field(a:i32,b:i32,c:f64):void{emit(${SCRIPT_COMMANDS.field},a,b,c);}
+ export function move(a:i32,b:i32,c:i32=0):void{emit(${SCRIPT_COMMANDS.move},a,b,f64(c));}
+ export function stop(a:i32):void{emit(${SCRIPT_COMMANDS.stop},a);}
+ export function cue(cue:i32,a:i32=0):void{emit(${SCRIPT_COMMANDS.cue},a,cue);}
+ export function channel(channel:i32,v:f64):void{emit(${SCRIPT_COMMANDS.channel},0,channel,v);}
+ export function spawn(spawn:i32):void{emit(${SCRIPT_COMMANDS.spawn},0,spawn);}
+ export function despawn(a:i32):void{emit(${SCRIPT_COMMANDS.despawn},a);}
+ export function flag(flag:i32,v:bool):void{emit(${SCRIPT_COMMANDS.flag},0,flag,v?1.0:0.0);}
 }`;
 const adapter = `import {onStart,onTick} from './night';import {begin} from './generated/pineNight';
 export function handle(io:usize,tick:i32):void{begin(io,tick);if(load<f64>(io)==0)onStart();else onTick(999);}`;
@@ -89,7 +89,7 @@ export const port = { input,verify: pair => {
       ground: Array.from({ length: floors },(_,i) => [view.getFloat64(base+6800+i*16,true),view.getFloat64(base+6808+i*16,true)]) };
   });
   type Answer = ReturnType<typeof run>;
-  const commands = (answer: Answer,kind: keyof typeof SCRIPT_V1_COMMANDS) => answer.commands.filter(row => row[0] === SCRIPT_V1_COMMANDS[kind]);
+  const commands = (answer: Answer,kind: keyof typeof SCRIPT_COMMANDS) => answer.commands.filter(row => row[0] === SCRIPT_COMMANDS[kind]);
   const cue = (answer: Answer,name: string) => commands(answer,'cue').filter(row => row[2] === identity('cues',name));
   const count = (answer: Answer) => commands(answer,'channel').at(-1)?.[3];
   const defaults = Object.fromEntries(script.state.map(slot => [slot.name,Number(slot.default)]));

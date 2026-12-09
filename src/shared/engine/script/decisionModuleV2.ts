@@ -7,7 +7,7 @@
  * validated read and list (bank 12 replies, bank 13 list data) and stepped again from the rewound image.
  * A round with no miss is final: its outputs publish, or its trap is the call's failure. */
 import { ownedBuffer } from '../core/ownedBuffer';
-import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
+import { scriptLayout } from '@wildshard/format/scriptAbiIds';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
 import { decisionContract, decisionLayoutV2, DECISION_V2_LIST_KEY } from '@wildshard/format/decisionFrameV2';
 import { writeV2Frame, validateV2Frame, relativeTickV2, type V2Layout, type V2FrameAuthority } from '@wildshard/format/scriptWireV2';
@@ -17,7 +17,7 @@ import { ScriptModuleV2 } from './moduleV2';
 export const DECISION_V2_ROUNDS = 16;
 /** v1's list buffer: no list answers more values. */
 const LIST_CAP = 96;
-const v1Max = scriptV1Layout(16, 32);
+const v1Max = scriptLayout(16, 32);
 
 
 interface Answer { readonly op: number; readonly a: number; readonly b: number; readonly ok: boolean; readonly value: number; readonly list: readonly number[] }
@@ -73,7 +73,7 @@ export class DecisionModuleV2 {
   invoke(name: string): number {
     const call = this.call; this.call = null;
     if (name !== 'ws_handle' || call === null) throw new Error('Decision v2 call was not prepared');
-    const io = new Float64Array(this.memory.buffer, 0, v1Max.bytes / 8), v1 = scriptV1Layout(call.states, call.params);
+    const io = new Float64Array(this.memory.buffer, 0, v1Max.bytes / 8), v1 = scriptLayout(call.states, call.params);
     const events = Math.trunc(io[4] ?? 0);
     if (!Number.isInteger(events) || events < 0 || events > 16) throw new Error('Decision v2 inbox');
     const answers: Answer[] = [];
@@ -116,7 +116,7 @@ export class DecisionModuleV2 {
       return { op, a, b, ok: true, value: count, list: Array.from({ length: count }, (_, i) => this.view.getFloat64(out + i * 8, true)) };
     } catch { return { op, a, b, ok: false, value: 0, list: [] }; }
   }
-  private write(view: DataView, call: DecisionCallV2, io: Float64Array, v1: ReturnType<typeof scriptV1Layout>, events: number, answers: readonly Answer[]): void {
+  private write(view: DataView, call: DecisionCallV2, io: Float64Array, v1: ReturnType<typeof scriptLayout>, events: number, answers: readonly Answer[]): void {
     const layout = this.layout, at = (kind: number): number => layout.io + (layout.regions[kind - 1]?.offset ?? Number.NaN);
     const data = answers.reduce((sum, row) => sum + row.list.length, 0);
     if (answers.length > (layout.regions[11]?.capacity ?? 0) || data > (layout.regions[12]?.capacity ?? 0)) throw new Error('Decision v2 answers exceed the frame');

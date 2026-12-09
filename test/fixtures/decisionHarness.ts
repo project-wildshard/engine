@@ -6,17 +6,17 @@
  * A new or changed guest source is pinned once with `WS_FREEZE_GUESTS=1 WS_SHARDDEV=<sharddev checkout>`, which runs
  * `src/scripts/freeze-script-guest.mjs` (sharddev's real compiler and fuel metering) and writes the snapshot to commit.
  *
- * Guest helpers, all in the guest's own memory (layout from `scriptV1Layout`):
+ * Guest helpers, all in the guest's own memory (layout from `scriptLayout`):
  * - `events()`: inbox events this call; `ev(i, slot)`: slot 0..5 of event i (kind, subject, a, b, c, d).
- * - `emit(op, target, a, b, c)`: append one command (ids from `SCRIPT_V1_COMMANDS`).
+ * - `emit(op, target, a, b, c)`: append one command (ids from `SCRIPT_COMMANDS`).
  * - `state(i)` / `setState(i, value)`: script state slot i; `self()`: the binding's own actor; `tick()`.
- * - `read(op, a, b)`: a read (ids from `SCRIPT_V1_READS`; the row must list the read); `list(op, a, b)` and `listAt(i)` (v2).
+ * - `read(op, a, b)`: a read (ids from `SCRIPT_READS`; the row must list the read); `list(op, a, b)` and `listAt(i)` (v2).
  */
 // oxlint-disable-next-line import/no-nodejs-modules -- the harness reads the shipped physics bytes and pins guests locally.
 import { execFileSync } from 'node:child_process';
 // oxlint-disable-next-line import/no-nodejs-modules -- see above.
 import { readFileSync } from 'node:fs';
-import { scriptV1Layout } from '@wildshard/format/scriptAbiV1';
+import { scriptLayout } from '@wildshard/format/scriptAbiIds';
 import { parseDecisionScripts, type DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import { parseActorMoves } from '@wildshard/format/actorMoves';
 import type { Shardfile } from '@wildshard/format/shardSchema';
@@ -35,7 +35,7 @@ export const HARNESS_IDS = { a: 1, b: 2, phase: 89 } as const;
 
 /** AssemblyScript source of a minimal decision guest; `body` runs on every call. */
 export function guestSource(body: string, shape: { states?: number; params?: number } = {}): string {
-  const io = scriptV1Layout(shape.states ?? 1, shape.params ?? 0), scratch = GUEST_IO + 4096;
+  const io = scriptLayout(shape.states ?? 1, shape.params ?? 0), scratch = GUEST_IO + 4096;
   return `@external("env","ws_read") declare function read(op:i32,a:f64,b:f64):f64;
 function tick():f64{return load<f64>(${GUEST_IO});}
 function self():i32{return i32(load<f64>(${GUEST_IO + 24}));}

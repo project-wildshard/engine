@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SCRIPT_V1_COMMANDS as DO } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS as DO } from '@wildshard/format/scriptAbiIds';
 import { NetClient } from '../src/client/engine/net/client';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';

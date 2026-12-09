@@ -1,7 +1,7 @@
 import type {GroupGuestBindingsV2} from '@wildshard/engine/ai/GroupBrain';
 import { ReturnProgramSchema } from '@wildshard/format/namedJsonContracts';
 import { SCRIPT_LIMITS } from '@wildshard/format/scriptLimits';
-import { decisionScriptContract, parseDecisionScripts, SCRIPT_V1_REFERENCE_KINDS, type DecisionScriptRow } from '@wildshard/format/decisionScripts';
+import { decisionScriptContract, parseDecisionScripts, SCRIPT_REFERENCE_KINDS, type DecisionScriptRow } from '@wildshard/format/decisionScripts';
 import type {V2ActionBinding} from '@wildshard/format/scriptActionsV2';
 import type { Rng } from '@wildshard/format/seededRng';
 import { emitFault } from '@wildshard/engine/core/faults';
@@ -92,7 +92,7 @@ function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope): void {
 function returnIdentity(row: ReturnType<typeof readProgram>) {
   const script = row.script;
   // Alias identity follows sorted names; property order is immaterial.
-  const named = Object.fromEntries([...SCRIPT_V1_REFERENCE_KINDS, 'params' as const].map(key =>
+  const named = Object.fromEntries([...SCRIPT_REFERENCE_KINDS, 'params' as const].map(key =>
     [key, Object.fromEntries(Object.entries(script[key] ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))]));
   return {key: row.v2 === undefined ? `1:${script.module}` : `2:${row.v2.artifact.hash}`,
     declaration: JSON.stringify({script: decisionScriptContract({...script, ...named}), bytes: row.bytes, ...(row.v2 === undefined ? {} : {v2: row.v2})})};

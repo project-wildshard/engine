@@ -1,4 +1,4 @@
-import { SCRIPT_V1_COMMANDS, SCRIPT_V1_EVENTS, SCRIPT_V1_LAYOUT, SCRIPT_V1_LISTS, SCRIPT_V1_READS, scriptV1Layout, type ScriptV1Command, type ScriptV1CommandName, type ScriptV1Event, type ScriptV1EventName, type ScriptV1ListName, type ScriptV1ReadName } from '@wildshard/format/scriptAbiV1';
+import { SCRIPT_COMMANDS, SCRIPT_EVENTS, SCRIPT_LAYOUT, SCRIPT_LISTS, SCRIPT_READS, scriptLayout, type ScriptCommand, type ScriptCommandName, type ScriptEvent, type ScriptEventName, type ScriptListName, type ScriptReadName } from '@wildshard/format/scriptAbiIds';
 import { DecisionModuleV2, type DecisionEdgeV2, type DecisionSeatV2 } from '../../../shared/engine/script/decisionModuleV2';
 import { inScript } from '../../../shared/engine/script/scriptClock';
 
@@ -8,10 +8,10 @@ export type DecisionIdKind = 'actors' | 'moves' | 'strikes' | 'timers' | 'cues' 
 export interface DecisionStateSlot { name: string; type: 'bool' | 'i32' | 'f64'; default: number | boolean; scope: 'binding' | 'actor' | 'player'; min?: number; max?: number }
 /** Renderer-free, resolved script declaration. Wire-schema admission remains the format's responsibility. */
 export interface DecisionScript {
-  id: string; module: string; side: 'sim'; on: readonly ScriptV1EventName[]; tick: number | null;
+  id: string; module: string; side: 'sim'; on: readonly ScriptEventName[]; tick: number | null;
   stateVersion: number; state: readonly DecisionStateSlot[]; params: Readonly<Record<string, number>>;
   ids: Readonly<Partial<Record<DecisionIdKind, Readonly<Record<string, number>>>>>;
-  reads: readonly ScriptV1ReadName[]; lists: readonly ScriptV1ListName[]; commands: readonly ScriptV1CommandName[];
+  reads: readonly ScriptReadName[]; lists: readonly ScriptListName[]; commands: readonly ScriptCommandName[];
   onFail: 'hold' | 'reset' | 'skip';
   /** WASM-HOST H13: '2.0' runs the row's ABI v2 module (DecisionModuleV2) over `pages` fixed pages. ABI 1 was deleted:
    *  a '1.0' row runs only under an external v2 runner (a spawn script's v2 candidate), which never calls its module. */
@@ -43,7 +43,7 @@ export interface DecisionWorld {
   enter?: (context: DecisionContext) => void;
   read: (op: number, a: number, b: number, context: DecisionContext) => number;
   list: (op: number, a: number, b: number, output: Float64Array, context: DecisionContext) => number;
-  prepare: (commands: readonly ScriptV1Command[], context: DecisionContext) => DecisionCommit;
+  prepare: (commands: readonly ScriptCommand[], context: DecisionContext) => DecisionCommit;
   /** Explicit external/v2 mode only; all mixed command families preflight here. */
   prepareExternal?: (commands: readonly DecisionExternalCommand[], context: DecisionContext) => DecisionCommit;
   failed: (mode: DecisionScript['onFail'], context: DecisionContext, reason: string) => void;
@@ -53,14 +53,14 @@ export interface DecisionSnapshot {
   version: 1; tick: number;
   /** Validated at a decision tick, applied only by the next fixed step. Restore re-prepares without Wasm. */
   staged: readonly {
-    binding: number; tick: number; observed: readonly number[]; commands: readonly ScriptV1Command[];
+    binding: number; tick: number; observed: readonly number[]; commands: readonly ScriptCommand[];
     external?: readonly DecisionExternalCommand[];
     slots: Readonly<Record<string, number | boolean>>; timers: Readonly<Record<string, number>>; rng: number; lastCall: number;
   }[];
   bindings: readonly {
     id: number; script: string; stateVersion: number; slots: Readonly<Record<string, number | boolean>>;
     timers: Readonly<Record<string, number>>; rng: number; failures: number; disabled: boolean;
-    pending: readonly ScriptV1Event[]; lastCall: number | null; enabled?: boolean;
+    pending: readonly ScriptEvent[]; lastCall: number | null; enabled?: boolean;
   }[];
 }
 /** Trace observers are tooling ports and are absent from the allocation-free production hot path. */
@@ -68,7 +68,7 @@ export type DecisionTrace =
   | { kind: 'read'; tick: number; binding: number; op: number; a: number; b: number; result: number }
   | { kind: 'list'; tick: number; binding: number; op: number; a: number; b: number; result: readonly number[] }
   | { kind: 'call'; tick: number; binding: number; ok: boolean; fuel: number; reason: string | null;
-      before: Readonly<Record<string, number | boolean>>; after: Readonly<Record<string, number | boolean>>; commands: readonly ScriptV1Command[] };
+      before: Readonly<Record<string, number | boolean>>; after: Readonly<Record<string, number | boolean>>; commands: readonly ScriptCommand[] };
 export interface DecisionMetrics { binding: number; calls: number; fuel: number; maxFuel: number; commands: number; refusals: number; carried: number; disabled: boolean }
 /** Constructor contract for the real host. One module instance per hash, logical state per binding. */
 export interface DecisionHostOptions {
@@ -84,10 +84,10 @@ export interface DecisionHostOptions {
 type Command = [number, number, number, number, number];
 type Slots = Record<string, number | boolean>;
 const idKinds: readonly DecisionIdKind[] = ['actors', 'moves', 'strikes', 'timers', 'cues', 'fields', 'flags', 'zones', 'spots', 'targets', 'spawns', 'signals', 'facts', 'rewards', 'channels', 'impulses', 'weather', 'bodies', 'colliders'];
-const readNames = new Map<number, ScriptV1ReadName>(Object.entries(SCRIPT_V1_READS).map(([key, value]) => [value, key as ScriptV1ReadName]));
-const listNames = new Map<number, ScriptV1ListName>(Object.entries(SCRIPT_V1_LISTS).map(([key, value]) => [value, key as ScriptV1ListName]));
-const commandNames = new Map<number, ScriptV1CommandName>(Object.entries(SCRIPT_V1_COMMANDS).map(([key, value]) => [value, key as ScriptV1CommandName]));
-const eventNames = new Map<number, ScriptV1EventName>(Object.entries(SCRIPT_V1_EVENTS).map(([key, value]) => [value, key as ScriptV1EventName]));
+const readNames = new Map<number, ScriptReadName>(Object.entries(SCRIPT_READS).map(([key, value]) => [value, key as ScriptReadName]));
+const listNames = new Map<number, ScriptListName>(Object.entries(SCRIPT_LISTS).map(([key, value]) => [value, key as ScriptListName]));
+const commandNames = new Map<number, ScriptCommandName>(Object.entries(SCRIPT_COMMANDS).map(([key, value]) => [value, key as ScriptCommandName]));
+const eventNames = new Map<number, ScriptEventName>(Object.entries(SCRIPT_EVENTS).map(([key, value]) => [value, key as ScriptEventName]));
 /**
  * WASM-HOST H25, Jake's W27: a cell nobody stood in took no ticks; on its next seat every sim binding that subscribes
  * `wake` hears it once, `[SCRIPT_WAKE_EVENT, 0, secondsSlept, 0, 0, 0]`, stamped like any other event. Timers keep
@@ -97,11 +97,11 @@ const eventNames = new Map<number, ScriptV1EventName>(Object.entries(SCRIPT_V1_E
  */
 export const SCRIPT_WAKE_EVENT = 20;
 export const subscribesWake = (script: { readonly on: readonly string[] }): boolean => script.on.includes('wake');
-const subjectActors = new Set([7, 8, 9, 10, 11, 15, 16, 17, SCRIPT_V1_EVENTS['part.broken']]);
+const subjectActors = new Set([7, 8, 9, 10, 11, 15, 16, 17, SCRIPT_EVENTS['part.broken']]);
 const argumentActors = new Set([4, 5, 6, 7, 9, 14]);
 // CC32: `lockable` and `heal` act on the binding's own creature; `pull` and `root` on a player it observed.
-const ownedCommands = new Set([1, 2, 3, 4, 6, SCRIPT_V1_COMMANDS.lockable, SCRIPT_V1_COMMANDS.heal, SCRIPT_V1_COMMANDS.ability, SCRIPT_V1_COMMANDS.actorChannel]);
-const playerCommands = new Set([7, 10, 11, 14, SCRIPT_V1_COMMANDS.pull, SCRIPT_V1_COMMANDS.root]);
+const ownedCommands = new Set([1, 2, 3, 4, 6, SCRIPT_COMMANDS.lockable, SCRIPT_COMMANDS.heal, SCRIPT_COMMANDS.ability, SCRIPT_COMMANDS.actorChannel]);
+const playerCommands = new Set([7, 10, 11, 14, SCRIPT_COMMANDS.pull, SCRIPT_COMMANDS.root]);
 function check(ok: boolean, reason: string): asserts ok { if (!ok) throw new Error(`Decision ${reason}`); }
 function integer(value: number, min = 0, max = Number.MAX_SAFE_INTEGER): boolean { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function width(values: readonly number[], expected: number): boolean { return values.length === expected; }
@@ -141,7 +141,7 @@ class EventQueue {
   at(row: number, column: number): number { return this.data[(this.head + row * 6 + column) % this.data.length] ?? 0; }
   consume(count: number): void { this.head = (this.head + count * 6) % this.data.length; this.size -= count; }
   clear(): void { this.head = 0; this.size = 0; }
-  saved(): ScriptV1Event[] {
+  saved(): ScriptEvent[] {
     return Array.from({ length: this.size }, (_, i) => [this.at(i, 0), this.at(i, 1), this.at(i, 2), this.at(i, 3), this.at(i, 4), this.at(i, 5)]);
   }
 }
@@ -149,7 +149,7 @@ interface BindingState {
   binding: DecisionBinding; script: DecisionScript; module: DecisionModuleV2 | null; context: DecisionContext;
   ids: ReadonlyMap<DecisionIdKind, ReadonlySet<number>>; timerIds: number[]; timerNames: string[];
   values: Float64Array; next: Float64Array; timers: Float64Array; nextTimers: Float64Array;
-  io: Float64Array; layout: ReturnType<typeof scriptV1Layout>; params: number[];
+  io: Float64Array; layout: ReturnType<typeof scriptLayout>; params: number[];
   queue: EventQueue; observed: Set<number>; players: Set<number>; owners: Set<number>;
   pool: Command[]; commands: Command[]; external: DecisionExternalCommand[] | null; staged: DecisionCommit | null;
   rng: number; nextRng: number; lastCall: number | null; nextLastCall: number;
@@ -211,10 +211,10 @@ export class DecisionHost {
         check(idKinds.includes(kind as DecisionIdKind), 'id kind');
         for (const [key, value] of Object.entries(ids)) check(name(key) && integer(value, 1), 'declared id');
       }
-      for (const event of script.on) check((event as string) === 'wake' || Object.hasOwn(SCRIPT_V1_EVENTS, event) && SCRIPT_V1_EVENTS[event] < 30, 'event capability');
-      for (const read of script.reads) check(Object.hasOwn(SCRIPT_V1_READS, read), 'read capability');
-      for (const list of script.lists) check(Object.hasOwn(SCRIPT_V1_LISTS, list), 'list capability');
-      for (const command of script.commands) check(Object.hasOwn(SCRIPT_V1_COMMANDS, command) && SCRIPT_V1_COMMANDS[command] < 100, 'command capability');
+      for (const event of script.on) check((event as string) === 'wake' || Object.hasOwn(SCRIPT_EVENTS, event) && SCRIPT_EVENTS[event] < 30, 'event capability');
+      for (const read of script.reads) check(Object.hasOwn(SCRIPT_READS, read), 'read capability');
+      for (const list of script.lists) check(Object.hasOwn(SCRIPT_LISTS, list), 'list capability');
+      for (const command of script.commands) check(Object.hasOwn(SCRIPT_COMMANDS, command) && SCRIPT_COMMANDS[command] < 100, 'command capability');
       scripts.set(script.id, script);
     }
     for (const input of options.bindings) {
@@ -241,7 +241,7 @@ export class DecisionHost {
         this.modules.set(script.module, module);
       }
       check(module === null || module.inputs === (script.inputs === true), 'one frame per module');
-      const params = Object.keys(script.params).sort().map(key => script.params[key] ?? 0), layout = scriptV1Layout(script.state.length, params.length);
+      const params = Object.keys(script.params).sort().map(key => script.params[key] ?? 0), layout = scriptLayout(script.state.length, params.length);
       check(module === null || module.io + layout.bytes <= module.memory.buffer.byteLength, 'IO range');
       const observed = new Set<number>(), owners = new Set(binding.actors), ids = new Map<DecisionIdKind, ReadonlySet<number>>();
       for (const kind of idKinds) ids.set(kind, new Set(Object.values(script.ids[kind] ?? {})));
@@ -308,11 +308,11 @@ export class DecisionHost {
     if (edges.length > dropped) this.revision++;
     return dropped;
   }
-  enqueue(binding: number, event: ScriptV1Event): void {
+  enqueue(binding: number, event: ScriptEvent): void {
     check(!this.busy || this.committing, 'reentrant enqueue');
     const row = this.row(binding), eventName = eventNames.get(event[0]);
     check(width(event, 6) && event.every(Number.isFinite) && eventName !== undefined && event[0] < 30, 'event');
-    if (event[0] === SCRIPT_V1_EVENTS.start && row.disabled) {
+    if (event[0] === SCRIPT_EVENTS.start && row.disabled) {
       row.disabled = false; row.failures = 0; row.rng = 0; row.queue.clear(); row.timers.fill(0); row.lastCall = null;
       for (let i = 0; i < row.script.state.length; i++) { const slot = row.script.state[i]; if (slot) row.values[i] = slotNumber(slot, slot.default); }
     }
@@ -365,7 +365,7 @@ export class DecisionHost {
       }
       const phase = this.options.externalPhase ?? 0;
       // H8 (W9): every row steps at 10 Hz; a 30 Hz row also steps on the two fast ticks between
-      const slow = (tick - phase) % (this.options.externalDivisor ?? SCRIPT_V1_LAYOUT.decisionDivisor) === 0, fast = (tick - phase) % 2 === 0;
+      const slow = (tick - phase) % (this.options.externalDivisor ?? SCRIPT_LAYOUT.decisionDivisor) === 0, fast = (tick - phase) % 2 === 0;
       if (!slow && !(fast && this.fast)) return;
       this.remainingFuel = this.tickFuel; this.usedCommands = 0;
       let calls = 0;
@@ -426,7 +426,7 @@ export class DecisionHost {
         const command = row.pool[i]; check(command !== undefined, 'command pool');
         for (let j = 0; j < 5; j++) { const value = row.io[row.layout.outbox + i * 5 + j] ?? Number.NaN; check(Number.isFinite(value), 'nonfinite command'); command[j] = value; }
         this.validateCommand(row, command);
-        if (command[0] === 5 || command[0] === SCRIPT_V1_COMMANDS['body.spawn']) spawns++;
+        if (command[0] === 5 || command[0] === SCRIPT_COMMANDS['body.spawn']) spawns++;
         if (command[0] === 8) {
           timers++; const index = row.timerIds.indexOf(command[2]); check(index !== -1, 'timer id');
           row.nextTimers[index] = command[3] === 0 ? 0 : this.tick + command[3] * 60;
@@ -464,8 +464,8 @@ export class DecisionHost {
     if (op === 13) this.id(row, 'zones', b);
     if (op === 14) this.id(row, 'zones', a);
     if (op === 18) this.id(row, 'spawns', a);
-    if (op >= SCRIPT_V1_READS.bodyX && op <= SCRIPT_V1_READS.bodyVisible) { this.id(row, 'bodies', a); check(b === 0, 'body read arguments'); }
-    if (op === SCRIPT_V1_READS.playerIntent) check((a === 0 || a === 1) && b === 0, 'player intent axis');
+    if (op >= SCRIPT_READS.bodyX && op <= SCRIPT_READS.bodyVisible) { this.id(row, 'bodies', a); check(b === 0, 'body read arguments'); }
+    if (op === SCRIPT_READS.playerIntent) check((a === 0 || a === 1) && b === 0, 'player intent axis');
     let result: number;
     if (op === 11) { this.id(row, 'timers', a); result = Math.max(0, ((row.timers[row.timerIds.indexOf(a)] ?? 0) - this.tick) / 60); }
     else if (op === 12) {
@@ -496,18 +496,18 @@ export class DecisionHost {
     if (this.options.trace) this.trace({ kind: 'list', tick: this.tick, binding: row.binding.id, op, a, b, result: Array.from(view.subarray(0, count)) });
     return count;
   }
-  private validateCommand(row: BindingState, command: ScriptV1Command): void {
+  private validateCommand(row: BindingState, command: ScriptCommand): void {
     const [op, target, a, b] = command, capability = commandNames.get(op);
     check(capability !== undefined && op < 100 && row.script.commands.includes(capability), 'command capability');
     check(integer(target), 'command target');
-    if (op === SCRIPT_V1_COMMANDS['body.spawn']) {
+    if (op === SCRIPT_COMMANDS['body.spawn']) {
       check(target === 0 && b === 0 && command[4] === 0, 'body spawn arguments'); this.id(row, 'bodies', a); return;
     }
-    if (op === SCRIPT_V1_COMMANDS['body.teleport'] || op === SCRIPT_V1_COMMANDS['body.place']) { this.id(row, 'bodies', target); return; }
-    if (op === SCRIPT_V1_COMMANDS['body.visible'] || op === SCRIPT_V1_COMMANDS['body.retire']) {
-      this.id(row, 'bodies', target); check(b === 0 && command[4] === 0 && (op === SCRIPT_V1_COMMANDS['body.visible'] ? a === 0 || a === 1 : a === 0), 'body state arguments'); return;
+    if (op === SCRIPT_COMMANDS['body.teleport'] || op === SCRIPT_COMMANDS['body.place']) { this.id(row, 'bodies', target); return; }
+    if (op === SCRIPT_COMMANDS['body.visible'] || op === SCRIPT_COMMANDS['body.retire']) {
+      this.id(row, 'bodies', target); check(b === 0 && command[4] === 0 && (op === SCRIPT_COMMANDS['body.visible'] ? a === 0 || a === 1 : a === 0), 'body state arguments'); return;
     }
-    if (op === SCRIPT_V1_COMMANDS['collider.enabled']) {
+    if (op === SCRIPT_COMMANDS['collider.enabled']) {
       check(target === 0 && (b === 0 || b === 1) && command[4] === 0, 'collider arguments'); this.id(row, 'colliders', a); return;
     }
     // TE-ENG1: `field` on target 0 writes the scene's public shared field (panels and colliders read it), never an actor's.
@@ -526,12 +526,12 @@ export class DecisionHost {
     if (op === 14) this.id(row, 'impulses', a);
     if (op === 15) check(target === 0 && integer(a, 1, 4), 'encounter verb');
     if (op === 16) this.id(row, 'weather', a);
-    if (op === SCRIPT_V1_COMMANDS.lockable) check((a === 0 || a === 1) && b === 0 && command[4] === 0, 'lockable value');
-    if (op === SCRIPT_V1_COMMANDS.heal) check(a > 0 && a <= 1_000_000 && b === 0 && command[4] === 0, 'heal amount');
-    if (op === SCRIPT_V1_COMMANDS.pull) check(target !== 0 && a > 0 && a <= 30 && row.owners.has(b) && command[4] === 0, 'pull arguments');
-    if (op === SCRIPT_V1_COMMANDS.ability) { this.id(row, 'strikes', a); check(b === 0 && command[4] === 0, 'ability arguments'); }
-    if (op === SCRIPT_V1_COMMANDS.actorChannel) check(integer(a, 0, 3) && b >= 0 && b <= 1 && command[4] === 0, 'actor channel value');
-    if (op === SCRIPT_V1_COMMANDS.root) check(target !== 0 && a > 0 && a <= 10 && b === 0 && command[4] === 0, 'root time');
+    if (op === SCRIPT_COMMANDS.lockable) check((a === 0 || a === 1) && b === 0 && command[4] === 0, 'lockable value');
+    if (op === SCRIPT_COMMANDS.heal) check(a > 0 && a <= 1_000_000 && b === 0 && command[4] === 0, 'heal amount');
+    if (op === SCRIPT_COMMANDS.pull) check(target !== 0 && a > 0 && a <= 30 && row.owners.has(b) && command[4] === 0, 'pull arguments');
+    if (op === SCRIPT_COMMANDS.ability) { this.id(row, 'strikes', a); check(b === 0 && command[4] === 0, 'ability arguments'); }
+    if (op === SCRIPT_COMMANDS.actorChannel) check(integer(a, 0, 3) && b >= 0 && b <= 1 && command[4] === 0, 'actor channel value');
+    if (op === SCRIPT_COMMANDS.root) check(target !== 0 && a > 0 && a <= 10 && b === 0 && command[4] === 0, 'root time');
   }
   private named(row: BindingState, values: Float64Array): Slots {
     const out: Slots = {};
@@ -601,7 +601,7 @@ export class DecisionHost {
         for (const command of pending.commands) {
           check(width(command, 5) && command.every(Number.isFinite), 'snapshot command');
           this.validateCommand(validation, command);
-          if (command[0] === 5 || command[0] === SCRIPT_V1_COMMANDS['body.spawn']) spawns++;
+          if (command[0] === 5 || command[0] === SCRIPT_COMMANDS['body.spawn']) spawns++;
           if (command[0] === 8) timerCount++;
         }
         check(spawns <= 4 && timerCount <= 8, 'snapshot spawn/timer quotas');
