@@ -627,11 +627,13 @@ function uniformValue(glsl: GraphGlsl, u: GraphGlslUniform, opts: GraphShaderOpt
         case 'depthFar': return { value: 1000 };
         case 'materialColour': return { value: new THREE.Color(1, 1, 1) };
         case 'materialEmissive': return { value: new THREE.Color(0, 0, 0) };
-        case 'scene': case 'depth': case 'normal': case 'meshMap': case 'bumpMap': return { value: null };
+        case 'scene': case 'depth': case 'normal': case 'mask': case 'meshMap': case 'bumpMap': return { value: null };
         case 'codecOrigin': case 'fogZenithColour': case 'skyLightColour': case 'skyLightDirection': case 'viewRight': case 'viewUp': return { value: new THREE.Vector3() };
         case 'viewForward': return { value: new THREE.Vector3(0, 0, -1) };
         default: throw new Error('material graph: an unknown host uniform');
       }
+    // HA7 (G30): a world field's cells and rectangle, until the look's field owner lends its own
+    case 'field': return u.part === 'cells' ? { value: null } : { value: new THREE.Vector4(0, 0, 1, 1) };
     default: throw new Error('material graph: an unknown uniform source');
   }
 }

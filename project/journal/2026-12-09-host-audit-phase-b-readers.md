@@ -520,3 +520,18 @@ have none of.
   `worldField` and merge `GRAPH_STYLE_OPS`, read `models/library` and
   add its asset admission checks, read `climate`, and look up atlas
   icons in finds and finishes against `ui/ui` at folder admission.
+
+## HA7: the style ops lower
+
+- The graph lowering takes `GRAPH_OPS` and 0.93.0's `GRAPH_STYLE_OPS`
+  as one table. The format can now merge the two (its half of the
+  step); the engine's spread then does nothing and can go.
+- `sceneMask` reads one channel (ink, glow, id, wet as r, g, b, a) of
+  a new host target, `mask`. `worldField` samples a field's cells
+  through its world rectangle (`x0, z0, x1, z1`), from two uniforms of
+  a new source, `field`.
+- Left: nothing writes or lends them yet. The mask target needs the
+  materials' `surface['mask.<channel>']` writes (an MRT draw) and the
+  post pass binding it; the fields need an owner that bakes or stamps
+  `look.fields` and lends cells and bounds. Until then the mask reads
+  zero and a field's cells are unbound.

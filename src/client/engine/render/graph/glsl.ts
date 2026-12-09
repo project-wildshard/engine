@@ -33,10 +33,15 @@ import {
   GRAPH_OPS, MAX_GRAPH_BUDGET, SUN_OPS, validateGraph, type GraphCost, type GraphIr, type GraphLiteral, type GraphNode, type GraphRef, type GraphValidation,
   type GraphValidationOptions, type GraphValueType, type GraphBinding,
 } from '@wildshard/format/materialGraph';
+import { GRAPH_MASK_CHANNELS, GRAPH_STYLE_OPS } from '@wildshard/format/graphStyleOps';
 import { recordSource, replaySource, shaderSourceCacheActive, sourceKey } from '../shaderSourceCache';
 import { FRONT_LEN, FRONT_SPEED, FRONT2_LEN, WIND_DIR } from '../../world/wind';
 import { sampleWindField, type WindFieldMath } from '../../../../shared/engine/world/windField';
 import { GERSTNER_TERMS } from '../../../../shared/engine/world/waves';
+
+/** HOST-AUDIT HA7: the graph vocabulary this lowering takes, the version 1 ops and the look style's (`sceneMask`,
+ * `worldField`), until the format merges GRAPH_STYLE_OPS into GRAPH_OPS */
+const OPS: Readonly<Record<string, (typeof GRAPH_OPS)[string]>> = { ...GRAPH_OPS, ...GRAPH_STYLE_OPS };
 
 /** a select side costing at most this many estimated instructions is evaluated unconditionally (as `compile.ts`) */
 export const GLSL_BRANCH_LIGHT_COST = 16;
@@ -48,12 +53,14 @@ export type GraphGlslUniform =
   | { readonly name: string; readonly type: 'float' | 'vec2' | 'vec3' | 'vec4'; readonly from: 'array'; readonly param: string; readonly length: number }
   | { readonly name: string; readonly type: 'sampler2D' | 'sampler2DArray' | 'sampler3D'; readonly from: 'texture'; readonly param: string }
   | { readonly name: string; readonly type: 'float' | 'vec2' | 'vec3' | 'vec4' | 'sampler2D'; readonly from: 'host'; readonly host: GraphGlslHostUniform }
-  | { readonly name: string; readonly type: 'float' | 'vec2' | 'vec3' | 'vec4'; readonly from: 'toon'; readonly toon: string };
+  | { readonly name: string; readonly type: 'float' | 'vec2' | 'vec3' | 'vec4'; readonly from: 'toon'; readonly toon: string }
+  /** HOST-AUDIT HA7 (G30): a `look.fields` world field's cells, and its world rectangle (x0, z0, x1, z1) */
+  | { readonly name: string; readonly type: 'sampler2D' | 'vec4'; readonly from: 'field'; readonly field: string; readonly part: 'cells' | 'bounds' };
 /** the uniforms a host program feeds (the engine's own clocks, lights and targets) */
 export type GraphGlslHostUniform =
   | 'time' | 'windTime' | 'windGust' | 'fogZenithColour' | 'atmosphereSunDirection' | 'atmosphereSunColour'
   | 'skyLightDirection' | 'skyLightColour' | 'materialColour' | 'materialEmissive' | 'materialEmissiveIntensity' | 'screenSize' | 'codecStep' | 'codecOrigin'
-  | 'scene' | 'depth' | 'normal' | 'depthNear' | 'depthFar' | 'weight' | 'meshMap' | 'bumpMap'
+  | 'scene' | 'depth' | 'normal' | 'mask' | 'depthNear' | 'depthFar' | 'weight' | 'meshMap' | 'bumpMap'
   | 'viewForward' | 'viewRight' | 'viewUp';
 
 /** one stage's code: declarations at file scope, and statements inside `main` (the vertex stage's `end` runs after the transform) */
@@ -253,6 +260,8 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
   const bindings = Object.entries(ir.params ?? {}).flatMap(([param, p]) => (p.bind === undefined ? [] : [{ param, bind: p.bind }]));
   const attributes = new Map<string, { name: string; type: Exclude<GraphValueType, 'bool'>; default: readonly number[] | null }>();
   const libraries = new Set<'noise' | 'hash'>();
+  const fields = new Map<string, number>();
+  const fieldIndex = (field: string): number => { const known = fields.get(field); if (known !== undefined) return known; fields.set(field, fields.size); return fields.size - 1; };
   let serial = 0;
   const temp = (id: string): string => `t${String(serial++)}${plain(id) === '' ? '' : `_${id}`}`;
 
@@ -369,7 +378,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
       return t;
     }
     function inferType(n: GraphNode, scope: Scope): GraphValueType {
-      const spec = GRAPH_OPS[n.op];
+      const spec = OPS[n.op];
       if (spec === undefined) throw new Error(`material graph: unknown op ${n.op}`);
       const ins = (): GraphValueType[] => (n.in ?? []).map(r => typeOfRef(r, scope));
       const first = (): GraphValueType => ins()[0] ?? 'float';
@@ -395,8 +404,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
         case 'acc': return scope.acc?.t ?? 'float';
         case 'attribute': return n.type ?? 'float';
         case 'input': case 'cameraBillboard': case 'instanceTransform': case 'point3': case 'pointPair': case 'sceneTap': return spec.type ?? 'float';
-        // HA7: the style ops (`sceneMask`, `worldField`) sit in GRAPH_STYLE_OPS, which this lowering does not take yet
-        case 'field': throw new Error(`material graph: style op ${n.op} is not lowered yet`);
+        case 'field': return spec.type ?? 'vec4';
         default: throw new Error(`material graph: no type rule for ${n.op}`);
       }
     }
@@ -444,7 +452,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
       seen.add(r);
       const n = scope.nodes[r];
       if (n === undefined) return 0;
-      const spec = GRAPH_OPS[n.op];
+      const spec = OPS[n.op];
       let body = n.op === 'loop' && n.body !== undefined ? Object.keys(n.body.nodes).length * (n.count ?? 1) * 2 : 0;
       if (postFog !== undefined && n.op === 'loop' && n.body !== undefined
         && callsPostFog(n.body.out, { ...scope, path: `${scope.path}.${r}.body`, nodes: n.body.nodes, parent: scope, home: null })) {
@@ -568,7 +576,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
       let inside = 0;
       for (const k of arms) {
         const node = scope.nodes[k]; if (node === undefined || hoisted.has(k)) continue;
-        inside += (GRAPH_OPS[node.op]?.cost ?? 0) + (node.op === 'loop' && node.body !== undefined ? Object.keys(node.body.nodes).length * (node.count ?? 1) * 2 : 0);
+        inside += (OPS[node.op]?.cost ?? 0) + (node.op === 'loop' && node.body !== undefined ? Object.keys(node.body.nodes).length * (node.count ?? 1) * 2 : 0);
       }
       return inside;
     };
@@ -633,7 +641,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
       if (node === undefined) throw new Error(`material graph: unknown node ${r}`);
       const v = build(node, r, s, target, ctx);
       if (execution !== null) {
-        const spec = GRAPH_OPS[node.op], tally = execution[ctx];
+        const spec = OPS[node.op], tally = execution[ctx];
         const lanes = spec?.rule === 'same' || spec?.rule === 'unary' ? LEN[v.t] : 1;
         tally[target.conditional ? 'conditional' : 'unconditional'] += (spec?.cost ?? 0) * lanes * target.iterations;
         if (node.op === 'loop') tally[target.conditional ? 'conditionalLoops' : 'unconditionalLoops']++;
@@ -821,6 +829,22 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
         case 'sceneNormal': {
           const at = a === undefined ? fragmentUv().e : widen(a, 'vec2');
           return out('vec3', `normalize(texture(${host('normal', 'sampler2D')}, ${at}).xyz * 2.0 - 1.0)`);
+        }
+        // HA7 (G5): one channel of the frame's mask target (ink, glow, id, wet: r, g, b, a)
+        case 'sceneMask': {
+          const channel = (GRAPH_MASK_CHANNELS as readonly (string | undefined)[]).indexOf(n.name);
+          if (channel === -1) throw new Error(`material graph: unknown mask channel ${String(n.name)}`);
+          const at = a === undefined ? fragmentUv().e : widen(a, 'vec2');
+          return out('float', `texture(${host('mask', 'sampler2D')}, ${at}).${'rgba'[channel] ?? 'r'}`);
+        }
+        // HA7 (G30): a world field's RGBA cell at a world x, z, through the field's rectangle
+        case 'worldField': {
+          const field = n.name;
+          if (field === undefined) throw new Error('material graph: worldField names no field');
+          const suffix = plain(field) === '' ? String(fieldIndex(field)) : field;
+          const cells = uniform({ name: `wsField_${suffix}`, type: 'sampler2D', from: 'field', field, part: 'cells' });
+          const bounds = uniform({ name: `wsFieldBounds_${suffix}`, type: 'vec4', from: 'field', field, part: 'bounds' });
+          return out('vec4', `texture(${cells}, (${widen(one(), 'vec2')} - ${bounds}.xy) / max(${bounds}.zw - ${bounds}.xy, vec2(1e-4)))`);
         }
         case 'const': return literal(n.value ?? 0);
         case 'param': {
