@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { BossBrain, type BossSaved, type BossPresentation } from '../../../shared/engine/ai/BossBrain';
 import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
 import type { SimHost, SimStrike, SimValue } from '../sim';
@@ -41,7 +41,9 @@ export interface PhaseEncounterPorts { saved: BossSaved; persist: (saved: BossSa
     /** Whether a point stands in a `world/pages` page (an `interior` arena). */
     readonly inPage?: (page: string, x: number, y: number, z: number) => boolean;
     /** A `world/tags` point's place now (a `route` arena's points). */
-    readonly point?: (id: string) => readonly [number, number, number] | undefined } }
+    readonly point?: (id: string) => readonly [number, number, number] | undefined;
+    /** A native `world/movers` row's pose now (a `mover` arena rides it; its `at` is in the mover's frame). */
+    readonly mover?: (id: string) => { readonly position: { x: number; y: number; z: number }; readonly euler: { x: number; y: number; z: number } } | undefined } }
 const finite = v.pipe(v.number(), v.finite(), v.minValue(0));
 const natural = v.pipe(finite, v.integer());
 const continuation = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: natural, checkpoint: natural, attempts: natural, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: natural }) });
@@ -118,7 +120,15 @@ export class PhaseEncounter {
     // HA18 arena kinds: an `interior` arena is its `world/pages` page; a `volume` with tags is those tag volumes; else the sphere
     const kind = spec.arena.kind ?? 'volume', inPage = ports.fight?.inPage, inTags = ports.fight?.inTags;
     if (kind === 'interior' && (inPage === undefined || spec.arena.page === undefined)) throw new Error('An interior arena needs its page read');
-    if (kind === 'mover') throw new Error('A mover arena has no reader yet');
+    // a `mover` arena rides its native mover: its `at` is in the mover's frame, posed each step (YXZ, as the mover's body)
+    const riding = kind === 'mover' ? ports.fight?.mover : undefined, ridden = spec.arena.mover;
+    if (kind === 'mover' && (riding === undefined || ridden === undefined || riding(ridden) === undefined)) throw new Error(`A mover arena needs its mover read: ${ridden ?? '(none)'}`);
+    const local = new Vector3(...spec.arena.at), turn = new Quaternion(), angles = new Euler();
+    const stepMover = (): void => {
+      const pose = riding === undefined || ridden === undefined ? undefined : riding(ridden); if (pose === undefined) return;
+      focus.copy(local).applyQuaternion(turn.setFromEuler(angles.set(pose.euler.x, pose.euler.y, pose.euler.z, 'YXZ'))).add(pose.position);
+    };
+    stepMover();
     // a `route` arena's centre travels its points at its speed while the fight is on, and stands at the first between fights
     const route = kind === 'route' ? (spec.arena.route?.points ?? []).map(id => { const at = ports.fight?.point?.(id); if (at === undefined) throw new Error(`Missing arena route point ${id}`); return new Vector3(...at); }) : [];
     if (kind === 'route' && route.length < 2) throw new Error('A route arena needs its points');
@@ -250,7 +260,7 @@ export class PhaseEncounter {
       }
       this.boss.update(1 / 60, sim.clock.now);
       stepFight();
-      stepRoute();
+      stepRoute(); stepMover();
       this.settleSpawn();
     }, { snapshot: () => this.snapshot(), restore: (value) => { this.restore(value); } });
     sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true) this.boss.arm(); this.settleSpawn();

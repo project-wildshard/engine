@@ -812,7 +812,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const encounterPorts = ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined }));
     const encounters = installDeclaredEncounters(host, shard.encounters, id => ({ ...encounterPorts(id), fight: { strike: strike => encounterStrikes.get(strike),
       inTags: (tags, x, y, z) => questTags.tagsAt(x, y, z).some(tag => tags.includes(tag)), inPage: (page, x, y, z) => arenaPages.pageAt(x, y, z)?.id === page,
-      point: place => { const pose = questTags.point(place)?.pose; return pose === undefined ? undefined : [pose.x, pose.y, pose.z] as const; } } }), ports.hud, decisionEncounters); later.encounters = encounters;
+      point: place => { const pose = questTags.point(place)?.pose; return pose === undefined ? undefined : [pose.x, pose.y, pose.z] as const; },
+      mover: name => movers?.data.some(row => row.id === name) === true ? movers.pose(name) : undefined } }), ports.hud, decisionEncounters); later.encounters = encounters;
     const adds = installEncounterAdds(host, shard.encounters, creatures.spawns, encounters, ports.restoring === true); // CC59c: phase adds wait for their phase
     const decisions = decisionRows.length === 0 ? undefined : new ShardDecisions(decisionRuntime(host, sceneFields(lane), adds ?? undefined), shard, assets, ports.sections ?? new Map(), encounters, quest, movers, ports.quest?.fact, ports.restoring ?? false, ports.navigation, ports.scriptDisabled);
     installSimReads(host, ports.sections?.get('sim/reads')); // H18: what the sim reads of a body or a slot, as project modules

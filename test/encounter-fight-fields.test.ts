@@ -130,3 +130,19 @@ test('HA18: a route arena\'s centre travels its points while the fight is on', (
     expect(seen.indexOf('armed') > 60 || seen.indexOf('dormant') > 60, 'left behind').toBe(true);
   } finally { host.dispose(); }
 });
+
+test('HA18: a mover arena rides its mover: its at is in the mover\'s frame, so the fight follows the deck', () => {
+  // the mover stands 20 m off, turned a quarter (yaw pi/2): the arena's local [0, 0, -8] lands at the mover plus [-8, 0, 0]
+  const pose = { position: { x: ARENA.x + 20, y: 0, z: ARENA.z }, euler: { x: 0, y: Math.PI / 2, z: 0 } };
+  const ports: PhaseEncounterPorts = { ...PORTS, fight: { strike: () => undefined, mover: id => id === 'deck' ? pose : undefined } };
+  expect(() => arena({ arena: { ...BASE.arena, kind: 'mover', mover: 'gone' } }, ports)).toThrow(/mover read: gone/u);
+  const { host, lead, fight } = arena({ arena: { at: [0, 0, -8], radius: 4, kind: 'mover', mover: 'deck', reset: 'left' } }, ports);
+  try {
+    tick(host, 30); expect(fight.boss.engaged, 'at the arena\'s local at, off the deck').toBe(false);
+    lead.position.set(ARENA.x + 12, 0, ARENA.z); lead.motor.resetAt(lead.position);
+    until(host, () => fight.boss.state === 'fight');
+    // the deck sails on 30 m; the player stays, so the arena leaves them and the fight resets
+    pose.position.x += 30;
+    until(host, () => !fight.boss.engaged, 600);
+  } finally { host.dispose(); }
+});
