@@ -5,6 +5,7 @@ import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import { BossRowBar, type EncounterRow } from '../boss/barFeed';
 import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
+import { installThemeFonts } from '../shard/declaredFonts';
 import { formatReadout, mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
 import { enteredPurse } from '../../../shared/game/loot/Purse';
 import { app } from '@wildshard/engine/app/runtime';
@@ -76,6 +77,7 @@ export interface DeclaredHudInstall extends DeclaredUiPorts {
 export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' | 'widgets'> & Partial<Pick<Shardfile, 'rows' | 'state' | 'items'>>, ports: DeclaredHudInstall): DeclaredHudHandles {
   const { encounters, boss, assets, mode, height, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
+  void installThemeFonts(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
   // HOST-AUDIT HA28: a widget reads a numeric declared field by name, or an engine read its owner serves (engineReads);
   // a text field, or a read no owner serves yet, leaves the widget hidden

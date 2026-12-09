@@ -64,3 +64,12 @@ main and rides ha-engine's releases; it cuts none and moves no pin.
 - `panel` rows join the named panels (`readDataPanels`): the old
   `quests/panels.json` while a shard keeps it, then the rows. A name in
   both is refused, so a half-moved shard can't hold two that differ.
+
+## HA28: theme fonts
+
+- A `theme` row's fonts are admitted font assets (hashes, like a hashed
+  icon atlas). `installThemeFonts` loads each as a `FontFace` and puts
+  it first: `display` ahead of the engine's `--ws-display` faces, `body`
+  ahead of the page root's face. The scope's end takes them back. No
+  assets at hand (a grid stay without them) or a failed load keeps the
+  engine's faces.

@@ -222,7 +222,8 @@ const tinted = (hex: string, alpha: number): string => {
 };
 /**
  * HA28: the shard's theme on the page for the scope's life: its palette as the engine's colour tokens and its frame as
- * `data-ws-frame` on the root; parts it leaves out keep the engine's. Its fonts wait for font assets to load (not yet).
+ * `data-ws-frame` on the root; parts it leaves out keep the engine's. Its fonts load with the shard's assets
+ * (`installThemeFonts`).
  */
 export function applyTheme(theme: Theme, scope: Scope, root: HTMLElement = document.documentElement): void {
   const before = new Map<string, string>();
