@@ -1,0 +1,134 @@
+import type { Binding, HudSlot, Meter, Readout, ShowRule, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Scope } from '../../../shared/engine/app/scope';
+import { engineString } from '../../../shared/engine/strings';
+import type { SystemSpec } from '../app/systems';
+import type { HudBand } from './hudSlots';
+import { icon } from './icons';
+
+/**
+ * HOST-AUDIT HA28 (G25): the HUD widgets a shard declares (`ui/ui` `widgets` rows), drawn in the engine's own look. A row
+ * says what a widget shows and which named slot it sits in; the engine places it. This first cut draws the status
+ * widgets, `meter` and `readout`, in the HUD's bands; the other kinds are listed in `waiting` until they draw.
+ */
+
+/** What a widget reads: a declared state field (the player's or the shared world's) or one of the engine's own values.
+ *  Undefined: nothing to show yet (an engine read this page does not serve, a field the wire has not said). */
+export type WidgetRead = (binding: Binding) => number | string | undefined;
+export interface DeclaredWidgetPorts {
+  readonly hud: { readonly widget: (band: HudBand, el: HTMLElement, order: number) => void };
+  readonly system: (spec: SystemSpec) => void;
+  readonly scope: Scope;
+  readonly read: WidgetRead;
+  /** whether the player is in a fight now (a `show: 'fight'` widget shows only then); never, when absent */
+  readonly fighting?: () => boolean;
+}
+export interface DeclaredWidgetHandles {
+  /** the drawn widgets' rows, by widget id */
+  readonly drawn: ReadonlyMap<string, HTMLElement>;
+  /** the rows this engine does not draw yet, by id */
+  readonly waiting: readonly string[];
+}
+
+/** The HUD band each status slot lays out in; a slot not here does not take a meter or readout yet. */
+const SLOT_BANDS: Partial<Readonly<Record<HudSlot, HudBand>>> = { status: 'band.2', xp: 'band.1', tracker: 'band.4', chip: 'band.4' };
+/** How long a `show: 'change'` widget stays after its value moves (s). */
+const CHANGE_LINGER = 3;
+
+interface Drawn {
+  readonly row: HTMLElement;
+  readonly rule: ShowRule;
+  /** paint the current value: null when there is nothing to show yet, else the meter's share of its max (a readout has none) */
+  readonly paint: () => number | null | undefined;
+  /** the value last painted, to tell a change */
+  shown: string;
+  changedAt: number;
+}
+
+const element = (tag: string, className: string): HTMLElement => { const el = document.createElement(tag); el.className = className; return el; };
+const numeric = (value: number | string | undefined): number | undefined => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** One value as its readout says: a number, a percent of 1, seconds as m:ss, the hour of a 24 h clock, or text. */
+export function formatReadout(format: Readout['format'], value: number | string | undefined): string {
+  if (value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (format === 'percent') return engineString('s_declared_counter_pct', [Math.round(value * 100)]);
+  if (format === 'time') { const whole = Math.max(0, Math.floor(value)); return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, '0')}`; }
+  if (format === 'clock') { const hours = ((value % 24) + 24) % 24, h = Math.floor(hours), m = Math.floor((hours - h) * 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
+  return String(Math.round(value * 100) / 100);
+}
+
+function withIcon(row: HTMLElement, ref: string | undefined): void {
+  if (ref === undefined) return;
+  const glyph = element('span', 'ws-touch-declared-widget-icon'); glyph.setAttribute('aria-hidden', 'true');
+  glyph.innerHTML = icon(ref as Parameters<typeof icon>[0]); row.append(glyph);
+}
+
+function meterRow(d: Meter, read: WidgetRead): Drawn {
+  const row = element('div', 'ws-touch-declared-counter ws-touch-row ws-touch-declared-widget');
+  row.dataset['widget'] = d.id; if (d.tone !== undefined) row.dataset['tone'] = d.tone;
+  withIcon(row, d.icon);
+  const name = element('span', 'ws-touch-declared-counter-label'); name.textContent = d.label;
+  const meter = document.createElement('meter'); meter.min = 0; meter.setAttribute('aria-label', d.label);
+  const bar = element('span', 'ws-touch-declared-counter-bar'); bar.setAttribute('aria-hidden', 'true');
+  const fill = document.createElement('i'); bar.append(fill);
+  const num = element('b', 'ws-touch-declared-counter-value'); num.setAttribute('aria-hidden', 'true');
+  row.append(name, meter, bar, num);
+  let last = '';
+  return { row, rule: d, shown: '', changedAt: Number.NEGATIVE_INFINITY, paint: () => {
+    const value = numeric(read(d.value)), max = typeof d.max === 'number' ? d.max : numeric(read(d.max));
+    if (value === undefined || max === undefined || max <= 0) return null;
+    const part = Math.min(1, Math.max(0, value / max)), key = `${String(value)}/${String(max)}`;
+    if (key !== last) {
+      last = key; meter.max = max; meter.value = value; fill.style.width = `${String(Math.round(part * 100))}%`;
+      num.textContent = max <= 1 ? engineString('s_declared_counter_pct', [Math.round(part * 100)]) : engineString('s_declared_counter_count', [Math.round(value), max]);
+    }
+    return part;
+  } };
+}
+
+function readoutRow(d: Readout, read: WidgetRead): Drawn {
+  const row = element('div', 'ws-touch-declared-readout ws-touch-row ws-touch-declared-widget');
+  row.dataset['widget'] = d.id;
+  withIcon(row, d.icon);
+  if (d.label !== undefined) { const name = element('span', 'ws-touch-declared-readout-label'); name.textContent = d.label; row.append(name); }
+  const value = element('b', 'ws-touch-declared-readout-value'); row.append(value);
+  return { row, rule: d, shown: '', changedAt: Number.NEGATIVE_INFINITY, paint: () => {
+    const said = read(d.value); if (said === undefined) return null;
+    const text = formatReadout(d.format, said);
+    if (value.textContent !== text) value.textContent = text;
+    return undefined;
+  } };
+}
+
+/** Draw the declared widgets this engine draws, for the scope's life; their values refresh in the late phase. */
+export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: DeclaredWidgetPorts): DeclaredWidgetHandles {
+  const drawn = new Map<string, Drawn>(), waiting: string[] = [];
+  let order = 0;
+  for (const d of widgets) {
+    const band = 'slot' in d ? SLOT_BANDS[d.slot] : undefined;
+    if ((d.kind !== 'meter' && d.kind !== 'readout') || band === undefined) {
+      // the look rows (theme, icons) are read elsewhere; everything else draws in a later step
+      if (d.kind !== 'icons') waiting.push(d.id);
+      continue;
+    }
+    const row = d.kind === 'meter' ? meterRow(d, ports.read) : readoutRow(d, ports.read);
+    ports.hud.widget(band, row.row, 30 + order++);
+    drawn.set(d.id, row);
+  }
+  // the widgets' own clock: the late phase's steps, for a `show: 'change'` widget's linger
+  let now = 0;
+  const frame = (dt: number): void => {
+    now += dt;
+    for (const row of drawn.values()) {
+      const part = row.paint(), key = row.row.textContent;
+      if (key !== row.shown) { if (row.shown !== '') row.changedAt = now; row.shown = key; }
+      const { show = 'always', below, when } = row.rule;
+      const gated = when !== undefined && (numeric(ports.read(when)) ?? 0) === 0;
+      const hidden = part === null || gated || (show === 'fight' && ports.fighting?.() !== true)
+        || (show === 'change' && now - row.changedAt > CHANGE_LINGER) || (below !== undefined && part !== undefined && part > below);
+      if (row.row.hidden !== hidden) row.row.hidden = hidden;
+    }
+  };
+  if (drawn.size > 0) { frame(0); ports.system({ id: 'engine.declared.widgets', phase: 'late', run: frame }); }
+  return { drawn: new Map([...drawn].map(([id, row]) => [id, row.row])), waiting };
+}

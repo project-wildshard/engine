@@ -1,0 +1,61 @@
+// @vitest-environment happy-dom
+// HOST-AUDIT HA28 (G25): declared `meter` and `readout` widgets draw in the HUD's bands and follow their show rules.
+import { afterEach, expect, test } from 'vitest';
+import type { UiWidget } from '@wildshard/format/uiWidgets';
+import { Scope } from '../../../shared/engine/app/scope';
+import type { SystemSpec } from '../app/systems';
+import { formatReadout, mountDeclaredWidgets } from './widgets';
+
+let scope = new Scope('declared-widgets-test');
+afterEach(() => { scope.dispose(); scope = new Scope('declared-widgets-test'); document.body.replaceChildren(); });
+
+function mount(widgets: UiWidget[], values: Map<string, number>) {
+  const systems: SystemSpec[] = [], placed: { band: string; el: HTMLElement }[] = [];
+  const handles = mountDeclaredWidgets(widgets, { hud: { widget: (band, el) => { placed.push({ band, el }); document.body.append(el); } },
+    system: spec => { systems.push(spec); }, scope,
+    read: binding => ('state' in binding ? values.get(binding.state) : undefined) });
+  return { handles, placed, frame: () => { for (const system of systems) system.run(1 / 60, 0); } };
+}
+
+test('HA28: a meter draws its value against its max in its slot\'s band, and hides above its `below` share', () => {
+  const values = new Map([['oil', 3], ['oil.max', 4]]);
+  const { handles, placed, frame } = mount([{ kind: 'meter', id: 'w.oil', label: 'OIL', slot: 'status', value: { state: 'oil', scope: 'player' },
+    max: { state: 'oil.max', scope: 'player' }, below: 0.5 }], values);
+  expect(placed.map(p => p.band)).toEqual(['band.2']);
+  const row = handles.drawn.get('w.oil');
+  expect(row?.textContent).toContain('OIL'); expect(row?.querySelector<HTMLElement>('i')?.style.width).toBe('75%');
+  expect(row?.hidden).toBe(true); // 75 % stands above the 50 % `below`
+  values.set('oil', 1); frame();
+  expect(row?.hidden).toBe(false); expect(row?.querySelector<HTMLElement>('i')?.style.width).toBe('25%');
+});
+
+test('HA28: a readout formats its value, waits for a value, and a `when` bool gates it', () => {
+  const values = new Map([['lap', 75]]);
+  const { handles, frame } = mount([
+    { kind: 'readout', id: 'w.lap', slot: 'tracker', value: { state: 'lap', scope: 'player' }, format: 'time', when: { state: 'racing', scope: 'player' } },
+    { kind: 'readout', id: 'w.day', slot: 'status', value: { read: 'clock.hour' }, format: 'clock' },
+  ], values);
+  const lap = handles.drawn.get('w.lap'), day = handles.drawn.get('w.day');
+  expect(lap?.textContent).toBe('1:15'); expect(lap?.hidden).toBe(true);
+  values.set('racing', 1); frame(); expect(lap?.hidden).toBe(false);
+  expect(day?.hidden).toBe(true); // an engine read this page does not serve yet
+});
+
+test('HA28: the kinds this engine does not draw yet are listed, the look rows are not', () => {
+  const { handles } = mount([
+    { kind: 'purse', id: 'w.purse', currencies: ['coins'] },
+    { kind: 'icons', id: 'kit', image: 'a'.repeat(64), size: 32, cells: { a: [0, 0] } },
+    { kind: 'meter', id: 'w.boss', label: 'X', slot: 'boss', value: { read: 'boss.health' }, max: 1 },
+  ], new Map());
+  expect(handles.waiting).toEqual(['w.purse', 'w.boss']);
+  expect(handles.drawn.size).toBe(0);
+});
+
+test('HA28: readout formats', () => {
+  expect(formatReadout('percent', 0.42)).toBe('42%');
+  expect(formatReadout('time', 3599.9)).toBe('59:59');
+  expect(formatReadout('clock', 13.5)).toBe('13:30');
+  expect(formatReadout('number', 2.345)).toBe('2.35');
+  expect(formatReadout('text', 'North Gate')).toBe('North Gate');
+  expect(formatReadout('number', undefined)).toBe('');
+});

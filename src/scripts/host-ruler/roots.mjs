@@ -101,7 +101,7 @@ export const SECTION_HOSTS = Object.freeze({
   'audio/audio': ['src/client/engine/audio/declared.ts#installDeclaredAudio'],
   'ui/card': [], // Discovery metadata; no per-shard executable implementation.
   'ui/level': [],
-  'ui/ui': ['src/client/game/shard/declaredUi.ts#mountDeclaredUi', 'src/client/game/shard/declaredIcons.ts#installDeclaredIcons', 'src/client/game/shard/declaredTargets.ts#installDeclaredTargets'],
+  'ui/ui': ['src/client/game/shard/declaredUi.ts#mountDeclaredUi', 'src/client/game/shard/declaredIcons.ts#installDeclaredIcons', 'src/client/engine/ui/widgets.ts#mountDeclaredWidgets', 'src/client/game/shard/declaredTargets.ts#installDeclaredTargets'],
   'ui/compendium': ['src/shared/game/shard/declaredRows.ts#declaredFolderCompendium'],
   'ui/completion': ['src/client/game/complete/declared.ts#installCompletion'],
   'ui/strings': [], // Read by an explicitly imported consumer, not executed.

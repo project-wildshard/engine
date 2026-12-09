@@ -5,6 +5,7 @@ import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import { BossRowBar, type EncounterRow } from '../boss/barFeed';
 import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
+import { mountDeclaredWidgets, type WidgetRead } from '@wildshard/engine/ui/widgets';
 
 /** Which book a declared field is in. */
 export type FieldScope = 'shared' | 'player';
@@ -67,6 +68,13 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
   const { encounters, boss, assets, ...hud } = ports;
   installDeclaredIcons(source.widgets ?? [], assets ?? null, ports.scope);
   const handles = mountDeclaredUi(source.ui, hud);
+  // HOST-AUDIT HA28: a widget reads a numeric declared field by name; a text field and the engine's own reads wait for
+  // the widget reads table, and until then the widget stays hidden
+  const read: WidgetRead = binding => {
+    if (!('state' in binding)) return undefined;
+    try { return hud.read(binding.state); } catch { return undefined; }
+  };
+  mountDeclaredWidgets(source.widgets ?? [], { hud: ports.hud, system: ports.system, scope: ports.scope, read });
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);

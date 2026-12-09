@@ -746,6 +746,7 @@
     "./script/effects": "./src/shared/engine/script/effects.ts",
     "./script/queries": "./src/server/engine/script/queries.ts",
     "./ui/declared": "./src/client/engine/ui/declared.ts",
+    "./ui/widgets": "./src/client/engine/ui/widgets.ts",
     "./ui/panel": "./src/client/engine/ui/panel.ts",
     "./app/view/scopeEnvironment": "./src/client/engine/app/view/scopeEnvironment.ts",
     "./app/view/exploreChannel": "./src/client/engine/app/view/exploreChannel.ts",

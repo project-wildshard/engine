@@ -247,3 +247,12 @@ Commits: the pin; the action aliases (InputService); the atlas icons (icons, dec
   where its bar marks the phases; without them, the encounter's own
   phase shares. The panel's `sub` line waits for the widget bindings
   (an engine read such as `boss.phase` needs the read table first).
+- Widgets, first cut (`engine/ui/widgets.ts`): `meter` and `readout`
+  draw in the HUD's bands (`status` band 2, `xp` band 1, `tracker` and
+  `chip` band 4) in the counter row's look, with tone, icon and the
+  show rules (`always`, `fight`, `change` with a 3 s linger, `below`,
+  `when`). They read numeric declared fields by name. Text fields and
+  the engine reads (`ENGINE_READS`) are not served yet, and a widget
+  with nothing to read stays hidden. The other kinds and slots are
+  listed as waiting: chip, badge, purse, slotbar, plate, banner, tab,
+  panel, mapLayer, setting, theme and verbs.
