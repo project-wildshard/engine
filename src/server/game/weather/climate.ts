@@ -2,7 +2,7 @@
  * HOST-AUDIT HA9 (G3): a plain weather row's `climate` on the server, which owns it. Each step after the chain's own it
  * reads the holds' flags, steps the climate (`shared/game/weather/climate.ts`), raises `weather:state` and
  * `weather:strike`, lands strikes (a `rows.strikes` row's damage and a push), pushes players with the wind and lifts
- * them in rising air, and publishes cells, wind and the last strike as `climate` rows the page reads. Like the chain
+ * them in rising air, and publishes cells, wind and the last few strikes as `climate` rows the page reads. Like the chain
  * it is no part of a save: a world starts its climate where the shard authored it.
  */
 import { Vector3 } from 'three';
@@ -13,7 +13,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { publishWorldState, type StateNetRow } from '@wildshard/engine/sim/shardRows';
 import { questBooks } from '@wildshard/engine/quest/players';
 import type { Weather } from '@wildshard/engine/world/weather';
-import { CLIMATE_ROW, ClimateModel, climateConditionHolds, type ClimateCondition, type ClimateCoverPorts, type ClimatePoint } from '../../../shared/game/weather/climate';
+import { CLIMATE_ROW, STRIKE_RING, ClimateModel, climateConditionHolds, type ClimateCondition, type ClimateCoverPorts, type ClimatePoint } from '../../../shared/game/weather/climate';
 
 type SimPlayer = SimHost['players'] extends Map<string, infer P> ? P : never;
 
@@ -71,14 +71,18 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
   const model = new ClimateModel({ id: row.id, climate, states: row.states }, weather, rng, ports.cover ?? {});
   const condition = climateHostCondition(host, ports.field), strikeRows = new Map((ports.strikes ?? []).map(strike => [strike.id, strike]));
   const impulse = new Vector3(), points: ClimatePoint[] = [], standing: SimPlayer[] = [];
-  const last = { serial: 0, index: -1, x: 0, z: 0 };
+  let serialNow = 0;
+  const ring = Array.from({ length: STRIKE_RING }, (_, slot) => ({ index: { name: CLIMATE_ROW.strikeIndex(slot), value: -1 },
+    x: { name: CLIMATE_ROW.strikeX(slot), value: 0 }, z: { name: CLIMATE_ROW.strikeZ(slot), value: 0 } }));
   const step = (dt: number): void => {
     points.length = 0; standing.length = 0;
     for (const player of host.players.values()) if (!host.parked.has(player.id)) { standing.push(player); points.push(player.position); }
     const out = model.step(dt, points);
     for (const change of out.changes) host.events.emit('weather:state', { row: row.id, state: change.state, ...(change.cell === undefined ? {} : { cell: change.cell }) });
     for (const fall of out.strikes) {
-      last.serial++; last.index = (climate.strikes ?? []).indexOf(fall.strike); last.x = fall.x; last.z = fall.z;
+      serialNow++;
+      const slot = ring[serialNow % STRIKE_RING];
+      if (slot !== undefined) { slot.index.value = (climate.strikes ?? []).indexOf(fall.strike); slot.x.value = fall.x; slot.z.value = fall.z; }
       host.events.emit('weather:strike', { row: row.id, strike: fall.strike.id, at: [fall.x, fall.z] });
       const hit = fall.strike.hit === undefined ? undefined : strikeRows.get(fall.strike.hit);
       for (const player of standing) {
@@ -115,12 +119,11 @@ export function installClimate(host: SimHost, row: { readonly id: string; readon
     }
   };
   const cellRows = model.cells.map(cell => ({ cell, x: { name: CLIMATE_ROW.cellX(cell.row.id), value: 0 }, z: { name: CLIMATE_ROW.cellZ(cell.row.id), value: 0 }, s: { name: CLIMATE_ROW.cellState(cell.row.id), value: -1 } }));
-  const windRow = { name: CLIMATE_ROW.wind, value: 0 }, serial = { name: CLIMATE_ROW.strikeSerial, value: 0 }, strikeIndex = { name: CLIMATE_ROW.strikeIndex, value: -1 },
-    strikeX = { name: CLIMATE_ROW.strikeX, value: 0 }, strikeZ = { name: CLIMATE_ROW.strikeZ, value: 0 };
-  const rows: readonly StateNetRow[] = [windRow, serial, strikeIndex, strikeX, strikeZ, ...cellRows.flatMap(cell => [cell.x, cell.z, cell.s])];
+  const windRow = { name: CLIMATE_ROW.wind, value: 0 }, serial = { name: CLIMATE_ROW.strikeSerial, value: 0 };
+  const rows: readonly StateNetRow[] = [windRow, serial, ...ring.flatMap(slot => [slot.index, slot.x, slot.z]), ...cellRows.flatMap(cell => [cell.x, cell.z, cell.s])];
   const states = row.states.map(state => state.id);
   publishWorldState(host, 'climate', () => {
-    windRow.value = model.windBase; serial.value = last.serial; strikeIndex.value = last.index; strikeX.value = last.x; strikeZ.value = last.z;
+    windRow.value = model.windBase; serial.value = serialNow;
     for (const { cell, x, z, s } of cellRows) { x.value = cell.x; z.value = cell.z; s.value = cell.active ? states.indexOf(cell.state) : -1; }
     return rows;
   });

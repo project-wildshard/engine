@@ -22,11 +22,14 @@ test('the page view serves channels, raises weather events from the rows and dra
     step(1 / 60);
     expect(heard).toEqual([]);
     values.set(WEATHER_ROW.phase, 1); values.set(WEATHER_ROW.number('rain'), 0.8); values.set(WEATHER_ROW.register('dust'), 0.4);
-    values.set(CLIMATE_ROW.strikeSerial, 1); values.set(CLIMATE_ROW.strikeIndex, 0); values.set(CLIMATE_ROW.strikeX, 3); values.set(CLIMATE_ROW.strikeZ, -2);
+    // two strikes since the last frame: both are heard, in order
+    values.set(CLIMATE_ROW.strikeSerial, 2);
+    values.set(CLIMATE_ROW.strikeIndex(1), 0); values.set(CLIMATE_ROW.strikeX(1), 3); values.set(CLIMATE_ROW.strikeZ(1), -2);
+    values.set(CLIMATE_ROW.strikeIndex(2), 0); values.set(CLIMATE_ROW.strikeX(2), 5); values.set(CLIMATE_ROW.strikeZ(2), 1);
     values.set(CLIMATE_ROW.cellState('squall'), 1); values.set(CLIMATE_ROW.cellX('squall'), 7); values.set(CLIMATE_ROW.cellZ('squall'), 9);
     step(1 / 60);
     expect(heard).toContainEqual(['weather:state', { row: 'sky', state: 'storm' }]);
-    expect(heard).toContainEqual(['weather:strike', { row: 'sky', strike: 'bolt', at: [3, -2] }]);
+    expect(heard.filter(each => (each as unknown[])[0] === 'weather:strike')).toEqual([['weather:strike', { row: 'sky', strike: 'bolt', at: [3, -2] }], ['weather:strike', { row: 'sky', strike: 'bolt', at: [5, 1] }]]);
     expect(heard).toContainEqual(['weather:state', { row: 'sky', state: 'storm', cell: 'squall' }]);
     expect(weatherChannel('rain')).toBeCloseTo(0.8, 5);
     expect(weatherChannel('dust')).toBeCloseTo(0.4, 5);

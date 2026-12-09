@@ -43,12 +43,17 @@ const CELL_HOLDS = 0.5;
 /** Cover map cells kept before the map starts over (a bound on what a long walk can keep). */
 const COVER_CELLS = 65_536;
 
-/** The rows the server publishes a climate under: wind speed, the last strike, each cell. `weather_cl.` is outside the
+/** The rows the server publishes a climate under: wind speed, the last few strikes, each cell. `weather_cl.` is outside the
  *  declared field grammar (`[a-z][a-z0-9.-]*`), so no shard field can share a row with them. */
 export const CLIMATE_ROW = {
-  wind: 'weather_cl.wind', strikeSerial: 'weather_cl.strike.#', strikeIndex: 'weather_cl.strike.i', strikeX: 'weather_cl.strike.x', strikeZ: 'weather_cl.strike.z',
+  wind: 'weather_cl.wind', strikeSerial: 'weather_cl.strike.#',
+  /** The strike numbered `n` sits in ring slot `n % STRIKE_RING`, so a snapshot carries the last few, not only the last. */
+  strikeIndex: (slot: number): string => `weather_cl.strike.${slot}.i`, strikeX: (slot: number): string => `weather_cl.strike.${slot}.x`,
+  strikeZ: (slot: number): string => `weather_cl.strike.${slot}.z`,
   cellX: (id: string): string => `weather_cl.c.${id}.x`, cellZ: (id: string): string => `weather_cl.c.${id}.z`, cellState: (id: string): string => `weather_cl.c.${id}.s`,
 } as const;
+/** How many recent strikes the rows keep: a page that misses snapshots (or two rows falling in one tick) still hears each. */
+export const STRIKE_RING = 4;
 
 /** A point in the world (metres). */
 export interface ClimatePoint { readonly x: number; readonly y: number; readonly z: number }

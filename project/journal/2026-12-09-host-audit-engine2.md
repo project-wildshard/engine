@@ -183,8 +183,6 @@ Fixed:
 - wind push ignores cover (cover is for rain and sheltered strikes).
 
 Left open, for the next E pass on HA9:
-- strikes reach the page as snapshot rows, so two strike rows with the
-  same fixed interval show as one fall (round 1's ordered-events item);
 - the page wind takes the speed under the gusts and makes its own gust
   pattern; `gust.every` steers the server push only.
 
@@ -202,3 +200,8 @@ Left open, for the next E pass on HA9:
 - a hold on a player field the kit projects (a light's `lit`, a
   lever's `taken`) reads the kit's live line (`KIT_OWNED`), not the
   script record.
+- strikes ride a ring of the last four (`weather_cl.strike.<slot>.*`,
+  slot = serial mod 4), so two strike rows falling in one tick, or a
+  page that missed a snapshot, still hear each fall in order. A state
+  change that reverses between two snapshots is still unheard; the
+  script ABI bridge still waits on format ids.

@@ -18,7 +18,7 @@ import type { EventMap } from '@wildshard/engine/events/maps';
 import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
 import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WEATHER_ROW } from '../../../shared/game/weather/feed';
-import { BUILT_IN_CHANNELS, CLIMATE_ROW } from '../../../shared/game/weather/climate';
+import { BUILT_IN_CHANNELS, CLIMATE_ROW, STRIKE_RING } from '../../../shared/game/weather/climate';
 
 /** A curtain's height when its row gives none (metres). */
 const CURTAIN_HEIGHT = 60;
@@ -94,8 +94,11 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
     for (const id of declared) values[id] = read(WEATHER_ROW.register(id)) ?? values[id] ?? 0;
     const heard = read(CLIMATE_ROW.strikeSerial);
     if (heard !== undefined && heard !== serial) {
-      const strike = row.climate.strikes?.[read(CLIMATE_ROW.strikeIndex) ?? -1];
-      if (serial >= 0 && strike !== undefined) ports.emit('weather:strike', { row: row.id, strike: strike.id, at: [read(CLIMATE_ROW.strikeX) ?? 0, read(CLIMATE_ROW.strikeZ) ?? 0] });
+      // every strike since the last frame the ring still holds, oldest first (the first frame is where things stand)
+      if (serial >= 0) for (let n = Math.max(serial + 1, heard - STRIKE_RING + 1); n <= heard; n++) {
+        const slot = n % STRIKE_RING, strike = row.climate.strikes?.[read(CLIMATE_ROW.strikeIndex(slot)) ?? -1];
+        if (strike !== undefined) ports.emit('weather:strike', { row: row.id, strike: strike.id, at: [read(CLIMATE_ROW.strikeX(slot)) ?? 0, read(CLIMATE_ROW.strikeZ(slot)) ?? 0] });
+      }
       serial = heard;
     }
     for (const cell of row.climate.cells ?? []) {
