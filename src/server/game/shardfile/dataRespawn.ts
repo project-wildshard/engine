@@ -10,6 +10,7 @@ import { CREDIT_PREFIX } from '@wildshard/engine/quest/players';
 import { spawnAbsent } from './declaredSpawnWhen';
 import { roomRefillRate } from '@wildshard/engine/entities/creatureRefill';
 import { hostDay } from './declaredClimate';
+import { worldNight } from '../../../shared/game/looks/worldDay';
 
 /** OF22b3: what else a return waits for once its seconds are spent (the format's `respawnWhen`, shard-format 0.54.0). */
 export interface RespawnWhen { readonly spread?: number; readonly away?: number; readonly night?: true; readonly fade?: number }
@@ -34,7 +35,7 @@ export function installDataRespawns(host: SimHost, rows: readonly RespawnRow[]):
   // OF22b3: no player within `away` of the spawn, and night for a night return (the day the `when: night` rows read)
   const ready = (row: RespawnRow): boolean => {
     const away = row.respawnWhen?.away ?? 0;
-    if (row.respawnWhen?.night === true && hostDay(host)?.dayPhase !== 'night') return false;
+    if (row.respawnWhen?.night === true && !worldNight(hostDay(host), ['night'])) return false;
     return away <= 0 || [...host.players.values()].every(player => host.parked.has(player.id) || Math.hypot(player.position.x - row.at[0], player.position.z - row.at[2]) >= away);
   };
   host.events.on('actor.died', ({ actor }) => { const row = timed.get(actor.id); if (row?.respawn !== undefined) { fades.delete(row.id); waits.set(row.id, due(row)); } }, host.scope);

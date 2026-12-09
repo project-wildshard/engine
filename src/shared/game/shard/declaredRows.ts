@@ -3,6 +3,8 @@ import { parseLootEconomy, parseBarterEconomy, type BarterEconomy, type LootEcon
 import { keptItems, type KeptItems } from '../loot/Owned';
 import { Weather, type WeatherProfile } from '@wildshard/engine/world/weather';
 import { DayCycle } from '@wildshard/engine/world/dayCycle';
+import { worldDaySpec } from '../looks/worldDay';
+import type { DayCurves } from '../looks/dayClock';
 import type { Rng } from '@wildshard/format/seededRng';
 import type { ShardCompendium, EntryDef, EntryStats } from '../compendium/types';
 import type { JournalRow } from '@wildshard/format/compendiumRows';
@@ -24,8 +26,9 @@ export function declaredWeather(row: PlainWeatherRow, rng: Rng): Weather {
     }, modes: Object.fromEntries(row.modes.map((mode) => [mode.id, mode.hold === null ? 'none' : { hold: mode.hold, at: mode.at, dry: mode.dry }])) };
   return new Weather(profile, rng);
 }
-/** A complete authored hour schedule runs the existing engine day clock. */
-export function declaredDay(row: ShardRows['days'][number]): DayCycle { return new DayCycle(row); }
+/** HOST-AUDIT HA6 (G2): the shard's one `world/days` row runs the engine's day clock (`worldDaySpec`); `curves` are a
+ *  not-yet-rebuilt look's light curves. */
+export function declaredDay(row: ShardRows['days'][number], curves?: DayCurves): DayCycle { return new DayCycle(worldDaySpec(row, curves)); }
 /** Constant stamp/stat data supplies the existing compendium without authored closures. */
 export function declaredCompendium(row: ShardRows['compendiums'][number], rows: ShardRows, chunkId: string, sketchData?: (ref: string) => string): ShardCompendium {
   if ('kind' in row) return declaredJournal(row, sketchData);

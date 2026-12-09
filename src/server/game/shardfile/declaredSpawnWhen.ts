@@ -11,6 +11,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { questBooks } from '@wildshard/engine/quest/players';
 import { hostDay } from './declaredClimate';
 import { countStanding, type CountSlot } from './declaredSpawnCount';
+import { worldNight } from '../../../shared/game/looks/worldDay';
 
 type SpawnRow = Shardfile['creatures']['spawns'][number];
 type When = NonNullable<SpawnRow['when']>;
@@ -45,7 +46,8 @@ export function installDeclaredSpawnWhen(host: SimHost, rows: readonly SpawnRow[
     for (const player of host.players.keys()) if ((books.of(player).quests.find(state => state.def.id === when.id)?.index ?? -1) >= when.stage) return true;
     return false;
   };
-  const night = (): boolean => { const phase = hostDay(host)?.dayPhase; return phase === 'dusk' || phase === 'night'; };
+  // HOST-AUDIT HA6: the row's own night phases, else dusk and night as before
+  const night = (): boolean => worldNight(hostDay(host), ['dusk', 'night']);
   const met = (when: When): boolean => quest(when.quest)
     && (when.time === undefined || (when.time === 'night') === night())
     && (when.wave === undefined || when.wave.index === 1 || opened.has(waveKey(when.wave.set, when.wave.index)));

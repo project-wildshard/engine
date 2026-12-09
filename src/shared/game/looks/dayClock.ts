@@ -1,6 +1,6 @@
 import type { DayClockStyle, DayClockReads, DayLookSchema } from '@wildshard/format/dayLook';
 import { isJsonData } from '@wildshard/format/json';
-import { compassDir as dirFrom, DayCycle, type DayCycleSpec } from '@wildshard/engine/world/dayCycle';
+import { arcMoonAt, arcSunAt, DayCycle, type DayCycleSpec } from '@wildshard/engine/world/dayCycle';
 import * as THREE from 'three';
 import { dayLookPresets, type DayLookPreset } from './dayLookPresets';
 
@@ -62,14 +62,10 @@ export function dayClock<S extends DayLookSchema, T extends DayClockStyle<S>>(sc
   });
   const first = frames[0]?.[1];
   if (first === undefined) throw new Error('day clock: no keyframes');
-  const sunAt = (p: number, out: THREE.Vector3): THREE.Vector3 => {
-    if (p < DAY) { const s = p / DAY; return dirFrom(sun.rise + sun.sweep * s, Math.sin(Math.PI * s) * sun.noon, out); }
-    const s = (p - DAY) / (1 - DAY); return dirFrom(sun.nightRise + sun.nightSweep * s, -Math.sin(Math.PI * s) * sun.nadir, out);
-  };
-  const moonAt = (p: number, out: THREE.Vector3): THREE.Vector3 => {
-    const s = p < DAY ? 0 : (p - DAY) / (1 - DAY);
-    return dirFrom(moon.rise + moon.sweep * s, moon.base + Math.sin(Math.PI * s) * moon.arc, out);
-  };
+  // HOST-AUDIT HA6: the same arc `world/days` `path` draws (one formula for both)
+  const arc = { sun, moon };
+  const sunAt = (p: number, out: THREE.Vector3): THREE.Vector3 => arcSunAt(arc, DAY, p, out);
+  const moonAt = (p: number, out: THREE.Vector3): THREE.Vector3 => arcMoonAt(arc, DAY, p, out);
   const eve = night.eve;
   const nightAt = (p: number): number => {
     if (eve !== undefined && p < DAY) return p > eve.span[0] ? smooth(p, eve.span[0], eve.span[1]) * eve.height : 0;

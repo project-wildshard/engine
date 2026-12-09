@@ -39,3 +39,31 @@ migrations, so a shard that has not rebuilt plays as it did.
   HA15's (creatures and spawns), which needs this index. Scene pieces
   are listed by the format but read from `world/scenes`' blobs, which
   HA12/HA13 own.
+
+## HA6, the day clock reads `world/days` first
+
+- `worldDaySpec` (`src/shared/game/looks/worldDay.ts`) is the one
+  reader of the row: units, start, schedule, `mode` (a `fixed` or
+  `scripted` clock moves only when set), `rate` (a phase clock's cycle
+  is the schedule's seconds over it; an hour clock's segments run at
+  it), named `times` (picked like a fixed pick), `night` (the one
+  world-phase read; each old reader's own default when the row names
+  none), and `path` (the same arc formula the keyed looks used, now
+  one function, `arcSunAt` / `arcMoonAt`). Every hour pick wraps into
+  [0, 24), so a pick of 24 is 0, as the format's journal asked.
+- The server's native assembly now reads the row before the toon and
+  keyed look clocks. Those looks still hold the night, dusk, dawn and
+  lamps curves the row has no field for (the format says so), so they
+  lend only those curves until the shard rebuilds on the generic sky.
+- The proof: `test/world-days-parity.test.ts` runs the format's own
+  `ha6-day-sky` repair on every pinned product with a look clock
+  (Driftwood's toon, Pine's keyed sky) and steps the old clock and the
+  new one side by side over two days: hour, phase, world phase, sun,
+  moon, the four curves and every fixed pick agree. So no zone's clock
+  moves when its upload is migrated.
+- Left: the page's sky still draws from the look sections (keyed
+  sky, toon sky, painted look); drawing `world/days` `sky` (dome,
+  keys, named weather/area/mood keys, exposure, sky objects, cloud
+  shadow) is a renderer job of its own, and `ease` (a scripted time
+  blending in) waits for it. Nalati's clock in its named weather file
+  moves when Nalati rebuilds (Z).

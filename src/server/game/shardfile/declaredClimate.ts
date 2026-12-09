@@ -6,9 +6,9 @@ import { publishDay } from '@wildshard/engine/sim/shardRows';
 import { declaredDay, declaredWeather } from '../../../shared/game/shard/declaredRows';
 import { publishWeather } from '../weather/wire';
 
-const climateDays = new WeakMap<SimHost, Pick<ReturnType<typeof declaredDay>, 'dayPhase'>>();
+const climateDays = new WeakMap<SimHost, Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'>>();
 /** The day `host` runs: its own clock, else the shard's authored `world/days` row this installed (OF29a's `time` reads it). */
-export function hostDay(host: SimHost): Pick<ReturnType<typeof declaredDay>, 'dayPhase'> | undefined { return host.dayClock ?? climateDays.get(host); }
+export function hostDay(host: SimHost): Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'> | undefined { return host.dayClock ?? climateDays.get(host); }
 
 /**
  * A shard's authored day and weather on the server, which steps them and publishes them as rows. Like the page's own they

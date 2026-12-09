@@ -12,15 +12,25 @@ interface DayKeys<K> {
   frames: readonly (readonly [number, K])[];
   blend: (out: K, a: K, b: K, t: number) => void;
 }
+/** HOST-AUDIT HA6 (G2): how a clock runs (`world/days` `mode`): running, held at its start, or moved only by a script. */
+export type DayMode = 'running' | 'fixed' | 'scripted';
 /** A clock's spec: its row (`@wildshard/format/dayCycle` DayClockRow, content data) or a sun path, with optional look keys and curves. */
 export interface DayCycleSpec<K = never> extends Omit<DayClockRow, 'sun'> {
+  /** HA6: `running` (absent) advances; `fixed` and `scripted` move only when set. */
+  readonly mode?: DayMode;
+  /** HA6: how fast the schedule runs (1 as written, 0 frozen). */
+  readonly rate?: number;
+  /** HA6: more named clock points a URL, a script or a quest sets the clock to. */
+  readonly times?: Readonly<Record<string, number>>;
+  /** HA6: the phases the one world-phase read calls night (each reader's own default when absent). */
+  readonly night?: readonly DayPhase[];
   keys?: DayKeys<K>;
   sun: DayClockRow['sun'] | { path: (p: number, out: Vector3) => Vector3; moon: (p: number, out: Vector3) => Vector3 };
   curves?: {
     night: (p: number) => number; dusk: (p: number) => number; dawn: (p: number) => number; lamps: (p: number) => number;
   };
 }
-export type DayCycleClock = Pick<DayCycle, 'hour' | 'phase' | 'dayPhase' | 'night' | 'dusk' | 'dawn' | 'lamps' | 'body' | 'sunDir' | 'setTime' | 'pickTime' | 'set' | 'pin' | 'scale' | 'paused' | 'update' | 'sunElevation' | 'sunAzimuth' | 'moonElevation' | 'moonAzimuth' | 'onDawn' | 'onDay' | 'onGolden' | 'onDusk' | 'onNight' | 'onPhase' | 'dayMinutes' | 'phaseProgress' | 'hold' | 'pinned'>;
+export type DayCycleClock = Pick<DayCycle, 'hour' | 'phase' | 'dayPhase' | 'nightPhases' | 'night' | 'dusk' | 'dawn' | 'lamps' | 'body' | 'sunDir' | 'setTime' | 'pickTime' | 'set' | 'pin' | 'scale' | 'paused' | 'update' | 'sunElevation' | 'sunAzimuth' | 'moonElevation' | 'moonAzimuth' | 'onDawn' | 'onDay' | 'onGolden' | 'onDusk' | 'onNight' | 'onPhase' | 'dayMinutes' | 'phaseProgress' | 'hold' | 'pinned'>;
 
 /** A normalized look clock: real minutes per day, midnight-zero start and the sun's arc in degrees. */
 export interface NormalizedDay { readonly minutes: number; readonly start: number; readonly maxElevation: number; readonly azimuth: number }
@@ -28,6 +38,24 @@ export interface NormalizedDay { readonly minutes: number; readonly start: numbe
 export const DEFAULT_NORMALIZED_DAY: NormalizedDay = { minutes: 12, start: 0.5, maxElevation: 60, azimuth: 35 };
 
 const wrap = wrapClock;
+/** A parametric sun and moon (`world/days` `path`, a keyed look's `sun` and `moon`), in compass degrees. */
+export interface DayArc {
+  readonly sun: { readonly rise: number; readonly sweep: number; readonly noon: number; readonly nightRise: number; readonly nightSweep: number; readonly nadir: number };
+  readonly moon?: { readonly rise: number; readonly sweep: number; readonly base: number; readonly arc: number };
+}
+/** The sun's direction at phase `p` of a day whose first `day` share is daylight: azimuth `rise` + `sweep` × s by day,
+ *  `noon` degrees up halfway; by night `nightRise` + `nightSweep` × s, `nadir` degrees down at the night's middle. */
+export function arcSunAt(arc: DayArc, day: number, p: number, out: Vector3): Vector3 {
+  const sun = arc.sun;
+  if (p < day) { const s = p / day; return compassDir(sun.rise + sun.sweep * s, Math.sin(Math.PI * s) * sun.noon, out); }
+  const s = (p - day) / (1 - day); return compassDir(sun.nightRise + sun.nightSweep * s, -Math.sin(Math.PI * s) * sun.nadir, out);
+}
+/** The moon's direction at phase `p`: azimuth `rise` + `sweep` × s over the night, elevation `base` + `arc` × sin(π s);
+ *  an arc with no moon stands it opposite the night sun, 18 degrees up. */
+export function arcMoonAt(arc: DayArc, day: number, p: number, out: Vector3): Vector3 {
+  const s = p < day ? 0 : (p - day) / (1 - day), moon = arc.moon ?? { rise: arc.sun.nightRise + 180, sweep: arc.sun.nightSweep, base: 18, arc: 0 };
+  return compassDir(moon.rise + moon.sweep * s, moon.base + Math.sin(Math.PI * s) * moon.arc, out);
+}
 export function compassDir(azimuth: number, elevation: number, out: Vector3 = new Vector3()): Vector3 {
   const az = azimuth * Math.PI / 180, el = elevation * Math.PI / 180;
   return out.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
@@ -63,7 +91,8 @@ export class DayCycle<K = never> {
     if (spec.schedule.length === 0) throw new Error('DayCycle: empty schedule');
     this.spec = spec;
     this.value = wrap(spec.start, clockPeriod(spec));
-    this.cycle = scheduleSeconds(spec.schedule);
+    // HA6: a rate stretches the day (the schedule's seconds over the rate); a frozen clock keeps the schedule's own
+    this.cycle = scheduleSeconds(spec.schedule) / (spec.rate !== undefined && spec.rate > 0 ? spec.rate : 1);
     this.lastPhase = this.dayPhase;
   }
   get phase(): number { return this.spec.units === 'phase' ? this.value : this.hour / 24; }
@@ -71,6 +100,10 @@ export class DayCycle<K = never> {
   get hour(): number { return clockHour(this.spec, this.value); }
   get dayPhase(): DayPhase { return clockDayPhase(this.spec, this.value); }
   get dayMinutes(): number { return this.cycle / 60; }
+  /** HA6: whether time moves on its own (a `fixed` or `scripted` clock, or one at rate 0, moves only when set). */
+  get moves(): boolean { return (this.spec.mode ?? 'running') === 'running' && this.spec.rate !== 0; }
+  /** HA6: the phases the shard calls night (`world/days` `night`), or undefined when it names none. */
+  get nightPhases(): readonly DayPhase[] | undefined { return this.spec.night; }
   get maxElevation(): number { return 'maxElevation' in this.spec.sun ? this.spec.sun.maxElevation : 0; }
   get azimuthOffset(): number { return 'azimuthOffset' in this.spec.sun ? this.spec.sun.azimuthOffset : 0; }
   get sunElevation(): number { return this.maxElevation * Math.sin(Math.PI * (this.hour - 6) / 12); }
@@ -90,7 +123,7 @@ export class DayCycle<K = never> {
     return (h - s.from) / (s.to - s.from);
   }
   update(dt: number): void {
-    if (this.paused || this.holds > 0) return;
+    if (this.paused || this.holds > 0 || !this.moves) return;
     this.value = stepDayClock(this.spec, this.value, dt, this.scale, this.cycle);
     this.checkPhase();
   }
@@ -105,7 +138,13 @@ export class DayCycle<K = never> {
     this.held = s.held === null ? null : { ...s.held }; this.lastPhase = s.last;
   }
   /** A time a client names: one this clock doesn't have changes nothing. */
-  pickTime(name: string): void { if (name === 'live' || Object.hasOwn(this.spec.fixed, name)) this.setTime(name as TimePick); }
+  pickTime(name: string): void {
+    if (name === 'live' || Object.hasOwn(this.spec.fixed, name)) { this.setTime(name as TimePick); return; }
+    // HA6: a row's named times (`world/days` `times`) hold the clock there, as a fixed pick does
+    const at = this.spec.times !== undefined && Object.hasOwn(this.spec.times, name) ? this.spec.times[name] : undefined;
+    if (at === undefined) return;
+    this.paused = true; this.value = wrap(at, clockPeriod(this.spec)); this.checkPhase(); void this.onSet?.();
+  }
   setTime(t: TimePick): void {
     this.paused = t !== 'live';
     if (t !== 'live') { this.value = this.spec.fixed[t]; this.checkPhase(); void this.onSet?.(); }

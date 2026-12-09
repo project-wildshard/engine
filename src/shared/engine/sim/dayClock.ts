@@ -15,7 +15,7 @@
 import type { DayClockPhase, DayClockSegment } from '@wildshard/format/dayCycle';
 
 /** The parts of a clock spec its law reads (DayCycleSpec's). */
-export interface DayClockLaw { units: 'phase' | 'hour'; schedule: readonly DayClockSegment[]; dayFraction?: number }
+export interface DayClockLaw { units: 'phase' | 'hour'; schedule: readonly DayClockSegment[]; dayFraction?: number; rate?: number }
 /**
  * A clock's whole mutable state as plain JSON values (DayCycle.snapshot / restore): its value in its units, the pause,
  * the speed scale, the cycle seconds (a phase clock's day length), a held value under a light-preset pin, and the phase
@@ -61,7 +61,8 @@ export function clockDayPhase(law: DayClockLaw, value: number): DayClockPhase {
 export function stepDayClock(law: DayClockLaw, value: number, dt: number, scale: number, cycle: number): number {
   if (law.units === 'phase') return (value + dt * scale / cycle) % 1;
   if (dt > 0) {
-    const seg = scheduleSegment(law.schedule, clockHour(law, value)), rate = (seg.to - seg.from) / Math.max(1e-3, seg.minutes * 60);
+    // HOST-AUDIT HA6: a row's `rate` runs the whole schedule faster or slower (a phase clock's rate is in its cycle)
+    const seg = scheduleSegment(law.schedule, clockHour(law, value)), rate = (seg.to - seg.from) / Math.max(1e-3, seg.minutes * 60) * (law.rate ?? 1);
     return wrapClock(value + dt * scale * rate, 24);
   }
   return value;
