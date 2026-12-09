@@ -23,7 +23,7 @@ import { Impacts } from '../src/client/engine/fx/Impacts';
 import type { AnimalSim } from '../src/shared/engine/entities/AnimalSim';
 import type { Targets, TargetHit } from '../src/client/engine/combat/types';
 import type { Player } from '../src/client/engine/player/Player';
-import type { Forest } from '../src/client/engine/world/forest/Forest';
+import type { Forest } from '../src/client/engine/world/trees/Forest';
 import type { SkyRig } from '../src/client/engine/world/skyRig';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { SWORD_WOOD, SWORD_IRON } from '../src/shared/game/weapons/starterMeleeProfile';

@@ -3,7 +3,7 @@ import { RangedTrace, type RangedTraceRow } from '../../render/viewmodelFeel';
 import type { Game } from '../../core/Game';
 import type { SkyRig as Sky } from '../../world/skyRig';
 import type { Player } from '../../player/Player';
-import type { Forest } from '../../world/forest/Forest';
+import type { Forest } from '../../world/trees/Forest';
 import { terrainHeight as heightAt } from '../../../../shared/engine/world/terrainHeight';
 import { CHUNK_HALF } from '../../../../shared/engine/core/config';
 import { Puffs, worldHit } from './ranged';

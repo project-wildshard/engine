@@ -227,7 +227,7 @@ export async function placeForestPageModels(ctx: ShardContext, id: string): Prom
   if (forest !== null && forest.trees.length > 0) {
     if (forest.drawer !== 'model' || forest.factory.variants.length !== variants.length) {
       const own = forest.drawer === 'model'; forest.drawItself();
-      if (own) registry.add({ id: 'forest', name: 'Forest', category: 'nature', file: 'src/client/engine/world/forest/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() });
+      if (own) registry.add({ id: 'forest', name: 'Forest', category: 'nature', file: 'src/client/engine/world/trees/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() });
     } else {
       trees.use(models, forest.factory);
       const q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), sc = new Vector3();
@@ -251,7 +251,7 @@ export async function placeForestPageModels(ctx: ShardContext, id: string): Prom
           for (const key of wanted) {
             const rows = byTile.get(key); if (rows === undefined || colliding.has(key) || ctx.scope.disposed) continue;
             const scope = ctx.scope.child(`forest.trunks.t${String(key)}`); colliding.set(key, scope);
-            withOwner(scope, () => registry.add({ id: `${trees.model.id}.trunks.t${String(key)}`, name: 'Forest', category: 'nature', file: 'src/client/engine/world/forest/Forest.ts',
+            withOwner(scope, () => registry.add({ id: `${trees.model.id}.trunks.t${String(key)}`, name: 'Forest', category: 'nature', file: 'src/client/engine/world/trees/Forest.ts',
               surface: 'wood', colliders: rows.flatMap(i => trunks[i] ?? []) }));
           }
         };

@@ -7,7 +7,7 @@ import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import type { Game } from '@wildshard/engine/core/Game';
 import type { Player } from '@wildshard/engine/player/Player';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import { CueDirector } from '../audio/cueDirector';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';

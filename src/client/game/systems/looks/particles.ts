@@ -6,7 +6,7 @@ import { smoothstep } from '@wildshard/format/noise';
 import { Rng } from '@wildshard/format/seededRng';
 import { activeLevel } from '@wildshard/engine/level/selection';
 import { attachFogUniforms } from '@wildshard/engine/world/Atmosphere';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import { POND, waterLevel } from '@wildshard/engine/world/Heightfield';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';

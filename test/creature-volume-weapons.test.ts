@@ -14,7 +14,7 @@ import { SweptMelee } from '../src/client/engine/combat/view/SweptMelee';
 import { SWORD_WOOD } from '../src/shared/game/weapons/starterMeleeProfile';
 import { SLASH, FINISHER, HEAVY } from '../src/shared/game/weapons/starterMoves';
 import type { Player } from '../src/client/engine/player/Player';
-import type { Forest } from '../src/client/engine/world/forest/Forest';
+import type { Forest } from '../src/client/engine/world/trees/Forest';
 import type { SkyRig } from '../src/client/engine/world/skyRig';
 
 const rapier = loadRapier(readFileSync('public/assets/physics/rapier.wasm'));

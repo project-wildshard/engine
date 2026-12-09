@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ChangedBatchedMesh } from '../../render/changedTextureUploads';
 import type { ColliderDesc } from '../registry';
 import { adoptBuffer } from '../../../../shared/engine/core/ownedBuffer';
-import { placeForestSteps, TreeGrid, treeGridOf, type TreeInstance } from '../../../../shared/engine/world/forest/placement';
+import { placeForestSteps, TreeGrid, treeGridOf, type TreeInstance } from '../../../../shared/engine/world/trees/placement';
 import { canopyMapOf } from '@wildshard/format/forestPlacement';
 import { type TreeFactory, forestFade } from '../TreeFactory';
 import { updateWind } from '../wind';
@@ -68,7 +68,7 @@ export class Forest {
   private twigs: THREE.InstancedMesh[] = [];
   private lastLodPos = new THREE.Vector3(1e9, 0, 0);
   private lastDir = new THREE.Vector3(0, 0, 0);
-  /** the trees in 16 m cells (src/shared/engine/world/forest/placement.ts) */
+  /** the trees in 16 m cells (src/shared/engine/world/trees/placement.ts) */
   private grid = new TreeGrid();
   private mats!: Float32Array;   // 16 floats per tree
   private tints!: Float32Array;  // 3 floats per tree
@@ -231,7 +231,7 @@ export class Forest {
     };
   }
 
-  /** where the trees go: src/shared/engine/world/forest/placement.ts (pure, shared with the build's placement bake) */
+  /** where the trees go: src/shared/engine/world/trees/placement.ts (pure, shared with the build's placement bake) */
   private buildCanopyMap() {
     const N = 256, data = adoptBuffer(canopyMapOf(this.trees, N), { owner: 'engine/forest', asset: 'canopy-map' });
     const tex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.FloatType);

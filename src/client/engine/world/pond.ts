@@ -7,7 +7,7 @@ import { Noise2D } from '@wildshard/format/noise';
 import { SEED } from '../../../shared/engine/core/config';
 import { buildSkyline, waterTexture } from './water/ripples';
 import { patchWindField } from './wind';
-import type { TreeInstance } from '../../../shared/engine/world/forest/placement';
+import type { TreeInstance } from '../../../shared/engine/world/trees/placement';
 import { PATCH_ORDER, patchShader } from '../render/shaderPatches';
 
 // ── the lily pads ────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -8,7 +8,7 @@ import { bakedSamplers } from '@wildshard/format/bakedTerrainSampling';
 import type { BakedGrid } from '@wildshard/format/bakedTerrainBytes';
 import { terrainTileHeight } from '@wildshard/format/terrainTileBytes';
 import type { HuntGround, HuntTree } from '@wildshard/engine/ai/hunt';
-import { TreeGrid } from '@wildshard/engine/world/forest/placement';
+import { TreeGrid } from '@wildshard/engine/world/trees/placement';
 import { buildTerrainMetadata } from '@wildshard/format/terrainField';
 import { declaredWaterBody } from '@wildshard/engine/world/water/declared';
 import type { SimHost } from '@wildshard/engine/sim';

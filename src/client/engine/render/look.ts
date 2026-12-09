@@ -12,7 +12,7 @@ import type { Tier } from '../core/tier';
 import type { LevelSpec } from '../../../shared/engine/level/spec';
 import type { VolumetricsEffect } from '../core/Volumetrics';
 import type { Terrain } from '../world/Terrain';
-import type { Forest } from '../world/forest/Forest';
+import type { Forest } from '../world/trees/Forest';
 
 export interface EngineEffects {
   ao: N8AOPostPass | null;

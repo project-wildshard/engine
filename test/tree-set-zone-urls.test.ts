@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {BARK_LAYERS, barkLayers, treeSetUrls} from '../src/client/engine/world/forest/treeSet';
+import {BARK_LAYERS, barkLayers, treeSetUrls} from '../src/client/engine/world/trees/treeSet';
 
 // STANDALONE-SHARDFILES SF5: a zone's trees and their bark come from the zone's own folders, never the engine's
 // `/assets/models` or `/assets/tex`, which a page no longer carries for a zone.

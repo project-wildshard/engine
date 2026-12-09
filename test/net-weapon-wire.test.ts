@@ -7,7 +7,7 @@ import { SweptMelee } from '../src/client/engine/combat/view/SweptMelee';
 import { NetClient } from '../src/client/engine/net/client';
 import { NetPlayer } from '../src/client/engine/net/netPlayer';
 import type { Player } from '../src/client/engine/player/Player';
-import type { Forest } from '../src/client/engine/world/forest/Forest';
+import type { Forest } from '../src/client/engine/world/trees/Forest';
 import type { SkyRig } from '../src/client/engine/world/skyRig';
 import { NetRoom } from '../src/server/engine/net/room';
 import { SimNetWorld } from '../src/server/engine/net/simWorld';

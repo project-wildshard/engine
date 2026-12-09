@@ -7,7 +7,7 @@ import type { ShardManifest, FieldModelsContext } from '../shard/manifest';
 import type { Game } from '@wildshard/engine/core/Game';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import type { Player } from '@wildshard/engine/player/Player';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import type { WorldRegistry } from '@wildshard/engine/world/registry';
 import type { Vector3 } from 'three';
 import type { Boundary } from '@wildshard/engine/world/Boundary';

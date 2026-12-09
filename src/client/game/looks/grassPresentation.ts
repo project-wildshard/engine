@@ -9,7 +9,7 @@ import { inflateBytes } from '@wildshard/engine/core/deflate';
 import { TIER } from '@wildshard/engine/core/tier';
 import type { Renderer } from '@wildshard/engine/render/renderer';
 import { renderCount } from '@wildshard/engine/render/frameCounter';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import { painterlyUniforms } from '@wildshard/engine/world/painterly';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import { wind } from '@wildshard/engine/world/worldWind';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Player } from '../../client/engine/player/Player';
 import type { SkyRig as Sky } from '../../client/engine/world/skyRig';
-import type { Forest } from '../../client/engine/world/forest/Forest';
+import type { Forest } from '../../client/engine/world/trees/Forest';
 import type { CharacterMotor } from '../../shared/engine/physics/CharacterMotor';
 import type { Collider } from '@dimforge/rapier3d-simd';
 import { WorldRegistry } from '../../client/engine/world/registry';

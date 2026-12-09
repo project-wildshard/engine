@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Renderer } from '../render/renderer';
-import type { TreeSpecies } from './forest/treeSpecies';
-import { crownTopUniforms, type CrownTop } from './forest/treeSet';
+import type { TreeSpecies } from './trees/treeSpecies';
+import { crownTopUniforms, type CrownTop } from './trees/treeSet';
 import { windUniforms as sharedWind, patchWindField } from './wind';
 import { windStrength } from '../../../shared/engine/world/windStrength';
 

@@ -8,7 +8,7 @@ import { castRay, floorBelow } from '@wildshard/engine/physics/query';
 import { tagOf } from '@wildshard/engine/physics/surface';
 import { lockOn } from '@wildshard/engine/player/AimTargets';
 import type { Player } from '@wildshard/engine/player/Player';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import { inChunk, waterLevel } from '@wildshard/engine/world/Heightfield';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';

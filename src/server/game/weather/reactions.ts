@@ -1,7 +1,7 @@
 import { emitFault } from '@wildshard/engine/core/faults';
 import type { SimHost } from '@wildshard/engine/sim';
 import { parseWeatherProgram, parseWeatherReactions, type WeatherProgram, type WeatherReactionRows, type WeatherWorldSchema } from '@wildshard/format/weatherProgram';
-import { TreeGrid } from '@wildshard/engine/world/forest/placement';
+import { TreeGrid } from '@wildshard/engine/world/trees/placement';
 import type { WeatherHUD } from '@wildshard/engine/ui/HUD';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';

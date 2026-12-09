@@ -7,7 +7,7 @@ import { attachFogUniforms } from './Atmosphere';
 import { windUniforms } from './TreeFactory';
 import { patchWindField } from './wind';
 import type { SkyRig as Sky } from './skyRig';
-import type { Forest } from './forest/Forest';
+import type { Forest } from './trees/Forest';
 import { TIER_CONFIG } from '../core/tier';
 import { activeLevel, boundLevelLook } from '../../../shared/engine/level/selection';
 import { groundSet } from './lookFlags';

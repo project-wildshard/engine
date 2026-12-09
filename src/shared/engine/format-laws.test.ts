@@ -9,7 +9,7 @@ import { fixtureBytes } from '../../test/engine/nativeBytes';
 import { RngService } from './core/rng';
 import { Rng, fnv1a32, type RngPort, type RngState } from '@wildshard/format/seededRng';
 import { buildTerrain } from '@wildshard/format/terrainField';
-import { placeForest } from './world/forest/placement';
+import { placeForest } from './world/trees/placement';
 import { loadRapier } from './physics/rapier';
 import { Physics } from './physics/Physics';
 import { addPiece } from './physics/pieces';

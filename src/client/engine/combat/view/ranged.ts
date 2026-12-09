@@ -5,7 +5,7 @@ import type { Game } from '../../core/Game';
 import { mergeOrNull, shadowProxy } from '../../models/weld';
 import type { SkyRig as Sky } from '../../world/skyRig';
 import type { Player } from '../../player/Player';
-import type { Forest } from '../../world/forest/Forest';
+import type { Forest } from '../../world/trees/Forest';
 import type { EquipmentRow } from '../../../../shared/engine/combat/Equipment';
 import type { ImpactSurface } from '../../../../shared/engine/combat/Weapon';
 import { worldHit as queryWorldHit, type Hit } from '../../../../shared/engine/physics/query';

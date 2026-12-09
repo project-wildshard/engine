@@ -1,6 +1,6 @@
 /** Client-only forest cover. Geometry and placements come from admitted rows. */
 import { Group, type BufferGeometry, type Vector3 } from 'three';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import type { SkyRig } from '@wildshard/engine/world/skyRig';
 import { buildTier, TIER_CONFIG } from '@wildshard/engine/core/tier';
 import { macrotask } from '@wildshard/engine/boot/plan';

@@ -14,7 +14,7 @@ import { issueBakedPrograms } from '../boot/earlyPrograms';
 import { TERRAIN_RES } from '../../../shared/engine/core/config';
 import { Terrain } from '../world/Terrain';
 import { TreeFactory } from '../world/TreeFactory';
-import { Forest } from '../world/forest/Forest';
+import { Forest } from '../world/trees/Forest';
 import { Player } from '../player/Player';
 import type { SkyRig as Sky } from '../world/skyRig';
 import { Tour } from './Tour';
@@ -146,7 +146,7 @@ export async function bootstrap(step: StepRunner, level: LevelSpec, inputContext
     }
   });
   // the forest's trunks (Nalati's spruces; none on the island). A forest its shard's tree model draws: the model's (E315)
-  if (forest.trees.length > 0 && forest.drawer === 'self') withOwner(game.levelScope, () => registry.add({ id: 'forest', name: 'Forest', category: 'nature', file: 'src/client/engine/world/forest/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() }));
+  if (forest.trees.length > 0 && forest.drawer === 'self') withOwner(game.levelScope, () => registry.add({ id: 'forest', name: 'Forest', category: 'nature', file: 'src/client/engine/world/trees/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() }));
   // the shard's paths as walkways where they cross ground steeper than the motor climbs (PHYSICS P4) — laid by main.ts
   // once the builders have registered their decks, so no board pokes up through one (`addPathWalkways`)
   player.spawn(num('x', def.spawn.x), num('z', def.spawn.z), num('yaw', def.spawn.yaw), def.spawn.y);

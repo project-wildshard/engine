@@ -20,7 +20,7 @@ import { Rng } from '@wildshard/format/seededRng';
 import { BodyBandClocks, DEFAULT_TICK_RATES, bandAt } from '../sim/bands';
 import { cabinMask, inChunk, normalAt, pondMask, streamAt, waterLevel } from '../world/Heightfield';
 import { terrainHeight } from '../world/terrainHeight';
-import type { TreeInstance } from '../world/forest/placement';
+import type { TreeInstance } from '../world/trees/placement';
 import { ForagerContinuation, type ForagerPolicyRows, type ForagerPopulationRows, type ForagerSnapshot } from '@wildshard/format/ambientLife';
 
 export type ForagerMode = 'graze' | 'sentry' | 'alert' | 'flee' | 'hide';

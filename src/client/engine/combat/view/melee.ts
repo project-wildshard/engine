@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import type { Game } from '../../core/Game';
 import type { SkyRig as Sky } from '../../world/skyRig';
 import type { Player } from '../../player/Player';
-import type { Forest } from '../../world/forest/Forest';
+import type { Forest } from '../../world/trees/Forest';
 import type { StrikeDebrisPolicy } from '@wildshard/format/strikeDebris';
 
 export interface Key { t: number; pos: THREE.Vector3; q: THREE.Quaternion }

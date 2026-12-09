@@ -19,7 +19,7 @@ import type { AimTarget } from '@wildshard/engine/player/AimTargets';
 import { targetRadius } from '@wildshard/engine/combat/lungeTarget';
 import type { Player } from '@wildshard/engine/player/Player';
 import { viewmodel } from '@wildshard/engine/render/viewmodelFeel';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
 import * as THREE from 'three';

@@ -18,8 +18,8 @@ import type { Renderer } from '@wildshard/engine/render/renderer';
 import type { HudBand } from '@wildshard/engine/ui/hudSlots';
 import type { MinimapPalette } from '@wildshard/engine/ui/Minimap';
 import { mapPalette, parseManifestMetadata, parseCapturePoses, FixedForestQueriesSchema, type ManifestMetadata, type MapPaletteRow } from '@wildshard/format/minimap';
-import type { Forest } from '@wildshard/engine/world/forest/Forest';
-import type { SpeciesWeights, TreeSpeciesTraits, TreeSetVariant } from '@wildshard/engine/world/forest/treeSpecies';
+import type { Forest } from '@wildshard/engine/world/trees/Forest';
+import type { SpeciesWeights, TreeSpeciesTraits, TreeSetVariant } from '@wildshard/engine/world/trees/treeSpecies';
 import type { WorldRegistry } from '@wildshard/engine/world/registry';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import type { TreeFactory } from '@wildshard/engine/world/TreeFactory';
@@ -205,7 +205,7 @@ export interface ChunkTrees {
   noun: string;
   /**
    * A Blender-built species set (PH-B4): the folder under `public/assets/models/` with its trees.glb + card / impostor
-   * atlases (scripts/blender/trees/run.sh). Its variants are `TREE_SPECS_V2` (src/shared/engine/world/forest/placement.ts), planted by
+   * atlases (scripts/blender/trees/run.sh). Its variants are `TREE_SPECS_V2` (src/shared/engine/world/trees/placement.ts), planted by
    * `ChunkForest.species`. Omitted (or a build without its files): the runtime pines.
    */
   set?: string;
@@ -219,7 +219,7 @@ export interface ChunkTrees {
   drawnBy?: 'model';
 }
 
-/** Forest placement tuning (`src/client/engine/world/forest/Forest.ts`). The total is `ShardManifest.treeCount`. */
+/** Forest placement tuning (`src/client/engine/world/trees/Forest.ts`). The total is `ShardManifest.treeCount`. */
 export interface ChunkForest {
   /** metres between placement candidates on the jittered grid */
   spacing: number;
@@ -237,14 +237,14 @@ export interface ChunkForest {
   /** chance a tree uses the large variant (index 3) instead of variants 0–2 */
   largeVariantChance: number;
   /**
-   * Per-place keep multiplier on the density noise (src/shared/engine/world/forest/placement.ts): > 1 thickens a grove (Pine Hollow's
+   * Per-place keep multiplier on the density noise (src/shared/engine/world/trees/placement.ts): > 1 thickens a grove (Pine Hollow's
    * old-growth), < 1 thins it, 0 keeps the ground bare — no tree and no undergrowth (building pads, a boss arena).
    * Omitted = 1 everywhere.
    */
   density?: (x: number, z: number) => number;
   /** per-place multiplier on a tree's size (the old-growth's giants); omitted = 1. With a species set: pines and firs only */
   scale?: (x: number, z: number) => number;
-  /** with a species set (`ChunkTrees.set`): the species mix at (x, z), relative weights (src/shared/engine/world/forest/placement.ts) */
+  /** with a species set (`ChunkTrees.set`): the species mix at (x, z), relative weights (src/shared/engine/world/trees/placement.ts) */
   species?: (x: number, z: number) => SpeciesWeights;
   /** how each species of the set is planted, in draw order (needed with `species`; E405: the level's own) */
   speciesTraits?: readonly TreeSpeciesTraits[];

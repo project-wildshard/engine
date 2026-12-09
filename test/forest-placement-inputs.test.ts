@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 const setup = `
   import assert from 'node:assert/strict';
   import { createHash } from 'node:crypto';
-  import { placeForest,placeForestSteps } from './src/shared/engine/world/forest/placement.ts';
+  import { placeForest,placeForestSteps } from './src/shared/engine/world/trees/placement.ts';
   import { selectedLevel,configureLevel } from './src/shared/engine/level/selection.ts';
   import { _applyChunkConstants,SEED,TREE_COUNT } from './src/shared/engine/core/config.ts';
   import { buildTerrain } from '@wildshard/format/terrainField';

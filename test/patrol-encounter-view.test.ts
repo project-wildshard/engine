@@ -6,7 +6,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { app } from '../src/client/engine/app/runtime';
 import type { Game } from '../src/client/engine/core/Game';
 import type { Player } from '../src/client/engine/player/Player';
-import type { Forest } from '../src/client/engine/world/forest/Forest';
+import type { Forest } from '../src/client/engine/world/trees/Forest';
 import type { SkyRig } from '../src/client/engine/world/skyRig';
 import { bindFlatTerrain } from '@wildshard/engine/test/terrain';
 import { CueDirector } from '../src/client/game/audio/cueDirector';

@@ -10,7 +10,7 @@ import type { PlantSpec } from '@wildshard/format/forestPlacement';
 import { TREE_COUNT, SEED } from '../../core/config';
 import { heightAt, normalAt, trailDistance, cabinMask, pondMask } from '../Heightfield';
 import { activeLevel } from '../../level/selection';
-import type { TreeSpecies, TreeSetVariant } from '../../../../client/engine/world/forest/treeSpecies';
+import type { TreeSpecies, TreeSetVariant } from '../../../../client/engine/world/trees/treeSpecies';
 
 export interface TreeInstance { x: number; y: number; z: number; r: number; variant: number; scale: number; rot: number; height: number; tint: THREE.Color; species?: TreeSpecies | undefined }
 

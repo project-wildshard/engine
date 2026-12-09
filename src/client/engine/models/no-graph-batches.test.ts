@@ -144,6 +144,6 @@ test('every BatchedMesh in the live source is one of the four guarded draws', ()
   };
   walk('src');
   // Keep the closed native constructor inventory; row-specific fallbacks are retired under G953.
-  const guarded = ['src/client/engine/models/place.ts', 'src/client/engine/world/forest/Forest.ts', 'src/client/engine/world/interact/Interactables.ts', 'src/client/game/shardfile/worldSceneBatch.ts'];
+  const guarded = ['src/client/engine/models/place.ts', 'src/client/engine/world/trees/Forest.ts', 'src/client/engine/world/interact/Interactables.ts', 'src/client/game/shardfile/worldSceneBatch.ts'];
   expect(found.sort((p, q) => p.localeCompare(q))).toEqual([...guarded].sort((p, q) => p.localeCompare(q)));
 });

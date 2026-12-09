@@ -66,7 +66,7 @@ import { SkyRig } from '@wildshard/engine/world/skyRig';
 import { loadCarriedLUT, loadLUT } from '@wildshard/engine/boot/bakedApi';
 import { Terrain } from '@wildshard/engine/world/Terrain';
 import { TreeFactory } from '@wildshard/engine/world/TreeFactory';
-import { Forest } from '@wildshard/engine/world/forest/Forest';
+import { Forest } from '@wildshard/engine/world/trees/Forest';
 import { WaterBodies } from '@wildshard/engine/world/water/body';
 import { CHUNK_SIZE, TERRAIN_RES } from '@wildshard/engine/core/config';
 import { RegionShell, type RegionLevel } from './regionShell';
@@ -526,7 +526,7 @@ export function createRegionalWorldFoundation(ports: RegionalWorldPorts): (reque
             regionLook = scoped;
           }
           if (forest.trees.length > 0 && forest.drawer === 'self') withOwner(view.scope, () => view.registry.add({ id: `forest:${cell.instance}`, name: 'Forest', category: 'nature',
-            file: 'src/client/engine/world/forest/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() }));
+            file: 'src/client/engine/world/trees/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() }));
           // Native hosts still read game.level for their saved placement. The
           // page keeps its home Game; this resident borrows its own level.
           const regionalGame = new Proxy(home.game, { get(target, key, receiver) {

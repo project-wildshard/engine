@@ -19,3 +19,11 @@ written for. It is `worldWind.ts` now (`windField.ts` was taken, and
 `world/wind` is the client's export key), export `./world/worldWind`,
 and the local `steppeWind` aliases follow. Its comments cite the
 mechanic, not Nalati or Pine.
+
+## world/forest to world/trees (S57)
+
+Tree placement, specs, species and the instanced tree field are
+generic: every world with trees uses them. The folder was named for a
+biome. Both sides' `world/forest/` are `world/trees/` now, export keys
+`./world/trees/*`; the `Forest` class and the `World.forest` field keep
+their names (HA28 takes the field).

@@ -12,7 +12,7 @@ import { weaponActionGate } from '../../input/weaponActions';
 import { placeArm } from '../../player/firstPersonArms';
 import type { Player } from '../../player/Player';
 import { getSetting } from '../../ui/Settings';
-import type { Forest } from '../../world/forest/Forest';
+import type { Forest } from '../../world/trees/Forest';
 import type { SkyRig as Sky } from '../../world/skyRig';
 
 

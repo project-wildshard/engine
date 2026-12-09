@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three';
 import { InstancedCull } from './cull';
-import { Forest } from '../world/forest/Forest';
+import { Forest } from '../world/trees/Forest';
 import type { TreeFactory } from '../world/TreeFactory';
 import type { SkyRig } from '../world/skyRig';
 import { legacyDouble } from '../../../test/engine/FakeGame';

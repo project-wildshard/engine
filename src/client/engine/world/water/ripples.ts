@@ -4,7 +4,7 @@
  * read them lives on in waterSurface.ts for the legacy copies only.
  */
 import * as THREE from 'three';
-import type { TreeInstance } from '../../../../shared/engine/world/forest/placement';
+import type { TreeInstance } from '../../../../shared/engine/world/trees/placement';
 import { WATER_RIPPLES_URL } from '../../boot/bakedApi';
 import { bakedBytes, loadCommonBytes } from '../../boot/bakedTextures';
 import { WATER_RIPPLES_N, waterRipplePixels } from './ripplePixels';
