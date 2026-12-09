@@ -211,16 +211,10 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
     elites.bindProjected(row.projected, ReturnProgram.native(host, boot.admission), core); elites.install(); run.nativeElites = elites; run.eliteCore = core;
   };
 }
-/** HOST-AUDIT HA2: the island population's hosts (FORMAT-PRUNE FP20, FP53) have no installer and no pin names one; the
- *  format deletes them next, and then this guard narrows nothing and goes. */
-type RetiredHost = 'population.mixed' | 'population.reactions' | 'population.settle' | 'population.poses';
-const RETIRED_HOSTS: ReadonlySet<string> = new Set<RetiredHost>(['population.mixed', 'population.reactions', 'population.settle', 'population.poses']);
-type Live<T> = T extends { readonly host: infer H } ? [Exclude<H, RetiredHost>] extends [never] ? never : Omit<T, 'host'> & { readonly host: Exclude<H, RetiredHost> } : never;
-const liveFeature = (row: NativeAssemblyFeature): row is Live<NativeAssemblyFeature> => !RETIRED_HOSTS.has(row.host);
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, rows: Readonly<Record<string, unknown>> = at.bake, bake: unknown = at.bake;
-  if (!liveFeature(row)) throw new Error(`${row.host} is retired (HOST-AUDIT HA2): declare the creatures`);
+  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- HOST-AUDIT HA2: a host with no installer (the island population's, which the format deletes) falls to the default's refusal, unnamed here so its deletion breaks nothing
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -407,6 +401,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
         installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }), wake: { ...(row.population === undefined ? {} : { population: row.population }), encounter: wake.encounter, placement: { pool: { x: captain.pool.x, z: captain.pool.z }, arena: captain.arena }, cues: wake.cues.map(({ id, operation }) => ({ id, operation })) } }, run.context.restoring, declared);
       };
     }
-    default: throw new Error('Unknown native assembly host');
+    // HOST-AUDIT HA2: a host no installer reads (the island population's, which the format deletes) is refused here
+    default: throw new Error(`${(row as { readonly host: string }).host} has no installer: declare the creatures`);
   }
 }

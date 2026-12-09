@@ -59,7 +59,7 @@ test('HA19: a counted goal raises its flag at need; a timed fail gives the quest
     steps(run, 2);
     for (let i = 0; i < 2; i++) run.quest.goal(player, 'event', 'ping');
     steps(run, 2); expect(run.host.flags.has('hunt.done'), 'two of three').toBe(false);
-    run.quest.goal(player, 'event', 'ping'); steps(run, 2);
+    run.quest.goal(undefined, 'event', 'ping'); steps(run, 2); // a world signal counts for every player
     expect(run.host.flags.has('hunt.done')).toBe(true);
     steps(run, 70);
     expect(run.host.flags.has('f.late')).toBe(true);

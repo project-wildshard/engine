@@ -322,8 +322,11 @@ export class DeclaredQuests {
     nodes.set(id, null);
     this.goal(player, 'talk', id);
   }
-  /** HA19: one goal event for a player: a talk, an interaction, or a named event a WASM row signals. */
-  goal(player: string, kind: 'talk' | 'interact' | 'event' | 'collect' | 'reach' | 'kill', match: string): void { this.table.count(player, kind, match, this.books.each()); }
+  /** HA19: one goal event for a player (or every player): a talk, an interaction, or a named event a WASM row signals. */
+  goal(player: string | undefined, kind: 'talk' | 'interact' | 'event' | 'collect' | 'reach' | 'kill', match: string): void {
+    // undefined: every player in the room (a world signal)
+    for (const book of this.books.each()) if (player === undefined || book.player === player) this.table.count(book.player, kind, match, [book]);
+  }
   /** HA19: the quest table's happenings: whether one runs now. */
   happening(id: string): boolean { return this.table.running(id); }
   /** The lead's dialogue nodes and, when the shard declares races, the lead's runs under `#races` (no dialogue id starts

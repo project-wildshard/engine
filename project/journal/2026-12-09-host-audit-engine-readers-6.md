@@ -214,3 +214,27 @@ collider filter, then the creature and mount leftovers.
   - `persist` (the snapshot already carries the fight; keeping it
     between restarts is the platform's save);
   - the windup floor on the body's own strike before any moves.
+
+## Fix forward: a restored fight counted a new run
+
+- `decision-simulation` diverged after a restore. A restored fight's
+  last-step state started at `dormant`, so its first step counted a new
+  run and moved `since`. The state now rides the restore, as the
+  boss's own state does.
+
+## Format's asks for the 0.98 pin (the ones that fit 0.96)
+
+- The `RETIRED_HOSTS` guard is gone. A host no installer reads falls to
+  the switch's default and is refused by name, so format can delete the
+  four `population.*` hosts.
+- An unknown decision binding variant is refused by name at setup.
+  `lifecycle` no longer falls through to `binding.zone`, so format can
+  add the `happening` binding.
+- A decision `signal` also counts as the named event for an `event`
+  goal, for every player in the room. With 0.98's `quests.events`, the
+  event ids are signal handles.
+- These wait for the 0.98 pin, because their fields aren't in 0.96:
+  - the `graph-glsl` probe for `sceneMask`/`worldField`;
+  - dropping `heldBoss` from SERVER_INSTALLERS;
+  - refusing `scripted: true` encounters until a verb starts the fight;
+  - reading quest `giver` (a giver with no `startWhen` starts at once).

@@ -76,6 +76,8 @@ export class PhaseEncounter {
   private readonly settleSpawn: (restoring?: boolean) => void;
   /** HA18: the tick the fight began (grace), the runs it has had (a `run` modifier's pick), when a `keep` resume's held wounds
    *  lapse, and each started hazard's start tick. */
+  /** HA18: the fight's state at its last step (a reset from a fight a death ended is a wipe, `resume`). */
+  private was = 'dormant';
   private fight = { since: 0, runs: 0, keep: null as number | null, hazards: new Map<string, number>() };
   constructor(sim: SimHost, spec: PhaseEncounterSpec, ports: PhaseEncounterPorts, decisionOwned = false) {
     const actor = sim.entities.get(spec.entity);
@@ -104,8 +106,7 @@ export class PhaseEncounter {
     const withFloor = (row: SimStrike): SimStrike => ({ ...row, windup: Math.max(row.windup, floor) * Math.max(1, scale('windup')) });
     if (moveRows.length > 0 && !decisionOwned) sim.bindStrikeCatalogue(actor.entityId, moveRows.map(withFloor));
     let moveTurn = 0;
-    /** The fight's state at its last step: a reset from a fight a death ended is a wipe (`resume`). */
-    let was = 'dormant';
+
     if (spec.capExempt === true) actor.capExempt = true; // OF34b: the boss's blows skip the fight cap
     // A resident or open-ground boss fights wherever it stands: its contenders are the players near its body.
     const nearBody = start === 'resident' || bounds === 'open';
@@ -123,7 +124,7 @@ export class PhaseEncounter {
       inArena: (point) => start === 'resident' ? this.struck : point.distanceTo(focus) < spec.arena.radius,
       reset: (checkpoint) => {
         // HA18 resume after a wipe: `full` back to the first phase, `keep` the wounds held a while, `phase` (the default) the checkpoint
-        const wounds = actor.hp, wiped = (was === 'fight' || was === 'beat') && this.boss.attempts > 1, mode = spec.resume?.mode ?? 'phase', index = wiped && mode === 'full' ? 0 : checkpoint;
+        const wounds = actor.hp, wiped = (this.was === 'fight' || this.was === 'beat') && this.boss.attempts > 1, mode = spec.resume?.mode ?? 'phase', index = wiped && mode === 'full' ? 0 : checkpoint;
         if (index !== checkpoint) this.boss.checkpoint = 0;
         actor.maxHp = baseMaxHp * scale('hp');
         const value = spec.phases[index]; if (!value) throw new Error('Missing checkpoint'); this.struck = false; actor.hp = actor.maxHp * value.at;
@@ -188,11 +189,11 @@ export class PhaseEncounter {
     const hazardStrikes = new Map([...hazards.values()].map(row => { const strike = strikes?.(row.strike); if (strike === undefined) throw new Error(`Missing hazard strike ${row.strike}`); return [row.id, strike]; }));
     const stepFight = (): void => {
       const now = sim.state.tick, state = this.boss.state;
-      if (state === 'fight' && was !== 'fight' && was !== 'beat') { this.fight.since = now; this.fight.runs++; this.fight.hazards.clear(); }
+      if (state === 'fight' && this.was !== 'fight' && this.was !== 'beat') { this.fight.since = now; this.fight.runs++; this.fight.hazards.clear(); }
       if (state !== 'fight' && state !== 'beat') this.fight.hazards.clear();
       if (state === 'armed' && this.fight.keep !== null && now >= this.fight.keep) { this.fight.keep = null; this.boss.checkpoint = 0; this.boss.phase = 0; actor.hp = actor.maxHp; }
       if (state === 'fight' || state === 'beat') this.fight.keep = null;
-      was = state;
+      this.was = state;
       if (state !== 'fight') return;
       // HA18: a phase starts its hazards; each strikes the players in its shape every `every` seconds until `lasts` or the end
       for (const id of this.spec.phases[this.boss.phase]?.hazards ?? []) if (!this.fight.hazards.has(id)) this.fight.hazards.set(id, now);
@@ -236,7 +237,7 @@ export class PhaseEncounter {
     if (typeof value !== 'string') throw new Error('Invalid encounter snapshot');
     const input: unknown = JSON.parse(value), saved = v.parse(checkpointSchema, input);
     if (saved.contract !== this.contract) throw new Error('Incompatible encounter snapshot');
-    this.boss.restore(saved.boss); this.settleSpawn(true);
+    this.boss.restore(saved.boss); this.settleSpawn(true); this.was = saved.boss.state;
     const now = this.sim.state.tick, fight = saved.fight;
     this.fight.since = now + (fight?.since ?? 0); this.fight.runs = fight?.runs ?? 0; this.fight.keep = fight?.keep === undefined || fight.keep === null ? null : now + fight.keep;
     this.fight = { ...this.fight, hazards: new Map(Object.entries(fight?.hazards ?? {}).map(([id, at]) => [id, now + at])) };

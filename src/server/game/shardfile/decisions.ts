@@ -40,6 +40,8 @@ import { abilityPush } from './abilityPush';
 
 interface Motion { move: number; target: number; runner: ActorMoveRunner; binding: number }
 interface Strike { strike: number; target: number; binding: number; hit: boolean }
+/** The decision binding variants this reader keeps. */
+const DECISION_BINDINGS = ['encounter', 'quest', 'zone', 'shard', 'spawnGroup', 'brain'] as const;
 /** AC6: a scripted strike its species also lists as an ability keeps that ability's knockback and projectile, as the same
  * strike does under a brain (`brainRuntime` `prepareAbilities`). */
 function abilityStrikes(strikes: ReadonlyMap<string, SimStrike>, abilities: Shardfile['rows']['species'][number]['abilities']): SimStrike[] {
@@ -280,6 +282,8 @@ export class ShardDecisions {
       if ((Object.keys(row.bodies ?? {}).length > 0 || Object.keys(row.colliders ?? {}).length > 0) && bodyOps === undefined) throw new Error('Decision body requires its body authority');
       if (row.commands.some(name => name === 'grant' || name === 'reward') && facts === undefined) throw new Error('Decision grant requires the authoritative ledger fact port');
       const binding = row.binding;
+      // a binding variant this reader does not know (a newer format's) is refused, never read as another
+      if (!DECISION_BINDINGS.some(kind => kind in binding)) throw new Error(`Decision binding ${Object.keys(binding).join(', ')} has no reader`);
       const encounter = 'encounter' in binding ? requireValue(source.encounters.find(value => value.id === binding.encounter), 'encounter binding') : undefined;
       if ('quest' in binding && !quest?.quests.some(value => value.def.id === binding.quest)) throw new Error('Decision quest binding missing');
       if ('zone' in binding && !this.registries.zones?.has(binding.zone)) throw new Error('Decision zone binding missing');
@@ -540,7 +544,8 @@ export class ShardDecisions {
         if (target !== 0 && (target !== DECISION_PLAYER_HANDLE || !context.observed.has(target))) throw new Error('Decision player flag authority');
         apply.push(() => { if (target === 0) this.sim.flags.set(flag, b === 1); else if (b === 1) this.playerFlags.add(a); else this.playerFlags.delete(a); });
       } else if (op === 9) {
-        this.name('signals', a); apply.push(() => { this.publish([13, a, b, context.binding.self, 0, 0]); });
+        // HOST-AUDIT HA19: a signal is also the named event an `event` goal counts, for each player in the room
+        const signal = this.name('signals', a); apply.push(() => { this.publish([13, a, b, context.binding.self, 0, 0]); this.quest?.goal(undefined, 'event', signal); });
       } else if (op === 10 || op === 11) {
         const fact = this.name(op === 10 ? 'facts' : 'rewards', a), grant = requireValue(this.fact, 'ledger authority');
         if (target !== 0 && (target !== DECISION_PLAYER_HANDLE || !context.observed.has(target))) throw new Error('Decision ledger player authority');
@@ -627,7 +632,7 @@ export class ShardDecisions {
       const control = this.sim.borrowedControls?.get(row.id);
       const active = control === undefined ? 'shard' in binding || 'spawnGroup' in binding || 'brain' in binding || ('encounter' in binding ? this.encounters.get(binding.encounter)?.boss.state === 'fight'
         : 'quest' in binding ? (this.quest?.quests.some(value => value.def.id === binding.quest && value.isStarted && !value.isComplete) ?? false)
-        : this.inside(binding.zone, DECISION_PLAYER_HANDLE)) : control.fighting;
+        : 'zone' in binding ? this.inside(binding.zone, DECISION_PLAYER_HANDLE) : false) : control.fighting;
       const id = index + 1;
       if ((this.enabled.get(id) ?? false) === active) continue;
       this.enabled.set(id, active); this.host.setEnabled(id, active);
