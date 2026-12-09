@@ -524,7 +524,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const liftEntries = socketLiftEntries(shard.entryways), resetMovers = new Set(liftEntries.flatMap(entry => [entry.lift.mover, entry.lift.gate]));
     if (liftEntries.length > 0 && !host.embedded && !ports.restoring && !ports.entrySocketsProvided) installEntrySockets(host.physics, host.scope, [{ x: 0, z: 0 }]);
     const water = ports.water ?? new WaterBodies();
-    if (ports.water === undefined) for (const row of [...shard.water].sort((a, b) => Number(a.kind === 'sea') - Number(b.kind === 'sea'))) water.add(declaredWaterBody(row, hostWaterClock(host)), host.scope);
+    if (ports.water === undefined) for (const row of [...shard.water].sort((a, b) => Number(a.kind === 'sea') - Number(b.kind === 'sea'))) water.add(declaredWaterBody(row, hostWaterClock(host, shard.rows)), host.scope);
     // ONE-FORMAT OF40a: the `water.sea` primitive from a plain upload. A declared sea row gives the player its water (wade,
     // swim, the swell), as Driftwood's native host does; a native product keeps installing its own.
     const sea = ports.water === undefined && shard.runtime === null && !host.embedded && !host.hasWater ? water.sea : null;

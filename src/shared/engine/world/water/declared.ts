@@ -46,8 +46,9 @@ export function declaredSwell(input: WaterDeclaration): GerstnerTerms | undefine
   return input.kind === 'sea' && input.waves ? swellTermsOf(LAGOON_SWELL) : undefined;
 }
 
-/** The drawn clock: what a body with no clock of its own reads its driven level on. */
-const DRAWN: WaterClock = { seconds: () => waveClock.t };
+/** The drawn clock: what a body with no clock of its own reads its driven level on (the page's fixed-step seconds once
+ *  its player has stepped, `stepWaterClock`'s law; else the drawn swell's). */
+const DRAWN: WaterClock = { seconds: () => waveClock.stepped ?? waveClock.t };
 
 /** Compile validated data into the existing swim/wade port, with no renderer or import-time registration. A sea stops
  *  at the shore revetment's inner face when a grid cell confines the water (`waterExtent`; unbounded standalone).

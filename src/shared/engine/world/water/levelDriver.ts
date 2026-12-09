@@ -13,6 +13,18 @@ import { statesLevel, tideLevel, type WaterDriver, type WaterStates } from '@wil
 /** The clock a driven level reads: seconds on the fixed step, and the day clock's days when the shard has one. */
 export interface WaterClock { readonly seconds: () => number; readonly days?: () => number }
 
+/**
+ * The one clock the server and the page read a driven level on, so swimming (the server's body, the page's predicted
+ * one) and the drawn surface agree: `seconds` is the fixed step's (`tick × FIXED_STEP`, the swell's own clock, P1-E5.3-A14:
+ * the server's host tick, the page's player tick, which the predictor sets to the server's on every frame it adopts),
+ * and a day is the shard's own day length (`world/days`), read from the same seconds on both sides. A day clock a tool
+ * pauses or sets moves the sky, not the tide.
+ */
+export function stepWaterClock(seconds: () => number, daySeconds: number | undefined): WaterClock {
+  const day = daySeconds !== undefined && Number.isFinite(daySeconds) && daySeconds > 0 ? daySeconds : undefined;
+  return { seconds, days: () => day === undefined ? 0 : seconds() / day };
+}
+
 /** One move of a states driver: from, to, where it stood when it last turned, and which way it runs. */
 interface StatesMove { from: string; to: string; progress: number; at: number; direction: 1 | -1 }
 

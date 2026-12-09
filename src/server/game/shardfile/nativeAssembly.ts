@@ -140,7 +140,7 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   return host => {
     if (meadow !== null) host.useWater({ surfaceAt: meadow.queries.surfaceAt });
     // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`) and its driven level, on this host's clock
-    else if (row !== undefined) { const body = declaredWaterBody(row, hostWaterClock(host)), swell = body.swellAt; host.useWater({ surfaceAt: body.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
+    else if (row !== undefined) { const body = declaredWaterBody(row, hostWaterClock(host, shard.rows)), swell = body.swellAt; host.useWater({ surfaceAt: body.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
     if (days !== undefined) return host.useDayClock(declaredDay(days, lookCurves));
     if (toon !== undefined) { const clock = new DayCycle(dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec); clock.cycle = toon.cycleSeconds; return host.useDayClock(clock); }
     if (keyed !== undefined) return host.useDayClock(new DayCycle(keyed));

@@ -14,6 +14,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import { patchShader } from '@wildshard/engine/render/shaderPatches';
 import type { ShardWater } from '@wildshard/format/water';
 import type { WaterFall } from '@wildshard/format/waterMotion';
+import { waterLevelDriver, type WaterClock } from '@wildshard/engine/world/water/levelDriver';
 import type { PoolSurface } from '@wildshard/format/pool-surface';
 import { TIER } from '@wildshard/engine/core/tier';
 import { mirrorPool } from './reflectingWater';
@@ -122,8 +123,20 @@ export function skyWaterMaterial(look: PoolSurface): MeshStandardMaterial {
 }
 
 /** Draw every declared water body's surface under `root`; the scope takes the meshes, geometry and default material. */
-export function installClientWater(water: ShardWater, ports: { root: Object3D; scope: Scope; materials?: ReadonlyMap<string, Material>; outline?: GraphOutlineHook; frame?: (run: (dt: number) => void) => void }, tier: string = TIER): readonly Mesh[] {
+export function installClientWater(water: ShardWater, ports: { root: Object3D; scope: Scope; materials?: ReadonlyMap<string, Material>; outline?: GraphOutlineHook; frame?: (run: (dt: number) => void) => void; clock?: WaterClock }, tier: string = TIER): readonly Mesh[] {
   if (water.length === 0) return [];
+  const meshes = drawWater(water, ports, tier);
+  // HOST-AUDIT HA10 (G4): a driven body's surface stands at its level on the page's water clock, the clock its swim reads
+  if (ports.clock !== undefined && ports.frame !== undefined) water.forEach((body, at) => {
+    const mesh = meshes[at], driver = body.kind === 'stream' || ports.clock === undefined ? undefined : waterLevelDriver(body.driver, ports.clock);
+    if (mesh === undefined || driver === undefined || body.kind === 'stream') return;
+    const rest = body.level, place = (): void => { mesh.position.y = driver.level() - rest; };
+    place(); ports.frame?.(place);
+  });
+  return meshes;
+}
+
+function drawWater(water: ShardWater, ports: Parameters<typeof installClientWater>[1], tier: string): readonly Mesh[] {
   const declared = ports.materials?.get('water');
   let fallback: Material | null = null;
   const material = (): Material => declared ?? (fallback ??= ports.scope.own(defaultWaterMaterial()));

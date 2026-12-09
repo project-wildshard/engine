@@ -41,7 +41,7 @@ import { manifestReader, provideManifestAdmission } from './runtimeFolder';
 import { ClientAssets } from './clientAssets';
 import type { ShardfileClientBindings } from './client';
 import { clientGround, clientPageGround, tiledBootstrapGround } from '../../../shared/game/shardfile/clientGround';
-import { shardfileWater } from './water';
+import { pageWaterClock, shardfileWater } from './water';
 import { clientResidency } from './clientResidency';
 import { PageMemoryAdmission } from './phoneMemoryLine';
 
@@ -132,7 +132,7 @@ function clientSource(admitted: AdmittedFolder, options: FolderOptions, bindings
     ...(manifest.navigation === undefined ? {} : { navigation: manifest.navigation }),
     ...inlineCellDescriptor(source.identity.slug),
     // A product with no terrain is a structure world, an empty one included: a slab needs rock art only a runtime shard's manifest has.
-    ground: { structures: true, paths: 'plugin', terrain: clientGround(source, assets.retained), water: shardfileWater(source.water) },
+    ground: { structures: true, paths: 'plugin', terrain: clientGround(source, assets.retained), water: shardfileWater(source.water, pageWaterClock(source.rows)) },
     species: source.rows.species.map((row) => row.kind), uses: ['spawns', 'quests', 'bosses', 'elites', 'swim', 'hover', 'explore', 'practice'],
     loot: { coins: coinsDeclared(source.rows.loot) },
     creatures: { lowPoly: true, waitForModels: false, furRim: false, tintRange: 0, oneMaterial: true },

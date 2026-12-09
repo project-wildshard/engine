@@ -327,7 +327,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'water.sea': {
       const body = structuredClone(need(shard.water.find(water => water.id === row.id && water.kind === 'sea'), 'Native assembly requires its admitted sea'));
       // HOST-AUDIT HA10: the sea's own swell when it declares one (else the lagoon's, as this host always rode), its level driven
-      return run => { const sea = declaredWaterBody(body, hostWaterClock(run.host)), swell = sea.swellAt; run.host.useWater({ surfaceAt: sea.restAt, bob: (x: number, z: number) => swell === undefined ? waveHeight(x, z, run.host.clock.now) : swell(x, z, run.host.clock.now) }); };
+      return run => { const sea = declaredWaterBody(body, hostWaterClock(run.host, shard.rows)), swell = sea.swellAt; run.host.useWater({ surfaceAt: sea.restAt, bob: (x: number, z: number) => swell === undefined ? waveHeight(x, z, run.host.clock.now) : swell(x, z, run.host.clock.now) }); };
     }
     case 'water.field': return run => { run.host.useWater({ surfaceAt: fieldOf(at).queries.surfaceAt }); };
     case 'combat.motion': return run => { installCombatMotion(run.host, run.context, row.speed); };

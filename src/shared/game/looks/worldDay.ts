@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 import type { ShardRows } from '@wildshard/format/rows';
-import { arcMoonAt, arcSunAt, type DayArc, type DayCycleSpec } from '@wildshard/engine/world/dayCycle';
+import { arcMoonAt, arcSunAt, DayCycle, type DayArc, type DayCycleSpec } from '@wildshard/engine/world/dayCycle';
 import type { DayCurves } from './dayClock';
 
 /**
@@ -58,4 +58,11 @@ export function worldDaySpec(row: WorldDayRow, curves?: DayCurves): DayCycleSpec
 export function worldNight(clock: { readonly dayPhase: string; readonly nightPhases?: readonly string[] | undefined } | undefined, fallback: readonly string[]): boolean {
   if (clock === undefined) return false;
   return (clock.nightPhases ?? fallback).includes(clock.dayPhase);
+}
+
+/** HOST-AUDIT HA10 (G4): a shard's day length in seconds (its first `world/days` row's schedule over its rate), the day a
+ *  driven water level counts `per: 'days'` on both sides; undefined with no row. */
+export function worldDaySeconds(rows: Pick<ShardRows, 'days'>): number | undefined {
+  const row = rows.days?.[0];
+  return row === undefined ? undefined : new DayCycle(worldDaySpec(row)).cycle;
 }

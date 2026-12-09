@@ -164,3 +164,25 @@ migrations, so a shard that has not rebuilt plays as it did.
   PhaseEncounter's and a boss row's retry teleport read it, so a
   player put back for a retry lands on open ground. Grid crossings,
   dev teleports and road rooms still place where they are told.
+
+## HA10: one water clock on both sides
+
+- A driven level now reads `stepWaterClock` on both sides: the fixed
+  step's seconds (`tick × FIXED_STEP`, the swell law P1-E5.3-A14) and
+  days of the shard's `world/days` length.
+  - The server's tick is the host's.
+  - The page's tick is the player's, which the predictor sets to the
+    server's on every frame it adopts.
+  - Before this, the server read `host.clock.now` and the page read its
+    drawn wave time, which counts from page load.
+  - test/water-clock-agree.test.ts holds the two levels equal tick by
+    tick.
+- The plain drawn surfaces (installClientWater, standalone and grid)
+  stand at their driven level on the same clock.
+- The world/days clock already agrees: the page follows the server's
+  published day phase (wirePage `followDay`).
+- Left:
+  - a states driver's moves are not replicated yet (they need a row,
+    like the day's);
+  - a graph-drawn surface (a client plan's `world.water`, Driftwood's
+    ocean) does not follow a driver.
