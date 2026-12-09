@@ -57,6 +57,8 @@ export class Weather<S extends string = string, N extends WeatherNumbers = Weath
   phaseLen: number;
   mode = 'live';
   hold = false;
+  /** HOST-AUDIT HA9: a climate's hold keeps the state, apart from a mode's `hold`; never saved (a climate is not). */
+  climateHold = false;
   readonly n: N;
   private phaseFns: ((phase: S, prev: S) => void)[] = [];
 
@@ -128,7 +130,7 @@ export class Weather<S extends string = string, N extends WeatherNumbers = Weath
   update(dt: number, clock: DayCycleClock | number | null = null): void {
     const phase = typeof clock === 'number' ? clock : clock?.phase ?? 0;
     if (dt <= 0) { if (this.profile.zeroOutputs) this.outputs(0, phase); return; }
-    const held = this.hold && (this.profile.holdPolicy !== 'first' || this.state === this.profile.states[0]);
+    const held = this.climateHold || (this.hold && (this.profile.holdPolicy !== 'first' || this.state === this.profile.states[0]));
     if (!held || this.profile.tickHeld) this.phaseT += dt;
     if (!held && this.phaseT >= this.phaseLen) this.enter(this.profile.nextOf?.(this.state, this.rng) ?? this.profile.next[this.state]);
     this.outputs(dt, phase);

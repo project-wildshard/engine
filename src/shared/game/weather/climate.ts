@@ -36,6 +36,8 @@ declare module '../../../client/engine/events/maps' {
 export const BUILT_IN_CHANNELS: readonly string[] = ['overcast', 'rain', 'wet', 'wind', 'fog'];
 /** Seconds a gust takes to swell and fall. */
 export const GUST_SECONDS = 2;
+/** How fast a built-in channel's strike flash fades (1/s). */
+const FLASH_FADE = 4;
 /** A cell this heavy or more at a point names the state there. */
 const CELL_HOLDS = 0.5;
 /** Cover map cells kept before the map starts over (a bound on what a long walk can keep). */
@@ -49,13 +51,15 @@ export const CLIMATE_ROW = {
 
 /** A point in the world (metres). */
 export interface ClimatePoint { readonly x: number; readonly y: number; readonly z: number }
-/** Whether a hold's flag is set: a quest's flag when `quest` is given, else a declared `<scope>.<name>` bool field. */
-export type ClimateFlag = (flag: string, quest: string | undefined) => boolean;
+/** Whether a hold's condition holds: on a quest's flags when `quest` is given, else on declared `<scope>.<name>` bool
+ *  fields. Its owner reads the whole condition against one flag book at a time, so two players' flags never add up. */
+export type ClimateCondition = (condition: WeatherCondition, quest: string | undefined) => boolean;
 /** The chain the climate runs over: the engine's `Weather`. */
 export interface ClimateChain {
   readonly state: string;
   readonly n: Record<string, number>;
-  hold: boolean;
+  /** The climate's own hold, apart from a mode's. */
+  climateHold: boolean;
   force: (state: string, at?: number) => void;
 }
 /** A cell as it stands now. */
@@ -80,7 +84,11 @@ export function climateConditionHolds(condition: WeatherCondition, set: (flag: s
   if (condition.all !== undefined && !condition.all.every(set)) return false;
   if (condition.any !== undefined && !condition.any.some(set)) return false;
   if (condition.none?.some(set) === true) return false;
-  if (condition.count !== undefined && condition.count.of.filter(set).length < condition.count.atLeast) return false;
+  if (condition.count !== undefined) {
+    let count = 0;
+    for (const flag of condition.count.of) if (set(flag)) count++;
+    if (count < condition.count.atLeast) return false;
+  }
   return true;
 }
 
@@ -157,8 +165,9 @@ export class ClimateModel {
   /** Each declared channel's value now. */
   readonly values: Record<string, number> = {};
   readonly cells: readonly ClimateCellNow[];
-  /** The wind's speed now (m/s, gust included) and its heading (radians). */
+  /** The wind's speed now (m/s, gust included), its speed under the gusts, and its heading (radians). */
   windSpeed = 0;
+  windBase = 0;
   readonly windDir: number;
   /** Seconds the climate has run: its drifts and gusts read it. */
   time = 0;
@@ -167,9 +176,10 @@ export class ClimateModel {
   private readonly strikeLeft = new Map<string, number>();
   private gustLeft = 0;
   private gustAt = -1;
-  private holding = false;
   private lastState: string;
-  private readonly forcedValues: Record<string, number | undefined> = {};
+  private readonly forcedValues = new Map<string, number>();
+  /** Built-in channels a strike flashed: the flash's level, which fades at FLASH_FADE and lifts the chain's number. */
+  private readonly flashes = new Map<string, number>();
   private readonly out: { changes: ClimateStateChange[]; strikes: ClimateStrikeFall[] } = { changes: [], strikes: [] };
   private readonly standing: ClimatePoint[] = [];
   private readonly holds = { global: undefined as WeatherHold | undefined, cells: new Map<string, WeatherHold>(), values: new Map<string, WeatherHold>() };
@@ -214,13 +224,21 @@ export class ClimateModel {
     return speed;
   }
 
-  /** One fixed step after the chain's own: holds, cells, channels, strikes round `players`, wind. */
-  step(dt: number, flag: ClimateFlag, players: readonly ClimatePoint[]): ClimateStepOut {
+  /** Before the chain's step: read the holds, and hold the chain in a held state (or let it go), so a hold never lets
+   *  the chain draw a transition it would not keep. */
+  hold(condition: ClimateCondition): void {
+    const global = this.winningHolds(condition).global;
+    if (global?.state === undefined) { this.chain.climateHold = false; return; }
+    if (this.chain.state !== global.state) this.chain.force(global.state, 0);
+    this.chain.climateHold = true;
+  }
+
+  /** One fixed step after the chain's own (and after `hold`): cells, channels, strikes round `players`, wind. */
+  step(dt: number, players: readonly ClimatePoint[]): ClimateStepOut {
     this.time += dt;
     const { changes, strikes } = this.out;
     changes.length = 0; strikes.length = 0;
-    const holds = this.winningHolds(flag);
-    this.holdGlobal(holds.global);
+    const holds = this.holds;
     if (this.chain.state !== this.lastState) { this.lastState = this.chain.state; changes.push({ state: this.chain.state }); }
     for (const cell of this.cells) {
       const before = cell.active ? cell.state : undefined;
@@ -230,11 +248,15 @@ export class ClimateModel {
       if (after !== before) changes.push({ state: after ?? this.chain.state, cell: cell.row.id });
     }
     this.place();
-    for (const key of Object.keys(this.forcedValues)) this.forcedValues[key] = undefined;
-    for (const [channel, hold] of holds.values) this.forcedValues[channel] = hold.values?.[channel];
-    for (const channel of BUILT_IN_CHANNELS) { const forced = this.forcedValues[channel]; if (forced !== undefined) this.chain.n[channel] = forced; }
+    this.forcedValues.clear();
+    for (const [channel, hold] of holds.values) { const value = hold.values?.[channel]; if (value !== undefined) this.forcedValues.set(channel, value); }
+    for (const channel of BUILT_IN_CHANNELS) {
+      const forced = this.forcedValues.get(channel); if (forced !== undefined) this.chain.n[channel] = forced;
+      const flash = this.flashes.get(channel);
+      if (flash !== undefined) { this.chain.n[channel] = Math.max(this.chain.n[channel] ?? 0, flash); this.flashes.set(channel, flash * Math.exp(-FLASH_FADE * dt)); }
+    }
     for (const channel of this.climate.channels ?? []) {
-      const target = this.forcedValues[channel.id] ?? this.target(channel.id, this.chain.state), value = this.values[channel.id] ?? target;
+      const target = this.forcedValues.get(channel.id) ?? this.target(channel.id, this.chain.state), value = this.values[channel.id] ?? target;
       this.values[channel.id] = channel.ease === undefined ? target : value + (target - value) * (1 - Math.exp(-channel.ease * dt));
     }
     for (const strike of this.climate.strikes ?? []) {
@@ -249,7 +271,11 @@ export class ClimateModel {
       if (round === undefined) continue;
       const r = strike.radius * Math.sqrt(this.rng.next()), turn = this.rng.next() * Math.PI * 2;
       strikes.push({ strike, x: round.x + Math.sin(turn) * r, z: round.z + Math.cos(turn) * r });
-      if (strike.flash !== undefined) this.values[strike.flash] = this.top(strike.flash);
+      if (strike.flash !== undefined) {
+        // a built-in flash lifts the chain's number (what the wire sends) and fades; a declared one eases back on its own
+        if (BUILT_IN_CHANNELS.includes(strike.flash)) { this.flashes.set(strike.flash, 1); this.chain.n[strike.flash] = 1; }
+        else this.values[strike.flash] = this.top(strike.flash);
+      }
     }
     this.blow(dt);
     return this.out;
@@ -283,27 +309,24 @@ export class ClimateModel {
     return this.target(channel, state);
   }
   private target(channel: string, state: string): number {
-    return this.climate.values?.[state]?.[channel] ?? this.climate.channels?.find(row => row.id === channel)?.rest ?? 0;
+    // own keys only: a state may be named like an object's own members (`toString`)
+    const values = this.climate.values, row = values !== undefined && Object.hasOwn(values, state) ? values[state] : undefined;
+    if (row !== undefined && Object.hasOwn(row, channel)) return row[channel] ?? 0;
+    return this.climate.channels?.find(channelRow => channelRow.id === channel)?.rest ?? 0;
   }
   private top(channel: string): number { return this.climate.channels?.find(row => row.id === channel)?.range?.[1] ?? 1; }
   /** The highest-priority holding hold per target: the global state, each cell, each channel. */
-  private winningHolds(flag: ClimateFlag): { global: WeatherHold | undefined; cells: Map<string, WeatherHold>; values: Map<string, WeatherHold> } {
+  private winningHolds(condition: ClimateCondition): { global: WeatherHold | undefined; cells: Map<string, WeatherHold>; values: Map<string, WeatherHold> } {
     const out = this.holds;
     out.global = undefined; out.cells.clear(); out.values.clear();
     const wins = (held: WeatherHold | undefined, hold: WeatherHold): boolean => held === undefined || hold.priority > held.priority;
     for (const hold of this.climate.holds ?? []) {
-      if (!climateConditionHolds(hold.while, name => flag(name, hold.quest))) continue;
+      if (!condition(hold.while, hold.quest)) continue;
       if (hold.cell !== undefined) { if (wins(out.cells.get(hold.cell), hold)) out.cells.set(hold.cell, hold); continue; }
       if (hold.state !== undefined && wins(out.global, hold)) out.global = hold;
       for (const channel of Object.keys(hold.values ?? {})) if (wins(out.values.get(channel), hold)) out.values.set(channel, hold);
     }
     return out;
-  }
-  /** Keep the chain in a held state; let it run on when the hold lets go. */
-  private holdGlobal(hold: WeatherHold | undefined): void {
-    if (hold?.state === undefined) { if (this.holding) { this.holding = false; this.chain.hold = false; } return; }
-    if (this.chain.state !== hold.state) this.chain.force(hold.state, 0);
-    this.holding = true; this.chain.hold = true;
   }
   /** The wind's speed from its channel and the gust swelling on it. */
   private blow(dt: number): void {
@@ -317,6 +340,7 @@ export class ClimateModel {
       const t = this.gustAt < 0 ? GUST_SECONDS : this.time - this.gustAt;
       if (t < GUST_SECONDS) gust = wind.gust.strength * Math.sin(Math.PI * t / GUST_SECONDS);
     }
-    this.windSpeed = (wind.speed[0] + (wind.speed[1] - wind.speed[0]) * share) * (1 + gust);
+    this.windBase = wind.speed[0] + (wind.speed[1] - wind.speed[0]) * share;
+    this.windSpeed = this.windBase * (1 + gust);
   }
 }

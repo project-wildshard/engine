@@ -43,9 +43,11 @@ export function installDeclaredClimate(host: SimHost, rows: Pick<ShardRows, 'day
     : installClimate(host, climateRow, chain, new Rng(fnv1a32(`${String(host.level.seed)}:${climateRow.id}:climate`)), {
       ...(climate.field === undefined ? {} : { field: climate.field }), ...(rows.strikes === undefined ? {} : { strikes: rows.strikes }),
       ...(climate.tags === undefined ? {} : { cover: climateTagCover(new PlaceTagIndex(climate.tags)) }) });
+  // the sky the page reads is the climate's chain when a row has one (it may not be the first), else the first row's
   const model = climateRun?.model;
-  if (sky !== undefined) publishWeather(host, model !== undefined && chain === sky ? { get n() { return sky.n; }, get state() { return sky.state; }, get phaseLeft() { return sky.phaseLeft; },
-    setMode: (mode, at) => { sky.setMode(mode, at); }, force: (state, at) => { sky.force(state, at); }, profile: sky.profile, registers: model.values } : sky);
+  if (model !== undefined && chain !== undefined) publishWeather(host, { get n() { return chain.n; }, get state() { return chain.state; }, get phaseLeft() { return chain.phaseLeft; },
+    setMode: (mode, at) => { chain.setMode(mode, at); }, force: (state, at) => { chain.force(state, at); }, profile: chain.profile, registers: model.values });
+  else if (sky !== undefined) publishWeather(host, sky);
   if (own === undefined && weathers.length === 0) return;
-  host.onStep('climate.declared', dt => { own?.update(dt); for (const weather of weathers) weather.update(dt, day); climateRun?.step(dt); });
+  host.onStep('climate.declared', dt => { own?.update(dt); climateRun?.hold(); for (const weather of weathers) weather.update(dt, day); climateRun?.step(dt); });
 }

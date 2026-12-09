@@ -10,7 +10,7 @@ import { installDeclaredClimate } from '../src/server/game/shardfile/declaredCli
 import { hostWeatherChannel } from '../src/server/game/weather/wire';
 import { shardRows } from '../src/shared/engine/sim/shardRows';
 import { declaredWeather, type PlainWeatherRow } from '../src/shared/game/shard/declaredRows';
-import { CLIMATE_ROW, ClimateModel, climateCellWeight, climateConditionHolds, type ClimateFlag } from '../src/shared/game/weather/climate';
+import { CLIMATE_ROW, ClimateModel, climateCellWeight, climateConditionHolds, type ClimateCondition } from '../src/shared/game/weather/climate';
 
 // HOST-AUDIT HA9 (G3): a plain weather row's climate, run over its chain (shared/game/weather/climate.ts) and on the
 // server (server/game/weather/climate.ts).
@@ -29,9 +29,10 @@ function model(climate: WeatherClimate, ports: ConstructorParameters<typeof Clim
   if (row.climate === undefined) throw new Error('fixture climate');
   return { climate: new ClimateModel({ id: row.id, climate: row.climate, states: row.states }, chain, new Rng(7), ports), chain, row };
 }
-const none: ClimateFlag = () => false;
-const run = (m: ReturnType<typeof model>, seconds: number, flag: ClimateFlag = none, players = [{ x: 0, y: 0, z: 0 }]): void => {
-  for (let t = 0; t < seconds * 60; t++) { m.chain.update(1 / 60); m.climate.step(1 / 60, flag, players); }
+const none: ClimateCondition = () => false;
+const flagged = (set: (flag: string) => boolean): ClimateCondition => condition => climateConditionHolds(condition, set);
+const run = (m: ReturnType<typeof model>, seconds: number, condition: ClimateCondition = none, players = [{ x: 0, y: 0, z: 0 }]): void => {
+  for (let t = 0; t < seconds * 60; t++) { m.climate.hold(condition); m.chain.update(1 / 60); m.climate.step(1 / 60, players); }
 };
 
 test('odds draw the next state; a state with no odds takes its own next', () => {
@@ -45,13 +46,13 @@ test('odds draw the next state; a state with no odds takes its own next', () => 
 
 test('a hold forces the state while its flags hold, the higher priority wins, and the chain runs on after', () => {
   const m = model({ holds: [{ id: 'low', while: { all: ['shared.alarm'] }, state: 'cloudy', priority: 1 }, { id: 'high', while: { all: ['shared.alarm', 'shared.boss'] }, state: 'storm', priority: 5 }] }, {}, [1, 1]);
-  const flags = new Set(['shared.alarm', 'shared.boss']), flag: ClimateFlag = name => flags.has(name);
+  const flags = new Set(['shared.alarm', 'shared.boss']), flag = flagged(name => flags.has(name));
   run(m, 3, flag);
-  expect(m.chain.state).toBe('storm'); expect(m.chain.hold).toBe(true);
+  expect(m.chain.state).toBe('storm'); expect(m.chain.climateHold).toBe(true); expect(m.chain.hold).toBe(false);
   flags.delete('shared.boss'); run(m, 0.1, flag);
   expect(m.chain.state).toBe('cloudy');
   flags.clear(); run(m, 0.1, flag);
-  expect(m.chain.hold).toBe(false);
+  expect(m.chain.climateHold).toBe(false);
   expect(climateConditionHolds({ count: { of: ['a', 'b', 'c'], atLeast: 2 }, none: ['d'] }, name => name === 'a' || name === 'c')).toBe(true);
   expect(climateConditionHolds({ any: ['x'] }, () => false)).toBe(false);
 });
@@ -62,9 +63,30 @@ test('a declared channel eases to its state value, a hold sets it, and a built-i
   m.chain.force('storm', 0); m.chain.hold = true;
   run(m, 1);
   expect(m.climate.channel('dust')).toBeCloseTo(1 - Math.exp(-2), 2);
-  run(m, 5, name => name === 'shared.calm');
+  run(m, 5, flagged(name => name === 'shared.calm'));
   expect(m.climate.channel('dust')).toBeCloseTo(0.25, 3);
   expect(m.climate.channel('rain')).toBe(0);
+  // a state named like an object's own member reads its declared values, never the member
+  const odd = model({ channels: [{ id: 'name', rest: 0.3 }], values: { clear: { name: 1 } } });
+  expect(odd.climate.channel('name')).toBe(1);
+});
+
+test('a hold that starts mid-phase draws nothing from the chain, and a mode hold is kept apart', () => {
+  const held = model({ holds: [{ id: 'h', while: { all: ['shared.on'] }, state: 'clear', priority: 1 }] }, {}, [1, 1]);
+  held.chain.hold = true; // a mode's hold
+  run(held, 0.5, flagged(() => true));
+  run(held, 0.5, none);
+  expect(held.chain.hold).toBe(true); expect(held.chain.climateHold).toBe(false);
+});
+
+test('a strike on a built-in channel flashes the chain number the wire sends, then fades', () => {
+  const m = model({ strikes: [{ id: 'bolt', states: ['clear'], every: [0.2, 0.2], radius: 1, reach: 1, flash: 'fog', sheltered: false }] });
+  m.chain.hold = true;
+  run(m, 0.3);
+  expect(m.chain.n['fog']).toBeGreaterThan(0.3);
+  const fallen = m.chain.n['fog'] ?? 0;
+  for (let t = 0; t < 30; t++) { m.chain.update(1 / 60); m.climate.step(1 / 60, []); }
+  expect(m.chain.n['fog']).toBeLessThan(fallen);
 });
 
 test('cells stand in their states, drift inside their bound, fade over their edge and name the state inside', () => {
@@ -93,7 +115,7 @@ test('strikes fall round a player standing in their states and flash their chann
     cover: { cell: 1, models: false, volumes: ['roof'] } }, { inVolume: (tag, x) => tag === 'roof' && x > 50 });
   m.chain.force('storm', 0); m.chain.hold = true;
   const fallen: { x: number; z: number }[] = [];
-  for (let t = 0; t < 120; t++) { m.chain.update(1 / 60); for (const fall of m.climate.step(1 / 60, none, [{ x: 10, y: 0, z: -4 }]).strikes) fallen.push({ x: fall.x, z: fall.z }); }
+  for (let t = 0; t < 120; t++) { m.chain.update(1 / 60); for (const fall of m.climate.step(1 / 60, [{ x: 10, y: 0, z: -4 }]).strikes) fallen.push({ x: fall.x, z: fall.z }); }
   expect(fallen.length).toBeGreaterThanOrEqual(3); // one every half second over two
   expect(fallen.length).toBeLessThanOrEqual(4);
   for (const at of fallen) expect(Math.hypot(at.x - 10, at.z + 4)).toBeLessThanOrEqual(30);
@@ -102,7 +124,7 @@ test('strikes fall round a player standing in their states and flash their chann
   expect(m.climate.cover.at(0, 0, 0)).toBe(0);
   const calmSky = model({ strikes: [{ id: 'bolt', states: ['storm'], every: [0.5, 0.5], radius: 30, reach: 3, sheltered: false }] });
   let quiet = 0;
-  for (let t = 0; t < 120; t++) { calmSky.chain.update(1 / 60); quiet += calmSky.climate.step(1 / 60, none, [{ x: 0, y: 0, z: 0 }]).strikes.length; }
+  for (let t = 0; t < 120; t++) { calmSky.chain.update(1 / 60); quiet += calmSky.climate.step(1 / 60, [{ x: 0, y: 0, z: 0 }]).strikes.length; }
   expect(quiet).toBe(0);
 });
 
@@ -113,7 +135,7 @@ test('wind speed follows its channel and gusts; lifts rise inside their column i
   run(m, 0.5);
   expect(m.climate.windSpeed).toBeCloseTo(6, 5); // wind channel 0.5 of 2..10, no gust yet
   const gusts: number[] = [];
-  for (let t = 0; t < 180; t++) { m.chain.update(1 / 60); m.climate.step(1 / 60, none, []); gusts.push(m.climate.windSpeed); }
+  for (let t = 0; t < 180; t++) { m.chain.update(1 / 60); m.climate.step(1 / 60, []); gusts.push(m.climate.windSpeed); }
   expect(Math.max(...gusts)).toBeGreaterThan(6.5);
   expect(m.climate.windVector().z).toBeLessThan(0);
   expect(m.climate.liftAt({ x: 1, y: 10, z: 1 })).toBe(6);
@@ -125,7 +147,8 @@ const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'
 test('the server runs the climate: weather:state, weather:strike with its hit, declared channels and climate rows', () => {
   const climate: WeatherClimate = { channels: [{ id: 'dust', rest: 0.2 }], values: { storm: { dust: 0.9 } }, odds: [{ from: 'clear', to: 'storm', weight: 1 }],
     strikes: [{ id: 'bolt', states: ['storm'], every: [0.5, 0.5], radius: 0, reach: 5, hit: 'zap', push: { speed: 4, up: 2 }, sheltered: false }],
-    cells: [{ id: 'squall', state: 'storm', at: [40, 0], shape: { kind: 'circle', radius: 10 }, edge: 2 }] };
+    cells: [{ id: 'squall', state: 'storm', at: [40, 0], shape: { kind: 'circle', radius: 10 }, edge: 2 }],
+    wind: { direction: Math.PI / 2, speed: [4, 4], push: 0.5 } };
   const row = weatherRow(climate);
   const base = emptyShardfile({ slug: 'climate-run', name: 'Climate run', author: 'Test', revision: 1, seed: 9 });
   const rows = parseRows({ weather: [row], days: [], compendiums: [], loot: [], looks: [], species: [],
@@ -145,6 +168,8 @@ test('the server runs the climate: weather:state, weather:strike with its hit, d
     expect(strikes[0]).toMatchObject({ row: 'sky', strike: 'bolt' });
     // the bolt falls on the player (radius 0) and lands its strike row's damage
     expect(sim.host.focusedPlayer.health.attributes.health).toBeLessThan(100);
+    // the wind holds the player's impulse at its push along it: toward −x at 2 m/s
+    expect(sim.host.focusedPlayer.impulse.x).toBeLessThan(-1.5);
     const published = new Map((shardRows(sim.host).world.get('climate')?.() ?? []).map(r => [r.name, r.value]));
     expect(published.get(CLIMATE_ROW.strikeSerial)).toBe(strikes.length);
     expect(published.get(CLIMATE_ROW.cellState('squall'))).toBe(2);

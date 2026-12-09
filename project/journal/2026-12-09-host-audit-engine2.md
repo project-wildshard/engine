@@ -107,3 +107,39 @@ Left, said so in code:
   `SCRIPT_EVENTS`;
 - the old `weather.fields` client feature runs beside a climate until
   HA9's D step deletes it.
+
+### Codex round 1 (NO, ten findings)
+
+Fixed:
+- the sky the page reads is the climate's chain when a row has one,
+  even when it is not the first plain row;
+- holds are read before the chain steps (`hold`), so a hold starting
+  mid-phase draws no transition. They set the chain's own
+  `climateHold`, apart from a mode's `hold`, which they no longer clear;
+- a condition is read against one flag book at a time (the world's,
+  or one present player's), so two players' flags never add up. A
+  shard with no script lane reads its declared defaults;
+- a strike's flash on a built-in channel lifts the chain's number (what
+  the wire sends) and fades at 4/s;
+- a state named like an object member reads its own values only;
+- wind push and lifts top the player's impulse up to their speed along
+  them each step. Feeding at the decay rate died in the impulse's rest
+  cut-off. A borrowed (embedded) player's impulse is left alone;
+- the page sends the world wind the climate's speed under its gusts
+  (the world wind gusts on its own), and hands the old target back
+  when the climate goes. A page joining a running storm raises no
+  state change;
+- hold reads no longer allocate per step (one condition closure, a
+  counting loop, reused maps).
+
+Left, and why:
+- native-assembly cells, the bare headless author worker and grid data
+  stays don't install the plain climate. They don't run plain
+  day/weather rows today either, so a climate shard is a plain data
+  cell, the path it runs on;
+- events travel as snapshot rows: two strikes in one tick show as one
+  on the page (strikes come at least 0.1 s apart). The script ABI
+  bridge waits on format ids;
+- the page serves global channel values, not the local cell blend at
+  the camera, and rain does not sample cover yet. Model shelter and
+  sky keys are as above. Bodies do not read the climate wind.

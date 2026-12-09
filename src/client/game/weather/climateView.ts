@@ -5,7 +5,7 @@
  * - serves the weather's channels to material graphs (`{ day: 'weather.<id>' }`, the five built-in and the declared
  *   ones) and the HUD's `weather.state` and `weather.intensity`;
  * - raises `weather:state` and `weather:strike` on the page's own bus for its views (a flash, a sound);
- * - steers the world wind (grass, arrows, clouds) to the climate's;
+ * - steers the world wind (grass, arrows, clouds) to the climate's speed under its gusts (the world wind adds its own);
  * - draws a cell's curtain: `rings` open walls round its shape, `height` tall, fading with the rain in it.
  *
  * Installed only for a row that declares a climate, so a zone without one loads none of this.
@@ -53,7 +53,7 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
   const values: Record<string, number> = {};
   for (const id of BUILT_IN_CHANNELS) values[id] = 0;
   for (const channel of row.climate.channels ?? []) values[channel.id] = channel.rest;
-  let state = states[0] ?? '', serial = -1;
+  let state = states[0] ?? '', serial = -1, seeded = false;
   const cellStates = new Map<string, string | undefined>();
   serveWeatherChannels(channel => values[channel], scope);
   serveRead('weather.state', () => state, scope);
@@ -75,14 +75,18 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
     ports.root.add(group);
     curtains.push({ id: cell.id, group, material });
   }
-  scope.onDispose(() => { for (const curtain of curtains) curtain.group.removeFromParent(); });
+  // the world wind is one for the page: steer it while this climate lives, and hand its target back after
+  const before = worldWind.snapshot().target;
+  scope.onDispose(() => { for (const curtain of curtains) curtain.group.removeFromParent(); if (row.climate.wind !== undefined) worldWind.setTarget(before.speed, before.dir, before.gustiness); });
 
   return () => {
     const frame = rows.latest;
     if (frame === null) return;
     const read = (name: string): number | undefined => rows.stateField(frame, name);
     const next = states[read(WEATHER_ROW.phase) ?? -1];
-    if (next !== undefined && next !== state) { state = next; ports.emit('weather:state', { row: row.id, state }); }
+    // the first rows are where things stand, not news: a page joining a running storm raises nothing
+    if (next !== undefined && next !== state) { state = next; if (seeded) ports.emit('weather:state', { row: row.id, state }); }
+    seeded = true;
     for (const id of BUILT_IN_CHANNELS) values[id] = read(WEATHER_ROW.number(id)) ?? values[id] ?? 0;
     for (const id of declared) values[id] = read(WEATHER_ROW.register(id)) ?? values[id] ?? 0;
     const heard = read(CLIMATE_ROW.strikeSerial);
