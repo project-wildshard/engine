@@ -18,6 +18,7 @@ import type { GridResident } from '@wildshard/engine/game/grid/simulation';
 import { bindShardfileSim, createShardfileSim, type ShardfileSimPorts, type ShardfileSimulation } from '@wildshard/engine/game/shard/simulation';
 import { hostVehicles } from '@wildshard/engine/game/vehicles/vehicleRuntime';
 import { installRoomRespawn } from '@wildshard/engine/game/roomRespawn';
+import { productWaypoints } from '@wildshard/engine/game/shardfile/waypoints';
 import { hasNativeAssembly } from '@wildshard/engine/game/shardfile/nativeAssembly';
 import { installDeclaredClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
 import { planPortalRide } from '@wildshard/engine/game/shardfile/declaredPortalRide';
@@ -168,7 +169,8 @@ const PLACE_RADIUS = 8;
 /** Where a fallen player in a data cell comes back (TEMPLATE-E2E TC-E3, J361: "the last camp or the depot"): the product's
  *  published places, else the shard's own map POIs. A cell with neither respawns at the shard's spawn, as before. */
 export async function dataCellPlaces(input: Pick<HeadlessRuntimeInput, 'shard' | 'product'>): Promise<readonly PlaceArea[]> {
-  const published = input.product === undefined ? [] : await serverPlaces(input.product);
+  const posts = input.product?.has('world/waypoints') === true ? productWaypoints(input.product).checkpoints() : [];
+  const published = [...posts, ...input.product === undefined ? [] : await serverPlaces(input.product)];
   if (published.length > 0) return published;
   return (input.shard.manifest?.pois ?? []).filter(poi => poi.respawn !== false).map(poi => ({ id: poi.id, label: poi.name, x: poi.x, z: poi.z, r: poi.r ?? PLACE_RADIUS }));
 }
@@ -210,7 +212,8 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
   }
   const effects: HeadlessEffect[] = [], { host, dispose, sim, kit } = await bootTask(snapshot === undefined ? 'server:data-simulation-and-collision' : 'server:data-continuation-restore', () => openDataCell(input, snapshot, effects, options.pageless === true || !lone));
   if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
-  installRoomRespawn(host, await dataCellPlaces(input));
+  // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` takes the generic placement; one with no posts keeps its own
+  installRoomRespawn(host, await dataCellPlaces(input), input.product?.has('world/waypoints') === true ? {} : undefined);
   installDeclaredClimate(host, input.shard.rows);
   bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product));
   bindCompletionSeen(host, completionCardRows(input.product, input.shard));

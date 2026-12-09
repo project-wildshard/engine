@@ -272,3 +272,29 @@ function entrywayProbe(physics: Physics, reach: number): (x: number, z: number) 
   physics.world.forEachCollider(collider => { if (!collider.isSensor() && ((collider.collisionGroups() >>> 16) & GROUP.WORLD) !== 0 && tagOf(collider)?.owner !== PLATFORM_COLLIDER_OWNER) world.push(collider); });
   return (x, z) => { ray.origin = { x, y: reach, z }; return world.some(collider => collider.castRay(ray, reach * 2, true) >= 0); };
 }
+
+/** HOST-AUDIT HA29 (G26): how far from a point the open-ground search looks, ring by ring, and how many bearings each ring tries. */
+export const OPEN_GROUND = { rings: [0.75, 1.5, 2.5, 4, 6, 9], bearings: 12, rise: [0, 1.5, 3] } as const;
+/**
+ * HA29 (G26): the nearest open ground to (x, y, z): where an upright capsule stands clear (`clearStand`), at the point
+ * itself, else on rings round it, nearest first, each tried from the point's height and then from above (a buried
+ * player climbs out). `skip` refuses a place (a volume the shard marks that no player is put in). Undefined when nothing
+ * in reach is open: the caller falls back to its post.
+ */
+export function openGroundNear(physics: Physics, at: Vec3, dimensions: { readonly radius: number; readonly height: number }, skip?: (x: number, y: number, z: number) => boolean, exclude?: Collider): Vec3 | undefined {
+  if (![at.x, at.y, at.z].every(Number.isFinite)) return undefined;
+  const tryAt = (x: number, z: number): Vec3 | undefined => {
+    for (const rise of OPEN_GROUND.rise) {
+      const y = clearStand(physics, x, z, at.y + rise, dimensions, exclude);
+      if (y !== undefined && skip?.(x, y, z) !== true) return { x, y, z };
+    }
+    return undefined;
+  };
+  const here = tryAt(at.x, at.z);
+  if (here !== undefined) return here;
+  for (const ring of OPEN_GROUND.rings) for (let turn = 0; turn < OPEN_GROUND.bearings; turn++) {
+    const angle = turn / OPEN_GROUND.bearings * Math.PI * 2, found = tryAt(at.x + Math.sin(angle) * ring, at.z + Math.cos(angle) * ring);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}

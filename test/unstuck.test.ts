@@ -94,3 +94,24 @@ test('the server answers an Unstuck: the spawn a fall would give, with no fall, 
   expect(Math.hypot(lead.position.x - at.x, lead.position.z - at.z)).toBeLessThan(1e-6);
   host.dispose();
 });
+
+test('HOST-AUDIT HA29: with posts, a first Unstuck finds open ground near, a second soon after goes to the checkpoint', () => {
+  const host = createSimHost(SIM_LEVEL, { rapier }); installRoomRespawn(host, [], {}); host.respawn.served = true;
+  const lead = [...host.players.values()][0];
+  if (lead === undefined) throw new Error('No lead');
+  host.step();
+  const { at } = host.level.player, ground = lead.position.y;
+  const unstuck = (): void => { expect(netInteractCommands(actRoutes(host), [{ kind: 'interact', seq: 1, id: UNSTUCK_ACT }], lead.id)).toEqual([]); };
+  lead.resetPose({ x: 12, y: ground - 1.5, z: 12 }, 0); // half sunk into the ground
+  unstuck();
+  expect(Math.hypot(lead.position.x - 12, lead.position.z - 12)).toBeLessThan(10); // near where they were
+  expect(Math.hypot(lead.position.x - at.x, lead.position.z - at.z)).toBeGreaterThan(1);
+  expect(lead.position.y).toBeGreaterThan(ground - 1.5);
+  unstuck(); // pressed again soon after: the checkpoint (here the spawn), settled
+  expect(Math.hypot(lead.position.x - at.x, lead.position.z - at.z)).toBeLessThan(1e-6);
+  for (let tick = 0; tick < 600; tick++) host.step();
+  lead.resetPose({ x: 12, y: ground - 1.5, z: 12 }, 0);
+  unstuck(); // a while later the first press is near again
+  expect(Math.hypot(lead.position.x - at.x, lead.position.z - at.z)).toBeGreaterThan(1);
+  host.dispose();
+});

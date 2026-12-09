@@ -50,7 +50,7 @@ export const SECTION_HOSTS = Object.freeze({
   'world/traversal': ['src/shared/game/shardfile/portalTraversal.ts#createPortalTraversal'],
   'world/spawn': [], // Level admission metadata.
   'world/tags': ['src/shared/game/shardfile/placeTags.ts#productPlaceTags'], // HOST-AUDIT HA8 (format 0.90.0)
-  'world/waypoints': [], // HOST-AUDIT HA29 (format 0.91.0): respawn, checkpoint and travel posts; its reader lands next.
+  'world/waypoints': ['src/shared/game/shardfile/waypoints.ts#productWaypoints'], // HOST-AUDIT HA29 (format 0.91.0): respawn, checkpoint and travel posts
   'world/physics': [], // Handed to the runtime's explicitly imported native host.
   'world/days': ['src/shared/game/shard/declaredRows.ts#declaredDay'],
   'world/weather': ['src/shared/game/shard/declaredRows.ts#declaredWeather'],

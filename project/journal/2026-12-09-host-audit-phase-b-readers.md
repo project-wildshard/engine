@@ -101,3 +101,24 @@ migrations, so a shard that has not rebuilt plays as it did.
   from `@wildshard/format/scriptAbiIds`, so the aliases can go next
   format release. The scenario fingerprint reads the table where it
   now lives (`script-abi-ids.ts`).
+
+## HA29: placement reads world/waypoints
+
+- One reader, `WaypointPlaces` (src/shared/game/shardfile/waypoints.ts):
+  start post, checkpoints as the respawn book's places, encounter
+  retries, travel posts by reach/flag/open, `restore` through the
+  format's `restoreSavedPlace`, and `worldStamp` (fixed colliders
+  only: movers and toggled panels never move it).
+- The native level's start is the start post. The ha29-spawn-posts
+  repair writes it from `world/spawn`, so it is the same place, and a
+  shard with no posts gets its spawn.
+- A shard with `world/waypoints` respawns at its checkpoint posts first
+  (its discovery places still follow until HA29's delete step), every
+  respawn settles on open ground (`openGroundNear`, rings of
+  `clearStand`), and Unstuck is two presses: near open ground first,
+  the checkpoint on a second press within 8 s. A shard with no posts
+  keeps the old placement exactly (the old Unstuck test is unchanged).
+- Left: the save side (PlayerDoc v2 holding a `SavedPlace` with the
+  stamp; a save shape change wants the lock, a version and a
+  migration), travel's host command, a skip volume tag for the
+  open-ground search, and the settle on the dedicated join seat.

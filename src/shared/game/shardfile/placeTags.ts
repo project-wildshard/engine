@@ -1,4 +1,5 @@
 import { linksTagged, parsePlaceTags, placesTagged, type PlaceAnchor, type PlaceLink, type PlacePoint, type PlaceTags, type PlaceVolume } from '@wildshard/format/placeTags';
+import type { PlatformSectionName } from '@wildshard/format/sections';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 
 /**
@@ -141,14 +142,14 @@ export function taggedRows(family: string, rows: readonly { readonly id: string;
 /** The parts of a product the index reads: its in-memory shard file and its sections by name. */
 export interface PlaceTagSource {
   readonly shardfile: Pick<Shardfile, 'props' | 'meshCollision' | 'targets' | 'runtime' | 'creatures' | 'movers'>;
-  readonly has: (name: string) => boolean;
-  readonly section: (name: string) => unknown;
+  readonly has: (name: PlatformSectionName) => boolean;
+  readonly section: (name: PlatformSectionName) => unknown;
 }
 
 /** Every placed row of a product that carries tags, by family (the format's `place-tag-rules` row list). */
 export function productTaggedRows(product: PlaceTagSource): TaggedPlaceRow[] {
   const shard = product.shardfile, spawns = shard.runtime?.spawns;
-  const listed = (name: string, field: string): readonly { readonly id: string; readonly tags?: readonly string[] }[] => {
+  const listed = (name: PlatformSectionName, field: string): readonly { readonly id: string; readonly tags?: readonly string[] }[] => {
     if (!product.has(name)) return [];
     const section = product.section(name);
     const rows = typeof section === 'object' && section !== null ? (section as Record<string, unknown>)[field] : undefined;

@@ -29,6 +29,7 @@ import { prepareReturns } from './nativeRuntimeLoans';
 import { recordPrimitives } from './hostPrimitives';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+import { productWaypoints } from '../../../shared/game/shardfile/waypoints';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
 import { countedShard } from './declaredSpawnCount';
@@ -378,7 +379,9 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // OF30: an older pending carcass restores by the declared rows' harvest
   const harvest = declaredHarvest(shard.rows);
   const heightAt = ground.heightAt, speed = plan.level.authorCap === true ? clamp(shard.authorCaps.speed, 0, plan.level.speed) : plan.level.speed;
-  const level = shardLevel(shard, { at: { x: shard.spawn.x, y: Math.max(shard.spawn.y, plan.level.stand ?? heightAt(shard.spawn.x, shard.spawn.z) + 0.1), z: shard.spawn.z }, yaw: shard.spawn.yaw, speed }, plan.level.ground);
+  // HOST-AUDIT HA29 (G26): the start is `world/waypoints`' start post (the spawn when the shard declares no posts)
+  const start = productWaypoints(product).start();
+  const level = shardLevel(shard, { at: { x: start.x, y: Math.max(start.y, plan.level.stand ?? heightAt(start.x, start.z) + 0.1), z: start.z }, yaw: start.yaw, speed }, plan.level.ground);
   // OF22b0: the declared spawns stand in the native level as in an ordinary upload's, beside the assembly's hosts, and the
   // declared creature host drives them (`installRuntimeCreatures`, as OF19b0 does beside a runtime plan's keeper)
   // A placement loan belongs to the roster's existing birth point and save adapter.

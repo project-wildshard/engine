@@ -23,7 +23,8 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { netInteractCommands, netRide, netTickCommands } from '../../shared/host/standalone/netInput';
 import { residentFallNet, shardPlayArea } from './standalone/fallFloor';
 import { installPersonalLoot, personalCoinTable, personalItemTable } from '@wildshard/engine/game/loot/personal';
-import { installRoomRespawn } from '@wildshard/engine/game/roomRespawn';
+import { installRoomRespawn, type RoomPlacement } from '@wildshard/engine/game/roomRespawn';
+import { productWaypoints } from '@wildshard/engine/game/shardfile/waypoints';
 import type { GrappleTickContext } from '@wildshard/engine/game/grapple/native';
 import { serverPlaces } from '@wildshard/engine/game/quest/serverPlaces';
 import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
@@ -196,7 +197,7 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
   if (!/^[a-z0-9][a-z0-9-]*$/u.test(provided.shard.identity.slug)) throw new Error('Invalid native product identity');
   await prepareAssetDecoders();
   // NL5: rope decks come from the product's `client/plan`; a sections-only input (a shard) has none to build
-  let plan: HeadlessRuntimePlan, source = provided.shard, places: readonly PlaceArea[] = [], decks = provided.product;
+  let plan: HeadlessRuntimePlan, source = provided.shard, places: readonly PlaceArea[] = [], placement: RoomPlacement | undefined, decks = provided.product;
   if (provided.sections !== undefined) {
     await refuseWrongSides(source, provided.sections);
     const declaration = parseNativeRuntimePlan(provided.sections.get('sim/runtime-plan'));
@@ -215,13 +216,16 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
     plan = await prepareFolderRuntimePlan(product, provided.assets, headlessAssemblyPorts(provided.rapier, room));
     if (product.has('economy/loot')) plan = { ...plan, economy: product.section('economy/loot') };
     places = await serverPlaces(product);
+    // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` respawns at its checkpoint posts too, and takes the generic
+    // placement (settle on open ground, two-step Unstuck); one with no posts keeps its places and placement as before
+    if (product.has('world/waypoints')) { places = [...productWaypoints(product).checkpoints(), ...places]; placement = {}; }
   }
   const identity = { id: source.identity.slug, seed: source.identity.seed };
   if (plan.level.id !== identity.id || plan.level.seed !== identity.seed) throw new Error('Native runtime simulation identity mismatch');
   // MIRROR-SALT-ZONE MSZ9b: the product's `world/vehicles`, run by `VehicleRuntime` beside the declared movers
   const vehicles = provided.sections !== undefined ? shardVehicles(source, provided.sections) : decks === undefined ? shardVehicles(source) : folderVehicles(decks);
   return { ...plan, install: (host, context) => {
-    installRoomRespawn(host, places);
+    installRoomRespawn(host, places, placement);
     if (places.length > 0) registerInstalled(host, 'places'); // SS3: a room respawns its players at the page's named places
     installRopeDecks(host, decks, context.restoring); // NL5: the planks the page stands on
     installCableModes(host.scope, source.modes?.traverse ?? [], host.flags).bindNative(host);
