@@ -50,6 +50,8 @@ export interface RulerReport {
   readonly reader: TreeReader;
   readonly tables: { readonly plan: ClientPlanRoots; readonly native: NativeAssemblyRoots };
   readonly register: readonly RegisterRule[];
+  /** HA4: shard-format HA1's four one-user counters over these products, and the names behind each. */
+  readonly declared: { readonly counts: Readonly<Record<string, number>>; readonly names: Readonly<Record<string, Readonly<Record<string, string>>>> };
 }
 export interface MeasureOptions {
   readonly tables?: Readonly<Record<string, TableRule>>;
@@ -64,7 +66,7 @@ export function folderRootModules(dir: string, tables?: { readonly plan?: Client
 export function measure(users: readonly { readonly slug: string; readonly roots: Iterable<string>; readonly held?: ReadonlySet<string> }[], reader: TreeReader, options?: MeasureOptions): Map<string, ModuleUse>;
 export function oneUserLines(modules: ReadonlyMap<string, ModuleUse>, slugs: readonly string[]): Map<string, OneUserTotal>;
 export function rule(dirs: readonly string[], options?: { readonly root?: string; readonly today?: string; readonly register?: readonly RegisterRule[] }): RulerReport;
-export function formatTable(report: Pick<RulerReport, 'format' | 'options' | 'products' | 'ruled' | 'today' | 'totals'>): string;
+export function formatTable(report: Pick<RulerReport, 'format' | 'options' | 'products' | 'ruled' | 'today' | 'totals'> & Partial<Pick<RulerReport, 'declared'>>): string;
 export declare const STATUSES: readonly ['platform', 'pending', 'no-row', 'charged-back', 'silly'];
 export type Status = (typeof STATUSES)[number];
 export interface RegisterRule { readonly key: string; readonly verdict: string; readonly decision?: string; readonly users: readonly string[]; readonly recheck?: string }

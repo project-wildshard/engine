@@ -9,14 +9,17 @@
 // HR4: the shell (the app entry with no product loaded) is a user only of the modules SHELL_CONTROL names, not of
 // whole folders (HA0 d); `@wildshard/format/*` modules resolve through the pinned format package's exports map and are
 // charged like any host, reported under `format`, published files only (HA0 e).
-// Report-only: nothing here fails a commit.
-// Usage: node src/scripts/host-ruler.mjs --products <product-dir>... [--json]
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// Report-only: nothing here fails a commit. HOST-AUDIT HA4: it feeds the register. `--feed` writes each register row's
+// measured users and the four one-user counters into lint/host-register.json; `--feed-check` exits 1 when the committed
+// register disagrees (test/host-register-feed.test.ts runs it over every pin).
+// Usage: node src/scripts/host-ruler.mjs --products <product-dir>... [--json] [--feed | --feed-check]
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { parseSync } from 'vite';
 import { CLIENT_PLAN, CLIENT_PLAN_ROOT, ENGINE_ROOT, SECTION_HOSTS, clientPlanRoots, modulePath, folderRoots, resolveModule } from './host-ruler/roots.mjs';
 import { NATIVE_ASSEMBLY, NATIVE_ASSEMBLY_ROOT, NATIVE_HOSTS, nativeAssemblyRoots, folderServerRoots } from './host-ruler/server-roots.mjs';
-import { REGISTER, namesBinding, readHostRegister } from './host-ruler/register.mjs';
+import { REGISTER, feedRegister, formatRegister, namesBinding, readHostRegister } from './host-ruler/register.mjs';
+import { declaredCounts, declaredFacts } from './host-ruler/declared.mjs';
 
 /** Dispatch tables: a module whose entries a product reaches one by one through its declarations. The module itself
  * runs (its lines count for every product that reaches it); `static` and `dynamic` say which of its own imports are
@@ -360,7 +363,7 @@ const PLATFORM_VERDICTS = new Set(['engine', 'game']);
 const statusOf = (row, today) => {
   if (row === undefined) return 'no-row';
   if (PLATFORM_VERDICTS.has(row.verdict)) return 'platform';
-  if (row.verdict === 'silly') return 'silly';
+  if (row.verdict === 'silly' || row.verdict === 'dead') return 'silly';
   return row.recheck !== undefined && row.recheck >= today ? 'pending' : 'charged-back';
 };
 
@@ -456,8 +459,9 @@ export function rule(dirs, options = {}) {
   const register = options.register ?? readHostRegister(root).rows;
   const ruled = applyRegister(modules, reader, register, { today });
   const charges = optionCharges(modules, products, reader);
+  const declared = declaredCounts(dirs.map(declaredFacts));
   return { products, format: reader.format.version, today, modules, ruled, options: charges, oneUser: oneUserLines(modules, slugs), totals: shardTotals(ruled, slugs, charges),
-    root, reader, tables, register };
+    root, reader, tables, register, declared };
 }
 
 /** Every `.ts` file under `dir` (relative to `base`), tests and declaration files left out.
@@ -543,10 +547,12 @@ export function formatTable(report) {
   for (const product of report.products) for (const name of product.unmeasuredOptions) byOption.set(name, [...byOption.get(name) ?? [], product.slug]);
   const options = [...byOption].sort(([a], [b]) => a.localeCompare(b)).map(([name, slugs]) => `unmeasured option: ${name} (${slugs.join(', ')})`);
   // A silly row whose users no longer reach its module charges nobody: say so rather than drop the lines.
+  // HA4: shard-format HA1's four one-user counters over the same products.
+  const counts = Object.entries(report.declared?.counts ?? {}).map(([name, count]) => `one-user ${name}: ${count}`);
   const orphans = report.ruled.sillyShared.filter(row => row.users.length === 0).map(row => `silly row, no current user: ${row.key} (${row.lines} lines)`);
   return [`format package ${FORMAT} ${report.format}; register ${REGISTER}; today ${report.today}`,
     'one-user lines without register credit: "one-user lines"; with it: "charged" (no row + charged back + silly + option)',
-    line(head), `|${width.map((w, i) => i === 0 ? '-'.repeat(w + 2) : `${'-'.repeat(w + 1)}:`).join('|')}|`, ...rows.map(line), ...noRow, ...option, ...orphans, ...unmeasured, ...options].join('\n');
+    line(head), `|${width.map((w, i) => i === 0 ? '-'.repeat(w + 2) : `${'-'.repeat(w + 1)}:`).join('|')}|`, ...rows.map(line), ...noRow, ...option, ...orphans, ...unmeasured, ...options, ...counts].join('\n');
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
@@ -560,5 +566,11 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.fi
     oneUser: Object.fromEntries(report.ruled.modules), sillyShared: report.ruled.sillyShared, options: report.options, totals: Object.fromEntries(report.totals) },
     (key, value) => value instanceof Set ? [...value] : value, 2));
   else console.log(formatTable(report));
+  if (args.includes('--feed') || args.includes('--feed-check')) {
+    const file = join(report.root, REGISTER), fed = feedRegister(JSON.parse(readFileSync(file, 'utf8')), report.modules, report.declared.counts);
+    for (const change of fed.changes) console.log(`register: ${change}`);
+    if (args.includes('--feed')) writeFileSync(file, formatRegister(fed.register));
+    else if (fed.changes.length > 0) { console.error(`${REGISTER} disagrees with these products: run node src/scripts/host-ruler.mjs --products out/* --feed`); process.exitCode = 1; }
+  }
   if (args.includes('--inventory')) console.log(`\n${formatInventory(inventory(report, sharddevAt === -1 ? {} : { sharddev: args[sharddevAt + 1] }))}`);
 }

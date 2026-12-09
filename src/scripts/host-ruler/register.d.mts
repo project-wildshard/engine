@@ -1,6 +1,6 @@
 export declare const REGISTER: 'lint/host-register.json';
 export declare const RECHECK: string;
-export declare const VERDICTS: readonly ['engine', 'game', 'pending', 'borderline', 'silly'];
+export declare const VERDICTS: readonly ['engine', 'game', 'borderline', 'silly', 'dead'];
 export declare const TESTS: readonly ['twoRealUsers', 'noShardNouns', 'dataDriven', 'serverSafe', 'deletionTest', 'dataOnlyApi'];
 export type Verdict = (typeof VERDICTS)[number];
 export type HostTest = (typeof TESTS)[number];
@@ -22,8 +22,12 @@ export interface HostRegister {
   readonly sources: Readonly<Record<string, { readonly file: string; readonly rows: number }>>;
   readonly merged: readonly { readonly key: string; readonly kept: string; readonly merged: readonly string[] }[];
   readonly dropped: readonly { readonly key: string; readonly from: RegisterFrom; readonly reason: string }[];
+  /** HA4: shard-format HA1's four one-user counters, as the pinned products measure them. */
+  readonly counts: Readonly<Record<string, number>>;
   readonly rows: readonly RegisterRow[];
 }
+export function feedRegister<R extends { readonly rows: readonly { readonly key: string; readonly users: readonly string[] }[]; readonly counts?: Readonly<Record<string, number>> }>(
+  register: R, modules: ReadonlyMap<string, { readonly users: readonly string[] }>, counts: Readonly<Record<string, number>>): { register: R; changes: string[] };
 export function moduleFile(module: string, root?: string): string | null;
 export function namesBinding(text: string, binding: string): boolean;
 export function hostRegisterProblems(json: unknown, root?: string): string[];

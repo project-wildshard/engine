@@ -31,8 +31,8 @@ evidence for every fail. In the register a row's `score` names them `twoRealUser
 `serverSafe`, `deletionTest` and `dataOnlyApi`.
 
 1. **Two real users.** Two shards drive it today. *Exception:* a register row with verdict `engine` or `game` on a
-   Jake decision (day-one features G473–G484; one-user hosts Jake approved one by one, G595), or a `pending` row that
-   names its expected user and a recheck date. A pending row whose user never adopts it by its recheck charges back.
+   Jake decision (day-one features G473–G484; one-user hosts Jake approved one by one, G595). Since HOST-AUDIT HA4
+   Jake approves only a KEEP verdict on a one-user host; `pending` is gone.
 2. **No shard nouns.** No shard names, ids, shard-only constants or `if (shard === …)` / `mode === 'board'` branches.
 3. **Data-driven.** Shards differ only in the data they declare, not in parameter lists shaped like one shard.
 4. **Server-safe**, or labelled as client-only presentation.
@@ -47,7 +47,7 @@ evidence for every fail. In the register a row's `score` names them `twoRealUser
 | 6 / 6 (or 5 / 6 failing only test 1 under its exception) | **Real engine feature** or **real game host** | `engine` / `game` | Counts as platform |
 | 3–5 | **Borderline** | `borderline` | Named fix, a plan row and an owner; counts back to its shard if unfixed by its `recheck` |
 | 0–2 | **Silly**: shard logic in a generic coat | `silly` | Loses credit at once; moves back to the shard as data, AssemblyScript or listed view code |
-| not yet judged | **Pending** | `pending` | Awaits its second user or Jake's one-by-one approval (G595); charges back after its `recheck` |
+| no pinned product reaches it | **Dead** | `dead` | Its SILLY-LIST row deletes it; a user reaching it refuses the register |
 
 **Single-shot code** (exactly one use, no plausible second user) is never a new host. It becomes a row, a number or an
 AssemblyScript script.
@@ -66,12 +66,21 @@ has grown the codebase; the hosts earn it back only as more shards adopt them.
 [`lint/host-register.json`](../lint/host-register.json) is the one list of host verdicts: one row per module or
 `module#binding`, keyed by its side-first engine path (`src/client/game/x.ts`) or its format package path
 (`@wildshard/format/src/format/x.ts`). Each row has a `verdict`, an optional `score`, the G or J `decision` behind it,
-the `users` known when it was written, a `recheck` date (pending and borderline only) and `from`, the old-list line it
-came from. A binding row is more specific than its module's row.
+its `users`, a `recheck` date (borderline only) and `from`, the old-list line it came from. A binding row is more
+specific than its module's row.
+
+**Users are measured (HOST-AUDIT HA4).** `node src/scripts/host-ruler.mjs --products out/* --feed` writes each row's
+users, every pinned product that reaches its module (the shell left out), and `counts`, shard-format HA1's four
+one-user counters (server hosts, page kinds, sections, named-file families) read the same way from the same products.
+`test/host-register-feed.test.ts` runs over every pin and refuses a register that disagrees, so a pin that changes who
+reaches a host rewrites the register in the same commit. HA4 gave the 133 pending rows and the one borderline row their
+SILLY-LIST verdict (meta `docs/plans-jake/support/host-audit/SILLY-LIST.md`), named in each row's note; each landed
+HOST-AUDIT row updates its verdicts.
 
 `src/scripts/host-ruler/register.mjs` reads it and refuses a row whose module is missing, whose binding the module never
 names, whose decision id is not in the pinned decision lists the register carries, or whose recheck date is missing or
 misplaced; and it refuses unless the row count equals the source rows minus the listed `merged` and `dropped` ones.
 HR5 migrated it from engine's old pending-users list, chargeback table, host reviews and listed-view list, and
 singleplayer HOST-BAR's G571 and G599–G677 lines; `sources` names each at the engine commit it was read from. HR9
-retired those lists, the old census and the one-off migration script with them. Stale pending rows carry one recheck date, 2026-12-11 (Kitchen Sink Q4).
+retired those lists, the old census and the one-off migration script with them. HA4 deleted the singleplayer-era
+`lint/shard-platform.json`, `lint/shard-coupling.json` and the custom-section census.

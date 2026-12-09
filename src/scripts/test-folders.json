@@ -13,6 +13,7 @@
   "test/host-ruler-roots.test.ts": ["pine-hollow"],
   "test/host-ruler.test.ts": ["pine-hollow"],
   "test/host-ruler-server-roots.test.ts": ["pine-hollow", "driftwood-isle"],
+  "test/host-register-feed.test.ts": ["brasscap-mesa", "driftwood-isle", "far-reach", "nalati-grasslands", "nine-dragon-stack", "open-plot-alien-plain", "open-plot-clockwork-canyon", "open-plot-coral-drift", "open-plot-desert-ruin", "open-plot-ember-forge", "open-plot-fossil-badlands", "open-plot-frostline-peaks", "open-plot-jungle-ziggurat", "open-plot-lantern-bayou", "open-plot-mosslight-ruins", "open-plot-night-market", "open-plot-patchwork-fairground", "open-plot-saltwind-lighthouse", "open-plot-sky-harbor", "open-plot-sky-race", "open-plot-starfall-observatory", "open-plot-thin-ice", "pine-hollow", "sunscar-dunes", "mossgate", "mirror-salt", "glowfen"],
   "test/host-primitives.test.ts": ["driftwood-isle"],
   "test/nalati-audio-phrases.test.ts": ["nalati-grasslands"],
   "test/nalati-native-phrases.test.ts": ["nalati-grasslands"],
