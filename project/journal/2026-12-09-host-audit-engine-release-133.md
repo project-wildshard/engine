@@ -24,3 +24,11 @@
   and failed the last two days, so waiting on it would have meant a
   red gate around 02:00. It was cancelled and this line lands as the
   head v0.1.133 cuts from.
+- Next came the late daily box-load (cron 08:23, fired at 23:30),
+  which takes about 22 m and failed the last two days. The
+  journal-only heads also take ci's docs fast path, and the train
+  cuts only from a sha with the full ci job set, so each new head
+  needs a dispatched qualification ci. box-load was cancelled, this
+  line lands, and a qualification ci runs on it before the cut. The
+  other late daily crons (packs, shelter, map audit, cdn) finish green
+  in a minute or two.
