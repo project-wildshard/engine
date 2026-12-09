@@ -701,6 +701,7 @@
     "src/client/game/generators/pickups.ts": "client",
     "src/client/game/grapple/declaredGrapple.ts": "client",
     "src/client/game/grapple/fontPreparation.ts": "client",
+    "src/client/game/grapple/guard.ts": "client",
     "src/client/game/grapple/netClaw.ts": "client",
     "src/client/game/grapple/ribbon.ts": "client",
     "src/client/game/grapple/tool.ts": "client",

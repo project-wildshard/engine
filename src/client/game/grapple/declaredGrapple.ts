@@ -7,7 +7,8 @@ import { ItemCatalogue } from '../../../shared/game/loadout/itemCatalogue';
 import { declaredGrappleProfile, declaredGrappleRow, type DeclaredGrappleRow } from '../../../shared/game/grapple/declared';
 import { hasLentLook, lendLooks } from '../shardfile/lentLooks';
 import { runtimeLookMaterials } from '../shardfile/runtimeFolder';
-import { GrappleTool, grappleGuard } from './tool';
+import { GrappleTool } from './tool';
+import { grappleGuard } from './guard';
 
 /** The rope's node count: the ribbon is one quad strip of two vertices a node. */
 const ROPE_POINTS = 24;

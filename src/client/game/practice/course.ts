@@ -13,7 +13,7 @@ import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { ShardContext } from '../shard/context';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { pageRidingMount } from '../riding/client';
-import { GrappleTool } from '../grapple/tool';
+import type { GrappleTool } from '../grapple/tool';
 import { buildPracticeScene } from './scene';
 import { NumericCourse } from './numericCourse';
 
@@ -52,8 +52,9 @@ class CourseController {
     }
   }
   private tool():GrappleTool {
-    const tool=this.host.game.app.equipment?.tools.find(item=>item instanceof GrappleTool);
-    if(!(tool instanceof GrappleTool))throw new Error('Hook practice needs the equipped grapple tool');return tool;
+    // HOST-AUDIT HA5: found by its claw slot, so a practice course loads no grapple of its own
+    const tool=this.host.game.app.equipment?.tools.find((item):item is GrappleTool=>'useClaw' in item);
+    if(tool===undefined)throw new Error('Hook practice needs the equipped grapple tool');return tool;
   }
   private get available():boolean {return 'course' in this.entry||this.horse!==null;}
   enter():void {

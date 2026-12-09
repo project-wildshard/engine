@@ -44,3 +44,10 @@ subject already has, one commit per side or family:
 - client/game/plugin/ dissolved in three commits (one lint budget each). Vehicles first: followed movers, mover views and the mover-events merge to movers/; followed vehicles, vehicle fx, prediction, sounds, the seat view and steering to vehicles/.
 - Then the held weapons: bladeMoves, heldEquipment, heldFirearm, heldRecipe, heldTool and weaponFamily to weapons/.
 - Then the rest, and with it every folder called plugin: audio.ts to audio/runtimeAudio.ts, ui.ts to ui/scriptViews.ts, context, headless and their tests to shard/, geometry and scene to models/, shaderFamily to looks/, bossStorm to boss/, the channel view to animation/. No plugin file was dead (every one has an importer).
+
+## Grapple loads only where a zone declares it
+
+- clientWorker no longer imports the grapple tool or the wire claw: it finds the tool by its claw slot (`useClaw`), with the tool type imported as a type, and loads netClaw only when a tool is there. A zone with no grapple loads neither.
+- The guard a world piece reads (`grappleGuard`) moves to grapple/guard.ts, so worldEntry no longer pulls the tool in. The practice course finds the tool the same structural way.
+- The page grapple and the data-cell grapple were already dynamic imports behind a `modes.grapple` row with a profile. The ruler follows those imports, so it still names Driftwood and Nalati as reaching tool.ts; at run time only Nine (the one pin with a grapple row) loads it.
+- Left: the server. simulation.ts installs the declared grapple synchronously from a static import (all 27 products reach server/game/grapple/native.ts); making it lazy needs an async prepare step. Noted for later.

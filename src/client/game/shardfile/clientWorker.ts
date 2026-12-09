@@ -54,8 +54,7 @@ import { showError } from '@wildshard/engine/ui/ErrorModal';
 import { saveSetting, type OptionValue } from '@wildshard/engine/ui/Settings';
 import { netNeighbourRegion } from '../grid/neighbourRows';
 import { mountOf } from '../../../shared/game/riding/entered';
-import { GrappleTool } from '../grapple/tool';
-import { netClaw } from '../grapple/netClaw';
+import type { GrappleTool } from '../grapple/tool';
 import type { Mount } from '../riding/mount';
 import { NetMovers } from '../movers/moverViews';
 import { spawnHeldBytes, spawnListed } from '../boot/spawnDownload';
@@ -690,12 +689,16 @@ async function startWorkerClient(ports: WorkerClientPorts, card: ReturnType<type
     if (body !== null) mount.enter(body.entityId);
   };
   // J116: a hook tool's claw reads this player's rows, so it waits for the server to name them. A grid cell holds its own tool.
+  // HOST-AUDIT HA5: the tool is found by its claw slot and the wire claw loads with it, so a zone with no grapple loads neither.
   let clawed: GrappleTool | null = null;
   const bindClaw = (): void => {
-    const tool = ports.tools().find(item => item instanceof GrappleTool) ?? null, id = client.welcome?.player;
+    const tool = ports.tools().find((item): item is GrappleTool => 'useClaw' in item) ?? null, id = client.welcome?.player;
     if (tool === clawed || id === undefined) return;
     clawed?.useClaw(null); clawed = tool;
-    tool?.useClaw(course => netClaw(client, id, net.hooks, course));
+    if (tool !== null) void import('../grapple/netClaw').then(({ netClaw }) => {
+      if (clawed === tool && !scope.disposed) tool.useClaw(course => netClaw(client, id, net.hooks, course));
+      return undefined;
+    });
   };
   scope.onDispose(() => { clawed?.useClaw(null); clawed = null; });
   wirePage.bind(client, id => { net.wire.interact(id); }, stop, (handle, to) => headOf(bodies.get(handle)?.body, to), act => { client.act(act); });

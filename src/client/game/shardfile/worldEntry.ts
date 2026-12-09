@@ -1,6 +1,6 @@
 import { Group, type Object3D } from 'three';
 import type { Scope } from '@wildshard/engine/app/scope';
-import { grappleGuard } from '../grapple/tool';
+import { grappleGuard } from '../grapple/guard';
 import type { Piece } from '@wildshard/engine/world/registry';
 import { readColliderRows } from '@wildshard/engine/models/colliders';
 import { floorAtRects } from '@wildshard/engine/physics/box';
