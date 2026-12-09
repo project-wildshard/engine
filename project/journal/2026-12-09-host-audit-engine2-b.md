@@ -286,3 +286,14 @@ give `slots`, `equip` and an `items/held/<class>/` document. Arms built
 from rows alone would guess the rest, and their step and save names
 hang off the slots id, so a guess could break a save. Format has to
 say those fields (or a rule deriving them) first.
+
+### Codex round 3 on the tab rows (NO, two gaps, left)
+
+Both are places the new rows don't reach yet, not changes to a zone
+without them, so they wait:
+- a compiled-runtime shard's grid stay applies no tab rows (the cell
+  HUD's gate is for data cells only);
+- a standalone runtime-owned page dresses its tabs but installs no
+  declared atlases, so an atlas glyph there stays blank.
+
+Three rounds done on the tab work.
