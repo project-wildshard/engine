@@ -49,6 +49,7 @@ export const SECTION_HOSTS = Object.freeze({
   'world/vehicles': ['src/server/game/plugin/vehicleRuntime.ts#installVehicles', 'src/client/game/plugin/followedVehicles.ts#FollowedVehicles'],
   'world/traversal': ['src/shared/game/shardfile/portalTraversal.ts#createPortalTraversal'],
   'world/spawn': [], // Level admission metadata.
+  'world/field': [], // HOST-AUDIT HA2: no host reads it (no pin carries it); format 0.89.0 deletes the section.
   'world/physics': [], // Handed to the runtime's explicitly imported native host.
   'world/days': ['src/shared/game/shard/declaredRows.ts#declaredDay'],
   'world/weather': ['src/shared/game/shard/declaredRows.ts#declaredWeather'],

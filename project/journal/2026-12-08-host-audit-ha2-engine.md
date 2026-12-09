@@ -35,3 +35,4 @@ commit once api-server deploys 0.89.0.
 
 `combat.targets` and `population.wildlife` stay (HA15).
 - lint/page-events.json drops ui.ts as a `boss.attempt` producer: the keeper fight that emitted it is gone, and chapterDirector, Boss.ts and client.ts still produce it.
+- The ruler measures it: grapple/tool.ts and ribbon.ts drop from all 27 products to 3 (Driftwood, Nalati, Nine), bossStorm to 2. host-ruler roots keep `world/field` with no host while the pin is 0.88.3.
