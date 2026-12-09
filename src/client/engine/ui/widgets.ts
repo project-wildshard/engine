@@ -1,5 +1,6 @@
-import type { Badge, Banner, Binding, Chip, HudSlot, MapLayer, Meter, ModeVerbs, Purse, Readout, ShowRule, Slotbar, Theme, UiWidget } from '@wildshard/format/uiWidgets';
+import type { Badge, Banner, Binding, Chip, HudSlot, MapLayer, Meter, ModeVerbs, Plate, Purse, Readout, ShowRule, Slotbar, Theme, UiWidget } from '@wildshard/format/uiWidgets';
 import { modeVerbsContext } from '../input/gameplay';
+import { declarePlateRange } from './Combat';
 import { app } from '../app/runtime';
 import { engineBanner, serveRead } from './engineReads';
 import type { Scope } from '../../../shared/engine/app/scope';
@@ -262,10 +263,14 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
   if (layers.length > 0 && height !== undefined) serveRead('place.layer', () => {
     const y = height(); return y === undefined ? undefined : layers.find(layer => y >= layer.from && y < layer.to)?.label;
   }, ports.scope);
+  // HA28: a normal-rank plate sets how far the creatures' head bars show; its level, con and status, and the elite and boss
+  // plates, wait for creature levels and a status feed on the page
+  const plate = widgets.find((d): d is Plate => d.kind === 'plate' && d.rank === 'normal');
+  if (plate !== undefined) declarePlateRange(plate.range, ports.scope);
   const theme = widgets.find((d): d is Theme => d.kind === 'theme');
   if (theme !== undefined) applyTheme(theme, ports.scope);
   for (const d of widgets) {
-    if (d.kind === 'banner' || d.kind === 'theme' || (d.kind === 'verbs' && ports.mode !== undefined) || (d.kind === 'mapLayer' && height !== undefined)) continue;
+    if (d.kind === 'banner' || d.kind === 'theme' || d === plate || (d.kind === 'verbs' && ports.mode !== undefined) || (d.kind === 'mapLayer' && height !== undefined)) continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere; everything else draws in a later step

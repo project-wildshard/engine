@@ -45,6 +45,12 @@ export function aimReadout(info: { kind: string; distance: number } | null): { k
   return bossAim;
 }
 const BAR_DIST = 60;                       // m: bars only this close
+/** HOST-AUDIT HA28: a declared `plate` row for the normal rank sets how far its bars show (m), for its scope's life. */
+let plateRange: number | null = null;
+export function declarePlateRange(range: number, scope: { onDispose: (run: () => void) => void }): void {
+  const own = range; plateRange = own;
+  scope.onDispose(() => { if (plateRange === own) plateRange = null; });
+}
 const BAR_HOLD = 4000;                     // ms: a bar stays up this long after the last hit
 const BAR_MAX = TIER === 'phone' ? 6 : 12;  // pooled bar elements
 const AIM_TOL = 1.2;                       // m: "aimed at it" — animal passes within this of the aim ray
@@ -316,7 +322,8 @@ export class Combat {
       const show = now - a.lastHitT < BAR_HOLD || a === this.aimed || a === this.aimedSource || (lockOn.state === 'locked' && a === lockOn.target); // the locked enemy keeps its tag (E50, N)
       if (!show) return;
       const d2 = a.position.distanceToSquared(_o);
-      if (d2 > BAR_DIST * BAR_DIST) return;
+      const shown = plateRange ?? BAR_DIST;
+      if (d2 > shown * shown) return;
       // keep the BAR_MAX nearest (insertion into a short sorted list)
       let k = n < BAR_MAX ? n : -1;
       if (k < 0) { if (d2 >= (cd[BAR_MAX - 1] ?? Infinity)) return; k = BAR_MAX - 1; } else n++;

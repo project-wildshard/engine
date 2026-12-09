@@ -499,3 +499,11 @@ have none of.
   tick) and `activity.laps` (its current lap). Both come from the same
   owned lines the race clock draws, so a declared chip can show a
   race. `activity.score`, `wave` and `waves` have no owner yet.
+
+## HA28: normal plates
+
+- A normal-rank `plate` sets how far the creatures' head bars show
+  (`declarePlateRange`). The engine's 60 m stays when no plate is
+  declared. Its `level`, `con` and `status`, and the elite and boss
+  plates, still wait: the page has no creature levels or status feed
+  yet.

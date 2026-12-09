@@ -149,3 +149,11 @@ test('HA28: the map layers name the band the feet stand in as the place.layer re
   y = 40; expect(engineRead('place.layer')).toBeUndefined();
   own.dispose(); y = 7; expect(engineRead('place.layer')).toBeUndefined();
 });
+
+test('HA28: a normal-rank plate sets the head bars\' range and is not waiting; an elite one still waits', () => {
+  const handles = mountDeclaredWidgets([
+    { kind: 'plate', id: 'w.near', rank: 'normal', level: false, con: false, range: 25, status: false },
+    { kind: 'plate', id: 'w.elite', rank: 'elite', level: true, con: true, range: 40, status: true },
+  ], { hud: { widget: () => undefined }, system: () => undefined, scope, read: () => undefined });
+  expect(handles.waiting).toEqual(['w.elite']);
+});
