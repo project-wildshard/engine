@@ -593,3 +593,13 @@ have none of.
 - Then the API moved to 0.95.0, so 0.95.0 is pinned too. Its HA20
   and HA17 steps are `affects: []`: a same-output cook record at
   1.39.0. `actors/senses` joins the section table unhosted.
+
+## HA30: the player/levels reader
+
+- `src/shared/game/systems/playerLevels.ts` reads the row: the level
+  (held at `top`), its band, the XP into it and to the next, the con
+  colour against a foe's level difference, and each source's XP.
+- Left: the engine has no XP owner yet. Awards on kill, quest, find,
+  gather, craft and daily, the saved XP, the `progress.level`,
+  `progress.xp` and `progress.xp.next` reads, and con colours on the
+  normal plate all sit on top of this reader.

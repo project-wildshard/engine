@@ -2144,6 +2144,7 @@
     "src/shared/game/systems/cellField.ts": "shared",
     "src/shared/game/systems/effects/starterEffects.ts": "shared",
     "src/shared/game/systems/effects/timedEffects.ts": "shared",
+    "src/shared/game/systems/playerLevels.ts": "shared",
     "src/shared/game/systems/looks/grassField.ts": "shared",
     "src/shared/game/systems/looks/trampleField.ts": "shared",
     "src/shared/game/weapons/heldBowBase.ts": "shared",
