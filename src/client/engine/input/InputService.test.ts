@@ -128,3 +128,26 @@ test('MF14: a context relabelled in place shows on the next pull, with no signal
   expect(painted.at(-1)).toBe('Zip');
   scope.dispose();
 });
+
+test('HA28: ammo.next and mode.toggle bind the same actions as bolt.cycle and hover', () => {
+  const scope = new Scope('input-alias'), input = new InputService(() => 10), calls: string[] = [];
+  try {
+    // data under the generic names: a context, its keys, its blocks and its touch verb
+    input.register({ id: 'held', actions: ['ammo.next', 'mode.toggle'], keys: { 'ammo.next': ['KeyB'], 'mode.toggle': ['KeyH'] },
+      touch: { relabel: {}, verbs: { 'verb.1': { action: 'ammo.next', label: 'Bolts', icon: 'bolt' } } } }, scope);
+    input.register({ id: 'menu', actions: ['pause'], blocks: ['mode.toggle'], enabled: () => calls.includes('menu') }, scope);
+    input.push('held', scope); input.push('menu', scope);
+    // the engine binds its own names
+    input.bind('bolt.cycle', () => { calls.push('bolt.cycle'); }, scope);
+    input.bind('hover', () => { calls.push('hover'); }, scope);
+    input.executeCommand({ kind: 'physical', code: 'KeyB', on: true, at: 1 });
+    input.executeCommand({ kind: 'physical', code: 'KeyH', on: true, at: 2 });
+    expect(calls).toEqual(['bolt.cycle', 'hover']);
+    // a press under either name, and a query under either name
+    input.press('mode.toggle'); input.press('bolt.cycle');
+    expect(calls).toEqual(['bolt.cycle', 'hover', 'hover', 'bolt.cycle']);
+    expect(input.held('ammo.next')).toBe(true); expect(input.held('hover')).toBe(true);
+    calls.push('menu');
+    expect(input.allowed('mode.toggle')).toBe(false); expect(input.allowed('hover')).toBe(false);
+  } finally { scope.dispose(); }
+});

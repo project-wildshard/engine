@@ -239,3 +239,5 @@ lands.
   chip stays on the legacy `magazine` flag until D. The migration
   fills `magazine` for a throwing row (legacyAmmoKind), and reading
   that as a reload chip would show one on Nalati's spears.
+
+Commits: the pin; the action aliases (InputService);

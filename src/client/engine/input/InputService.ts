@@ -32,6 +32,27 @@ export interface InputState {
   bufferMs: number; contexts: string[]; recent: { action: Action; at: number }[];
 }
 interface Context { def: InputContextDef; scope: Scope }
+/** HOST-AUDIT HA28 (S82): the format's generic core actions, `ammo.next` (the next ammo kind) and `mode.toggle` (the held
+ *  movement mode), read as the engine's own names until the D step renames them, so data under either name binds the same
+ *  action and a player's saved keys stay where they were. */
+export const ACTION_ALIASES: Readonly<Partial<Record<string, Action>>> = Object.freeze({ 'ammo.next': 'bolt.cycle', 'mode.toggle': 'hover' });
+/** The action the engine binds for a name data may use. */
+export const engineAction = (action: Action): Action => ACTION_ALIASES[action] ?? action;
+const aliased = (actions: readonly Action[]): boolean => actions.some(action => ACTION_ALIASES[action] !== undefined);
+const engineKeys = <T>(record: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries(Object.entries(record).map(([action, value]) => [engineAction(action as Action), value]));
+/** A context's def with every aliased action under the engine's name; an unaliased def is kept as it is. */
+function engineDef(def: InputContextDef): InputContextDef {
+  const listed = Array.isArray(def.actions) ? def.actions as readonly Action[] : Object.keys(def.actions) as Action[];
+  const verbs = def.touch?.verbs === undefined ? [] : Object.values(def.touch.verbs).map(verb => typeof verb === 'object' ? verb.action : verb).filter(verb => verb !== undefined);
+  if (!aliased([...listed, ...(Array.isArray(def.blocks) ? def.blocks as readonly Action[] : []), ...Object.keys(def.keys ?? {}) as Action[], ...verbs])) return def;
+  const touch = def.touch;
+  return { ...def,
+    actions: Array.isArray(def.actions) ? (def.actions as readonly Action[]).map(engineAction) : engineKeys(def.actions as Readonly<Record<string, (pressed: boolean) => void>>),
+    ...(Array.isArray(def.blocks) ? { blocks: (def.blocks as readonly Action[]).map(engineAction) } : {}),
+    ...(def.keys === undefined ? {} : { keys: engineKeys(def.keys as Readonly<Record<string, readonly string[]>>) }),
+    ...(touch?.verbs === undefined ? {} : { touch: { ...touch, verbs: Object.fromEntries(Object.entries(touch.verbs).map(([slot, verb]) =>
+      [slot, verb === undefined ? verb : typeof verb === 'object' ? { ...verb, action: engineAction(verb.action) } : engineAction(verb)])) } }) };
+}
 interface RefreshFrame { wanted: Set<Action>; actions: (Action | undefined)[] }
 /** KP3: the browser's tab and window letters (W close, T new tab, N new window); Chrome lets a page take them only in fullscreen */
 const RESERVED_LETTERS = new Set(['KeyW', 'KeyT', 'KeyN']);
@@ -78,7 +99,8 @@ export class InputService {
   captureAim: (() => AimCommand) | null = null;
   get commandAim(): AimCommand | undefined { return this.activeAim; }
   /** Replay invokes precisely the same semantic action path as a device or UI gesture. */
-  executeCommand(command: ActionCommand): void {
+  executeCommand(given: ActionCommand): void {
+    const alias = 'action' in given ? ACTION_ALIASES[given.action] : undefined, command = alias === undefined ? given : { ...given, action: alias };
     if (!Number.isFinite(command.at) || command.at < 0 || ((command.kind === 'axis' || command.kind === 'look') && !(Number.isFinite(command.x) && Number.isFinite(command.y)))) throw new RangeError('Invalid input command');
     // An axis write runs no callback, so only a recorder can observe its aim: the per-frame stick never samples one.
     const previousAim = this.activeAim, aim = command.aim ?? previousAim ?? (command.kind === 'axis' && this.recordCommand === null ? undefined : this.captureAim?.());
@@ -122,12 +144,12 @@ export class InputService {
       || state.axes.some((entry) => ![entry.x, entry.y].every(Number.isFinite))
       || state.contexts.some((id) => !this.definitions.has(id))) throw new RangeError('Invalid input snapshot');
     this.physical.clear(); for (const code of state.physical) this.physical.add(code);
-    this.manual.clear(); for (const action of state.manual) this.manual.add(action);
-    this.down.clear(); for (const action of state.down) this.down.add(action);
-    this.ups.clear(); for (const action of state.ups) this.ups.add(action);
-    this.presses.clear(); for (const entry of state.presses) this.presses.set(entry.action, entry.at);
-    this.axes.clear(); for (const entry of state.axes) this.axes.set(entry.action, { x: entry.x, y: entry.y });
-    this.buffer.ms = state.bufferMs; this.recent.splice(0, this.recent.length, ...state.recent.map((entry) => ({ ...entry })));
+    this.manual.clear(); for (const action of state.manual) this.manual.add(engineAction(action));
+    this.down.clear(); for (const action of state.down) this.down.add(engineAction(action));
+    this.ups.clear(); for (const action of state.ups) this.ups.add(engineAction(action));
+    this.presses.clear(); for (const entry of state.presses) this.presses.set(engineAction(entry.action), entry.at);
+    this.axes.clear(); for (const entry of state.axes) this.axes.set(engineAction(entry.action), { x: entry.x, y: entry.y });
+    this.buffer.ms = state.bufferMs; this.recent.splice(0, this.recent.length, ...state.recent.map((entry) => ({ ...entry, action: engineAction(entry.action) })));
     // Keep scope ownership and disposers; only the stack order is saved data.
     const removed = this.stack.filter((entry) => !state.contexts.includes(entry.def.id));
     for (const entry of removed) this.pop(entry.def.id);
@@ -168,7 +190,8 @@ export class InputService {
   private readonly now: () => number;
   private paint: ((labels: Partial<Record<DiscSpot, TouchRelabel>>) => void) | undefined;
   constructor(now: () => number) { this.now = now; }
-  register(def: InputContextDef, scope: Scope): void {
+  register(given: InputContextDef, scope: Scope): void {
+    const def = engineDef(given);
     if (this.definitions.has(def.id)) throw new Error(`Duplicate input context: ${def.id}`);
     if (def.keysFrom !== undefined && !this.definitions.has(def.keysFrom)) throw new Error(`Unknown key source context: ${def.keysFrom}`);
     const entry = { def, scope }; this.definitions.set(def.id, entry); this.contextRevision++;
@@ -185,8 +208,8 @@ export class InputService {
   }
   pop(id: string): void { let at = -1; for (let index = 0; index < this.stack.length; index++) if (this.stack[index]?.def.id === id) { at = index; break; } if (at === -1) return; this.stack.splice(at, 1); this.contextRevision++; this.refresh(false); this.pushed.get(id)?.(); this.pushed.delete(id); this.repaint(); }
   get top(): string { return this.stack.at(-1)?.def.id ?? ''; }
-  allowed(action: Action): boolean {
-    const entries = this.allowedFrames[this.allowedDepth] ?? [];
+  allowed(given: Action): boolean {
+    const action = engineAction(given), entries = this.allowedFrames[this.allowedDepth] ?? [];
     this.allowedFrames[this.allowedDepth++] = entries;
     const count = this.stack.length;
     for (let index = 0; index < count; index++) entries[index] = this.stack[index];
@@ -207,11 +230,11 @@ export class InputService {
   press(action: Action): void { this.executeCommand({ kind: 'press', action, at: this.now() }); }
   /** A real touch gesture unlocks audio before its interaction; scripted actions do not. */
   pressGesture(action: Action): void { this.gesture(); this.press(action); }
-  bind(action: Action, run: () => void, scope: Scope, enabled: () => boolean = () => true): void {
-    const binding = { action, run: () => { withOwner(scope, run); }, enabled }; this.callbacks.add(binding); scope.onDispose(() => { this.callbacks.delete(binding); });
+  bind(given: Action, run: () => void, scope: Scope, enabled: () => boolean = () => true): void {
+    const binding = { action: engineAction(given), run: () => { withOwner(scope, run); }, enabled }; this.callbacks.add(binding); scope.onDispose(() => { this.callbacks.delete(binding); });
   }
-  bindRelease(action: Action, run: () => void, scope: Scope): void {
-    const binding = { action, run: () => { withOwner(scope, run); } }; this.releases.add(binding); scope.onDispose(() => { this.releases.delete(binding); });
+  bindRelease(given: Action, run: () => void, scope: Scope): void {
+    const binding = { action: engineAction(given), run: () => { withOwner(scope, run); } }; this.releases.add(binding); scope.onDispose(() => { this.releases.delete(binding); });
   }
   observeLook(run: (x: number, y: number) => void, scope: Scope): void { const owned = (x: number, y: number): void => { withOwner(scope, () => run(x, y)); }; this.motion.add(owned); scope.onDispose(() => { this.motion.delete(owned); }); }
   observeWheel(run: (dy: number) => void, scope: Scope): void { const owned = (dy: number): void => { withOwner(scope, () => run(dy)); }; this.wheels.add(owned); scope.onDispose(() => { this.wheels.delete(owned); }); }
@@ -235,7 +258,8 @@ export class InputService {
   }
   /** QA 12-01 row 14: whether a live binding other than `action` takes this code now (an enabled context on the stack binds
    *  it to an action the stack allows); voice asks it so B with the crossbow up cycles the bolts and opens no mic */
-  ownsOther(code: string, action: Action): boolean {
+  ownsOther(code: string, given: Action): boolean {
+    const action = engineAction(given);
     for (const entry of this.stack) {
       if (entry.def.enabled?.() === false) continue;
       for (const [other, codes] of this.bindings.keyEntries(entry.def.id)) if (other !== action && codes?.includes(code) === true && this.allowed(other as Action)) return true;
@@ -279,21 +303,21 @@ export class InputService {
     if (!on && this.down.has(action)) this.executeCommand({ kind: 'release', action, at: this.now() });
     if (on) this.down.add(action); else this.down.delete(action);
   }
-  pressed(action: Action): boolean {
-    const at = this.presses.get(action);
+  pressed(given: Action): boolean {
+    const action = engineAction(given), at = this.presses.get(action);
     if (at === undefined) return false;
     if (this.now() - at > this.buffer.ms) { this.presses.delete(action); return false; }
     return this.allowed(action);
   }
-  held(action: Action): boolean { return this.allowed(action) && this.down.has(action); }
-  released(action: Action): boolean { return this.allowed(action) && this.ups.has(action); }
-  consume(action: Action): boolean { if (!this.pressed(action)) return false; this.presses.delete(action); return true; }
+  held(action: Action): boolean { return this.allowed(action) && this.down.has(engineAction(action)); }
+  released(action: Action): boolean { return this.allowed(action) && this.ups.has(engineAction(action)); }
+  consume(action: Action): boolean { if (!this.pressed(action)) return false; this.presses.delete(engineAction(action)); return true; }
   clear(): void { this.executeCommand({ kind: 'clear', at: this.now() }); }
   endFrame(): void { this.ups.clear(); this.axes.delete('look'); }
   setAxis(action: Action, x: number, y: number): void { this.executeCommand({ kind: 'axis', action, x, y, at: this.now() }); }
   axis2(action: Action): { x: number; y: number } {
     if (!this.allowed(action)) return { x: 0, y: 0 };
-    const axis = this.axes.get(action) ?? { x: 0, y: 0 };
+    const axis = this.axes.get(engineAction(action)) ?? { x: 0, y: 0 };
     if (action !== 'move') return axis;
     return { x: Math.max(-1, Math.min(1, axis.x + Number(this.held('move.right')) - Number(this.held('move.left')))),
       y: Math.max(-1, Math.min(1, axis.y + Number(this.held('move.forward')) - Number(this.held('move.back')))) };
