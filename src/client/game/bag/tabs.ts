@@ -2,13 +2,31 @@ import { engineString } from '@wildshard/engine/strings';
 import { icon, type IconId } from '@wildshard/engine/ui/icons';
 import type { GameMenu, KitEntry, SkinRow } from '@wildshard/engine/ui/Menu';
 import type { TabSpec, TabFragment } from '@wildshard/engine/ui/tabs';
+import type { Tab } from '@wildshard/format/uiWidgets';
 import type { Inventory, ItemId } from '../Inventory';
 import type { Progress } from '../Progress';
 import { completeEntry } from '../complete/ShardComplete';
 import { renderGear, renderFinds, type GearTool, type FindsView, type GearLoot } from './bag';
 
+/** The format's names for the bag's own tabs (`ENGINE_PANELS`), by the bag's ids. */
+const BAG_PANELS: Readonly<Record<string, string>> = { inventory: 'pack', achievements: 'feats' };
+
+/** A tab spec dressed by its declared row: the row's title, icon and order over the engine's. Its hint stays live. */
+function dressed(spec: TabSpec, row: Tab): TabSpec {
+  return Object.defineProperties({ ...spec }, {
+    title: { value: row.title ?? spec.title, enumerable: true },
+    order: { value: row.order, enumerable: true },
+    ...(row.icon === undefined ? {} : { icon: { value: row.icon as IconId, enumerable: true } }),
+    hint: { get: () => spec.hint, enumerable: true },
+  });
+}
+
 export interface BagMenuOptions {
+  /** the legacy manifest filter (`bag.tabs`): the optional tabs it names show */
   tabs?: readonly string[];
+  /** HOST-AUDIT HA28: the shard's `ui/ui` `tab` rows. When any are declared they replace `tabs`: an optional engine tab
+   *  shows only when a row opens its panel, and the row's title, icon and order dress it */
+  declared?: readonly Tab[];
   levelName?: string;
   progress: Progress;
   inventory: Inventory;
@@ -57,10 +75,20 @@ export class BagMenu {
     opts.progress.onChange = () => { if (menu.isOpen) menu.refresh(); };
     opts.inventory.onChange = () => { if (menu.isOpen) menu.refresh(); };
   }
-  private allows(...ids: string[]): boolean { return this.opts.tabs === undefined || ids.some((id) => this.opts.tabs?.includes(id) === true); }
+  private allows(...ids: string[]): boolean {
+    const declared = this.opts.declared ?? [];
+    if (declared.length > 0) return ids.some(id => this.row(id) !== undefined);
+    return this.opts.tabs === undefined || ids.some((id) => this.opts.tabs?.includes(id) === true);
+  }
+  /** the declared row that opens an engine tab (its bag id, or the panel name the format gives it) */
+  private row(id: string): Tab | undefined {
+    const panel = BAG_PANELS[id] ?? id;
+    return this.opts.declared?.find(row => row.panel === panel);
+  }
   private register(spec: TabSpec, render: (host: HTMLElement) => void): () => void {
     const scope = this.menu.scope.child(`bag.${spec.id}`);
-    const offTab = this.menu.addTab(spec);
+    const row = this.row(spec.id);
+    const offTab = this.menu.addTab(row === undefined ? spec : dressed(spec, row));
     const offFragment = this.menu.addTabFragment(spec.id, { id: 'game.content', order: -100, render });
     const off = (): void => { offFragment(); offTab(); };
     scope.onDispose(off); return () => { scope.dispose(); };

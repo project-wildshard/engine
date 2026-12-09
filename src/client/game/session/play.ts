@@ -47,6 +47,7 @@ import type { LevelAudioProfile } from '@wildshard/engine/audio/levelAudio';
 import type { LoadStage } from '../shard/load';
 import type { StagedBoot, SessionState, KitPorts } from './context';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import type { Tab } from '@wildshard/format/uiWidgets';
 import { resolveLevelBounds } from '../../../shared/game/shard/runtime';
 import { declaredPlayArea } from '@wildshard/engine/game/shardfile/playArea';
 import { SkinLocker } from '../cosmetics/locker';
@@ -286,6 +287,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
   });
   new BagMenu(menu, {
     ...(manifest.bag?.tabs === undefined ? {} : { tabs: manifest.bag.tabs }),
+    declared: (ctx.product.shardfile.widgets ?? []).filter((row): row is Tab => row.kind === 'tab'),
     levelName: chunk.name, progress, inventory,
     kit: () => weapons.available.map((w) => { const worn = skins.wearing(w.id); return equipmentEntry(w, weapons.current, worn ? ` · ${worn.name}` : ''); }),
     onEquip: (id) => weapons.select(id as WeaponId),

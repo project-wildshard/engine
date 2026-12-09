@@ -52,3 +52,15 @@ main and rides ha-engine's releases; it cuts none and moves no pin.
   (`libraryLights`, `librarySocket`) but have no owner wired; the server
   doesn't register library colliders yet (HD39's one set needs the
   server's placement collider path to read the rows too).
+
+## HA28: tab and panel rows
+
+- `tab` rows replace the manifest's `bag.tabs`. With any declared, an
+  optional bag tab (finds, pack, feats) shows only when a row opens its
+  panel, and the row's title, icon and order dress it (its hint stays
+  the engine's, live). A shard with no tab rows keeps the manifest
+  filter. A tab opening a declared `panel` row isn't drawn yet: the
+  bag's tab host renders fragments, the panel language draws modals.
+- `panel` rows join the named panels (`readDataPanels`): the old
+  `quests/panels.json` while a shard keeps it, then the rows. A name in
+  both is refused, so a half-moved shard can't hold two that differ.

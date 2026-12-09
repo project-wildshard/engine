@@ -2,16 +2,29 @@ import { app } from '@wildshard/engine/app/runtime';
 import { diagnosticNow } from '@wildshard/engine/core/clock';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { UiHandle } from '@wildshard/engine/ui/layers';
-import { parseQuestPanelCatalogue, type PanelAction, type PanelDefinition } from '@wildshard/format/panelTemplate';
+import { parsePanelDefinition, parseQuestPanelCatalogue, type PanelAction, type PanelDefinition } from '@wildshard/format/panelTemplate';
+import type { UiWidget } from '@wildshard/format/uiWidgets';
 import { DeclaredPanel, panelScope } from './panels';
 import { expandPanelTemplates, panelCondition, panelValue } from './panelTemplates';
 
 /** Existing action owners receive captured button values or a form's current text. */
 export type PanelActions = ReadonlyMap<string, (value: unknown) => void>;
-/** Admit named quest panels before constructing their entered view owners. */
-export async function readDataPanels(product: { file: (name: string) => Promise<Uint8Array> }): Promise<Readonly<Record<string, PanelDefinition>>> {
-  const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file('quests/panels.json')));
-  return parseQuestPanelCatalogue(input);
+/**
+ * Admit named panels before constructing their entered view owners: the `quests/panels.json` file while a shard keeps
+ * it, and (HOST-AUDIT HA28, S83) its `ui/ui` `panel` widget rows, the same panel language under a generic name. A name
+ * in both is refused, so a shard moving its panels to rows can't keep two that differ.
+ */
+export async function readDataPanels(product: { readonly file: (name: string) => Promise<Uint8Array>; readonly hasFile?: (name: string) => boolean;
+  readonly shardfile?: { readonly widgets?: readonly UiWidget[] } }): Promise<Readonly<Record<string, PanelDefinition>>> {
+  const rows = (product.shardfile?.widgets ?? []).filter((row): row is Extract<UiWidget, { kind: 'panel' }> => row.kind === 'panel');
+  const filed = product.hasFile?.('quests/panels.json') === false && rows.length > 0 ? {}
+    : parseQuestPanelCatalogue(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file('quests/panels.json'))) as unknown);
+  const panels: Record<string, PanelDefinition> = { ...filed };
+  for (const row of rows) {
+    if (Object.hasOwn(panels, row.id)) throw new Error(`Panel ${row.id} is declared twice (quests/panels.json and a ui/ui panel row)`);
+    panels[row.id] = parsePanelDefinition(row.panel);
+  }
+  return panels;
 }
 /** Data-driven repeated panels and forms over the existing scoped panel, input and modal owners. */
 export class DataPanel extends DeclaredPanel {
