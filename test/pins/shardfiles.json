@@ -17,10 +17,10 @@
     },
     {
       "slug": "far-reach",
-      "uploadNumber": 11,
-      "shardVersion": "0.0.11",
-      "hash": "985a52b7a8a6fcecb0b14a7d0a0b5b4cf5eef1a1964dfe59d1dc17b607a70ca5",
-      "bytes": 55725056
+      "uploadNumber": 12,
+      "shardVersion": "0.0.12",
+      "hash": "f21cf737e7d76642b4a3bf5b5c4545872fa9eb78246a4501e91fbaf07b430887",
+      "bytes": 55728640
     },
     {
       "slug": "nalati-grasslands",
