@@ -204,6 +204,13 @@ export function nativeHerdCollection(host: SimHost, id: string): { herds: readon
   const rows = [...(collections.get(host)?.values() ?? [])].find(owner => owner.herdService === id); if (rows === undefined) throw new Error('Missing native herd collection'); return rows;
 }
 
+/** HOST-AUDIT HA17: whether a group drives this body in a charge (its herd stampedes, or it is its herd's stallion
+ *  charging): what jostles a rider's mount, and at a gallop throws the rider. */
+export function groupCharging(host: SimHost, body: unknown): boolean {
+  for (const owner of collections.get(host)?.values() ?? []) for (const herd of owner.herds)
+    if (herd.members.some(member => member === body)) return herd.stampeding || (body === herd.stallion && herd.stallionState === 'charge');
+  return false;
+}
 /** Existing native group service, resolved by stable data id. */
 export function nativeGroupCollection(host: SimHost, id: string): NativeGroupCollection {
   const owner = collections.get(host)?.get(id); if (owner === undefined) throw new Error('Missing native group collection'); return owner;

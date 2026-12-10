@@ -10,7 +10,10 @@ import { tagOf } from '@wildshard/engine/physics/surface';
 import { CHUNK_HALF } from '@wildshard/engine/core/config';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
-import { commandReins, MountedBody, mountedMotorOptions, mountGRAVITY, REINS_STAND_TURN, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow } from '../../../shared/game/riding/physics';
+import { commandReins, MountedBody, mountedMotorOptions, mountGRAVITY, REINS_STAND_TURN, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow, type RoadXZ } from '../../../shared/game/riding/physics';
+import { AnimalPoseLaw } from '@wildshard/engine/entities/animalPose';
+import { parsePlaceTags } from '@wildshard/format/placeTags';
+import { groupCharging } from './groupRuntime';
 
 /** ONE-FORMAT CC40b1 (Q27, Q-S3, Q-C7): the one riding primitive on the declared path. Any spawned creature whose species
  * row carries `mount` (shard-format CC40a) takes a rider: a `ride` act's `mount` seats the player on the nearest one in
@@ -26,6 +29,34 @@ declare module '../../../client/engine/events/maps' {
 
 /** HOST-AUDIT HA17's ride fields of a species `mount` row (riders, turn, jump, stamina, taming, release, indoors). */
 type MountRow = NonNullable<Shardfile['rows']['species'][number]['mount']>;
+/** HOST-AUDIT HA17: what a `mount` row adds for the reins (shard-format `creature-mount-ride.ts`, 0.110): the stride a
+ *  spur is scored against, the `world/tags` tag whose links are its roads, and the hit a charge that throws its rider
+ *  deals. The engine's format pin may predate them; its rows then never carry them. */
+interface MountReins {
+  readonly stride?: { readonly trot: number; readonly gallop: number };
+  readonly roads?: string;
+  readonly thrown?: { readonly damage: number; readonly label: string };
+}
+const reinsOf = (row: MountRow | undefined): MountReins => { const reins: Partial<MountRow> & MountReins = row ?? {}; return reins; };
+/** HA17: the road lines a `world/tags` tag's links draw, in declared order: a link from the last one's end extends it. */
+export function taggedRoads(section: unknown, tag: string): RoadXZ[][] {
+  if (section === undefined) return [];
+  const tags = parsePlaceTags(section), at = new Map((tags.points ?? []).map(row => [row.id, row.at] as const));
+  const lines: RoadXZ[][] = []; let line: RoadXZ[] | null = null, end: string | null = null;
+  for (const link of tags.links ?? []) {
+    if (!(link.tags ?? []).includes(tag)) continue;
+    const from = at.get(link.from), to = at.get(link.to);
+    if (from === undefined || to === undefined) throw new Error(`A road link names an unknown point (${link.from}, ${link.to})`);
+    if (line === null || end !== link.from) { line = [[from[0], from[2]]]; lines.push(line); }
+    line.push([to[0], to[2]]); end = link.to;
+  }
+  return lines;
+}
+/** What a host lends the riding primitive beyond its rows. */
+export interface DeclaredRidingWorld {
+  /** HA17: the cell's `world/tags` section, whose links a mount's `roads` names. */
+  readonly tags?: unknown;
+}
 
 export interface DeclaredRiding {
   /** The creature a player rides, or null on foot. */
@@ -50,13 +81,17 @@ export function mountSpeeds(gaits: { readonly walk: number; readonly trot?: numb
   return { walk, trot: gaits.trot ?? walk + span / 3, canter: gaits.canter ?? walk + 2 * span / 3, gallop };
 }
 
+/** HA17: at most this many bodies keep a stride (the old ride law's roster bound). */
+const MAX_STRIDES = 64;
 const num = v.pipe(v.number(), v.finite());
 const FlightSaved = v.strictObject({ lift: num, phase: v.picklist(['climb', 'cruise', 'descend']) });
 const SeatSaved = v.strictObject({ player: v.string(), horse: v.string(), body: v.unknown(), motor: v.unknown(),
   rider: v.strictObject({ velocity: v.tuple([num, num, num]), onGround: v.boolean() }), flight: v.exactOptional(v.nullable(FlightSaved)) });
 const Saved = v.strictObject({ version: v.literal(1), seats: v.pipe(v.array(SeatSaved), v.maxLength(64)),
   tamed: v.exactOptional(v.pipe(v.array(v.tuple([v.string(), v.string()])), v.maxLength(1024))),
-  passengers: v.exactOptional(v.pipe(v.array(v.tuple([v.string(), v.string(), v.pipe(v.number(), v.integer(), v.minValue(1))])), v.maxLength(64))) });
+  passengers: v.exactOptional(v.pipe(v.array(v.tuple([v.string(), v.string(), v.pipe(v.number(), v.integer(), v.minValue(1))])), v.maxLength(64))),
+  /** HA17: each striding body's stride, as its pose law saves it. */
+  strides: v.exactOptional(v.pipe(v.array(v.tuple([v.string(), v.string()])), v.maxLength(MAX_STRIDES))) });
 /** HA17: how far behind the seat before it each passenger sits, in metres at scale 1. */
 const PASSENGER_GAP = 0.7;
 
@@ -77,13 +112,32 @@ interface Passenger { readonly player: PlayerSim; readonly horse: AnimalSim; rea
 interface Taming { readonly player: string; readonly mount: string; held: number }
 
 /** Install the riding primitive when any species declares a mount; null when none does. */
-export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'rows'>, covered: (x: number, y: number, z: number) => boolean = () => false): DeclaredRiding | null {
+export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'rows'>, covered: (x: number, y: number, z: number) => boolean = () => false, lent: DeclaredRidingWorld = {}): DeclaredRiding | null {
   const gaits = new Map(shard.rows.species.flatMap(row => row.mount === undefined ? [] : [[row.id, mountSpeeds(row.mount.gaits)] as const]));
   if (gaits.size === 0) return null;
   const wings = new Map(shard.rows.species.flatMap(row => row.mount?.fly !== true || row.flight === undefined ? []
     : [[row.id, { altitude: Math.max(MIN_ALTITUDE, row.flight.altitude), climb: row.flight.climbRate, dive: row.flight.diveRate }] as const]));
   const seats = new Map<string, Seat>();
   const mounts = new Map<string, MountRow>(shard.rows.species.flatMap(row => row.mount === undefined ? [] : [[row.id, row.mount] as const]));
+  /** HA17: each mount species' road lines, by its row's `roads` tag. */
+  const roads = new Map(shard.rows.species.flatMap(row => { const tag = reinsOf(row.mount).roads; return tag === undefined ? [] : [[row.id, taggedRoads(lent.tags, tag)] as const]; }));
+  /** HA17: the stride each body of a species whose row has one keeps from the start, ridden or not, by body id. */
+  const strideRows = new Map(shard.rows.species.flatMap(row => { const stride = reinsOf(row.mount).stride; return stride === undefined ? [] : [[row.id, stride] as const]; }));
+  const strides = new Map<string, AnimalPoseLaw>();
+  const strideOf = (a: AnimalSim): AnimalPoseLaw | undefined => {
+    const known = strides.get(a.entityId); if (known !== undefined) return known;
+    const gait = strideRows.get(a.species); if (gait === undefined || strides.size >= MAX_STRIDES) return undefined;
+    const law = new AnimalPoseLaw({ dims: a.dims, custom: true, gait }); strides.set(a.entityId, law); return law;
+  };
+  /** HA17: a body's stride follows its own motion each step, as the old ride law's roster poses did (never near: no bones). */
+  const stride = (a: AnimalSim, law: AnimalPoseLaw, dt: number): void => {
+    const input = law.input;
+    a.samplePose(input); input.speed = a.speed; input.strafe = a.strafe; input.scale = a.scale; input.seed = a.seed;
+    input.state = a.state; input.alive = a.alive; input.position = a.position; input.lookTarget = a.lookTarget;
+    input.yaw = a.yaw; input.lookWeight = a.lookWeight; input.levelGround = a.levelGround;
+    input.flying = a.flying; input.advanceAttack = false; input.desiredSpeed = a.desiredSpeed;
+    law.advance(dt, host.clock.now, false);
+  };
   /** HA17: who tamed each tamed mount body, and the tamings under way. */
   const tamed = new Map<string, string>(), taming = new Map<string, Taming>();
   /** HA17: passengers by player, on mounts whose row takes more than one rider. */
@@ -98,9 +152,19 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
    *  seat stepping: its rest surface is the level there, and dry land has none. */
   const surfaceAt = (x: number, z: number): number | null => host.water?.surfaceAt(x, z) ?? null;
   let stepping: { readonly x: number; readonly z: number } = { x: 0, z: 0 };
+  /** HA17: the seat whose mount steps now, and whether a charge threw its rider in that step. */
+  let steppingSeat: Seat | null = null, thrownNow = false;
   const world: MountedWorld = { get physics() { return host.physics; }, heightAt,
     waterLevel: () => surfaceAt(stepping.x, stepping.z) ?? -Infinity, wetAt: (x, z) => surfaceAt(x, z) !== null,
-    stampede: () => null, thrown: () => undefined };
+    // HA17: a charging body (a stampede, a stallion's charge) jostles a mount whose row names a `thrown` hit. A body's own
+    // capsule names it by id (`SimHost.creatureMotorOptions`), a mount's capsule by the body itself.
+    stampede: owner => {
+      const horse = steppingSeat?.horse ?? null;
+      if (horse === null || reinsOf(mounts.get(horse.species)).thrown === undefined) return null;
+      const body = typeof owner === 'string' ? host.entities.get(owner) : [...host.entities.values()].find(a => a === owner);
+      return body !== undefined && body !== horse && groupCharging(host, body) ? body : null;
+    },
+    thrown: () => { thrownNow = true; } };
   /** A ridden creature's own capsule stands aside under the mount's, and comes back where the ride left it. */
   const holdOwnBody = (a: AnimalSim, ridden: boolean): void => {
     if (!(a.motor instanceof CharacterMotor)) return;
@@ -136,6 +200,14 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     seat.player.motor.setEnabled(true); seat.player.fall.grounded = true; seat.player.velocity.y = 0;
     seat.player.modes.exit('ride');
   };
+  /** HA17: a charge struck the galloping mount: the rider comes off and takes the row's `thrown` hit. */
+  const throwRider = (seat: Seat): void => {
+    const a = seat.horse; if (a === null) return;
+    const hit = reinsOf(mounts.get(a.species)).thrown; if (hit === undefined) return;
+    dismountSeat(seat, 'thrown');
+    host.combat.hit({ source: 'env', sourceTags: [], target: seat.player.health, amount: hit.damage, point: seat.player.position,
+      dir: seat.rider.velocity, cause: { kind: 'env.ride', label: hit.label, text: hit.label } });
+  };
   /** One step in the air: the reins steer and pace it as on the ground (no motor, nothing to stand on), then the
    * lift climbs to the cruise altitude or dives to the ground; touching down hands the feet back to the motor. */
   const flyStep = (seat: Seat, a: AnimalSim, air: Flight, w: Wings, dt: number): void => {
@@ -170,6 +242,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       if (command !== undefined) seat.player.yaw = command.yaw;
       seat.player.impulse.set(0, 0, 0);
       commandReins(frame, command); frame.feet = seat.body.feet; frame.moveScale = seat.player.moveScale;
+      frame.phase = strides.get(a.entityId)?.phase ?? 0; frame.roads = roads.get(a.species);
       frame.wet = surfaceAt(seat.body.feet.x, seat.body.feet.z) !== null;
       seat.body.read(dt, frame);
       const w = wings.get(a.species);
@@ -184,7 +257,10 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       stepping = seat.body.feet;
       const air = seat.flight, w = wings.get(a.species);
       if (air !== null && w !== undefined) { flyStep(seat, a, air, w, dt); return; }
-      seat.body.stepBody(dt, a, seat.rider, world);
+      steppingSeat = seat; thrownNow = false;
+      try { seat.body.stepBody(dt, a, seat.rider, world); } finally { steppingSeat = null; }
+      // the body stops its step where the charge threw the rider; the rider comes off before anything else steps
+      if (thrownNow) { thrownNow = false; throwRider(seat); return; }
       if (seat.horse !== null) seat.body.placeRider(dt, 1, a, seat.rider, world);
     },
   });
@@ -214,7 +290,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     seat.flight = null; seat.jumpWas = false;
     rideFields(body, a); seat.hp = seat.player.health.attributes.health;
     seat.horse = a; a.driven = true; a.yOffset = 0; a.setMotion(a.yaw, 0, 2); holdOwnBody(a, true);
-    body.heading = a.yaw; body.speed = 0; body.feet.copy(a.position);
+    body.heading = a.yaw; body.speed = 0; body.feet.copy(a.position); body.lastPhase = strides.get(a.entityId)?.phase ?? 0;
     body.motor = withOwner(null, () => new CharacterMotor(host.physics, mountedMotorOptions(a.scale, a)));
     stepping = body.feet; body.settleBody(); body.landBody(world); body.eyeY = body.feet.y;
     seat.player.motor.setEnabled(false);
@@ -301,6 +377,11 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       if (tame.item !== undefined && hostBags(host)?.of(player).take(tame.item) !== true) continue;
       tamed.set(a.entityId, player); mount(player, a.entityId);
     }
+    // HA17: every body of a striding species keeps its stride, in the order it stands
+    if (strideRows.size > 0) {
+      for (const [id, law] of strides) { const a = host.entities.get(id); if (a === undefined) strides.delete(id); else { const bodyDt = host.bodyDt(id); if (bodyDt > 0) stride(a, law, bodyDt); } }
+      for (const a of host.entities.values()) if (!strides.has(a.entityId) && strideRows.has(a.species)) { const law = strideOf(a), bodyDt = host.bodyDt(a.entityId); if (law !== undefined && bodyDt > 0) stride(a, law, bodyDt); }
+    }
     for (const seat of seats.values()) {
       const a = seat.horse; if (a === null) continue;
       const row = mounts.get(a.species), on = row?.release?.on ?? [], hp = seat.player.health.attributes.health, feet = seat.body.feet;
@@ -318,10 +399,17 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       rider: { velocity: seat.rider.velocity.toArray(), onGround: seat.rider.onGround },
       ...(seat.flight === null ? {} : { flight: { ...seat.flight } }) }]),
       ...(tamed.size === 0 ? {} : { tamed: [...tamed].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0) }),
-      ...(passengers.size === 0 ? {} : { passengers: [...passengers.values()].map(row => [row.player.id, row.horse.entityId, row.place]) }) }),
+      ...(passengers.size === 0 ? {} : { passengers: [...passengers.values()].map(row => [row.player.id, row.horse.entityId, row.place]) }),
+      ...(strides.size === 0 ? {} : { strides: [...strides].map(([id, law]) => [id, law.snapshot()]) }) }),
     restore: value => {
       const saved = v.parse(Saved, value);
       tamed.clear(); for (const [mountId, player] of saved.tamed ?? []) tamed.set(mountId, player);
+      strides.clear();
+      for (const [id, wire] of saved.strides ?? []) {
+        const a = host.entities.get(id), law = a === undefined ? undefined : strideOf(a);
+        if (law === undefined) throw new Error('Invalid declared stride continuation');
+        law.restore(wire);
+      }
       for (const row of saved.seats) {
         const p = host.players.get(row.player), a = host.entities.get(row.horse), speeds = a === undefined ? undefined : gaits.get(a.species);
         if (p === undefined || a === undefined || speeds === undefined) throw new Error('Invalid declared ride continuation');
