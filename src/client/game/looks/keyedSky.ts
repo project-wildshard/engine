@@ -24,6 +24,7 @@ import type { KeyedSkyStyle, SkyKeyRow } from '@wildshard/format/keyedSky';
 import { graphicsMode } from '@wildshard/engine/core/graphicsMode';
 
 import { keyedSkyDay, type KeyedSkyDay, type SkyPreset } from '../../../shared/game/looks/keyedSkyClock';
+import { daySkyRow, photoSkyInput } from '../../../shared/game/looks/daySkyInput';
 
 /**
  * Client-only day / night presentation from photographic keys (SHARD-PLATFORM M3, look-family rows): the backdrop half of a keyed sky,
@@ -389,8 +390,10 @@ export function skyFaceOf(sky: SkyRig): SkyFace | null {
  *  row) packs the keys and halves the environment, read when the level asks for its look. */
 export function keyedSkyRender(product: ShardFolder, rows: { readonly channels: string;
   readonly looks: { readonly dome: string; readonly env: string }; readonly trim: { readonly shard: boolean; readonly grid: boolean } }): LookStrategy {
-  const trim = pageModeValue(rows.trim);
-  return { compose: () => ({}), backdrop: keyedSkyBackdrop(product.section('look/keyed-sky'), { packKeys: trim, smallEnv: trim, channels: rows.channels }, { product, ...rows.looks }) };
+  const trim = pageModeValue(rows.trim), look: unknown = product.section('look/keyed-sky');
+  // HOST-AUDIT HA6: a `world/days` row with a photo dome is the sky drawn, over the look's leftovers
+  const day = product.has('world/days') ? daySkyRow(product.section('world/days'), 'photo') : undefined;
+  return { compose: () => ({}), backdrop: keyedSkyBackdrop(day === undefined ? look : photoSkyInput(day, look), { packKeys: trim, smallEnv: trim, channels: rows.channels }, { product, ...rows.looks }) };
 }
 
 export function keyedSkyBackdrop(input: unknown, options: { readonly packKeys: boolean; readonly smallEnv: boolean; readonly channels: string }, looks: { readonly product: ShardFolder; readonly dome: string; readonly env: string }): SkyBackdropFactory {

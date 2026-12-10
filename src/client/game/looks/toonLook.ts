@@ -10,6 +10,7 @@ import { runtimeLookMaterials } from '../shardfile/runtimeFolder';
 import { lentToon } from '../shardfile/lentLooks';
 import { followToonLighting, toonLighting } from './toonLighting';
 import { toonSkyBackdrop } from './toonSky';
+import { daySkyRow, toonSkyOf } from '../../../shared/game/looks/daySkyInput';
 
 function createState(row: ToonLookRow) : { dayLight: { uToonLift: { value: THREE.Color; }; uToonRim: { value: THREE.Color; }; uCloudShadow: { value: number; }; uToonNight: { value: number; }; uSeaLevel: { value: number; }; uCloudTime: { value: number; }; }; rampFog: ColourRampFog; } { return { dayLight: toonLighting(row.lighting), rampFog: new ColourRampFog(row.fog) }; }
 const states = new Map<string, ReturnType<typeof createState>>();
@@ -45,6 +46,12 @@ async function prepareGround(context: WorldLookContext, product: ShardFolder, ro
   return { ground, slab, follow: followToonLighting(row.lighting.id, toon) };
 }
 
+/** HOST-AUDIT HA6: the toon look with the sky a `world/days` row's toon dome carries, when it carries one. */
+function toonSkyRow(product: ShardFolder, row: ToonLookRow): ToonLookRow {
+  const day = product.has('world/days') ? daySkyRow(product.section('world/days'), 'toon') : undefined;
+  return day === undefined ? row : parseToonLook({ ...row, sky: toonSkyOf(day, row.sky) });
+}
+
 /** Client-only toon look from a single admitted platform section. All rendering hooks are owned here.
  * The terrain painter decodes the existing baked ground/slab and never regenerates terrain at runtime. */
 export function toonLook(product: ShardFolder): LookStrategy {
@@ -63,7 +70,7 @@ export function toonLook(product: ShardFolder): LookStrategy {
   } };
   return { mode: 'extend', chain: 'clean', compose: c => ({ chain: c.engineChain('clean') }),
     fog: state.rampFog.model(row.fog.order), fogControl: state.rampFog.control, shadows: row.shadows,
-    backdrop: toonSkyBackdrop(product, row, state.rampFog), terrainPainter: painter,
+    backdrop: toonSkyBackdrop(product, toonSkyRow(product, row), state.rampFog), terrainPainter: painter,
     prepareWorld: async context => { loans.set(context.scope, await prepareGround(context, product, row)); context.scope.onDispose(() => { loans.delete(context.scope); }); },
   };
 }
