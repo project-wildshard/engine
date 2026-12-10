@@ -1,0 +1,35 @@
+// HOST-AUDIT HA18 and HA29, saves across a switch: a live zone moves a fight's wake and win onto its encounter row's
+// `flags`, and its retry onto a respawn post (the row's `respawn` goes). Neither changes what a saved fight's state means:
+// the fight's machine, its body and its decision guests are the same. So a save checks its encounter rows without those
+// two fields, and a room saved before the switch restores after it.
+
+/** The encounter fields a save's contract leaves out: where a fight wakes, what its win files, where it stands again. */
+const UNSAVED = ['flags', 'respawn'] as const;
+
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])]));
+}
+/** One encounter row as a save checks it. */
+export function savedEncounterRow(row: unknown): unknown {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return row;
+  const kept: Record<string, unknown> = { ...row as Record<string, unknown> };
+  for (const key of UNSAVED) delete kept[key];
+  return kept;
+}
+/** Whether a saved contract (JSON) is the current one once `pick` has read each side as a save checks it: exact text first,
+ *  else both sides parsed, read by `pick` and compared key-sorted. Text that is not JSON matches only exactly. */
+export function sameSavedContract(saved: string, current: string, pick: (contract: unknown) => unknown): boolean {
+  if (saved === current) return true;
+  let before: unknown, now: unknown;
+  try { before = JSON.parse(saved); now = JSON.parse(current); } catch { return false; }
+  return JSON.stringify(canonical(pick(before))) === JSON.stringify(canonical(pick(now)));
+}
+/** A contract whose `encounters` list holds encounter rows, each read as a save checks it. */
+export function savedEncountersContract(contract: unknown): unknown {
+  if (contract === null || typeof contract !== 'object' || Array.isArray(contract)) return contract;
+  const record = contract as Record<string, unknown>;
+  const encounters = record['encounters'];
+  return Array.isArray(encounters) ? { ...record, encounters: encounters.map(savedEncounterRow) } : record;
+}
