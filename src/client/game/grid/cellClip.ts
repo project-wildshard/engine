@@ -11,6 +11,7 @@ import { ownLightUniforms } from '@wildshard/engine/render/lightUniforms';
 import { instanceEnvelope } from '@wildshard/engine/render/instancedGeometry';
 import { restoringPassVisibility } from '@wildshard/engine/render/passVisibility';
 import { ChangedBatchedMesh, leaveCopiesOutOfShadows } from '@wildshard/engine/render/changedTextureUploads';
+import { drawingMaskPass } from '@wildshard/engine/render/maskPassFlag';
 
 
 /** `material.clone()` with its `userData` shallow-copied by reference (G639: three's Material.copy deep-copies userData through
@@ -254,6 +255,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
     const attached = boneOwned(node) || borrowedSkins.has(node);
     const admitCellDraw: DrawGuard = (view, _scene, geometry, material) => {
       if (geometry !== node.geometry) return false;
+      if (drawingMaskPass()) return true; // HA7: a mask pre-pass's stand-in material, checked as the frame drew it
       // a triangle draw of at most one index puts no pixel anywhere: admitted unchecked, so three binds (uploads) its index
       // ahead of its first real draw (a reserved far-herd page: farHerd.ts uploadEmpty; refused, its ~1.5 MB index went up
       // with its first members, eight pages at once 1.3 s after one zone's activate)
@@ -630,7 +632,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
       undo.push(() => { for (const stop of contentUndo) stop(); });
       undo.push(onCellField(node, 'geometry', () => { if (!checking) { bind(); mark(node); } }));
       undo.push(onCellField(node, 'material', () => {
-        if (checking) return;
+        if (checking || drawingMaskPass()) return; // HA7: a mask pre-pass's stand-in and its restore are no replacement
         checking = true; try { unclip(node); } finally { checking = false; }
         bind(); mark(node);
       }));
@@ -671,7 +673,7 @@ export function cellClip(root: Object3D, half: number, scope: Scope, options: Ce
         if (parent === null) { node.visible = false; throw new Error('Cell skin borrows bones outside its cell'); }
       }
       bind();
-      undo.push(onCellField(node, 'onBeforeRender', () => { mark(node); if (customDraw(node)) gate(node); }));
+      undo.push(onCellField(node, 'onBeforeRender', () => { if (drawingMaskPass()) return; mark(node); if (customDraw(node)) gate(node); }));
       if (customDraw(node)) gate(node);
       checking = true; try { check(node); } finally { checking = false; }
     }

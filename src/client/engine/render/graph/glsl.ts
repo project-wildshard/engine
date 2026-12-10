@@ -72,6 +72,9 @@ export interface GraphGlslOutputs {
   readonly colour: string | null; readonly alpha: string | null; readonly targetAlpha: string | null; readonly emissive: string | null;
   readonly roughness: string | null; readonly metalness: string | null; readonly occlusion: string | null; readonly discard: string | null;
   readonly shadingNormal: string | null; readonly shadowOffset: string | null;
+  /** HOST-AUDIT HA7 (G5): the surface's mask channels as one vec4 (ink, glow, id, wet: r, g, b, a; an unwritten one 0),
+   *  drawn only by the material's mask variant (`graphShaders`' `mask`); null when the surface writes none */
+  readonly mask: string | null;
 }
 /** a lowered program (the material's main draw, or its outline hull) */
 export interface GraphGlslProgram {
@@ -1049,7 +1052,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
     const st = ir.stages;
     const outputs: { -readonly [K in keyof GraphGlslOutputs]: GraphGlslOutputs[K] } = {
       offset: null, position: null, clip: null, normal: null, sunScale: null, fogScale: null, pointSize: null, colour: null, alpha: null,
-      targetAlpha: null, emissive: null, roughness: null, metalness: null, occlusion: null, discard: null, shadingNormal: null, shadowOffset: null,
+      targetAlpha: null, emissive: null, roughness: null, metalness: null, occlusion: null, discard: null, shadingNormal: null, shadowOffset: null, mask: null,
     };
     let lighting: GraphGlslProgram['lighting'] = null;
     let fogFunction: string | null = null, fogSample: string | null = null;
@@ -1099,6 +1102,11 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
       outputs.metalness = output(s.metalness, fragmentRoot, 'fragment', 'float');
       outputs.occlusion = output(s.occlusion, fragmentRoot, 'fragment', 'float');
       outputs.shadingNormal = output(s.normal, fragmentRoot, 'fragment', 'vec3');
+      // HA7 (G5): the mask channels, lowered only when the surface writes one (a graph without keeps its bytes)
+      if (which === 'main' && GRAPH_MASK_CHANNELS.some(channel => s[`mask.${channel}`] !== undefined)) {
+        const channels = GRAPH_MASK_CHANNELS.map(channel => output(s[`mask.${channel}`], fragmentRoot, 'fragment', 'float') ?? '0.0');
+        outputs.mask = `clamp(vec4(${channels.join(', ')}), 0.0, 1.0)`;
+      }
       // the received-shadow offset moves where the shadow is looked up (TSL: receivedShadowPositionNode = positionWorld +
       // offset); three's classic shadow coordinates are made per vertex (shadowmap_vertex), so it is built there
       outputs.shadowOffset = output(st['shadow.offset']?.offset, vertexRoot, 'vertex', 'vec3');

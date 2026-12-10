@@ -75,6 +75,8 @@ export interface GraphShaderOptions {
   readonly shared?: Map<string, THREE.IUniform>;
   /** the shadow depth of a displaced caster: the graph's vertex stage and surface mask, writing depth only */
   readonly depth?: boolean;
+  /** HOST-AUDIT HA7 (G5): the mask variant: the graph's vertex stage and discards, writing its mask channels (`outputs.mask`) */
+  readonly mask?: boolean;
   /** the toon family's uniforms (a toon graph reads them) */
   readonly toonLook?: ToonLook;
   /** resolve an admitted texture param's file (a lent param starts on a 1×1 stand-in) */
@@ -288,14 +290,15 @@ function fogEpilogue(program: GraphGlslProgram, fog: GraphGlsl | undefined): str
   gl_FragColor.rgb = mix( wsBeforeFog, gl_FragColor.rgb, ${scale} );`;
 }
 
-/** an unlit graph's fragment stage (or, `depth`, a displaced caster's shadow depth: three's BasicDepthPacking) */
-function unlitFragment(glsl: GraphGlsl, program: GraphGlslProgram, uniforms: string, fogged: boolean, fog: GraphGlsl | undefined, depth = false): string {
+/** an unlit graph's fragment stage (or, `depth`, a displaced caster's shadow depth: three's BasicDepthPacking; `mask`, its
+ *  mask channels into the mask target) */
+function unlitFragment(glsl: GraphGlsl, program: GraphGlslProgram, uniforms: string, fogged: boolean, fog: GraphGlsl | undefined, variant: 'draw' | 'depth' | 'mask' = 'draw'): string {
   const o = program.outputs, ir = glsl.ir, s = ir.stages.surface;
   // the cutoff is the material's own `alphaTest` (the uniform it feeds): a caster's depth takes its caster's
   const cutoff = s?.alphaCutoff === undefined ? '' : '  if ( diffuseColor.a < wsAlphaCutoff ) discard;';
   // a node material's output is clamped at 0 (three's \`max( output, 0 )\`); a written target alpha is not
   const alpha = o.targetAlpha ?? (ir.effectState?.output === 'colour' ? '1.0' : 'max( diffuseColor.a, 0.0 )');
-  const output = depth ? '  gl_FragColor = vec4( vec3( 1.0 - gl_FragCoord.z ), 1.0 );' : `  gl_FragColor = vec4( max( diffuseColor.rgb, 0.0 ), ${alpha} );
+  const output = variant === 'depth' ? '  gl_FragColor = vec4( vec3( 1.0 - gl_FragCoord.z ), 1.0 );' : variant === 'mask' ? `  gl_FragColor = ${o.mask ?? 'vec4( 0.0 )'};` : `  gl_FragColor = vec4( max( diffuseColor.rgb, 0.0 ), ${alpha} );
 ${ir.effectState?.output === 'colour' ? '#include <colorspace_fragment>' : ''}
 ${fogged ? fogEpilogue(program, fog) : ''}
 #include <premultiplied_alpha_fragment>`;
@@ -667,7 +670,7 @@ export function graphShaders(glsl: GraphGlsl, opts: GraphShaderOptions = {}): Gr
     uniforms[u.name] = value;
   }
   const cacheKey = shaderSourceCacheActive() ? sourceKey(JSON.stringify([program, glsl.attributes, own, glsl.libraries, glsl.ir.kind, glsl.ir.model,
-    glsl.ir.effectState, glsl.ir.stages.surface?.alphaCutoff, fog?.glsl.fog, fog?.glsl.fogSample, fog?.glsl.libraries, opts.outline, opts.depth, opts.weighted])) : undefined;
+    glsl.ir.effectState, glsl.ir.stages.surface?.alphaCutoff, fog?.glsl.fog, fog?.glsl.fogSample, fog?.glsl.libraries, opts.outline, opts.depth, opts.weighted, ...(opts.mask === true ? ['mask'] : [])])) : undefined;
   type Text = Pick<GraphShaders, 'vertexShader' | 'fragmentShader'>;
   const savedText = cacheKey === undefined ? undefined : replaySource('wrap', cacheKey) as Text | undefined;
   const libraries = graphGlslLibraries([...glsl.libraries, ...(fog?.glsl.libraries ?? [])]);
@@ -684,7 +687,7 @@ export function graphShaders(glsl: GraphGlsl, opts: GraphShaderOptions = {}): Gr
     if (cacheKey !== undefined && savedText === undefined) recordSource('wrap', cacheKey, shaders);
     return { ...shaders, uniforms, lights: false, fog: false };
   }
-  const outline = opts.outline === true, depth = opts.depth === true, lit = !outline && !depth && ir.model !== 'unlit';
+  const outline = opts.outline === true, mask = opts.mask === true, depth = opts.depth === true || mask, lit = !outline && !depth && ir.model !== 'unlit';
   const fogged = !depth && (outline || ir.effectState?.fog !== false);
   // the material's own ports a node material reads from its properties: `alphaTest` (the graph's cutoff until a row sets
   // it) and, for a lit graph without a roughness output, `roughness`
@@ -702,7 +705,7 @@ export function graphShaders(glsl: GraphGlsl, opts: GraphShaderOptions = {}): Gr
   const shaders = savedText ?? {
     vertexShader: vertexShader(glsl, program, text, lit, declaredFog !== undefined, outline),
     fragmentShader: lit ? litFragment(glsl, program, skyLightFromLights(fragmentText), fogged, declaredFog, glsl.ir.model === 'toon')
-      : unlitFragment(glsl, program, fragmentText, fogged, declaredFog, depth),
+      : unlitFragment(glsl, program, fragmentText, fogged, declaredFog, mask ? 'mask' : depth ? 'depth' : 'draw'),
   };
   if (cacheKey !== undefined && savedText === undefined) recordSource('wrap', cacheKey, shaders);
   return { ...shaders, uniforms, lights: lit, fog: fogged || program.fragment.body.includes('wsFogColour()') || program.vertex.body.includes('wsFogColour()') };

@@ -21,7 +21,7 @@ import type { EmitGraphGlslOptions, GraphGlsl } from './glsl';
 import { drawNeutral } from '../drawNeutral';
 import { ClassicCodec } from './glslCodec';
 import { latestCascades } from '../../world/cascadeLights';
-import { hasShaderPatch } from '../shaderPatches';
+import { copyShaderPatches, hasShaderPatch } from '../shaderPatches';
 import { LIGHT_UNIFORMS } from '../lightUniforms';
 
 /** the uniforms a variant keeps its own (a creature's tint, a borrowed map); every other one is shared with its source */
@@ -91,6 +91,10 @@ function readsNormals(nodes: Readonly<Record<string, GraphNode>>): boolean {
 
 /** the compiled materials that own their graph's shadow depth (their clones share it) */
 const depthOwners = new WeakSet<THREE.Material>();
+/** HA7 (G5): a graph's mask variant, made when a mask pre-pass first draws one of its materials */
+interface MaskTemplate { readonly writes: boolean; readonly make: () => GraphShaderMaterial; built: GraphShaderMaterial | null }
+/** the compiled materials that own their graph's mask template (their clones share it) */
+const maskOwners = new WeakSet<THREE.Material>();
 
 /** A lowered graph's `ShaderMaterial`: its clones share the graph's uniforms; its colour, emissive and mesh maps are ports. */
 export class GraphShaderMaterial extends THREE.ShaderMaterial {
@@ -113,6 +117,13 @@ export class GraphShaderMaterial extends THREE.ShaderMaterial {
   shadowDepth: GraphShaderMaterial | null = null;
   /** this variant's own copy of `shadowDepth` (its map and cutoff), made at its first cast and freed with it */
   castDepth: GraphShaderMaterial | null = null;
+  /** HOST-AUDIT HA7 (G5): the graph's mask variant (its vertex stage and discards, writing its `mask.<channel>` outputs, 0
+   *  where it writes none), built at the first mask pre-pass that draws it and shared by its clones; `writes`: the surface
+   *  writes a mask channel. Null for a post or fog graph */
+  maskTemplate: MaskTemplate | null = null;
+  /** this variant's own copy of the mask template (its patches, maps, own uniforms and render state), made at its first
+   *  mask draw and freed with it */
+  maskDraw: GraphShaderMaterial | null = null;
   /** EP7: the graph reads `instanceColour`. An instanced mesh drawn with no colours gets white ones at its first draw (the
    *  same pixels: `wsInstanceColour()` is white without them), so it shares the coloured instances' program instead of
    *  compiling its own (one zone's architecture drew instanced sets and sitters apart from its walkers and plants) */
@@ -193,7 +204,9 @@ export class GraphShaderMaterial extends THREE.ShaderMaterial {
 
   override dispose(): void {
     this.castDepth?.dispose(); this.castDepth = null;
+    this.maskDraw?.dispose(); this.maskDraw = null;
     if (depthOwners.has(this)) this.shadowDepth?.dispose();
+    if (maskOwners.has(this)) this.maskTemplate?.built?.dispose();
     super.dispose();
   }
 
@@ -211,6 +224,8 @@ export class GraphShaderMaterial extends THREE.ShaderMaterial {
     this.movesVertices = !(source instanceof GraphShaderMaterial) || source.movesVertices;
     this.readsNormals = !(source instanceof GraphShaderMaterial) || source.readsNormals;
     this.shadowDepth = source instanceof GraphShaderMaterial ? source.shadowDepth : null;
+    this.maskTemplate = source instanceof GraphShaderMaterial ? source.maskTemplate : null;
+    this.maskDraw?.dispose(); this.maskDraw = null;
     this.instanceColour = source instanceof GraphShaderMaterial && source.instanceColour;
     this.readsVertexColour = source instanceof GraphShaderMaterial && source.readsVertexColour;
     // S2: three's light uniforms are always the copy's own holders (lightUniforms.ts): shared, a draw of one in another
@@ -302,6 +317,43 @@ function depthMaterial(glsl: GraphGlsl, opts: GraphShaderOptions): GraphShaderMa
   if (readsCodec(shaders.vertexShader)) m.codec = new ClassicCodec();
   m.defaultAttributeValues = attributeDefaults(glsl, m);
   return m;
+}
+
+/** HA7 (G5): a graph's mask variant: the graph's vertex stage and discards, writing its mask channels (0 where none) */
+function maskMaterial(glsl: GraphGlsl, opts: GraphShaderOptions): GraphShaderMaterial {
+  const shaders = graphShaders(glsl, { ...opts, mask: true });
+  const m = new GraphShaderMaterial({ vertexShader: shaders.vertexShader, fragmentShader: shaders.fragmentShader, uniforms: shaders.uniforms });
+  m.name = 'graph:mask'; m.userData['graphMaskVariant'] = true;
+  if (readsCodec(shaders.vertexShader)) m.codec = new ClassicCodec();
+  m.defaultAttributeValues = attributeDefaults(glsl, m);
+  return m;
+}
+
+/**
+ * HOST-AUDIT HA7 (G5): what the mask pre-pass draws the graph material `source` with: its own copy of the graph's mask
+ * variant, carrying `source`'s shader patches (a streamed or clipped draw's transform) and kept in step with its maps, own
+ * uniforms (a tint) and depth state; `writes`: the graph writes a mask channel. Null for any other material.
+ */
+export function classicMaskMaterial(source: unknown): { readonly material: THREE.Material; readonly writes: boolean } | null {
+  if (!(source instanceof GraphShaderMaterial) || source.maskTemplate === null) return null;
+  const template = source.maskTemplate;
+  let mask = source.maskDraw;
+  if (mask === null) {
+    mask = (template.built ??= template.make()).clone();
+    copyShaderPatches(source, mask);
+    // its own codec holders: a codec caches what it last wrote, so a holder shared with the colour draw's goes stale
+    for (const name of ['wsCodecStep', 'wsCodecOrigin']) {
+      const value: unknown = mask.uniforms[name]?.value;
+      if (value !== undefined) mask.uniforms[name] = { value: value instanceof THREE.Vector3 ? value.clone() : value };
+    }
+    source.maskDraw = mask;
+  }
+  mask.side = source.side; mask.map = source.map; mask.bumpMap = source.bumpMap; mask.alphaTest = source.alphaTest;
+  mask.depthTest = source.depthTest; mask.depthFunc = source.depthFunc; mask.depthWrite = source.depthWrite; mask.colorWrite = source.colorWrite;
+  mask.polygonOffset = source.polygonOffset; mask.polygonOffsetFactor = source.polygonOffsetFactor; mask.polygonOffsetUnits = source.polygonOffsetUnits;
+  if (mask.vertexColors !== source.vertexColors) { mask.vertexColors = source.vertexColors; mask.needsUpdate = true; }
+  for (const name of OWN_UNIFORMS) { const own = source.uniforms[name]; if (own !== undefined && name !== 'wsMeshMap' && name !== 'wsBumpMap') mask.uniforms[name] = own; }
+  return { material: mask, writes: template.writes };
 }
 
 /**
@@ -408,6 +460,11 @@ export function compileClassicGraph(input: unknown, opts: ClassicGraphOptions = 
   const depth = casts ? depthMaterial(glsl, shaderOpts) : null;
   if (depth !== null) {
     material.shadowDepth = depth; material.userData['graphShadowDepth'] = true; depthOwners.add(material);
+  }
+  // HA7 (G5): a material draws its mask variant in the mask pre-pass, made at its first such draw (nothing until then)
+  if (ir.kind !== 'post' && ir.kind !== 'fog') {
+    material.maskTemplate = { writes: (glsl.program?.outputs.mask ?? null) !== null, make: () => maskMaterial(glsl, shaderOpts), built: null };
+    maskOwners.add(material);
   }
   const uniformsOf = (name: string): THREE.IUniform | undefined => fogOwn?.get(name) ?? shared.get(name) ?? postFog?.uniforms.get(name);
   // the runtime feeds write params every frame (NF15 P4: a scan per write cost 0.18 ms a frame): by name, once

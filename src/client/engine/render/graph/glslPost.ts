@@ -8,8 +8,9 @@
  */
 import * as THREE from 'three';
 import { Pass } from 'postprocessing';
-import type { GraphShaderMaterial } from './glslMaterial';
+import { classicMaskMaterial, GraphShaderMaterial } from './glslMaterial';
 import { feedViewRay } from './viewRay';
+import { setDrawingMaskPass } from '../maskPassFlag';
 
 /** the program's uniforms by name (a host uniform absent: the graph never reads that input) */
 type Uniforms = GraphShaderMaterial['uniforms'];
@@ -29,6 +30,13 @@ export class ClassicPostPass extends Pass {
     this.fullscreenMaterial = graph;
     const normals = graph.uniforms['wsNormal'];
     if (normals !== undefined && normal !== null) normals.value = normal;
+  }
+  /** HOST-AUDIT HA7 (G5): the graph reads `sceneMask`, so its stack draws the mask pre-pass */
+  get readsMask(): boolean { return this.graph['wsMask'] !== undefined; }
+  /** the mask pre-pass's target (`GraphMaskPrepass.texture`), when the graph reads `sceneMask` */
+  setMask(mask: THREE.Texture): void {
+    const uniform = this.graph['wsMask'];
+    if (uniform !== undefined) uniform.value = mask;
   }
   /** the stack's owner weight (0 … 1): the graph fades over the scene; 0 skips the pass */
   setWeight(w: number): void {
@@ -76,4 +84,71 @@ export class GraphNormalPrepass extends Pass {
   }
   override setSize(width: number, height: number): void { this.target.setSize(width, height); }
   override dispose(): void { this.target.dispose(); this.normals.dispose(); super.dispose(); }
+}
+
+/**
+ * HOST-AUDIT HA7 (G5): the mask pre-pass a post stack pays once when a pass reads `sceneMask`: the scene again into one RGBA
+ * target (ink, glow, id, wet). A graph material draws its mask variant (`classicMaskMaterial`: its channels, 0 where it
+ * writes none, with its own patches and discards), so it hides the masks behind it as the frame does. Any other opaque
+ * mesh draws as no mask (0 in every channel, depth kept). Left out, as hiding nothing: a blended material that writes no
+ * mask, a stock cut-out (`alphaTest`) material, and stock points, lines and sprites. No background, no shadow update;
+ * the renderer's target, clear colour and every material come back. Swaps no buffer.
+ */
+export class GraphMaskPrepass extends Pass {
+  readonly target: THREE.WebGLRenderTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+  /** no mask, by side: zero blending writes 0 in every channel from the opaque queue, and depth */
+  private readonly none = new Map<string, THREE.MeshBasicMaterial>();
+  private readonly skip = new THREE.MeshBasicMaterial({ visible: false });
+  private readonly swapped: { object: THREE.Object3D & { material: THREE.Material | THREE.Material[] }; material: THREE.Material | THREE.Material[] }[] = [];
+  private readonly clear = new THREE.Color();
+  constructor(scene: THREE.Scene, camera: THREE.Camera) {
+    super('GraphMaskPrepass', scene, camera);
+    this.needsSwap = false;
+  }
+  get texture(): THREE.Texture { return this.target.texture; }
+  /** what `material` on `object` draws as in the mask target */
+  private maskOf(material: THREE.Material, mesh: boolean): THREE.Material {
+    if (!material.visible) return material;
+    const mask = classicMaskMaterial(material);
+    if (mask !== null) return mask.writes || !material.transparent ? mask.material : this.skip;
+    // a graph draw with no mask of its own (an outline hull), a blend, a cut-out or a stock non-mesh hides nothing
+    if (!mesh || material instanceof GraphShaderMaterial || material.transparent || material.alphaTest > 0) return this.skip;
+    if (!material.colorWrite) return material; // depth only: it writes no channel either
+    const key = `${material.side}:${material.depthWrite ? 1 : 0}`;
+    let none = this.none.get(key);
+    if (none === undefined) {
+      none = new THREE.MeshBasicMaterial({ color: 0x000000, side: material.side, depthWrite: material.depthWrite, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor,
+        blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.ZeroFactor });
+      this.none.set(key, none);
+    }
+    return none;
+  }
+  override render(renderer: THREE.WebGLRenderer): void {
+    const scene = this.scene, shadows = renderer.shadowMap, auto = shadows.autoUpdate, needs = shadows.needsUpdate;
+    const override = scene.overrideMaterial, background = scene.background, alpha = renderer.getClearAlpha();
+    const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
+    renderer.getClearColor(this.clear);
+    setDrawingMaskPass(true);
+    try {
+      scene.traverseVisible((object) => {
+        const mesh = object instanceof THREE.Mesh;
+        if (!mesh && !(object instanceof THREE.Points) && !(object instanceof THREE.Line) && !(object instanceof THREE.Sprite)) return;
+        const drawn = object as THREE.Object3D & { material: THREE.Material | THREE.Material[] }, material = drawn.material;
+        this.swapped.push({ object: drawn, material });
+        drawn.material = Array.isArray(material) ? material.map(entry => this.maskOf(entry, mesh)) : this.maskOf(material, mesh);
+      });
+      shadows.autoUpdate = false; shadows.needsUpdate = false; scene.overrideMaterial = null; scene.background = null;
+      renderer.setRenderTarget(this.target); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, this.camera);
+    } finally {
+      for (const { object, material } of this.swapped) object.material = material;
+      this.swapped.length = 0; setDrawingMaskPass(false);
+      renderer.setClearColor(this.clear, alpha); renderer.setRenderTarget(target, face, level);
+      scene.overrideMaterial = override; scene.background = background; shadows.autoUpdate = auto; shadows.needsUpdate = needs;
+    }
+  }
+  override setSize(width: number, height: number): void { this.target.setSize(width, height); }
+  override dispose(): void {
+    for (const none of this.none.values()) none.dispose();
+    this.none.clear(); super.dispose();
+  }
 }

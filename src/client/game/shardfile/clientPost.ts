@@ -26,8 +26,8 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 export interface ClientPost {
   /** the stack's owner weight (0 … 1) */
   readonly weight: (w: number) => void;
-  /** the readout: passes inserted, the weight last set, whether a normal pre-pass draws */
-  readonly state: () => { readonly passes: number; readonly weight: number; readonly normal: boolean };
+  /** the readout: passes inserted, the weight last set, whether a normal pre-pass and a mask pre-pass (HA7) draw */
+  readonly state: () => { readonly passes: number; readonly weight: number; readonly normal: boolean; readonly mask: boolean };
   /** insert the passes once the page's composer exists (false: not built yet, call again next frame) */
   readonly install: () => boolean;
   /** move the bound params (the shard's own day clock advances by `dt` until a frame owner's hour is bound) */
@@ -75,9 +75,12 @@ export async function clientPostStack(shard: Pick<Shardfile, 'identity' | 'look'
     feeds.attach(compiled.graph, checked.graph.params);
     return compiled.pass;
   });
+  // HOST-AUDIT HA7 (G5): one mask pre-pass when a pass reads `sceneMask`
+  const mask = posts.some((pass) => pass.readsMask) ? compiler.maskPrepass(page.scene, page.camera) : null;
+  if (mask !== null) for (const pass of posts) pass.setMask(mask.texture);
   let weight = 1, installed: Pick<EffectComposer, 'passes' | 'addPass' | 'removePass'> | null = null;
   scope.onDispose(() => {
-    for (const pass of [...(normal === null ? [] : [normal]), ...posts]) { installed?.removePass(pass); pass.dispose(); }
+    for (const pass of [...(normal === null ? [] : [normal]), ...(mask === null ? [] : [mask]), ...posts]) { installed?.removePass(pass); pass.dispose(); }
   });
   return {
     install: () => {
@@ -86,12 +89,13 @@ export async function clientPostStack(shard: Pick<Shardfile, 'identity' | 'look'
       try { composer = page.composer(); } catch { return false; } // not built yet: next frame
       let at = insertAt(composer);
       if (normal !== null) { composer.addPass(normal, at); passes.push(normal); at++; }
+      if (mask !== null) { composer.addPass(mask, at); passes.push(mask); at++; }
       for (const pass of posts) { composer.addPass(pass, at); passes.push(pass); at++; }
       installed = composer;
       return true;
     },
-    weight: (w) => { weight = Math.min(1, Math.max(0, w)); for (const pass of posts) pass.setWeight(weight); if (normal !== null) normal.enabled = weight > 0; },
-    state: () => ({ passes: passes.length, weight, normal: normal !== null }),
+    weight: (w) => { weight = Math.min(1, Math.max(0, w)); for (const pass of posts) pass.setWeight(weight); if (normal !== null) normal.enabled = weight > 0; if (mask !== null) mask.enabled = weight > 0; },
+    state: () => ({ passes: passes.length, weight, normal: normal !== null, mask: mask !== null }),
     tick: feeds.tick, bind: feeds.bind, bound: feeds.count,
   };
 }

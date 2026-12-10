@@ -71,6 +71,9 @@ export async function loadPostGraphCompiler(renderer: Renderer): Promise<PostGra
 export interface ScenePostPass extends Pass {
   /** the owner weight (0 … 1): the graph fades over the scene; 0 skips the pass */
   readonly setWeight: (w: number) => void;
+  /** HOST-AUDIT HA7 (G5): the graph reads `sceneMask`; `setMask` hands it the mask pre-pass's target */
+  readonly readsMask: boolean;
+  readonly setMask: (mask: Texture) => void;
 }
 /** the normal pre-pass a post stack pays once when a pass reads `sceneNormal`; `texture` is that input */
 export interface ScenePostPrepass extends Pass { readonly texture: Texture }
@@ -88,10 +91,12 @@ export interface ScenePostOptions extends GraphValidationOptions {
 export interface ScenePostGraphCompiler {
   readonly compilePass: (input: unknown, opts: ScenePostOptions) => { readonly graph: PostGraph & Pick<LookGraph, 'bindings'>; readonly pass: ScenePostPass };
   readonly normalPrepass: (scene: Scene, camera: Camera) => ScenePostPrepass;
+  /** HOST-AUDIT HA7 (G5): the mask pre-pass a post stack pays once when a pass reads `sceneMask` */
+  readonly maskPrepass: (scene: Scene, camera: Camera) => ScenePostPrepass;
 }
 /** The scene post compiler: classic GLSL passes (nine-fix NF18). */
 export async function loadScenePostGraphCompiler(renderer: Renderer): Promise<ScenePostGraphCompiler> {
-  const [{ compileClassicGraph }, { installGraphShaderHost }, { ClassicPostPass, GraphNormalPrepass }] = await Promise.all([import('./graph/glslMaterial'), import('./graph/glslProgram'), import('./graph/glslPost')]);
+  const [{ compileClassicGraph }, { installGraphShaderHost }, { ClassicPostPass, GraphNormalPrepass, GraphMaskPrepass }] = await Promise.all([import('./graph/glslMaterial'), import('./graph/glslProgram'), import('./graph/glslPost')]);
   installGraphShaderHost(renderer);
   return {
     compilePass: (input, { camera, depth, normal, ...opts }) => {
@@ -99,6 +104,7 @@ export async function loadScenePostGraphCompiler(renderer: Renderer): Promise<Sc
       return { graph, pass: new ClassicPostPass(graph.material, camera, depth, normal) };
     },
     normalPrepass: (scene, camera) => new GraphNormalPrepass(scene, camera),
+    maskPrepass: (scene, camera) => new GraphMaskPrepass(scene, camera),
   };
 }
 /** a renderer's classic depth resolver, made once (registration dedupes by identity); the caster is unknown at compile time,
