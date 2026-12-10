@@ -22,10 +22,13 @@ export function installSettingWrites(host: SimHost, widgets: readonly UiWidget[]
   const settings = new Map(widgets.filter((row): row is Setting => row.kind === 'setting' && writesBack(row)).map(row => [row.id, row] as const));
   if (settings.size === 0) return;
   const claimed = [...settings.values()].flatMap(row => row.options.flatMap(option => option.flag === undefined ? [] : [option.flag]));
+  // Codex HA28 r2: the flags are claimed as personal at the first choice, not at startup, so a dormant route (no page
+  // sends yet) changes nothing about how the world's flags are seen
   const books = questBooks(host);
-  if (claimed.length > 0) books.claim(claimed);
+  let claim = claimed.length > 0;
   const routes = actRoutes(host);
   routes.setting = (player, id, option) => {
+    if (claim) { books.claim(claimed); claim = false; }
     const row = settings.get(id);
     if (row === undefined || !Number.isInteger(option) || option < 0 || option >= row.options.length || !host.players.has(player)) { routes.refused++; return; }
     // Codex HA28 r1: an index that can't be written (no script state, no seat yet) refuses the whole choice

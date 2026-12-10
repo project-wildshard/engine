@@ -18,7 +18,7 @@ export interface DeclaredSettingsPorts {
    *  `@wildshard/wire`, carries no setting arm yet) */
   readonly send?: (id: string, option: number) => void;
   /** a declared field's value (the setting's index, on the wire); undefined: not said yet */
-  readonly read: (binding: Binding) => number | string | undefined;
+  readonly read: (binding: Extract<Binding, { scope: string }>) => number | string | undefined;
   /** a label's words: a `ui/strings` key's, else the label as written */
   readonly say?: (key: string) => string | undefined;
 }
@@ -34,11 +34,14 @@ export function installDeclaredSettings(widgets: readonly UiWidget[], ports: Dec
   const say = (text: string): string => ports.say?.(text) ?? text;
   for (const row of settings) {
     const back = writesBack(row), index = row.index;
-    let chosen = Math.max(0, row.options.findIndex(option => option.id === row.default));
-    const current = (): number => {
+    const fallback = Math.max(0, row.options.findIndex(option => option.id === row.default));
+    let chosen: number | undefined;
+    const said = (): number | undefined => {
       const value = index === undefined ? undefined : ports.read({ state: index.state, scope: 'player' });
-      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < row.options.length ? value : chosen;
+      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < row.options.length ? value : undefined;
     };
+    // Codex HA28 r2: with a send the wire's index is the choice; without one it only seeds the page's own pick
+    const current = (): number => (back && ports.send !== undefined ? said() ?? chosen : chosen ?? said()) ?? fallback;
     const line = document.createElement('div'); line.className = 'ws-gmenu-row'; line.dataset['setting'] = row.id;
     const label = document.createElement('span'); label.className = 'ws-gmenu-swlabel'; label.textContent = say(row.label);
     const box = document.createElement('div'); box.className = 'ws-gmenu-seg';

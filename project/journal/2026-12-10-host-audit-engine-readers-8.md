@@ -99,3 +99,14 @@ cut had its sha.
 - Left for HA7: script writes (`view.worldField`, 106: it needs the
   view lane to lower an id outside `SCRIPT_COMMANDS`) and the mask
   target.
+
+### Codex round 2 on the write-back (4 findings)
+
+- The room claims the setting flags as personal at the first choice,
+  not at startup, so the dormant route changes nothing today.
+- The page reads the index by its declared scope (`declaredFields`
+  `value`), not by name, so a shared field of the same name can't
+  shadow it.
+- With no send, the wire's index only seeds the page's pick, so a
+  click is never painted over.
+- Left: grid-cell pages (`dataCellHud.ts`) don't draw settings yet.

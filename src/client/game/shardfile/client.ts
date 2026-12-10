@@ -580,11 +580,11 @@ export class ShardfileClient {
   private nativeHud(ctx: ShardContext): void {
     const play = ctx.game.runtime?.play, source = this.source, lines = ownedLineFields(source);
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
-    const { named } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
+    const { named, value: fieldValue } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
     // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings (the write-back's send waits on the live wire codec)
     installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
-      read: binding => ('state' in binding ? named(binding.state) : undefined) });
+      read: binding => fieldValue(binding.scope, binding.state) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
   }
@@ -654,7 +654,7 @@ export class ShardfileClient {
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
     // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings (the write-back's send waits on the live wire codec)
     installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
-      read: binding => ('state' in binding ? named(binding.state) : undefined) });
+      read: binding => fieldValue(binding.scope, binding.state) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
     yield;
