@@ -18,9 +18,9 @@ export const heldFinishEffect = (id: string, weapon: string): EffectDef => ({
 });
 
 /** The kit weapon an item row plays as. A weapon plays under its item's id (`declared.<item id>`, the row's `slot`),
- * which need not be its equipment's (Driftwood's `weapon.driftwood-isle.wood` wears `weapon.sword`), so it is found by
+ * which need not be its equipment's (one zone's `weapon.<slug>.wood` wears `weapon.sword`), so it is found by
  * its item first. A `row: 'native'` runtime owner keeps its native row and id (`sword`, row `weapon.sword`), so last it
- * is found by the equipment row it wears (FP57: Driftwood never entered on v0.1.89 without this). */
+ * is found by the equipment row it wears (FP57: one zone never entered on v0.1.89 without this). */
 export function kitWeaponOf<W extends { id: string; row: { id: string } }>(weapons: { byItem: (item: string) => W | undefined; list: readonly W[] },
   item: string, equipment: Parameters<typeof weaponIdOf>[0]): W {
   const declared = weaponIdOf(equipment);

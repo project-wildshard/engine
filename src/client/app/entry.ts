@@ -188,7 +188,7 @@ async function enterPage(): Promise<unknown> {
   }
   // S20: a crash read off another tab's live beat is no crash; asked now, answered (at most 500 ms) before the title reads it
   const settled = settleLastEnd();
-  // TC-SHIP-a: progress saved under a retired slug (Brasscap Mesa's blender-template: its pack, owned items, coins and
+  // TC-SHIP-a: progress saved under a retired slug (one zone's blender-template: its pack, owned items, coins and
   // achievements) reads under its replacement. The old namespace stays; entries already under the new slug win.
   for (const [retired, now] of retiredSlugs()) {
     try { saves.mergeShardEntries(retired, now); } catch (error) { console.warn(`[saves] ${retired} not carried to ${now}:`, error); }
@@ -582,7 +582,7 @@ async function installInPageEntry(): Promise<void> {
     try {
       await app.unloadLevel();
       // ZE10d: the entry's loading screen goes at the target's control (the old level is gone, so the next control is the target's),
-      // not when the next start returns: its post-control work kept the screen up at Pine's control and refused the next gate's 0
+      // not when the next start returns: its post-control work kept the screen up at one zone's control and refused the next gate's 0
       if (screen !== undefined) entryScope.listen(document, 'ws:control-ready', screen, { once: true });
       // the old world's idle caches (its kit, its textures) go as a fresh page would drop them, through the renderer that
       // uploaded them (a disposed renderer deletes nothing on the GPU): the next home is charged alone
@@ -749,7 +749,7 @@ async function startSelected(): Promise<void> {
     const waitForMemoryWarning = (slug?: string): Promise<void> | undefined =>
       selectedPage.memory.waitForWarning(() => askPhoneMemory(loading.root, loading.scope), slug);
     await waitForMemoryWarning(admitted.slug);
-    // The script memory bank (scriptMemoryPlan.ts): each reserve can cost JSC a full GC (e472f34069). NINE-DRAGON-BENCHMAX NB4:
+    // The script memory bank (scriptMemoryPlan.ts): each reserve can cost JSC a full GC (e472f34069). NB4:
     // Nine's standalone page took 1 of a 45 bank by control, while the 45 cost Jake's Low Power iPhone 1.1 s of modules.
     // SB47: a grid page reserves the standalone bank under the loader too (its one home cell), and tops up the full-ALL
     // route's demand for its cell activations after control, a reserve an idle turn. A miss allocates in place, as before.

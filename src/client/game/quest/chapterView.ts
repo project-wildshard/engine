@@ -154,7 +154,7 @@ export async function installInteractablesView(ctx: ShardContext, table: Interac
   const before = new Set(world.game.scene.children);
   const kit = withOwner(ctx.scope, () => new Interactables({ scene: world.game.scene, sky: world.sky,
     player: world.player, flags, place, floorAt, prompts: runtime.interactables }));
-  // the rows' shapes are made a slice at a time: all at once they were ~60 ms of Driftwood's play task at phone CPU
+  // the rows' shapes are made a slice at a time: all at once they were ~60 ms of one zone's play task at phone CPU
   const slice = workSlice(WORK_SLICE_MS, ctx.scope);
   for (const row of table.rows) { withOwner(ctx.scope, () => kit.addRows([row])); await slice.check(); }
   withOwner(ctx.scope, () => kit.finish());

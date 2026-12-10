@@ -1,8 +1,8 @@
 import type { PageStages, ShardContext } from './context';
 import type { prepareRuntimePage as PrepareRuntimePage } from '../shardfile/runtimePage';
 
-/** A shard's declared home/stage ownership (its manifest's `bindings.entry`): Driftwood false/declared, Nalati and Nine
- * true/declared, Pine true/runtime. Data at the one entry, never a shard-name lookup. */
+/** A shard's declared home/stage ownership (its manifest's `bindings.entry`): one zone false/declared, a second zone and a third zone
+ * true/declared, a fourth zone true/runtime. Data at the one entry, never a shard-name lookup. */
 export interface ClientPlanEntryPolicy { readonly retainHomeRuntime: boolean; readonly stagesOwner: 'declared' | 'runtime' }
 
 /** Admit the product's compiled client plan as the shard's staged plugin: its data client plus the client-plan resident,

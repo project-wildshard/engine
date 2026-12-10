@@ -1,6 +1,6 @@
 /**
  * The pond's two baked inputs (PH-L9), shared by the engine pond (pond.ts) and a shard that dresses it in its own water
- * look (Pine Hollow's graphs): the tiling ripple normal map and the skyline probe. The frozen classic shader that once
+ * look (one zone's graphs): the tiling ripple normal map and the skyline probe. The frozen classic shader that once
  * read them lives on in waterSurface.ts for the legacy copies only.
  */
 import * as THREE from 'three';
@@ -40,7 +40,7 @@ export function waterTexture(): THREE.DataTexture {
 
 /**
  * The pond's skyline probe: per azimuth round (cx, cz), the tallest thing on the horizon seen from the centre — each
- * pine's crown as a cone (its top `height` over its foot, ~0.2 × height wide), the terrain (the Ridge) — kept as (its top
+ * a conifer's crown as a cone (its top `height` over its foot, ~0.2 × height wide), the terrain (the Ridge) — kept as (its top
  * above the water, its distance, and for the terrain its albedo: earth on a bank, rock where the face below it is steep,
  * E401). 512 bins, RGB8, linear, wrapping round the circle.
  */
@@ -75,7 +75,7 @@ export function buildSkyline(cx: number, cz: number, level: number, trees: reado
       put(k, tip - off * t.height * 0.55, d, -1);
     }
   }
-  // a bin a crown tops keeps its ground's albedo over the share of the mirrored column the ground fills (a pine on the
+  // a bin a crown tops keeps its ground's albedo over the share of the mirrored column the ground fills (a conifer on the
   // cliff's lip darkens only its top), and the albedo is smoothed over ±2 bins so the rock doesn't mirror in stripes
   const mixed = new Float32Array(SKY_BINS);
   for (let k = 0; k < SKY_BINS; k++) {

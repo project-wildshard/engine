@@ -52,7 +52,7 @@ export class PageWildlifeView<T extends CrowdTargets = CrowdDraw> {
   }
   *buildSteps(): Generator<BuildStep, void> {
     const row = this.rows;
-    // one animal a step: a whole pack or herd was one 100-133 ms task in a cold Nalati crossing at phone 4x
+    // one animal a step: a whole pack or herd was one 100-133 ms task in a cold crossing into one zone at phone 4x
     for (const _model of this.animals.factory.prepareSteps(this.declaredBodies())) yield { kind: 'pause' };
     for (const [index, flock] of row.flocks.entries()) {
       yield { kind: 'crowd', index, options: { x: flock.x, z: flock.z, count: flock.count, seed: row.seed + index * 101, range: flock.range } };
@@ -171,7 +171,7 @@ export async function installClientWildlife(ctx: ShardContext, feature: ClientFe
     animals.wetAt = (x, z) => pageAir.wetAt(x, z);
     const population = new PageWildlifeView(animals, rows, world.game.levelScope);
     // the population's admission and its first pack take a task each: together they were one 117 ms afterKit frame of a
-    // cold Nalati crossing at phone 4x (~32 ms admitting its programmes, ~59 ms the first pack)
+    // cold crossing into one zone at phone 4x (~32 ms admitting its programmes, ~59 ms the first pack)
     await macrotask(); ensureActive();
     for (const step of population.buildSteps()) {
       ensureActive();

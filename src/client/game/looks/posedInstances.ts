@@ -20,7 +20,7 @@ const HALF_ANGLES = new Float64Array(6);
 /** One dynamic instance owner for shader-posed crowds. Geometry attributes,
  * material, channel meanings, decisions and clocks belong to the caller.
  * Owns only its wrapper and live matrix/vec4 buffers; source arrays are lent.
- * Pine uses two channels, Nalati's flock uses one `iAnim` channel (G441 W3).
+ * One zone uses two channels, a second zone's flock uses one `iAnim` channel (G441 W3).
  */
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -94,7 +94,7 @@ export class PosedInstances {
     a[k] = a0; a[k + 1] = a1; a[k + 2] = a2; a[k + 3] = a3;
     if (b !== undefined) { b[k] = b0; b[k + 1] = b1; b[k + 2] = b2; b[k + 3] = b3; }
   }
-  /** draw exactly the instances added since `begin`. An empty draw reads no instance, so its arrays are not uploaded (Pine:
+  /** draw exactly the instances added since `begin`. An empty draw reads no instance, so its arrays are not uploaded (one zone:
    *  an idle flock's draw sent all three every frame, 6 buffer calls with the page's own draw where legacy made 3); the
    *  next commit with copies uploads them whole. */
   commit(): void {

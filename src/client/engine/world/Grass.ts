@@ -49,14 +49,14 @@ import { workSlice } from '../../../shared/engine/core/workSlice';
  * Public: `group`, `mesh`, `flowers`, `material`, `update(dt, playerPos)`, `radius`,
  *         `params` = { budget, windStrength } (live tunables).
  *
- * Pine Hollow's trample (E322 F-L4, Jake picked it; the Debug row is gone): the carpet and the flowers bend round
- * Nalati's trample map + live movers (GrassTrample.ts `trampleBend`) — the player and the animals (AnimalManager, on Pine
- * Hollow) part it and leave it flattened a while. Only Pine Hollow's programs carry the code (their own cache keys);
- * Driftwood's carpet is the same shader as before.
+ * One zone's trample (E322 F-L4, Jake picked it; the Debug row is gone): the carpet and the flowers bend round
+ * a second zone's trample map + live movers (GrassTrample.ts `trampleBend`) — the player and the animals (AnimalManager, on
+ * one zone) part it and leave it flattened a while. Only one zone's programs carry the code (their own cache keys);
+ * a third zone's carpet is the same shader as before.
  *
  * A level look with its own grass (`LookStrategy.grass`, a GrassDriver: GPU blade rings, say) is built instead
- * (exposed as `driven`; `mesh` / `material` / `flowers` stay unset) and `update()` forwards to it — the Pine Hollow /
- * Driftwood path below is untouched. Inside a bound level frame (a grid region, `LevelFrameOptions.look`) the driver is
+ * (exposed as `driven`; `mesh` / `material` / `flowers` stay unset) and `update()` forwards to it — the path of
+ * one zone and a third zone below is untouched. Inside a bound level frame (a grid region, `LevelFrameOptions.look`) the driver is
  * that level's own (or none: the carpet), never the page look's (SF63).
  */
 
@@ -140,7 +140,7 @@ export class Grass {
   private forest: Forest;
   private readonly policy: { trample?: GrassTrampleField };
   /** `trample`: the level's trample field (its uniforms, and GLSL that defines `trampleBend(xz)`), handed in by the level
-   *  that owns it (Pine Hollow passes the kit's; E405: the engine imports no kit) */
+   *  that owns it (one zone passes the kit's; E405: the engine imports no kit) */
   constructor(sky: Sky, forest: Forest, policy: { trample?: GrassTrampleField } = {}) {
     this.sky = sky;
     this.forest = forest;
@@ -188,7 +188,7 @@ export class Grass {
     grassUniforms.uSunColor.value = this.sky.sunColor;
     const owner = resourceScope();
     // the terrain this grass grows on, captured while its level frame is entered: a grid cell's warm-up prepares its
-    // roots from the road, under the road's field, and cells seeded there were never reseeded (look48: Pine's cell lost
+    // roots from the road, under the road's field, and cells seeded there were never reseeded (look48: one zone's cell lost
     // its near grass). Each synchronous slice enters the captured field and leaves it before the next yield.
     const terrain = captureHeightfield();
     const onTerrain = (run: () => void): void => {

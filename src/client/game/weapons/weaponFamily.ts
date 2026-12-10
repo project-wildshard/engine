@@ -159,12 +159,12 @@ function heldFlash(size: number): { readonly group: Group; readonly dispose: () 
   return { group, dispose: () => { map?.dispose(); material.dispose(); face.dispose(); side.dispose(); cross.dispose(); } };
 }
 /**
- * A declared lever-action rifle (TE-ENG2, `kit.lever`): Pine's per-round cycle (`RangedAction.Cycle`) from the row's `firearm` profile,
+ * A declared lever-action rifle (TE-ENG2, `kit.lever`): one zone's per-round cycle (`RangedAction.Cycle`) from the row's `firearm` profile,
  * with the shard's GLB in hand. On the wire the server fires every round (a hitscan at any body) and feeds every reload; this page
  * plays its own cycle for the feel and takes the server's count when they differ at rest. Its weapon state fills the HUD's ammo
  * strip: rounds in the gun over the tube, and the reserve. Until the player takes it from its rack it is hidden and refuses every press.
  *
- * QA42 (Jake, 2026-11-19 on Brasscap: "The reloading animation's trash ... there's no particle effects ... There's no bullets"):
+ * QA42 (Jake, 2026-11-19 on [one zone]: "The reloading animation's trash ... there's no particle effects ... There's no bullets"):
  * - a shot kicks the gun up and back and the camera with it, shows a three-card flash at the `muzzle`, drops the `hammer`
  *   and throws the `lever` (GLB nodes, each optional), and sends a tracer from the muzzle to where the round stops: a body
  *   the aim ray passes (`bodyOnRay`), else the world, where a dust cloud rises (`Gunfire`);
@@ -174,7 +174,7 @@ function heldFlash(size: number): { readonly group: Group; readonly dispose: () 
  *   `round` in its fingers) goes down for a round, brings it to the gate and thumbs it in as each round feeds, then
  *   takes the wrist again. A GLB without those nodes keeps the turn alone.
  */
-/** QA 11-19 row 41 (Jake on Brasscap: "Shooting the gun makes no sound."): a declared lever whose row names no cues fires,
+/** QA 11-19 row 41 (Jake on [one zone]: "Shooting the gun makes no sound."): a declared lever whose row names no cues fires,
  *  reloads and clicks dry through the shared lever voices (`sharedCombatCues`); a row's own cues still win. */
 export const DECLARED_LEVER_CUES: EquipmentCues = { fire: 'cue.lever.fire', reload: 'cue.lever.reload', dry: 'cue.lever.dry', impact: 'cue.projectile.hit' };
 class DeclaredLever extends Weapon implements DeclaredLeverHandle {
@@ -265,7 +265,7 @@ class DeclaredLever extends Weapon implements DeclaredLeverHandle {
   tryFire(): void {
     if (!this.enabled || !this.taken) return;
     const { act } = this;
-    // Pine's trigger: a pull mid-reload stops it after this round; an empty chamber throws the lever, or reloads a dry tube.
+    // One zone's trigger: a pull mid-reload stops it after this round; an empty chamber throws the lever, or reloads a dry tube.
     if (act.phase === 'reload') { act.triggerWhileReloading(); this.wire?.press(false); return; }
     if (act.phase !== 'idle') return;
     if (!act.chambered) { this.onDry?.(); if (act.tube > 0) act.throwLever(); else this.reload(); this.wire?.press(false); return; }
@@ -687,7 +687,7 @@ export class HeldPlayback {
     // T10: a holstered weapon's model is hidden, yet every equipped weapon is updated each frame (its clocks, its shots in
     // flight). PF6 (reverses T10's exactness for stateful views): every view of an undrawn model is skipped, those with
     // private locals too: a spring or counter holds its state while the weapon is stowed and resumes from it when drawn
-    // (the holstered firearm's presentation was 0.1 ms of Pine's frame at 4x). A stateless view's next evaluation writes
+    // (the holstered firearm's presentation was 0.1 ms of one zone's frame at 4x). A stateless view's next evaluation writes
     // exactly what it would have; a view that sets visibility still runs (it may be what shows the model)
     const hidden = this.hidden();
     for (const { lane, copied, readers, outputs } of views) {

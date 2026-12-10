@@ -244,7 +244,7 @@ function enterProjection(context: ShardContext, rows: RoamingBossProjectionRows)
     scene.onBeforeRender = (...args) => { atmosphere(); previous(...args); };
     scope.onDispose(() => { if (descriptor === undefined) Reflect.deleteProperty(scene, 'onBeforeRender'); else Object.defineProperty(scene, 'onBeforeRender', descriptor); });
   });
-  if (light !== null) { pool.release(light); light = null; } // held, no fight lights it, and the next light asked for makes the level one more, which rebuilds every lit program (DL10: Pine 61 / 107)
+  if (light !== null) { pool.release(light); light = null; } // held, no fight lights it, and the next light asked for makes the level one more, which rebuilds every lit program (DL10: one zone, 61 / 107)
   context.scope.onDispose(() => {
     disposeTell(tellRing); for (const wave of waves) disposeTell(wave.g); for (const hazard of fallen) disposeTell(hazard.ring);
     lane.dispose(); for (const add of addLanes) add.dispose(); puffs.dispose();

@@ -17,15 +17,15 @@ import { TIER_CONFIG } from '../../core/tier';
  */
 const FAR_FADE = 12, TWIG_FADE = 6;
 /**
- * Metres: out to here a tree outside the view is still kept when its SHADOW can fall into the view (E94). Pine Hollow's
- * sun is 7° up, so a 25 m pine throws a 200 m shadow: turning round made the phone's culled trees 45–80 m behind you
+ * Metres: out to here a tree outside the view is still kept when its SHADOW can fall into the view (E94). One zone's
+ * sun is 7° up, so a 25 m conifer throws a 200 m shadow: turning round made the phone's culled trees 45–80 m behind you
  * drop their shadows into and out of the frame. The shadow is tested as three spheres along the sun's run on the ground.
  * The cascade's reach, capped at 110 m: phone 80 m; desktop 110 m = its KEEP_NEAR, i.e. unchanged.
  */
 const CULL_FOV_PAD = 24;                    // degrees added to the camera FOV for the cull frustum
 
 /**
- * The forest's LOD bands, for a tree model the shard places (E315 second pass: Pine Hollow's forest tree): near cards +
+ * The forest's LOD bands, for a tree model the shard places (E315 second pass: one zone's forest tree): near cards +
  * twigs to `hi`, lo cards to `far`, the impostor from `far` (dissolving in over the `fade` metres before it), the twigs
  * only within `twig` — the same distances the dissolve shaders are set to below.
  */
@@ -34,7 +34,7 @@ export const FOREST_BANDS: { readonly hi: number; readonly far: number; readonly
 /**
  * A tree's trunk as the capsule it collides as (PHYSICS P3): its centre `y` above the tree's foot, half its straight
  * length and its radius (the placement's trunk radius: the species' trunk × scale + a margin), in metres. The forest's
- * own capsules (`colliderDescs`: Nalati's spruces, the navmesh bake) and the Pine Hollow tree model's (E315) are this one.
+ * own capsules (`colliderDescs`: one zone's spruces, the navmesh bake) and those of a second zone's tree model (E315) are this one.
  */
 export function trunkCapsule(t: { readonly height: number; readonly r: number }): { y: number; halfHeight: number; radius: number } {
   const h = Math.max(1, t.height);
@@ -47,7 +47,7 @@ export function trunkCapsule(t: { readonly height: number; readonly r: number })
  * distance band: hi cards + twigs (near), lo cards, far impostor. Trunks follow the same near/far
  * split so the far half never enters a shadow pass on the phone tier.
  *
- * A shard whose trees are a model (`ChunkTrees.drawnBy: 'model'`, E315: Pine Hollow's forest tree) has `place` draw them
+ * A shard whose trees are a model (`ChunkTrees.drawnBy: 'model'`, E315: one zone's forest tree) has `place` draw them
  * instead: the forest builds no meshes, and on every view change hands its view to the model's culler (`onViewChange`)
  * with its visibility test (`keeps`: in the padded frustum, near, or casting its shadow into view) — `place` owns the
  * bands (`FOREST_BANDS` on the model's LODs), the batches and their buffers. `drawItself` is the forest's own drawing.
@@ -116,7 +116,7 @@ export class Forest {
   }
 
   /** `build`, pausing whenever `due` says the task is over budget (SF67: the placement was one ~200 ms task at 4x CPU on
-   *  Nalati); the same trees from the same stream */
+   *  one zone); the same trees from the same stream */
   async buildSliced(o: { readonly drawnBy?: 'self' | 'model'; readonly instances?: readonly TreeInstance[] }, due: () => Promise<void> | null): Promise<this> {
     const steps = this.buildSteps(o);
     while (steps.next().done !== true) { const pause = due(); if (pause !== null) await pause; }
@@ -298,7 +298,7 @@ export class Forest {
    */
   update(dt: number, viewer: THREE.Vector3): void {
     // the ONE wind clock (wind.ts, PH-L6): pines, grass and undergrowth all read it. A shard with a forest has no palms
-    // (Palms.update ticks it on Driftwood, whose factory is 'none' → 0 trees), so it advances exactly once a frame.
+    // (Palms.update ticks it on one zone, whose factory is 'none' → 0 trees), so it advances exactly once a frame.
     if (this.trees.length > 0) updateWind(dt);
     const frame = this.group.matrixWorld;
     forestFade.uViewer.value.copy(viewer).applyMatrix4(frame); // the dissolve bands follow every frame; the buckets below only on a move / turn
@@ -319,7 +319,7 @@ export class Forest {
     this.frustum.setFromProjectionMatrix(this.projView);
 
     const hiD2 = this.hiDist * this.hiDist, farD2 = this.farDist * this.farDist, twD2 = this.twigDist * this.twigDist, keepD2 = this.keepNear * this.keepNear, shadowD2 = this.shadowKeep * this.shadowKeep;
-    { // the sun (Driftwood's moves with its clock); below the horizon nothing casts
+    { // the sun (one zone's moves with its clock); below the horizon nothing casts
       const s = this.sky.sunDir, flat = Math.hypot(s.x, s.z);
       this.shadowRun = s.y > 0.01 && flat > 1e-4 ? flat / s.y : 0;
       if (flat > 1e-4) this.shadowDir.set(-s.x / flat, -s.z / flat);

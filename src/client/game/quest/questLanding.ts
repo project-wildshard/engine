@@ -1,5 +1,5 @@
 /**
- * Meta MOSSGATE-ZONE MZ31 (QA 11-19 row 35, Jake in Glowfen: "I'm setting these lanterns and nothing happens. It's just so
+ * MZ31 (QA 11-19 row 35, Jake in [one zone]: "I'm setting these lanterns and nothing happens. It's just so
  * anticlimactic."): a declared quest beat lands where it happened. A step's `feedback` (format 0.56 `quests[].steps[]`)
  * flares its spot, spreads a warm light over the ground round it, pops a small burst of sparks and sounds one of the engine's
  * own synth voices (`InteractSfx`, no recording). A quest's `onComplete.payoff` is a bigger landing, the score's reward take

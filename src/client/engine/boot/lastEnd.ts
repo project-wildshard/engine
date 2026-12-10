@@ -2,8 +2,8 @@ import { pageScope } from '../../../shared/engine/app/resources';
 import type { Scope } from '../../../shared/engine/app/scope';
 import { saveStorage } from '../saves/slots';
 /**
- * Why the last page ended (E179). Jake's iPhone lost Pine Hollow on an ENTER WORLD: the Debug readout went from two
- * resident shards to "nalati-grasslands (playing)" alone, so the page had reloaded, and nothing said whether the game
+ * Why the last page ended (E179). Jake's iPhone lost [one zone] on an ENTER WORLD: the Debug readout went from two
+ * resident shards to "<slug> (playing)" alone, so the page had reloaded, and nothing said whether the game
  * navigated or the page ended abruptly. This module records the observable exit path:
  *
  *   markUnload('build pill tap')   before EVERY navigation / reload the game makes on purpose: localStorage
@@ -30,7 +30,7 @@ import { saveStorage } from '../saves/slots';
  * ("Last reload: …", src/client/engine/ui/Menu.ts) even after a later cold launch. Dependency-free: src/client/engine/boot/sw.ts and src/client/app/entry.ts
  * import it before the game's graph, so its listeners and its timer are the page's, never a shard's.
  *
- *   setAliveSource(() => ({ slug, resident: 'pine-hollow (playing) 178 MB · nalati-grasslands 87 MB', mode: 'shard' }))   // session.ts
+ *   setAliveSource(() => ({ slug, resident: '<slug> (playing) 178 MB · <slug> 87 MB', mode: 'shard' }))   // session.ts
  */
 import { inspectPreviousBoot, markBootPlanned, previousBootLine } from './bootTrace';
 import { noteDropRoute } from './dropNotice';

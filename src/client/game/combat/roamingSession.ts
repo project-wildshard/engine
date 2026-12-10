@@ -87,7 +87,7 @@ export async function installRoamingCombat(context: ShardContext, input: unknown
     session.legs(); let n = 0;
     for (const actor of animals.animals) {
       if (n >= tells.length) break;
-      // the flags first: only a charging animal is measured (FC16: the distance of every animal, ~170 at Pine, each frame)
+      // the flags first: only a charging animal is measured (FC16: the distance of every animal, ~170 at one zone, each frame)
       if (!actor.alive || actor.hidden || !actor.aggressive || actor.state !== 'charge') continue;
       const d = Math.hypot(game.camera.position.x - actor.position.x, game.camera.position.z - actor.position.z);
       if (d > rows.tells.range || d < rows.tells.near) continue;

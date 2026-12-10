@@ -33,7 +33,7 @@ export const windUniforms: { uTime: { value: number; }; uWindStrength: { value: 
  * end (the lo cards / trunk into the impostor, the twigs as they reach their draw distance), −1 dissolves it IN (the
  * impostor), 0 = never faded. The dissolve is a screen-door dither (interleaved gradient noise) whose threshold the +1 and
  * −1 sides share, so across a cross-fade band every pixel is drawn by exactly one of the two LODs. Only the forest's
- * instanced / batched draws fade: a single pine (Explore's specimen) is always whole.
+ * instanced / batched draws fade: a single conifer (Explore's specimen) is always whole.
  */
 export const forestFade: { uViewer: { value: THREE.Vector3; }; } = { uViewer: { value: new THREE.Vector3(1e9, 0, 1e9) } };
 interface FadeBand { value: THREE.Vector3 }

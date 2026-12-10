@@ -34,7 +34,7 @@ export async function installChapterWakeEncounter(ctx: ShardContext, input: unkn
 }> {
   const rows = parseChapterWake(input), source = ctx.product.shardfile;
   const flags = boundQuestState(ctx.scope, rows.quest).flags;
-  // K6b, OF22c1's page half: a wake row naming a declared spawn with a `boss` encounter wakes that fight on the server (Driftwood's
+  // K6b, OF22c1's page half: a wake row naming a declared spawn with a `boss` encounter wakes that fight on the server (one zone's
   // Captain, OF22c2); its body and bar come off the wire, so the page binds no runtime boss row (it has none)
   const declaredFight = source.encounters.some(row => row.entity === rows.spawn && row.kind === 'boss');
   const spawnOwner = declaredFight ? null : bindRuntimeBoss(ctx, source, rows.spawn, undefined, { identity: 'runtime' });

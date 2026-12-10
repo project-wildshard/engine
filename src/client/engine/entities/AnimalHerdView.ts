@@ -33,8 +33,8 @@ const shotMaterials = new Map<boolean, THREE.MeshStandardMaterial>();
 
 /**
  * QA 2026-11-22 row 8 (opus-qa1): whether this page keeps one card-shot material and warms the cards under the loader.
- * Every tier whose cards draw (past animalHideDist, to animalSpriteDist) does, not only phone Low's fold (DF8): Sky
- * Reach's phone layout shot the roc's cards 10 s into a walk, when it came within 300 m, and linked the shot's program
+ * Every tier whose cards draw (past animalHideDist, to animalSpriteDist) does, not only phone Low's fold (DF8):
+ * one zone's phone layout shot the roc's cards 10 s into a walk, when it came within 300 m, and linked the shot's program
  * and the card's in that frame (Chromium, phone tier: one 67 to 133 ms frame every run).
  */
 export function warmCreatureCards(): boolean {

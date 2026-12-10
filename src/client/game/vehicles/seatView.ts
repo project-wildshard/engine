@@ -4,7 +4,7 @@ import type { MoverPose } from '@wildshard/format/moverPose';
 import { vehiclePoint } from '../movers/followedMovers';
 
 /**
- * MIRROR-SALT-ZONE MSZ11: the view from a vehicle's seat (Jake's call 7, B). First person, as the game is: the eye sits at the
+ * MSZ11: the view from a vehicle's seat (Jake's call 7, B). First person, as the game is: the eye sits at the
  * seat's height on the vehicle as the page draws it, so the bonnet and the wheel or tiller are in view, and the view widens
  * past top speed. One press away (V, or a tap on the gauge) is the chase view: behind and above the vehicle, pulled in when a
  * wall stands between. The look (yaw, pitch) is the player's in both, so mouse look and the LOOK pad look round, and the seat's

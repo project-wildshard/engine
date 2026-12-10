@@ -32,7 +32,7 @@ export const gridCells: typeof pageGridCells = pageGridCells;
 /** The home cell's restored simulation as its client hands it over (sp-x5's `onSimulation`, SF15a): the existing driver's gate and its durable save. */
 export interface GridHomeSimulation { readonly setActive: (active: boolean) => void; readonly checkpoint: () => boolean; readonly disposed: () => boolean; readonly residency?: HomeResidencyClaim }
 /**
- * The seam between the home cell's client (its shardfile simulation, when one runs: Driftwood's runtime boot) and the live
+ * The seam between the home cell's client (its shardfile simulation, when one runs: one zone's runtime boot) and the live
  * grid owner. The client offers its handoff once; the grid's live session takes it and gates the existing home driver
  * while the traveller is in another region (the freeze fence). A late taker hears the current offer.
  */

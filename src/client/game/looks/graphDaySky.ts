@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { tierPmremCube, tierPmremGenerator } from '@wildshard/engine/render/pmremSize';
 
 /**
- * A day sky drawn on material graphs, as a backdrop (SHARD-PLATFORM W2 C2; Pine Hollow's keyed sky and Driftwood's
+ * A day sky drawn on material graphs, as a backdrop (SHARD-PLATFORM W2 C2; one zone's keyed sky and a second zone's
  * faceted day): the lifecycle every graph day sky shares, so a shard writes only its sky and its clock's frame.
  *
  * THE HOST compiles the sky's graphs from the shard's look catalogue on the page renderer (they leave with the backdrop's
@@ -104,7 +104,7 @@ const AXES = ['x', 'y', 'z', 'w'];
 
 /** A plain numeric root per graph param a numeric channel group's outputs name (target = a graph id in `ids`, path
  *  `[param]` or `[param, x|y|z|w]`), to hand `installChannelPrograms` as owners, and the push that moves them into the
- *  graphs (`setParam` of the compiled looks they live in) after each evaluation (the graph day sky's frame; Pine Hollow's
+ *  graphs (`setParam` of the compiled looks they live in) after each evaluation (the graph day sky's frame; one zone's
  *  rain, over its lent looks). */
 export function graphParamRoots(rows: unknown, group: string, ids: readonly string[]): {
   roots: Map<string, Record<string, number | Record<string, number>>>; push: (looks: Pick<DaySkyGraphs, 'setParam'>) => void;
@@ -172,7 +172,7 @@ export function graphDaySkyBackdrop<K>(spec: GraphDaySkySpec<K>): SkyBackdropFac
         env.adopt(prepared.generator, first);
       } catch (error) { prepared.generator?.dispose(); throw error; }
     } else if (source.kind === 'equirect') {
-      // DL23 (Pine's Sky frame, 298-412 ms on the Simulator): the bind's first refresh linked the environment pass's and
+      // DL23 (one zone's Sky frame, 298-412 ms on the Simulator): the bind's first refresh linked the environment pass's and
       // PMREM's equirect and GGX programs inside one frame. They link in parallel here, before the bind, whose refresh
       // then draws with this generator (WebKit; elsewhere nothing changes)
       const warmed: { generator: THREE.PMREMGenerator | null } = { generator: null };

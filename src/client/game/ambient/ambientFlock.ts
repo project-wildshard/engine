@@ -8,7 +8,7 @@
  * The row (`@wildshard/format/ambientLife#AmbientFlockSchema`) carries the motion (perch / wheel / flush / guide), the
  * wingbeats, the squawk cue (played through `app.audio.cue(id, { point })`), the system order and how each bird's pose
  * packs into the look's per-instance channels (`channels`: a pose name or a constant per vec4 lane). No callback
- * crosses it (G454). Users: Driftwood's gulls, Pine Hollow's breadcrumb ravens.
+ * crosses it (G454). Users: one zone's gulls, a second zone's breadcrumb ravens.
  */
 import * as THREE from 'three';
 import { app } from '@wildshard/engine/app/runtime';

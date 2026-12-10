@@ -253,7 +253,7 @@ export class HeldView {
   }
 
   /** a draw hook's dressing loan while it is still lent. Hooks hold it weakly: the arms are page-wide and outlive the shard
-   *  that lent the looks (live P0: they kept a retired Driftwood's graphs, and through them its scope, alive) */
+   *  that lent the looks (live P0: they kept a retired one zone's graphs, and through them its scope, alive) */
   private lent(dressed: WeakRef<Loan>): Loan | null {
     const loan = dressed.deref();
     return loan !== undefined && this.loans.includes(loan) ? loan : null;

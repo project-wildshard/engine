@@ -75,7 +75,7 @@ const EXPLORER_POLL_MS = 1000, EXPLORER_OPEN_MS = 30_000;
  *  it moved nothing (warm step 2.10 -> 2.17 s, f040ca2936): one material's job overruns any such slice there, and the step
  *  is its program builds' CPU, not its painted frames. */
 const BOOT_SHADER_SLICE_MS = 48;
-/** PINE-FLASH: the spawn ground hold, named on the loading card while it waits; its outcome and time go in a boot mark. */
+/** The spawn-ground hold, named on the loading card while it waits; its outcome and time go in a boot mark. */
 async function holdSpawnGround(grid: Awaited<ReturnType<typeof playStage>>['grid']): Promise<void> {
   if (grid === null) return;
   const timeline = currentLoadingTimeline(), at = diagnosticNow();
@@ -91,7 +91,7 @@ async function holdSpawnGround(grid: Awaited<ReturnType<typeof playStage>>['grid
 async function linkWorldUnderLoader(game: Awaited<ReturnType<typeof playStage>>['game'], unbuilt = false): Promise<void> {
   const scope = game.levelScope;
   // DL21: the step counts its links on the card ('World program links · 12 / 40 programs linked'), as the Shaders step
-  // does: Pine's sat 5.3-5.5 s unchanged in the DL23 recordings on live 86f2590, with no wait named
+  // does: one zone's sat 5.3-5.5 s unchanged in the DL23 recordings on live 86f2590, with no wait named
   const timeline = currentLoadingTimeline(), key = timeline?.snapshot().current ?? null;
   const progress = key === null ? undefined : (done: number, total: number, detail: string): void => { timeline?.report(key, detail, done, total); };
   await waitEntryWork(scope, current => precompileLevel(game, progress, { sliceMs: 6, current, owner: scope, nearest: true, ...liveWarmPacing(), ...(unbuilt ? { arrival: unbuiltObjects(game.renderer) } : {}) }));
@@ -166,8 +166,8 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
   // so the shaders below link the fine pieces and the reveal shows them; only what lies outside it refines in play
   // The camera is posed by the shader step below. Keep the player reference
   // for this first fence; the final readyFrame fence uses the posed camera.
-  // PINE-FLASH (grid/spawnGround.ts): first the entered cell's own ground where its ring tiles are that ground (Pine), so
-  // control never arrives over its far proxy; bounded, and nothing for a cell that draws its own ground (Nalati)
+  // The spawn-ground hold (grid/spawnGround.ts): first the entered cell's own ground where its ring tiles are that ground (one zone), so
+  // control never arrives over its far proxy; bounded, and nothing for a cell that draws its own ground (a second zone)
   budgetCollection();
   await loadingStage('spawnDetail', async () => { await holdSpawnGround(ctx.grid); await prepareSpawnView(undefined, undefined, 'player'); });
   // mini QA 2026-11-17 row 19: the shaders step and the first frames are the boot's memory peak (every texture, buffer and
@@ -229,7 +229,7 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
     // RT3: and, on a software rasterizer only (never a real GPU: the phone stays at 2x), its frames in play are paced so
     // its read-backs leave the main thread to worker messages and input
     if (slowGpu) game.paceSlowGpu();
-    // FR-A18: on a CPU rasterizer each frame step below holds the page's main thread for seconds (Nalati on Linux: first
+    // FR-A18: on a CPU rasterizer each frame step below holds the page's main thread for seconds (one zone on Linux: first
     // frame 27 s, spawn programs 27 s), and WebKit runs the in-page server worker's reads through that thread, so its world
     // boot took 77 s behind them. In WebKit the frames wait for the early server instead: its reads run on an idle thread,
     // then the frames draw. A failed boot is still the server step's to report; a real GPU, or Chromium, never waits here.
@@ -263,7 +263,7 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
   // the downloaded bank. The loader still waits for it before control.
   const audioAfterWorld = TIER === 'phone' && manifest.boot?.stagedWorld === true && deferredAudio === null;
   const prepareBootAudio = async (): Promise<void> => {
-    // Nine Dragon phone counts and caches the same files, then decodes selected audio after the loader's peak.
+    // One zone's phone counts and caches the same files, then decodes selected audio after the loader's peak.
     if (deferredAudio) {
       await step('audio', (p) => deferredAudio.wait(p));
       // The synth bridges the short delay. This empty bank prevents Music.prepare() from decoding the
@@ -347,7 +347,7 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
     // the hidden frame runs inside the open fence, so the tile driver attaches the spawn ring's fine tiles and they refine now
     // DL17: the horizon paintings (world.ts started them at world build) are drawn at control too; a standalone whole-cell
     // level (`ring: 'cell'`) attaches every tile before control, so its fence takes every job, not only those within 221 m
-    // (Pine's 7 jobs at 230 m and beyond waited for control). The grid keeps its reach: its fence also holds the cells
+    // (one zone's 7 jobs at 230 m and beyond waited for control). The grid keeps its reach: its fence also holds the cells
     // round the home, whose queues run in play (an unbounded grid fence never closed)
     const wholeLevel = ctx.grid === null && ctx.product.shardfile.ring === 'cell';
     // DL21: the step names what it waits on, so the card never shows only its reads tally ('Reading 8 files · 0.0 MB' held
@@ -382,7 +382,7 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
     await loadingStage('spawnPrograms', () => settleEntryPrograms(game, cpuRaster));
     releaseDrawn('spawnPrograms');
     // QA8: on WebKit every compile runs in the GPU process, and a frame queues behind it: the ~17 world programs the
-    // spawn view does not draw (Driftwood's off-screen graph materials, the loot coin) linked one a frame in play cost
+    // spawn view does not draw (one zone's off-screen graph materials, the loot coin) linked one a frame in play cost
     // an iPhone ~8 s at 7-11 fps (366 ms frames) right after PLAY. They link here, under the loader, paced the same way
     // and capped; what the cap leaves still links in play (warmRest).
     if (queuedLinks()) {
@@ -462,7 +462,7 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
   const levelScope = game.levelScope;
   // A page that opens straight into the Explorer walks no world: the cards draw first, and the world's undrawn
   // programs wait until the Explorer closes. On a software GPU (CI's SwiftShader, no parallel compile) each of them was a
-  // synchronous link inside a frame, and the warm-up held Pine's first card past the smoke's deadline (127 s of 180).
+  // synchronous link inside a frame, and the warm-up held one zone's first card past the smoke's deadline (127 s of 180).
   const afterExplorer = async (): Promise<void> => {
     // a title arrival (Explore ▸ another shard) or the page's own ?explore= route (ctx.startExplore)
     if (arrival?.mode !== 'explore' && ctx.startExplore === undefined) return;
@@ -520,7 +520,7 @@ export async function finishStage(ctx: Awaited<ReturnType<typeof playStage>>): P
     }
   };
   // E183: while the title idles, draw the world's first frame once under the title art. The
-  // first frame after the title paid every first-time cost at once — Pine Hollow's four elites built, the cover filled,
+  // first frame after the title paid every first-time cost at once — one zone's four elites built, the cover filled,
   // textures that arrived after the boot uploaded: EXPLORE WORLD's first tap stalled ~1.3 s at 4× CPU (and ENTER WORLD's
   // first frame the same). A return from the background already draws such a frame on the title (Game.start).
   const titleFrame = menuFirst ? prepareTitleFrame({

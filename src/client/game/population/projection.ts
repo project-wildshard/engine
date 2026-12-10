@@ -98,7 +98,7 @@ export class PopulationProjection {
        // on the wire these are rows
       for (const _spot of placement.enemies.filter(entry => entry.herd < 0 && entry.kind === hold.kind)) {
         // pooled, lit only while this projection is shown; a sealed, full pool grows for it (G808: as this group's own
-        // light it left the page's light count whenever the home hid, and entering Pine built 149 of 150 programs again)
+        // light it left the page's light count whenever the home hid, and entering one zone built 149 of 150 programs again)
         const actor = null, light = LightPool.for(this.lightScene).acquire(row.light.colour, 0, row.light.distance, row.light.decay, this.group, true);
         this.lights.push({ actor, light, dead: false, fade: 0 });
       }

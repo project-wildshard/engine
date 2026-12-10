@@ -69,8 +69,8 @@ async function buildLoadout(ctx: Awaited<ReturnType<typeof worldStage>>) : Promi
   boot.runtime.hooks.animalsReady?.(animals);
   await boot.runtime.hooks.animalsBuilt?.(animals);
   // the shard's models, for Explore World's catalog and tap-to-select (src/client/engine/explore/registry.ts: a shard registers what it built);
-  // Driftwood's are on the model contract (E315 M1: `place` registers them)
-  // the core fields' copies drawn as the shard's models (ShardManifest.fieldModels, E349: Pine Hollow's trees and forest-floor kinds, E315 M2)
+  // one zone's are on the model contract (E315 M1: `place` registers them)
+  // the core fields' copies drawn as the shard's models (ShardManifest.fieldModels, E349: a second zone's trees and forest-floor kinds, E315 M2)
   if (fieldModels) await stage('fieldModels', async () => { (await fieldModels)({ sky, renderer: game.renderer, forest, under: null, registry }); });
   const roster = await stage('roster', async () => {
     const native = await chunk.roster?.(product) ?? [];
@@ -95,8 +95,8 @@ async function buildLoadout(ctx: Awaited<ReturnType<typeof worldStage>>) : Promi
   if (authoredKit === undefined) throw new Error('Shard has no primary equipment factory');
   const crossbow: Weapon = authoredKit.primary;
   await macrotask(); // each viewmodel in its own task
-  // the rifle slot: Pine Hollow's lever-action (PH-U5, LeverRifle.ts — the crossbow's walnut, shared), the AR-15 on Nalati
-  // (the practice room's loan); none on the sword shards, Driftwood and Nine Dragon (E333, Jake: "why is there an AR-15 in Driftwood?")
+  // the rifle slot: one zone's lever-action (PH-U5, LeverRifle.ts — the crossbow's walnut, shared), the AR-15 on a second zone
+  // (the practice room's loan); none on the sword shards, a third zone and a fourth zone (E333, Jake: "why is there an AR-15 in [the third zone]?")
   const rifle = authoredKit.rifle ?? null;
   await macrotask();
   const longbow = authoredKit.secondary ?? null;
@@ -155,7 +155,7 @@ async function buildLoadout(ctx: Awaited<ReturnType<typeof worldStage>>) : Promi
     catch (error) { practiceReady = null; throw error; }
   };
   const getArena = (): Arena | null => arena;
-  // E307: the open feature playground (src/playgrounds/: Nine Dragon's grapple course, Nalati's horse track), entered from the
+  // E307: the open feature playground (src/playgrounds/: one zone's grapple course, a second zone's horse track), entered from the
   // Explore hub like the arena. `away()`: the player is in a practice room, not the shard (no bounds, no map, no last place)
 
   lockSys.inputService = app.input;

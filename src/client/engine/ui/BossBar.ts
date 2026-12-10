@@ -4,7 +4,7 @@ import './styles/boss.css';
 
 /**
  * BossBar — the boss system's screen pieces (src/client/game/Boss.ts drives them), styled by `src/client/engine/ui/styles/boss.css`
- * (prefix `ws-boss-`). The look is the round-2 boss mockups' (art/nalati-grasslands/round-2/5-bosses/boss-1…4): antique
+ * (prefix `ws-boss-`). The look is the round-2 boss mockups' (the zone's round-2 boss art): antique
  * gold on dark, engraved serif capitals — deliberately NOT the cyan Wildshard glass, because a boss owns the screen.
  *
  *   const ui = new BossBar();                                   // mounts into #hud (or <body>)

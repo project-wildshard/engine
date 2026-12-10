@@ -5,7 +5,7 @@
  * cloud that stays hidden on an empty draw until both its geometry and its lent look exist, never owning that look),
  * its publications, placed at its composition place and turned to its yaw. The camp part (campAt 'fire') and an
  * object at 'fire' sit at the fire turned into the figure's frame (the inverse yaw of fire - feet, height included),
- * exactly as Driftwood's castaway camp did. A trader row's piece, card and counter stay with the composition's
+ * exactly as one zone's castaway camp did. A trader row's piece, card and counter stay with the composition's
  * placed-model owners (installQuestFigures). Systems run in row order; the page scope disposes every figure.
  */
 import * as THREE from 'three';

@@ -1,6 +1,6 @@
 import { PaintedGroundSchema, PaintedPanoramaSchema, PainterKeyLightSchema } from '@wildshard/format/paintedResources';
 /** The painterly look host's world pieces (G478 point 3, with game/looks/paintedLook): a level that paints its own world
- * (Nalati's panorama painterly) declares them as rows; renderer construction and lifetime hooks stay here. */
+ * (one zone's panorama painterly) declares them as rows; renderer construction and lifetime hooks stay here. */
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, Material, Vector3, Mesh, MeshLambertMaterial, SphereGeometry, type IUniform, type Scene, type Texture } from 'three';
 import * as v from 'valibot';
 import type { TerrainPainter } from '@wildshard/engine/render/look';

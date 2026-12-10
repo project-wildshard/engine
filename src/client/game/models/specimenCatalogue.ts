@@ -186,7 +186,7 @@ function atlasBytes(row: SpecimenAtlasRows, input?: Uint8Array | ReadonlyMap<str
 const ownedAtlases = new WeakMap<Uint8Array, Map<string, Promise<THREE.Texture>>>();
 /** Meta ZONE-SIZE-LIMITS ZL23: an atlas image's cooked KTX2, when this page loads KTX2 and the table names one (under the image's
  *  hash, which its content-addressed URL carries). The specimen then reads that file and never the image, so a cooked zone's
- *  download lists the KTX2 alone: Nalati's desktop listed 29 atlas PNGs (36.7 MB) beside their KTX2 (4.8 MB) for this read. */
+ *  download lists the KTX2 alone: one zone's desktop listed 29 atlas PNGs (36.7 MB) beside their KTX2 (4.8 MB) for this read. */
 function cookedAtlasUrl(product: BinaryFileReader, row: SpecimenAtlasRows): string | undefined {
   const url = product.url?.(row.file);
   return url === undefined ? undefined : blobUrlGpuFile(url);

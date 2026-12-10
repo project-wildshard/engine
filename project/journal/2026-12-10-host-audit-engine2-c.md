@@ -100,3 +100,33 @@ four of them in two places:
 
 Now no engine source, test, fixture or doc outside `project/` names any
 of the eleven.
+
+## HA3: the third comment sweep
+
+The zone-words baseline stood at 415 names in 143 files. The sweep
+took the 118 files nobody had changed on origin/main in the last eight
+hours and rewrote every zone name in their comments, with the earlier
+sweeps' rules:
+
+- A measurement's zone is "one zone" / "a second zone", kept apart
+  within one comment (a run of `//` lines counts as one comment).
+- Plan tags keep only their row id (`MSZ9b`, `MZ31`, `NB4`, `PH-L8`).
+- Jake's quoted lines keep his words, the zone in brackets.
+- Paths and JSDoc examples use `<slug>` or "the shard's".
+- Where "pine" meant the tree, it became "conifer" or "needle".
+
+No code token changed. A scratch check stripped each file's comments
+(vite's `parseSync` spans) and compared the result with the file
+before the sweep: all 118 are identical.
+
+After `--prune`: 85 names in 26 files. What is left, and why:
+
+- 84 names in 25 files changed on main in the last eight hours.
+  Another lane may be editing them, so they wait for the next sweep.
+- `treeSet.ts`'s `'pine_bark'`: a texture-set name in code, not a
+  zone. It is a false positive and stays.
+
+Three commits, by area (the journal hook wants a line in each):
+
+- batch 1: 58 files in client app, engine and game (not grid or
+  shardfile).

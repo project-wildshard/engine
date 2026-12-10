@@ -122,7 +122,7 @@ function orderTitleCards(cards: TitleDeck['cards'], served: readonly { readonly 
 export function zoneTabs(cards: TitleDeck['cards'], served: ZoneSelectDocument | null | undefined, developer: boolean): DeckTab[] {
   const s = GAME_STRINGS.mainMenu.tabs;
   // No door answer (preview, solo, a one-shard boot): the build's own cards, hidden ones too, as before row 26. A
-  // hidden shard booted by its route (cook-to-play's Brasscap Mesa) must stay the deck's card, or ENTER enters another shard.
+  // hidden shard booted by its route (cook-to-play's one zone) must stay the deck's card, or ENTER enters another shard.
   if (served === null || served === undefined) return [{ id: 'featured', label: s.featured, cards }, { id: 'popular', label: s.popular, cards },
     { id: 'new', label: s.new, cards }, ...developer ? [{ id: 'all' as const, label: s.all, cards, list: true as const }] : []];
   // QA 11-23-b row 26 (J453): a hidden or test shard is on no player's tab, whatever an older door or a kept list serves and
@@ -248,8 +248,8 @@ export function buildTitleMenu(opts: TitleMenuOptions): TitleMenu {
     if (next === 'main') mmoCard.focus({ preventScroll: true });
   };
   // SHARD SELECT always opens the deck, and nothing loads until a card is picked (Jake, 2026-11-12: "That shard select insta
-  // loads driftwood bug is still here"). MOBILE-GRAPHICS MG5 used to skip the deck on a phone's first PLAY for card 0
-  // (Driftwood) until the first-play card's DONE marked the device; a phone that never pressed DONE (a load that stalled, a
+  // loads [one zone] bug is still here"). MOBILE-GRAPHICS MG5 used to skip the deck on a phone's first PLAY for card 0
+  // (one zone) until the first-play card's DONE marked the device; a phone that never pressed DONE (a load that stalled, a
   // player who backed out or never noticed the card) skipped it on every tap. A phone with no mark now opens the deck on card 0, and the
   // first-play card is armed for whichever card the player enters (onEnter above)
   // MMO-PLAN MP2.4 (Jake, 2026-11-11: "Ask the user for their name… after they hit play but before we pop them into the world"):
@@ -397,7 +397,7 @@ export function installGridTitle(options: { readonly preserveIntent?: boolean } 
 
 /** The title's one line about the previous page's unexpected end: the grid's, or a standalone world's by its name (QB6).
  *  OF14: the world's name wins over the grid's recovery loop, which a one-shard page's crash inside the grid's 10-minute
- *  recovery guard trips too (Signal Dunes' offline failure said "Infinite Wildshard ended unexpectedly last time"). */
+ *  recovery guard trips too (one zone's offline failure said "Infinite Wildshard ended unexpectedly last time"). */
 export function endedNote(end: Pick<LastEnd, 'kind' | 'mode' | 'slug'>, loop: boolean, find: (slug: string) => { readonly name: string } | undefined = findTitleManifest): string {
   const world = end.kind === 'unexpected' && end.mode !== 'grid' ? end.slug : '';
   const name = world.length === 0 ? '' : find(world)?.name ?? world;

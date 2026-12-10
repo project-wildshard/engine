@@ -248,7 +248,7 @@ export async function postGraphLook(product: { readonly slug: string; readonly s
 /**
  * G924 (FC10's order, worldDepth.ts WorldRenderPass): the scene pass lets three clear its target after the shadow pass (the
  * background step, with autoClear) instead of the clear pass clearing it first. A target cleared and then left for the
- * shadow map is stored and loaded back by a tile GPU: on Nalati's phone frame that was a whole MSAA screen and a bind.
+ * shadow map is stored and loaded back by a tile GPU: on one zone's phone frame that was a whole MSAA screen and a bind.
  */
 class ShadowFirstRenderPass extends RenderPass {
   override render(renderer: Renderer, inputBuffer: WebGLRenderTarget | null, outputBuffer: WebGLRenderTarget | null, deltaTime?: number, stencilTest?: boolean): void {

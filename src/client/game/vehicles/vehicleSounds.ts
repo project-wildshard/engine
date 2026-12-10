@@ -8,7 +8,7 @@ import { audioRandom, spatialAudio } from '@wildshard/engine/audio/util';
 import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 
 /**
- * MIRROR-SALT-ZONE MSZ15: what a vehicle sounds like on a page. Each vehicle the page follows has an engine loop whose rate
+ * MSZ15: what a vehicle sounds like on a page. Each vehicle the page follows has an engine loop whose rate
  * and level follow its speed and the driver's throttle; a skid that starts when it slides across its heading and stops when
  * the slide ends; an impact one-shot for each hit, louder and lower the harder it was; and the horn while its driver holds it.
  * The vehicle the page's player rides also has the wind rushing past past `VEHICLE_SOUND.windOn` m/s.

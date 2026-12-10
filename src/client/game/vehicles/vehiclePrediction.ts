@@ -25,7 +25,7 @@ export function rowState(row: Pick<VehicleRow, 'pose' | 'forward' | 'slip'>, mot
 export const statePose = (state: VehicleState): MoverPose => ({ position: { x: state.x, y: state.y, z: state.z }, euler: { x: state.pitch, y: state.yaw, z: -state.roll }, enabled: true });
 
 /**
- * MIRROR-SALT-ZONE MSZ16: the vehicle this page's player drives, stepped here by the server's own step (MSZ7's `stepVehicle`)
+ * MSZ16: the vehicle this page's player drives, stepped here by the server's own step (MSZ7's `stepVehicle`)
  * on each command the page sends, the moment it sends it. A row says where the server had it after the newest command it
  * stepped, `behind` commands back from the newest sent; when that disagrees with what this page had after the same command,
  * the page takes the row's state and replays every command the server has not answered from it, through its own world (the

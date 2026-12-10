@@ -830,7 +830,7 @@ export interface BakedLookRow {
   readonly skeleton: string; readonly sockets: readonly SocketName[]; readonly clipNames: readonly ClipName[];
 }
 /** A species look on a baked creature body (`build`: a fresh copy each time, `creatureBodies(...).bodyOrStandIn`), animated
- *  by its clip rows. Signal Dunes' and Sky Reach's creatures declare their looks this way. */
+ *  by its clip rows. One zone's and a second zone's creatures declare their looks this way. */
 export function bakedLook(row: BakedLookRow, build: () => AnimalSpecies, clips: SpeciesClips): SpeciesLook {
   const transform = row.colourTransform, decorated = new WeakSet<Material>();
   if (transform !== undefined && !/^[a-zA-Z][a-zA-Z0-9.:-]{0,127}$/u.test(transform.id)) throw new Error('Invalid baked look colour id');
@@ -1315,7 +1315,7 @@ export function fetchDeflated(url: string): Promise<Uint8Array> {
 
 /**
  * Fetch a native runtime's own build file (its generator's output, imported with Vite's `?url`) as its bytes, for a runtime
- * that decodes it in its own slices rather than evaluating it as module data (Nine Dragon's 6.8 MB layout). A failed fetch
+ * that decodes it in its own slices rather than evaluating it as module data (one zone's 6.8 MB layout). A failed fetch
  * throws.
  */
 export async function fetchBuildFile(url: string): Promise<Uint8Array> {
@@ -1324,7 +1324,7 @@ export async function fetchBuildFile(url: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-// Lane-shuffled bakes (SHARD-PLATFORM M3; Pine Hollow's crags, streams, timbers, lookout and wildlife): a binary of 4-byte
+// Lane-shuffled bakes (SHARD-PLATFORM M3; one zone's crags, streams, timbers, lookout and wildlife): a binary of 4-byte
 // words whose bytes are split into four lanes (every word's first bytes, then its second …: floats compress ~30 % better
 // so), deflated. A shard's generator writes them; the page reads them here.
 
@@ -1354,7 +1354,7 @@ export const bakedGeometryBytes: typeof codecBakedGeometryBytes = codecBakedGeom
 export const readBakedGeometry: typeof codecReadBakedGeometry = codecReadBakedGeometry;
 
 /** A baked read expanded to one vertex per corner (a row's `expand`): the same positions, so the read's bounds carry over
- *  (G639: recomputing them over the expanded copy cost ~0.2 s of single Nalati entry frames). The read is disposed. */
+ *  (G639: recomputing them over the expanded copy cost ~0.2 s of single entry frames in one zone). The read is disposed. */
 export function expandBakedGeometry(geometry: BufferGeometry): BufferGeometry {
   return carryBounds(geometry, geometry.toNonIndexed());
 }
@@ -1707,7 +1707,7 @@ class WholeGeometryAssembler {
       }
       if (signature !== group.layout || !group.matrix.equals(new Matrix4().fromArray(pose)) || row.vertexCount !== group.seen.length || row.indexCount !== (group.output.index?.count ?? 0)) throw new Error('Whole source layout or transform differs');
       // The channels are resolved once per node and copied in plain index loops: the per-vertex entries / getAttribute /
-      // subarray walk was one ~600 ms desktop (~1.5 s iOS Simulator) task for a Nine Dragon tile when a grid cell builds it
+      // subarray walk was one ~600 ms desktop (~1.5 s iOS Simulator) task for a tile of one zone when a grid cell builds it
       // on the road (sp-o112). The bytes written, the shared-vertex check and every refusal are unchanged.
       const vertices = row.denseVertices ? undefined : row.vertices;
       const copies = (vertices?.length ?? denseVertexLength) === 0 ? [] : Object.entries(group.output.attributes).map(([name, destination]) => {
@@ -1971,7 +1971,7 @@ export interface PosedAssetSet { readonly geometry: BufferGeometry; readonly ran
  * flipY false, repeat wrap, mipmapped linear, anisotropy 4, sRGB; fenced before the set publishes it.
  */
 async function posedAtlas(url: string): Promise<Texture> {
-  // ZL24: a blob atlas's KTX2 is keyed by its hash, not the product URL the library resolves (Pine's birds read 1.6 MB of PNG)
+  // ZL24: a blob atlas's KTX2 is keyed by its hash, not the product URL the library resolves (one zone's birds read 1.6 MB of PNG)
   const source = posedAtlasSource(url, served => gpuFile(served) ?? blobUrlGpuFile(served));
   if (source.kind === 'image') return posedImageAtlas(source.url);
   const atlas = await ktx2File(source.url);

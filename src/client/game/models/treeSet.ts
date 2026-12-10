@@ -146,7 +146,7 @@ export function treeSetModel(rows: TreeSetRows): { readonly model: ModelDef<Tree
     },
     // the bands are the tier's own (phone 80 / 130 m) and the forest's dissolve shaders fade on them (Forest.ts `fade`), so
     // the tier's placedLodScale stays off them (QA 2026-11-15-mini 42: at 0.6 the phone drew the impostor 52 m early,
-    // purple blocks on Pine Hollow's far trees, and the lo cards from 48 m)
+    // purple blocks on one zone's far trees, and the lo cards from 48 m)
     lods: [
       { get from() { return FOREST_BANDS.hi; }, tierScaled: false, build: (ctx, p) => band(ctx, p.v, 'far') },
       { get from() { return FOREST_BANDS.far; }, fade: FOREST_BANDS.fade, tierScaled: false, build: (ctx, p) => band(ctx, p.v, 'impostor') },

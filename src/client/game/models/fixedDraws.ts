@@ -103,7 +103,7 @@ export function fixedDraws(product: Pick<ShardFolder, 'file' | 'slug'>, input: u
         })));
         if (assembled !== undefined && assembled.size !== rows.filter(row => row.baked === undefined).length) throw new Error('Unexpected assembled fixed draw');
         // G639: a baked slot decodes synchronously (its blocks, bounds and corner expansion), so the slots take turns
-        // with the frame: together they made a ~180 ms Nalati cell-entry frame (Chromium phone 4x). GLB loads still all
+        // with the frame: together they made a ~180 ms cell-entry frame in one zone (Chromium phone 4x). GLB loads still all
         // start in row order and run together.
         const slice = workSlice(), admits: Promise<void>[] = [];
         const counts = new Map<BufferGeometry, number>();

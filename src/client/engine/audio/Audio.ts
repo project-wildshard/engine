@@ -35,7 +35,7 @@ import type { SfxSet } from '../../../shared/engine/audio/bootAudio';
  *   audio.splash(impact)  audio.wadeStep(depth, sprinting)  audio.swimStroke()  audio.waterExit()   // water (Player.onEnterWater / onStep while wading / onStroke / onExitWater)
  *   audio.dive()  audio.surface()  audio.setUnderwater(on)   // diving (Player.onSubmerge / onSurface): plunge + gasp, and the whole mix muffled (master lowpass) with a low hum + bubbles while under
  *   audio.animal('deer_call'|'boar_grunt'|'hoofsteps'|'boar_squeal'|'bear_growl'|'bear_roar'|'bear_hurt', position, listenerPos, yaw?)
- *   audio.footstep(sprinting, 'litter'|'planks'|'sand'|'grass'|'gravel')         // surface: pine litter (default), the pier deck, the beach, grass, a road
+ *   audio.footstep(sprinting, 'litter'|'planks'|'sand'|'grass'|'gravel')         // surface: needle litter (default), the pier deck, the beach, grass, a road
  *   audio.setAmbient(true|false)  audio.setAmbient(bedId)   audio.muted = true|false   audio.master.gain (0.6)
  *   audio.registerCalls(table, scope)   // a level's own creature calls (reach, gap, synth after the sampled take) — audio.animal plays them
  *   audio.installSynthBed(id, bed, scope)   // a level's synth bed for `setAmbient(id)` when no sampled bed of that id decoded

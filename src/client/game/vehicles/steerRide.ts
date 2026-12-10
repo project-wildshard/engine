@@ -141,7 +141,7 @@ export interface VehicleRidePort {
 export interface VehicleRideSeat { readonly role: string; readonly at?: readonly [number, number, number]; readonly pose?: 'sit' | 'stand' }
 
 /**
- * MIRROR-SALT-ZONE MSZ9b: a seat in a `world/vehicles` vehicle on the page, as the server's `VehicleRuntime` leads it. While the
+ * MSZ9b: a seat in a `world/vehicles` vehicle on the page, as the server's `VehicleRuntime` leads it. While the
  * wire's seat rows put this page's player in a seat, the player is in the reserved `drive` mode (a traversal of `modes.ts`: the
  * walk stands down while the seat leads the body), boarding faces the heading, and a driver's view turns with the vehicle and
  * swings back behind it as the steer ride's does (`STEER_RECENTRE`), with its speed and boost on the steer chip. `vehicles` is

@@ -12,7 +12,7 @@ import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
 
 /**
- * Atmosphere particles: sun-lit dust motes, drifting ground mist and falling pine needles.
+ * Atmosphere particles: sun-lit dust motes, drifting ground mist and falling conifer needles.
  *
  *   const particles = new Particles(sky, forest).build();
  *   scene.add(particles.group);
@@ -27,7 +27,7 @@ import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight
  *             off, fading near the camera and when looked at from above so they never read as flat
  *             cards. Tinted towards the fog's sun colour (warm at the sunset HDRI), warmer still when
  *             seen against the sun.
- *  - needles: 200 tumbling pine-needle quads dropping from the crowns of trees within 28 m of the
+ *  - needles: 200 tumbling needle quads dropping from the crowns of trees within 28 m of the
  *             player (respawn set is rebuilt from `forest.trees` whenever the player moves 8 m).
  * All three are unlit ShaderMaterials with the global exponential height fog applied by hand
  * (same formula as Atmosphere.ts) so they melt into the haze.
@@ -71,7 +71,7 @@ export class Particles {
   private baseKeyI = 1;
 
   build(): this {
-    // the sky's own vectors: Pine Hollow's day / night clock moves them in place (the fixed sky never does)
+    // the sky's own vectors: one zone's day / night clock moves them in place (the fixed sky never does)
     this.uSunDir.value = this.sky.sunDir;
     this.uSunColor.value = this.sky.sunColor;
     this.baseKeyI = Math.max(1e-3, this.sky.csm.lights[0]?.intensity ?? 1);

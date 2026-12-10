@@ -30,7 +30,7 @@ export class SocketRigCreature {
   }
 }
 
-/** ONE-FORMAT OF23e4: the kit for a native page whose species are its declared rows (Pine r10). The page registers those
+/** ONE-FORMAT OF23e4: the kit for a native page whose species are its declared rows (one zone at r10). The page registers those
  *  rows itself (`declarePageCreatures`); this is the rest of the kit: the held equipment and each socket card's rows. */
 export async function prepareDeclaredNativeKit(ctx: ShardContext): Promise<void> {
   const live = (): void => { if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('Declared native kit owner left'); };

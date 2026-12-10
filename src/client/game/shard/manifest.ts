@@ -58,7 +58,7 @@ import type { PerspectiveCamera, Scene } from 'three';
  *  (`arms`) swung by the engine's own moves */
 export interface ShardSword {
   rig?: SwordRig; arms?: SwordArms; moves?: SwordMoveSet; framing?: Partial<SwordFraming>; portraitPullX?: number;
-  /** the found iron sword's own animated rig (Driftwood: the same castaway arms holding the iron blade, E334) */
+  /** the found iron sword's own animated rig (one zone: the same castaway arms holding the iron blade, E334) */
   ironArms?: SwordArms;
   /** the swimming hands on the same rig (Hands.ts plays its swim clips); omitted = the white-gloved hands */
   swim?: SwimArms;
@@ -112,7 +112,7 @@ export interface ChunkTerrain {
   cabinSites: CabinSite[];
   pond: PondDef | null;
   /** metres `heightAt` sits from the heights the offline bake was made from (a world shifted vertically at runtime, e.g.
-   *  Driftwood's G164 drop): the bake installs shifted by it (the engine's `TerrainField.datum`) */
+   *  One zone's G164 drop): the bake installs shifted by it (the engine's `TerrainField.datum`) */
   readonly datum?: number;
 }
 
@@ -149,15 +149,15 @@ export interface TerrainSpec {
   /**
    * A last touch on the finished height, after the graded paths, the pond dish, the trail beds and the cabin pads but
    * before the entry roads are levelled (so the fundamentals still hold): for what the shared shaping would flatten —
-   * an islet standing out of the pond's dish (Pine Hollow). Omitted = nothing.
+   * an islet standing out of the pond's dish (one zone). Omitted = nothing.
    */
   finish?: (x: number, z: number, h: number) => number;
-  /** running water beyond the pond (Pine Hollow's creek): its surface at (x, z), or null off it. Omitted = none. */
+  /** running water beyond the pond (one zone's creek): its surface at (x, z), or null off it. Omitted = none. */
   streamAt?: (x: number, z: number) => number | null;
   /**
    * Ground-layer blend for `ChunkAssets.groundLayers` — [layer0, layer1, layer2, layer3], any
    * scale (normalised for you). `t` is the finished terrain so you can query slope, height,
-   * trail distance and the masks. Omitted (a shard with no splat ground: Driftwood colours by height and slope, E318):
+   * trail distance and the masks. Omitted (a shard with no splat ground: one zone colours by height and slope, E318):
    * all layer 0.
    */
   splat?: (x: number, z: number, t: ChunkTerrain, noise: TerrainNoise) => [number, number, number, number];
@@ -172,7 +172,7 @@ export interface ChunkAssets {
   /** PBR set for the rock walls of the floating slab */
   slabRock: string;
   /**
-   * The boreal ground (PINE-HOLLOW PH-L8): the terrain shader's canopy-driven needle litter, moss patches and tiling
+   * The boreal ground (PH-L8): the terrain shader's canopy-driven needle litter, moss patches and tiling
    * breakup, with per-layer normal strengths (src/client/engine/world/lookFlags.ts). Absent: the plain splat shader.
    */
   /** `trailDust`: the trail layer pulled toward its own luminance × this tint by `amount` ([r, g, b, amount]) — dry, dusty
@@ -192,14 +192,14 @@ export function declaredTreeSet(slug: string): ChunkTrees['factory'] {
 /** Which tree builder to use and what it should be textured with. */
 export interface ChunkTrees {
   /**
-   * `'pine'` → `src/client/engine/world/TreeFactory.ts` (baked branch cards). New species = new factory id. `'none'`: the
+   * a factory → `src/client/engine/world/TreeFactory.ts` (baked branch cards). New species = new factory. `'none'`: the
    * shard has no forest trees — no tree textures, geometry or branch-card bake at launch, an empty Forest
    * (collision / culling hooks still work). A baked tree set's rows (look graphs or painterly) build on `declaredTreeSet`.
    */
   factory: 'none' | (() => Promise<(renderer: LookReplaceContext['renderer'], sky: Sky) => Promise<TreeFactory>>);
-  /** PBR set for the trunks (the `'pine'` factory's; omitted by a shard without pines) */
+  /** PBR set for the trunks (the baked factory's; omitted by a shard without conifers) */
   bark?: string;
-  /** folder under `public/assets/tex/` holding `twig_rgba.png`, `twig_nor_gl.jpg`, `twig_arm.jpg` (the `'pine'` factory's) */
+  /** folder under `public/assets/tex/` holding `twig_rgba.png`, `twig_nor_gl.jpg`, `twig_arm.jpg` (the baked factory's) */
   twigAtlas?: string;
   /** what the HUD calls them, plural ("pines", "birches") */
   noun: string;
@@ -209,11 +209,11 @@ export interface ChunkTrees {
    * `ChunkForest.species`. Omitted (or a build without its files): the runtime pines.
    */
   set?: string;
-  /** the set's variants, in its GLB's order (E405: the level's own; Pine Hollow's PINE_TREE_SET) */
+  /** the set's variants, in its GLB's order (E405: the level's own; one zone's tree set) */
   setVariants?: readonly TreeSetVariant[];
   /**
-   * `'model'`: the shard's own tree model draws the forest (`place`, E315: Pine Hollow's forest tree,
-   * src/shards/pine-hollow/world/drawnModels.ts) — the core Forest places the trees and hands the model its view, and
+   * `'model'`: the shard's own tree model draws the forest (`place`, E315: one zone's forest tree,
+   * the shard's world/drawnModels.ts) — the core Forest places the trees and hands the model its view, and
    * draws nothing itself unless the shard hands the drawing back (`Forest.drawItself`). Omitted: the Forest draws them.
    */
   drawnBy?: 'model';
@@ -237,7 +237,7 @@ export interface ChunkForest {
   /** chance a tree uses the large variant (index 3) instead of variants 0–2 */
   largeVariantChance: number;
   /**
-   * Per-place keep multiplier on the density noise (src/shared/engine/world/trees/placement.ts): > 1 thickens a grove (Pine Hollow's
+   * Per-place keep multiplier on the density noise (src/shared/engine/world/trees/placement.ts): > 1 thickens a grove (one zone's
    * old-growth), < 1 thins it, 0 keeps the ground bare — no tree and no undergrowth (building pads, a boss arena).
    * Omitted = 1 everywhere.
    */
@@ -249,7 +249,7 @@ export interface ChunkForest {
   /** how each species of the set is planted, in draw order (needed with `species`; E405: the level's own) */
   speciesTraits?: readonly TreeSpeciesTraits[];
   /**
-   * The understory (shard-pine-hollow src/generators/floorPlacements.ts; PINE-HOLLOW PH-L8): × the fern and shrub caps (and their
+   * The understory (the shard's generators/floorPlacements.ts; PH-L8): × the fern and shrub caps (and their
    * candidate counts); `fernCanopy` lets ferns fill the dense shade outside the fern-cluster noise (≥ 5 trunks in 12 m).
    * Omitted = the engine's counts.
    */
@@ -259,7 +259,7 @@ export interface ChunkForest {
    * tested after the chunk's own candidates by the same rules (density, trails, pads, slope). Omitted = none.
    */
   infill?: { x: number; z: number; r: number };
-  /** optional keep probability 0..1 at (x, z), applied after the clearing noise (Nalati: spruce only in the gullies); omitted = everywhere */
+  /** optional keep probability 0..1 at (x, z), applied after the clearing noise (one zone: spruce only in the gullies); omitted = everywhere */
   mask?: (x: number, z: number) => number;
 }
 
@@ -283,7 +283,7 @@ export interface HerdPlan {
 /** Lighting rig (`src/engine/world/Sky.ts`). */
 export interface ChunkSky {
   /** file stem under `public/assets/hdri/` (without `_2k.hdr`); the sun is found from its brightest pixel. The HDRI rig's
-   *  (Pine Hollow); omitted by a stylized or painted sky, which downloads none (E318) */
+   *  (one zone); omitted by a stylized or painted sky, which downloads none (E318) */
   hdri?: string;
   sunColor: RGB;
   sunIntensity: number;
@@ -298,7 +298,7 @@ export interface ChunkSky {
   hemiIntensity: number;
   /**
    * The ringed gas giant (`Sky.buildGasGiant`): a banded cream / tan / rust planet with a thin bright
-   * ring, lit from the sun's side. Omitted = the default grey planet low over the west (Pine Hollow).
+   * ring, lit from the sun's side. Omitted = the default grey planet low over the west (one zone).
    * Degrees: `azimuth` compass (0 = north = +Z, 90 = east = −X), `elevation` above the horizon,
    * `size` = the body's apparent diameter, `tilt` = ring opening (0 edge-on … 90 face-on), `roll` = the
    * ring's lean on the sky (optional, default 20).
@@ -306,7 +306,7 @@ export interface ChunkSky {
   planet?: { azimuth: number; elevation: number; size: number; tilt: number; roll?: number };
   /**
    * Put the sun here instead of at the HDRI's brightest pixel (degrees: compass azimuth as `planet`, elevation above
-   * the horizon). Nalati: a late-afternoon sun from the WSW.
+   * the horizon). One zone: a late-afternoon sun from the WSW.
    */
   sun?: { azimuth: number; elevation: number };
   /**
@@ -350,9 +350,9 @@ export interface ChunkGrade {
 }
 
 /**
- * A shard's look-loop grade (PINE-HOLLOW PH-L1 / L4), laid over `grade` and the day clock
+ * A shard's look-loop grade (PH-L1 / L4), laid over `grade` and the day clock
  * (src/client/engine/world/lookFlags.ts): grade overrides, a display-space S-curve and vibrance in GradeEffect, and multipliers on the
- * clock's volumetric in-scatter / distance fog plus a saturation offset (PineDayNight.look; the presets untouched).
+ * clock's volumetric in-scatter / distance fog plus a saturation offset (the day clock's look; the presets untouched).
  */
 export interface ChunkLook {
   grade: Partial<ChunkGrade>;
@@ -389,7 +389,7 @@ export interface StructureContext {
 }
 
 /**
- * A structure-first shard (Nine Dragon Stack's fragment, NINE-DRAGON-STACK P0-5c): its world is built floors on colliders,
+ * A structure-first shard (one zone's fragment, P0-5c): its world is built floors on colliders,
  * not a landscape. The terrain functions still answer (the def's flat datum, far under the build) but nothing is drawn or
  * collides there — no terrain mesh, splat or slab and no heightfield collider — and no ground cover is built (grass,
  * undergrowth, forest particles, cabins, props, trail walkways). `build` makes the world: a lazy loader, so the def stays
@@ -402,9 +402,9 @@ export interface ChunkStructures {
 }
 
 /**
- * Open water covering the whole shard (Driftwood Isle). The terrain's `waterLevel()` returns
+ * Open water covering the whole shard (one zone). The terrain's `waterLevel()` returns
  * `level` when this is set (the pond's line otherwise); everything below it is sea floor. The
- * ocean surface itself is `src/shards/driftwood-isle/world/Ocean.ts`.
+ * ocean surface itself is the shard's `world/Ocean.ts`.
  */
 interface OceanDef {
   /** sea-surface height in metres */
@@ -417,9 +417,9 @@ interface OceanDef {
 }
 
 /**
- * How the shard is rendered: textured PBR (Pine Hollow), faceted flat-shaded vertex colours with no textures
- * (Driftwood Isle), or soft cel-banded vertex/gradient colour with painted shadows and rim light, no textures
- * (Nalati Grasslands — every mesh on the shared `src/client/engine/world/painterly.ts` material).
+ * How the shard is rendered: textured PBR (one zone), faceted flat-shaded vertex colours with no textures
+ * (a second zone), or soft cel-banded vertex/gradient colour with painted shadows and rim light, no textures
+ * (a third zone — every mesh on the shared `src/client/engine/world/painterly.ts` material).
  */
 export type KnownChunkStyle = 'pbr' | 'toon' | 'painterly' | 'jiehua' | 'greybox';
 /** Opaque authored look label; keep familiar words in editor completion without closing the vocabulary. */
@@ -437,7 +437,7 @@ export interface HorizonRing { r: number; base: number; color: RGB; top: RGB; sn
 export interface ChunkHorizon { rings: HorizonRing[]; cloudSea: boolean }
 /**
  * The first-person weapon the shard hands the player: `src/engine/player/Crossbow.ts`, `src/engine/player/Sword.ts` (+ the iron sword
- * on the wreck), or the Nalati kit (`src/shards/nalati-grasslands/weapons/nalatiKit.ts`: bow · sabre · spear). 'sword' and 'nalati' are the
+ * on the wreck), or a zone's native kit (e.g. bow · sabre · spear). 'sword' and that kit are the
  * melee shards (`meleeShard`): telegraphed charges on an arc, the hurt arc + trauma shake.
  */
 export type ChunkWeapon = 'crossbow' | 'sword' | 'custom';
@@ -506,7 +506,7 @@ export interface ShardManifest {
   seed: number;
   /** total trees the forest places (subject to the density noise) */
   treeCount: number;
-  /** one-line biome name for the picker, e.g. "Boreal pine forest" */
+  /** one-line biome name for the picker, e.g. "Boreal conifer forest" */
   biome: string;
   /** the HUD accent inside its grid cell: one of the platform's 20 (G104, `src/client/game/shardfile/accent.ts`); absent: the road's cyan */
   accent?: AccentId;
@@ -518,22 +518,22 @@ export interface ShardManifest {
   ground: {
     paths?: 'plugin'; terrain: ChunkTerrain; structures?: true | ChunkStructures; water?: readonly WaterBody[]; tiled?: true; collider?: TerrainLattice }
     | { paths?: 'plugin'; terrain?: ChunkTerrain; structures: true | ChunkStructures; water?: readonly WaterBody[]; tiled?: true; collider?: TerrainLattice };
-  /** the PBR ground's texture sets; omitted by a shard that loads none (the low-poly Driftwood, E318) */
+  /** the PBR ground's texture sets; omitted by a shard that loads none (the low-poly one zone, E318) */
   assets?: ChunkAssets;
   assetGlobs?: readonly string[];
   ktx2?: () => Promise<{ GPU_FILES: Ktx2Table }>;
   trees: ChunkTrees;
-  /** the forest's placement; omitted by a treeless shard (Driftwood, E318) */
+  /** the forest's placement; omitted by a treeless shard (one zone, E318) */
   forest?: ChunkForest;
   spawns: HerdPlan[];
   /** hit cap, exempt enemy kinds, and simultaneous attackers (E294 / E297); omitted = the old fights.
-   * Driftwood caps hits at 20 except the Drowned Captain, and permits two attackers at once. */
+   * One zone caps hits at 20 except the Drowned Captain, and permits two attackers at once. */
   fight?: LevelSpec['fight'];
-  /** the shard's loot rules (E314, project/archive/2026-09-30-driftwood-loot.md; src/game/loot/): `coins` = kills burst coins into a
+  /** the shard's loot rules (E314, the loot archive of 2026-09-30; src/game/loot/): `coins` = kills burst coins into a
    *  saved purse, shown by a coin chip under VITALS (src/client/game/loot/coins.ts has the values). Omitted = no coins */
   loot?: { coins?: boolean };
   /** E314 stage 3: the player's body shadow (src/engine/player/BodyShadow.ts) — an invisible low-poly castaway on your feet whose
-   *  only trace is its shadow on the ground (worn hat / cape on it). Driftwood: true. Omitted = no body shadow */
+   *  only trace is its shadow on the ground (worn hat / cape on it). One zone: true. Omitted = no body shadow */
   bodyShadow?: boolean;
   sky: ChunkSky;
   atmosphere: ChunkAtmosphere;
@@ -549,7 +549,7 @@ export interface ShardManifest {
   weapon?: ChunkWeapon;
   /** what this shard switches on in the ONE base HUD every shard shares (E154, src/client/engine/ui/hudSlots.ts); omitted = the base alone */
   hud?: ChunkHud;
-  /** a painted horizon of its own (Nalati: the plateau rolling on, the snow range south); omitted = the default ridge rings */
+  /** a painted horizon of its own (one zone: the plateau rolling on, the snow range south); omitted = the default ridge rings */
   horizon?: ChunkHorizon;
   /** Visual edge dressing only (default visible); never disables player-containment colliders. */
   boundary?: { visible?: boolean };
@@ -564,14 +564,14 @@ export interface ShardManifest {
    */
   groundColor?: (x: number, z: number, h: number, slope: number, t: ChunkTerrain, out: RGB) => RGB;
   /**
-   * `style: 'painterly'`: the per-vertex masks for the per-pixel ground detail (src/shards/nalati-grasslands/terrainSurface.ts) —
+   * `style: 'painterly'`: the per-vertex masks for the per-pixel ground detail (the shard's terrainSurface.ts) —
    * [gravel, rock, snow], each 0..1, given the surface height `h` and `slope`. Roads come from the trails.
    */
   surfaceAt?: (x: number, z: number, h: number, slope: number) => [number, number, number];
   /** open water over the whole shard; omitted = dry land with an optional pond */
   ocean?: OceanDef;
-  /** where the pond's surface mesh (src/shards/pine-hollow/world/pond.ts) leaves out water inside its square — another body draws its own
-   *  there (Pine Hollow: the beaver pool, E322 F-L6); omitted = none */
+  /** where the pond's surface mesh (the shard's world/pond.ts) leaves out water inside its square — another body draws its own
+   *  there (one zone: the beaver pool, E322 F-L6); omitted = none */
   pondLilyExclusions?: readonly { x: number; z: number; r: number }[];
   pondClip?: (x: number, z: number) => boolean;
   /** the shard on the minimap and the full map: its baked map image (SF66) and its painted look; omitted = the hillshade */
@@ -613,8 +613,8 @@ export interface ShardManifest {
    */
   roster?: (product: ShardFolder) => Promise<readonly RosterEntry[]>;
   /**
-   * The core fields' copies drawn as the shard's own models (E315 M2 / E349, Pine Hollow: the forest's trees as its forest
-   * tree model, the forest floor's six kinds as theirs — src/shards/pine-hollow/world/drawnModels.ts). Called once, after
+   * The core fields' copies drawn as the shard's own models (E315 M2 / E349, one zone: the forest's trees as its forest
+   * tree model, the forest floor's six kinds as theirs — the shard's world/drawnModels.ts). Called once, after
    * the props step, with the fields core built. A lazy loader, so the def stays node-safe: `fieldModels: async () =>
    * (await import('./<slug>/world/drawnModels')).placeDrawnModels`; main.ts starts it while the world builds. Omitted =
    * the fields draw their copies themselves.
@@ -682,7 +682,7 @@ export type ShardManifestRows = Omit<ShardManifest, 'scalarBlocks' | 'load' | 'r
  * A level audio row that names the folder catalogue (`catalogue: true`) plays its product's own audio rows: its preload and
  * its boot inventory read the folder (`audioCatalogue.ts`), and the word itself goes. The discovery reader binds it here,
  * and so does a declared page whose product carries `audio.level` over a discovery with no audio (FORMAT-PRUNE FP54: a
- * 0.1.0.6 Pine kept `catalogue: true` with no preload, so no mixer was built before kit's audio entry).
+ * 0.1.0.6 of one zone kept `catalogue: true` with no preload, so no mixer was built before kit's audio entry).
  */
 export function bindAudioCatalogue(slug: string, audio: NonNullable<ShardManifest['audio']> & { catalogue?: boolean }, boot: BootSpec | undefined): { audio: NonNullable<ShardManifest['audio']>; boot: BootSpec | undefined } {
   if (audio.catalogue === undefined) return { audio, boot };

@@ -15,7 +15,7 @@ export async function finishForestPageAudio(ctx: ShardContext, page: Pick<Ranged
   const floor = forestPage(ctx.scope, page.rows.forest), runtime = ctx.game.runtime, world = runtime?.world, play = runtime?.play;
   if (runtime === undefined || world === undefined || world === null || play === undefined || play === null) throw new Error('Forest audio requires entered play services');
   const { game, sky } = world, { animals, audio, music } = play, cabins = floor.cabins, row = floor.rows.buildings, fights = page.fights;
-  // the named places are the client plan's world.sets rows (Nalati, Driftwood, Pine): bound to every placed copy by its centre
+  // the named places are the client plan's world.sets rows (one zone, a second zone, a third zone): bound to every placed copy by its centre
   await bindClientPlaceSets(ctx, new Map(), placedGroups());
   const ambience = installDeclaredAudio(runtimeAudio(ctx, ctx.product.shardfile.audio), { audio, sea: 0, floorRows: { cabins: row.floors }, sites: { cabins: terrain.CABIN_SITES },
     owners: { terrain, cabins: { ...cabins.life.audioState, firePits: row.firePits } }, ...(retainsRuntimeServices(ctx) ? { scope: ctx.scope } : {}) }, 'ambience');

@@ -145,7 +145,7 @@ export async function bootstrap(step: StepRunner, level: LevelSpec, inputContext
       shorter?.onDispose(() => { const i = player.platforms.indexOf(floor); if (i !== -1) player.platforms.splice(i, 1); });
     }
   });
-  // the forest's trunks (Nalati's spruces; none on the island). A forest its shard's tree model draws: the model's (E315)
+  // the forest's trunks (one zone's spruces; none on the island). A forest its shard's tree model draws: the model's (E315)
   if (forest.trees.length > 0 && forest.drawer === 'self') withOwner(game.levelScope, () => registry.add({ id: 'forest', name: 'Forest', category: 'nature', file: 'src/client/engine/world/trees/Forest.ts', surface: 'wood', colliders: forest.colliderDescs() }));
   // the shard's paths as walkways where they cross ground steeper than the motor climbs (PHYSICS P4) — laid by main.ts
   // once the builders have registered their decks, so no board pokes up through one (`addPathWalkways`)

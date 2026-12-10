@@ -28,7 +28,7 @@ export function runtimeAudio(context: { readonly game: Pick<GameServices, 'decla
 }
 
 /**
- * A runtime's declared audio in play (SF29; Signal Dunes and Sky Reach): its admitted rows (`runtimeAudio`), the silent
+ * A runtime's declared audio in play (SF29; two runtime zones): its admitted rows (`runtimeAudio`), the silent
  * score when they say so, and the shard's combat cues routed by them, on each entry of a retained home (else the level's
  * scope). Absent play (headless), nothing.
  */

@@ -860,7 +860,7 @@ const coinBurst = (scene: Scene): CoinMotion => new CoinMotion(scene, () => app.
 export interface QuestReward { readonly burst: CoinMotion; readonly pay: () => undefined; readonly spawn: (amount: number, toast: string) => void }
 
 /**
- * A declared quest's coin reward (SHARD-PLATFORM M3; Signal Dunes and Sky Reach): `amount` coins burst out of the player through the platform purse
+ * A declared quest's coin reward (SHARD-PLATFORM M3; two runtime zones): `amount` coins burst out of the player through the platform purse
  * (`coins`), the `toast` after the last lands; `paid` / `markPaid` are the save's once-only record (a quest flag, a shard
  * save). The burst lives on the play scene, or on a scene of its own headless.
  */
@@ -944,7 +944,7 @@ export interface RewardedQuestPorts extends RuntimeQuestPorts {
   readonly beat?: Pick<QuestRewardSpec, 'at' | 'yaw' | 'pitch' | 'holdSeconds'>;
 }
 /**
- * A shard's declared quest with its coin reward in one call (SHARD-PLATFORM M3; Signal Dunes and Sky Reach): the
+ * A shard's declared quest with its coin reward in one call (SHARD-PLATFORM M3; two runtime zones): the
  * shardfile's quest bound over the shard's flags, its coins once per save through the purse, its quest-giver, and the
  * rewarded presentation (`presentRewardedQuest`) titled by the quest's strings.
  */

@@ -1,5 +1,5 @@
 /**
- * MIRROR-SALT-ZONE MSZ14b: how a hurt vehicle looks. A worn one (its `vehicleWornRow` up, under 30% of its health) trails a
+ * MSZ14b: how a hurt vehicle looks. A worn one (its `vehicleWornRow` up, under 30% of its health) trails a
  * plume of dark smoke from its bonnet, leaning downwind; a wrecked one breaks apart where it stood: an orange flash, one cloud
  * of dark smoke, and a spray of solid chunks in its own colours that tumble out a few metres and settle on its ground. Look
  * only: nothing here reaches the server.

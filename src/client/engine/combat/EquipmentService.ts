@@ -374,8 +374,8 @@ export class EquipmentService implements WeaponHooks {
     const weapon = this.list.find(w => w.row.id === row);
     return weapon === undefined ? null : { row: weapon.row.id, model: weapon.model, bow: ammoKindOf(weapon.row.ui) === 'arrow' || (weapon.row.ui.ammo === undefined && touchModeOf(weapon.row.ui) === 'bow') };
   }
-  /** The kit's rows in its order (a native kit's slots: Nalati's bow, sabre, spear), the list's where the kit names none
-   *  (Driftwood): what `kitSlots` numbers a native kit by, as its server does. */
+  /** The kit's rows in its order (a native kit's slots: one zone's bow, sabre, spear), the list's where the kit names none
+   *  (a second zone): what `kitSlots` numbers a native kit by, as its server does. */
   kitRows(): string[] {
     return (this.order ?? this.list.map(w => w.id)).map(id => this.list.find(w => w.id === id)?.row.id ?? '');
   }

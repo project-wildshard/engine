@@ -46,7 +46,7 @@ interface Ring { T: number; G: number; mesh: THREE.Mesh; geo: InstancedBufferGeo
 
 /** A grass's near-field card clumps: the look, the tier's scene and card field, and the eye height they stand down above. */
 export interface GrassCardRows { readonly look: string; readonly scene: GrassPayload; readonly field: { readonly T: number; readonly s: number }; readonly height: number }
-/** QA 11-24 row 70 (J510): a grass may have no card clumps (Nalati draws real blades to the camera). The format admits its
+/** QA 11-24 row 70 (J510): a grass may have no card clumps (one zone draws real blades to the camera). The format admits its
  *  card rows all together or not at all; null: this grass draws only its blades and flowers. */
 export function grassCards(input: GrassPresentationRows, tier: 'phone' | 'desktop'): GrassCardRows | null {
   const look: string | undefined = input.view.looks[2], scene: GrassPayload | undefined = input[tier].scenes.cards;
@@ -80,7 +80,7 @@ export class GrassPresentationProfile {
     return unzlibSync(bytes);
   }
   /** `decode`, in the platform's paced stream decoder (T10: fflate's script inflate of these maps and rows was ~58 ms of a
-   *  Nalati entry at phone 4x); the bytes are the same */
+   *  entry to one zone at phone 4x); the bytes are the same */
   private inflate(payload: GrassPayload): Promise<Uint8Array<ArrayBuffer>> {
     if(typeof payload==='string')return Promise.reject(new Error('Grass requires binary files'));
     const bytes=this.files.get(payload.file);
@@ -90,7 +90,7 @@ export class GrassPresentationProfile {
   /** what `prepare` decoded for the next build (each taken once: a build owns its arrays) */
   private readonly prepared = new Map<GrassPayload, Uint8Array<ArrayBuffer> | ReturnType<typeof parseSceneBuffers>>();
   /** G639: before the synchronous build, the looks compile one build step each and the maps and draw rows decode in
-   *  slices (together they were one ~200 ms Nalati cell-entry frame, Chromium phone 4x). */
+   *  slices (together they were one ~200 ms cell-entry frame in one zone, Chromium phone 4x). */
   async prepare(): Promise<void> {
     await prepareLentLooks(this.input.view.looks);
     const slice = workSlice(), rows = this.input[TIER];

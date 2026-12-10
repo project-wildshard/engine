@@ -93,7 +93,7 @@ export class PageCombatSession {
 }
 
 /**
- * Boss — the engine's boss system (docs/design/nalati/elites-and-bosses.md §2 "The boss system"; plan NALATI.md row B13).
+ * Boss — the engine's boss system (the boss system design; row B13).
  * A boss is a set-piece: an arena with a threshold and a seal, an intro beat with a name card, the wide top bar with
  * phase segments, phase changes that change the room, adds and hazards, a checkpoint per phase, and a legendary reward.
  * This class is the GENERIC half — the state machine, the bar, the cards, the checkpoints, the retry, the reward pickup

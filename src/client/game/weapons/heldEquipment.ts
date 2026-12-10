@@ -55,7 +55,7 @@ export type CatalogueFirearm = HeldFirearm<ReturnType<typeof heldFirearmSettings
 interface FirearmModel { geo: Record<string, THREE.BufferGeometry>; steel: TexSet; wood: TexSet; rows: HeldEquipmentRows['firearm']['rows'] }
 const catalogues = new Map<string, HeldEquipment>();
 /** ZONE-ENTRY ZE10a3: a same-page entry admits the held catalogues again; their textures were uploaded by the old renderer
- *  and the Memory saver let go of the pixels, so the new renderer could not upload them (Pine's second entry threw). */
+ *  and the Memory saver let go of the pixels, so the new renderer could not upload them (one zone's second entry threw). */
 export function forgetHeldCatalogues(): void { catalogues.clear(); }
 
 /** Client-only held presentation loaded from the platform section. Construction and preparation are explicit session operations;
@@ -90,7 +90,7 @@ export class HeldEquipment {
     if (host === undefined) { host = new HeldEquipment(product); catalogues.set(product.slug, host); }
     await host.library.preload(); await host.preloadFirearm(); await host.preloadTool(); return host;
   }
-  /** DL17 (G1000): the held tool's file is level content, read with the level rather than after control (Pine's knife
+  /** DL17 (G1000): the held tool's file is level content, read with the level rather than after control (one zone's knife
    *  was read 0.5 s after it). Only a failed preload keeps the stand-in and the tool's own delayed retry in play (root's
    *  ruling, G872, as the dressing textures' fallback); the failure is reported as a fault, never silent. */
   async preloadTool(): Promise<HeldToolFile | null> {

@@ -424,7 +424,7 @@ function arenaScriptCloud(scene: THREE.Scene, state: Readonly<Record<string,numb
 /**
  * G808: the arena's spare light (the reward's slot, dark until the victory) is a LightPool light of the scene it lights.
  * A raw scene light counted in every lit program's key: two arenas in a grid region raised the page from 5 to 7 point
- * lights, so a crossing into Nalati linked 83 of its 142 programs a second time, once per light count. A region's pool
+ * lights, so a crossing into one zone linked 83 of its 142 programs a second time, once per light count. A region's pool
  * is mirrored onto the page's reserved lights (regionalWorld.ts), so the page count never moves; a solo page's pool is
  * fixed after its first render. Same colour, reach, decay and place; dark, so nothing it lights changes.
  */
@@ -475,7 +475,7 @@ export function buildArenaRoomEncounter(Encounter:typeof ArenaRoomEncounter,ctx:
   const sand = parsePrivateScene(rows.view.scene).nodes.find(node => node.id === rows.sand);
   if (sand?.kind !== 'mesh') throw new Error('Missing chamber sand geometry');
   // Sand rewrites its positions/colours: a private copy. The other shapes only move or change material uniforms, so
-  // they draw views over the templates' arrays (MG11: Nalati's static shell, held until entry, was a 12 MB copy).
+  // they draw views over the templates' arrays (MG11: one zone's static shell, held until entry, was a 12 MB copy).
   const handles = arenaRoomGeometryIds(room).map(id => [id, draws.handle(id)] as const);
   const geometry = new Map(handles.map(([id, handle]) => [id, id === sand.geometry ? handle.copy() : handle.share?.() ?? handle.copy()]));
   const dungeon = new BossArenaRoom(room,geometry);
@@ -524,11 +524,11 @@ async function buildOpenArenaEncounter(Encounter:typeof ArenaRoomEncounter,ports
     if (Encounter.prepareProgram(program, owner)) { await buildYield(owner); constructionLive(); }
   }
   // G639: the fight's programmes admit in their own build slices, into the same level-scope cache the encounter's
-  // constructor reads (one Nalati world-hook frame held the read, both admissions and the views: 136 ms at phone 4x)
+  // constructor reads (one world-hook frame in one zone held the read, both admissions and the views: 136 ms at phone 4x)
   for (const program of [data.programs.attack, data.programs.wind]) { await buildYield(owner); constructionLive(); Encounter.admitProgram(program, owner); }
   await buildYield(owner); constructionLive();
   // its fire and cloud looks compile a build step each first: inside the constructor they shared one frame (~50 ms of a
-  // 133 ms Nalati world-hook frame at phone 4x)
+  // 133 ms world-hook frame in one zone at phone 4x)
   await prepareLentLooks([data.arenaFire.flameLook, data.arenaFire.smokeLook, data.geometry.body.puffs.look]); constructionLive();
   const encounter = new Encounter({kind:'open',page:ARENA_ROOM_PAGE,world:{game,player,
     get weather() { return weatherOwner().storm; },tieSpot:point},rows:data}); constructionLive();

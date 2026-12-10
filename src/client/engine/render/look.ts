@@ -162,7 +162,7 @@ export interface LightingRig { install: () => void }
 export interface ShadowStyle {
   /** 'phoneSplits': on a one-cascade tier (the phone), three 2048² cascades to 7 / 22 / 80 m (E123, E147) */
   rig: 'tier' | 'phoneSplits';
-  /** the phone rig's last cascade ends here (m) instead of 80 (DW: Driftwood's draw budget) */
+  /** the phone rig's last cascade ends here (m) instead of 80 (DW: one zone's draw budget) */
   phoneFar?: number;
   /** 'tent': the phone rig's 7×7 / 5×5 tent filter (E138, shadowFilter.ts) */
   filter?: 'tent';
@@ -396,7 +396,7 @@ export interface SkyBackdrop {
   /**
    * The offscreen pass its `bind` draws first (its environment, before the PMREM filter): a grid cell's layer links its
    * programs against that target (`compileOffscreenPass`) before it attaches the backdrop, so the frame it binds in does not
-   * wait on a link (op-hitch47: a 34 ms blocking link in the frame Pine's cell sky attached). Optional data, read once.
+   * wait on a link (op-hitch47: a 34 ms blocking link in the frame one zone's cell sky attached). Optional data, read once.
    */
   environmentPass?: OffscreenPass;
 }

@@ -9,8 +9,8 @@
  * The row (`@wildshard/format/water#WaterSurfaceSchema`) names the graph, the draw order and culling, the params the host
  * feeds each frame (`bind`: its own clock, the open water's half-extent `waterExtent`, and at draw the chunk's half), static params, an optional baked floor (a `res`² RG half-float texture over the chunk:
  * R = the floor height, baked; G = the foam proximity `foamAround` stamps) and its dry-rectangle sockets. `lent` hands a
- * param a uniform the shard's light owns (read each frame). No callback crosses it (G454). Users: Driftwood's faceted
- * sea (grid, floor, foam, dry sockets, waves), Pine Hollow's creek and waterfall, beaver pool and trickle, Nalati's baked river
+ * param a uniform the shard's light owns (read each frame). No callback crosses it (G454). Users: one zone's faceted
+ * sea (grid, floor, foam, dry sockets, waves), a second zone's creek and waterfall, beaver pool and trickle, a third zone's baked river
  * and brook.
  */
 import * as THREE from 'three';

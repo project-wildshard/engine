@@ -1,10 +1,10 @@
 /**
- * PH-B4 (Jake's PH-U17): the Blender-built photoreal species set, as the forest loads it. scripts/blender/pine-hollow/trees/ builds it
+ * PH-B4 (Jake's PH-U17): the Blender-built photoreal species set, as the forest loads it. The shard's blender tree scripts build it
  * (treegen.py the geometry, build_trees.py the Cycles bakes, post.sh the compression) into `public/assets/models/<set>/`:
  *
  *   trees.glb                     per variant (TREE_SPECS_V2 order, meshes `<name>__<part>` (three's GLTFLoader strips a '.')): trunk / trunkLo (bark),
  *                                 hi / lo / twigs (branch cards), far (the 2-quad impostor cross) — meshopt
- *   cards-{albedo.png,normal,arm} the branch-card atlas, 2 × 2 cells (pine tuft, fir spray, birch sprig, dead twig + lichen)
+ *   cards-{albedo.png,normal,arm} the branch-card atlas, 2 × 2 cells (needle tuft, fir spray, birch sprig, dead twig + lichen)
  *   impostor-{albedo.png,normal}  4 × 4 cells of 256 × 512, each variant's hi LOD rendered from the side
  *   (+ .phone.webp copies at half size, picked by tierUrl)
  * The trunks tile the bark sets `BARK_LAYERS` (public/assets/tex/<id>, one DataArrayTexture; the GLB's TEXCOORD_1.x is
