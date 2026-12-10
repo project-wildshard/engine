@@ -24,7 +24,7 @@ import type { Renderer } from '@wildshard/engine/render/renderer';
 import type { SkyRig as Sky } from '@wildshard/engine/world/skyRig';
 import type { GraphLiteral } from '@wildshard/format/materialGraph';
 import { parseHeldView, type HeldViewRow } from '@wildshard/format/heldView';
-import { toonLighting } from '../../looks/toonLighting';
+import { ownOrShardToonLighting, toonLighting, type ToonLightingSource } from '../../looks/toonLighting';
 import { loadCatalogueFolder, runtimeLookMaterials } from '../../shardfile/runtimeFolder';
 import { heldMapUrl } from '../../../../shared/game/shardfile/cookedKtx2Table';
 import type { ShardFolder } from '../../../../shared/game/shardfile/shardFolder';
@@ -234,7 +234,7 @@ export class HeldView {
 
   /** Toon preparation inside the platform context: borrow the row's looks for the context's scope. */
   async prepare(context: Pick<ShardContext, 'scope' | 'game' | 'product'>): Promise<ReadonlyMap<string, Material>> {
-    return this.keep(context.scope, await lookMaterials(context, context.product, Object.values(this.toon.materials)));
+    return this.keep(context.scope, await lookMaterials(context, context.product, Object.values(this.toon.materials)), context.product);
   }
 
   /** Cold Explorer preparation uses its standard platform context and the same admitted look ids. */
@@ -242,11 +242,12 @@ export class HeldView {
     if (this.loans.length > 0) return;
     if (context.renderer === null) throw new Error('Held view Explorer needs its renderer');
     const scope = resourceScope().child('held-view-explorer');
-    this.keep(scope, await lookMaterials({ scope, renderer: context.renderer }, product, Object.values(this.toon.materials)));
+    this.keep(scope, await lookMaterials({ scope, renderer: context.renderer }, product, Object.values(this.toon.materials)), product);
   }
 
-  private keep(scope: Scope, looks: Looks): ReadonlyMap<string, Material> {
-    const loan: Loan = { looks, light: { source: toonLighting(this.toon.lighting), target: looks.toon.uniforms } };
+  private keep(scope: Scope, looks: Looks, product: ToonLightingSource): ReadonlyMap<string, Material> {
+    // HA7: arms naming no lighting follow the shard's toon look
+    const loan: Loan = { looks, light: { source: toonLighting(ownOrShardToonLighting(this.toon.lighting, product)), target: looks.toon.uniforms } };
     this.loans.push(loan);
     scope.onDispose(() => { const at = this.loans.indexOf(loan); if (at !== -1) this.loans.splice(at, 1); });
     return looks.materials;

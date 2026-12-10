@@ -9,7 +9,7 @@ import type { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';
 import type { ArenaRoomEncounter } from '../boss/arenaRoom';
 import type { ShardContext } from '../shard/context';
 import { followToonLook } from '../looks/toonLook';
-import { toonLightingOf } from '../looks/toonLighting';
+import { shardToonLighting, toonLightingOf } from '../looks/toonLighting';
 import { entryOwner, lateEntryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { lentToon } from './lentLooks';
 import { boundResidentWorldScope } from './runtimePagePresentation';
@@ -85,7 +85,7 @@ export function installWorldUpdates(ctx: ShardContext, input: unknown, loans:Wor
       checks.push(() => entryOwner(scope, 'rope-deck', row.deck) === deck && entryOwner(scope, 'chain', row.chain) === chain);
       run = () => { if (chain.awake) deck.setPoses(chain, game.alpha); };
     } else if (row.kind === 'toon-look') {
-      const toon = withOwner(construction, () => lentToon(row.look)), lightingId = ctx.product.section('look/toon').lighting.id, lighting = toonLightingOf(lightingId);
+      const toon = withOwner(construction, () => lentToon(row.look)), lightingId = shardToonLighting(ctx.product).id, lighting = toonLightingOf(lightingId);
       const follow = withOwner(construction, () => followToonLook(ctx.product, row.look));
       checks.push(() => withOwner(construction, () => lentToon(row.look)) === toon && toonLightingOf(lightingId) === lighting);
       run = () => { follow(); };

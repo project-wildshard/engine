@@ -16,8 +16,8 @@ import { Group, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three'
 import { painterlyMaterial } from '@wildshard/engine/world/painterly';
 import { worldBuildYield } from './worldBuildYield';
 import { CoverCompositionSchema } from '@wildshard/format/streamedCover';
-import { createStreamedCover } from '../looks/streamedCover';
-import { toonLightingOf } from '../looks/toonLighting';
+import { coverLighting, createStreamedCover } from '../looks/streamedCover';
+import { coverToonLighting, toonLightingOf } from '../looks/toonLighting';
 import { createAmbientFlock } from '../ambient/ambientFlock';
 import { BuildingLifeDocumentSchema } from '@wildshard/format/buildings';
 import { LivingBuildings } from './livingBuildings';
@@ -55,7 +55,9 @@ export interface WorldAssemblyPorts {
   /** The original admitted product reader; site life never creates an intake. */
   readonly product?: Pick<ShardFolder, 'file'>;
   /** The original early-read cells, native viewer and Game registration receiver. */
-  readonly cover?: { readonly cells: Uint8Array; readonly viewer: () => Vector3; readonly updates: Pick<Game, 'onUpdate'> };
+  readonly cover?: { readonly cells: Uint8Array; readonly viewer: () => Vector3; readonly updates: Pick<Game, 'onUpdate'>;
+    /** HA7: a cover row's toon lighting id from its own (`coverToonLighting`): the world's when it names none */
+    readonly lighting?: (own: string | undefined) => string };
   /** Original simulation and fixed-post registration authority for rope chains. */
   readonly physics?: Physics;
   readonly fixed?: Pick<Game, 'onFixed'>;
@@ -172,7 +174,7 @@ export class WorldAssembly {
       try { return WorldAssembly.admit(parsed, {
         scope, ...(scenes === undefined ? {} : { scenes }), ...(native === undefined ? {} : { weatherContext: native }), ...(ports.sites === undefined ? {} : { sites: ports.sites }),
         context: sharedModelContext(sky, game), registry, slice, product, ...(draws === undefined ? {} : { draws }), physics, fixed: game,
-        ...(cells === undefined ? {} : { cover: { cells, viewer, updates: game } }),
+        ...(cells === undefined ? {} : { cover: { cells, viewer, updates: game, lighting: own => coverToonLighting(own, product) } }),
         entry: { root, scope, tier: game.tier, physics, ...(ports.variant === undefined ? {} : { variant: ports.variant }), piece: piece => { registry.add(piece); } },
       }); } finally { constructionStages.delete(parsed); }
     };
@@ -391,12 +393,12 @@ export class WorldAssembly {
         return { name, slot, handle: draws.handle(slot) };
       });
       const looks = stage.rows.kinds.flatMap(kind => [ ...kind.far === undefined ? [] : [`${stage.rows.look}-${kind.name}-far`], `${stage.rows.look}-${kind.name}` ]).map(lookId => ({ id: lookId, material: lentLook(lookId), toon: lentToon(lookId) }));
-      const lighting = toonLightingOf(stage.rows.lighting);
+      const own: string | undefined = stage.rows.lighting, lightingId = cover.lighting === undefined ? coverLighting(own, undefined) : cover.lighting(own), lighting = toonLightingOf(lightingId);
       const unchanged = (): void => {
         live();
         if (this.ports.scenes !== scenes || this.ports.cover !== cover || cover.viewer !== viewer || cover.updates !== updates || updates.onUpdate !== onUpdate || cover.cells !== cells
           || this.ports.draws !== draws || !draws.ready || this.ports.product !== product || product.file !== read || this.ports.entry?.root !== root
-          || toonLightingOf(stage.rows.lighting) !== lighting || handles.some(row => draws.handle(row.slot) !== row.handle)
+          || toonLightingOf(lightingId) !== lighting || handles.some(row => draws.handle(row.slot) !== row.handle)
           || looks.some(row => lentLook(row.id) !== row.material || lentToon(row.id) !== row.toon)) throw new Error('World cover owners changed');
       };
       const bytes = await product.file(stage.file); unchanged();
@@ -405,7 +407,7 @@ export class WorldAssembly {
       const placed = await scenes.place(stage.placement); unchanged();
       if (!scenes.has(composition.mesh)) throw new Error('World cover companion is missing');
       for (const { name, handle } of handles) scenes.publish(name, handle.copy());
-      const field = createStreamedCover(scenes, stage.rows, cells, scope); field.group.name = composition.name;
+      const field = createStreamedCover(scenes, stage.rows, cells, scope, () => lightingId); field.group.name = composition.name;
       const logs = scenes.mesh(composition.mesh); Object.assign(logs.userData, composition.userData); field.group.add(logs);
       unchanged(); root.add(field.group); updates.onUpdate(dt => { field.update(dt, viewer()); }, stage.system);
       unchanged(); publishEntryOwner(scope, 'object', stage.object, field.group); publishEntryOwner(scope, 'placed', stage.id, [placed]);

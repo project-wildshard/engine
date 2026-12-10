@@ -7,7 +7,7 @@ import { dayClock } from '../../../shared/game/looks/dayClock';
 import { driveDayLight, runDayClock } from './daySky';
 import { graphDaySkyBackdrop } from './graphDaySky';
 import type { ColourRampFog } from '@wildshard/engine/world/Atmosphere';
-import { toonLighting } from './toonLighting';
+import { toonLighting, toonLightingRow } from './toonLighting';
 import { TIER } from '@wildshard/engine/core/tier';
 import { graphicsMode } from '@wildshard/engine/core/graphicsMode';
 
@@ -35,7 +35,7 @@ export function cumulusGeometry(puffs: readonly (readonly number[])[], detail = 
 /** Internal client-only graph toon sky. Geometry, clock, palette and graph/channel identities are declared as data. */
 export function toonSkyBackdrop(product: ShardFolder, row: ToonLookRow, rampFog: ColourRampFog): SkyBackdropFactory {
   const own = toonSkyDay(row.sky, product.shardfile.rows.days[0]), day = dayClock(TOON_DAY_PRESET, own.day, { dusk: 'dusk' }); // HA6: the row's when the look names none
-  const dayLight = toonLighting(row.lighting);
+  const dayLight = toonLighting(toonLightingRow(row.lighting, product.shardfile.look.style?.lighting, product.slug)); // HA7: the style's when the look names none
   const style = day.style, mid = row.sky.midday, rgb = (c: readonly [number, number, number]): THREE.Color => new THREE.Color(...c);
   const startSun = new THREE.Vector3(...style.startSun).normalize(), second = style.frames[1]?.[1] ?? style.frames[0]?.[1], first = day.presets[second ?? ''];
   if (first === undefined) throw new Error('faceted day: keys missing');

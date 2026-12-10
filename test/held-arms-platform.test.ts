@@ -14,7 +14,7 @@ import type { SkyRig } from '../src/client/engine/world/skyRig';
 import { parseToonArmsLook } from '@wildshard/format/heldArms';
 import { HeldView } from '../src/client/game/systems/viewmodel/heldView';
 import { parseHeldView } from '@wildshard/format/heldView';
-import { toonLighting } from '../src/client/game/looks/toonLighting';
+import { toonLighting, toonLightingRow } from '../src/client/game/looks/toonLighting';
 import { heldArmsGear } from '../src/client/game/models/heldGear';
 import { RigArms } from '../src/client/game/systems/viewmodel/rigArms';
 import { ARM_CLIPS, armClipNames } from '../src/client/game/systems/viewmodel/armClips';
@@ -48,7 +48,7 @@ function originalRig(name: string): Uint8Array<ArrayBuffer> {
 // A fictional harbour look uses the native rig loader and resolver. Spies observe the file/compiler
 // seams; neither seam is a parameter of the held host's public API.
 type Looks = Awaited<ReturnType<typeof lookCompiler.runtimeLookMaterials>>;
-function context(): ShardContext { return { scope: new Scope('held-fixture'), product: { shardfile: {} } } as ShardContext; }
+function context(): ShardContext { return { scope: new Scope('held-fixture'), product: { has: () => false, shardfile: { look: {} } } } as unknown as ShardContext; }
 
 
 const row = {
@@ -62,7 +62,7 @@ const row = {
 };
 function lighting() {
   const admitted = parseHeldView(row); if (admitted.kind !== 'toon') throw new Error('Missing toon fixture');
-  return { source: toonLighting(admitted.lighting),
+  return { source: toonLighting(toonLightingRow(admitted.lighting, undefined, row.id)),
     target: { famToonLift: { value: new Color() }, famToonRim: { value: new Color() },
       famToonCloud: { value: new Vector4() }, famToonWater: { value: new Vector2() }, famToonTime: { value: 0 } } };
 }
