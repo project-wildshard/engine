@@ -42,3 +42,7 @@ ten uniform numbers are equal between the builds.
   preset and no toon look would throw. `coverToonLighting` resolves the cover as the arms
   (its own while the look names one, else the shard's) and admits the preset itself.
 - The product proof reran after both: seven readers, one state, equal numbers.
+- Codex round 2: prepared toon looks were cached by the authored look id alone, so two
+  shards sharing one would hand the second's water the first's light while its sky used its
+  own per-shard preset. They are keyed by shard and id now. (Format now refuses authored
+  lighting ids under `look.style.`, the preset's key space.)
