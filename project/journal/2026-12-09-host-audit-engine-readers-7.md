@@ -171,3 +171,16 @@ landing (a land would have cancelled that run again).
   (api-server project/journal/2026-12-10-staging-grid-hidden-plots.md).
   Desert Ruin pinned from staging like any other zone, and its r5 pin
   branch rides this batch. Thin Ice follows after its upload.
+
+## Handoff
+
+- HA28 setting write-back: this is more than a reader. The engine
+  doesn't draw the `setting` widget at all. widgets.ts lists it in
+  `waiting`, and nothing writes even its base `writes` string field.
+  The write-back (an `index` player field, option flags) needs the
+  widget first, plus a client-to-authority write of a declared
+  player field, which the protocol doesn't carry yet.
+- Still open: HA18 (persist, mover arenas, scripted fights), HA17
+  (riders, saddles, deck), HA12/13 (renderer and collider filter),
+  HA14 (arms from `items.arms`) and HA11 (cook colliders). The camp
+  and senses halves went to ha-engine3.
