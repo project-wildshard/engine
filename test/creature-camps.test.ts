@@ -11,13 +11,16 @@ import { campOf, campSpawnRows, campedShard, campMoves } from '../src/shared/gam
 import { countedShard } from '../src/server/game/shardfile/declaredSpawnCount';
 import { spawnAbsent, spawnWorldHolds, type SpawnWorld } from '../src/server/game/shardfile/declaredSpawnWhen';
 import { ScenePageIndex } from '../src/shared/game/shardfile/scenePages';
-import { installCampShelter } from '../src/server/game/shardfile/campShelter';
+import { campShelterGoal, installCampShelter } from '../src/server/game/shardfile/campShelter';
 import { UNDER_FIELD } from '../src/server/game/shardfile/campBurrow';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 // HOST-AUDIT HA15 (G8): camps stand as spawn rows, seeded, in their area; HA15's spawn conditions; HA12/HA13's page index.
 const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
 type Spawn = Shardfile['creatures']['spawns'][number];
+/** The layered deer row (its hunt temperament), from the pinned forest zone's declared rows. */
+const DEER = (JSON.parse(readFileSync('test/fixtures/pine-of23b-rows.json', 'utf8')) as { rows: { species: Shardfile['rows']['species'] } }).rows.species.find(row => row.kind === 'deer') as
+  (Shardfile['rows']['species'][number] & { temperament: NonNullable<Shardfile['rows']['species'][number]['temperament']> }) | undefined;
 
 function shard(camps: Camp[], spawns: Partial<Spawn>[] = [], slots?: number): Shardfile {
   const source = emptyShardfile({ slug: 'camp-fixture', name: 'Camp fixture', author: 'Test', seed: 7, revision: 1 });
@@ -261,24 +264,99 @@ test('HA15: a camp rouses at most so many of its bodies at once, and the next on
   } finally { sim.dispose(); }
 });
 
-test('HA15: a camp walks to its tagged shelter in its weather and is let go once it clears', () => {
-  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 } }), source = shard([den]);
+/** A herd camp of hunt brains (the layered deer's temperament on the fixture's species), its lead off out of sight but near enough that they think. */
+function huntingDen(reaction: 'neutral' | 'skittish' = 'neutral'): { den: Camp; source: Shardfile; sim: ReturnType<typeof createShardfileSim> } {
+  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 }, group: 'herd' }), source = shard([den]);
+  const species = source.rows.species[0]; if (species === undefined || DEER === undefined) throw new Error('Missing fixture species');
+  source.rows.species = [{ ...species, temperament: { ...DEER.temperament, reaction } as typeof DEER.temperament }];
   const sim = createShardfileSim(source, new Map(), { rapier });
+  const lead = [...sim.host.players.values()][0]; if (lead === undefined) throw new Error('Missing lead');
+  lead.position.set(-40, lead.position.y, -40);
+  return { den, source, sim };
+}
+const where = (sim: ReturnType<typeof createShardfileSim>, id: string): Vector3 => sim.host.entities.get(id)?.position ?? new Vector3(NaN, NaN, NaN);
+const DEN = ['den.1', 'den.2', 'den.3'];
+const BARN = { tags: [{ id: 'roof', meaning: 'out of the rain' }], points: [{ id: 'barn', at: [12, 0, 0], tags: ['roof'] }] };
+
+test('HA15: a camp\'s shelter is a goal its brains walk to in its weather; once it clears they are sent home, then let be', () => {
+  const { den, source, sim } = huntingDen();
   try {
     // the weather is the test's own: the shelter is laid on the stood camp after the sim's own install
-    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: ['roof'], reach: 40, back: 1 };
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: ['roof'], reach: 40, back: 1, spread: 2 };
     let rain = 1;
-    const tags = { tags: [{ id: 'roof', meaning: 'out of the rain' }], points: [{ id: 'barn', at: [12, 0, 0], tags: ['roof'] }] };
-    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => rain, tags);
+    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => rain, BARN);
     if (shelter === null) throw new Error('Missing shelter');
-    const x = () => sim.host.entities.get('den.1')?.position.x ?? 0, start = x();
-    steps(sim, 240);
-    expect(shelter.sheltering().has('den.1')).toBe(true);
-    expect(x(), 'walked toward the barn').toBeGreaterThan(start + 3);
+    sim.host.step();
+    // one goal for the camp: the barn, a disc of the camp's spread
+    expect(DEN.map(id => campShelterGoal(sim.host, id))).toEqual(DEN.map(() => ({ x: 12, z: 0, r: 2 })));
+    steps(sim, 60 * 60);
+    expect(shelter.sheltering().size).toBe(3);
+    // the brains walked in: every body near the barn, each where its own wander took it
+    for (const id of DEN) expect(Math.hypot(where(sim, id).x - 12, where(sim, id).z), id).toBeLessThan(2 + 1.5);
     rain = 0; steps(sim, 30);
     expect(shelter.sheltering().has('den.1'), 'held while the weather has cleared for less than back').toBe(true);
     steps(sim, 60);
     expect(shelter.sheltering().size).toBe(0);
+    // let go, each body is sent home (the centre and reach of its camp's own places) until it stands there
+    const home = campShelterGoal(sim.host, 'den.1');
+    expect(home).not.toBeNull();
+    expect(Math.hypot(home?.x ?? NaN, home?.z ?? NaN)).toBeLessThan(1);
+    const nearest = DEN.map(() => Infinity);
+    for (let i = 0; i < 60 * 60; i++) { sim.host.step(); DEN.forEach((id, k) => { nearest[k] = Math.min(nearest[k] ?? Infinity, Math.hypot(where(sim, id).x, where(sim, id).z)); }); }
+    expect(DEN.map(id => campShelterGoal(sim.host, id)), 'home, each is its own again').toEqual([null, null, null]);
+    for (const [k, id] of DEN.entries()) expect(nearest[k], `${id} came home`).toBeLessThan(1.5 + 1.5);
+  } finally { sim.dispose(); }
+});
+
+test('HA15: a camp picks the place nearest its centre and keeps it as it moves; a place past its leash is none of its own', () => {
+  const barns = { tags: BARN.tags, points: [{ id: 'east', at: [12, 0, 0], tags: ['roof'] }, { id: 'west', at: [-16, 0, 0], tags: ['roof'] }] };
+  const { den, source, sim } = huntingDen();
+  try {
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: ['roof'], reach: 40, spread: 2 };
+    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => 1, barns);
+    if (shelter === null) throw new Error('Missing shelter');
+    sim.host.step();
+    expect(campShelterGoal(sim.host, 'den.2'), 'the nearer to the centre').toEqual({ x: 12, z: 0, r: 2 });
+    // the camp walks west of the second barn: it keeps the place it picked
+    for (const id of DEN) sim.host.entities.get(id)?.place(-20, 0, 0);
+    sim.host.step();
+    expect(campShelterGoal(sim.host, 'den.2')).toEqual({ x: 12, z: 0, r: 2 });
+  } finally { sim.dispose(); }
+  // a leash of 15.5 m keeps the east barn (its goal at most 15 m from any spawn) and drops the west one (17 m and more),
+  // though the camp stands by it
+  const leashed = (radius: number): ReturnType<typeof campShelterGoal> => {
+    const fresh = huntingDen();
+    try {
+      fresh.den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: ['roof'], reach: 40, spread: 2 };
+      const rows = campedShard(fresh.source).creatures.spawns.map(row => ({ ...row, leash: { radius, mode: 'return' as const } }));
+      if (installCampShelter(fresh.sim.host, campedShard(fresh.source), rows, () => 1, barns) === null) throw new Error('Missing shelter');
+      for (const id of DEN) fresh.sim.host.entities.get(id)?.place(-15, 0, 0);
+      fresh.sim.host.step();
+      return campShelterGoal(fresh.sim.host, 'den.2');
+    } finally { fresh.sim.dispose(); }
+  };
+  expect(leashed(15.5)).toEqual({ x: 12, z: 0, r: 2 });
+  expect(leashed(10)).toBeNull();
+});
+
+test('HA15: a sheltering body\'s brain still runs: a skittish body under its shelter flees a player, then walks back in', () => {
+  const { den, source, sim } = huntingDen('skittish');
+  try {
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: ['roof'], reach: 40, spread: 2 };
+    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => 1, BARN);
+    if (shelter === null) throw new Error('Missing shelter');
+    steps(sim, 60 * 60);
+    const body = sim.host.entities.get('den.1'), lead = [...sim.host.players.values()][0]; if (body === undefined || lead === undefined) throw new Error('Missing fixture');
+    expect(Math.hypot(body.position.x - 12, body.position.z)).toBeLessThan(3.5);
+    // the player walks up beside it: its brain sees him and bolts; the shelter never holds it there
+    const states = new Set<string>();
+    for (let i = 0; i < 60 * 3; i++) { lead.position.set(16, lead.position.y, 0); sim.host.step(); states.add(body.state); }
+    expect(states.has('flee')).toBe(true);
+    expect(Math.hypot(body.position.x - 16, body.position.z), 'away from the player').toBeGreaterThan(8);
+    expect(shelter.sheltering().has('den.1'), 'still its camp\'s to shelter').toBe(true);
+    lead.position.set(-40, lead.position.y, -40);
+    steps(sim, 60 * 90);
+    expect(Math.hypot(body.position.x - 12, body.position.z), 'back in under it').toBeLessThan(3.5);
   } finally { sim.dispose(); }
 });
 
@@ -311,44 +389,24 @@ test('HA15: a camp\'s points stand one body each, keeping its place, yaw, varian
   expect(plain.every(row => row.scale === 1)).toBe(true);
 });
 
-test('HA15: a camp shelters under placed library models of its kinds, its bodies spread round one place', () => {
-  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 } }), source = shard([den]);
-  const sim = createShardfileSim(source, new Map(), { rapier });
+test('HA15: a camp shelters under placed library models of its kinds, its goal never past the model\'s own shelter', () => {
+  const { den, source, sim } = huntingDen();
   try {
-    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: [], reach: 40, models: { kinds: ['crown'], share: 0.5 }, spread: 2 };
+    // a spread of 12 m round a crown of 3 m: the goal shrinks to the crown
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: [], reach: 40, models: { kinds: ['crown'], share: 0.5 }, spread: 12 };
     const library = { models: [
-      { id: 'oak', file: 'o.glb', contact: { radius: 4, strength: 0.5 }, shelter: { kind: 'crown', share: 0.8 } },
+      { id: 'oak', file: 'o.glb', contact: { radius: 3, strength: 0.5 }, shelter: { kind: 'crown', share: 0.8 } },
       { id: 'shed', file: 's.glb', colliders: [{ kind: 'box', centre: [0, 2, 0], half: [2, 0.2, 2] }], shelter: { kind: 'roof', share: 1 } },
     ] };
     const scenes = { placements: [{ id: 'a', model: 'oak', draw: 'single', poses: [{ x: 15, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }] },
       { id: 'b', model: 'shed', draw: 'single', poses: [{ x: 2, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }] }] };
     const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => 1, undefined, { library, scenes });
     if (shelter === null) throw new Error('Missing shelter');
-    steps(sim, 1800);
+    sim.host.step();
+    // the crown, not the nearer roof (a kind it doesn't take)
+    expect(campShelterGoal(sim.host, 'den.1')).toEqual({ x: 15, z: 0, r: 3 });
+    steps(sim, 60 * 60);
     expect(shelter.sheltering().size).toBe(3);
-    const at = ['den.1', 'den.2', 'den.3'].map(id => sim.host.entities.get(id)?.position ?? new Vector3());
-    // the crown, not the nearer roof (a kind it doesn't take); three bodies two metres round it, apart
-    for (const p of at) expect(Math.hypot(p.x - 15, p.z)).toBeLessThan(3.6);
-    expect(Math.min(...at.flatMap((p, i) => at.slice(i + 1).map(q => Math.hypot(p.x - q.x, p.z - q.z))))).toBeGreaterThan(1.5);
-  } finally { sim.dispose(); }
-});
-
-test('HA15: a camp\'s spread under a model never reaches past the model\'s own shelter', () => {
-  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 } }), source = shard([den]);
-  const sim = createShardfileSim(source, new Map(), { rapier });
-  try {
-    // a spread of 12 m round a crown of 3 m: the ring shrinks to the crown
-    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: [], reach: 40, models: { kinds: ['crown'], share: 0.5 }, spread: 12 };
-    const library = { models: [{ id: 'oak', file: 'o.glb', contact: { radius: 3, strength: 0.5 }, shelter: { kind: 'crown', share: 0.8 } }] };
-    const scenes = { placements: [{ id: 'a', model: 'oak', draw: 'single', poses: [{ x: 15, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }] }] };
-    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => 1, undefined, { library, scenes });
-    if (shelter === null) throw new Error('Missing shelter');
-    steps(sim, 1800);
-    expect(shelter.sheltering().size).toBe(3);
-    for (const id of ['den.1', 'den.2', 'den.3']) {
-      const p = sim.host.entities.get(id)?.position ?? new Vector3();
-      // inside the crown's 3 m, within the 1.5 m a body stops short of its spot
-      expect(Math.hypot(p.x - 15, p.z), id).toBeLessThan(3 + 1.5);
-    }
+    for (const id of DEN) expect(Math.hypot(where(sim, id).x - 15, where(sim, id).z), id).toBeLessThan(3 + 1.5);
   } finally { sim.dispose(); }
 });

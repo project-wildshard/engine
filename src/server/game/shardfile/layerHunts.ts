@@ -12,6 +12,7 @@ import { resolveCreatureLayers } from './creatureLayers';
 import { bindCreatureSenses } from './creatureSenses';
 import { declaredHerdGoal, declaredHerdOf, installDeclaredHerdSave, joinDeclaredGroup } from './declaredHerds';
 import { campOf } from '../../../shared/game/shardfile/creatureCamps';
+import { campShelterGoal } from './campShelter';
 
 const finite = v.pipe(v.number(), v.finite());
 const Saved = v.strictObject({ contract: v.string(), clock: finite, memory: v.unknown(),
@@ -110,8 +111,9 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
     const hunt = new StalkerBrain<AnimalSim>({ pattern: 'hunt', config: { rng: host.rng.stream('ai'),
       fight: rules, faunaTuning: () => undefined, species: () => species }, player, sampleTerrain: () => undefined,
       ports: { ground, nav: () => null, reach: (body, target) => canReach(body, target, host.physics),
-        // OF23c: a body in a declared herd wanders to the goal the rain shelter gives its herd
-        wanderGoal: () => group === undefined ? null : declaredHerdGoal(host, actor),
+        // HOST-AUDIT HA15: a camp body wanders to the goal its camp's shelter gives it; OF23c: a body in a declared herd to
+        // the goal the herd shelter gives its herd
+        wanderGoal: () => campShelterGoal(host, actor.entityId) ?? (group === undefined ? null : declaredHerdGoal(host, actor)),
         herdOf: () => group === undefined ? null : declaredHerdOf(host, actor), unaware: () => {
           if (perception === undefined) return !host.nearestPlayer(actor.position).health.alive;
           return observed === undefined || !observed.health.alive || host.parked.has(observed.id);
