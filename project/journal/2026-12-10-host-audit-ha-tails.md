@@ -50,3 +50,19 @@ Left on `'1.0'`, on purpose:
   shard build ("do not edit by hand"); its `sim/scripts.json` row is
   `'1.0'`. The current pin of that shard ships `'2.0'`, so a re-export
   (`corpus-export.mjs`) moves it.
+
+## HA5: paths that name a zone
+
+513 tracked paths outside `project/` named a zone (the zone-words
+guard's word rule run over paths): 300 in `test/fixtures` (141 of them
+one corpus folder), 63 in `test/proof`, 42 in `test/parity`, 13 in
+`test/pins`, 12 in `test/shards`, 12 in `budgets`, and 71 test files.
+
+- Batch 1: the 71 test files, named for what they test (the verb, the
+  fight, the mechanic) rather than the pin they load. Where two pins'
+  tests split one case (`native-assembly-host-sections-*`,
+  `physics-*-headless`, the two room fights) the zone gave way to its
+  biome or its boss. Every reference outside `project/` moved with the
+  name: the CI and timing lists, `test-folders.json`, the boundary
+  workflow, comments, the CI fixtures that quote test names. A test's
+  body is unchanged; it still loads its pin by slug.

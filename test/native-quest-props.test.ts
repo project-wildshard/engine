@@ -7,7 +7,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { NativeQuestProps } from '../src/shared/game/quest/nativeProps';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
-// The barrel's own save regressions (old-save adoption, migrated restore) are test/driftwood-barrel-saves.test.ts (G566).
+// The barrel's own save regressions (old-save adoption, migrated restore) are test/barrel-saves.test.ts (G566).
 test('salt-marsh physical quest props own drops, floor layers and same-tick latches', async () => {
   const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
   const host = createSimHost({ ...SIM_LEVEL, entities: [], quests: [] }, { rapier });

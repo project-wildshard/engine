@@ -43,8 +43,8 @@ export function nativeWalkTestFiles(slugs){
     :OPEN_PLOTS_2.has(slug)?'test/physics-open-plots-headless-2.test.ts'
     :OPEN_PLOTS_3.has(slug)?'test/physics-open-plots-headless-3.test.ts'
     :slug.startsWith('open-plot-')?'test/physics-open-plots-headless.test.ts'
-    :slug==='brasscap-mesa'?'test/physics-brasscap-mesa-headless.test.ts'
-    :slug==='nalati-grasslands'?'test/physics-nalati-headless.test.ts':'test/physics-shards-headless.test.ts'))];
+    :slug==='brasscap-mesa'?'test/physics-mesa-headless.test.ts'
+    :slug==='nalati-grasslands'?'test/physics-plains-headless.test.ts':'test/physics-shards-headless.test.ts'))];
 }
 
 /** The normal checked-product tests own every physical assertion and resident lifetime.

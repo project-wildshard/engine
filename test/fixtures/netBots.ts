@@ -20,7 +20,7 @@ export async function resident(slug: string, world?: Parameters<typeof residentA
   return residentAt(builtFolder(slug), rapier, world);
 }
 
-/** TEST-SPEED TS5: the 32-player tick proof, moved verbatim; net-bots.test.ts runs Sunscar, net-bots-driftwood.test.ts Driftwood. */
+/** TEST-SPEED TS5: the 32-player tick proof, moved verbatim; net-bots.test.ts runs Sunscar, net-bots-tick.test.ts Driftwood. */
 export function roomTickCases(slugs: readonly string[]): void {
 test.each(slugs)('32 players on %s hold a 60 Hz tick', async slug => {
   const live = await resident(slug);

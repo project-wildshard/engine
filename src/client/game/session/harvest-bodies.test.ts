@@ -1,5 +1,5 @@
 // QA-FEEDBACK-2026-11-24 row 35 (Jake, ~14:50 Cancún: "i can no longer harvest corpses of enemies for items in driftwood"): the
-// carcass prompt reads the entered grid cell's bodies, where Driftwood's kills fall; test/driftwood-harvest.test.ts proves the
+// carcass prompt reads the entered grid cell's bodies, where Driftwood's kills fall; test/harvest-kill.test.ts proves the
 // shipped island pays a killed crab's items on the claim.
 import { expect, test } from 'vitest';
 import { harvestBodies } from './harvestBodies';

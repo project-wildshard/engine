@@ -13,7 +13,7 @@ const postBondCommands:readonly (readonly HeadlessCommand[])[]=[
   ...Array.from({length:90},()=>[away]),[press('nalati.whistle')],...Array.from({length:240},()=>[]),
 ];
 
-// FAST-SLOW-TESTS FS4: the field taming's second leg; nalati-taming-verbs.test.ts walks from spawn and earns the prompt.
+// FAST-SLOW-TESTS FS4: the field taming's second leg; taming-verbs.test.ts walks from spawn and earns the prompt.
 test('all five native bucking rounds from a saved breaking start, a mid-round checkpoint and the companion call',async()=>{
   expect(typeof window).toBe('undefined');expect(typeof document).toBe('undefined');
   let verified=false;

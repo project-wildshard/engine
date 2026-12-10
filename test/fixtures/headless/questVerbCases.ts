@@ -1,5 +1,5 @@
 // TEST-SPEED TS5 (J255): headless-quest-verbs was 23-31 s hosted. The case, moved verbatim, runs per slug list:
-// headless-quest-verbs.test.ts has Driftwood and Far Reach, headless-quest-verbs-nalati.test.ts Nalati.
+// headless-quest-verbs.test.ts has Driftwood and Far Reach, headless-quest-verbs-chapters.test.ts Nalati.
 // oxlint-disable-next-line import/no-nodejs-modules -- Actual isolated native worker and the unchanged source loader.
 import {spawnSync} from 'node:child_process';
 // oxlint-disable-next-line import/no-nodejs-modules -- Owned fixture paths under the repository.

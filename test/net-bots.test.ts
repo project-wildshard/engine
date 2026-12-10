@@ -8,7 +8,7 @@ import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { rapier, roomTickCases } from './fixtures/netBots';
 
-// TEST-SPEED TS5 (J255): net-bots was 20-33 s hosted. Some cases moved to net-bots-driftwood.test.ts; the helpers are in test/fixtures/netBots.ts.
+// TEST-SPEED TS5 (J255): net-bots was 20-33 s hosted. Some cases moved to net-bots-tick.test.ts; the helpers are in test/fixtures/netBots.ts.
 roomTickCases(['sunscar-dunes']);
 
 test('two clients each own their player: their own block, and a hit confirms only for who landed it', () => {

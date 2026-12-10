@@ -5,7 +5,7 @@ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { shipsPlanFile } from '../src/test/game/shippedPlan';
 import { hostlessProof, hostRows, open, planless, rewritten, shipped, worldProof } from './fixtures/nativeHostSections';
 
-// Nalati's fold runs in native-assembly-host-sections-nalati-folded.test.ts.
+// Nalati's fold runs in native-assembly-host-sections-plains-folded.test.ts.
 hostlessProof('nalati-grasslands');
 worldProof('nalati-grasslands');
 

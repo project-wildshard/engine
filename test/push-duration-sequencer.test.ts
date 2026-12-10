@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 import { PushDurationSequencer } from '../src/scripts/push-duration-sequencer';
 import { CPU_EXCLUSIVE_TESTS } from '../src/scripts/vitest-ci-files';
 
-const weights: Record<string, number> = { 'test/light.test.ts': 0.1, 'test/cook-worker.test.ts': 30, 'test/nalati-headless-population.test.ts': 20,
+const weights: Record<string, number> = { 'test/light.test.ts': 0.1, 'test/cook-worker.test.ts': 30, 'test/headless-population-raid.test.ts': 20,
   'test/dedicated-hold-expiry.test.ts': 10, 'test/mid.test.ts': 5, ...Object.fromEntries(CPU_EXCLUSIVE_TESTS.map((file, index) => [file, 40 + index])) };
 mkdirSync(resolve('tmp'), { recursive: true });
 const table = mkdtempSync(resolve('tmp/push-sequencer-'));
@@ -20,7 +20,7 @@ const lightest = Object.entries(weights).filter(([, seconds]) => seconds < 60).s
 
 test('measured files run longest first, the bounded cook worker by its own weight, all-slot proofs last (VB8)', async () => {
   const exclusive = new Set<string>(CPU_EXCLUSIVE_TESTS);
-  const inventory = [...exclusive, lightest, 'test/cook-worker.test.ts', 'test/nalati-headless-population.test.ts',
+  const inventory = [...exclusive, lightest, 'test/cook-worker.test.ts', 'test/headless-population-raid.test.ts',
     'test/dedicated-hold-expiry.test.ts'];
   for (const file of inventory) expect(weights[file], file).toBeTypeOf('number');
   const order = await sorted(inventory);

@@ -13,7 +13,7 @@ import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
 
 // P1-E3.1b: Nalati Grasslands' worker runs the same world as a resident, from its built product alone. FAST-SLOW-TESTS
-// FS1: this case moved here unchanged from nalati-headless-population.test.ts as it stood before FAST-SLOW-TESTS (the
+// FS1: this case moved here unchanged from headless-population-raid.test.ts as it stood before FAST-SLOW-TESTS (the
 // sequential original, not the overlapped interim); the population story runs on its own. SERVER-PARITY HS1: the worker ticks
 // the room's world (`openWorldAdapter`), so its twin here is that world too.
 

@@ -18,7 +18,7 @@ it('runs native contention rehearsals outside the full gate and keeps original f
   const nightlyTests: unknown = JSON.parse(readFileSync('test/pins/ring-2-tests.json', 'utf8'));
   expect(rehearsals.filter(file => existsSync(file) || NATIVE_TESTS.includes(file) || TIMING_TESTS.includes(file))).toEqual([]);
   for (const file of rehearsals) expect(nightlyTests).not.toContain(file);
-  for (const file of ['test/net-fuzz.test.ts', 'test/physics-shards-headless.test.ts', 'test/physics-nalati-headless.test.ts']) {
+  for (const file of ['test/net-fuzz.test.ts', 'test/physics-shards-headless.test.ts', 'test/physics-plains-headless.test.ts']) {
     expect(NATIVE_TESTS).toContain(file);
     expect(TIMING_TESTS).toContain(file);
   }

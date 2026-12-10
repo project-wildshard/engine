@@ -16,7 +16,7 @@ import { builtFolder } from '../src/test/game/builtFolder';
 import { jumpOwnerClock } from './fixtures/ownerClock';
 
 // P1-E3.1b: Nalati Grasslands' population on the shipped headless host, from its built product alone. The world's every
-// server input is a server-class file (J91); no test fixture lends a row. The worker case is nalati-headless-worker.test.ts.
+// server input is a server-class file (J91); no test fixture lends a row. The worker case is headless-worker.test.ts.
 
 const SLUG = 'nalati-grasslands', Roster = v.looseObject({ roster: v.looseObject({ adoption: v.array(v.looseObject({ id: v.string() })) }) });
 // Since Nalati r5 (OF24, shard c054096) the boot document holds the baked roster: adoption streams by id, kinds and variants

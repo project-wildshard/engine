@@ -250,7 +250,7 @@
     "../../test/patrol-contact.test.ts",
     "../../test/patrol-law.test.ts",
     "../../test/phased-arena-continuation.test.ts",
-    "../../test/pine-posed-tier-loading.test.ts",
+    "../../test/posed-tier-loading.test.ts",
     "../../test/platform-output-reader.test.ts",
     "../../test/platform-runtime-closure.test.ts",
     "../../test/polearm-decision.test.ts",

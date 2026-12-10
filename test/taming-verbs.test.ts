@@ -4,7 +4,7 @@ import {prepareHeadlessRuntime} from './fixtures/nalati-verbs';
 import {withNalatiCompanions} from './fixtures/nalati-companions-native';
 
 // FAST-SLOW-TESTS FS4: the field taming runs as two legs in two files. This leg walks from spawn and earns the prompt;
-// nalati-taming-verbs-rounds.test.ts rides all five rounds from a saved breaking start, with the mid-round checkpoint,
+// taming-verbs-rounds.test.ts rides all five rounds from a saved breaking start, with the mid-round checkpoint,
 // adoption and the companion call.
 test('the entry walk earns a living stallion prompt and its breaking start restores',async()=>{
   expect(typeof window).toBe('undefined');expect(typeof document).toBe('undefined');

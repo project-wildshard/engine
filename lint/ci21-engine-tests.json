@@ -28,7 +28,7 @@
   "test/patrol-encounter-view.test.ts",
   "test/physics-shards-headless.test.ts",
   "test/pickup-catalogue.test.ts",
-  "test/pine-posed-tier-loading.test.ts",
+  "test/posed-tier-loading.test.ts",
   "test/scene-instances.test.ts",
   "test/script-v2-group-authorities.test.ts",
   "test/script-v2-group-context.test.ts",

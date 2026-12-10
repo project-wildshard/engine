@@ -747,9 +747,9 @@
   },
   {
     "repo": "shard-driftwood",
-    "file": "test/driftwood-barrel-saves.test.ts",
+    "file": "test/barrel-saves.test.ts",
     "outcome": "migrated",
-    "target": "test/driftwood-barrel-saves.test.ts",
+    "target": "test/barrel-saves.test.ts",
     "ring": 1,
     "decision": "Removed complete private registry/phase/byte parity; kept old-save body adoption and fresh-host continuation using the published watch module.",
     "originalTests": [
@@ -3881,9 +3881,9 @@
   },
   {
     "repo": "shard-pine-hollow",
-    "file": "test/pine-elite-data.test.ts",
+    "file": "test/elite-data.test.ts",
     "outcome": "migrated",
-    "target": "test/pine-elite-data.test.ts",
+    "target": "test/elite-data.test.ts",
     "ring": 1,
     "decision": "Run the real host, wire, physics or durable-store flow against engine and admitted pin data; remove imports of retired shard author modules.",
     "originalTests": [
@@ -4051,9 +4051,9 @@
   },
   {
     "repo": "shard-pine-hollow",
-    "file": "test/pine-night-emits.test.ts",
+    "file": "test/night-emits.test.ts",
     "outcome": "migrated",
-    "target": "test/pine-night-emits.test.ts",
+    "target": "test/night-emits.test.ts",
     "ring": 1,
     "decision": "Removed synthetic author compilation, retired sampler coordinate/draw parity and byte-exact sidecar parity; kept spawn, dawn, quest gating, corrupt-save and nearest-player behavior.",
     "originalTests": [
@@ -6532,9 +6532,9 @@
   },
   {
     "repo": "shard-nalati",
-    "file": "test/nalati-native-readings.test.ts",
+    "file": "test/native-readings.test.ts",
     "outcome": "migrated",
-    "target": "test/nalati-native-readings.test.ts",
+    "target": "test/native-readings.test.ts",
     "ring": 1,
     "decision": "Run the real host, wire, physics or durable-store flow against engine and admitted pin data; remove imports of retired shard author modules.",
     "originalTests": [
@@ -6641,9 +6641,9 @@
   },
   {
     "repo": "shard-nalati",
-    "file": "test/nalati-riding-rules.test.ts",
+    "file": "test/riding-rules.test.ts",
     "outcome": "migrated",
-    "target": "test/nalati-riding-rules.test.ts",
+    "target": "test/riding-rules.test.ts",
     "ring": 1,
     "decision": "Removed direct arbitrary-angle projection/fuel units; kept closest-horse admission, real bonding/throwing and buck continuation.",
     "originalTests": [
@@ -8439,9 +8439,9 @@
   },
   {
     "repo": "engine",
-    "file": "test/pine-posed-tier-loading.test.ts",
+    "file": "test/posed-tier-loading.test.ts",
     "outcome": "restored",
-    "target": "test/pine-posed-tier-loading.test.ts",
+    "target": "test/posed-tier-loading.test.ts",
     "decision": "Cases unchanged. The posed-draw row is Pine's shipped look/wildlife-draw.json copied from the pinned pine-hollow product (revision 2) into test/fixtures/posed-draw-rows.json, instead of running Pine's generators.",
     "authority": "J232 (Jake, 2026-11-10): port to the owning repo, rewritten to prove the same intent",
     "map": "project-wildshard-meta docs/plans/test-coverage/CI21-PORT-MAP.json",
