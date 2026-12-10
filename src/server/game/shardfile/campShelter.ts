@@ -1,7 +1,7 @@
 // HOST-AUDIT HA15 (G8): a camp's shelter. While its weather bands hold (the published sky's channels, as a spawn's `when`
 // reads them), each of the camp's standing bodies walks to the nearest shelter within `reach` of it, and waits there: a
 // `world/tags` point carrying one of its tags, or with `models` a placement of a `models/library` row whose shelter is one
-// of those kinds (a roof, a tree's crown) at least `share`. Bodies sharing one place stand `spread` metres apart round it. Once the weather has stayed clear for `back` seconds (at once by default) the bodies are
+// of those kinds (a roof, a tree's crown) at least `share`. Bodies sharing one place stand `spread` metres from it round a ring, never past a model's own shelter radius. Once the weather has stayed clear for `back` seconds (at once by default) the bodies are
 // let go, and their brains and leashes take them home. A body with no tagged place in reach stays with its brain.
 //
 // It runs after the brains, so it steers over them, as the leash does. The camp's state is not saved: a restored room
@@ -33,7 +33,8 @@ export function installCampShelter(host: SimHost, shard: Pick<Shardfile, 'creatu
   const plans = camps.map(camp => {
     const shelter = camp.shelter; if (shelter === undefined) throw new Error('Missing camp shelter');
     const kinds = shelter.models?.kinds ?? [], least = shelter.models?.share ?? 0;
-    const places: { readonly x: number; readonly z: number }[] = [...shelter.tags.flatMap(tag => tags.pointsTagged(tag).map((point): PlacePose => point.pose)),
+    // a placed model's shelter carries its size (`radius`, the row's footprint at the pose's scale); a tagged point has none
+    const places: { readonly x: number; readonly z: number; readonly radius?: number }[] = [...shelter.tags.flatMap(tag => tags.pointsTagged(tag).map((point): PlacePose => point.pose)),
       ...models.filter(model => kinds.includes(model.kind) && model.share >= least)];
     const bodies = spawns.flatMap(row => campOf(shard, row.id)?.camp.id === camp.id ? [row.id] : []);
     return { shelter, places, bodies, on: false, clearSince: Number.NaN };
@@ -49,10 +50,10 @@ export function installCampShelter(host: SimHost, shard: Pick<Shardfile, 'creatu
         if (now - plan.clearSince >= (plan.shelter.back ?? 0)) plan.on = false;
       }
       if (!plan.on || plan.places.length === 0) continue;
-      const chosen: { readonly id: string; readonly place: { readonly x: number; readonly z: number } }[] = [];
+      const chosen: { readonly id: string; readonly place: { readonly x: number; readonly z: number; readonly radius?: number } }[] = [];
       for (const id of plan.bodies) {
         const body = host.entities.get(id); if (body === undefined || !body.alive || spawnAbsent(body)) continue;
-        let best: { readonly x: number; readonly z: number } | undefined, far = plan.shelter.reach;
+        let best: { readonly x: number; readonly z: number; readonly radius?: number } | undefined, far = plan.shelter.reach;
         for (const place of plan.places) {
           const d = Math.hypot(place.x - body.position.x, place.z - body.position.z);
           if (d <= far) { far = d; best = place; }
@@ -64,7 +65,8 @@ export function installCampShelter(host: SimHost, shard: Pick<Shardfile, 'creatu
         const body = host.entities.get(id); if (body === undefined) continue;
         // the k-th of m bodies at one place stands `spread` from it at k/m of a turn (one alone stands on it)
         const mates = chosen.filter(row => row.place === place), k = mates.findIndex(row => row.id === id), a = Math.PI * 2 * k / mates.length;
-        const r = mates.length > 1 ? spread : 0, x = place.x + r * Math.sin(a), z = place.z + r * Math.cos(a);
+        // HOST-AUDIT HA15: under a model the ring stays inside its shelter, so no body stands out in the rain
+        const r = mates.length > 1 ? Math.min(spread, place.radius ?? spread) : 0, x = place.x + r * Math.sin(a), z = place.z + r * Math.cos(a);
         const far = Math.hypot(x - body.position.x, z - body.position.z);
         sheltering.add(id);
         body.cancelAttack();

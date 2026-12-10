@@ -35,3 +35,11 @@ by-id restore across that is the kind of half-restore that corrupts a
 room quietly; progress is what the plan says a save keeps.
 
 Proof: `test/save-host-ports.test.ts`.
+
+## Shelter spread bounded by the model (HA15)
+
+A camp's `spread` rings its bodies round a shelter place. Under a
+placed model the ring now stops at the model's own shelter radius (its
+footprint at the pose's scale), so a 12 m spread round a 3 m crown
+stands every body inside the crown. A tagged point has no size and
+keeps the spread as written. Proof: `creature-camps.test.ts`.

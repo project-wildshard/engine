@@ -332,3 +332,23 @@ test('HA15: a camp shelters under placed library models of its kinds, its bodies
     expect(Math.min(...at.flatMap((p, i) => at.slice(i + 1).map(q => Math.hypot(p.x - q.x, p.z - q.z))))).toBeGreaterThan(1.5);
   } finally { sim.dispose(); }
 });
+
+test('HA15: a camp\'s spread under a model never reaches past the model\'s own shelter', () => {
+  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 } }), source = shard([den]);
+  const sim = createShardfileSim(source, new Map(), { rapier });
+  try {
+    // a spread of 12 m round a crown of 3 m: the ring shrinks to the crown
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: [], reach: 40, models: { kinds: ['crown'], share: 0.5 }, spread: 12 };
+    const library = { models: [{ id: 'oak', file: 'o.glb', contact: { radius: 3, strength: 0.5 }, shelter: { kind: 'crown', share: 0.8 } }] };
+    const scenes = { placements: [{ id: 'a', model: 'oak', draw: 'single', poses: [{ x: 15, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }] }] };
+    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => 1, undefined, { library, scenes });
+    if (shelter === null) throw new Error('Missing shelter');
+    steps(sim, 1800);
+    expect(shelter.sheltering().size).toBe(3);
+    for (const id of ['den.1', 'den.2', 'den.3']) {
+      const p = sim.host.entities.get(id)?.position ?? new Vector3();
+      // inside the crown's 3 m, within the 1.5 m a body stops short of its spot
+      expect(Math.hypot(p.x - 15, p.z), id).toBeLessThan(3 + 1.5);
+    }
+  } finally { sim.dispose(); }
+});
