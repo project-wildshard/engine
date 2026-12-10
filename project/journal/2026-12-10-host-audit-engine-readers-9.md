@@ -110,3 +110,13 @@ Landed as 4ff457a83.
   stands its bake (its solids are the bake's). A zone placing a
   library row with colliders on either path needs that step first;
   none does today.
+
+## Fix forward: main red at 36610d4e0 (wasm-v2-count)
+
+- `test/wasm-v2-count.test.ts` held the H2c split candidate to "never
+  bills more than regions". Nalati r14's v2 module (pinned in
+  d8a974ed4) bills 12571 under the split against 12358 by regions at
+  init: a run re-entered in a loop pays each entry. The candidate
+  isn't the shipped pricing, so that was a hope, not a law. The bound
+  is gone (the never-under-bills checks stay) and the note keeps the
+  numbers.
