@@ -107,3 +107,47 @@ with neither, only the layered species' data bands stand.
 (The senses page work above landed as its own commit, after the camps
 one; the disc's own proof waits for the 0.102 pin, since the pinned
 schema refuses the row until then.)
+
+## Pine's rain shelter on camps: what differs, and why (HA15)
+
+Not made identical; this is the exact list for the shard lane and
+Jake. The old host (`population.shelter`, `actors/shelter.json`) is a
+WASM program over herds; the camp shelter is a data rule over bodies.
+Pine's rows: kinds deer, elk, boar; `wet` 0.3, `dry` 0.05; trees of
+height >= 20 m (`bigTree`) within 90 m (`reach`) of the herd centre,
+scored by height (0.8) and crown cover (12); the spot 2.2 m (`clear`)
+off the trunk; members wander within 3.5 m (`spotR`); after the rain
+the herd is walked home and held within 10 m (`homeR`) for 90 s
+(`homeHold`); saved.
+
+The closest camp declaration: one `shelter` per deer/elk/boar camp,
+`weather: [{channel: 'rain', min: 0.3}]`, `models: {kinds: ['crown']}`
+(Pine's library marks no tree as shelter yet: the port adds `shelter:
+{kind: 'crown', share}` to the tree rows of 20 m and up), `reach: 90`,
+`spread: 3.5`, `back` for the hold. What still differs:
+
+1. Choice: the old picks one tree per herd by the program's score
+   (height and crown cover); the camp picks the nearest sheltering
+   model per body. Herd mates can split between two trees.
+2. Hysteresis: the old shelters from 0.3 and lets go below 0.05; the
+   camp shelters inside its band and lets go `back` seconds after
+   leaving it. Between 0.05 and 0.3 the old stays under the tree.
+3. After: the old walks the herd home and holds it within 10 m for
+   90 s; the camp holds bodies at the tree for `back` and then lets
+   the brain and leash take them home.
+4. Stance: the old moves the herd's wander goal, so brains still run
+   (a deer under the tree still flees); the camp steers over the brain
+   each step and cancels attacks, so a sheltering body does not react.
+5. Spot: the old stands the herd 2.2 m off the trunk and wanders it in
+   3.5 m; the camp stands a lone body on the place (stopping 1.5 m
+   short) and rings several at `spread`, now never past the crown.
+6. Saves: the old saves each herd's shelter; the camp re-reads the
+   weather on restore and walks a held body back.
+
+Why not close it here: 1, 2, 3 and 5 are the program's own rules
+(`shelterScore`, `shelterStep`, `shelterGoal`, `shelterPlace`), one
+zone's tuning. By the rule that is the zone's WASM, or new generic
+camp fields (a let-go band, a home hold, a trunk clearance) that need
+Jake's say and a format row. 4 is a real camp-shelter choice worth a
+row of its own (shelter as a goal the brain walks to, versus a
+steer): it changes every camp shard, so it is not slipped in here.
