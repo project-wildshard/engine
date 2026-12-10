@@ -3,6 +3,7 @@ import { parseLootEconomy, parseBarterEconomy, type BarterEconomy, type LootEcon
 import { keptItems, type KeptItems } from '../loot/Owned';
 import { Weather, type WeatherProfile } from '@wildshard/engine/world/weather';
 import { climateOdds } from '../weather/climate';
+import { climateProgramOf, weatherFirstOf } from '../weather/climateProgramRows';
 import { DayCycle } from '@wildshard/engine/world/dayCycle';
 import { worldDaySpec } from '../looks/worldDay';
 import type { DayCurves } from '../looks/dayClock';
@@ -18,16 +19,23 @@ import { sketchReference, type CompendiumSketch } from '@wildshard/format/sketch
 /** A plain chain row (OF23e3: a row that names its program is not one; its native assembly runs it). */
 export type PlainWeatherRow = Exclude<ShardRows['weather'][number], { readonly program: string }>;
 /** Expand a table of authored outputs into the existing seeded weather mechanism. */
-export function declaredWeather(row: PlainWeatherRow, rng: Rng): Weather {
-  const states = new Map(row.states.map((state) => [state.id, state]));
+export function declaredWeather(row: PlainWeatherRow, rng: Rng): Weather { return new Weather(declaredWeatherProfile(row), rng); }
+/** A plain row's chain: its states, their lengths (HOST-AUDIT HA9: a state's `first` length when the chain starts in it),
+ *  each state's numbers, its modes, and a climate's odds. A climate with a `program` keeps its numbers where the program
+ *  last wrote them: no state's constants overwrite them. */
+export function declaredWeatherProfile(row: PlainWeatherRow): WeatherProfile {
+  const states = new Map(row.states.map((state) => [state.id, state])), programmed = climateProgramOf(row) !== undefined;
+  const firsts = row.states.flatMap((state) => { const first = weatherFirstOf(state); return first === undefined ? [] : [[state.id, first] as const]; });
   const profile: WeatherProfile = { states: row.states.map((state) => state.id), next: Object.fromEntries(row.states.map((state) => [state.id, state.next])),
     length: Object.fromEntries(row.states.map((state) => [state.id, state.length])), soak: row.soak, dry: row.dry,
-    initial: () => ({ ...row.initial }), numbers: ({ state }) => {
+    ...(firsts.length === 0 ? {} : { firstLength: Object.fromEntries(firsts) }),
+    initial: () => ({ ...row.initial }), numbers: ({ state, prev }) => {
+      if (programmed) return { ...prev };
       const selected = states.get(state); if (selected === undefined) throw new Error('Unknown declared weather state'); return { ...selected.numbers };
     }, modes: Object.fromEntries(row.modes.map((mode) => [mode.id, mode.hold === null ? 'none' : { hold: mode.hold, at: mode.at, dry: mode.dry }])) };
   // HOST-AUDIT HA9: a climate's odds pick the next state; a row without odds draws nothing new
   const nextOf = row.climate === undefined ? undefined : climateOdds(row.climate);
-  return new Weather(nextOf === undefined ? profile : { ...profile, nextOf }, rng);
+  return nextOf === undefined ? profile : { ...profile, nextOf };
 }
 /** HOST-AUDIT HA6 (G2): the shard's one `world/days` row runs the engine's day clock (`worldDaySpec`); `curves` are a
  *  not-yet-rebuilt look's light curves. */
