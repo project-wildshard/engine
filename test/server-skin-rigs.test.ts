@@ -38,3 +38,11 @@ test('a species nobody spawns, or a look that is no skin, reads no rig', async (
   look.recipe = 'engine.sphere';
   expect(serverSkinRigs(drawn.source).size).toBe(0);
 });
+
+test('HOST-AUDIT HA15: a species only a camp stands reads its rig too', async () => {
+  const { source, file } = await creatureVolumeFixture();
+  const spawn = source.creatures.spawns[0]; if (spawn === undefined) throw new Error('Missing fixture spawn');
+  source.creatures.spawns.length = 0;
+  source.creatures.camps = [{ id: 'den', species: spawn.species, brain: spawn.brain, strike: spawn.strike, count: { min: 1, max: 1 }, area: { kind: 'disc', at: [0, 0], radius: 2 } }];
+  expect([...serverSkinRigs(source)]).toEqual([file]);
+});

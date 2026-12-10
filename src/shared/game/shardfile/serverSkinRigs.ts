@@ -8,12 +8,14 @@ import { SensesSchema } from '@wildshard/format/senses';
 import { outputDescriptor } from './outputDescriptor';
 
 /**
- * The skin rigs a server reads (GLB refs, as a skin row names its file): a spawned species' skin look and its variants. The
+ * The skin rigs a server reads (GLB refs, as a skin row names its file): a spawned or camped species' skin look and its
+ * variants. The
  * server's creature hit volumes, strike sockets and giant height check read the rest rig from the GLB itself (AP36c). Static
  * GLBs, materials and textures stay the page's.
  */
 export function serverSkinRigs(shard: Pick<Shardfile, 'rows' | 'files' | 'creatures'>): ReadonlySet<string> {
-  const spawned = new Set(shard.creatures.spawns.map(spawn => spawn.species));
+  // a species stands from a spawn row or a camp (HOST-AUDIT HA15): a species only a camp stands needs its rig too
+  const spawned = new Set([...shard.creatures.spawns.map(spawn => spawn.species), ...(shard.creatures.camps ?? []).map(camp => camp.species)]);
   const looks = new Set(shard.rows.species.flatMap(species => spawned.has(species.id) && species.body !== undefined ? [species.body.look] : []));
   const files = new Map(shard.files.map(file => [file.hash, file])), rigs = new Set<string>(), seen = new Set<string>();
   const walk = (ref: string): void => {

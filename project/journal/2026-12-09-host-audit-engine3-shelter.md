@@ -102,3 +102,15 @@ WASM v2 decision rows if it wants them back, not new camp fields:
   walkable point by it; a flooded nearest shelter would hold the camp
   for the shower. The old program had the same shape (one pick).
 - Held: no test of a model under 1.5 m (the floor-then-cap order).
+
+## A camp-only species brought no skin rig
+
+`serverSkinRigs` read species only from `creatures.spawns`, so once the
+island's boars stood only in a camp, the server files (`serverHashReads`,
+`serverInputFiles`) left out their skin GLB, and the room refused:
+"species driftwood.creature.boar: missing admitted skin GLB". The camp
+port tests never saw it because their fixture handed the room every file
+in the folder. Now the rigs come from spawns and camps, and the camp-port
+fixture chooses its files with `serverInputFiles` on the edited rows, as
+the cook and the worker do. Without the fix, the island port test fails
+with that exact message.

@@ -6,6 +6,7 @@ import type { Camp } from '@wildshard/format/population';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier, type Rapier } from '../../src/shared/engine/physics/rapier';
 import { outputDescriptor } from '../../src/shared/game/shardfile/outputDescriptor';
+import { serverInputFiles } from '../../src/shared/game/shardfile/serverSkinRigs';
 import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
@@ -77,11 +78,13 @@ export function campedCreatures(shard: Shardfile, owned: ReadonlySet<string>, sc
 export async function zoneProduct(slug: string, edit?: (shard: Shardfile) => Shardfile['creatures']): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
   const directory = builtFolder(slug), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
-  const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  if (edit === undefined) return { product, assets };
   // the copy keeps `files`, which carries the verified descriptor with it
-  const shardfile: Shardfile = { ...product.shardfile, creatures: edit(product.shardfile) };
-  return { product: { ...product, shardfile }, assets };
+  const shardfile: Shardfile = edit === undefined ? product.shardfile : { ...product.shardfile, creatures: edit(product.shardfile) };
+  // only the files a server reads (as the cook's server pack and the worker carry them), chosen from the edited rows: a
+  // species that only a camp stands must still bring its skin rig
+  const assets = new Map(serverInputFiles(descriptor.index.files, shardfile)
+    .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+  return { product: edit === undefined ? product : { ...product, shardfile }, assets };
 }
 
 /** A room resident on a product. */
