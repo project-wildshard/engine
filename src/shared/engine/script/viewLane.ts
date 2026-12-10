@@ -8,6 +8,10 @@
  * frozen targets never upload again. The rate is host-owned: display rate, halved after three successive scheduled
  * calls over the time target, never below 15 Hz while the display supplies it, one level back after 120 calls each
  * under half the target. Native owners may continue the host clock alongside their guest memory.
+ *
+ * HOST-AUDIT HA7: a view module may also propose view commands (kind 10, the sim lanes' command record: binding, id,
+ * target, request, six f64 operands) when its rows lend the region a capacity and name the ids; they land through
+ * `command` after the frame validated, a frozen binding's skipped.
  */
 import * as schema from 'valibot';
 import { readV2Module } from '@wildshard/format/scriptModuleV2';
@@ -29,9 +33,11 @@ export function prepareViewMemory(bytes: Uint8Array, pages: number, scope: Scope
 
 /** Region kinds and strides (SCRIPT-ABI v2 "Header and region directory"); every kind is present, unused ones empty. */
 const STRIDES = [64, 8, 8, 8, 96, 16, 80, 32, 56, 64, 80, 64, 8, 1, 32, 8, 80, 8, 48, 16, 64, 64, 4, 4] as const;
-const BINDINGS = 1, SAMPLE_DIRECTORY = 15, SAMPLE_COLUMNS = 16, TRANSFORMS = 17, CHANNELS = 18, ARRAYS = 23, BATCHES = 24;
+const BINDINGS = 1, COMMANDS = 10, SAMPLE_DIRECTORY = 15, SAMPLE_COLUMNS = 16, TRANSFORMS = 17, CHANNELS = 18, ARRAYS = 23, BATCHES = 24;
 /** one batch record's header words (total, first changed, changed, pad) before its matrices and attribute values */
 const BATCH_HEADER = 4;
+/** The most view command records one frame may propose. */
+const MAX_COMMANDS = 256;
 const MAGIC = 0x32565357, HEADER = 128, ENTRY = 24, LANE_VIEW = 3;
 const align16 = (n: number): number => Math.ceil(n / 16) * 16;
 /** one batch record's 32-bit words: its header, `capacity` matrices and `capacity` attribute items */
@@ -50,6 +56,9 @@ export interface ViewLaneRows {
   /** view batches (kind 24): per lent instanced draw, its instance count, the copies one frame may write (capacity) and
    *  its per-instance attribute's components (0: none) */
   readonly batches?: readonly ViewBatchRow[];
+  /** HOST-AUDIT HA7: view commands (kind 10): the records one frame may propose and the command ids (100 up) the module's
+   *  rows declare; a record naming any other id, a binding the lane lacks or a non-finite operand refuses the frame */
+  readonly commands?: { readonly capacity: number; readonly ops: readonly number[] };
   /** a changed matrix's translation magnitude, column scale range and normalized column cross-dot must stay inside */
   readonly bounds: { readonly translation: number; readonly scale: readonly [number, number]; readonly shear: number };
   /** total view cost per scheduled call (marshalling, guest, validation, targets) the rate policy holds to, ms */
@@ -69,6 +78,8 @@ export interface ViewTargets {
   /** one validated batch: its drawn count, then `changed` copies from `first` (matrices 16 f32 each, attribute values
    *  `itemSize` each) */
   batch?: (index: number, total: number, first: number, changed: number, matrices: Float32Array, attributes: Float32Array) => void;
+  /** HA7: one validated view command record (kind 10): its binding, command id, target and six operands */
+  command?: (binding: number, op: number, target: number, operands: Float64Array) => void;
   /** the whole frame validated: mark what changed for upload */
   upload: () => void;
 }
@@ -149,6 +160,7 @@ export class ViewLane {
   private readonly offsets = new Map<number, number>();
   private readonly frozen = new Set<number>();
   private readonly matrix = new Float32Array(16);
+  private readonly operands = new Float64Array(6);
   /** each batch's last landed total (a frame starts from it) */
   private readonly totals: number[] = [];
   private globals: StateGlobal[] = [];
@@ -187,9 +199,11 @@ export class ViewLane {
       this.columns = new Float64Array(this.view.buffer);
       const capacity = new Map([[BINDINGS, rows.bindings.length], [SAMPLE_DIRECTORY, rows.bindings.length],
         [SAMPLE_COLUMNS, rows.bindings.reduce((n, row) => n + 2 * row.columns, 0)], [TRANSFORMS, rows.transforms.length], [CHANNELS, rows.channels],
-        [ARRAYS, (rows.arrays ?? []).reduce((n, length) => n + length, 0)], [BATCHES, (rows.batches ?? []).reduce((n, row) => n + batchWords(row), 0)]]);
+        [COMMANDS, rows.commands?.capacity ?? 0], [ARRAYS, (rows.arrays ?? []).reduce((n, length) => n + length, 0)], [BATCHES, (rows.batches ?? []).reduce((n, row) => n + batchWords(row), 0)]]);
       // a batch's capacity may exceed its draw's instances (one row, several tiers' draws): its total never may
       for (const row of rows.batches ?? []) if (![row.instances, row.capacity, row.itemSize].every(Number.isInteger) || row.instances < 0 || row.capacity < 1 || row.itemSize < 0 || row.itemSize > 4) throw new Error('Invalid view batch');
+      if (rows.commands !== undefined && (!Number.isInteger(rows.commands.capacity) || rows.commands.capacity < 0 || rows.commands.capacity > MAX_COMMANDS
+        || rows.commands.ops.some(op => !Number.isInteger(op) || op < 100))) throw new Error('Invalid view commands');
       let end = align16(HEADER + STRIDES.length * ENTRY);
       if (!Number.isInteger(this.io) || this.io < 0 || this.io % 16 !== 0) throw new Error('View IO base is not aligned');
       const directory = this.io + HEADER;
@@ -284,6 +298,7 @@ export class ViewLane {
     v.setUint32(io + 72, 0, true); v.setUint32(io + 76, 0, true); v.setFloat64(io + 80, dt, true); v.setFloat64(io + 88, alpha, true); v.setUint32(io + 112, this.sequence, true);
     v.setUint32(io + HEADER + (TRANSFORMS - 1) * ENTRY + 16, 0, true);
     v.setUint32(io + HEADER + (CHANNELS - 1) * ENTRY + 16, 0, true);
+    v.setUint32(io + HEADER + (COMMANDS - 1) * ENTRY + 16, 0, true); v.setUint32(io + 56, 0, true);
     // arrays: each lent array's current values, f32, in declared order (a short or absent array is zero-filled)
     let word = 0;
     // Region addresses are host-owned and fixed for this lane, including
@@ -355,6 +370,15 @@ export class ViewLane {
       for (let k = 0; k < n * row.itemSize; k++) if (!Number.isFinite(v.getFloat32(attributes + k * 4, true))) return false;
       word += batchWords(row);
     }
+    // HA7: the command records: as many as the header says, inside the capacity, each a declared id from a binding the lane
+    // holds, its request word zero and its operands finite
+    const commands = v.getUint32(io + HEADER + (COMMANDS - 1) * ENTRY + 16, true), ops = this.rows.commands?.ops ?? [];
+    if (commands !== v.getUint32(io + 56, true) || commands > (this.rows.commands?.capacity ?? 0)) return false;
+    for (let i = 0; i < commands; i++) {
+      const at = this.region(COMMANDS) + i * 64;
+      if (v.getUint32(at, true) >= this.rows.bindings.length || !ops.includes(v.getUint32(at + 4, true)) || v.getUint32(at + 12, true) !== 0) return false;
+      for (let k = 0; k < 6; k++) if (!Number.isFinite(v.getFloat64(at + 16 + k * 8, true))) return false;
+    }
     return true;
   }
 
@@ -386,6 +410,13 @@ export class ViewLane {
       this.totals[i] = total;
       this.targets.batch?.(i, total, first, n, new Float32Array(this.storage.value.buffer, matrices, n * 16), new Float32Array(this.storage.value.buffer, matrices + row.capacity * 64, n * row.itemSize));
       word += batchWords(row);
+    }
+    const commands = v.getUint32(this.io + HEADER + (COMMANDS - 1) * ENTRY + 16, true);
+    for (let i = 0; i < commands; i++) {
+      const at = this.region(COMMANDS) + i * 64, binding = v.getUint32(at, true);
+      if (this.frozen.has(binding)) continue;
+      for (let k = 0; k < 6; k++) this.operands[k] = v.getFloat64(at + 16 + k * 8, true);
+      this.targets.command?.(binding, v.getUint32(at + 4, true), v.getUint32(at + 8, true), this.operands);
     }
     this.targets.upload();
   }

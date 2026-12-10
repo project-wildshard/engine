@@ -65,3 +65,41 @@ opens at 13:00 for v0.1.135; until 12:00 this session builds.
 - For format: SHARDFILE says "headroom kept over its deck"; the
   engine reads it as above. If format meant something else (a mount
   refusing low cover), say so and the reading moves.
+
+## HA7: `view.worldField` (106), the engine's half
+
+- What 100 to 105 are: `view.channel`, `clip`, `vfx`, `sound`,
+  `visible` and `field`, the view ids of SCRIPT-ABI v1. Format's own
+  ABI doc says they have had no adapter since Z9 (weather field tables
+  give that eased state with no script), its view rows may emit only
+  `channel`, `cue` and `timer`, and its decision admission refuses
+  every id from 100 for a sim row. Nothing in engine reads them, and
+  this session builds no adapter for them: none would replace code.
+- The v2 view lane (H9) had no command region at all: its outputs are
+  transforms, channels, arrays and batches. It now lends kind 10 (the
+  sim lanes' 64-byte command record: binding, id, target, request, six
+  f64 operands) when its rows give it a capacity and the ids it may
+  carry. The host clears the counts before each call; after it, the
+  directory's count must equal the header's (offset 56), sit inside
+  the capacity, and each record must name a declared id from a binding
+  the lane holds, a zero request word and finite operands, or the
+  frame is refused (the lane's usual freeze). Records land through a
+  new `command` target after the frame validated, a frozen binding's
+  skipped.
+- The page's world fields take script writes (`WorldFieldWrites`,
+  `WorldFieldCells.write`): set, raise to at least or lower to at most
+  a value in a disc, on a `script` row only, each cell then relaxing
+  to rest over `relax` (script fields now relax each frame). A record
+  of 106 maps as target = the field's place in `look.fields`,
+  operands = channel, x, z, radius, value, mode
+  (`worldFieldCommand`).
+- Not wired, and why: no format row lends a view module a command
+  region or names 106 (`isViewCommand` refuses it on a view row, and
+  view program rows carry no `commands`). Format's step: admit 106 on
+  a view row, add the view program rows' command capacity, and write
+  the record layout above into SCRIPT-ABI's view lane. Then the view
+  program passes both to the lane and `worldFieldCommand` as its
+  target (one line in `viewProgram.ts`).
+- Proof: `view-lane.test.ts` (a hand-built module's record lands; an
+  undeclared id, or a lane with no region, lands nothing) and
+  `world-fields-view.test.ts` (the three modes, refusals, relax).

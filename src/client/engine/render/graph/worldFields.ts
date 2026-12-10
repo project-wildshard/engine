@@ -72,6 +72,24 @@ export class WorldFieldCells {
       this.data[at] = next; this.written.add(cell); this.dirty = true;
     }
   }
+  /** HOST-AUDIT HA7: a script's write (`view.worldField`, 106) to a channel in a disc: `mode` 0 sets the cells to
+   *  `value` (0 to 1), 1 raises them to at least it, 2 lowers them to at most it. Each written cell then relaxes back to
+   *  rest over `relax`, as a stamp does. A cell left where it was isn't counted as written. */
+  write(x: number, z: number, radius: number, channel: number, value: number, mode: 0 | 1 | 2): void {
+    const { row } = this, next = Math.round(Math.min(1, Math.max(0, value)) * 255), rest = this.rest[channel] ?? 0;
+    const reach = Math.max(0, Math.ceil(radius / row.cell));
+    const cx = Math.floor((x - row.min[0]) / row.cell), cz = Math.floor((z - row.min[1]) / row.cell);
+    for (let dz = -reach; dz <= reach; dz++) for (let dx = -reach; dx <= reach; dx++) {
+      const ix = cx + dx, iz = cz + dz;
+      if (ix < 0 || iz < 0 || ix >= this.width || iz >= this.depth) continue;
+      const wx = row.min[0] + (ix + 0.5) * row.cell - x, wz = row.min[1] + (iz + 0.5) * row.cell - z;
+      if (wx * wx + wz * wz > radius * radius && !(dx === 0 && dz === 0)) continue;
+      const cell = iz * this.width + ix, at = cell * 4 + channel, now = this.data[at] ?? rest;
+      const set = mode === 0 ? next : mode === 1 ? Math.max(now, next) : Math.min(now, next);
+      if (set === now) continue;
+      this.data[at] = set; this.written.add(cell); this.dirty = true;
+    }
+  }
   /** Relax the written cells toward rest by `dt` seconds, and upload when due. */
   update(dt: number): void {
     const relax = this.row.relax ?? 0;
