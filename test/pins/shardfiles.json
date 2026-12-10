@@ -136,10 +136,10 @@
     },
     {
       "slug": "open-plot-sky-race",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "fbbb472ba2b41cfb86292a6122e66706f5d4c7e582f06a5e5d9cc65d683084e4",
-      "bytes": 11091456
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "4f92b02660e5cad90b47c604b854b2127c86ce2066219934f998c7e01b318ef1",
+      "bytes": 11056640
     },
     {
       "slug": "open-plot-starfall-observatory",
