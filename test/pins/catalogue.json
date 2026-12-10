@@ -726,9 +726,9 @@
     {
       "slug": "open-plot-starfall-observatory",
       "name": "Open Plot · Starfall Observatory",
-      "uploadNumber": 4,
-      "hash": "83b80b9cc04bed59b2b5d69a4fce7d7d83d8ae8cd1a86fd153762cbe383eccbc",
-      "shardVersion": "0.0.4"
+      "uploadNumber": 5,
+      "hash": "47122fafdf391c0203c98107a44def806ca4c2dd325d3c24ed46c22a592c53e1",
+      "shardVersion": "0.0.5"
     },
     {
       "slug": "open-plot-thin-ice",
