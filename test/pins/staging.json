@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "beb79d3830f8cceee45505f0336b4ffbaa63f632552da13dfcf637fb94ac3ac1",
+  "catalogueHash": "badf6fb267012d1c0541d93eed0488ad24044f38d1a287c09f89f6fbaa3b5e73",
   "releaseHash": "67f483ec78c91dc58a27d3773022996d4c489a3e8f5e84dd4a79735f7c37b2d5",
   "catalogue": {
     "version": 0,
@@ -770,23 +770,23 @@
       {
         "slug": "open-plot-sky-race",
         "name": "Open Plot · Floating Island Race",
-        "uploadNumber": 4,
-        "shardVersion": "0.0.4",
-        "hash": "fbbb472ba2b41cfb86292a6122e66706f5d4c7e582f06a5e5d9cc65d683084e4"
+        "uploadNumber": 5,
+        "shardVersion": "0.0.5",
+        "hash": "4f92b02660e5cad90b47c604b854b2127c86ce2066219934f998c7e01b318ef1"
       },
       {
         "slug": "open-plot-starfall-observatory",
         "name": "Open Plot · Starfall Observatory",
-        "uploadNumber": 4,
-        "shardVersion": "0.0.4",
-        "hash": "83b80b9cc04bed59b2b5d69a4fce7d7d83d8ae8cd1a86fd153762cbe383eccbc"
+        "uploadNumber": 5,
+        "shardVersion": "0.0.5",
+        "hash": "47122fafdf391c0203c98107a44def806ca4c2dd325d3c24ed46c22a592c53e1"
       },
       {
         "slug": "open-plot-thin-ice",
         "name": "Open Plot · Thin Ice",
-        "uploadNumber": 5,
-        "shardVersion": "0.0.4",
-        "hash": "41a3b1094475fdab97c7938a92ad11f811baa6cec4c3a0c0f89b8a6d06e980de"
+        "uploadNumber": 6,
+        "shardVersion": "0.0.5",
+        "hash": "e805cb23e9a9f6593820f5a061e2dfa2b380b3a0b1ab6549a5190acbc9f56425"
       },
       {
         "slug": "pine-hollow",
@@ -962,24 +962,24 @@
     },
     {
       "slug": "open-plot-sky-race",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "fbbb472ba2b41cfb86292a6122e66706f5d4c7e582f06a5e5d9cc65d683084e4",
-      "bytes": 11091456
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "4f92b02660e5cad90b47c604b854b2127c86ce2066219934f998c7e01b318ef1",
+      "bytes": 11056640
     },
     {
       "slug": "open-plot-starfall-observatory",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "83b80b9cc04bed59b2b5d69a4fce7d7d83d8ae8cd1a86fd153762cbe383eccbc",
-      "bytes": 11591168
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "47122fafdf391c0203c98107a44def806ca4c2dd325d3c24ed46c22a592c53e1",
+      "bytes": 11534336
     },
     {
       "slug": "open-plot-thin-ice",
-      "uploadNumber": 5,
-      "shardVersion": "0.0.4",
-      "hash": "41a3b1094475fdab97c7938a92ad11f811baa6cec4c3a0c0f89b8a6d06e980de",
-      "bytes": 6457344
+      "uploadNumber": 6,
+      "shardVersion": "0.0.5",
+      "hash": "e805cb23e9a9f6593820f5a061e2dfa2b380b3a0b1ab6549a5190acbc9f56425",
+      "bytes": 6424576
     },
     {
       "slug": "pine-hollow",
