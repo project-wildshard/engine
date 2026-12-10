@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { SCRIPT_COMMANDS as DO, SCRIPT_READS as READ } from '@wildshard/format/scriptAbiIds';
+import { buildDecisionRegistries } from '@wildshard/format/decisionBindings';
+import { campBodyRows } from '@wildshard/format/campParts';
 import { campGoal } from '../src/server/game/shardfile/campGoals';
 import { campedShard } from '../src/shared/game/shardfile/creatureCamps';
 import { decisionGuest, decisionWorld, runDecisionWorld, type DecisionWorld } from './fixtures/decisionHarness';
@@ -14,7 +16,9 @@ function camped(world: DecisionWorld, commands: DecisionWorld['script']['command
   world.script = { ...world.script, commands: [...world.script.commands, ...commands], reads: ['weatherChannel'], spawns: { herd: 'herd' } } as never;
   return world;
 }
-// actors a, b and the camp's two bodies hold handles 1 to 4; the camp comes after them
+// the sdk and the sim number handles from the shard's own rows plus the bodies its camps with points stand (herd.1, herd.2):
+// actors a, b and those bodies hold 1 to 4, the camp comes after them. Codex round 1: the sdk's handle is checked below,
+// so the two cannot drift apart again
 const HERD = 5;
 
 test('a row gives a camp a wander goal, saved, and lets it go with r 0', async () => {
@@ -22,6 +26,8 @@ test('a row gives a camp a wander goal, saved, and lets it go with r 0', async (
   const world = camped(decisionWorld(guest, { ...every }), ['camp.goal']), run = await runDecisionWorld(world);
   try {
     const shard = campedShard(world.source);
+    const named = campBodyRows(world.source.creatures.camps ?? []).map(row => row.id);
+    expect(buildDecisionRegistries(world.source, [], undefined, [], [world.script] as never, named).spawns?.get('herd'), 'the sdk\'s handle').toBe(HERD);
     run.decide();
     expect(run.decisions.host.metrics()[0]).toMatchObject({ refusals: 0 });
     expect(campGoal(run.live.host, shard, 'herd.1')).toEqual({ x: 30, z: 40, r: 3.5 });

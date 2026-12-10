@@ -12,6 +12,8 @@ import { worldNight } from '../../../shared/game/looks/worldDay';
 import { hostWeatherChannel, hostWeatherShare } from '../weather/wire';
 import { WEATHER_CHANNELS } from '@wildshard/format/weatherClimate';
 import { installCampGoals } from './campGoals';
+import { campOf } from '../../../shared/game/shardfile/creatureCamps';
+import { campBodyRows } from '@wildshard/format/campParts';
 import { SCRIPT_COMMANDS, SCRIPT_EVENTS, SCRIPT_READS, SCRIPT_LISTS, type ScriptEvent, type ScriptCommand, type ScriptReadName, type ScriptListName } from '@wildshard/format/scriptAbiIds';
 import type { DeclaredBodyOps } from '../quest/bodyOps';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
@@ -174,6 +176,16 @@ const continuation = v.strictObject({ contract: v.string(), decision: v.custom<D
   absent: v.optional(v.array(natural), []),
 });
 function requireValue<T>(value: T | undefined, reason: string): T { if (value === undefined) throw new Error(`Decision world: ${reason}`); return value; }
+/** HOST-AUDIT HA15: the stood bodies no guest can name (a drawn camp's), as actors after `registries`' own, sorted. */
+function withStoodBodies(registries: DecisionRegistries, stood: readonly string[]): DecisionRegistries {
+  if (stood.length === 0) return registries;
+  const actors = new Map(registries.actors), base = actors.size;
+  for (const [index, id] of [...stood].sort().entries()) {
+    if (actors.has(id) || base + index + 1 >= DECISION_PLAYER_HANDLE) throw new Error('Duplicate decision catalogue identity');
+    actors.set(id, base + index + 1);
+  }
+  return { ...registries, actors };
+}
 function inverse(registry: ReadonlyMap<string, number> | undefined): ReadonlyMap<number, string> { return new Map([...registry ?? []].map(([name, id]) => [id, name])); }
 function readName(name: string): name is ScriptReadName { return Object.hasOwn(SCRIPT_READS, name); }
 function listName(name: string): name is ScriptListName { return Object.hasOwn(SCRIPT_LISTS, name); }
@@ -248,7 +260,17 @@ export class ShardDecisions {
     // OF19b0: a converted species program keeps its exact strikes in `actors/strikes` beside the plain rows of the same ids
     // (OF11b1). The catalogue names each id once; `this.strikes` below still runs the exact one.
     const rootStrikes = new Set(source.rows.strikes.map(row => row.id));
-    const registries = buildDecisionRegistries(source, this.moves, targets, nativeStrikes.filter(row => !rootStrikes.has(row.id)), declared, nativeActors);
+    // HOST-AUDIT HA15: the sdk and the sim number a row's handles from one roster: the shard's own rows plus the bodies
+    // its camps with points always stand (format `campBodyRows`, a point's id kept), so a port that moves rows onto camps
+    // keeps every handle. `campedShard` stands the bodies ahead of the shard's rows, so they are taken out of `source` and
+    // named this way; a body a camp draws a number of is never named by a guest, so it is numbered after (a camp-bound
+    // row's self). Codex round 1 on the 0.109 pin: the camped roster had moved every handle the sdk compiled.
+    const stood = source.creatures.spawns.filter(row => campOf(source, row.id) !== undefined).map(row => row.id);
+    const named = campBodyRows(source.creatures.camps ?? []).map(row => row.id), namedSet = new Set(named);
+    const authored = stood.length === 0 ? source
+      : { ...source, creatures: { ...source.creatures, spawns: source.creatures.spawns.filter(row => campOf(source, row.id) === undefined) } };
+    const registries = withStoodBodies(buildDecisionRegistries(authored, this.moves, targets, nativeStrikes.filter(row => !rootStrikes.has(row.id)), declared,
+      [...nativeActors, ...named]), stood.filter(id => !namedSet.has(id)));
     this.registries = bodyOps === undefined ? registries : { ...registries, bodies: bodyOps.registries.bodies, colliders: bodyOps.registries.colliders };
     this.names = new Map([...this.registries.actors ?? [], [sim.player.id, DECISION_PLAYER_HANDLE] as const]); this.actors = inverse(this.names);
     this.actorHandles = [...this.names.values()];
@@ -629,7 +651,8 @@ export class ShardDecisions {
         const camp = requireValue(this.source.creatures.camps?.find(row => row.id === name), 'decision camp');
         if (!Number.isFinite(a) || !Number.isFinite(b) || (op === SCRIPT_COMMANDS['camp.goal'] && !(c >= 0 && Number.isFinite(c)))) throw new Error('Decision camp place');
         if (op === SCRIPT_COMMANDS['camp.goal']) apply.push(() => { camps.goal(camp.id, c === 0 ? null : { x: a, z: b, r: c }); });
-        else { if (camp.group === undefined) throw new Error(`Decision camp ${camp.id} has no group to centre`); apply.push(() => { camps.centre(camp.id, a, b); }); }
+        // the herd is resolved while the batch is checked, so a camp standing none refuses the batch before anything applies
+        else { if (camp.group === undefined) throw new Error(`Decision camp ${camp.id} has no group to centre`); const centre = camps.centre(camp.id); apply.push(() => { centre(a, b); }); }
       } else if (op === 15) {
         const binding = requireValue(this.rows.find(row => row.id === context.script.id), 'binding').binding;
         if (!('encounter' in binding)) throw new Error('Decision encounter ownership');
