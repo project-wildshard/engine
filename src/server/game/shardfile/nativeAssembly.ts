@@ -31,7 +31,7 @@ import { prepareReturns } from './nativeRuntimeLoans';
 import { recordPrimitives } from './hostPrimitives';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
-import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
+import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { productWaypoints } from '../../../shared/game/shardfile/waypoints';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
@@ -209,7 +209,8 @@ export async function withSectionPopulation(product: ShardFolder, features: read
   if (named.length > 0) return features;
   // HOST-AUDIT HA15: a shard of camps needs no roster file; its elites and spawn scripts still stand
   const roster = product.hasFile(POPULATION_FILES.roster);
-  if (!roster && !declaresCamps(product.shardfile)) return features;
+  // a plan whose own roster host stands the population (it adopts its camps' points by id) takes no family either
+  if (!roster && (!declaresCamps(product.shardfile) || features.some(row => row.host === 'riding.roster'))) return features;
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
   if (product.hasFile(POPULATION_FILES.shelter)) family.push({ host: 'population.shelter', rows: { file: POPULATION_FILES.shelter } });
@@ -397,7 +398,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const navigation = plan.navigation === 'shard' ? assets.get(need(shard.navigation, 'Missing navigation').file) : await product.file(plan.navigation.file);
   const nav = readNavmesh(navigation, 'Native assembly requires its navigation', () => 0);
   const boot = plan.boot === undefined ? null : await readAssemblyInput(product, plan.boot);
-  const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, shard);
+  // HOST-AUDIT HA15: the roster adopts its placements from the bodies the shard stands, its camps' points among them
+  const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
   const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)))));
@@ -421,8 +423,14 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // declared creature host drives them (`installRuntimeCreatures`, as OF19b0 does beside a runtime plan's keeper)
   // A placement loan belongs to the roster's existing birth point and save adapter.
   // The ordinary creature host only stands the remaining declarations.
+  // HOST-AUDIT HA15: a camp's point the roster adopted is the roster's too; a camp left with no point stands nothing here
+  const camps = shard.creatures.camps?.flatMap(camp => {
+    const points = camp.points?.filter(point => point.id === undefined || !declaredRoster.has(point.id));
+    if (points === undefined || points.length === camp.points?.length) return [camp];
+    return points.length === 0 ? [] : [{ ...camp, points, count: { min: points.length, max: points.length } }];
+  });
   const ordinary = declaredRoster.size === 0 ? shard : { ...shard, creatures: { ...shard.creatures,
-    spawns: shard.creatures.spawns.filter(row => !declaredRoster.has(row.id)) } };
+    spawns: shard.creatures.spawns.filter(row => !declaredRoster.has(row.id)), ...(camps === undefined ? {} : { camps }) } };
   const counted = countedShard(ordinary), sections = outputDescriptor(shard)?.sections ?? new Map<string, unknown>(), keeper = assemblyKeeper(counted, sections, declaredBossScripts(plan));
   admitRuntimeCreatures(counted, sections, keeper);
   const summoned = new Set((shard.questHost?.stages ?? []).flatMap(stage => stage.row.stages.flatMap(entry => entry.do.flatMap(action => 'spawn' in action ? [action.spawn] : []))));

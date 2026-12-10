@@ -7,6 +7,7 @@ import { Rng, type RngState } from '@wildshard/format/seededRng';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
 import type { Shardfile } from '@wildshard/format/shardSchema';
+import { campOf } from '../../../shared/game/shardfile/creatureCamps';
 import type { AnimalSim, AnimalSimSpec } from '@wildshard/engine/entities/AnimalSim';
 import { nativeBodySchema } from '@wildshard/format/nativePhysics';
 import { SpeciesSchema } from '@wildshard/format/speciesPrograms';
@@ -110,9 +111,10 @@ export function declaredBootSpawns(boot: unknown, shard: Pick<Shardfile, 'creatu
     if (row.declared !== true) continue;
     const spawn = spawns.get(row.id);
     if (spawn === undefined || result.has(row.id)) throw new Error(`Missing or repeated declared boot spawn ${row.id}`);
-    const { id, species: speciesId, variant, at, yaw, seed, scale, brain, strike, ...options } = spawn;
+    const { id, species: speciesId, variant, at, yaw, seed, scale, brain, strike, group, ...options } = spawn;
     const recipe = species.get(speciesId);
-    if (brain !== null || strike !== null || Object.values(options).some(value => value !== undefined)
+    // HOST-AUDIT HA15: a camp's body names its camp as its spawn group; the roster adopts it by its point's id, as a row
+    if (brain !== null || strike !== null || (group !== undefined && group !== campOf(shard, id)?.camp.id) || Object.values(options).some(value => value !== undefined)
       || recipe?.body === undefined || !recipe.variants.some(choice => choice.id === variant)) {
       throw new Error(`Declared boot spawn ${id} requires a body layer and only placement fields`);
     }
