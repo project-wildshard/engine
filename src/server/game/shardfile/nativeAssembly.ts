@@ -187,7 +187,12 @@ const POPULATION_FILES = { environment: 'server/habitat.json', shelter: 'actors/
  *  gates it. OF29e3 (J486): no writer names a `population.*` host. SHARD-COMPAT CP16 (kept originals admit as stored): a
  *  plan that still names them runs its own rows as written, as before OF29e3; OF29e1 proved them tick for tick the family. */
 export async function withSectionPopulation(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
-  if (features.some(row => row.host.startsWith('population.'))) return features;
+  const named = features.filter(row => row.host.startsWith('population.')).map(row => row.host);
+  // HOST-AUDIT HA15: a shard of camps stands its population from its camps and the family below; a kept plan that names the
+  // family's hosts would choose some of them by hand (an elite or a script left out stands nowhere), so it is refused by name
+  if (named.length > 0 && declaresCamps(product.shardfile))
+    throw new Error(`A shard of camps stands its population from its camps, but its native plan names ${[...new Set(named)].join(', ')}: drop those rows`);
+  if (named.length > 0) return features;
   // HOST-AUDIT HA15: a shard of camps needs no roster file; its elites and spawn scripts still stand
   const roster = product.hasFile(POPULATION_FILES.roster);
   if (!roster && !declaresCamps(product.shardfile)) return features;

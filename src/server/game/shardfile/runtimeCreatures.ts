@@ -17,7 +17,7 @@ import { declaredFightOwns } from './declaredHerds';
 import { sizeCreatureSpawns } from './creatureSizes';
 import { dataPerchBrains, preflightPlainPerches } from './dataPerchBrains';
 import { dataCreaturePorts } from '../../../shared/game/shardfile/dataCreaturePorts';
-import { speciesResolver, simStrikes } from '../ai/brain';
+import { installBodySchedule, speciesResolver, simStrikes } from '../ai/brain';
 import { prepareCreaturePolicies, resolveCreatureLayers } from './creatureLayers';
 import { installLayerHunts } from './layerHunts';
 import { installDeclaredBrains } from './brainRuntime';
@@ -156,6 +156,8 @@ export interface RuntimeEncounter { readonly summon: () => void; readonly locked
  */
 export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>,
   sections: ReadonlyMap<string, unknown>, ports: RuntimeCreaturePorts): ReadonlyMap<string, RuntimeEncounter> {
+  // HOST-AUDIT HA15: a shard's declared body scheduler stands before any band owner below (a roster's steps ran already)
+  installBodySchedule(host, shard.creatures);
   // HOST-AUDIT HA20: the world's senses stand with no declared spawn too (cover, noise and ambush carry a shard's stealth)
   if (shard.creatures.spawns.length === 0) { installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), new Map(), { rows: shard.look.fields ?? [], assets }); return new Map(); }
   admitRuntimeCreatures(shard, sections, ports.keeper);

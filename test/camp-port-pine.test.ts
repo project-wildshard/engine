@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import { nativeGroundBossObservation } from '../src/server/game/boss/native';
 import { populationRosterOf } from '../src/server/game/population/roster';
+import { withSectionPopulation } from '../src/server/game/shardfile/nativeAssembly';
 import type { NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
 import { campedCreatures, traceWorld, zoneProduct, zoneRoom, type ScriptSpecies } from './fixtures/campPort';
@@ -107,3 +108,52 @@ test('a shard of camps with no roster file still stands its elites and its spawn
     traceWorld(live, Array.from({ length: 60 }, (): HeadlessCommand[] => []));
   } finally { live.dispose(); }
 }, loadScaledMs(120_000));
+
+test('a spawn script that can hold more bodies of one variant than its camp lends is refused by name, never left short', async () => {
+  const shipped = await zoneProduct(ZONE);
+  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
+  // the night script holds up to five elk thralls at once (four roams and a race); lend it one
+  const camped = await zoneProduct(ZONE, shard => {
+    const creatures = campedCreatures(shard, new Set(), scripts);
+    let kept = 0;
+    return { ...creatures, spawns: creatures.spawns.filter(row => row.group !== 'pine.night' || row.variant !== 'thrall' || row.species !== shard.creatures.spawns.find(spawn => spawn.group === 'pine.night' && spawn.variant === 'thrall')?.species || kept++ === 0) };
+  });
+  await expect(zoneRoom(camped)).rejects.toThrow(/Spawn script pine\.night can stand \d+ \w+\.thrall bodies at once but its camp lends 1/u);
+}, loadScaledMs(120_000));
+
+test('a kept plan that names population hosts is refused by name on a shard of camps, and runs as written on the old', async () => {
+  const shipped = await zoneProduct(ZONE);
+  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
+  const camped = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts));
+  // a legacy plan that hand-picks the roster and leaves its elites and night script out
+  const legacy = [{ host: 'population.roster', rows: { file: 'actors/roster.json' } }] as Parameters<typeof withSectionPopulation>[1];
+  expect(await withSectionPopulation(shipped.product, legacy), 'the old shard runs it as stored (CP16)').toEqual(legacy);
+  await expect(withSectionPopulation(camped.product, legacy)).rejects.toThrow('its native plan names population.roster: drop those rows');
+  // with no population rows the camps stand the family: its elites and every script no elite owns
+  const family = (await withSectionPopulation(camped.product, [])).map(row => row.host);
+  expect(family).toContain('population.elites');
+  expect(family).toContain('population.spawn-script');
+}, loadScaledMs(120_000));
+
+test('a declared body scheduler stands the roster\'s with no roster file: the same bodies and blows on the same ticks', async () => {
+  const shipped = await zoneProduct(ZONE);
+  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
+  const roster = JSON.parse(new TextDecoder().decode(await shipped.product.file('actors/roster.json'))) as { hunt: { bands: { states: string[]; scripted?: boolean } } };
+  const { states, scripted } = roster.hunt.bands;
+  const withRoster = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts));
+  // the format's `creatures.schedule` (0.102): what the roster file's hunt bands said, as a row
+  const scheduled = await zoneProduct(ZONE, shard => ({ ...campedCreatures(shard, new Set(), scripts), schedule: { states, ...scripted === undefined ? {} : { scripted } } }) as never);
+  const rosterless = { ...scheduled, product: { ...scheduled.product, hasFile: (path: string) => path !== 'actors/roster.json' && scheduled.product.hasFile(path) } };
+  const a = await zoneRoom(withRoster), b = await zoneRoom(rosterless);
+  try {
+    expect(b.host.bodyBands, 'the schedule stands the roster\'s bands (the physics body LOD with them)').toEqual({ physics: true });
+    const bare = await zoneRoom({ ...withRoster, product: { ...withRoster.product, hasFile: (path: string) => path !== 'actors/roster.json' && withRoster.product.hasFile(path) } });
+    expect(bare.host.bodyBands, 'with neither, only the layered species\' data bands stand').toEqual({ physics: false });
+    bare.dispose();
+    const tape = Array.from({ length: 1200 }, (_, tick): HeadlessCommand[] =>
+      [{ kind: 'player', moveX: Math.sin(tick / 200), moveZ: -1, yaw: tick / 300, ...tick % 90 === 10 ? { jump: true } : {} }]);
+    const one = traceWorld(a, tape), two = traceWorld(b, tape);
+    expect(two.events).toEqual(one.events);
+    expect(two.bodies).toEqual(one.bodies);
+  } finally { a.dispose(); b.dispose(); }
+}, loadScaledMs(240_000));

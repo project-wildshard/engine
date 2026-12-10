@@ -43,3 +43,63 @@ placed model the ring now stops at the model's own shelter radius (its
 footprint at the pose's scale), so a 12 m spread round a 3 m crown
 stands every body inside the crown. A tagged point has no size and
 keeps the spread as written. Proof: `creature-camps.test.ts`.
+
+## A spawn script short of bodies is refused (HA15)
+
+With no roster a script's bodies are the rows its camp lends (its own
+spawn group). A script that can hold more bodies of one kind and
+variant at once than it is lent (one per slot its spawn rows of that
+identity fill) used to throw at the spawn that came up short, mid
+night. It is now refused by name at install: `Spawn script pine.night
+can stand <n> <kind>.thrall bodies at once but its camp lends 1`. The slot
+count is an upper bound (two slots may never be full together), so a
+script that never fills both still needs both lent; that is the safe
+side, and every shipped script passes. A roster world is unchanged.
+
+## A kept plan naming population hosts on camps is refused (HA15)
+
+Picked the refusal over standing them. A kept plan (CP16) that names
+`population.*` rows runs them as written; on a shard of camps that
+meant a plan naming only the roster stood no elites and no night
+script, silently. Making the family fill in around hand-picked rows
+would guess what the author meant. So a shard of camps whose plan
+names any `population.*` host is refused by name at prepare, naming
+the hosts, and a camp shard's plan names none (writers stopped writing
+them at OF29e3): the family stands the elites and every script no
+elite owns from their files. The old shard still runs its kept rows
+as stored. Proof: `camp-port-pine.test.ts`.
+
+## The body scheduler as a row (HA15, format 0.102 `creatures.schedule`)
+
+A camp shard kept its roster file only for `hunt.bands`, the body
+scheduler (who thinks every frame, who rides the distance bands). The
+format's new `creatures.schedule` ({states, scripted}) says the same
+as a row: `installBodySchedule` stands it in `installRuntimeCreatures`
+before any other band owner; a camp shard's roster branch defers to
+it. Read loosely (`declaredBodySchedule`) until engine pins 0.102, so
+the code lands now and wakes with the pin. Proof: Pine on camps with
+no roster file and a schedule copied from the roster's bands plays
+1200 ticks with the same bodies and blows as with the roster file;
+with neither, only the layered species' data bands stand.
+
+## Senses pages (HA20)
+
+- The crouch answer moved onto the client plan's `prepare-play` phase
+  (`installClientPhase`), on the entered scope: a page, a regional
+  runtime entry (which runs the plan directly and got nothing before)
+  and a data cell's stay each stand their own product's, and it leaves
+  with them. A resident half (`planLifetime: 'resident'`) stands none.
+  Left: a grid's lone home page still answers on its page scope, as it
+  installs the plan there.
+- `stealth.entry` no longer needs `player/stealth` on a senses shard
+  (the plan admission's section list), matching format 0.102.
+- The touch crouch disc: a `crouchDisc` row ({icon, label}) draws a
+  disc whose press flips the same latch and is lit while latched. The
+  glyph goes in as text, never markup (the disc's icon slot takes
+  platform SVG through innerHTML). Reads the row loosely until the pin.
+- `except: striking` now fires for the native held blade: its seats
+  wrote no `swing.t` (only the swept seats did), so senses never saw a
+  swing. The held seat writes it from its melee clock like the swept
+  one, which also puts the swing phase on the wire for others (RP6).
+  Proof: hidden crouched in the grass, never hidden mid-swing, hidden
+  again after (`senses-stealth-parity.test.ts`).

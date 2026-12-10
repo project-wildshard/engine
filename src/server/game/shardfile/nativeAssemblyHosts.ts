@@ -43,7 +43,7 @@ import { NativeWildEnvironment } from '../population/nativeManager';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installPopulationRoster } from '../population/roster';
 import { declaredBossProgram, declaredRosterPopulation } from '../population/declaredNative';
-import { useNativeHuntBands } from '../ai/brain';
+import { declaredBodySchedule, useNativeHuntBands } from '../ai/brain';
 import { parseNativePopulationRows } from '@wildshard/format/populationRoster';
 import { NativeBossBindingSchema, parseRoamingEncounter } from '@wildshard/format/bossEncounter';
 import { installNativeHerdShelter } from '../population/shelter';
@@ -377,7 +377,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       // HOST-AUDIT HA15: a shard that declares camps stands its creatures from them; its named population files stop
       const input = await readAssemblyInput<{ step: string }>(product, row.rows);
       // HOST-AUDIT HA15: a shard of camps stands no roster bodies; only its body scheduler stays, so bodies keep their clocks
-      if (declaresCamps(shard)) { const bands = declaredRosterPopulation(shard.rows, shard.creatures, parseNativePopulationRows(input)).hunt?.bands ?? null; return run => { if (bands !== null) useNativeHuntBands(run.host, bands, body => !('hidden' in body) || body.hidden !== true); }; }
+      // HOST-AUDIT HA15: a declared `creatures.schedule` is the scheduler (installRuntimeCreatures stands it); the roster's is not
+      if (declaresCamps(shard)) { const bands = declaredBodySchedule(shard.creatures) === undefined ? declaredRosterPopulation(shard.rows, shard.creatures, parseNativePopulationRows(input)).hunt?.bands ?? null : null; return run => { if (bands !== null) useNativeHuntBands(run.host, bands, body => !('hidden' in body) || body.hidden !== true); }; }
       // OF30: a roster runs its own named declared species and hunt (FP20: no species programme)
       const population = declaredRosterPopulation(shard.rows, shard.creatures, parseNativePopulationRows(input));
       return run => { installPopulationRoster(run.host, { population, bake: bake as Parameters<typeof installPopulationRoster>[1]['bake'], nav, spawnY: shard.spawn.y, saved: run.context.snapshot }, input); };

@@ -218,6 +218,13 @@ export class SpawnScript {
       if (roster === undefined) throw new Error(`Spawn script ${rows.step} has no declared ${row.kind}.${row.variant} body and no roster ${rows.roster}`);
       roster.validateSpawn(row.kind, row.variant);
     }
+    // HOST-AUDIT HA15: with no roster to make more, the lent bodies are all a script has. A script that can hold more bodies
+    // of one kind and variant at once than its camp lends (one per slot its spawns of it fill) is refused by name here,
+    // never left a body short at its spawn
+    if (roster === undefined) for (const [identity, need] of slotsPerIdentity(rows)) {
+      const have = lent.filter(body => `${body.kind}.${body.variant}` === identity).length;
+      if (have < need) throw new Error(`Spawn script ${rows.step} can stand ${String(need)} ${identity} bodies at once but its camp lends ${String(have)}`);
+    }
     const own = (id: string): ControlledBody | null => lent.find(body => body.entityId === id) ?? null;
     const free = (body: ControlledBody): boolean => body.hidden === true || !body.alive;
     return new SpawnScript(rows, { spawn: (kind, x, z, yaw, variant) => {
@@ -871,6 +878,17 @@ export class SpawnScript {
   }
 }
 
+/** For each kind and variant a script spawns, how many it can hold at once: the slots its spawn rows of it fill. */
+function slotsPerIdentity(rows: Pick<SpawnScriptRows, 'spawns' | 'sites' | 'species'>): Map<string, number> {
+  const slots = new Map<string, Set<string>>();
+  for (const spawn of rows.spawns) {
+    const species = rows.species.find(row => row.id === spawn.species), site = rows.sites.find(row => row.id === spawn.site);
+    if (species === undefined || site === undefined) continue;
+    const identity = `${species.kind}.${species.variant}`, held = slots.get(identity) ?? new Set<string>();
+    held.add(site.slot); slots.set(identity, held);
+  }
+  return new Map([...slots].map(([identity, held]) => [identity, held.size]));
+}
 /** Built-in native adapter: row ids resolve the already installed roster; its actor IDs, draw order and save owner stay authoritative. */
 export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock, 'night'>, input: unknown,v2Owners?: SpawnV2Owners,worldActions?: readonly V2WorldActionLoan[],queries?: SpawnQueryLoansV2,
   declared?: { readonly spawns: readonly { readonly id: string; readonly group?: string | undefined }[]; readonly restoring: boolean }): SpawnScript {

@@ -1201,6 +1201,22 @@ export interface NativeHuntRow {
 export function useNativeHuntBands(host: SimHost, bands: NonNullable<NativeHuntRow['bands']>, present?: (actor: AnimalSim) => boolean): void {
   host.useBodyBands({ rate: body => body.driven || (bands.scripted === true && body.scripted) || bands.states.includes(body.state) ? 'always' : 'ai', ...(present === undefined ? {} : { present }) });
 }
+/** The population body scheduler a shard declares on its creatures (format 0.102 `creatures.schedule`): the states that think
+ *  every frame, and whether a scripted body does. Read loosely here until the engine pins that format. */
+export interface BodySchedule { readonly states: readonly string[]; readonly scripted?: boolean }
+export function declaredBodySchedule(creatures: object): BodySchedule | undefined {
+  return (creatures as { readonly schedule?: BodySchedule }).schedule;
+}
+/** HOST-AUDIT HA15: stand a shard's declared body scheduler (what a population roster's `hunt.bands` did, with no roster file):
+ *  every body on the distance bands, a driven, scripted (when `scripted`) or listed-state body every frame, a hidden body
+ *  absent. Once per host, before its first step; false when the shard declares none or the host already runs bands. */
+export function installBodySchedule(host: SimHost, creatures: object): boolean {
+  const schedule = declaredBodySchedule(creatures);
+  if (schedule === undefined || host.embedded || host.bodyBands !== undefined) return false;
+  if (schedule.states.length > 32) throw new Error('Invalid body schedule bound');
+  useNativeHuntBands(host, { states: schedule.states, ...(schedule.scripted === undefined ? {} : { scripted: schedule.scripted }) }, body => !('hidden' in body) || body.hidden !== true);
+  return true;
+}
 /** Keep the native manager's existing clocks, charge source, navigation and terrain cadence. */
 export function createNativeHunt(host: SimHost, row: NativeHuntRow, ports: {
   readonly rng: Rng; readonly ground: HuntGround; readonly nav: HuntNav | null;
