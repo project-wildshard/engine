@@ -31,9 +31,9 @@ function bucket(frame: Node['callFrame']): string {
   if (url.startsWith('wasm://')) return /rapier|raw|rapier_wasm/iu.test(name) || url.includes('rapier') ? 'physics (rapier wasm)' : `wasm ${url.slice(-8)}`;
   if (name === '(garbage collector)') return 'gc';
   if (name === '(idle)' || name === '(program)' || name === '(root)') return name;
-  if (/\/script\/(?:queries|queriesV2)\.ts$/u.test(file) || /ws_read|ws_list/u.test(name)) return 'script: host-port reads';
+  if (/\/script\/(?:queries|queriesV2)\.ts$/u.test(file) || /ws_list/u.test(name)) return 'script: host-port reads';
   if (/\/script\/(?:observationsV2|observationColumnsV2|inputInboxV2)\.ts$/u.test(file)) return 'script: observation fill';
-  if (/\/script\/(?:ownedSimBatchV2|simBatchV2|groupStepV2|groupBankV2|decisionModuleV2)\.ts$/u.test(file) || /scriptWireV2|scriptAbiV1|script-abi-ids/u.test(url)) return 'script: batch marshalling';
+  if (/\/script\/(?:ownedSimBatchV2|simBatchV2|groupStepV2|groupBankV2|decisionModuleV2)\.ts$/u.test(file) || /scriptWireV2|script-abi-ids/u.test(url)) return 'script: batch marshalling';
   if (/rewind/u.test(name) || /\/script\/fixedMemory\.ts$/u.test(file)) return 'script: reset copies';
   if (/\/engine\/script\//u.test(file) || /shard-format|@wildshard\/format/u.test(url)) return `script host: ${file.split('/').at(-1) ?? file}`;
   const game = /^src\/(?:server|shared)\/game\/([^/]+)\//u.exec(file);
