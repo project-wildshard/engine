@@ -17,7 +17,8 @@ const f32 = (x: number): number[] => [0x43, ...new Uint8Array(Float32Array.of(x)
 const f64 = (x: number): number[] => [0x44, ...new Uint8Array(Float64Array.of(x).buffer)];
 const store32 = (addr: number[], value: number[]): number[] => [...addr, ...value, 0x36, 0x02, 0x00];
 const storeF = (addr: number[], value: number[]): number[] => [...addr, ...value, 0x38, 0x02, 0x00];
-function viewModule(channel = false, stateful = false, extraGlobals: readonly number[][] = [], freezeHint = 0, command: readonly [number, number] | null = null): Uint8Array {
+function viewModule(channel = false, stateful = false, extraGlobals: readonly number[][] = [], freezeHint = 0, command: readonly [number, number] | null = null,
+  operands: readonly number[] = [1, 2, 3, 4, 0.5, 1], target = 2): Uint8Array {
   const base = [0x20, 3], at = (k: number): number[] => [...base, ...i32(k), 0x6a];
   const view = [
     ...(stateful ? [0x23, 0, ...i32(1), 0x6a, 0x24, 0, ...store32(i32(IO + 116), [0x23, 0])] : []),
@@ -30,8 +31,8 @@ function viewModule(channel = false, stateful = false, extraGlobals: readonly nu
       ...store32(i32(DIR + 17 * 24 + 16), i32(1)), ...store32(i32(IO + 76), i32(1))] : []),
     // HA7: one kind-10 command record (binding, op, target 2, request 0, operands 1..6), its count in the directory and header
     ...(command === null ? [] : [...i32(DIR + 9 * 24 + 4), 0x28, 0x02, 0x00, ...i32(IO), 0x6a, 0x21, 3,
-      ...store32(at(0), i32(command[0])), ...store32(at(4), i32(command[1])), ...store32(at(8), i32(2)), ...store32(at(12), i32(0)),
-      ...[1, 2, 3, 4, 0.5, 1].flatMap((x, k) => at(16 + k * 8).concat(f64(x), [0x39, 0x03, 0x00])),
+      ...store32(at(0), i32(command[0])), ...store32(at(4), i32(command[1])), ...store32(at(8), i32(target)), ...store32(at(12), i32(0)),
+      ...operands.flatMap((x, k) => at(16 + k * 8).concat(f64(x), [0x39, 0x03, 0x00])),
       ...store32(i32(DIR + 9 * 24 + 16), i32(1)), ...store32(i32(IO + 56), i32(1))]),
     0x20, 2, ...i32(1), 0x6b, 0x0b];
   const types = [[0x60, 0, 1, 0x7f], [0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f], [0x60, 3, 0x7c, 0x7c, 0x7f, 1, 0x7f]];
@@ -296,4 +297,22 @@ test('a declared view command lands after its frame validates; an undeclared one
     command: () => { landed.push([1]); } });
   none.frame(1 / 60, 0, 20, [sample], 60, clock(0.1));
   expect(landed).toEqual([]);
+});
+
+// HOST-AUDIT HA16: an owner's `admits` judges a declared record's target and operands; false refuses the whole frame
+test('an owner may refuse a declared command by its target or operands, which refuses the frame', () => {
+  const landed: number[][] = [], uploads: number[] = [];
+  const make = (target: number): ViewLane => new ViewLane(viewModule(false, false, [], 0, [0, 106], [1, 2, 3, 4, 0.5, 1], target), 1,
+    { ...rows, commands: { capacity: 1, ops: [106] } },
+    { write: () => undefined, channels: () => undefined, upload: () => { uploads.push(1); }, admits: (_op, at) => at < 3,
+      command: (binding, id, at, operands) => { landed.push([binding, id, at, ...operands]); } });
+  expect(make(2).frame(1 / 60, 0, 20, [sample], 60, clock(0.1))).toBe(true);
+  expect(landed).toEqual([[0, 106, 2, 1, 2, 3, 4, 0.5, 1]]);
+  expect(uploads).toEqual([1]);
+  landed.length = 0; uploads.length = 0;
+  const refused = make(3);
+  refused.frame(1 / 60, 0, 20, [sample], 60, clock(0.1));
+  expect(landed, 'a refused record lands nothing').toEqual([]);
+  expect(uploads, 'nor its frame').toEqual([]);
+  expect(refused.isFrozen).toBe(true);
 });

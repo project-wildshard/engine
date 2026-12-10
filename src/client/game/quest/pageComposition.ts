@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { lendViewValues } from '../shardfile/clientViewProgram';
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 /** Client-only entered quest presentation over existing native owners. */
 import * as THREE from 'three';
@@ -282,10 +283,17 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   adventure.places = places;
   let guide: PlaceGuide<Places['points'][number]> | null = null;
   const flock = d?.flock ?? null;
-  if (flock !== null && content !== null && rows.systems.guide !== undefined) {
+  if (content !== null && rows.systems.guide !== undefined) {
+    // HOST-AUDIT HA16: with no ambient flock named, the guide's requests are lent to the scope's view programs under the
+    // guide's system id (`requests` so far, and the last target's `x` and `z`); the shard's own view module flies them
+    const request = { requests: 0, x: 0, z: 0 };
+    if (flock === null) lendViewValues(scope, rows.systems.guide, field => field === 'requests' ? request.requests : field === 'x' ? request.x : field === 'z' ? request.z : Number.NaN);
+    const fly = (target: { readonly x: number; readonly z: number }): boolean => {
+      if (flock !== null) return flock.guide(world.player.position, target.x, target.z);
+      request.requests++; request.x = target.x; request.z = target.z; return true;
+    };
     const height = rows.guideHeight ?? Infinity; guide = new PlaceGuide<Places['points'][number]>({ distance: 'edge', min: 0, schedule: { kind: 'idle', ...content.guide } },
-      { points: () => places.points, discovered: places.discovered, position: () => world.player.position,
-        fly: (target: { readonly x: number; readonly z: number }) => flock.guide(world.player.position, target.x, target.z) });
+      { points: () => places.points, discovered: places.discovered, position: () => world.player.position, fly });
     const liveGuide = guide;
     update(dt => { if (dt > 0 && h.hud.entered && !h.hud.paused && world.player.position.y <= height)
       liveGuide.update(dt, Math.hypot(world.player.velocity.x, world.player.velocity.z)); }, rows.systems.guide);

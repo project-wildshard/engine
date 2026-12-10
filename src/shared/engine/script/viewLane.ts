@@ -11,7 +11,8 @@
  *
  * HOST-AUDIT HA7: a view module may also propose view commands (kind 10, the sim lanes' command record: binding, id,
  * target, request, six f64 operands) when its rows lend the region a capacity and name the ids; they land through
- * `command` after the frame validated, a frozen binding's skipped.
+ * `command` after the frame validated, a frozen binding's skipped. HA16: the owner's `admits` may refuse a record's
+ * target or operands (a view sound's cue index and gain), which refuses the frame.
  */
 import * as schema from 'valibot';
 import { readV2Module } from '@wildshard/format/scriptModuleV2';
@@ -80,6 +81,9 @@ export interface ViewTargets {
   batch?: (index: number, total: number, first: number, changed: number, matrices: Float32Array, attributes: Float32Array) => void;
   /** HA7: one validated view command record (kind 10): its binding, command id, target and six operands */
   command?: (binding: number, op: number, target: number, operands: Float64Array) => void;
+  /** HA16: whether a declared command's target and operands are inside its owner's rules (absent: any finite record);
+   *  false refuses the whole frame, as an undeclared id does */
+  admits?: (op: number, target: number, operands: Float64Array) => boolean;
   /** the whole frame validated: mark what changed for upload */
   upload: () => void;
 }
@@ -374,10 +378,12 @@ export class ViewLane {
     // holds, its request word zero and its operands finite
     const commands = v.getUint32(io + HEADER + (COMMANDS - 1) * ENTRY + 16, true), ops = this.rows.commands?.ops ?? [];
     if (commands !== v.getUint32(io + 56, true) || commands > (this.rows.commands?.capacity ?? 0)) return false;
+    const admits = this.targets.admits;
     for (let i = 0; i < commands; i++) {
-      const at = this.region(COMMANDS) + i * 64;
-      if (v.getUint32(at, true) >= this.rows.bindings.length || !ops.includes(v.getUint32(at + 4, true)) || v.getUint32(at + 12, true) !== 0) return false;
-      for (let k = 0; k < 6; k++) if (!Number.isFinite(v.getFloat64(at + 16 + k * 8, true))) return false;
+      const at = this.region(COMMANDS) + i * 64, op = v.getUint32(at + 4, true);
+      if (v.getUint32(at, true) >= this.rows.bindings.length || !ops.includes(op) || v.getUint32(at + 12, true) !== 0) return false;
+      for (let k = 0; k < 6; k++) { const value = v.getFloat64(at + 16 + k * 8, true); if (!Number.isFinite(value)) return false; this.operands[k] = value; }
+      if (admits !== undefined && !admits(op, v.getUint32(at + 8, true), this.operands)) return false;
     }
     return true;
   }
