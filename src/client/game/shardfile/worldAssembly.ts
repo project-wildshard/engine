@@ -12,7 +12,7 @@ import type { ShardRuntime } from '../../../shared/game/shard/runtime';
 import type { IslandLibrary } from '../models/islandLibrary';
 import type { defineWorldSceneCatalogue } from '../models/worldSceneCatalogue';
 import type { BakedTiles } from './bakedTiles';
-import { Group, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { Color, Group, Mesh, Vector3, type BufferGeometry, type Object3D } from 'three';
 import { painterlyMaterial } from '@wildshard/engine/world/painterly';
 import { worldBuildYield } from './worldBuildYield';
 import { CoverCompositionSchema } from '@wildshard/format/streamedCover';
@@ -414,6 +414,10 @@ export class WorldAssembly {
       if (draws === undefined || !draws.ready || root === undefined) throw new Error('World ambient flock needs loaded draws and its root');
       const draw = draws.handle(stage.draw.slot), material = lentLook(stage.draw.look);
       const flock = createAmbientFlock(stage.rows, { name: stage.draw.look, geometry: draw.copy(), material: material.clone(), castShadow: stage.draw.castShadow }, stage.perches);
+      // HA16: each copy's colour, in order (a view module that moves the draw keeps each copy's index)
+      const tint = new Color();
+      for (const [i, hex] of (stage.draw.tints ?? []).entries()) if (i < flock.mesh.instanceMatrix.count) flock.mesh.setColorAt(i, tint.setHex(hex));
+      if (flock.mesh.instanceColor !== null) flock.mesh.instanceColor.needsUpdate = true;
       root.add(flock.group);
       publishEntryOwner(scope, 'object', stage.id, flock.group); publishEntryOwner(scope, 'ambient-draw', stage.id, flock); publishEntryOwner(scope, 'ambient', stage.id, flock.flock);
     } else if (stage.kind === 'rope-deck') {
