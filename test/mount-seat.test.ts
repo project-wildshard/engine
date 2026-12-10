@@ -7,7 +7,8 @@ import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import { installMountedPlayer } from '@wildshard/engine/game/riding/native';
 import { mountSeatOf, type MountSeat } from '../src/server/game/riding/mountSeat';
-import { installDeclaredRiding } from '../src/server/game/shardfile/declaredRiding';
+import { DECLARED_RIDE_STEP, installDeclaredRiding, type DeclaredRiding } from '../src/server/game/shardfile/declaredRiding';
+import { adoptMountedSeats } from '../src/server/game/shardfile/declaredMountStep';
 import { NativeGroupCollection } from '@wildshard/engine/game/shardfile/groupRuntime';
 import { HerdBrain, type HerdPorts } from '@wildshard/engine/ai/herd';
 import { PackBrain, type PackPrey } from '@wildshard/engine/ai/pack';
@@ -60,12 +61,12 @@ function herdOf(host: SimHost): HerdBrain<AnimalSim> {
   return herd;
 }
 /** Each side's riding law: the old one, or the declared mount lent the same saddle list. */
-function install(host: SimHost, old: boolean): void {
+function install(host: SimHost, old: boolean): DeclaredRiding | null {
   // a native body carries no species id: the declared mount finds its row by kind
   for (const a of host.entities.values()) { a.species = ''; if (a.motor instanceof CharacterMotor) { a.motor.dispose(); a.motor = null; } }
   herdOf(host);
-  if (old) { lendNalatiPasture(host.scope); installMountedPlayer(host, OLD, pond, wet); }
-  else installDeclaredRiding(host, { rows: ROWS as Shardfile['rows'] }, () => false, { seats: { mountables: OLD.mountable, predicted: true } });
+  if (old) { lendNalatiPasture(host.scope); installMountedPlayer(host, OLD, pond, wet); return null; }
+  return installDeclaredRiding(host, { rows: ROWS as Shardfile['rows'] }, () => false, { seats: { mountables: OLD.mountable, predicted: true } });
 }
 function side(old: boolean): SimHost { const host = createSimHost(LEVEL, { rapier }); install(host, old); return host; }
 const seatOf = (host: SimHost): MountSeat => { const seat = mountSeatOf(host); if (seat === undefined) throw new Error('No seat'); return seat; };
@@ -132,5 +133,26 @@ test('HA17: lent seats save mid-ride and on foot and go on tick for tick', () =>
       const ta = trace(b, at, at + 300), tb = trace(restored, at, at + 300), first = firstDiffer(ta, tb);
       expect(first, `from ${String(at)}: ${ta[first] ?? ''}\n${tb[first] ?? ''}`).toBe(-1);
     } finally { restored?.dispose(); b.dispose(); }
+  }
+});
+
+test('HA17: a room saved under the old ride law, mid-ride and on foot, goes on in lent seats tick for tick', () => {
+  for (const at of [400, 730]) {
+    const a = side(true);
+    let restored: SimHost | undefined;
+    try {
+      trace(a, 0, at);
+      const snapshot = snapshotSimHost(a);
+      expect(snapshot.adapters.some(entry => entry.id === OLD.step)).toBe(true);
+      restored = restoreSimHost(LEVEL, { rapier }, snapshot, fresh => {
+        const riding = install(fresh, false); if (riding === null) throw new Error('No declared mount');
+        expect(adoptMountedSeats(fresh, riding, snapshot)).toEqual([OLD.step]);
+      });
+      const ta = trace(a, at, at + 300), tb = trace(restored, at, at + 300), first = firstDiffer(ta, tb);
+      expect(first, `from ${String(at)}: ${ta[first] ?? ''}\n${tb[first] ?? ''}`).toBe(-1);
+      // the next save is the declared step's own
+      const ids = snapshotSimHost(restored).adapters.map(entry => entry.id);
+      expect(ids).toContain(DECLARED_RIDE_STEP); expect(ids).not.toContain(OLD.step);
+    } finally { restored?.dispose(); a.dispose(); }
   }
 });

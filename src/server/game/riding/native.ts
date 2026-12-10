@@ -28,6 +28,18 @@ const SeatRows = { horse: v.nullable(v.string()), body: v.unknown(), motor: v.nu
 const SeatSaved = v.strictObject(SeatRows);
 const Saved = v.strictObject({ version: v.literal(1), ...SeatRows, poses: v.pipe(v.array(v.tuple([v.string(), v.string()])), v.maxLength(64)),
   others: v.exactOptional(v.record(v.string(), SeatSaved)) });
+/** One seat as this law saved it. */
+export interface MountedSeatContinuation {
+  readonly horse: string | null; readonly body: unknown; readonly motor: unknown; readonly decisionClock: number;
+  readonly rider: { readonly velocity: readonly [number, number, number]; readonly onGround: boolean; readonly sprinting: boolean; readonly crouching: boolean; readonly speedFactor: number };
+}
+/** HOST-AUDIT HA17: a saved continuation of this law, read for the host that stands in its place (the declared mount's lent
+ *  seats); undefined when the value is not one. The lead's seat is the save's own rows, every other player's by id. */
+export function readMountedContinuation(value: unknown): { readonly lead: MountedSeatContinuation; readonly others: Readonly<Record<string, MountedSeatContinuation>>; readonly poses: readonly (readonly [string, string])[] } | undefined {
+  const parsed = v.safeParse(Saved, value); if (!parsed.success) return undefined;
+  const { version: _, poses, others = {}, ...lead } = parsed.output;
+  return { lead, others, poses };
+}
 
 /** Host-owned physical rider, not a presentation/taming stand-in. Mountable identities come from the page's actual camp roster.
  *  HOST-AUDIT HA17: the generic seat (`mountSeat.ts`), which the declared mount keeps too. */

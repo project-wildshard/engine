@@ -82,11 +82,22 @@ export interface DeclaredRiding {
   readonly dismount: (player: string) => void;
   /** HA17: the mount a player sits on as a passenger (someone else drives), or null. */
   readonly carried: (player: string) => AnimalSim | null;
+  /** HA17, lent seats: these seats' own continuation of a room saved while another seat law stood in their place. */
+  readonly lentContinuation: (saved: LentSeatsSaved) => SimValue;
 }
+/** HA17: lent seats as another seat law saved them: each player's seat (its body, the mount under it or null, the walk's
+ *  clock and choices) and each body's stride. */
+export interface LentSeatsSaved {
+  readonly seats: readonly { readonly player: string; readonly horse: string | null; readonly body: unknown; readonly motor: unknown; readonly clock: number;
+    readonly rider: { readonly velocity: readonly [number, number, number]; readonly onGround: boolean; readonly sprinting: boolean; readonly crouching: boolean; readonly speedFactor: number } }[];
+  readonly strides: readonly (readonly [string, string])[];
+}
+/** HA17: the step the declared mount saves under. */
+export const DECLARED_RIDE_STEP = 'riding.declared';
 
 /** How far from a mount's centre a player may climb on, in metres beyond its scale. */
 const REACH = 3;
-const STEP_ID = 'riding.declared';
+const STEP_ID = DECLARED_RIDE_STEP;
 /** A flying mount cruises at least this high, whatever its flight row's altitude (a ground flyer's 0 would never leave). */
 const MIN_ALTITUDE = 4;
 
@@ -626,6 +637,16 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     const first = host.players.values().next(); if (first.done === true) throw new Error('Simulation host has no player');
     lendMountSeats(host, { first: apiOf(seatFor(first.value)), seat: id => { const player = host.players.get(id); return player === undefined ? undefined : apiOf(seatFor(player)); } });
   }
+  // HA17: the walk's clock and choices go with the seat; a body whose species keeps no stride here keeps none
+  const lentContinuation = ({ seats: rows, strides: poses }: LentSeatsSaved): SimValue => {
+    const row = (seat: LentSeatsSaved['seats'][number]): Record<string, SimValue> => ({ player: seat.player, body: seat.body as SimValue,
+      rider: { velocity: [...seat.rider.velocity], onGround: seat.rider.onGround },
+      walk: { clock: seat.clock, sprinting: seat.rider.sprinting, crouching: seat.rider.crouching, speedFactor: seat.rider.speedFactor } });
+    const ridden = rows.flatMap(seat => seat.horse === null ? [] : [{ ...row(seat), horse: seat.horse, motor: seat.motor as SimValue }]);
+    const afoot = rows.filter(seat => seat.horse === null).map(row);
+    const kept = poses.filter(([id]) => { const a = host.entities.get(id); return a !== undefined && strideRows.has(speciesOf(a)); }).map(([id, wire]) => [id, wire]);
+    return { version: 1, seats: ridden, ...(afoot.length === 0 ? {} : { afoot }), ...(kept.length === 0 ? {} : { strides: kept }) };
+  };
   return { ridden: player => seats.get(player)?.horse ?? null, speeds: species => gaits.get(species), mount, dismount,
-    carried: player => passengers.get(player)?.horse ?? null };
+    carried: player => passengers.get(player)?.horse ?? null, lentContinuation };
 }

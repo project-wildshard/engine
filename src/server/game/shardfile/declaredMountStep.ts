@@ -1,7 +1,9 @@
 // HOST-AUDIT HA17: the declared mount's step in a native world, beside the plan's hosts. Its own file, so the host ruler
 // roots it under `riding.roster` (NATIVE_GATED), the only plans that can stand it.
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { installDeclaredRiding } from './declaredRiding';
+import type { SimHost } from '@wildshard/engine/sim';
+import { DECLARED_RIDE_STEP, installDeclaredRiding, type DeclaredRiding } from './declaredRiding';
+import { readMountedContinuation } from '../riding/native';
 import { need, type AssemblyPrepared, type NativeAssemblyContext } from './nativeAssemblyInput';
 import type { AssemblyRun } from './nativeAssemblyHosts';
 
@@ -23,6 +25,22 @@ export function prepareDeclaredMount<C extends NativeAssemblyContext>(at: Assemb
   return run => {
     const camp = (need(at.boot, 'A declared mount requires boot rows') as { readonly mountable?: readonly string[] }).mountable ?? [];
     const mountables = [...camp, ...need(run.creatures, 'A mount needs its creatures').bondedHorseIds()];
-    installDeclaredRiding(run.host, shard, () => false, { tags, seats: { mountables, predicted } });
+    const riding = installDeclaredRiding(run.host, shard, () => false, { tags, seats: { mountables, predicted } });
+    if (run.context.snapshot !== undefined && riding !== null) adoptMountedSeats(run.host, riding, run.context.snapshot);
   };
+}
+/** HA17, saves across the switch: a room saved while the plan's mounted host stood where the declared mount stands now
+ *  keeps its riders. That host's seats continuation (saved under its row's step id) is adopted into the declared step, the
+ *  lead's seat first. Called on a restoring host before the restore; returns the adopted ids. */
+export function adoptMountedSeats(host: SimHost, riding: Pick<DeclaredRiding, 'lentContinuation'>, saved: { readonly adapters: readonly { readonly id: string; readonly state: unknown }[] }): readonly string[] {
+  const lead = host.players.keys().next().value; if (lead === undefined) return [];
+  const ids: string[] = [];
+  for (const entry of saved.adapters) {
+    if (host.adapters.has(entry.id) || host.hasStep(entry.id)) continue;
+    const old = readMountedContinuation(entry.state); if (old === undefined) continue;
+    host.adoptAdapter(entry.id, DECLARED_RIDE_STEP, () => riding.lentContinuation({ strides: old.poses,
+      seats: [[lead, old.lead] as const, ...Object.entries(old.others)].map(([player, seat]) => ({ player, horse: seat.horse, body: seat.body, motor: seat.motor, clock: seat.decisionClock, rider: seat.rider })) }));
+    ids.push(entry.id);
+  }
+  return ids;
 }
