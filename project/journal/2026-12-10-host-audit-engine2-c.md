@@ -22,3 +22,22 @@ HA16's done-when, beside `ha-engine` (releases, the format pin). Started
 - The host ruler refused any `import()` in `nativeAssemblyHosts.ts`. It
   now reads one shape, `const { a } = await import('x')`, as that
   case's own imports; any other shape still refuses.
+
+## HA5: the shelter proof is generic, and green again
+
+- `pine-shelter-contract.yml` and `test/pine-shelter-fuel.proof.mjs`
+  are `shelter-contract.yml` and `test/shelter-contract.proof.mjs`. The
+  proof takes the zone (`--zone <slug>` or `SHELTER_ZONE`); the job's
+  `zone` input defaults to the one pinned zone that ships herd shelter.
+- The job had been red for a while and nobody saw: report-only with
+  `continue-on-error`, so the run read "success" while all three
+  criteria threw (`serverReadsFile` left `outputDescriptor`, the v2
+  shelter guest wants the world's module loan, the herds want their
+  skin rigs). Now it reads the room's server inputs as the cook packs
+  them and takes the guest from an opened world's host. All three pass
+  locally in 11 s, with the journal's old numbers (first shelter at
+  tick 33000, 50 herds at peak).
+- The roster criterion named one bear variant and its stats. It now
+  picks the first declared variant of a standing kind that drew no body
+  at boot and checks the body against its own declaration (health via
+  `speciesHealth`, label, rarity), so it reads any zone.
