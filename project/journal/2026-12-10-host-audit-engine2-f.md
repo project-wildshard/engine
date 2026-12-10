@@ -38,3 +38,14 @@ Every entered page lends, with no owner row: `sky.night`, `combat.fighting`, `qu
 `water.<level>`, `viewer.fx/fz/sprinting`, and the array `compendium.places` (x, z, radius, seen per placed entry).
 They resolve when sampled, so a compendium or quest book that installs after the program is still read. The forest
 page lends its wheels' speed as the cell `buildings.wheelSpeed`.
+
+## Two corrections after the first land
+
+- A driven level must load as it was. The old pool stood lowered at once on a page whose player had already opened the
+  gate (`setLowered(flag, true)`); the first driver eased eight seconds from full on every load. Now the first read that
+  knows its flags stands in the state they pick, and only later changes ease. A page's flags are unknown (not false)
+  until its quests install, so an early swim read cannot settle it full.
+- The forest's creek is not a `world/water` body: it is the ground rows' stream, built with the drawn clock
+  (`declaredGround`, and the server's population environment). So the page's flags belong to the drawn clock itself
+  (`setDrawnWaterFlags`, shared), which `pageWaterClock` reads too. The server's environment stream reads no flags and
+  never moves, as before (the old pool was the page's alone).

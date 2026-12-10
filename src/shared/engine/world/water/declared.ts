@@ -1,4 +1,5 @@
 import type { WaterBody } from './body';
+import type { Scope } from '../../app/scope';
 import { LAGOON_SWELL, waterDepth, type WaterDriver, type WaterSwell } from '@wildshard/format/waterMotion';
 import { swellTermsOf, waterExtent, waveClock, waveHeight, type GerstnerTerms } from '../waves';
 import { waterLevelDriver, type WaterClock, type WaterLevel } from './levelDriver';
@@ -47,9 +48,20 @@ export function declaredSwell(input: WaterDeclaration): GerstnerTerms | undefine
   return input.kind === 'sea' && input.waves ? swellTermsOf(LAGOON_SWELL) : undefined;
 }
 
+/** HOST-AUDIT HA16: the flags the drawn side's driven water reads (a page: its player's quest flags, the world's among
+ *  them), set by the entered page's quests for as long as its scope lives; unknown before (a driven level waits for
+ *  them). One page plays at a time; a server never sets it (its clocks read its own world's flags). */
+let drawnFlags: ((flag: string) => boolean) | null = null;
+export function setDrawnWaterFlags(scope: Scope, read: (flag: string) => boolean): void {
+  drawnFlags = read;
+  scope.onDispose(() => { if (drawnFlags === read) drawnFlags = null; });
+}
+/** A flag as the drawn side's driven water reads it: undefined until a page lends its flags. */
+export function drawnWaterFlag(flag: string): boolean | undefined { return drawnFlags?.(flag); }
+
 /** The drawn clock: what a body with no clock of its own reads its driven level on (the page's fixed-step seconds once
- *  its player has stepped, `stepWaterClock`'s law; else the drawn swell's). */
-const DRAWN: WaterClock = { seconds: () => waveClock.stepped ?? waveClock.t };
+ *  its player has stepped, `stepWaterClock`'s law; else the drawn swell's), and the drawn side's flags. */
+const DRAWN: WaterClock = { seconds: () => waveClock.stepped ?? waveClock.t, flags: drawnWaterFlag };
 
 /** Compile validated data into the existing swim/wade port, with no renderer or import-time registration. A sea stops
  *  at the shore revetment's inner face when a grid cell confines the water (`waterExtent`; unbounded standalone).

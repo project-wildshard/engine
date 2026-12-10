@@ -78,6 +78,15 @@ describe('a declared body\'s swell and driven level (HA10)', () => {
     const still = declaredWaterBody({ id: 'pool', kind: 'pool', level: 5, shape: { kind: 'circle', x: 0, z: 0, radius: 4 }, driver }, { seconds: () => seconds });
     seconds = 200; expect(still.restAt(0, 0)).toBe(5);
   });
+  it('stands at once in the state its flags pick on the first read that knows them, then eases (HA16)', () => {
+    let seconds = 0, known = false; const flags = new Set(['open:gate']);
+    const driver = { kind: 'states' as const, states: [{ id: 'full', level: 5 }, { id: 'low', level: 1, when: { all: ['open:gate'] } }], start: 'full', ease: 10 };
+    const pool = declaredWaterBody({ id: 'pool', kind: 'pool', level: 5, shape: { kind: 'circle', x: 0, z: 0, radius: 4 }, driver },
+      { seconds: () => seconds, flags: flag => known ? flags.has(flag) : undefined });
+    expect(pool.restAt(0, 0)).toBe(5);
+    seconds = 3; known = true; expect(pool.restAt(0, 0)).toBe(1);
+    flags.clear(); seconds = 4; expect(pool.restAt(0, 0)).toBe(1); seconds = 9; expect(pool.restAt(0, 0)).toBeCloseTo(3);
+  });
   it('drives a stream\'s live level, ahead of a set one, and names levels by liveLevel (HA16)', () => {
     let seconds = 0; const flags = new Set<string>();
     const row = { id: 'creek', kind: 'stream' as const, width: 4, levels: { pond: -3 },

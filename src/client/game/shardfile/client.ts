@@ -91,7 +91,8 @@ import { clientViews } from './clientViews';
 import { createShardfileClientScripts, captureClientScriptPosition } from './clientScripts';
 
 import { installClientFalls, installClientWater, undrawnWater } from './clientWater';
-import { pageWaterClock, setPageWaterFlags } from './water';
+import { pageWaterClock } from './water';
+import { setDrawnWaterFlags } from '@wildshard/engine/world/water/declared';
 import { triggerToasts } from '../../../shared/game/quest/triggerToasts';
 import { detailLayerFiles, installClientDetails } from './clientDetails';
 import { windClockFallback } from '@wildshard/engine/world/wind';
@@ -847,7 +848,7 @@ export class ShardfileClient {
     runtime.hooks.questFlags = () => flags.all; runtime.hooks.adventureFlags = () => flags.all;
     // HOST-AUDIT HA16: driven water's `when` reads this page's flags; a trigger's `toast` shows as it raises its flag here,
     // once the page has taken the server's book (its first mirror raises every held flag at once)
-    setPageWaterFlags(ctx.scope, flag => flags.has(flag));
+    setDrawnWaterFlags(ctx.scope, flag => flags.has(flag));
     const toasts = triggerToasts(source.quests.triggers);
     if (toasts.size > 0) ctx.scope.onDispose(flags.onChange((flag, on) => { const text = on && (wirePage.client === null || wirePage.settled) ? toasts.get(flag) : undefined; if (text !== undefined) play.hud.toast(text); }));
     // An admitted scene installs its own declared profiles once in the play phase.

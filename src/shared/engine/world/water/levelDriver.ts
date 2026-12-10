@@ -13,8 +13,9 @@ import { statesLevel, tideLevel, type WaterDriver, type WaterStates } from '@wil
 
 /** The clock a driven level reads: seconds on the fixed step, and the day clock's days when the shard has one. HOST-AUDIT
  *  HA16: `flags` is what a states driver's `when` reads on this side (the server the world's flags, the page its player's
- *  and the world's); absent, no state's `when` ever holds. */
-export interface WaterClock { readonly seconds: () => number; readonly days?: () => number; readonly flags?: (flag: string) => boolean }
+ *  and the world's); absent, no state's `when` ever holds; undefined for a flag means the side does not know its flags yet
+ *  (a page before its quests install), and the driver waits. */
+export interface WaterClock { readonly seconds: () => number; readonly days?: () => number; readonly flags?: (flag: string) => boolean | undefined }
 
 /**
  * The one clock the server and the page read a driven level on, so swimming (the server's body, the page's predicted
@@ -81,12 +82,17 @@ function statesDriver(row: Readonly<WaterStates>, clock: WaterClock): WaterLevel
   // HOST-AUDIT HA16: states that name a `when` move the driver themselves: to the last listed state whose `when` holds on
   // the clock's flags, else back to `start`; asked each time the level or state is read, so a move starts at the first read
   // after its flags change (a few flag lookups)
+  // The first read that knows its flags stands in the state they pick at once, as a saved world loads; later changes ease.
   const conditions = row.states.map(state => ({ id: state.id, when: stateWhen(state) })).filter(entry => entry.when !== undefined);
+  let settled = false;
   const steer = (): void => {
     if (conditions.length === 0) return;
-    const has = clock.flags ?? ((): boolean => false);
+    let unknown = false;
+    const has = (flag: string): boolean => { const on = clock.flags === undefined ? false : clock.flags(flag); if (on === undefined) unknown = true; return on === true; };
     let want = row.start;
     for (const entry of conditions) if (entry.when !== undefined && holds(entry.when, has)) want = entry.id;
+    if (unknown) return;
+    if (!settled) { settled = true; move = { from: want, to: want, progress: 1, at: clock.seconds(), direction: 1 }; return; }
     if (want !== (move.direction === 1 ? move.to : move.from)) moveTo(want);
   };
   return {
