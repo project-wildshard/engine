@@ -58,7 +58,7 @@ test('OF29a: a night row leaves at dawn and comes back at dusk; a day row does t
     { phase: 'night', from: 19, to: 24 }].map(row => ({ ...row, minutes: 2 }));
   const day = { id: 'fixture.day', units: 'hour', start: 12, schedule, sun: { maxElevation: 60, azimuthOffset: 35 },
     fixed: { midday: 12, golden: 17, sunset: 18, night: 0 }, presets: { dawn: 6, noon: 12, dusk: 18, night: 0 } };
-  const sim = createShardfileSim(shard([{ when: { time: 'night' } }, { when: { time: 'day' } }]), new Map(), { rapier });
+  const sim = createShardfileSim(shard([{ when: { night: true } }, { when: { night: false } }]), new Map(), { rapier });
   try {
     installDeclaredClimate(sim.host, parseRows({ weather: [], days: [day], compendiums: [], loot: [], strikes: [], looks: [], species: [] }));
     const hours = { night: 22.5, dawn: 5.6, day: 10, dusk: 18 } as const;
