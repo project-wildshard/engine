@@ -54,6 +54,11 @@ const checkpointSchema = v.strictObject({ contract: v.string(), boss: continuati
  *  `ranged` only the others (shots, arrows). Reset to `open` at every checkpoint reset and at victory. */
 export const ENCOUNTER_GUARD: Readonly<{ open: 0; shut: 1; melee: 2; ranged: 3 }> = Object.freeze({ open: 0, shut: 1, melee: 2, ranged: 3 });
 export const ENCOUNTER_GUARD_VERB = 4;
+/** HOST-AUDIT HA18: `Do.encounter(ENCOUNTER_BEGIN_VERB, 0)` begins a `scripted` fight (format 0.98): it arms if dormant and its
+ *  intro starts on the next step, wherever the players stand. A scripted fight never begins any other way; after a wipe
+ *  or a reset it waits, armed, for its row to begin it again. On a fight that isn't scripted, or one already on, it does
+ *  nothing. */
+export const ENCOUNTER_BEGIN_VERB = 5;
 function guardAdmits(guard: number, request: DamageRequest): boolean {
   if (guard === ENCOUNTER_GUARD.open) return true;
   if (guard === ENCOUNTER_GUARD.shut) return false;
@@ -78,6 +83,8 @@ export class PhaseEncounter {
   private readonly sim: SimHost;
   /** OF34b: a resident boss was struck while armed; a spawned boss is out of the world. */
   private struck = false;
+  /** HA18: a scripted fight's begin verb has run since it last armed. */
+  private begun = false;
   private absent = false;
   private readonly settleSpawn: (restoring?: boolean) => void;
   /** HA18: the tick the fight began (grace), the runs it has had (a `run` modifier's pick), when a `keep` resume's held wounds
@@ -160,13 +167,14 @@ export class PhaseEncounter {
     this.boss = new BossBrain({ id: spec.id, name: spec.name, title: spec.title, retryTitle: spec.retry, intro: spec.intro, introShort: spec.introShort,
       phases: spec.phases.map((p) => ({ at: p.at, name: p.name, caption: p.caption })), reward: {} }, {
       // OF34b: a resident boss's fight starts at the first player blow, never by standing in its arena
-      inArena: (point) => start === 'resident' ? this.struck : inPlace(point),
+      // HA18: a scripted fight starts only on its decision row's begin verb
+      inArena: (point) => spec.scripted === true ? this.begun : start === 'resident' ? this.struck : inPlace(point),
       reset: (checkpoint) => {
         // HA18 resume after a wipe: `full` back to the first phase, `keep` the wounds held a while, `phase` (the default) the checkpoint
         const wounds = actor.hp, wiped = (this.was === 'fight' || this.was === 'beat') && this.boss.attempts > 1, mode = spec.resume?.mode ?? 'phase', index = wiped && mode === 'full' ? 0 : checkpoint;
         if (index !== checkpoint) this.boss.checkpoint = 0;
         actor.maxHp = baseMaxHp * scale('hp');
-        const value = spec.phases[index]; if (!value) throw new Error('Missing checkpoint'); this.struck = false; actor.hp = actor.maxHp * value.at;
+        const value = spec.phases[index]; if (!value) throw new Error('Missing checkpoint'); this.struck = false; this.begun = false; actor.hp = actor.maxHp * value.at;
         if (wiped && mode === 'keep' && actor.alive) { actor.hp = Math.min(actor.hp, wounds); this.fight.keep = sim.state.tick + Math.round((spec.resume?.keep ?? 0) / FIXED_STEP); } actor.alive = !held(); actor.cancelAttack(); sim.strikes.get(actor.entityId)?.cancel(); actor.setMotion(actor.yaw, 0, 4); this.guard = ENCOUNTER_GUARD.open; },
       seal: () => undefined, intro: () => focus, begin: () => undefined, enterPhase: () => undefined,
       update: (_dt, _t, fighting) => {
@@ -295,12 +303,19 @@ export class PhaseEncounter {
   retry(): boolean { return this.boss.onPlayerDeath(); }
   /** Read-only batch validation; the DecisionHost commits only after every command passes. */
   validateDecision(verb: number, value: number): void {
+    if (verb === ENCOUNTER_BEGIN_VERB) { if (value !== 0) throw new Error('Invalid encounter begin'); return; }
     if (verb !== ENCOUNTER_GUARD_VERB) { this.boss.validateDecision(verb, value); return; }
     if (!Number.isSafeInteger(value) || value < ENCOUNTER_GUARD.open || value > ENCOUNTER_GUARD.ranged) throw new Error('Invalid encounter guard');
   }
-  /** Apply on the next fixed step through the current checkpoint/reward owner; the guard is this encounter's own. */
+  /** Apply on the next fixed step through the current checkpoint/reward owner; the guard and the begin are this encounter's own. */
   applyDecision(verb: number, value: number): void {
     this.validateDecision(verb, value);
+    if (verb === ENCOUNTER_BEGIN_VERB) { this.begin(); return; }
     if (verb === ENCOUNTER_GUARD_VERB) this.guard = value; else this.boss.applyDecision(verb, value);
+  }
+  /** HA18: begin a scripted fight that waits (dormant or armed); its intro starts on the next step. */
+  private begin(): void {
+    if (this.spec.scripted !== true || (this.boss.state !== 'dormant' && this.boss.state !== 'armed')) return;
+    this.boss.arm(); this.begun = true;
   }
 }

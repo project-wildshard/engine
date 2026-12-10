@@ -31,3 +31,15 @@ cut had its sha.
   scale over it (two stacks of +5 stamina under a x2 modifier read
   (10 + 10) x 4). Both the room's status owner and the page's player
   binding run it, per stack, for any target the owner holds.
+
+## HA18: scripted fights begin on a verb
+
+- `Do.encounter(5, 0)` (`ENCOUNTER_BEGIN_VERB`, beside the guard's
+  4) begins a `scripted: true` fight from its bound decision row: it
+  arms if dormant and the intro starts on the next step. Players in
+  the arena, or striking, never begin it. After a wipe or a reset it
+  waits again, armed, for its row. On a fight that isn't scripted the
+  verb does nothing.
+- The install refusal is narrower now: only a scripted fight that no
+  decision row binds is refused by name, since it could never begin.
+- Format: please name verb 5 in the encounter command's docs.
