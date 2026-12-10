@@ -68,9 +68,17 @@ export function toonLightingRow(own: ToonLightingRow | undefined, model: Lightin
   return row;
 }
 
+/** An authored lighting row or id, refused when it takes an id the engine keeps for style presets (Codex HA7 r3: a
+ *  page's lazy sword reads authored rows the format never sees). */
+function authored<Row extends ToonLightingRow | string | undefined>(own: Row): Row {
+  const id = typeof own === 'string' ? own : own?.id;
+  if (id?.startsWith(`${STYLE_TOON_LIGHTING}:`) === true) throw new Error(`Toon lighting ${id} takes an id the engine keeps for style presets`);
+  return own;
+}
+
 /** `look/toon`'s own lighting row, when the shard has the section and it names one. */
 function lookToonLighting(product: ToonLightingSource): ToonLightingRow | undefined {
-  return product.has('look/toon') ? product.section('look/toon').lighting : undefined;
+  return authored(product.has('look/toon') ? product.section('look/toon').lighting : undefined);
 }
 
 /** The shard's toon lighting: `look/toon`'s own, else the style's toon preset (`toonLightingRow`). */
@@ -82,6 +90,7 @@ export function shardToonLighting(product: ToonLightingSource): ToonLightingRow 
  *  toon light is the style's preset, the arms follow that one light even if they still name a row: a page's lazy sword
  *  reads the authored arms rows, which may keep it, and a second state would never see the sky or the sea level. */
 export function ownOrShardToonLighting(own: ToonLightingRow | undefined, product: ToonLightingSource): ToonLightingRow {
+  authored(own);
   const look = lookToonLighting(product);
   if (look !== undefined) return own ?? look;
   return styleToonLighting(product.shardfile.look.style?.lighting, product.slug) ?? own ?? shardToonLighting(product);
@@ -90,6 +99,7 @@ export function ownOrShardToonLighting(own: ToonLightingRow | undefined, product
 /** A streamed cover's lighting id, as the held arms' (`ownOrShardToonLighting`). The style's preset is admitted here, so a
  *  cover in a shard whose look admitted nothing still finds its state (Codex HA7 r1). */
 export function coverToonLighting(own: string | undefined, product: ToonLightingSource): string {
+  authored(own);
   const look = lookToonLighting(product);
   if (look !== undefined) return own ?? look.id;
   const preset = styleToonLighting(product.shardfile.look.style?.lighting, product.slug);

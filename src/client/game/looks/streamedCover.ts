@@ -364,9 +364,9 @@ export function coverLighting(own: string | undefined, look: (() => string) | un
   if (look === undefined) throw new Error('A streamed cover names no lighting, and its world has no toon look to follow');
   return look();
 }
-/** Build from plain rows and baked bytes using platform-owned scene resources; `look` is the world's toon lighting id,
- *  which a row naming no lighting follows. */
-export function createStreamedCover(resources: SceneHandles, input: unknown, cells: Uint8Array, owner: Scope, look?: () => string): StreamedCoverHandle {
+/** Build from plain rows and baked bytes using platform-owned scene resources; `lighting` is the toon lighting id the
+ *  world resolved for the row (`coverToonLighting`, Codex HA7 r3: it wins over the row's own), else the row's own. */
+export function createStreamedCover(resources: SceneHandles, input: unknown, cells: Uint8Array, owner: Scope, lighting?: string): StreamedCoverHandle {
   const row = parseStreamedCover(input);
-  return new StreamedCover(resources, row, cells, owner, coverLighting(row.lighting, look)).build();
+  return new StreamedCover(resources, row, cells, owner, lighting ?? coverLighting(row.lighting, undefined)).build();
 }
