@@ -46,3 +46,7 @@ v0.1.136 is cut.
   toggle reads, the disc is lit while latched, the glyph goes in as
   text and never as markup, a disc with nothing that reads a crouch is
   refused, and a page with no hud draws no disc.
+
+## Commits
+
+- HA6 sky: renderers read the day row only (held patch, ha-tails).
