@@ -119,7 +119,7 @@ test('resident rows share one native batch across a named model and fixed tail',
   const files = new Map([['models/stone.glb', staticGlb([{ geometry, material }])], ['models/catalogue.json', new TextEncoder().encode(JSON.stringify(catalogue))]]);
   const game = { renderer: null, onUpdate: vi.fn() };
   const context = { scope: owner, app: { registry, assets: new AssetService() }, game: {}, cube: null,
-    product: { shardfile: emptyShardfile({ slug: 'fixture-harbour', name: 'Harbour', author: 'Fixture', revision: 1, seed: 3 }),
+    product: { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-harbour', name: 'Harbour', author: 'Fixture', revision: 1, seed: 3 }),
       hasFile: (id: string) => files.has(id), url: (id: string) => id,
       file: (id: string) => { const bytes = files.get(id); return bytes === undefined ? Promise.reject(new Error('Missing fixture blob')) : Promise.resolve(bytes); } } } as ShardContext;
   Object.assign(context.game, { runtime: { world: { sky, game } } });

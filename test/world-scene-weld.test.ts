@@ -197,7 +197,7 @@ test('deferred world assembly publishes live seeds before borrowing the living r
   const files = new Map<string, unknown>([['world.json', graph], ['other.json', dormant], ['catalogue.json', catalogue]]);
   const registry = new WorldRegistry();
   const context = { scope: owner, app: { registry }, game: { runtime: { world: { sky, registry } } },
-    product: { shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }),
+    product: { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }),
       hasFile: (name: string) => files.has(name), url: (name: string) => name,
       file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files.get(name)))) } } as ShardContext;
   const rows = parseWorldScenes({ version: 1, catalogue: 'catalogue.json', libraries: [], materials: [], steps: [],
@@ -236,7 +236,7 @@ test('placements drawn into a frozen node register on it, and its named-place se
   const files = new Map<string, unknown>([['fabric.json', graph], ['catalogue.json', catalogue]]);
   const registry = new WorldRegistry();
   const context = { scope: owner, app: { registry }, game: { runtime: { world: { sky, registry } } },
-    product: { shardfile: emptyShardfile({ slug: 'fixture-fabric', name: 'Fabric', author: 'Fixture', revision: 1, seed: 1 }),
+    product: { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-fabric', name: 'Fabric', author: 'Fixture', revision: 1, seed: 1 }),
       hasFile: (name: string) => files.has(name), url: (name: string) => name,
       file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files.get(name)))) } } as ShardContext;
   const rows = parseWorldScenes({ version: 1, catalogue: 'catalogue.json', libraries: [], materials: [], steps: [], welds: [{ id: graph.id, file: 'fabric.json' }],

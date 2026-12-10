@@ -32,3 +32,9 @@
   line lands, and a qualification ci runs on it before the cut. The
   other late daily crons (packs, shelter, map audit, cdn) finish green
   in a minute or two.
+- ha-engine2's HA11 batch (landed after the cut) turned main red:
+  `worldScenes.ts` now asks `product.has('models/library')` before it
+  loads the library reader. Three world-scene tests passed hand-made
+  product fakes with no `has`. In a real folder `has` is always there,
+  and a scene with no library still skips the reader exactly as
+  before, so the fix is in the fakes: they answer `has` with false.

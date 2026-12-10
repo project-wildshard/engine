@@ -107,7 +107,7 @@ test('fictional scan rows share original PBR material identity and release it on
   const map = new Texture(), normalMap = new Texture(), armMap = new Texture(), owner = new Scope('fixture-quay-surfaces');
   const load = vi.spyOn(assets, 'loadPBR').mockResolvedValue({ map, normalMap, armMap });
   const setupMaterial = vi.fn<SkyRig['setupMaterial']>(), sky = fixtureSky(setupMaterial);
-  const product = { shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }) } as ShardFolder;
+  const product = { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }) } as ShardFolder;
   const row = v.parse(WorldSceneSurfaceSchema, { id: 'stone', kind: 'surface', scan: 'quay_stone',
     properties: { color: [0.2, 0.3, 0.4], metalness: 0, normalScale: [0.8, 1.3] } });
   try {
@@ -128,7 +128,7 @@ test('surface leases survive the first owner and evict after the last owner', as
   let finish: ((value: assets.PBRSet) => void) | undefined;
   const load = vi.spyOn(assets, 'loadPBR').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const sky = fixtureSky();
-  const product = { shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }) } as ShardFolder;
+  const product = { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }) } as ShardFolder;
   const row = v.parse(WorldSceneSurfaceSchema, { id: 'stone', kind: 'surface', scan: 'quay_stone', properties: {} });
   const root = new Group(), shape = new BufferGeometry(); ownSceneTree(root, second, { isAcquired: () => false });
   try {
@@ -178,7 +178,7 @@ test('scene surfaces prepare matching scans together before plain materials', as
     waiting.push(resolve);
     if (waiting.length === 2) for (const finish of waiting) finish({ map: texture, normalMap: texture, armMap: texture });
   }));
-  const product = { shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }) } as ShardFolder;
+  const product = { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }) } as ShardFolder;
   const context = { scope: owner, product, game: { runtime: { world: { sky } } } } as ShardContext;
   try {
     const handles = await installWorldScenes(context, parseWorldScenes({ version: 1, libraries: [], steps: [],
