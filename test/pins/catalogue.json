@@ -719,9 +719,9 @@
     {
       "slug": "open-plot-sky-race",
       "name": "Open Plot · Floating Island Race",
-      "uploadNumber": 5,
-      "hash": "4f92b02660e5cad90b47c604b854b2127c86ce2066219934f998c7e01b318ef1",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "224488c331ed1c09446094eec2e93b2f934a1e5e5cba24894268e6b27d14a951",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-starfall-observatory",
