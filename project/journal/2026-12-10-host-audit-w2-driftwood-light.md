@@ -12,7 +12,7 @@ lane w2-generic landed its painted half.
   animates it and the ground, the cover, the arms and the world updates copy from it. The
   old rows all named one id. Now one resolver gives the shard's row
   (`shardToonLighting`: `look/toon`'s own, else the preset under the engine's fixed id
-  `look.style.toon`), and every reader goes through it: the look and its ground, the sky,
+  `look.style.toon:<slug>` since Codex r1), and every reader goes through it: the look and its ground, the sky,
   the held arms (`ownOrShardToonLighting`), the cover (`coverLighting`, the stage's id
   else the world's, carried on the assembly's cover port) and the `toon-look` world update.
 - The preset has no sea level or cloud clock: the engine gives -10000 and 0, the numbers
@@ -33,3 +33,12 @@ Proof (scratch harness, products built with the format branch linked, the nine p
 switches with and without the shard's `light`): in each build the look, sky, ground, held
 arms, streamed cover, `toon-look` update and lazy sword resolve one state object, and all
 ten uniform numbers are equal between the builds.
+
+## Codex round 1 (on the format diff, two engine MUSTs)
+
+- One fixed preset id was page-wide: a second shard's preset found the first's state, its
+  numbers and its cloud clock. The id is per shard now, `look.style.toon:<slug>`.
+- A cover only looked its id up, and only the look admitted the preset, so a shard with the
+  preset and no toon look would throw. `coverToonLighting` resolves the cover as the arms
+  (its own while the look names one, else the shard's) and admits the preset itself.
+- The product proof reran after both: seven readers, one state, equal numbers.

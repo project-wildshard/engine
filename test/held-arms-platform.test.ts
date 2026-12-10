@@ -62,7 +62,7 @@ const row = {
 };
 function lighting() {
   const admitted = parseHeldView(row); if (admitted.kind !== 'toon') throw new Error('Missing toon fixture');
-  return { source: toonLighting(toonLightingRow(admitted.lighting, undefined)),
+  return { source: toonLighting(toonLightingRow(admitted.lighting, undefined, row.id)),
     target: { famToonLift: { value: new Color() }, famToonRim: { value: new Color() },
       famToonCloud: { value: new Vector4() }, famToonWater: { value: new Vector2() }, famToonTime: { value: 0 } } };
 }
