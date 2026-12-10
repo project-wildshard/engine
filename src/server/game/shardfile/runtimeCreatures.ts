@@ -4,6 +4,7 @@
 // The plan's keeper keeps only its boss, or nothing once its boss is a declared encounter (OF19c0), and every
 // `sim/scripts` decision row has one owner: the keeper's borrowed authority runs the rows its program's decision brains
 // name, the declared host's `ShardDecisions` the rest.
+import { installCreatureLimbPoses } from '../animation/limbPoseRows';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { parseBossOwnerRow } from '@wildshard/format/bossProfiles';
 import type { SimHost, SimSpawn } from '@wildshard/engine/sim';
@@ -182,10 +183,12 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
   installDeclaredLeash(host, creatures.spawns);
   installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
-  installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), sections.get('world/tags')); // HA15: a camp walks to its tagged shelter in its weather
+  installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), sections.get('world/tags'),
+    { library: sections.get('models/library'), scenes: sections.get('world/scenes') }); // HA15: a camp walks to its tagged shelter in its weather
   installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
   installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns), { rows: shard.look.fields ?? [], assets });
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
+  installCreatureLimbPoses(host, creatures); // HOST-AUDIT HA15: `limbPoses` rows pose their species' bodies
   data.install();
   // One owner per decision row: the keeper's rows stay with its borrowed authority, every other row is the declared host's
   const owned = scripts.filter(row => !ports.keeper.scripts.has(row.id));

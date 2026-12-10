@@ -1,4 +1,5 @@
 import { wetFlight } from '@wildshard/engine/combat/ammo';
+import { publishedRangedVolumes } from './rangedVolumes';
 import * as v from 'valibot';
 import { Vector3 } from 'three';
 import type { SimHost, SimValue } from '@wildshard/engine/sim';
@@ -63,16 +64,8 @@ function motion(frame: NativeCombatFrame): number {
   if (frame.speedFactor === null) throw new Error('Native ranged motion requires an authoritative player sample');
   return frame.speedFactor;
 }
-/** Published numeric contact points. A live joint query cannot overwrite this separate frame. */
-export interface NativeRangedVolumes { readonly head: Vector3; readonly rear: Vector3; readonly front: Vector3; readonly left: Vector3; readonly right: Vector3 }
-const publications = new WeakMap<AnimalSim, NativeRangedVolumes>();
-/** Bind borrowed numeric points, updated by the existing pose publication owner. No callback or pose clock is installed. */
-export function bindNativeRangedVolumes(host: SimHost, id: string, points: NativeRangedVolumes): void {
-  const body = host.entities.get(id); if (body === undefined) throw new Error('Missing published native item target');
-  publications.set(body, points);
-}
 function published(body: AnimalSim): NativeTargetPose {
-  const points = publications.get(body); if (points === undefined) return body;
+  const points = publishedRangedVolumes(body); if (points === undefined) return body;
   return { headWorld: out => out.copy(points.head),
     bodyCapsule: (rear, front) => { rear.copy(points.rear); front.copy(points.front); },
     foreCapsule: (left, right) => { left.copy(points.left); right.copy(points.right); return true; } };

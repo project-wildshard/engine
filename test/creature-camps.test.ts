@@ -81,7 +81,8 @@ test('HA15: a volume camp stands inside its declared world/tags volume', () => {
 test('HA15: the sim stands a camp\'s bodies, and the counted shard keeps them and their camp', () => {
   const source = shard([camp({ id: 'den', area: { kind: 'disc', at: [8, 8], radius: 3 }, moves: ['walk', 'burrow'] })], [{}]);
   const counted = countedShard(source);
-  expect(counted.creatures.spawns.map(row => row.id)).toEqual(['wolf:1', 'den.1', 'den.2', 'den.3']);
+  // a camp's bodies stand before the authored rows, as a roster stood its population before its scripted bodies
+  expect(counted.creatures.spawns.map(row => row.id)).toEqual(['den.1', 'den.2', 'den.3', 'wolf:1']);
   expect(countedShard(counted), 'counting twice stands nothing twice').toBe(counted);
   expect(campedShard(campedShard(source))).toBe(campedShard(source));
   expect(campOf(counted, 'den.2')?.camp.id).toBe('den'); expect(campOf(counted, 'wolf:1')).toBeUndefined();
@@ -293,5 +294,41 @@ test('HA15: a burrowing body travels under, takes no hits there, and surfaces ne
     expect([body.alive, body.hp], 'no hits under').toEqual([true, hp]);
     for (let i = 0; i < 30; i++) { body.setMotion(body.yaw, 0, 4); sim.host.step(); }
     expect(body.mem[UNDER_FIELD], 'still: surfaced').toBe(0);
+  } finally { sim.dispose(); }
+});
+
+test('HA15: a camp\'s points stand one body each, keeping its place, yaw, variant, scale, seed and id; the camp is its spawn group', () => {
+  const points = [{ at: [3, 1, 4] as [number, number, number], yaw: 0.5, variant: 'white', scale: 1.4, seed: 99, id: 'creature:7' }, { at: [5, 0, 5] as [number, number, number] }];
+  const source = shard([camp({ id: 'den', area: { kind: 'disc', at: [4, 4], radius: 3 }, count: { min: 2, max: 2 }, points, rank: 'elite', scale: [0.5, 0.6] })]);
+  const [first, second] = campSpawnRows(source, undefined).rows;
+  expect(first).toMatchObject({ id: 'creature:7', at: [3, 1, 4], yaw: 0.5, variant: 'white', scale: 1.4, seed: 99, rank: 'elite', group: 'den' });
+  expect(second).toMatchObject({ id: 'den.2', at: [5, 0, 5], group: 'den', rank: 'elite' });
+  // a point that names no scale draws it from the camp's range with the body's own seed, last, so the stream is unchanged
+  expect(second?.scale).toBeGreaterThanOrEqual(0.5); expect(second?.scale).toBeLessThanOrEqual(0.6);
+  const plain = campSpawnRows(shard([camp({ id: 'den', area: { kind: 'disc', at: [4, 4], radius: 3 }, count: { min: 2, max: 2 } })]), undefined).rows;
+  expect(plain.map(row => [row.yaw, row.seed, row.variant]), 'points replace the draws they name, never the order').toEqual(
+    campSpawnRows(shard([camp({ id: 'den', area: { kind: 'disc', at: [4, 4], radius: 3 }, count: { min: 2, max: 2 }, scale: 1 })]), undefined).rows.map(row => [row.yaw, row.seed, row.variant]));
+  expect(plain.every(row => row.scale === 1)).toBe(true);
+});
+
+test('HA15: a camp shelters under placed library models of its kinds, its bodies spread round one place', () => {
+  const den = camp({ id: 'den', area: { kind: 'disc', at: [0, 0], radius: 1 } }), source = shard([den]);
+  const sim = createShardfileSim(source, new Map(), { rapier });
+  try {
+    den.shelter = { weather: [{ channel: 'rain', min: 0.5 }], tags: [], reach: 40, models: { kinds: ['crown'], share: 0.5 }, spread: 2 };
+    const library = { models: [
+      { id: 'oak', file: 'o.glb', contact: { radius: 4, strength: 0.5 }, shelter: { kind: 'crown', share: 0.8 } },
+      { id: 'shed', file: 's.glb', colliders: [{ kind: 'box', centre: [0, 2, 0], half: [2, 0.2, 2] }], shelter: { kind: 'roof', share: 1 } },
+    ] };
+    const scenes = { placements: [{ id: 'a', model: 'oak', draw: 'single', poses: [{ x: 15, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }] },
+      { id: 'b', model: 'shed', draw: 'single', poses: [{ x: 2, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }] }] };
+    const shelter = installCampShelter(sim.host, campedShard(source), campedShard(source).creatures.spawns, () => 1, undefined, { library, scenes });
+    if (shelter === null) throw new Error('Missing shelter');
+    steps(sim, 1800);
+    expect(shelter.sheltering().size).toBe(3);
+    const at = ['den.1', 'den.2', 'den.3'].map(id => sim.host.entities.get(id)?.position ?? new Vector3());
+    // the crown, not the nearer roof (a kind it doesn't take); three bodies two metres round it, apart
+    for (const p of at) expect(Math.hypot(p.x - 15, p.z)).toBeLessThan(3.6);
+    expect(Math.min(...at.flatMap((p, i) => at.slice(i + 1).map(q => Math.hypot(p.x - q.x, p.z - q.z))))).toBeGreaterThan(1.5);
   } finally { sim.dispose(); }
 });

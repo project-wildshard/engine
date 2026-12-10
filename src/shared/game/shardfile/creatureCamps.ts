@@ -14,6 +14,11 @@ import { outputDescriptor } from './outputDescriptor';
  * from the population's `seed` and the camp's id, so every reader, the page's included, stands the same bodies. A body's
  * id is `<camp>.<n>`, from 1. The population's `slots` caps the bodies the camps stand together, in camp order.
  *
+ * A camp with `points` stands one body per point (the count is still drawn, so the stream is unchanged); a point's
+ * place, yaw, variant, scale, seed and id replace the draws, so a port keeps its bodies where they stood. A camp's
+ * `scale` (one number, or a `[min, max]` drawn from the body's seed) and `rank` go on each row, and the camp's id is
+ * each body's spawn group (a herd's, a fight's, an elite's). The camps' rows stand before the authored rows.
+ *
  * A camp's `when`, `leash` (else the population's), `respawn` (its `after`, `spread` and `away`) and `tags` go on each
  * row. A camp that rides a mover is laid out in the mover's frame at its rest pose. Its `moves`, `group`, `level`,
  * `shelter` and a respawn's `scope` and `unseen` are kept beside the rows (`campOf`) for the systems that read them.
@@ -69,6 +74,15 @@ function variantOf(camp: Camp, first: string, rng: Rng): string {
   return variants.length === 0 ? first : variants[Math.floor(rng.next() * variants.length)] ?? first;
 }
 
+/** A camp body's scale: the camp's own, or drawn from its range by the body's own seed (last, so the camp's stream is
+ *  unchanged), else 1. */
+function scaleOf(scale: Camp['scale'], seed: number): number {
+  if (scale === undefined) return 1;
+  if (typeof scale === 'number') return scale;
+  const [least, most] = scale;
+  return least + new Rng(seed).next() * (most - least);
+}
+
 /** The spawn rows one shard's camps stand, and what each body keeps of its camp. */
 export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'movers'>, tagsSection: unknown): { rows: SpawnRow[]; bodies: Map<string, CampBody> } {
   const { camps = [], population } = shard.creatures, rows: SpawnRow[] = [], out = new Map<string, CampBody>();
@@ -81,24 +95,32 @@ export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'mov
     const row = species.get(camp.species);
     if (row === undefined) throw new Error(`Camp ${camp.id} names the undeclared species ${camp.species}`);
     const rng = new Rng(campSeed(camp, population?.seed)), first = row.variants[0]?.id ?? '';
-    const want = camp.count.min + Math.floor(rng.next() * (camp.count.max - camp.count.min + 1)), count = Math.min(want, room);
+    // a camp with points stands one body at each (the format holds min = max = its points)
+    const drawn = camp.count.min + Math.floor(rng.next() * (camp.count.max - camp.count.min + 1));
+    const want = camp.points === undefined ? drawn : camp.points.length, count = Math.min(want, room);
     room -= count;
     const mover = camp.mover === undefined ? undefined : shard.movers.find(entry => entry.id === camp.mover);
     if (camp.mover !== undefined && mover === undefined) throw new Error(`Camp ${camp.id} rides the undeclared mover ${camp.mover}`);
     const leash: Leash | undefined = camp.leash ?? population?.leash;
     for (let index = 1; index <= count; index++) {
-      const id = `${camp.id}.${String(index)}`;
+      const point = camp.points?.[index - 1], id = point?.id ?? `${camp.id}.${String(index)}`;
       if (taken.has(id)) throw new Error(`Camp body ${id} shares a spawn row's id`);
       taken.add(id);
+      // every draw stays in its order (place, variant, yaw, seed); a point's own value replaces the drawn one
       let at = placeIn(camp, volumes, rng);
-      for (let tries = 1; tries < MAX_TRIES && rows.some(other => Math.hypot(other.at[0] - at[0], other.at[2] - at[2]) < 0.5); tries++) at = placeIn(camp, volumes, rng);
+      if (point === undefined) for (let tries = 1; tries < MAX_TRIES && rows.some(other => Math.hypot(other.at[0] - at[0], other.at[2] - at[2]) < 0.5); tries++) at = placeIn(camp, volumes, rng);
+      else at = [...point.at];
       if (mover !== undefined) {
         const yaw = mover.euler.y, cos = Math.cos(yaw), sin = Math.sin(yaw);
         at = [mover.at.x + at[0] * cos + at[2] * sin, mover.at.y + at[1], mover.at.z - at[0] * sin + at[2] * cos];
       }
-      const variant = variantOf(camp, first, rng), yaw = rng.next() * Math.PI * 2, seed = (rng.next() * 0x1_0000_0000) >>> 0;
+      const drawnVariant = variantOf(camp, first, rng), drawnYaw = rng.next() * Math.PI * 2, drawnSeed = (rng.next() * 0x1_0000_0000) >>> 0;
+      const variant = point?.variant ?? drawnVariant, yaw = point?.yaw ?? drawnYaw, seed = point?.seed ?? drawnSeed;
       rows.push({
-        id, species: camp.species, variant, brain: camp.brain, strike: camp.strike, seed, scale: 1, at, yaw,
+        id, species: camp.species, variant, brain: camp.brain, strike: camp.strike, seed, scale: point?.scale ?? scaleOf(camp.scale, seed), at, yaw,
+        // the camp's bodies are its spawn group, as a hand-listed group's rows were (its fights, programs and herd find them)
+        group: camp.id,
+        ...(camp.rank === undefined ? {} : { rank: camp.rank }),
         ...(camp.tags === undefined ? {} : { tags: camp.tags }),
         ...(camp.when === undefined ? {} : { when: camp.when }),
         ...(leash === undefined ? {} : { leash }),
@@ -129,8 +151,10 @@ export function campedShard(shard: Shardfile): Shardfile {
   if (stood.has(shard) || (camps.length === 0 && !slow)) return shard;
   const known = camped.get(shard); if (known !== undefined) return known;
   const made = campSpawnRows(shard, camps.length === 0 ? undefined : outputDescriptor(shard)?.sections.get('world/tags'));
-  const out: Shardfile = { ...shard, rows: { ...shard.rows, strikes: flooredStrikes(shard.rows.strikes, least) },
-    creatures: { ...shard.creatures, spawns: [...shard.creatures.spawns, ...made.rows] } };
+  // the rows keep their identity unless a strike was floored: readers cache by them (a fight's program, its decisions)
+  const strikes = flooredStrikes(shard.rows.strikes, least);
+  const out: Shardfile = { ...shard, rows: strikes === shard.rows.strikes ? shard.rows : { ...shard.rows, strikes },
+    creatures: { ...shard.creatures, spawns: [...made.rows, ...shard.creatures.spawns] } };
   camped.set(shard, out); stood.add(out);
   if (shard.creatures.camps !== undefined) bodies.set(shard.creatures.camps, made.bodies);
   return out;

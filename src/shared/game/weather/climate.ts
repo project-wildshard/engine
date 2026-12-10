@@ -85,7 +85,7 @@ export interface ClimateStateChange { readonly state: string; readonly cell?: st
 /** What one step leaves for its host to apply and tell; the climate reuses both lists on its next step. */
 export interface ClimateStepOut { readonly changes: readonly ClimateStateChange[]; readonly strikes: readonly ClimateStrikeFall[] }
 /** Where shelter stands: a placed model's footprint (a disc) and its share. */
-export interface ClimateShelter { readonly x: number; readonly z: number; readonly radius: number; readonly share: number }
+export interface ClimateShelter { readonly x: number; readonly z: number; readonly radius: number; readonly share: number; readonly kind: 'roof' | 'crown' }
 /** What cover reads: the tag volumes (`world/tags`) and placed model shelter. */
 export interface ClimateCoverPorts {
   /** Whether (x, y, z) stands in a volume tagged `tag`. */

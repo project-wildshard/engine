@@ -11,6 +11,7 @@ import type { ShardCreatures } from '@wildshard/format/creatures';
 import { resolveCreatureLayers } from './creatureLayers';
 import { bindCreatureSenses } from './creatureSenses';
 import { declaredHerdGoal, declaredHerdOf, installDeclaredHerdSave, joinDeclaredGroup } from './declaredHerds';
+import { campOf } from '../../../shared/game/shardfile/creatureCamps';
 
 const finite = v.pipe(v.number(), v.finite());
 const Saved = v.strictObject({ contract: v.string(), clock: finite, memory: v.unknown(),
@@ -54,6 +55,11 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
     },
     trees: () => [], treeless: () => true, terrain: () => true, chunkHalf: 250,
   };
+  // HOST-AUDIT HA15: a camp's bodies share its spawn group; they herd only when the camp names a group (pack, herd, flock)
+  const herded = (spawn: ShardCreatures['spawns'][number]): string | undefined => {
+    const camp = campOf({ creatures }, spawn.id)?.camp;
+    return camp === undefined || camp.group !== undefined ? spawn.group : undefined;
+  };
   const prepared = creatures.spawns.flatMap(spawn => {
     const layer = layers.get(spawn.species);
     if (layer?.brain.kind !== 'hunt') return [];
@@ -85,6 +91,7 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
       contract: JSON.stringify({ spawn, species: contractSpecies, temperament }) }];
   });
   for (const { spawn, actor, id, species, perception, leash, home, contract } of prepared) {
+    const group = herded(spawn);
     const player = new Vector3().copy(host.nearestPlayer(actor.position).position);
     let selected: string | null = null, observed: ReturnType<SimHost['nearestPlayer']> | undefined;
     const observe = () => {
@@ -104,8 +111,8 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
       fight: rules, faunaTuning: () => undefined, species: () => species }, player, sampleTerrain: () => undefined,
       ports: { ground, nav: () => null, reach: (body, target) => canReach(body, target, host.physics),
         // OF23c: a body in a declared herd wanders to the goal the rain shelter gives its herd
-        wanderGoal: () => spawn.group === undefined ? null : declaredHerdGoal(host, actor),
-        herdOf: () => spawn.group === undefined ? null : declaredHerdOf(host, actor), unaware: () => {
+        wanderGoal: () => group === undefined ? null : declaredHerdGoal(host, actor),
+        herdOf: () => group === undefined ? null : declaredHerdOf(host, actor), unaware: () => {
           if (perception === undefined) return !host.nearestPlayer(actor.position).health.alive;
           return observed === undefined || !observed.health.alive || host.parked.has(observed.id);
         },
@@ -116,7 +123,7 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
             amount: damage, point: body.position.clone(), dir: new Vector3().subVectors(target.position, body.position).normalize(), cause: { kind: body.kind, label: body.label } }); },
       } });
     hunt.adopt(actor, spawn.at[0], spawn.at[2]);
-    if (spawn.group !== undefined) joinDeclaredGroup(host, spawn.group, actor, spawn.at[0], spawn.at[2]);
+    if (group !== undefined) joinDeclaredGroup(host, group, actor, spawn.at[0], spawn.at[2]);
     const memory = hunt.memory(actor);
     if (memory === undefined) throw new Error(`species \`${spawn.species}\`: missing hunt memory`);
     let clock = 0;

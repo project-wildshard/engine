@@ -1,4 +1,5 @@
 import { installDataCreatureBands } from '../shardfile/dataCreatureBands';
+import { installCreatureLimbPoses } from '../animation/limbPoseRows';
 import { bindCreatureSenses, installCreatureSensesContract } from '../shardfile/creatureSenses';
 import { installCreatureVolumes } from '../shardfile/creatureVolumes';
 import type { CreatureVolumePose } from '@wildshard/engine/physics/creatureVolumes';
@@ -797,11 +798,13 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     // HOST-AUDIT HA15: after the brains, so a broken leash steers over them; the budget answers the brains' claims
     installDeclaredLeash(host, creatures.spawns);
     installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
-    installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), ports.sections?.get('world/tags')); // HA15: a camp walks to its tagged shelter in its weather
+    installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), ports.sections?.get('world/tags'),
+      { library: ports.sections?.get('models/library'), scenes: ports.sections?.get('world/scenes') }); // HA15: a camp walks to its tagged shelter in its weather
     installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
     // HOST-AUDIT HA20: the world's half of senses (cover, stance, noise, ambush, safe volumes, the talk grace)
     installWorldSenses(host, ports.sections?.get('actors/senses'), ports.sections?.get('world/tags'), ports.sections?.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns), { rows: shard.look.fields ?? [], assets });
     installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
+    installCreatureLimbPoses(host, creatures); // HOST-AUDIT HA15: `limbPoses` rows pose their species' bodies
     dataPorts?.install();
     const decisionRows = decisionScriptsFromSections(ports.sections);
     const decisionActors = new Set(decisionRows.flatMap(row => Object.values(row.actors)));

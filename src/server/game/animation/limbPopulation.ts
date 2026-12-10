@@ -7,7 +7,7 @@ import { newLimbPose, type LimbPose } from '../../../shared/game/animation/limbR
 import { LimbAnimator } from '../../../shared/game/animation/limbBlend';
 import { LimbPopulationSchema } from '@wildshard/format/limbPopulation';
 import { readLimbCollisionBake } from '@wildshard/format/limbCollision';
-import { bindNativeRangedVolumes } from '@wildshard/engine/game/weapons/nativeItems';
+import { bindNativeRangedVolumes } from '../weapons/rangedVolumes';
 
 
 const MAX_BODIES = 1024; // The roster's same bounded live-body capacity, including unlisted encounter bodies.

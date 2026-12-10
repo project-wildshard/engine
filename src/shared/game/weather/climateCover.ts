@@ -115,7 +115,7 @@ interface PlacedModel { readonly model: string; readonly poses: readonly { reado
 export function climateShelters(library: Pick<ModelLibrary, 'models'> | undefined, placements: readonly unknown[]): ClimateShelter[] {
   const rows = new Map((library?.models ?? []).flatMap(row => {
     const reach = row.shelter === undefined ? 0 : footprint(row);
-    return row.shelter === undefined || reach <= 0 ? [] : [[row.id, { reach, share: row.shelter.share }] as const];
+    return row.shelter === undefined || reach <= 0 ? [] : [[row.id, { reach, share: row.shelter.share, kind: row.shelter.kind }] as const];
   }));
   const out: ClimateShelter[] = [];
   if (rows.size === 0) return out;
@@ -125,7 +125,7 @@ export function climateShelters(library: Pick<ModelLibrary, 'models'> | undefine
     if (row === undefined) continue;
     for (const pose of placed.poses) {
       const m = pose.matrix, scale = m === undefined ? pose.yxz?.scale ?? 1 : Math.hypot(m[0] ?? 0, m[1] ?? 0, m[2] ?? 0);
-      out.push({ x: pose.x, z: pose.z, radius: row.reach * Math.abs(scale), share: row.share });
+      out.push({ x: pose.x, z: pose.z, radius: row.reach * Math.abs(scale), share: row.share, kind: row.kind });
     }
   }
   return out;

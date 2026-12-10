@@ -61,7 +61,7 @@ test('placed library rows with shelter are discs of their footprint, a crown by 
   ];
   const discs = climateShelters(library, placements);
   expect(discs).toHaveLength(2);
-  expect(discs[0]).toEqual({ x: 10, z: 0, radius: 10, share: 1 }); // hypot(3, 4) × 2
+  expect(discs[0]).toEqual({ x: 10, z: 0, radius: 10, share: 1, kind: 'roof' }); // hypot(3, 4) × 2
   expect(discs[1]?.radius).toBeCloseTo(2.5, 9); // the crown's 5 m shadow at half scale
   expect(discs[1]?.share).toBe(0.6);
   // the climate reads them only with `cover.models`
