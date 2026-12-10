@@ -14,7 +14,7 @@ import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import { speciesViewSlots } from '../population/speciesViewSlots';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardContext } from '../shard/context';
-import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
+import { entryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { setLentParam } from './lentLooks';
 
 const lentSlots = new WeakMap<Scope, Map<string, ViewSlots>>(), lentValues = new WeakMap<Scope, Map<string, (field: string) => number>>();
@@ -53,6 +53,14 @@ export function lendViewFrame(scope: Scope, id: string): { frame: (dt: number, t
 export function lendViewArray(scope: Scope, id: string, read: () => ArrayLike<number>): void { lend(lentArrays, scope, id, read, 'array'); }
 /** An owner lends an instanced draw its scope's view programs write in bulk (`batches` rows: its count, matrices, attribute). */
 export function lendViewDraw(scope: Scope, id: string, draw: InstancedMesh): void { lend(lentDraws, scope, id, draw, 'draw'); }
+/** The instanced draw a view program's `batches` row names: one an owner lent (`lendViewDraw`), else the posed draw of an
+ *  ambient flock the scope's world assembly published (its `ambient-flock` stage id), so a shard's own view module moves
+ *  the flock's copies and poses (HOST-AUDIT HA16). */
+export function viewDraw(scope: Scope, id: string): InstancedMesh {
+  const draw = lentDraws.get(scope)?.get(id) ?? presentEntryOwner(scope, 'ambient-draw', id)?.mesh;
+  if (draw === undefined) throw new Error(`View draw ${id} is not lent`);
+  return draw;
+}
 /** An owner lends a numeric cell its scope's view programs write (`cell` channels); it reads the cell after their frame. */
 export function lendViewCell(scope: Scope, id: string, cell: { value: number }): void { lend(lentCells, scope, id, cell, 'cell'); }
 /** An owner lends a ground tell its scope's view programs draw (`tell` channels). */
@@ -89,7 +97,7 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
     cell: id => { const cell = lentCells.get(ctx.scope)?.get(id); if (cell === undefined) throw new Error(`View cell ${id} is not lent`); return cell; },
     tell: id => { const tell = lentTells.get(ctx.scope)?.get(id); if (tell === undefined) throw new Error(`View tell ${id} is not lent`); return tell; },
     array: id => { const read = lentArrays.get(ctx.scope)?.get(id); if (read === undefined) throw new Error(`View array ${id} is not lent`); return read; },
-    draw: id => { const draw = lentDraws.get(ctx.scope)?.get(id); if (draw === undefined) throw new Error(`View draw ${id} is not lent`); return draw; }, look: (look, param, value) => { setLentParam(look, param, value); } });
+    draw: id => viewDraw(ctx.scope, id), look: (look, param, value) => { setLentParam(look, param, value); } });
   if (slot !== undefined) {
     lend(installedFrames, ctx.scope, slot, build, 'frame program');
     const lent = lentFrames.get(ctx.scope)?.get(slot); if (lent !== undefined) { lent.build = build; lent.program = build(); }
