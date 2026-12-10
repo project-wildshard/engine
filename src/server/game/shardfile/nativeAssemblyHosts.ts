@@ -61,7 +61,7 @@ import { installMountedPlayer } from '../riding/native';
 import { mountSpeeds } from './declaredRiding';
 import { installNativeBootRoster, installNativePopulationHunt, type NativePopulationBootRows } from '../riding/nativePopulation';
 import { installNativeTaming, type NativeTamingRows } from '../riding/nativeTaming';
-import { prepareNativeStealth } from '../stealth/nativeStealth';
+import { prepareNativeStealth, retireNativeStealth } from '../stealth/nativeStealth';
 import { installGrapple } from '../grapple/native';
 import { installArenaEntry, prepareArenaBody } from '../boss/arenaRoomEntry';
 import { readEncounterPoses } from '../population/encounterBook';
@@ -255,7 +255,9 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
         // exportSeats keeps its indexes; a shot therefore reads the state one tick old, where the page reads the same frame's.
         // SS3: the held arms own the room's equip swap, the server half of the page's catalogue kit
         registerInstalled(run.host, 'heldArms'); registerInstalled(run.host, 'loadout');
-        if (stealth !== null) { stealth(run.host, { tick, groups: run.groups }); registerInstalled(run.host, 'stealth'); } } };
+        if (stealth !== null) { stealth(run.host, { tick, groups: run.groups }); registerInstalled(run.host, 'stealth'); }
+        // HOST-AUDIT HA29: a room saved before the senses port restores whole; only the old stealth seats retire
+        else if (run.context.snapshot !== undefined) retireNativeStealth(run.host, run.context.snapshot, product); } };
     }
     case 'encounter.patrol': {
       if (at.ports.room !== true) return () => undefined;

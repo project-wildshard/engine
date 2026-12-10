@@ -40,6 +40,31 @@ const owners = new WeakMap<SimHost, PlayerSeats<StealthSeat>>();
 /** This host's stealth, a seat for each player; none when the product has no stealth entry or this is no room. */
 export function nativeStealthOf(host: SimHost): PlayerSeats<StealthSeat> | undefined { return owners.get(host); }
 
+/** Whether a saved adapter's value is this host's seats continuation: one seat's law (a JSON string), or `{ lead, others }`. */
+function stealthSeatsValue(value: unknown): boolean {
+  const seat = (entry: unknown): boolean => {
+    if (typeof entry !== 'string') return false;
+    try { return v.safeParse(Saved, JSON.parse(entry)).success; } catch { return false; }
+  };
+  if (seat(value)) return true;
+  if (typeof value !== 'object' || value === null || Object.keys(value).length !== 2 || !('lead' in value) || !('others' in value)) return false;
+  const { others } = value as { others: unknown };
+  return seat((value as { lead: unknown }).lead) && typeof others === 'object' && others !== null && Object.values(others).every(seat);
+}
+/** HOST-AUDIT HA20, HA29: a room saved while this host stood (a shard before its senses port) restores on the senses. Its seats'
+ *  continuation is the only state the switch leaves without an owner, so it is retired by name before the restore: the
+ *  `player/stealth` system if the product still ships it, else the one saved adapter whose value is a stealth seat. The
+ *  senses keep no save, so everything else in the room comes back exactly. Called on a restoring host before restore. */
+export function retireNativeStealth(host: Pick<SimHost, 'retireAdapter' | 'adapters' | 'hasStep'>, saved: { readonly adapters: readonly { readonly id: string; readonly state: unknown }[] },
+  product: Pick<ShardFolder, 'section' | 'has'>): readonly string[] {
+  if (!product.has('actors/senses')) return [];
+  const named = product.has('player/stealth') ? v.safeParse(StealthRowsSchema, product.section('player/stealth')) : undefined;
+  const ids = saved.adapters.filter(entry => !host.adapters.has(entry.id) && !host.hasStep(entry.id)
+    && ((named?.success === true && entry.id === named.output.system) || stealthSeatsValue(entry.state))).map(entry => entry.id);
+  for (const id of ids) host.retireAdapter(id);
+  return ids;
+}
+
 /** Read the page's own stealth rows now, when its client plan enters stealth; the returned step installs them on one room host.
  *  HOST-AUDIT HA20: a shard that declares `actors/senses` hides, is seen and ambushes there (`worldSenses.ts`), so this
  *  older host installs nothing for it: no grass meter, crouch law, Hidden state or sneak multiplier. */

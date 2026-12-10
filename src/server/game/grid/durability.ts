@@ -12,6 +12,7 @@ import { clientStateFromRegion, clientStateSave, restoreClientState } from '../.
 import { ClientCheckpointSchema, type ClientCheckpoint } from '@wildshard/format/clientState';
 import type { ShardfileSimulation } from '../shard/simulation';
 import { saveRevision } from '@wildshard/engine/game/shardfile/saveRevision';
+import { isCredit, questBooks } from '@wildshard/engine/quest/players';
 
 const schema = v.nullable(v.looseObject({ revision: v.pipe(v.number(), v.integer(), v.minValue(1)),
   snapshot: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(128 * 1024 * 1024))), logical: v.optional(v.nullable(ClientCheckpointSchema), null),
@@ -49,6 +50,23 @@ export function carryRefusedSave(source: Shardfile, sim: ShardfileSimulation, sa
   try { if (restoreClientState(source, sim, new Map(), clientStateFromRegion(source, saved, 0))) return true; } catch { /* its script state is past reading: the flags aren't */ }
   sim.host.flags.restore(saved.flags);
   return false;
+}
+
+/**
+ * HOST-AUDIT HA29 (HD23): a native world's own save on a build that changed its world (a shard moved its creatures onto
+ * camps, so its bodies and their owners differ) opens a fresh world seeded with the save's flags; this carries the rest of
+ * its progress across: each quest's step by id, every other player's book, kill credit, the quest records (rewards paid,
+ * creature records) and the receipts already filed, so nothing is paid twice. Bodies, script memory and every owner's
+ * continuation restart, as HA29's save rule says. Call it on the fresh host before its first step.
+ */
+export function carryRefusedNativeProgress(host: SimHost, saved: Omit<SimSnapshot, 'physics'>): void {
+  host.flags.restore([...new Set([...host.flags.all, ...saved.flags])]);
+  host.questFlags.restoreCredit(saved.credit ?? saved.flags.filter(isCredit));
+  host.restorePendingKillCredit(saved.pendingKillCredit);
+  for (const quest of host.quests) { const state = saved.quests.find(entry => entry.id === quest.def.id); if (state !== undefined) quest.restore(state); }
+  if (saved.books !== undefined) (host.questStore ?? questBooks(host)).restore(saved.books);
+  Object.assign(host.slots.questState, structuredClone(saved.slots.questState));
+  host.slots.ledgerDedupe.splice(0, host.slots.ledgerDedupe.length, ...new Set([...host.slots.ledgerDedupe, ...saved.slots.ledgerDedupe]));
 }
 
 /** Durable local continuation and rewards for one stable placement; coordinates never enter a save key. */

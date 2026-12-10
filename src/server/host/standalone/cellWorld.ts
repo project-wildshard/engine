@@ -12,7 +12,7 @@ import { decodeSimSnapshot, type SimSnapshot } from '@wildshard/engine/sim/snaps
 import { restoreSimHost } from '@wildshard/engine/sim/restore';
 import type { SaveStore } from '@wildshard/engine/saves/store';
 import type { GridCell } from '@wildshard/engine/game/grid/assembly';
-import { carryRefusedSave, importPageProgress } from '@wildshard/engine/game/grid/durability';
+import { carryRefusedNativeProgress, carryRefusedSave, importPageProgress } from '@wildshard/engine/game/grid/durability';
 import { regionalRuntimeCheckpoint } from '@wildshard/engine/game/grid/runtimeCheckpoint';
 import type { GridResident } from '@wildshard/engine/game/grid/simulation';
 import { bindShardfileSim, createShardfileSim, type ShardfileSimPorts, type ShardfileSimulation } from '@wildshard/engine/game/shard/simulation';
@@ -208,7 +208,8 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
     host.respawn.served = true; actRoutes(host).introLocks = true;
     const owned = ownedOf(host, input, options.owned, options.profiles, options.shard), fallFloor = (): FallFloor => fallFloorOf(input, host, lone);
     return { host, owned, fallFloor, fall: fallFloor(), resident, dispose: () => { resident.dispose(); }, fact, effects: () => resident.effects,
-      adopt: () => { regionalRuntimeCheckpoint(options.saves, placed, saveRevision(input.shard.identity)).restore({ animals: [...host.entities.values()] }); return true; }, step: inputs => {
+      // HOST-AUDIT HA29: a refused save of this world's own (its shard changed its world) still carries its quest progress
+      adopt: saved => { if (saved !== undefined) carryRefusedNativeProgress(host, saved); regionalRuntimeCheckpoint(options.saves, placed, saveRevision(input.shard.identity)).restore({ animals: [...host.entities.values()] }); return true; }, step: inputs => {
       const player = leadSeat(host);
       near?.update(player.position.x, player.position.z);
       stepResident(resident, player.id, inputs);
