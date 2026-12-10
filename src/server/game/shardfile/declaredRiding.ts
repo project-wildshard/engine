@@ -7,6 +7,7 @@ import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { CharacterMotor } from '@wildshard/engine/physics/CharacterMotor';
 import { tagOf } from '@wildshard/engine/physics/surface';
+import { CHUNK_HALF } from '@wildshard/engine/core/config';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { commandReins, MountedBody, mountedMotorOptions, mountGRAVITY, REINS_STAND_TURN, type HorseSpeeds, type MountedRider, type MountedWorld, type ReinsFrameRow } from '../../../shared/game/riding/physics';
@@ -93,7 +94,12 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     if (hook !== undefined) host.events.emit('mount.released', { player: seat.player.id, mount: a.entityId, hook, cause });
   };
   const heightAt = (x: number, z: number): number => host.groundHeightAt(x, z);
-  const world: MountedWorld = { get physics() { return host.physics; }, heightAt, waterLevel: () => -Infinity, wetAt: undefined,
+  /** HA17: the water a mount fords and swims in is the host's declared bodies (SimHost.useWater), read at the feet of the
+   *  seat stepping: its rest surface is the level there, and dry land has none. */
+  const surfaceAt = (x: number, z: number): number | null => host.water?.surfaceAt(x, z) ?? null;
+  let stepping: { readonly x: number; readonly z: number } = { x: 0, z: 0 };
+  const world: MountedWorld = { get physics() { return host.physics; }, heightAt,
+    waterLevel: () => surfaceAt(stepping.x, stepping.z) ?? -Infinity, wetAt: (x, z) => surfaceAt(x, z) !== null,
     stampede: () => null, thrown: () => undefined };
   /** A ridden creature's own capsule stands aside under the mount's, and comes back where the ride left it. */
   const holdOwnBody = (a: AnimalSim, ridden: boolean): void => {
@@ -147,8 +153,10 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     }
     if (seat.horse !== null) body.placeRider(dt, 1, a, seat.rider, world);
   };
+  /** HA17: a mount keeps to its cell: the reins stop it short of the edge, as far as the row's margin asks. */
+  const inCell = (x: number, z: number, margin: number): boolean => Math.abs(x) < CHUNK_HALF - margin && Math.abs(z) < CHUNK_HALF - margin;
   const frame: ReinsFrameRow = { forward: 0, turn: 0, touchX: 0, touchY: 0, gallop: false, jump: false, drawing: false, moveScale: 1,
-    phase: 0, feet: { x: 0, z: 0 }, roads: undefined, inBounds: () => true, refuses: () => false, wet: false };
+    phase: 0, feet: { x: 0, z: 0 }, roads: undefined, inBounds: inCell, refuses: () => false, wet: false };
   const motion = { velocityX: 0, velocityZ: 0, grounded: true, swimming: false, hover: false };
   const rideOf = (seat: Seat): SimRide => ({
     motionSample: (): SimPlayerMotionSample => { motion.velocityX = seat.rider.velocity.x; motion.velocityZ = seat.rider.velocity.z; motion.grounded = seat.rider.onGround; return motion; },
@@ -162,6 +170,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
       if (command !== undefined) seat.player.yaw = command.yaw;
       seat.player.impulse.set(0, 0, 0);
       commandReins(frame, command); frame.feet = seat.body.feet; frame.moveScale = seat.player.moveScale;
+      frame.wet = surfaceAt(seat.body.feet.x, seat.body.feet.z) !== null;
       seat.body.read(dt, frame);
       const w = wings.get(a.species);
       if (w !== undefined) {
@@ -172,6 +181,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     },
     step: dt => {
       const a = seat.horse; if (a === null) return;
+      stepping = seat.body.feet;
       const air = seat.flight, w = wings.get(a.species);
       if (air !== null && w !== undefined) { flyStep(seat, a, air, w, dt); return; }
       seat.body.stepBody(dt, a, seat.rider, world);
@@ -206,7 +216,7 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     seat.horse = a; a.driven = true; a.yOffset = 0; a.setMotion(a.yaw, 0, 2); holdOwnBody(a, true);
     body.heading = a.yaw; body.speed = 0; body.feet.copy(a.position);
     body.motor = withOwner(null, () => new CharacterMotor(host.physics, mountedMotorOptions(a.scale, a)));
-    body.settleBody(); body.landBody(world); body.eyeY = body.feet.y;
+    stepping = body.feet; body.settleBody(); body.landBody(world); body.eyeY = body.feet.y;
     seat.player.motor.setEnabled(false);
     rides.delete(seat);
     seat.player.modes.enter('ride', rideFor(seat));
