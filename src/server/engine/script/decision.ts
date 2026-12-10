@@ -535,7 +535,8 @@ export class DecisionHost {
     if (op === 12) this.id(row, 'cues', a);
     if (op === 13) this.id(row, 'channels', a);
     if (op === 14) this.id(row, 'impulses', a);
-    if (op === 15) check(target === 0 && integer(a, 1, 4), 'encounter verb');
+    // phase, win, fail, guard and (HOST-AUDIT HA18) begin: a scripted fight's start (`ENCOUNTER_BEGIN_VERB`)
+    if (op === 15) check(target === 0 && integer(a, 1, 5), 'encounter verb');
     if (op === 16) this.id(row, 'weather', a);
     if (op === SCRIPT_COMMANDS.lockable) check((a === 0 || a === 1) && b === 0 && command[4] === 0, 'lockable value');
     if (op === SCRIPT_COMMANDS.heal) check(a > 0 && a <= 1_000_000 && b === 0 && command[4] === 0, 'heal amount');
