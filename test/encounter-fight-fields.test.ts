@@ -192,3 +192,15 @@ test('HA18 flags: a fight waits dormant for its wake flag, arms on that step, an
     expect(host.flags.has('dead:beast'), 'its body stands again').toBe(false);
   } finally { host.dispose(); }
 });
+
+test('HA18 flags (Codex r1): a scripted fight that waits on its wake flag begins only once the flag holds', () => {
+  const { host, fight } = arena({ scripted: true, flags: { wake: 'used:altar' } });
+  try {
+    fight.applyDecision(ENCOUNTER_BEGIN_VERB, 0); tick(host, 30);
+    expect(fight.boss.state, 'begun before its wake').toBe('dormant');
+    host.flags.set('used:altar'); tick(host);
+    expect(fight.boss.state, 'woken, it waits for its row').toBe('armed');
+    fight.applyDecision(ENCOUNTER_BEGIN_VERB, 0);
+    until(host, () => fight.boss.state === 'fight');
+  } finally { host.dispose(); }
+});

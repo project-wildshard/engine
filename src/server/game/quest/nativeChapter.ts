@@ -24,9 +24,11 @@ const nativeChapter = v.strictObject({ id: chapterName, rows: ChapterDirectorSch
  * chapter, so it is read when a cue runs.
  */
 export interface DeclaredWake { readonly encounter: string; readonly entity: string; readonly summon: () => void;
-  /** HOST-AUDIT HA18: the fight's own row names its wake and win flags (`flags`), so the wake row neither summons it nor files
-   *  its death flag: its cues are the page's alone. */
-  readonly own?: boolean }
+  /** HOST-AUDIT HA18: what the fight's own row names (`flags`): its wake flag (the wake row summons nothing), its won flag
+   *  (the wake row files no death flag). Each half stays the wake row's while the fight names none. */
+  readonly own?: OwnWakeFlags }
+/** HA18: which of a wake row's two jobs the fight's own `flags` took over. */
+export interface OwnWakeFlags { readonly wake: boolean; readonly won: boolean }
 /** Renderer-free chapter entry. Closed rows borrow the declared wake fight
  * and reward owners; the caller retains its existing step and save envelope. */
 export function installNativeChapterDirector(host: SimHost, director: Awaited<ReturnType<typeof readDirectorDocument>>, input: unknown, restoring = false, declared?: DeclaredWake): {
@@ -83,13 +85,14 @@ export function installNativeChapterDirector(host: SimHost, director: Awaited<Re
  *  own continuation), its win files the row's death flag, and its body standing again clears it. */
 function bindDeclaredWake(host: SimHost, input: unknown, declared: DeclaredWake): (cue: string, cues: ReadonlyMap<string, { readonly operation: string }>) => void {
   const row = parseWakeEncounter(input);
-  if (declared.own === true) return (id, cues) => { if (!cues.has(id)) throw new Error('Unknown native chapter cue'); };
-  host.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === declared.encounter && outcome === 'won') host.flags.set(row.deadFlag); }, host.scope);
-  host.onStep(`${row.step}.declared`, () => {
-    if (host.flags.has(row.deadFlag) && host.entities.get(declared.entity)?.alive === true) host.flags.clear(row.deadFlag);
-  });
+  if (declared.own?.won !== true) {
+    host.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === declared.encounter && outcome === 'won') host.flags.set(row.deadFlag); }, host.scope);
+    host.onStep(`${row.step}.declared`, () => {
+      if (host.flags.has(row.deadFlag) && host.entities.get(declared.entity)?.alive === true) host.flags.clear(row.deadFlag);
+    });
+  }
   return (id, cues) => {
     const cue = cues.get(id); if (cue === undefined) throw new Error('Unknown native chapter cue');
-    if (cue.operation === 'wake') declared.summon();
+    if (cue.operation === 'wake' && declared.own?.wake !== true) declared.summon();
   };
 }

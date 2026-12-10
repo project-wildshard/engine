@@ -366,6 +366,8 @@ export class PhaseEncounter {
   /** HA18: begin a scripted fight that waits (dormant or armed); its intro starts on the next step. */
   private begin(): void {
     if (this.spec.scripted !== true || (this.boss.state !== 'dormant' && this.boss.state !== 'armed')) return;
+    // HA18 `flags.wake` (Codex r1): a fight that waits on its wake flag begins only once the flag holds
+    const wake = this.spec.flags?.wake; if (wake !== undefined && !this.sim.flags.has(wake)) return;
     this.boss.arm(); this.begun = true;
   }
 }

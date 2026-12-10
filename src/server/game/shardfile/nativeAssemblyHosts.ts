@@ -55,7 +55,7 @@ import { installNativeEliteFeature, readEliteFeature } from '../quest/eliteFeatu
 import { eliteDrops } from '../quest/eliteDrops';
 import { installQuestKillSteps } from '../quest/killSteps';
 import { declaredQuestBodies } from '../quest/declaredQuestBodies';
-import { installNativeChapterDirector } from '../quest/nativeChapter';
+import { installNativeChapterDirector, type OwnWakeFlags } from '../quest/nativeChapter';
 import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
 import { readNativeQuestSecret } from '../quest/nativeSecret';
 import { installMountedPlayer } from '../riding/native';
@@ -98,11 +98,11 @@ export interface AssemblyRun<C extends NativeAssemblyContext> {
   declared?: ReadonlyMap<string, RuntimeEncounter>;
 }
 /** OF22c1: the declared boss fight on a chapter wake row's spawn, if the shard declares one. */
-export function declaredWakeFight(shard: Pick<Shardfile, 'encounters'>, spawn: string): { readonly encounter: string; readonly entity: string; readonly own: boolean } | undefined {
+export function declaredWakeFight(shard: Pick<Shardfile, 'encounters'>, spawn: string): { readonly encounter: string; readonly entity: string; readonly own: OwnWakeFlags } | undefined {
   const row = shard.encounters.find(entry => entry.entity === spawn && entry.kind === 'boss');
-  // HOST-AUDIT HA18: a fight that declares its own `flags` wakes and files its win itself (read loosely until the pin)
-  const own = row !== undefined && (row as { readonly flags?: unknown }).flags !== undefined;
-  return row === undefined ? undefined : { encounter: row.id, entity: row.entity, own };
+  // HOST-AUDIT HA18: a fight that declares its own `flags` wakes or files its win itself, each apart (read loosely until the pin)
+  const flags = (row as { readonly flags?: { readonly wake?: string; readonly won?: string } } | undefined)?.flags;
+  return row === undefined ? undefined : { encounter: row.id, entity: row.entity, own: { wake: flags?.wake !== undefined, won: flags?.won !== undefined } };
 }
 type Step<C extends NativeAssemblyContext> = (run: AssemblyRun<C>) => void;
 const combatOf = <C extends NativeAssemblyContext>(run: AssemblyRun<C>) => need(run.context.combat, 'Native assembly requires its combat frame');

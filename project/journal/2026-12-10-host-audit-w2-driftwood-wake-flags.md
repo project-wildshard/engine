@@ -16,3 +16,7 @@ Proof, Driftwood (linked scratch, sdk main, format w2-format-all plus flags, thi
 on the old build (20,597 ticks, the altar pressed at 19,064) played on old and new: every body and the player equal
 every tick at full precision, all 83 events (blows, deaths, flag sets) equal, through the Captain's death (20,476) and
 `dead:captain` (20,477). With the flag check disabled he never stands: the flag is what wakes him.
+
+Codex round 1 on the format: each flag is taken over apart (`OwnWakeFlags`): a fight naming only `wake` leaves the
+chapter's death flag to the chapter, one naming only `won` leaves its summon. A scripted fight that waits on its wake
+flag ignores its row's begin until the flag holds. The Driftwood tape stays equal every tick.
