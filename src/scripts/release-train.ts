@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
-  stepFailure, trainCut, assetWaitPolls, type Alias, type Leg, type Run } from './release-train-proof.mjs';
+  stepFailure, trainCut, assetWaitPolls, mainWorkflowRefusal, type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
 import { latestReleaseRef, releaseDueFromRefs, reminderLine, supersededTags } from './release-due.mjs';
@@ -19,6 +19,7 @@ import { readPublication } from './server-release/sign.mjs';
 import { keepReleaseProof, openReleaseRun } from './release-run.mjs';
 import { stageClock, timesFile } from './release-times.mjs';
 import { noteProblem } from './changelog.mjs';
+import { cancelledRunIds, mainRunsPath, mainRunsRed, mergeBackOf, mergeBackParent } from './release-gate.mjs';
 
 const repo = 'project-wildshard/engine';
 const digest = /^sha256:[a-f0-9]{64}$/u;
@@ -252,16 +253,45 @@ async function main(args: string[]) {
   if (unattributed !== undefined) throw new Error(unattributed);
 
   const intended = prepared ? git(['rev-parse', `${prepared}^`]) : trainCut(process.env);
-  const candidates = JSON.parse(gh(['run', 'list', '-R', repo, '--workflow', 'ci.yml', '--branch', 'main',
-    '--status', 'success', ...(intended ? ['--commit', intended] : []), '--limit', '100',
-    '--json', 'databaseId,headSha,status,conclusion'])) as Run[];
-  const green = candidates.filter(row => row.conclusion === 'success' && row.status === 'completed' &&
+  // Jake 2026-12-10, "less waiting on CI": the last release's merge-back has no run of its own. When it only stamps that release
+  // over its main-side parent (release-gate.mjs mergeBackParent: CHANGELOG.md and package.json's version, from the tag's commit),
+  // the parent's green run stands for it: the cut is the merge-back commit, its proof that run. `proof` is the commit that run ran.
+  // A merge-back whose own run failed, or has a green one of its own, is cut on that run, never on its parent's.
+  const runsAt = (status: string, commit?: string) => JSON.parse(gh(['run', 'list', '-R', repo, '--workflow', 'ci.yml', '--branch', 'main',
+    '--status', status, ...(commit ? ['--commit', commit] : []), '--limit', '100', '--json', 'databaseId,headSha,status,conclusion'])) as Run[];
+  let mergeBack = mergeBackOf(root, previous);
+  if (mergeBack !== null) {
+    // A red run at the merge-back itself (a cancel that hid a failed job counts) leaves it to its own run.
+    const api = (path: string) => JSON.parse(retryRead(() => command(root, 'gh', ['api', `repos/${repo}/${path}`]))) as unknown;
+    const at = api(mainRunsPath(mergeBack.commit));
+    const jobs = new Map(cancelledRunIds(at).map(id => [id, api(`actions/runs/${id}/jobs?filter=latest&per_page=100`)]));
+    if (mainRunsRed(at, id => jobs.get(id))) mergeBack = null;
+  }
+  const intendedProof = intended ? mergeBackParent(root, intended) ?? undefined : undefined;
+  const candidates = intended ? [...runsAt('success', intended), ...(intendedProof ? runsAt('success', intendedProof) : [])] : runsAt('success');
+  const ownGreen = new Set(candidates.map(row => row.headSha));
+  const rows: (Run & { proof?: string })[] = candidates.flatMap(row => mergeBack !== null && row.headSha === mergeBack.proof && !ownGreen.has(mergeBack.commit)
+    ? [row, { ...row, headSha: mergeBack.commit, proof: row.headSha }] : [row]);
+  const green = rows.filter(row => row.conclusion === 'success' && row.status === 'completed' &&
     sha.test(row.headSha) && (!intended || row.headSha === intended) && ancestor(previous, row.headSha) &&
     ancestor(row.headSha, mainRef) && required.every(commit => ancestor(commit, row.headSha)));
   green.sort((a, b) => a.headSha === b.headSha ? b.databaseId - a.databaseId : ancestor(a.headSha, b.headSha) ? 1 : -1);
   // Meta LEAN-RELEASE LR2 (D4): a green main is a cut; its checks run at the steps they guard (notes, prefill).
-  const source = green.find(row => provesTrainSource(runView(row.databaseId), row.headSha));
+  const source = green.find(row => provesTrainSource(runView(row.databaseId), row.proof ?? row.headSha));
   if (!source) throw new Error('No eligible green main CI contains the previous release');
+  if (source.proof !== undefined) {
+    // A merge-back cut is vouched for by its parent: every workflow on that parent must be green too, as repo-kit's cut check
+    // asks of a cut with its own runs (it skips them for a --from that has no exact-SHA green run).
+    const refusal = mainWorkflowRefusal(JSON.parse(gh(['run', 'list', '-R', repo, '--commit', source.proof, '--limit', '100',
+      '--json', 'databaseId,name,event,headBranch,headSha,status,conclusion'])), source.proof);
+    if (refusal !== undefined) throw new Error(`The merge-back cut ${source.headSha.slice(0, 10)} rides on ${source.proof.slice(0, 10)}: ${refusal}`);
+  }
+  // repo-kit's cut check wants exact-SHA green on --from, which a merge-back never has: `--proof` names the green parent it rides on
+  // (this train has read the merge-back's content, release-gate.mjs mergeBackParent, and the parent's workflows above).
+  const proofArgs = source.proof === undefined ? [] : ['--proof', source.proof];
+  if (proofArgs.length > 0 && !readFileSync(join(root, '..', 'repo-kit', 'scripts', 'release-branch.mjs'), 'utf8').includes("'--proof'")) {
+    throw new Error(`The cut is a merge-back riding on ${source.proof?.slice(0, 10)}, and repo-kit's release-branch.mjs has no --proof yet: wait for a green main CI on a descendant of ${lastTag}`);
+  }
   if (!prepared && Number(git(['rev-list', '--no-merges', '--count', `${cadence.build}..${source.headSha}`])) === 0) {
     throw new Error(`Newest eligible green main has no changes since ${cadence.tag}`);
   }
@@ -298,7 +328,7 @@ async function main(args: string[]) {
       const refused = readFileSync(notes, 'utf8').split('\n').filter(line => line.startsWith('- '))
         .map(line => [line, noteProblem(line.slice(2).trim())]).filter(([, problem]) => problem !== null);
       if (refused.length > 0) throw new Error(`The changelog push guard refuses ${refused.map(([line, problem]) => `"${line}" (${problem})`).join('; ')}`);
-      const dry = spawnSync(kit, [tag, '--prepare', '--dry-run', '--from', source.headSha, '--notes', notes],
+      const dry = spawnSync(kit, [tag, '--prepare', '--dry-run', '--from', source.headSha, ...proofArgs, '--notes', notes],
         { cwd: root, encoding: 'utf8', timeout: 300_000, env: { ...process.env, ...(process.env.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) } });
       if (dry.status !== 0) {
         const said = `${dry.stderr}`.split('\n').filter(line => line.trim() !== '' && !/^\s+at /u.test(line)).at(-1) ?? `exit ${dry.status}`;
@@ -369,10 +399,10 @@ async function main(args: string[]) {
       throw error ?? new Error(`Local QA refused the cut: ${gap}`);
     };
     if (!prepared) {
-      receipt(lane, `START ${tag} cut from ${source.headSha.slice(0, 10)}, main CI ${source.databaseId}.`);
+      receipt(lane, `START ${tag} cut from ${source.headSha.slice(0, 10)}, main CI ${source.databaseId}${source.proof === undefined ? '' : ` (the run of ${source.proof.slice(0, 10)}, the merge-back's main-side parent)`}.`);
       enter('prepare');
       // Kept with the evidence: the run's scratch is removed on exit, and a stopped prepare must still say why.
-      const prepare = () => runLogged(root, join(saved, 'prepare.log'), kit, [tag, '--prepare', '--from', source.headSha, '--notes', notes]);
+      const prepare = () => runLogged(root, join(saved, 'prepare.log'), kit, [tag, '--prepare', '--from', source.headSha, ...proofArgs, '--notes', notes]);
       try {
         await prepare();
       } catch (error) {

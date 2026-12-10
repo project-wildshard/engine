@@ -232,8 +232,22 @@ export function toonSkyOf(row: WorldDayRow, sky: ToonSky): ToonSky {
     ...(curves.dusk === undefined ? {} : { dusk: curves.dusk }), ...(curves.dawn === undefined ? {} : { dawn: curves.dawn }),
     ...keyedFrames(day.keys, TOON_PRESET, 'toon') };
   return {
-    ...sky, day: clock as unknown as ToonSky['day'], cycleSeconds: dayLength(row, 1),
+    ...sky, day: clock as unknown as NonNullable<ToonSky['day']>, cycleSeconds: dayLength(row, 1),
     dome: { ...sky.dome, look: day.dome.graph ?? sky.dome.look, radius: day.dome.radius ?? sky.dome.radius },
     clouds: { ...sky.clouds, look: puffs.model, puffs: puffs.placed as unknown as ToonSky['clouds']['puffs'] },
   };
+}
+
+/** A toon sky with its day and its length. */
+export type ToonSkyDay = ToonSky & { readonly day: NonNullable<ToonSky['day']>; readonly cycleSeconds: NonNullable<ToonSky['cycleSeconds']> };
+/** HOST-AUDIT HA6 (G2, format 0.110: the toon look's `sky.day` and `sky.cycleSeconds` may leave for the row): the toon
+ *  look's sky with its own day and length, else the first `world/days` row's (`toonSkyOf`, as the page draws it). A sky
+ *  with neither is refused by name. */
+export function toonSkyDay(sky: ToonSky, row: WorldDayRow | undefined): ToonSkyDay {
+  // read loosely: the pinned format may still say every toon sky names its day
+  const own: { readonly day?: ToonSky['day']; readonly cycleSeconds?: ToonSky['cycleSeconds'] } = sky;
+  const filled = own.day !== undefined && own.cycleSeconds !== undefined ? sky : row === undefined ? undefined : toonSkyOf(row, sky);
+  const day = (filled as { readonly day?: ToonSky['day'] } | undefined)?.day, cycle = (filled as { readonly cycleSeconds?: ToonSky['cycleSeconds'] } | undefined)?.cycleSeconds;
+  if (filled === undefined || day === undefined || cycle === undefined) throw new Error('look/toon names no sky.day or sky.cycleSeconds, and the shard has no world/days toon row');
+  return { ...filled, day, cycleSeconds: cycle };
 }

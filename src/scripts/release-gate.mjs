@@ -57,6 +57,81 @@ export function releaseOnlyParent(cwd,commit,version){
  }catch{return null;}
 }
 
+/** MERGE-BACK GREEN (Jake 2026-12-10, "less waiting on CI"): the merge commit the kit makes after a release, `chore(release):
+ * merge vX`, has no CI run of its own, yet its tree is its main-side parent's plus the release's version and notes. It counts
+ * as that parent's proof when, by content and never by message: it has exactly two parents; the second is the commit tag
+ * `vX` names (X from its own package.json) and is itself release-only over its cut (`releaseOnlyParent`), the cut being in
+ * the first parent's history; and its diff against the first parent is `CHANGELOG.md` (lines only added) and `package.json`
+ * (`version` alone, set to X), both modified with their modes unchanged, and nothing else. Returns that main-side parent,
+ * whose own green main run proves the code, or null for anything else (a conflict fix, a stray file).
+ * A shallow checkout (npm-publish's depth 4) has neither every tag nor the first parent's history: there the tag must match
+ * only when present and the history check is skipped; the gates that cut the release read it whole (release-now, the train).
+ * @param {string} cwd @param {string} commit @returns {string|null} */
+export function mergeBackParent(cwd,commit){
+ if(!SHA.test(commit))return null;
+ try{
+  const shallow=git(cwd,['rev-parse','--is-shallow-repository'],30_000)==='true';
+  const [,main,tagSide,...extra]=git(cwd,['rev-list','--parents','-n','1',commit],30_000).split(' ');
+  if(main===undefined||tagSide===undefined||!SHA.test(main)||!SHA.test(tagSide)||extra.length>0)return null;
+  const next=/** @type {unknown} */(JSON.parse(git(cwd,['show',`${commit}:package.json`],30_000)));
+  if(!record(next)||typeof next.version!=='string')return null;
+  const version=`v${next.version}`;
+  if(!tagRef.test(`refs/tags/${version}`))return null;
+  let tagged;
+  try{tagged=git(cwd,['rev-parse','--verify','--quiet',`refs/tags/${version}^{commit}`],30_000);}catch{tagged=undefined;}
+  if(tagged===undefined?!shallow:tagged!==tagSide)return null;
+  const cut=releaseOnlyParent(cwd,tagSide,version);
+  if(cut===null||(!shallow&&!reachable(cwd,cut,main)))return null;
+  const rows=git(cwd,['diff','--numstat','--no-renames',main,commit],30_000).split('\n').map(line=>line.split('\t'));
+  if(!isDeepStrictEqual(rows.map(row=>row[2]),['CHANGELOG.md','package.json'])||rows[0]?.[1]!=='0')return null;
+  // A mode change shows no lines: only a plain modification of both files, same mode, is a stamp.
+  const raw=git(cwd,['diff','--raw','--no-renames',main,commit],30_000).split('\n').map(line=>line.split('\t')[0]?.split(' ')??[]);
+  if(raw.length!==2||raw.some(row=>row[0]?.slice(1)!==row[1]||row[4]!=='M'))return null;
+  const old=/** @type {unknown} */(JSON.parse(git(cwd,['show',`${main}:package.json`],30_000)));
+  if(!record(old)||typeof old.version!=='string'||old.version===next.version)return null;
+  return isDeepStrictEqual({...old,version:next.version},next)?main:null;
+ }catch{return null;}
+}
+
+/** The merge-back of the release whose tagged commit is `build`, if main has one: `{commit, proof}`, `proof` being
+ * `mergeBackParent`'s green-run commit. Null for a prepared, unmerged or unproven merge-back.
+ * @param {string} cwd @param {string} build @param {string} [main] @returns {{commit:string,proof:string}|null} */
+export function mergeBackOf(cwd,build,main='refs/remotes/origin/main'){
+ if(!SHA.test(build))return null;
+ try{
+  const rows=git(cwd,['rev-list','--merges','--parents','--ancestry-path',`${build}..${main}`],30_000).split('\n').filter(Boolean);
+  for(const row of rows){
+   const [commit,,second]=row.split(' ');
+   if(commit===undefined||second!==build)continue;
+   const proof=mergeBackParent(cwd,commit);
+   if(proof!==null)return {commit,proof};
+  }
+ }catch{/* No merge-back is no shortcut. */}
+ return null;
+}
+
+/** A green parent never covers a merge-back whose own ci run is red. The Actions path listing main's ci push runs at `sha`; the
+ * ids of its cancelled runs (ci-early-red.yml cancels a red run behind a newer push, so a cancel can hide a failed job, and a
+ * plain supersede hides none: read those runs' jobs); and the verdict. Stricter than main-watch: any failed job in a cancelled
+ * run counts, advisory or not, and a malformed answer is red. */
+/** @param {string} sha */
+export const mainRunsPath=sha=>`actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&per_page=30`;
+/** @param {unknown} data @returns {number[]} */
+export const cancelledRunIds=data=>record(data)&&Array.isArray(data.workflow_runs)
+ ?data.workflow_runs.flatMap(run=>record(run)&&run.conclusion==='cancelled'&&typeof run.id==='number'?[run.id]:[]):[];
+/** @param {unknown} data @param {(id:number)=>unknown} jobsFor a cancelled run's jobs (Actions' run-jobs answer) @returns {boolean} */
+export function mainRunsRed(data,jobsFor){
+ if(!record(data)||!Array.isArray(data.workflow_runs))return true;
+ const failed=['failure','timed_out','startup_failure'];
+ return data.workflow_runs.some(run=>{
+  if(!record(run)||typeof run.id!=='number')return true;
+  if(typeof run.conclusion==='string'&&failed.includes(run.conclusion))return true;
+  if(run.conclusion!=='cancelled')return false;
+  const jobs=jobsFor(run.id);
+  return !record(jobs)||!Array.isArray(jobs.jobs)||jobs.jobs.some(job=>record(job)&&typeof job.conclusion==='string'&&failed.includes(job.conclusion));
+ });
+}
+
 /** A release branch's hosted CI reuses main's code proof at the cut (FR6, src/scripts/ci-selection.mjs); this is its local
  * twin: only the locally redundant metadata-only branch push can use the docs lane.
  * @param {string|undefined} refs @param {string|undefined} destination @param {string} cwd */
@@ -125,7 +200,11 @@ export function hostedReleaseProof({commit,version},cwd,{api=github,scope=at=>ex
    if(branch!==releaseBranch)continue;
    const parent=releaseOnlyParent(cwd,commit,version);
    if(parent===null||!reachable(cwd,parent,'refs/remotes/origin/main'))continue;
-   const main=greenRun(parent,'main');
+   // The cut's own green main run first. A cut at a merge-back with no green run of its own (and no failed one) is proved by
+   // the green run of the merge-back's main-side parent (mergeBackParent).
+   let main=greenRun(parent,'main');
+   const merged=main?.proves?null:mergeBackParent(cwd,parent);
+   if(merged!==null&&!mainRunsRed(api(mainRunsPath(parent)),id=>api(`actions/runs/${id}/jobs?filter=latest&per_page=100`)))main=greenRun(merged,'main');
    if(main?.proves)return {run:run.id,branch,commit,reused:main.id,parent};
   }
  }catch{/* Missing Git or Actions evidence requires the existing gate. */}

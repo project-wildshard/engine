@@ -10,7 +10,8 @@ import { addFogUniforms } from '@wildshard/engine/world/Atmosphere';
 import { wind } from '@wildshard/engine/world/worldWind';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { GraphIr } from '@wildshard/format/materialGraph';
-import { parsePaintedLook } from '@wildshard/format/paintedLook';
+import { parsePaintedLook, type PaintedNumbers } from '@wildshard/format/paintedLook';
+import { paintedNumbers, type LoosePainted } from '../../../shared/game/looks/paintedRows';
 import { loadPaintedTexture } from '../models/geometry';
 import { folderClosureFile, type ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { materialGraphIr } from '@wildshard/format/materials';
@@ -70,7 +71,7 @@ export async function folderPaintedLook(product: ShardFolder): Promise<LookStrat
     })) };
   };
   const dome = row.dome, dressing = row.dressing;
-  const look = paintedLookFromRow(row.look, { load: required, textures: [...images.values()],
+  const look = paintedLookFromRow(paintedNumbersOf(product, row.look), { load: required, textures: [...images.values()],
     ...(row.terrain === undefined ? {} : { terrain: { build: async (_terrain, field) => { await field.ready(); } } }),
     ...(row.state === undefined ? {} : { state: sceneScalar(product.slug, row.state) }),
     ...(row.lut === undefined ? {} : { lut: async () => {
@@ -129,19 +130,25 @@ export function bindPaintedMaterialMaps(product: ShardFolder, scope: Scope, look
   }
 }
 
+/** HOST-AUDIT HA6, HA7: the look's numbers, its clock from the first `world/days` row and its light from the `look/look`
+ *  style's painted preset when the section names neither (`paintedNumbers`). */
+function paintedNumbersOf(product: ShardFolder, look: LoosePainted): PaintedNumbers {
+  return paintedNumbers(look, product.shardfile.rows.days[0], product.shardfile.look.style?.lighting);
+}
+
 /** Apply the product's material-scoped painter to original props/held bodies.
  * The inherited page path and this scoped path use the same numeric light row. */
 export function folderPainterLight(product: ShardFolder, root: Object3D | null, scope?: Scope): void {
-  const row = product.section('look/painted'), seen = new Set<MeshStandardMaterial>();
+  const row = product.section('look/painted'), seen = new Set<MeshStandardMaterial>(), { light } = paintedNumbersOf(product, row.look);
   const sun = row.materialSun ?? row.look.sun.dir;
-  if (root === null) { painterLight(row.look.light, sun).install(); return; }
+  if (root === null) { painterLight(light, sun).install(); return; }
   if (scope === undefined || scope.disposed) throw new Error('Painted material lighting requires a live scope');
   root.traverse(object => {
     if (!(object instanceof Mesh)) return;
     const materials: unknown[] = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (!(material instanceof MeshStandardMaterial) || seen.has(material) || row.materialOptOut !== undefined && material.userData[row.materialOptOut] === true) continue;
-      seen.add(material); painterLightPatch(material, row.look.light, sun, scope);
+      seen.add(material); painterLightPatch(material, light, sun, scope);
     }
   });
 }

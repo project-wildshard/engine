@@ -21,6 +21,7 @@ import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { parseNativeQuestComposition } from '@wildshard/format/nativeQuestComposition';
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 import { TOON_DAY_PRESET } from '@wildshard/format/toonLook';
+import { toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import { parseWeatherProgram } from '@wildshard/format/weatherProgram';
 import { parse } from 'valibot';
 import { installGroundBoss } from '../boss/native';
@@ -333,7 +334,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     }
     case 'day.keyed-sky': { const spec = keyedSkyDaySpec(product.section('look/keyed-sky')); return run => { run.day = run.host.useDayClock(new DayCycle(spec)); }; }
     case 'day.toon': {
-      const style = product.section('look/toon').sky.day;
+      const style = toonSkyDay(product.section('look/toon').sky, shard.rows.days[0]).day; // HA6: the row's day when the look names none
       return run => { const clock = new DayCycle({ ...dayClock(TOON_DAY_PRESET, style, row.phases).spec, start: row.start }); clock.cycle = row.cycle; run.day = run.host.useDayClock(clock); };
     }
     case 'day.declared': { const clock = await readAssemblyInput<ConstructorParameters<typeof DayCycle>[0]>(product, row.clock); return run => { run.day = run.host.useDayClock(new DayCycle(clock)); }; }

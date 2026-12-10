@@ -13,6 +13,29 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.137 (2026-12-10)
+
+- Release v0.1.137: 10 green commits since v0.1.136.
+- Read the copy for this engine's chain
+- View sounds play with no game cues
+- A tint follows its bird
+- Sdk handles, centre checked early
+
+## v0.1.136 (2026-12-10)
+
+- Release v0.1.136: 3 green commits since v0.1.135.
+- Forest day clock for prod heads
+- On-demand releases have no hours
+- FER26 resume title drops day-only
+
+## v0.1.135 (2026-12-10)
+
+- Release v0.1.135: 68 green commits since v0.1.134.
+- Keep-away takes the nearest place
+- Keep-away; a view slot hides
+- Three tests read renamed fixtures
+- Optional zig-zag flight
+
 ## v0.1.134 (2026-12-09)
 
 - Release v0.1.134: 49 green commits since v0.1.133.

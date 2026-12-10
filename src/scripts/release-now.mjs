@@ -4,10 +4,15 @@
 // commits since the last cut and runs the whole train in one go, holding release.lock: staging (cut, QA, staging go-live,
 // npm next), the tag, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans whose Ship rows it
 // carries, and whose npm-final.mjs checks npm latest detached: meta FAST-ENGINE-RELEASE FER1, FER37). It refuses when a
-// release holds the lock, the last cut is under an hour old (release-due.mjs), it is outside 08:00 to 22:00 Cancún, or
-// main has nothing new. Jake may waive the hours for one release: ALLOW_OUTSIDE_RELEASE_HOURS="<his words, when>" (named
-// in the receipts; meta asks 12-02 row 37, Jake 12-02 23:10: "Waive it tonight"). A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold
-// inside the release and runs this again, which resumes the prepared tag (Jake 11-30, FER26).
+// release holds the lock, the last cut is under an hour old (release-due.mjs), or main has nothing new or no green full
+// CI; a merge-back that only stamps the last release over a green main commit counts as that commit's run (see eligibleGreen,
+// release-gate.mjs mergeBackParent, docs/server-release.md "The merge-back is green by its parent"), so a release never
+// waits for a fresh CI on its own merge-back. An on-demand release has no hours: it starts at any hour (meta LEAN-RELEASE D12;
+// Jake 2026-12-10: "Ok the timer is off and it's on demand so we can nuke the 10pm to 8am quiet period for on demand, and
+// keep it for timers"). The 08:00
+// to 22:00 Cancún window binds only a timer-driven run (`decide({ timer: true })`); nothing in this repo schedules one
+// today. A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold inside the release
+// and runs this again, which resumes the prepared tag (Jake 11-30, FER26).
 //
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs [--dry-run]   the decision and the train's steps; runs nothing
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live        decide, and when it may, run the train
@@ -23,17 +28,22 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statS
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cancelledRunIds, mainRunsPath, mainRunsRed, mergeBackOf, mergeBackParent } from './release-gate.mjs';
+import { provesTrainSource } from './release-train-proof.mjs';
 import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
 import { dropOnExit, running, takeLock } from './release-lock.mjs';
 import { noteProblem } from './changelog.mjs';
 import { readTimes, timesFile } from './release-times.mjs';
 
 const HOUR = 3_600_000;
-/** Cancún is UTC-5 all year (no DST). A release starts only from 08:00 to 22:00 there (LEAN-RELEASE D1, grill Q14). */
+/** Cancún is UTC-5 all year (no DST). A timer-driven release starts only from 08:00 to 22:00 there (LEAN-RELEASE D1, grill
+ * Q14); an on-demand one at any hour (Jake 2026-12-10, meta LEAN-RELEASE D12). */
 export const CANCUN_OFFSET_HOURS = -5;
 export const DAY_HOURS = { from: 8, to: 22 };
 /** Cancún's hour of the day at `now`. @param {number} now */
 export const cancunHour = (now) => new Date(now + CANCUN_OFFSET_HOURS * HOUR).getUTCHours();
+/** Whether a timer-driven release may start at `now`: 08:00 to 22:00 Cancún. @param {number} now */
+export const inReleaseHours = (now) => { const hour = cancunHour(now); return hour >= DAY_HOURS.from && hour < DAY_HOURS.to; };
 
 /** The next patch tag. @param {string} tag */
 export const nextTag = (tag) => { const [a, b, c] = tag.slice(1).split('.').map(Number); return `v${a}.${b}.${(c ?? 0) + 1}`; };
@@ -75,42 +85,54 @@ export function startedBy(log, tag) {
  * The newest green main CI run the train may cut (meta FAST-ENGINE-RELEASE FER3): it descends from the last release's
  * build, is on origin/main, and carries commits since that build. The train's own pick (release-train.ts) adds its
  * proofs on top; this only says one exists. Of several, the one carrying the most commits.
+ *
+ * A merge-back stands in for its own run (Jake 2026-12-10, "less waiting on CI"): `mergeBack` is the last release's
+ * merge-back commit with the main-side parent whose green run proves it (release-gate.mjs `mergeBackOf`, which has read its
+ * diff: only CHANGELOG.md and package.json's version, from the release tag's commit). A green run on that `proof` makes the
+ * merge-back commit itself eligible, `{ sha: <merge-back>, proof: <the green commit> }`, so the next cut need not wait for a
+ * CI run on a commit that only stamps a version and notes. The released code is that green tree.
  * @param {{ headSha: string, conclusion: string }[]} runs @param {string} build @param {(args: string[]) => string} readGit
- * @returns {{ sha: string, newCommits: number } | null}
+ * @param {{ commit: string, proof: string } | null} [mergeBack]
+ * @returns {{ sha: string, newCommits: number, proof?: string } | null}
  */
-export function eligibleGreen(runs, build, readGit) {
-  /** @type {{ sha: string, newCommits: number } | null} */ let best = null;
+export function eligibleGreen(runs, build, readGit, mergeBack = null) {
+  /** @type {{ sha: string, newCommits: number, proof?: string } | null} */ let best = null;
+  // A merge-back with a green run of its own is cut on that run; the parent's covers only one with none.
+  const own = new Set(runs.filter(run => run.conclusion === 'success').map(run => run.headSha));
   for (const run of runs) {
-    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha) continue;
-    let newCommits;
-    try {
-      readGit(['merge-base', '--is-ancestor', build, run.headSha]);
-      readGit(['merge-base', '--is-ancestor', run.headSha, 'refs/remotes/origin/main']);
-      newCommits = Number(readGit(['rev-list', '--no-merges', '--count', `${build}..${run.headSha}`]));
-    } catch { continue; }
-    if (newCommits > 0 && newCommits > (best?.newCommits ?? 0)) best = { sha: run.headSha, newCommits };
+    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha)) continue;
+    const covered = mergeBack !== null && run.headSha === mergeBack.proof && !own.has(mergeBack.commit);
+    for (const sha of covered ? [run.headSha, mergeBack.commit] : [run.headSha]) {
+      if (sha === best?.sha) continue;
+      let newCommits;
+      try {
+        readGit(['merge-base', '--is-ancestor', build, sha]);
+        readGit(['merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main']);
+        newCommits = Number(readGit(['rev-list', '--no-merges', '--count', `${build}..${sha}`]));
+      } catch { continue; }
+      if (newCommits > 0 && newCommits > (best?.newCommits ?? 0)) best = { sha, newCommits, ...(sha === run.headSha ? {} : { proof: run.headSha }) };
+    }
   }
   return best;
 }
 
 /**
- * Start a release now? It refuses when a release holds the lock, it is outside 08:00 to 22:00 Cancún, the last cut is under
- * an hour old or main has nothing new (LEAN-RELEASE D1). `eligible` is `eligibleGreen`'s answer; when not read the main-watch
- * verdict `green` stands in for it. `resume` (FER26) is a prepared, untagged tag this lane started, or one handed back: it
+ * Start a release now? It refuses when a release holds the lock, the last cut is under an hour old or main has nothing new
+ * (LEAN-RELEASE D1). Only a `timer` run also refuses outside 08:00 to 22:00 Cancún; on demand has no hours (D12).
+ * `eligible` is `eligibleGreen`'s answer; when not read the main-watch verdict `green` stands in for it. `resume` (FER26) is a prepared, untagged tag this lane started, or one handed back: it
  * reruns that tag, whatever the hour's cadence says. `started` is the lane that started the next tag, if any; `lane` is ours.
  * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
  *   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
- *   eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, waiver?: string }} input
+ *   eligible?: { sha: string, newCommits: number, proof?: string } | null, resume?: string, now: number, timer?: boolean }} input
  * @returns {{ start: boolean, tag: string, why: string, resume?: boolean }}
  */
-export function decide({ due, holder, started, lane, green, eligible, resume, now, waiver }) {
+export function decide({ due, holder, started, lane, green, eligible, resume, now, timer = false }) {
   const tag = due.next ?? nextTag(due.tag);
   const minutes = Math.floor((now - Date.parse(due.cutAt)) / 60_000);
   const age = minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
   if (holder) return { start: false, tag, why: `${holder.tag} is running, lane ${holder.lane}; one release at a time` };
-  const hour = cancunHour(now);
-  if ((hour < DAY_HOURS.from || hour >= DAY_HOURS.to) && !waiver) {
-    return { start: false, tag: resume ?? tag, why: `it is ${String(hour).padStart(2, '0')}:00 Cancún; releases start from 08:00 to 22:00 (meta LEAN-RELEASE D1)` };
+  if (timer && !inReleaseHours(now)) {
+    return { start: false, tag: resume ?? tag, why: `it is ${String(cancunHour(now)).padStart(2, '0')}:00 Cancún; a timer starts releases from 08:00 to 22:00 (meta LEAN-RELEASE D1, D12)` };
   }
   if (resume !== undefined) return { start: true, tag: resume, resume: true, why: `${resume} resumes: prepared and held (FER26); no release running` };
   if (started !== undefined && started !== lane) return { start: false, tag, why: `${tag} was started by ${started}; that lane finishes it, or its HANDOFF frees it` };
@@ -119,7 +141,9 @@ export function decide({ due, holder, started, lane, green, eligible, resume, no
   if (eligible === null) return { start: false, tag, why: `no eligible green main CI carries commits since ${due.tag}${green === false ? ' (main tip is red)' : ''}` };
   if (eligible === undefined && green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
   const source = eligible === undefined ? 'main green'
-    : `green main ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}${green === false ? ' (main tip red; the cut is that green commit)' : ''}`;
+    : eligible.proof === undefined
+      ? `green main ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}${green === false ? ' (main tip red; the cut is that green commit)' : ''}`
+      : `merge-back ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}: it only stamps the last release over green main ${eligible.proof.slice(0, 10)}${green === false ? ' (main tip red)' : ''}`;
   return { start: true, tag, why: `${due.newCommits} commits since ${due.tag}, cut ${age} ago; ${source}; no release running` };
 }
 
@@ -268,10 +292,11 @@ export function parseCut(argv) {
   return sha;
 }
 
-/** The CI runs a cut may use: every run, or with `--cut` only that commit's. @template {{ headSha: string }} Run
- * @param {readonly Run[]} runs @param {string | undefined} cut @returns {Run[]} */
-export function cutRuns(runs, cut) {
-  return cut === undefined ? [...runs] : runs.filter(run => run.headSha === cut);
+/** The CI runs a cut may use: every run, or with `--cut` only that commit's (and, when it is a merge-back, its `proof`'s).
+ * @template {{ headSha: string }} Run
+ * @param {readonly Run[]} runs @param {string | undefined} cut @param {string} [proof] @returns {Run[]} */
+export function cutRuns(runs, cut, proof) {
+  return cut === undefined ? [...runs] : runs.filter(run => run.headSha === cut || run.headSha === proof);
 }
 
 /** v0.1.129's production tag step made its annotated tag, then its push was refused: the local tag stayed, and the next
@@ -286,8 +311,8 @@ export function publishedRefs(refs, remote) {
 
 export function stepEnv(base, step, lane) {
   // v0.1.129's production tag push was refused: ALLOW_OUTSIDE_RELEASE_HOURS reached the push hook, which wants every set
-  // ALLOW_* named in an outgoing commit or tag (J381). The waiver is this command's own gate, decided before any step and
-  // named in its receipts; a step never carries it.
+  // ALLOW_* named in an outgoing commit or tag (J381). The waiver is gone (on demand has no hours since 2026-12-10, D12), but
+  // a shell that still exports it must not hold a release's push, so a step never carries it.
   const { ALLOW_OUTSIDE_RELEASE_HOURS: _waiver, ...rest } = base;
   return { ...rest, ...step, WS_LANE_NAME: lane, ...(base.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) };
 }
@@ -306,15 +331,32 @@ function decisionNow(root, lane, cut) {
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
   // FER18: a superseded cut is no release; the clock reads the one before it, and the next version comes after both.
   const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now(), supersededTags(log));
-  /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
+  /** @type {{ sha: string, newCommits: number, proof?: string } | null | undefined} */ let eligible;
   if (due.status === 'due') {
-    const runs = JSON.parse(execFileSync('gh', ['run', 'list', '-R', 'project-wildshard/engine', '--workflow', 'ci.yml', '--branch', 'main',
-      '--status', 'success', ...(cut === undefined ? [] : ['--commit', cut]), '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
+    // The last release's merge-back has no run of its own; the green run of its main-side parent stands for it.
+    const gh = (/** @type {string[]} */ args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8', timeout: 60_000 });
+    const list = (/** @type {string} */ status, /** @type {string | undefined} */ commit) => JSON.parse(gh(['run', 'list', '-R', 'project-wildshard/engine',
+      '--workflow', 'ci.yml', '--branch', 'main', '--status', status, ...(commit === undefined ? [] : ['--commit', commit]), '--limit', '30', '--json', 'databaseId,headSha,conclusion']));
+    const api = (/** @type {string} */ path) => JSON.parse(gh(['api', `repos/project-wildshard/engine/${path}`]));
+    let mergeBack = mergeBackOf(root, due.build);
+    if (mergeBack !== null) {
+      // A merge-back with a red run of its own is no green by its parent; and the parent's run must be the full one the train takes
+      // as a source (a docs-lane run proves no code): else the cut waits for a green run of its own.
+      const at = api(mainRunsPath(mergeBack.commit));
+      const jobs = new Map(cancelledRunIds(at).map(id => [id, api(`actions/runs/${id}/jobs?filter=latest&per_page=100`)]));
+      const proof = mergeBack.proof;
+      const run = list('success', proof).find((/** @type {{ headSha: string }} */ row) => row.headSha === proof);
+      const full = run !== undefined && provesTrainSource(JSON.parse(gh(['run', 'view', String(run.databaseId), '-R', 'project-wildshard/engine',
+        '--json', 'databaseId,headSha,status,conclusion,jobs,workflowName,event,headBranch,displayTitle'])), proof);
+      if (mainRunsRed(at, id => jobs.get(id)) || !full) mergeBack = null;
+    }
+    const cutProof = cut === undefined ? undefined : mergeBackParent(root, cut) ?? undefined;
+    const runs = cut === undefined ? list('success', undefined) : [...list('success', cut), ...(cutProof === undefined ? [] : list('success', cutProof))];
     const readGit = (/** @type {string[]} */ args) => git(root, args);
-    eligible = eligibleGreen(cutRuns(runs, cut), due.build, readGit);
+    eligible = eligibleGreen(cutRuns(runs, cut, cutProof), due.build, readGit, mergeBack?.commit === cut || cut === undefined ? mergeBack : null);
   }
   const resume = resumable(refs, log, supersededTags(log), lane);
-  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now(), waiver: process.env.ALLOW_OUTSIDE_RELEASE_HOURS?.trim() || undefined }) };
+  return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now() }) };
 }
 
 /**

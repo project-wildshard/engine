@@ -36,7 +36,12 @@ export function installDeclaredEncounters(sim: SimHost, rows: readonly PhaseEnco
   // HA18 (format 0.98): a `scripted` fight waits for its decision row's begin verb (`ENCOUNTER_BEGIN_VERB`); one no decision
   // row owns could never begin, so it is refused by name
   for (const row of rows) if (row.scripted === true && !decisionOwned.has(row.id)) throw new Error(`Encounter ${row.id} is scripted, and no decision row binds it to begin it`);
-  const checked = v.parse(EncountersSchema, rows);
+  // each row keeps the retry place it came in with (format 0.110 parses a row's `respawn` as optional; `postedEncounters`
+  // filled any the row left out)
+  const checked: PhaseEncounterSpec[] = v.parse(EncountersSchema, rows).map((row, at) => {
+    const spec = rows[at]; if (spec === undefined) throw new Error('Missing encounter row');
+    return Object.assign(row, { respawn: spec.respawn });
+  });
   for (const row of checked) {
     if (!sim.entities.has(row.entity) || sim.adapters.has(`encounter.${row.id}`)) throw new Error('Missing actor or already installed encounter');
     const panel = row.panel === null ? undefined : hud?.bosses.get(row.id);

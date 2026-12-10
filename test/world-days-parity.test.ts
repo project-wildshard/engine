@@ -13,6 +13,7 @@ import { parseToonLook, TOON_DAY_PRESET } from '@wildshard/format/toonLook';
 import { DayCycle } from '@wildshard/engine/world/dayCycle';
 import { dayClock } from '../src/shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../src/shared/game/looks/keyedSkyClock';
+import { toonSkyDay } from '../src/shared/game/looks/daySkyInput';
 import { declaredDay } from '../src/shared/game/shard/declaredRows';
 import { builtFolder } from '../src/test/game/builtFolder';
 import type { ShardRows } from '@wildshard/format/rows';
@@ -38,14 +39,14 @@ const toonSky = (all: ReadonlyMap<string, unknown>): ReturnType<typeof parseToon
 /** The look's own clock, as the server built it before HA6. */
 function lookClock(all: ReadonlyMap<string, unknown>): Clock | undefined {
   const toon = toonSky(all);
-  if (toon !== undefined) { const clock = new DayCycle(dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec); clock.cycle = toon.cycleSeconds; return clock; }
+  if (toon !== undefined) { const own = toonSkyDay(toon, undefined), clock = new DayCycle(dayClock(TOON_DAY_PRESET, own.day, { dusk: 'dusk' }).spec); clock.cycle = own.cycleSeconds; return clock; }
   return all.has('look/keyed-sky') ? new DayCycle(keyedSkyDaySpec(all.get('look/keyed-sky'))) : undefined;
 }
 
 /** What the server reads now: the repaired row, with the look's curves. */
 function rowClock(all: ReadonlyMap<string, unknown>): Clock | undefined {
   const toon = toonSky(all);
-  const curves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec.curves
+  const curves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toonSkyDay(toon, undefined).day, { dusk: 'dusk' }).spec.curves
     : all.has('look/keyed-sky') ? keyedSkyDaySpec(all.get('look/keyed-sky')).curves : undefined;
   const row = (all.get('world/days') as { rows?: { days?: ShardRows['days'] } } | undefined)?.rows?.days?.[0];
   return row === undefined ? undefined : declaredDay(row, curves);
