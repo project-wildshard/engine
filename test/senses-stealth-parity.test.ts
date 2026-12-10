@@ -20,7 +20,6 @@ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { nativeStealthOf } from '../src/server/game/stealth/nativeStealth';
 import { hostWorldSenses } from '../src/server/game/shardfile/worldSenses';
-import { bindCreatureSenses } from '../src/server/game/shardfile/creatureSenses';
 import { nativeGroupCollection } from '../src/server/game/shardfile/groupRuntime';
 import { installedKeys } from '../src/server/game/shardfile/installedSides';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
@@ -107,23 +106,20 @@ function hiddenTicks(live: NativeHeadlessResident, hidden: () => boolean): boole
 const turns = (series: readonly boolean[]): number[] => series.flatMap((on, tick) => on !== (series[tick - 1] ?? false) ? [tick] : []);
 
 /** A standing shot, then one from hiding, at the lone leopard 3 m ahead (net-sneak-shot.test.ts's line). */
-function shots(live: NativeHeadlessResident, senses: boolean): number[] {
+function shots(live: NativeHeadlessResident): number[] {
   const { host } = live, lead = leadPlayer(host), arrows: number[] = [];
   host.events.on('damage.dealt', ({ req }) => { if (req.source === lead.health && req.sourceTags.includes('dmg.ranged')) arrows.push(req.amount); }, host.scope);
-  let target: AnimalSim | undefined, eyes: ReturnType<typeof bindCreatureSenses> | undefined;
+  let target: AnimalSim | undefined;
   const prey = (): AnimalSim => {
     if (target?.alive === true) return target;
     target = [...host.entities.values()].find(actor => actor.alive && actor.kind === 'leopard');
     if (target === undefined) throw new Error('No prey to shoot');
-    // A camp body's brain asks its species senses each tick; the shipped leopard is a population body, so the proof asks
-    // for it, with a species row that sees a player within 20 m.
-    if (senses) eyes = bindCreatureSenses(host, target, { notice: 20 });
+    // the shipped leopard is a population body with no senses of its own: it never notices, so from hiding it is ambushed
     return target;
   };
   const hold = (): void => {
     lead.resetPose({ x: GRASS.x, y: host.groundHeightAt(GRASS.x, GRASS.z) + 0.05, z: GRASS.z }, 0);
     prey().place(GRASS.x, GRASS.z - RANGE, 0);
-    eyes?.notices(lead);
   };
   const pitch = (): number => { const body = prey().position; return Math.atan2(body.y + 0.9 - (lead.position.y + 1.68), RANGE); };
   const tick = (fields: { crouch?: boolean; draw?: boolean }): void => { hold(); live.step([command({ ...fields, pitch: pitch() })]); };
@@ -153,7 +149,7 @@ test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot 
     oldHidden.push(...hiddenTicks(old, () => seat.state() === 'hidden'));
   } finally { old.dispose(); }
   const oldShot = await open();
-  try { oldShots = shots(oldShot, false); } finally { oldShot.dispose(); }
+  try { oldShots = shots(oldShot); } finally { oldShot.dispose(); }
 
   const ported = await open(port);
   let newHidden: boolean[];
@@ -166,7 +162,7 @@ test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot 
   } finally { ported.dispose(); }
   const newShot = await open(port);
   let newShots: number[];
-  try { newShots = shots(newShot, true); } finally { newShot.dispose(); }
+  try { newShots = shots(newShot); } finally { newShot.dispose(); }
 
   const was = turns(oldHidden), now = turns(newHidden);
   console.info(JSON.stringify({ story: 'senses-stealth-parity', old: was, senses: now, oldShots, newShots }));

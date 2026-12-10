@@ -9,7 +9,8 @@
 //   - noise: a sprint, a strike, a shot, a landing or a named event makes a sound at the player with the row's radius; it fades over `fade`
 //     seconds, and a sensing body inside a fresh sound notices its maker;
 //   - ambush: a blow on a sensing body (a species with senses) that has not noticed its striker deals `damage` times as
-//     much; a body with no senses of its own has no awareness to catch off guard, so it takes the plain blow;
+//     much; a body with no senses of its own never notices anyone, so it counts as unaware of a striker who is hidden (in
+//     cover) and takes the same; a standing striker in the open lands the plain blow on it;
 //   - safe: a creature body inside a safe volume (on one of its layers) is barred (stood back where it was) or pushed out
 //     at `push` m/s, after `grace` seconds inside;
 //   - talk grace: while a talk line plays for a player, no blow lands on them.
@@ -166,8 +167,11 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     if (req === null) return req;
     if (rows.talk?.grace === true) for (const player of host.players.values()) if (req.target === player.health && talking.get(host)?.(player.id) === true) return null;
     const ambush = rows.ambush, target = (req.target as { readonly id?: unknown }).id;
-    if (ambush === undefined || typeof target !== 'string' || !sensing.has(target) || !host.entities.has(target) || req.source === 'env') return req;
-    for (const player of host.players.values()) if (req.source === player.health) return world.aware(target, player.id) ? req : { ...req, amount: req.amount * ambush.damage };
+    if (ambush === undefined || typeof target !== 'string' || !host.entities.has(target) || req.source === 'env') return req;
+    // a sensing body is caught off guard when it has not noticed its striker; a body with no senses never notices anyone,
+    // so it is caught off guard by a striker who is hidden
+    for (const player of host.players.values()) if (req.source === player.health)
+      return (sensing.has(target) ? world.aware(target, player.id) : world.cover(player) === undefined) ? req : { ...req, amount: req.amount * ambush.damage };
     return req;
   }, host.scope);
   const last = new Map<string, Vector3>(), inside = new Map<string, number>();
