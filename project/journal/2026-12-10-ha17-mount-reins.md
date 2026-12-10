@@ -22,3 +22,11 @@ Found: the old law's stampede only takes a body as a capsule's owner, but a body
 (`SimHost.creatureMotorOptions`), so on the server no stampede has ever jostled or thrown a rider. The declared one
 resolves the id and does. A shard that turns `thrown` on changes play, so Nalati's port leaves it off to keep the
 old host's ticks, and the call goes to Jake.
+
+Then the ride rules the old law asked the zone's riding program (`rules.project`): the dismount site and the panic.
+Format 98978b9 makes them data on the mount row (`dismount: { side, thrown }`, `spook: { signals, near, far, long,
+short, bite }`); a distance rule over numbers needs no WASM hook. The declared mount stands a rider down to the body's
+right (the left past the cell's edge, over a deck when it stood on one) and bolts on the signals its row names. Proof:
+the same test file rides both laws 460 ticks through five creature signals (a near scare, a far bolt, a bite on the
+rider, one out of range, one the row does not name), dismounts and walks 30 more: equal every tick, the rider's site
+included. The mount's accept rule stays the primitive's own (bonds are next).

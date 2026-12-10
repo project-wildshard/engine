@@ -36,6 +36,12 @@ interface MountReins {
   readonly stride?: { readonly trot: number; readonly gallop: number };
   readonly roads?: string;
   readonly thrown?: { readonly damage: number; readonly label: string };
+  /** Metres to the mount's right a rider stands down (`thrown` when thrown); the left past the cell's edge. */
+  readonly dismount?: { readonly side: number; readonly thrown?: number };
+  /** The creature signals that spook it: within `near` it bolts `long` seconds, within `far` `short`; a `bite` signal
+   *  bolts only the mount of the player nearest it. */
+  readonly spook?: { readonly signals: readonly string[]; readonly near: number; readonly far: number; readonly long: number; readonly short: number;
+    readonly bite?: { readonly signal: string; readonly seconds: number } };
 }
 const reinsOf = (row: MountRow | undefined): MountReins => { const reins: Partial<MountRow> & MountReins = row ?? {}; return reins; };
 /** HA17: the road lines a `world/tags` tag's links draw, in declared order: a link from the last one's end extends it. */
@@ -191,9 +197,25 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     seats.set(player.id, seat);
     return seat;
   };
+  /** HA17: a mount keeps to its cell: the reins stop it short of the edge, as far as the row's margin asks. */
+  const inCell = (x: number, z: number, margin: number): boolean => Math.abs(x) < CHUNK_HALF - margin && Math.abs(z) < CHUNK_HALF - margin;
   const dismountSeat = (seat: Seat, cause = 'dismount'): void => {
     const a = seat.horse; if (a === null) return;
     released(seat, a, cause);
+    const site = reinsOf(mounts.get(a.species)).dismount;
+    if (site !== undefined) {
+      // HA17: the row's side, from where the body stands down: to its right, the left past the cell's edge
+      const onDeck = seat.body.onDeck, deckY = seat.body.feet.y;
+      free(seat);
+      const along = cause === 'thrown' ? site.thrown ?? site.side : site.side, dx = Math.cos(a.yaw) * along, dz = Math.sin(a.yaw) * along;
+      let x = a.position.x + dx, z = a.position.z - dz;
+      if (!inCell(x, z, 3)) { x = a.position.x - dx; z = a.position.z + dz; }
+      seat.rider.position.set(x, Math.max(heightAt(x, z), onDeck ? deckY : -Infinity), z); seat.rider.velocity.set(0, 0, 0); seat.rider.onGround = true;
+      seat.rider.speedFactor = 1;
+      seat.player.motor.setEnabled(true); seat.player.fall.grounded = true; seat.player.velocity.y = 0;
+      seat.player.modes.exit('ride');
+      return;
+    }
     const side = a.yaw + Math.PI / 2, x = a.position.x + Math.cos(side) * 1.5, z = a.position.z - Math.sin(side) * 1.5;
     free(seat);
     seat.rider.position.set(x, heightAt(x, z), z); seat.rider.velocity.set(0, 0, 0); seat.rider.onGround = true;
@@ -225,8 +247,6 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     }
     if (seat.horse !== null) body.placeRider(dt, 1, a, seat.rider, world);
   };
-  /** HA17: a mount keeps to its cell: the reins stop it short of the edge, as far as the row's margin asks. */
-  const inCell = (x: number, z: number, margin: number): boolean => Math.abs(x) < CHUNK_HALF - margin && Math.abs(z) < CHUNK_HALF - margin;
   const frame: ReinsFrameRow = { forward: 0, turn: 0, touchX: 0, touchY: 0, gallop: false, jump: false, drawing: false, moveScale: 1,
     phase: 0, feet: { x: 0, z: 0 }, roads: undefined, inBounds: inCell, refuses: () => false, wet: false };
   const motion = { velocityX: 0, velocityZ: 0, grounded: true, swimming: false, hover: false };
@@ -359,6 +379,25 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
   const routes = actRoutes(host);
   routes.ride = (player, action) => { if (action === 'mount') mount(player); else if (action === 'dismount') dismount(player); };
   routes.mountable = id => canTake(host.entities.get(id));
+  // HA17: a creature signal a ridden mount's row names spooks it: it bolts for as long as its distance (or a bite on its
+  // own rider) says
+  if ([...mounts.values()].some(row => reinsOf(row).spook !== undefined)) host.events.on('creature.signal', ({ name, x, z }) => {
+    let bitten: string | undefined;
+    for (const seat of seats.values()) {
+      const a = seat.horse, spook = a === null ? undefined : reinsOf(mounts.get(a.species)).spook;
+      if (a === null || spook === undefined || seat.body.breaking) continue;
+      let seconds: number;
+      if (spook.bite?.signal === name) {
+        bitten ??= host.nearestPlayer({ x, y: host.groundHeightAt(x, z), z }).id;
+        if (bitten !== seat.player.id) continue;
+        seconds = spook.bite.seconds;
+      } else if (spook.signals.includes(name)) {
+        const d = Math.hypot(x - a.position.x, z - a.position.z);
+        seconds = d >= spook.far ? 0 : d < spook.near ? spook.long : spook.short;
+      } else continue;
+      if (seconds > 0) seat.body.startPanic(x, z, seconds);
+    }
+  }, host.scope);
   host.onStep(STEP_ID, dt => {
     for (const [id, seat] of seats) if (!host.players.has(id) || host.players.get(id) !== seat.player) { free(seat); seats.delete(id); }
     // HA17: a passenger gets off when its mount falls or nobody drives it any more

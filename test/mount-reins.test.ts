@@ -124,7 +124,7 @@ test('HA17: without its stride the same ride scores no spur and drifts apart', (
 });
 
 test('HA17: a stampeding body in the way throws a galloping rider (the old law never did: capsules name bodies by id)', () => {
-  const reinsRows = { stride: STRIDE, roads: 'road', thrown: { damage: OLD.thrownDamage, label: OLD.thrownLabel } };
+  const reinsRows = { stride: STRIDE, roads: 'road', thrown: { damage: OLD.thrownDamage, label: OLD.thrownLabel }, dismount: RULES.dismount };
   const a = side(true, {}), b = side(false, reinsRows);
   try {
     for (const s of [a, b]) { s.herd.stampeding = true; s.herd.mode = 'flee'; }
@@ -137,6 +137,9 @@ test('HA17: a stampeding body in the way throws a galloping rider (the old law n
     expect(firstDiffer(ta, tb), 'the same ride up to the charge').toBeGreaterThan(300);
     expect(firstDiffer(ta, tb)).toBeLessThanOrEqual(thrown);
     expect(leadPlayer(b.host).health.attributes.health).toBe(leadPlayer(a.host).health.attributes.health - OLD.thrownDamage);
+    // thrown clear to the mount's side, the row's `thrown` metres from where it stood
+    const [, horse = '', rider = ''] = (tb[thrown] ?? '').split(' '), [hx = 0, hz = 0] = horse.split(',').map(Number), [px = 0, pz = 0] = rider.split(',').map(Number);
+    expect(Math.hypot(px - hx, pz - hz)).toBeGreaterThan(RULES.dismount.thrown - 0.5);
   } finally { a.host.dispose(); b.host.dispose(); }
 });
 
@@ -160,6 +163,45 @@ test('HA17: a stride saves with the ride and restores tick for tick', () => {
     const again: Side = { host: restored, herd: b.herd, horse: restored.entities.get('boar:1') ?? b.horse, declared: null };
     expect(firstDiffer(trace(b, 120, 90), trace(again, 120, 90))).toBe(-1);
   } finally { restored?.dispose(); b.host.dispose(); }
+});
+
+/** The old law's riding program's own numbers (the shard's ride rules file), as a mount row's dismount and spook. */
+const RULES = { dismount: { side: 1.15, thrown: 2.2 },
+  spook: { signals: ['scare', 'lightning'], near: 12, far: 35, long: 2.2, short: 1.5, bite: { signal: 'rider-bitten', seconds: 0.9 } } };
+/** A ride with creature signals on set ticks, then a dismount; each tick's places, and the rider's place after. */
+function spooked(s: Side, old: boolean): string[] {
+  const signals = new Map([[150, { name: 'scare', dx: 0.5, dz: -8 }], [260, { name: 'lightning', dx: 6, dz: -20 }], [330, { name: 'rider-bitten', dx: 1, dz: 1 }],
+    [380, { name: 'lightning', dx: 30, dz: -30 }], [420, { name: 'howl', dx: 1, dz: -2 }]]);
+  const rows: string[] = [];
+  for (let tick = 0; tick < 460; tick++) {
+    const at = signals.get(tick);
+    if (at !== undefined) s.host.events.emit('creature.signal', { name: at.name, x: s.horse.position.x + at.dx, z: s.horse.position.z + at.dz });
+    rows.push(...trace(s, 1, tick));
+  }
+  if (old) oldLaw.mountedPlayerOf(s.host)?.dismount(); else s.declared?.dismount(leadPlayer(s.host).id);
+  // the freed body stands on its own capsule again (the declared mount hands it back; a room's body sync does for the old law)
+  if (old && s.horse.motor instanceof CharacterMotor) { s.horse.motor.resetAt(s.horse.position); s.horse.motor.setEnabled(true); }
+  const p = leadPlayer(s.host);
+  rows.push(`dismounted ${f(p.position.x)},${f(p.position.y)},${f(p.position.z)} ${p.modes.current()}`);
+  rows.push(...trace(s, 30, 460));
+  return rows;
+}
+
+test('HA17: a declared mount\'s dismount side and spook play the old law\'s riding program tick for tick', () => {
+  const a = side(true, {}), b = side(false, { stride: STRIDE, roads: 'road', ...RULES });
+  try {
+    mount(a, true); mount(b, false);
+    const ta = spooked(a, true), tb = spooked(b, false), at = firstDiffer(ta, tb);
+    expect(at, `old ${ta[at] ?? ''} / new ${tb[at] ?? ''}`).toBe(-1);
+  } finally { a.host.dispose(); b.host.dispose(); }
+});
+
+test('HA17: without its spook the same signals leave the mount on its line', () => {
+  const a = side(true, {}), b = side(false, { stride: STRIDE, roads: 'road', dismount: RULES.dismount });
+  try {
+    mount(a, true); mount(b, false);
+    expect(firstDiffer(spooked(a, true), spooked(b, false))).toBeGreaterThan(140);
+  } finally { a.host.dispose(); b.host.dispose(); }
 });
 
 test('HA17: road lines come from a tag\'s links in declared order', () => {
