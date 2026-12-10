@@ -73,7 +73,11 @@ export function shardToonLighting(product: ToonLightingSource): ToonLightingRow 
   return toonLightingRow(own, product.shardfile.look.style?.lighting);
 }
 
-/** A held or streamed look's lighting: its own, else the shard's (`shardToonLighting`). */
+/** A held look's lighting. While `look/toon` names its own, the arms' own, else the look's (as before). Once the shard's
+ *  toon light is the style's preset, the arms follow that one light even if they still name a row: a page's lazy sword
+ *  reads the authored arms rows, which may keep it, and a second state would never see the sky or the sea level. */
 export function ownOrShardToonLighting(own: ToonLightingRow | undefined, product: ToonLightingSource): ToonLightingRow {
-  return own ?? shardToonLighting(product);
+  const look: ToonLightingRow | undefined = product.has('look/toon') ? product.section('look/toon').lighting : undefined;
+  if (look !== undefined) return own ?? look;
+  return styleToonLighting(product.shardfile.look.style?.lighting) ?? own ?? shardToonLighting(product);
 }

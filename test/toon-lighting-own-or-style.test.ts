@@ -36,10 +36,14 @@ test('HA7: the look, sky, held arms, streamed cover and world updates read one l
   // the look and its sky (toonLightingRow over look/toon's row), world updates (shardToonLighting)
   expect(shardToonLighting(named)).toBe(OWN);
   expect(shardToonLighting(styled).id).toBe(STYLE_TOON_LIGHTING);
-  // the held arms: their own when named, else the look's
+  // the held arms: while the look names its own, theirs, else the look's; once the look's is the style's, the style's
+  const other: ToonLightingRow = { ...OWN, id: 'fixture.arms-light' };
   expect(ownOrShardToonLighting(undefined, named)).toBe(OWN);
-  expect(ownOrShardToonLighting(OWN, styled)).toBe(OWN);
+  expect(ownOrShardToonLighting(other, named)).toBe(other);
+  expect(ownOrShardToonLighting(OWN, styled).id).toBe(STYLE_TOON_LIGHTING);
   expect(ownOrShardToonLighting(undefined, styled).id).toBe(STYLE_TOON_LIGHTING);
+  // with no toon look light at all, the arms' own
+  expect(ownOrShardToonLighting(OWN, product(undefined, undefined))).toBe(OWN);
   // the streamed cover: its row's id, else the look's
   expect(coverLighting(OWN.id, undefined)).toBe(OWN.id);
   expect(coverLighting(undefined, () => shardToonLighting(styled).id)).toBe(STYLE_TOON_LIGHTING);

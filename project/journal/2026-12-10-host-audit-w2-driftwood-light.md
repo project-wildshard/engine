@@ -20,3 +20,16 @@ lane w2-generic landed its painted half.
 - Read loosely: on the 0.109 pin every row names its own, read as before. Typechecked
   against the pin and against the format branch linked, `.tsc-layers` cleared each time;
   `test/toon-lighting-own-or-style.test.ts` admits both shapes and compares every uniform.
+
+## The lazy sword
+
+The page's lazy sword is admitted from the manifest's arms binding, which reads the shard's
+authored arms file as it is, so it may still name the old lighting row after the shard moved
+its light to the style. It then made a second state under the old id that neither the sky
+nor the sea level writes. So once `look/toon` names no lighting, held arms follow the
+style's preset even if they name a row; while the look names its own, nothing changes.
+
+Proof (scratch harness, products built with the format branch linked, the nine proven
+switches with and without the shard's `light`): in each build the look, sky, ground, held
+arms, streamed cover, `toon-look` update and lazy sword resolve one state object, and all
+ten uniform numbers are equal between the builds.

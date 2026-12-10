@@ -48,7 +48,7 @@ function originalRig(name: string): Uint8Array<ArrayBuffer> {
 // A fictional harbour look uses the native rig loader and resolver. Spies observe the file/compiler
 // seams; neither seam is a parameter of the held host's public API.
 type Looks = Awaited<ReturnType<typeof lookCompiler.runtimeLookMaterials>>;
-function context(): ShardContext { return { scope: new Scope('held-fixture'), product: { shardfile: {} } } as ShardContext; }
+function context(): ShardContext { return { scope: new Scope('held-fixture'), product: { has: () => false, shardfile: { look: {} } } } as unknown as ShardContext; }
 
 
 const row = {
