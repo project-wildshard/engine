@@ -35,3 +35,12 @@ Push gate, first try: `test/host-ruler-server-roots.test.ts` read `nativeAssembl
 a plan row). The step now lives in `declaredMountStep.ts` and the ruler roots it under `riding.roster`
 (`NATIVE_GATED`), since only a roster with no `riding.mounted` row stands it. Honest for the ruler: a product with
 no roster never pays for it.
+
+Whole zone, first numbers (shard `src/scripts/ha-ride-compare.mjs`, Nalati built off and with `WS_HA_PORTS=water,ride`):
+the approach, every breaking try (1800 breaking ticks, thrown five times), the bond at tick 12236, a 1200-tick ride
+with lightning, a scare and a bite, and 300 ticks on foot crouching: 13736 ticks, every body and the rider's seat
+equal every tick, the same 14 blows; a save mid-breaking restored and played on 8715 ticks equal. Two things the
+first run found: the old law never lifts a ridden body's own capsule (the mount's capsule meets it where it was
+mounted), so lent seats leave it too (`holdOwnBody`; a possible fix for Jake, like `thrown`); and the declared river
+(HA10) is wetter at its banks than the old ride's wet raster, so a ride along the bank wades a few ticks early
+(7 cm apart after 650 ticks, a water-port difference: water-only against water-and-ride rides the same).

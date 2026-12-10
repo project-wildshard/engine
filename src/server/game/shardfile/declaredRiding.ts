@@ -205,7 +205,9 @@ export function installDeclaredRiding(host: SimHost, shard: Pick<Shardfile, 'row
     thrown: () => { thrownNow = true; } };
   /** A ridden creature's own capsule stands aside under the mount's, and comes back where the ride left it. */
   const holdOwnBody = (a: AnimalSim, ridden: boolean): void => {
-    if (!(a.motor instanceof CharacterMotor)) return;
+    // HA17, lent seats: the old ride law left a ridden body's own capsule where it was mounted (the mount's capsule meets
+    // it there); standing in for that law, the declared mount does too, so the zone plays unchanged
+    if (!(a.motor instanceof CharacterMotor) || lentSeats !== undefined) return;
     if (!ridden) a.motor.resetAt(a.position);
     a.motor.setEnabled(!ridden);
   };
