@@ -110,6 +110,18 @@ function bindDrawGrid(mesh: Mesh, draw: OwnedDrawGeometry): void {
 const MODEL_READ_AHEAD = 4;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const residents = new WeakMap<Scope, WeakMap<ShardContext['product'], Promise<SceneHandles>>>();
+/** HOST-AUDIT HA16: the parts an attached step publishes, by product and published id, for its view programs' `object`
+ *  targets (a part leaves the book with its scenes' owner). */
+const attachedParts = new WeakMap<ShardContext['product'], Map<string, Object3D>>();
+const isObject3D = (value: unknown): value is Object3D => typeof value === 'object' && value !== null && Reflect.get(value, 'isObject3D') === true;
+export function attachScenePart(product: ShardContext['product'], id: string, part: Object3D, owner: Scope): void {
+  let book = attachedParts.get(product); if (book === undefined) { book = new Map(); attachedParts.set(product, book); }
+  if (book.has(id)) throw new Error(`Duplicate attached scene part: ${id}`);
+  const held = book; held.set(id, part); owner.onDispose(() => { if (held.get(id) === part) held.delete(id); });
+}
+/** An attached world-scene step's published part (`<step>.<key>`), or undefined: a page's view programs reach it as an
+ *  `object` (HOST-AUDIT HA16). */
+export function attachedScenePart(product: ShardContext['product'], id: string): Object3D | undefined { return attachedParts.get(product)?.get(id); }
 
 /** Client-only scene host. Takes declared rows and an engine lifetime, never shard constructors or callbacks.
  * Results build once per resident/product and remain valid across entered play scopes. */
@@ -835,9 +847,12 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
         registered.set(row.id, { root: object, colliders: pose.upright && pose.x === 0 && pose.y === 0 && pose.z === 0 ? native : native.map(shape => placeCollider(shape, pose)) });
       }
       const kinds = Object.fromEntries(Object.entries(step.publish).map(([key, row]) => [key, row.kind]));
+      // HOST-AUDIT HA16 (format 0.107): an attached step is a plain piece of the played world, read off the row
+      const attached = Reflect.get(step, 'attach') === true;
       for (const [key, value] of Object.entries(bindWorldSceneParts({ ...made, baked: registered }, kinds, step.publish))) {
         if (Array.isArray(value)) handles.publishColliders(`${prefix}.${key}`, value);
         else handles.publish(`${prefix}.${key}`, value);
+        if (attached && isObject3D(value)) attachScenePart(product, `${prefix}.${key}`, value, owner);
       }
       for (const row of step.registry) {
         const prepared = registered.get(row.id); if (prepared === undefined) throw new Error('Missing scene registry part');
@@ -847,7 +862,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
         withOwner(owner, () => destination.add({ id: instance.id === '' ? row.id : `${row.id}.${instance.id}`, name: row.name, file: row.file, category: row.category, object: prepared.root, colliders: prepared.colliders, ...(row.surface === undefined ? {} : { surface: row.surface }), solidFloor: row.solidFloor, ...(active === undefined ? {} : { active }), ...(row.mode === undefined ? {} : { mode: row.mode }) }));
         const pause = constructionCheckpoint(owner); if (pause !== undefined) await pause;
       }
-      if (section.libraries.some(row => row.kind === 'models' || row.kind === 'baked')) ctx.root.add(made.root);
+      if (attached || section.libraries.some(row => row.kind === 'models' || row.kind === 'baked')) ctx.root.add(made.root);
       sceneProgress(++scenesDone, prefix);
       const pause = constructionCheckpoint(owner); if (pause !== undefined) await pause;
     }

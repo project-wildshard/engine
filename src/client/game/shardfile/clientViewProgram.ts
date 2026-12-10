@@ -18,6 +18,7 @@ import type { ShardContext } from '../shard/context';
 import { entryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { setLentParam } from './lentLooks';
 import { TIMED_HARVEST_SYSTEM } from '../population/timedHarvestBook';
+import { attachedScenePart } from './worldScenes';
 
 const lentSlots = new WeakMap<Scope, Map<string, ViewSlots>>(), lentValues = new WeakMap<Scope, Map<string, (field: string) => number>>();
 const lentCells = new WeakMap<Scope, Map<string, { value: number }>>(), lentTells = new WeakMap<Scope, Map<string, ViewTell>>();
@@ -125,7 +126,7 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
   const build = (): ViewProgram | null => viewProgram(bytes, row.rows, { scope: ctx.scope, player: world.player, camera: world.game.camera,
     ...(preparedMemory === undefined ? {} : { preparedMemory }),
     floor: piece => { const found = world.registry.get(piece); return found === undefined ? null : (x, z) => found.floor?.(x, z); },
-    slots: group => lentSlots.get(ctx.scope)?.get(group) ?? speciesPool(group), values: source => lentValues.get(ctx.scope)?.get(source) ?? pageViewValues(ctx, source), object: id => entryOwner(ctx.scope, 'object', id),
+    slots: group => lentSlots.get(ctx.scope)?.get(group) ?? speciesPool(group), values: source => lentValues.get(ctx.scope)?.get(source) ?? pageViewValues(ctx, source), object: id => presentEntryOwner(ctx.scope, 'object', id) ?? attachedScenePart(ctx.product, id) ?? entryOwner(ctx.scope, 'object', id),
     cell: id => { const cell = lentCells.get(ctx.scope)?.get(id); if (cell === undefined) throw new Error(`View cell ${id} is not lent`); return cell; },
     tell: id => { const tell = lentTells.get(ctx.scope)?.get(id); if (tell === undefined) throw new Error(`View tell ${id} is not lent`); return tell; },
     array: id => { const read = lentArrays.get(ctx.scope)?.get(id) ?? pageViewArray(ctx.scope, id, row.rows.arrays?.find(entry => entry.id === id)?.length ?? 0); if (read === undefined || read === null) throw new Error(`View array ${id} is not lent`); return read; },

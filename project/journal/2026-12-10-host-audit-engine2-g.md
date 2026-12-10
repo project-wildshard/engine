@@ -32,3 +32,12 @@ its motion program, which a shard can bake.
 
 A species slot can now `tint` its body's coat (a share of its own colour) and `fade` it, so the ravens' carcass rules
 (dim when skinned, fade when the birds leave or after four minutes) can live in the shard's module too.
+
+## Attached scene steps
+
+The beaver pool's two meshes were a scene step the world never added: the quest views took them from the scene handles and
+drew them in their lent looks. Now a step with `attach: true` (format 0.107, read off the row so the 0.101 pin passes it
+through untouched) puts its root in the world like a models step does, and each part it publishes is lent to the page's
+view programs as an `object` by its published id, held per product for as long as the scenes' owner lives. The view
+program's `object` port tries the entry owners first, then these parts. No WaterSurface needed: those rows wrote no
+per-frame params, so a plain mesh in the look draws the same.
