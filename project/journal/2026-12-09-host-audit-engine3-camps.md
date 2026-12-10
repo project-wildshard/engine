@@ -55,3 +55,11 @@ old WASM program).
 
 Second commit: the roster-free hosts and the two zone proofs, with the
 fixture that turns a zone's rows into camps the way its lane would.
+
+Codex round 1 caught two real ones: the elite release could park
+authored bodies on a shard of rows (and an ungrouped fight matched every
+ungrouped body), and the decisions got `campedShard` even with no camps,
+which floors strikes. Both now only happen in a shard of camps. A
+restored rival held out of the world comes back hidden. Moving camp rows
+first changes a camp shard's fingerprint, but no shipped shard declares
+a camp yet, so there are no saves to migrate.

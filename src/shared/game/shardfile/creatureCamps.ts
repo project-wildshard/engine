@@ -14,7 +14,7 @@ import { outputDescriptor } from './outputDescriptor';
  * from the population's `seed` and the camp's id, so every reader, the page's included, stands the same bodies. A body's
  * id is `<camp>.<n>`, from 1. The population's `slots` caps the bodies the camps stand together, in camp order.
  *
- * A camp with `points` stands one body per point (the count is still drawn, so the stream is unchanged); a point's
+ * A camp with `points` stands one body per point (the count is still drawn, but no place is retried); a point's
  * place, yaw, variant, scale, seed and id replace the draws, so a port keeps its bodies where they stood. A camp's
  * `scale` (one number, or a `[min, max]` drawn from the body's seed) and `rank` go on each row, and the camp's id is
  * each body's spawn group (a herd's, a fight's, an elite's). The camps' rows stand before the authored rows.

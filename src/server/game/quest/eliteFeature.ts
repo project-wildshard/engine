@@ -7,6 +7,7 @@ import { Vector3 } from 'three';
 import * as v from 'valibot';
 import { parseEliteFeature, type EliteFeatureRows } from '@wildshard/format/eliteFeature';
 import type { SimHost, SimValue } from '@wildshard/engine/sim';
+import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { EliteCore, memoryElitePersistence } from '../../../shared/game/eliteSystem';
 import { eliteDrops } from './eliteDrops';
@@ -35,7 +36,7 @@ export async function readEliteFeature(product: ShardFolder, name: string): Prom
 
 /** Native named encounters take only the real simulation/clock authorities and rows. Fight decisions run in admitted script guests. */
 export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, input: unknown, declared: readonly { readonly id: string; readonly group?: string | undefined; readonly variant?: string }[] = [],
-  restoring = false): {
+  boot: { readonly restoring?: boolean; readonly camps?: boolean } = {}): {
   readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[]; readonly initialize: () => void;
 } {
   const rows = parseEliteFeature(input);
@@ -45,14 +46,16 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
     || (rule === 'dusk' ? day.dusk > 0.5 : rule === 'night' ? day.night > 0.5 : false) }, drops.hooks, host.level.id, memoryElitePersistence(host.level.id, pageStateOf(host, '.elites')));
   drops.bind(core);
   // ONE-FORMAT OF23c: a fight whose main stands as a declared spawn row in its program's spawn group drives that body
+  const lentAll: string[] = [];
   const scripts = rows.fights.map(row => {
     const binding = row.program.script.binding, group = 'spawnGroup' in binding ? binding.spawnGroup : undefined;
     const lent = group === undefined ? [] : declared.filter(spawn => spawn.group === group).map(spawn => spawn.id);
     const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent);
-    // HOST-AUDIT HA15: a fight's main stands from the start; its other declared bodies (a camp's rivals) wait out of the
-    // world until the program stands them, as a roster made them only then
-    const main = row.program.species[0]?.variant;
-    if (!restoring) for (const spawn of declared) if (spawn.group === group && spawn.variant !== undefined && spawn.variant !== main) program.release(spawn.id);
+    // HOST-AUDIT HA15: in a shard of camps a fight's main stands from the start; its other bodies (a camp's rivals) wait
+    // out of the world until the program stands them, as the roster made them only then
+    if (boot.camps === true && boot.restoring !== true && group !== undefined)
+      for (const spawn of declared) if (spawn.group === group && spawn.variant !== undefined && spawn.variant !== row.variant) program.release(spawn.id);
+    lentAll.push(...lent);
     return new EliteDecisions(row, () => program, rows, host.level.seed);
   });
   for (const script of scripts) { const entry = core.add(script); publishEncounter(host, script.def.id, () => eliteNetView(entry)); }
@@ -146,6 +149,8 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
         return script.prepareRestore(row);
       });
       commitCore(); for (const commit of commits) commit(); setStuns(state.stun, state.others); restored = structuredClone(wireInput);
+      // a lent body the program holds out of the world was saved dead at the absent height: it stays absent (hidden)
+      for (const id of lentAll) { const body = host.entities.get(id); if (body !== undefined && !body.alive && body.position.y <= ABSENT_Y + 1) Object.assign(body, { hidden: true }); }
     },
   });
   return { core, scripts, initialize: () => { core.initialize(); } };
