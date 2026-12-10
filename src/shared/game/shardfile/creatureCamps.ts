@@ -150,7 +150,25 @@ export function flooredStrikes(strikes: Shardfile['rows']['strikes'], least: num
   return strikes.some(row => row.windup < least) ? strikes.map(row => row.windup < least ? { ...row, windup: least } : row) : strikes;
 }
 
-/** The shard as the simulation stands it: its camps as spawn rows after its own, and its strikes floored at the least
+/** HOST-AUDIT Wave 2 (format 0.110 `camps[].standsAfter`, read off the row so it reads on either pin): the roster in
+ *  creation order. A camp's bodies stand right after the spawn row its `standsAfter` names; a camp naming none stands
+ *  before every row, as since 0.100. In each place the bodies keep name order (`campSpawnRows`). Creation order is step
+ *  order, so a port off rows that made one row before its herds keeps every touch. */
+export function campRoster(rows: readonly SpawnRow[], made: readonly SpawnRow[], owners: ReadonlyMap<string, CampBody>): SpawnRow[] {
+  const anchor = (row: SpawnRow): string | undefined => {
+    const camp = owners.get(row.id)?.camp, after: unknown = camp === undefined ? undefined : Reflect.get(camp, 'standsAfter');
+    return typeof after === 'string' ? after : undefined;
+  };
+  const named = new Set(rows.map(row => row.id));
+  for (const row of made) {
+    const target = anchor(row);
+    if (target !== undefined && !named.has(target)) throw new Error(`Camp body ${row.id} stands after ${target}, which is no spawn row`);
+  }
+  const after = (id: string | undefined): SpawnRow[] => made.filter(row => anchor(row) === id);
+  return [...after(undefined), ...rows.flatMap(row => [row, ...after(row.id)])];
+}
+
+/** The shard as the simulation stands it: its camps as spawn rows (`campRoster`), and its strikes floored at the least
  *  wind-up (HD40). A shard with neither is itself. */
 export function campedShard(shard: Shardfile): Shardfile {
   const camps = shard.creatures.camps ?? [], least = shard.creatures.population?.windup.min ?? 0;
@@ -161,7 +179,7 @@ export function campedShard(shard: Shardfile): Shardfile {
   // the rows keep their identity unless a strike was floored: readers cache by them (a fight's program, its decisions)
   const strikes = flooredStrikes(shard.rows.strikes, least);
   const out: Shardfile = { ...shard, rows: strikes === shard.rows.strikes ? shard.rows : { ...shard.rows, strikes },
-    creatures: { ...shard.creatures, spawns: [...made.rows, ...shard.creatures.spawns] } };
+    creatures: { ...shard.creatures, spawns: campRoster(shard.creatures.spawns, made.rows, made.bodies) } };
   camped.set(shard, out); stood.add(out);
   if (shard.creatures.camps !== undefined) bodies.set(shard.creatures.camps, made.bodies);
   return out;

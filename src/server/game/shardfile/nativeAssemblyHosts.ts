@@ -114,11 +114,17 @@ function installSweptMelee<C extends NativeAssemblyContext>(run: AssemblyRun<C>,
 /**
  * ONE-FORMAT OF22d2: a native plan that names no `item.swept` host stands its swept melee from the shard's `held/melee`
  * section (the same policy the host read from a server file), before any host, so a quest host that lends its sword finds it.
+ * HOST-AUDIT HA14: `combat/items` `swept` (format 0.92) holds the same policy and wins over the section.
  */
 export function prepareSectionMelee<C extends NativeAssemblyContext>(product: ShardFolder, hosts: readonly string[]): ((run: AssemblyRun<C>) => void) | null {
-  if (hosts.includes('item.swept') || !product.has('held/melee')) return null;
-  const policy = product.section('held/melee'), items = product.shardfile.items.rows;
-  return run => { installSweptMelee(run, items, policy); };
+  const declared = sweptMeleePolicy(product);
+  if (hosts.includes('item.swept') || declared === undefined) return null;
+  const items = product.shardfile.items.rows;
+  return run => { installSweptMelee(run, items, declared); };
+}
+/** HOST-AUDIT HA14: the swept melee policy a shard declares: its `combat/items` `swept`, else its `held/melee` section. */
+export function sweptMeleePolicy(product: ShardFolder): unknown {
+  return product.shardfile.items.swept ?? (product.has('held/melee') ? product.section('held/melee') : undefined);
 }
 
 /** The held hosts whose families (format `primitiveOfHost`: `held.melee`, `held.ranged`) a section now stands. */
@@ -141,11 +147,11 @@ export function prepareSectionRanged<C extends NativeAssemblyContext>(product: S
   const shard = product.shardfile, weapons = (shard.items.rows as readonly RangedRow[]).filter(row => row.ranged !== undefined);
   if (weapons.length === 0 || hosts.some(name => HELD_HOSTS.has(name))) return null;
   const kits = weapons.map(row => ({ kind: rangedKind(row), policy: row.ranged, profile: need(row.profile, `Missing ranged profile for ${row.id}`) }));
-  const native = shard.items.loadout.native, melee = product.has('held/melee');
+  const native = shard.items.loadout.native, melee = sweptMeleePolicy(product) !== undefined;
   const held = product.has('held/loadout') ? product.section('held/loadout') : undefined;
   return run => {
     const combat = combatOf(run);
-    // the swept kit (OF22d2) owns the equip route when the shard also holds a melee section
+    // the swept kit (OF22d2) owns the equip route when the shard also declares a swept melee
     if (native !== undefined && !melee) bindLoadout(run, native);
     installCombatMotion(run.host, run.context, SPRINT_SPEED);
     for (const { kind, policy, profile } of kits) {
