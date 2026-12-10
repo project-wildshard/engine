@@ -83,6 +83,7 @@ import { frameLookOf } from '../grid/frameLook';
 import type { ClientRigLooks, ShardViewRecipe } from './clientRecipes';
 import { loadClientRigLooks } from './clientRigLooks';
 import { declarePageCreatures, declarePageSpecies, type DeclaredCreatureModels } from './declaredCreatures';
+import { harvestTimeOf } from '../population/timedHarvestBook';
 import { loadItemModels, loadStaticModels } from './itemModels';
 import { attachmentRefs } from './clientAttachments';
 import { loadClientSkins, type ClientSkin } from './clientSkins';
@@ -573,6 +574,16 @@ export class ShardfileClient {
     // HOST-AUDIT HA20: the senses' crouch stands with the plan's prepare-play phase below, on the entered scope (clientPlan.ts)
     await this.phase(ctx, 'prepare-play');
     await this.phase(ctx, 'play');
+    // HOST-AUDIT HA16: a species whose harvest takes time (format 0.106 `harvestTime`) holds the player through it, over
+    // whatever harvest the plan's features installed; its choreography is the shard's own view module
+    if (this.mode === 'full') {
+      const times = this.source.rows.species.map(row => harvestTimeOf(Reflect.get(row, 'harvestTime')));
+      if (times.some(time => time !== null)) {
+        const { installTimedHarvest } = await import('../population/timedHarvest');
+        if (ctx.scope !== scope || ctx.product !== product || scope.disposed || scope.disposing) throw new Error('Shardfile left during timed harvest import');
+        installTimedHarvest(ctx, { tool: times.some(time => time?.tool === true) });
+      }
+    }
   }
 
   /** A runtime-plan page's declared HUD: its fields are the wire's (a public row, an owned line), its boss panels the wire's encounter rows. */

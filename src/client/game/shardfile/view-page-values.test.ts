@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 import { Scope } from '@wildshard/engine/app/scope';
 import { CompendiumRules } from '../../../shared/game/compendium/rules';
-import { lendCompendiumToViews, pageViewArray } from './viewPageValues';
+import { PerspectiveCamera } from 'three';
+import { lendCompendiumToViews, pageViewArray, pageViewValues } from './viewPageValues';
+import { holdReading } from '../population/timedHarvestBook';
+import type { ShardContext } from '../shard/context';
 
 // HOST-AUDIT HA16: the page lends its compendium's places to view programs (`compendium.places`), read when sampled
 test('compendium places read x, z, radius and seen per placed entry, zeros before the compendium and past it', () => {
@@ -20,4 +23,17 @@ test('compendium places read x, z, radius and seen per placed entry, zeros befor
   expect(pageViewArray(scope, 'other', 4)).toBeNull();
   scope.dispose();
   expect(Array.from(read?.() ?? [])).toEqual(Array.from({ length: 12 }, () => 0));
+});
+
+// HOST-AUDIT HA16: the camera's place and pitch, and the page's timed harvest, as `viewer` and `harvest` values
+test('viewer reads the camera\'s x, y, z and pitch; harvest reads the page\'s hold, or zeros without one', () => {
+  const camera = new PerspectiveCamera(); camera.position.set(1, 2, 3); camera.rotation.x = -0.25;
+  const hooks = {}, scope = new Scope('view-page-values-harvest');
+  const ctx = { game: { runtime: { hooks, world: { game: { camera }, player: { sprinting: false } } } } } as unknown as ShardContext;
+  const viewer = pageViewValues(ctx, 'viewer'), harvest = pageViewValues(ctx, 'harvest');
+  expect(['x', 'y', 'z', 'pitch'].map(field => viewer?.(field))).toEqual([1, 2, 3, -0.25]);
+  expect(['active', 'elapsed', 'count'].map(field => harvest?.(field))).toEqual([0, 0, 0]);
+  expect(harvest?.('other')).toBeNaN();
+  const reading = holdReading(hooks, scope); reading.active = true; reading.elapsed = 0.5; reading.count = 2;
+  expect(['active', 'elapsed', 'count'].map(field => harvest?.(field))).toEqual([1, 0.5, 2]);
 });

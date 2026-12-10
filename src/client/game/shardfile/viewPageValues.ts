@@ -3,6 +3,7 @@ import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardContext } from '../shard/context';
 import type { CompendiumRules } from '../../../shared/game/compendium/rules';
+import { harvestViewValues } from '../population/timedHarvestBook';
 
 /**
  * HOST-AUDIT HA16: what every entered page lends its view programs with no owner row, so a shard's view module can read
@@ -14,15 +15,19 @@ import type { CompendiumRules } from '../../../shared/game/compendium/rules';
  * - `combat`: `fighting`, 1 while the score plays combat.
  * - `quest.flags`: any flag id as the field: 1 while this page's player holds it (the world's flags among them).
  * - `water`: a water body's id or a stream's live level name as the field: its level now (NaN for a name none declares).
- * - `viewer`: `fx` and `fz`, the camera's flat forward (unit, 0 when it looks straight down), and `sprinting` (0 or 1).
+ * - `viewer`: `fx` and `fz`, the camera's flat forward (unit, 0 when it looks straight down), `sprinting` (0 or 1), and the
+ *   camera's `x`, `y`, `z` and `pitch` (its rotation about x, radians) as the frame has them before any view program adds to them.
+ * - `harvest`: the page's timed harvest (game/population/timedHarvest): `active`, `elapsed`, `seconds`, the body's `x`, `y`,
+ *   `z`, and `count`; all 0 on a page with none.
  *
  * arrays (an `arrays` row's `id`):
  * - `compendium.places`: per compendium entry with a place, in entry order: its x, z, radius and whether it is seen (1, or 0);
  *   zeros past the entries and before the compendium installs.
  */
-export const PAGE_VIEW_VALUES = ['sky', 'combat', 'quest.flags', 'water', 'viewer'] as const;
+export const PAGE_VIEW_VALUES = ['sky', 'combat', 'quest.flags', 'water', 'viewer', 'harvest'] as const;
 export const PAGE_VIEW_ARRAYS = ['compendium.places'] as const;
 
+const HARVEST_FIELDS: ReadonlySet<string> = new Set(['active', 'elapsed', 'seconds', 'x', 'y', 'z', 'count']);
 const compendiums = new WeakMap<Scope, CompendiumRules>();
 /** The entered page's compendium, for its view programs' `compendium.places` (one a scope). */
 export function lendCompendiumToViews(scope: Scope, state: CompendiumRules): void {
@@ -43,11 +48,15 @@ export function pageViewValues(ctx: ShardContext, source: string): ((field: stri
       return field => {
         const seen = world(); if (seen === null) return 0;
         if (field === 'sprinting') return seen.player.sprinting ? 1 : 0;
+        const camera = seen.game.camera;
+        if (field === 'x' || field === 'y' || field === 'z') return camera.position[field];
+        if (field === 'pitch') return camera.rotation.x;
         seen.game.camera.getWorldDirection(forward); forward.y = 0;
         const length = forward.length();
         return field === 'fx' ? (length > 0 ? forward.x / length : 0) : field === 'fz' ? (length > 0 ? forward.z / length : 0) : Number.NaN;
       };
     }
+    case 'harvest': return field => harvestViewValues(ctx.game.runtime?.hooks)?.(field) ?? (HARVEST_FIELDS.has(field) ? 0 : Number.NaN);
     default: return null;
   }
 }

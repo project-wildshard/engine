@@ -106,6 +106,9 @@ export class Animal extends AnimalSim {
   private readonly bHead: THREE.Bone;
   private readonly bFore: THREE.Bone | null;
   private model: AnimalModel;
+  /** HOST-AUDIT HA16: its species' timed harvest row (format 0.106 `harvestTime`) as declared, read off the row (absent:
+   *  undefined); the page's timed harvest admits it (game/population/timedHarvest). */
+  readonly harvestTime: unknown;
   private readonly poseLaw: AnimalPoseLaw;
   private get pose(): Float32Array { return this.poseLaw.pose; }
   private get phase(): number { return this.poseLaw.phase; }
@@ -229,6 +232,7 @@ constructor(rig: AnimalRig, model: AnimalModel, seed: number, scale = 1, entityI
       floorBelow: (x, z, fromY, maxDrop) => app.physics === null ? heightAt(x, z) : floorBelow(app.physics, x, z, fromY, maxDrop),
     });
     this.harvest = model.species.harvest;
+    this.harvestTime = Reflect.get(model.species, 'harvestTime');
     this.capExempt = model.species.capExempt;
     this.mesh = rig.mesh; this.bones = rig.bones; this.model = model;
     this.mesh.scale.setScalar(scale);

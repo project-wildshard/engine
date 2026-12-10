@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Object3D } from 'three';
+import { Color, Mesh, MeshStandardMaterial, Object3D } from 'three';
 import { speciesViewSlots, type SpeciesViewActor } from '../../../client/game/population/speciesViewSlots';
 
 // G600 L7 / L8: every live actor of a kind as a view pool, slots stable per identity
@@ -18,7 +18,7 @@ test('slots keep their actor through death, free on despawn and reuse the lowest
   expect([0, 1, 2].map(slot => slots.actor(slot)?.identity ?? null)).toEqual(['c', 'b', null]);
 });
 
-test('fields read memory, then the named actor values, then 0; set writes the height offset only', () => {
+test('fields read memory, then the named actor values, then 0; set writes visual fields only', () => {
   const a = actor('a'), slots = speciesViewSlots(() => [a], 'balbal', 1, () => 9);
   slots.refresh?.();
   const view = slots.actor(0);
@@ -29,4 +29,20 @@ test('fields read memory, then the named actor values, then 0; set writes the he
   view.set('yOffset', 0.4); expect(a.yOffset).toBe(0.4);
   expect(() => { view.set('hp', 1); }).toThrow('not visual');
   expect(speciesViewSlots(() => null, 'balbal', 2, () => 0).actor(0)).toBeNull();
+});
+
+// HOST-AUDIT HA16: a module dims a carcass's coat (`tint`, a share of its own colour) and fades it (`fade`)
+test('set tints an unshared coat as a share of its own colour and fades a body once', () => {
+  const coat = new MeshStandardMaterial({ color: new Color(0.5, 0.4, 0.2) }), shared = new MeshStandardMaterial({ color: new Color(1, 1, 1) });
+  const fades: string[] = [];
+  const a = { ...actor('a'), mesh: new Mesh(undefined, coat), fadeOut: () => { fades.push('a'); } };
+  const b = { ...actor('b'), mesh: new Mesh(undefined, shared) }, c = { ...actor('c'), mesh: new Mesh(undefined, shared) };
+  const slots = speciesViewSlots(() => [a, b, c], 'balbal', 3, () => 0);
+  slots.refresh?.();
+  slots.actor(0)?.set('tint', 0.5); slots.actor(0)?.set('tint', 0.5);
+  expect(coat.color.toArray()).toEqual([0.25, 0.2, 0.1]);
+  slots.actor(0)?.set('tint', 1); expect(coat.color.toArray()).toEqual([0.5, 0.4, 0.2]);
+  slots.actor(1)?.set('tint', 0.5); expect(shared.color.toArray()).toEqual([1, 1, 1]);
+  slots.actor(0)?.set('fade', 0.4); slots.actor(0)?.set('fade', 1);
+  expect(fades).toEqual(['a']);
 });

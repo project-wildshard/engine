@@ -17,8 +17,9 @@ import { HeldEquipmentSchema } from '@wildshard/format/heldEquipment';
  * Every number is the shard's row; the Model Explorer's specimen is `heldToolSpecimen`.
  */
 
-/** A beat's clock (seconds): its length, the rise-in, the cuts, and where it starts to drop out. */
-export interface HeldToolBeat { readonly len: number; readonly kneelIn: number; readonly cuts: readonly number[]; readonly rise: number }
+/** A beat's clock (seconds): its length, and (a beat that names them) the rise-in, the cuts and where it starts to drop out.
+ *  HOST-AUDIT HA16: a timed harvest names its length alone; its tool's motion keeps its own marks. */
+export interface HeldToolBeat { readonly len: number; readonly kneelIn?: number; readonly cuts?: readonly number[]; readonly rise?: number }
 
 /** A held tool's look and motion (a shard's data row). */
 export interface HeldToolRow {
@@ -89,7 +90,8 @@ export class HeldTool {
     const { game, sky } = world;
     this.game = game; this.ctx = ctx; this.row = row;
     this.playback = new HeldPlayback({ pose: row.playback }, new Map([['root', this.group], ['pivot', this.pivot]]));
-    this.observations = { beatTime: -1, aspect: 1, length: beat.len, kneelIn: beat.kneelIn, rise: beat.rise, ...Object.fromEntries(beat.cuts.map((cut, at) => [`cut.${at}`, cut])) };
+    this.observations = { beatTime: -1, aspect: 1, length: beat.len, ...(beat.kneelIn === undefined ? {} : { kneelIn: beat.kneelIn }),
+      ...(beat.rise === undefined ? {} : { rise: beat.rise }), ...Object.fromEntries((beat.cuts ?? []).map((cut, at) => [`cut.${at}`, cut])) };
     this.mat = viewmodelMaterial(sky, row.name, { roughness: row.standIn.roughness, metalness: row.standIn.metalness });
     this.group.name = row.name;
     this.group.add(this.pivot);
@@ -130,10 +132,11 @@ export class HeldTool {
     if (old) { old.removeFromParent(); if (disposeOld) old.geometry.dispose(); }
   }
 
-  /** the beat's clock (−1 = none): place the hand for it */
-  update(t: number): void {
+  /** the beat's clock (−1 = none): place the hand for it; `length` a beat of another length (a timed harvest's) */
+  update(t: number, length?: number): void {
     if (t < 0) { this.group.visible = false; return; }
     this.observations['beatTime'] = t; this.observations['aspect'] = this.game.camera.aspect;
+    if (length !== undefined) this.observations['length'] = length;
     this.playback.apply('pose', this.observations);
   }
 }

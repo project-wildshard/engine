@@ -981,6 +981,8 @@
     "src/client/game/population/projection.ts": "client",
     "src/client/game/population/rowSpecies.ts": "client",
     "src/client/game/population/speciesViewSlots.ts": "client",
+    "src/client/game/population/timedHarvest.ts": "client",
+    "src/client/game/population/timedHarvestBook.ts": "client",
     "src/client/game/population/wildlifeFeature.ts": "client",
     "src/client/game/population/signals.ts": "client",
     "src/client/game/practice/course.ts": "client",

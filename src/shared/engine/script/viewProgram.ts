@@ -3,7 +3,8 @@
  * Each displayed frame it samples its binding's columns (the player, a registry piece's floor under the player,
  * constants, each pool's actor slots), runs the lane, re-adds the last landed bank's camera channels and, on landing,
  * writes its look, visibility, opacity, uniform, instanced-attribute and lent-cell channels, draws each lent ground tell
- * from its channels (its ring, lane or wedge, or hides it), and puts each validated matrix on its
+ * from its channels (its ring, lane or wedge, or hides it), plays its view sound records (HOST-AUDIT HA16: one of its rows'
+ * `sounds` cues, through its owner's `sound`), and puts each validated matrix on its
  * target: a lent object, a named bone under it, one copy of a lent instanced draw, or the actor bound to a pool slot.
  * Every target is claimed once for its owner's life (a slot's actor for as long as it holds the slot) and restored when
  * it ends; a rendered pose is a visual only and never an authority position. It names no renderer class, so a host that
@@ -16,6 +17,7 @@ import type { Scope } from '../app/scope';
 import { ViewLane, type PreparedViewMemory } from './viewLane';
 import { inScript } from './scriptClock';
 import { diagnosticNow } from '../core/clock';
+import { SCRIPT_COMMANDS } from '@wildshard/format/scriptAbiIds';
 
 /** The actor bound to one slot: its identity (a new one starts uninterpolated), pose, life, the ground under it, its
  *  named finite fields, the visual fields a program may set, and its drawn object. */
@@ -62,6 +64,9 @@ export interface ViewProgramPorts {
   readonly array?: (id: string) => () => ArrayLike<number>;
   /** a lent instanced draw by id that a frame writes in bulk (absent: the owner lends none) */
   readonly draw?: (id: string) => InstancedMesh;
+  /** HOST-AUDIT HA16: play one of the rows' `sounds` cues once, at a world point (`placed`) or unplaced, at `gain` (1 the
+   *  cue as authored); absent: a program's sounds are dropped */
+  readonly sound?: (cue: string, x: number, y: number, z: number, gain: number, placed: boolean) => void;
 }
 export interface ViewProgram {
   /** one displayed frame: the presentation delta and its system's frame time (the `clock` sample), seconds; whether the
@@ -121,6 +126,28 @@ export function writeBatchValues(attributes: readonly { readonly attribute: Pick
     if (changed > 0) attribute.needsUpdate = true;
     offset += size;
   }
+}
+/** The view sound record's command id (format view-sound.ts: the shared table's `view.sound`), its gain bound, and the
+ *  bounds on a program's `sounds` row. */
+export const VIEW_SOUND_OP: number = SCRIPT_COMMANDS['view.sound'];
+const VIEW_SOUND_GAIN = 4, VIEW_SOUND_CUES = 32, VIEW_SOUND_CAPACITY = 16;
+/** HOST-AUDIT HA16 (format 0.104): a program's `sounds` (the cue ids a frame may play, at most `capacity` a frame), read
+ *  off the rows so it reads on either pin; null for a program that plays none. */
+export function viewSounds(rows: object): { readonly cues: readonly string[]; readonly capacity: number } | null {
+  const sounds: unknown = Reflect.get(rows, 'sounds');
+  if (sounds === undefined) return null;
+  const cues: unknown = typeof sounds === 'object' && sounds !== null ? Reflect.get(sounds, 'cues') : undefined;
+  const capacity: unknown = typeof sounds === 'object' && sounds !== null ? Reflect.get(sounds, 'capacity') : undefined;
+  if (!Array.isArray(cues) || cues.length === 0 || cues.length > VIEW_SOUND_CUES || !cues.every((cue: unknown) => typeof cue === 'string' && cue.length > 0)
+    || new Set(cues).size !== cues.length || typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1 || capacity > VIEW_SOUND_CAPACITY) throw new Error('Invalid view sounds');
+  return { cues: cues.filter((cue: unknown): cue is string => typeof cue === 'string'), capacity };
+}
+/** One view sound record's target and operands (x, y, z, gain, at, 0) inside the format's rules: a declared cue, a gain
+ *  from 0 to 4, `at` 1 (a finite world point) or 0 (unplaced: x, y and z zero), the last operand zero. */
+export function viewSoundAdmits(cues: number, cueIndex: number, operands: ArrayLike<number>): boolean {
+  const [x = Number.NaN, y = Number.NaN, z = Number.NaN, gain = Number.NaN, at = Number.NaN, pad = Number.NaN] = Array.from(operands);
+  return Number.isInteger(cueIndex) && cueIndex >= 0 && cueIndex < cues && gain >= 0 && gain <= VIEW_SOUND_GAIN && pad === 0
+    && (at === 1 || (at === 0 && x === 0 && y === 0 && z === 0));
 }
 /** Install a program over its admitted module bytes, or null when a sampled piece or a pool's group is absent. */
 export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: ViewProgramPorts): ViewProgram | null {
@@ -267,11 +294,21 @@ export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: Vie
     const saved = mesh.count; claim(scope, mesh, 'batch', () => { mesh.count = saved; });
     return { mesh, attributes, itemSize: attributes.reduce((sum, entry) => sum + entry.itemSize, 0) };
   });
+  const sounds = viewSounds(rows);
   const lane = new ViewLane(bytes, rows.budget.pages, { bindings: [{ handle: 1, columns: n }],
     transforms: rows.transforms.map((_, output) => ({ binding: 0, output, element: 0 })), channels: rows.channels.length,
     arrays: arrayRows.map(row => row.length),
     batches: batchRows.map((row, i) => ({ instances: batches[i]?.mesh.instanceMatrix.count ?? 0, capacity: row.capacity, itemSize: batches[i]?.itemSize ?? 0 })),
+    ...(sounds === null ? {} : { commands: { capacity: sounds.capacity, ops: [VIEW_SOUND_OP] } }),
     bounds: rows.bounds, targetMs: rows.budget.targetMs, fuel: rows.budget.fuel }, {
+    ...(sounds === null ? {} : {
+      admits: (op: number, cueIndex: number, operands: Float64Array): boolean => op === VIEW_SOUND_OP && viewSoundAdmits(sounds.cues.length, cueIndex, operands),
+      command: (_binding: number, op: number, cueIndex: number, operands: Float64Array): void => {
+        const cue = sounds.cues[cueIndex];
+        if (op !== VIEW_SOUND_OP || cue === undefined || !live()) return;
+        ports.sound?.(cue, operands[0] ?? 0, operands[1] ?? 0, operands[2] ?? 0, operands[3] ?? 0, operands[4] === 1);
+      },
+    }),
     batch: (index, total, first, changed, matrices, values) => {
       const batch = batches[index]; if (batch === undefined || !live()) return;
       const { mesh, attributes, itemSize } = batch;

@@ -5,7 +5,7 @@
  * inline in its owner's update where the owner calls the frame slot it lends (rows `slot`).
  */
 import {isJsonData} from '@wildshard/format/json';
-import type { InstancedMesh } from 'three';
+import { Vector3, type InstancedMesh } from 'three';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { viewProgram, type ViewProgram, type ViewSlots, type ViewTell } from '@wildshard/engine/script/viewProgram';
@@ -17,6 +17,7 @@ import { pageViewArray, pageViewValues } from './viewPageValues';
 import type { ShardContext } from '../shard/context';
 import { entryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { setLentParam } from './lentLooks';
+import { TIMED_HARVEST_SYSTEM } from '../population/timedHarvestBook';
 
 const lentSlots = new WeakMap<Scope, Map<string, ViewSlots>>(), lentValues = new WeakMap<Scope, Map<string, (field: string) => number>>();
 const lentCells = new WeakMap<Scope, Map<string, { value: number }>>(), lentTells = new WeakMap<Scope, Map<string, ViewTell>>();
@@ -120,6 +121,7 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
     }
     return slots;
   };
+  const soundAt = new Vector3();
   const build = (): ViewProgram | null => viewProgram(bytes, row.rows, { scope: ctx.scope, player: world.player, camera: world.game.camera,
     ...(preparedMemory === undefined ? {} : { preparedMemory }),
     floor: piece => { const found = world.registry.get(piece); return found === undefined ? null : (x, z) => found.floor?.(x, z); },
@@ -127,7 +129,10 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
     cell: id => { const cell = lentCells.get(ctx.scope)?.get(id); if (cell === undefined) throw new Error(`View cell ${id} is not lent`); return cell; },
     tell: id => { const tell = lentTells.get(ctx.scope)?.get(id); if (tell === undefined) throw new Error(`View tell ${id} is not lent`); return tell; },
     array: id => { const read = lentArrays.get(ctx.scope)?.get(id) ?? pageViewArray(ctx.scope, id, row.rows.arrays?.find(entry => entry.id === id)?.length ?? 0); if (read === undefined || read === null) throw new Error(`View array ${id} is not lent`); return read; },
-    draw: id => viewDraw(ctx.scope, id), look: (look, param, value) => { setLentParam(look, param, value); } });
+    draw: id => viewDraw(ctx.scope, id), look: (look, param, value) => { setLentParam(look, param, value); },
+    // HOST-AUDIT HA16: a view sound plays its cue as every cue row does, through the shard's audio cues (one the page
+    // cannot play is silent)
+    sound: (cue, x, y, z, gain, placed) => { ctx.app.audio?.cue(cue, placed ? { point: soundAt.set(x, y, z), gain } : { gain }); } });
   if (slot !== undefined) {
     lend(installedFrames, ctx.scope, slot, build, 'frame program');
     const lent = lentFrames.get(ctx.scope)?.get(slot); if (lent !== undefined) { lent.build = build; lent.program = build(); }
@@ -135,5 +140,6 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
   }
   const program = build();
   if (program === null || system === undefined) return;
-  ctx.system({ id: system, phase: 'update', before: [...row.rows.before], run: (dt, time) => { program.frame(dt, time); } });
+  // HOST-AUDIT HA16: a program samples the page's timed harvest after the hold has stepped this frame
+  ctx.system({ id: system, phase: 'update', after: [TIMED_HARVEST_SYSTEM], before: [...row.rows.before], run: (dt, time) => { program.frame(dt, time); } });
 }
