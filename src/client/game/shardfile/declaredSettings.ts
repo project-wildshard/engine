@@ -1,8 +1,8 @@
 // HOST-AUDIT HA28 (G25): the shard's `setting` widgets, drawn in the game menu's Settings as a row of option buttons in the
-// group the row names. A choice that writes back (an `index` player field, or an option's quest flag) goes to the authority
-// as a `setting` act, which checks it against the same rows and writes that player's field and flags; the row then shows the
-// index the wire carries. A setting with neither stays this page's own choice, as its `writes` string field does (the wire
-// carries no words yet).
+// group the row names. A choice that writes back (an `index` player field, or an option's quest flag) is for the authority's
+// `setting` act (`settingWrites.ts`), which checks it against the same rows and writes that player's field and flags; the row
+// shows the index the wire carries. Until the live wire codec carries the act, every choice stays this page's own, as a
+// setting's `writes` string field does (the wire carries no words yet).
 import type { Binding, UiWidget } from '@wildshard/format/uiWidgets';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { GameMenu } from '@wildshard/engine/ui/Menu';
@@ -14,8 +14,9 @@ export interface DeclaredSettingsPorts {
   /** add rows to a Settings group (the game menu's `addSettingsSection`); returns its release */
   readonly put: (group: SettingsGroup, els: readonly HTMLElement[]) => () => void;
   readonly scope: Scope;
-  /** send a choice that writes back to the authority */
-  readonly send: (id: string, option: number) => void;
+  /** send a choice that writes back to the authority; absent, the choice stays this page's (the live wire codec,
+   *  `@wildshard/wire`, carries no setting arm yet) */
+  readonly send?: (id: string, option: number) => void;
   /** a declared field's value (the setting's index, on the wire); undefined: not said yet */
   readonly read: (binding: Binding) => number | string | undefined;
   /** a label's words: a `ui/strings` key's, else the label as written */
@@ -46,7 +47,7 @@ export function installDeclaredSettings(widgets: readonly UiWidget[], ports: Dec
     row.options.forEach((option, at) => {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'ws-gmenu-segbtn';
       button.dataset['v'] = option.id; button.textContent = say(option.label);
-      ports.scope.listen(button, 'click', () => { chosen = at; if (back) ports.send(row.id, at); paint(); });
+      ports.scope.listen(button, 'click', () => { chosen = at; if (back) ports.send?.(row.id, at); paint(); });
       buttons.push(button);
     });
     box.append(...buttons); line.append(label, box); paint();

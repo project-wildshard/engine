@@ -582,9 +582,9 @@ export class ShardfileClient {
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
     const { named } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
-    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings; a choice that writes back goes to the authority
+    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings (the write-back's send waits on the live wire codec)
     installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
-      send: (id, option) => { wirePage.setting(id, option); }, read: binding => ('state' in binding ? named(binding.state) : undefined) });
+      read: binding => ('state' in binding ? named(binding.state) : undefined) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
   }
@@ -652,9 +652,9 @@ export class ShardfileClient {
     // SS-GP3: one field reader and one HUD install with a grid data cell's (`grid/dataCellHud.ts`)
     const { value: fieldValue, read, named } = declaredFields(source, { row: name => wirePage.row(name), line: itemLine });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
-    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings; a choice that writes back goes to the authority
+    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings (the write-back's send waits on the live wire codec)
     installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
-      send: (id, option) => { wirePage.setting(id, option); }, read: binding => ('state' in binding ? named(binding.state) : undefined) });
+      read: binding => ('state' in binding ? named(binding.state) : undefined) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
     yield;

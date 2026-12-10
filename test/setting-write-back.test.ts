@@ -37,7 +37,7 @@ test('a choice writes that player’s index and flags; an undeclared one is refu
   const host = createSimHost(SIM_LEVEL, { rapier: await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm'))) });
   try {
     const writes: [string, string, number][] = [], lead = leadPlayer(host), routes = actRoutes(host);
-    installSettingWrites(host, WIDGETS, { write: (player, field, value) => { writes.push([player, field, value]); } });
+    installSettingWrites(host, WIDGETS, { write: (player, field, value) => { writes.push([player, field, value]); return true; } });
     const flags = questBooks(host).of(lead.id).flags;
     netBuys(routes, [{ player: lead.id, acts: [{ kind: 'setting', seq: 1, id: 'pace', option: 2 }] }]);
     expect(writes).toEqual([[lead.id, 'pace_at', 2]]);
@@ -53,14 +53,19 @@ test('a choice writes that player’s index and flags; an undeclared one is refu
   } finally { host.dispose(); }
 });
 
-test('a world whose settings write nothing back takes no setting route; an index needs the script state', async () => {
+test('a world whose settings write nothing back takes no setting route; an index with no script state refuses the choice', async () => {
   const host = createSimHost(SIM_LEVEL, { rapier: await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm'))) });
   try {
     installSettingWrites(host, WIDGETS.slice(1), undefined);
     expect(actRoutes(host).setting).toBeNull();
     netBuys(actRoutes(host), [{ player: 'p', acts: [{ kind: 'setting', seq: 1, id: 'local', option: 0 }] }]);
     expect(actRoutes(host).refused).toBe(1);
-    expect(() => { installSettingWrites(host, WIDGETS, undefined); }).toThrow(/index/u);
+    // with no script state an indexed choice is refused whole: no flag moves either
+    installSettingWrites(host, WIDGETS, undefined);
+    const lead = leadPlayer(host), before = actRoutes(host).refused;
+    actRoutes(host).setting?.(lead.id, 'pace', 2);
+    expect(actRoutes(host).refused - before).toBe(1);
+    expect(questBooks(host).of(lead.id).flags.has('pace.wild')).toBe(false);
   } finally { host.dispose(); }
 });
 

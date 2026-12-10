@@ -65,3 +65,26 @@ cut had its sha.
 - Script state field names allow no `_`, but format's index field
   regex does. Such a field could never be declared, so nothing breaks,
   but format could narrow it.
+
+### Codex round 1 on the write-back (8 findings) and what changed
+
+- The live wire codec is the `@wildshard/wire` package (1.5.0), which
+  declares the act arms; it has no arm 12, so the page's send would
+  throw `Undeclared arm setting`. The legacy codec in `messages.ts`
+  carries it, but rooms read the live one. So the page doesn't send
+  yet: its choices stay its own, and the room's owner, route and
+  checks wait, tested, for a wire minor that adds the arm (and a page
+  that sends only to a room that says it reads it). That's the next
+  step, for whoever cuts `@wildshard/wire`.
+- An index that can't be written (no script state, no seat yet)
+  refuses the whole choice, flags included, and a shard with an index
+  but no script lane boots (it used to throw).
+- The other options' flags clear before the chosen one sets.
+- Left as is, with reasons: the lead's book raising setting flags on
+  the world's flags is how every player flag works on the lead; a
+  setting's flags are declared quest flags (format rule: each on one
+  option of one setting). The dedicated room's per-account documents
+  don't keep the index yet (the room snapshot does); that comes with
+  the send. Native-plan and grid-cell pages draw the rows with no
+  route behind them, which is harmless while nothing is sent. The page
+  reads the index by its field name.

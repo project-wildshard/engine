@@ -316,8 +316,6 @@ export class WirePage {
   }
   /** Put a cosmetic on or take it off: the server keeps what's worn. */
   wear(id: string): void { this.act({ kind: 'wear', seq: 0, id }); }
-  /** HOST-AUDIT HA28: a choice on a declared setting that writes back: the server checks it and writes the player's index and flags. */
-  setting(id: string, option: number): void { this.act({ kind: 'setting', seq: 0, id, option }); }
   /** A hand on the contract board: the server checks it and pays. */
   contract(op: 'claim' | 'tear', slot: number): void { this.act({ kind: 'board', seq: 0, op, slot }); }
   /** Buy a good; feedback waits until the server confirms the grant and its holdings have been mirrored. */

@@ -701,7 +701,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     // HOST-AUDIT HA28: a setting's choice writes that player's index field and option flags (a seated player only)
     const indexLane = lane;
     installSettingWrites(host, shard.widgets ?? [], indexLane === undefined ? undefined : { write: (player, field, value) => {
-      if (indexLane.world.holds(player)) indexLane.world.writePlayerField(player, field, value); else actRoutes(host).refused++;
+      if (!indexLane.world.holds(player)) return false;
+      indexLane.world.writePlayerField(player, field, value); return true;
     } });
     if (shard.targets.panels.length > 0) {
       const targetLane = lane; if (targetLane === undefined) throw new Error('Target fields require an installed script lane');
