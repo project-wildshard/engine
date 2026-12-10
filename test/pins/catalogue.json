@@ -691,9 +691,9 @@
     {
       "slug": "open-plot-night-market",
       "name": "Open Plot · Night Market",
-      "uploadNumber": 5,
-      "hash": "a3de6a0786151080238129fe7db09c720d587886f056c9de57811332289c9339",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "d963bb9da27390ad46152155e07b019d97ef083906fa74cc8837447daa0b0c75",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-patchwork-fairground",
