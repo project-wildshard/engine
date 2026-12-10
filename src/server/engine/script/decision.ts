@@ -470,6 +470,8 @@ export class DecisionHost {
     if (op === SCRIPT_READS.worldLight) { this.actor(row, a); check(b === 0, 'world light arguments'); }
     if (op === SCRIPT_READS.weatherShare) { this.id(row, 'weather', a); check(b === 0, 'weather share arguments'); }
     if (op === SCRIPT_READS.waterLevel || op === SCRIPT_READS.night) check(a === 0 && b === 0, 'world read arguments');
+    // HOST-AUDIT HA15: a weather channel by its index among the five (overcast, rain, wet, wind, fog)
+    if (op === SCRIPT_READS.weatherChannel) check(integer(a, 0, 4) && b === 0, 'weather channel arguments');
     let result: number;
     if (op === 11) { this.id(row, 'timers', a); result = Math.max(0, ((row.timers[row.timerIds.indexOf(a)] ?? 0) - this.tick) / 60); }
     else if (op === 12) {
@@ -513,6 +515,11 @@ export class DecisionHost {
     }
     if (op === SCRIPT_COMMANDS['collider.enabled']) {
       check(target === 0 && (b === 0 || b === 1) && command[4] === 0, 'collider arguments'); this.id(row, 'colliders', a); return;
+    }
+    // HOST-AUDIT HA15: a camp is named among the row's spawns; a goal's radius is 0 (let go) or more, a centre has none
+    if (op === SCRIPT_COMMANDS['camp.goal'] || op === SCRIPT_COMMANDS['camp.centre']) {
+      this.id(row, 'spawns', target); const r = command[4];
+      check(Number.isFinite(a) && Number.isFinite(b) && (op === SCRIPT_COMMANDS['camp.goal'] ? Number.isFinite(r) && r >= 0 : r === 0), 'camp arguments'); return;
     }
     // TE-ENG1: `field` on target 0 writes the scene's public shared field (panels and colliders read it), never an actor's.
     if (ownedCommands.has(op) && !(op === 4 && target === 0)) check(row.owners.has(target), 'command ownership');
