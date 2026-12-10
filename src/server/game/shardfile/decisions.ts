@@ -174,6 +174,8 @@ const continuation = v.strictObject({ contract: v.string(), decision: v.custom<D
   abilities: v.optional(v.array(v.tuple([natural, natural])), []),
   // AC6: the forms a `despawn` holds out of the world (actor handles); absent in a save that never despawned one.
   absent: v.optional(v.array(natural), []),
+  // HOST-AUDIT HA18: the rows running only while their scripted fight waits for them (binding ids); absent when none does.
+  waiting: v.optional(v.array(natural), []),
 });
 function requireValue<T>(value: T | undefined, reason: string): T { if (value === undefined) throw new Error(`Decision world: ${reason}`); return value; }
 /** HOST-AUDIT HA15: the stood bodies no guest can name (a drawn camp's), as actors after `registries`' own, sorted. */
@@ -207,6 +209,8 @@ export class ShardDecisions {
   /** Private actor registry order is fixed at admission; reuse its scalar handles while polling regions. */
   private readonly actorHandles: readonly number[];
   private readonly enabled = new Map<number, boolean>();
+  /** HOST-AUDIT HA18: the bindings enabled only because their `scripted` fight waits for their begin verb. */
+  private readonly waiting = new Set<number>();
   private readonly motions = new Map<number, Motion>();
   private readonly striking = new Map<number, Strike>();
   private readonly strikeViews = new Map<string, DecisionStrikeObservation>();
@@ -695,13 +699,25 @@ export class ShardDecisions {
         : 'happening' in binding ? (this.quest?.happening(binding.happening) ?? false)
         : 'zone' in binding ? this.inside(binding.zone, DECISION_PLAYER_HANDLE) : false) : control.fighting;
       const id = index + 1;
-      if ((this.enabled.get(id) ?? false) === active) continue;
-      this.enabled.set(id, active); this.host.setEnabled(id, active);
+      // HOST-AUDIT HA18: a `scripted` fight's row also runs while its fight waits (armed or dormant), so its begin verb can
+      // start it; it hears `start` when the fight begins and `stop` when it ends, as any encounter row does
+      const waits = !active && control === undefined && 'encounter' in binding && this.waitsForRow(binding.encounter);
+      const on = active || waits, wasOn = this.enabled.get(id) ?? false, wasActive = wasOn && !this.waiting.has(id);
+      if (waits) this.waiting.add(id); else this.waiting.delete(id);
+      if (wasActive === active) { if (wasOn !== on) { this.enabled.set(id, on); this.host.setEnabled(id, on); } continue; }
+      // a fight's end cancels the row's uncommitted work and timers as before, even when it waits again at once
+      this.enabled.set(id, on); this.host.setEnabled(id, active); if (on && !active) this.host.setEnabled(id, true);
       if (!active) for (const handle of Object.values(decisionBindingMap(row, this.registries).ids.actors ?? {})) this.stop(handle, true);
       if (active) this.host.enqueue(id, [1, 0, 0, 0, 0, 0]);
       this.host.enqueue(id, [active ? 15 : 16, DECISION_PLAYER_HANDLE, 0, 0, 0, 0]);
       if (!active) this.host.enqueue(id, [18, 0, 0, 0, 0, 0]);
     }
+  }
+  /** HOST-AUDIT HA18: a `scripted` encounter whose fight waits (armed or dormant) for its decision row's begin verb. */
+  private waitsForRow(id: string): boolean {
+    if (this.source.encounters.find(row => row.id === id)?.scripted !== true) return false;
+    const state = this.encounters.get(id)?.boss.state;
+    return state === 'armed' || state === 'dormant';
   }
   private stepMoves(): void {
     for (const [handle, motion] of this.motions) {
@@ -835,7 +851,8 @@ export class ShardDecisions {
     moves: [...this.motions].map(([actor, motion]) => ({ actor, move: motion.move, target: motion.target, binding: motion.binding, state: motion.runner.snapshot() })),
     strikes: this.savedStrikes(), ...(this.locks.size === 0 ? {} : { locks: [...this.locks] }),
     ...(this.actorChannels.size === 0 ? {} : { actorChannels: [...this.actorChannels].flatMap(([actor, values]) => [...values].map(([index, value]) => [actor, index, value])) }),
-    ...this.pendingAbilities(), ...(this.absent.size === 0 ? {} : { absent: [...this.absent].sort((x, y) => x - y) }) }); }
+    ...this.pendingAbilities(), ...(this.absent.size === 0 ? {} : { absent: [...this.absent].sort((x, y) => x - y) }),
+    ...(this.waiting.size === 0 ? {} : { waiting: [...this.waiting].sort((x, y) => x - y) }) }); }
   private pendingAbilities(): { abilities?: [number, number][] } {
     const rows: [number, number][] = [];
     for (const handle of this.fieldActors) {
@@ -871,7 +888,8 @@ export class ShardDecisions {
     const expectedFields = this.source.state.shared.filter(row => row.privacy === 'public' && row.type !== 'string').length;
     if (saved.fields.length !== this.fieldActors.size * expectedFields || [...fields.values()].some(values => values.size !== expectedFields)) throw new Error('Incomplete decision fields');
     if (new Set(saved.enabled.map(([id]) => id)).size !== this.rows.length || saved.enabled.length !== this.rows.length
-      || saved.enabled.some(([id, on]) => id < 1 || id > this.rows.length || saved.decision.bindings.find(row => row.id === id)?.enabled !== on)) throw new Error('Decision binding lifetime restore');
+      || saved.enabled.some(([id, on]) => id < 1 || id > this.rows.length || saved.decision.bindings.find(row => row.id === id)?.enabled !== on)
+      || saved.waiting.some(id => !saved.enabled.some(([at, on]) => at === id && on))) throw new Error('Decision binding lifetime restore');
     if (new Set(saved.channels.map(([id]) => id)).size !== saved.channels.length || new Set(saved.playerFlags).size !== saved.playerFlags.length) throw new Error('Duplicate decision scalar');
     for (const [id] of saved.channels) this.name('channels', id);
     for (const id of saved.playerFlags) this.name('flags', id);
@@ -901,6 +919,7 @@ export class ShardDecisions {
     }
     this.host.restore(saved.decision); this.dealing = undefined;
     this.enabled.clear(); for (const [id, on] of saved.enabled) this.enabled.set(id, on);
+    this.waiting.clear(); for (const id of saved.waiting) this.waiting.add(id);
     this.fields.clear(); for (const [id, values] of fields) this.fields.set(id, values);
     for (const [actor, values] of fields) for (const [field, value] of values) this.writeField(actor, field, value);
     this.channels.clear(); for (const [id, value] of saved.channels) this.channels.set(id, value);

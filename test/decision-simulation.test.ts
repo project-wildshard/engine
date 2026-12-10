@@ -333,6 +333,28 @@ test('encounter bindings sleep until the real fight starts and retain inactive c
   } finally { sim.dispose(); resumed?.dispose(); }
 });
 
+test('HOST-AUDIT HA18: a scripted fight\'s row runs while it waits, begins it with verb 5, and hears start only then', async () => {
+  const begin = await module(command(0, 15, 0, 5, 0)), f = fixture(begin, { encounter: 'encounter.0' }), R = await rapier;
+  const [row] = f.scripts; if (row === undefined || f.source.encounters[0] === undefined) throw new Error('Missing fixture row');
+  Object.assign(f.source.encounters[0], { scripted: true });
+  Object.assign(row, { on: ['start', 'tick'], tick: 10, commands: ['encounter'] });
+  const sim = createShardfileSim(f.source, f.assets, { ...f.options, rapier: R });
+  let resumed: ShardfileSimulation | undefined;
+  try {
+    const fight = () => sim.encounters.get('encounter.0')?.boss.state;
+    expect(fight()).toBe('armed');
+    // waiting, the row is enabled for its ticks (its begin verb), with no start: a save keeps that it waits
+    expect(sim.decisions?.host.snapshot().bindings[0]?.enabled).toBe(true);
+    const snapshot = snapshotSimHost(sim.host);
+    const restored = restoreSimHost(sim.host.level, { rapier: R }, snapshot, host => { resumed = bindShardfileSim(host, f.source, f.assets, { ...f.options, rapier: R, restoring: true }); });
+    expect(resumed?.decisions?.host.snapshot()).toEqual(sim.decisions?.host.snapshot());
+    for (let i = 0; i < 12; i++) { sim.host.step(); restored.step(); }
+    expect(fight()).toBe('fight');
+    expect(sim.decisions?.host.state(1)).toEqual({ calls: 1 });
+    expect(snapshotSimHost(restored)).toEqual(snapshotSimHost(sim.host));
+  } finally { sim.dispose(); resumed?.dispose(); }
+});
+
 test('forged auxiliary restore refuses before changing the logical decision or public fields', async () => {
   const f = fixture(), sim = createShardfileSim(f.source, f.assets, { ...f.options, rapier: await rapier });
   try {
