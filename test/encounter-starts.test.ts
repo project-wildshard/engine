@@ -12,11 +12,11 @@ import type { SimCommand } from '../src/server/engine/sim';
 
 // ONE-FORMAT OF34b (J420 (1), Jake 2026-11-18: bosses are three parts): the declared encounter runs each `start` from a
 // plain upload. `placed` stands from load (as before), `spawned` has no body until a player enters the arena, `resident`
-// fights from the first blow wherever it stands. `capExempt` keeps the boss's blows out of the fight cap. `room` bounds
-// reset the fight once every contender has left; `open` bounds reset it once the boss is drawn past the radius.
+// fights from the first blow wherever it stands. `capExempt` keeps the boss's blows out of the fight cap. `reset: 'left'`
+// resets the fight once every contender has left; `reset: 'drawn'` resets it once the boss is drawn past the radius.
 type Encounter = Shardfile['encounters'][number];
 const BOSS = 'fixture.boss:1', HOME: [number, number, number] = [20, 0, 0], RADIUS = 6;
-function bossShard(fields: Partial<Pick<Encounter, 'start' | 'capExempt'>> & { bounds?: 'room' | 'open' } = {}) {
+function bossShard(fields: Partial<Pick<Encounter, 'start' | 'capExempt'>> & { reset?: 'left' | 'drawn' } = {}) {
   const base = emptyShardfile({ slug: 'starts-fixture', name: 'Starts fixture', author: 'Test', revision: 1, seed: 7 });
   const looks = [{ id: 'fixture.boss.look', species: 'fixture.boss', recipe: 'fixture.placeholder', material: null, parameters: {},
     animation: { recipe: 'fixture.placeholder', parameters: {} } }];
@@ -32,9 +32,9 @@ function bossShard(fields: Partial<Pick<Encounter, 'start' | 'capExempt'>> & { b
   }];
   const rows = parseRows({ weather: [], days: [], compendiums: [], loot: [], strikes: [], looks, species });
   const spawns: ShardCreatures['spawns'] = [{ id: BOSS, species: 'fixture.boss', variant: 'grey', brain: null, strike: null, at: HOME, seed: 1, scale: 1, yaw: 0 }];
-  const { bounds, ...rest } = fields;
+  const { reset, ...rest } = fields;
   const encounter: Encounter = { id: 'fixture.fight', entity: BOSS, kind: 'boss', panel: null, name: 'Boss', title: 'of the fixture', retry: 'Again',
-    ...rest, arena: { at: HOME, radius: RADIUS, ...(bounds === undefined ? {} : { bounds }) }, intro: 0, introShort: 0,
+    ...rest, arena: { at: HOME, radius: RADIUS, ...(reset === undefined ? {} : { reset }) }, intro: 0, introShort: 0,
     respawn: { at: [0, 0, 0], yaw: 0 }, phases: [{ at: 1, name: 'I', caption: 'one', speed: 0, stopDistance: 1, turnRate: 4 }] };
   return { ...base, spawn: { x: 0, y: 0, z: 0, yaw: 0 }, rows, creatures: { brains: [], groups: [], spawns }, encounters: [encounter] };
 }
@@ -69,7 +69,7 @@ test('OF34b: a placed boss stands from load and fights once a player enters its 
 });
 
 test('OF34b: a spawned boss has no body until a player enters its arena, and leaves again when the fight resets', () => {
-  const { sim, body, fight, tick, stand } = world({ start: 'spawned', bounds: 'room' });
+  const { sim, body, fight, tick, stand } = world({ start: 'spawned', reset: 'left' });
   try {
     tick();
     expect(body.alive).toBe(false);
@@ -111,8 +111,8 @@ test('OF34b: capExempt keeps the boss out of the fight cap', () => {
   } finally { exempt.sim.dispose(); capped.sim.dispose(); }
 });
 
-test('OF34b: room bounds reset the fight when every contender has left the arena', () => {
-  const { sim, body, fight, tick, stand } = world({ bounds: 'room' });
+test('OF34b: a left reset resets the fight when every contender has left the arena', () => {
+  const { sim, body, fight, tick, stand } = world({ reset: 'left' });
   try {
     stand(HOME[0] - 2); tick(3);
     expect(fight.boss.state).toBe('fight');
@@ -124,8 +124,8 @@ test('OF34b: room bounds reset the fight when every contender has left the arena
   } finally { sim.dispose(); }
 });
 
-test('OF34b: open bounds reset the fight once the boss is drawn past its radius, and it goes home', () => {
-  const { sim, body, fight, tick, stand } = world({ bounds: 'open' });
+test('OF34b: a drawn reset resets the fight once the boss is drawn past its radius, and it goes home', () => {
+  const { sim, body, fight, tick, stand } = world({ reset: 'drawn' });
   try {
     stand(HOME[0] - 2); tick(3);
     expect(fight.boss.state).toBe('fight');
@@ -140,7 +140,7 @@ test('OF34b: open bounds reset the fight once the boss is drawn past its radius,
 });
 
 // ONE-FORMAT OF17b2 (J365 (6)): the boss primitive comes from the boss section alone. The fixture names no host and ships
-// no native-assembly list; its one boss encounter row switches `boss` on, its arena bounds `boss.arena`, and the same
+// no native-assembly list; its one boss encounter row switches `boss` on, its arena reset `boss.arena`, and the same
 // product without the row runs neither.
 test('OF17b2: a boss section alone switches the boss primitive on, and taking it out switches it off', () => {
   const runs = (shard: ReturnType<typeof bossShard>): readonly string[] => {
@@ -152,7 +152,7 @@ test('OF17b2: a boss section alone switches the boss primitive on, and taking it
     expect(on, start).toContain('boss');
     expect(on, start).not.toContain('boss.arena');
   }
-  expect(runs(bossShard({ bounds: 'room' }))).toEqual(expect.arrayContaining(['boss', 'boss.arena']));
+  expect(runs(bossShard({ reset: 'left' }))).toEqual(expect.arrayContaining(['boss', 'boss.arena']));
   const off = runs({ ...bossShard(), encounters: [] });
   expect(off).not.toContain('boss');
   expect(off).not.toContain('boss.arena');

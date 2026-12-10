@@ -34,3 +34,10 @@ OF29a night/day test now declares `night: true` and `night: false`, with the sam
   delete.
 - HA28's `bolt.cycle` and `hover` are still the engine's own action ids (`InputService` aliases `ammo.next` and
   `mode.toggle` to them). Data can't name them after the format delete. Renaming the engine ids is engine-only work.
+
+## Codex round 1
+
+- MUST: the HA15 reader delete is safe only on a format that refuses `when.time`. Format 0.110 still admits it, so a
+  `time`-only spawn would stand at every hour. This branch lands only with the format 0.111 pin, in the same window.
+- MUST: `encounter-starts.test.ts` built its arenas with `bounds`, which format `plan/w3-format` (HA18) refuses. It
+  now uses `reset: 'left'` and `reset: 'drawn'`; the fights reset the same way.
