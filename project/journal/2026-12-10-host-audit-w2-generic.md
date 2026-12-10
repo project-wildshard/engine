@@ -45,3 +45,9 @@ the engine's worktree cap is full).
   that only reads loosely is not enough: the engine must also
   typecheck with the new optional types. Checked against both format
   branches linked and the 0.109 pin.
+- The format push's engine typecheck (a clean copy) still found engine
+  reading a toon sky's `day` and `cycleSeconds` as required, in
+  `toonSkyOf` and two parity tests. The earlier "typechecks against
+  the branch" was tsc's build cache under `.tsc-layers`, which did not
+  see a relinked `node_modules/@wildshard/format`. Clear that cache
+  before trusting a relinked check.

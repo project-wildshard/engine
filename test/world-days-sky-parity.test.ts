@@ -12,7 +12,7 @@ import { expect, test } from 'vitest';
 import { FORMAT_MIGRATIONS } from '@wildshard/format/formatMigrations';
 import { parseKeyedSky, type KeyedSkyStyle } from '@wildshard/format/keyedSky';
 import { parseToonLook } from '@wildshard/format/toonLook';
-import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, toonSkyOf } from '../src/shared/game/looks/daySkyInput';
+import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, toonSkyDay, toonSkyOf } from '../src/shared/game/looks/daySkyInput';
 import { builtFolder } from '../src/test/game/builtFolder';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 
@@ -72,8 +72,9 @@ test('a repaired world/days sky draws the look it came from (HA6)', () => {
     }
     if (toon !== undefined) {
       const row = parseToonLook(all.get('look/toon')), drawn = parseToonLook({ ...row, sky: toonSkyOf(toon, row.sky) });
-      expect({ ...drawn.sky, day: framed(drawn.sky.day), cycleSeconds: near(drawn.sky.cycleSeconds) }, slug)
-        .toEqual({ ...row.sky, day: framed(row.sky.day), cycleSeconds: near(row.sky.cycleSeconds) });
+      const a = toonSkyDay(drawn.sky, undefined), b = toonSkyDay(row.sky, undefined);
+      expect({ ...drawn.sky, day: framed(a.day), cycleSeconds: near(a.cycleSeconds) }, slug)
+        .toEqual({ ...row.sky, day: framed(b.day), cycleSeconds: near(b.cycleSeconds) });
       checked.push(slug);
     }
   }
@@ -104,7 +105,7 @@ test('an edit to the row reaches the drawn sky (HA6)', () => {
   if (toon?.sky?.dome.kind !== 'toon') throw new Error('no toon dome');
   toon.sky.keys[0]!.look = { ...toon.sky.keys[0]!.look, dome: { ...toon.sky.keys[0]!.look.dome, zenith: [0.1, 0.2, 0.3] } };
   toon.sky.dome = { ...toon.sky.dome, radius: 1234 };
-  const row = parseToonLook(toonPin.all.get('look/toon')), sky = parseToonLook({ ...row, sky: toonSkyOf(toon, row.sky) }).sky;
+  const row = parseToonLook(toonPin.all.get('look/toon')), sky = toonSkyDay(parseToonLook({ ...row, sky: toonSkyOf(toon, row.sky) }).sky, undefined);
   expect(sky.day.presets[sky.day.frames[0]![1]]!.sky.zenith).toEqual([0.1, 0.2, 0.3]);
   expect(sky.dome.radius).toBe(1234);
 });
@@ -141,8 +142,8 @@ test('keys that make one preset share it, and a dome the look cannot draw is ref
   const row = parseToonLook(pin.all.get('look/toon')), one = toon.sky.keys[0]!;
   // 65 keys at one look: one preset (the renderer caps them at 64)
   toon.sky.keys = Array.from({ length: 65 }, (_, i) => ({ ...one, at: i / 64 }));
-  const sky = parseToonLook({ ...row, sky: toonSkyOf(toon, row.sky) }).sky;
-  expect(Object.keys(sky.day.presets).length).toBeLessThanOrEqual(Object.keys(row.sky.day.presets).length);
+  const sky = toonSkyDay(parseToonLook({ ...row, sky: toonSkyOf(toon, row.sky) }).sky, undefined);
+  expect(Object.keys(sky.day.presets).length).toBeLessThanOrEqual(Object.keys(toonSkyDay(row.sky, undefined).day.presets).length);
   const lone = structuredClone(toon);
   lone.sky!.keys = [one];
   expect(() => toonSkyOf(lone, row.sky)).toThrow(/two keys/);
