@@ -83,6 +83,8 @@ function scaleOf(scale: Camp['scale'], seed: number): number {
   return least + new Rng(seed).next() * (most - least);
 }
 
+/** Names in order, numbers as numbers (`creature:9` before `creature:10`). */
+const BY_NAME = new Intl.Collator('en', { numeric: true, sensitivity: 'variant' });
 /** The spawn rows one shard's camps stand, and what each body keeps of its camp. */
 export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'movers'>, tagsSection: unknown): { rows: SpawnRow[]; bodies: Map<string, CampBody> } {
   const { camps = [], population } = shard.creatures, rows: SpawnRow[] = [], out = new Map<string, CampBody>();
@@ -134,6 +136,9 @@ export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'mov
       out.set(id, { camp, index });
     }
   }
+  // the bodies stand in the order of their names, numbers as numbers, never their camps': the step order a body thinks and
+  // touches in is its own, so a port that gathers interleaved spawn rows into camps keeps every body's turn (HA15)
+  rows.sort((a, b) => BY_NAME.compare(a.id, b.id));
   return { rows, bodies: out };
 }
 

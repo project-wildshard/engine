@@ -38,10 +38,32 @@ test('the camps stand every body where the roster world stood it, and the walk t
     [{ kind: 'player', moveX: Math.sin(tick / 200), moveZ: -1, yaw: tick / 300, ...tick % 90 === 10 ? { jump: true } : {} }]);
   const a = traceWorld(old, [...proof, ...walk]), b = traceWorld(camped, [...proof, ...walk]);
   expect(b.events).toEqual(a.events);
-  // the rivals' brains take their draws from the shared ai stream, so a herd's wander may move a hair after a while
+  // tick for tick: the rivals out of the world draw nothing from the shared stream, and the camps' bodies stand in their
+  // names' order, as the interleaved herd rows stood
   const first = a.bodies.findIndex((row, index) => row !== bodiesOf(b.bodies[index] ?? ''));
-  expect(first === -1 || first > 60, `bodies first part at tick ${String(first)}`).toBe(true);
+  expect(first, `bodies first part at tick ${String(first)}`).toBe(-1);
   old.dispose(); camped.dispose();
+}, loadScaledMs(240_000));
+
+test('herd and elite fights land the same blows on the same ticks: the lead stands 3 m off for 1500 ticks', async () => {
+  const shipped = await zoneProduct(ZONE);
+  const kinds = new Map(shipped.product.shardfile.rows.species.map(row => [row.id, row.kind]));
+  // a bear of a herd (its herd mates interleave with another herd's rows) and the elite whose lair is beside it
+  const bear = shipped.product.shardfile.creatures.spawns.find(row => row.group?.startsWith('pine.herd.') === true && kinds.get(row.species) === 'bear');
+  const elite = shipped.product.shardfile.creatures.spawns.find(row => row.group === 'pine.elite.blackpaw');
+  if (bear === undefined || elite === undefined) throw new Error('Missing fighters');
+  for (const id of [bear.id, elite.id]) {
+    const { old, camped } = await rooms(), traces = [old, camped].map(live => {
+      const body = live.host.entities.get(id), lead = [...live.host.players.values()][0]; if (body === undefined || lead === undefined) throw new Error(`Missing ${id}`);
+      lead.resetPose({ x: body.position.x + 3, y: live.host.groundHeightAt(body.position.x + 3, body.position.z) + 0.2, z: body.position.z }, 0);
+      return traceWorld(live, Array.from({ length: 1500 }, (): HeadlessCommand[] => []));
+    });
+    const [a, b] = traces as [ReturnType<typeof traceWorld>, ReturnType<typeof traceWorld>];
+    expect(a.events.filter(row => row.includes(' blow ')).length, `${id} fights`).toBeGreaterThan(10);
+    expect(b.events, id).toEqual(a.events);
+    expect(b.bodies.map(bodiesOf), id).toEqual(a.bodies);
+    old.dispose(); camped.dispose();
+  }
 }, loadScaledMs(240_000));
 
 /** The King's fight, with the lead standing in his clearing at nightfall and a fixed blow every 90 ticks: each tick his

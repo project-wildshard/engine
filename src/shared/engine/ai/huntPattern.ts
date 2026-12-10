@@ -343,9 +343,10 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
   forget(a: A): void { this.memories.delete(a); }
   sensed(a: A): boolean { return this.memories.get(a)?.sensed === true; }
 
-  /** A new body joins: its memory, from three more draws on the shared stream (its side from its own seed). */
-  adopt(a: A, x: number, z: number): void {
-    const rng = this.rng, tune = this.tuningFor(a);
+  /** A new body joins: its memory, from three more draws on the shared stream (its side from its own seed). `own`: a
+   *  body's own stream instead, so its adoption leaves the shared stream where it was. */
+  adopt(a: A, x: number, z: number, own?: Rng): void {
+    const rng = own ?? this.rng, tune = this.tuningFor(a);
     this.memories.set(a, {
       timer: rng.range(1, 4), tx: x, tz: z, fleeT: 0, fleeUntil: rng.range(tune.fleeUntil, tune.fleeUntilMax), chargeCd: 0,
       callT: rng.range(10, 60), awareness: 0, freeze: 0, spooked: false, wary: 0, sensed: false, windup: 0,

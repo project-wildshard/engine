@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { Rng, fnv1a32 } from '@wildshard/format/seededRng';
 import * as v from 'valibot';
 import { StalkerBrain } from '@wildshard/engine/ai/stalker';
 import { huntMemoryCodec, type HuntGround } from '@wildshard/engine/ai/huntPattern';
@@ -124,7 +125,9 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
           host.combat.hit({ source: body.combatActor(), sourceTags: blow, target: target.health,
             amount: damage, point: body.position.clone(), dir: new Vector3().subVectors(target.position, body.position).normalize(), cause: { kind: body.kind, label: body.label } }); },
       } });
-    hunt.adopt(actor, spawn.at[0], spawn.at[2]);
+    // HOST-AUDIT HA15: a camp body out of the world at install (a script's to stand when it calls, as a roster made such a
+    // body only then) draws its memory from its own id, so the bodies in the world roll the shared stream as if it were not
+    hunt.adopt(actor, spawn.at[0], spawn.at[2], 'hidden' in actor && actor.hidden === true && campOf({ creatures }, spawn.id) !== undefined ? new Rng(fnv1a32(spawn.id)) : undefined);
     if (group !== undefined) joinDeclaredGroup(host, group, actor, spawn.at[0], spawn.at[2]);
     const memory = hunt.memory(actor);
     if (memory === undefined) throw new Error(`species \`${spawn.species}\`: missing hunt memory`);
