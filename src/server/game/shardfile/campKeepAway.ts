@@ -8,11 +8,12 @@
 // least `near` from every player and at most `far` from the one it kept away from. No player ever sees it go or come; a
 // body in view stays, and startles as ever. With no such place it stays.
 //
-// The pick is a hash of the body and the tick, and the cadence is the host's tick, so the step keeps no state and a
-// restored room moves the same bodies to the same points. No one-zone field: the camp's numbers decide.
+// It takes the nearest such place (it drifts away no farther than it must, so a walker's way clears ahead and the camp
+// stays as thick round the walker as it stood). The cadence is the host's tick and the pick needs no draw, so the step
+// keeps no state and a restored room moves the same bodies to the same places. No one-zone field: the camp's numbers
+// decide.
 import type { Camp } from '@wildshard/format/population';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { fnv1a32 } from '@wildshard/format/seededRng';
 import type { SimHost } from '@wildshard/engine/sim';
 import { campOf } from '../../../shared/game/shardfile/creatureCamps';
 import { UNSEEN_RANGE } from './dataRespawn';
@@ -80,7 +81,9 @@ export function installCampKeepAway(host: SimHost, shard: Pick<Shardfile, 'creat
           if (d > far || players.some(player => Math.hypot(px - player.position.x, pz - player.position.z) < near) || seen(host, px, pz)) return false;
           return ids.every(other => { const mate = host.entities.get(other); return mate === undefined || !mate.alive || Math.hypot(mate.position.x - px, mate.position.z - pz) >= FREE; });
         });
-        const to = free[fnv1a32(`${id}:${String(tick)}`) % Math.max(1, free.length)];
+        // the nearest free place: it drifts out of the walker's way, no farther than it must
+        let to: (typeof free)[number] | undefined, best = Infinity;
+        for (const place of free) { const d = Math.hypot(place[0] - x, place[2] - z); if (d < best) { best = d; to = place; } }
         if (to === undefined) continue;
         // it faces away from the player it kept away from, as a seated forager faced anywhere but that player
         body.place(to[0], to[2], Math.atan2(to[0] - from.position.x, to[2] - from.position.z), to[1]);

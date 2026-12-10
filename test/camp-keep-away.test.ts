@@ -48,8 +48,8 @@ test('HA15: an unseen body near a player moves to a free unseen place; a seen on
     for (let i = 0; i < 130; i++) { plain.host.step(); kept.host.step(); }
     expect(at(plain, 'meadow.behind')).toEqual([0, 20]);
     expect(at(kept, 'meadow.ahead'), 'seen: it stays').toEqual([0, -20]);
-    // (0, 30) is within `near`, and (0, -50) is ahead in view: only (0, 70) and (80, 0) are open
-    expect([[0, 70], [80, 0]]).toContainEqual(at(kept, 'meadow.behind'));
+    // (0, 30) is within `near`, and (0, -50) is ahead in view: of (0, 70) and (80, 0) it takes the nearer
+    expect(at(kept, 'meadow.behind')).toEqual([0, 70]);
   } finally { plain.dispose(); kept.dispose(); }
 });
 

@@ -57,3 +57,9 @@ named place no player sees, at least `near` from everyone and within `far`. A ca
 format holds one body per point, so none is ever free. The step keeps no state (the host's tick is its clock, a hash of
 body and tick its pick), so a restored room moves the same bodies. And a shot forager vanished at once, where a body
 fades over 1.5 s: a species view slot's `hide` takes a body out of the draw at once, back at 0.
+
+The first keep-away picked a place by a hash of body and tick: out of the walker's near ring, but anywhere, and the
+ones sent behind fell out of range, so the camp thinned round the walker (3.5 hares within 95 m against the old five).
+Taking the nearest free place instead lets a body drift no farther than it must: the way ahead clears and the camp
+stays as thick (5.1). Over a 600 s walk: within 60 m 0.91 (old 0.98), startles ten (old two; fixed points alone about
+twenty-four), the run's end 44.9 m (46.7) and its weave 0.22 rad a bound (0.23).
