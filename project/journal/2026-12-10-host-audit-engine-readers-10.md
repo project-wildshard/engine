@@ -30,3 +30,35 @@ opens at 13:00 for v0.1.135; until 12:00 this session builds.
   creature has no `settle`; it is placed as the leash's return does).
 - Proof: `test/encounter-persist.test.ts`, the fight's own round trip
   and a data cell reopened on the same save.
+
+## HA17: the deck's `carry` and `clearance`
+
+- Standing on a huge mount's deck already worked (the motor carries
+  feet on any kinematic body). What nothing read was the follow
+  driver's `carry` and `clearance`. Both are now motor rules on the
+  deck's body (`markDeck`), which the room (`movers/mover.ts`, fresh,
+  rebuilt and reconnected bodies) and the page (`followedMovers.ts`)
+  set from the same `follow` rows (`deckOf`), so both sides step the
+  same law. Any other body is untouched.
+- `clearance` is read as the headroom over the deck in which a rider
+  off its floor still rides with it: a jump on a walking mount lands
+  where it left, as on a ship's deck. After a move that leaves the
+  ground, the motor keeps the anchor while a ray down from the feet
+  meets the deck within `clearance`; the next step carries the feet
+  (`carryAloft`) before the move, as a grounded step does.
+- `carry`: a rider who leaves the deck and its headroom (walks off,
+  or jumps clear of it) gets the deck's motion at the feet, this
+  step's carry over the step, added to their velocity; air control
+  then wears it down as any air speed. Without `carry` they keep none
+  (today's behaviour for every platform).
+- The hand-over is read in the same step it is made, so no new word
+  goes into the predictor's motor ring; the anchor (aloft too) rides
+  the existing one.
+- Proof: `test/mover-follow-deck.test.ts` (riding, a jump in the
+  headroom, leaving with and without carry on the room), and a new
+  motion-parity scenario `A4.hop-on-a-deck` (hops, then a walk and
+  jump off the swaying deck, marked as a carry deck): the page's
+  Player and the room's PlayerSim agree tick for tick (ratchet empty).
+- For format: SHARDFILE says "headroom kept over its deck"; the
+  engine reads it as above. If format meant something else (a mount
+  refusing low cover), say so and the reading moves.

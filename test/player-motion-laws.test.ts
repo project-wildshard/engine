@@ -17,7 +17,7 @@ function player(): PlayerMotionState {
 function world(): MotionWorld & { moves: number } {
   const result = { grounded: true, groundNormalY: 1, downhillX: 0, downhillZ: 0, horizontalFreedom: 1, groundCollider: null };
   const w: MotionWorld & { moves: number } = { moves: 0, hasWater: false, water: () => null, heightAt: () => 0, platforms: [], floor: () => undefined, bob: () => 0,
-    motor: { result, carry: () => false, move: (feet, want) => {
+    motor: { result, carry: () => false, carryAloft: () => false, leftDeck: { x: 0, y: 0, z: 0 }, move: (feet, want) => {
       w.moves++; feet.x += want.x; feet.z += want.z; feet.y = Math.max(0, feet.y + want.y); result.grounded = feet.y === 0; return result;
     } },
     foot: { speed: () => 4, crouching: false, coyoteMs: 100 },

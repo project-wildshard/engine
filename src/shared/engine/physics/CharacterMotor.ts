@@ -57,6 +57,13 @@ export const PLAYER_CAPSULE:Readonly<Pick<MotorOptions,'radius'|'height'|'step'|
 /** dynamic bodies a character rides like a kinematic one (feet pinned to it) and loads with its weight */
 const RIDEABLE = new WeakSet<RigidBody>();
 export function rideable(body: RigidBody): void { RIDEABLE.add(body); }
+/** HOST-AUDIT HA17: a `follow` deck's rider rules (a huge mount's deck, format 0.99). `clearance`: the headroom over the deck
+ *  in which a rider off its floor (a jump) still rides with it; `carry`: whether a rider who leaves it, deck and headroom,
+ *  keeps its motion. */
+export interface DeckRule { readonly carry: boolean; readonly clearance: number }
+const DECKS = new WeakMap<RigidBody, DeckRule>();
+/** Give a kinematic body a deck's rider rules; both the room and the page mark the same rows' bodies. */
+export function markDeck(body: RigidBody, rule: DeckRule): void { DECKS.set(body, { carry: rule.carry, clearance: rule.clearance }); }
 
 interface Vec3 { x: number; y: number; z: number }
 
@@ -125,6 +132,11 @@ export class CharacterMotor {
   private anchorBody: RigidBody | null = null;
   /** Metres the deck under the feet carried them on the last step. */
   private carriedBy = 0;
+  /** HA17: this step's carry along each axis (what the deck moved the feet by), for a deck's `carry` when the rider leaves. */
+  private readonly deckStep = { x: 0, y: 0, z: 0 };
+  /** HA17: the motion (m/s) a deck with `carry` handed a rider who left it on the last move; zero otherwise. */
+  readonly leftDeck = { x: 0, y: 0, z: 0 };
+  private deckRay: Ray | null = null;
   private readonly ray: Ray;
   private groundHit: RayColliderIntersection | undefined;
   /** a lying capsule: its half axis (between the caps) and heading; the quaternion that lays it along the heading */
@@ -586,7 +598,7 @@ export class CharacterMotor {
    */
   carry(feet: Vec3): boolean {
     const b = this.anchorBody;
-    this.carriedBy = 0;
+    this.carriedBy = 0; this.deckStep.x = 0; this.deckStep.y = 0; this.deckStep.z = 0;
     if (b === null) return false;
     const t = b.translation(), q = b.rotation(), a = this.anchor;
     // rotate the local anchor by q, then translate
@@ -597,8 +609,24 @@ export class CharacterMotor {
     // the feet were put somewhere else since the last move (a respawn, a quest's teleport): that ends the ride
     if ((x - feet.x) ** 2 + (y - feet.y) ** 2 + (z - feet.z) ** 2 > 1.5 * 1.5) { this.anchorBody = null; return false; }
     this.carriedBy = Math.hypot(x - feet.x, y - feet.y, z - feet.z);
+    this.deckStep.x = x - feet.x; this.deckStep.y = y - feet.y; this.deckStep.z = z - feet.z;
     feet.x = x; feet.y = y; feet.z = z;
     return true;
+  }
+  /** HA17: a step off the floor (a jump): the feet ride on only while they are in a deck's headroom (`DeckRule.clearance`),
+   *  as `carry` does. False, touching nothing, for any other body or none. */
+  carryAloft(feet: Vec3): boolean {
+    const b = this.anchorBody;
+    if (b === null || !DECKS.has(b)) return false;
+    return this.carry(feet);
+  }
+  /** HA17: whether `feet` are over `body`'s deck, within its headroom. */
+  private overDeck(body: RigidBody, feet: Vec3): boolean {
+    const rule = DECKS.get(body); if (rule === undefined) return false;
+    const ray = this.deckRay ??= new this.physics.R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    ray.origin.x = feet.x; ray.origin.y = feet.y + GROUND_PROBE_UP; ray.origin.z = feet.z;
+    return this.physics.world.castRay(ray, GROUND_PROBE_UP + rule.clearance, true, this.physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined,
+      collider => collider.parent()?.handle === body.handle) !== null;
   }
 
   private readonly flatScratch: Vec3 = { x: 0, y: 0, z: 0 };
@@ -649,11 +677,25 @@ export class CharacterMotor {
 
   /** after a move: pin the feet to a moving body they stand on (see `carry`), or let go */
   private pin(feet: Vec3): void {
-    const body = this.result.grounded ? this.result.groundCollider?.parent() ?? null : null;
-    if (body === null || !(body.isKinematic() || RIDEABLE.has(body))) { this.anchorBody = null; return; }
+    const body = this.result.grounded ? this.result.groundCollider?.parent() ?? null : null, was = this.anchorBody, left = this.leftDeck, step = this.deckStep;
+    // this step's carry is read once, here: a move with no carry before it hands over nothing
+    const sx = step.x, sy = step.y, sz = step.z; step.x = 0; step.y = 0; step.z = 0;
+    left.x = 0; left.y = 0; left.z = 0;
+    if (body === null || !(body.isKinematic() || RIDEABLE.has(body))) {
+      // HA17: off a deck's floor but in its headroom, the feet still ride it; leaving it, a `carry` deck hands them its motion
+      if (was !== null && DECKS.has(was)) {
+        if (this.overDeck(was, feet)) { this.anchorTo(was, feet); return; }
+        if (DECKS.get(was)?.carry === true) { left.x = sx / FIXED_STEP; left.y = sy / FIXED_STEP; left.z = sz / FIXED_STEP; }
+      }
+      this.anchorBody = null; return;
+    }
     // a dynamic deck carries the character's weight at the feet (one fixed step's worth of gravity)
     const kg = this.opts.weight ?? 0;
     if (kg > 0 && body.isDynamic()) body.applyImpulseAtPoint({ x: 0, y: -kg * 9.81 * FIXED_STEP, z: 0 }, feet, true);
+    this.anchorTo(body, feet);
+  }
+  /** Pin the feet in `body`'s local frame (see `carry`). */
+  private anchorTo(body: RigidBody, feet: Vec3): void {
     const t = body.translation(), q = body.rotation(), a = this.anchor;
     const dx = feet.x - t.x, dy = feet.y - t.y, dz = feet.z - t.z;
     // rotate by q⁻¹ (the conjugate)

@@ -12,6 +12,7 @@ import { Physics } from '../../../src/shared/engine/physics/Physics';
 import { groups } from '../../../src/shared/engine/physics/groups';
 import { loadRapier, type Rapier } from '../../../src/shared/engine/physics/rapier';
 import { tagCollider } from '../../../src/shared/engine/physics/surface';
+import { markDeck } from '../../../src/shared/engine/physics/CharacterMotor';
 import { addTerrain } from '../../../src/shared/engine/physics/terrain';
 import { createSimHost, type SimCommand, type SimHost, type SimLevel, type SimTickCommand } from '../../../src/server/engine/sim';
 import { leadPlayer } from '../../../src/shared/engine/sim/leadPlayer';
@@ -86,6 +87,8 @@ function buildCourse(physics: Physics): Course {
   const gate = box(3, 2, .25, -32, 2, GATE_Z);
   const rest = deckAt(0), deck = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(rest.x, rest.y, rest.z));
   tagCollider(world.createCollider(R.ColliderDesc.cuboid(DECK.half, .1, DECK.half).setCollisionGroups(groups('WORLD')), deck), 'wood');
+  // HOST-AUDIT HA17: the swaying deck is a follow deck (a huge mount's): a jump rides on in its headroom, and one who leaves it keeps its motion
+  markDeck(deck, { carry: true, clearance: 1 });
   const low = lowDeckAt(0), lowDeck = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(low.x, low.y, low.z));
   tagCollider(world.createCollider(R.ColliderDesc.cuboid(LOW_DECK.half, .1, LOW_DECK.half).setCollisionGroups(groups('WORLD')), lowDeck), 'wood');
   return { gate, advance: tick => { deck.setNextKinematicTranslation(deckAt(tick)); lowDeck.setNextKinematicTranslation(lowDeckAt(tick)); },

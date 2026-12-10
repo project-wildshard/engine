@@ -16,7 +16,7 @@ import { createShardfileComposedLane, type DeclaredScriptBrainPorts, type Declar
 import { verifiedScriptModules, type ShardScriptContent, type ShardScriptPorts } from "../shardfile/scripts";
 import type { ScriptRole, ScriptSchedule } from "@wildshard/engine/script/composition";
 import type { Scope } from "@wildshard/engine/app/scope";
-import { KinematicMover } from "@wildshard/engine/physics/mover";
+import { deckOf, KinematicMover } from "@wildshard/engine/physics/mover";
 import type { MoverBox, MoverPose } from "@wildshard/format/moverPose";
 import { RopeChain } from "@wildshard/engine/physics/ropeChain";
 import { MOVER_FIELDS, MOVER_FIELD_RANGES, moverScriptEntities } from "../../../shared/game/shardfile/movers";
@@ -300,7 +300,7 @@ export class MoverRuntime {
       if (m.kind === 'channel' && !this.hulls.has(m.id)) continue;
       if (m.kind === 'chain') { if (m.chain === undefined) throw new Error('Missing chain'); const chain = new RopeChain(this.physics(), m.chain); this.chains.set(m.id, chain); let enabled = m.enabled; chain.setEnabled(enabled); this.sinks.set(m.id, (pose) => { if (enabled !== pose.enabled) { enabled = pose.enabled; chain.setEnabled(enabled); } }); ports.scope.onDispose(() => { chain.dispose(); }); }
       else {
-        if (!ports.restoring) { const body = new KinematicMover(this.physics(), this.boxesOf(m), this.pose(m.id), m.id, m.kind === 'static'); this.bodies.set(m.id, body); this.bodyHandles.set(m.id, body.body.handle); }
+        if (!ports.restoring) { const body = new KinematicMover(this.physics(), this.boxesOf(m), this.pose(m.id), m.id, m.kind === 'static'); deckOf(body, m); this.bodies.set(m.id, body); this.bodyHandles.set(m.id, body.body.handle); }
         this.sinks.set(m.id, pose => { const body = this.bodies.get(m.id); if (body === undefined) throw new Error('Mover native body is not reconnected'); body.setPose(pose); });
         ports.scope.onDispose(() => { this.bodies.get(m.id)?.dispose(); });
       }
@@ -517,7 +517,7 @@ export class MoverRuntime {
     this.bodies.clear(); this.bodyHandles.clear();
     for (const row of this.data) {
       if (!this.bodied(row)) continue;
-      const body = new KinematicMover(this.physics(), this.boxesOf(row), this.pose(row.id), row.id, row.kind === 'static');
+      const body = new KinematicMover(this.physics(), this.boxesOf(row), this.pose(row.id), row.id, row.kind === 'static'); deckOf(body, row);
       this.bodies.set(row.id, body); this.bodyHandles.set(row.id, body.body.handle);
     }
   }
@@ -529,7 +529,8 @@ export class MoverRuntime {
     for (const row of this.data) {
       if (!this.bodied(row)) continue;
       const handle = this.bodyHandles.get(row.id); if (handle === undefined) throw new Error('Missing mover native continuation');
-      bodies.set(row.id, new KinematicMover(this.physics(), this.boxesOf(row), this.pose(row.id), row.id, row.kind === 'static', handle));
+      const body = new KinematicMover(this.physics(), this.boxesOf(row), this.pose(row.id), row.id, row.kind === 'static', handle); deckOf(body, row);
+      bodies.set(row.id, body);
     }
     this.bodies.clear(); for (const [id, body] of bodies) { this.bodies.set(id, body); if (resetIds.has(id)) body.resetPose(this.pose(id)); }
     if (this.seedLifecycleOnReconnect) {

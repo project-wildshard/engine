@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { World } from '@wildshard/engine/core/bootstrap';
 import type { LevelContext } from '@wildshard/engine/level/context';
-import { KinematicMover } from '@wildshard/engine/physics/mover';
+import { deckOf, KinematicMover } from '@wildshard/engine/physics/mover';
 import type { MoverBox, MoverPose } from '@wildshard/format/moverPose';
 import type { Physics } from '@wildshard/engine/physics/Physics';
 import { RopeChain } from '@wildshard/engine/physics/ropeChain';
@@ -112,7 +112,7 @@ export class FollowedMovers {
         this.sinks.set(row.id, pose => { if (enabled !== pose.enabled) { enabled = pose.enabled; chain.setEnabled(enabled); } });
         ports.scope.onDispose(() => { chain.dispose(); });
       } else if (row.kind !== 'channel' || ports.hulls?.has(row.id) === true) {
-        const body = new KinematicMover(ports.physics, row.kind === 'channel' ? ports.hulls?.get(row.id) ?? [] : row.boxes, this.pose(row.id), row.id, row.kind === 'static'); this.bodies.set(row.id, body);
+        const body = new KinematicMover(ports.physics, row.kind === 'channel' ? ports.hulls?.get(row.id) ?? [] : row.boxes, this.pose(row.id), row.id, row.kind === 'static'); deckOf(body, row); this.bodies.set(row.id, body);
         this.sinks.set(row.id, pose => { body.setPose(pose); });
         ports.scope.onDispose(() => { body.dispose(); });
       }

@@ -39,6 +39,8 @@ export const MOTION_SCENARIOS: readonly MotionScenario[] = [
 
   // A4: a resting body steps
   { id: 'A4.rest-on-a-deck', start: { x: DECK.x, y: DECK.y + .1, z: DECK.z, yaw: SOUTH }, ticks: 240, intent: () => ({ idle: true }) },
+  // HOST-AUDIT HA17: hops on the deck stay in its headroom and ride it; a walk and a jump off its edge leaves it with its motion
+  { id: 'A4.hop-on-a-deck', start: { x: DECK.x, y: DECK.y + .1, z: DECK.z, yaw: SOUTH }, ticks: 300, intent: tick => tick === 40 || tick === 120 ? { jump: true } : tick > 180 && tick < 240 ? (tick === 200 ? { ...walk, jump: true } : walk) : { idle: true } },
   { id: 'A4.rest-on-a-slope', reaches: ['slide'], start: hill, ticks: 120, intent: () => ({ idle: true }) },
 
   // A5: the stroke clock on the stand-up step. A5 landed first: the host still drops its speed there, so this reaches 0 at A1

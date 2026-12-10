@@ -2,6 +2,7 @@ import { Euler, Quaternion } from 'three';
 import type { Physics } from './Physics';
 import { groups } from './groups';
 import { tagCollider, tagOf } from './surface';
+import { markDeck } from './CharacterMotor';
 import type { MoverBox, MoverPose } from '@wildshard/format/moverPose';
 
 /** A kinematic deck moves before the world step and carries the existing CharacterMotor without another collision path. */
@@ -54,4 +55,11 @@ export class KinematicMover {
   }
   /** Remove the owned body and its colliders with its session scope. */
   dispose(): void { if (this.body.isValid()) this.physics.world.removeRigidBody(this.body); }
+}
+
+/** HOST-AUDIT HA17: a `follow` row's body is a deck: its riders ride on in its headroom and, with `carry`, keep its motion when
+ *  they leave (`markDeck`). The room and the page mark the same rows. Any other row's body is left as it is. */
+export function deckOf(body: KinematicMover, row: { readonly driver?: { readonly kind: string } & Partial<{ readonly carry: boolean; readonly clearance: number }> | undefined }): void {
+  const driver = row.driver;
+  if (driver?.kind === 'follow' && driver.carry !== undefined && driver.clearance !== undefined) markDeck(body.body, { carry: driver.carry, clearance: driver.clearance });
 }

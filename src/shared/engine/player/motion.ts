@@ -110,7 +110,7 @@ export interface MotionRide {
 /** What a step reads of the world and tells it, injected by each caller. */
 export interface MotionWorld {
   /** this player's capsule */
-  readonly motor: Pick<CharacterMotor, 'move' | 'carry' | 'result'>;
+  readonly motor: Pick<CharacterMotor, 'move' | 'carry' | 'carryAloft' | 'leftDeck' | 'result'>;
   /** what carries this player now, read live: it owns the step, and no clock of the player's own runs under it. Null on foot */
   readonly ride: MotionRide | null;
   /** false: this world has no water and asks nothing of it */
@@ -372,8 +372,13 @@ function stepOnFoot(s: PlayerMotionState, cmd: MotionCommand | undefined, w: Mot
   want.set((velocity.x + impulse.x) * dt, (velocity.y + impulse.y) * dt, (velocity.z + impulse.z) * dt);
   // standing on something that moves: the feet ride the deck's new pose first, and the move gets no downward push (the
   // controller's slide would spread it along the moving contact into a sideways drift)
-  if (fall.grounded && w.motor.carry(p) && want.y <= 0) want.y = 0;
+  if (fall.grounded) { if (w.motor.carry(p) && want.y <= 0) want.y = 0; }
+  // HOST-AUDIT HA17: off a deck's floor (a jump) the feet ride on in its headroom
+  else w.motor.carryAloft(p);
   const moved = w.motor.move(p, want);
+  // HA17: a deck with `carry` hands a rider who left it its motion
+  const left = w.motor.leftDeck;
+  if (left.x !== 0 || left.y !== 0 || left.z !== 0) { velocity.x += left.x; velocity.y += left.y; velocity.z += left.z; }
   // a dash that runs into a wall ends there, not grinding along it
   dashBlocked(dash, moved.horizontalFreedom, velocity);
   // the floor-function bridge: a deck that is not a collider, stood on from on it or just under
