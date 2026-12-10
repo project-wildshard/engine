@@ -94,10 +94,10 @@
     },
     {
       "slug": "open-plot-lantern-bayou",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "95a2764a5d369210cee5878d183d7b5a3d51c19a4e75193ed187809c2aae091b",
-      "bytes": 14716416
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "d0cd99b183fd196ef06968d4f0cd440105bfc8357f26636b5210accd720cf415",
+      "bytes": 14677504
     },
     {
       "slug": "open-plot-mosslight-ruins",
