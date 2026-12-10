@@ -107,6 +107,17 @@ export class DeclaredScriptWorld extends ScriptWorld {
     this.shared = this.shared.slice(); this.shared[index] = value;
     this.views.clear(); this.declaredContent++; this.declaredRevision++;
   }
+  /** HOST-AUDIT HA28: a host-owned write of one declared numeric player field for one seated player (a setting's `index`),
+   *  in the same bounds a script's state effect keeps. */
+  writePlayerField(actorId: string, name: string, value: number): void {
+    const index = this.declaration.player.findIndex(field => field.name === name), field = this.declaration.player[index];
+    const values = this.players.get(actorId);
+    if (field === undefined || values === undefined || !valid(field, value)) throw new Error('Undeclared or invalid player field');
+    if (Object.is(values[index], value)) return;
+    const next = values.slice(); next[index] = value;
+    this.players = new Map(this.players).set(actorId, next);
+    this.views.delete(actorId); this.declaredContent++; this.declaredRevision++;
+  }
   /** Every public shared field: what any player may see, so what a room sends. */
   publicShared(): readonly { readonly name: string; readonly value: number }[] {
     return this.declaration.shared.flatMap((field, index) => field.privacy === 'public' ? [{ name: field.name, value: this.shared[index] ?? field.default }] : []);

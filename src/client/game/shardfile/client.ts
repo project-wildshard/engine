@@ -48,6 +48,7 @@ import { enteredLandingPorts, installQuestLandings } from '../quest/questLanding
 import { placementLedger, recordWireFacts } from './wireFacts';
 import { playerModes } from '@wildshard/engine/player/modes';
 import { declaredFields, hasDeclaredHud, installDeclaredHud, pageMode, type BossPanelPorts } from './declaredHud';
+import { installDeclaredSettings } from './declaredSettings';
 import { Flags } from '@wildshard/engine/world/interact/flags';
 import type { Actor, CombatTarget } from '@wildshard/engine/combat/pipeline';
 import { fovForAspect } from '@wildshard/engine/combat/blocks/melee';
@@ -581,6 +582,9 @@ export class ShardfileClient {
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
     const { named } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
+    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings; a choice that writes back goes to the authority
+    installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
+      send: (id, option) => { wirePage.setting(id, option); }, read: binding => ('state' in binding ? named(binding.state) : undefined) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
   }
@@ -648,6 +652,9 @@ export class ShardfileClient {
     // SS-GP3: one field reader and one HUD install with a grid data cell's (`grid/dataCellHud.ts`)
     const { value: fieldValue, read, named } = declaredFields(source, { row: name => wirePage.row(name), line: itemLine });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
+    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings; a choice that writes back goes to the authority
+    installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
+      send: (id, option) => { wirePage.setting(id, option); }, read: binding => ('state' in binding ? named(binding.state) : undefined) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
     yield;

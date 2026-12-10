@@ -72,6 +72,8 @@ export function netWorldInput(routes: ActRoutes, inputs: readonly Pick<NetTickIn
 export function netBuys(routes: ActRoutes, inputs: readonly Pick<NetTickInput, 'acts' | 'player'>[]): void {
   for (const { acts, player } of inputs) for (const act of acts) {
     if (act.kind === 'wear') routes.wear?.(player, act.id);
+    // HA28: a setting's choice goes to the owner that checks it against the shard's rows; a world with none refuses it
+    if (act.kind === 'setting') { if (routes.setting === null) routes.refused++; else routes.setting(player, act.id, act.option); }
     if (act.kind === 'board') { if (routes.board === null) routes.refused++; else routes.board(player, act.op, act.slot); }
     if (act.kind !== 'buy') continue;
     if (routes.buy === null) routes.refused++; else routes.buy(player, act.good);

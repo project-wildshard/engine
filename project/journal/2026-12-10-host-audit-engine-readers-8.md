@@ -43,3 +43,25 @@ cut had its sha.
 - The install refusal is narrower now: only a scripted fight that no
   decision row binds is refused by name, since it could never begin.
 - Format: please name verb 5 in the encounter command's docs.
+
+## HA28: setting write-back
+
+- The page now draws the `setting` widgets (`declaredSettings.ts`) as
+  option-button rows in the game menu's Settings, in the tab its
+  `group` names (game sits in System). They left `waiting`.
+- A choice that writes back (an `index` field, or a flag on any
+  option) goes to the authority as a new act, `setting` (wire id 12:
+  the widget id and the option's place, u8). Only the engine's own
+  act table changes. A room built before it refuses the message as an
+  unknown act, and page and room ship in one release.
+- The room's owner (`settingWrites.ts`) checks the choice against the
+  shard's own widget rows: a declared setting that writes back, an
+  option in range, a player in the world. Then it writes that
+  player's index field through the script state (a new
+  `writePlayerField`, in a script effect's bounds) and sets the chosen
+  option's flag while clearing the others. Anything else is refused
+  and counted. The `writes` string stays the page's: the wire carries
+  no words.
+- Script state field names allow no `_`, but format's index field
+  regex does. Such a field could never be declared, so nothing breaks,
+  but format could narrow it.

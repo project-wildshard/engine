@@ -178,7 +178,7 @@ export function decodeEvents(bytes: Uint8Array, bits: InitialBits): { readonly t
   });
 }
 
-const ACT_INTERACT = 1, ACT_RELOAD = 2, ACT_EQUIP = 3, ACT_CHAT = 4, ACT_REPORT = 5, ACT_RIDE = 6, ACT_CLIMATE = 7, ACT_BUY = 8, ACT_BOARD = 9, ACT_WEAR = 10, ACT_POSE = 11;
+const ACT_INTERACT = 1, ACT_RELOAD = 2, ACT_EQUIP = 3, ACT_CHAT = 4, ACT_REPORT = 5, ACT_RIDE = 6, ACT_CLIMATE = 7, ACT_BUY = 8, ACT_BOARD = 9, ACT_WEAR = 10, ACT_POSE = 11, ACT_SETTING = 12;
 /** The ride acts, by their wire index. */
 const RIDE_ACTIONS = ['offer', 'mount', 'dismount'] as const;
 /** Encode an `act` message. */
@@ -192,6 +192,7 @@ export function encodeAct(writer: BitWriter, act: NetRoomAct): ArrayBuffer {
   else if (act.kind === 'board') { writer.write(ACT_BOARD, 8); writer.writeBool(act.op === 'tear'); writer.write(act.slot, 16); }
   else if (act.kind === 'buy') { writer.write(ACT_BUY, 8); writer.write(act.good, 16); }
   else if (act.kind === 'pose') { writer.write(ACT_POSE, 8); writer.writeText(act.names); }
+  else if (act.kind === 'setting') { writer.write(ACT_SETTING, 8); writer.writeText(act.id); writer.write(act.option, 8); }
   else if (act.kind === 'climate') { writer.write(ACT_CLIMATE, 8); writer.write(CLIMATE_OPS.indexOf(act.op), 8); writer.writeText(act.name); writer.write(floatToBits(act.at), 32); }
   else if (act.kind === 'chat') { writer.write(ACT_CHAT, 8); writer.writeBool(act.channel === 'proximity'); writer.writeText(act.text); }
   else { writer.write(ACT_REPORT, 8); writer.write(act.line, 32); }
@@ -209,6 +210,7 @@ export function decodeAct(bytes: Uint8Array): NetRoomAct | null {
     if (kind === ACT_BOARD) return { kind: 'board', seq, op: reader.readBool() ? 'tear' : 'claim', slot: reader.read(16) };
     if (kind === ACT_BUY) return { kind: 'buy', seq, good: reader.read(16) };
     if (kind === ACT_POSE) return { kind: 'pose', seq, names: reader.readText() };
+    if (kind === ACT_SETTING) return { kind: 'setting', seq, id: reader.readText(), option: reader.read(8) };
     if (kind === ACT_CLIMATE) { const op = CLIMATE_OPS[reader.read(8)]; if (op === undefined) throw new NetDecodeError('Unknown climate act'); return { kind: 'climate', seq, op, name: reader.readText(), at: bitsToFloat(reader.read(32)) }; }
     if (kind === ACT_CHAT) return { kind: 'chat', seq, channel: reader.readBool() ? 'proximity' : 'room', text: reader.readText() };
     if (kind === ACT_REPORT) return { kind: 'report', seq, line: reader.read(32) };

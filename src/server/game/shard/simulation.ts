@@ -58,6 +58,7 @@ import { floorBelow } from "@wildshard/engine/physics/query";
 import { creatureFloor } from "../shardfile/homeKeeper";
 import { playerSeats } from '../weapons/playerSeats';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
+import { installSettingWrites } from '../shardfile/settingWrites';
 import { installDeclaredTalks } from '../shardfile/declaredTalks';
 import { pressTalk, talkPress, tapeTargets } from '../shardfile/talkPress';
 import { nativeInventories } from '../../../shared/game/inventoryLaw';
@@ -697,6 +698,11 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
         for (const name of own) { const value = stateLane.world.viewField(id, 'player', name); if (value !== undefined) out.set(name, value); }
       });
     }
+    // HOST-AUDIT HA28: a setting's choice writes that player's index field and option flags (a seated player only)
+    const indexLane = lane;
+    installSettingWrites(host, shard.widgets ?? [], indexLane === undefined ? undefined : { write: (player, field, value) => {
+      if (indexLane.world.holds(player)) indexLane.world.writePlayerField(player, field, value); else actRoutes(host).refused++;
+    } });
     if (shard.targets.panels.length > 0) {
       const targetLane = lane; if (targetLane === undefined) throw new Error('Target fields require an installed script lane');
       const sync = () => syncTargetColliders(shard.targets, colliders, (scope, id) => {

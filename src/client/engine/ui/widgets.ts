@@ -274,8 +274,8 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
     if (d.kind === 'banner' || d.kind === 'theme' || d === plate || (d.kind === 'verbs' && ports.mode !== undefined) || (d.kind === 'mapLayer' && height !== undefined)) continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
-      // the look rows (theme, icons) are read elsewhere; everything else draws in a later step
-      if (d.kind !== 'icons') waiting.push(d.id);
+      // the look rows (theme, icons) are read elsewhere, settings draw in the menu (declaredSettings.ts); the rest later
+      if (d.kind !== 'icons' && d.kind !== 'setting') waiting.push(d.id);
       continue;
     }
     const rows = d.kind === 'meter' ? [meterRow(d, ports.read)] : d.kind === 'readout' ? [readoutRow(d, ports.read)]

@@ -38,6 +38,9 @@ export interface ActRoutes {
   board: ((player: string, op: 'claim' | 'tear', slot: number) => void) | null;
   /** A player puts on or takes off a cosmetic. */
   wear: ((player: string, id: string) => void) | null;
+  /** HOST-AUDIT HA28: a player's choice on a declared setting (its widget id, the option's place), where the shard declares one
+   *  that writes an index or flags. */
+  setting: ((player: string, id: string, option: number) => void) | null;
   /** A player's Unstuck (UNSTUCK_ACT): back to their last place or the spawn, as a fall would put them, with no fall. */
   unstuck: ((player: string) => void) | null;
   /** A fallen player's Respawn now (RESPAWN_NOW_ACT): their fade ends at once. Absent where no room respawn is installed. */
@@ -69,6 +72,6 @@ const routes = new WeakMap<SimHost, ActRoutes>();
 /** One host's routes (P1-E5.2c). */
 export function actRoutes(host: SimHost): ActRoutes {
   let held = routes.get(host);
-  if (held === undefined) { held = { identities: new Map(), interactions: new Map(), poseInputs: new Set<string>(), time: null, equip: null, lock: null, ride: null, mountable: null, lean: null, launcher: null, seen: null, story: null, bonded: null, inside: null, tied: null, buy: null, board: null, wear: null, unstuck: null, climate: null, claims: new Map(), skipHeld: false, refused: 0 }; routes.set(host, held); }
+  if (held === undefined) { held = { identities: new Map(), interactions: new Map(), poseInputs: new Set<string>(), time: null, equip: null, lock: null, ride: null, mountable: null, lean: null, launcher: null, seen: null, story: null, bonded: null, inside: null, tied: null, buy: null, board: null, wear: null, setting: null, unstuck: null, climate: null, claims: new Map(), skipHeld: false, refused: 0 }; routes.set(host, held); }
   return held;
 }
