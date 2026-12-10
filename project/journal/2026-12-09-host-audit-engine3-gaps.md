@@ -103,3 +103,7 @@ with neither, only the layered species' data bands stand.
   one, which also puts the swing phase on the wire for others (RP6).
   Proof: hidden crouched in the grass, never hidden mid-swing, hidden
   again after (`senses-stealth-parity.test.ts`).
+
+(The senses page work above landed as its own commit, after the camps
+one; the disc's own proof waits for the 0.102 pin, since the pinned
+schema refuses the row until then.)

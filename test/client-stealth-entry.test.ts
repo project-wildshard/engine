@@ -149,3 +149,28 @@ test('the senses page lets the player crouch: held always, the toggle latching o
   expect(answer({want: false, via: 'toggle'})).toEqual({allowed: false, latched: true});
   expect(answer({want: true, via: 'toggle'})).toEqual({allowed: false, latched: false});
 });
+test('HA20: a senses shard keeps its stealth entry with no player/stealth rows', async () => {
+  const { admitClientPlan } = await import('../src/client/game/shardfile/clientPlan');
+  const product = (sections: [string, unknown][]) => createShardFolder({slug: 'orchard', revision: 1,
+    shardfile: emptyShardfile({slug: 'orchard', name: 'Orchard', author: 'Test', revision: 1, seed: 1}),
+    sections: new Map<string, unknown>(sections), files: new Map(), read: () => Promise.reject(new Error('no file read'))});
+  const plan = {version: 1, features: [row]};
+  expect(() => admitClientPlan(plan, product([])), 'the old host needs its rows').toThrow('Missing feature section player/stealth');
+  expect(() => admitClientPlan(plan, product([['actors/senses', senses]])), 'the senses carry stealth').not.toThrow('Missing feature section');
+});
+test('HA20: the senses crouch stands on the entered scope with the plan\'s prepare-play phase, never on a resident one', async () => {
+  const { installClientPhase } = await import('../src/client/game/shardfile/clientPlan');
+  const product = createShardFolder({slug: 'orchard', revision: 1, shardfile: emptyShardfile({slug: 'orchard', name: 'Orchard', author: 'Test', revision: 1, seed: 1}),
+    sections: new Map<string, unknown>([['actors/senses', senses]]), files: new Map(), read: () => Promise.reject(new Error('no file read'))});
+  const run = async (lifetime: 'resident' | 'entered' | undefined): Promise<boolean> => {
+    const scope = new Scope('senses-phase'), app = new App();
+    const ctx = legacyDouble<ShardContext>({scope, app, product, answer(name, fn) { app.events.answer(name, fn, scope); }});
+    try {
+      await installClientPhase(ctx, {version: 1, features: []} as never, 'prepare-play', scope, lifetime);
+      return app.events.ask('player.crouch', {want: true, via: 'hold'}).allowed;
+    } finally { scope.dispose(); }
+  };
+  expect(await run('entered'), 'a regional entry').toBe(true);
+  expect(await run(undefined), 'a page').toBe(true);
+  expect(await run('resident'), 'the resident half outlives the entry').toBe(false);
+});

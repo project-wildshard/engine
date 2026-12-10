@@ -277,6 +277,8 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
         if(strike!==null){passDamage=strike.damage;if(clock.strike(strike.side<0?bladeMoves.passes.left:bladeMoves.passes.right,false))passes++;}
         if(clock.move===null)passDamage=melee.damage;
         const {move,active}=clock.step(dt,host.clock.now,melee.swingScale,own?.heavy!==undefined);
+        // HOST-AUDIT HA20: seconds into the running swing, as the swept seats write it: the senses' `striking` and the wire read it
+        player.swing.t=move===null?null:clock.swingTime;
         basePose.blend(dt,SWORD_WOOD.chargeBlend,clock.chargingHeavy,mount.rider.sprinting,move!==null);
         basePose.pose(bladeMoves,move,clock.swingTime,clock.charge,host.clock.now,basePos,baseQ);
         if(move!==null){
@@ -296,7 +298,7 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
               if(move===bladeMoves.passes.left||move===bladeMoves.passes.right)pass.hit();
             }});
         }
-      }else clock.stop();
+      }else{clock.stop();player.swing.t=null;}
       if(pressed&&slot===spearSlot.id&&enabled){polearm.attackPending=true;swing=seq;started(false);}
       polearm.stow(slot===spearSlot.id,enabled);
       const out=polearm.decide(dt,host.clock.now,{player:player.position,heading:mounted?.yaw??player.yaw,held:slot===spearSlot.id,

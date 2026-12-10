@@ -1,3 +1,4 @@
+import { installSensesView } from './sensesView';
 import * as v from 'valibot';
 import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { budgetTierLimits } from '@wildshard/format/budget-tiers';
@@ -514,7 +515,8 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
         if (!product.hasFile(row.source)) throw new Error('Quest spawns require their admitted runtime file');
         if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
       }
-      const required = row.kind === 'world.updates' && !row.rows.some(update => update.kind === 'toon-look') ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
+      // HOST-AUDIT HA20: a senses shard keeps `stealth.entry` (night, riding, a shot's landing) with no `player/stealth`
+      const required = row.kind === 'stealth.entry' && product.has('actors/senses') ? [] : row.kind === 'world.updates' && !row.rows.some(update => update.kind === 'toon-look') ? [] : row.kind === 'held.claims.prepare' && row.source !== undefined ? [] : row.kind === 'content.catalogue' && !(row.finishes || row.effects.includes('finishes')) ? [] : featureOf(row.kind).sections;
       for (const name of required) {
         if (!product.has(name)) throw new Error(`Missing feature section ${name}`);
         product.section(name); // A listed stream section is not an admitted boot dependency.
@@ -568,6 +570,9 @@ export async function installClientPhase(ctx: ShardContext, plan: AdmittedClient
   if (homes !== undefined && installHomes !== undefined && phase === PAGE_HOMES_STEP.phase && (lifetime === undefined || lifetime === PAGE_HOMES_STEP.lifetime))
     rows.push({ row: homes, rank: PAGE_HOMES_STEP.rank, looks: true, run: () => installHomes(ctx, homes, resident) });
   rows.sort((a, b) => a.rank - b.rank || phaseKey(a.row).localeCompare(phaseKey(b.row)));
+  // HOST-AUDIT HA20: the senses' crouch (and its touch disc) stand on the entered scope, before the plan's play rows: a page,
+  // a regional entry and a data cell's stay each get their product's own, and it leaves with them
+  if (phase === 'prepare-play' && lifetime !== 'resident' && ctx.product.has('actors/senses')) installSensesView(ctx, ctx.product.section('actors/senses'));
   const live = (): void => {
     if (ctx.scope.disposed || ctx.scope.disposing || resident.disposed || resident.disposing) throw new Error('Client feature owner is disposed');
   };

@@ -181,3 +181,31 @@ test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot 
   expect(newShots, 'the standing shot and the shot from hiding deal what they dealt').toEqual(oldShots);
   expect((newShots[1] ?? 0) / (newShots[0] ?? 1)).toBeGreaterThan(1.5);
 });
+
+test('HA20: a cover row\'s `except: striking` fires for the native held blade: hidden crouched, seen mid-swing, hidden after', { timeout: 300_000 }, async () => {
+  const old = await open();
+  let port: Port;
+  try {
+    const { field, bytes } = bake(old);
+    const section = sensesOf((await loadHeadlessFolder(builtFolder(SLUG))).section('player/stealth')) as { cover: { except: string[] }[] };
+    for (const row of section.cover) row.except = ['sprinting', 'striking'];
+    port = { field, bytes, section };
+  } finally { old.dispose(); }
+  const live = await open(port);
+  try {
+    const { host } = live, lead = leadPlayer(host), senses = hostWorldSenses(host);
+    if (senses === undefined) throw new Error('The ported room has no senses');
+    const at = (): void => { lead.resetPose({ x: GRASS.x, y: host.groundHeightAt(GRASS.x, GRASS.z) + 0.05, z: GRASS.z }, 0); };
+    at(); live.step([{ kind: 'script', actorId: 'nalati.weapon.swap', value: 1 }, command({ crouch: true })]);
+    const hidden: boolean[] = [], swinging: boolean[] = [];
+    for (let t = 0; t < 180; t++) {
+      at(); live.step([{ ...command({ crouch: true }), ...t === 60 ? { swing: true } : {} }]);
+      hidden.push(senses.cover(lead) !== undefined); swinging.push(lead.swing.t !== null);
+    }
+    expect(hidden.slice(0, 60).every(Boolean), 'hidden crouched in the grass before the swing').toBe(true);
+    const first = swinging.indexOf(true), last = swinging.lastIndexOf(true);
+    expect(first, 'the blade swings').toBeGreaterThanOrEqual(60);
+    expect(hidden.slice(first, last + 1).some(Boolean), 'never hidden mid-swing').toBe(false);
+    expect(hidden.slice(last + 2).every(Boolean), 'hidden again once the swing ends').toBe(true);
+  } finally { live.dispose(); }
+});
