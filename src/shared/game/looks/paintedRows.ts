@@ -1,5 +1,6 @@
 import type { PaintedNumbers } from '@wildshard/format/paintedLook';
 import type { LookStyle } from '@wildshard/format/lookStyle';
+import type { DayCycleSpec } from '@wildshard/engine/world/dayCycle';
 import { worldDaySpec, type WorldDayRow } from './worldDay';
 
 /**
@@ -40,4 +41,13 @@ export function paintedNumbers(look: LoosePainted, day: WorldDayRow | undefined,
   const light = look.light ?? paintedLightOf(lighting);
   if (light === undefined) throw new Error('look/painted names no look.light, and look/look has no painted lighting preset');
   return { ...look, clock, light };
+}
+
+/** HOST-AUDIT HA6 (lane w2-nalati; format plan/w2-format-nalati): a forest-weather painted sky's clock, its own, else the
+ *  shard's first `world/days` row's (the page and the world then keep one day). Read loosely: the pinned format may
+ *  still say every painted sky names its clock. */
+export function paintedSkyClock(rows: { readonly clock?: DayCycleSpec }, day: WorldDayRow | undefined): DayCycleSpec {
+  if (rows.clock !== undefined) return rows.clock;
+  if (day === undefined) throw new Error('the painted sky names no clock, and the shard has no world/days row');
+  return worldDaySpec(day);
 }

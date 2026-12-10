@@ -1010,6 +1010,7 @@
     "src/client/game/quest/questGuides.ts": "client",
     "src/client/game/quest/compendiumAchievements.ts": "client",
     "src/client/game/quest/finishedAfterSeen.ts": "client",
+    "src/client/game/quest/questBookPanels.ts": "client",
     "src/client/game/quest/reward.ts": "client",
     "src/client/game/quest/story.ts": "client",
     "src/client/game/quest/trader.ts": "client",

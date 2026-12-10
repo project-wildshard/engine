@@ -3,6 +3,7 @@ import { nextDrawnFrame, presenting } from '@wildshard/engine/core/framePacing';
 import { loadBakedSky, skyHorizonColor } from '@wildshard/engine/boot/bakedApi';
 import type { LookStrategy, SkyBackdropContext, SkyBackdropFactory, SkyBackdropPost, SkyBackdropTargets } from '@wildshard/engine/render/look';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import { paintedSkyClock } from '../../../shared/game/looks/paintedRows';
 import { pageModeValue } from '../shard/pagePolicy';
 import { DayCycle, compassDir, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import type { Game } from '@wildshard/engine/core/Game';
@@ -475,7 +476,7 @@ export async function paintedSky(product: ShardFolder, game: Game, sky: SkyRig, 
       || game.scene !== scene || game.levelScope !== owner || product.json !== read)) throw new Error('Painted weather owner left or changed');
   };
   live();
-  const clock = new DayCycle(rows.clock), time = params.get('time');
+  const clock = new DayCycle(paintedSkyClock(rows, product.shardfile.rows.days[0])), time = params.get('time');
   if (time !== null) { const hour = Number.parseFloat(time); if (Number.isFinite(hour)) void clock.set(hour); else if (isClockName(time)) void clock.set(time); }
   clock.paused = params.get('clock') === '0';
   // R12: its runtime's day cycle while entered (session/clockSettings.ts): Settings ▸ Time and the day badge turn this sky

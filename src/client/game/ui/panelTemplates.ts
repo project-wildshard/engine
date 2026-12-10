@@ -1,6 +1,9 @@
 import type { PanelAction, PanelCondition, PanelTemplate, PanelValue } from '@wildshard/format/panelTemplate';
 import type { PanelNode } from '@wildshard/engine/ui/panel';
 
+/** HOST-AUDIT HA28: a template node's `icon` (format 0.110, read ahead of the pin), drawn as the node's content. */
+export type IconTemplate = PanelTemplate & { readonly icon?: PanelValue; readonly children?: IconTemplate[] };
+
 /** Read only own fields; a template cannot invoke a method or reach a prototype. */
 function read(values: unknown, path: string): unknown {
   let current = values;
@@ -30,17 +33,18 @@ export function panelCondition(condition: PanelCondition, values: unknown): bool
   return condition.op === 'lt' ? left < right : left >= right;
 }
 /** Finite markup plus captured button arguments; safe to run in a headless server. */
-export function expandPanelTemplates(templates: readonly PanelTemplate[], values: unknown): {
+export function expandPanelTemplates(templates: readonly IconTemplate[], values: unknown): {
   nodes: PanelNode[]; actions: { ref: string; action: PanelAction; value: unknown }[];
 } {
   const actions: { ref: string; action: PanelAction; value: unknown }[] = [];
   let count = 0;
-  const node = (row: PanelTemplate, context: unknown): PanelNode => {
+  const node = (row: IconTemplate, context: unknown): PanelNode => {
     if (++count > 4096) throw new RangeError('Expanded panel exceeds its node bound');
     const result: PanelNode = {
       ...(row.tag === undefined ? {} : { tag: row.tag }), ...(row.button === undefined ? {} : { button: row.button }),
       ...(row.cls === undefined ? {} : { cls: String(panelValue(row.cls, context)) }),
       ...(row.text === undefined ? {} : { text: String(panelValue(row.text, context) ?? '') }),
+      ...(row.icon === undefined ? {} : { icon: String(panelValue(row.icon, context) ?? '') }),
       ...(row.ref === undefined ? {} : { ref: String(panelValue(row.ref, context)) }),
       ...(row.attrs === undefined ? {} : { attrs: row.attrs }),
       ...(row.props === undefined ? {} : { props: row.props.map(([key, value]) => [key, String(panelValue(value, context))] as const) }),
@@ -55,7 +59,7 @@ export function expandPanelTemplates(templates: readonly PanelTemplate[], values
     }
     return result;
   };
-  function rows(entries: readonly PanelTemplate[], context: unknown): PanelNode[] { return entries.flatMap(row => {
+  function rows(entries: readonly IconTemplate[], context: unknown): PanelNode[] { return entries.flatMap(row => {
     const repeat = row.repeat;
     if (repeat === undefined) return row.when === undefined || panelCondition(row.when, context) ? [node(row, context)] : [];
     const source = read(context, repeat.source);
