@@ -28,6 +28,16 @@ function sharesMaterial(mesh: Object3D, material: unknown): boolean {
   return Array.isArray(own) ? own.includes(material) : own === material;
 }
 
+// each tinted coat's own colour, kept from its first write by any program (a retained home's next entry makes new
+// programs: the coat they find keeps its own colour, never a dimmed one taken for it)
+const coats = new WeakMap<object, { readonly color: Color; readonly own: Color; value: number }>();
+const faded = new WeakSet();
+/** HOST-AUDIT HA16: give a body its own coat back (a view program's `tint` undone), as a harvest left unfinished does. */
+export function restoreCoat(body: object): void {
+  const coat = coats.get(body); if (coat === undefined || coat.value === 1) return;
+  coat.value = 1; coat.color.copy(coat.own);
+}
+
 /**
  * G600 L7 / L8: every live actor of `kind` as a view pool (a program's pool group `species:<kind>`, engine/script/viewProgram).
  * An actor keeps its slot from first sight until it leaves the manager (despawn; it keeps it through death), then the slot
@@ -42,13 +52,14 @@ function sharesMaterial(mesh: Object3D, material: unknown): boolean {
 export function speciesViewSlots(animals: () => readonly SpeciesViewActor[] | null, kind: string, count: number,
   ground: (x: number, z: number) => number): ViewSlots {
   const slots: (SpeciesViewActor | null)[] = Array.from({ length: count }, () => null);
-  // each tinted coat's own colour, kept from the first write
-  const coats = new WeakMap<SpeciesViewActor, { readonly color: Color; readonly own: Color; value: number }>();
-  const faded = new WeakSet<SpeciesViewActor>();
+  // the bodies this program has tinted: its 1 reaches only those, so a body it never tinted keeps whatever else coloured
+  // it (another program, or this page's last entry: a coat it left dimmed stays so)
+  const mine = new WeakSet<SpeciesViewActor>();
   const tint = (actor: SpeciesViewActor, value: number): void => {
     let coat = coats.get(actor);
-    // a coat is only written when its share changes, so a body never tinted (1) keeps whatever else colours it
-    if (coat?.value === value || (coat === undefined && value === 1)) return;
+    // a coat is only written when its share changes
+    if (coat?.value === value || (value === 1 && !mine.has(actor))) return;
+    mine.add(actor);
     if (coat === undefined) {
       const material: unknown = Reflect.get(actor.mesh, 'material'), first: unknown = Array.isArray(material) ? material[0] : material;
       const color: unknown = typeof first === 'object' && first !== null ? Reflect.get(first, 'color') : undefined;

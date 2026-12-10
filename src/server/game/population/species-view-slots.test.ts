@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { Color, Mesh, MeshStandardMaterial, Object3D } from 'three';
-import { speciesViewSlots, type SpeciesViewActor } from '../../../client/game/population/speciesViewSlots';
+import { restoreCoat, speciesViewSlots, type SpeciesViewActor } from '../../../client/game/population/speciesViewSlots';
 
 // G600 L7 / L8: every live actor of a kind as a view pool, slots stable per identity
 const actor = (id: string, kind = 'balbal'): SpeciesViewActor => ({ entityId: id, kind, mesh: new Object3D(), position: { x: 1, y: 2, z: 3 },
@@ -49,4 +49,17 @@ test('set tints an unshared coat as a share of its own colour and fades a body o
   const own = new MeshStandardMaterial({ color: new Color(0.3, 0.3, 0.3) }), d = { ...actor('d'), mesh: new Mesh(undefined, own) };
   const lone = speciesViewSlots(() => [d], 'balbal', 1, () => 0); lone.refresh?.();
   own.color.setRGB(1, 0, 0); lone.actor(0)?.set('tint', 1); expect(own.color.toArray()).toEqual([1, 0, 0]);
+});
+
+// HOST-AUDIT HA16: a retained home's next entry makes new programs; the coat the last one dimmed stays dimmed (its 1 is
+// not theirs), its own colour is kept (a dim again is a share of its own, never of the dimmed), and restoreCoat undoes it
+test('a coat outlives its program: a new program keeps it, dims it from its own, and restoreCoat gives it back', () => {
+  const coat = new MeshStandardMaterial({ color: new Color(0.5, 0.4, 0.2) }), a = { ...actor('a'), mesh: new Mesh(undefined, coat) };
+  const first = speciesViewSlots(() => [a], 'balbal', 1, () => 0); first.refresh?.();
+  first.actor(0)?.set('tint', 0.5);
+  const next = speciesViewSlots(() => [a], 'balbal', 1, () => 0); next.refresh?.();
+  next.actor(0)?.set('tint', 1); expect(coat.color.toArray()).toEqual([0.25, 0.2, 0.1]);
+  next.actor(0)?.set('tint', 0.5); next.actor(0)?.set('tint', 0.25); expect(coat.color.toArray()).toEqual([0.125, 0.1, 0.05]);
+  restoreCoat(a); expect(coat.color.toArray()).toEqual([0.5, 0.4, 0.2]);
+  restoreCoat(actor('never')); restoreCoat(a); expect(coat.color.toArray()).toEqual([0.5, 0.4, 0.2]);
 });

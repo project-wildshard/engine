@@ -2,6 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { Scope } from '../../../shared/engine/app/scope';
 import { fixedMemoryCensus } from '../../../shared/engine/script/fixedMemory';
 import { ViewLane, type ViewLaneRows } from '../../../shared/engine/script/viewLane';
+import { viewProgram } from '../../../shared/engine/script/viewProgram';
+import { Euler, Object3D, Vector3 } from 'three';
 
 // A hand-built SCRIPT-ABI v2 view module (no v2 compiler yet): IO at 1024; ws_view writes one changed transform (the
 // identity, translated by `alpha` on x) into the kind-17 region the host's directory names, traps when dt > 1, and
@@ -320,4 +322,22 @@ test('an owner may refuse a declared command by its target or operands, which re
   expect(landed, 'a refused record lands nothing').toEqual([]);
   expect(uploads, 'nor its frame').toEqual([]);
   expect(refused.isFrozen).toBe(true);
+});
+
+// HOST-AUDIT HA16: a program owns what it shows: a lent object its `visible` channel claims stays hidden until a landing
+// shows it (a frame before the first landing never draws it), and goes back to its own state when the program ends. This
+// module lands the frame's alpha, which a program passes as 0: the landing keeps it hidden, a shown object proves it lands.
+test('a visible channel hides its object until a landing shows it, and gives it back when the program ends', () => {
+  const scope = new Scope('view-visible'), object = new Object3D();
+  const program = viewProgram(viewModule(true), {
+    system: 'views.visible', before: [], pools: [], samples: [{ kind: 'constant', value: 0 }], channels: [{ kind: 'visible', object: 'trickle' }],
+    transforms: [{ kind: 'object', object: 'trickle' }],
+    bounds: { translation: 10, scale: [0.5, 2], shear: 0.1 }, budget: { pages: 1, ioBytes: 4096, fuel: 1000, targetMs: 1 },
+  } as never, { scope, player: { position: new Vector3(), velocity: new Vector3(), yaw: 0 }, camera: { position: new Vector3(), rotation: new Euler() },
+    values: () => null, floor: () => null, slots: () => null, object: () => object, look: () => undefined });
+  expect(object.visible, 'hidden before any landing').toBe(false);
+  object.visible = true;
+  expect(program?.frame(1 / 60, 0)).toBe(true); expect(program?.frozen).toBe(false);
+  expect(object.visible, 'the landing (0) hides it').toBe(false);
+  scope.dispose(); expect(object.visible, 'its own again').toBe(true);
 });

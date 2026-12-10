@@ -5,6 +5,7 @@ import { PerspectiveCamera } from 'three';
 import { lendCompendiumToViews, pageViewArray, pageViewValues } from './viewPageValues';
 import { holdReading } from '../population/timedHarvestBook';
 import type { ShardContext } from '../shard/context';
+import { worldTime } from '@wildshard/engine/core/time';
 
 // HOST-AUDIT HA16: the page lends its compendium's places to view programs (`compendium.places`), read when sampled
 test('compendium places read x, z, radius and seen per placed entry, zeros before the compendium and past it', () => {
@@ -36,4 +37,15 @@ test('viewer reads the camera\'s x, y, z and pitch; harvest reads the page\'s ho
   expect(harvest?.('other')).toBeNaN();
   const reading = holdReading(hooks, scope); reading.active = true; reading.elapsed = 0.5; reading.count = 2;
   expect(['active', 'elapsed', 'count'].map(field => harvest?.(field))).toEqual([1, 0.5, 2]);
+});
+
+// HOST-AUDIT HA16: a frame's real delta and its hit-stop, so a module springs a kick on real time as CameraFX does
+test('time reads the frame\'s real delta and the hit-stop scale', () => {
+  const time = pageViewValues({ game: { runtime: undefined } } as unknown as ShardContext, 'time');
+  const was = { scale: worldTime.scale, realDt: worldTime.realDt };
+  try {
+    worldTime.scale = 0.05; worldTime.realDt = 1 / 60;
+    expect([time?.('realDt'), time?.('scale')]).toEqual([1 / 60, 0.05]);
+    expect(time?.('other')).toBeNaN();
+  } finally { worldTime.scale = was.scale; worldTime.realDt = was.realDt; }
 });

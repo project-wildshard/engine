@@ -247,8 +247,10 @@ export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: Vie
       const [r, g, b] = row.color;
       return value => { if (typeof value === 'number') for (const color of list) color.setRGB(r * value, g * value, b * value); };
     });
+    // HOST-AUDIT HA16: the program owns what it shows: a claimed object stays hidden until a landing shows it, so a
+    // lent piece never draws a frame before the program's first landing
     if (row.kind === 'visible') return target(row.object, (object, lend) => {
-      const saved = object.visible; lend(() => { object.visible = saved; }, 'visible');
+      const saved = object.visible; lend(() => { object.visible = saved; }, 'visible'); object.visible = false;
       return value => { if (typeof value === 'number') object.visible = value > .5; };
     });
     if (row.kind === 'opacity') return target(row.object, (object, lend) => {

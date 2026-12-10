@@ -2,13 +2,17 @@
  *  kept apart from the hold so a view program's page values load without the held tool. */
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { Animal } from '@wildshard/engine/entities/AnimalView';
+import { GROUND_SURFACES, type StepSurface } from '@wildshard/engine/audio/surface';
 
 /** The hold's own system: view programs sample the page's `harvest` value after it steps. */
 export const TIMED_HARVEST_SYSTEM = 'game.harvest.timed';
 const MOST_SECONDS = 60;
 
-/** A species' timed harvest: how long the hold lasts, whether the held tool shows, whether the body stays after it. */
-export interface HarvestTime { readonly seconds: number; readonly tool: boolean; readonly keep: boolean }
+/** A species' timed harvest: how long the hold lasts, whether the held tool shows, whether the body stays after it, and
+ *  the surface its kneeling step sounds (format 0.108 `step`; absent: the ground the player stands on). */
+export interface HarvestTime { readonly seconds: number; readonly tool: boolean; readonly keep: boolean; readonly step?: StepSurface }
+const STEP_SURFACES: ReadonlySet<string> = new Set<StepSurface>([...GROUND_SURFACES, 'litter', 'gravel', 'mud', 'wet', 'metal']);
+const isStep = (value: unknown): value is StepSurface => typeof value === 'string' && STEP_SURFACES.has(value);
 
 /** A species row's `harvestTime` as declared (read off the row so it reads on either format pin), admitted; null when
  *  it has none. */
@@ -16,9 +20,11 @@ export function harvestTimeOf(time: unknown): HarvestTime | null {
   if (time === undefined) return null;
   if (typeof time !== 'object' || time === null) throw new Error('Invalid harvest time');
   const seconds: unknown = Reflect.get(time, 'seconds'), tool: unknown = Reflect.get(time, 'tool'), keep: unknown = Reflect.get(time, 'keep');
+  const step: unknown = Reflect.get(time, 'step');
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0 || seconds > MOST_SECONDS
-    || (tool !== undefined && typeof tool !== 'boolean') || (keep !== undefined && typeof keep !== 'boolean')) throw new Error('Invalid harvest time');
-  return { seconds, tool: tool === true, keep: keep === true };
+    || (tool !== undefined && typeof tool !== 'boolean') || (keep !== undefined && typeof keep !== 'boolean')
+    || (step !== undefined && !isStep(step))) throw new Error('Invalid harvest time');
+  return { seconds, tool: tool === true, keep: keep === true, ...(step === undefined ? {} : { step }) };
 }
 
 /** What the page's `harvest` value reads (one hold a scope). */

@@ -4,6 +4,7 @@ import type { Scope } from '@wildshard/engine/app/scope';
 import type { ShardContext } from '../shard/context';
 import type { CompendiumRules } from '../../../shared/game/compendium/rules';
 import { harvestViewValues } from '../population/timedHarvestBook';
+import { worldTime } from '@wildshard/engine/core/time';
 
 /**
  * HOST-AUDIT HA16: what every entered page lends its view programs with no owner row, so a shard's view module can read
@@ -19,12 +20,14 @@ import { harvestViewValues } from '../population/timedHarvestBook';
  *   camera's `x`, `y`, `z` and `pitch` (its rotation about x, radians) as the frame has them before any view program adds to them.
  * - `harvest`: the page's timed harvest (game/population/timedHarvest): `active`, `elapsed`, `seconds`, the body's `x`, `y`,
  *   `z`, and `count`; all 0 on a page with none.
+ * - `time`: `realDt`, this frame's real delta in seconds, and `scale`, the visual hit-stop (the frame's `dt` is the real
+ *   one times it), so a module can spring a camera kick on real time as the engine's own camera effects do.
  *
  * arrays (an `arrays` row's `id`):
  * - `compendium.places`: per compendium entry with a place, in entry order: its x, z, radius and whether it is seen (1, or 0);
  *   zeros past the entries and before the compendium installs.
  */
-export const PAGE_VIEW_VALUES = ['sky', 'combat', 'quest.flags', 'water', 'viewer', 'harvest'] as const;
+export const PAGE_VIEW_VALUES = ['sky', 'combat', 'quest.flags', 'water', 'viewer', 'harvest', 'time'] as const;
 export const PAGE_VIEW_ARRAYS = ['compendium.places'] as const;
 
 const HARVEST_FIELDS: ReadonlySet<string> = new Set(['active', 'elapsed', 'seconds', 'x', 'y', 'z', 'count']);
@@ -56,6 +59,7 @@ export function pageViewValues(ctx: ShardContext, source: string): ((field: stri
         return field === 'fx' ? (length > 0 ? forward.x / length : 0) : field === 'fz' ? (length > 0 ? forward.z / length : 0) : Number.NaN;
       };
     }
+    case 'time': return field => field === 'realDt' ? worldTime.realDt : field === 'scale' ? worldTime.scale : Number.NaN;
     case 'harvest': return field => harvestViewValues(ctx.game.runtime?.hooks)?.(field) ?? (HARVEST_FIELDS.has(field) ? 0 : Number.NaN);
     default: return null;
   }

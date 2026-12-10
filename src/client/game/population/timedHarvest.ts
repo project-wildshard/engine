@@ -3,7 +3,7 @@
  * holds the player for `seconds` before the page asks for the drops: the weapon is stowed (shown again after, unless the
  * player is swimming), the shard's held tool (`held/equipment` `tool`, where the shard has one) is shown through the hold when `tool` is set, and
  * the body stays (`keep`) or fades once the drops are given, as an untimed harvest's does. One kneeling step sounds as the
- * hold starts. A species with no time harvests at once, through whatever harvest the page had before.
+ * hold starts, on the row's `step` surface (format 0.108) or the ground's. A species with no time harvests at once, through whatever harvest the page had before.
  *
  * Its choreography (a camera, cuts, sounds) is the shard's own view module: every entered page lends its view programs
  * the value source `harvest` (`viewPageValues.ts`): `active` (0 or 1), `elapsed` (seconds into the hold, stepped by the
@@ -15,6 +15,7 @@ import type { StepSurface } from '@wildshard/engine/audio/surface';
 import type { ShardContext } from '../shard/context';
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
 import { HeldEquipment } from '../weapons/heldEquipment';
+import { restoreCoat } from './speciesViewSlots';
 import { harvestTimeOf, holdReading, TIMED_HARVEST_SYSTEM, type HarvestReading, type HarvestTime } from './timedHarvestBook';
 
 /** What a hold reads of a body: its species' time, its place and its fade. */
@@ -22,7 +23,7 @@ export type HoldBody = Pick<Animal, 'harvestTime' | 'position' | 'fadeOut'>;
 /** The hold's player services: the weapon it stows, the step it sounds, the swim that keeps the weapon stowed, the tool. */
 export interface TimedHoldPorts<B extends HoldBody> {
   readonly weapons: { enabled: boolean; visible: boolean; setEnabled: (on: boolean) => void };
-  readonly step: () => void;
+  readonly step: (surface?: StepSurface) => void;
   readonly swimming: () => boolean;
   readonly tool: { update: (t: number, length?: number) => void } | null;
   /** the harvest the page had before (absent: drops at once and the body fades) */
@@ -56,7 +57,7 @@ export class TimedHold<B extends HoldBody> {
     reading.active = true; reading.elapsed = 0; reading.seconds = own.seconds; reading.body = body; reading.count++;
     this.give = give; this.cancel = cancel; this.time = own;
     weapons.setEnabled(false); weapons.visible = false;
-    this.ports.step();
+    this.ports.step(own.step);
   }
 
   /** Step the hold. The tool shows its last pose on the frame the hold ends and hides on the next, as a timed beat's did. */
@@ -73,9 +74,13 @@ export class TimedHold<B extends HoldBody> {
     if (!this.ports.swimming()) { weapons.setEnabled(true); weapons.visible = true; }
   }
 
-  /** A retained home left mid-hold: no drops, the reservation released, the weapon's state kept for the next entry. */
+  /** A retained home left mid-hold: no drops, the reservation released, the body's coat its own again (a view program's
+   *  dim for the harvest undone), the weapon's state kept for the next entry. */
   interrupt(): void {
-    if (this.reading.active) { this.interrupted = this.previousWeapons; const cancel = this.cancel; this.reset(); cancel?.(); }
+    if (this.reading.active) {
+      this.interrupted = this.previousWeapons; const cancel = this.cancel, body = this.reading.body;
+      this.reset(); if (body !== null) restoreCoat(body); cancel?.();
+    }
     this.ports.tool?.update(-1);
   }
   /** A retained home entered: an interrupted hold's weapon state comes back (never on the road). */
@@ -99,8 +104,8 @@ export function installTimedHarvest(ctx: ShardContext, options: { readonly tool:
   const hold = new TimedHold<Animal>(holdReading(hooks, ctx.scope), {
     weapons, retained, swimming: () => player.swimming,
     tool: options.tool ? HeldEquipment.find(ctx.manifest.slug)?.tool(ctx, { len: 1 }) ?? null : null,
-    // the kneel's one step, on the ground the player stands on
-    step: () => { const surface: StepSurface | undefined = hooks.stepSurface?.(player.position); audio.footstep(false, surface); },
+    // the kneel's one step, on the species' own surface, else the ground the player stands on
+    step: own => { const surface: StepSurface | undefined = own ?? hooks.stepSurface?.(player.position); audio.footstep(false, surface); },
     ...(previous === undefined ? {} : { previous }),
   });
   ctx.system({ id: TIMED_HARVEST_SYSTEM, phase: 'update', before: ['main.frame'], run: dt => { hold.update(dt); } });
