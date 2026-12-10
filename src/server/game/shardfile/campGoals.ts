@@ -26,7 +26,8 @@ export function campGoal(host: SimHost, shard: Pick<Shardfile, 'creatures'>, id:
 /** The camp goals' owner on `host`: set or let go of a camp's goal, stand its centre. Saved once installed. */
 export function installCampGoals(host: SimHost, shard: Pick<Shardfile, 'creatures'>): {
   readonly goal: (camp: string, goal: CampGoal | null) => void;
-  readonly centre: (camp: string, x: number, z: number) => void;
+  /** the camp's live herd, resolved now (throws when it stands none), and a setter for its centre to run at commit */
+  readonly centre: (camp: string) => (x: number, z: number) => void;
 } {
   let held = goals.get(host);
   if (held === undefined) {
@@ -35,6 +36,8 @@ export function installCampGoals(host: SimHost, shard: Pick<Shardfile, 'creature
       restore: saved => {
         const rows = v.parse(Saved, saved), known = new Set((shard.creatures.camps ?? []).map(camp => camp.id));
         if (rows.some(([camp]) => !known.has(camp))) throw new Error('A saved camp goal names no camp');
+        // a camp holds one goal, and r 0 is the command's let-go, never a held goal
+        if (new Set(rows.map(([camp]) => camp)).size !== rows.length || rows.some(row => row[3] <= 0)) throw new Error('Invalid saved camp goals');
         own.clear(); for (const [camp, x, z, r] of rows) own.set(camp, { x, z, r });
       } });
   }
@@ -48,6 +51,6 @@ export function installCampGoals(host: SimHost, shard: Pick<Shardfile, 'creature
   };
   return {
     goal: (camp, goal) => { if (goal === null) map.delete(camp); else map.set(camp, goal); },
-    centre: (camp, x, z) => { const herd = herdOf(camp); herd.cx = x; herd.cz = z; },
+    centre: camp => { const herd = herdOf(camp); return (x, z) => { herd.cx = x; herd.cz = z; }; },
   };
 }

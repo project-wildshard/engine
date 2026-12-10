@@ -51,3 +51,65 @@ v0.1.136 is cut.
 
 - HA6 sky: renderers read the day row only (held patch, ha-tails).
 - Camps: goal, centre, weather read (held patch, ha-engine3).
+
+## Codex round 1 on the pin diff
+
+Three MUSTs, of which two are fixed and one is answered:
+
+- Camp handles did not match the sdk's. The sdk numbers a row's handles
+  from the authored roster. The decision host built them from the
+  camped roster, in which `campedShard` stands every camp's bodies as
+  rows (and their `group` made the camp sort among the groups). In
+  Driftwood's camps build, 34 actor and spawn handles differed: the
+  monkeys were 1 to 11 in the sdk and 16 to 27 in the room. Fix,
+  without moving a port's handles: both sides number the shard's own
+  rows plus the bodies that its camps with points always stand
+  (format `campBodyRows`, each point's id kept). A port that moves rows
+  onto camps therefore keeps the handles its old build compiled, and
+  Pine's King fight on the synthetic camps still plays tick for tick.
+  A body that a camp draws (a camp with no points) is never named by
+  a guest, so it gets a handle after all the others
+  (`withStoodBodies`); it is only ever a camp-bound row's self. The
+  sdk's half is in sharddev plan/w1-sdk (the same `campBodyRows` ids,
+  passed as extra actors). The test checks the sdk's handle against
+  the room's (5).
+- `camp.centre` looked up the live herd at commit, so a camp that
+  stood none threw after earlier commands in the batch had applied.
+  The herd is now resolved while the batch is checked. The setter runs
+  at commit.
+- Answered, not changed: the sky reader refuses a key that lacks a
+  field which the old reader filled from the look's preset. Codex ran
+  both pinned sky products through the in-memory repair and both pass.
+  Every head waits for a re-upload on 0.10.7 anyway, and the refusal
+  names the missing field rather than drawing a wrong sky.
+
+From the SHOULDs:
+
+- A restored camp goal refuses a duplicate camp and an r of 0.
+- Flock tints follow their bird into the slot that the visible birds
+  pack into (`AmbientFlockDraw.tint`), so a hidden bird no longer
+  hands its colour to the next one.
+
+Left for Wave 2 (SHOULD): bounds on camp goal and centre coordinates;
+refusing `camp.goal` on a camp with no brain that reads goals; the
+ordinary data path's body schedule; a weather port for borrowed
+decisions; and typed reads in place of the `Reflect.get` readers that
+0.109 now types.
+
+## Wave 1 additions
+
+- View sounds on a page with no `gameplay.cues` (from w1-pine). The
+  audio-bus cue router was installed only beside the melee events, so
+  a view program's sounds were silent. `installPageCues` now routes the
+  audio-bus cues on the page's own bank and binds only the voices those
+  routes name. Proof: `page-cues.test.ts`.
+- Camp creation order (Driftwood herd 6, 23 vs 25 blows). Not changed.
+  Standing the camps' bodies after the shard's own rows fixes
+  Driftwood, where the Captain row came first, but it breaks Pine's
+  port (`camp-port-elites`: the bodies diverge at tick 77), where the
+  old roster made its herds before the rows. Nothing in the rows says
+  which order a port came from. Merging by name doesn't help either:
+  `creature:*` sorts before `driftwood.captain`. So this needs a
+  declared order, a format field (Wave 2), and is left for that.
+- 85ddd88fb (the hidden camp bodies' own random stream) is in the
+  branch.
