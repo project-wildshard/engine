@@ -63,3 +63,15 @@ test('a coat outlives its program: a new program keeps it, dims it from its own,
   restoreCoat(a); expect(coat.color.toArray()).toEqual([0.5, 0.4, 0.2]);
   restoreCoat(actor('never')); restoreCoat(a); expect(coat.color.toArray()).toEqual([0.5, 0.4, 0.2]);
 });
+
+// HOST-AUDIT HA15: a module takes a body out of the draw at once (`hide`, a page's shot forager vanishing) and back at 0
+test('hide takes a body out of the draw at once and shows only a body it hid', () => {
+  const a = actor('a'), b = actor('b'), slots = speciesViewSlots(() => [a, b], 'balbal', 2, () => 0);
+  slots.refresh?.();
+  slots.actor(0)?.set('hide', 1);
+  expect(a.mesh.visible).toBe(false);
+  slots.actor(0)?.set('hide', 0);
+  expect(a.mesh.visible).toBe(true);
+  b.mesh.visible = false; slots.actor(1)?.set('hide', 0);
+  expect(b.mesh.visible, 'never hidden by a program: its own view keeps it').toBe(false);
+});

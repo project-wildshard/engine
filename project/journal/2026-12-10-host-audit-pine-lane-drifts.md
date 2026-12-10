@@ -47,3 +47,13 @@ brain ran straight. A hunt's tuning now takes an optional `zig` beside `motion` 
 spreadMin/Max, steer), parsed by the engine as `motion` is, so the format's open tuning record carries it with no
 release. Only a body of a zig-zag kind gets the three memory fields, and only it draws on the stream, so every other
 save and run is byte-for-byte what it was.
+
+## Keep-away camps, and a body that vanishes
+
+Two more of the hares' gaps. Page life seated its five hares out of the viewer's sight and re-seated them as they fell
+behind, so a walker seldom met one; a camp's fixed points sit in the walker's path. A camp's `keepAway` (format 0.109:
+`near`, `far`, `places`) moves a calm body that no player sees and that stands nearer a player than `near` to a free
+named place no player sees, at least `near` from everyone and within `far`. A camp's points can't be the places: the
+format holds one body per point, so none is ever free. The step keeps no state (the host's tick is its clock, a hash of
+body and tick its pick), so a restored room moves the same bodies. And a shot forager vanished at once, where a body
+fades over 1.5 s: a species view slot's `hide` takes a body out of the draw at once, back at 0.

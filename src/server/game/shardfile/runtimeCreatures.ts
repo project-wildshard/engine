@@ -27,6 +27,7 @@ import { installDeclaredLeash } from './declaredLeash';
 import { installAttackBudget } from './attackBudget';
 import { hostWeatherChannel } from '../weather/wire';
 import { installCampBurrow } from './campBurrow';
+import { installCampKeepAway } from './campKeepAway';
 import { installCampShelter } from './campShelter';
 import { hostPlayerXp } from './playerXp';
 import { installWorldSenses, sensesTimers } from './worldSenses';
@@ -188,6 +189,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), sections.get('world/tags'),
     { library: sections.get('models/library'), scenes: sections.get('world/scenes') }); // HA15: a camp walks to its tagged shelter in its weather
   installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
+  installCampKeepAway(host, shard, creatures.spawns); // HA15: a camp's calm bodies keep out of a walker's way, unseen
   installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns), { rows: shard.look.fields ?? [], assets });
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
   installCreatureLimbPoses(host, creatures); // HOST-AUDIT HA15: `limbPoses` rows pose their species' bodies

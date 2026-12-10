@@ -31,7 +31,7 @@ function sharesMaterial(mesh: Object3D, material: unknown): boolean {
 // each tinted coat's own colour, kept from its first write by any program (a retained home's next entry makes new
 // programs: the coat they find keeps its own colour, never a dimmed one taken for it)
 const coats = new WeakMap<object, { readonly color: Color; readonly own: Color; value: number }>();
-const faded = new WeakSet();
+const faded = new WeakSet(), hid = new WeakSet();
 /** HOST-AUDIT HA16: give a body its own coat back (a view program's `tint` undone), as a harvest left unfinished does. */
 export function restoreCoat(body: object): void {
   const coat = coats.get(body); if (coat === undefined || coat.value === 1) return;
@@ -46,7 +46,8 @@ export function restoreCoat(body: object): void {
  * `has:<key>` reads 1 when the memory holds `key`, else 0 (a module integrates its own death time from `alive`);
  * `set` writes the actor's visual fields only: its height offset (`yOffset`), its body's colour as a share of its own
  * (`tint`, HOST-AUDIT HA16: the first coat material's colour times the value, 1 its own, written only when the value
- * changes; a coat shared with another actor of the pool is left as it is) and its fade (`fade`: above 0.5 the body fades out and hides, once). `animals` is read
+ * changes; a coat shared with another actor of the pool is left as it is), its fade (`fade`: above 0.5 the body fades out and
+ * hides, once) and its hiding (`hide`: above 0.5 out of the draw at once, back at 0, HA15). `animals` is read
  * each refresh (null: none yet).
  */
 export function speciesViewSlots(animals: () => readonly SpeciesViewActor[] | null, kind: string, count: number,
@@ -80,6 +81,13 @@ export function speciesViewSlots(animals: () => readonly SpeciesViewActor[] | nu
       if (name === 'yOffset') { actor.yOffset = value; return; }
       if (name === 'tint') { tint(actor, value); return; }
       if (name === 'fade') { if (value > 0.5 && !faded.has(actor)) { faded.add(actor); actor.fadeOut?.(); } return; }
+      // HOST-AUDIT HA15: `hide` takes the body out of the draw at once (a page's shot forager vanished) and back at 0;
+      // a 0 shows only a body some program hid, so it never shows one its own view keeps hidden
+      if (name === 'hide') {
+        if (value > 0.5) { if (!hid.has(actor)) { hid.add(actor); actor.mesh.visible = false; } }
+        else if (hid.has(actor)) { hid.delete(actor); actor.mesh.visible = true; }
+        return;
+      }
       throw new Error(`Species view field is not visual: ${name}`);
     },
   });
