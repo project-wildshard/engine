@@ -5,7 +5,7 @@
 // and drop the staging revisions pinned by hand. Node built-ins only; .github/workflows/shard-pin.yml runs it.
 //
 //   node src/scripts/pin-shard.ts <slug> <uploadNumber> <hash> [staging|prod] [--first]
-//   node src/scripts/pin-shard.ts <slug> <uploadNumber> <hash> preview   a zone the staging channel hides, from preview (SF24)
+//   node src/scripts/pin-shard.ts <slug> <uploadNumber> <hash> preview   a zone the staging channel hides, from preview (SF24; stale since API dad9508, see pinnedRow)
 //   node src/scripts/pin-shard.ts --drop <slug...>  remove pins after the reviewed catalogue removes them and no test
 //                                               names them (NB10, pin-test-names.ts)
 //
@@ -117,9 +117,11 @@ export function productMounts(tarball: Uint8Array): string[] {
 type ChannelDocument = {shards: (Omit<DocumentRow, 'uploadNumber'> & WireUploadIdentity)[]};
 const channelRow = (document: unknown, slug: string): DocumentRow | undefined => (document as ChannelDocument | undefined)?.shards.map(catalogueUpload).find(shard => shard.slug === slug);
 
-/** The channel row a pin takes: staging's, as every pin did. STANDALONE-SHARDFILES SF24: a zone the staging channel hides (a
- *  `hidden` placement: open-plot-desert-ruin, open-plot-thin-ice) has its versioned upload on preview only, so `preview` reads
- *  preview's row, and only for a slug staging names nowhere: a zone staging plays always pins staging's upload. */
+/** The channel row a pin takes: staging's, as every pin did. STANDALONE-SHARDFILES SF24 meant `preview` to pin a zone the
+ *  staging channel hides (a `hidden` placement: open-plot-desert-ruin, open-plot-thin-ice) from preview's row, and only for a
+ *  slug staging names nowhere. Since API dad9508 (2026-11-30) preview reads staging's grid, so preview's catalogue cannot name
+ *  a zone staging hides and `preview` refuses it. Pinning a hidden zone needs staging's grid to carry the hidden placement,
+ *  as production's does (data, not code); then the zone pins from staging like any other. */
 export function pinnedRow(documents: {staging: unknown; preview?: unknown}, from: 'staging' | 'preview', want: {slug: string; uploadNumber: number; hash: string}): DocumentRow {
   const {slug, uploadNumber, hash} = want;
   const staged = channelRow(documents.staging, slug);

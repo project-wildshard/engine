@@ -162,3 +162,8 @@ landing (a land would have cancelled that run again).
   `isLive(kind)` narrows `kind` to never in clientPlan's retired
   throw, and a never value in a template literal is a lint error.
   The fix is to wrap it in String().
+- Desert Ruin's r5 couldn't be pinned. Since API dad9508, preview
+  reads staging's grid, so preview's catalogue never names a zone
+  that staging hides. The fix the coordinator chose is data: staging's
+  grid will carry production's hidden placements. pin-shard's SF24
+  comment now says so, and Desert Ruin stays on its old pin until then.
