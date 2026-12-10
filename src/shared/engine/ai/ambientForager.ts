@@ -13,7 +13,7 @@
  *     as far, and with `sentry.alarm` the first sentry that sees the player raises the alarm (`step` returns true; the
  *     caller sends its population home with `bolt`).
  * `ForagerPopulation` owns a population of them (rows, band clocks, private Rng, placement, save / restore).
- * Users: Pine Hollow's hares (hop, away, roaming), Nalati's marmot colonies (walk, home, sentries, saved).
+ * Users: one zone's hares (hop, away, roaming), a second zone's marmot colonies (walk, home, sentries, saved).
  */
 import * as v from 'valibot';
 import { Rng } from '@wildshard/format/seededRng';

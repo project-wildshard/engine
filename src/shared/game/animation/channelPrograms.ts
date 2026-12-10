@@ -29,7 +29,7 @@ function poseMemory(memory: Readonly<Record<string, number>>, name: string): num
   if (typeof value !== 'number') throw new Error('Creature pose memory must be numeric');
   return value;
 }
-/** G639: one admission per channel table: a page installs one table group by group (Nalati's sky, weather, figures, its
+/** G639: one admission per channel table: a page installs one table group by group (one zone's sky, weather, figures, its
  *  crowd), and each install parsed the whole table again (0.3-0.65 s frames in its grid entry). The admitted rows are
  *  frozen, so every lane reads them in place (admittedClientChannels copies only rows it does not know are fixed). */
 const tables=new WeakMap<object,readonly ClientChannelProgram[]>();
@@ -79,7 +79,7 @@ function buildChannelPrograms(input:unknown,group:string,owners:ReadonlyMap<stri
  if(borrowed)for(const {readers,values}of lanes)for(const [slot,index]of readers.entries()){
   const gather=gathers[index];if(gather===undefined)throw new Error('Missing bound channel input');gather.writes.push({values,slot});
  }
- // DW story margin: a rig's pose programs share most expressions (Driftwood's rows: 68 % of their dynamic nodes), so a
+ // DW story margin: a rig's pose programs share most expressions (one zone's rows: 68 % of their dynamic nodes), so a
  // copied pose evaluates them once as one merged lane and publishes each lane's channels; a refused merged frame runs the
  // lanes themselves, which refuse exactly as before
  const merge=copiedNames===undefined?null:mergedPlan(input,group,selected,copiedNames);
@@ -171,7 +171,7 @@ function compileNumericCreaturePose(row: poseSchema.InferOutput<typeof NumericPo
       || new Set(binding.outputs.map(output => output.target)).size !== 1;
   })) throw new Error('Invalid creature pose programme');
   // G639: one detached table per distinct set of programmes a rig carries, so the table is admitted once, not per rig (a
-  // herd's first frame admitted it once for every body: most of a 350 ms Nalati cell-activation frame)
+  // herd's first frame admitted it once for every body: most of a 350 ms cell-activation frame in one zone)
   // (with the programmes' merged inputs, which depend on the set alone)
   type PoseInput = poseSchema.InferOutput<typeof NumericPoseInputSchema>;
   const detachedTables = new Map<string, { readonly table: ReturnType<typeof parseClientChannels>; readonly inputs: readonly PoseInput[] }>();
@@ -196,7 +196,7 @@ function compileNumericCreaturePose(row: poseSchema.InferOutput<typeof NumericPo
     return detached;
   };
   // a rig with every joint (the usual case) takes the whole table: admitted here, as the look loads, not in the frame a
-  // herd first poses (G639: ~6 ms of a 200 ms Nalati cell-activation frame at phone 4x)
+  // herd first poses (G639: ~6 ms of a 200 ms cell-activation frame in one zone at phone 4x)
   admittedChannelTable(detach(row.programs).table);
   const rigs = new WeakMap<AnimalRigContext['bones'], {
     look: { yaw: number; pitch: number }; scalars: Record<string, number>;
@@ -247,7 +247,7 @@ function compileNumericCreaturePose(row: poseSchema.InferOutput<typeof NumericPo
         get z() { return source.z; }, set z(value: number) { source.z = value; },
       });
       // a programme writes a rotation an axis at a time and every Euler write recomputes the bone's quaternion: the axes
-      // gather here and land as one Euler.set a bone after the lane runs (G639: setFromEuler, ~0.14 ms a Nalati look frame)
+      // gather here and land as one Euler.set a bone after the lane runs (G639: setFromEuler, ~0.14 ms a look frame in one zone)
       const turns: Turn[] = [], turned = (euler: Euler) => {
         const turn: Turn = { euler, x: 0, y: 0, z: 0, dirty: false }; turns.push(turn);
         const start = (): void => { if (!turn.dirty) { turn.x = euler.x; turn.y = euler.y; turn.z = euler.z; turn.dirty = true; } };

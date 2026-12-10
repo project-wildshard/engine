@@ -27,7 +27,7 @@ const flatArea = (floor: number): PlayArea => ({ x0: -Infinity, x1: Infinity, z0
 const SAFE_SECONDS = 0.2;
 const STEP_SECONDS = 1 / 60;
 /** ENG-18: how long a resident's player may be off every collider under the floor before the net takes them. A shard's
- * edge docks sit under its declared floor (Sky Reach's at y 0 under 12): a step or a settle there is not a fall. */
+ * edge docks sit under its declared floor (one zone's at y 0 under 12): a step or a settle there is not a fall. */
 export const RESIDENT_FALL_GRACE = 0.25;
 
 type Body = Pick<PlayerSim, 'yaw' | 'led' | 'resetPose'> & { readonly position: { x: number; y: number; z: number }; readonly fall: { readonly grounded: boolean }; readonly board: { readonly on: boolean } };

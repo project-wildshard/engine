@@ -15,7 +15,7 @@ import { StalkerBrain } from '@wildshard/engine/ai/stalker';
 import type { SpeciesData } from '@wildshard/format/speciesPrograms';
 
 /**
- * A creature's floor in a renderer-free host (the creature manager's `creatureFloor`; Pine Hollow, Sky Reach): the first
+ * A creature's floor in a renderer-free host (the creature manager's `creatureFloor`; one zone, a second zone): the first
  * WORLD hit under `fromY` at (x, z), else `terrainAt` (also when the hit is the ground's heightfield), and whether it
  * stands on a structure. `hollow` (TC-B3b, declared cleanroom solids): the ray starts inside a solid without hitting it and
  * only an upward face is a floor, so a body that walks or spawns into a solid stays on the ground instead of climbing it.

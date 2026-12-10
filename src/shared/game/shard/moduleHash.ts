@@ -8,8 +8,8 @@ const loaned = new WeakMap<Uint8Array, LoanedHash>();
 /**
  * SHA-256 of a module's LOANED bytes (a product reader's immutable asset array, lent read-only), memoised on that byte
  * source's identity: the same array object over the same buffer, offset and length. The build-time integrity check still
- * runs once per distinct byte source; a copy, a decoded inline module or a re-pointed view hashes again. T10: a Nalati
- * drive hashed the same loaned return modules again in each admission path (~36 ms a hash on the Simulator, three times).
+ * runs once per distinct byte source; a copy, a decoded inline module or a re-pointed view hashes again. T10: a drive in one zone
+ * hashed the same loaned return modules again in each admission path (~36 ms a hash on the Simulator, three times).
  */
 export function loanedSha256(bytes: Uint8Array): string {
   const known = loaned.get(bytes);

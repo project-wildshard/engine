@@ -41,7 +41,7 @@ export function installNativeChapterDirector(host: SimHost, director: Awaited<Re
     if (effect.kind === 'reward' && policy.reward === undefined) throw new Error('Missing native chapter reward owner');
     if (!['flag', 'phase', 'cue', 'reward'].includes(effect.kind)) throw new Error('Native chapter requires closed native effects');
   }
-  // A wake is a declared fight (OF22c1, Driftwood from r12, FP16b); FORMAT-PRUNE FP53 retired the mixed population's wake shell
+  // A wake is a declared fight (OF22c1, one zone from r12, FP16b); FORMAT-PRUNE FP53 retired the mixed population's wake shell
   if (policy.wake !== undefined && declared === undefined) throw new Error('A chapter wake needs its declared fight (FORMAT-PRUNE FP53)');
   const declaredWake = policy.wake === undefined || declared === undefined ? null : bindDeclaredWake(host, policy.wake.encounter, declared);
   const reward = policy.reward === undefined ? null : installNativeQuestChannels(host, policy.reward, { started: false, completed: false });

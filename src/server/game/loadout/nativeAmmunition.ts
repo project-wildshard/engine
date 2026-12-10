@@ -41,7 +41,7 @@ export class NativeHeldAmmunition {
     const items = parseItems(itemRows).rows;
     const launcher = items.find(item => item.id === this.rows.launcher.item);
     // FP22e: a loadout slot names the weapon's runtime id, `declared.<item>`; its equipment's id is accepted too, as the
-    // two differ only where an item wears another's equipment (Driftwood's swords)
+    // two differ only where an item wears another's equipment (one zone's swords)
     const playsAs = (slot: string) => items.find(item => item.kind === 'weapon' && item.equipment !== undefined
       && (weaponIdOf(item.equipment) === slot || weaponIdOf({ id: item.id }) === slot));
     const firearm = playsAs(this.rows.firearm.slot), bow = playsAs(this.rows.bow.slot);

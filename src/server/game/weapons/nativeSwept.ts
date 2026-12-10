@@ -43,7 +43,7 @@ export interface NativeSweptMeleePorts {
 /** The lead's swept weapon. */
 export interface NativeSweptMeleeOwner {
   readonly held: () => number; readonly equip: (slot: number) => void; readonly equipFor: (player: PlayerSim, slot: number) => void;
-  /** Lends the rule a player must pass to take a slot up, beside the kit's own: a quest's item (Driftwood's iron sword) is the
+  /** Lends the rule a player must pass to take a slot up, beside the kit's own: a quest's item (one zone's iron sword) is the
    *  quest's to give. Without one, the kit's ownership alone decides. */
   readonly owns: (rule: (player: PlayerSim, slot: number) => boolean) => void;
   readonly swings: () => number; readonly hits: () => number;

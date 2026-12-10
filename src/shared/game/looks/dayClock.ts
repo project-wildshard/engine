@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { dayLookPresets, type DayLookPreset } from './dayLookPresets';
 
 /**
- * A keyed day / night clock as data (SHARD-PLATFORM W2 C2; Pine Hollow's keyed sky and Driftwood's faceted day): a shard's
+ * A keyed day / night clock as data (SHARD-PLATFORM W2 C2; one zone's keyed sky and a second zone's faceted day): a shard's
  * row of keyed light presets, keyframes over the phase, the sun's and moon's arcs and the night / dusk / dawn / fade curves
  * becomes the engine's `DayCycleSpec` (the presets blended between neighbouring keyframes) and the curves, renderer-free,
  * so a headless host steps the same clock the page draws. Nothing here knows a shard or what its presets hold.

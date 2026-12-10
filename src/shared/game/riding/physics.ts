@@ -552,8 +552,8 @@ export class MountedBody extends MountedReins {
       // no physics world (a node harness): the old ground follow, nothing stops it
       f.x += mount_want.x; f.z += mount_want.z; f.y = heightAt(f.x, f.z); grounded = true;
     }
-    // on a deck: standing on a registered collider over the terrain (the Kunes bridge, a yurt's floor) — every Nalati
-    // floor is real geometry since NALATI-MERGE P1, so the motor carries the horse on it (no floor functions left)
+    // on a deck: standing on a registered collider over the terrain (the Kunes bridge, a yurt's floor) — every one zone
+    // floor is real geometry since P1, so the motor carries the horse on it (no floor functions left)
     this.onDeck = grounded && f.y - heightAt(f.x, f.z) > 0.3;
     // swimming: deeper than mountFORD_DEPTH the horse floats with its back dry (fording stays game code)
     const wl = waterLevel();
@@ -561,7 +561,7 @@ export class MountedBody extends MountedReins {
     if (this.swimming) { f.y = wl - mountFORD_DEPTH; grounded = true; }
     // on a structure (a bridge deck, floor function or collider): the terrain under it is not what the hooves stand on, so
     // the body must not tilt to it — the Kunes bridge spans a gully and the horse pitched ~20° to the bank below, which
-    // swung the seat (and the eye) forward over the neck: no head or ears in the frame on the bridge (NALATI-MERGE H4)
+    // swung the seat (and the eye) forward over the neck: no head or ears in the frame on the bridge (H4)
     a.levelGround = this.onDeck || f.y - heightAt(f.x, f.z) > 0.3;
     if (grounded && this.vy <= 0) {
       if (this.airT >= 0) this.bobY -= 0.12;                                     // the landing

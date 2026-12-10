@@ -33,7 +33,7 @@ export interface AdventurePersistence {
 }
 
 /** Bind declared encounter, companion and achievement records over the original
- * state fields. Pine and Nalati share this owner; rows retain their validation,
+ * state fields. One zone and a second zone share this owner; rows retain their validation,
  * stable fact identities, flag projections and checkpoint boundaries. */
 export function bindAdventurePersistence(ctx: Pick<ShardContext, 'app' | 'scope'>, source: Shardfile,
   input: unknown, instance: string = source.identity.slug): AdventurePersistence {

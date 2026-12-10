@@ -70,7 +70,7 @@ const Saved = v.strictObject({ version: v.picklist([1, 2]), boss: Boss, fight: v
  * `damage.modify` (no hit on the body while the script is shielded) and the health model's `death.checkpoint` (a player
  * death in the fight returns them to the script's respawn point and resets the boss to the checkpoint's phase), moves
  * the player for the brain's respawn / face-toward, and keeps the brain's and the script's continuation as one fixed
- * step. The player's weapons are locked through the intro (`locked`). Signal's Dune Matriarch and Sky Reach's Storm Roc
+ * step. The player's weapons are locked through the intro (`locked`). One zone's Dune Matriarch and a second zone's Storm Roc
  * have this shape.
  */
 export function installBossRow(host: SimHost, spec: BossRowSpec): { boss: BossBrain; party: BossContenders; bounty: BossBounty; summon: () => void; locked: () => boolean } {

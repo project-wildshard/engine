@@ -112,7 +112,7 @@ export interface NativeQuestCompositionInput {
   readonly steps?: unknown; readonly deaths?: unknown;
   readonly readings?: QuestReadingRows<NpcDialogueRow>; readonly contracts?: ContractCatalogue; readonly trades?: unknown;
   readonly lead?: { readonly program: unknown; readonly path: readonly (readonly [number, number])[] };
-  /** SS5: the page's quest-view secret (Pine's hollow log), asked here for each player. */
+  /** SS5: the page's quest-view secret (one zone's hollow log), asked here for each player. */
   readonly secret?: NativeQuestSecret;
   readonly director?: Awaited<ReturnType<typeof readDirectorDocument>>;
 }
@@ -268,7 +268,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   const chapterClock = rows.chapter === undefined ? null : installNativeChapterDirector(host, need(ports.director, 'chapter director'), { id: `${rows.step}.chapter`, rows: rows.chapter });
   if (rows.chapter !== undefined && chapter === undefined) throw new Error('Story requires its chapter');
   const counterBook = earlyCounters ?? entry.achievements(ports.counters), feats = counterBook.counters;
-  /** SS13: every other player's flag feats (Pine's three secrets, its lanterns, tokens and resin), counted over that player's own
+  /** SS13: every other player's flag feats (one zone's three secrets, its lanterns, tokens and resin), counted over that player's own
    *  book, not the world's, and filed under their name (`ledgerFilings` pays a `player:` fact to that player). A changed flag marks
    *  the seat; the quest's step counts it, so a player who left is dropped, not counted. */
   const seatFeats = new Map<string, { readonly book: QuestBook; readonly feats: AchievementCounterBook; dirty: boolean; readonly off: () => void }>();
@@ -288,7 +288,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   };
   counterBook.observe();
   if (rows.effects !== undefined) {
-    // SS13b: a death's feats (a kill, Pine's thrall) are the killer's own. The page's one player counts every death; a room's
+    // SS13b: a death's feats (a kill, one zone's thrall) are the killer's own. The page's one player counts every death; a room's
     // kill counts for the player who landed it, and one no player dealt (a fall, a trap) for the first, as alone.
     let killer: string | null = null;
     const killerFeats = (): AchievementCounters | undefined => {
@@ -545,13 +545,13 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
 }
 
 const LEAD_MODES = ['none', 'stare', 'trot', 'gone'] as const;
-/** The guide's saved walk: the same {i, mode, t} bytes as Pine's questSaved envelope `lead` (nativeStory.ts LeadSaved). */
+/** The guide's saved walk: the same {i, mode, t} bytes as one zone's questSaved envelope `lead` (nativeStory.ts LeadSaved). */
 interface NativeLeadSaved { [field: string]: SimValue; i: number; mode: (typeof LEAD_MODES)[number]; t: number }
 const LeadSaved: v.GenericSchema<unknown, NativeLeadSaved> = v.strictObject({ i: v.pipe(finite, v.integer(), v.minValue(0)), mode: v.picklist(LEAD_MODES), t: v.pipe(finite, v.minValue(0)) });
 
 /**
  * The native composition's lead facet (G565 QC / QB): the guide's walk continuation. Its gate, its stare / trot / gone
- * walk and its event come from the shard's AS 'lead' signal (Pine's stag.as); this only carries the saved {i, mode, t}
+ * walk and its event come from the shard's AS 'lead' signal (one zone's stag.as); this only carries the saved {i, mode, t}
  * and feeds the frame at the page quest frame's cadence: one decision every sixth fixed tick, elapsed accumulating on the
  * ticks between. `step` returns true only on the existing event 5 (the walk completed); the shared composition commits
  * the follow step's effects. No shard callbacks.

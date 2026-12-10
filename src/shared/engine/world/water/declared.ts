@@ -62,7 +62,7 @@ export function declaredWaterBody(input: WaterDeclaration, clock: WaterClock = D
   const rest = data.kind === 'stream' ? data.levels : undefined;
   // FC16: each stream segment's box widened by half the stream's width (min x, max x, min z, max z). A point outside it is
   // farther than that from the segment, which can then never be the answer: skipped without its distance (the player's and
-  // every animal's dry-ground test asked every segment of Pine's creek)
+  // every animal's dry-ground test asked every segment of one zone's creek)
   const reach = data.kind === 'stream' ? data.width / 2 : 0, boxes = new Float64Array(data.kind === 'stream' ? Math.max(0, data.points.length - 1) * 4 : 0);
   let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity;
   if (data.kind === 'stream') for (let i = 1; i < data.points.length; i++) {

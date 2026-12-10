@@ -68,7 +68,7 @@ export function withoutRuntimeRows(source: Shardfile): Shardfile {
   const binds = runtimeBinds(source);
   if (binds.size === 0) return source;
   // A retained actor is a runtime boss or (ONE-FORMAT OF22c2, format 0.55.2) the declared spawn a `boss` encounter names:
-  // Driftwood's Drowned Captain keeps his public decision fields on runtime-bound state with no runtime boss.
+  // one zone's Drowned Captain keeps his public decision fields on runtime-bound state with no runtime boss.
   const spawned = new Set(source.creatures.spawns.map(spawn => spawn.id));
   const retained = (source.runtime?.spawns?.bosses.length ?? 0) > 0 || source.encounters.some(encounter => encounter.kind === 'boss' && spawned.has(encounter.entity));
   if (binds.has('state') && (source.state.player.length > 0 || source.state.shared.some((field) => field.privacy !== 'host' && !(field.privacy === 'public' && field.type !== 'string' && retained)))) {
@@ -194,7 +194,7 @@ export interface RuntimeHomePorts {
   /** Ordered numeric memory holds at the original page update phase, read from the owner's existing flags. */
   readonly holds?: { readonly system: string; readonly rows: readonly { readonly home: number; readonly field: string; readonly until: string }[]; readonly flags: Pick<Flags, 'has'> | null };
   /**
-   * One-shot bodies the runtime holds (`runtime.spawns.actors` and bosses whose encounter holds a body; Sky Reach): each
+   * One-shot bodies the runtime holds (`runtime.spawns.actors` and bosses whose encounter holds a body; one zone): each
    * spawned once under its runtime-allocated identity, in `order` (the shipping allocation order), then `dress`ed. A
    * `late` body stands on a world floor (its spawn ray starts at `fromY`) and follows every other: standalone on the first
    * `settle` fixed step, once physics has its floor; in a retained home at once, at its exact `y` (restore runs before any

@@ -39,7 +39,7 @@ export async function openWorldAdapter(input: HeadlessRuntimeInput, snapshot?: s
   const world = await openWorld(input, { room: true, install: installing => { nets = new ResidentFallNets(installing); }, ...(snapshot === undefined ? {} : { snapshot }) }), { host, resident } = world;
   if (resident === undefined) { world.dispose(); throw new Error('A tick adapter runs a native world'); }
   // a room's resident leaves falls to its seats (ENG-18). With no seats here, every player keeps the resident's own net: the
-  // page's play area, and its grace for an edge dock under the floor (Sky Reach's). The nets are in the world's continuation.
+  // page's play area, and its grace for an edge dock under the floor (one zone's). The nets are in the world's continuation.
   const caught = residentFallNet(host, shardPlayArea(input.shard.manifest?.bounds, input.product), host.level.player.at, nets);
   const step = (commands: readonly HeadlessCommand[]): void => { resident.step(commands); caught(); };
   let tape: ReturnType<typeof createNativeHeadlessTape>, serializer: ReturnType<typeof createSimSnapshotSerializer>;

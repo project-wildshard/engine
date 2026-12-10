@@ -181,7 +181,7 @@ export function clearStand(physics: Physics, x: number, z: number, fromY: number
   if (![x, z, fromY, radius, height].every(Number.isFinite) || radius <= 0 || height < radius * 2) return undefined;
   const { R } = physics, { raw } = physics.world.colliders;
   // Only a collider that can reach the column the footprint rays and the standing capsule fill can answer either; a room's world
-  // has thousands (Nalati 2,687), so the rest are passed over by their bounding sphere, not cast at one by one. The column runs
+  // has thousands (one zone: 2,687), so the rest are passed over by their bounding sphere, not cast at one by one. The column runs
   // from the rays' lowest reach to the top of a capsule standing on the highest floor they may find.
   const low = fromY - drop, top = fromY + lift + skin + height + 0.03;
   const world: Collider[] = [];
@@ -253,7 +253,7 @@ export const CELL_ENTRYWAYS: readonly (readonly [number, number])[] = [[0, CHUNK
 /**
  * GC30: whether a cell's world has its own ground within `reach` of road height (y 0) at all four entryways, so a walker coming off the
  * road stands. Asked of each collider, not the broad phase: a world that has never stepped has an empty one. The road's strips copied
- * into the cell (its seams) don't count. Far Reach's sky islands have none, and a walker set down there fell out of the world.
+ * into the cell (its seams) don't count. One zone's sky islands have none, and a walker set down there fell out of the world.
  */
 export function entrywaysStand(physics: Physics, reach = 8): boolean {
   const stands = entrywayProbe(physics, reach);

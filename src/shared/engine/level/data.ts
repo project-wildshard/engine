@@ -26,7 +26,7 @@ export interface TreeSpec {
   twigAtlas?: string;
   noun: string;
   set?: string;
-  /** the set's variants, in its GLB's order (the level's own: Pine Hollow's PINE_TREE_SET) */
+  /** the set's variants, in its GLB's order (the level's own: one zone's tree set) */
   setVariants?: readonly TreeSetVariant[];
   drawnBy?: 'model';
 }

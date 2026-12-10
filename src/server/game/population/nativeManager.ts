@@ -137,7 +137,7 @@ export class NativePopulationDriver {
     if (typeof value !== 'boolean' || this.host.scope.disposed || this.host.scope.disposing) throw this.missing;
     this.calmState = value;
   }
-  /** CI12: kinds that decide through their own directed law (Nalati's ghost riders), as the page's self-thinking species */
+  /** CI12: kinds that decide through their own directed law (one zone's ghost riders), as the page's self-thinking species */
   private readonly directed = new Map<string, NativeDirected>();
   /** Runs when a body turns to the player nearest it, before it decides or acts (the room's senses, nativePopulation). */
   focused: () => void = () => undefined;

@@ -74,7 +74,7 @@ export class CollisionPose {
   private readonly axis = new Vector3();
   private readonly up = new Vector3();
   /** each joint's last `setLocal` inputs (position, rotation, scale; its order apart): an unchanged transform keeps its
-   *  composed matrix (88 % of a native Driftwood story's calls), compared with Object.is so a signed zero still recomposes */
+   *  composed matrix (88 % of a native story's calls in one zone), compared with Object.is so a signed zero still recomposes */
   private readonly lastLocal: Float64Array;
   private readonly lastOrder: (string | null)[];
 

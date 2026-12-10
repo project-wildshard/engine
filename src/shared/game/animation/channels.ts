@@ -34,7 +34,7 @@ export interface ClientChannelLane {
   readonly toggles?: boolean;
 }
 /** A lane over a program its caller has just admitted with `parseClientChannels` (G639: a table installed group by group
- *  re-validated every row it had parsed; Nalati's entry spent 0.3-0.65 s frames in it). Its arrays are copied, never kept. */
+ *  re-validated every row it had parsed; one zone's entry spent 0.3-0.65 s frames in it). Its arrays are copied, never kept. */
 /** each expression's operand slots (-1: none); a frozen node list's are made once and shared by every lane over it (G639:
  *  a herd's first pose frame made them once per body), never written */
 /** the evaluator's operations in opcode order (an unknown op is 255 and refuses at evaluation) */

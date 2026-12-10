@@ -11,7 +11,7 @@ export function isBowStyle(value: string): value is BowStyle { return BOW_STYLES
 export type BowProfile = PlatformBowProfile<BowStyle>;
 
 /** The default bow's numbers. SF54: its view (the recurve's poses, arrow line, build and arrow) moved with the recurve into
- *  the admitted held bow row; a bow brings its own, as Pine's longbow does. */
+ *  the admitted held bow row; a bow brings its own, as one zone's longbow does. */
 export const BOW: Omit<BowProfile, 'poses' | 'arrowX' | 'arrowY' | 'arrowLength' | 'build' | 'arrow'> = {
   ...STARTER_BOW, wind,
 };

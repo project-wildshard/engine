@@ -29,7 +29,7 @@ export async function readArenaScriptData(product: Pick<ShardFolder,'json'>, fil
   const [root,geometry]=await Promise.all([product.json<ArenaScriptFightFile>(files.fight),product.json<ArenaScriptData['geometry']>(files.geometry)]);
   // T10: the fight's two programme declarations are read-only; frozen, ReturnProgram admits each once (its frozen-input
   // memo) instead of re-parsing it in projectionBindings, page and prepareMemory (two 8-11 ms parses inside the encounter's
-  // constructor frame of a Nalati drive at phone 4x)
+  // constructor frame of a drive in one zone at phone 4x)
   for (const program of [root.programs.attack, root.programs.wind]) freezeDeclaration(program);
   return {...root.arenaScript,programs:root.programs,arenaFire:root.arenaFire,geometry};
 }
@@ -127,7 +127,7 @@ export interface OpenArenaViewLoan<D extends ArenaDraw = THREE.InstancedMesh> {
 }
 interface Chain { readonly tell:ArenaTell; readonly row:ArenaScriptData['clocks']['landings'][number] }
 const _openV = new THREE.Vector3(), _openRAY = new THREE.Ray(), _openSPH = new THREE.Sphere(), _openHITP = new THREE.Vector3();
-/** The open arena's fight (Nalati's Storm Titan) as numbers and rules: its life, clocks, support riders, grass fire,
+/** The open arena's fight (one zone's Storm Titan) as numbers and rules: its life, clocks, support riders, grass fire,
  *  whirlwinds, spear and chains, the heart as a target and its damage. Its looks are ports the page fills (the cloud body,
  *  the arena's tells and lanes, the fire, the scorch and the whirl funnels) and the Node simulation fills with its own;
  *  moved from the encounter unchanged, so the page fights the same numbers in the same order. */
@@ -178,7 +178,7 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
   readonly life: ProjectedState;
   private readonly fightDraw: ReturnType<typeof installChannelPrograms>;
   private readonly viewRead = { fighting: 0, victoryT: -1, phase: 0, domeBroken: 0, open: 0, flash: 0 };
-  /** Nalati zero R6: the tells and pose run in the fight's view module at its frame slot (format/arenaView), lent in the
+  /** R6: the tells and pose run in the fight's view module at its frame slot (format/arenaView), lent in the
    *  entered encounter's bind; its cells are the eased pose and the aim's operands */
   private view: { readonly frame: (dt: number, time: number) => void; readonly cells: ArenaPoseCells } | null = null;
   /** the aim as the last frame drew it: what a page that steps no fight hears */

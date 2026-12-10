@@ -52,7 +52,7 @@ function rawModule(owner:Scope|undefined,row:ReturnType<typeof readProgram>):Uin
   return bytes;
 }
 
-/** admitted programs by their frozen declaration (T10: every herd and pack of a Nalati entry admitted the same declaration
+/** admitted programs by their frozen declaration (T10: every herd and pack of an entry to one zone admitted the same declaration
  *  again, ~10 ms a group at phone 4x, before its owner's instance memo returned the shared program). A frozen input cannot
  *  change, so its admission is reused; anything else is admitted on every call. */
 const admittedPrograms = new WeakMap<object, ReturnType<typeof admitProgram>>();
@@ -102,7 +102,7 @@ function returnIdentity(row: ReturnType<typeof readProgram>) {
  * The caller retains its queue, phase and
  * continuation; the guest can read numeric observations and publish channels.
  * There is no scheduler, actor mutation, timer or private persistent state. */
-/** module bytes already hashed and admitted for their declaration row, keyed by the byte array itself (G639: Nalati's
+/** module bytes already hashed and admitted for their declaration row, keyed by the byte array itself (G639: one zone's
  *  entry lent the same modules to its entry scope and then its level, hashing and admitting each twice in one 183 ms
  *  frame); a replaced array is verified again, and every program hashes and admits its bytes again when it is built */
 const lentBytes = new WeakMap<Uint8Array, string>();
@@ -232,7 +232,7 @@ export class ReturnProgram {
     }
   }
   /** Admit each declared module's bytes (hash and script contract) a `pause` apart, so a later `lendModules` finds them
-   *  admitted: in one task they were ~106 ms of a cold Nine Dragon crossing's world step at phone 4x. */
+   *  admitted: in one task they were ~106 ms of a cold crossing's world step into one zone at phone 4x. */
   static async admitModules(assets:ReadonlyMap<string,Uint8Array>,input:readonly ReturnModuleRow[],pause:()=>Promise<void>):Promise<void> {
     for(const row of v.parse(ReturnModulesSchema,input)){
       if(!modern(row))continue;
