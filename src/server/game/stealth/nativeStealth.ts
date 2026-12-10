@@ -40,8 +40,11 @@ const owners = new WeakMap<SimHost, PlayerSeats<StealthSeat>>();
 /** This host's stealth, a seat for each player; none when the product has no stealth entry or this is no room. */
 export function nativeStealthOf(host: SimHost): PlayerSeats<StealthSeat> | undefined { return owners.get(host); }
 
-/** Read the page's own stealth rows now, when its client plan enters stealth; the returned step installs them on one room host. */
-export function prepareNativeStealth(product: Pick<ShardFolder, 'section'>): ((host: SimHost, context: { readonly tick: StealthTick; readonly groups: NativeGroupCollection | undefined }) => void) | null {
+/** Read the page's own stealth rows now, when its client plan enters stealth; the returned step installs them on one room host.
+ *  HOST-AUDIT HA20: a shard that declares `actors/senses` hides, is seen and ambushes there (`worldSenses.ts`), so this
+ *  older host installs nothing for it: no grass meter, crouch law, Hidden state or sneak multiplier. */
+export function prepareNativeStealth(product: Pick<ShardFolder, 'section' | 'has'>): ((host: SimHost, context: { readonly tick: StealthTick; readonly groups: NativeGroupCollection | undefined }) => void) | null {
+  if (product.has('actors/senses')) return null;
   if (!v.parse(ClientPlanSchema, serverPlan(product)).features.some(row => row.kind === 'stealth.entry')) return null;
   const rows = v.parse(StealthRowsSchema, product.section('player/stealth')), sources = rows.observations;
   if (sources === undefined) throw new Error('Native stealth requires its admitted observation sources');

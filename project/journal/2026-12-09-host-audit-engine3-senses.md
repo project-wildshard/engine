@@ -60,3 +60,10 @@ them blind.
   old law only allowed it in long grass); ambush hits any blow on an
   unaware sensing body, not just the bow for 4 s after a Hidden shot;
   no grass meter, Hidden pip or crouch disc on the page.
+
+## Commits
+
+- `feat(senses): field cover reads a baked field`: the field reader,
+  field cover, ambush on sensing bodies only, senses with no spawns.
+- `feat(stealth): senses stand the old host down`: server and page
+  gates, the page's crouch answer, SS3's `stealth` key description.

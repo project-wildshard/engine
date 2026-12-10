@@ -2,6 +2,7 @@ import { setLampPanels } from '@wildshard/engine/render/lookLight';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { installScenePagesView } from './scenePagesView';
 import { installWorldFields } from './worldFieldsView';
+import { installSensesView } from './sensesView';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { serveProgressReads, XP_LINE } from './progressReads';
 import {readModuleGroups} from '@wildshard/engine/boot/download';
@@ -567,6 +568,8 @@ export class ShardfileClient {
     if (this.mode === 'full') { const pages = scenePages(outputDescriptor(product.shardfile)?.sections.get('world/pages')); if (pages.declared) installScenePagesView(ctx, pages); }
     // HOST-AUDIT HA7 (G30): the look's world fields, lent to the graphs that sample them
     if (this.mode === 'full' && (this.source.look.fields?.length ?? 0) > 0) installWorldFields(ctx, this.source.look.fields ?? [], { each: visit => { wirePage.bodies(visit); } });
+    // HOST-AUDIT HA20: the senses the server keeps read the player's crouch, which the page lets them take
+    if (this.mode === 'full' && product.has('actors/senses')) installSensesView(ctx, product.section('actors/senses'));
     await this.phase(ctx, 'prepare-play');
     await this.phase(ctx, 'play');
   }

@@ -12,7 +12,8 @@ import type { StealthController } from '../src/client/game/stealth/controller';
 import type { PageRidingView } from '../src/client/game/riding/client';
 import type { clientWildlifeState } from '../src/shared/game/population/wildlifeOwner';
 import { pageAir } from '../src/client/game/population/pageAir';
-import { bindStealthWeapons, installClientStealthEntry } from '../src/client/game/shardfile/clientStealthEntry';
+import { bindStealthWeapons, installClientStealthEntry, prepareClientStealthEntry } from '../src/client/game/shardfile/clientStealthEntry';
+import { installSensesView } from '../src/client/game/shardfile/sensesView';
 import { publishEntryOwner } from '../src/shared/game/shardfile/entryOwners';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
@@ -113,4 +114,38 @@ test('world admission reserves only stealth memory; controller guest initializat
     ReturnProgram.page(product.section('player/stealth').program, scope);
     expect(memory).toHaveBeenCalledTimes(1); expect(instance).toHaveBeenCalledTimes(1);
   } finally { scope.dispose(); memory.mockRestore(); instance.mockRestore(); }
+});
+
+// HOST-AUDIT HA20: a shard that declares `actors/senses` keeps its stealth there; the page builds no stealth of its own.
+const senses = {version: 1, cover: [{id: 'tall', kind: 'field', tags: [], notice: 0, crouch: true, still: false, worldField: {id: 'grass', channel: 0, min: 0.5}}], ambush: {damage: 2, crit: 0}};
+test('with actors/senses, world admission reserves no stealth memory', async () => {
+  const scope = new Scope('senses-stealth'), memory = vi.spyOn(WebAssembly, 'Memory');
+  const product = createShardFolder({slug: 'orchard', revision: 1,
+    shardfile: emptyShardfile({slug: 'orchard', name: 'Orchard', author: 'Test', revision: 1, seed: 1}),
+    sections: new Map<string, unknown>([['player/stealth', frozenStealthRows], ['actors/senses', senses]]), files: new Map(), read: () => Promise.reject(new Error('Stealth needs no file read'))});
+  try { prepareClientStealthEntry(legacyDouble<ShardContext>({scope, product})); expect(memory).not.toHaveBeenCalled(); }
+  finally { scope.dispose(); memory.mockRestore(); }
+});
+test('with actors/senses, a shot only tells the wild senses its time and the herd and mount where it landed', () => {
+  const f = fixture(), lastShot = pageAir.lastShotT;
+  try {
+    bindStealthWeapons(f.ctx, row, null, f.kit, f.populationOwner, f.riding);
+    expect(f.bow.damageMultiplier, 'no sneak multiplier on the bow').toBe(f.previous);
+    f.app.events.emit('weapon.fired', {id: 'weapon.reed'}); f.app.events.flush('update');
+    expect(pageAir.lastShotT).toBe(f.app.clock.now); expect(f.polearm.damageScale, 'nor on the polearm').toBe(0);
+    for (const x of [6.499, 7]) { f.app.events.emit('weapon.impact', {id: 'weapon.reed', surface: 'ground', point: new Vector3(x, 0, 3)}); f.app.events.flush('update'); }
+    expect(f.calls).toEqual(['disturb:7:3', 'ride:7:3']); expect(f.systems).toEqual([]);
+  } finally { f.scope.dispose(); pageAir.lastShotT = lastShot; }
+});
+test('the senses page lets the player crouch: held always, the toggle latching on each press', () => {
+  const answers: ((request: {want: boolean; via: 'toggle' | 'hold'}) => {allowed: boolean; latched: boolean})[] = [];
+  const ctx = {answer: (_name: string, fn: (typeof answers)[number]) => { answers.push(fn); }} as unknown as Pick<ShardContext, 'answer'>;
+  expect(installSensesView(ctx, {version: 1, ambush: {damage: 2, crit: 0}}), 'senses that read no crouch take none').toBe(false);
+  expect(installSensesView(ctx, senses)).toBe(true);
+  const [answer] = answers; if (answer === undefined) throw new Error('No crouch answer');
+  expect(answer({want: true, via: 'hold'})).toEqual({allowed: true, latched: false});
+  expect(answer({want: true, via: 'toggle'})).toEqual({allowed: false, latched: true});
+  expect(answer({want: true, via: 'toggle'}), 'a held key is one press').toEqual({allowed: false, latched: true});
+  expect(answer({want: false, via: 'toggle'})).toEqual({allowed: false, latched: true});
+  expect(answer({want: true, via: 'toggle'})).toEqual({allowed: false, latched: false});
 });

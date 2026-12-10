@@ -13,25 +13,32 @@ import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 
 type EntryRows = Extract<ClientFeatureRow, {kind: 'stealth.entry'}>;
 
+/** HOST-AUDIT HA20: a shard that declares `actors/senses` hides and ambushes there, so this entry builds no stealth
+ *  controller, meter, crouch law or sneak multiplier; it still attaches the night, enters riding and tells the herd and
+ *  the mount of a shot, which are not stealth. */
+export function sensesCarryStealth(ctx: Pick<ShardContext, 'product'>): boolean { return ctx.product.has('actors/senses'); }
+
 /** Reserve at world admission, before the original post-kit controller binds. */
 export function prepareClientStealthEntry(ctx: ShardContext): void {
+  if (sensesCarryStealth(ctx)) return;
   const rows = parse(StealthRowsSchema, ctx.product.section('player/stealth'));
   ReturnProgram.prepareMemory(rows.program, ctx.scope);
 }
 
 /** Keep the original multiplier receiver and shot/impact order. No replacement
  * weapon, creature roster, mount, clock or persistence owner is constructed. */
-export function bindStealthWeapons(ctx: ShardContext, row: EntryRows, stealth: StealthController,
+export function bindStealthWeapons(ctx: ShardContext, row: EntryRows, stealth: StealthController | null,
   kit: HeldSlotKit, populationOwner: ReturnType<typeof clientWildlifeState>, riding: PageRidingView): void {
   const runtime = ctx.game.runtime, player = runtime?.world?.player, scope = ctx.scope;
   const population = populationOwner.wildlife;
   if (runtime === undefined || player === undefined || population === null) throw new Error('Stealth weapons require their original player and population');
   const valid = (): void => {
     if (scope.disposed || scope.disposing || ctx.scope !== scope || ctx.game.runtime !== runtime || runtime.world?.player !== player
-      || entryOwner(scope, 'stealth', row.owner) !== stealth || entryOwner(scope, 'riding-play', row.riding) !== riding
+      || (stealth !== null && entryOwner(scope, 'stealth', row.owner) !== stealth) || entryOwner(scope, 'riding-play', row.riding) !== riding
       || populationOwner.wildlife !== population || entryOwner(scope, 'claims', row.claims).pageKit(ctx) !== kit) throw new Error('Stealth weapon owner left or changed');
   };
   valid();
+  if (stealth === null) { bindShotReactions(ctx, row, player, population, riding, valid); return; }
   const bow = kit.bow(row.bow), previous = bow.damageMultiplier;
   const multiplier: NonNullable<typeof previous> = hit => { valid(); return (previous?.(hit) ?? 1) * stealth.sneakMultiplier(); };
   bow.damageMultiplier = multiplier;
@@ -39,14 +46,23 @@ export function bindStealthWeapons(ctx: ShardContext, row: EntryRows, stealth: S
   ctx.on('weapon.fired', () => {
     valid(); stealth.noteShot(); kit.polearm(row.melee).damageScale = stealth.sneakMultiplier(); pageAir.lastShotT = ctx.app.clock.now;
   });
-  ctx.on('weapon.impact', ({point}) => {
-    valid();
-    if (Math.hypot(point.x - player.position.x, point.z - player.position.z) < row.impactExclusion) return;
-    population.disturb(point.x, point.z); riding.noteShot(point.x, point.z);
-  });
+  ctx.on('weapon.impact', ({point}) => { valid(); impact(row, player, population, riding, point); });
   ctx.system({id: row.frame.id, phase: 'update', after: [...row.frame.after], before: [...row.frame.before], run: (dt, time) => {
     valid(); stealth.updateSources(dt, time, {population, riding, kit, grass: pageAir});
   }});
+}
+
+/** A shot's landing scares the herd and the mount unless it lands at the shooter's feet. */
+function impact(row: EntryRows, player: {readonly position: {readonly x: number; readonly z: number}},
+  population: {readonly disturb: (x: number, z: number) => void}, riding: PageRidingView, point: {readonly x: number; readonly z: number}): void {
+  if (Math.hypot(point.x - player.position.x, point.z - player.position.z) < row.impactExclusion) return;
+  population.disturb(point.x, point.z); riding.noteShot(point.x, point.z);
+}
+/** With the senses carrying stealth: only the shot's clock for the wild senses and its landing for the herd and mount. */
+function bindShotReactions(ctx: ShardContext, row: EntryRows, player: {readonly position: {readonly x: number; readonly z: number}},
+  population: {readonly disturb: (x: number, z: number) => void}, riding: PageRidingView, valid: () => void): void {
+  ctx.on('weapon.fired', () => { valid(); pageAir.lastShotT = ctx.app.clock.now; });
+  ctx.on('weapon.impact', ({point}) => { valid(); impact(row, player, population, riding, point); });
 }
 
 /** Attach night actors, construct stealth, enter riding and bind the original
@@ -62,11 +78,11 @@ export function installClientStealthEntry(ctx: ShardContext, row: EntryRows): vo
   const rows = ctx.product.section('player/stealth');
   ctx.scope.run(() => {
     night.attach(play.animals);
-    const stealth = new StealthController(ctx, world.player, rows);
+    const stealth = sensesCarryStealth(ctx) ? null : new StealthController(ctx, world.player, rows);
     const riding = enterClientRiding(ctx, claims);
     if (entryOwner(ctx.scope, 'riding-play', row.riding) !== riding) throw new Error('Stealth entry requires its original riding publication');
     if (row.debugRiding !== undefined) ctx.debug.expose(row.debugRiding, riding);
-    publishEntryOwner(ctx.scope, 'stealth', row.owner, stealth);
+    if (stealth !== null) publishEntryOwner(ctx.scope, 'stealth', row.owner, stealth);
     bindStealthWeapons(ctx, row, stealth, kit, population, riding);
   });
 }
