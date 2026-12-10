@@ -27,8 +27,8 @@ export interface DeclaredWake { readonly encounter: string; readonly entity: str
   /** HOST-AUDIT HA18: what the fight's own row names (`flags`): its wake flag (the wake row summons nothing), its won flag
    *  (the wake row files no death flag). Each half stays the wake row's while the fight names none. */
   readonly own?: OwnWakeFlags }
-/** HA18: which of a wake row's two jobs the fight's own `flags` took over. */
-export interface OwnWakeFlags { readonly wake: boolean; readonly won: boolean }
+/** HA18: which of a wake row's two jobs the fight's own `flags` took over: the flags it names, absent where it names none. */
+export interface OwnWakeFlags { readonly wake?: string; readonly won?: string }
 /** Renderer-free chapter entry. Closed rows borrow the declared wake fight
  * and reward owners; the caller retains its existing step and save envelope. */
 export function installNativeChapterDirector(host: SimHost, director: Awaited<ReturnType<typeof readDirectorDocument>>, input: unknown, restoring = false, declared?: DeclaredWake): {
@@ -85,7 +85,9 @@ export function installNativeChapterDirector(host: SimHost, director: Awaited<Re
  *  own continuation), its win files the row's death flag, and its body standing again clears it. */
 function bindDeclaredWake(host: SimHost, input: unknown, declared: DeclaredWake): (cue: string, cues: ReadonlyMap<string, { readonly operation: string }>) => void {
   const row = parseWakeEncounter(input);
-  if (declared.own?.won !== true) {
+  // Codex HA18 r2: a fight that wakes on the very flag only its own win would raise (through this row) never wakes
+  if (declared.own?.wake !== undefined && declared.own.won === undefined && declared.own.wake === row.deadFlag) throw new Error(`Encounter ${declared.encounter} wakes on ${row.deadFlag}, which only its own win raises`);
+  if (declared.own?.won === undefined) {
     host.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === declared.encounter && outcome === 'won') host.flags.set(row.deadFlag); }, host.scope);
     host.onStep(`${row.step}.declared`, () => {
       if (host.flags.has(row.deadFlag) && host.entities.get(declared.entity)?.alive === true) host.flags.clear(row.deadFlag);
@@ -93,6 +95,6 @@ function bindDeclaredWake(host: SimHost, input: unknown, declared: DeclaredWake)
   }
   return (id, cues) => {
     const cue = cues.get(id); if (cue === undefined) throw new Error('Unknown native chapter cue');
-    if (cue.operation === 'wake' && declared.own?.wake !== true) declared.summon();
+    if (cue.operation === 'wake' && declared.own?.wake === undefined) declared.summon();
   };
 }

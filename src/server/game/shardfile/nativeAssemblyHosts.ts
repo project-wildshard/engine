@@ -102,7 +102,7 @@ export function declaredWakeFight(shard: Pick<Shardfile, 'encounters'>, spawn: s
   const row = shard.encounters.find(entry => entry.entity === spawn && entry.kind === 'boss');
   // HOST-AUDIT HA18: a fight that declares its own `flags` wakes or files its win itself, each apart (read loosely until the pin)
   const flags = (row as { readonly flags?: { readonly wake?: string; readonly won?: string } } | undefined)?.flags;
-  return row === undefined ? undefined : { encounter: row.id, entity: row.entity, own: { wake: flags?.wake !== undefined, won: flags?.won !== undefined } };
+  return row === undefined ? undefined : { encounter: row.id, entity: row.entity, own: { ...(flags?.wake === undefined ? {} : { wake: flags.wake }), ...(flags?.won === undefined ? {} : { won: flags.won }) } };
 }
 type Step<C extends NativeAssemblyContext> = (run: AssemblyRun<C>) => void;
 const combatOf = <C extends NativeAssemblyContext>(run: AssemblyRun<C>) => need(run.context.combat, 'Native assembly requires its combat frame');

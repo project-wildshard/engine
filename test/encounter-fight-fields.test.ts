@@ -204,3 +204,13 @@ test('HA18 flags (Codex r1): a scripted fight that waits on its wake flag begins
     until(host, () => fight.boss.state === 'fight');
   } finally { host.dispose(); }
 });
+
+test('HA18 flags (Codex r2): a summons arms a fight that waits on its wake flag only once the flag holds', () => {
+  const { host, fight } = arena({ flags: { wake: 'used:altar' } }, { ...PORTS, summoned: true });
+  try {
+    fight.summon(); tick(host);
+    expect(fight.boss.state).toBe('dormant');
+    host.flags.set('used:altar'); fight.summon();
+    expect(fight.boss.state).toBe('armed');
+  } finally { host.dispose(); }
+});

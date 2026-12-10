@@ -20,3 +20,7 @@ every tick at full precision, all 83 events (blows, deaths, flag sets) equal, th
 Codex round 1 on the format: each flag is taken over apart (`OwnWakeFlags`): a fight naming only `wake` leaves the
 chapter's death flag to the chapter, one naming only `won` leaves its summon. A scripted fight that waits on its wake
 flag ignores its row's begin until the flag holds. The Driftwood tape stays equal every tick.
+
+Codex round 2: a quest page's summons now waits on the wake flag too; a fight that wakes on the very death flag only
+its own chapter-filed win raises is refused by name; a native fight's boss row that names `flags` is refused (it reads
+none) rather than dropped. `OwnWakeFlags` carries the flag names. Tape still equal every tick.

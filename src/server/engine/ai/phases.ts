@@ -348,7 +348,11 @@ export class PhaseEncounter {
     } else if (this.boss.state === 'intro') this.presentation.showNameCard(this.spec.name, this.spec.title, saved.boss.short);
   }
   /** OF19c0: the quest page's summon arms a fight that waits for it (a no-op once it is armed or fought). */
-  summon(): void { if (this.boss.state === 'dormant') this.boss.arm(); }
+  summon(): void {
+    // HA18 `flags.wake` (Codex r2): a fight that waits on its wake flag arms only once the flag holds, summoned or not
+    const wake = this.spec.flags?.wake; if (wake !== undefined && !this.sim.flags.has(wake)) return;
+    if (this.boss.state === 'dormant') this.boss.arm();
+  }
   /** Explicit death/checkpoint hook for a host that resolves death before its queued notification. */
   retry(): boolean { return this.boss.onPlayerDeath(); }
   /** Read-only batch validation; the DecisionHost commits only after every command passes. */
