@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "6011d70d056a29a3604c3fe2de4f4a0eaf189cb5c7592709f7b639a60e17d211",
+  "catalogueHash": "beb79d3830f8cceee45505f0336b4ffbaa63f632552da13dfcf637fb94ac3ac1",
   "releaseHash": "67f483ec78c91dc58a27d3773022996d4c489a3e8f5e84dd4a79735f7c37b2d5",
   "catalogue": {
     "version": 0,
@@ -110,6 +110,21 @@
           500
         ],
         "order": 8,
+        "status": "earlyAccess"
+      },
+      {
+        "instance": "open-plot-thin-ice-solo",
+        "slug": "open-plot-thin-ice",
+        "cell": [
+          -6,
+          8
+        ],
+        "size": [
+          500,
+          500,
+          500
+        ],
+        "order": 11,
         "status": "earlyAccess"
       },
       {
@@ -246,6 +261,21 @@
         ],
         "order": 11,
         "status": "earlyAccess"
+      },
+      {
+        "instance": "open-plot-desert-ruin-solo",
+        "slug": "open-plot-desert-ruin",
+        "cell": [
+          4,
+          8
+        ],
+        "size": [
+          500,
+          500,
+          500
+        ],
+        "order": 11,
+        "status": "hidden"
       },
       {
         "instance": "open-plot-night-market-solo",
@@ -661,6 +691,13 @@
         "hash": "2c2461b78c6edab292f4b78170ecfbe69082389e30a8b13eb1f6e320408693d6"
       },
       {
+        "slug": "open-plot-desert-ruin",
+        "name": "Open Plot · Desert Ruin",
+        "uploadNumber": 5,
+        "shardVersion": "0.0.5",
+        "hash": "42a3d676db6245ef46c9ce0d76aa5b05842c90e9d840a853e2890c64c4f2573d"
+      },
+      {
         "slug": "open-plot-ember-forge",
         "name": "Open Plot · Ember Forge",
         "uploadNumber": 5,
@@ -743,6 +780,13 @@
         "uploadNumber": 4,
         "shardVersion": "0.0.4",
         "hash": "83b80b9cc04bed59b2b5d69a4fce7d7d83d8ae8cd1a86fd153762cbe383eccbc"
+      },
+      {
+        "slug": "open-plot-thin-ice",
+        "name": "Open Plot · Thin Ice",
+        "uploadNumber": 5,
+        "shardVersion": "0.0.4",
+        "hash": "41a3b1094475fdab97c7938a92ad11f811baa6cec4c3a0c0f89b8a6d06e980de"
       },
       {
         "slug": "pine-hollow",
@@ -840,6 +884,13 @@
       "bytes": 14908416
     },
     {
+      "slug": "open-plot-desert-ruin",
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "42a3d676db6245ef46c9ce0d76aa5b05842c90e9d840a853e2890c64c4f2573d",
+      "bytes": 14302720
+    },
+    {
       "slug": "open-plot-ember-forge",
       "uploadNumber": 5,
       "shardVersion": "0.0.5",
@@ -922,6 +973,13 @@
       "shardVersion": "0.0.4",
       "hash": "83b80b9cc04bed59b2b5d69a4fce7d7d83d8ae8cd1a86fd153762cbe383eccbc",
       "bytes": 11591168
+    },
+    {
+      "slug": "open-plot-thin-ice",
+      "uploadNumber": 5,
+      "shardVersion": "0.0.4",
+      "hash": "41a3b1094475fdab97c7938a92ad11f811baa6cec4c3a0c0f89b8a6d06e980de",
+      "bytes": 6457344
     },
     {
       "slug": "pine-hollow",
