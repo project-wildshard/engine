@@ -150,10 +150,10 @@
     },
     {
       "slug": "open-plot-thin-ice",
-      "uploadNumber": 5,
-      "shardVersion": "0.0.4",
-      "hash": "41a3b1094475fdab97c7938a92ad11f811baa6cec4c3a0c0f89b8a6d06e980de",
-      "bytes": 6457344
+      "uploadNumber": 6,
+      "shardVersion": "0.0.5",
+      "hash": "e805cb23e9a9f6593820f5a061e2dfa2b380b3a0b1ab6549a5190acbc9f56425",
+      "bytes": 6424576
     },
     {
       "slug": "pine-hollow",
