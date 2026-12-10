@@ -11,7 +11,7 @@ import { carryMotion, motionOf } from '@wildshard/engine/game/grid/simulation';
 import { gridBoardLimitAt } from '@wildshard/engine/game/grid/rules';
 import type { GridAssembly, GridCell } from '@wildshard/engine/game/grid/assembly';
 import type { GridCollisionStrip } from '@wildshard/engine/game/grid/gridCollision';
-import { mountedPlayerOf } from '@wildshard/engine/game/riding/native';
+import { mountSeatOf } from '@wildshard/engine/game/riding/mountSeat';
 import { commandsOf } from '@wildshard/engine/game/grid/roomNet';
 import { LEAD_SEAT } from '../standalone/cellWorld';
 import { HOLD_MS, type ResumeAt, type RoomNews, type SeatEntry } from './cellProtocol';
@@ -163,10 +163,10 @@ export class RoadRoom implements CrossTarget {
   handOut(device: string, to: string): boolean {
     const seat = this.seats.get(device), transport = seat?.transport ?? null, player = seat === undefined ? undefined : this.host.players.get(seat.body);
     if (seat === undefined || !(transport instanceof SeatTransport) || seat.client === null || player === undefined || !this.opened.has(to)) return false;
-    const motion = mountedPlayerOf(this.host, seat.body)?.mounted === true ? null : motionOf(player);
+    const motion = mountSeatOf(this.host, seat.body)?.mounted === true ? null : motionOf(player);
     const out = this.net.handOut(seat.client, cellFrame(to));
     if (out === null) return false;
-    mountedPlayerOf(this.host, seat.body)?.dismount();
+    mountSeatOf(this.host, seat.body)?.dismount();
     seat.closeOff?.(); seat.closeOff = null; seat.transport = null; seat.client = null;
     transport.handOut(motion, out.seq);
     this.release(seat);
@@ -177,9 +177,9 @@ export class RoadRoom implements CrossTarget {
     const seat = this.seats.get(device), transport = seat?.transport ?? null;
     if (seat === undefined || transport === null || seat.client === null || !this.net.live(seat.client) || target.holds(device)) return false;
     // GC34: the walker's own motion goes with them; a rider's lives on the mount it leaves here, so it arrives on foot from rest
-    const arrived = target.admit(entry, transport, at, mountedPlayerOf(this.host, seat.body)?.mounted === true ? undefined : this.host.players.get(seat.body));
+    const arrived = target.admit(entry, transport, at, mountSeatOf(this.host, seat.body)?.mounted === true ? undefined : this.host.players.get(seat.body));
     if (typeof arrived === 'string') return false;
-    mountedPlayerOf(this.host, seat.body)?.dismount();
+    mountSeatOf(this.host, seat.body)?.dismount();
     seat.closeOff?.(); seat.closeOff = null; seat.transport = null;
     const client = this.net.handOff(seat.client, target.net, target.sim.playerOf(arrived.body));
     seat.client = null;
@@ -214,7 +214,7 @@ export class RoadRoom implements CrossTarget {
     if (word.cell === seat.home) { refuse('home'); return; }
     const at = bufferAt(this.assembly.cells, { instance: seat.home ?? '' }, player.position);
     if (at?.instance !== word.cell) { refuse('not-at-gate'); return; }
-    mountedPlayerOf(this.host, seat.body)?.dismount();
+    mountSeatOf(this.host, seat.body)?.dismount();
     const { x, y, z } = player.position;
     player.resetPose({ x, y, z }, player.yaw);
     // NetRoom has already queued catch-up commands for this tick. Park the entire

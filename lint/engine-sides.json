@@ -1510,6 +1510,7 @@
     "src/server/game/quest/serverDoors.ts": "server",
     "src/server/game/quest/serverPlaces.ts": "server",
     "src/server/game/quest/completionSeen.ts": "server",
+    "src/server/game/riding/mountSeat.ts": "server",
     "src/server/game/riding/native.ts": "server",
     "src/server/game/riding/nativePopulation.ts": "server",
     "src/server/game/riding/nativeTaming.ts": "server",

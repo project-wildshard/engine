@@ -20,7 +20,7 @@ import { openWorld } from '../openWorld';
 import type { FallFloor } from '../standalone/fallFloor';
 import { ledgerFilings } from '../standalone/ledgerFilings';
 import { questBooks } from '@wildshard/engine/quest/players';
-import { mountedPlayerOf } from '@wildshard/engine/game/riding/native';
+import { mountSeatOf } from '@wildshard/engine/game/riding/mountSeat';
 import { nativeTamingControls } from '@wildshard/engine/game/riding/nativeTaming';
 import { releaseSeatPortals } from '@wildshard/engine/game/shardfile/declaredPortalRide';
 import { carryDoc, exportPlayer, importPlayer, parseDoc, PLAYER_DOC_VERSION, type PlayerDoc } from './playerDoc';
@@ -320,9 +320,9 @@ export class DedicatedRoom implements CrossTarget {
     const seat = this.seats.get(device), transport = seat?.transport ?? null;
     if (seat === undefined || transport === null || seat.client === null || !this.net.live(seat.client) || target === this || target.holds(device)) return false;
     // GC34: the walker's own motion goes with them; a rider's lives on the mount it leaves here, so it arrives on foot from rest
-    const arrived = target.admit(entry, transport, at, mountedPlayerOf(this.host, seat.body)?.mounted === true ? undefined : this.host.players.get(seat.body));
+    const arrived = target.admit(entry, transport, at, mountSeatOf(this.host, seat.body)?.mounted === true ? undefined : this.host.players.get(seat.body));
     if (typeof arrived === 'string') return false;
-    mountedPlayerOf(this.host, seat.body)?.dismount();
+    mountSeatOf(this.host, seat.body)?.dismount();
     this.write(seat, 'cross');
     seat.closeOff?.(); seat.closeOff = null; seat.transport = null;
     const client = this.net.handOff(seat.client, target.net, target.sim.playerOf(arrived.body));
@@ -400,7 +400,7 @@ export class DedicatedRoom implements CrossTarget {
   }
   /** The player is gone: their body goes, or the lead's seat goes back to waiting. */
   private leave(seat: Seat, reason: string): void {
-    mountedPlayerOf(this.host, seat.body)?.dismount();
+    mountSeatOf(this.host, seat.body)?.dismount();
     this.write(seat, reason);
     this.release(seat);
   }
@@ -417,7 +417,7 @@ export class DedicatedRoom implements CrossTarget {
       this.playerRefusals.delete(body);
       const seat = this.bodies.get(body); if (seat === undefined) continue;
       const transport = seat.transport; seat.transport = null;
-      mountedPlayerOf(this.host, body)?.dismount();
+      mountSeatOf(this.host, body)?.dismount();
       this.options.post({ kind: 'refused', device: seat.device, reason });
       this.release(seat);
       transport?.close('refused');

@@ -19,7 +19,7 @@ import type { HerdBrain } from '@wildshard/engine/ai/herd';
 import { nativeGroupCollection, nativeHerdCollection } from '../shardfile/groupRuntime';
 import { creatureFloor, admitNativeRosterServices, createNativeCreatureRoster, NativeDeferredRoster, type NativeCreatureSlot } from '../shardfile/homeKeeper';
 import { BondedMountRoster } from './roster';
-import { mountedPlayerOf } from './native';
+import { mountSeatOf } from './mountSeat';
 import { nativeTamingOf } from './nativeTaming';
 import { installWildRefill } from './wildRefill';
 import { createNativeHunt } from '../ai/brain';
@@ -279,7 +279,7 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
   // A room's creatures sense the player nearest each of them: their stance, heading and health, not the first player's.
   driver.focused = () => {
     if (host.players.size < 2) return;
-    const near = host.focusedPlayer, seat = mountedPlayerOf(host, near.id), vital = near.health.attributes;
+    const near = host.focusedPlayer, seat = mountSeatOf(host, near.id), vital = near.health.attributes;
     env.playerFwdX = -Math.sin(near.yaw); env.playerFwdZ = -Math.cos(near.yaw);
     env.playerCrouched = seat?.rider.crouching === true; env.playerMounted = seat?.mounted === true; env.playerHealth01 = vital.health / vital.maxHealth;
   };
@@ -416,7 +416,7 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
     // Wildlife's frame: the player into the wild view, the grass movers, a stampede scaring the packs
     const near = host.focusedPlayer, yaw = near.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), fl = Math.hypot(fx, fz);
     if (fl > 1e-4) { env.playerFwdX = fx / fl; env.playerFwdZ = fz / fl; }
-    const seat = mountedPlayerOf(host, near.id); env.playerCrouched = seat?.rider.crouching === true; env.playerMounted = seat?.mounted === true;
+    const seat = mountSeatOf(host, near.id); env.playerCrouched = seat?.rider.crouching === true; env.playerMounted = seat?.mounted === true;
     const vital = near.health.attributes; env.playerHealth01 = vital.health / vital.maxHealth;
     frame.update(dt, env.playerCrouched);
     // Ride.update follows Wildlife and precedes the manager's think loop on the page.

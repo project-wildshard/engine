@@ -9,7 +9,7 @@ import { questBooks, type QuestBookSaved } from '@wildshard/engine/quest/players
 import type { PlayerHealth } from '@wildshard/engine/combat/health';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
-import { mountedPlayerOf } from '@wildshard/engine/game/riding/native';
+import { mountSeatOf } from '@wildshard/engine/game/riding/mountSeat';
 import { exportSeats, importSeats } from '@wildshard/engine/game/weapons/playerSeats';
 import { hostVehicles } from '@wildshard/engine/game/vehicles/vehicleRuntime';
 import type { RespawnRowFields } from '@wildshard/engine/sim/respawn';
@@ -113,7 +113,7 @@ const packed = (book: QuestBookSaved): QuestBookSaved => ({ ...book, parts: Obje
 const unpacked = (book: QuestBookSaved): QuestBookSaved => ({ ...book, parts: Object.fromEntries(Object.entries(book.parts).map(([id, text]) => [id, text.startsWith(PACKED) ? inflateRawSync(Buffer.from(text.slice(PACKED.length), 'hex')).toString() : text])) });
 /** A player as a doc. A rider saves on foot; a vehicle's rider at the dock nearest it (MSZ19). JSON has no Infinity, so a cap with no limit is left out, and reads back as the seat's own. */
 export function exportPlayer(host: SimHost, player: PlayerSim, stores: DocStores): PlayerDoc {
-  const mounted = mountedPlayerOf(host, player.id);
+  const mounted = mountSeatOf(host, player.id);
   const { x, y, z } = mounted?.mounted === true ? mounted.body.feet : player.position, { lastHurt, attributes, ...rest } = player.health.snapshot();
   const state = { ...rest, attributes: Object.fromEntries(Object.entries(attributes).filter(([, value]) => Number.isFinite(value))) as typeof attributes };
   const docked = hostVehicles(host)?.docPlace(player.id), at = docked ?? { x, y, z, yaw: player.yaw }, respawn = host.respawn.rowOf(player.id);

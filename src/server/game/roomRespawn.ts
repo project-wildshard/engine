@@ -5,7 +5,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
-import { mountedPlayerOf } from './riding/native';
+import { mountSeatOf } from './riding/mountSeat';
 
 /** Ticks between two reads of the feet: the page reads them four times a second. */
 const OBSERVE_TICKS = 15;
@@ -79,7 +79,7 @@ export function installRoomRespawn(host: SimHost, places: readonly PlaceArea[], 
   /** Where a fall puts a player: their own last place, else the shard's spawn, off any mount. */
   const place = (player: PlayerSim): void => {
     const stand = book.stand(player.id), { at, yaw } = host.level.player;
-    mountedPlayerOf(host, player.id)?.dismount();
+    mountSeatOf(host, player.id)?.dismount();
     const to = stand ?? at;
     player.resetPose(placement === undefined ? to : settledStand(host, player, to, placement), stand?.yaw ?? yaw);
   };
@@ -106,7 +106,7 @@ export function installRoomRespawn(host: SimHost, places: readonly PlaceArea[], 
       if (first === undefined || tick - first > SECOND_PRESS_TICKS) {
         const near = openGroundNear(host.physics, player.position, player.motor.opts, placement.skip, player.motor.collider);
         firstPress.set(id, tick);
-        if (near !== undefined) { mountedPlayerOf(host, player.id)?.dismount(); player.resetPose(near, player.yaw); return; }
+        if (near !== undefined) { mountSeatOf(host, player.id)?.dismount(); player.resetPose(near, player.yaw); return; }
       }
       firstPress.delete(id);
     }

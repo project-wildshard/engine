@@ -13,7 +13,7 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredMount, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, standsDeclaredMount, type AssemblyRun } from './nativeAssemblyHosts';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
 import { parseChapterWake } from '@wildshard/format/chapterDirector';
@@ -328,7 +328,8 @@ function keptPlanFile(raw: NativeAssemblyPlan): NativeAssemblyPlan {
 /** Put cooked taming at the same installation point as its explicit predecessor. Its pose program is the looks row of
  *  the taming rows' first kind, the species tamed before any upgrade (FORMAT-PRUNE FP42: the engine names no kind). */
 async function withSectionTaming(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
-  if (!product.hasFile(TAMING_FILE) || !features.some(row => row.host === 'riding.mounted') ||
+  const mounted = features.some(row => row.host === 'riding.mounted') || standsDeclaredMount(product.shardfile, features.map(row => row.host));
+  if (!product.hasFile(TAMING_FILE) || !mounted ||
     features.some(row => row.host === 'riding.taming')) return features;
   const { kinds } = await product.json(TAMING_FILE) as { kinds?: unknown };
   const kind: unknown = Array.isArray(kinds) ? kinds[0] : undefined;
@@ -400,6 +401,11 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
   const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)))));
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
+  // HOST-AUDIT HA17: the declared mount stands where `riding.mounted` would, after the hosts whose bodies it rides
+  if (standsDeclaredMount(shard, features.map(row => row.host))) {
+    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank('riding.mounted')) after = at; });
+    steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
+  }
   // HOST-AUDIT HA9: a plain weather row whose climate runs the shard's program stands here, after the plan's hosts (a
   // weather host the plan names keeps publishing the sky)
   const programmed = climateProgramFile(shard.rows);
