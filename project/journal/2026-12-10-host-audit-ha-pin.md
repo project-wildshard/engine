@@ -113,3 +113,4 @@ decisions; and typed reads in place of the `Reflect.get` readers that
   declared order, a format field (Wave 2), and is left for that.
 - 85ddd88fb (the hidden camp bodies' own random stream) is in the
   branch.
+- Flock tints follow their bird (Codex round 1).

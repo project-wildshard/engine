@@ -30,6 +30,9 @@ export class AmbientFlockDraw {
   readonly group: THREE.Group = new THREE.Group();
   private readonly point = new THREE.Vector3();
   private readonly posed: PosedDraw;
+  /** HA16 (format 0.104 `tints`): each bird's colour by its index, null with none; it follows its bird into the slot the
+   *  visible birds pack into, so a hidden bird never hands its colour to the next */
+  private tints: readonly THREE.Color[] | null = null;
   readonly row: AmbientFlockData;
   constructor(row: AmbientFlockData, look: AmbientFlockLook, perches: readonly Point[]) {
     this.row = row;
@@ -47,16 +50,26 @@ export class AmbientFlockDraw {
     for (const p of this.flock.calls) app.audio?.cue(p.cue, { point: this.point.set(p.x, p.y, p.z) });
     this.draw();
   }
+  /** HA16: each bird's colour, in bird order, at most one a bird; the rest keep the look's colour */
+  tint(hexes: readonly number[]): void {
+    this.tints = hexes.length === 0 ? null : this.flock.birds.map((_, i) => new THREE.Color(hexes[i] ?? 0xffffff));
+    this.draw();
+  }
   /** a guide pass toward (tx, tz) past `player` (false: none free) */
   guide(player: Point, tx: number, tz: number): boolean { return this.flock.guide(player, tx, tz); }
   private draw(): void {
     const posed = this.posed;
+    const tints = this.tints;
     posed.begin();
-    for (const bird of this.flock.birds) {
+    let slot = 0;
+    for (const [i, bird] of this.flock.birds.entries()) {
       if (bird.state === 0) continue;
       posed.add(bird);
+      const tint = tints?.[i]; if (tint !== undefined) this.mesh.setColorAt(slot, tint);
+      slot++;
     }
     posed.commit();
+    if (tints !== null && this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
   }
 }
 
