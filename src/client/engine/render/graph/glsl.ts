@@ -73,8 +73,9 @@ export interface GraphGlslOutputs {
   readonly roughness: string | null; readonly metalness: string | null; readonly occlusion: string | null; readonly discard: string | null;
   readonly shadingNormal: string | null; readonly shadowOffset: string | null;
   /** HOST-AUDIT HA7 (G5): the surface's mask channels as one vec4 (ink, glow, id, wet: r, g, b, a; an unwritten one 0),
-   *  drawn only by the material's mask variant (`graphShaders`' `mask`); null when the surface writes none */
-  readonly mask: string | null;
+   *  drawn only by the material's mask variant (`graphShaders`' `mask`); absent when the surface writes none, so every
+   *  other program's lowering (and its recorded identity) is unchanged */
+  readonly mask?: string;
 }
 /** a lowered program (the material's main draw, or its outline hull) */
 export interface GraphGlslProgram {
@@ -1052,7 +1053,7 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
     const st = ir.stages;
     const outputs: { -readonly [K in keyof GraphGlslOutputs]: GraphGlslOutputs[K] } = {
       offset: null, position: null, clip: null, normal: null, sunScale: null, fogScale: null, pointSize: null, colour: null, alpha: null,
-      targetAlpha: null, emissive: null, roughness: null, metalness: null, occlusion: null, discard: null, shadingNormal: null, shadowOffset: null, mask: null,
+      targetAlpha: null, emissive: null, roughness: null, metalness: null, occlusion: null, discard: null, shadingNormal: null, shadowOffset: null,
     };
     let lighting: GraphGlslProgram['lighting'] = null;
     let fogFunction: string | null = null, fogSample: string | null = null;

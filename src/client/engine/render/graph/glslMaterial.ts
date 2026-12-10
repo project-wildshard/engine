@@ -463,7 +463,7 @@ export function compileClassicGraph(input: unknown, opts: ClassicGraphOptions = 
   }
   // HA7 (G5): a material draws its mask variant in the mask pre-pass, made at its first such draw (nothing until then)
   if (ir.kind !== 'post' && ir.kind !== 'fog') {
-    material.maskTemplate = { writes: (glsl.program?.outputs.mask ?? null) !== null, make: () => maskMaterial(glsl, shaderOpts), built: null };
+    material.maskTemplate = { writes: glsl.program?.outputs.mask !== undefined, make: () => maskMaterial(glsl, shaderOpts), built: null };
     maskOwners.add(material);
   }
   const uniformsOf = (name: string): THREE.IUniform | undefined => fogOwn?.get(name) ?? shared.get(name) ?? postFog?.uniforms.get(name);

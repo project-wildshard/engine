@@ -120,3 +120,23 @@ Landed as 4ff457a83.
   isn't the shipped pricing, so that was a hope, not a law. The bound
   is gone (the never-under-bills checks stay) and the note keeps the
   numbers.
+
+## Left, for the next session
+
+- v0.1.135 cuts at 13:00 UTC (the window opens then) from the newest
+  sha with a green full `ci`; it carries bdfe4a2e9 (in main since
+  94b89cf72) and this session's lands.
+- HA17 deck: a deck is a follow mover, and the motor already carries
+  feet on any kinematic body (`CharacterMotor.carry`), so standing on
+  it works. What no one reads yet is the follow driver's `carry`
+  (riders keep its momentum when they leave) and `clearance` (head
+  room over the deck): a motor change both sides run, so it needs
+  the sim-players parity proof with it.
+- HA18 `persist`, HA7 `view.worldField` (106) as before.
+
+## Fix forward: main red at 4ff457a83 (glsl-identity)
+
+- The HA7 commit added `mask: null` to every lowered program's
+  outputs, so every shipped graph's recorded program hash moved,
+  though no shader text did. `mask` is now absent unless the surface
+  writes one; the shipped identities match again.
