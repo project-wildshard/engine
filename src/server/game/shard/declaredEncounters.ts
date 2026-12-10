@@ -3,6 +3,32 @@ import { EncountersSchema } from '@wildshard/format/encounters';
 import { PhaseEncounter, type PhaseEncounterPorts, type PhaseEncounterSpec } from '@wildshard/engine/ai/phases';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
+import type { Shardfile } from '@wildshard/format/shardSchema';
+import { sectionWaypoints } from '../../../shared/game/shardfile/waypoints';
+import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+
+type EncounterRow = Shardfile['encounters'][number];
+type Respawn = NonNullable<EncounterRow['respawn']>;
+/** An encounter row with its retry place known. */
+export type PostedEncounter = Omit<EncounterRow, 'respawn'> & { respawn: Respawn };
+// read loosely: the pinned format may still say every encounter names one
+type LooseEncounter = Omit<EncounterRow, 'respawn'> & { respawn?: Respawn };
+const namesOwn = (row: LooseEncounter): row is PostedEncounter => row.respawn !== undefined;
+
+/** HOST-AUDIT HA29 (format 0.110: an encounter's `respawn` is optional): the shard's encounters, each that names no
+ *  `respawn` retrying at the `world/waypoints` respawn post naming it. One with neither is refused by name. */
+export function postedEncounters(shard: Shardfile, sections: ReadonlyMap<string, unknown> = outputDescriptor(shard)?.sections ?? new Map()): PostedEncounter[] {
+  const rows: readonly LooseEncounter[] = shard.encounters;
+  let posts: ReturnType<typeof sectionWaypoints> | undefined;
+  return rows.map((row): PostedEncounter => {
+    // a row that names its own keeps its identity (readers cache by it)
+    if (namesOwn(row)) return row;
+    const post = (posts ??= sectionWaypoints(shard.spawn, sections)).encounterRespawn(row.id);
+    if (post === undefined) throw new Error(`Encounter ${row.id} names no respawn and no world/waypoints respawn post names it`);
+    const respawn: Respawn = { at: [post.pose.x, post.pose.y, post.pose.z], yaw: post.pose.yaw };
+    return Object.assign(structuredClone(row), { respawn });
+  });
+}
 
 /** Bind the existing declared boss panel; headless hosts omit HUD handles without importing DOM/rendering. */
 export function installDeclaredEncounters(sim: SimHost, rows: readonly PhaseEncounterSpec[], ports: (id: string) => Omit<PhaseEncounterPorts, 'presentation'>, hud?: Pick<DeclaredHudHandles, 'bosses'>, decisionOwned: ReadonlySet<string> = new Set()): ReadonlyMap<string, PhaseEncounter> {

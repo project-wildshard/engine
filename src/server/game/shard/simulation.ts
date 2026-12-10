@@ -73,7 +73,7 @@ import { declaredItemScriptEntities, type DeclaredItemPorts } from "../../../sha
 import { syncTargetColliders } from "../../../shared/game/shardfile/targets";
 import { scriptPhysicsQueries } from "@wildshard/engine/script/queries";
 import { createQuestScriptPorts, DeclaredQuests, type QuestDataPorts, type QuestScriptBindings } from "../../../shared/game/quest/declared";
-import { installDeclaredEncounters } from "./declaredEncounters";
+import { installDeclaredEncounters, postedEncounters } from "./declaredEncounters";
 import type { Shardfile } from "@wildshard/format/shardSchema";
 import { prepareCreaturePolicies, resolveCreatureLayers } from "../shardfile/creatureLayers";
 import { installLayerHunts } from "../shardfile/layerHunts";
@@ -831,7 +831,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const arenaPages = scenePages(ports.sections?.get('world/pages'));
     const encounterStrikes = new Map(shard.rows.strikes.map(row => [row.id, row]));
     const encounterPorts = ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined }));
-    const encounters = installDeclaredEncounters(host, shard.encounters, id => ({ ...encounterPorts(id), fight: { strike: strike => encounterStrikes.get(strike),
+    const encounters = installDeclaredEncounters(host, postedEncounters(shard, ports.sections), id => ({ ...encounterPorts(id), fight: { strike: strike => encounterStrikes.get(strike),
       inTags: (tags, x, y, z) => questTags.tagsAt(x, y, z).some(tag => tags.includes(tag)), inPage: (page, x, y, z) => arenaPages.pageAt(x, y, z)?.id === page,
       point: place => { const pose = questTags.point(place)?.pose; return pose === undefined ? undefined : [pose.x, pose.y, pose.z] as const; },
       mover: name => movers?.data.some(row => row.id === name) === true ? movers.pose(name) : undefined } }), ports.hud, decisionEncounters); later.encounters = encounters;
