@@ -11,7 +11,7 @@ import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import { StealthCrouch, sampleStealthSources } from '../../../shared/game/stealth/stealthLaw';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { playerSeats, type PlayerSeat, type PlayerSeats } from '../weapons/playerSeats';
-import { mountedPlayerOf } from '../riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { nativeTamingControls, nativeTamingOf } from '../riding/nativeTaming';
 import type { NativeGroupCollection } from '../shardfile/groupRuntime';
 import { serverPlan } from '../shardfile/serverPlan';
@@ -78,7 +78,7 @@ export function prepareNativeStealth(product: Pick<ShardFolder, 'section' | 'has
     if (groups === undefined || grass === undefined || taming === undefined || controls === undefined) throw new Error('Native stealth requires actual native groups, grass and taming');
     if (owners.has(host)) throw new Error('Native stealth already has an owner');
     const seats = playerSeats<StealthSeat>(host, (player: PlayerSim, first: boolean) => {
-      const mount = mountedPlayerOf(host, first ? undefined : player.id);
+      const mount = mountSeatOf(host, first ? undefined : player.id);
       if (mount === undefined) throw new Error('Native stealth requires actual native riding');
       const law = new StealthCrouch(rows, first ? host.scope : host.scope.child(`stealth:${player.id}`));
       // H21: seats take turns over the six steps of a 10 Hz decision

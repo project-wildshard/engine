@@ -96,6 +96,23 @@ test('HA15: the sim stands a camp\'s bodies, and the counted shard keeps them an
   } finally { sim.dispose(); }
 });
 
+test('HOST-AUDIT Wave 2: a camp that stands after a named row stands its bodies right after it, the rest as before', () => {
+  // format 0.110 `camps[].standsAfter`, read off the row (the pinned format may not name it yet)
+  const after = (row: Camp, id: string): Camp => Object.assign(row, { standsAfter: id });
+  const source = shard([camp({ id: 'den', area: { kind: 'disc', at: [8, 8], radius: 3 } }),
+    after(camp({ id: 'pack', area: { kind: 'disc', at: [-8, 8], radius: 3 }, count: { min: 2, max: 2 } }), 'wolf:1'),
+    after(camp({ id: 'herd', area: { kind: 'disc', at: [8, -8], radius: 3 }, count: { min: 1, max: 1 } }), 'wolf:2')], [{}, {}]);
+  expect(countedShard(source).creatures.spawns.map(row => row.id)).toEqual(['den.1', 'den.2', 'den.3', 'wolf:1', 'pack.1', 'pack.2', 'wolf:2', 'herd.1']);
+  // the places a body stands are its own either way: only the order moves
+  const plain = shard([camp({ id: 'den', area: { kind: 'disc', at: [8, 8], radius: 3 } }),
+    camp({ id: 'pack', area: { kind: 'disc', at: [-8, 8], radius: 3 }, count: { min: 2, max: 2 } }),
+    camp({ id: 'herd', area: { kind: 'disc', at: [8, -8], radius: 3 }, count: { min: 1, max: 1 } })], [{}, {}]);
+  const byId = (file: Shardfile): unknown => Object.fromEntries(countedShard(file).creatures.spawns.map(row => [row.id, row.at]));
+  expect(byId(source)).toEqual(byId(plain));
+  expect(() => campedShard(shard([after(camp({ id: 'den', area: { kind: 'disc', at: [8, 8], radius: 3 } }), 'king')], [{}])))
+    .toThrow('stands after king, which is no spawn row');
+});
+
 test('HA15: the new spawn conditions read the world phase, weather bands, water, cover, height and quest flags', () => {
   const state = { phase: 'day', night: false, rain: 0, depth: 0, covered: false, flags: new Set<string>() };
   const world: SpawnWorld = { phase: () => state.phase, night: () => state.night, channel: id => id === 'rain' ? state.rain : 0, depth: () => state.depth,

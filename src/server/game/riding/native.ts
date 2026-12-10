@@ -13,8 +13,8 @@ import { tagOf } from '@wildshard/engine/physics/surface';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
+import { lendMountSeats, mountSeatOf, type MountSeat } from './mountSeat';
 
-type MountedWorldSpeeds = ConstructorParameters<typeof MountedBody>[0];
 
 const num = v.pipe(v.number(), v.finite()), triple = v.tuple([num, num, num]);
 const handle = v.nullable(v.pipe(num, v.minValue(0)));
@@ -28,27 +28,22 @@ const SeatRows = { horse: v.nullable(v.string()), body: v.unknown(), motor: v.nu
 const SeatSaved = v.strictObject(SeatRows);
 const Saved = v.strictObject({ version: v.literal(1), ...SeatRows, poses: v.pipe(v.array(v.tuple([v.string(), v.string()])), v.maxLength(64)),
   others: v.exactOptional(v.record(v.string(), SeatSaved)) });
-
-/** Host-owned physical rider, not a presentation/taming stand-in. Mountable identities come from the page's actual camp roster. */
-export interface NativeMountedPlayer {
-  readonly player: PlayerSim;
-  readonly body: MountedBody; readonly rider: MountedRider;
-  /** Admitted gait speeds for authoritative companion calls. */
-  readonly speeds: MountedWorldSpeeds;
-  readonly mounted: boolean; readonly horse: AnimalSim | null;
-  readonly mount: (id: string, breaking?: boolean) => boolean;
-  /** J108: this horse is this player's own; nobody else may ride it. */
-  readonly claim: (id: string) => void;
-  /** Only the taming owner may register/retire an actually adopted horse. */
-  readonly addMountable: (id: string) => void; readonly removeMountable: (id: string) => void; readonly dismount: (thrown?: boolean) => void;
-  /** Actual registration order, for the page's strict nearest ride-action selector. */
-  readonly mountables: readonly AnimalSim[];
-  readonly phase: (id: string) => number;
-  /** Whether the ride rules would take this horse now (the page Mount's canRide; native horses have no rest or bolt). */
-  readonly canRide: (id: string) => boolean;
-  /** The page Mount's teleport: the ridden horse and its rider stand at x, z facing yaw, at rest. */
-  readonly teleport: (x: number, z: number, yaw: number) => void;
+/** One seat as this law saved it. */
+export interface MountedSeatContinuation {
+  readonly horse: string | null; readonly body: unknown; readonly motor: unknown; readonly decisionClock: number;
+  readonly rider: { readonly velocity: readonly [number, number, number]; readonly onGround: boolean; readonly sprinting: boolean; readonly crouching: boolean; readonly speedFactor: number };
 }
+/** HOST-AUDIT HA17: a saved continuation of this law, read for the host that stands in its place (the declared mount's lent
+ *  seats); undefined when the value is not one. The lead's seat is the save's own rows, every other player's by id. */
+export function readMountedContinuation(value: unknown): { readonly lead: MountedSeatContinuation; readonly others: Readonly<Record<string, MountedSeatContinuation>>; readonly poses: readonly (readonly [string, string])[] } | undefined {
+  const parsed = v.safeParse(Saved, value); if (!parsed.success) return undefined;
+  const { version: _, poses, others = {}, ...lead } = parsed.output;
+  return { lead, others, poses };
+}
+
+/** Host-owned physical rider, not a presentation/taming stand-in. Mountable identities come from the page's actual camp roster.
+ *  HOST-AUDIT HA17: the generic seat (`mountSeat.ts`), which the declared mount keeps too. */
+export type NativeMountedPlayer = MountSeat;
 /** One player's saddle under the host's riding law: what the law steps and saves for them. */
 interface Seat extends NativeMountedPlayer {
   /** The on-foot observation the law keeps while no horse is under them. */
@@ -61,12 +56,10 @@ interface Seat extends NativeMountedPlayer {
   /** The player has gone: their horse walks free, and nothing touches their body. */
   readonly leave: () => void;
 }
-const installed = new WeakMap<SimHost, { readonly first: NativeMountedPlayer; readonly seat: (id: string) => NativeMountedPlayer | undefined }>();
-/** Read this host's owned riding law; no page/global singleton. Without `id`, the first player's seat. */
-export function mountedPlayerOf(host: SimHost, id?: string): NativeMountedPlayer | undefined {
-  const law = installed.get(host);
-  return id === undefined ? law?.first : law?.seat(id);
-}
+const installed = new WeakSet<SimHost>();
+/** Read this host's rider seat, whichever riding law keeps it (HOST-AUDIT HA17: `mountSeatOf`). Without `id`, the first
+ *  player's seat. */
+export function mountedPlayerOf(host: SimHost, id?: string): NativeMountedPlayer | undefined { return mountSeatOf(host, id); }
 
 /** The page's native reins/body and gait phase under the host's single physics authority, one seat a player: each rides
  * their own horse on their own reins, and the roster, the poses and the rules are the world's. The ordinary player driver
@@ -362,6 +355,6 @@ export function installMountedPlayer(host: SimHost, profile: unknown, pondBlock?
   }, 'afterBodies');
   // The current motor changes after native restore. Capture the slot, not an expired wrapper/world.
   host.scope.onDispose(() => { for (const seat of seats.values()) { seat.body.motor?.dispose(); seat.body.motor = null; } poses.clear(); installed.delete(host); });
-  installed.set(host, { first: firstSeat, seat: id => { const player = host.players.get(id); return player === undefined ? undefined : seatFor(player); } });
+  installed.add(host); lendMountSeats(host, { first: firstSeat, seat: id => { const player = host.players.get(id); return player === undefined ? undefined : seatFor(player); } });
   return firstSeat;
 }

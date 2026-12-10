@@ -1,6 +1,8 @@
 import { parsePlaceTags, type PlaceVolume } from '@wildshard/format/placeTags';
 import type { Camp, CREATURE_MOVES, Leash } from '@wildshard/format/population';
-import { fnv1a32, Rng } from '@wildshard/format/seededRng';
+import { fnv1a32, Rng, validateRngState, type RngState } from '@wildshard/format/seededRng';
+import type { SimHost } from '@wildshard/engine/sim';
+import * as v from 'valibot';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { outputDescriptor } from './outputDescriptor';
 
@@ -148,7 +150,25 @@ export function flooredStrikes(strikes: Shardfile['rows']['strikes'], least: num
   return strikes.some(row => row.windup < least) ? strikes.map(row => row.windup < least ? { ...row, windup: least } : row) : strikes;
 }
 
-/** The shard as the simulation stands it: its camps as spawn rows after its own, and its strikes floored at the least
+/** HOST-AUDIT Wave 2 (format 0.110 `camps[].standsAfter`, read off the row so it reads on either pin): the roster in
+ *  creation order. A camp's bodies stand right after the spawn row its `standsAfter` names; a camp naming none stands
+ *  before every row, as since 0.100. In each place the bodies keep name order (`campSpawnRows`). Creation order is step
+ *  order, so a port off rows that made one row before its herds keeps every touch. */
+export function campRoster(rows: readonly SpawnRow[], made: readonly SpawnRow[], owners: ReadonlyMap<string, CampBody>): SpawnRow[] {
+  const anchor = (row: SpawnRow): string | undefined => {
+    const camp = owners.get(row.id)?.camp, after: unknown = camp === undefined ? undefined : Reflect.get(camp, 'standsAfter');
+    return typeof after === 'string' ? after : undefined;
+  };
+  const named = new Set(rows.map(row => row.id));
+  for (const row of made) {
+    const target = anchor(row);
+    if (target !== undefined && !named.has(target)) throw new Error(`Camp body ${row.id} stands after ${target}, which is no spawn row`);
+  }
+  const after = (id: string | undefined): SpawnRow[] => made.filter(row => anchor(row) === id);
+  return [...after(undefined), ...rows.flatMap(row => [row, ...after(row.id)])];
+}
+
+/** The shard as the simulation stands it: its camps as spawn rows (`campRoster`), and its strikes floored at the least
  *  wind-up (HD40). A shard with neither is itself. */
 export function campedShard(shard: Shardfile): Shardfile {
   const camps = shard.creatures.camps ?? [], least = shard.creatures.population?.windup.min ?? 0;
@@ -159,7 +179,7 @@ export function campedShard(shard: Shardfile): Shardfile {
   // the rows keep their identity unless a strike was floored: readers cache by them (a fight's program, its decisions)
   const strikes = flooredStrikes(shard.rows.strikes, least);
   const out: Shardfile = { ...shard, rows: strikes === shard.rows.strikes ? shard.rows : { ...shard.rows, strikes },
-    creatures: { ...shard.creatures, spawns: [...made.rows, ...shard.creatures.spawns] } };
+    creatures: { ...shard.creatures, spawns: campRoster(shard.creatures.spawns, made.rows, made.bodies) } };
   camped.set(shard, out); stood.add(out);
   if (shard.creatures.camps !== undefined) bodies.set(shard.creatures.camps, made.bodies);
   return out;
@@ -176,3 +196,45 @@ export function declaresCamps(shard: Pick<Shardfile, 'creatures'>): boolean { re
 
 /** The movement modes a camp body uses (walk when its camp names none). */
 export function campMoves(shard: Pick<Shardfile, 'creatures'>, id: string): readonly CreatureMove[] { return campOf(shard, id)?.camp.moves ?? ['walk']; }
+
+/** HOST-AUDIT Wave 2 (format 0.110 `camps[].stream`): the camp whose own stream a stood body's brain draws from, when its
+ *  camp says `own`; null for the world's one `ai` stream (every authored row, and a camp saying `shared` or nothing).
+ *  Read off the row, so it reads on either pin. */
+export function campStreamOf(shard: Pick<Shardfile, 'creatures'>, id: string): string | null {
+  const camp = campOf(shard, id)?.camp;
+  return camp !== undefined && Reflect.get(camp, 'stream') === 'own' ? camp.id : null;
+}
+
+/** Where a room keeps its camps' own streams: one adapter, made with the first, so a room with none saves as before. */
+const CAMP_STREAMS = 'camps.streams';
+const SavedStreams = v.array(v.tuple([v.pipe(v.string(), v.minLength(1), v.maxLength(128)), v.unknown()]));
+const campStreams = new WeakMap<SimHost, Map<string, Rng>>();
+/** One camp's stream in a room's book: seeded from the room's seed and the camp id on first use. */
+function streamOf(host: SimHost, book: Map<string, Rng>, camp: string): Rng {
+  let rng = book.get(camp);
+  if (rng === undefined) { rng = new Rng(fnv1a32(`${String(host.rng.seedValue)}:camp:${camp}`)); book.set(camp, rng); }
+  return rng;
+}
+/** A camp's own ai stream on `host`: seeded from the room's seed and the camp id, saved and restored with the room. */
+export function campStream(host: SimHost, camp: string): Rng {
+  let book = campStreams.get(host);
+  if (book === undefined) {
+    const own = new Map<string, Rng>(); book = own; campStreams.set(host, own);
+    host.adapters.set(CAMP_STREAMS, { snapshot: () => [...own].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, rng]) => [id, { ...rng.snapshot() }]),
+      restore: saved => {
+        const rows = v.parse(SavedStreams, saved);
+        if (new Set(rows.map(([id]) => id)).size !== rows.length) throw new Error('Invalid saved camp streams');
+        for (const [id, state] of rows) { validateRngState(state as RngState); streamOf(host, own, id).restore(state as RngState); }
+      } });
+  }
+  return streamOf(host, book, camp);
+}
+
+const hostCamps = new WeakMap<SimHost, Pick<Shardfile, 'creatures'>>();
+/** The world's camps, for the brains that see only spawn rows (`bodyAiStream`); one binding a host, set before its brains. */
+export function bindCampStreams(host: SimHost, shard: Pick<Shardfile, 'creatures'>): void { hostCamps.set(host, shard); }
+/** The ai stream a body's brain on `host` draws from: its camp's own, else the shared one (`campStreamOf`). */
+export function bodyAiStream(host: SimHost, id: string): Rng {
+  const shard = hostCamps.get(host), camp = shard === undefined ? null : campStreamOf(shard, id);
+  return camp === null ? host.rng.stream('ai') : campStream(host, camp);
+}

@@ -12,6 +12,7 @@ import { parseNativeLoadoutRow, type NativeLoadoutRowSchema } from '@wildshard/f
 import { decisionRuntime, ShardDecisions, type DecisionRuntime } from '../shardfile/decisions';
 import { installSimReads } from '../shardfile/simReads';
 import { WorldTargetHost } from '../../../shared/game/shardfile/worldTargets';
+import { bindCampStreams } from '../../../shared/game/shardfile/creatureCamps';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { parseWorldTargets, worldTargetRules } from '@wildshard/format/worldTargets';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
@@ -525,6 +526,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
   if (host.level.id !== levelId || host.level.seed !== shard.identity.seed || host.entities.size !== shard.creatures.spawns.length || shard.creatures.spawns.some((row) => !host.entities.has(row.id))) throw new Error('Shardfile simulation host mismatch');
   try {
     const creatures = prepareCreaturePolicies(shard.rows, shard.creatures);
+    // HOST-AUDIT Wave 2: a camp saying `stream: 'own'` gives its bodies' brains its own ai stream
+    bindCampStreams(host, { creatures });
     installCreatureSensesContract(host, shard.rows, creatures.spawns);
     installCreatureVolumes(host, shard, assets);
     if (ports.brains === undefined && shard.runtime === null) installDataCreatureBands(host, shard.rows, creatures);
@@ -864,7 +867,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       seats.step(); createQuestScriptPorts(lane, hooks, actors).scene(row.scene, player); return true;
     };
     const pages = scenePages(ports.sections?.get('world/pages')); // HOST-AUDIT HA17: a mount row's `indoors` reads the pages' cover
-    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z)); later.riding = riding;
+    // HOST-AUDIT HA17: a mount's `roads` names a `world/tags` tag, whose links are its road lines
+    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z), { tags: ports.sections?.get('world/tags') }); later.riding = riding;
     installDeclaredHostPortalRide(host, shard, portalRide, ports.quest?.fact ?? (() => undefined)); // OF41b: the `portal` primitive
     const grapple = installDeclaredGrapple(host, shard, ports.grapple ?? declaredGrappleTick(host, ports.commands, ports.quest?.fact ?? (() => undefined)), ports.restoring === true, ports.mechanics?.grapple); // OF41c: the `grapple` primitive
     installDeclaredAttackable(host, shard); // OF38b: each creature's own `attackable` row, never a weapon's target list

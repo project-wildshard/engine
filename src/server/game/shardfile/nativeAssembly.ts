@@ -14,6 +14,7 @@ import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
 import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
 import { parseChapterWake } from '@wildshard/format/chapterDirector';
@@ -30,7 +31,7 @@ import { prepareReturns } from './nativeRuntimeLoans';
 import { recordPrimitives } from './hostPrimitives';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
-import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
+import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { productWaypoints } from '../../../shared/game/shardfile/waypoints';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
@@ -43,7 +44,7 @@ import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { declaredDay } from '../../../shared/game/shard/declaredRows';
 import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
-import { hostWaterClock } from './declaredClimate';
+import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -140,11 +141,19 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   // `ha6-day-sky` repair copied it from lends only the light curves the row has no field for
   const days = families.has('day') ? undefined : shard.rows.days[0];
   const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toonSkyDay(toon, days).day, { dusk: 'dusk' }).spec.curves : keyed?.curves;
-  const meadow = families.has('water') ? null : field;
-  const sea = families.has('water') || meadow !== null ? undefined : shard.water.find(row => row.kind === 'sea');
+  // HOST-AUDIT HA10 (G4): declared pools and streams are the world's water in place of a population field's baked
+  // surface; a shard with no field keeps the sea's own path below
+  const bodies = families.has('water') || field === null ? [] : shard.water.filter(entry => entry.kind !== 'sea').map(entry => structuredClone(entry));
+  const meadow = families.has('water') || bodies.length > 0 ? null : field;
+  const sea = families.has('water') || meadow !== null ? undefined : shard.water.find(entry => entry.kind === 'sea');
   const row = sea === undefined ? undefined : structuredClone(sea);
   return host => {
     if (meadow !== null) host.useWater({ surfaceAt: meadow.queries.surfaceAt });
+    // the first body over a point in declared order, the sea's rest last (a declared sea stays last, the format's rule)
+    else if (bodies.length > 0) {
+      const clock = hostWaterClock(host, shard.rows), declared = [...bodies, ...row === undefined ? [] : [row]].map(entry => declaredWaterBody(entry, clock));
+      host.useWater({ surfaceAt: (x: number, z: number): number | null => { for (const body of declared) { const at = body.restAt(x, z); if (at !== null) return at; } return null; } });
+    }
     // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`) and its driven level, on this host's clock
     else if (row !== undefined) { const body = declaredWaterBody(row, hostWaterClock(host, shard.rows)), swell = body.swellAt; host.useWater({ surfaceAt: body.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
     if (days !== undefined) return host.useDayClock(declaredDay(days, lookCurves));
@@ -201,7 +210,8 @@ export async function withSectionPopulation(product: ShardFolder, features: read
   if (named.length > 0) return features;
   // HOST-AUDIT HA15: a shard of camps needs no roster file; its elites and spawn scripts still stand
   const roster = product.hasFile(POPULATION_FILES.roster);
-  if (!roster && !declaresCamps(product.shardfile)) return features;
+  // a plan whose own roster host stands the population (it adopts its camps' points by id) takes no family either
+  if (!roster && (!declaresCamps(product.shardfile) || features.some(row => row.host === 'riding.roster'))) return features;
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
   if (product.hasFile(POPULATION_FILES.shelter)) family.push({ host: 'population.shelter', rows: { file: POPULATION_FILES.shelter } });
@@ -321,7 +331,8 @@ function keptPlanFile(raw: NativeAssemblyPlan): NativeAssemblyPlan {
 /** Put cooked taming at the same installation point as its explicit predecessor. Its pose program is the looks row of
  *  the taming rows' first kind, the species tamed before any upgrade (FORMAT-PRUNE FP42: the engine names no kind). */
 async function withSectionTaming(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
-  if (!product.hasFile(TAMING_FILE) || !features.some(row => row.host === 'riding.mounted') ||
+  const mounted = features.some(row => row.host === 'riding.mounted') || standsDeclaredMount(product.shardfile, features.map(row => row.host));
+  if (!product.hasFile(TAMING_FILE) || !mounted ||
     features.some(row => row.host === 'riding.taming')) return features;
   const { kinds } = await product.json(TAMING_FILE) as { kinds?: unknown };
   const kind: unknown = Array.isArray(kinds) ? kinds[0] : undefined;
@@ -388,11 +399,21 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const navigation = plan.navigation === 'shard' ? assets.get(need(shard.navigation, 'Missing navigation').file) : await product.file(plan.navigation.file);
   const nav = readNavmesh(navigation, 'Native assembly requires its navigation', () => 0);
   const boot = plan.boot === undefined ? null : await readAssemblyInput(product, plan.boot);
-  const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, shard);
+  // HOST-AUDIT HA15: the roster adopts its placements from the bodies the shard stands, its camps' points among them
+  const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
   const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)))));
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
+  // HOST-AUDIT HA17: the declared mount stands where `riding.mounted` would, after the hosts whose bodies it rides
+  if (standsDeclaredMount(shard, features.map(row => row.host))) {
+    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank('riding.mounted')) after = at; });
+    steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
+  }
+  // HOST-AUDIT HA9: a plain weather row whose climate runs the shard's program stands here, after the plan's hosts (a
+  // weather host the plan names keeps publishing the sky)
+  const programmed = climateProgramFile(shard.rows);
+  const climateProgram = programmed === undefined ? undefined : await readAssemblyInput(product, { file: programmed });
   // OF30: an older pending carcass restores by the declared rows' harvest
   const harvest = declaredHarvest(shard.rows);
   const heightAt = ground.heightAt, speed = plan.level.authorCap === true ? clamp(shard.authorCaps.speed, 0, plan.level.speed) : plan.level.speed;
@@ -403,15 +424,22 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // declared creature host drives them (`installRuntimeCreatures`, as OF19b0 does beside a runtime plan's keeper)
   // A placement loan belongs to the roster's existing birth point and save adapter.
   // The ordinary creature host only stands the remaining declarations.
+  // HOST-AUDIT HA15: a camp's point the roster adopted is the roster's too; a camp left with no point stands nothing here
+  const camps = shard.creatures.camps?.flatMap(camp => {
+    const points = camp.points?.filter(point => point.id === undefined || !declaredRoster.has(point.id));
+    if (points === undefined || points.length === camp.points?.length) return [camp];
+    return points.length === 0 ? [] : [{ ...camp, points, count: { min: points.length, max: points.length } }];
+  });
   const ordinary = declaredRoster.size === 0 ? shard : { ...shard, creatures: { ...shard.creatures,
-    spawns: shard.creatures.spawns.filter(row => !declaredRoster.has(row.id)) } };
+    spawns: shard.creatures.spawns.filter(row => !declaredRoster.has(row.id)), ...(camps === undefined ? {} : { camps }) } };
   const counted = countedShard(ordinary), sections = outputDescriptor(shard)?.sections ?? new Map<string, unknown>(), keeper = assemblyKeeper(counted, sections, declaredBossScripts(plan));
   admitRuntimeCreatures(counted, sections, keeper);
   const summoned = new Set((shard.questHost?.stages ?? []).flatMap(stage => stage.row.stages.flatMap(entry => entry.do.flatMap(action => 'spawn' in action ? [action.spawn] : []))));
   // OF22c1: a chapter wake row's declared fight waits, as a quest page's summoned one does, for its wake cue
   for (const row of features) if (row.host === 'quest.chapter') {
     const { spawn } = parseChapterWake(await readAssemblyInput(product, row.wake));
-    if (declaredWakeFight(shard, spawn) !== undefined) summoned.add(spawn);
+    const fight = declaredWakeFight(shard, spawn);
+    if (fight !== undefined && fight.own.wake === undefined) summoned.add(spawn); // HA18: a fight with its own wake flag waits for that
   }
   const declaredLevel: SimLevel = { ...level, entities: declaredSpawnEntities(counted) };
   const world = sectionWorld(product, plan, meadow ? prepared.field : null, await forestClock(product));
@@ -440,6 +468,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
     melee?.(run); // OF22d2: the held/melee section's sword, where a plan names no item.swept host
     ranged?.(run); // OF38d: the held.ranged family from combat/items and held/loadout, where a plan names no held host
     for (const step of steps) step(run);
+    if (climateProgram !== undefined) installDeclaredClimate(host, shard.rows, { program: climateProgram,
+      sections: name => (product.has as (section: string) => boolean)(name) ? (product.section as (section: string) => unknown)(name) : undefined });
     // The arena finishes a borrowed patrol before installing the fight. A patrol can also own its room alone.
     run.finishPatrol?.();
     run.declared = installRuntimeCreatures(host, counted, assets, sections, { restoring: context.restoring, keeper, summoned,

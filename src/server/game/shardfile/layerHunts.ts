@@ -12,7 +12,7 @@ import type { ShardCreatures } from '@wildshard/format/creatures';
 import { resolveCreatureLayers } from './creatureLayers';
 import { bindCreatureSenses } from './creatureSenses';
 import { declaredHerdGoal, declaredHerdOf, installDeclaredHerdSave, joinDeclaredGroup } from './declaredHerds';
-import { campOf } from '../../../shared/game/shardfile/creatureCamps';
+import { campOf, campStream, campStreamOf } from '../../../shared/game/shardfile/creatureCamps';
 import { campShelterGoal } from './campShelter';
 import { campGoal } from './campGoals';
 
@@ -110,7 +110,9 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
       if (observed !== undefined) player.copy(observed.position);
     };
     const blow: readonly `${string}.${string}`[] = felt ? [`creature.${spawn.species}`, 'feel.blow'] : [`creature.${spawn.species}`];
-    const hunt = new StalkerBrain<AnimalSim>({ pattern: 'hunt', config: { rng: host.rng.stream('ai'),
+    // HOST-AUDIT Wave 2: a camp saying `stream: 'own'` gives its bodies' brains its own stream, never the shared one
+    const ownStream = campStreamOf({ creatures }, spawn.id);
+    const hunt = new StalkerBrain<AnimalSim>({ pattern: 'hunt', config: { rng: ownStream === null ? host.rng.stream('ai') : campStream(host, ownStream),
       fight: rules, faunaTuning: () => undefined, species: () => species }, player, sampleTerrain: () => undefined,
       ports: { ground, nav: () => null, reach: (body, target) => canReach(body, target, host.physics),
         // HOST-AUDIT HA15: a camp body wanders to the goal its camp's shelter gives it; OF23c: a body in a declared herd to

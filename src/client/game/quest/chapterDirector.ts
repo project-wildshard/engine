@@ -25,6 +25,7 @@ import type { Animal } from '@wildshard/engine/entities/AnimalView';
 import { ChapterClock } from '../../../shared/game/quest/chapterClock';
 import { leadActors } from '../../../shared/game/quest/chapterLeads';
 import { prepareScriptMemoryLease } from '@wildshard/engine/script/host';
+import { lendPageMoments, PageMoments } from '../shardfile/pageMoments';
 
 /** Client-only chapter/boss binding over the existing AS director and native
  * spawn owner. Content supplies rows, ids and the resolved arena position;
@@ -150,15 +151,17 @@ export interface QuestSpawnResult {
   takePuffs: () => readonly { readonly x: number; readonly y: number; readonly z: number }[];
 }
 
-/** A server's spawns on this page: its cues as it says them, and what a finished script shows as its flag rises. A save's flag is no news. */
-function wiredQuestSpawns(ctx: ShardContext, rows: QuestSpawnPageRows, flags: Flags, bank: DeclaredSoundBank): QuestSpawnResult {
+/** A server's spawns on this page: its cues as it says them, and what a finished script shows as its flag rises. A save's flag is no news.
+ *  HOST-AUDIT HA19 (Wave 2): its puff cues are also the page's moments `quest.spawns.<id>`, for a shard's view module. */
+function wiredQuestSpawns(ctx: ShardContext, owner: string, rows: QuestSpawnPageRows, flags: Flags, bank: DeclaredSoundBank): QuestSpawnResult {
   let puffs: { readonly x: number; readonly y: number; readonly z: number }[] = [];
   const word = spawnCueWord(rows.script), complete = new Map(rows.complete.map(row => [row.flag, row.effects]));
+  const moments = new PageMoments(); lendPageMoments(ctx.scope, `quest.spawns.${owner}`, moments);
   wirePage.whenLive(ctx.scope, client => client.onView(({ name, args }) => {
     if (name !== word) return;
     const [id, x = 0, y = 0, z = 0] = args, cue = rows.cues.find(row => row.id === id);
     if (cue?.kind === 'sound') bank.shot(cue.name, { at: { x, y, z } });
-    else if (cue?.kind === 'puff' && puffs.length < 64) puffs.push({ x, y, z });
+    else if (cue?.kind === 'puff') { moments.push(1, x, y, z); if (puffs.length < 64) puffs.push({ x, y, z }); }
     if (cue !== undefined) wirePage.drew(name);
   }));
   ctx.scope.onDispose(flags.onChange((flag, on) => {
@@ -182,7 +185,7 @@ export async function installDeclaredQuestSpawns(ctx: ShardContext, capability: 
   const rows = parseQuestSpawnPage(runtime.spawns);
   if (boundQuestState(ctx.scope, rows.quest).flags !== quest.flags) throw new Error('Quest spawn loan differs from its bound quest');
   // The server directs these spawns, and they arrive as rows.
-  return wiredQuestSpawns(ctx, rows, quest.flags, bank);
+  return wiredQuestSpawns(ctx, capability.id, rows, quest.flags, bank);
 }
 
 /** Client-only guide lifetime over the actual manager. The chapter's AS projection decides at 10 Hz (G565: gate, walk

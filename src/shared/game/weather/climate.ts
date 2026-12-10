@@ -228,6 +228,8 @@ export class ClimateModel {
   readonly cover: ClimateCover;
   /** Each declared channel's value now. */
   readonly values: Record<string, number> = {};
+  /** HOST-AUDIT HA9: the declared channels a climate's program writes, which the climate no longer eases. */
+  readonly written: Set<string> = new Set<string>();
   readonly cells: readonly ClimateCellNow[];
   /** The wind's speed now (m/s, gust included) and its heading (radians). */
   windSpeed = 0;
@@ -342,6 +344,7 @@ export class ClimateModel {
     const first = !this.stepped;
     this.stepped = true;
     for (const channel of this.climate.channels ?? []) {
+      if (this.written.has(channel.id)) continue;
       const target = this.forcedValues.get(channel.id) ?? this.target(channel.id, this.chain.state), value = this.values[channel.id] ?? target;
       // a flash channel with no ease of its own fades at FLASH_FADE, so a flash outlives a snapshot
       const ease = channel.ease ?? (this.flashChannels.has(channel.id) ? FLASH_FADE : undefined);

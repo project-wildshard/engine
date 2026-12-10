@@ -38,7 +38,7 @@ import { addVoidFloor, addZoneWalls, dropCellWalls, installRoadCombat, renewVoid
 import { netBuys, netWorldInput } from '../../../shared/host/standalone/netInput';
 import { cellDocuments, CONTINUATION, ContinuationSlots, SITE, siteDocuments, type SavedContinuation, type SavedSite } from './continuation';
 import { ledgerFilings } from './ledgerFilings';
-import { mountedPlayerOf } from '@wildshard/engine/game/riding/native';
+import { mountSeatOf } from '@wildshard/engine/game/riding/mountSeat';
 
 /** Worlds the worker holds beside the road, and so what a crossroads costs a phone (E5.2b, J68): the one its player stands in. */
 /** ZE10b: how far over the entry asphalt a zone entry's body is set down. */
@@ -268,7 +268,7 @@ export class StandaloneGrid {
   connect(transport: Transport): void { this.rooms.connect(SESSION_PLAYER, transport); }
   /** A harness's move: the wire counts it, and the client snaps to it. */
   place(at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }, player: string = SESSION_PLAYER): void {
-    const seat = mountedPlayerOf(this.host, player);
+    const seat = mountSeatOf(this.host, player);
     if (seat?.mounted === true) seat.teleport(at.x, at.z, at.yaw); else this.host.players.get(player)?.resetPose(at, at.yaw);
   }
   /** A harness's flag on this player's own book. */

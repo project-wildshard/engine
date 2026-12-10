@@ -48,6 +48,7 @@ import { enteredLandingPorts, installQuestLandings } from '../quest/questLanding
 import { placementLedger, recordWireFacts } from './wireFacts';
 import { playerModes } from '@wildshard/engine/player/modes';
 import { declaredFields, hasDeclaredHud, installDeclaredHud, pageMode, type BossPanelPorts } from './declaredHud';
+import { installQuestBookPanels } from '../quest/questBookPanels';
 import { installDeclaredSettings } from './declaredSettings';
 import { Flags } from '@wildshard/engine/world/interact/flags';
 import type { Actor, CombatTarget } from '@wildshard/engine/combat/pipeline';
@@ -568,6 +569,8 @@ export class ShardfileClient {
     // ONE-FORMAT OF20c / OF19c1: a runtime-plan page's declared boss (its owner row on a declared spawn) has no page feature:
     // the page draws its declared `ui` rows, boss panels among them, off the wire as an ordinary page does
     if (this.mode === 'full' && this.nativeFeatures && hasDeclaredHud(this.source)) this.nativeHud(ctx);
+    // HOST-AUDIT HA19/HA28: a declared panel over the quest book (collections, chapters) draws in the Bag
+    if (this.mode === 'full') installQuestBookPanels(ctx, this.source.widgets ?? []);
     // HOST-AUDIT HA12/HA13: a page that declares `world/pages` draws its layers, interiors and cover from them
     if (this.mode === 'full') { const pages = scenePages(outputDescriptor(product.shardfile)?.sections.get('world/pages')); if (pages.declared) installScenePagesView(ctx, pages); }
     // HOST-AUDIT HA7 (G30): the look's world fields, lent to the graphs that sample them

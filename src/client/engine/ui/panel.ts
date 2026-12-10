@@ -1,4 +1,5 @@
 import type { Scope } from '../../../shared/engine/app/scope';
+import { icon, type IconId } from './icons';
 
 /**
  * Declared panels (SF28): content describes a panel's whole element tree as plain data — tags, classes, strings,
@@ -45,6 +46,9 @@ export interface PanelNode {
   readonly props?: readonly (readonly [string, string])[];
   /** text content; wins over children */
   readonly text?: string;
+  /** an engine icon (its name, or `<atlas>:<cell>`) drawn as the content, as the engine's own panels draw theirs; text
+   *  wins over it, it over children (HOST-AUDIT HA28) */
+  readonly icon?: string;
   readonly children?: readonly PanelChild[];
   /** a name the view's verbs reach this element by; unique among live refs */
   readonly ref?: string;
@@ -109,6 +113,7 @@ function build(d: PanelNode, refs: Map<string, HTMLElement>): HTMLElement {
   if (d.style) Object.assign(el.style, d.style);
   for (const [k, v] of d.props ?? []) el.style.setProperty(k, v);
   if (d.text !== undefined) el.textContent = d.text;
+  else if (d.icon !== undefined) el.innerHTML = icon(d.icon as IconId);
   for (const c of d.children ?? []) el.append(child(c, refs));
   if (d.ref !== undefined) {
     if (refs.has(d.ref)) throw new Error(`Panel: duplicate ref ${d.ref}`);

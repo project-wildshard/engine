@@ -20,7 +20,13 @@ export interface PhaseEncounterSpec extends EncounterFight {
   respawn: { at: readonly [number, number, number]; yaw: number }; phases: readonly EncounterPhase[];
   /** OF34b: how the fight starts (absent: `placed`), and whether the boss's blows skip the fight cap. */
   start?: EncounterStart; capExempt?: true;
+  /** HOST-AUDIT HA18 (format 0.110, read loosely until the pin): the world flags the fight reads and writes. `wake`: it
+   *  waits dormant (a spawned boss out of the world) until the flag holds, then arms, on that very step; `won`: raised as it
+   *  is won, cleared once its body stands again. */
+  flags?: EncounterFlags;
 }
+/** HA18: an encounter's own world flags (`PhaseEncounterSpec.flags`). */
+export interface EncounterFlags { readonly wake?: string; readonly won?: string }
 /** ONE-FORMAT OF34a/OF34b (J420 (1)): `placed` stands from load (as before); `spawned` has no body until a player enters the
  *  arena; `resident` fights from the first player blow, wherever it stands. */
 export type EncounterStart = 'placed' | 'spawned' | 'resident';
@@ -283,7 +289,12 @@ export class PhaseEncounter {
       const now = keptNow(), text = JSON.stringify(now);
       if (text !== keptText) { keptText = text; kept.keep(now); }
     };
+    // HA18 `flags`: the fight's own wake and win flags, where a chapter's wake cue and death flag were
+    const wakeFlag = spec.flags?.wake, wonFlag = spec.flags?.won;
+    if (wonFlag !== undefined) sim.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === spec.id && outcome === 'won') sim.flags.set(wonFlag); }, sim.scope);
     sim.onStep(`encounter.${spec.id}`, (_dt) => {
+      if (wonFlag !== undefined && actor.alive && sim.flags.has(wonFlag)) sim.flags.clear(wonFlag);
+      if (wakeFlag !== undefined && this.boss.state === 'dormant' && sim.flags.has(wakeFlag)) this.boss.arm();
       if (this.boss.state === 'victory' && actor.alive) { this.boss.returnBeaten(); this.boss.arm(); }
       party.observe(this.boss);
       // OF34b bounds: `room` once nobody is inside (a room of several already resets in `observe`), `open` once the boss is drawn out
@@ -297,7 +308,7 @@ export class PhaseEncounter {
       this.settleSpawn();
       keepStep();
     }, { snapshot: () => this.snapshot(), restore: (value) => { this.restore(value); } });
-    sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true) this.boss.arm(); this.settleSpawn();
+    sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true && wakeFlag === undefined) this.boss.arm(); this.settleSpawn();
     if (kept?.read !== undefined) this.takeKept(kept.read, parts);
     publishEncounter(sim, spec.id, () => ({ ...NO_MOMENTS, kind: spec.kind === 'boss' ? 'boss' : 'elite', state: this.boss.state, hp: actor.hp / actor.maxHp, phase: this.boss.phase, shield: this.shield, body: actor.entityId }));
   }
@@ -338,7 +349,11 @@ export class PhaseEncounter {
     } else if (this.boss.state === 'intro') this.presentation.showNameCard(this.spec.name, this.spec.title, saved.boss.short);
   }
   /** OF19c0: the quest page's summon arms a fight that waits for it (a no-op once it is armed or fought). */
-  summon(): void { if (this.boss.state === 'dormant') this.boss.arm(); }
+  summon(): void {
+    // HA18 `flags.wake` (Codex r2): a fight that waits on its wake flag arms only once the flag holds, summoned or not
+    const wake = this.spec.flags?.wake; if (wake !== undefined && !this.sim.flags.has(wake)) return;
+    if (this.boss.state === 'dormant') this.boss.arm();
+  }
   /** Explicit death/checkpoint hook for a host that resolves death before its queued notification. */
   retry(): boolean { return this.boss.onPlayerDeath(); }
   /** Read-only batch validation; the DecisionHost commits only after every command passes. */
@@ -356,6 +371,8 @@ export class PhaseEncounter {
   /** HA18: begin a scripted fight that waits (dormant or armed); its intro starts on the next step. */
   private begin(): void {
     if (this.spec.scripted !== true || (this.boss.state !== 'dormant' && this.boss.state !== 'armed')) return;
+    // HA18 `flags.wake` (Codex r1): a fight that waits on its wake flag begins only once the flag holds
+    const wake = this.spec.flags?.wake; if (wake !== undefined && !this.sim.flags.has(wake)) return;
     this.boss.arm(); this.begun = true;
   }
 }

@@ -175,3 +175,42 @@ test('HA18: a scripted fight waits for its begin verb, never a player in the are
     try { placed.applyDecision(ENCOUNTER_BEGIN_VERB, 0); expect(placed.boss.state).toBe('armed'); } finally { other.dispose(); }
   } finally { host.dispose(); }
 });
+
+test('HA18 flags: a fight waits dormant for its wake flag, arms on that step, and files its won flag until it stands again', () => {
+  const { host, body, fight } = arena({ start: 'spawned', flags: { wake: 'used:altar', won: 'dead:beast' } });
+  try {
+    tick(host, 30);
+    expect([fight.boss.state, body.alive], 'a player in the arena wakes nothing').toEqual(['dormant', false]);
+    host.flags.set('used:altar'); tick(host);
+    expect(fight.boss.state, 'the step the flag holds').not.toBe('dormant');
+    expect(body.alive, 'and it stands').toBe(true);
+    until(host, () => fight.boss.state === 'fight');
+    shoot(host, body, body.maxHp * 0.6); until(host, () => fight.boss.phase === 1 && fight.boss.state === 'fight');
+    shoot(host, body, body.maxHp); until(host, () => host.flags.has('dead:beast'));
+    expect(body.alive).toBe(false);
+    body.alive = true; tick(host);
+    expect(host.flags.has('dead:beast'), 'its body stands again').toBe(false);
+  } finally { host.dispose(); }
+});
+
+test('HA18 flags (Codex r1): a scripted fight that waits on its wake flag begins only once the flag holds', () => {
+  const { host, fight } = arena({ scripted: true, flags: { wake: 'used:altar' } });
+  try {
+    fight.applyDecision(ENCOUNTER_BEGIN_VERB, 0); tick(host, 30);
+    expect(fight.boss.state, 'begun before its wake').toBe('dormant');
+    host.flags.set('used:altar'); tick(host);
+    expect(fight.boss.state, 'woken, it waits for its row').toBe('armed');
+    fight.applyDecision(ENCOUNTER_BEGIN_VERB, 0);
+    until(host, () => fight.boss.state === 'fight');
+  } finally { host.dispose(); }
+});
+
+test('HA18 flags (Codex r2): a summons arms a fight that waits on its wake flag only once the flag holds', () => {
+  const { host, fight } = arena({ flags: { wake: 'used:altar' } }, { ...PORTS, summoned: true });
+  try {
+    fight.summon(); tick(host);
+    expect(fight.boss.state).toBe('dormant');
+    host.flags.set('used:altar'); fight.summon();
+    expect(fight.boss.state).toBe('armed');
+  } finally { host.dispose(); }
+});

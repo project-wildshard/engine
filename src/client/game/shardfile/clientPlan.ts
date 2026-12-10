@@ -410,10 +410,19 @@ export function pageHomes(features: readonly ClientFeatureRow[]): AdmittedClient
   }
   return features.some(row => row.kind === 'quest.page') ? { features: rows, pageHomes: { kind: PAGE_HOMES, system: HOMES_SYSTEM, groups: {} } } : { features: rows };
 }
+/** HOST-AUDIT HA14 (S30, S68): the held cosmetic finishes and the ranged feel install from their rows (`held/finishes`
+ *  `cosmetics`, a weapon row's `equipment.rangedFeel`); a plan that still names the deprecated kinds keeps them. Each
+ *  installs at its own phase and rank, so where the row sits in the plan does not move it. */
+function withHeldRows(features: readonly ClientFeatureRow[], product: ShardFolder): readonly ClientFeatureRow[] {
+  const named = (kind: string): boolean => features.some(row => row.kind === kind);
+  const cosmetics = !named('held.cosmetics') && product.has('held/finishes') && product.section('held/finishes').cosmetics !== undefined;
+  const feel = !named('held.ranged-feel') && product.shardfile.items.rows.some(row => row.kind === 'weapon' && row.equipment?.rangedFeel !== undefined);
+  return cosmetics || feel ? [...features, ...cosmetics ? [{ kind: 'held.cosmetics' } as const] : [], ...feel ? [{ kind: 'held.ranged-feel' } as const] : []] : features;
+}
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(read.features);
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withHeldRows(read.features, product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {

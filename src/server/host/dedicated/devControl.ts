@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { landedBy } from '@wildshard/engine/combat/damageBook';
 import { isDevColliders, isDevGround, swapDevBoxes, swapDevGround } from '@wildshard/engine/game/devColliders';
-import { mountedPlayerOf } from '@wildshard/engine/game/riding/native';
+import { mountSeatOf } from '@wildshard/engine/game/riding/mountSeat';
 import { heldArmsOf } from '@wildshard/engine/game/weapons/nativeHeld';
 import { isCredit, questBooks } from '@wildshard/engine/quest/players';
 import type { SimHost } from '@wildshard/engine/sim';
@@ -27,7 +27,7 @@ export const devCellState = (): DevCellState => ({ boxes: new Map(), ground: { s
 
 /** Put a body where a harness says: a mounted one with its mount, as the in-page server does (`gridServer.ts` `place`). */
 function placeBody(host: SimHost, body: string, at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }): void {
-  const seat = mountedPlayerOf(host, body);
+  const seat = mountSeatOf(host, body);
   if (seat?.mounted === true) seat.teleport(at.x, at.z, at.yaw); else host.players.get(body)?.resetPose(at, at.yaw);
 }
 

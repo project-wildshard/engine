@@ -17,6 +17,7 @@ import { declaredFightOwns } from './declaredHerds';
 import { sizeCreatureSpawns } from './creatureSizes';
 import { dataPerchBrains, preflightPlainPerches } from './dataPerchBrains';
 import { dataCreaturePorts } from '../../../shared/game/shardfile/dataCreaturePorts';
+import { bindCampStreams } from '../../../shared/game/shardfile/creatureCamps';
 import { installBodySchedule, speciesResolver, simStrikes } from '../ai/brain';
 import { prepareCreaturePolicies, resolveCreatureLayers } from './creatureLayers';
 import { installLayerHunts } from './layerHunts';
@@ -167,6 +168,8 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installDeclaredWorld(host, shard, ports.world);
   preflightPlainPerches(shard, assets);
   const creatures = prepareCreaturePolicies(shard.rows, shard.creatures);
+  // HOST-AUDIT Wave 2: a camp saying `stream: 'own'` gives its bodies' brains its own ai stream
+  bindCampStreams(host, { creatures });
   installCreatureSensesContract(host, shard.rows, creatures.spawns);
   installCreatureVolumes(host, shard, assets);
   installDataCreatureBands(host, shard.rows, creatures);
@@ -206,7 +209,9 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
     return declaredOwnerHooks(host, owner.row, body, { fact: ports.fact, coins: owner.coins }, () => fights.value?.get(id)?.boss);
   };
   // OF23d: a `boss` row on a body a native fight owns declares that boss; the native fight runs him, so no PhaseEncounter
-  const rows = postedEncounters(shard).filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)));
+  const posted = postedEncounters(shard), rows = posted.filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)));
+  // Codex HA18 r2: a native fight's boss reads no encounter `flags` (read loosely until the pin): refused, never dropped
+  for (const row of posted) if (!rows.includes(row) && (row as { readonly flags?: unknown }).flags !== undefined) throw new Error(`Encounter ${row.id} names flags, but a native fight runs its boss`);
   const encounters = installDeclaredEncounters(host, rows, id => ({ ...hooks(id), summoned: rows.some(row => row.id === id && ports.summoned.has(row.entity)) }), undefined,
   new Set(rows.filter(row => actors.has(row.entity)).map(row => row.id)));
   fights.value = encounters;

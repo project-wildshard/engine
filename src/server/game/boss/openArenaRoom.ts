@@ -12,7 +12,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { NO_MOMENTS, publishEncounter, type EncounterReward } from '@wildshard/engine/sim/encounterRows';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
-import { mountedPlayerOf } from '../riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { BossBounty } from './bounty';
 
 type RoomBoss = Parameters<BossContenders['fell']>[1];
@@ -48,9 +48,9 @@ export class OpenArenaRoom {
   /** Whom the fight deals with now. */
   get near(): PlayerSim { return this.party.nearest(this.centre); }
   get player(): { readonly position: Vector3 } { return this.party.player; }
-  readonly mounted = (): boolean => mountedPlayerOf(this.host, this.near.id)?.mounted === true;
-  readonly throwRider = (): void => { mountedPlayerOf(this.host, this.near.id)?.dismount(true); };
-  readonly horseSteed = (amount: number): void => { const seat = mountedPlayerOf(this.host, this.near.id); if (seat !== undefined) seat.body.steed = Math.max(0, seat.body.steed + amount); };
+  readonly mounted = (): boolean => mountSeatOf(this.host, this.near.id)?.mounted === true;
+  readonly throwRider = (): void => { mountSeatOf(this.host, this.near.id)?.dismount(true); };
+  readonly horseSteed = (amount: number): void => { const seat = mountSeatOf(this.host, this.near.id); if (seat !== undefined) seat.body.steed = Math.max(0, seat.body.steed + amount); };
   readonly heartScale = (): number => bossHealthScale(this.party.engaged);
   /** A contact row against the player nearest: the whole-arena rows land unchecked, the rest by their shape and cover. */
   readonly contact = (name: string, origin: Vector3, amount: number, why: string): boolean => {

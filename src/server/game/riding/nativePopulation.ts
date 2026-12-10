@@ -7,6 +7,7 @@ import { Rng, type RngState } from '@wildshard/format/seededRng';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
 import type { Shardfile } from '@wildshard/format/shardSchema';
+import { campOf } from '../../../shared/game/shardfile/creatureCamps';
 import type { AnimalSim, AnimalSimSpec } from '@wildshard/engine/entities/AnimalSim';
 import { nativeBodySchema } from '@wildshard/format/nativePhysics';
 import { SpeciesSchema } from '@wildshard/format/speciesPrograms';
@@ -19,7 +20,7 @@ import type { HerdBrain } from '@wildshard/engine/ai/herd';
 import { nativeGroupCollection, nativeHerdCollection } from '../shardfile/groupRuntime';
 import { creatureFloor, admitNativeRosterServices, createNativeCreatureRoster, NativeDeferredRoster, type NativeCreatureSlot } from '../shardfile/homeKeeper';
 import { BondedMountRoster } from './roster';
-import { mountedPlayerOf } from './native';
+import { mountSeatOf } from './mountSeat';
 import { nativeTamingOf } from './nativeTaming';
 import { installWildRefill } from './wildRefill';
 import { createNativeHunt } from '../ai/brain';
@@ -110,9 +111,10 @@ export function declaredBootSpawns(boot: unknown, shard: Pick<Shardfile, 'creatu
     if (row.declared !== true) continue;
     const spawn = spawns.get(row.id);
     if (spawn === undefined || result.has(row.id)) throw new Error(`Missing or repeated declared boot spawn ${row.id}`);
-    const { id, species: speciesId, variant, at, yaw, seed, scale, brain, strike, ...options } = spawn;
+    const { id, species: speciesId, variant, at, yaw, seed, scale, brain, strike, group, ...options } = spawn;
     const recipe = species.get(speciesId);
-    if (brain !== null || strike !== null || Object.values(options).some(value => value !== undefined)
+    // HOST-AUDIT HA15: a camp's body names its camp as its spawn group; the roster adopts it by its point's id, as a row
+    if (brain !== null || strike !== null || (group !== undefined && group !== campOf(shard, id)?.camp.id) || Object.values(options).some(value => value !== undefined)
       || recipe?.body === undefined || !recipe.variants.some(choice => choice.id === variant)) {
       throw new Error(`Declared boot spawn ${id} requires a body layer and only placement fields`);
     }
@@ -279,7 +281,7 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
   // A room's creatures sense the player nearest each of them: their stance, heading and health, not the first player's.
   driver.focused = () => {
     if (host.players.size < 2) return;
-    const near = host.focusedPlayer, seat = mountedPlayerOf(host, near.id), vital = near.health.attributes;
+    const near = host.focusedPlayer, seat = mountSeatOf(host, near.id), vital = near.health.attributes;
     env.playerFwdX = -Math.sin(near.yaw); env.playerFwdZ = -Math.cos(near.yaw);
     env.playerCrouched = seat?.rider.crouching === true; env.playerMounted = seat?.mounted === true; env.playerHealth01 = vital.health / vital.maxHealth;
   };
@@ -416,7 +418,7 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
     // Wildlife's frame: the player into the wild view, the grass movers, a stampede scaring the packs
     const near = host.focusedPlayer, yaw = near.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), fl = Math.hypot(fx, fz);
     if (fl > 1e-4) { env.playerFwdX = fx / fl; env.playerFwdZ = fz / fl; }
-    const seat = mountedPlayerOf(host, near.id); env.playerCrouched = seat?.rider.crouching === true; env.playerMounted = seat?.mounted === true;
+    const seat = mountSeatOf(host, near.id); env.playerCrouched = seat?.rider.crouching === true; env.playerMounted = seat?.mounted === true;
     const vital = near.health.attributes; env.playerHealth01 = vital.health / vital.maxHealth;
     frame.update(dt, env.playerCrouched);
     // Ride.update follows Wildlife and precedes the manager's think loop on the page.

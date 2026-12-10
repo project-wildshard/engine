@@ -22,7 +22,7 @@ import { arenaWords } from './arenaWords';
 import { OpenArenaRoom } from './openArenaRoom';
 import { OpenArenaSaved } from './openArenaState';
 import { patrolOf } from './patrolNative';
-import { mountedPlayerOf } from '../riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { respawnNativeMounted } from '../riding/nativeTaming';
 import { nativeGroupCollection } from '../shardfile/groupRuntime';
 import { applyWeatherCover, type WeatherReactions } from '../weather/reactions';
@@ -72,7 +72,7 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
     let advance: ((dt: number) => void) | undefined;
     const damageShares = new Map<HuntBody, (scale: number, x: number, z: number) => number>();
     const install = (ports: OpenArenaPorts): void => {
-      const actual=weather,mount=mountedPlayerOf(host),patrolOwner=patrolOf(host),[first]=host.players.values();
+      const actual=weather,mount=mountSeatOf(host),patrolOwner=patrolOf(host),[first]=host.players.values();
       const env=nativeGroupCollection(host,row.groups).environment;
       if(actual===undefined||mount===undefined||patrolOwner===undefined||env===undefined||first===undefined||owners.has(host))throw new Error('Open arena requires its actual world owners');
       const records=installRecords(host,ports.ledger),camera=ports.presentation.camera();

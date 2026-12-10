@@ -40,6 +40,8 @@ import type { SimValue as SnapshotValue, SimStateAdapter as StateAdapter } from 
 
 /** Serializable F1 extension values, defined without a live host. */
 export type SimValue = SnapshotValue;
+/** A saved continuation another registration keeps now (`SimHost.adoptAdapter`): where it goes and how its state moves. */
+export interface AdoptedAdapter { readonly to: string; readonly convert: (state: SimValue) => SimValue }
 /** Script instance memory, module globals, authored quest data and ledger dedupe live on the host. */
 export interface SimSlots {
   scriptMemory: Record<string, SimValue>; scriptGlobals: Record<string, SimValue>;
@@ -220,6 +222,8 @@ export class SimHost {
   readonly adapters: Map<string, SimStateAdapter> = new Map<string, SimStateAdapter>();
   /** Saved adapter ids no installer registers any more: a restore drops their state (`retireAdapter`). */
   readonly retiredAdapters: Set<string> = new Set<string>();
+  /** Saved adapter ids whose continuation another registration now keeps: a restore hands their state over (`adoptAdapter`). */
+  readonly adoptedAdapters: Map<string, AdoptedAdapter> = new Map<string, AdoptedAdapter>();
   readonly state = { tick: 0, accumulator: 0, timers: {} as Record<string, number> };
   readonly slots: SimSlots = { scriptMemory: {}, scriptGlobals: {}, questState: {}, ledgerDedupe: [] };
   readonly combat: CombatPipeline;
@@ -704,6 +708,13 @@ export class SimHost {
   retireAdapter(id: string): void {
     if (this.disposed || this.adapters.has(id) || this.hasStep(id)) throw new Error(`Invalid retired registration ${id}`);
     this.retiredAdapters.add(id);
+  }
+  /** A continuation an installer now keeps under another id (a host that stands in an older host's place): a save that
+   *  carries `from` restores into the `to` registration through `convert`, and the next snapshot writes `to`. The installer
+   *  names it, restoring too, before the restore. */
+  adoptAdapter(from: string, to: string, convert: (state: SimValue) => SimValue): void {
+    if (this.disposed || from === to || this.adapters.has(from) || this.hasStep(from) || this.retiredAdapters.has(from) || this.adoptedAdapters.has(from)) throw new Error(`Invalid adopted registration ${from}`);
+    this.adoptedAdapters.set(from, { to, convert });
   }
   /** Scoped fixed-step work before bodies by default; afterBodies matches equipment following creature contact.
    * Removing a registration releases its future snapshot adapter. Registration order remains snapshot order. */
