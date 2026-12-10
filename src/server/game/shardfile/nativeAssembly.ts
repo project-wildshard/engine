@@ -42,7 +42,7 @@ import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { declaredDay } from '../../../shared/game/shard/declaredRows';
 import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
-import { hostWaterClock } from './declaredClimate';
+import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -392,6 +392,10 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
   const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)))));
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
+  // HOST-AUDIT HA9: a plain weather row whose climate runs the shard's program stands here, after the plan's hosts (a
+  // weather host the plan names keeps publishing the sky)
+  const programmed = climateProgramFile(shard.rows);
+  const climateProgram = programmed === undefined ? undefined : await readAssemblyInput(product, { file: programmed });
   // OF30: an older pending carcass restores by the declared rows' harvest
   const harvest = declaredHarvest(shard.rows);
   const heightAt = ground.heightAt, speed = plan.level.authorCap === true ? clamp(shard.authorCaps.speed, 0, plan.level.speed) : plan.level.speed;
@@ -439,6 +443,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
     melee?.(run); // OF22d2: the held/melee section's sword, where a plan names no item.swept host
     ranged?.(run); // OF38d: the held.ranged family from combat/items and held/loadout, where a plan names no held host
     for (const step of steps) step(run);
+    if (climateProgram !== undefined) installDeclaredClimate(host, shard.rows, { program: climateProgram,
+      sections: name => (product.has as (section: string) => boolean)(name) ? (product.section as (section: string) => unknown)(name) : undefined });
     // The arena finishes a borrowed patrol before installing the fight. A patrol can also own its room alone.
     run.finishPatrol?.();
     run.declared = installRuntimeCreatures(host, counted, assets, sections, { restoring: context.restoring, keeper, summoned,

@@ -23,7 +23,7 @@ import { productWaypoints, shardStamp } from '@wildshard/engine/game/shardfile/w
 import { keptEncounterPorts } from '@wildshard/engine/game/shard/keptEncounters';
 import { productPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
 import { hasNativeAssembly } from '@wildshard/engine/game/shardfile/nativeAssembly';
-import { installDeclaredClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
+import { climateProgramFile, installDeclaredClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
 import { planPortalRide } from '@wildshard/engine/game/shardfile/declaredPortalRide';
 import { installPlayerOwned, type OwnedBook, type OwnedStores, type CreatureRewardStore } from '@wildshard/engine/game/loot/playerOwned';
 import { QUEST_OWNED } from '@wildshard/engine/game/quest/nativeComposition';
@@ -231,7 +231,10 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
   const climateSections = input.sections ?? (input.product === undefined ? undefined : folderHeadlessSections(input.product)), product = input.product;
   const climateSection = (name: string): unknown => climateSections?.get(name) ?? (product !== undefined && (product.has as (section: string) => boolean)(name) ? (product.section as (section: string) => unknown)(name) : undefined);
   const kitLines = new Map<string, number>();
-  installDeclaredClimate(host, input.shard.rows, {
+  // HOST-AUDIT HA9: a climate that runs the shard's program reads it from the product
+  const programFile = climateProgramFile(input.shard.rows);
+  const climateProgram = programFile === undefined || product === undefined ? undefined : await product.json(programFile);
+  installDeclaredClimate(host, input.shard.rows, { ...(climateProgram === undefined ? {} : { program: climateProgram }),
     field: (scope, name, player) => {
       const world = sim()?.lane?.world, field = input.shard.state[scope].find(row => row.name === name);
       if (field?.privacy !== 'public') return undefined;
