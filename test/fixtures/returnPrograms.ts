@@ -34,11 +34,11 @@ const MARSH = `import { Read, Do, Field, Channel, Signal } from './generated/mar
 const SALTMARSH = "import { Read, Do, Channel, Signal } from './generated/saltmarshReturns';\n@inline export function onSignal(signal:i32,value:f64,source:i32):void { const draw=Read.random(); if(signal==Signal.schedule){Do.channel(Channel.due,7+draw);return;} Do.channel(Channel.x,draw); unreachable(); }";
 const registry = (names: Readonly<Record<string, string>>) => new Map(Object.values(names).sort().map((name, index) => [name, index + 1] as const));
 async function madeUp(file: string, source: string) {
-  const { script: declared } = parse(schema, sdkBuiltJson(file)), declaration = { ...declared, module: `blobs/wasm/${'0'.repeat(64)}.wasm` };
+  const { script: declared } = parse(schema, sdkBuiltJson(file)), declaration = { ...declared, abi: '2.0', module: `blobs/wasm/${'0'.repeat(64)}.wasm` };
   const built = await pinnedReturnProjection(declaration, { fields: registry(declared.fields), channels: registry(declared.channels), signals: registry(declared.signals) },
     new Map([[declared.source, source]]), { asLineCeiling: 10 });
   const v2 = parseReturnProjectionV2(built.candidate), module = `blobs/wasm/${v2.artifact.hash}.wasm`;
-  return { script: parse(schema, { script: { ...(built.legacy.script as object), module }, bytes: '' }).script, bytes: '', v2 };
+  return { script: parse(schema, { script: { ...(built.script as object), module }, bytes: '' }).script, bytes: '', v2 };
 }
 export const madeUpMarsh = await madeUp('marsh-returns.json', MARSH);
 export const madeUpSaltmarsh = await madeUp('saltmarsh-returns.json', SALTMARSH);

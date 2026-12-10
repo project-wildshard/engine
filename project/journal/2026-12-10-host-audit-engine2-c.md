@@ -41,3 +41,17 @@ HA16's done-when, beside `ha-engine` (releases, the format pin). Started
   picks the first declared variant of a standing kind that drew no body
   at boot and checks the body against its own declaration (health via
   `speciesHealth`, label, rarity), so it reads any zone.
+
+## HA27: the pinned return projections on 2.0
+
+- The four frozen return projections (two harness fixtures and the two
+  made-up marsh programs) were keyed on an `abi '1.0'` input row and
+  carried a `legacy` row and a `witness` beside the v2 candidate: the
+  dual compile from before ABI 1 went. Their callers now pass `'2.0'`
+  rows, and they are refrozen with sharddev main's compiler
+  (`WS_FREEZE_GUESTS=1 WS_SHARDDEV=...`); the old four pins are gone.
+- A pin is now `{ script, candidate, binary }`: the freeze tool writes
+  no `legacy` or `witness` and `pinnedReturnProjection` returns none.
+- The v2 bytes moved a little (sharddev's compiler moved since the
+  first freeze); layout, pages and IO are the same, and the 30 test
+  files that read script guests pass.

@@ -14,7 +14,7 @@
 // pins an ABI-2 sim guest the same way, for `frozenSimGuest`. WASM-HOST H13: `["compileDecisionScripts", [rows,
 // registries, authored, options]]` (Maps as {map: [...entries]}) pins a whole decision compile, rows under abi '1.0' or
 // '2.0', rows and blobs in one JSON, for `pinnedDecisionRows`; `["compileReturnProjectionV2", [row, registries, authored,
-// options]]` pins a return projection's dual compile for `pinnedReturnProjection`; `["compileNumericScriptV2", [entry, sources, options]]` pins
+// options]]` pins a return projection's v2 compile for `pinnedReturnProjection`; `["compileNumericScriptV2", [entry, sources, options]]` pins
 // a numeric script (script lane, item hook, director) on ABI v2 for `numericGuest`.
 import { registerHooks } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -73,10 +73,8 @@ if (method === 'compileDecisionScripts' || method === 'compileReturnProjectionV2
   /** @param {Uint8Array} bytes */
   const base64 = bytes => Buffer.from(bytes).toString('base64');
   const built = await compile(.../** @type {unknown[]} */ (revive(args)));
-  // H13: a return projection's dual compile keeps its v1 row and witness beside its v2 candidate and module. Since sharddev
-  // d8709480 the compile ships no witness: its `script` (the row, named) stands as the legacy row and the witness is empty.
-  const pin = method === 'compileReturnProjectionV2' ? { legacy: built.legacy ?? { script: built.script, bytes: '' }, candidate: built.candidate, binary: base64(built.binary),
-    witness: built.witness === undefined ? '' : base64(built.witness) }
+  // H13: a return projection pins its names-only row, its v2 candidate and module (sharddev d8709480 compiles no witness).
+  const pin = method === 'compileReturnProjectionV2' ? { script: built.script, candidate: built.candidate, binary: base64(built.binary) }
     : { rows: built.rows, blobs: built.blobs.map((/** @type {{ bytes: Uint8Array }} */ blob) => ({ bytes: base64(blob.bytes) })) };
   writeFileSync(resolve(folder, `${key}.json`), `${JSON.stringify({ ...pinned, ...pin })}\n`);
 } else {

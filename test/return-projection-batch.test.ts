@@ -17,7 +17,7 @@ const source=`import {Read,Do,Field,Channel,List} from './generated/batchFixture
     if(signal==Signal.near){let best=0.0;for(let i=1;i<=i32(Read.field(0,Field.count));i++)best=Math.max(best,Read.field(i,Field.top));Do.channel(Channel.a,best);return;}
     const x=Read.field(0,Field.x),z=Read.field(0,Field.z),g=h(x,z);Do.channel(Channel.a,g);if(g>4)Do.channel(Channel.b,h(g,x)+Read.field(0,Field.top));}`.replace('{Read,','{Read,Signal,');
 const options={asLineCeiling:8,outputCapacity:4,batch:{requests:4,rows:24}};
-const built=await pinnedReturnProjection({id:'batchFixture',abi:'1.0',side:'sim',module:`blobs/wasm/${'0'.repeat(64)}.wasm`,source:'behaviour/batch.as',
+const built=await pinnedReturnProjection({id:'batchFixture',abi:'2.0',side:'sim',module:`blobs/wasm/${'0'.repeat(64)}.wasm`,source:'behaviour/batch.as',
   binding:{shard:true},pages:1,onFail:'hold',on:['signal'],tick:null,reads:['field','groundHeight'],commands:['channel'],fields:{count:'count',top:'top',x:'x',z:'z'},
   signals:{near:'near',step:'step'},channels:{a:'a',b:'b'},stateVersion:1,state:[],params:{}},
   {fields:registry(['count','top','x','z']),signals:registry(['near','step']),channels:registry(['a','b'])},new Map([['behaviour/batch.as',source]]),options);
@@ -28,7 +28,7 @@ function program(floor:(x:number,z:number)=>number):{program:ReturnProgram;scope
   ReturnProgram.lendModules(scope,new Map([[hash,built.binary]]),[{id:'batch.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
     pages:candidate.artifact.pages,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
   // WASM-HOST H13: witness-free, as sdk 0.9.19 writes it: the script names the v2 module and no ABI 1 witness ships
-  return {scope,program:ReturnProgram.native(host,{script:{...(built.legacy.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate})};
+  return {scope,program:ReturnProgram.native(host,{script:{...(built.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate})};
 }
 
 test('a batch answers as one call per request, in as few calls as its declaration allows',()=>{

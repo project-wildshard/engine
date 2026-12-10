@@ -7,7 +7,7 @@ import { parse, object, string, unknown, optional, array } from 'valibot';
 
 const entrySchema = object({file: optional(string()), sha256: optional(string()), text: optional(string()),
   rows: optional(unknown()), blobs: optional(array(object({bytes: string()}))),
-  legacy: optional(object({script: unknown(), bytes: string()})), candidate: optional(unknown()), binary: optional(string()), witness: optional(string())});
+  script: optional(unknown()), candidate: optional(unknown()), binary: optional(string())});
 function entry(method: string, args: readonly unknown[]) {
   const wire = JSON.stringify([method, args], (_key, value: unknown) => value instanceof Map ? {map: [...value]} : value);
   const key = sha256(new TextEncoder().encode(wire));
@@ -52,13 +52,13 @@ export async function pinnedDecisionRows(...args: readonly unknown[]): ReturnTyp
     return frozenDecisionGuest(...args);
   }
 }
-/** WASM-HOST H13: a return projection's dual compile (its v1 row and witness, its v2 candidate and module); pins it first
- * under WS_FREEZE_GUESTS=1 with sharddev's real compiler. */
-export async function pinnedReturnProjection(...args: readonly unknown[]): Promise<{legacy: {script: unknown; bytes: string}; candidate: unknown; binary: Uint8Array; witness: Uint8Array}> {
+/** WASM-HOST H13: a return projection's compile (its names-only row, its v2 candidate and module); pins it first under
+ * WS_FREEZE_GUESTS=1 with sharddev's real compiler. */
+export async function pinnedReturnProjection(...args: readonly unknown[]): Promise<{script: unknown; candidate: unknown; binary: Uint8Array}> {
   const read = () => {
     const pin = entry('compileReturnProjectionV2', args);
-    if (pin.legacy === undefined || pin.candidate === undefined || pin.binary === undefined || pin.witness === undefined) throw new Error('Missing frozen return projection');
-    return {legacy: pin.legacy, candidate: pin.candidate, binary: Uint8Array.from(Buffer.from(pin.binary, 'base64')), witness: Uint8Array.from(Buffer.from(pin.witness, 'base64'))};
+    if (pin.script === undefined || pin.candidate === undefined || pin.binary === undefined) throw new Error('Missing frozen return projection');
+    return {script: pin.script, candidate: pin.candidate, binary: Uint8Array.from(Buffer.from(pin.binary, 'base64'))};
   };
   try { return read(); } catch (error) {
     if (process.env['WS_FREEZE_GUESTS'] !== '1') throw error;

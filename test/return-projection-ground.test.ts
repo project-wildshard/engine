@@ -15,7 +15,7 @@ const source=`import {Read,Do,Field,Channel,List} from './generated/groundFixtur
   export function onSignal(signal:i32,value:f64,source:i32):void{
     const x=Read.field(0,Field.x),z=Read.field(0,Field.z),a=h(x,z),b=h(x+1,z-2),c=h(a,b);
     Do.channel(Channel.a,a);Do.channel(Channel.b,b);Do.channel(Channel.c,c);Do.channel(Channel.d,h(x,z)+h(c,a));}`;
-const built=await pinnedReturnProjection({id:'groundFixture',abi:'1.0',side:'sim',module:`blobs/wasm/${'0'.repeat(64)}.wasm`,source:'behaviour/ground.as',
+const built=await pinnedReturnProjection({id:'groundFixture',abi:'2.0',side:'sim',module:`blobs/wasm/${'0'.repeat(64)}.wasm`,source:'behaviour/ground.as',
   binding:{shard:true},pages:1,onFail:'hold',on:['signal'],tick:null,reads:['field','groundHeight'],commands:['channel'],fields:{x:'x',z:'z'},signals:{step:'step'},
   channels:{a:'a',b:'b',c:'c',d:'d'},stateVersion:1,state:[],params:{}},{fields:registry(['x','z']),signals:registry(['step']),channels:registry(['a','b','c','d'])},
   new Map([['behaviour/ground.as',source]]),{asLineCeiling:5});
@@ -27,7 +27,7 @@ function host(floor:(x:number,z:number)=>number):{host:SimHost;asked:number[][]}
 }
 const slope=(x:number,z:number)=>x*.5-z*.25+3;
 /** WASM-HOST H13: the program as a witness-free sdk writes it, its script naming the v2 module. */
-const program={script:{...(built.legacy.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate};
+const program={script:{...(built.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate};
 /** What the v1 witness answered for each frame, and the ground points it read, recorded before ABI 1 was deleted. */
 const WITNESS={answers:[{a:3,b:4,c:3.5,d:7},{a:19.25,b:20.25,c:7.5625,d:21.21875},{a:-142,b:-141,c:-32.75,d:-119.875}],
   asked:[[0,0],[1,-2],[3,4],[0,0],[3.5,3],[12.5,-40],[13.5,-42],[19.25,20.25],[12.5,-40],[7.5625,19.25],[-200,180],[-199,178],[-142,-141],[-200,180],[-32.75,-142]]};
