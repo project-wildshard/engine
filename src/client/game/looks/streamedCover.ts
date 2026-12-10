@@ -101,6 +101,8 @@ class StreamedCover {
   private readonly resources: SceneHandles;
   private readonly file: CellFile;
   private readonly row: StreamedCoverRow;
+  /** the toon lighting id the cover follows: its row's, else its world's toon look's (HA7, `coverLighting`) */
+  private readonly lighting: string;
   private readonly farBudgetMs: number;
   private readonly kinds: Kind[] = [];
   private readonly appearance: CoverAppearance;
@@ -124,9 +126,9 @@ class StreamedCover {
   private farWritten = false;
 
   /** The cover's rows, geometries and baked cells. */
-  constructor(resources: SceneHandles, row: StreamedCoverRow, cells: Uint8Array, owner: Scope) {
+  constructor(resources: SceneHandles, row: StreamedCoverRow, cells: Uint8Array, owner: Scope, lighting: string) {
     this.resources = resources;
-    this.row = row;
+    this.row = row; this.lighting = lighting;
     this.yawScaleOwner = TIER === 'phone' ? owner : undefined;
     this.appearance = createCoverAppearance({ params: { viewer: row.params.viewer }, kinds: row.kinds.flatMap(kind => {
       const near = `${row.look}-${kind.name}`, far = `${near}-far`;
@@ -154,7 +156,7 @@ class StreamedCover {
     const material = (id: string, reach: THREE.Vector3, far: THREE.Vector3, mode: number, keep = 1): THREE.Material => {
       const mat = this.appearance.material(id);
       setLentParam(id, row.params.reach, reach.toArray()); setLentParam(id, row.params.lodReach, far.toArray()); setLentParam(id, row.params.mode, mode); setLentParam(id, row.params.keep, keep);
-      this.follow ??= followToonLighting(row.lighting, lentToon(id));
+      this.follow ??= followToonLighting(this.lighting, lentToon(id));
       return mat;
     };
     const applyVertex = (set: InstanceTier, value: number, maxScale: number): void => {
@@ -355,7 +357,16 @@ class StreamedCover {
 
 /** Client-only presentation handle; construction stays private so shards cannot override streaming. */
 export type StreamedCoverHandle = Pick<StreamedCover, 'group' | 'stats' | 'update'>;
-/** Build from plain rows and baked bytes using platform-owned scene resources. */
-export function createStreamedCover(resources: SceneHandles, input: unknown, cells: Uint8Array, owner: Scope): StreamedCoverHandle {
-  return new StreamedCover(resources, parseStreamedCover(input), cells, owner).build();
+/** HOST-AUDIT HA7 (format 0.110): the toon lighting id a cover follows, its row's own, else its world's toon look's
+ *  (`look`, the shard's toon lighting). Read loosely: the pinned format may still say every row names its own. */
+export function coverLighting(own: string | undefined, look: (() => string) | undefined): string {
+  if (own !== undefined) return own;
+  if (look === undefined) throw new Error('A streamed cover names no lighting, and its world has no toon look to follow');
+  return look();
+}
+/** Build from plain rows and baked bytes using platform-owned scene resources; `look` is the world's toon lighting id,
+ *  which a row naming no lighting follows. */
+export function createStreamedCover(resources: SceneHandles, input: unknown, cells: Uint8Array, owner: Scope, look?: () => string): StreamedCoverHandle {
+  const row = parseStreamedCover(input);
+  return new StreamedCover(resources, row, cells, owner, coverLighting(row.lighting, look)).build();
 }
