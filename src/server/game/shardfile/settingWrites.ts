@@ -28,9 +28,10 @@ export function installSettingWrites(host: SimHost, widgets: readonly UiWidget[]
   let claim = claimed.length > 0;
   const routes = actRoutes(host);
   routes.setting = (player, id, option) => {
-    if (claim) { books.claim(claimed); claim = false; }
     const row = settings.get(id);
     if (row === undefined || !Number.isInteger(option) || option < 0 || option >= row.options.length || !host.players.has(player)) { routes.refused++; return; }
+    // Codex HA28 r3: a refused choice claims nothing
+    if (claim) { books.claim(claimed); claim = false; }
     // Codex HA28 r1: an index that can't be written (no script state, no seat yet) refuses the whole choice
     if (row.index !== undefined && index?.write(player, row.index.state, option) !== true) { routes.refused++; return; }
     // the others' flags clear before the chosen one sets, so no listener sees two options chosen at once

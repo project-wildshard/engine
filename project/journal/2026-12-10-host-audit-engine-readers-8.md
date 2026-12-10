@@ -118,3 +118,21 @@ cut had its sha.
   ride one line, cherry-picked. Nalati's `staging.json` conflicted, the
   line kept its own copy, and `pins.ts refresh --channel staging` then
   put Nalati's upload 14 back from the live staging release.
+- The first land stopped at `host-register-feed`: Nalati r14 now
+  reaches `riggedHulls.ts` (the quadruped rig) and stands one more
+  single-shard page feature (28 to 29). The register is fed from the
+  pinned products (`host-ruler.mjs --feed`) in the same land.
+
+### Codex round 3 on the write-back (7 findings, the last round)
+
+- A refused choice now claims no flags (the claim moved after the
+  checks).
+- The rest belong to the send, and the send needs all of them first:
+  setting flags kept per player (the lead's book raises its flags on
+  the world's today), the dedicated room's account documents keeping
+  the index, a page that sends only to a room that says it serves
+  settings (native-plan rooms install no route), refusing an index
+  that is an item-projected field, the page writing the option id to
+  `writes`, repainting when the owned index arrives, and grid-cell
+  pages drawing the rows. With the page not sending, none of these can
+  happen today.
