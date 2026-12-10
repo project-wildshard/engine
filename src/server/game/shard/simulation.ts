@@ -544,14 +544,16 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const sea = ports.water === undefined && shard.runtime === null && !host.embedded && !host.hasWater ? water.sea : null;
     // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`)
     if (sea !== null) { const swell = sea.swellAt; host.useWater({ surfaceAt: sea.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
-    const ids = shardfileColliderIds(shard);
+    // HOST-AUDIT HA11: placed library rows stand their colliders with the props, as the page's install does
+    const placed = { library: ports.sections?.get('models/library'), scenes: ports.sections?.get('world/scenes') };
+    const ids = shardfileColliderIds(shard, placed);
     if (portals.length > 0) {
       const safe = () => { if (portalTransitioning(host.physics)) throw new Error('Cannot step or snapshot during a portal transfer'); };
       host.onStep('portal.declared', safe, { snapshot: () => { safe(); return null; }, restore: value => {
         if (value !== null) throw new Error('Portal continuation cannot contain a mid-transfer state');
       } });
     }
-    const colliders = ports.colliders ?? installShardfileColliders(shard, assets, () => host.physics, host.scope, ports.restoring);
+    const colliders = ports.colliders ?? installShardfileColliders(shard, assets, () => host.physics, host.scope, ports.restoring, placed);
     if (ids.length !== colliders.size || ids.some(id => !colliders.has(id))) throw new Error('Declared collider port mismatch');
     if (shard.meshCollision !== null) {
       // Layered native floors follow each creature's own height, never the top of an overhang above its head.

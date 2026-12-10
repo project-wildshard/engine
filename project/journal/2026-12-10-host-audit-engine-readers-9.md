@@ -90,3 +90,23 @@ Landed as 4ff457a83.
   placement from the row itself, on both sides, in the registry's
   shapes (box) only; sphere, capsule and mesh are refused by name
   until a zone needs them.
+
+## HA11: placed library rows stand their colliders
+
+- `libraryColliders.ts` (shared): for each `world/scenes` placement
+  naming a `models/library` row with colliders, one declared collider
+  per copy (`library.<placement>.<copy>`), each row box in the world
+  under the copy's pose (a matrix, or yaw, pitch, roll and scale
+  composed YXZ, as the page places it). A placed row's sphere,
+  capsule or mesh is refused by name.
+- They ride `installShardfileColliders` with the props, so the page
+  (`client.ts`), the server's simulation and a native plan that
+  stands its own solids install the same set, and the continuation
+  keys and the declared-id check count them. No cook writes them;
+  `libraryCollider` (the page's shape list) stays for when a zone
+  needs the other shapes.
+- Not wired: the grid's region shells (they stand far regions'
+  props for prediction) and a native plan whose `collision` host
+  stands its bake (its solids are the bake's). A zone placing a
+  library row with colliders on either path needs that step first;
+  none does today.

@@ -429,7 +429,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
     recordPrimitives(host, shard, hosts); // OF17b1: native features name their families until M8
     const run: AssemblyRun<C> = { host, context, input: null, day: world(host) };
     // OF22a3: the ground and prop solids stand first, where a plan's `collision` host stood, before any host reads them
-    if (ownSolids) installAssemblySolids(host, shard, assets, ownGround, context.restoring);
+    if (ownSolids) installAssemblySolids(host, shard, assets, ownGround, context.restoring, // HA11: placed library rows too
+      { library: product.has('models/library') ? product.section('models/library') : undefined, scenes: product.has('world/scenes') ? product.section('world/scenes') : undefined });
     melee?.(run); // OF22d2: the held/melee section's sword, where a plan names no item.swept host
     ranged?.(run); // OF38d: the held.ranged family from combat/items and held/loadout, where a plan names no held host
     for (const step of steps) step(run);

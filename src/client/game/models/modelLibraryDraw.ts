@@ -233,8 +233,8 @@ export function libraryModelDef(row: ModelRow, sources: LibrarySources): ModelDe
     prepare: () => sources.load(files.glbs, files.images),
     build: (_ctx, params) => (row.card === undefined ? level(row.file, row.mesh, 'file', params) : cardParts()),
     ...(lods.length === 0 ? {} : { lods }),
-    // HD39: no colliders here. The server stands a scene's solids from its bake, so a row's colliders reach play through
-    // the placement's own `colliders` (the cook writes them from the row, `libraryCollider`), the one set both sides read
+    // HD39: no colliders here. A placed row's colliders stand with the shard's prop solids, one set both sides install from
+    // the row itself (`shared/game/shardfile/libraryColliders.ts`, HA11)
   };
   reaches.set(def, () => {
     const levels: [string | undefined, string | undefined][] = [[row.file, row.mesh], ...(row.lods ?? []).map(lod => [lod.file ?? row.file, lod.mesh ?? (lod.file === undefined ? row.mesh : undefined)] as [string | undefined, string | undefined])];

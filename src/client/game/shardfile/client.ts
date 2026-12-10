@@ -659,7 +659,8 @@ export class ShardfileClient {
     // This page's flags are the server's, followed by `wirePage`: nothing here saves them.
     const flags = new Flags(source.identity.slug, false);
     // A prop's colliders are world data: the page predicts against them, and the server holds its own.
-    const colliders = installShardfileColliders(source, this.assets.retained, () => world.physics, ctx.scope);
+    const colliders = installShardfileColliders(source, this.assets.retained, () => world.physics, ctx.scope, false, // HA11: placed library rows too
+      { library: ctx.product.has('models/library') ? ctx.product.section('models/library') : undefined, scenes: ctx.product.has('world/scenes') ? ctx.product.section('world/scenes') : undefined });
     // SHARD-SOURCE SS9c: a touchable crate stands where the server's body is, its panel drawn there (the server installs
     // the bodies whatever the plan's movers, so the page does too)
     installDataPageBodies(source, { physics: world.physics, scope: ctx.scope, panels: tiles.props?.panels ?? new Map() });

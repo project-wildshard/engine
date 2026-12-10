@@ -2129,6 +2129,7 @@
     "src/shared/game/shardfile/ktx2Targets.ts": "shared",
     "src/shared/game/shardfile/talks.ts": "shared",
     "src/shared/game/shardfile/ladder.ts": "shared",
+    "src/shared/game/shardfile/libraryColliders.ts": "shared",
     "src/shared/game/shardfile/liftRider.ts": "shared",
     "src/shared/game/shardfile/logicalState.ts": "shared",
     "src/shared/game/shardfile/movers.ts": "shared",

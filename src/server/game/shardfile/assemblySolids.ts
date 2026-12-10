@@ -1,7 +1,7 @@
 import type { SimHost } from '@wildshard/engine/sim';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { PropColliderState } from '@wildshard/engine/physics/declaredProps';
-import { installShardfileColliders } from '../../../shared/game/shardfile/collisionBindings';
+import { installShardfileColliders, type PlacedLibrary } from '../../../shared/game/shardfile/collisionBindings';
 import { registerInstalled } from './installedSides';
 import { installNativeCollision, type NativeCollisionBake } from '../population/nativeBake';
 
@@ -16,10 +16,10 @@ export function standsOwnSolids(hosts: readonly string[]): boolean { return !hos
  * declared prop solids, as an ordinary upload's simulation does (`bindShardfileSim`). A restore keeps the saved world's
  * ground, as the host's `skipOnRestore` does, and reconnects the prop solids' handles from their `props.declared` step.
  */
-export function installAssemblySolids(host: SimHost, shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, ground: { readonly bake: NativeCollisionBake; readonly resolution: number } | null, restoring: boolean): void {
+export function installAssemblySolids(host: SimHost, shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, ground: { readonly bake: NativeCollisionBake; readonly resolution: number } | null, restoring: boolean, placed?: PlacedLibrary): void {
   if (shard.meshCollision !== null) throw new Error('A native plan with no collision host stands prop solids only');
   if (ground !== null && !restoring) installNativeCollision(host, { ground: ground.bake.ground, solids: [] }, { resolution: ground.resolution });
-  const colliders = installShardfileColliders(shard, assets, () => host.physics, host.scope, restoring);
+  const colliders = installShardfileColliders(shard, assets, () => host.physics, host.scope, restoring, placed);
   if (ground !== null || colliders.size > 0) registerInstalled(host, 'collision');
   if (colliders.size === 0) return;
   host.onStep('props.declared', () => undefined, {
