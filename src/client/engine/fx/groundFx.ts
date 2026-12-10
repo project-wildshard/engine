@@ -121,6 +121,8 @@ export class DomePuffs {
       this.items.push({ mesh, mat, t: 0, life: 0, r0: 0.5, r1: 3, a: 1 });
     }
   }
+  /** the pool's spheres, in burst order (HOST-AUDIT HA19: a view program's own puffs are driven by its module) */
+  get meshes(): readonly THREE.Mesh[] { return this.items.map(it => it.mesh); }
   /** a puff at `at`, radius r0 → r1 over `life` s, peak alpha `a` */
   burst(at: THREE.Vector3, r0: number, r1: number, life = 0.7, a = 0.9): void {
     const it = this.items[this.next]; if (it === undefined) return;

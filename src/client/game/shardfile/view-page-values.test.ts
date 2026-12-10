@@ -6,6 +6,7 @@ import { lendCompendiumToViews, pageViewArray, pageViewValues } from './viewPage
 import { holdReading } from '../population/timedHarvestBook';
 import type { ShardContext } from '../shard/context';
 import { worldTime } from '@wildshard/engine/core/time';
+import { lendPageMoments, PageMoments } from './pageMoments';
 
 // HOST-AUDIT HA16: the page lends its compendium's places to view programs (`compendium.places`), read when sampled
 test('compendium places read x, z, radius and seen per placed entry, zeros before the compendium and past it', () => {
@@ -48,4 +49,24 @@ test('time reads the frame\'s real delta and the hit-stop scale', () => {
     expect([time?.('realDt'), time?.('scale')]).toEqual([1 / 60, 0.05]);
     expect(time?.('other')).toBeNaN();
   } finally { worldTime.scale = was.scale; worldTime.realDt = was.realDt; }
+});
+
+// HOST-AUDIT HA19 (Wave 2): a page owner's moments (a guide's, a quest spawn owner's) as page arrays, zeros until it installs
+test('moments read the owner\'s head, the count and the last entries the length holds, moment n in entry n % entries', () => {
+  const scope = new Scope('view-page-moments');
+  const guide = pageViewArray(scope, 'quest.guides.pale', 5 + 4 * 2), spawns = pageViewArray(scope, 'quest.spawns.night', 1 + 4 * 3);
+  expect(Array.from(guide?.() ?? [])).toEqual(Array.from({ length: 13 }, () => 0));
+  const head = { shown: 1, x: 2, y: 3, z: 4 };
+  const lent = new PageMoments((out: Float64Array) => { out[0] = head.shown; out[1] = head.x; out[2] = head.y; out[3] = head.z; }, 4);
+  lendPageMoments(scope, 'quest.guides.pale', lent);
+  expect(Array.from(guide?.() ?? [])).toEqual([1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  lent.push(1, 10, 11, 12); lent.push(2, 20, 21, 22); lent.push(2, 30, 31, 32);
+  // three moments in two entries: moment 2 overwrote moment 0's entry
+  expect(Array.from(guide?.() ?? [])).toEqual([1, 2, 3, 4, 3, 2, 30, 31, 32, 2, 20, 21, 22]);
+  const cues = new PageMoments(); lendPageMoments(scope, 'quest.spawns.night', cues);
+  cues.push(1, -5, 0.5, 7);
+  expect(Array.from(spawns?.() ?? [])).toEqual([1, 1, -5, 0.5, 7, 0, 0, 0, 0, 0, 0, 0, 0]);
+  expect(() => { lendPageMoments(scope, 'quest.spawns.night', cues); }).toThrow(/cannot be lent/u);
+  scope.dispose();
+  expect(Array.from(spawns?.() ?? [])).toEqual(Array.from({ length: 13 }, () => 0));
 });

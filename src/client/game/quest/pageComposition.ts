@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { installQuestGuides } from './questGuides';
+import { installCompendiumAchievements } from './compendiumAchievements';
 import { lendViewValues } from '../shardfile/clientViewProgram';
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
 /** Client-only entered quest presentation over existing native owners. */
@@ -336,5 +338,9 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   if (rows.map !== undefined) installPageMap(ctx, rows.map, chapter);
   if (rows.chapter.publishFlags === true) publishChapterFlags(ctx, story.quest.id);
   if (rows.files.hints !== undefined && h.firstHints !== undefined) await installQuestHintFile(ctx, rows.files.hints);
+  // HOST-AUDIT HA19 (Wave 2): the quest section's guides, and its achievements that count the compendium filled
+  installQuestGuides(ctx);
+  const counters = facets.achievements;
+  if (counters !== null) installCompendiumAchievements(ctx, (name, total) => { counters.event(name, total); });
   return adventure;
 }

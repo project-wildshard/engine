@@ -5,6 +5,7 @@ import type { ShardContext } from '../shard/context';
 import type { CompendiumRules } from '../../../shared/game/compendium/rules';
 import { harvestViewValues } from '../population/timedHarvestBook';
 import { worldTime } from '@wildshard/engine/core/time';
+import { PAGE_MOMENT_ARRAYS, pageMoments } from './pageMoments';
 
 /**
  * HOST-AUDIT HA16: what every entered page lends its view programs with no owner row, so a shard's view module can read
@@ -26,6 +27,11 @@ import { worldTime } from '@wildshard/engine/core/time';
  * arrays (an `arrays` row's `id`):
  * - `compendium.places`: per compendium entry with a place, in entry order: its x, z, radius and whether it is seen (1, or 0);
  *   zeros past the entries and before the compendium installs.
+ * - `quest.guides.<guide id>` (HA19, Wave 2): a quest guide on this page (quest/questGuides.ts): whether it stands shown,
+ *   its x, y, z, then its moments (shardfile/pageMoments.ts: kind 1 it stands, 2 it fades, at its feet).
+ * - `quest.spawns.<owner id>` (HA19, Wave 2): a quest spawn owner's puff cues as the server says them, its moments (kind
+ *   1, at the cue's point).
+ * Both read zeros until their owner installs.
  */
 export const PAGE_VIEW_VALUES = ['sky', 'combat', 'quest.flags', 'water', 'viewer', 'harvest', 'time'] as const;
 export const PAGE_VIEW_ARRAYS = ['compendium.places'] as const;
@@ -37,6 +43,9 @@ export function lendCompendiumToViews(scope: Scope, state: CompendiumRules): voi
   compendiums.set(scope, state);
   scope.onDispose(() => { if (compendiums.get(scope) === state) compendiums.delete(scope); });
 }
+
+/** The entered page's compendium, once it has installed (one a scope). */
+export function enteredCompendium(scope: Scope): CompendiumRules | undefined { return compendiums.get(scope); }
 
 /** A page source's reader, or null for a source the page does not lend. */
 export function pageViewValues(ctx: ShardContext, source: string): ((field: string) => number) | null {
@@ -67,6 +76,10 @@ export function pageViewValues(ctx: ShardContext, source: string): ((field: stri
 
 /** A page array's reader (`length` values, read whole once a frame), or null for an array the page does not lend. */
 export function pageViewArray(scope: Scope, id: string, length: number): (() => ArrayLike<number>) | null {
+  if (PAGE_MOMENT_ARRAYS.some(prefix => id.startsWith(prefix))) {
+    const moments = ownedArray(Float64Array, length, { owner: 'shardfile/view-page-values', asset: 'page-moments', kind: 'scratch' });
+    return () => { const source = pageMoments(scope, id); if (source === undefined) moments.fill(0); else source.write(moments); return moments; };
+  }
   if (id !== 'compendium.places') return null;
   const out = ownedArray(Float64Array, length, { owner: 'shardfile/view-page-values', asset: 'compendium-places', kind: 'scratch' });
   return () => {
