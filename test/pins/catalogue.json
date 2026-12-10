@@ -593,9 +593,9 @@
     {
       "slug": "driftwood-isle",
       "name": "Driftwood Isle",
-      "uploadNumber": 16,
-      "hash": "29e62a278839af4ec0cbf62eab81de59e636326fb67f7920c13b61ee0e5a621a",
-      "shardVersion": "0.0.15"
+      "uploadNumber": 17,
+      "hash": "09925ff2196c7b0c509286db74532cda00b739d5a98ddb8da755f2e7ec80ecb2",
+      "shardVersion": "0.0.16"
     },
     {
       "slug": "far-reach",
