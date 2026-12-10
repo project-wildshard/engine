@@ -29,3 +29,12 @@ CameraFX springs its kicks on `worldTime.realDt`, so a hit-stop doesn't slow the
 
 A lent object a `visible` channel claims is hidden at the claim, so it never draws a frame before the program's first
 landing (the old quest views hid the pool's trickle at install). The claim still restores its own state at the end.
+
+## A shard row over camps runs on a native assembly
+
+The forest zone's rain shelter moved into its own decision row (one shard-bound row naming its camps, `camp.goal` and
+`camp.centre`). On a zone with a runtime plan it never ran: the assembly's keeper takes every actorless row, and nothing
+of the assembly runs a shard row with no bodies (the body scripts run only rows over `sim/bodies`, which is why the
+keeper takes them: so the declared host never runs the island's barrel row twice). Now a shard-bound row binding no
+actor and no body is the declared host's. Shipped products: the one such row anywhere today binds bodies, so it stays
+kept; nothing else moves.

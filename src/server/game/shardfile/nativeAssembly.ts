@@ -105,11 +105,14 @@ const mergedIntake = (a: EncounterIntake, ...more: readonly EncounterIntake[]): 
  * OF22b0: what a native assembly's hosts keep beside declared creature rows. Its bodies are its hosts' own (a declared id
  * one of them stands refuses as it spawns, `SimHost.spawn`); its decision rows are every row that binds a body no declared
  * spawn is, which its `decisions` host lends to the bodies that bind them. A row binding both refuses at preparation.
+ * HOST-AUDIT HA15: a shard-bound row that binds no actor and no declared body (a zone's rules over its camps) is no host's
+ * of the assembly, so the declared host runs it; a shard row over `sim/bodies` stays the body scripts' own.
  */
-function assemblyKeeper(shard: Shardfile, sections: ReadonlyMap<string, unknown>, brained: ReadonlySet<string>): ReturnType<typeof keeperOwnership> {
+export function assemblyKeeper(shard: Shardfile, sections: ReadonlyMap<string, unknown>, brained: ReadonlySet<string>): ReturnType<typeof keeperOwnership> {
   const declared = new Set(shard.creatures.spawns.map(row => row.id));
   return { actors: new Set(), scripts: new Set(decisionScriptsFromSections(sections).flatMap(row => {
-    const ids = Object.values(row.actors); return ids.length === 0 || ids.some(id => !declared.has(id)) || brained.has(row.id) ? [row.id] : []; })) };
+    const ids = Object.values(row.actors), unbound = 'shard' in row.binding && Object.keys(row.bodies ?? {}).length === 0;
+    return (ids.length === 0 && !unbound) || ids.some(id => !declared.has(id)) || brained.has(row.id) ? [row.id] : []; })) };
 }
 /** OF23d, OF30: a ground boss's decision rides its binding: its body port binds it (a boss fight's declared body), so the
  *  keeper keeps that row even when every actor it binds is a declared spawn (FORMAT-PRUNE FP20: no species programme). */
