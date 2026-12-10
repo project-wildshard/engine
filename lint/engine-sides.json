@@ -2033,6 +2033,7 @@
     "src/shared/game/localSaveKeys.ts": "shared",
     "src/shared/game/looks/dayClock.ts": "shared",
     "src/shared/game/looks/daySkyInput.ts": "shared",
+    "src/shared/game/looks/paintedRows.ts": "shared",
     "src/shared/game/looks/worldDay.ts": "shared",
     "src/shared/game/looks/dayLookPresets.ts": "shared",
     "src/shared/game/looks/keyedSkyClock.ts": "shared",
