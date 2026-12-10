@@ -168,6 +168,15 @@ conclusion. All seven must succeed; a timeout, cancelled run, changed run
 identity or dispatch refusal holds qualification. Each red receiver gets
 one issue per engine candidate in that shard; repeated reds reuse it.
 
+The receivers install `ring3/<engine>`, never the raw commit: a Git
+install of a raw commit lacks the boot stamps Git ignores, and every
+receiver's `select-candidate.mjs` refuses it. `ring-3.yml` with
+`pack_only: true` only pushes that ref (no receiver, no aggregate).
+The local two-commit check (`src/scripts/shard-check.ts --baseline
+<sha>`) uses it: each leg reuses an existing `ring3/<engine>` or packs
+one, checks the packed commit's first parent is the engine commit, and
+sends that.
+
 `NIGHTLY_APP_CLIENT_ID` and `NIGHTLY_APP_PRIVATE_KEY` already exist on
 engine. The App must be installed on the seven shard repos with Actions
 write (dispatch and read runs) and Issues write. The workflow requests a

@@ -67,3 +67,39 @@ sliced (none of it is a zone's motion):
   it) and the server's secret projection (`nativeSecret.ts` reads the
   `quest.views` row). Only the mill wheel's speed, the pool's look
   params and the puffs are view; the rest is HA19's quest table.
+
+## HA3: the replay, run
+
+`shard-check.ts --baseline b15f081c1 --candidate 39aca2625` (main with
+the fix) over Pine, Nalati and Driftwood. Both legs packed by
+`pack_only` runs (candidate `ring3/39aca2625` = 6379171d7, baseline
+`ring3/b15f081c1` = 1f87f315e). Verdict **pass**: all three receivers
+green on main (Pine 48477694047, Nalati 48477694277, Driftwood
+48477693921: build, tests, the 1800-tick owned journey, product
+admission).
+
+The baseline leg was the wrong choice: b15f081c1 (just before the first
+HA3 sweep) declares format 0.96.0, and the shards' sdk 0.10.5 needs
+0.101's `./worldFieldBytes`, so Pine and Nalati could not build on it
+(48477694350, 48477694088; Driftwood's passed). Those were the "red
+Ring 3 candidate dispatches" another lane saw; they were the baseline,
+not a fault in the shards. A baseline must be an engine the shards'
+current sdk can build: their own pin (`installed-engine.mjs`, v0.1.134
+`db7d3170c` today). A second run against it follows below.
+
+The second run: `--baseline db7d3170c` (v0.1.134, the shards' pin)
+`--candidate 2928a5568` (main with both of this lane's pushes). Verdict
+**pass**, six of six green: on main Pine 48480209074, Nalati
+48480209268, Driftwood 48480209014; on v0.1.134 Pine 48480209463,
+Nalati 48480209112, Driftwood 48480209380. Same shard commits on both
+legs. So HA3's engine changes since the pin (four comment sweeps, the
+two fallbacks) leave the three zones' builds, tests and journeys as
+they were.
+
+## HA16: the format step
+
+shard-format 0.103.0 (tag at 050708bf) deprecates the three kinds and
+the page-life file (`views.ambient-life`, `views.quest-views`), no
+migration. Codex's three rounds also closed holes in the delete gate's
+usage record (`project/journal/2026-12-10-host-audit-ha16-format.md`
+there). Not pinned here: that is `ha-engine`'s.
