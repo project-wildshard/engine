@@ -1,4 +1,6 @@
+import {createHash} from 'node:crypto';
 import {describe, expect, it} from 'vitest';
+import {chainIdOf, FORMAT_MIGRATIONS} from '@wildshard/format/formatMigrations';
 import {SHARDFILE_VERSION} from '@wildshard/format/version';
 import {expectedCopyOf} from '../src/cook/game/cookProvenance';
 import {apiSource} from '../src/cook/game/cookWorker';
@@ -51,5 +53,23 @@ describe('the API copy the cook must match', () => {
     const rows = [{raw: hash(1), format: '0.1.0.1', hash: hash(2), chainId: 'a', status: 'ok'}, {raw: hash(1), format: '0.1.0.4', hash: hash(3), chainId: 'b', status: 'ok'}];
     expect(expectedCopyOf(hash(1), rows, '0.1.0.4')).toEqual({chainId: 'b', digest: hash(3)});
     expect(expectedCopyOf(hash(1), rows, '0.1.0.9')).toBeUndefined();
+  });
+});
+
+/** API per-chain copies (HOST-AUDIT Wave 1): while a format move's new chain has its copy beside the old one, a block lists
+ *  `migrationsByChain` by chain id; the cook takes its own chain's list, and the old `migrations` when its chain has none. */
+describe('the API copy for this engine\'s chain', () => {
+  const own = chainIdOf(FORMAT_MIGRATIONS, (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex'));
+  const copy = (raw: string, digest: string, chainId: string): unknown => ({raw, format: SHARDFILE_VERSION, hash: digest, chainId, status: 'ok'});
+  const listing = {shards: [
+    {slug: 'moved', channels: {staging: {raw: hash(20), migrations: [copy(hash(20), hash(91), 'o'.repeat(64))],
+      migrationsByChain: {[own]: [copy(hash(20), hash(92), own)], ['n'.repeat(64)]: [copy(hash(20), hash(93), 'n'.repeat(64))]}}}},
+    {slug: 'unmoved', channels: {staging: {raw: hash(21), migrations: [copy(hash(21), hash(94), 'o'.repeat(64))],
+      migrationsByChain: {['n'.repeat(64)]: [copy(hash(21), hash(95), 'n'.repeat(64))]}}}},
+  ]};
+  const api = apiSource('https://api.example', (async () => Response.json(listing)) as unknown as typeof fetch);
+  it('takes its own chain\'s copy, else the one the old list names', async () => {
+    expect(await api.heads('staging')).toEqual([{slug: 'moved', hash: hash(20), expected: {chainId: own, digest: hash(92)}},
+      {slug: 'unmoved', hash: hash(21), expected: {chainId: 'o'.repeat(64), digest: hash(94)}}]);
   });
 });

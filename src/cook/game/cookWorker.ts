@@ -24,6 +24,7 @@ import * as v from 'valibot';
 import {shardSlugOf} from '@wildshard/format/standaloneCatalogue';
 import {ShardfileHashSchema, ShardSlugSchema} from '@wildshard/format/uploadWire';
 import {SHARDFILE_VERSION} from '@wildshard/format/version';
+import {chainIdOf, FORMAT_MIGRATIONS} from '@wildshard/format/formatMigrations';
 import {MAX_SHARDFILE_BYTES} from '@wildshard/format/uploadCaps';
 import {readTar} from '@wildshard/format/tar';
 import {cookReceipt, type CookJobReport} from './cookJob';
@@ -67,15 +68,20 @@ const UploadRefSchema: v.GenericSchema<unknown, UploadRef> = v.pipe(v.object({..
 /** `GET /api/catalogue`: it answers before a grid is set, unlike the `catalogue.json` a build bakes. */
 /** J275 (AC17): a channel's pointer names the raw upload (`raw`); the cook downloads and migrates that, as for `live`. The API
  *  sends every channel's block for every slug and leaves `raw` out where the channel has no pointer. */
-/** CP2b2b: each block also lists the API's migrated copies (`migrations`), whose digest the cook's own copy must match. */
-interface ChannelHead {readonly shardVersion?: string | undefined; readonly uploadNumber?: number | undefined; readonly raw?: string | undefined; readonly migrations?: readonly ListedCopy[] | undefined}
+/** CP2b2b: each block also lists the API's migrated copies (`migrations`), whose digest the cook's own copy must match. API
+ *  HOST-AUDIT per-chain copies: while a format move's new chain has a copy beside the old one, `migrationsByChain` keys the
+ *  list an engine on each chain reads by its chain id; `migrations` stays the old chain's, for engines that name none. */
+interface ChannelHead {readonly shardVersion?: string | undefined; readonly uploadNumber?: number | undefined; readonly raw?: string | undefined; readonly migrations?: readonly ListedCopy[] | undefined; readonly migrationsByChain?: Readonly<Record<string, readonly ListedCopy[]>> | undefined}
 const ListedCopySchema: v.GenericSchema<ListedCopy> = v.object({raw: ShardfileHashSchema, format: v.string(), hash: v.optional(ShardfileHashSchema), chainId: v.string(), status: v.string()});
-const ChannelHeadSchema: v.GenericSchema<unknown, ChannelHead> = v.pipe(v.object({...wireUploadFields, raw: v.optional(ShardfileHashSchema), migrations: v.optional(v.array(ListedCopySchema))}), v.transform(({uploadNumber, revision, shardVersion, version, ...row}) => ({...row, uploadNumber: uploadNumber ?? revision, shardVersion: shardVersion ?? version})));
+const ChannelHeadSchema: v.GenericSchema<unknown, ChannelHead> = v.pipe(v.object({...wireUploadFields, raw: v.optional(ShardfileHashSchema), migrations: v.optional(v.array(ListedCopySchema)), migrationsByChain: v.optional(v.record(v.string(), v.array(ListedCopySchema)))}), v.transform(({uploadNumber, revision, shardVersion, version, ...row}) => ({...row, uploadNumber: uploadNumber ?? revision, shardVersion: shardVersion ?? version})));
 interface Channels {readonly staging?: ChannelHead | undefined; readonly preview?: ChannelHead | undefined; readonly production?: ChannelHead | undefined}
 const CatalogueSchema: v.GenericSchema<unknown, {readonly shards: readonly {readonly slug: string; readonly live?: UploadRef | undefined; readonly preview?: UploadRef | undefined; readonly channels?: Channels | undefined}[]}> = v.object({shards: v.array(v.object({slug: ShardSlugSchema, live: v.optional(UploadRefSchema), preview: v.optional(UploadRefSchema), channels: v.optional(v.object({staging: v.optional(ChannelHeadSchema), preview: v.optional(ChannelHeadSchema), production: v.optional(ChannelHeadSchema)}))}))});
-/** The head with the API's copy of it attached when one is listed at the engine's format. */
+/** The migration chain this engine's cook runs (`cookJob.ts`), as the API keys `migrationsByChain`. */
+const COOK_CHAIN_ID = chainIdOf(FORMAT_MIGRATIONS, (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex'));
+/** The head with the API's copy of it attached when one is listed at the engine's format: the copy this engine's chain made
+ *  when the API lists one per chain, else the one copy it lists. */
 function withExpected(head: CatalogueRow, channels: Channels | undefined): CatalogueRow {
-  const listed = [channels?.staging, channels?.preview, channels?.production].flatMap(block => block?.migrations ?? []);
+  const listed = [channels?.staging, channels?.preview, channels?.production].flatMap(block => block?.migrationsByChain?.[COOK_CHAIN_ID] ?? block?.migrations ?? []);
   const expected = expectedCopyOf(head.hash, listed, SHARDFILE_VERSION);
   return expected === undefined ? head : {...head, expected};
 }

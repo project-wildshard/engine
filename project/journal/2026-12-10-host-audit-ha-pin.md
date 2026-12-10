@@ -115,3 +115,11 @@ decisions; and typed reads in place of the `Reflect.get` readers that
   branch.
 - Flock tints follow their bird (Codex round 1).
 - Page cues without gameplay.cues (w1-pine patch).
+- The cook reads its own chain's copy. api-server 16804a0 (not yet
+  deployed) keeps other chains' copies beside the old ones
+  (`chain_copies`) and lists them per chain in `migrationsByChain`;
+  `migrations` stays the old chain's for engines that name none. The
+  cook now takes `migrationsByChain[its chainIdOf]`, else `migrations`.
+  So a format move on the API no longer breaks v0.1.134 and v0.1.135
+  cooks, and this pin can read the 0.109 copies as soon as the API
+  lists them. The cook hash is unchanged (1.42.0, 44a525a6).
