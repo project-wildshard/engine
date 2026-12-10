@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Meta LEAN-RELEASE LR1 (D1): no timer; one on-demand command a lane runs. It refuses while a release holds the lock,
-// outside 08:00 to 22:00 Cancún, within an hour of the last cut and when main has nothing new; otherwise it runs the
-// whole train in one go. Its dry run decides and lists the steps and runs nothing. Made-up receipts and proof folders
+// within an hour of the last cut and when main has nothing new, at any hour (D12; only a timer keeps 08:00 to 22:00
+// Cancún); otherwise it runs the whole train in one go. Its dry run decides and lists the steps and runs nothing. Made-up receipts and proof folders
 // only; nothing is released.
 // oxlint-disable-next-line import/no-nodejs-modules -- A fixture proof folder.
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {publishedRefs, cancunHour, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
+import {publishedRefs, cancunHour, inReleaseHours, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -18,15 +18,13 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: t
 const NOW = Date.parse('2026-12-01T18:00:00Z');
 const due = (status: string, hoursAgo = 5) => ({status, tag: 'v0.1.9', newCommits: 12, cutAt: new Date(NOW - hoursAgo * 3_600_000).toISOString()});
 
-test('decide: refuses each of the four (lock, hour, window, nothing new) and starts otherwise (LEAN-RELEASE LR1)', () => {
+test('decide: refuses each of the three (lock, window, nothing new) and starts otherwise (LEAN-RELEASE LR1)', () => {
   expect(decide({due: due('due'), green: true, now: NOW})).toEqual({start: true, tag: 'v0.1.10', why: '12 commits since v0.1.9, cut 5 h ago; main green; no release running'});
   // 1. a release holds release.lock
   expect(decide({due: due('due'), holder: {tag: 'v0.1.10', lane: 'sonnet-rel10'}, green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.10 is running, lane sonnet-rel10; one release at a time'});
   // 2. the last cut is under 60 minutes old
   expect(decide({due: due('waiting', 0.75), green: true, now: NOW})).toMatchObject({start: false, why: 'v0.1.9 was cut 45 min ago; at most one cut an hour (meta LEAN-RELEASE D1)'});
-  // 3. outside 08:00 to 22:00 Cancún
-  expect(decide({due: due('due'), green: true, now: Date.parse('2026-12-02T04:00:00Z')})).toMatchObject({start: false, why: 'it is 23:00 Cancún; releases start from 08:00 to 22:00 (meta LEAN-RELEASE D1)'});
-  // 4. main has nothing new
+  // 3. main has nothing new
   expect(decide({due: due('no-change'), green: true, now: NOW})).toMatchObject({start: false, why: 'main has nothing new since v0.1.9'});
   expect(decide({due: due('due'), green: true, eligible: null, now: NOW})).toMatchObject({start: false, why: 'no eligible green main CI carries commits since v0.1.9'});
   expect(decide({due: due('due', 1), green: true, now: NOW}).start).toBe(true);
@@ -77,25 +75,35 @@ test('a failed step\'s HOLD names its last error line, not only its exit code (F
   expect(stepHold('v0.1.10', 'tag', '', 'SIGTERM')).toMatch(/^HOLD v0\.1\.10 train\. tag: failed \(exit SIGTERM\);/u);
 });
 
-test('decide: starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year (LEAN-RELEASE D1)', () => {
+test('decide: a timer starts a release only from 08:00 to 22:00 Cancún, UTC-5 all year (LEAN-RELEASE D1)', () => {
   const at = (utc: string) => Date.parse(`2026-12-01T${utc}:00Z`);
   const cut = (now: number) => ({...due('due'), cutAt: new Date(now - 5 * 3_600_000).toISOString()});
   expect(cancunHour(at('13:00'))).toBe(8);
   expect(cancunHour(at('02:59'))).toBe(21);
   expect(cancunHour(at('03:00'))).toBe(22);
-  for (const utc of ['13:00', '20:00', '02:59']) expect(decide({due: cut(at(utc)), green: true, now: at(utc)}).start).toBe(true);
+  for (const utc of ['13:00', '20:00', '02:59']) {
+    expect(inReleaseHours(at(utc))).toBe(true);
+    expect(decide({due: cut(at(utc)), green: true, now: at(utc), timer: true}).start).toBe(true);
+  }
   for (const utc of ['12:59', '03:00', '08:00']) {
-    expect(decide({due: cut(at(utc)), green: true, now: at(utc)})).toMatchObject({start: false, why: expect.stringMatching(/Cancún; releases start from 08:00 to 22:00/u)});
+    expect(inReleaseHours(at(utc))).toBe(false);
+    expect(decide({due: cut(at(utc)), green: true, now: at(utc), timer: true})).toMatchObject({start: false, why: expect.stringMatching(/Cancún; a timer starts releases from 08:00 to 22:00/u)});
   }
 });
 
-test('decide: the hours waiver (ALLOW_OUTSIDE_RELEASE_HOURS) lifts only the hours (meta asks 12-02 row 37)', () => {
-  const now = Date.parse('2026-12-03T04:10:00Z');
+// Jake 2026-12-10: "Ok the timer is off and it's on demand so we can nuke the 10pm to 8am quiet period for on demand, and
+// keep it for timers" (meta LEAN-RELEASE D12).
+test('decide: an on-demand release has no hours; every other gate stays (LEAN-RELEASE D12)', () => {
+  const now = Date.parse('2026-12-03T08:00:00Z'); // 03:00 Cancún
   const cut = {...due('due'), cutAt: new Date(now - 5 * 3_600_000).toISOString()};
-  expect(decide({due: cut, green: true, now}).start).toBe(false);
-  expect(decide({due: cut, green: true, now, waiver: 'Jake 12-02 23:10'}).start).toBe(true);
-  expect(decide({due: cut, green: true, now, waiver: 'Jake 12-02 23:10', holder: {tag: 'v0.1.9', lane: 'x'}}).start).toBe(false);
-  expect(decide({due: {...cut, status: 'waiting'}, green: true, now, waiver: 'Jake 12-02 23:10'}).start).toBe(false);
+  expect(cancunHour(now)).toBe(3);
+  expect(decide({due: cut, green: true, now})).toMatchObject({start: true, tag: 'v0.1.10'});
+  expect(decide({due: cut, green: true, now, timer: true})).toMatchObject({start: false, why: 'it is 03:00 Cancún; a timer starts releases from 08:00 to 22:00 (meta LEAN-RELEASE D1, D12)'});
+  expect(decide({due: cut, green: true, now, holder: {tag: 'v0.1.9', lane: 'x'}}).start).toBe(false);
+  expect(decide({due: {...cut, status: 'waiting'}, green: true, now}).start).toBe(false);
+  expect(decide({due: {...cut, status: 'no-change'}, green: true, now}).start).toBe(false);
+  expect(decide({due: cut, green: true, eligible: null, now}).start).toBe(false);
+  expect(decide({due: cut, green: false, now}).start).toBe(false);
 });
 
 test('the receipts: engine main green or red from main-watch (other repos ignored); who started a tag by hand', () => {
@@ -132,7 +140,8 @@ test('FER26: a prepared tag that held resumes for the lane that started it, or a
   expect(resumable(refs, back, ['v0.1.112'], 'opus-b')).toBeUndefined();
   expect(resumable(refs, '16:37 UTC opus-a HOLD v0.1.112 train. staging: x', [], 'opus-a')).toBeUndefined();
   expect(decide({due: due('waiting', 0.5), green: true, resume: 'v0.1.112', now: NOW})).toEqual({start: true, tag: 'v0.1.112', resume: true, why: 'v0.1.112 resumes: prepared and held (FER26); no release running'});
-  expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: Date.parse('2026-12-01T06:00:00Z')}).start).toBe(false);
+  expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: Date.parse('2026-12-01T06:00:00Z'), timer: true}).start).toBe(false);
+  expect(decide({due: due('no-change'), green: true, resume: 'v0.1.112', now: Date.parse('2026-12-01T06:00:00Z')}).start).toBe(true);
   expect(decide({due: due('no-change'), holder: {tag: 'v0.1.112', lane: 'sonnet-rel112'}, green: true, resume: 'v0.1.112', now: NOW}).start).toBe(false);
 });
 

@@ -387,9 +387,16 @@ history. At most one cut an hour (meta LEAN-RELEASE D1).
 automatic release: any lane with a landed ship row runs
 `WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live` (without
 `--live`, a dry run: the decision and the train's steps). It refuses
-while a release holds the lock, within an hour of the last cut, outside
-08:00 to 22:00 Cancún, and when main has nothing new or no eligible
-green main CI carries it. Otherwise it picks the next version and runs
+while a release holds the lock, within an hour of the last cut, and
+when main has nothing new or no eligible green main CI carries it. It
+has no hours: an on-demand release starts at any hour, overnight too
+(meta LEAN-RELEASE D12; Jake, 2026-12-10: "Ok the timer is off and
+it's on demand so we can nuke the 10pm to 8am quiet period for on
+demand, and keep it for timers"). The 08:00 to 22:00 Cancún window
+binds only a timer-driven run (`decide({ timer: true })`,
+`inReleaseHours`); nothing schedules one today. No waiver is needed:
+`ALLOW_OUTSIDE_RELEASE_HOURS` is gone, and a step never carries it if
+a shell still exports it. When nothing refuses, it picks the next version and runs
 the preflight, the staging train with the production page upload beside
 it (`release-production.mjs vX.Y.Z --upload`), then the production half
 (`release.sh vX.Y.Z --production`), all under the lock. Its static
@@ -511,8 +518,8 @@ and [consistency contract](https://developers.cloudflare.com/r2/reference/consis
 
 **Start it with one command (meta LEAN-RELEASE D1).**
 `WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live`, from the
-canonical checkout on the MacBook, 08:00 to 22:00 Cancún, at most one cut
-an hour. Nothing starts a release on its own.
+canonical checkout on the MacBook, at any hour, at most one cut an hour
+(LEAN-RELEASE D12). Nothing starts a release on its own.
 
 **A release fixes its own problems (Jake, 2026-11-30).** A problem the
 release hits while it releases (a held signing, a stalled server, a

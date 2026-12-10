@@ -4,7 +4,7 @@ export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
-  eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, waiver?: string,
+  eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, timer?: boolean,
 }): { start: boolean, tag: string, why: string, resume?: boolean };
 export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
   { sha: string, newCommits: number } | null;
@@ -16,6 +16,7 @@ export function signingKey(env?: Record<string, string | undefined>, file?: stri
 export const CANCUN_OFFSET_HOURS: number;
 export const DAY_HOURS: { from: number, to: number };
 export function cancunHour(now: number): number;
+export function inReleaseHours(now: number): boolean;
 export const PRODUCTION_PAGE: string;
 export function doctorKey(pinned: string, env?: Record<string, string | undefined>, file?: string): string | undefined;
 export function stepHold(tag: string, step: string, stderr: string, exit: number | string | null): string;
