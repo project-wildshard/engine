@@ -108,10 +108,10 @@
     },
     {
       "slug": "open-plot-night-market",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "f935a95af7dba902e21d3e93e2ac14ebe5eb5391c15e3481dc1f36a70fb884a0",
-      "bytes": 19340288
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "a3de6a0786151080238129fe7db09c720d587886f056c9de57811332289c9339",
+      "bytes": 18921984
     },
     {
       "slug": "open-plot-patchwork-fairground",
