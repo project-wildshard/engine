@@ -5,6 +5,7 @@ import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { ShardRows } from '@wildshard/format/rows';
 import type { ShardCreatures } from '@wildshard/format/creatures';
+import { bodyAiStream } from '../../../shared/game/shardfile/creatureCamps';
 import { stepCreatureLift } from '../../../shared/game/animation/creaturePoses';
 import { createMemoryActionBrain } from '../ai/brain';
 import type { DeclaredBrainPorts } from './brainRuntime';
@@ -67,7 +68,7 @@ export function dataGroundBrains(host: SimHost, rows: ShardRows, spawns: ShardCr
     const spawn = byId.get(actor.entityId);
     const binding = bindContact(actor, spawn?.strike, declaration.attackDuration, 'Skirmisher'), target = binding.target;
     const herd = herdOf(spawn?.group);
-    const observation = { dt: 0, player: actor.position, calm: false, rng: host.rng.stream('ai'), herd,
+    const observation = { dt: 0, player: actor.position, calm: false, rng: bodyAiStream(host, actor.entityId), herd,
       retainAttackCooldownOnHit: spawn !== undefined && species.get(spawn.species)?.temperament !== undefined,
       sound: (_cue: string) => undefined,
       steer: (body: AnimalSim, yaw: number, speed: number, turn: number) => { body.setMotion(yaw, speed, turn); },
@@ -96,7 +97,7 @@ export function dataGroundBrains(host: SimHost, rows: ShardRows, spawns: ShardCr
     const binding = bindContact(actor, spawn.strike, declaration.swingDuration, 'Guardian');
     const target = binding.target;
     const context = { dt: 0, player: actor.position, calm: false,
-      rng: host.rng.stream('ai'),
+      rng: bodyAiStream(host, actor.entityId),
       world: { hold: { x: spawn.at[0], z: spawn.at[2], r: declaration.wakeRadius,
         guardR: declaration.guardRadius, floorAt: (x: number, z: number) => host.groundHeightAt(x, z) } },
       heightAt: (x: number, z: number) => host.groundHeightAt(x, z),

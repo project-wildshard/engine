@@ -12,6 +12,7 @@ import { parseNativeLoadoutRow, type NativeLoadoutRowSchema } from '@wildshard/f
 import { decisionRuntime, ShardDecisions, type DecisionRuntime } from '../shardfile/decisions';
 import { installSimReads } from '../shardfile/simReads';
 import { WorldTargetHost } from '../../../shared/game/shardfile/worldTargets';
+import { bindCampStreams } from '../../../shared/game/shardfile/creatureCamps';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 import { parseWorldTargets, worldTargetRules } from '@wildshard/format/worldTargets';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
@@ -525,6 +526,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
   if (host.level.id !== levelId || host.level.seed !== shard.identity.seed || host.entities.size !== shard.creatures.spawns.length || shard.creatures.spawns.some((row) => !host.entities.has(row.id))) throw new Error('Shardfile simulation host mismatch');
   try {
     const creatures = prepareCreaturePolicies(shard.rows, shard.creatures);
+    // HOST-AUDIT Wave 2: a camp saying `stream: 'own'` gives its bodies' brains its own ai stream
+    bindCampStreams(host, { creatures });
     installCreatureSensesContract(host, shard.rows, creatures.spawns);
     installCreatureVolumes(host, shard, assets);
     if (ports.brains === undefined && shard.runtime === null) installDataCreatureBands(host, shard.rows, creatures);

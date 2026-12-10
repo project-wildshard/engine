@@ -5,7 +5,8 @@
  * inline in its owner's update where the owner calls the frame slot it lends (rows `slot`).
  */
 import {isJsonData} from '@wildshard/format/json';
-import { Vector3, type InstancedMesh } from 'three';
+import { Color, Vector3, type InstancedMesh, type Object3D } from 'three';
+import { DomePuffs } from '@wildshard/engine/fx/groundFx';
 import { admitScriptV2 } from '@wildshard/format/scriptAdmissionV2';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import { viewProgram, type ViewProgram, type ViewSlots, type ViewTell } from '@wildshard/engine/script/viewProgram';
@@ -98,9 +99,34 @@ export async function installViewDraws(ctx: ShardContext, rows: object): Promise
   }
 }
 
+/** HOST-AUDIT HA19 (Wave 2, format 0.110): a program's own puff pools (`puffs`: each `count` dome spheres in `color`, the
+ *  engine's dome effect, hidden), added to the scene for the scope's life and lent to the program's channels and
+ *  transforms as objects `<id>.<n>` (n from 0): its module moves and scales each (an `object` transform), shows it
+ *  (`visible`) and writes its `uAlpha` and `uTime` uniforms, as the engine's own puff pool does. Read off the rows. */
+export function installViewPuffs(ctx: ShardContext, rows: object, parent: Object3D): ReadonlyMap<string, Object3D> {
+  const puffs: unknown = Reflect.get(rows, 'puffs'), objects = new Map<string, Object3D>();
+  if (puffs === undefined) return objects;
+  if (!Array.isArray(puffs) || puffs.length > 8) throw new Error('Invalid view puffs');
+  for (const entry of puffs) {
+    const id: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'id') : undefined;
+    const color: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'color') : undefined;
+    const count: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'count') : undefined;
+    if (typeof id !== 'string' || typeof count !== 'number' || !Array.isArray(color) || color.length !== 3
+      || !color.every((value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0)) throw new Error('Invalid view puff pool');
+    const [r, g, b] = color as [number, number, number], pool = ctx.scope.own(new DomePuffs(parent, new Color(r, g, b), count));
+    for (const [n, mesh] of pool.meshes.entries()) {
+      const name = `${id}.${String(n)}`;
+      if (objects.has(name)) throw new Error(`View puff ${name} named twice`);
+      objects.set(name, mesh);
+    }
+  }
+  return objects;
+}
+
 export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'view.program' }>, module: Uint8Array): void {
   const world = ctx.game.runtime?.world;
   if (world === undefined || world === null) throw new Error('View program requires its entered world');
+  const puffs = installViewPuffs(ctx, row.rows, world.game.scene);
   const bytes = Uint8Array.from(module);
   admitScriptV2(bytes, { lane: 'view', ioBytes: row.rows.budget.ioBytes });
   const { system, slot } = row.rows;
@@ -126,7 +152,7 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
   const build = (): ViewProgram | null => viewProgram(bytes, row.rows, { scope: ctx.scope, player: world.player, camera: world.game.camera,
     ...(preparedMemory === undefined ? {} : { preparedMemory }),
     floor: piece => { const found = world.registry.get(piece); return found === undefined ? null : (x, z) => found.floor?.(x, z); },
-    slots: group => lentSlots.get(ctx.scope)?.get(group) ?? speciesPool(group), values: source => lentValues.get(ctx.scope)?.get(source) ?? pageViewValues(ctx, source), object: id => presentEntryOwner(ctx.scope, 'object', id) ?? attachedScenePart(ctx.product, id) ?? entryOwner(ctx.scope, 'object', id),
+    slots: group => lentSlots.get(ctx.scope)?.get(group) ?? speciesPool(group), values: source => lentValues.get(ctx.scope)?.get(source) ?? pageViewValues(ctx, source), object: id => puffs.get(id) ?? presentEntryOwner(ctx.scope, 'object', id) ?? attachedScenePart(ctx.product, id) ?? entryOwner(ctx.scope, 'object', id),
     cell: id => { const cell = lentCells.get(ctx.scope)?.get(id); if (cell === undefined) throw new Error(`View cell ${id} is not lent`); return cell; },
     tell: id => { const tell = lentTells.get(ctx.scope)?.get(id); if (tell === undefined) throw new Error(`View tell ${id} is not lent`); return tell; },
     array: id => { const read = lentArrays.get(ctx.scope)?.get(id) ?? pageViewArray(ctx.scope, id, row.rows.arrays?.find(entry => entry.id === id)?.length ?? 0); if (read === undefined || read === null) throw new Error(`View array ${id} is not lent`); return read; },
