@@ -197,9 +197,9 @@ test('deferred world assembly publishes live seeds before borrowing the living r
   const files = new Map<string, unknown>([['world.json', graph], ['other.json', dormant], ['catalogue.json', catalogue]]);
   const registry = new WorldRegistry();
   const context = { scope: owner, app: { registry }, game: { runtime: { world: { sky, registry } } },
-    product: { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }),
+    product: { has: (() => false) as never, shardfile: emptyShardfile({ slug: 'fixture-quay', name: 'Quay', author: 'Fixture', revision: 1, seed: 1 }),
       hasFile: (name: string) => files.has(name), url: (name: string) => name,
-      file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files.get(name)))) } } as ShardContext;
+      file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files.get(name)))) } } as unknown as ShardContext;
   const rows = parseWorldScenes({ version: 1, catalogue: 'catalogue.json', libraries: [], materials: [], steps: [],
     welds: [{ id: graph.id, file: { phone: TIER === 'phone' ? 'world.json' : 'other.json', desktop: TIER === 'desktop' ? 'world.json' : 'other.json' } }], placements: [{ id: 'quay-piece', model: 'shed', draw: 'single',
       drawnInto: { part: 'living.root', boxes: [0, 0, 0, 1, 1, 1] }, poses: [{ x: 0, y: 0, z: 0, yxz: { yaw: 0, scale: 1 } }], colliders: [] },
@@ -236,9 +236,9 @@ test('placements drawn into a frozen node register on it, and its named-place se
   const files = new Map<string, unknown>([['fabric.json', graph], ['catalogue.json', catalogue]]);
   const registry = new WorldRegistry();
   const context = { scope: owner, app: { registry }, game: { runtime: { world: { sky, registry } } },
-    product: { has: () => false, shardfile: emptyShardfile({ slug: 'fixture-fabric', name: 'Fabric', author: 'Fixture', revision: 1, seed: 1 }),
+    product: { has: (() => false) as never, shardfile: emptyShardfile({ slug: 'fixture-fabric', name: 'Fabric', author: 'Fixture', revision: 1, seed: 1 }),
       hasFile: (name: string) => files.has(name), url: (name: string) => name,
-      file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files.get(name)))) } } as ShardContext;
+      file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files.get(name)))) } } as unknown as ShardContext;
   const rows = parseWorldScenes({ version: 1, catalogue: 'catalogue.json', libraries: [], materials: [], steps: [], welds: [{ id: graph.id, file: 'fabric.json' }],
     placements: [{ id: 'stool@wall', model: 'stool', draw: 'merged', drawnInto: { part: 'fabric.wall', boxes: [0, 0, 0, 1, 1, 1, 2, 0, 0, 3, 1, 1] },
       poses: [{ x: 0.5, y: 0, z: 0.5, yxz: { yaw: 0, scale: 1 } }, { x: 2.5, y: 0, z: 0.5, yxz: { yaw: 0, scale: 1 } }], piece: { id: 'stool@wall' } }] });
