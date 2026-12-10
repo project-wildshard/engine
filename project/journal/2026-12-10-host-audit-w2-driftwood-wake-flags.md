@@ -24,3 +24,6 @@ flag ignores its row's begin until the flag holds. The Driftwood tape stays equa
 Codex round 2: a quest page's summons now waits on the wake flag too; a fight that wakes on the very death flag only
 its own chapter-filed win raises is refused by name; a native fight's boss row that names `flags` is refused (it reads
 none) rather than dropped. `OwnWakeFlags` carries the flag names. Tape still equal every tick.
+
+Codex round 3 (the last): a wake row that still files its own death flag is refused when that flag is another fight's
+`flags.won` (two writers of one flag). Tape still equal.

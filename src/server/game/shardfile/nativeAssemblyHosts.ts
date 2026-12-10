@@ -411,7 +411,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       // OF22c1: a wake row naming a declared spawn with a boss encounter wakes that fight, not the population's reserved body
       const fight = declaredWakeFight(product.shardfile, wake.spawn);
       return run => {
-        const declared = fight === undefined ? undefined : { ...fight, summon: () => { need(run.declared?.get(fight.entity), 'A declared wake needs its encounter').summon(); } };
+        const wonFlags = new Set(product.shardfile.encounters.flatMap(entry => { const won = (entry as { readonly flags?: { readonly won?: string } }).flags?.won; return won === undefined ? [] : [won]; }));
+        const declared = fight === undefined ? undefined : { ...fight, wonFlags, summon: () => { need(run.declared?.get(fight.entity), 'A declared wake needs its encounter').summon(); } };
         installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }), wake: { ...(row.population === undefined ? {} : { population: row.population }), encounter: wake.encounter, placement: { pool: { x: captain.pool.x, z: captain.pool.z }, arena: captain.arena }, cues: wake.cues.map(({ id, operation }) => ({ id, operation })) } }, run.context.restoring, declared);
       };
     }

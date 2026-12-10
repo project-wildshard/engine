@@ -26,7 +26,9 @@ const nativeChapter = v.strictObject({ id: chapterName, rows: ChapterDirectorSch
 export interface DeclaredWake { readonly encounter: string; readonly entity: string; readonly summon: () => void;
   /** HOST-AUDIT HA18: what the fight's own row names (`flags`): its wake flag (the wake row summons nothing), its won flag
    *  (the wake row files no death flag). Each half stays the wake row's while the fight names none. */
-  readonly own?: OwnWakeFlags }
+  readonly own?: OwnWakeFlags;
+  /** Codex HA18 r3: the won flags the shard's fights name (`flags.won`); the wake row's own death flag stays apart from them. */
+  readonly wonFlags?: ReadonlySet<string> }
 /** HA18: which of a wake row's two jobs the fight's own `flags` took over: the flags it names, absent where it names none. */
 export interface OwnWakeFlags { readonly wake?: string; readonly won?: string }
 /** Renderer-free chapter entry. Closed rows borrow the declared wake fight
@@ -87,6 +89,7 @@ function bindDeclaredWake(host: SimHost, input: unknown, declared: DeclaredWake)
   const row = parseWakeEncounter(input);
   // Codex HA18 r2: a fight that wakes on the very flag only its own win would raise (through this row) never wakes
   if (declared.own?.wake !== undefined && declared.own.won === undefined && declared.own.wake === row.deadFlag) throw new Error(`Encounter ${declared.encounter} wakes on ${row.deadFlag}, which only its own win raises`);
+  if (declared.own?.won === undefined && declared.wonFlags?.has(row.deadFlag) === true) throw new Error(`The wake row's death flag ${row.deadFlag} is another fight's won flag`);
   if (declared.own?.won === undefined) {
     host.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === declared.encounter && outcome === 'won') host.flags.set(row.deadFlag); }, host.scope);
     host.onStep(`${row.step}.declared`, () => {
