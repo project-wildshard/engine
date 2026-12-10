@@ -24,7 +24,7 @@ import type { KeyedSkyStyle, SkyKeyRow } from '@wildshard/format/keyedSky';
 import { graphicsMode } from '@wildshard/engine/core/graphicsMode';
 
 import { keyedSkyDay, type KeyedSkyDay, type SkyPreset } from '../../../shared/game/looks/keyedSkyClock';
-import { daySkyRow, photoSkyInput } from '../../../shared/game/looks/daySkyInput';
+import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, type PhotoKeyFiles } from '../../../shared/game/looks/daySkyInput';
 
 /**
  * Client-only day / night presentation from photographic keys (SHARD-PLATFORM M3, look-family rows): the backdrop half of a keyed sky,
@@ -50,9 +50,11 @@ import { daySkyRow, photoSkyInput } from '../../../shared/game/looks/daySkyInput
  * look loop a layer over every preset (`KeyedSky.look`); the presets' own numbers are never edited.
  */
 
-/** A key's file URLs (the row's `keyFiles`, `{id}` replaced by the key's id): the colour JPEG and its gain map. */
-function skyKeyFiles(style: KeyedSkyStyle, key: SkyKeyRow): { color: string; gain: string } {
-  return { color: style.keyFiles.color.replaceAll('{id}', key.id), gain: style.keyFiles.gain.replaceAll('{id}', key.id) };
+/** A key's file URLs: a `world/days` photo's own (`files`, by key id), else the look's `keyFiles` with `{id}` replaced by
+ *  the key's id: the colour JPEG and its gain map. */
+function skyKeyFiles(style: KeyedSkyStyle, key: SkyKeyRow, files?: KeyedSkyOptions['files']): { color: string; gain: string } {
+  const own = files?.[key.id];
+  return own ?? { color: style.keyFiles.color.replaceAll('{id}', key.id), gain: style.keyFiles.gain.replaceAll('{id}', key.id) };
 }
 
 const tmpC = new THREE.Color();
@@ -86,6 +88,8 @@ export interface KeyedSkyOptions {
   readonly trimKeys: boolean;
   /** a 512×256 environment equirect (a 128 cube) instead of 1024×512 */
   readonly smallEnv: boolean;
+  /** HOST-AUDIT HA6: each key's unpacked image and gain map, by key id, when a `world/days` photo dome names them */
+  readonly files?: Readonly<Record<string, PhotoKeyFiles>>;
 }
 
 /** The sky's two graphs' texture lender (the dome's and the environment pass's); their params are the `keyed sky` channels. */
@@ -208,8 +212,12 @@ class KeyedSky {
   private blobsOf(k: string): Promise<{ color: Blob; gain: Blob }> {
     let b = this.blobs.get(k);
     if (b === undefined) {
-      const files = skyKeyFiles(this.style, this.keyRow(k));
-      const get = async (url: string): Promise<Blob> => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.blob(); };
+      const files = skyKeyFiles(this.style, this.keyRow(k), this.opts.files);
+      // HOST-AUDIT HA6: a photo's file the product carries is read verified from it; any other is a URL
+      const get = async (url: string): Promise<Blob> => {
+        if (this.product.hasFile(url)) return new Blob([await this.product.file(url) as Uint8Array<ArrayBuffer>]);
+        const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.blob();
+      };
       b = Promise.all([get(files.color), get(files.gain)]).then(([color, gain]) => ({ color, gain }));
       b.catch(() => { this.blobs.delete(k); });
       this.blobs.set(k, b);
@@ -390,13 +398,16 @@ export function skyFaceOf(sky: SkyRig): SkyFace | null {
  *  row) packs the keys and halves the environment, read when the level asks for its look. */
 export function keyedSkyRender(product: ShardFolder, rows: { readonly channels: string;
   readonly looks: { readonly dome: string; readonly env: string }; readonly trim: { readonly shard: boolean; readonly grid: boolean } }): LookStrategy {
-  const trim = pageModeValue(rows.trim), look: unknown = product.section('look/keyed-sky');
-  // HOST-AUDIT HA6: a `world/days` row with a photo dome is the sky drawn, over the look's leftovers
-  const day = product.has('world/days') ? daySkyRow(product.section('world/days'), 'photo') : undefined;
-  return { compose: () => ({}), backdrop: keyedSkyBackdrop(day === undefined ? look : photoSkyInput(day, look), { packKeys: trim, smallEnv: trim, channels: rows.channels }, { product, ...rows.looks }) };
+  const trim = pageModeValue(rows.trim), options = { packKeys: trim, smallEnv: trim, channels: rows.channels };
+  // HOST-AUDIT HA6: a `world/days` row with a photo dome is the sky drawn, the look section no longer read (a row cooked
+  // before the leftovers repair gets it here, while its look is still there)
+  const day = product.has('world/days') ? daySkyRow(daySectionWithLeftovers(product), 'photo') : undefined;
+  const backdrop = day === undefined ? keyedSkyBackdrop(product.section('look/keyed-sky'), options, { product, ...rows.looks })
+    : keyedSkyBackdrop(photoSkyInput(day), { ...options, files: photoKeyFiles(day) }, { product, ...rows.looks });
+  return { compose: () => ({}), backdrop };
 }
 
-export function keyedSkyBackdrop(input: unknown, options: { readonly packKeys: boolean; readonly smallEnv: boolean; readonly channels: string }, looks: { readonly product: ShardFolder; readonly dome: string; readonly env: string }): SkyBackdropFactory {
+export function keyedSkyBackdrop(input: unknown, options: { readonly packKeys: boolean; readonly smallEnv: boolean; readonly channels: string; readonly files?: KeyedSkyOptions['files'] }, looks: { readonly product: ShardFolder; readonly dome: string; readonly env: string }): SkyBackdropFactory {
   const day = keyedSkyDay(input), dome = day.style.dome;
   if (options.packKeys) for (const id of Object.keys(day.style.keys)) {
     const row = day.style.packedKeys?.[id];
@@ -407,7 +418,7 @@ export function keyedSkyBackdrop(input: unknown, options: { readonly packKeys: b
     const { sky, scene, renderer, level, tier, look } = context;
     const phone = tier === 'phone', low = phone && graphicsMode() === 'low';
     const opts: KeyedSkyOptions = { envSteps: level.tiers?.[tier]?.envSteps === true, packKeys: options.packKeys,
-      trimKeys: low, smallEnv: phone && (options.smallEnv || low) };
+      trimKeys: low, smallEnv: phone && (options.smallEnv || low), ...(options.files === undefined ? {} : { files: options.files }) };
     const keyed = new KeyedSky(looks.product, day, renderer, scene, opts, mesh, g.material(looks.env), {
       lend: (name, texture) => { g.setTexture(looks.dome, name, texture); g.setTexture(looks.env, name, texture); } });
     await keyed.prepare();

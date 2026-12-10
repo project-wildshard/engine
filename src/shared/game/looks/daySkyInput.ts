@@ -1,24 +1,26 @@
 import type { DaySky } from '@wildshard/format/daySky';
+import { PHOTO_DOME_DEFAULTS, TOON_DOME_DEFAULTS } from '@wildshard/format/daySkyDefaults';
+import { skyLeftovers } from '@wildshard/format/daySkyLeftovers';
 import type { ToonLookRow } from '@wildshard/format/toonLook';
+import type { ShardFolder } from '../shardfile/shardFolder';
 import type { WorldDayRow } from './worldDay';
 
 /**
  * HOST-AUDIT HA6 (G2): the page draws the sky a `world/days` row carries. The row's `sky` is the one sky (a dome, look
- * keys in the clock's units, sky objects); the page's two sky renderers, the photo-keyed dome and the toon dome, read it
- * through this module, so a shard that edits its row sees the edit drawn.
+ * keys in the clock's units, the blend curves, sky objects); the page's two sky renderers, the photo-keyed dome and the
+ * toon dome, read it through this module, so a shard that edits its row sees the edit drawn.
  *
- * The format's `ha6-day-sky` repair writes the row from a look section's own clock (`look/keyed-sky`, or `look/toon`'s
- * `sky`). What the row has no field for stays in that section until the shard rebuilds on the generic sky (the format
- * says so): a keyed sky's response, curves, dome mesh, overcast ops and key file patterns, and a toon preset's lift, rim,
- * night and dusk. So each renderer's input is the look section with what the row holds laid over it, and a key's
- * leftovers come from the look's preset at the same point (else the nearest). The mapping is the repair's, read
- * backwards; where a value the look holds maps exactly onto the row's, the look's own number is kept (no rounding drift
- * on a round trip).
+ * The row holds everything the old look sections did, once the format's `ha6-sky-leftovers` repair has filled it: the
+ * curves, a toon key's lift, rim, night and dusk, each photo's unpacked image and gain map, the photo dome's radius.
+ * What only a renderer's tuning is (texture sizes, resident keys, overcast ops, the dome's mesh, the light's base, the
+ * moon disc) is that dome kind's default (`@wildshard/format/daySkyDefaults`). So neither renderer reads
+ * `look/keyed-sky` or `look/toon`'s `sky.day` any more; the toon look keeps its own dome, clouds and channels (HA7).
  *
  * Only what each renderer draws is read: a phase clock with a parametric path; a photo dome with no sky objects; a toon
- * dome with one placed mesh object as its cloud puffs; in each key, the look fields the renderer has a channel for. A
- * row asking for more (named keys, metered exposure, cloud shadow, sky textures, other objects, a key's exposure) is
- * refused by name until a renderer reads it. The clock's `mode` is the server's: the page follows the published day.
+ * dome with one placed mesh object as its cloud puffs; in each key, the look fields the renderer has a channel for, all
+ * of them (a preset has no default). A row asking for more (named keys, metered exposure, cloud shadow, sky textures,
+ * other objects, a key's exposure) is refused by name until a renderer reads it. The clock's `mode` is the server's:
+ * the page follows the published day.
  */
 
 type Json = Record<string, unknown>;
@@ -63,20 +65,14 @@ const KEYED_PRESET: readonly (readonly [string, string])[] = [
   ['far', 'far'], ['lamps', 'lamps'], ['sat', 'saturation'],
 ];
 
-/** A toon preset's fields and the sky look's paths they come from; `lift`, `rim`, `sky.night` and `dusk` have none. */
+/** A toon preset's fields and the sky look's paths they come from. */
 const TOON_PRESET: readonly (readonly [string, string])[] = [
   ['sky.zenith', 'dome.zenith'], ['sky.horizon', 'dome.horizon'], ['sky.below', 'dome.below'], ['sky.sunGlow', 'dome.glow'],
-  ['sky.cloudLit', 'clouds.lit'], ['sky.cloudShade', 'clouds.shade'],
+  ['sky.cloudLit', 'clouds.lit'], ['sky.cloudShade', 'clouds.shade'], ['sky.night', 'night'], ['lift', 'lift'], ['rim', 'rim'], ['dusk', 'dusk'],
   ['light', 'sun.colour'], ['lightI', 'sun.intensity'], ['hemiSky', 'ambient.sky'], ['hemiGround', 'ambient.ground'],
   ['hemiI', 'ambient.intensity'], ['fogNear', 'fog.near'], ['fogSun', 'fog.colour'], ['disc', 'disc.colour'],
   ['cloudShadow', 'clouds.shadow'],
 ];
-
-/** The look's frame list and its presets, as plain JSON. */
-function lookFrames(clock: unknown): { frames: readonly (readonly [number, string])[]; presets: Json } {
-  const frames = read(clock, 'frames'), presets = read(clock, 'presets');
-  return { frames: Array.isArray(frames) ? frames as (readonly [number, string])[] : [], presets: isJson(presets) ? presets : {} };
-}
 
 /** Every leaf path a key's look sets (`fog.colour`, `far` ...). */
 function leaves(value: unknown, prefix = ''): string[] {
@@ -84,33 +80,20 @@ function leaves(value: unknown, prefix = ''): string[] {
   return Object.entries(value).flatMap(([name, inner]) => inner === undefined ? [] : leaves(inner, prefix === '' ? name : `${prefix}.${name}`));
 }
 
-/** The look's preset a key takes its leftovers from: the look's frame at the same place in the list when it stands at
- *  the same point (an unedited row), else the frame nearest in point. */
-function leftoverPreset(old: ReturnType<typeof lookFrames>, at: number, i: number): Json {
-  let best = old.frames[i]?.[0] === at ? old.frames[i]?.[1] : undefined, gap = Infinity;
-  if (best === undefined) for (const [point, name] of old.frames) {
-    const d = Math.abs(point - at);
-    if (d < gap) { gap = d; best = name; }
-  }
-  const base = best === undefined ? undefined : old.presets[best];
-  return isJson(base) ? structuredClone(base) : {};
-}
-
-/** The keys as frames and presets: each key's look laid over the look's preset at its point (its leftovers). Keys that
+/** The keys as frames and presets: each key's look in the renderer's preset fields, every one of them set. Keys that
  *  make the same preset share it (a renderer caps its presets). A key setting a look field the renderer has no channel
- *  for is refused by name. */
-function keyedFrames(keys: readonly SkyKey[], clock: unknown, table: readonly (readonly [string, string])[], dome: 'photo' | 'toon'): { frames: [number, string][]; presets: Json } {
+ *  for, or lacking one it needs, is refused by name. */
+function keyedFrames(keys: readonly SkyKey[], table: readonly (readonly [string, string])[], dome: 'photo' | 'toon'): { frames: [number, string][]; presets: Json } {
   if (keys.length < 2) throw new Error(`world/days sky: a ${dome} dome blends two keys or more`);
-  const old = lookFrames(clock), frames: [number, string][] = [], presets: Json = {}, named = new Map<string, string>();
+  const frames: [number, string][] = [], presets: Json = {}, named = new Map<string, string>();
   const drawn = new Set(table.map(([, path]) => path));
   keys.forEach((key, i) => {
     const unread = leaves(key.look).filter(path => !drawn.has(path));
     if (unread.length > 0) throw new Error(`world/days sky: key ${String(i)} sets ${unread.join(', ')}, which a ${dome} dome does not draw yet`);
-    const preset = leftoverPreset(old, key.at, i);
-    for (const [field, path] of table) {
-      const value = read(key.look, path);
-      if (value !== undefined) write(preset, field, value);
-    }
+    const missing = table.filter(([, path]) => read(key.look, path) === undefined).map(([, path]) => path);
+    if (missing.length > 0) throw new Error(`world/days sky: key ${String(i)} lacks ${missing.join(', ')}, which a ${dome} dome draws`);
+    const preset: Json = {};
+    for (const [field, path] of table) write(preset, field, read(key.look, path));
     if (dome === 'photo') {
       if (key.photo === undefined) throw new Error(`world/days sky: key ${String(i)} names no photo`);
       preset['key'] = key.photo;
@@ -123,28 +106,22 @@ function keyedFrames(keys: readonly SkyKey[], clock: unknown, table: readonly (r
   return { frames, presets };
 }
 
-/** The look's own number when it maps exactly onto the row's, else the row's mapped back. */
-function kept(old: unknown, row: number, forward: (value: number) => number, back: (value: number) => number): number {
-  return typeof old === 'number' && forward(old) === row ? old : back(row);
-}
-
 /** The seconds a schedule's minutes add up to (the repair's `scheduleSeconds`). */
 const scheduleSeconds = (row: WorldDayRow): number => row.schedule.reduce((sum, part) => sum + part.minutes * SECONDS, 0);
 
 /** One day's length on the row's clock, in `unit` seconds: its schedule over its rate (1 when it names none, as the
- *  clock reads it); `old` is the look's own length, kept when it maps exactly. */
-function dayLength(row: WorldDayRow, old: unknown, unit: number): number {
-  const seconds = scheduleSeconds(row), rate = row.rate ?? 1;
-  return kept(old, rate, length => seconds / (length * unit), r => seconds / r / unit);
+ *  clock reads it). */
+function dayLength(row: WorldDayRow, unit: number): number {
+  return scheduleSeconds(row) / (row.rate ?? 1) / unit;
 }
 
 /** The clock fields both renderers share, all the row's: start, schedule, picks, day share (the server clock's
  *  default when it names none) and path. */
-function clockFields(row: WorldDayRow, clock: Json, dome: 'photo' | 'toon'): Json {
-  const out: Json = { ...clock, start: row.start, schedule: row.schedule, fixed: row.fixed, namedPhases: row.presets,
+function clockFields(row: WorldDayRow, dome: 'photo' | 'toon'): Json {
+  const out: Json = { start: row.start, schedule: row.schedule, fixed: row.fixed, namedPhases: row.presets,
     dayFraction: row.dayFraction ?? DAY_SHARE, sun: row.path?.sun, moon: row.path?.moon };
   // the row's named times are the page's picks too; with none, the look's old names go (the server has none either)
-  if (row.times !== undefined) out['phases'] = row.times; else if (dome === 'photo') out['phases'] = {}; else delete out['phases'];
+  if (row.times !== undefined) out['phases'] = row.times; else if (dome === 'photo') out['phases'] = {};
   return out;
 }
 
@@ -157,6 +134,30 @@ function refuseUnread(row: WorldDayRow, sky: DaySky, dome: 'photo' | 'toon'): vo
   if (row.units !== 'phase') throw new Error(`world/days sky: a ${dome} dome runs a phase clock (units 'phase')`);
   if (row.rate === 0) throw new Error(`world/days sky: a ${dome} dome does not draw a frozen rate yet (mode 'fixed' holds a clock)`);
   if (row.path?.moon === undefined) throw new Error(`world/days sky: a ${dome} dome draws its sun and moon from the row's path (sun and moon)`);
+  if (sky.curves === undefined) throw new Error(`world/days sky: a ${dome} dome draws its night and fade from the row's sky.curves`);
+}
+
+/** The curves a photo dome needs, every one: night (no eve), fade, dusk by the sun's height, dawn, night shadow. */
+function photoCurves(sky: DaySky): Json {
+  const c = sky.curves;
+  if (c === undefined || c.dusk === undefined || c.dawn === undefined || c.nightShadow === undefined || c.night.eve !== undefined) {
+    throw new Error('world/days sky: a photo dome draws sky.curves night (no eve), fade, dusk, dawn and nightShadow');
+  }
+  return { night: { rise: c.night.rise, fall: c.night.fall }, fade: c.fade, dusk: c.dusk, dawn: c.dawn, nightShadow: c.nightShadow };
+}
+
+/** The look sections the leftovers repair reads. */
+const LOOKS = ['look/keyed-sky', 'look/toon'] as const;
+
+/** The product's `world/days` section with the format's `ha6-sky-leftovers` repair applied in memory: a product cooked
+ *  before that repair (an older pin) still holds its leftovers only in its look section. A repaired one comes back as
+ *  it is. */
+export function daySectionWithLeftovers(product: Pick<ShardFolder, 'has' | 'section'>): unknown {
+  const sections = new Map<string, unknown>([['world/days', structuredClone(product.section('world/days'))]]);
+  for (const name of LOOKS) if (product.has(name)) sections.set(name, product.section(name));
+  const shard = { index: {}, sections, mounts: new Map<string, unknown>() };
+  if (skyLeftovers.repairs?.(shard) === true) skyLeftovers.apply(shard);
+  return sections.get('world/days');
 }
 
 /** The shard's one `world/days` row, when it carries a sky with that dome. A sky with another dome is refused by name:
@@ -168,39 +169,50 @@ export function daySkyRow(section: unknown, dome: 'photo' | 'toon'): WorldDayRow
   return kind === dome ? row : undefined;
 }
 
-/** The photo-keyed sky (`look/keyed-sky`'s shape) a row with a photo dome stands for, over the look's leftovers.
- *  `look` is the shard's `look/keyed-sky` section; with none the row cannot be drawn yet (see above). Every photo is a
- *  packed key (its texels and horizon given, `file` the packed key); its unpacked image is still the look's (its
- *  `keyFiles` over the look key's image id), so a photo the look does not name, or one not packed, is refused. */
-export function photoSkyInput(row: WorldDayRow, look: unknown): Json {
+/** A photo key's two files: its unpacked colour image and that image's gain map. */
+export interface PhotoKeyFiles { readonly color: string; readonly gain: string }
+
+/** The keyed sky's file pattern a drawn photo sky carries: each key's `id` is its photo id, and the renderer takes the
+ *  files from `photoKeyFiles`, never from this pattern. */
+const BY_PHOTO = { color: '{id}', gain: '{id}' } as const;
+
+/** Each photo's unpacked image and gain map, by photo id; a photo with neither is refused by name. */
+export function photoKeyFiles(row: WorldDayRow): Readonly<Record<string, PhotoKeyFiles>> {
   const sky = row.sky;
   if (sky?.dome.kind !== 'photo') throw new Error('world/days sky: not a photo dome');
-  if (!isJson(look)) throw new Error('world/days sky: a photo dome still needs look/keyed-sky for its response, curves, dome mesh and overcast');
+  return Object.fromEntries(sky.dome.photos.map(photo => {
+    if (photo.image === undefined || photo.gain === undefined) throw new Error(`world/days sky: photo ${photo.id} names no unpacked image and gain map`);
+    return [photo.id, { color: photo.image, gain: photo.gain }];
+  }));
+}
+
+/** The photo-keyed sky (`look/keyed-sky`'s shape) a row with a photo dome stands for: the clock, keys, curves, packed
+ *  keys and radius the row's, the response, overcast ops and dome mesh the photo dome's defaults. Every photo is a
+ *  packed key (its texels and horizon given, `file` the packed key) with its unpacked image (`photoKeyFiles`). */
+export function photoSkyInput(row: WorldDayRow): Json {
+  const sky = row.sky;
+  if (sky?.dome.kind !== 'photo') throw new Error('world/days sky: not a photo dome');
   refuseUnread(row, sky, 'photo');
   if (sky.objects !== undefined) throw new Error('world/days sky: a photo dome does not draw objects yet');
-  const out = clockFields(row, look, 'photo'), oldKeys = isJson(look['keys']) ? look['keys'] : {}, keys: Json = {}, packed: Json = {};
+  const files = photoKeyFiles(row), keys: Json = {}, packed: Json = {}, base = structuredClone(PHOTO_DOME_DEFAULTS);
   for (const photo of sky.dome.photos) {
-    const old = oldKeys[photo.id];
     if (photo.width === undefined || photo.height === undefined || photo.horizon === undefined) {
       throw new Error(`world/days sky: photo ${photo.id} is not packed (width, height, horizon); unpacked photos are not drawn yet`);
     }
-    if (old === undefined) throw new Error(`world/days sky: photo ${photo.id} has no unpacked image in look/keyed-sky`);
-    keys[photo.id] = {
-      id: read(old, 'id'),
-      sunU: kept(read(old, 'sunU'), photo.sunAzimuth, u => u * TURN, az => az / TURN),
-      sunEl: photo.sunElevation,
-      paint: photo.paint ?? 0,
-    };
+    if (files[photo.id] === undefined) throw new Error(`world/days sky: photo ${photo.id} names no unpacked image`);
+    keys[photo.id] = { id: photo.id, sunU: photo.sunAzimuth / TURN, sunEl: photo.sunElevation, paint: photo.paint ?? 0 };
     packed[photo.id] = { file: photo.file, width: photo.width, height: photo.height, horizon: photo.horizon };
   }
-  const moon = sky.dome.moon ?? look['moonKey'];
-  if (typeof moon !== 'string' || keys[moon] === undefined) throw new Error('world/days sky: a photo dome\'s moon names none of its photos');
-  return { ...out, keys, packedKeys: packed, moonKey: moon, cycleMinutes: dayLength(row, look['cycleMinutes'], SECONDS),
-    ...keyedFrames(sky.keys, look, KEYED_PRESET, 'photo') };
+  const moon = sky.dome.moon;
+  if (moon === undefined || keys[moon] === undefined) throw new Error('world/days sky: a photo dome\'s moon names none of its photos');
+  return { ...clockFields(row, 'photo'), ...photoCurves(sky), response: base.response, overcast: base.overcast,
+    dome: { ...base.dome, radius: sky.dome.radius ?? base.dome.radius }, keyFiles: { ...BY_PHOTO },
+    keys, packedKeys: packed, moonKey: moon, cycleMinutes: dayLength(row, SECONDS), ...keyedFrames(sky.keys, KEYED_PRESET, 'photo') };
 }
 
-/** The toon sky a row with a toon dome stands for, over the toon look's own `sky` (its leftovers). Its one object is
- *  the cloud puffs: a placed, lit mesh, each row seven numbers (place, size, three channels). */
+/** The toon sky a row with a toon dome stands for: the toon look's own `sky` (dome, clouds, channels) with its day the
+ *  row's clock, keys and curves over the toon dome's defaults. Its one object is the cloud puffs: a placed, lit mesh,
+ *  each row seven numbers (place, size, three channels). */
 export function toonSkyOf(row: WorldDayRow, sky: ToonSky): ToonSky {
   const day = row.sky;
   if (day?.dome.kind !== 'toon') throw new Error('world/days sky: not a toon dome');
@@ -214,9 +226,13 @@ export function toonSkyOf(row: WorldDayRow, sky: ToonSky): ToonSky {
     throw new Error('world/days sky: a toon dome draws one placed, lit mesh object of seven-number rows (its cloud puffs), nothing more yet');
   }
   if (puffs.model !== sky.clouds.look) throw new Error('world/days sky: a toon dome\'s cloud model is the look\'s own until its channels move');
-  const clock = { ...clockFields(row, sky.day, 'toon'), ...keyedFrames(day.keys, sky.day, TOON_PRESET, 'toon') };
+  const curves = day.curves;
+  if (curves === undefined) throw new Error('world/days sky: a toon dome draws its night and fade from the row\'s sky.curves');
+  const clock = { ...clockFields(row, 'toon'), ...structuredClone(TOON_DOME_DEFAULTS), night: curves.night, fade: curves.fade,
+    ...(curves.dusk === undefined ? {} : { dusk: curves.dusk }), ...(curves.dawn === undefined ? {} : { dawn: curves.dawn }),
+    ...keyedFrames(day.keys, TOON_PRESET, 'toon') };
   return {
-    ...sky, day: clock as unknown as ToonSky['day'], cycleSeconds: dayLength(row, sky.cycleSeconds, 1),
+    ...sky, day: clock as unknown as ToonSky['day'], cycleSeconds: dayLength(row, 1),
     dome: { ...sky.dome, look: day.dome.graph ?? sky.dome.look, radius: day.dome.radius ?? sky.dome.radius },
     clouds: { ...sky.clouds, look: puffs.model, puffs: puffs.placed as unknown as ToonSky['clouds']['puffs'] },
   };
