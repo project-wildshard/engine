@@ -29,6 +29,16 @@ or sdk clone puts the npm format back, so relink after one (the commands are und
   (b56af5b68) beside nalati's declared water bodies (HA10). Both kept.
 - `plan/w2-nalati-weather` is already inside `plan/w2-nalati` (rebased), and `plan/w2-pine-camp` inside
   `plan/w2-pine`. Neither is merged on its own.
+- Round 2 (12:40–13:10): format generic d2766d6d and nalati c8ab6c77 each appended to `breaks/0.1.0.6.json` again
+  (kept both). In `docs/SHARDFILE.md` collections, nalati's rewards sentence goes first, then pine's guides and
+  compendium bullets. Engine main 887a07da4 (w2-generic `installNativeClimate`) against nalati's climate program in
+  `declaredClimate.ts` and `cellWorld.ts`: the union of both import lists. Native cells only, and program rows are
+  skipped, so the two paths don't overlap. `paintedRows.ts` takes main's comment.
+- The painted sky's held piece (coordinator, 12:40). w2-generic's b56af5b68 covers `look/painted`; nalati's
+  ec51ea1fd covers world/forest-weather's painted `sky`. Different sections, so both stay. ec51ea1fd went to engine
+  main alone as 01df6b4f8 (land.mjs, lane w2-integrate), with its comment's lane name removed for the zone-words
+  lint. The held format commit (12a99a5, forest-weather painted sky `clock` optional) is re-applied as 41c93a74 on
+  `plan/w2-format-nalati`.
 - No schema id, registry key or validation code collided. Codex round 1 (read-only, cross-branch only): no
   cross-branch conflicts.
 
@@ -46,8 +56,10 @@ node src/scripts/cookVersion.ts --same            # Recorded cook 1.42.0 260fd46
 ```
 
 - The engine typechecks on the merged format with no change.
-- The migration chain does not move: format -all has 26 steps and chain `60a64779`, the same as 0.109. Nalati's
-  `held.ranged-feel` is a deprecation with no migration. So the API's move to 0.110 writes no new copies.
+- The migration chain moves from `60a64779` (0.109) to `ef25a936` at format -all ea500b1f. That is
+  `plan/w2-format-weather`'s second revision of the HA9 weather repair, with still 26 steps. Through 430e0ae4 it had not
+  moved. So, as in 0.109, the API's refresh writes `ef25a936` copies beside the old chain's (`chain_copies`), and the
+  engine's cook on the pin reads them from `migrationsByChain`.
 - The golden cook gives the same output (digest `6d3b86ff…`). The pin records `sameOutputFrom` at 1.42.0, with no cook
   version bump.
 
@@ -56,8 +68,11 @@ every `packages/*/node_modules/@wildshard/{format,shard-format}` at the format c
 
 ## Results on the -all heads
 
-Engine `plan/w2-engine-all` 2cd333e71 (main ebafcbba1 + pine f21687d8e + nalati 0f6d6ec04 + driftwood 755a53317),
-linked to format `plan/w2-format-all` (9d72426a, then 3de50691 with generic 3a6531cc):
+Latest: engine `plan/w2-engine-all` b59d25f9f (main 887a07da4, pine f21687d8e, nalati ebc1331e5, driftwood
+66f39a64e), linked to format `plan/w2-format-all` ea500b1f (pine d33710b0, nalati 41c93a74, driftwood e7773619,
+generic d2766d6d, weather ae63d266), with sdk -all 50b0bbf42 (main, nalati, generic, atlas). Typecheck (engine and sdk)
+is green. The cook gives the same output. Production play is 27/27, and every compare below is identical again on
+this pair. The first round's numbers, on engine 2cd333e71 with format 9d72426a then 3de50691:
 
 - Typecheck: green on both format heads.
 - Cook record: unchanged at 1.42.0 / 44a525a6 on the link. With the 0.110.0 spec it records same output.
@@ -95,7 +110,7 @@ AGENTS.md).
 
 The brief said "API chain copy" after the sdk. Engine's pre-push `format-api-gate.mjs` refuses a pin above what
 api.wildshard.io serves (CP3, "API first"), so the API moves before the engine pin lands. With copies per chain
-(api-server 16804a0, v0.42.0) and an unchanged chain id, that move breaks no live engine.
+(api-server 16804a0, v0.42.0), that move breaks no live engine even though the chain id moves.
 
 ### 0. Freeze the branches
 
@@ -152,7 +167,7 @@ npm view @wildshard/shard-format@0.110.0 version
 ### 2. API on 0.110.0 (before the engine pin)
 
 The api-server 0.109 move (`b29f5b1`, v0.42.0) is the pattern. No Neon migration is needed: 0034 `chain_copies` is
-applied, and the chain id stays `60a64779`.
+applied. The chain moves `60a64779` -> `ef25a936`, and the refresh writes the new copies beside the old ones.
 
 ```sh
 cd ~/projects/games/wildshard/api-server     # main checkout, on main
@@ -167,8 +182,9 @@ curl -s https://api.wildshard.io/api/format       # package 0.110.0
 curl -s https://api.wildshard.io/api/health       # shardFormat 0.110.0
 ```
 
-The refresh writes no new copies, because the chain is unchanged. Check that `migrationsByChain` still names
-`60a64779`, and that v0.1.137 cooks still read their copies.
+Within minutes of the deploy, check that `migrationsByChain` names both `60a64779` (v0.1.137's cooks) and
+`ef25a936` (the pin's). The over-24 MB heads stay identity. Only then land the engine pin, because its cook reads the
+`ef25a936` copies.
 
 ### 3. Engine: one land window, the pin, v0.1.138
 
