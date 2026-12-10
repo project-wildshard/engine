@@ -17,7 +17,7 @@ import { Wind } from '@wildshard/engine/world/worldWind';
 import { WindStateSchema, WeatherWorldSchema } from '@wildshard/format/weatherProgram';
 import { MeleeWeaponProfileSchema, ThrownWeaponProfileSchema, HeldBowFileSchema } from '@wildshard/format/weaponProfiles';
 import { BladeRowsSchema, PolearmRowsSchema, type BladeRows } from '@wildshard/format/heldMelee';
-import { parseHeldSlots } from '@wildshard/format/heldArms';
+import { readHeldSlots } from '../../../shared/game/shardfile/armsSlots';
 import { ClientPlanSchema } from '@wildshard/format/clientPlan';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { TargetAnimal, TargetHit } from '@wildshard/engine/combat/types';
@@ -88,7 +88,7 @@ export function heldArmsOf(host: SimHost): PlayerSeats<HeldSeat> | undefined { r
 
 /** Read the arms' rows now; the returned step installs them on one host. */
 export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'section' | 'shardfile'>, arms: HeldArmsRow): Promise<(host: SimHost, context: HeldArmsContext) => void> {
-  const slots=parseHeldSlots(await product.json(arms.slots));
+  const slots=await readHeldSlots(product,arms.slots); // HA14: the items section's arms, else the slots file
   // OF38c: a product without the old `combat.targets` list aims by its creatures' own `attackable.unless` shields
   const listed=v.parse(ClientPlanSchema,serverPlan(product)).features.find(row=>row.kind==='combat.targets')?.rows.aim;
   const aimRows=listed??{exclude:declaredAimExclusions(product.shardfile.rows.species),append:[]};

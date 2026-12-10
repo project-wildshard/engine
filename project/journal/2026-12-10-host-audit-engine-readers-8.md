@@ -1,0 +1,24 @@
+# HOST-AUDIT engine readers, eighth session (2026-12-10, lane ha-engine)
+
+Main sat on b3ba2a728 (ha-engine3's camps and senses, the 0.101 pin,
+the r5 open-plot pins) with its full `ci` still running, so this
+session built in the worktree and held its lands until the v0.1.134
+cut had its sha.
+
+## HA14: arms from `items.arms`
+
+- `armsSlots.ts` projects `combat/items` `arms` onto the held slot
+  grammar the server's arms (`prepareHeldArms`, the arsenal the
+  engine stands when no plan names a held host) and the page's claims
+  (`held.claims.prepare`) already read. Each slot's held document is
+  its item row's `held`: a blade's passes, a bow's, a polearm's or a
+  firearm's page. A firearm keeps its muzzle light (the presentation's
+  own default); the arms carry no polearm `geometry` or blade starter,
+  so neither is written.
+- The arms win over `held/slots.json`, so a ported shard can keep its
+  client plan row naming the file it dropped. Slot ids are the arms'
+  own, and the arms id gives the step and input namespace as the
+  file's did, so saves restore either way (the test plays the pinned
+  arsenal both ways tick for tick and swaps saves).
+- A tool (grapple) slot is refused by name: the arms carry no
+  presentation file for it. No shard has one today.

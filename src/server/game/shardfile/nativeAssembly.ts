@@ -15,6 +15,7 @@ import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
 import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
+import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
 import { parseChapterWake } from '@wildshard/format/chapterDirector';
 import { NativeBossBindingSchema } from '@wildshard/format/bossEncounter';
 import { declaredHarvest } from '../population/declaredNative';
@@ -327,8 +328,10 @@ async function withSectionTaming(product: ShardFolder, features: readonly Native
  *  speed and its wind the weather owner's rows. */
 const HELD_SLOTS_FILE = 'held/slots.json';
 async function withSectionArms(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
-  if (!product.hasFile(HELD_SLOTS_FILE) || features.some(row => HELD_HOSTS.has(row.host))) return features;
-  const slots = parseHeldSlots(await product.json(HELD_SLOTS_FILE)), kind = (name: string) => slots.slots.find(row => row.kind === name);
+  // HOST-AUDIT HA14: the items section's `arms` stand the same arsenal (their id gives the namespace, their slot ids the save keys)
+  const declared = armsSlots(product.shardfile.items);
+  if ((declared === undefined && !product.hasFile(HELD_SLOTS_FILE)) || features.some(row => HELD_HOSTS.has(row.host))) return features;
+  const slots = declared ?? parseHeldSlots(await product.json(HELD_SLOTS_FILE)), kind = (name: string) => slots.slots.find(row => row.kind === name);
   const blade = kind('blade');
   if (blade?.kind !== 'blade' || blade.source.kind !== 'passes' || kind('bow') === undefined || kind('polearm') === undefined) return features;
   const weather = features.find(row => row.host === 'weather.native');

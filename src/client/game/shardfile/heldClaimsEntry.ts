@@ -2,7 +2,7 @@
  * item catalogue; entered loans preserve the original preparation instance. */
 import type { ShardContext } from '../shard/context';
 import { HeldClaims } from '../loadout/claims';
-import { parseHeldSlots } from '@wildshard/format/heldArms';
+import { readHeldSlots } from '../../../shared/game/shardfile/armsSlots';
 import { entryOwner, publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 
 const ended = (ctx: ShardContext): boolean => ctx.scope.disposed || ctx.scope.disposing;
@@ -15,8 +15,8 @@ export async function prepareHeldClaimsEntry(ctx: ShardContext, id: string, sour
   const live = (): void => { if (ended(ctx) || ctx.scope !== scope || ctx.product !== product || product.json !== read) throw new Error('Held claim preparation owner changed'); };
   const held = await scope.run(async () => {
     if (source === undefined) return HeldClaims.prepare(ctx);
-    const input = await product.json<unknown>(source.slots); live();
-    const rows = parseHeldSlots(input);
+    // HA14: the items section's arms when it declares them, else the plan's slots file
+    const rows = await readHeldSlots(product, source.slots); live();
     if (rows.id !== id) throw new Error('Held slot entry identity differs');
     const slots = HeldClaims.fromFolderSlots(product, rows, source.library);
     await slots.prepareSlotSources(ctx); live(); return slots;

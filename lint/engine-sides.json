@@ -2102,6 +2102,7 @@
     "src/shared/game/shard/slug.ts": "shared",
     "src/shared/game/shard/terrainBake.ts": "shared",
     "src/shared/game/shardfile/aimTargetFilter.ts": "shared",
+    "src/shared/game/shardfile/armsSlots.ts": "shared",
     "src/shared/game/shardfile/bakedPlacementPoses.ts": "shared",
     "src/shared/game/shardfile/buildingDoor.ts": "shared",
     "src/shared/game/shardfile/clientGround.ts": "shared",
