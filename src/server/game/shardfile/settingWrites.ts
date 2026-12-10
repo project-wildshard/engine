@@ -4,7 +4,8 @@
 // options' quest flags (the chosen option's set, the others' cleared). A choice the rows don't declare is refused and
 // counted, never written, and a choice whose index can't be written writes no flag either. The lead's book raises its
 // flags on the world's, as every player flag the lead's book takes does. The `writes` string field stays the page's own:
-// the wire carries no words yet. The page doesn't send the act until the live wire codec (`@wildshard/wire`) carries it.
+// the wire carries no words. A dedicated room keeps each player's index fields in their account document
+// (`hostSettingIndexes`), and puts them back when the player's seat is in the script lane.
 import type { SimHost } from '@wildshard/engine/sim';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { questBooks } from '@wildshard/engine/quest/players';
@@ -12,7 +13,16 @@ import type { UiWidget } from '@wildshard/format/uiWidgets';
 
 type Setting = Extract<UiWidget, { kind: 'setting' }>;
 /** Where an index lands: the declared script state's player field, for one seated player. */
-export interface SettingIndexPort { readonly write: (player: string, field: string, value: number) => boolean }
+export interface SettingIndexPort {
+  readonly write: (player: string, field: string, value: number) => boolean;
+  /** the player's index field now; undefined: no seat in the script lane */
+  readonly read?: (player: string, field: string) => number | undefined;
+}
+/** A player's setting indexes as their account document keeps them: each declared index field's value, by field name. */
+export interface SettingIndexes { readonly save: (player: string) => Record<string, number> | undefined; readonly restore: (player: string, saved: Readonly<Record<string, number>> | undefined) => void }
+const HOSTED = new WeakMap<SimHost, SettingIndexes>();
+/** The host's setting indexes, where it installed a setting that writes an index. */
+export function hostSettingIndexes(host: SimHost): SettingIndexes | undefined { return HOSTED.get(host); }
 
 /** A setting that writes back: an index, or a flag on any option. */
 const writesBack = (row: Setting): boolean => row.index !== undefined || row.options.some(option => option.flag !== undefined);
@@ -39,4 +49,30 @@ export function installSettingWrites(host: SimHost, widgets: readonly UiWidget[]
     for (const entry of row.options) if (entry.flag !== undefined && entry.flag !== chosen) flags.clear(entry.flag);
     if (chosen !== undefined) flags.set(chosen);
   };
+  // the account document's copy: each index a setting declares; a restore waits until the player's seat is in the lane
+  const indexed = new Map([...settings.values()].flatMap(row => row.index === undefined ? [] : [[row.index.state, row.options.length] as const]));
+  if (indexed.size === 0 || index === undefined) return;
+  const pending = new Map<string, Map<string, number>>();
+  const flush = (): void => {
+    for (const [player, values] of pending) {
+      if (!host.players.has(player)) { pending.delete(player); continue; }
+      for (const [field, value] of values) if (index.write(player, field, value)) values.delete(field);
+      if (values.size === 0) pending.delete(player);
+    }
+  };
+  host.onStep('settings.indexes', () => { if (pending.size > 0) flush(); });
+  HOSTED.set(host, {
+    save: player => {
+      const out: Record<string, number> = {};
+      for (const field of indexed.keys()) { const value = index.read?.(player, field); if (value !== undefined) out[field] = value; }
+      return Object.keys(out).length === 0 ? undefined : out;
+    },
+    restore: (player, saved) => {
+      if (saved === undefined) return;
+      // only a field a setting still declares, at a place one of its options still has
+      const values = new Map(Object.entries(saved).filter(([field, value]) => Number.isInteger(value) && value >= 0 && value < (indexed.get(field) ?? 0)));
+      if (values.size === 0) return;
+      pending.set(player, values); flush();
+    },
+  });
 }

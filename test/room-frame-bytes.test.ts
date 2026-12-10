@@ -88,8 +88,9 @@ test('a Nalati cell room, its seats armed, sends the same bytes and keeps the sa
  *  the push into it on a ramp across the climb limit (old law: 388e1517). Re-taken for ONE-FORMAT CC18c (wire 1.5): the
  *  welcome's event table gains event 16 `flight` (old: 8e8f6a3a). Re-taken for bb47b6afb: a jump pressed on a grounded step
  *  that names no ground collider (the motor's snap up a small lip) now asks the floor under the feet, so a bot's jump at a
- *  lip is no longer eaten (old law: 1d8b8366). */
-const EXPECTED = 'd2074fab0ba6e12400d4437018b00ab8ed988ae1f239aba7aeb374c2b3eae792';
+ *  lip is no longer eaten (old law: 1d8b8366). Re-taken for HOST-AUDIT HA28 (wire 1.6): the welcome's act table gains act
+ *  12 `setting` (old: d2074fab). */
+const EXPECTED = '6abc09fa18cdc46178f7238378fba1414cb9581114c2ed466649273ae39396ed';
 /** Taken on engine main f03e8341, before the second change; re-taken for TE-ENG7 as above. Re-taken for SS4 (75a5d6ae):
  *  each seat now has a stealth seat whose state the digest hashes, and an arrow loosed from Hidden hits for x2. Re-taken
  *  for RP6 as above. Re-taken for GC36 and NL13 as above. Re-taken for Nalati continuation af0adf3f:
@@ -104,5 +105,5 @@ const EXPECTED = 'd2074fab0ba6e12400d4437018b00ab8ed988ae1f239aba7aeb374c2b3eae7
  *  turns (`seatCadenceStart`): each seat's 10 Hz riding, polearm and stealth cadence starts part-way through its 100 ms,
  *  so the saved cadence clocks differ; the wire and bodies above hold (old: 1f43baf3). Re-taken for WASM-HOST H18: a
  *  resident installs its product's sim reads, whose `sim-read.*` states the digest now hashes; without them it is the old
- *  digest, so the wire and bodies hold (old: b91cff29). */
-const EXPECTED_ROOM = 'a8e4fa2570c74f4368c9af79cead7f9cafd958206cfba44004af30d748a15a3c';
+ *  digest, so the wire and bodies hold (old: b91cff29). Re-taken for HA28's wire 1.6 as above (old: a8e4fa25). */
+const EXPECTED_ROOM = '7a736c68761a26cd21836068fa5cd989c2b10a67b06189763bcf4a1b888380eb';

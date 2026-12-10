@@ -579,7 +579,8 @@ export class ShardfileClient {
     if (play === null || play === undefined) throw new Error('Declared HUD requires the normal play stage');
     const { named, value: fieldValue } = declaredFields(source, { row: name => wirePage.row(name), line: name => (lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
-    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings (the write-back's send waits on the live wire codec)
+    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings. A runtime plan's room installs no setting route, so
+    // this page sends nothing and its choices stay its own
     installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
       read: binding => fieldValue(binding.scope, binding.state) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
@@ -649,9 +650,10 @@ export class ShardfileClient {
     // SS-GP3: one field reader and one HUD install with a grid data cell's (`grid/dataCellHud.ts`)
     const { value: fieldValue, read, named } = declaredFields(source, { row: name => wirePage.row(name), line: itemLine });
     installDeclaredHud(source, { hud: ctx.hud, system: ctx.system, scope: ctx.scope, bag: ctx.bag, read: named, encounters: () => wirePage.encounters(), boss: bossPanelPorts(ctx, play), assets: this.assets.retained, ...pageMode(ctx) });
-    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings (the write-back's send waits on the live wire codec)
+    // HOST-AUDIT HA28: the setting widgets, in the game menu's Settings; a data page's room serves the write-back (settingWrites.ts)
     installDeclaredSettings(source.widgets ?? [], { put: (group, els) => play.menu.addSettingsSection(group, els), scope: ctx.scope,
-      read: binding => fieldValue(binding.scope, binding.state) });
+      read: binding => fieldValue(binding.scope, binding.state), send: (id, option) => { wirePage.setting(id, option); },
+      every: repaint => { ctx.system({ id: 'game.shardfile.settings', phase: 'update', run: repaint }); } });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
     yield;

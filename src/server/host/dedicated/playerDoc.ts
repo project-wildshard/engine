@@ -18,15 +18,17 @@ import { validPlayerStore } from './playerStore';
 import type { RoomSave } from '@wildshard/engine/net/socketFrames';
 import { SavedPlaceSchema, type SavedPlace } from '@wildshard/format/waypoints';
 import { hostPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
+import { hostSettingIndexes } from '@wildshard/engine/game/shardfile/settingWrites';
 import { settledStand } from '@wildshard/engine/game/roomRespawn';
 
 /** Bumped only with a migration. A doc at this version that does not parse boots from `previous`, then fresh, and is reported
  *  as a contract failure; a doc from a newer server is never loaded, migrated or overwritten here (WIRE-STABILITY WR7).
- *  2: HOST-AUDIT HA29 (G26) adds `place`, the player's place by post id on a shard that declares `world/waypoints`. */
-export const PLAYER_DOC_VERSION = 2;
+ *  2: HOST-AUDIT HA29 (G26) adds `place`, the player's place by post id on a shard that declares `world/waypoints`.
+ *  3: HOST-AUDIT HA28 (G25) adds `settings`, the player's setting index fields by name. */
+export const PLAYER_DOC_VERSION = 3;
 /** Each step from a version to the next, by the version it reads. 1 to 2: a v1 doc holds no `place`, and reads back as
- *  before (the player stands at its `at`). */
-export const PLAYER_DOC_MIGRATIONS: Readonly<Record<number, (doc: unknown) => unknown>> = { 1: doc => doc };
+ *  before (the player stands at its `at`). 2 to 3: a v2 doc holds no `settings`, and its player keeps the indexes' defaults. */
+export const PLAYER_DOC_MIGRATIONS: Readonly<Record<number, (doc: unknown) => unknown>> = { 1: doc => doc, 2: doc => doc };
 /** A newer server wrote this player's save: the door answers `retry` ("Server updating") and writes nothing. */
 export class SaveNewerError extends Error { override name = 'SaveNewerError'; }
 /** Where a player stands in a doc. */
@@ -44,6 +46,8 @@ export interface PlayerDoc {
   /** HA29: the player's place by id (posts reached, respawn post, position under a world stamp); absent on a shard with
    *  no posts and in a v1 doc. */
   readonly place?: SavedPlace;
+  /** HA28: the player's setting choices, each declared index field's value by name; absent with none and in an older doc. */
+  readonly settings?: Readonly<Record<string, number>>;
 }
 const finite = v.pipe(v.number(), v.finite()), natural = v.pipe(finite, v.integer(), v.minValue(0));
 // A defensive numeric envelope before a room checks its own authored extent.
@@ -59,6 +63,7 @@ export const PlayerDocSchema: v.GenericSchema<unknown, PlayerDoc> = v.pipe(v.loo
   store: v.record(v.string(), v.string()),
   ledger: PlayerLedger,
   place: v.optional(SavedPlaceSchema),
+  settings: v.optional(v.record(v.pipe(v.string(), v.maxLength(128)), natural)),
 }), v.transform(doc => doc as unknown as PlayerDoc));
 /** A read doc, or null if it is not fit to load. Fields it does not name ride along, so the next write keeps them. */
 export function parseDoc(read: unknown, version: number, shard?: string): PlayerDoc | null {
@@ -112,9 +117,9 @@ export function exportPlayer(host: SimHost, player: PlayerSim, stores: DocStores
   const { x, y, z } = mounted?.mounted === true ? mounted.body.feet : player.position, { lastHurt, attributes, ...rest } = player.health.snapshot();
   const state = { ...rest, attributes: Object.fromEntries(Object.entries(attributes).filter(([, value]) => Number.isFinite(value))) as typeof attributes };
   const docked = hostVehicles(host)?.docPlace(player.id), at = docked ?? { x, y, z, yaw: player.yaw }, respawn = host.respawn.rowOf(player.id);
-  const place = hostPlayerPlaces(host)?.save(player.id, at, respawn?.last.inside ?? null);
+  const place = hostPlayerPlaces(host)?.save(player.id, at, respawn?.last.inside ?? null), settings = hostSettingIndexes(host)?.save(player.id);
   return { at, health: { state, sinceHurt: host.clock.now * NOW_MS - lastHurt }, book: packed(questBooks(host).exportOf(player.id)),
-    respawn, seats: exportSeats(host, player), store: stores.store, ledger: stores.ledger, ...(place === undefined ? {} : { place }) };
+    respawn, seats: exportSeats(host, player), store: stores.store, ledger: stores.ledger, ...(place === undefined ? {} : { place }), ...(settings === undefined ? {} : { settings }) };
 }
 /** HA29 (G26): where a doc stands a player on a shard with posts: a v1 doc (no place) at its `at`; a place whose position
  *  held (same world stamp, the shard keeps positions) there; else at its respawn post, else the start. Settled on open
@@ -139,4 +144,5 @@ export function importPlayer(host: SimHost, player: PlayerSim, doc: PlayerDoc): 
   questBooks(host).importOf(player.id, unpacked(doc.book));
   host.respawn.seatRow(player.id, respawn);
   importSeats(host, player, doc.seats);
+  hostSettingIndexes(host)?.restore(player.id, doc.settings);
 }

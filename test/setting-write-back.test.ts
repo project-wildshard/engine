@@ -13,7 +13,8 @@ import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { netBuys } from '../src/shared/host/standalone/netInput';
 import { questBooks } from '../src/shared/engine/quest/players';
 import { DeclaredScriptWorld } from '../src/shared/engine/script/state';
-import { installSettingWrites } from '../src/server/game/shardfile/settingWrites';
+import { hostSettingIndexes, installSettingWrites } from '../src/server/game/shardfile/settingWrites';
+import { actMessage } from '../src/shared/engine/net/wireMessages';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { createSimHost } from '../src/server/engine/sim';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
@@ -78,4 +79,29 @@ test('the script state writes a seated player’s declared field within its boun
   expect(() => { world.writePlayerField('p1', 'pace.at', 3); }).toThrow();
   expect(() => { world.writePlayerField('p1', 'other', 1); }).toThrow();
   expect(() => { world.writePlayerField('nobody', 'pace.at', 1); }).toThrow();
+});
+
+// HA28, the send: the live wire codec (wire 1.6, arm 12) carries the act, and a room keeps each player's indexes in their
+// account document, putting them back once the player's seat holds them
+test('the live wire carries the setting act; the account document keeps and restores a player\'s index', async () => {
+  expect(actMessage({ kind: 'setting', seq: 3, id: 'pace', option: 2 }).byteLength).toBeGreaterThan(0);
+  const host = createSimHost(SIM_LEVEL, { rapier: await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm'))) });
+  try {
+    const lead = leadPlayer(host), values = new Map<string, number>(), key = (player: string, field: string): string => `${player}:${field}`;
+    let seated = false;
+    installSettingWrites(host, WIDGETS, { write: (player, field, value) => { if (!seated) return false; values.set(key(player, field), value); return true; },
+      read: (player, field) => values.get(key(player, field)) });
+    const indexes = hostSettingIndexes(host); if (indexes === undefined) throw new Error('No setting indexes');
+    expect(indexes.save(lead.id), 'nothing chosen yet').toBeUndefined();
+    seated = true; actRoutes(host).setting?.(lead.id, 'pace', 2);
+    expect(indexes.save(lead.id)).toEqual({ pace_at: 2 });
+    // a fresh seat: the restore waits until the seat holds the field, then writes it; an undeclared field drops
+    values.clear(); seated = false;
+    indexes.restore(lead.id, { pace_at: 1, other: 4 });
+    expect(values.size).toBe(0);
+    seated = true; host.step();
+    expect(values.get(key(lead.id, 'pace_at'))).toBe(1);
+    values.clear(); indexes.restore(lead.id, { pace_at: 3 });
+    expect(values.size, 'an option the row lacks').toBe(0);
+  } finally { host.dispose(); }
 });

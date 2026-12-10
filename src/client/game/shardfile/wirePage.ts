@@ -314,6 +314,8 @@ export class WirePage {
     ground.mirrorSand(strip => { strips[strip] ??= `${name}.${String(strip)}`; return client.stateField(frame, strips[strip]); });
     this.sandPeak = ground.sandPeak;
   }
+  /** HOST-AUDIT HA28: a setting widget's choice (its id, the option's place): the room writes that player's index and flags. */
+  setting(id: string, option: number): void { this.act({ kind: 'setting', seq: 0, id, option }); }
   /** Put a cosmetic on or take it off: the server keeps what's worn. */
   wear(id: string): void { this.act({ kind: 'wear', seq: 0, id }); }
   /** A hand on the contract board: the server checks it and pays. */

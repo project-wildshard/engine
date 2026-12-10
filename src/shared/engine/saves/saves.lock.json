@@ -865,10 +865,11 @@
       "migrations": []
     },
     "server/player-doc": {
-      "version": 2,
-      "shape": "0d6eeda0956cf05b",
+      "version": 3,
+      "shape": "5dc4e00c835dd6b5",
       "migrations": [
-        1
+        1,
+        2
       ]
     },
     "shared/sim.snapshot": {

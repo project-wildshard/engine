@@ -36,8 +36,8 @@ importers:
         specifier: npm:@wildshard/shard-format@0.101.0
         version: '@wildshard/shard-format@0.101.0(typescript@6.0.3)'
       '@wildshard/wire':
-        specifier: 1.5.0
-        version: 1.5.0(typescript@6.0.3)
+        specifier: 1.6.0
+        version: 1.6.0(typescript@6.0.3)
       ajv:
         specifier: 6.15.0
         version: 6.15.0
@@ -130,8 +130,8 @@ importers:
         specifier: link:.
         version: 'link:'
       '@wildshard/wire-released':
-        specifier: npm:@wildshard/wire@1.4.0
-        version: '@wildshard/wire@1.4.0(typescript@6.0.3)'
+        specifier: npm:@wildshard/wire@1.5.0
+        version: '@wildshard/wire@1.5.0(typescript@6.0.3)'
       assemblyscript:
         specifier: 0.28.20
         version: 0.28.20
@@ -797,12 +797,12 @@ packages:
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
 
-  '@wildshard/wire@1.4.0':
-    resolution: {integrity: sha512-z8cUAPwN8PJ2ZgnvSTsRjdK900AFUsJxXjSlwXofjMk96aDh8yZoDgaVb8reNGSaBqtMhvhPKnCFUjmQxkJcvA==}
-    hasBin: true
-
   '@wildshard/wire@1.5.0':
     resolution: {integrity: sha512-YIeHAS7mWQZ9NHwnyYZOrqfDRFN5bq+7vXVXD1Ei1UCkBrwy/Aj3Kyvs0JnWZ3fQbM3l1eRL/hVr7Dl7XEACGg==}
+    hasBin: true
+
+  '@wildshard/wire@1.6.0':
+    resolution: {integrity: sha512-axdxANnUuHtTrqUIe0xPYulA6Hlniv1R/GrO2KLZz/xvrSGCm3NCln3RefhBaKb2j7OQ3YFtE08NOE2SG6Jsfw==}
     hasBin: true
 
   ajv@6.15.0:
@@ -2051,13 +2051,13 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@wildshard/wire@1.4.0(typescript@6.0.3)':
+  '@wildshard/wire@1.5.0(typescript@6.0.3)':
     dependencies:
       valibot: 1.5.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@wildshard/wire@1.5.0(typescript@6.0.3)':
+  '@wildshard/wire@1.6.0(typescript@6.0.3)':
     dependencies:
       valibot: 1.5.0(typescript@6.0.3)
     transitivePeerDependencies:

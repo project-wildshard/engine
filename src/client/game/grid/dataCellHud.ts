@@ -8,6 +8,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { declaredFields, installDeclaredHud, pageMode, type DeclaredHudInstall } from '../shardfile/declaredHud';
 import { ownedLineFields } from '../shardfile/ownedLines';
 import { wirePage } from '../shardfile/wirePage';
+import { installDeclaredSettings } from '../shardfile/declaredSettings';
 import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
 import { bagMenu } from '../bag/tabs';
@@ -39,6 +40,15 @@ export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePa
   // HOST-AUDIT HA28: the cell's tab rows shape the page's bag for the stay; the page's come back when the feet leave
   const tabs = (source.widgets ?? []).filter((row): row is Tab => row.kind === 'tab');
   if (tabs.length > 0) bagMenu(page.play.menu).declare(tabs, stay);
+  // HOST-AUDIT HA28: the cell's setting widgets, in the game menu's Settings for the stay; a choice goes to the cell's room
+  // (a data cell serves the write-back) while the wire is this cell's
+  if ((source.widgets ?? []).some(row => row.kind === 'setting')) {
+    const lines = ownedLineFields(source), fields = declaredFields(source, { row: name => (here() ? wirePage.row(name) : undefined),
+      line: name => (here() && lines.has(name) && wirePage.client !== null ? wirePage.line(name) : undefined) });
+    installDeclaredSettings(source.widgets ?? [], { put: (group, els) => page.play.menu.addSettingsSection(group, els), scope: stay,
+      read: binding => fields.value(binding.scope, binding.state), send: (id, option) => { if (here()) wirePage.setting(id, option); },
+      every: repaint => { at.system({ id: 'game.grid.cell-settings', phase: 'update', run: repaint }); } });
+  }
   // HOST-AUDIT HA28: the cell's admitted assets, where its icon atlas image is read, as a one-shard page reads its own
   installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), ...pageMode(page.context), boss: {
     lock: on => { page.play.weapons.setEnabled(!on); },

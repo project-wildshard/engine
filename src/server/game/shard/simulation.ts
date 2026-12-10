@@ -701,11 +701,12 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       });
     }
     // HOST-AUDIT HA28: a setting's choice writes that player's index field and option flags (a seated player only)
-    const indexLane = lane;
+    // Codex HA28 r3: an index an item projects (`targets.itemFields`) is the item's to write, never a setting's
+    const indexLane = lane, itemFields = new Set((shard.targets.itemFields ?? []).flatMap(row => shard.state.player.filter(field => field.id === row.fieldId).map(field => field.name)));
     installSettingWrites(host, shard.widgets ?? [], indexLane === undefined ? undefined : { write: (player, field, value) => {
-      if (!indexLane.world.holds(player)) return false;
+      if (!indexLane.world.holds(player) || itemFields.has(field)) return false;
       indexLane.world.writePlayerField(player, field, value); return true;
-    } });
+    }, read: (player, field) => (indexLane.world.holds(player) ? indexLane.world.viewField(player, 'player', field) : undefined) });
     if (shard.targets.panels.length > 0) {
       const targetLane = lane; if (targetLane === undefined) throw new Error('Target fields require an installed script lane');
       const sync = () => syncTargetColliders(shard.targets, colliders, (scope, id) => {

@@ -103,3 +103,35 @@ opens at 13:00 for v0.1.135; until 12:00 this session builds.
 - Proof: `view-lane.test.ts` (a hand-built module's record lands; an
   undeclared id, or a lane with no region, lands nothing) and
   `world-fields-view.test.ts` (the three modes, refusals, relax).
+
+## HA28: the setting send, on wire 1.6
+
+- `@wildshard/wire` 1.6.0 (format's, act arm 12 `setting`: the
+  widget's id as text and the option's place as a u8) is on npm.
+  Engine binds it; `wire-released` moves to 1.5.0 (digest re-taken).
+  The room-bytes digests move because the welcome's act table gains
+  act 12; on wire 1.5 both digests held, so nothing else moved.
+- The page sends: a data page (`playSteps`) and a grid cell's stay
+  (`dataCellHud.ts`, while the wire is that cell's) lend the setting
+  rows a send (`wirePage.setting`). A runtime plan's page is lent
+  none: its room installs no route, so its choices stay its own. A
+  sent pick shows until the room's index says it (or two seconds, so
+  a refused pick falls back to what the room holds), and the rows
+  repaint each frame when the index changes, so an index that arrives
+  later, or another seat's choice, shows without the pointer.
+- The room refuses an index field an item projects
+  (`targets.itemFields`): that field is the item's to write.
+- The dedicated room's account document keeps the indexes: player doc
+  v3 adds `settings` (each declared index field by name; v2 reads back
+  with the defaults). On import they go back when the player's seat
+  is in the script lane (a pending write retried each step), only for
+  a field a setting still declares, at a place its options still have.
+- Codex round 3's list, where each stands: per-player flags stay as
+  every flag on the lead's book is (the lead's are the world's; the
+  setting flags are claimed personal at the first choice, so no other
+  player reads them); `writes` stays the page's (the wire carries no
+  words); the rest is above.
+- Proof: `setting-write-back.test.ts` (the live codec's act, the
+  account copy and its restore), `declared-settings.test.ts` (send,
+  pending pick, repaint, no send), `wire-values.test.ts` (the act
+  reads back through wire v1), `contract-cross` and `room-frame-bytes`.

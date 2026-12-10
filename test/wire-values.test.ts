@@ -79,7 +79,7 @@ const ACTS: readonly NetRoomAct[] = [
   { kind: 'chat', seq: 4, channel: 'proximity', text: 'héllo' }, { kind: 'report', seq: 5, line: 9 },
   { kind: 'ride', seq: 6, action: 'mount' }, { kind: 'climate', seq: 7, op: 'time', name: 'dusk', at: 0.75 },
   { kind: 'buy', seq: 8, good: 4 }, { kind: 'board', seq: 9, op: 'tear', slot: 2 }, { kind: 'wear', seq: 10, id: 'hat' },
-  { kind: 'pose', seq: 11, names: 'wave' },
+  { kind: 'pose', seq: 11, names: 'wave' }, { kind: 'setting', seq: 12, id: 'game.difficulty', option: 2 },
 ] as NetRoomAct[];
 
 test('every command form reads back through wire v1 as it does through v0', () => {
