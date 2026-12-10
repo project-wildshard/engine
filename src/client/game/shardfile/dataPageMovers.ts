@@ -1,7 +1,7 @@
 /**
  * TEMPLATE-E2E TC-E5c: a plain shard's movers on its one-shard page. The server steps them
  * (`createShardfileSim`) and the wire poses each as a row; only a client plan (`world.movers`, `motion.channels`) installed
- * them here, so a shard with none (Mossgate, Brasscap) had a lift drawn at rest and no collider to stand on. A grid cell
+ * them here, so a shard with none (one zone, a second zone) had a lift drawn at rest and no collider to stand on. A grid cell
  * has its own (`grid/dataCellMovers.ts`, TC-E5b).
  *
  * Each mover gets its collider in the page's physics, and the same row poses its props panel where the page draws one.
@@ -34,7 +34,7 @@ export interface DataPagePorts {
 
 /** Install a plain data page's movers in its physics, each posed off the wire with its drawn panel; they leave with `scope`. */
 export function installDataPageMovers(source: Pick<Shardfile, 'movers'> & Partial<Pick<Shardfile, 'props'>>, page: DataPagePorts): FollowedMovers | null {
-  installDataPageVehicles(source, page); // MIRROR-SALT-ZONE MSZ9b: its `world/vehicles`, beside its movers
+  installDataPageVehicles(source, page); // MSZ9b: its `world/vehicles`, beside its movers
   if (source.movers.length === 0) return null;
   // a saved end stands where the wire's first row puts it: the page holds no flags of its own here
   const movers = new FollowedMovers(source.movers, { physics: page.physics, scope: page.scope, restoreFlags: new Set(), hulls: vehicleHulls(source) });
@@ -54,7 +54,7 @@ export function installDataPageMovers(source: Pick<Shardfile, 'movers'> & Partia
   return movers;
 }
 
-/** MIRROR-SALT-ZONE MSZ9b: a plain page's `world/vehicles`, each posed off its row with its hull and a copy of its kind's panel
+/** MSZ9b: a plain page's `world/vehicles`, each posed off its row with its hull and a copy of its kind's panel
  * (hidden while gone, smoking while worn and broken apart when wrecked: MSZ14b);
  * their prompts join the page's. Null with no docks. */
 export function installDataPageVehicles(source: object, page: DataPagePorts, key = 'page'): FollowedVehicles | null {

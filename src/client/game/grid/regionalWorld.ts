@@ -169,7 +169,7 @@ type RegionalPresentationInputs = {
 async function prepareRegionalPresentation(admitted: AdmittedFolder, renderer: Parameters<typeof clientMaterials>[2], scope: Scope): Promise<RegionalPresentationInputs> {
   const full = admitted.source;
   if (!hasDeclaredClientPage(full)) {
-    // OF23e4 (Pine r10): a native page that declares its own species draws them with its data's materials, as standalone
+    // OF23e4 (one zone at r10): a native page that declares its own species draws them with its data's materials, as standalone
     if (!nativeDeclaresOwnSpecies(shardFolderFromAdmission(admitted, scope))) return null;
     const presentation = await clientMaterials(withoutRuntimeRows(full), runtimeFolder(full).assets.retained, renderer, scope, { standIns: runtimeFolder(full).assets.standInReads() });
     if (scope.disposed || scope.disposing) throw new Error('Regional world left while preparing its declared bodies\' materials');
@@ -245,7 +245,7 @@ const NO_VOL: Parameters<LayeredBackdrop['attachPost']>[0]['vol'] = { setSun: ()
 /**
  * The terrain collider's lattice (`terrainGrid` in @wildshard/engine/physics/terrain: TERRAIN_RES² heights over the chunk), sampled
  * under the cell's bound frame a band of rows per work slice (op-hitch26, E435 frame floor): sampling a shard's terrain function
- * at every vertex in one go was a 0.13 s task on Nalati's road entry. Same lattice, same order, same heights.
+ * at every vertex in one go was a 0.13 s task on one zone's road entry. Same lattice, same order, same heights.
  */
 async function slicedTerrainGrid(run: (rows: () => number) => number, left: () => boolean): Promise<Float32Array> {
   const res = TERRAIN_RES, d = CHUNK_SIZE / (res - 1), half = CHUNK_SIZE / 2, out = new Float32Array(res * res), slice = workSlice();
@@ -568,8 +568,8 @@ export function createRegionalWorldFoundation(ports: RegionalWorldPorts): (reque
           if (left()) throw new Error('Regional world left while building creatures');
           // ZE2d (DL24 on the grid): one hidden rig of every model a row can bring, parked in this region's scene, so its
           // warm-up builds the programs its creatures draw with: the region's look patch and its own factory's bodies. The
-          // page's warm rigs sit outside the region (no `|look:`, another factory's hulls): Driftwood's glowing creature
-          // linked 149 to 198 ms on the first walk back in from the road, Pine's wildlife three programs
+          // page's warm rigs sit outside the region (no `|look:`, another factory's hulls): one zone's glowing creature
+          // linked 149 to 198 ms on the first walk back in from the road, a second zone's wildlife three programs
           frame.run(app, () => { animals.stageWarmRigs(game.frameCount > 0 && quickRoadCardWarm()); });
           return { animals, wearSkin: (equipment: EquipmentService, skin: SkinDef): void => {
             const model = equipment.get(skin.weapon).model;
@@ -596,7 +596,7 @@ export function createRegionalWorldFoundation(ports: RegionalWorldPorts): (reque
           if (programFoldOn()) await primeStaticMerges();
           if (resident.disposed) return;
           regionLook?.sweep();
-          // RP4: its content's own point lights (Sunscar's site and signal lights) show through the page's reserved lights,
+          // RP4: its content's own point lights (one zone's site and signal lights) show through the page's reserved lights,
           // taken before the warm-up compiles, so showing the region never moves the page's light count
           LightPool.for(scene).adopt(scene);
           // op-frame21: its own composite, once its world hook has run and before the warm-up compiles the page's passes

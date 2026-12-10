@@ -181,7 +181,7 @@ export async function installShardfileFolder(input: unknown, providedOptions: Fo
 }
 
 /**
- * NINE-DRAGON-BENCHMAX NB19 (mini QA 11-16 row 42): the page that owns its author's inline candidate (`wildshard dev`,
+ * NB19 (mini QA 11-16 row 42): the page that owns its author's inline candidate (`wildshard dev`,
  * `wildshard prepare`; entry.ts `inlineOwner`) composes the candidate's declared runtime the way a catalogue page composes
  * the published shard: through the candidate's own discovery document (C3), read same-origin where a release serves it,
  * whose entry is the data-only client-plan entry (discovery.ts `planEntry`, as `prepareClientPlanShard` admits it). The
@@ -246,9 +246,9 @@ export async function installManifestShardfile(manifest: ShardManifest, provided
       return installManifestShardfile(data, providedOptions, bindings, prepared);
     }
     // FORMAT-PRUNE FP54: a runtime page's start (spawn, loadout, audio) is its product's too, as a declared page's below: a
-    // discovery built since OF9b5 carries none, so Pine 0.1.0.6 entered with no audio catalogue and kit's audio entry found no mixer
+    // discovery built since OF9b5 carries none, so one zone at 0.1.0.6 entered with no audio catalogue and kit's audio entry found no mixer
     // QA 11-25 row 52 (FORMAT-PRUNE FP47b): and it draws its product's level look (`look.level`): a discovery built since
-    // SDK 0.4.32 carries none, so Nalati 0.4.34 got the plain sky, with no HDRI, and its sky rig refused at level.world
+    // SDK 0.4.32 carries none, so a second zone at 0.4.34 got the plain sky, with no HDRI, and its sky rig refused at level.world
     const started = nativePageLevel(productStart(manifest, source), source);
     if (!isBuildValidatedOutput(source)) return selectSource(started);
     const ground = tiledBootstrapGround(started.ground, source.props, source.runtime.binds ?? []);
@@ -269,7 +269,7 @@ export async function installManifestShardfile(manifest: ShardManifest, provided
   // entry hands off (session.ts); a claim here at the one-shard page's cost made that handoff refuse ("Home residency differs"). A
   // declared page keeps its claim here: session.ts admits none for it.
   const { residency, ...unclaimed } = bindings, gridHome = residency !== undefined && currentPageMode() === 'grid' && !hasDeclaredClientPage(source);
-  // Meta QA 11-30 row 5: a catalogue shard the catalogue places nowhere (explore's cooked Mirror Salt, Glowfen and Mossgate,
+  // Meta QA 11-30 row 5: a catalogue shard the catalogue places nowhere (explore's cooked one zone, a second zone and a third zone,
   // listed only in its `shards`) saves under the identity admission named for it (OF10a5); only a placed one has a
   // placement's instance, and asking the catalogue for one refused the entry ("Unknown built-in instance")
   const client = clientSource(admitted, folderOptions, { ...(gridHome ? { ...unclaimed, allocator: residency.allocator } : bindings),

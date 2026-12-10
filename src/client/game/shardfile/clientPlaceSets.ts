@@ -22,7 +22,7 @@ export function installClientPlaceSets(ctx:ShardContext,row:ClientFeatureRow):vo
   scope.onDispose(()=>{installed.delete(product);for(const set of book.owned){const index=registry.sets.indexOf(set);if(index!==-1)registry.sets.splice(index,1);}});
 }
 /** Bind actual model placements; admitted rows select whole groups and spatial copy views (by copy centre, or by copy
- * bounds for a `bounds` row) without adding collision. Users: Nalati, Driftwood. */
+ * bounds for a `bounds` row) without adding collision. Users: one zone, a second zone. */
 export async function bindClientPlaceSets(ctx:ShardContext,groups:ReadonlyMap<string,readonly Placed[]>,nearby:readonly Placed[]):Promise<void>{
   await bindPlaceSets(ctx,groups,nearby,()=>{if(ended(ctx.scope))throw new Error('Named-place owner ended during binding');});
 }

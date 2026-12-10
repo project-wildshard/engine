@@ -77,7 +77,7 @@ export function tabWordKeep(): WordKeep {
   };
 }
 
-/** QA 11-12 row 36 (Jake on bad LTE: Driftwood sat 34 s on "Read audio 7 / 91"): the last answer this device got from its world, grid
+/** QA 11-12 row 36 (Jake on bad LTE: [one zone] sat 34 s on "Read audio 7 / 91"): the last answer this device got from its world, grid
  *  or one-shard, kept across sessions. A check that misses its deadline uses it, so a cached player stays on the route they downloaded
  *  instead of the one-shard route online play never fetches. */
 export interface RouteMemory {

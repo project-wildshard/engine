@@ -1,7 +1,7 @@
 /**
  * A grid data cell's declared items, in hand while the feet stand in it (TEMPLATE-E2E TC-E1b). Standalone, a shardfile shard's
  * client builds its `items` rows into the page's equipment (`client.ts` `buildEquipment`); in the grid a data cell (no runtime,
- * no declared client page: the templates) has no client of its own, so it held bare hands (G68) and Brasscap's lever never came
+ * no declared client page: the templates) has no client of its own, so it held bare hands (G68) and one zone's lever never came
  * to hand. Entering the cell now builds its rows (kit families, item models) into one equipment service bound under the page's
  * controls (`EnteredEquipment.bind`); leaving disposes it and the road's bare hands come back.
  *

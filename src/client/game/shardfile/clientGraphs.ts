@@ -183,7 +183,7 @@ export function graphFallbackEntry(graph: Pick<GraphIr, 'model' | 'doubleSided' 
  * An explicit budget refuses on admission failure instead of using a family material.
  */
 /**
- * NINE-DRAGON-BENCHMAX NB2: graph files' passing validations, by file hash and the admitted lists they passed under. A
+ * NB2: graph files' passing validations, by file hash and the admitted lists they passed under. A
  * file's hash names its bytes, so a second compile of that file under the same lists (every material catalogue of a world
  * compiles its own copy: Nine's props compiled each architecture graph three times) skips the parse and the validation,
  * and hands the emitter the same validated IR, whose lowering it keeps too (glslMaterial's `emittedGraph`). Least

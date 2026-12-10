@@ -22,7 +22,7 @@ export function raceTime(seconds: number): string {
  * SHARD-SOURCE SS-MS1a3: the race clock. The server's owned lines (SS-MS1a2) say when this player's run started (`race:<id>`, the tick as `raceStartLine` writes it) and,
  * once it finishes, its time and best (`.last`, `.best`, ms) and how many runs finished (`.runs`). While one runs the clock counts from its
  * start tick to the wire's latest; a finish shows the time and the best for a few seconds. A line at zero is absent.
- * MIRROR-SALT-ZONE MSZ31: a race of laps shows the lap (`.lap`) and the last lap's time (`.split`, ms) beside the clock; a run refused
+ * MSZ31: a race of laps shows the lap (`.lap`) and the last lap's time (`.split`, ms) beside the clock; a run refused
  * at its start (a race driven, or run on foot) or a void lap shows why for a few seconds (`.chip`, which `.chipAt` stamps).
  * MSZ33: a race with a rival shows who won, the player or the rival, by name.
  */

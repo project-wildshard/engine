@@ -132,7 +132,7 @@ export const SERVER_PLACED: SaveKeyDef<boolean> = { key: 'grid.server-placed', s
 /** The cell a grid tap boots in. GO5: on a build with a world (play, staging) the server's place is the one save, and this device's last
  *  place is its hint, rewritten by every `resume`; elsewhere the home, and the page's own server restores where it was.
  *  QA 11-23-b row 19 (Jake ~11:30 Cancún: "ask the server where [...] I am, and then like load the correct zone, and like not spawn me
- *  in Driftwood, and then not teleport me"): the door's own answer (`server`, asked at the tap) comes first; the hint is read by its cell
+ *  in [one zone], and then not teleport me"): the door's own answer (`server`, asked at the tap) comes first; the hint is read by its cell
  *  alone, since the door seats the pose, so a placement change that voids the hint's catalogue seal no longer boots home. */
 export function entryCell(assembly: GridAssembly, store: SaveStore, world: boolean, server: string | null = null): GridCell {
   const home = assembly.at(0, 0);

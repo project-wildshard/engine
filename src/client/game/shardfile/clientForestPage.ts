@@ -10,7 +10,7 @@ import type { AmbientFlockDraw } from '../ambient/ambientFlock';
 
 
 /**
- * G571 client features over a shard's declared forest page (Pine Hollow first; client-only):
+ * G571 client features over a shard's declared forest page (one zone first; client-only):
  *
  * - `world.forest-page` (world): the page's looks, water, posed wildlife looks, the page itself, its optional cave
  *   (interior at the page-mode texture cap, fx, shell colliders, the cave's cut through the page terrain), the page's

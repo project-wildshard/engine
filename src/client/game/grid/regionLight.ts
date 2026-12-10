@@ -72,7 +72,7 @@ export interface LevelLightTarget {
  * Light the shared sky as the region's own level declares it, the way a standalone page's `SkyRig.build` and atmosphere
  * start it: the key light's colour and intensity, the hemisphere fill, the environment intensity (on the region's own scene)
  * and the fog uniforms (sun tint, height and distance densities). A region's runtime that reads its "day" off the live
- * light as it builds (Nalati's sky rig) then reads its own level, never the road's (G222 / G223 follow-up). The region's
+ * light as it builds (one zone's sky rig) then reads its own level, never the road's (G222 / G223 follow-up). The region's
  * fog colour stays its own fog object's (frameLook.ts), which its runtime's weather writes.
  */
 export function applyLevelLight(target: LevelLightTarget, level: { readonly sky: SkySpec; readonly atmosphere: AtmosphereSpec }): void {

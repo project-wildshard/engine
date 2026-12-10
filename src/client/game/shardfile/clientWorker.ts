@@ -243,7 +243,7 @@ export interface WorkerClientReport {
   offstage: Readonly<Record<string, number>>;
   /** Movers this page holds, the poses rows have given them, and the highest drift rows have laid. */
   movers: number; posed: number; sand: number;
-  /** MIRROR-SALT-ZONE MSZ16: the page's driving (`FollowedVehicles.report`), or null with no vehicles. */
+  /** MSZ16: the page's driving (`FollowedVehicles.report`), or null with no vehicles. */
   vehicle: VehicleReport | null;
   /** Bodies this page made and the rows put away, by kind: what its own sim still builds. */
   retired: Readonly<Record<string, number>>;
@@ -281,7 +281,7 @@ function oneShardCells(): readonly string[] | undefined {
   try { return new GridAssembly({ developer: false, devserver: false }).cells.map(cell => cell.slug); } catch { return undefined; }
 }
 /** A row whose kind this page has no species for (another cell's creature) is never drawn, and is said once per kind; the page goes
- *  on (Jake's duneRay, 2026-11-19: a Driftwood page given Signal Dunes' rows died on its first frame). */
+ *  on (Jake's duneRay, 2026-11-19: a page of one zone given a second zone's rows died on its first frame). */
 const foreignSaid = new Set<string>();
 function drawable(kind: string): boolean {
   // DF11: answered without a throw; a refused kind builds speciesDef's error once, for the words it is said with
@@ -965,7 +965,7 @@ async function startWorkerClient(ports: WorkerClientPorts, card: ReturnType<type
   };
   window.__workerClientSave = save;
   // DL21, DL24: a page on a server builds no bodies of its own, so the first rows were the first its creature programs were asked
-  // for: they linked inside the first presented frame, at control (Pine's task of 985 ms at phone CPU, 0.5-2.7 s of 'Final activation'
+  // for: they linked inside the first presented frame, at control (one zone's task of 985 ms at phone CPU, 0.5-2.7 s of 'Final activation'
   // on the Simulator, cold only). The first frame's rows take their bodies here, and their links run under the card.
   // QA row 29 (Jake, 11-10: "the teleporting of locations when you load into the game is a bit jarring"): the first frame
   // after the card showed the authored spawn, the next one the saved place, because this page took the server's first

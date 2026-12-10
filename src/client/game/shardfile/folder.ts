@@ -471,7 +471,7 @@ async function readBuiltFolder(input:unknown,options:FolderOptions,read:NonNulla
   for(const row of refs){const bytes=wires.get(row.ref.replace(/^commons:/u,''));if(bytes===undefined)throw new Error('Missing built file bytes');holdBytes(bytes);assets.set(row.ref,bytes);}
   const unread=deferred===undefined?[]:control.filter(file=>deferred.has(file.hash)&&!standIns.has(file.hash));
   // GC9: the files left unread are fetched once more in the background, low priority and unhashed, so the entry's own
-  // verified reads of them find the HTTP cache warm (Pine's scene libraries read them one by one at entry); only after a read
+  // verified reads of them find the HTTP cache warm (one zone's scene libraries read them one by one at entry); only after a read
   // that succeeded
   const warm=options.backgroundFetch;
   if(unread.length>0&&warm!==undefined)void warmTransport(unread.map(file=>outputBlobUrl(source,file.hash,base)),warm);

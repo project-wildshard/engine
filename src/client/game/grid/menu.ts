@@ -38,7 +38,7 @@ export function gridEntryShown(mode: MenuMode = menuMode(), gatesPassed: boolean
 /** Select a shard's ENTER WORLD, per §3.3's table: `restricted` is a card the shipped game shows locked, one badged Developer
  *  only (hidden, or a `_` prototype the catalogue doesn't open; J313 opens experimental and partial cards to every player) */
 export function selectEnters(_slug: string, restricted: boolean, mode: MenuMode = menuMode()): boolean {
-  // Developer mode unlocks every card, Nine Dragon included, exactly as today: Select a shard stays the existing flow (G58)
+  // Developer mode unlocks every card, one zone included, exactly as today: Select a shard stays the existing flow (G58)
   return !restricted || mode.developer || mode.devserver;
 }
 

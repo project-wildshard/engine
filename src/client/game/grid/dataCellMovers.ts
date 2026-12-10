@@ -30,7 +30,7 @@ export function dressCellVehicles(instance: string, dress: VehicleDress, scope: 
 /** One cell's movers on this page. */
 export interface DataCellMovers {
   readonly movers: FollowedMovers;
-  /** MIRROR-SALT-ZONE MSZ9b: its `world/vehicles`, followed off their rows once claimed; null with no docks. */
+  /** MSZ9b: its `world/vehicles`, followed off their rows once claimed; null with no docks. */
   readonly vehicles: FollowedVehicles | null;
   /** The feet entered this cell: its rows pose its own bodies and looks from here on. */
   readonly claim: () => void;

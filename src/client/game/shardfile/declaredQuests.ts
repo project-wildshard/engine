@@ -19,7 +19,7 @@ export const BLANK_CHIP = (): { label: string; count: string } => ({ label: '', 
 export const hasQuests = (source: Pick<Shardfile, 'quests'>): boolean => source.quests.quests.length > 0;
 
 /** What an untracked quest (`track: false`) shows: no chip and no world pins, its markers on the full map only
- *  (MOSSGATE-ZONE MZ16: Mossgate's twelve places are one untracked quest's markers, which would be twelve pins in the view). */
+ *  (MZ16: one zone's twelve places are one untracked quest's markers, which would be twelve pins in the view). */
 export const UNTRACKED: Pick<QuestPresentationOptions, 'chip' | 'worldPins'> = { chip: BLANK_CHIP, worldPins: false };
 
 /** Build each declared quest's state over `flags` for `scope`'s life and hand it to `present`. Each is published by the shard's

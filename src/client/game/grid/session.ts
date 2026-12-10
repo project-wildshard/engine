@@ -146,7 +146,7 @@ const OUTER_RING_SLICE_MS = TIER === 'phone' ? 4 : WORK_SLICE_MS;
 /** a stretch between its slice checks, so a stretch that starts late in the share cannot run far past it */
 const OUTER_RING_STRETCH_MS = TIER === 'phone' ? 2 : 4;
 
-/** The page lights kept for the grid's region lights (LightPool.reserve): the most one region shows at once, Pine Hollow's
+/** The page lights kept for the grid's region lights (LightPool.reserve): the most one region shows at once, one zone's
  *  five cabin lights. A point light costs every lit fragment a loop step, so this is the grid's real maximum, not more;
  *  a region that shows more warns once and leaves the rest dark. The entered data cell's declared look lamps light through
  *  the same lights (QA 11-25 row 138, `CellSceneLife`): its nearest this many to the camera (a phone's `PHONE_LAMPS`). */
@@ -579,7 +579,7 @@ export class GridSession {
     const pause = async (): Promise<void> => { await construction.check(); };
     // Spawn heap (T10): no closure here may capture `compiled`. Every closure of this scope shares one context, and the
     // session's cleanups keep some of them, so a captured read kept its decoded strips and seam look (~14 MB at the
-    // Driftwood spawn, 10 MB of it look normals) for the page's life. The inner road gets the look and lets it go.
+    // one zone spawn, 10 MB of it look normals) for the page's life. The inner road gets the look and lets it go.
     let seamChannels = compiled?.look;
     const road = (async () => {
       try { return await installPlatformRoadSliced({ ...roadInput, allocationKey: 'road.inner', within: ring,
@@ -595,7 +595,7 @@ export class GridSession {
         const outerSlice = workSlice(OUTER_RING_SLICE_MS, roadScope), renderer = host.renderer;
         const stageSigns = TIER === 'desktop' && renderer !== undefined
           ? (atlas: DataTexture) => stageRoadSignAtlas(renderer, atlas, roadScope) : undefined;
-        // DW12: with debug.roadDeckPaced on, the outer deck (~20 MB at Driftwood) goes up a band a frame (off: no peak change)
+        // DW12: with debug.roadDeckPaced on, the outer deck (~20 MB at one zone) goes up a band a frame (off: no peak change)
         const stageDeck = roadDeckPacedOn() ? async (deck: Mesh): Promise<void> => {
           await stageRoadDeck(deck, host.scene, async () => {
             await nextDrawnFrame(roadScope);
@@ -646,7 +646,7 @@ export class GridSession {
       LightPool.for(host.scene).reserve(GRID_REGION_POINT_LIGHTS);
       // T7 / T10: the home population's projection light (game/population/projection.ts) asks after the first render;
       // growing the sealed pool then moved the count 5 -> 6 and rebuilt every lit program the boot had built (the 63
-      // unused 5-light programs of a Driftwood visit, linked again after control)
+      // unused 5-light programs of a visit to one zone, linked again after control)
       LightPool.for(host.scene).spare(GRID_HOME_SPARE_POINT_LIGHTS);
     }
     this.constructorTiming?.('lights');
@@ -804,7 +804,7 @@ export class GridSession {
     installEntrySockets(host.physics, host.scope, this.neighbours.map((cell) => ({ x: cell.origin.x - nativeOrigin.origin.x, z: cell.origin.z - nativeOrigin.origin.z })));
     this.walls = new ReadinessWalls(host.physics, [...walledCells(this.assembly, home).flatMap((cell) => zoneWallEdges(cell, nativeOrigin)), ...rimEdges(this.assembly, nativeOrigin)], host.scope);
     // a cell's PMREM of a new cube height fading in (drawnEnvironment.ts): the road's views take its variants before it lights
-    // them (G639 desktop: Pine's 1024 and Nalati's 512 ring / road variants linked on the first road frame beside each)
+    // them (G639 desktop: one zone's 1024 and a second zone's 512 ring / road variants linked on the first road frame beside each)
     host.scope.onDispose(onPageEnvironment(() => { this.prelinkViews(); }));
     // G72, one landmass: the home level's open water stays inside its own cell (its sea surface and its swell body)
     waterExtent.uWaterHalf.value = CHUNK_HALF;
@@ -813,7 +813,7 @@ export class GridSession {
     this.constructorTiming?.('physics');
     const roots = this.viewRoots;
     for (const cell of this.neighbours) {
-      // G164: a shard whose whole world is shifted vertically at runtime (its terrain field's `datum`, Driftwood's runtime row)
+      // G164: a shard whose whole world is shifted vertically at runtime (its terrain field's `datum`, one zone's runtime row)
       // shows its baked far proxy shifted by the same amount, as its own bake installs; absent, the root sits at road height
       const root = new Group(); root.name = `grid-cell:${cell.instance}`; root.position.set(cell.origin.x - home.origin.x, findShard(cell.slug)?.ground.terrain?.datum ?? 0, cell.origin.z - home.origin.z);
       const prepareView = host.prepareView;
@@ -826,15 +826,15 @@ export class GridSession {
     }
     this.constructorTiming?.('roots');
     // G223: an entered regional runtime draws its own cell; its coarse root (far proxy, tiles) hides until it leaves, once
-    // its coarse replacement is ready (H3.2). A world outside the tile registration keeps its root (Pine's ground is those
-    // tiles, D189) unless its manifest says it draws its whole ground itself (`cellGround: 'world'`: Nalati, G784)
+    // its coarse replacement is ready (H3.2). A world outside the tile registration keeps its root (one zone's ground is those
+    // tiles, D189) unless its manifest says it draws its whole ground itself (`cellGround: 'world'`: a second zone, G784)
     const cover = cellCoverPort(id => roots.get(id), id => this.clientTiles.coverageReady?.(id) ?? true);
     this.refreshCellCover = cover.refresh;
     host.scope.onDispose(bindCellCover(host.scene, cover));
     const preparedBands = new WeakMap<FarProxyView, Object3D>();
     // G630: a shard's haze band stands in the strip outside its cell (BAND_OUTSET), so it hangs on a holder of its own beside
     // the cell root: under the root, the G550 containment fence discarded every fragment past the cell edge, the whole band
-    // (Sunscar's orange dusk wall drew nothing). The holder follows the root's visibility (hidden while the cell is entered,
+    // (one zone's orange dusk wall drew nothing). The holder follows the root's visibility (hidden while the cell is entered,
     // G223) in the late step below.
     const bandHolders = new Map<Object3D, Group>();
     const bandHolder = (root: Object3D): Group => {
@@ -1007,7 +1007,7 @@ export class GridSession {
     });
     // O15: with a drawn frame, what only draws (rings, screens, shimmer, near view) steps once a frame in the late
     // system above, not on every 60 Hz fixed step: at the phone's 30 fps cap the second step of each frame redid it
-    // (rings.step's tile choice and its per-frame upload budget twice a frame, on Driftwood's road entry ~1.6k Simulator
+    // (rings.step's tile choice and its per-frame upload budget twice a frame, on one zone's road entry ~1.6k Simulator
     // samples); headless hosts keep it in the fixed step
     host.onFixed((dt) => {
       this.step(dt, host.frame === undefined);
@@ -1117,9 +1117,9 @@ export class GridSession {
   /** DW3: the outer strips' colliders held until the player nears them (`debug.outerCollidersNear`), else null */
   private nearColliders: NearColliders | null = null;
 
-  /** meta DRIFTWOOD-FPS DF8 (mini-dwfps2, 2026-11-23): link the far ring's proxy and band programs under the loading card.
+  /** DF8 (mini-dwfps2, 2026-11-23): link the far ring's proxy and band programs under the loading card.
    *  The outer ring starts once the background opens (outerPaced.ts), so its first proxies linked 4 to 5 s after control
-   *  (three `sf23-far` variants and the haze band on the Driftwood route; on the iPhone 13 a new source compiles in its
+   *  (three `sf23-far` variants and the haze band on one zone's route; on the iPhone 13 a new source compiles in its
    *  frame). A far proxy's program depends only on its family and positional mask (farView.ts `farProxyMaterial`; a
    *  shardfile cell is `pbr` and positional, a baked cell one of three families and not) and every band shares one, so
    *  stand-ins of each, prepared beside the cell roots and kept for the page, cover any neighbour without reading it.
@@ -1196,7 +1196,7 @@ export class GridSession {
   attach(page: LiveGridPage): LiveGridSession {
     if (this.live !== null) throw new Error('The grid session already has its live crossing');
     if (this.host.residency === undefined) throw new Error('Grid session requires the early page residency owner');
-    // GO7: a home entered before the page loop (Template's data cell, Signal Dunes' client page) waits on its ring tiles
+    // GO7: a home entered before the page loop (Template's data cell, one zone's client page) waits on its ring tiles
     // in loading step `home`, and only the loop's late frame steps them: every entry through this steps them until it runs
     const tiles = bootSteppedTiles(this.clientTiles, { frames: () => this.lateFrames,
       step: () => { if (!this.host.scope.disposed) { const at = this.world(); this.rings.step({ x: at.x, z: at.z, vx: 0, vz: 0 }); } },
@@ -1227,7 +1227,7 @@ export class GridSession {
           const prepare = this.clientTiles.prepareOffered;
           if (prepare === undefined) throw new Error('Tile approach preparation is unavailable');
           const ring = prepare(cell.instance, owner, start);
-          // J500: from the road a tile-ground zone (Pine) draws whole only over its whole ground: its L0 ring at the road edge
+          // J500: from the road a tile-ground zone (one zone) draws whole only over its whole ground: its L0 ring at the road edge
           // is asked first, then every L1 quadrant (the far proxy masks region by region as each uploads, as the spawn hold)
           if (required) {
             const coarse = this.rings.require(cell.instance, L1_QUADRANTS, 'l1');
@@ -1246,7 +1246,7 @@ export class GridSession {
    *  links the programs that lighting needs through the page's own precompile (`prepareView`), in the background: a tile
    *  first drawn after it never links on its first frame (the 150 ms cove-pools frame), and nothing waits on it. The road's
    *  own roots (deck, boulevard, void) go too: their road-lit variants, compiled with the page's environment, are ready
-   *  before the first leave (G639: Driftwood's first road frame linked seven programs, up to 1 s under load). */
+   *  before the first leave (G639: one zone's first road frame linked seven programs, up to 1 s under load). */
   private prelinkViews(): void {
     const prepare = this.host.prepareView, scope = this.host.scope;
     if ((prepare === undefined && this.host.prepareViews === undefined) || scope.disposed || scope.disposing) return;
@@ -1289,7 +1289,7 @@ export class GridSession {
     if (this.startOuterRoad !== null && this.roadSettled && this.host.backgroundReady?.() !== false) { const start = this.startOuterRoad; this.startOuterRoad = null; start(); lap('grid.step outer road'); }
     // DL17 (G872): the cell the player is in, drawn by its regional runtime, admits no second tile copy of itself (the
     // home re-read ~225 of its files after control for it); leaving starts it while the runtime is still resident. A
-    // runtime whose ground is those tiles (D189: Pine) still admits them, or its far proxy stays over the spawn
+    // runtime whose ground is those tiles (D189: one zone) still admits them, or its far proxy stays over the spawn
     const drawn = this.live?.runtimeDrawnCell() ?? null;
     // QA 82: and admits them as required work; the optional approach below never fit a phone budget already past its envelope
     this.enteredGround?.step(drawn === null ? null : spawnGroundCell(drawn, this.clientTiles.owns(drawn), findShard(this.assembly.cell(drawn).slug)?.cellGround === 'world'));
@@ -1320,7 +1320,7 @@ export class GridSession {
 
   /** ZE14: preview (a build with no world server) plays offline from what its service worker kept. The far ring reads only the
    *  cells its memory budget admits, nearest first from the camera, so a later offline visit whose camera stood elsewhere asked
-   *  for a cell this one left out and failed (Sunscar: Sky Harbor's collision). Online, each left-out cell's far files are read
+   *  for a cell this one left out and failed (one zone: Sky Harbor's collision). Online, each left-out cell's far files are read
    *  once, one cell at a time behind the ring's own work, so the worker keeps them; nothing is decoded or held. */
   private async keepFarFiles(slug: string): Promise<void> {
     if (this.host.scope.disposed) return;
@@ -1431,8 +1431,8 @@ export class GridSession {
   /** Settles once the road system has landed (or failed): the entry's shader warm-up waits for it, so its programs are warmed. */
   roadLanded(): Promise<void> { return this.roadLanding; }
 
-  /** PINE-FLASH (spawnGround.ts): the loader's `spawnDetail` step holds until the entered cell's ground covers its far
-   *  proxy (Pine: its ring tiles, admitted now rather than after T10's background opens), or the ceiling. A cell that
+  /** The spawn-ground hold (spawnGround.ts): the loader's `spawnDetail` step holds until the entered cell's ground covers its far
+   *  proxy (one zone: its ring tiles, admitted now rather than after T10's background opens), or the ceiling. A cell that
    *  draws its own ground, or none drawn by a runtime, holds nothing. */
   async prepareSpawnGround(limitMs?: number): Promise<SpawnGround> {
     const live = this.live, render = this.admitNeighbourRender, complete = this.admitNeighbour, drawn = live?.runtimeDrawnCell() ?? null;

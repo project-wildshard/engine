@@ -32,7 +32,7 @@ export interface WorldEntryPorts {
  * A shard's declared world entry (format/worldEntry): its rows run block by block, in order, as the world build reaches
  * each block. Every `place` keeps its placement for the build to read by id, or restores a declared frozen graph (its
  * roots are already published, so it hangs where it was frozen); a `piece` registers through the build's `piece` port.
- * Users: Driftwood Isle, Nine Dragon Stack.
+ * Users: one zone, a second zone.
  */
 export class WorldEntry {
   private readonly restored = new Set<string>();

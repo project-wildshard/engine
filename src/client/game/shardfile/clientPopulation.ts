@@ -18,7 +18,7 @@ export async function installClientPopulation(ctx: ShardContext, row: PageHomesR
     throw new Error('Population requires its actual catalogue and saved page');
   const declared = pagePopulationRows(ctx.product.section('sim/runtime-plan'));
   const materialScope = ctx.product.section('look/painted').look.lightScope === 'material';
-  // OF20b: a group may name a declared spawn beside the plan (Sky Reach's ray wake); the server's row is its body
+  // OF20b: a group may name a declared spawn beside the plan (one zone's ray wake); the server's row is its body
   const addresses = new Set([...declared.homes, ...declared.bosses, ...declared.actors ?? [], ...ctx.product.shardfile.creatures.spawns].map(body => body.id));
   const rowBodies = ctx.game.runtime?.play?.animals; // herdless on the wire: its population spawns nothing, and the rows' bodies take the same light
   if (materialScope && rowBodies !== undefined) wirePage.dressRows(rowBodies, ctx.scope, body => { folderPainterLight(ctx.product, body.mesh, ctx.scope); });

@@ -222,7 +222,7 @@ export async function placeForestPageModels(ctx: ShardContext, id: string): Prom
   const models = sharedModelContext(h.sky, h), trees = treeSetModel(folderTreePool(ctx.product, ctx.product.section('world/trees')));
   const variants = trees.model.variants; if (variants === undefined) throw new Error('Forest model requires its variants');
   // tile streaming P3/P4: the trees and the floor cover keep to the tiles around the viewer (the trees' follower moves the ring);
-  // a whole-cell level (`ring: 'cell'`, DL17) keeps every tile, so nothing streams in play (sp-o1, as Nalati's ground)
+  // a whole-cell level (`ring: 'cell'`, DL17) keeps every tile, so nothing streams in play (sp-o1, as one zone's ground)
   const radius = folderTileRing(ctx.product.shardfile)(), residency = { resident: (_x: number, _z: number): boolean => true };
   if (forest !== null && forest.trees.length > 0) {
     if (forest.drawer !== 'model' || forest.factory.variants.length !== variants.length) {

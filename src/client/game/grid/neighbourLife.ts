@@ -2,7 +2,7 @@
  * A cell's client life (SHARD-PLATFORM SF25 render side): a shardfile cell gets its creatures drawn in its cell root (the
  * SF9c skins, following its regional host's authoritative entities): the ones its `clientScripts` bind, and in a data cell
  * (no runtime, no declared client page: the templates) every spawn with a skin look, bound or not (TEMPLATE-E2E TC-E1a:
- * Brasscap binds only particles, so its bandits were never drawn). A cell that declares `clientScripts` also gets its own
+ * one zone binds only particles, so its bandits were never drawn). A cell that declares `clientScripts` also gets its own
  * isolated client lane (`createShardfileClientScripts`, sp-x5) stepped on the page's fixed tick; `ClientScriptViews`
  * composes its frames on top of the views and draws its particles. A lane that fails to build leaves the creatures drawn.
  * Nothing here writes a simulation.
@@ -49,7 +49,7 @@ export interface NeighbourLifePorts {
   readonly simulation: (instance: string) => NeighbourRegion | undefined;
   readonly active: (instance: string) => boolean;
   /** A public shared state field the server sends for the cell, by its declared name: only where the wire stands (TC-SHIP-d2:
-   *  Brasscap's Wyrm glows its gullet and tells its strike from these; a lane with no state view refused the whole cell). */
+   *  one zone's Wyrm glows its gullet and tells its strike from these; a lane with no state view refused the whole cell). */
   readonly field?: (instance: string, name: string) => number | undefined;
 }
 /** One cell's readout. */

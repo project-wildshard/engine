@@ -441,7 +441,7 @@ export async function runtimeLookMaterials(ctx: Pick<ShardContext, 'scope' | 'ga
     const graphFiles = Object.values(shard.look.materials).flatMap(entry => entry.family === 'graph' && 'file' in entry ? [entry.file] : []);
     for (const ref of graphFiles) files.set(ref, await product.assets.read(ref));
     // OF23a: a skin look's textures (its skin and variant files' maps) are compiled here too (`clientMaterials` reads
-    // `skinTextureRefs`), so a native runtime with skin looks (Pine's species rows) reads them like its material maps
+    // `skinTextureRefs`), so a native runtime with skin looks (one zone's species rows) reads them like its material maps
     // SF28: a stand-in (its KTX2 listed, not the image) is left to `clientMaterials`, which reads the KTX2, never the image
     for (const ref of new Set([...materialTextureRefs(shard.look.materials), ...keptGraphFileTextureRefs(shard.look.materials, hash => files.get(hash)), ...skinTextureRefs(shard)])) if (!product.assets.standsIn(ref)) files.set(ref, await product.assets.read(ref));
     return files;

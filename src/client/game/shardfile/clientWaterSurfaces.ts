@@ -21,7 +21,7 @@ import { pageWaterClock } from './water';
 
 type WaterRow = Extract<ClientFeatureRow,{kind:'world.water'}>['rows'][number];
 const gridWaterTrim = jsonSlot('debug.waterGridTrim', 'device');
-// Driftwood r9's admitted ocean graph discards outside the square in undeformed rest coordinates.
+// One zone's r9 admitted ocean graph discards outside the square in undeformed rest coordinates.
 const OCEAN_REST_CLIP_GRAPH = '531b31281edc9827d92138d16af6e4c88a7fbc45c5a78a35343d8a4fae716be3';
 const GRID_EDGE_PAD = 0.01;
 const WATER_INDEX_OWNER = { owner: 'client-water', asset: 'bounded-grid-index', kind: 'geometry-cpu' } as const;

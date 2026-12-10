@@ -31,7 +31,7 @@ export async function enterDataCellQuests(source: Pick<Shardfile, 'quests' | 'id
   if (stay.disposed || stay.disposing) return;
   const at = stayContext(page.context, stay, instance);
   const states = installCellQuests(source, stay, here, { events: at.app.events, present: (quest, options) => { ui.installQuestPresentation(at, quest, options); } });
-  // meta MOSSGATE-ZONE MZ31: the copy's declared steps and payoffs land where they happened, while the wire is this cell's
+  // MZ31: the copy's declared steps and payoffs land where they happened, while the wire is this cell's
   const ports = enteredLandingPorts(at, `${source.identity.slug}.${instance}`);
   if (ports !== null) installQuestLandings(states, { ...ports, frame: (run) => { ports.frame((dt) => { if (here()) run(dt); }); } }, stay);
 }

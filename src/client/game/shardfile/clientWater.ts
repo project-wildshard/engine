@@ -47,8 +47,8 @@ function surface(body: ShardWater[number]): BufferGeometry {
 }
 
 /** The declared bodies left for `installClientWater`: a body the client plan's `world.water` feature draws (its own graph
- *  surface: Driftwood's lowered sea is its ocean) gets no plain stand-in plane (CO1: the template's translucent grey plane
- *  sat at the same level over Driftwood's ocean and showed through as hard-edged pale-lavender patches over the lagoon). */
+ *  surface: one zone's lowered sea is its ocean) gets no plain stand-in plane (CO1: the template's translucent grey plane
+ *  sat at the same level over one zone's ocean and showed through as hard-edged pale-lavender patches over the lagoon). */
 export function undrawnWater(water: ShardWater, features: readonly ClientFeatureRow[]): ShardWater {
   const drawn = new Set(features.flatMap(row => row.kind === 'world.water' ? row.rows.map(body => body.id) : []));
   return water.filter(body => !drawn.has(body.id));

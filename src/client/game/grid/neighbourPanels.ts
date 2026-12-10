@@ -119,7 +119,7 @@ export class NeighbourPanels {
         if (wirePage.movers.get(row.id) === view) wirePage.movers.delete(row.id);
       });
     }
-    // MIRROR-SALT-ZONE MSZ14c: its vehicles' look is a copy of their kind's panel, posed off their rows, with their smoke and
+    // MSZ14c: its vehicles' look is a copy of their kind's panel, posed off their rows, with their smoke and
     // break-apart beside it: before this a grid cell followed its vehicles with nothing drawn
     const kinds = shardVehicles(source).kinds, dress = kinds.length === 0 ? null : vehicleDress(kinds, panels, this.ports.scope);
     if (dress !== null) dressCellVehicles(cell.instance, dress, this.ports.scope);

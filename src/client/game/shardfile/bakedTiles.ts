@@ -67,7 +67,7 @@ async function sceneOf(product: ShardFolder, source: BakedSource): Promise<THREE
   return 'url' in source ? (await (await prepareRigLoader()).createRigLoader().loadAsync(source.url)).scene : (await (await prepareRigLoader()).createRigLoader().parseBytesAsync(await product.file(source.file), '')).scene;
 }
 /** A product image decoded off the main thread, as stored (the lightmaps' flipY = false, NoColorSpace raw texels): an
- *  HTMLImageElement decoded and uploaded inside its first draw (G743: Driftwood's lm-ao + lm-bounce, 85 + 117 ms of one
+ *  HTMLImageElement decoded and uploaded inside its first draw (G743: one zone's lm-ao + lm-bounce, 85 + 117 ms of one
  *  afterPlay frame at phone 4x). Without createImageBitmap it loads as an image, as before. */
 async function folderImage(product: ShardFolder, file: string): Promise<THREE.Texture> {
   if (typeof createImageBitmap !== 'function') return new THREE.TextureLoader().loadAsync(product.url(file));

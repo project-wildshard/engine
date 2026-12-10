@@ -82,7 +82,7 @@ export async function installClientMoverOwners(ctx:ShardContext,rows:MoverOwnerR
   for(const row of rows.bindings)if(row.kind==='object')scope.expose(entryOwner(scope,'object',row.owner).userData,'declaredMotion',true);
   // SS-GP5: a steer vehicle's hull rides it here too, as on a data page (`dataPageMovers.ts`) and a grid data cell
   const result=install(ctx,world,{data,views,systemId:rows.system,restoreFlags:new Set(),hulls:vehicleHulls({movers:data,props:ctx.product.shardfile.props})});
-  // MIRROR-SALT-ZONE MSZ9b: the product's `world/vehicles` follow their own rows beside the bound movers, with no owner view
+  // MSZ9b: the product's `world/vehicles` follow their own rows beside the bound movers, with no owner view
   const vehicles=folderVehicles(ctx.product);
   if(vehicles.docks.length>0){
     const audio=ctx.product.shardfile.audio,followed=new FollowedVehicles(vehicles,{physics:world.physics,scope,sounds:vehicleSoundPort(audio,recordingReader(audio,hash=>folderClosureFile(ctx.product,hash)))}); // MSZ15: its sounds

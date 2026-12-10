@@ -130,3 +130,4 @@ Three commits, by area (the journal hook wants a line in each):
 
 - batch 1: 58 files in client app, engine and game (not grid or
   shardfile).
+- batch 2: 34 files in client game grid and shardfile.

@@ -1,11 +1,11 @@
 /**
  * A data cell's scene life on a grid page (meta SHARD-SOURCE SS-SHIPb): its look's detail layers (AP32d1: grass, ferns), its
- * hung lanterns and signs (SS8c: `look.light.swings`), its declared water's surfaces (MOSSGATE-ZONE MZ6), its pools' splash
+ * hung lanterns and signs (SS8c: `look.light.swings`), its declared water's surfaces (MZ6), its pools' splash
  * (SS6) and the wind clock they sway on (SS8a).
  *
  * A standalone page installs these in `ShardfileClient.world()` (`shardfile/client.ts`). A grid cell never runs that: the
  * session draws a data cell through its tile admission (`session.ts`), which compiles the look's materials, and so their
- * swing uniforms, but nothing wrote them, drew the layers or advanced the clock. On staging v0.1.33 Mossgate's lanterns
+ * swing uniforms, but nothing wrote them, drew the layers or advanced the clock. On staging v0.1.33 one zone's lanterns
  * hung still (within 0.4 px over 5 s) and its yard had no detail grass, though the devserver page showed both.
  *
  * Like `NeighbourLife`, only the entered cell lives (G663: a neighbour is scene-graph level of detail, with no logic): its
@@ -14,7 +14,7 @@
  * slug placed more than once keeps its swings still rather than turn one copy's lanterns round another's pivots.
  *
  * Its declared look lamps (`look.light.lamps`, QA 11-25 row 138): a standalone page lights them in its data look's compose
- * (`dataLook.ts`), which a grid cell never runs, so Mossgate's hut stood unlit on the grid path (the dev page since engine
+ * (`dataLook.ts`), which a grid cell never runs, so one zone's hut stood unlit on the grid path (the dev page since engine
  * e02a796fb, and every player). They are built under the cell's root (`lampLights`, a lamp on a swing swinging with its
  * lantern) and shown through the page pool's reserved lights (`LightPool.show`): out of three's light count, so entering and
  * leaving never rebuilds a lit program. Only the entered cell's light, its nearest lamps to the camera, as many as the
@@ -22,7 +22,7 @@
  *
  * The water surfaces are drawn on admission, as the cell's tiles are, so a neighbour's pond shows from the road; a planar
  * mirror (one extra scene draw per frame in view) shows only while its cell is entered, and its ripples step only then. On
- * staging rev 6 Mossgate's pond drew splash and rings over a bare pit: the grid drew `source.water`'s splash, never its
+ * staging rev 6 one zone's pond drew splash and rings over a bare pit: the grid drew `source.water`'s splash, never its
  * surface (QA 11-19 row 27).
  */
 import { Group, Vector3, type Material, type Mesh, type PointLight } from 'three';

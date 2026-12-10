@@ -150,7 +150,7 @@ export interface PreparedRegionalRuntime {
    *  of its gate). Its road variants link first (RP4's exterior warm-up), so the first frame that shows it compiles nothing. */
   readonly display?: (owner: Scope) => void;
   /** J500: the zone's world draws its whole cell's ground (`cellGround: 'world'`), so it can draw from the road before it is
-   *  ever entered; a zone whose ground is its tiles (Pine) drew floating pieces there, its tiles streamed only on entry. */
+   *  ever entered; a zone whose ground is its tiles (one zone) drew floating pieces there, its tiles streamed only on entry. */
   readonly ownsGround?: boolean;
   /** Actual actor-object provenance in the retained region; repeated IDs in parked neighbours grant no permission. */
   readonly combatActors: () => ReadonlyMap<ReturnType<RowBodiesView['animals'][number]['combatActor']>, Readonly<{ x: number; y: number; z: number }>>;
@@ -229,8 +229,8 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
       const foundation = await timeClientPreparation(request.cell.slug, 'native.foundation', () => prepare({ ...request, scope }));
       if (foundation.renderReady !== undefined) rendering = Promise.allSettled([foundation.renderReady]);
       if (scope.disposed) { if (rendering !== undefined) await rendering; foundation.region.dispose(); throw new Error('Regional runtime left during foundation admission'); }
-      // G598: the region's world is the runtime's heaviest cleanup (Driftwood's whole resident scope, 22-28 ms in one step of
-      // the Pine entry's retirement); a sliced retirement steps through its own cleanups in the same place
+      // G598: the region's world is the runtime's heaviest cleanup (one zone's whole resident scope, 22-28 ms in one step of
+      // the retirement on entering a second zone); a sliced retirement steps through its own cleanups in the same place
       const retireWorld = foundation.region.retire;
       if (retireWorld === undefined) scope.onDispose(foundation.region.dispose);
       else scope.onDisposeSteps(function* retireRegionWorld() { const steps = retireWorld(); while (steps.next().done !== true) yield; });
@@ -239,7 +239,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
       // The page's own level scope owns its player services (loadout registers the equipment host there). Not
       // app.levelScope: with G580 T1 a build-ahead starts while another world is entered, whose scope that is, and its
       // services leave with it, so a construction lending from it lost the equipment host mid-build when the traveller
-      // left the source (Sky Reach's held melee then refused its play stage).
+      // left the source (one zone's held melee then refused its play stage).
       const app = request.page.context.app, parent = request.page.context.game.runtime, pageScope = request.page.world.game.levelScope;
       if (parent === undefined) throw new Error('Regional factory requires the page runtime');
       app.cpu.bind(scope, request.cell.instance);
@@ -278,7 +278,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
       const skinRows: SkinDef[] = [];
       // SF63: the viewmodel sets this cell's weapons wear, drawn in a worker while its world and creatures build, as the
       // page boot does (session/data.ts). A grid entry never asked, so its weapons drew them on the main thread in kit
-      // build (Pine: 24 ms of walnut alone on the desktop, several times that on the Simulator). Started on its admission.
+      // build (one zone: 24 ms of walnut alone on the desktop, several times that on the Simulator). Started on its admission.
       let viewmodelSets: Promise<void> | null = null;
       let localPlay: ShardPlayHost | null = null;
       let localRuntime: ShardRuntime | undefined;
@@ -384,7 +384,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
             // OF19d2 (K6, v0.1.56): a declared data page registers its own declared species in its
             // entered kit, as its standalone data client does, before the plan's kit and play features read them
             kit: async entered => {
-              // OF23e4 (Pine r10): a native page with no species programme registers its declared rows and keeps the hull
+              // OF23e4 (one zone at r10): a native page with no species programme registers its declared rows and keeps the hull
               // book's kit (held equipment, socket cards), as its standalone client does (client.ts `declaredNativePage`)
               if (nativeDeclaresOwnSpecies(entered.product)) {
                 const load = foundation.declaredCreatures;
@@ -418,7 +418,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               await viewmodelSets?.catch((error: unknown) => { console.warn(`[viewmodel textures] ${request.cell.instance}`, error); });
               if (left()) throw new Error('Regional runtime left while drawing its weapons\' textures');
               // G324: its own sword's viewmodel, as its standalone loadout hands it over (`ShardManifest.sword`): without it a
-              // sword shard's weapon drew the engine's wooden sword in its cell (Nine Dragon's Jian)
+              // sword shard's weapon drew the engine's wooden sword in its cell (one zone's Jian)
               const sword = await ownerTask(owner, () => request.manifest.sword?.() ?? Promise.resolve(null));
               if (left()) throw new Error('Regional runtime left while loading its sword');
               const kit = await ownerTask(owner, () => build(targets, request.page.play.nolock, sword));
@@ -491,7 +491,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               // OF19d: a cell whose server runs its held weapon takes the road's wire, so the server hears its lash
               const wire = regionalKitOnWire(shardFolderFromAdmission(request.admitted, scope));
               if (equipment !== undefined) installEnteredRuntimeService(entered, entry => { equipment.bind(weapons, entry, { wire }); });
-              // OF22e2 audit: a declared page's `ui` rows and boss panels (Far Reach's Storm Roc, Sunscar's Dune Matriarch). The
+              // OF22e2 audit: a declared page's `ui` rows and boss panels (one zone's Storm Roc, a second zone's Dune Matriarch). The
               // one-shard page draws them in ShardfileClient (nativeHud); nothing on the grid built that client, so the boss
               // bar never showed from a grid entry. They mount on the entered cell as a data cell's do (dataCellHud.ts).
               const declared = request.admitted.source;
@@ -525,7 +525,7 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               };
               void warmRoad();
               // js-heap H6 for a grid region, as the solo page's finish.ts does: the entry has built and warmed everything
-              // its admitted transport fed, so keep none of it (Nalati's 45 MB of product files stayed in a Simulator
+              // its admitted transport fed, so keep none of it (one zone's 45 MB of product files stayed in a Simulator
               // interior's JS heap, T10). A later read rechecks the immutable cache or the network, as a released tile does;
               // a file with no reread stays.
               admittedRuntimeFolder(request.admitted.source.identity.slug)?.assets.releaseAll();
@@ -592,7 +592,7 @@ function treeNodes(root: Object3D): Object3D[] {
   return nodes;
 }
 
-/** Live P0 (Driftwood -> Sky Reach -> Driftwood on the phone): after a region's disposal, cut its nodes apart, a few
+/** Live P0 (one zone -> a second zone -> one zone on the phone): after a region's disposal, cut its nodes apart, a few
  *  hundred a step. One node something page-wide still names (a lamp a cached program's lighting reads, a hooked mesh)
  *  then keeps only itself, never the retired world under its parents. */
 function* severNodes(nodes: readonly Object3D[]): Generator<undefined, void> {

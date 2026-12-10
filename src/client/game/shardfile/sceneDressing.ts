@@ -301,7 +301,7 @@ export class SceneDressing {
         if(offset+bakedGeometryBytes(source.row)>raw.byteLength)throw new Error('Scene geometry address exceeds its source');
         const decoded=at.sync('decode',()=>readBakedGeometry(raw,offset,source.row));
         // G782: a welded row (`expand`) draws through its own index: each corner's attributes are the original's exact bits, so
-        // its triangles rasterize as the expanded copy did (Nalati's cold crossing spent a 458 ms expand span copying them out)
+        // its triangles rasterize as the expanded copy did (one zone's cold crossing spent a 458 ms expand span copying them out)
         shape=decoded;
       }
       if((source.kind==='file'||source.kind==='baked-file')&&source.sphere!==undefined)shape.boundingSphere=new THREE.Sphere(new THREE.Vector3(...source.sphere.slice(0,3)),source.sphere[3]);
@@ -437,8 +437,8 @@ export class SceneDressing {
 }
 function meshObject(value:THREE.Object3D):value is THREE.Mesh{return value instanceof THREE.Mesh;}
 
-/** T10: the hull file inflates in the platform's paced stream decoder (fflate's script inflate was 40 ms of a Nalati
- *  entry's dressing at phone 4x); the bytes are the same. */
+/** T10: the hull file inflates in the platform's paced stream decoder (fflate's script inflate was 40 ms of one zone's
+ *  entry dressing at phone 4x); the bytes are the same. */
 async function unpackHulls(row:Exclude<SceneDressingRows['layers'][number]['contacts'],readonly unknown[]>,files:ReadonlyMap<string,Uint8Array>):Promise<ReturnType<typeof contacts>>{
   if('data'in row)throw new Error('Scene contacts require named files');
   const packed=files.get(row.file);

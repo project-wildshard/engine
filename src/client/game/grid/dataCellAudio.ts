@@ -3,7 +3,7 @@
 // audio scene (`plotAudio.ts`, AU20), so the Template's sword swing, hit, heavy and swap cues fell through to nothing and its
 // forest bed never played on a grid cell (GRID-CELL-PARITY row 37). While the feet stand in the copy its cue table answers
 // first (the page's cues stack per scope), its score mode holds and its bed plays; all of it leaves with the stay.
-// Meta MOSSGATE-ZONE MZ23: a copy may also name a score of the engine's own piano slots (J304, no recordings of its own);
+// MZ23: a copy may also name a score of the engine's own piano slots (J304, no recordings of its own);
 // it plays while the feet stand in the copy, its scene `day` or `night` by the page's clock and its boss scene while a
 // boss of the copy is engaged.
 import type { Scope } from '@wildshard/engine/app/scope';

@@ -25,14 +25,14 @@ export interface DeclaredCreatureModels {
 
 /** ONE-FORMAT OF19d1/OF19d2: a data page draws its declared bodies from their looks, so the page itself registers its
  *  declared species (FORMAT-PRUNE FP20: no plan feature owns them any more). Standalone that is the data client's kit; on
- *  the grid it is the regional entry's kit (K6, v0.1.56: Sunscar Dunes r5 never did, and stalled at finish). */
+ *  the grid it is the regional entry's kit (K6, v0.1.56: one zone at r5 never did, and stalled at finish). */
 export function pageDeclaresOwnSpecies(product: Pick<ShardFolder, 'has' | 'shardfile'>): boolean {
   return hasDeclaredClientPage(product.shardfile) && product.has('client/plan');
 }
 
-/** ONE-FORMAT OF23e4: a native runtime page whose species are only its declared rows (Pine r10). Its page registers them
+/** ONE-FORMAT OF23e4: a native runtime page whose species are only its declared rows (one zone at r10). Its page registers them
  *  itself (`declarePageCreatures`), standalone (client.ts `declaredNativePage`) and on the grid (regionalRuntime.ts's
- *  entered kit), or a row's kind is unknown (P1 2026-11-22: v0.1.72 baked Driftwood r8's client product beside the box's
+ *  entered kit), or a row's kind is unknown (P1 2026-11-22: v0.1.72 baked a second zone's r8 client product beside the box's
  *  r9, and nobody declared the crabs, monkeys, sailors or the Captain: every enemy was invisible). */
 export function nativeDeclaresOwnSpecies(product: Pick<ShardFolder, 'shardfile'>): boolean {
   const source = product.shardfile;
