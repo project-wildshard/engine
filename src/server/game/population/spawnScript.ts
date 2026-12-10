@@ -34,7 +34,7 @@ import { SCRIPT_EVENTS, SCRIPT_READS, SCRIPT_LISTS, type ScriptCommand, type Scr
 import { sha256 } from '../../../shared/game/shard/moduleHash';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
 import { decisionContract } from '@wildshard/format/decisionFrameV2';
-import { populationRoster } from './roster';
+import { populationRosterOf } from './roster';
 import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { ANIMAL_STATES } from '@wildshard/engine/entities/animalStates';
@@ -208,16 +208,24 @@ export class SpawnScript {
    * own id and rank. The roster never spawns or retires a lent body. */
   static native(host: SimHost, input: unknown,v2Owners?: SpawnV2Owners,worldActions?: readonly V2WorldActionLoan[],queries?: SpawnQueryLoansV2,declared: readonly string[] = []): SpawnScript {
     if (queries !== undefined && [...queries.worlds.values()].some(world => world.physics !== host.physics)) throw new Error('Foreign native query world');
-    const rows = parseSpawnScript(input), roster = populationRoster(host, rows.roster);
-    const lent = declared.map(id => { const body = host.entities.get(id); if (body === undefined || roster.actor(id) !== null) throw new Error(`Declared script body ${id} names no declared body`); const lentBody: ControlledBody = body; return lentBody; });
+    // HOST-AUDIT HA15: a shard that declares camps stands no roster; its script runs on the declared bodies it borrows alone
+    const rows = parseSpawnScript(input), roster = populationRosterOf(host, rows.roster);
+    const lent = declared.map(id => { const body = host.entities.get(id); if (body === undefined || (roster?.actor(id) ?? null) !== null) throw new Error(`Declared script body ${id} names no declared body`); const lentBody: ControlledBody = body; return lentBody; });
     if (lent.some(body => !rows.species.some(row => row.kind === body.kind && row.variant === body.variant))) throw new Error('Declared script body has no species row in its script');
     lendDeclaredBodies(host, declared); // OF23c: a group a script borrows is never a herd
     // a lent identity is never the roster's to make, so the roster needs no recipe for it
-    for (const row of rows.species) if (!lent.some(body => body.kind === row.kind && body.variant === row.variant)) roster.validateSpawn(row.kind, row.variant);
+    for (const row of rows.species) if (!lent.some(body => body.kind === row.kind && body.variant === row.variant)) {
+      if (roster === undefined) throw new Error(`Spawn script ${rows.step} has no declared ${row.kind}.${row.variant} body and no roster ${rows.roster}`);
+      roster.validateSpawn(row.kind, row.variant);
+    }
     const own = (id: string): ControlledBody | null => lent.find(body => body.entityId === id) ?? null;
+    const free = (body: ControlledBody): boolean => body.hidden === true || !body.alive;
     return new SpawnScript(rows, { spawn: (kind, x, z, yaw, variant) => {
-      const body = lent.find(row => row.kind === kind && row.variant === variant && (row.hidden === true || !row.alive));
-      if (body === undefined) return roster.spawn(kind, x, z, yaw, variant);
+      const body = lent.find(row => row.kind === kind && row.variant === variant && free(row));
+      if (body === undefined) {
+        if (roster === undefined) throw new Error(`Spawn script ${rows.step} has no free declared ${kind}.${variant} body`);
+        return roster.spawn(kind, x, z, yaw, variant);
+      }
       Object.assign(body, { hidden: false }); body.place(x, z, yaw); body.revive(); body.motor?.resetAt?.(body.position); host.flags.clear(`dead:${body.entityId}`);
       return body;
     }, retire: actor => {
@@ -226,12 +234,13 @@ export class SpawnScript {
         Object.assign(declaredBody, { hidden: true }); declaredBody.alive = false; declaredBody.position.y = ABSENT_Y; declaredBody.motor?.resetAt?.(declaredBody.position);
         host.flags.clear(`dead:${declaredBody.entityId}`); return;
       }
-      const body = roster.actor(actor.entityId); if (body !== actor) throw new Error('Foreign native script actor');
+      const body = roster?.actor(actor.entityId); if (body !== actor || roster === undefined) throw new Error('Foreign native script actor');
       roster.retire(body);
-    }, actor: id => roster.actor(id) ?? own(id),
-      height: (x, z) => host.groundHeightAt(x, z), available: roster.available,
+    }, actor: id => roster?.actor(id) ?? own(id),
+      // with no roster, the free declared bodies are the room it has
+      height: (x, z) => host.groundHeightAt(x, z), available: roster?.available ?? (() => lent.filter(free).length),
       // a lent identity is that body's alone: the roster's own lair body of its kind and variant is never the script's
-      boot: () => [...lent.filter(body => body.alive && body.hidden !== true), ...roster.bodies().filter(row => row.scripted
+      boot: () => [...lent.filter(body => body.alive && body.hidden !== true), ...(roster?.bodies() ?? []).filter(row => row.scripted
         && !lent.some(body => body.kind === row.actor.kind && body.variant === row.actor.variant)).map(row => row.actor)],
       reach: (body, target) => canReach(body, target, host.physics) },v2Owners,worldActions === undefined ? undefined : { world: worldActions },queries,host);
   }

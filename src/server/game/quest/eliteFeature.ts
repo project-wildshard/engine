@@ -34,7 +34,8 @@ export async function readEliteFeature(product: ShardFolder, name: string): Prom
 }
 
 /** Native named encounters take only the real simulation/clock authorities and rows. Fight decisions run in admitted script guests. */
-export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, input: unknown, declared: readonly { readonly id: string; readonly group?: string | undefined }[] = []): {
+export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, input: unknown, declared: readonly { readonly id: string; readonly group?: string | undefined; readonly variant?: string }[] = [],
+  restoring = false): {
   readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[]; readonly initialize: () => void;
 } {
   const rows = parseEliteFeature(input);
@@ -47,7 +48,12 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
   const scripts = rows.fights.map(row => {
     const binding = row.program.script.binding, group = 'spawnGroup' in binding ? binding.spawnGroup : undefined;
     const lent = group === undefined ? [] : declared.filter(spawn => spawn.group === group).map(spawn => spawn.id);
-    const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent); return new EliteDecisions(row, () => program, rows, host.level.seed);
+    const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent);
+    // HOST-AUDIT HA15: a fight's main stands from the start; its other declared bodies (a camp's rivals) wait out of the
+    // world until the program stands them, as a roster made them only then
+    const main = row.program.species[0]?.variant;
+    if (!restoring) for (const spawn of declared) if (spawn.group === group && spawn.variant !== undefined && spawn.variant !== main) program.release(spawn.id);
+    return new EliteDecisions(row, () => program, rows, host.level.seed);
   });
   for (const script of scripts) { const entry = core.add(script); publishEncounter(host, script.def.id, () => eliteNetView(entry)); }
   const saved = v.strictObject({ version: v.literal(rows.version), ...EliteCoreContinuationSchema.entries, scripts: v.array(savedScript), stun: v.nullable(root), others: v.exactOptional(v.record(v.string(), root)) });

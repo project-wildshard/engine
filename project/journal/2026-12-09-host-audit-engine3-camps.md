@@ -52,3 +52,6 @@ off, so camps just replace its herd rows.
 Port notes for shard lanes: don't declare `limbPoses` for the King (he
 is unposed today); Pine's rain shelter will differ (camp shelter vs the
 old WASM program).
+
+Second commit: the roster-free hosts and the two zone proofs, with the
+fixture that turns a zone's rows into camps the way its lane would.

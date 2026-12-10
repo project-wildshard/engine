@@ -4,7 +4,7 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { nativeDecisions } from '../shardfile/borrowedDecisions';
 import { bindSpeciesBody, type BorrowedSpeciesControl } from '../ai/brain';
 import { fnv1a32, Rng } from '@wildshard/format/seededRng';
-import { populationRoster, type NativePopulationActor } from '../population/roster';
+import { populationRoster, populationRosterOf, type NativePopulationActor } from '../population/roster';
 import { grantNativeInventory } from '../../../shared/game/inventoryLaw';
 import type { SpeciesProgramData } from '@wildshard/format/speciesPrograms';
 import * as v from 'valibot';
@@ -210,7 +210,7 @@ const finite = v.pipe(v.number(), v.finite());
 export function installGroundBoss(host: SimHost, input: unknown, profile: unknown, program: SpeciesProgramData, bindingInput: unknown, grantItem?: (player: string, item: string, count: number) => void,
   declared: readonly GroundBossSpawn[] = []): { boss: BossBrain; fight: GroundBossFight<NativeGroundBossBody>; locked: () => boolean;
   rewardPoint: () => { x: number; y: number; z: number } | null; takeReward: (eye: { x: number; y: number; z: number }) => boolean } {
-  const row = parseRoamingEncounter(input, profile), binding = v.parse(NativeBossBindingSchema, bindingInput), roster = () => populationRoster(host, binding.population);
+  const row = parseRoamingEncounter(input, profile), binding = v.parse(NativeBossBindingSchema, bindingInput);
   const lent = declaredGroundBodies(host, row, declared);
   const { fight, own, waves } = nativeGroundFight(host, row, program, binding, lent), brain: { boss: BossBrain | null } = { boss: null }, origin = row.profile.fight.origin;
   host.onStep(row.steps.presence, () => { if (brain.boss !== null) groundBossPresence(row, brain.boss, fight, nearestOnGround(host.players, origin.x, origin.z).position, (host.dayClock?.night ?? 0) > 0.5); });
@@ -226,7 +226,9 @@ export function installGroundBoss(host: SimHost, input: unknown, profile: unknow
         own.first = first;
         own.light = lightActive;
         const actors = new Map<string, NativeGroundBossBody>();
-        for (const id of host.entities.keys()) { const actor = roster().actor(id); if (actor !== null) actors.set(id, actor); }
+        // HOST-AUDIT HA15: with no roster (a shard of camps) the fight's bodies are all declared
+        const standing = populationRosterOf(host, binding.population);
+        if (standing !== undefined) for (const id of host.entities.keys()) { const actor = standing.actor(id); if (actor !== null) actors.set(id, actor); }
         for (const actor of [...lent.boss === null ? [] : [lent.boss], ...lent.adds]) actors.set(actor.entityId, actor);
         lent.settle();
         restoreRoamingFight(row, fight, value, actors);

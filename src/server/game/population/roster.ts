@@ -35,6 +35,12 @@ export function populationRoster(host: SimHost, id: string): ReturnType<typeof i
   const roster = installed.get(host)?.get(id); if (roster === undefined) throw new Error('Missing native population service'); return roster;
 }
 
+/** HOST-AUDIT HA15: the installed roster by its step id, or undefined when none stands (a shard that declares camps
+ *  installs none, and its fights and scripts run on their declared bodies alone). */
+export function populationRosterOf(host: SimHost, id: string): ReturnType<typeof installPopulationRoster> | undefined {
+  return installed.get(host)?.get(id);
+}
+
 const finite = v.pipe(v.number(), v.finite());
 const Stream = v.strictObject({ version: v.literal(1), state: finite, initial: finite, scrambledFork: v.boolean() });
 const Memory = v.record(v.string(), v.union([finite, v.boolean(), v.array(v.tuple([finite, finite, finite]))]));

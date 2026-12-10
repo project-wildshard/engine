@@ -1,5 +1,5 @@
 import { pageStateOf } from '../../../shared/game/shardfile/runtimeState';
-import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
+import { campedShard, declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { prepareCaptain, type CaptainKnock, type NativeCaptain } from '../boss/captainNative';
 import { prepareWindElite, type NativeWindElite } from '../boss/windEliteNative';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
@@ -43,6 +43,7 @@ import { NativeWildEnvironment } from '../population/nativeManager';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installPopulationRoster } from '../population/roster';
 import { declaredBossProgram, declaredRosterPopulation } from '../population/declaredNative';
+import { useNativeHuntBands } from '../ai/brain';
 import { parseNativePopulationRows } from '@wildshard/format/populationRoster';
 import { NativeBossBindingSchema, parseRoamingEncounter } from '@wildshard/format/bossEncounter';
 import { installNativeHerdShelter } from '../population/shelter';
@@ -307,7 +308,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       elites.bindPopulation(need(run.creatures, 'Native elites need their population')); elites.bindBond(need(run.taming, 'Native elites need their taming')); if (!run.context.restoring) elites.initialize();
       at.ports.observeBindings?.(run.host, need(run.bindings, 'Native elites need their bindings'));
     };
-    case 'decisions': return run => { nativeDecisionAuthority(shard, assets, run.host); };
+    // HOST-AUDIT HA15: the decisions read the bodies the sim stands, a camp's included
+    case 'decisions': return run => { nativeDecisionAuthority(campedShard(shard), assets, run.host); };
     case 'commands': return run => { run.input = at.ports.bindCommands(run.context, run.host); };
     case 'collision': {
       const collision = need(plan.collision, 'Native collision needs its settings'); need(plan.bake, 'Native collision needs its bake');
@@ -364,20 +366,22 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       // OF30: the boss's decision and body ride its binding, its strikes `actors/strikes` (FP20: no species programme)
       const program = declaredBossProgram(shard.rows, parseRoamingEncounter(encounter, encounter.profile).kind, parse(NativeBossBindingSchema, row.binding),
         product.has('actors/strikes') ? product.section('actors/strikes') : []);
-      return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), shard.creatures.spawns); };
+      // HOST-AUDIT HA15: a camp's bodies are its spawn group, so a fight finds camp bodies as it finds rows
+      return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), campedShard(shard).creatures.spawns); };
     }
     case 'population.environment': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installPopulationEnvironment(run.host, need(at.grid, 'Population environment needs its grid'), input); }; }
     case 'population.shelter': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installNativeHerdShelter(run.host, rows['shelterTrees'] as Parameters<typeof installNativeHerdShelter>[1], input); }; }
     case 'population.roster': {
       // HOST-AUDIT HA15: a shard that declares camps stands its creatures from them; its named population files stop
-      if (declaresCamps(shard)) return () => undefined;
       const input = await readAssemblyInput<{ step: string }>(product, row.rows);
+      // HOST-AUDIT HA15: a shard of camps stands no roster bodies; only its body scheduler stays, so bodies keep their clocks
+      if (declaresCamps(shard)) { const bands = declaredRosterPopulation(shard.rows, shard.creatures, parseNativePopulationRows(input)).hunt?.bands ?? null; return run => { if (bands !== null) useNativeHuntBands(run.host, bands, body => !('hidden' in body) || body.hidden !== true); }; }
       // OF30: a roster runs its own named declared species and hunt (FP20: no species programme)
       const population = declaredRosterPopulation(shard.rows, shard.creatures, parseNativePopulationRows(input));
       return run => { installPopulationRoster(run.host, { population, bake: bake as Parameters<typeof installPopulationRoster>[1]['bake'], nav, spawnY: shard.spawn.y, saved: run.context.snapshot }, input); };
     }
-    case 'population.elites': { const input = await readEliteFeature(product, row.file); return run => { run.elites = installNativeEliteFeature(run.host, dayOf(run), input, shard.creatures.spawns); }; }
-    case 'population.spawn-script': { const input = await readSpawnScript(product, row.id); return run => { installNativeSpawnScript(run.host, dayOf(run), input, undefined, undefined, undefined, { spawns: shard.creatures.spawns, restoring: run.context.restoring }); }; }
+    case 'population.elites': { const input = await readEliteFeature(product, row.file); return run => { run.elites = installNativeEliteFeature(run.host, dayOf(run), input, campedShard(shard).creatures.spawns, run.context.restoring); }; }
+    case 'population.spawn-script': { const input = await readSpawnScript(product, row.id); return run => { installNativeSpawnScript(run.host, dayOf(run), input, undefined, undefined, undefined, { spawns: campedShard(shard).creatures.spawns, restoring: run.context.restoring }); }; }
     case 'population.elites-ready': return run => { need(run.elites, 'Native elites are not installed').initialize(); };
     case 'quest.composition': return prepareQuest(row, at);
     case 'quest.body-scripts': return run => { installBodyScripts(run.host, run.context, { product, assets: at.assets }); };

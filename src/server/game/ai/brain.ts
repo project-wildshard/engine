@@ -1196,6 +1196,11 @@ export interface NativeHuntRow {
   readonly bands: { readonly states: readonly string[]; readonly scripted?: boolean } | null;
   readonly hit: { readonly namespace: string; readonly tags: readonly CombatTag[] };
 }
+/** A native hunt's body scheduler: a driven or scripted body, or one in a listed state, thinks every frame; the rest on
+ *  the distance bands. HOST-AUDIT HA15: a shard of camps keeps its roster's scheduler with no roster (`population.roster`). */
+export function useNativeHuntBands(host: SimHost, bands: NonNullable<NativeHuntRow['bands']>, present?: (actor: AnimalSim) => boolean): void {
+  host.useBodyBands({ rate: body => body.driven || (bands.scripted === true && body.scripted) || bands.states.includes(body.state) ? 'always' : 'ai', ...(present === undefined ? {} : { present }) });
+}
 /** Keep the native manager's existing clocks, charge source, navigation and terrain cadence. */
 export function createNativeHunt(host: SimHost, row: NativeHuntRow, ports: {
   readonly rng: Rng; readonly ground: HuntGround; readonly nav: HuntNav | null;
@@ -1205,8 +1210,7 @@ export function createNativeHunt(host: SimHost, row: NativeHuntRow, ports: {
   readonly present?: (actor: AnimalSim) => boolean;
 }): { readonly hunt: StalkerBrain<HuntBody>; readonly reach: (actor: HuntBody, point: Vector3) => boolean } {
   if (!Number.isInteger(row.limit) || row.limit < 1 || row.limit > 1024 || (row.bands !== null && row.bands.states.length > 32)) throw new Error('Invalid native hunt bound');
-  const bands = row.bands;
-  if (bands !== null) host.useBodyBands({ rate: body => body.driven || (bands.scripted === true && body.scripted) || bands.states.includes(body.state) ? 'always' : 'ai', ...(ports.present === undefined ? {} : { present: ports.present }) });
+  if (row.bands !== null) useNativeHuntBands(host, row.bands, ports.present);
   const reach = (actor: HuntBody, point: Vector3): boolean => canReach(actor, point, host.physics);
   const hunt = new StalkerBrain<HuntBody>({ pattern: 'hunt', config: { legacyTuning: 'v0', rng: ports.rng, fight: row.fight, faunaTuning: () => row.tuning, species: kind => {
       const known = ports.species.get(kind); if (known === undefined) throw new Error(`Native hunt has no species row '${kind}'`); return known; } },
