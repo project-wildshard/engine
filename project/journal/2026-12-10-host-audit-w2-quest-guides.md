@@ -25,3 +25,7 @@ Proof here: `quest-guides.test.ts` runs the old `installChapterLead` (its projec
 the bit. The zone's repo holds its own projection equal to the walk and its module's puffs equal to `DomePuffs`.
 
 Not done: the old host, its schema and `installChapterLead` stay until Wave 3's deletes.
+
+Later the same day, Pine's first build with the guide showed that the format names a guide's body by its declared
+species id (`pine.creature.deer`), not by its kind. The page now looks up that species' kind and spawns it. An
+undeclared species is refused when the page installs.

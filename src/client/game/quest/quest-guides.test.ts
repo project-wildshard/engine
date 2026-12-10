@@ -53,7 +53,7 @@ function page(name: string, guides?: unknown): Page {
       const made = body(`${kind}:${variant ?? ''}`, x, z, yaw, log); out.bodies.push(made); animals.animals.push(made); return made; } };
   const runtime = { hooks: {} as { worldUpdate?: (dt: number, t: number) => void }, world: { player: { position: player }, sky: { dayNight: sky } },
     play: { animals, hud: { toast: (text: string) => { log.push(`toast ${text}`); } }, music: { sting: () => undefined }, inventory: {} } };
-  const ctx = { scope, game: { runtime }, product: { shardfile: { quests: guides === undefined ? {} : { guides } } } } as unknown as ShardContext;
+  const ctx = { scope, game: { runtime }, product: { shardfile: { quests: guides === undefined ? {} : { guides }, rows: { species: [{ id: 'wild.deer', kind: 'deer' }] } } } } as unknown as ShardContext;
   Object.assign(out, { ctx });
   publishBoundQuest(scope, quest as never);
   const effects = (channel: 'leadAppear' | 'leadDone'): void => {
@@ -71,7 +71,7 @@ function page(name: string, guides?: unknown): Page {
   } } as never);
   return out;
 }
-const ROW = { id: 'pale', quest: 'warden', step: 'follow', when: { world: { night: true } }, species: 'deer', variant: 'ghost', path: PATH, ...WALK,
+const ROW = { id: 'pale', quest: 'warden', step: 'follow', when: { world: { night: true } }, species: 'wild.deer', variant: 'ghost', path: PATH, ...WALK,
   motion: MOTION, sound: 'call', appear: { toast: APPEAR }, done: { sets: ['followed:pale'], toast: DONE } };
 
 test('a guide row plays its walk, body, effects and moments as the chapter lead did, frame by frame', () => {

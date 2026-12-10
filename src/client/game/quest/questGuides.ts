@@ -84,10 +84,19 @@ export function installQuestGuides(ctx: ShardContext): void {
   });
 }
 
+/** A declared species' kind: what the page spawns for it. */
+function speciesKind(ctx: ShardContext, species: string): string {
+  const kind = ctx.product.shardfile.rows.species.find(row => row.id === species)?.kind;
+  if (kind === undefined) throw new Error(`A quest guide is a declared species: ${species}`);
+  return kind;
+}
+
 function installQuestGuide(ctx: ShardContext, row: GuideRow): (dt: number, t: number) => void {
   const world = ctx.game.runtime?.world, animals = ctx.game.runtime?.play?.animals;
   if (world === undefined || world === null || animals === undefined) throw new Error('A quest guide requires its entered world');
   const flags = boundQuestState(ctx.scope, row.quest).flags, step = { quest: row.quest, step: row.step, state: 'active' as const };
+  // the guide names its declared species; its body is that species' kind
+  const body = speciesKind(ctx, row.species);
   // the step reads through the quest's chapter: a quest with none on this page has no guide here
   readQuestObservation(ctx, row.quest, step);
   let actor: Animal | null = null, pending = 0;
@@ -151,7 +160,7 @@ function installQuestGuide(ctx: ShardContext, row: GuideRow): (dt: number, t: nu
     const yaw = Math.atan2(player.x - target[0], player.z - target[1]);
     if (actor !== null) { actor.place(target[0], target[1], yaw); actor.mesh.visible = true; }
     else {
-      actor = animals.spawn(row.species, target[0], target[1], yaw, row.variant);
+      actor = animals.spawn(body, target[0], target[1], yaw, row.variant);
       const index = animals.animals.indexOf(actor); if (index !== -1) animals.animals.splice(index, 1);
       actor.herd = -1; actor.setDrawLod(0);
     }
