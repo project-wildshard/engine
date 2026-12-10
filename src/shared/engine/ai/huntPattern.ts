@@ -95,6 +95,26 @@ export function requireHuntTuning(value: Partial<HuntTuning> | undefined, kind: 
   return value as HuntTuning;
 }
 
+/**
+ * HOST-AUDIT HA15: an optional zig-zag flight (the old forager's run), the hunt tuning's `zig` (`creatureLayers` admits it
+ * beside `motion`). Every `every` seconds the run turns: after `stepsMin..stepsMax` turns it breaks off at a fresh
+ * `spreadMin..spreadMax` rad off straight away; between, it eases `steer` of the way back toward away. Absent: a straight
+ * run, as ever.
+ */
+export interface HuntZig { readonly every: number; readonly stepsMin: number; readonly stepsMax: number; readonly spreadMin: number; readonly spreadMax: number; readonly steer: number }
+export function huntZig(tuning: object, kind: string): HuntZig | null {
+  const zig: unknown = Reflect.get(tuning, 'zig');
+  if (zig === undefined) return null;
+  const get = (key: keyof HuntZig): number => { const value: unknown = zig !== null && typeof zig === 'object' ? Reflect.get(zig, key) : undefined;
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`Invalid zig-zag flight for species '${kind}'`); return value; };
+  const row: HuntZig = { every: get('every'), stepsMin: get('stepsMin'), stepsMax: get('stepsMax'), spreadMin: get('spreadMin'), spreadMax: get('spreadMax'), steer: get('steer') };
+  if (!(row.every > 0) || !Number.isInteger(row.stepsMin) || !Number.isInteger(row.stepsMax) || row.stepsMin < 1 || row.stepsMax < row.stepsMin
+    || row.spreadMax < row.spreadMin || Math.max(Math.abs(row.spreadMin), Math.abs(row.spreadMax)) > Math.PI || !(row.steer >= 0 && row.steer <= 1))
+    throw new Error(`Invalid zig-zag flight for species '${kind}'`);
+  return row;
+}
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
 /** Historical native source compatibility only; remove with the M8 producer moves. */
 const LEGACY_GRAZER_TUNING: HuntTuning = {
   hp: 60,
@@ -147,6 +167,9 @@ export const fallbackSound = (charger: boolean, which: 'call' | 'hurt'): string 
 export interface HuntMemory {
   /** Only an explicit neutral layer owns this flag; historical native records keep their exact fields. */
   provoked?: boolean;
+  /** HOST-AUDIT HA15: only a zig-zag flight's record has these (`huntZig`): turns left on this leg, seconds to the next
+   *  turn, and the heading it runs */
+  zig?: number; zigT?: number; zigYaw?: number;
   timer: number;        // time left in the current state
   tx: number; tz: number; // wander target
   fleeT: number;        // seconds spent fleeing
@@ -307,6 +330,7 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
   navSteer = false;
   private readonly memories = new Map<A, HuntMemory>();
   private readonly tuningCache = new Map<string, HuntTuning>();
+  private readonly zigCache = new Map<string, HuntZig | null>();
   private readonly hunting: {
     rng: Rng; ports: HuntPorts<A>; ground: HuntGround; player: Vector3; sampleTerrain: (actor: A) => void;
     legacyTuning: HuntConfig['legacyTuning']; faunaTuning: HuntConfig['faunaTuning']; species: (kind: string) => HuntSpecies;
@@ -353,6 +377,7 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
       backoff: 0, side: a.seed % 0.02 < 0.01 ? -1 : 1, committed: false, // from its own seed: no extra draw on the shared rng (the herds' rolls stay put)
       path: [], pathI: 0, goalX: 0, goalZ: 0, repathAt: 0,
       ...(this.species(a.kind).reaction === 'neutral' ? { provoked: false } : {}),
+      ...(this.zigFor(a) === null ? {} : { zig: 0, zigT: 0, zigYaw: 0 }),
     });
   }
 
@@ -365,6 +390,14 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
   /** the start of an update with time passing: the world clock, and the per-tick path-search budget */
   beginTick(dt: number): void { this.clock += dt; }
   resetRepaths(): void { this.repaths = 0; }
+
+  /** A kind's zig-zag flight (`huntZig`), or null for a straight run. */
+  zigFor(a: { readonly kind: string }): HuntZig | null {
+    if (this.zigCache.has(a.kind)) return this.zigCache.get(a.kind) ?? null;
+    const zig = huntZig(this.tuningFor(a), a.kind);
+    this.zigCache.set(a.kind, zig);
+    return zig;
+  }
 
   /** Complete authored numbers; only an opted-in historical native manager keeps its old source semantics. */
   tuningFor(a: { readonly kind: string }): HuntTuning {
@@ -580,6 +613,18 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
         // run away, biased back toward the herd's side of the map and away from the chunk edge
         let ax = -dx / (dPlayer + 1e-3), az = -dz / (dPlayer + 1e-3);
         if (herd !== null) { const hx = herd.cx - a.position.x, hz = herd.cz - a.position.z, hd = Math.hypot(hx, hz) + 1e-3; if (hd > 25) { ax += hx / hd * 0.35; az += hz / hd * 0.35; } }
+        const zig = this.zigFor(a);
+        if (zig !== null && br.zig !== undefined && br.zigT !== undefined && br.zigYaw !== undefined) {
+          // HOST-AUDIT HA15: the zig-zag run turns every `every` s, from straight away (and the herd's lean) at its new leg
+          br.zigT -= dt;
+          if (br.zigT <= 0) {
+            const away = Math.atan2(ax, az);
+            br.zigT += zig.every; br.zig -= 1;
+            if (br.zig <= 0) { br.zig = rng.int(zig.stepsMin, zig.stepsMax); br.zigYaw = away + rng.range(zig.spreadMin, zig.spreadMax); }
+            else br.zigYaw += wrapAngle(away - br.zigYaw) * zig.steer;
+          }
+          ax = Math.sin(br.zigYaw); az = Math.cos(br.zigYaw);
+        }
         const farEnough = dPlayer > br.fleeUntil;
         const done = br.fleeT > T.fleeMaxTime || (br.fleeT > T.fleeMinTime && farEnough);
         if (done) { if (sp.reaction === 'neutral' && farEnough) br.provoked = false; this.enter(a, br, 'alert'); br.freeze = T.lookBack; br.spooked = false; br.timer = T.relaxAfter; break; }
@@ -799,6 +844,7 @@ export class HuntingStalkerCore<A extends AnimalSim> extends GroupBrain<A> {
         break;
       case 'flee':
         br.fleeT = 0; br.fleeUntil = rng.range(T.fleeUntil, T.fleeUntilMax);
+        if (br.zig !== undefined) { br.zig = 0; br.zigT = 0; }
         br.wary = T.waryTime; br.awareness = 1; br.spooked = false;
         if (!a.aggressive && rng.next() < 0.3) this.ports.sound(sp.sounds?.call ?? fallbackSound(false, 'call'), a);
         if (from !== 'charge') this.alertHerd(a, true);

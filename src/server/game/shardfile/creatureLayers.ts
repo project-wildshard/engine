@@ -15,9 +15,14 @@ interface HuntMotion { walkSpeed?: number; chargeSpeed?: number; chargeWindup?: 
 const motionNumber = (max: number) => exactOptional(pipe(number(), finite(), minValue(0), maxValue(max)));
 const HuntMotionSchema: GenericSchema<HuntMotion> = strictObject({ walkSpeed: motionNumber(15), chargeSpeed: motionNumber(15),
   chargeWindup: motionNumber(3600), ringRadius: motionNumber(500), trampleRadius: motionNumber(500) });
+/** HOST-AUDIT HA15: a hunt's optional zig-zag flight (`huntZig`), its tuning's `zig`, beside `motion`. */
+interface HuntZigRow { every: number; stepsMin: number; stepsMax: number; spreadMin: number; spreadMax: number; steer: number }
+const zigNumber = (min: number, max: number) => pipe(number(), finite(), minValue(min), maxValue(max));
+const HuntZigSchema: GenericSchema<HuntZigRow> = strictObject({ every: zigNumber(0.01, 60), stepsMin: zigNumber(1, 64), stepsMax: zigNumber(1, 64),
+  spreadMin: zigNumber(-Math.PI, Math.PI), spreadMax: zigNumber(-Math.PI, Math.PI), steer: zigNumber(0, 1) });
 /** The existing policy declaration owns its parameters; hunting retains its complete numeric contract (its motion any subset). */
 export type ResolvedCreatureBrain = { readonly kind: 'none' }
-  | { readonly kind: 'hunt'; readonly tuning: HuntNumbers; readonly motion?: HuntMotion }
+  | { readonly kind: 'hunt'; readonly tuning: HuntNumbers & { readonly zig?: HuntZigRow }; readonly motion?: HuntMotion }
   | { readonly kind: 'declared'; readonly declaration: BrainRow; readonly referenced: boolean };
 /** Preflighted semantic layers, before any body, callback, view or random stream is created. */
 export interface ResolvedCreatureLayers {
@@ -53,8 +58,9 @@ function resolveBrain(temperament: CreatureTemperament, senses: CreatureSenses |
     return { kind: 'declared', declaration: brainRow(declared, name), referenced: true };
   }
   if (name === 'hunt') {
-    const { motion, ...numbers }: Record<string, unknown> = { ...temperament.tuning };
-    return { kind: 'hunt', tuning: parse(HuntTuningSchema, numbers), ...(motion === undefined ? {} : { motion: parse(HuntMotionSchema, motion) }) };
+    const { motion, zig, ...numbers }: Record<string, unknown> = { ...temperament.tuning };
+    return { kind: 'hunt', tuning: { ...parse(HuntTuningSchema, numbers), ...(zig === undefined ? {} : { zig: parse(HuntZigSchema, zig) }) },
+      ...(motion === undefined ? {} : { motion: parse(HuntMotionSchema, motion) }) };
   }
   const parameters = temperament.tuning;
   if (parameters === undefined) throw new Error(`brain ${name} has no tuning`);

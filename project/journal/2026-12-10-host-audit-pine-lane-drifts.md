@@ -38,3 +38,12 @@ of the assembly runs a shard row with no bodies (the body scripts run only rows 
 keeper takes them: so the declared host never runs the island's barrel row twice). Now a shard-bound row binding no
 actor and no body is the declared host's. Shipped products: the one such row anywhere today binds bodies, so it stays
 kept; nothing else moves.
+
+## The hares' zig-zag run
+
+The coordinator held the hares to "plays unchanged": the old forager bounded away in a zig-zag (every bound a turn;
+every two to four a fresh angle up to 0.7 rad off straight away, between them a fifth of the way back), and the hunt
+brain ran straight. A hunt's tuning now takes an optional `zig` beside `motion` (every, stepsMin/Max,
+spreadMin/Max, steer), parsed by the engine as `motion` is, so the format's open tuning record carries it with no
+release. Only a body of a zig-zag kind gets the three memory fields, and only it draws on the stream, so every other
+save and run is byte-for-byte what it was.
