@@ -26,3 +26,8 @@ Later: the tree tops and shelter circles moved off the row into the
 program file (`{ program, points, shelters }`), because the row
 reaches the page and they are server data. The runner now reads them
 from the file and refuses a file without its program.
+
+Later still: a step may name one of the file's other programs
+(`programs` in the file, `program` on the step), so a shard's older
+module keeps its signals and the climate module holds only the new
+ones; copying the storm signals would charge the AS line budget twice.

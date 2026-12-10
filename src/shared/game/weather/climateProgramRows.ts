@@ -6,6 +6,7 @@
 export type ClimateRef = string | number;
 export interface ClimateProgramStep {
   readonly on: 'enter' | 'force' | 'step' | 'beat';
+  readonly program?: string;
   readonly signal: string;
   readonly when?: ClimateRef;
   readonly random: boolean;
