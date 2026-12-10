@@ -110,3 +110,11 @@ cut had its sha.
 - With no send, the wire's index only seeds the page's pick, so a
   click is never painted over.
 - Left: grid-cell pages (`dataCellHud.ts`) don't draw settings yet.
+
+## Pins: Thin Ice r6 and three more
+
+- Four pin branches sat on origin: Thin Ice r6 (after its 0.0.5
+  upload), Sky Race r5, Starfall Observatory r5 and Nalati r14. They
+  ride one line, cherry-picked. Nalati's `staging.json` conflicted, the
+  line kept its own copy, and `pins.ts refresh --channel staging` then
+  put Nalati's upload 14 back from the live staging release.
