@@ -149,13 +149,14 @@ export interface RuntimeEncounter { readonly summon: () => void; readonly locked
  * Install the declared creature host on a native runtime's host, as `bindShardfileSim` installs it for an ordinary upload:
  * senses, volumes, bands, the data host's herd, diver, ground and perch brains, groups, spawn-when rows, respawns, layer
  * hunts, patrols, ranks and attackable rows, and the decision rows bound to declared spawns. A shard with no declared
- * spawn installs nothing, so a runtime saved before OF19b0 restores unchanged. `shard` is counted (`countedShard`).
+ * spawn installs nothing but its world senses (which keep no save), so a runtime saved before OF19b0 restores unchanged. `shard` is counted (`countedShard`).
  * OF19c0: declared encounters install as there too (phase adds, decision encounters); each answers the quest page's
  * summon by its spawn's id. Script brains and crowds stay on the ordinary upload.
  */
 export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>,
   sections: ReadonlyMap<string, unknown>, ports: RuntimeCreaturePorts): ReadonlyMap<string, RuntimeEncounter> {
-  if (shard.creatures.spawns.length === 0) return new Map();
+  // HOST-AUDIT HA20: the world's senses stand with no declared spawn too (cover, noise and ambush carry a shard's stealth)
+  if (shard.creatures.spawns.length === 0) { installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), new Map(), { rows: shard.look.fields ?? [], assets }); return new Map(); }
   admitRuntimeCreatures(shard, sections, ports.keeper);
   const scripts = decisionScriptsFromSections(sections);
   nameDeclaredBodies(host, shard);
@@ -183,7 +184,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installAttackBudget(host, shard, player => hostPlayerXp(host)?.level(player)); // HA30's levels pick the budget's band
   installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), sections.get('world/tags')); // HA15: a camp walks to its tagged shelter in its weather
   installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
-  installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
+  installWorldSenses(host, sections.get('actors/senses'), sections.get('world/tags'), sections.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns), { rows: shard.look.fields ?? [], assets });
   installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
   data.install();
   // One owner per decision row: the keeper's rows stay with its borrowed authority, every other row is the declared host's

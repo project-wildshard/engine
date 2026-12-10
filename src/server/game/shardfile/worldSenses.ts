@@ -2,25 +2,32 @@
 // (`bindCreatureSenses`) read it through `hostWorldSenses`:
 //   - cover: a player standing in a `world/tags` volume (or a tagged point's radius) of a cover row's tags, crouched (when
 //     the row takes a crouch) or still (when it takes stillness), is noticed only within the row's `notice` metres. Never
-//     while mounted or carried aboard, nor while one of the row's own exceptions holds (sprinting, striking);
+//     while mounted or carried aboard, nor while one of the row's own exceptions holds (sprinting, striking). A `field`
+//     cover with a `worldField` hides where that `look.fields` channel is at least its `min` at the player's feet (and,
+//     when it also names tags, inside them); only a baked field is read here, and any other is refused at install;
 //   - stance: a crouched player is noticed at `crouch` of every range, a sprinting one at `sprint`;
 //   - noise: a sprint, a strike, a shot, a landing or a named event makes a sound at the player with the row's radius; it fades over `fade`
 //     seconds, and a sensing body inside a fresh sound notices its maker;
-//   - ambush: a blow on a body that has not noticed its striker deals `damage` times as much;
+//   - ambush: a blow on a sensing body (a species with senses) that has not noticed its striker deals `damage` times as
+//     much; a body with no senses of its own has no awareness to catch off guard, so it takes the plain blow;
 //   - safe: a creature body inside a safe volume (on one of its layers) is barred (stood back where it was) or pushed out
 //     at `push` m/s, after `grace` seconds inside;
 //   - talk grace: while a talk line plays for a player, no blow lands on them.
 // It also keeps each body's awareness of each player and emits `senses.noticed` (first noticed), `senses.seen` (noticed
 // for the species' `alert` seconds) and `senses.lost` (not noticed for its `lose` seconds). What being seen costs is the
 // zone's quest rows or script. Nothing is installed for a shard with no `actors/senses` (bodies keep their own senses).
+// A shard that declares it carries its stealth here: the older `player/stealth` host stands down on server and page.
 import { parse } from 'valibot';
 import { Vector3 } from 'three';
 import { SensesSchema, type CoverRow, type Senses } from '@wildshard/format/senses';
+import type { WorldField } from '@wildshard/format/lookStyle';
 import type { SimHost } from '@wildshard/engine/sim';
 import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { spawnAbsent } from './declaredSpawnWhen';
 import { hostDay } from './declaredClimate';
+import { registerInstalled } from './installedSides';
+import { bakedWorldField, type WorldFieldSampler } from '../../../shared/game/shardfile/worldFieldSample';
 
 declare module '../../../client/engine/events/maps' {
   interface EventMap {
@@ -78,11 +85,33 @@ export function worldLight(host: SimHost, at: Readonly<{ x: number; y: number; z
 const speedOf = (player: Player): number => Math.hypot(player.velocity.x, player.velocity.z);
 const striking = (player: Player): boolean => player.swing.t !== null;
 
-/** Install a shard's `actors/senses`; `timers` are each sensing body's species `alert` and `lose` seconds. */
+/** The world fields a `field` cover may read: the look's `look.fields` rows and the server's files by hash. */
+export interface SensesFields { readonly rows: readonly Readonly<WorldField>[]; readonly assets: ReadonlyMap<string, Uint8Array> }
+
+/** Each world-field cover's sampler, read once; a field the server cannot read is refused by name. */
+function coverFields(rows: Senses, fields: SensesFields | undefined): ReadonlyMap<string, WorldFieldSampler> {
+  const out = new Map<string, WorldFieldSampler>();
+  for (const row of rows.cover ?? []) {
+    const ref = row.worldField; if (ref === undefined || out.has(ref.id)) continue;
+    const field = fields?.rows.find(entry => entry.id === ref.id), where = `actors/senses cover ${row.id}: world field ${ref.id}`;
+    if (field === undefined) throw new Error(`${where} is not declared in look.fields`);
+    if (ref.channel >= field.channels) throw new Error(`${where} has no channel ${String(ref.channel)}`);
+    if (field.source !== 'bake' || field.file === undefined) throw new Error(`${where} is a ${field.source} field; the server reads only a baked one`);
+    const bytes = fields?.assets.get(field.file);
+    if (bytes === undefined) throw new Error(`${where}: its baked file ${field.file} is not among the server's files`);
+    out.set(ref.id, bakedWorldField(field, bytes));
+  }
+  return out;
+}
+
+/** Install a shard's `actors/senses`; `timers` are each sensing body's species `alert` and `lose` seconds; `fields` the
+ *  look's world fields a `field` cover reads. */
 export function installWorldSenses(host: SimHost, section: unknown, tagsSection: unknown, pagesSection: unknown,
-  timers: ReadonlyMap<string, { readonly alert?: number | undefined; readonly lose?: number | undefined }>): WorldSenses | undefined {
+  timers: ReadonlyMap<string, { readonly alert?: number | undefined; readonly lose?: number | undefined }>, fields?: SensesFields): WorldSenses | undefined {
   if (section === undefined) return undefined;
-  const rows = parse(SensesSchema, section), tags = new PlaceTagIndex(tagsSection), pages = scenePages(pagesSection);
+  const rows = parse(SensesSchema, section), tags = new PlaceTagIndex(tagsSection), pages = scenePages(pagesSection), samplers = coverFields(rows, fields);
+  // the bodies whose awareness is kept: a declared species with senses, or any body whose senses have answered
+  const sensing = new Set(timers.keys());
   const sounds: Sound[] = [], awareness = new Map<string, Map<string, Awareness>>(), swings = new Map<string, { count: number; shots: number; lands: number }>();
   const inTags = (list: readonly string[], x: number, y: number, z: number): boolean => list.some(tag => tags.volumeAt(tag, x, y, z) !== undefined
     || tags.pointsTagged(tag).some(point => point.radius !== undefined && Math.hypot(point.pose.x - x, point.pose.z - z) <= point.radius));
@@ -92,7 +121,9 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     if (row.except?.includes('sprinting') === true && speed >= SPRINT) return false;
     if (row.except?.includes('striking') === true && striking(player)) return false;
     if (!((row.crouch && player.crouching) || (row.still && speed < STILL))) return false;
-    return inTags(row.tags, player.position.x, player.position.y, player.position.z);
+    const { x, y, z } = player.position, ref = row.worldField, field = ref === undefined ? undefined : samplers.get(ref.id);
+    if (ref !== undefined && (field === undefined || field.at(x, z, ref.channel) < ref.min)) return false;
+    return (ref !== undefined && row.tags.length === 0) || inTags(row.tags, x, y, z);
   };
   const noise = (from: string, player: Player): void => {
     for (const row of rows.noise ?? []) if (row.from === from) sounds.push({ x: player.position.x, y: player.position.y, z: player.position.z, radius: row.radius, fade: row.fade, at: host.clock.now, player: player.id });
@@ -108,6 +139,7 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     heard: (player, x, y, z) => sounds.some(sound => sound.player === player.id && Math.hypot(sound.x - x, sound.y - y, sound.z - z)
       <= sound.radius * Math.max(0, 1 - (host.clock.now - sound.at) / Math.max(sound.fade, 1e-6))),
     observe: (actor, player, noticed) => {
+      sensing.add(actor);
       if (!noticed) return;
       let seen = awareness.get(actor); if (seen === undefined) { seen = new Map(); awareness.set(actor, seen); }
       const now = host.clock.now, row = seen.get(player);
@@ -122,6 +154,8 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     },
   };
   worlds.set(host, world);
+  // SS3: the senses carry the stealth a `stealth.entry` feature names, its server half included
+  registerInstalled(host, 'stealth');
   lights.set(host, (x, y, z) => {
     const inside = pages.interiorAt(x, y, z);
     return inside !== undefined && !inside.light.sun ? Math.min(1, inside.light.intensity) : PHASE_LIGHT[hostDay(host)?.dayPhase ?? 'day'] ?? 1;
@@ -132,7 +166,7 @@ export function installWorldSenses(host: SimHost, section: unknown, tagsSection:
     if (req === null) return req;
     if (rows.talk?.grace === true) for (const player of host.players.values()) if (req.target === player.health && talking.get(host)?.(player.id) === true) return null;
     const ambush = rows.ambush, target = (req.target as { readonly id?: unknown }).id;
-    if (ambush === undefined || typeof target !== 'string' || !host.entities.has(target) || req.source === 'env') return req;
+    if (ambush === undefined || typeof target !== 'string' || !sensing.has(target) || !host.entities.has(target) || req.source === 'env') return req;
     for (const player of host.players.values()) if (req.source === player.health) return world.aware(target, player.id) ? req : { ...req, amount: req.amount * ambush.damage };
     return req;
   }, host.scope);

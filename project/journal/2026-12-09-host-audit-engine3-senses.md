@@ -1,0 +1,62 @@
+# HOST-AUDIT engine3, the senses sub-lane: stealth moves onto `actors/senses` (HA20 E)
+
+The shard lane hit a gap porting its grassland zone onto `actors/senses`:
+the engine still stood the old `player/stealth` host (grass meter,
+crouch law, Hidden states, the bow's x2 from Hidden) whenever the client
+plan named `stealth.entry`, and the senses had no way to read the grass
+the zone hides in. So a port would have run two stealth hosts, one of
+them blind.
+
+## Field cover reads a baked world field
+
+- Format 0.100 gave a `field` cover a `worldField` ({id, channel, min}):
+  in cover where that `look.fields` channel is at least `min` at the
+  player's feet. `worldFieldSample.ts` (shared, renderer-free) reads a
+  `bake` field off format's 0.101 byte layout (no header, rows from min
+  z, channels together, little-endian, u8/u16/f16/f32) and samples it
+  bilinear between cell centres, which is what the page's
+  `LinearFilter` texture shows. Outside the field it's the rest value.
+- The server reads only baked fields. A cover over a `bodies` or
+  `script` field, an undeclared field, a missing file or a file of the
+  wrong length is refused by name at install, never a silent "never in
+  cover". A `bodies` field could be stamped server-side later; nobody
+  needs it yet.
+- A field cover that also names tags hides only inside them (the field
+  narrows the tags). With `tags: []` the field alone decides.
+- The page still lends baked fields at rest (HA7's next step); the
+  decoder is shared so that step can fill `WorldFieldCells` with it.
+
+## Ambush only catches a body that senses
+
+- `ambush` used to double every player blow on a body the senses had
+  never heard from, so every population creature (no species senses,
+  never observed) took x2 from a standing archer. Now a body is
+  ambushable when its species has senses (`timers`) or its senses have
+  answered once. A senseless body takes the plain blow.
+
+## The senses stand with no declared spawn
+
+- `installRuntimeCreatures` returned before anything for a shard with no
+  declared spawns, senses included. The grassland zone has none (its
+  creatures are population bodies), so the senses never stood and,
+  with the old host gated off, nothing hid the player. World senses now
+  install there too; they keep no save, so old runtimes restore the same.
+
+## The old host stands down
+
+- `prepareNativeStealth` installs nothing when the product has
+  `actors/senses`; `nativeHeld`'s `nativeStealthOf` is then undefined,
+  so its sneak multiplier is 1 and `noteShot` a no-op. The senses
+  register the SS3 `stealth` key, so `missingInstallers` stays quiet.
+- Page: `stealth.entry` still attaches the night, enters riding and
+  tells the herd and the mount where a shot landed (none of that is
+  stealth), but builds no `StealthController`, meter or bow multiplier
+  and reserves no stealth memory. With no stealth controller nothing
+  answered `player.crouch` and the page's default is "not allowed", so
+  a senses shard could never crouch on the page: `sensesView.ts`
+  answers it (held: always; toggle: latch per press) when the senses
+  read a crouch (a crouch cover or a `stance` row).
+- Differences from the old host, on purpose: crouch works anywhere (the
+  old law only allowed it in long grass); ambush hits any blow on an
+  unaware sensing body, not just the bow for 4 s after a Hidden shot;
+  no grass meter, Hidden pip or crouch disc on the page.

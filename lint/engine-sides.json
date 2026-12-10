@@ -2133,6 +2133,7 @@
     "src/shared/game/shardfile/pageFeatureTier.ts": "shared",
     "src/shared/game/shardfile/packReads.ts": "shared",
     "src/shared/game/shardfile/placeTags.ts": "shared",
+    "src/shared/game/shardfile/worldFieldSample.ts": "shared",
     "src/shared/game/shardfile/creatureCamps.ts": "shared",
     "src/shared/game/shardfile/scenePages.ts": "shared",
     "src/shared/game/shardfile/waypoints.ts": "shared",

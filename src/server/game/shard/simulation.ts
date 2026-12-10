@@ -800,7 +800,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     installCampShelter(host, shard, creatures.spawns, id => hostWeatherChannel(host, id), ports.sections?.get('world/tags')); // HA15: a camp walks to its tagged shelter in its weather
     installCampBurrow(host, shard, creatures.spawns); // HA15: a camp's burrow and breach moves
     // HOST-AUDIT HA20: the world's half of senses (cover, stance, noise, ambush, safe volumes, the talk grace)
-    installWorldSenses(host, ports.sections?.get('actors/senses'), ports.sections?.get('world/tags'), ports.sections?.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns));
+    installWorldSenses(host, ports.sections?.get('actors/senses'), ports.sections?.get('world/tags'), ports.sections?.get('world/pages'), sensesTimers(shard.rows.species, creatures.spawns), { rows: shard.look.fields ?? [], assets });
     installLayerHunts(host, shard.rows, creatures, shard.manifest?.fight);
     dataPorts?.install();
     const decisionRows = decisionScriptsFromSections(ports.sections);

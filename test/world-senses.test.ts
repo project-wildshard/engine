@@ -15,12 +15,12 @@ import { SIM_LEVEL } from './fixtures/sim-level/level';
 const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
 type Senses = NonNullable<Shardfile['rows']['species'][number]['senses']>;
 
-function shard(senses: Senses): Shardfile {
+function shard(senses: Senses | undefined): Shardfile {
   const source = emptyShardfile({ slug: 'senses-fixture', name: 'Senses fixture', author: 'Test', seed: 7, revision: 1 });
   const native = SIM_LEVEL.entities[0]; if (native === undefined) throw new Error('Missing creature fixture');
-  source.rows.species = [{ id: 'cat', kind: 'boar', label: 'Cat', aggressive: false, lockable: true, dims: structuredClone(native.spec.dims), senses,
+  source.rows.species = [{ id: 'cat', kind: 'boar', label: 'Cat', aggressive: false, lockable: true, dims: structuredClone(native.spec.dims), ...(senses === undefined ? {} : { senses }),
     temperament: { brain: 'pursue', reaction: 'passive', leash: 35, assist: 0, home: { speed: 2, stop: 1 },
-      tuning: { speed: 1, turnRate: 4, thinkDivisor: 3, attackCooldownTicks: 60, wanderRadius: 0, wanderEveryTicks: 420 } },
+      tuning: { speed: 1, turnRate: 4, thinkDivisor: 3, attackCooldownTicks: 60, wanderRadius: 0, wanderEveryTicks: 420, ...(senses === undefined ? { awareRadius: 10 } : {}) } },
     variants: [{ id: 'base', label: 'Cat', rarity: 'common', weight: 1, scale: [1, 1], hp: 40, mods: structuredClone(native.spec.mods) }] }];
   source.creatures.spawns = [{ id: 'cat:1', species: 'cat', variant: 'base', brain: null, strike: null, seed: 1, scale: 1, at: [0, 0, 0], yaw: 0 }];
   return source;
@@ -117,5 +117,48 @@ test('HA20: a shot and a landing make their own sounds; a swing is heard as a st
     expect(senses.heard(lead, 20, 0, 0), 'faded').toBe(false);
     lead.deeds.lands++; s.host.step();
     expect([senses.heard(lead, 6, 0, 0), senses.heard(lead, 20, 0, 0)]).toEqual([true, false]);
+  } finally { s.dispose(); }
+});
+
+// HA20/HA7: a `field` cover reads a baked `look.fields` channel at the player's feet (a grass density), and the server
+// refuses, by name, a field it cannot read.
+const FILE = 'a'.repeat(64);
+function fieldSim(source: 'bake' | 'bodies' | 'script', bytes?: Uint8Array): ShardfileSimulation {
+  const fixture = shard({ notice: 10 });
+  // a 4 x 1 field of 2 m cells from x 0: grass 0, 0.2, 0.9, 1 (f32)
+  fixture.look.fields = [{ id: 'grass', channels: 1, cell: 2, min: [0, -1], max: [8, 1], rest: [0], encoding: 'f32', source,
+    ...(source === 'bake' ? { file: FILE } : {}), ...(source === 'bodies' ? { stamp: { channel: 0, value: 1, radius: 1 } } : {}) }];
+  const senses = { version: 1, cover: [{ id: 'tall', kind: 'field', tags: [], notice: 0, crouch: true, still: false, worldField: { id: 'grass', channel: 0, min: 0.8 } }],
+    ambush: { damage: 2, crit: 0 } };
+  return createShardfileSim(fixture, new Map(bytes === undefined ? [] : [[FILE, bytes]]), { rapier, sections: new Map<string, unknown>([['actors/senses', senses]]) });
+}
+test('HA20: a crouched player hides where the baked field channel reaches the cover row\'s min, and only there', () => {
+  const s = fieldSim('bake', new Uint8Array(Float32Array.of(0, 0.2, 0.9, 1).buffer));
+  try {
+    const { lead } = parts(s), senses = hostWorldSenses(s.host);
+    if (senses === undefined) throw new Error('Missing world senses');
+    let crouched = false;
+    Object.defineProperty(lead, 'crouching', { get: () => crouched, configurable: true });
+    const at = (x: number, crouching: boolean): number | undefined => { lead.position.set(x, 0, 0); lead.velocity.set(0, 0, 0); crouched = crouching; return senses.cover(lead); };
+    expect(at(7, true), 'crouched in tall grass').toBe(0);
+    expect(at(5, true), 'at the cell centre of 0.9').toBe(0);
+    expect(at(3, true), 'short grass').toBeUndefined();
+    // bilinear between the 0.2 and 0.9 cell centres (x 3 and 5): 0.8 at x 4.714
+    expect(at(4.6, true)).toBeUndefined(); expect(at(4.8, true)).toBe(0);
+    expect(at(7, false), 'standing in it').toBeUndefined();
+    expect(at(9, true), 'off the field: its rest').toBeUndefined();
+  } finally { s.dispose(); }
+});
+test('HA20: a field cover over a field the server cannot read is refused by name at install', () => {
+  for (const source of ['bodies', 'script'] as const) expect(() => fieldSim(source).dispose()).toThrow(`world field grass is a ${source} field`);
+  expect(() => fieldSim('bake').dispose()).toThrow('its baked file');
+  expect(() => fieldSim('bake', new Uint8Array(3)).dispose()).toThrow('not the 16 its layout takes');
+});
+test('HA20: a body with no senses of its own takes no ambush', () => {
+  const s = createShardfileSim(shard(undefined), new Map(), { rapier, sections: new Map<string, unknown>([['actors/senses', world]]) });
+  try {
+    const { lead, body } = parts(s), before = body.hp;
+    s.host.combat.hit({ source: lead.health, sourceTags: ['actor.player', 'dmg.melee'], target: body.combatActor(), amount: 5, point: body.position.clone(), dir: new Vector3(0, 0, 1) });
+    expect(before - body.hp, 'no species senses: no awareness to catch off guard').toBeCloseTo(5);
   } finally { s.dispose(); }
 });
