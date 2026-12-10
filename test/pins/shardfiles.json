@@ -143,10 +143,10 @@
     },
     {
       "slug": "open-plot-starfall-observatory",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "83b80b9cc04bed59b2b5d69a4fce7d7d83d8ae8cd1a86fd153762cbe383eccbc",
-      "bytes": 11591168
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "47122fafdf391c0203c98107a44def806ca4c2dd325d3c24ed46c22a592c53e1",
+      "bytes": 11534336
     },
     {
       "slug": "open-plot-thin-ice",
