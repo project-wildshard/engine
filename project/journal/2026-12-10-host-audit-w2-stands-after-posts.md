@@ -20,3 +20,8 @@ On the island the retry point read from the post equals the old row's, number fo
 
 Proof receipts: shard-driftwood `src/scripts/ha-port-compare.mjs` from its linked scratch (`tmp/w2-driftwood`), engine
 sha printed per run.
+
+**HA14 `swept`.** `prepareSectionMelee` (and the ranged kit's equip-route check) read the swept melee policy from
+`combat/items` `swept` (format 0.92, the row the `ha14-item-templates` repair copies `held/melee` into) before the
+`held/melee` section, so a shard can drop the section. The island's shipped product with the policy moved onto the
+items and the section gone swings the same three blows on the nearest crab (`native-held-melee-section.test.ts`).

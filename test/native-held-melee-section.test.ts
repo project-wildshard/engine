@@ -68,3 +68,14 @@ test('a native plan with no item.swept host swings its held/melee section\'s swo
     expect(swung.hp.at(-1)).toBeLessThan(swung.hp[0] ?? 0);
   } finally { live.dispose(); }
 }, 180_000);
+
+test('HOST-AUDIT HA14: the same policy on combat/items swept, with no held/melee section, swings the same blows', async () => {
+  const fixture = await shipped(), { product } = fixture, policy = product.section('held/melee');
+  // the policy moves as the format's `ha14-item-templates` repair moves it: the section's value, verbatim
+  const items = { ...product.shardfile.items, swept: policy as NonNullable<typeof product.shardfile.items.swept> };
+  const moved: ShardFolder = { ...product, shardfile: { ...product.shardfile, items }, has: name => name !== 'held/melee' && product.has(name) };
+  const [old, now] = [await resident(fixture, product), await resident(fixture, moved)];
+  try {
+    expect(swings(now)).toEqual(swings(old));
+  } finally { old.dispose(); now.dispose(); }
+}, 180_000);
