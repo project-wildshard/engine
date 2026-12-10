@@ -635,9 +635,9 @@
     {
       "slug": "open-plot-coral-drift",
       "name": "Open Plot · Coral Drift",
-      "uploadNumber": 6,
-      "hash": "2c2461b78c6edab292f4b78170ecfbe69082389e30a8b13eb1f6e320408693d6",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 7,
+      "hash": "ba8c4d412cb424dbfa90d3fd70e40871d5a3e0174757a4c0c506815722806338",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-desert-ruin",
