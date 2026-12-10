@@ -19,8 +19,6 @@ export interface ClimateProgram {
   readonly hz: number;
   readonly registers: Readonly<Record<string, number>>;
   readonly inputs?: Readonly<Record<string, number>>;
-  readonly points?: readonly (readonly [number, number, number])[];
-  readonly shelters?: { readonly circles: readonly (readonly [number, number, number])[]; readonly margin: number };
   readonly steps: readonly ClimateProgramStep[];
 }
 const own = (value: unknown, key: string): unknown => typeof value === 'object' && value !== null && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined;

@@ -38,7 +38,7 @@ test.skipIf(!carried)('a climate program writes its channels and registers at it
   try {
     const heard: unknown[] = [];
     sim.host.events.on('weather:program', emit => { heard.push(emit); }, sim.host.scope);
-    installDeclaredClimate(sim.host, declared, { program: weatherInline });
+    installDeclaredClimate(sim.host, declared, { program: { program: weatherInline } });
     expect(hostWeatherChannel(sim.host, 'gust')).toBe(0);
     for (let i = 0; i < 6; i++) sim.host.step();
     // one beat: the decision asked for its wind speed, wrote it to the declared channel (no ease back) and the built-in wind
@@ -55,7 +55,7 @@ test.skipIf(!carried)('a seeded row draws its first length from the world seed m
   const declared = rows(7), base = emptyShardfile({ slug: 'climate-program', name: 'Climate program', author: 'Test', revision: 1, seed: 9 });
   const sim = createShardfileSim({ ...base, rows: declared }, new Map(), { rapier });
   try {
-    installDeclaredClimate(sim.host, declared, { program: weatherInline });
+    installDeclaredClimate(sim.host, declared, { program: { program: weatherInline } });
     const expected = new Rng(sim.host.level.seed ^ 7).range(2, 3);
     const changes: string[] = [];
     sim.host.events.on('weather:state', change => { changes.push(change.state); }, sim.host.scope);
@@ -71,4 +71,13 @@ test.skipIf(!carried)('a climate program with no file refuses to stand', () => {
   const declared = rows(), base = emptyShardfile({ slug: 'climate-program', name: 'Climate program', author: 'Test', revision: 1, seed: 9 });
   const sim = createShardfileSim({ ...base, rows: declared }, new Map(), { rapier });
   try { expect(() => { installDeclaredClimate(sim.host, declared); }).toThrow('A climate program needs its file'); } finally { sim.dispose(); }
+});
+
+test.skipIf(!carried)('a program file holds its program, its points and its shelters', () => {
+  const declared = rows(), base = emptyShardfile({ slug: 'climate-program', name: 'Climate program', author: 'Test', revision: 1, seed: 9 });
+  const sim = createShardfileSim({ ...base, rows: declared }, new Map(), { rapier });
+  try {
+    expect(() => { installDeclaredClimate(sim.host, declared, { program: weatherInline }); }).toThrow('A climate program file holds its program');
+    expect(() => { installDeclaredClimate(sim.host, declared, { program: { program: weatherInline, points: [[1, 2]] } }); }).toThrow('are [x, z, size] rows');
+  } finally { sim.dispose(); }
 });

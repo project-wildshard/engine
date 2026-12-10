@@ -21,3 +21,8 @@ What landed on `plan/w2-nalati-weather`:
 Not here: what the program's emits do (a strike's scare and hurt, the wind it asks for, the HUD's GET LOW) still lives in
 the zone's old weather host; those are the next piece once the riding environment (HA17) and the arms' wind (HA14) stop
 reading that host.
+
+Later: the tree tops and shelter circles moved off the row into the
+program file (`{ program, points, shelters }`), because the row
+reaches the page and they are server data. The runner now reads them
+from the file and refuses a file without its program.

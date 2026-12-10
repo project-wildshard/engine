@@ -39,14 +39,29 @@ export class ProgramWeather extends Weather {
 /** Where a program's declared channels stand: the climate's own values, which it stops easing once a program writes one. */
 export interface ProgramChannels { readonly values: Record<string, number>; readonly written: Set<string> }
 
+type Triple = readonly [number, number, number];
+const triples = (value: unknown, what: string): readonly Triple[] => {
+  if (!Array.isArray(value) || !value.every((entry: unknown) => Array.isArray(entry) && entry.length === 3 && entry.every(Number.isFinite)))
+    throw new Error(`A climate program's ${what} are [x, z, size] rows`);
+  return value as readonly Triple[];
+};
+/** A program file: `{ program, points?, shelters? }`, the decision program and the server data its probes and shelter read. */
+function programFile(file: unknown): { program: unknown; points: readonly Triple[]; shelters?: { circles: readonly Triple[]; margin: number } } {
+  if (typeof file !== 'object' || file === null || !('program' in file)) throw new Error('A climate program file holds its program');
+  const { program, points, shelters } = file as { program: unknown; points?: unknown; shelters?: { circles?: unknown; margin?: unknown } };
+  if (shelters !== undefined && (typeof shelters.margin !== 'number' || !Number.isFinite(shelters.margin))) throw new Error('A climate program\'s shelter margin is a number');
+  return { program, points: points === undefined ? [] : triples(points, 'points'),
+    ...shelters === undefined ? {} : { shelters: { circles: triples(shelters.circles, 'shelters'), margin: shelters.margin as number } } };
+}
+
 /** Run `program` (its decision program from `file`) over `chain` on `host`; the caller calls `beat` after each chain step. */
 export function installClimateProgram(host: SimHost, row: { readonly id: string }, program: ClimateProgram, file: unknown, chain: ProgramWeather,
   channels: ProgramChannels): { readonly beat: (dt: number) => void; readonly registers: Readonly<Record<string, number>> } {
-  const decisions = ReturnProgram.native(host, file), registers: Record<string, number> = { ...program.registers };
+  const parts = programFile(file), decisions = ReturnProgram.native(host, parts.program), registers: Record<string, number> = { ...program.registers };
   const inputs: Record<string, number> = { px: 0, py: 0, pz: 0, crouched: 0, mounted: 0, sheltered: 0, count: 0, ...program.inputs };
   const grid = new TreeGrid<{ x: number; z: number; r: number; top: number; index: number }>();
-  (program.points ?? []).forEach(([x, z, top], index) => { grid.add({ x, z, r: 0, top, index }); });
-  const circles = program.shelters?.circles ?? [], margin = program.shelters?.margin ?? 0;
+  parts.points.forEach(([x, z, top], index) => { grid.add({ x, z, r: 0, top, index }); });
+  const circles = parts.shelters?.circles ?? [], margin = parts.shelters?.margin ?? 0;
   const read = (ref: ClimateRef, dt: number, output: Readonly<Record<string, number>>): number => {
     if (typeof ref === 'number') return ref;
     const dot = ref.indexOf('.'), kind = dot === -1 ? ref : ref.slice(0, dot), key = ref.slice(dot + 1);
