@@ -133,3 +133,36 @@ Three commits, by area (the journal hook wants a line in each):
 - batch 2: 34 files in client game grid and shardfile.
 - batch 3: 26 files in server and shared, with the pruned baseline
   and this section.
+
+## HA27: the profilers' v1 names
+
+`cell-profile.mjs` and its test still sorted frames by `scriptAbiV1` (no
+such file) and `ws_read` (no v2 import carries it). Both gone. What a
+grep for v1 names still finds in engine: the refusal tests, the
+decision row type that still admits an `abi '1.0'` row a v2 runner
+carries (`server/engine/script/decision.ts`), and about twenty test
+fixtures that key frozen decision compiles on `'1.0'` rows. Those last
+are the same refreeze as the projections, row by row; not done here.
+
+## HA16: checked, not met
+
+Done-when: "the view hosts are gone; Pine and DW views run on H9".
+On engine main and the pins, none of it has started:
+
+- The three view hosts stand on main: page kinds `page.life`
+  (`population/pageLife.ts`), `quest.views` (`quest/questPageViews.ts`,
+  168 lines) and `world.ambient-life` (`shardfile/clientAmbientLife.ts`
+  with `ambient/*`, about 380 lines).
+- Format 0.101 (the pin) neither deprecates nor replaces them.
+- The pins declare them: the forest zone ships `page.life` and
+  `quest.views`, the island ships `world.ambient-life`. Neither ships a
+  `view.program` row for that motion.
+- The H9 view lane itself is ready (`script/viewLane.ts`, the
+  `view.program` client row, object and draw loans, HA7's view
+  commands), so the engine has nothing to build first.
+
+What is missing is the row's F, Z and D steps: format deprecates the
+three kinds (and `actors/page-life.json`, the ambient-life file); each
+of the two shard repos writes its motion as a v2 view program and its
+creatures as G8 rows (HA15); after both re-uploads, engine deletes the
+three hosts.
