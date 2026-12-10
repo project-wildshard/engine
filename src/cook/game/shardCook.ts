@@ -25,7 +25,7 @@ import {readTar} from '@wildshard/format/tar';
 import {validationSourceBytes} from '@wildshard/format/validationReceipt';
 import type {ServerPack, ServerPackPart} from '../../shared/game/shardfile/serverPack';
 import { serverReadsFile } from '@wildshard/format/serverReads';
-import {serverSkinRigs} from '../../shared/game/shardfile/serverSkinRigs';
+import {serverHashReads} from '../../shared/game/shardfile/serverSkinRigs';
 import { entryReadSet } from '@wildshard/format/entryReadSet';
 import { tierLibrarySteps } from '@wildshard/format/tierSelection';
 import {phoneTier, splatPhoneTier, type Astc6Encode, type SplatPhoneLayer} from './tierTextures';
@@ -596,7 +596,7 @@ export function serverRows(shard: OpenShardfile): readonly ServerRow[] {
   const add = (row: ServerRow): void => { if (!rows.has(row.path)) rows.set(row.path, row); };
   add({path: 'shard.json', hash: sha256(shard.header), bytes: shard.header.length});
   for (const row of [...index.sections, ...index.schemas ?? [], ...index.admission.server ?? []]) add({path: row.path, hash: row.hash, bytes: row.bytes});
-  const rigs = serverSkinRigs(source); // AP36c: a spawned creature's skin rig, for its hit volumes and height
+  const rigs = serverHashReads(source); // AP36c: a spawned creature's skin rig, for its hit volumes and height; HA20: a senses field
   for (const row of index.files) if (serverReadsFile(row, source.terrain?.collider) || rigs.has(row.commons === true ? `commons:${row.hash}` : row.hash)) add({path: row.path, hash: row.hash, bytes: row.compressed, name: row.name});
   return [...rows.values()];
 }

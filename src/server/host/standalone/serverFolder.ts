@@ -6,7 +6,7 @@ import { isOutputIndex } from '@wildshard/format/outputAddress';
 import { parseShardfile, type Shardfile } from '@wildshard/format/shardSchema';
 import { contentHash } from '@wildshard/engine/game/shardfile/contentHash';
 import { nodeNamedJsonCheck, nodeOutputDescriptorChecks } from '@wildshard/engine/game/shardfile/outputChecksNode';
-import { serverSkinRigs } from '@wildshard/engine/game/shardfile/serverSkinRigs';
+import { serverHashReads } from '@wildshard/engine/game/shardfile/serverSkinRigs';
 import { carryOutputDescriptor, isBuildValidatedOutput, outputDescriptor, resolveOutputDescriptor } from '@wildshard/engine/game/shardfile/outputDescriptor';
 import { serverReadsFile } from '@wildshard/format/serverReads';
 import { shardFolderData } from '@wildshard/engine/game/shardfile/folderData';
@@ -255,7 +255,7 @@ export async function readServerFolder(root: string, build: () => string, source
   for (const file of descriptor.index.admission.server ?? []) files.set(file.hash, { path: file.path, hash: file.hash, bytes: file.bytes });
   if (held?.listed !== undefined) {
     // every file of the server's class, and the creatures' skin rigs (AP36c, read below by hash)
-    const paths = [...descriptor.index.files.filter(file => serverReadsFile(file, shard.terrain?.collider)).map(file => file.path), ...[...serverSkinRigs(shard)].flatMap(ref => files.get(ref)?.path ?? [])];
+    const paths = [...descriptor.index.files.filter(file => serverReadsFile(file, shard.terrain?.collider)).map(file => file.path), ...[...serverHashReads(shard)].flatMap(ref => files.get(ref)?.path ?? [])];
     const urls = [...new Set(paths.filter(path => !path.startsWith('server/')).map(path => new URL(path, root).href))];
     // a refused or broken answer lists nothing as missing: every read asks the page as before
     listing = bootTask('server:held-listing', () => held.listed?.(urls) ?? Promise.resolve([])).then(flags => new Map(urls.map((url, at) => [url, flags[at] !== false])), () => new Map());
@@ -290,8 +290,9 @@ export async function readServerFolder(root: string, build: () => string, source
   // for it. Everything else is the page's, and every byte here would be a phone's.
   await Promise.all(descriptor.index.files.filter(file => serverReadsFile(file, shard.terrain?.collider) && (file.name === undefined || file.kind === 'wasm' || file.kind === 'tile')).map(async file => { const ref = file.commons === true ? `commons:${file.hash}` : file.hash; assets.set(ref, await verified(ref)); }));
   // AP36c: a spawned creature's skin rig (its hit volumes and height). A pack cooked before the cook carried rigs has none: the
-  // world then says which species misses its rig, as it did before.
-  await Promise.all([...serverSkinRigs(shard)].filter(ref => !assets.has(ref) && files.has(ref)).map(async ref => {
+  // world then says which species misses its rig, as it did before. HA20: a senses cover's baked field too (its install
+  // names a missing one).
+  await Promise.all([...serverHashReads(shard)].filter(ref => !assets.has(ref) && files.has(ref)).map(async ref => {
     const bytes = await verified(ref).catch(() => undefined);
     if (bytes !== undefined) assets.set(ref, bytes);
   }));

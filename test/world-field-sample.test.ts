@@ -32,7 +32,11 @@ test('each encoding reads the same cells, row by row from min z, channels togeth
     near(field.at(9, 21, 0), 0.25); near(field.at(12, 21, 1), 0.25); // off the field: its rest
   }
 });
-test('a file not its layout\'s length, or a channel past the field\'s, is refused', () => {
+test('a file not its layout\'s length, a cell that is not finite, or a channel past the field\'s, is refused', () => {
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    const cells = new Float32Array(8); cells[3] = bad;
+    expect(() => bakedWorldField(row('f32'), new Uint8Array(cells.buffer))).toThrow('cell value 3 is not finite');
+  }
   expect(() => bakedWorldField(row('u8'), new Uint8Array(7))).toThrow('not the 8 its layout takes');
   expect(() => bakedWorldField(row('u8'), new Uint8Array(8)).at(10.5, 20.5, 2)).toThrow('has no channel 2');
 });

@@ -21,7 +21,7 @@ function half(bits: number): number {
   return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
 }
 
-/** Decode a baked field's cells; refuses bytes that are not exactly its layout's length. */
+/** Decode a baked field's cells; refuses bytes that are not exactly its layout's length, or a cell that is not finite. */
 export function bakedWorldField(row: Readonly<WorldField>, bytes: Uint8Array): WorldFieldSampler {
   const encoding = row.encoding ?? 'u8', size = ENCODING_BYTES[encoding], want = worldFieldByteLength(row);
   if (bytes.byteLength !== want) throw new Error(`look.fields ${row.id}: its baked file is ${String(bytes.byteLength)} bytes, not the ${String(want)} its layout takes`);
@@ -32,6 +32,8 @@ export function bakedWorldField(row: Readonly<WorldField>, bytes: Uint8Array): W
     const at = i * size;
     values[i] = encoding === 'u8' ? view.getUint8(at) / 255 : encoding === 'u16' ? view.getUint16(at, true) / 65535
       : encoding === 'f16' ? half(view.getUint16(at, true)) : view.getFloat32(at, true);
+    // Codex HA20 r1: a NaN or infinite cell would sample as NaN, which no `< min` test refuses
+    if (!Number.isFinite(values[i])) throw new Error(`look.fields ${row.id}: cell value ${String(i)} is not finite`);
   }
   const right = row.min[0] + width * row.cell, far = row.min[1] + depth * row.cell;
   const cell = (i: number, j: number, channel: number): number => values[(j * width + i) * channels + channel] ?? 0;

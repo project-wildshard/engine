@@ -91,3 +91,30 @@ them blind.
 - Not proven here: "seen". The old Noticed/Detected came from pack and
   herd awareness (population); the senses' seen comes from species
   senses on declared bodies. That parity waits on the camp port.
+
+## Codex round 1 (6 findings) and what changed
+
+- Fixed: a NaN or infinite baked cell sampled as NaN, which no `< min`
+  test refuses, so it granted cover. Decode now refuses it by cell.
+- Fixed: a senses cover's baked field is a server read by hash
+  (`serverHashReads`: skin rigs plus `serverFieldFiles`), so a named
+  bin reaches the room's eager assets, the cook's server pack and the
+  cooked-folder loader; before, only the parity fixture put it there.
+- Fixed: the page read `player/stealth` before choosing the senses
+  branch; now only the old controller reads it. The crouch answer
+  stands on every page mode, not just `full` (a native page's stealth
+  entry stands the old controller down in each).
+- Fixed: a loosed arrow called `swung` without its shot flag, so a
+  senses `shot` noise row never heard the native bow (a strike row
+  did). `deeds` is never saved, so no save or digest moves.
+- Held: population bodies have no species senses, so they never become
+  ambushable; the proof binds senses to the leopard itself. That waits
+  on the camp port (the lane owner's), where camp bodies sense.
+- Held: a room snapshot taken with the old host (its adapter under
+  `player/stealth`'s `system`) won't restore on a product that adds
+  `actors/senses`; that is a new shard version, so no room carries one.
+- Held: the native held melee leaves `swing.t` unset, so a cover row's
+  `except: ['striking']` never fires for it; the weapons lane's.
+- Format question: client-plan admission still requires `player/stealth`
+  for a `stealth.entry` row; a senses port must keep the rows (or drop
+  the entry and move night/riding elsewhere) until format relaxes it.

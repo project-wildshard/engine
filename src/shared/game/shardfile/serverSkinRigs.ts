@@ -3,6 +3,9 @@ import { SKIN_LOOK_RECIPE } from '@wildshard/format/skins';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { serverReadsFile } from '@wildshard/format/serverReads';
 import type { OutputIndex } from '@wildshard/format/outputIndex';
+import { parse } from 'valibot';
+import { SensesSchema } from '@wildshard/format/senses';
+import { outputDescriptor } from './outputDescriptor';
 
 /**
  * The skin rigs a server reads (GLB refs, as a skin row names its file): a spawned species' skin look and its variants. The
@@ -30,11 +33,24 @@ export function serverSkinRigs(shard: Pick<Shardfile, 'rows' | 'files' | 'creatu
   return rigs;
 }
 
+/** HOST-AUDIT HA20: the baked `look.fields` files an `actors/senses` field cover reads, by hash (Codex HA20 r1: a named
+ *  bin was never in a room's eager assets). Only the fields a cover names, so a page's decorative bakes stay the page's. */
+export function serverFieldFiles(shard: Pick<Shardfile, 'look'>): ReadonlySet<string> {
+  const section = outputDescriptor(shard)?.sections.get('actors/senses');
+  if (section === undefined) return new Set();
+  const read = new Set(parse(SensesSchema, section).cover?.flatMap(row => row.worldField === undefined ? [] : [row.worldField.id]));
+  return new Set((shard.look.fields ?? []).flatMap(row => read.has(row.id) && row.source === 'bake' && row.file !== undefined ? [row.file] : []));
+}
+/** Every file a server reads by hash beyond its file classes: the skin rigs and the senses' baked fields. */
+export function serverHashReads(shard: Pick<Shardfile, 'rows' | 'files' | 'creatures' | 'look'>): ReadonlySet<string> {
+  return new Set([...serverSkinRigs(shard), ...serverFieldFiles(shard)]);
+}
+
 /** The output files a room reads when a tool or test builds its input from a built folder: the unnamed bin and json, wasm,
  *  the terrain tile, and the spawned skin rigs (`serverSkinRigs`), as the cook's server pack carries them (AP36c). */
 export function serverInputFiles<F extends Pick<OutputIndex['files'][number], 'kind' | 'hash' | 'name' | 'commons'>>(
-  files: readonly F[], shard: Pick<Shardfile, 'rows' | 'files' | 'creatures' | 'terrain'>): F[] {
-  const rigs = serverSkinRigs(shard);
+  files: readonly F[], shard: Pick<Shardfile, 'rows' | 'files' | 'creatures' | 'terrain' | 'look'>): F[] {
+  const rigs = serverHashReads(shard);
   return files.filter(file => (serverReadsFile(file, shard.terrain?.collider) && (file.name === undefined || file.kind === 'wasm' || file.kind === 'tile'))
     || rigs.has(file.commons === true ? `commons:${file.hash}` : file.hash));
 }

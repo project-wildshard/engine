@@ -11,7 +11,7 @@ import { isOutputIndex } from '@wildshard/format/outputAddress';
 import { parseShardfile } from '@wildshard/format/shardSchema';
 import { carryOutputDescriptor, resolveOutputDescriptor, outputDescriptor } from '@wildshard/engine/game/shardfile/outputDescriptor';
 import { serverReadsFile } from '@wildshard/format/serverReads';
-import { serverSkinRigs } from '@wildshard/engine/game/shardfile/serverSkinRigs';
+import { serverHashReads } from '@wildshard/engine/game/shardfile/serverSkinRigs';
 import { nodeOutputDescriptorChecks, nodeNamedJsonCheck } from '@wildshard/engine/game/shardfile/outputChecksNode';
 import { shardFolderData } from '@wildshard/engine/game/shardfile/folderData';
 import { folderClosureFile, type ShardFolder } from '@wildshard/engine/game/shardfile/shardFolder';
@@ -71,7 +71,7 @@ export async function loadCookedFolder(directory: string, rapier: Rapier, author
   // Native creature height and hit volumes need the selected skin rigs (AP36c: `serverSkinRigs`, the worker's and the cook's
   // too). Static GLBs, materials and textures still belong to the page. An author's own product must hold them; a room's
   // pack cooked before the cook carried rigs has none, and its world says which species misses one, as it did before.
-  await Promise.all([...serverSkinRigs(shard)].filter(ref => !assets.has(ref)).map(async ref => {
+  await Promise.all([...serverHashReads(shard)].filter(ref => !assets.has(ref)).map(async ref => {
     const bytes = authorSlug !== undefined ? await folderClosureFile(product, ref) : await folderClosureFile(product, ref).catch(() => undefined);
     if (bytes !== undefined) assets.set(ref, bytes);
   }));

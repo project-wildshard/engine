@@ -75,10 +75,10 @@ export function installClientStealthEntry(ctx: ShardContext, row: EntryRows): vo
   const kit = claims.pageKit(ctx), population = clientWildlifeState(ctx);
   if (kit === null || population.wildlife === null || presentEntryOwner(ctx.scope, 'stealth', row.owner) !== null
     || presentEntryOwner(ctx.scope, 'riding-play', row.riding) !== null) throw new Error('Stealth entry requires its unbound original owners');
-  const rows = ctx.product.section('player/stealth');
   ctx.scope.run(() => {
     night.attach(play.animals);
-    const stealth = sensesCarryStealth(ctx) ? null : new StealthController(ctx, world.player, rows);
+    // Codex HA20 r1: a senses shard need not keep its player/stealth rows; only the old controller reads them
+    const stealth = sensesCarryStealth(ctx) ? null : new StealthController(ctx, world.player, ctx.product.section('player/stealth'));
     const riding = enterClientRiding(ctx, claims);
     if (entryOwner(ctx.scope, 'riding-play', row.riding) !== riding) throw new Error('Stealth entry requires its original riding publication');
     if (row.debugRiding !== undefined) ctx.debug.expose(row.debugRiding, riding);

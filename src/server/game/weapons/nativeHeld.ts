@@ -265,7 +265,8 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
         shotSpread(forward,MathUtils.degToRad(spread),random,bow.base.loose??{radius:'sqrt',axisScale:1},scratch);
         eye.addScaledVector(forward,bowMuzzle(bow.base));velocity.copy(forward).multiplyScalar(bowLaunchSpeed(bow.base,1));
         velocity.x+=saddle.carrier.x;velocity.y+=saddle.carrier.y;velocity.z+=saddle.carrier.z;
-        fired();arrows.launch(eye,velocity,{damageScale:bow.base.damageScale,onHitScale:sneak}).seq=swing=seq;started(false);bolts--;shots++;
+        // HA20 (Codex r1): a loosed arrow is a shot, so a senses `shot` noise row hears it and not a strike
+        fired();arrows.launch(eye,velocity,{damageScale:bow.base.damageScale,onHitScale:sneak}).seq=swing=seq;player.swung(swing,false,true);bolts--;shots++;
       }
       aimOn=bowAimOn({asked:aim>0,enabled:enabled&&slot===bowSlot.id,running:blocked.running,swimming:player.swim.on});
       aimBlend+=((aimOn?1:0)-aimBlend)*Math.min(1,dt*bow.base.aimIn);if(Math.abs(aimBlend-(aimOn?1:0))<.002)aimBlend=aimOn?1:0;
