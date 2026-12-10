@@ -600,9 +600,9 @@
     {
       "slug": "far-reach",
       "name": "Sky Reach",
-      "uploadNumber": 12,
-      "hash": "f21cf737e7d76642b4a3bf5b5c4545872fa9eb78246a4501e91fbaf07b430887",
-      "shardVersion": "0.0.12"
+      "uploadNumber": 13,
+      "hash": "c073b12700e6fdd6f7f55b8771193050a2a47742857fb5d538968f17ae38f862",
+      "shardVersion": "0.0.13"
     },
     {
       "slug": "nalati-grasslands",
@@ -614,128 +614,128 @@
     {
       "slug": "nine-dragon-stack",
       "name": "Nine Dragon Stack",
-      "uploadNumber": 15,
-      "hash": "c5a76e1a4daed84510af78931cfbdaa122e301dc4474bdf02a122cf03a0cd402",
-      "shardVersion": "0.0.14"
+      "uploadNumber": 16,
+      "hash": "4fe21ce978e08144ede74708a57766137f5b04d87d807227b1dc1ec423224d24",
+      "shardVersion": "0.0.15"
     },
     {
       "slug": "open-plot-alien-plain",
       "name": "Open Plot · Pastel Alien Plain",
-      "uploadNumber": 5,
-      "hash": "b7c0db6ed54af9c526b656ab6817a305041a1f73f05574fc81b738e33bcc5d1c",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "66f0cb30ff3f55239124f20b5159d80b058c501dc610e47e7721d4ca43668aaa",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-clockwork-canyon",
       "name": "Open Plot · Clockwork Canyon",
-      "uploadNumber": 5,
-      "hash": "afddc80e795ee4b92ba4917417dd8c9955b849f298785e78f3369f19d90a4504",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "8c7456e329e65c5c6162c27285f46a22fb572c4a285957a064b2dfb99971a5e8",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-coral-drift",
       "name": "Open Plot · Coral Drift",
-      "uploadNumber": 6,
-      "hash": "2c2461b78c6edab292f4b78170ecfbe69082389e30a8b13eb1f6e320408693d6",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 7,
+      "hash": "ba8c4d412cb424dbfa90d3fd70e40871d5a3e0174757a4c0c506815722806338",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-desert-ruin",
       "name": "Open Plot · Desert Ruin",
-      "uploadNumber": 5,
-      "hash": "42a3d676db6245ef46c9ce0d76aa5b05842c90e9d840a853e2890c64c4f2573d",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "1f21e2aa85b59247641050ca94301e00b52544e5a338ff25fefe65ce4c6792e9",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-ember-forge",
       "name": "Open Plot · Ember Forge",
-      "uploadNumber": 5,
-      "hash": "4e40f406779b11d5635f113b924da2e78fa87f0df40b7f3b3e85d27f7f3a1ee7",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "4c9e1b06fc9a5f615cd08493e030a273320e41c0d06f1fb4d9e60ed31244be9b",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-fossil-badlands",
       "name": "Open Plot · Fossil Badlands",
-      "uploadNumber": 5,
-      "hash": "90ca37cd35a97207c227b590054fc3328234a6404e834fff731fc7eb5fdba8c6",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "339b7c6c93efe5e76f758e5e65c6eae3a48edd597660fa549227d7484f5df8ad",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-frostline-peaks",
       "name": "Open Plot · Frostline Peaks",
-      "uploadNumber": 5,
-      "hash": "c2d118b8610f808a5ffe246eb351d5e85f6de2c6c3f97150bc5aa7e6857ccc8e",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "4f97439d155fdd4b7c6e879e479c01160d469083a04ca2d67396326a1696ff7e",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-jungle-ziggurat",
       "name": "Open Plot · Jungle Ziggurat",
-      "uploadNumber": 5,
-      "hash": "fc4d482b49d758fdf7e14025817d5d3dbc0e0446d2a9fbb8866f6ec67bb0e7c3",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "ff41dfa7540765823acc555babfe020f339f65d07a02e2a122891f9411e7ab4e",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-lantern-bayou",
       "name": "Open Plot · Lantern Bayou",
-      "uploadNumber": 5,
-      "hash": "d0cd99b183fd196ef06968d4f0cd440105bfc8357f26636b5210accd720cf415",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "39217064ea130fb97a8ad5bf03d353a20913d3c562cd01e396394685c97354e7",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-mosslight-ruins",
       "name": "Open Plot · Mosslight Ruins",
-      "uploadNumber": 5,
-      "hash": "bb0a78074dc4def3a1731f63024ee5e42f4ac930292ac2e1f7c0107ec719bed7",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "c828817166c609336fba32b8c5a5312a53cc5699f3c18684c5e14f7a2564df44",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-night-market",
       "name": "Open Plot · Night Market",
-      "uploadNumber": 5,
-      "hash": "a3de6a0786151080238129fe7db09c720d587886f056c9de57811332289c9339",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "d963bb9da27390ad46152155e07b019d97ef083906fa74cc8837447daa0b0c75",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-patchwork-fairground",
       "name": "Open Plot · Patchwork Fairground",
-      "uploadNumber": 5,
-      "hash": "cfa5abab71e7407d9acff83485e3d31dd032f75cea7a083b8f15fa164cca61f3",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "83af3f5a34fd9eb9384a5ada0e1ff16c76e05e355d9af236d615e65e535f130a",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-saltwind-lighthouse",
       "name": "Open Plot · Saltwind Lighthouse",
-      "uploadNumber": 5,
-      "hash": "76ca03ada739def37f9fb51ae8db3e91a13d2fd756b064cf4a42e70e84978432",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "9fca9ec5cb2e040f39cf2d3ce6dcaeb666374b1e15b300c44e5ba2761490756e",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-sky-harbor",
       "name": "Open Plot · Sky Harbor",
-      "uploadNumber": 5,
-      "hash": "50b398ed02862b5d76585d3eb83cbf73aebcfe2765aabeb5691e5785909609dd",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "72fb3adcde8473f245d44db12a836b4e524d7437c519d7518ce19b5bd2cfea2d",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-sky-race",
       "name": "Open Plot · Floating Island Race",
-      "uploadNumber": 5,
-      "hash": "4f92b02660e5cad90b47c604b854b2127c86ce2066219934f998c7e01b318ef1",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "224488c331ed1c09446094eec2e93b2f934a1e5e5cba24894268e6b27d14a951",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-starfall-observatory",
       "name": "Open Plot · Starfall Observatory",
-      "uploadNumber": 5,
-      "hash": "47122fafdf391c0203c98107a44def806ca4c2dd325d3c24ed46c22a592c53e1",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "62657ed516a73453b94c395b225265885094d310c88385d72ea6b1aa084c8c76",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-thin-ice",
       "name": "Open Plot · Thin Ice",
-      "uploadNumber": 6,
-      "hash": "e805cb23e9a9f6593820f5a061e2dfa2b380b3a0b1ab6549a5190acbc9f56425",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 7,
+      "hash": "92f176691e6789325f74c7d4891b3d843c836c4d65cfede4bb22600efc138aae",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "pine-hollow",
@@ -747,9 +747,9 @@
     {
       "slug": "sunscar-dunes",
       "name": "Signal Dunes",
-      "uploadNumber": 12,
-      "hash": "bd4bd1da61aff076e529a99fdeaf83710204e2a59c147936e644fdae7fe64ded",
-      "shardVersion": "0.0.11"
+      "uploadNumber": 13,
+      "hash": "a4a4504d37a24bb6bd57e68c9f1d17ad08791515a78634ef5df52b85ff6fa444",
+      "shardVersion": "0.0.12"
     },
     {
       "slug": "mossgate",
@@ -761,16 +761,16 @@
     {
       "slug": "mirror-salt",
       "name": "Mirror Salt",
-      "uploadNumber": 11,
-      "hash": "04a4bb48f061056e3c92db4cce824fbbde9d566657faa80ed313ac0aca7500f3",
-      "shardVersion": "0.0.11"
+      "uploadNumber": 12,
+      "hash": "521ad31f75ef6978188a4acbf601e56f2abd9c96e59ca9330eb09abe9a5e323c",
+      "shardVersion": "0.0.12"
     },
     {
       "slug": "glowfen",
       "name": "Glowfen",
-      "uploadNumber": 11,
-      "hash": "469a148c7a5dfd3c48eb93774df8d534518842f606a76f717d8cdc5790bd2600",
-      "shardVersion": "0.0.11"
+      "uploadNumber": 12,
+      "hash": "99e8218d2da6c605435b63aa4fabe839381c79ab5cc7c238eabb6d63099af78e",
+      "shardVersion": "0.0.12"
     }
   ],
   "missing": []
