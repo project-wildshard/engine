@@ -45,3 +45,20 @@ Proof on ha-sdk's built product, old rows against the real port: the proof tape 
 1200-tick walk identical every tick (164 bodies); standing 3 m off for 1500 ticks a deer, elk,
 boar and bear herd and all four elites land the same blows on the same ticks (bear 75, blackpaw 65).
 `camp-port-pine` now asserts the walk is exact and adds the bear and blackpaw fights blow for blow.
+
+## Held: the reader for a shard's camp rows (needs the format pin)
+
+Pine's shelter tuning (which tree, rain on 0.3 / off 0.05, the 90 s home hold, the 2.2 m trunk gap,
+the herd centre, its saved state) is one zone's, so it goes in Pine's WASM, and a decision row had
+nothing to say it with. shard-format main now has three additive ids (ABI 2 only): the read
+`weatherChannel` (31), and the commands `camp.goal` (29: every body of a camp wanders to a goal; r 0
+lets go) and `camp.centre` (30: the camp's group centre, where stragglers and returns go). A camp is
+named in a row's `spawns` aliases, after every actor and group.
+
+The engine half is written and proven against a linked format checkout, and held as
+`tmp/ha-engine3/camp-goal-reader.patch` in this worktree until ha-engine pins a format that has the
+ids: `campGoals.ts` (the goals, saved as `creatures.camp-goals` only where a row names a camp
+command; the centre is the declared herd's, already saved), the commands and read in `decisions.ts`
+and their argument checks in `DecisionHost`, and the hunt brain's wander goal reading a row's camp
+goal before the camp shelter's. `test/camp-goals.test.ts` (two pinned v2 guests): a goal set, saved,
+restored and let go; a centre on a camp with no group refused.
