@@ -2,8 +2,8 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "47c744bfe076063c4734e4b0d3c71c095323a740a967cd418014842f2f7b3807",
-  "releaseHash": "67f483ec78c91dc58a27d3773022996d4c489a3e8f5e84dd4a79735f7c37b2d5",
+  "catalogueHash": "44a3a45dac9d3e3bcb7e01566eaf83fcc724a69a5c277c43e02a2d38c86eafc2",
+  "releaseHash": "e8af4e4332086b4591e80f3ebff770260145fd339990849f14b6d129e18d9e51",
   "catalogue": {
     "version": 0,
     "placements": [
@@ -623,30 +623,30 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 16,
-        "shardVersion": "0.0.15",
-        "hash": "29e62a278839af4ec0cbf62eab81de59e636326fb67f7920c13b61ee0e5a621a"
+        "uploadNumber": 17,
+        "shardVersion": "0.0.16",
+        "hash": "09925ff2196c7b0c509286db74532cda00b739d5a98ddb8da755f2e7ec80ecb2"
       },
       {
         "slug": "far-reach",
         "name": "Sky Reach",
-        "uploadNumber": 12,
-        "shardVersion": "0.0.12",
-        "hash": "f21cf737e7d76642b4a3bf5b5c4545872fa9eb78246a4501e91fbaf07b430887"
+        "uploadNumber": 13,
+        "shardVersion": "0.0.13",
+        "hash": "c073b12700e6fdd6f7f55b8771193050a2a47742857fb5d538968f17ae38f862"
       },
       {
         "slug": "glowfen",
         "name": "Glowfen",
-        "uploadNumber": 11,
-        "shardVersion": "0.0.11",
-        "hash": "469a148c7a5dfd3c48eb93774df8d534518842f606a76f717d8cdc5790bd2600"
+        "uploadNumber": 12,
+        "shardVersion": "0.0.12",
+        "hash": "99e8218d2da6c605435b63aa4fabe839381c79ab5cc7c238eabb6d63099af78e"
       },
       {
         "slug": "mirror-salt",
         "name": "Mirror Salt",
-        "uploadNumber": 11,
-        "shardVersion": "0.0.11",
-        "hash": "04a4bb48f061056e3c92db4cce824fbbde9d566657faa80ed313ac0aca7500f3"
+        "uploadNumber": 12,
+        "shardVersion": "0.0.12",
+        "hash": "521ad31f75ef6978188a4acbf601e56f2abd9c96e59ca9330eb09abe9a5e323c"
       },
       {
         "slug": "mossgate",
@@ -665,9 +665,9 @@
       {
         "slug": "nine-dragon-stack",
         "name": "Nine Dragon Stack",
-        "uploadNumber": 15,
-        "shardVersion": "0.0.14",
-        "hash": "c5a76e1a4daed84510af78931cfbdaa122e301dc4474bdf02a122cf03a0cd402"
+        "uploadNumber": 16,
+        "shardVersion": "0.0.15",
+        "hash": "4fe21ce978e08144ede74708a57766137f5b04d87d807227b1dc1ec423224d24"
       },
       {
         "slug": "open-plot-alien-plain",
@@ -791,16 +791,16 @@
       {
         "slug": "pine-hollow",
         "name": "Pine Hollow",
-        "uploadNumber": 21,
-        "shardVersion": "0.0.20",
-        "hash": "b792d334cdae72312db418a6b42e0d085c80dc10b9150b5fcae63af56b253d5e"
+        "uploadNumber": 22,
+        "shardVersion": "0.0.21",
+        "hash": "4ece2ca40fdd799d8e63776e6d720a1dfd25e259f9a58758cd2c7d89d54558cb"
       },
       {
         "slug": "sunscar-dunes",
         "name": "Signal Dunes",
-        "uploadNumber": 12,
-        "shardVersion": "0.0.11",
-        "hash": "bd4bd1da61aff076e529a99fdeaf83710204e2a59c147936e644fdae7fe64ded"
+        "uploadNumber": 13,
+        "shardVersion": "0.0.12",
+        "hash": "a4a4504d37a24bb6bd57e68c9f1d17ad08791515a78634ef5df52b85ff6fa444"
       }
     ],
     "missing": []
@@ -815,30 +815,30 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 16,
-      "shardVersion": "0.0.15",
-      "hash": "29e62a278839af4ec0cbf62eab81de59e636326fb67f7920c13b61ee0e5a621a",
-      "bytes": 98677248
+      "uploadNumber": 17,
+      "shardVersion": "0.0.16",
+      "hash": "09925ff2196c7b0c509286db74532cda00b739d5a98ddb8da755f2e7ec80ecb2",
+      "bytes": 98677760
     },
     {
       "slug": "far-reach",
-      "uploadNumber": 12,
-      "shardVersion": "0.0.12",
-      "hash": "f21cf737e7d76642b4a3bf5b5c4545872fa9eb78246a4501e91fbaf07b430887",
-      "bytes": 55728640
+      "uploadNumber": 13,
+      "shardVersion": "0.0.13",
+      "hash": "c073b12700e6fdd6f7f55b8771193050a2a47742857fb5d538968f17ae38f862",
+      "bytes": 55729664
     },
     {
       "slug": "glowfen",
-      "uploadNumber": 11,
-      "shardVersion": "0.0.11",
-      "hash": "469a148c7a5dfd3c48eb93774df8d534518842f606a76f717d8cdc5790bd2600",
-      "bytes": 8151040
+      "uploadNumber": 12,
+      "shardVersion": "0.0.12",
+      "hash": "99e8218d2da6c605435b63aa4fabe839381c79ab5cc7c238eabb6d63099af78e",
+      "bytes": 8150528
     },
     {
       "slug": "mirror-salt",
-      "uploadNumber": 11,
-      "shardVersion": "0.0.11",
-      "hash": "04a4bb48f061056e3c92db4cce824fbbde9d566657faa80ed313ac0aca7500f3",
+      "uploadNumber": 12,
+      "shardVersion": "0.0.12",
+      "hash": "521ad31f75ef6978188a4acbf601e56f2abd9c96e59ca9330eb09abe9a5e323c",
       "bytes": 11405824
     },
     {
@@ -857,10 +857,10 @@
     },
     {
       "slug": "nine-dragon-stack",
-      "uploadNumber": 15,
-      "shardVersion": "0.0.14",
-      "hash": "c5a76e1a4daed84510af78931cfbdaa122e301dc4474bdf02a122cf03a0cd402",
-      "bytes": 147517440
+      "uploadNumber": 16,
+      "shardVersion": "0.0.15",
+      "hash": "4fe21ce978e08144ede74708a57766137f5b04d87d807227b1dc1ec423224d24",
+      "bytes": 147517952
     },
     {
       "slug": "open-plot-alien-plain",
@@ -983,17 +983,17 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 21,
-      "shardVersion": "0.0.20",
-      "hash": "b792d334cdae72312db418a6b42e0d085c80dc10b9150b5fcae63af56b253d5e",
-      "bytes": 159010816
+      "uploadNumber": 22,
+      "shardVersion": "0.0.21",
+      "hash": "4ece2ca40fdd799d8e63776e6d720a1dfd25e259f9a58758cd2c7d89d54558cb",
+      "bytes": 159011840
     },
     {
       "slug": "sunscar-dunes",
-      "uploadNumber": 12,
-      "shardVersion": "0.0.11",
-      "hash": "bd4bd1da61aff076e529a99fdeaf83710204e2a59c147936e644fdae7fe64ded",
-      "bytes": 12408832
+      "uploadNumber": 13,
+      "shardVersion": "0.0.12",
+      "hash": "a4a4504d37a24bb6bd57e68c9f1d17ad08791515a78634ef5df52b85ff6fa444",
+      "bytes": 12402688
     }
   ]
 }
