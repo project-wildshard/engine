@@ -129,7 +129,7 @@ test('the receipts: engine main green or red from main-watch (other repos ignore
   expect(startedBy(`${timer}\n14:30 UTC opus-coord HANDOFF v0.1.112 back to the release timer: FER23 landed`, 'v0.1.112')).toBeUndefined();
 });
 
-test('FER26: a prepared tag that held resumes for the lane that started it, or any lane once handed back, in the day only', () => {
+test('FER26: a prepared tag that held resumes for the lane that started it, or any lane once handed back, at any hour on demand', () => {
   const refs = ['refs/tags/v0.1.111', 'refs/remotes/origin/release/v0.1.111', 'refs/remotes/origin/release/v0.1.112'];
   const held = '16:03 UTC opus-a START v0.1.112 cut from green main\n16:37 UTC opus-a HOLD v0.1.112 train. staging: x';
   expect(resumable(refs, held, [], 'opus-a')).toBe('v0.1.112');
