@@ -23,7 +23,7 @@ import { productWaypoints, shardStamp } from '@wildshard/engine/game/shardfile/w
 import { keptEncounterPorts } from '@wildshard/engine/game/shard/keptEncounters';
 import { productPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
 import { hasNativeAssembly } from '@wildshard/engine/game/shardfile/nativeAssembly';
-import { installDeclaredClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
+import { installDeclaredClimate, installNativeClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
 import { planPortalRide } from '@wildshard/engine/game/shardfile/declaredPortalRide';
 import { installPlayerOwned, type OwnedBook, type OwnedStores, type CreatureRewardStore } from '@wildshard/engine/game/loot/playerOwned';
 import { QUEST_OWNED } from '@wildshard/engine/game/quest/nativeComposition';
@@ -210,6 +210,7 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
       ...(chapters === undefined && options.install === undefined ? {} : { install: (host: SimHost, record: (name: string, entity: string) => void): void => { chapters?.(host, record); options.install?.(host); } }) };
     const resident = await bootTask(snapshot === undefined ? 'server:simulation-and-collision-create' : 'server:continuation-restore', () => createNativeHeadlessResident(input, snapshot, page === undefined ? installed : { ...installed, page })), { host } = resident;
     if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
+    installNativeClimate(host, input.shard.rows);
     bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product)); bindCompletionSeen(host, completionCardRows(input.product, input.shard)); await installServerDoors(host, input.product, seeded ? pageOpenDoors(options.saves, placed) : undefined, snapshot !== undefined);
     host.respawn.served = true; actRoutes(host).introLocks = true;
     const owned = ownedOf(host, input, options.owned, options.profiles, options.shard), fallFloor = (): FallFloor => fallFloorOf(input, host, lone);

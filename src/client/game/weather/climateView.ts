@@ -3,7 +3,8 @@
  * (`server/game/weather/climate.ts`); this reads the rows it publishes (`weather.*` and `climate.*`), every frame:
  *
  * - serves the weather's channels to material graphs (`{ day: 'weather.<id>' }`, the five built-in and the declared
- *   ones) and the HUD's `weather.state` and `weather.intensity`;
+ *   ones) and the HUD's `weather.state` and `weather.intensity`, and writes a declared channel that names a `field`
+ *   to that declared field, which light emitters, painted looks and graphs follow;
  * - raises `weather:state` and `weather:strike` on the page's own bus for its views (a flash, a sound);
  * - steers the world wind (grass, arrows, clouds) to the climate's gusted speed, with no gusts of its own;
  * - lends the climate's wind to the page's sails (`pageClimateWind`: a driven vehicle's prediction, as its server's);
@@ -20,7 +21,7 @@ import type { EventMap } from '@wildshard/engine/events/maps';
 import { serveRead, serveWeatherChannels } from '@wildshard/engine/ui/engineReads';
 import { wind as worldWind } from '@wildshard/engine/world/worldWind';
 import { WEATHER_ROW } from '../../../shared/game/weather/feed';
-import { BUILT_IN_CHANNELS, CLIMATE_ROW, ClimateCover, STRIKE_RING, climateCellWeight, type ClimateCellNow, type ClimateCoverPorts, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
+import { BUILT_IN_CHANNELS, CLIMATE_ROW, ClimateCover, STRIKE_RING, climateCellWeight, climateChannelField, type ClimateCellNow, type ClimateCoverPorts, type ClimatePoint, type ClimateWindNow } from '../../../shared/game/weather/climate';
 
 /** A curtain's height when its row gives none (metres). */
 const CURTAIN_HEIGHT = 60;
@@ -41,6 +42,8 @@ export interface ClimateViewPorts {
   readonly at?: () => ClimatePoint;
   /** What the climate's cover reads (`climateCoverPorts`): no rain is served where the camera stands covered. */
   readonly cover?: ClimateCoverPorts;
+  /** HOST-AUDIT HA9: a declared field's page value (`sceneScalar`), which a channel naming it writes each frame. */
+  readonly field?: (name: string) => { value: number };
 }
 
 /** The page's climate wind while a view reads one (`hostClimateWind`'s page side), else null. */
@@ -67,6 +70,12 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
   for (const channel of row.climate.channels ?? []) global[channel.id] = channel.rest;
   Object.assign(values, global);
   const channelIds = Object.keys(global);
+  // HOST-AUDIT HA9: each channel that writes a declared field, and that field's page value (back to its rest after)
+  const writes = (row.climate.channels ?? []).flatMap(channel => {
+    const name = climateChannelField(channel), field = name === undefined ? undefined : ports.field?.(name);
+    return field === undefined ? [] : [{ id: channel.id, field, rest: channel.rest }];
+  });
+  scope.onDispose(() => { for (const { field, rest } of writes) field.value = rest; });
   let state = states[0] ?? '', here = state, serial = -1, seeded = false;
   const cellStates = new Map<string, string | undefined>();
   serveWeatherChannels(channel => values[channel], scope);
@@ -114,6 +123,7 @@ export function installClimateView(row: ClimateViewRow, ports: ClimateViewPorts)
     seeded = true;
     for (const id of BUILT_IN_CHANNELS) global[id] = read(WEATHER_ROW.number(id)) ?? global[id] ?? 0;
     for (const id of declared) global[id] = read(WEATHER_ROW.register(id)) ?? global[id] ?? 0;
+    for (const { id, field } of writes) field.value = global[id] ?? field.value;
     const heard = read(CLIMATE_ROW.strikeSerial);
     if (heard !== undefined && heard !== serial) {
       // every strike since the last frame the ring still holds, oldest first (the first frame is where things stand)
