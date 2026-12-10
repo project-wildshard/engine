@@ -5,6 +5,9 @@
 // ids root only the imported bindings their own cases use (directly or through the file's helper functions), never the
 // whole import list. A case the reader cannot attribute (a name it cannot place, or a local that shadows an import or a
 // helper) and a host id with no case print as unmeasured, never as shared.
+// A case may load a host's code itself, in one shape only: `const { a, b } = await import('x')` (HOST-AUDIT HA5, a
+// mechanic host loads only for a zone that declares it). Its names root under that case like static imports; any
+// other import() refuses.
 // nativeAssembly.ts's own value imports are one shared root, `@native-assembly`, reached by every product with a native
 // assembly, except the bindings it calls only for one declared host id (NATIVE_GATED), which root under that id.
 // Usage: node src/scripts/host-ruler/server-roots.mjs <product-dir>...   (a dir holding shard.json, e.g. shard-x/out/<slug>)
@@ -51,6 +54,29 @@ function valueImports(parsed, from, root) {
   return names;
 }
 
+/** `const { a, b } = await import('x')` declarators already read as imports: their names are not declarations. */
+const DYNAMIC_READ = new WeakSet();
+/** Read every `const { a } = await import('x')` in a parsed file into `names` (as `valueImports` reads a static one).
+ * A destructured name that is already an import of another module refuses: a case could not be told apart.
+ * @param {any} node @param {Map<string, { module: string, binding: string }>} names @param {string} from @param {string} root */
+function dynamicImports(node, names, from, root) {
+  if (node === null || typeof node !== 'object') return;
+  if (Array.isArray(node)) { for (const child of node) dynamicImports(child, names, from, root); return; }
+  const call = node.type === 'VariableDeclarator' && node.init?.type === 'AwaitExpression' ? node.init.argument : null;
+  if (call?.type === 'ImportExpression' && call.source.type === 'Literal' && typeof call.source.value === 'string' && node.id.type === 'ObjectPattern'
+    && node.id.properties.every((/** @type {any} */ p) => p.type === 'Property' && !p.computed && p.key.type === 'Identifier' && p.value.type === 'Identifier')) {
+    const module = resolveModule(call.source.value, from, root);
+    for (const p of node.id.properties) {
+      const known = names.get(p.value.name);
+      if (known !== undefined && (known.module !== module || known.binding !== p.key.name)) throw new Error(`${from}: import() name ${p.value.name} is already another import`);
+      names.set(p.value.name, { module, binding: p.key.name });
+    }
+    DYNAMIC_READ.add(node);
+    return;
+  }
+  for (const value of Object.values(node)) if (value !== null && typeof value === 'object') dynamicImports(value, names, from, root);
+}
+
 /** Names a binding pattern declares, and the references inside it (defaults, computed keys).
  * @param {any} node @param {Set<string>} decls @param {Set<string>} refs */
 function declare(node, decls, refs) {
@@ -77,7 +103,7 @@ function collect(node, refs, decls) {
     case 'MemberExpression': collect(node.object, refs, decls); if (node.computed) collect(node.property, refs, decls); return;
     case 'Property': case 'PropertyDefinition': case 'MethodDefinition':
       if (node.computed) collect(node.key, refs, decls); collect(node.value, refs, decls); return;
-    case 'VariableDeclarator': declare(node.id, decls, refs); collect(node.init, refs, decls); return;
+    case 'VariableDeclarator': if (DYNAMIC_READ.has(node)) return; declare(node.id, decls, refs); collect(node.init, refs, decls); return;
     case 'FunctionDeclaration': case 'FunctionExpression': case 'ArrowFunctionExpression':
       if (node.id) decls.add(node.id.name);
       for (const param of node.params) declare(param.type === 'TSParameterProperty' ? param.parameter : param, decls, refs);
@@ -101,6 +127,7 @@ export function nativeAssemblyRoots(input = {}) {
   const root = input.root ?? ENGINE_ROOT;
   const hostsPath = input.hosts?.path ?? NATIVE_HOSTS, hostsSource = input.hosts?.source ?? readFileSync(join(root, NATIVE_HOSTS), 'utf8');
   const parsed = parse(hostsPath, hostsSource), imports = valueImports(parsed, hostsPath, root);
+  dynamicImports(parsed.program, imports, hostsPath, root);
   /** @type {Map<string, any>} */
   const helpers = new Map();
   /** @type {any} */

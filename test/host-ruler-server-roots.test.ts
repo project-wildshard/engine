@@ -51,6 +51,10 @@ describe('nativeAssemblyHosts.ts read statically', () => {
   test('code the reader cannot attribute refuses: import(), recursion, a fall-through to default', () => {
     const hosts = (body: string) => ({ path: 'src/server/game/shardfile/nativeAssemblyHosts.ts', source: `export async function prepareAssemblyFeature(row, at) { switch (row.host) {\n${body}\n} }\n` });
     expect(() => nativeAssemblyRoots({ hosts: hosts(`case 'x': return import('./nativeRuntimeLoans');`) })).toThrow('import()');
+    // HA5: the one read shape, `const { a } = await import('x')`, roots its names under its own case
+    const lazy = nativeAssemblyRoots({ hosts: hosts(`case 'x': { const { installGrapple } = await import('../grapple/native'); return run => installGrapple(run); }\ncase 'y': return run => run;`) });
+    expect(lazy.hosts.get('x')).toEqual({ roots: [{ module: 'src/server/game/grapple/native.ts', bindings: ['installGrapple'] }], unplaced: [] });
+    expect(lazy.hosts.get('y')?.roots).toEqual([]);
     expect(() => nativeAssemblyRoots({ hosts: { ...hosts(`case 'x': return f();`), source: `const f = () => f();\n${hosts(`case 'x': return f();`).source}` } })).toThrow('recursive');
     expect(() => nativeAssemblyRoots({ hosts: hosts(`case 'x': default: throw new Error('no');`) })).toThrow('fall through to default');
   });

@@ -11,6 +11,7 @@ import { HeadlessSimulation } from '../server/host/headless.ts';
 import { outputDescriptor } from '../shared/game/shardfile/outputDescriptor.ts';
 import { serializeSimSnapshot, snapshotSimHostBytes } from '../shared/engine/sim/snapshot.ts';
 import { createShardfileSim } from '../server/game/shard/simulation.ts';
+import { prepareSimMechanics } from '../server/game/shardfile/simMechanics.ts';
 import { installDeclaredKitItems } from '../server/game/shardfile/declaredKitItems.ts';
 import { planPortalRide } from '../server/game/shardfile/declaredPortalRide.ts';
 import { serverInputFiles, serverSkinRigs } from '../shared/game/shardfile/serverSkinRigs.ts';
@@ -49,7 +50,7 @@ async function stepDeclaredSlice(input: { shard: Product['shardfile']; assets: R
   const { shard, product } = input, assets = new Map(input.assets);
   for (const ref of serverSkinRigs(shard)) if (!assets.has(ref)) assets.set(ref, await folderClosureFile(product, ref));
   const portalRide = product.has('client/plan') ? planPortalRide(product.section('client/plan').features) : null;
-  const sim = createShardfileSim(shard, assets, { rapier: await physics(), sections: folderHeadlessSections(product), portalRide, quest: { fact: () => undefined, coins: () => undefined } });
+  const sim = createShardfileSim(shard, assets, { rapier: await physics(), mechanics: await prepareSimMechanics(shard), sections: folderHeadlessSections(product), portalRide, quest: { fact: () => undefined, coins: () => undefined } });
   const kit = installDeclaredKitItems(sim.host, shard, sim.itemHooks), chain: string[] = [];
   try {
     for (let tick = 1; tick <= ticks; tick++) {

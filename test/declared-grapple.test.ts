@@ -6,6 +6,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { createShardfileSim } from '../src/server/game/shard/simulation';
+import { prepareSimMechanics } from '../src/server/game/shardfile/simMechanics';
 import source from './fixtures/engine-lift/grapple.json' with { type: 'json' };
 
 // ONE-FORMAT OF41c, engine half: a plain `state/modes` grapple row that carries its tool profile and hooks installs the
@@ -26,10 +27,10 @@ function quarryShard(grapple: readonly object[]): Shardfile {
 }
 const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
 
-test('OF41c: a plain grapple mode locks, fires and crosses to its hook, and files its fact', () => {
-  const facts: string[] = [];
-  const sim = createShardfileSim(quarryShard([{ id: 'quarry.claw', ...timings, profile: tool, hooks: [HOOK] }]), new Map(),
-    { rapier, quest: { fact: name => { facts.push(name); }, coins: () => undefined } });
+test('OF41c: a plain grapple mode locks, fires and crosses to its hook, and files its fact', async () => {
+  const facts: string[] = [], shard = quarryShard([{ id: 'quarry.claw', ...timings, profile: tool, hooks: [HOOK] }]);
+  const sim = createShardfileSim(shard, new Map(),
+    { rapier, mechanics: await prepareSimMechanics(shard), quest: { fact: name => { facts.push(name); }, coins: () => undefined } });
   try {
     const { grapple, host } = sim;
     if (grapple === null) throw new Error('A plain grapple mode installs no grapple');
@@ -46,11 +47,11 @@ test('OF41c: a plain grapple mode locks, fires and crosses to its hook, and file
   } finally { sim.dispose(); }
 });
 
-test('OF41c: the tick port carries a LOCK and a JUMP press into the declared grapple', () => {
+test('OF41c: the tick port carries a LOCK and a JUMP press into the declared grapple', async () => {
   const lock: { on: boolean } = { on: false }, jump: { on: boolean } = { on: false };
   const commands = () => [...(lock.on ? [{ kind: 'script', actorId: 'quarry.lock', value: 0 }] : []), { kind: 'player', jump: jump.on }];
-  const sim = createShardfileSim(quarryShard([{ id: 'quarry.claw', ...timings, profile: tool, hooks: [HOOK] }]), new Map(),
-    { rapier, grapple: { commands, emit: () => undefined } });
+  const shard = quarryShard([{ id: 'quarry.claw', ...timings, profile: tool, hooks: [HOOK] }]);
+  const sim = createShardfileSim(shard, new Map(), { rapier, mechanics: await prepareSimMechanics(shard), grapple: { commands, emit: () => undefined } });
   try {
     const { grapple, host } = sim;
     if (grapple === null) throw new Error('A plain grapple mode installs no grapple');
@@ -68,4 +69,11 @@ test('OF41c: a timing-only grapple mode installs nothing, and a second tool is r
   } finally { plain.dispose(); }
   expect(() => createShardfileSim(quarryShard([{ id: 'a', ...timings, profile: tool, hooks: [HOOK] }, { id: 'b', ...timings, profile: tool, hooks: [HOOK] }]),
     new Map(), { rapier })).toThrow('one grapple tool');
+});
+
+test('HA5: a shard that declares no grapple tool loads none, and a declared one built without its host is refused', async () => {
+  expect(await prepareSimMechanics(quarryShard([{ id: 'hook', ...timings }]))).toEqual({});
+  expect(await prepareSimMechanics(emptyShardfile({ slug: 'bare', name: 'Bare', author: 'Test', revision: 1, seed: 1 }))).toEqual({});
+  expect(() => createShardfileSim(quarryShard([{ id: 'quarry.claw', ...timings, profile: tool, hooks: [HOOK] }]), new Map(), { rapier }))
+    .toThrow('needs its host loaded first');
 });

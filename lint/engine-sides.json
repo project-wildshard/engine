@@ -1551,6 +1551,7 @@
     "src/server/game/shardfile/declaredSpawnWhen.ts": "server",
     "src/server/game/shardfile/attackBudget.ts": "server",
     "src/server/game/shardfile/declaredLeash.ts": "server",
+    "src/server/game/shardfile/simMechanics.ts": "server",
     "src/server/game/shardfile/worldSenses.ts": "server",
     "src/server/game/shardfile/playerXp.ts": "server",
     "src/server/game/loot/ownedBooks.ts": "server",

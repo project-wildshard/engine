@@ -23,6 +23,7 @@ import type { Shardfile } from '@wildshard/format/shardSchema';
 import { emptyShardfile } from '../../src/shared/host/author';
 import { hashImmutableBytes } from '../../src/shared/host/immutable';
 import { createShardfileSim, type ShardfileSimulation, type ShardfileSimPorts } from '../../src/server/game/shard/simulation';
+import { prepareSimMechanics } from '../../src/server/game/shardfile/simMechanics';
 import { loadRapier } from '../../src/shared/engine/physics/rapier';
 import type { ShardDecisions } from '../../src/server/game/shardfile/decisions';
 import { SIM_LEVEL } from './sim-level/level';
@@ -132,7 +133,7 @@ export interface DecisionRun {
 export async function runDecisionWorld(world: DecisionWorld, ports: Partial<ShardfileSimPorts> = {}): Promise<DecisionRun> {
   // Re-read the row so a test can edit `world.script` after building the world.
   world.sections.set('sim/scripts', [world.script]);
-  const live = createShardfileSim(world.source, world.assets, { sections: world.sections, rapier: await rapier, ...ports });
+  const live = createShardfileSim(world.source, world.assets, { sections: world.sections, rapier: await rapier, mechanics: await prepareSimMechanics(world.source), ...ports });
   const decisions = live.decisions; if (decisions === undefined) { live.dispose(); throw new Error('Missing decision host'); }
   const step = (ticks = 1): void => { for (let i = 0; i < ticks; i++) live.host.step(); };
   const decide = (): void => { do step(); while (live.host.state.tick % 6 !== 0); step(); };

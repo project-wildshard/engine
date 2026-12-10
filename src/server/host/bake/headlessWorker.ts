@@ -30,6 +30,7 @@ import { scriptAdmissionRows } from '@wildshard/format/scriptContract';
 import { validateShardfileAssets } from '@wildshard/format/assetAdmission';
 import { offlineMemoryAdmission, prepareAssetDecoders } from '@wildshard/format/shardfileAssets';
 import { planProduct, sectionsPlan } from '@wildshard/engine/game/shardfile/serverPlan';
+import { prepareSimMechanics } from '@wildshard/engine/game/shardfile/simMechanics';
 
 const PLAYER = 'actor.player';
 
@@ -52,7 +53,7 @@ await runTickWorker(async raw => {
   let effects: HeadlessEffect[] = [];
   const clientPlan = sectionsPlan(sections);
   const portalRide = clientPlan === undefined ? null : planPortalRide(clientPlan.features);
-  const ports = { rapier, sections, portalRide, commands: () => commands, quest: {
+  const ports = { rapier, sections, portalRide, mechanics: await prepareSimMechanics(shard), commands: () => commands, quest: {
     fact: (name: string, actorId: string) => { effects.push({ kind: 'fact', name, actorId }); },
     coins: (amount: number, actorId: string) => { effects.push({ kind: 'coins', amount, actorId }); },
   } };

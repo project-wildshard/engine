@@ -124,6 +124,7 @@ import { hostPlayerXp, installPlayerXp } from '../shardfile/playerXp';
 import type { PortalRideRows } from '../../../shared/game/shardfile/portalRide';
 import { installDeclaredAttackable } from '../shardfile/declaredAttackable';
 import { declaredGrappleTick, installDeclaredGrapple } from '../shardfile/declaredGrapple';
+import type { SimMechanics } from '../shardfile/simMechanics';
 import type { GrappleTickContext, NativeGrapple } from '../grapple/native';
 import { installDeclaredPatrols } from '../shardfile/declaredPatrols';
 import { installDeclaredRanks } from '../shardfile/declaredRanks';
@@ -445,6 +446,8 @@ export interface ShardfileSimPorts extends SimHostPorts {
   /** OF41c: the grapple's tick port (each player's LOCK, aim and JUMP, and where its fact goes). Left out, the tick's own
    *  commands and the admitted script values (`commands`) drive it (`declaredGrapple.ts`). */
   grapple?: GrappleTickContext;
+  /** HA5: the mechanic hosts the shard declares, loaded before the sim builds (`prepareSimMechanics`). */
+  mechanics?: SimMechanics;
 }
 /** Authoritative handles for UI, quests and the existing client fixed-step driver. */
 export interface ShardfileSimulation {
@@ -861,7 +864,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const pages = scenePages(ports.sections?.get('world/pages')); // HOST-AUDIT HA17: a mount row's `indoors` reads the pages' cover
     const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z)); later.riding = riding;
     installDeclaredHostPortalRide(host, shard, portalRide, ports.quest?.fact ?? (() => undefined)); // OF41b: the `portal` primitive
-    const grapple = installDeclaredGrapple(host, shard, ports.grapple ?? declaredGrappleTick(host, ports.commands, ports.quest?.fact ?? (() => undefined)), ports.restoring === true); // OF41c: the `grapple` primitive
+    const grapple = installDeclaredGrapple(host, shard, ports.grapple ?? declaredGrappleTick(host, ports.commands, ports.quest?.fact ?? (() => undefined)), ports.restoring === true, ports.mechanics?.grapple); // OF41c: the `grapple` primitive
     installDeclaredAttackable(host, shard); // OF38b: each creature's own `attackable` row, never a weapon's target list
     installDeclaredPatrols(host, creatures.patrols ?? [], ports.restoring === true); // OF37b: the patrol primitive
     installDeclaredRanks(host, shard.creatures.spawns); // OF33b: the elites primitive, a ranked body's blows

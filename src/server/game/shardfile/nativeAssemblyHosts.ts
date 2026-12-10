@@ -62,7 +62,6 @@ import { mountSpeeds } from './declaredRiding';
 import { installNativeBootRoster, installNativePopulationHunt, type NativePopulationBootRows } from '../riding/nativePopulation';
 import { installNativeTaming, type NativeTamingRows } from '../riding/nativeTaming';
 import { prepareNativeStealth, retireNativeStealth } from '../stealth/nativeStealth';
-import { installGrapple } from '../grapple/native';
 import { installArenaEntry, prepareArenaBody } from '../boss/arenaRoomEntry';
 import { readEncounterPoses } from '../population/encounterBook';
 import { parseGrappleProfile } from '@wildshard/format/grapple';
@@ -296,6 +295,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       const profile = parseGrappleProfile(await readAssemblyInput<unknown>(product, row.profile)), hooks = await readAssemblyInput<readonly { readonly x: number; readonly y: number; readonly z: number }[]>(product, row.hooks);
       const mode = shard.modes?.grapple?.find(entry => entry.id === row.mode);
       if (mode === undefined) throw new Error(`Grapple row names no mode ${row.mode}`);
+      const { installGrapple } = await import('../grapple/native'); // HA5: the tool loads only for a zone that declares it
       return run => {
         const { context } = run, guard = context.restoring ? [] : run.host.physics.world.colliders.getAll().filter(collider => tagOf(collider)?.owner === row.guard).map(collider => collider.handle);
         installGrapple(run.host, at.ports.grappleTick(context), profile, mode, hooks, guard, row.rise === true);

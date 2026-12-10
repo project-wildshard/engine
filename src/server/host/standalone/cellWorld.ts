@@ -16,6 +16,7 @@ import { carryRefusedNativeProgress, carryRefusedSave, importPageProgress } from
 import { regionalRuntimeCheckpoint } from '@wildshard/engine/game/grid/runtimeCheckpoint';
 import type { GridResident } from '@wildshard/engine/game/grid/simulation';
 import { bindShardfileSim, createShardfileSim, type ShardfileSimPorts, type ShardfileSimulation } from '@wildshard/engine/game/shard/simulation';
+import { prepareSimMechanics } from '@wildshard/engine/game/shardfile/simMechanics';
 import { hostVehicles } from '@wildshard/engine/game/vehicles/vehicleRuntime';
 import { installRoomRespawn } from '@wildshard/engine/game/roomRespawn';
 import { productWaypoints, shardStamp } from '@wildshard/engine/game/shardfile/waypoints';
@@ -130,7 +131,7 @@ async function openDataCell(input: HeadlessRuntimeInput, snapshot: string | SimS
   const sections = reads === undefined || carried?.has('sim/reads') === true ? carried : new Map([...carried ?? [], ['sim/reads', reads]]);
   // OF41b: a plain upload's portal rides from its `client/plan` `portal.ride` rows, as the page does.
   const portalRide = hasServerPlan(input.product) ? planPortalRide(serverPlanFeatures(input.product)) : null;
-  const ports: ShardfileSimPorts = { rapier, ...(sections === undefined ? {} : { sections }), portalRide,
+  const ports: ShardfileSimPorts = { rapier, ...(sections === undefined ? {} : { sections }), portalRide, mechanics: await prepareSimMechanics(shard),
     quest: { fact: (name, actorId) => { effects.push({ kind: 'fact', name, actorId }); }, coins: (amount, actorId) => { effects.push({ kind: 'coins', amount, actorId }); } },
     // HOST-AUDIT HA18: a fight that declares `persist` keeps its record, wounds and place in the world's save
     ...(kept === undefined ? {} : { encounters: keptEncounterPorts(kept.saves, kept.namespace, shard.encounters, shardStamp(shard), snapshot !== undefined) }) };
