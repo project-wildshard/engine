@@ -80,10 +80,10 @@
     },
     {
       "slug": "open-plot-frostline-peaks",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "0479860111198905d78fb907c6358b40e93fa0ee1e616cfb3de2cceea57fcad9",
-      "bytes": 14484480
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "c2d118b8610f808a5ffe246eb351d5e85f6de2c6c3f97150bc5aa7e6857ccc8e",
+      "bytes": 13916672
     },
     {
       "slug": "open-plot-jungle-ziggurat",
