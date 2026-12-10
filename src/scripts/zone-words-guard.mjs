@@ -7,12 +7,16 @@
 // The baseline (src/scripts/zone-words-guard.baseline.json) holds today's files and their counts while HA3's sweep, HA4,
 // HA5 and the G rows remove them. It may only shrink: a new file, or a listed file with more than its count, fails; a
 // smaller count passes and asks for `--prune`, which writes the lower counts. HA3's done-when is an empty baseline.
+// HA5 (paths): no tracked path outside project/ (the history) names a zone either. Its own shrink-only list,
+// src/scripts/zone-words-guard.paths.json, holds the paths still keyed by a zone's slug; a path not on it fails, and
+// `--prune` drops the ones gone. HA5's done-when is an empty list.
 import {execFileSync} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const ROOT=execFileSync('git',['rev-parse','--show-toplevel'],{cwd:import.meta.dirname,encoding:'utf8'}).trim();
 const BASELINE_FILE=join(import.meta.dirname,'zone-words-guard.baseline.json');
+const PATHS_FILE=join(import.meta.dirname,'zone-words-guard.paths.json');
 const SCOPE=['src/client/','src/shared/','src/server/','src/cook/'];
 const CODE=/\.(?:[cm]?[jt]sx?|mts)$/u;
 const SKIP=/(?:\.test\.|\.proof\.|\.generated\.|\/generated\/|\.d\.m?ts$)/u;
@@ -48,6 +52,11 @@ export function zoneWordOffenders({paths,read}){
   return found;
 }
 
+/** Every tracked path outside project/ whose own name names a zone. @param {readonly string[]} paths */
+export function zonePathOffenders(paths){
+  return [...paths].filter(path=>!path.startsWith('project/')&&zoneWordCount(path)>0).sort();
+}
+
 /** Compare with the shrink-only baseline. @param {Record<string, number>} found @param {Record<string, number>} baseline */
 export function judge(found,baseline){
   const added=Object.keys(found).filter(path=>(found[path]??0)>(baseline[path]??0)).map(path=>`${path} (${found[path]}, baseline ${baseline[path]??0})`);
@@ -56,7 +65,27 @@ export function judge(found,baseline){
 }
 
 if(import.meta.url===`file://${process.argv[1]}`){
-  const paths=execFileSync('git',['ls-files','--',...SCOPE],{cwd:ROOT,encoding:'utf8'}).split('\n').filter(Boolean);
+  const tracked=execFileSync('git',['ls-files'],{cwd:ROOT,encoding:'utf8',maxBuffer:1<<28}).split('\n').filter(Boolean);
+  const named=zonePathOffenders(tracked);
+  /** @type {string[]} */
+  const listed=existsSync(PATHS_FILE)?JSON.parse(readFileSync(PATHS_FILE,'utf8')):[];
+  const listedSet=new Set(listed),namedSet=new Set(named);
+  if(process.argv.includes('--prune')||process.argv.includes('--write')){
+    const next=process.argv.includes('--write')?named:listed.filter(path=>namedSet.has(path));
+    writeFileSync(PATHS_FILE,`${JSON.stringify(next,null,1)}\n`);
+    console.log(`zone-words: paths list written, ${next.length} paths`);
+  }else{
+    const newPaths=named.filter(path=>!listedSet.has(path));
+    if(newPaths.length>0){
+      console.error(`zone-words: a path names a zone (HOST-AUDIT HA5):\n  ${newPaths.join('\n  ')}`);
+      console.error('  Name the file for what it tests or holds; a zone\'s own data belongs in its shard repo.');
+      process.exit(1);
+    }
+    const gone=listed.filter(path=>!namedSet.has(path)).length;
+    if(gone>0)console.log(`zone-words: ${gone} listed paths are gone; run node src/scripts/zone-words-guard.mjs --prune`);
+    console.log(`zone-words: ${named.length} paths name a zone (shrink-only)`);
+  }
+  const paths=tracked.filter(path=>SCOPE.some(prefix=>path.startsWith(prefix)));
   const found=zoneWordOffenders({paths,read:path=>readFileSync(join(ROOT,path),'utf8')});
   const total=Object.values(found).reduce((sum,count)=>sum+count,0);
   /** @type {Record<string, number>} */

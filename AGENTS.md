@@ -24,6 +24,8 @@ Zone-generic code
    and `docs/plans-jake/support/host-audit/SILLY-LIST.md` (`~/projects/games/project-wildshard-meta`).
  - `src/scripts/zone-words-guard.mjs` (full lint) holds engine source, comments included, to a shrink-only count of zone
    names; after removing some, `node src/scripts/zone-words-guard.mjs --prune` lowers the baseline (HOST-AUDIT HA3).
+ - The same guard holds tracked paths outside `project/` to a shrink-only list (`zone-words-guard.paths.json`, HA5):
+   name a test or fixture for what it tests, never for the zone whose pin it loads.
 
 Git hygiene
 

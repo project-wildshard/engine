@@ -85,3 +85,20 @@ one corpus folder), 63 in `test/proof`, 42 in `test/parity`, 13 in
   take their biome word (`nativeCompatibility` takes the folder);
   `test/shards/` (12 files, no reader left) is deleted. 51 test files
   that read them, and typecheck, pass.
+- The ruler: `zone-words-guard.mjs` (full lint) now also holds tracked
+  paths outside `project/` to a shrink-only list,
+  `zone-words-guard.paths.json`; a new zone-named path fails, `--prune`
+  drops the gone ones. 513 paths at the start, 68 listed now.
+- What is left, and why it isn't a rename: every one is a record keyed
+  by a product's slug, written by a recorder that looks it up by that
+  slug. 42 parity baselines (`parity/record.mjs` writes
+  `<shard>.<tier>.json` per lane and reads it back by product), 11
+  calibration reports and one ceiling-source file under `budgets/`
+  (their re-record tools and `budget-ceilings.mjs` read them by slug),
+  13 released-save pins (`test/pins/saves/<slug>*`, read by readdir but
+  each a release's record of one zone), and the corpus build's own
+  `mounts/shardfiles/<slug>/` (inside its hash). Renaming them means a
+  slug-to-word table in engine code, which is worse than the path. The
+  real move is one decision away: the shard repo owns its parity
+  baselines, calibration and save pins, and engine fetches them by pin
+  as it fetches the product. Not done here.

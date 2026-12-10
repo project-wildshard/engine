@@ -2,3 +2,4 @@
 export function zoneWordCount(text: string): number;
 export function zoneWordOffenders(input: { paths: string[]; read: (path: string) => string }): Record<string, number>;
 export function judge(found: Record<string, number>, baseline: Record<string, number>): { added: string[]; shrunk: string[] };
+export function zonePathOffenders(paths: readonly string[]): string[];

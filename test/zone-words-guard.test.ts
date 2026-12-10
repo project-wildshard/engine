@@ -1,6 +1,6 @@
 // HOST-AUDIT HA3: the guard counts zone names in engine source, comments included, and nothing that only looks like one.
 import { describe, expect, it } from 'vitest';
-import { judge, zoneWordCount, zoneWordOffenders } from '../src/scripts/zone-words-guard.mjs';
+import { judge, zonePathOffenders, zoneWordCount, zoneWordOffenders } from '../src/scripts/zone-words-guard.mjs';
 
 describe('zone-words guard', () => {
   it('counts a zone in code, strings and comments, in any casing', () => {
@@ -19,5 +19,9 @@ describe('zone-words guard', () => {
   it('fails a new file or a grown count and asks to prune a shrunk one', () => {
     expect(judge({ 'a.ts': 2, 'b.ts': 1 }, { 'a.ts': 1 })).toEqual({ added: ['a.ts (2, baseline 1)', 'b.ts (1, baseline 0)'], shrunk: [] });
     expect(judge({}, { 'a.ts': 1 })).toEqual({ added: [], shrunk: ['a.ts'] });
+  });
+  it('names every tracked path outside project/ that names a zone (HA5)', () => {
+    expect(zonePathOffenders(['test/pins/saves/far-reach.json', 'project/journal/pine.md', 'test/spine-curve.test.ts',
+      'test/fixtures/corpus/mesa/shard.json', 'budgets/nalatiCeiling.json'])).toEqual(['budgets/nalatiCeiling.json', 'test/pins/saves/far-reach.json']);
   });
 });
