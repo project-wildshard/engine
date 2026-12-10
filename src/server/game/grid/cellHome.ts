@@ -4,7 +4,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { CELL_ABOVE, CELL_BELOW, CHUNK_HALF } from '@wildshard/engine/core/config';
 import { gridCreatureConstraint, installGridBorders } from '@wildshard/engine/physics/gridBorders';
-import { mountedPlayerOf } from '@wildshard/engine/game/riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { CharacterMotor } from '@wildshard/engine/physics/CharacterMotor';
 
 /** A late controller may already have moved a driven boss before its own body step.
@@ -35,7 +35,7 @@ export function installCellHome(host: SimHost): void {
     && (request.source === 'env' || interior(request.source)) ? request : null, host.scope);
   const sync = (): void => {
     mounted.length = 0;
-    for (const player of host.players.values()) { const ride = mountedPlayerOf(host, player.id); if (ride?.mounted === true && ride.horse !== null) mounted.push(ride.horse); }
+    for (const player of host.players.values()) { const ride = mountSeatOf(host, player.id); if (ride?.mounted === true && ride.horse !== null) mounted.push(ride.horse); }
     for (const actor of host.entities.values()) if (!bound.has(actor)) { bindHome(host, actor, mounted); bound.add(actor); }
   };
   // A dismount or a controller can put a capsule outside before its move.

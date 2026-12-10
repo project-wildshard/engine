@@ -960,6 +960,7 @@
     "./game/riding/nativeTaming": "./src/server/game/riding/nativeTaming.ts",
     "./game/riding/roster": "./src/server/game/riding/roster.ts",
     "./game/shardfile/groupRuntime": "./src/server/game/shardfile/groupRuntime.ts",
+    "./game/riding/mountSeat": "./src/server/game/riding/mountSeat.ts",
     "./game/riding/native": "./src/server/game/riding/native.ts",
     "./game/riding/taming": "./src/shared/game/riding/taming.ts",
     "./game/riding/physics": "./src/shared/game/riding/physics.ts",

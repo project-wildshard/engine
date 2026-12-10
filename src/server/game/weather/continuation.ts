@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { Wind } from '@wildshard/engine/world/worldWind';
 import { WeatherWorldSchema, WindStateSchema, type WeatherProgram } from '@wildshard/format/weatherProgram';
 import { NativeWildEnvironment } from '../population/nativeManager';
-import { mountedPlayerOf } from '../riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { installWeatherReactions, weatherWorldLight, type nativeWeatherBundle, type WeatherListener, type WeatherReactions } from './reactions';
 import type { NativeCombatFrame } from '../weapons/nativeItems';
@@ -58,7 +58,7 @@ export function installWeatherContinuation(host: SimHost | WeatherInstallation, 
     const hurt = (player: PlayerSim, event: Readonly<Record<string, number>>): void => { host.combat.hit({ source: 'env',sourceTags: worldRows.hit.tags,target: player.health,amount: host.events.ask(worldRows.hit.ask,event['damage'] ?? 0),
       point: player.position.clone(),dir: new Vector3(),cause: worldRows.hit.cause,toast: worldRows.hit.toast }); };
     storm.on('hurt',event => { hurt(focus,event); });
-    const posed = (player: PlayerSim): WeatherListener => ({ id: player.id, read: inputs => { const seat = mountedPlayerOf(host,player.id); Object.assign(inputs,{ px: player.position.x,py: player.position.y,pz: player.position.z,crouched: Number(seat?.rider.crouching === true),mounted: Number(seat?.mounted === true) }); },hear: event => { hurt(player,event); } });
+    const posed = (player: PlayerSim): WeatherListener => ({ id: player.id, read: inputs => { const seat = mountSeatOf(host,player.id); Object.assign(inputs,{ px: player.position.x,py: player.position.y,pz: player.position.z,crouched: Number(seat?.rider.crouching === true),mounted: Number(seat?.mounted === true) }); },hear: event => { hurt(player,event); } });
     storm.serve({ event: 'hurt',others: function* others() { for (const player of host.players.values()) if (player !== focus) yield posed(player); } });
     const turn = (next: PlayerSim): void => { if (next !== focus) storm.pass(focus.id,next.id); focus = next; };
     const view = (): void => {

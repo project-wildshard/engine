@@ -6,7 +6,7 @@ import type { HerdBrain } from '@wildshard/engine/ai/herd';
 import { pickPrompt, setPromptSight } from '@wildshard/engine/world/interact/prompts';
 import { nativeHerdCollection } from '../shardfile/groupRuntime';
 import { bondedMountRoster } from './roster';
-import { mountedPlayerOf, type NativeMountedPlayer } from './native';
+import { mountSeatOf, type MountSeat } from './mountSeat';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { TamingSession,type TamingPrograms } from '../../../shared/game/riding/taming';
 import { RIDING_ACT, RIDING_ROW, type TamingBindingProfile, type TamingObservation } from '../../../shared/game/riding/bindingTypes';
@@ -91,7 +91,7 @@ export function nativeTamingControls(host: SimHost): NativeTamingControls | unde
  * The creature manager calls update after Wildlife, BEFORE raid and think. Only this law's owned clocks are saved here.
  */
 export function installNativeTaming(host: SimHost, context: NativeTamingContext, rows: NativeTamingRows): NativeTamingOwner {
-  const { herds, wind } = nativeHerdCollection(host, rows.herds), creatures = bondedMountRoster(host, rows.roster), firstSeat = mountedPlayerOf(host);
+  const { herds, wind } = nativeHerdCollection(host, rows.herds), creatures = bondedMountRoster(host, rows.roster), firstSeat = mountSeatOf(host);
   if (firstSeat === undefined) throw new Error('Missing native mounted owner');
   const sessions = new Map<string, TamingSeat>(), pending = new Map<string, NativeTamingPress>();
   const draw = numericCreaturePose(rows.poseProgram);
@@ -111,7 +111,7 @@ export function installNativeTaming(host: SimHost, context: NativeTamingContext,
   const invalidInput = new Error('Invalid native taming input');
   const sessionFor = (player: PlayerSim): TamingSeat => {
   const known = sessions.get(player.id); if (known?.player === player) return known;
-  const mounted = mountedPlayerOf(host, player.id); if (mounted === undefined) throw new Error('Missing native mounted owner');
+  const mounted = mountSeatOf(host, player.id); if (mounted === undefined) throw new Error('Missing native mounted owner');
   let bond: string | null = null, pitch = 0, offer = false, heldOffer = false, calling = 0, lean = 0, shake = 0, roll = 0;
   const camera = new Vector3(), eye = new Vector3(), hurtDir = new Vector3(), mine = new Set<string>();
   const retireBonded = (a: AnimalSim): void => {
@@ -303,13 +303,13 @@ export function installNativeTaming(host: SimHost, context: NativeTamingContext,
     if (owner.companion !== null && owner.companion.alive) put(`companion:${owner.companion.entityId}`, Number(owner.companion.mem['whistle'] === 1));
   });
   net.ride = (id, action) => {
-    const seat = mountedPlayerOf(host, id);
+    const seat = mountSeatOf(host, id);
     if (action === 'dismount') { seat?.dismount(); return; }
     // the page's prompt, on the server's numbers: the nearest horse in reach that will take this rider, or the wild one's press
     if (action === 'mount' && seat !== undefined && !seat.mounted && mountNearest(seat, rows.eye)) return;
     pending.set(id, { ...pending.get(id), [action]: true });
   };
-  net.mountable = id => { for (const player of host.players.keys()) if (mountedPlayerOf(host, player)?.mountables.some(horse => horse.entityId === id) === true) return true; return false; };
+  net.mountable = id => { for (const player of host.players.keys()) if (mountSeatOf(host, player)?.mountables.some(horse => horse.entityId === id) === true) return true; return false; };
   net.lean = (id, lean, pitch) => { if (seatFor(id) !== undefined) pending.set(id, { ...pending.get(id), lean, pitch }); };
   installed.set(host, law); return law;
 }
@@ -317,7 +317,7 @@ export function installNativeTaming(host: SimHost, context: NativeTamingContext,
 /** m from the eye a horse answers a press: the page's `Mount` prompt. */
 const MOUNT_REACH = 3.3;
 /** Get on the nearest horse in reach that takes this rider. False: none did. */
-function mountNearest(seat: NativeMountedPlayer, eyeHeight: number): boolean {
+function mountNearest(seat: MountSeat, eyeHeight: number): boolean {
   const { x, y, z } = seat.player.position;
   let best: string | null = null, bestDistance = MOUNT_REACH;
   for (const horse of seat.mountables) {
@@ -331,7 +331,7 @@ function mountNearest(seat: NativeMountedPlayer, eyeHeight: number): boolean {
  *  first horse the ride rules take (the bonded companion first, then the mountables in their order), placed and turned
  *  `row.yaw` from the player, its stamina set to `row.steed`. On foot when none can be ridden. */
 export function respawnNativeMounted(host: SimHost, position: Vector3, yaw: number, row: { readonly yaw: number; readonly steed: number }, id?: string): void {
-  const mounted = mountedPlayerOf(host, id);
+  const mounted = mountSeatOf(host, id);
   if (mounted === undefined) throw new Error('Missing native mounted owner');
   const { player } = mounted;
   if (mounted.mounted) mounted.dismount();

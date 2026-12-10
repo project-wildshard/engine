@@ -37,7 +37,7 @@ import { PolearmDecision } from '../../../shared/game/weapons/polearmDecision';
 import { PolearmContact } from '../../../shared/game/weapons/polearmContact';
 import { nativeRangedHit, otherCombatFrame, type NativeCombatFrame } from './nativeItems';
 import { playerSeats, type PlayerSeat, type PlayerSeats } from './playerSeats';
-import { mountedPlayerOf } from '../riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { nativeTamingOf } from '../riding/nativeTaming';
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
@@ -113,7 +113,7 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
   return (host, context) => {
     const { combat, tick, contacts = heldContacts, arrowTargets = heldArrowTargets } = context, room = context.room === true;
     const taming = nativeTamingOf(host);
-    if (taming === undefined || mountedPlayerOf(host) === undefined) throw new Error('Weapons require actual native riding');
+    if (taming === undefined || mountSeatOf(host) === undefined) throw new Error('Weapons require actual native riding');
     if (owners.has(host)) throw new Error('Native held equipment already has an owner');
     // A held arsenal has no launcher to own a slot: the wire's launcher is its aim, on whichever weapon is in hand.
     if (room) { const routes = actRoutes(host); routes.equip = arms.input.swap; routes.launcher = (index, reload) => index < order.length && !reload; }
@@ -127,7 +127,7 @@ export async function prepareHeldArms(product: Pick<ShardFolder, 'json' | 'secti
     };
     const ownerWind=():v.InferOutput<typeof WindStateSchema>=>stepWind??readWind();
     const seats = playerSeats<HeldSeat>(host, (player: PlayerSim, first: boolean) => {
-    const mount = mountedPlayerOf(host, first ? undefined : player.id), frame = first ? combat : otherCombatFrame(combat, player.id), striker = room ? player.health : 'env';
+    const mount = mountSeatOf(host, first ? undefined : player.id), frame = first ? combat : otherCombatFrame(combat, player.id), striker = room ? player.health : 'env';
     if (mount === undefined) throw new Error('Weapons require actual native riding');
     // On the wire a start is the command that made it, and what it lands says so: a page lets go of a swing no one owns.
     let seq=0,pressing=false,chained:number|null=null,swing=0;

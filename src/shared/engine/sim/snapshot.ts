@@ -420,7 +420,11 @@ export function restoreInstalledHost(host: SimHost, ports: { rapier: Rapier }, s
   let replacement: Physics | null = null;
   try {
     install?.(host);
-    const kept = saved.adapters.filter(entry => !host.retiredAdapters.has(entry.id)); // FP53b: a retired continuation's state goes
+    // FP53b: a retired continuation's state goes; an adopted one's moves to the registration that keeps it now
+    const kept = saved.adapters.filter(entry => !host.retiredAdapters.has(entry.id)).map(entry => {
+      const adopted = host.adoptedAdapters.get(entry.id);
+      return adopted === undefined ? entry : { id: adopted.to, state: adopted.convert(cloneValue(entry.state)) };
+    });
     // Restores boot an owned actor.player host. Registry order cannot change that legacy identity.
     // The installers ran for that owner; everyone else rejoins before their state lands.
     for (const entry of saved.players.slice(1)) if (!host.players.has(entry.id)) host.addPlayer(entry.id);

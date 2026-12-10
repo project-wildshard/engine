@@ -867,7 +867,8 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       seats.step(); createQuestScriptPorts(lane, hooks, actors).scene(row.scene, player); return true;
     };
     const pages = scenePages(ports.sections?.get('world/pages')); // HOST-AUDIT HA17: a mount row's `indoors` reads the pages' cover
-    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z)); later.riding = riding;
+    // HOST-AUDIT HA17: a mount's `roads` names a `world/tags` tag, whose links are its road lines
+    const riding = installDeclaredRiding(host, shard, (x, y, z) => pages.covered(x, y, z), { tags: ports.sections?.get('world/tags') }); later.riding = riding;
     installDeclaredHostPortalRide(host, shard, portalRide, ports.quest?.fact ?? (() => undefined)); // OF41b: the `portal` primitive
     const grapple = installDeclaredGrapple(host, shard, ports.grapple ?? declaredGrappleTick(host, ports.commands, ports.quest?.fact ?? (() => undefined)), ports.restoring === true, ports.mechanics?.grapple); // OF41c: the `grapple` primitive
     installDeclaredAttackable(host, shard); // OF38b: each creature's own `attackable` row, never a weapon's target list

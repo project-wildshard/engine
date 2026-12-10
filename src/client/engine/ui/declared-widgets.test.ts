@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { UiWidget } from '@wildshard/format/uiWidgets';
 import { Scope } from '../../../shared/engine/app/scope';
 import type { SystemSpec } from '../app/systems';
-import { formatReadout, mountDeclaredWidgets } from './widgets';
+import { formatReadout, mapDrawsReadout, mountDeclaredWidgets } from './widgets';
 import { engineRead } from './engineReads';
 
 let scope = new Scope('declared-widgets-test');
@@ -156,4 +156,14 @@ test('HA28: a normal-rank plate sets the head bars\' range and is not waiting; a
     { kind: 'plate', id: 'w.elite', rank: 'elite', level: true, con: true, range: 40, status: true },
   ], { hud: { widget: () => undefined }, system: () => undefined, scope, read: () => undefined });
   expect(handles.waiting).toEqual(['w.elite']);
+});
+
+test('HA28: a clock readout in the mini slot is the map\'s day badge: no HUD band, not waiting', () => {
+  const day: UiWidget = { kind: 'readout', id: 'hud.day', slot: 'mini', value: { read: 'clock.phase' }, format: 'clock' };
+  expect(mapDrawsReadout(day)).toBe(true);
+  expect(mapDrawsReadout({ ...day, slot: 'status' }), 'a status clock is text in its band').toBe(false);
+  expect(mapDrawsReadout({ ...day, format: 'time' }), 'a timer in the mini slot is not the badge').toBe(false);
+  const { handles, placed } = mount([day], new Map());
+  expect(placed).toEqual([]);
+  expect(handles.waiting).toEqual([]);
 });

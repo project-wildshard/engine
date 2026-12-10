@@ -109,6 +109,7 @@ import { LockOn } from '@wildshard/engine/ui/LockOn';
 import { FullMap } from '@wildshard/engine/ui/Map';
 import { GameMenu } from '@wildshard/engine/ui/Menu';
 import { Minimap } from '@wildshard/engine/ui/Minimap';
+import { mapDrawsReadout } from '@wildshard/engine/ui/widgets';
 import { Perf } from '@wildshard/engine/ui/Perf';
 import { rotateGated } from '@wildshard/engine/ui/RotateGate';
 import { getNumber, onNumber } from '@wildshard/engine/ui/Settings';
@@ -162,7 +163,8 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
   const speedLines = new SpeedLines(); // dodge / lunge edge streaks
   const perf = new Perf(game); // frame meter: top-left on desktop, PAUSE's row on phones (?perf=0 hides)
   const minimap = new Minimap(); // circular minimap (Heightfield is installed by now)
-  if (chunk.hud?.dayBadge === true) minimap.showDayBadge(); // the sun / moon on its rim (one zone)
+  // the sun / moon on its rim: a `mini`-slot clock readout row (HOST-AUDIT HA28), or an old manifest's `hud.dayBadge`
+  if (chunk.hud?.dayBadge === true || (ctx.product.has('ui/ui') && (ctx.product.section('ui/ui').widgets ?? []).some(mapDrawsReadout))) minimap.showDayBadge();
   const fullMap = new FullMap(minimap); // the menu's MAP tab (Menu.ts mounts it); tap the minimap / M to open
   const keepAlive = new KeepAlive(game.engineScope); // the session's Game: a same-page re-entry (ZE10a2) retires it with the Game
   let gridBackgroundReady = false;

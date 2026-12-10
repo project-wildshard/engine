@@ -322,7 +322,7 @@ export interface MountedRider {
 const mountSTEED_MAX = 100, mountSTEED_GALLOP = 12, mountSTEED_WALK = 15, mountSTEED_CANTER = 5;
 const mountBODY = { length: 2.4, radius: 0.42, step: 0.45, snap: 0.5, kg: 450 };
 const mountCLIMB = { walk: 47, gallop: 35 };   // degrees: the steepest ground climbed at a walk → at a full gallop (between: by speed)
-export const mountGRAVITY = 19.7; const mountJUMP_V = 7.7;       // m/s², m/s: a 1.5 m arc over 0.78 s (clears the corral's 1.3 m rail)
+export const mountGRAVITY = 19.7; export const mountJUMP_V = 7.7;       // m/s², m/s: a 1.5 m arc over 0.78 s (clears the corral's 1.3 m rail)
 const mountJUMP_APEX_T = mountJUMP_V / mountGRAVITY;     // s to the top of the arc (the auto jump takes off this far out, in time)
 const mountJOSTLE_CD = 0.45, mountUNSEAT_CLOSING = 9;
 const mountTURN_EASE = 4.5;               // 1/s: the turn's rate eases toward the rein (~0.22 s) — no snap, and the head leads it

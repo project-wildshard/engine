@@ -29,7 +29,7 @@ import { featOutcome, witnessSavedFeats, type FeatCounterPorts } from '../../../
 import { questObservation, type ObservedRecords } from '../../../shared/game/quest/questObservation';
 import type { QuestStepEffect } from '../../../shared/game/quest/steps';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { mountedPlayerOf } from '../riding/native';
+import { mountSeatOf } from '../riding/mountSeat';
 import { registerInstalled } from '../shardfile/installedSides';
 
 /** The file that says a shard's story runs on its chapters. */
@@ -133,7 +133,7 @@ export async function prepareServerChapters(product: ShardFolder | undefined, sh
     };
     /** One beat of a player's round: the same projection a page ran, on the server's numbers. */
     const carryRequest = (seat: ChapterSeat, dt: number, signal: string = carried.signals.step): ProjectionRequestV2 | null => {
-      const body = host.players.get(seat.book.player), mount = mountedPlayerOf(host, seat.book.player);
+      const body = host.players.get(seat.book.player), mount = mountSeatOf(host, seat.book.player);
       if (body === undefined || mount === undefined) return null;
       const carrier = mount.horse, gait = mount.body.gait, state = seat.round;
       return { signal, observations: carriedRoundFrame(carried, state, dt, { playerX: body.position.x, playerZ: body.position.z, mounted: mount.mounted, carrier: carrier !== null, fast: gait === 'canter' || gait === 'gallop', practice: false, carrierX: carrier?.position.x ?? 0, carrierZ: carrier?.position.z ?? 0 }) };

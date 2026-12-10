@@ -6,7 +6,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import type { Player } from '@wildshard/engine/player/Player';
 import type {TamingHorse,TamingHerd,TamingServices} from '../riding/bindingTypes';
 import {validV2TamingAction,type V2WorldAction} from '@wildshard/format/scriptActionsV2';
-import type { NativeMountedPlayer } from '../../../server/game/riding/native';
+import type { MountSeat } from '../../../server/game/riding/mountSeat';
 
 /** Cell-field storage lends its SAME concrete activate method. Its AS law,
  * delayed writes and update cadence remain with that field owner. */
@@ -15,7 +15,7 @@ interface Identity { readonly binding: string; readonly target: string; readonly
 interface TamingPresentation<A>{readonly onBonded?:((actor:A)=>void)|undefined;readonly onBreaking?:((on:boolean)=>void)|undefined}
 export type TamingActionResult<A>={readonly kind:'mounted';readonly accepted:boolean}|{readonly kind:'adopted'|'retired';readonly actor:A};
 export type V2WorldActionLoan<A extends TamingHorse=TamingHorse,H extends TamingHerd<A>=TamingHerd<A>> = Identity & (
-  { readonly kind: 'mount'; readonly owner: Pick<NativeMountedPlayer,'mounted' | 'dismount'> }
+  { readonly kind: 'mount'; readonly owner: Pick<MountSeat,'mounted' | 'dismount'> }
   | { readonly kind: 'cell-field'; readonly owner: CellFieldPort }
   | { readonly kind: 'native-player'; readonly owner: SimHost }
   | { readonly kind: 'page-player'; readonly owner: Pick<Player,'impulse'> }
