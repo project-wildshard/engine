@@ -27,10 +27,13 @@ export function bakedWorldField(row: Readonly<WorldField>, bytes: Uint8Array): W
   if (bytes.byteLength !== want) throw new Error(`look.fields ${row.id}: its baked file is ${String(bytes.byteLength)} bytes, not the ${String(want)} its layout takes`);
   const width = Math.ceil((row.max[0] - row.min[0]) / row.cell), depth = Math.ceil((row.max[1] - row.min[1]) / row.cell);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), channels = row.channels;
+  // u8 and u16 keep their stored integers (exact in a float) and scale at the sample, so a cell meets an exact `min` as
+  // the row wrote it (Codex HA20 r2: 1 / 65535 rounded in a float fell short of the same `min`)
   const values = ownedArray(Float32Array, width * depth * channels, { owner: 'game/world-fields', asset: row.id });
+  const scale = encoding === 'u8' ? 255 : encoding === 'u16' ? 65535 : 1;
   for (let i = 0; i < values.length; i++) {
     const at = i * size;
-    values[i] = encoding === 'u8' ? view.getUint8(at) / 255 : encoding === 'u16' ? view.getUint16(at, true) / 65535
+    values[i] = encoding === 'u8' ? view.getUint8(at) : encoding === 'u16' ? view.getUint16(at, true)
       : encoding === 'f16' ? half(view.getUint16(at, true)) : view.getFloat32(at, true);
     // Codex HA20 r1: a NaN or infinite cell would sample as NaN, which no `< min` test refuses
     if (!Number.isFinite(values[i])) throw new Error(`look.fields ${row.id}: cell value ${String(i)} is not finite`);
@@ -43,6 +46,6 @@ export function bakedWorldField(row: Readonly<WorldField>, bytes: Uint8Array): W
     const u = Math.min(width - 1, Math.max(0, (x - row.min[0]) / row.cell - 0.5)), v = Math.min(depth - 1, Math.max(0, (z - row.min[1]) / row.cell - 0.5));
     const i = Math.floor(u), j = Math.floor(v), i1 = Math.min(width - 1, i + 1), j1 = Math.min(depth - 1, j + 1), fu = u - i, fv = v - j;
     const near = cell(i, j, channel) * (1 - fu) + cell(i1, j, channel) * fu, back = cell(i, j1, channel) * (1 - fu) + cell(i1, j1, channel) * fu;
-    return near * (1 - fv) + back * fv;
+    return (near * (1 - fv) + back * fv) / scale;
   } };
 }

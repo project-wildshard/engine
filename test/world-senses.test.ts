@@ -132,6 +132,16 @@ function fieldSim(source: 'bake' | 'bodies' | 'script', bytes?: Uint8Array): Sha
     ambush: { damage: 2, crit: 0 } };
   return createShardfileSim(fixture, new Map(bytes === undefined ? [] : [[FILE, bytes]]), { rapier, sections: new Map<string, unknown>([['actors/senses', senses]]) });
 }
+test('HA20: a fresh sound reveals its maker through cover (Codex r2)', () => {
+  const s = sim({ notice: 10 }, new Map<string, unknown>([['actors/senses', { ...world, noise: [{ id: 'shot', from: 'shot', radius: 30, fade: 2 }] }], ['world/tags', tags]]));
+  try {
+    const { lead, body } = parts(s), senses = bindCreatureSenses(s.host, body, { notice: 1 });
+    lead.position.set(6, 0, 0); lead.velocity.set(0, 0, 0); s.host.step(); lead.position.set(6, 0, 0); lead.velocity.set(0, 0, 0);
+    expect(senses.notices(lead), 'still in the grass, unheard').toBe(false);
+    lead.swung(0, false, true); s.host.step(); lead.position.set(6, 0, 0); lead.velocity.set(0, 0, 0);
+    expect(senses.notices(lead), 'its shot is heard').toBe(true);
+  } finally { s.dispose(); }
+});
 test('HA20: a crouched player hides where the baked field channel reaches the cover row\'s min, and only there', () => {
   const s = fieldSim('bake', new Uint8Array(Float32Array.of(0, 0.2, 0.9, 1).buffer));
   try {

@@ -41,9 +41,11 @@ export function bindCreatureSenses(host: SimHost, actor: AnimalSim, input?: Crea
     const distance = dx * dx + dy * dy + dz * dz;
     if (senses.reveal !== undefined && distance <= (senses.reveal * rangeScale) ** 2) return true;
     if (senses.height !== undefined && Math.abs(dy) > senses.height) return false;
-    const world = hostWorldSenses(host), hidden = world?.cover(player);
-    if (hidden !== undefined) return distance <= (hidden * rangeScale) ** 2;
+    const world = hostWorldSenses(host);
+    // a fresh sound the body stands in reveals its maker, in cover or not (Codex HA20 r2: a shot from cover was unheard)
     if (world?.heard(player, origin.x, origin.y, origin.z) === true) return true;
+    const hidden = world?.cover(player);
+    if (hidden !== undefined) return distance <= (hidden * rangeScale) ** 2;
     const scale = rangeScale * (world?.stance(player) ?? 1);
     const sight = senses.sight;
     if (sight === undefined) {

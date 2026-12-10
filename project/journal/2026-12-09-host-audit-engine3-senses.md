@@ -118,3 +118,30 @@ them blind.
 - Format question: client-plan admission still requires `player/stealth`
   for a `stealth.entry` row; a senses port must keep the rows (or drop
   the entry and move night/riding elsewhere) until format relaxes it.
+
+## Codex round 2 (8 findings) and what changed
+
+- Fixed: cover returned before hearing, so an archer in zero-notice
+  cover was never heard by a body standing in their shot's sound. A
+  fresh sound now reveals its maker, hidden or not (the format's own
+  words: "a sensing body inside a fresh sound notices its maker").
+- Fixed: u8/u16 cells were divided into float32, so a cell of exactly
+  1/65535 fell short of a `min` of 1/65535. The integers are kept and
+  scaled at the sample.
+- Fixed: the cook's source carries no output descriptor, so its server
+  pack never saw the field files a cover names; it now passes its own
+  sections. An older or unreadable senses section names no field
+  there (safeParse) instead of throwing during asset selection.
+- Held: the senses page answers crouch but draws no touch crouch disc,
+  and the keyboard works only through the Player's raw KeyC/Control
+  keys (the old controller pushed its input context). A crouch disc is
+  a page row the format doesn't have yet.
+- Held: the grid's home page answers crouch on the page scope (it
+  outlives a cell) and a regional runtime entry, which runs the client
+  plan directly, doesn't install the answer at all. Both want the
+  answer on the client plan's entered scope; next row.
+- Held (format): plan admission still requires `player/stealth` for a
+  `stealth.entry` row.
+- Noted: the parity test proves two scripted server cases (the bytes
+  and the prey's senses injected, crouch sent as a command, no noise
+  row). Cook, page and noise are covered by their own tests, not it.
