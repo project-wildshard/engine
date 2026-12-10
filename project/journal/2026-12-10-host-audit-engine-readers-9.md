@@ -72,3 +72,21 @@ origin is newer than its pin.
   writer and occluder sort by the stand-ins' ids. None of these meet
   a shard today (no zone writes a mask yet); the Z step's walk shows
   the first that matters.
+
+Landed as 4ff457a83.
+
+## The coordinator's three answers (HD2: migrate the minimum)
+
+- HA28 `shop` tab: deferred. No zone has one today, and a shop is a
+  trader's (its `view` closes it away from the counter), so what a
+  menu tab would open is a new feature, not a replacement. A tab row
+  naming `shop` is now refused by name (page rows and a grid stay's),
+  instead of quietly adding nothing.
+- HA14 multi-equip: deferred. None of the 27 pinned products' `combat/items`
+  declares a `slots` table, an `equip` row or `arms`, so nothing
+  would read it. The engine has no equip-slot owner; it comes when a
+  zone's data needs one.
+- HA11 colliders: the engine stands a library row's colliders per
+  placement from the row itself, on both sides, in the registry's
+  shapes (box) only; sphere, capsule and mesh are refused by name
+  until a zone needs them.

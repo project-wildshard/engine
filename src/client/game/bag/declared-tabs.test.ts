@@ -46,7 +46,6 @@ test('a map row dresses the map; a journal row is a tab once an owner offers the
   const { bag, actions, dresses } = shaped([
     { kind: 'tab', id: 'tab.map', panel: 'map', title: 'Chart', order: 50 },
     { kind: 'tab', id: 'tab.book', panel: 'journal', title: 'Book', order: 60 },
-    { kind: 'tab', id: 'tab.shop', panel: 'shop', order: 70 },
   ]);
   expect(dresses).toEqual([{ title: 'Chart', order: 50 }]);
   expect([...actions]).toEqual([]);
@@ -55,6 +54,12 @@ test('a map row dresses the map; a journal row is a tab once an owner offers the
   off();
   expect([...actions]).toEqual([]);
   expect(dresses).toHaveLength(1);
+});
+
+test('a shop row is refused by name: no engine owner draws a shop panel yet', () => {
+  expect(() => shaped([{ kind: 'tab', id: 'tab.shop', panel: 'shop', order: 70 }])).toThrow('ui tab tab.shop: panel shop has no engine owner yet');
+  const { bag } = shaped([]);
+  expect(() => { bag.declare([{ kind: 'tab', id: 'tab.shop', panel: 'shop', order: 70 }], new Scope('stay')); }).toThrow('panel shop');
 });
 
 test('a grid stay\'s rows shape the bag while it lasts; the page\'s come back after', () => {

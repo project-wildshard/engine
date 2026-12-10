@@ -49,6 +49,15 @@ const words = (cls: string, value: string): HTMLElement => { const node = el(cls
 type BagHost = Pick<GameMenu, 'scope' | 'isOpen' | 'refresh' | 'close' | 'addTab' | 'addTabFragment'> & Partial<Pick<GameMenu, 'dressMap' | 'addActionTab' | 'tab' | 'open'>>;
 /** The bag's own tabs by the format's panel names; any other a row opens is an owner's (`offerPanel`). */
 const OWN_PANELS = new Set(['gear', 'finds', 'pack', 'feats', 'map']);
+/** HOST-AUDIT HA28: the format's panels no engine owner draws yet (no zone has one; HD2 builds a replacement only), refused
+ *  by name rather than a row that adds nothing */
+const DEFERRED_PANELS = new Set(['shop']);
+/** `rows`, refused by name when one opens a deferred panel */
+function admitted(rows: readonly Tab[]): readonly Tab[] {
+  const deferred = rows.find(row => DEFERRED_PANELS.has(row.panel));
+  if (deferred !== undefined) throw new Error(`ui tab ${deferred.id}: panel ${deferred.panel} has no engine owner yet (HOST-AUDIT HA28, deferred)`);
+  return rows;
+}
 const installed = new WeakMap<BagHost, BagMenu>();
 
 /** Game-owned renderers register through the same TabSpecs/fragments as authored content. */
@@ -68,7 +77,7 @@ export class BagMenu {
    *  latest offer of a name opens it (a grid stay's panel over the page's), the earlier back when it ends */
   private readonly openers = new Map<string, (() => void)[]>();
   constructor(menu: BagHost, opts: BagMenuOptions) {
-    this.menu = menu; this.opts = opts; this.declaredRows = opts.declared ?? [];
+    this.menu = menu; this.opts = opts; this.declaredRows = admitted(opts.declared ?? []);
     if (installed.has(menu)) throw new Error('Bag tabs already installed');
     installed.set(menu, this);
     menu.scope.onDispose(() => { installed.delete(menu); });
@@ -106,7 +115,7 @@ export class BagMenu {
   /** HOST-AUDIT HA28: a grid stay's own tab rows in force while `scope` lasts; the page's come back after it. */
   declare(rows: readonly Tab[], scope: { onDispose: (fn: () => void) => void }): void {
     const before = this.declaredRows;
-    this.declaredRows = rows; this.shape();
+    this.declaredRows = admitted(rows); this.shape();
     scope.onDispose(() => { if (this.menu.scope.disposed || this.declaredRows !== rows) return; this.declaredRows = before; this.shape(); });
   }
   /** HOST-AUDIT HA28: an owner opens `panel` (the format's name: `journal`, a declared panel's id) when a tab row asks. */
