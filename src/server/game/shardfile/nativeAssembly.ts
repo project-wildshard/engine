@@ -139,11 +139,19 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   // `ha6-day-sky` repair copied it from lends only the light curves the row has no field for
   const days = families.has('day') ? undefined : shard.rows.days[0];
   const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec.curves : keyed?.curves;
-  const meadow = families.has('water') ? null : field;
-  const sea = families.has('water') || meadow !== null ? undefined : shard.water.find(row => row.kind === 'sea');
+  // HOST-AUDIT HA10 (G4): declared pools and streams are the world's water in place of a population field's baked
+  // surface; a shard with no field keeps the sea's own path below
+  const bodies = families.has('water') || field === null ? [] : shard.water.filter(entry => entry.kind !== 'sea').map(entry => structuredClone(entry));
+  const meadow = families.has('water') || bodies.length > 0 ? null : field;
+  const sea = families.has('water') || meadow !== null ? undefined : shard.water.find(entry => entry.kind === 'sea');
   const row = sea === undefined ? undefined : structuredClone(sea);
   return host => {
     if (meadow !== null) host.useWater({ surfaceAt: meadow.queries.surfaceAt });
+    // the first body over a point in declared order, the sea's rest last (a declared sea stays last, the format's rule)
+    else if (bodies.length > 0) {
+      const clock = hostWaterClock(host, shard.rows), declared = [...bodies, ...row === undefined ? [] : [row]].map(entry => declaredWaterBody(entry, clock));
+      host.useWater({ surfaceAt: (x: number, z: number): number | null => { for (const body of declared) { const at = body.restAt(x, z); if (at !== null) return at; } return null; } });
+    }
     // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`) and its driven level, on this host's clock
     else if (row !== undefined) { const body = declaredWaterBody(row, hostWaterClock(host, shard.rows)), swell = body.swellAt; host.useWater({ surfaceAt: body.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
     if (days !== undefined) return host.useDayClock(declaredDay(days, lookCurves));
