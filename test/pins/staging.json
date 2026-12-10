@@ -2,8 +2,8 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "53b2bd54e3e9dfc6c1589fff679c740f2decb63964247f99807137d0f61a7490",
-  "releaseHash": "469ab572231edd76e7179e317fdd1414b191349ba2ad1b076286ab7574385ce2",
+  "catalogueHash": "a9ae4411d23f1cedfa8a15c67775aec2b35aaf48164ea9192d304db5f1e15141",
+  "releaseHash": "d639f81bd431db84913e6c87bec671e340175488a11cf52e1e7c9963da372a5c",
   "catalogue": {
     "version": 0,
     "placements": [
@@ -623,9 +623,9 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 19,
-        "shardVersion": "0.0.18",
-        "hash": "45d18611a24a4a70b08692696eec912215032364b3602ce182e777f09b49ecdc"
+        "uploadNumber": 20,
+        "shardVersion": "0.0.19",
+        "hash": "8d179404c85dbcfb37ebfc3edea0e64356e3ce5d48b772b242b56cd09b2f1e28"
       },
       {
         "slug": "far-reach",
@@ -637,9 +637,9 @@
       {
         "slug": "glowfen",
         "name": "Glowfen",
-        "uploadNumber": 13,
-        "shardVersion": "0.0.13",
-        "hash": "ccacea21e781a52568638d9c0cccd3d5cec3f579c413d59b67633af0ce6e1116"
+        "uploadNumber": 14,
+        "shardVersion": "0.0.14",
+        "hash": "eadef9494782651d19e24038095d3f4f86d4d45a98c76248555dd6048d6ff631"
       },
       {
         "slug": "mirror-salt",
@@ -815,9 +815,9 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 19,
-      "shardVersion": "0.0.18",
-      "hash": "45d18611a24a4a70b08692696eec912215032364b3602ce182e777f09b49ecdc",
+      "uploadNumber": 20,
+      "shardVersion": "0.0.19",
+      "hash": "8d179404c85dbcfb37ebfc3edea0e64356e3ce5d48b772b242b56cd09b2f1e28",
       "bytes": 99921920
     },
     {
@@ -829,10 +829,10 @@
     },
     {
       "slug": "glowfen",
-      "uploadNumber": 13,
-      "shardVersion": "0.0.13",
-      "hash": "ccacea21e781a52568638d9c0cccd3d5cec3f579c413d59b67633af0ce6e1116",
-      "bytes": 8151040
+      "uploadNumber": 14,
+      "shardVersion": "0.0.14",
+      "hash": "eadef9494782651d19e24038095d3f4f86d4d45a98c76248555dd6048d6ff631",
+      "bytes": 8150528
     },
     {
       "slug": "mirror-salt",
