@@ -761,9 +761,9 @@
     {
       "slug": "mirror-salt",
       "name": "Mirror Salt",
-      "uploadNumber": 11,
-      "hash": "04a4bb48f061056e3c92db4cce824fbbde9d566657faa80ed313ac0aca7500f3",
-      "shardVersion": "0.0.11"
+      "uploadNumber": 12,
+      "hash": "521ad31f75ef6978188a4acbf601e56f2abd9c96e59ca9330eb09abe9a5e323c",
+      "shardVersion": "0.0.12"
     },
     {
       "slug": "glowfen",
