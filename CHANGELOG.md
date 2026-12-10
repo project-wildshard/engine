@@ -13,6 +13,13 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.136 (2026-12-10)
+
+- Release v0.1.136: 3 green commits since v0.1.135.
+- Forest day clock for prod heads
+- On-demand releases have no hours
+- FER26 resume title drops day-only
+
 ## v0.1.135 (2026-12-10)
 
 - Release v0.1.135: 68 green commits since v0.1.134.
