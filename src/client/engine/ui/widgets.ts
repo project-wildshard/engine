@@ -241,6 +241,11 @@ export function applyTheme(theme: Theme, scope: Scope, root: HTMLElement = docum
 
 /** The HUD band each kind takes when its row names no slot: the chip sits in the tracker's band, the purse in the status one. */
 const KIND_BANDS: Partial<Readonly<Record<UiWidget['kind'], HudBand>>> = { chip: 'band.4', purse: 'band.2', slotbar: 'band.3' };
+/** HOST-AUDIT HA28: a clock readout in the `mini` slot is the map's own glyph, the sun or the moon on its rim (no text,
+ *  the minimap's day badge), so the map draws it, never a HUD band. */
+export function mapDrawsReadout(d: UiWidget): boolean {
+  return d.kind === 'readout' && d.slot === 'mini' && d.format === 'clock';
+}
 /** The kinds this engine draws in a HUD band. */
 const BAND_KINDS: ReadonlySet<UiWidget['kind']> = new Set(['meter', 'readout', 'chip', 'badge', 'purse', 'slotbar']);
 
@@ -271,7 +276,8 @@ export function mountDeclaredWidgets(widgets: readonly UiWidget[], ports: Declar
   const theme = widgets.find((d): d is Theme => d.kind === 'theme');
   if (theme !== undefined) applyTheme(theme, ports.scope);
   for (const d of widgets) {
-    if (d.kind === 'banner' || d.kind === 'theme' || d === plate || (d.kind === 'verbs' && ports.mode !== undefined) || (d.kind === 'mapLayer' && height !== undefined)) continue;
+    if (d.kind === 'banner' || d.kind === 'theme' || d === plate || (d.kind === 'verbs' && ports.mode !== undefined) || (d.kind === 'mapLayer' && height !== undefined)
+      || mapDrawsReadout(d)) continue;
     const band = 'slot' in d ? SLOT_BANDS[d.slot] : KIND_BANDS[d.kind];
     if (!BAND_KINDS.has(d.kind) || band === undefined) {
       // the look rows (theme, icons) are read elsewhere, settings draw in the menu (declaredSettings.ts); the rest later
