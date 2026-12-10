@@ -77,3 +77,26 @@ test('a creature strike\'s timed effects go on the player it lands on, through t
     expect(installStatusEffects(host).active(lead.health).map(row => [row.def.id, Math.round(row.remaining)])).toEqual([['effect.venom', 3]]);
   } finally { host.dispose(); }
 });
+
+test('a heal tick and another attribute\'s tick run on the room\'s status owner, per stack, a heal to at most max health', async () => {
+  const economy = { effects: [
+    { id: 'effect.mend', kind: 'timed', seconds: 3, tick: { every: 1, attr: 'health', value: 4 }, refresh: 'renew', tags: [], modifiers: [], stacking: 'none' },
+    { id: 'effect.wind', kind: 'timed', seconds: 2, tick: { every: 1, attr: 'stamina', value: 5 }, refresh: 'add', tags: [], modifiers: [{ attr: 'stamina', op: 'mul', value: 2 }], stacking: { max: 2 } },
+  ] };
+  const defs = declaredTimedEffects({ rows: { loot: [{ economy }] } } as never);
+  expect(defs.map(row => [row.id, row.tickDamage, row.tickChange])).toEqual([['effect.mend', undefined, { attr: 'health', value: 4 }], ['effect.wind', undefined, { attr: 'stamina', value: 5 }]]);
+  const host = createSimHost(SIM_LEVEL, { rapier: await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm'))) });
+  try {
+    const status = installStatusEffects(host), lead = leadPlayer(host), health = lead.health;
+    status.declare(defs);
+    health.attributes.health = 90; health.attributes['stamina'] = 10;
+    status.apply(health, 'effect.mend', health); status.apply(health, 'effect.wind', health); status.apply(health, 'effect.wind', health);
+    for (let tick = 0; tick < 65; tick++) host.step();
+    // one second: +4 health; two stacks of +5 stamina on a base of 10, doubled twice by the stacked modifier
+    expect(health.attributes.health).toBe(94);
+    expect(health.attributes['stamina']).toBe((10 + 10) * 4);
+    for (let tick = 0; tick < 200; tick++) host.step();
+    expect(health.attributes.health, 'a heal stops at max health').toBe(100);
+    expect(health.attributes['stamina'], 'the base keeps the ticks once the modifier ends').toBe(30);
+  } finally { host.dispose(); }
+});

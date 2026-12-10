@@ -10,7 +10,7 @@ import { Vector3 } from 'three';
 import type { SimHost } from '@wildshard/engine/sim';
 import { publishOwned } from '@wildshard/engine/sim/shardRows';
 import type { Actor } from '@wildshard/engine/combat/pipeline';
-import { EffectService } from '@wildshard/engine/combat/effects/EffectService';
+import { applyTickChange, EffectService } from '@wildshard/engine/combat/effects/EffectService';
 import type { ActiveEffect, EffectDef, EffectId, EffectTarget } from '@wildshard/engine/combat/effects/types';
 import { STARTER_EFFECTS, statusLine } from '../../../shared/game/systems/effects/starterEffects';
 
@@ -42,8 +42,10 @@ export function installStatusEffects(host: SimHost): StatusEffects {
   };
   const actorOf = (recipient: EffectTarget): Actor | undefined => held.has(recipient as Actor) ? recipient as Actor : undefined;
   // The page's player tick (bindPlayerEffects), for any target: the row's damage times its stacks, through walls.
-  const service = new EffectService(STARTER_EFFECTS, host.scope, undefined, (recipient, effect) => {
+  const service: EffectService = new EffectService(STARTER_EFFECTS, host.scope, undefined, (recipient, effect) => {
     const target = actorOf(recipient), amount = effect.def.tickDamage;
+    // HA14 (HD38): a heal or another attribute's tick, on any target the owner holds
+    if (target !== undefined) applyTickChange(service, target, effect);
     if (target === undefined || amount === undefined || !target.alive) return;
     const point = pointOf(target); if (point === null) return;
     host.combat.hit({ source: effect.source ?? 'env', sourceTags: [...effect.sourceTags, effect.def.id, 'dmg.effect', 'through.walls'],

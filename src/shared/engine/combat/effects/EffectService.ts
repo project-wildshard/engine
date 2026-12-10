@@ -34,12 +34,26 @@ export function bindPlayerEffects(o: { effects: EffectService; target: Actor;
     movement.effectMoveScale = target.attributes['moveSpeedMul'] ?? 1;
   }, scope);
   effects.onTick((recipient: EffectTarget, effect) => {
+    if (recipient === target) applyTickChange(effects, target, effect);
     const amount = effect.def.tickDamage;
     if (recipient !== target || amount === undefined || !target.alive) return;
     o.combat.hit({ source: effect.source ?? 'env', sourceTags: [...effect.sourceTags, effect.def.id, 'dmg.effect', 'through.walls'],
       target, amount: amount * effect.stacks, point: o.position(), dir: new Vector3(), throughWalls: true });
   }, scope);
   scope.onDispose(() => { movement.effectMoveLocked = false; movement.effectMoveScale = 1; });
+}
+/** HOST-AUDIT HA14 (HD38): one tick of an effect's `tickChange`, times its stacks: a heal raises a living target's health to
+ *  at most its max; any other attribute moves its base, so the effect's modifiers still apply over it. */
+export function applyTickChange(effects: EffectService, target: EffectTarget & { readonly alive?: boolean }, effect: ActiveEffect): void {
+  const change = effect.def.tickChange;
+  if (change === undefined || target.alive === false) return;
+  const delta = change.value * effect.stacks, attributes = target.attributes;
+  if (change.attr === 'health') {
+    const health = attributes['health'], max = attributes['maxHealth'] ?? Infinity;
+    if (health !== undefined) attributes['health'] = Math.max(0, Math.min(max, health + delta));
+    return;
+  }
+  effects.addBase(target, change.attr, delta);
 }
 interface TargetState {
   active: Map<EffectId, ActiveEffect>; bases: AttributeSet;
@@ -109,6 +123,11 @@ export class EffectService {
     }
     target.effectTags = [...new Set([...state.originalTags, ...[...state.active.values()].flatMap((effect) => effect.def.grants ?? [])])];
     state.changed?.(previous);
+  }
+  /** Move `attr`'s base by `delta` (from its live value when it has no base yet), and recompute. */
+  addBase(target: EffectTarget, attr: string, delta: number): void {
+    const state = this.state(target), base = state.bases[attr] ?? target.attributes[attr] ?? 0;
+    this.setBase(target, attr, base + delta);
   }
   setBase(target: EffectTarget, attr: string, value: number): void {
     if (this.disposed) return;

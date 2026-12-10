@@ -22,3 +22,12 @@ cut had its sha.
   arsenal both ways tick for tick and swaps saves).
 - A tool (grapple) slot is refused by name: the arms carry no
   presentation file for it. No shard has one today.
+
+## HA14: heal and other ticks
+
+- A timed effect's `tick` that isn't health damage is now a
+  `tickChange`: a heal raises health to at most max health, and any
+  other attribute moves its base, so the effect's own modifiers still
+  scale over it (two stacks of +5 stamina under a x2 modifier read
+  (10 + 10) x 4). Both the room's status owner and the page's player
+  binding run it, per stack, for any target the owner holds.

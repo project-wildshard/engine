@@ -10,6 +10,8 @@ export interface EffectDef {
   kind: 'instant' | 'timed' | 'permanent'; duration?: number; period?: number;
   /** Damage per periodic tick; the content binding routes this through combat.hit. */
   tickDamage?: number;
+  /** HOST-AUDIT HA14 (HD38): any other periodic tick, a heal (`health` up) or a change to another attribute, per stack. */
+  tickChange?: { readonly attr: string; readonly value: number };
   modifiers: readonly { attr: string; op: 'add' | 'mul' | 'override'; value: number }[];
   stacking: 'none' | 'refresh' | { max: number };
   cue?: CueId; icon?: string; blockedBy?: readonly CombatTag[]; grants?: readonly CombatTag[];
