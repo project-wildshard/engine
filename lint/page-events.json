@@ -911,6 +911,42 @@
    ],
    "proof": "flow:creature-hit",
    "why": "Server code in shared (HOST-AUDIT HA19): a quest table's sense trigger raises its flag when a foe's senses (HA20) mark the player lost; a creature that strikes the player noticed them first."
+  },
+  {
+   "id": "host.weather.state.quests",
+   "kind": "event",
+   "name": "weather:state",
+   "bus": "host",
+   "listeners": [
+    "src/shared/game/quest/declared.ts"
+   ],
+   "producers": [
+    {
+     "file": "src/server/game/weather/climate.ts",
+     "emits": "host.events.emit('weather:state'"
+    }
+   ],
+   "proof": "flow:data",
+   "why": "Server code in shared (HOST-AUDIT, format 0.99): a quest table's weather trigger raises its flag when a declared climate row turns to the named state, for every player or only those inside the named cell.",
+   "debt": "No browser flow plays a climate row through a state change or a strike yet. test/quest-table.test.ts and test/weather-climate.test.ts drive both headless; a climate flow is owed."
+  },
+  {
+   "id": "host.weather.strike.quests",
+   "kind": "event",
+   "name": "weather:strike",
+   "bus": "host",
+   "listeners": [
+    "src/shared/game/quest/declared.ts"
+   ],
+   "producers": [
+    {
+     "file": "src/server/game/weather/climate.ts",
+     "emits": "host.events.emit('weather:strike'"
+    }
+   ],
+   "proof": "flow:data",
+   "why": "Server code in shared (HOST-AUDIT, format 0.99): a quest table's weather.strike trigger raises its flag on the players a declared strike lands on.",
+   "debt": "No browser flow plays a climate row through a state change or a strike yet. test/quest-table.test.ts and test/weather-climate.test.ts drive both headless; a climate flow is owed."
   }
  ],
  "ignore": [

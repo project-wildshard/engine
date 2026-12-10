@@ -154,3 +154,7 @@ landing (a land would have cancelled that run again).
 - The API now serves 0.101.0 (api-server v0.41.15). The held pin and
   the readers land together with the ten r5 open-plot pins (ember-forge
   through sky-harbor). The staging pin refresh had nothing more to add.
+- The first land stopped at check:page-events. The quest table's two
+  new weather listeners had no rows. They now name climate.ts as
+  their producer, with a debt: no browser flow plays a climate state
+  change or strike yet, only the headless tests.
