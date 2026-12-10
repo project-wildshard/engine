@@ -158,3 +158,7 @@ landing (a land would have cancelled that run again).
   new weather listeners had no rows. They now name climate.ts as
   their producer, with a debt: no browser flow plays a climate state
   change or strike yet, only the headless tests.
+- The second land stopped at lint. 0.101 retires no client kinds, so
+  `isLive(kind)` narrows `kind` to never in clientPlan's retired
+  throw, and a never value in a template literal is a lint error.
+  The fix is to wrap it in String().

@@ -373,7 +373,7 @@ export const CLIENT_FEATURES: Readonly<Record<LiveKind, ClientFeature>> = {
 };
 /** The installer of an admitted row's kind; a retired kind never passes admission. */
 function featureOf(kind: AdmittedFeatureRow['kind']): ClientFeature {
-  if (!isLive(kind)) throw new Error(`${kind} is retired (HOST-AUDIT HA2)`);
+  if (!isLive(kind)) throw new Error(`${String(kind)} is retired (HOST-AUDIT HA2)`);
   return CLIENT_FEATURES[kind];
 }
 /** ONE-FORMAT OF29e8: the engine's own page population row. A quest page always binds its population from the declared
