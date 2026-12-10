@@ -16,7 +16,7 @@ test("a zone's own sfx set folders, and nothing else, are its own", () => {
 });
 
 test("a fence shard's phone whole set carries its own sfx folder, not another zone's or the engine's", () => {
-  const shard = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), { preparationOnly: true });
+  const shard = openShardfile(folderTarball('test/fixtures/corpus/mesa'), { preparationOnly: true });
   const fenced = `/assets/${shard.slug}/props/crate.glb`, dir = `/assets/${shard.slug}/sfx/${shard.slug}/`;
   const own = [`${dir}sfx.json`, `${dir}gull-1-1a358b4e.m4a`, `${dir}gull-2-42389b0a.m4a`];
   const elsewhere = ['/assets/other-zone/sfx/other-zone/sfx.json', '/assets/other-zone/sfx/other-zone/gull-1-83ed831d.m4a',

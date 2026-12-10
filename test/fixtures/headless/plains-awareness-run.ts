@@ -11,7 +11,7 @@ import {runNativeHeadlessTape,type HeadlessTapeObservation} from '../../../src/s
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';
 import {prepareHeadlessRuntime} from '../plains-stealth-native';
-import {nalatiHorsePlainsInputs} from '../../proof/nalati-grasslands/horsePlainsWalk';
+import {nalatiHorsePlainsInputs} from '../../proof/plains/horsePlainsWalk';
 import {beginFolderSession} from './folderSession';
 import {checkedReplayPipeline} from '../../../src/test/game/headless/checkedReplayPipeline';
 import {builtFolder} from '../../../src/test/game/builtFolder';

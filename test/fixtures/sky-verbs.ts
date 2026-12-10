@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import {placesWithDiscovery} from '../../src/shared/engine/quest/discovery';
 import {parsePersistedQuestPage} from '@wildshard/format/questStory';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
-import {prepareHeadlessRuntime as prepareSky} from '../proof/far-reach/worker';
+import {prepareHeadlessRuntime as prepareSky} from '../proof/cliff/worker';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
 /** The page's discovery kernel observes actual native feet and admitted page

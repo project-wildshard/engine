@@ -10,7 +10,7 @@ import {folderTarball} from '../src/cook/game/folderTarball';
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 it('gives an unprepared fence shard\'s phone its whole level', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const parts = new Uint8Array([1, 2, 3, 4]), path = 'mounts/assets/z/baked/code-parts.bin', url = '/assets/z/baked/code-parts.bin';
   const mount = {url, path, hash: digest(parts), bytes: parts.length};
   const shard = (version: 1 | 3): OpenShardfile => ({

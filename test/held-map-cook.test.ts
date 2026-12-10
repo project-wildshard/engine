@@ -116,7 +116,7 @@ describe('SF7h: the cook encodes held rig maps as data, right side up', () => {
   }, 60_000);
 
   it('cooks a shardfile\'s held rig maps through shardHalf with the held document\'s roles, unflipped', () => {
-    const shard = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+    const shard = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
     const page = enc({version: 1, slug: 'z', native: {ktx2: {$call: 'pageModeKtx2', args: [{shard: {phone: {}, desktop: {}}, grid: {phone: {}, desktop: {}}}]}}});
     const held = enc({view}), maps = `${BASE}arm-r-maps.webp`, nrm = `${BASE}arm-r-nrm.webp`, hand = `${BASE}hand-r-maps.webp`;
     const inputs = new Map([[`/shardfiles/${shard.slug}/discovery.json`, page], [maps, webp], [nrm, webp], [hand, webp], ['blobs/held.json', held]]);

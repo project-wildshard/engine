@@ -31,7 +31,7 @@ test('a zone bank keeps island timing and piano stings while moving the stems', 
 });
 
 test('a muted author fence still carries the scoped recordings in the phone whole pack', () => {
-  const shard = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const shard = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const dir = `/assets/${shard.slug}/music/island/`;
   const paths = [`${dir}music.json`, `${dir}calm-00000000.m4a`, `${dir}tension-00000000.m4a`];
   const mounts = [...paths, `/assets/${shard.slug}/music/another/calm-00000000.m4a`].map((url, index) => ({

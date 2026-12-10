@@ -4,7 +4,7 @@ import '../../../src/shared/engine/core/portableMathFirst';
 import assert from 'node:assert/strict';
 import * as v from 'valibot';
 import {openFolderSession} from './folderSession';
-import {nalatiWorldTape} from '../../proof/nalati-grasslands/worldTape';
+import {nalatiWorldTape} from '../../proof/plains/worldTape';
 
 const {sim}=await openFolderSession('nalati-grasslands','nalati-world');
 try{

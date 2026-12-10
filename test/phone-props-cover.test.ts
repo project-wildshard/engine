@@ -11,7 +11,7 @@ import {folderTarball} from '../src/cook/game/folderTarball';
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 it('a phone fence set carries every LOD 1 props tile and its files, not the LOD 0 tiles it did not record', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const make = (text: string) => { const bytes = new TextEncoder().encode(text), hash = digest(bytes); return {bytes, hash, path: `blobs/glb/${hash}.glb`}; };
   const coarse = make('lod 1 tile'), extra = make('lod 1 tile extra'), fine = make('lod 0 tile');
   const made = [coarse, extra, fine];
@@ -39,7 +39,7 @@ it('a phone fence set carries every LOD 1 props tile and its files, not the LOD 
 it('a shard whose ring is the whole cell carries every LOD 0 tile in a phone fence set', () => {
   // TP16: Pine declares `ring: 'cell'`, so its phone draws every fine tile and retires none; before PLAY it read the 17
   // tiles nearest its spawn one by one past the download, and the rest just after.
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const make = (text: string) => { const bytes = new TextEncoder().encode(text), hash = digest(bytes); return {bytes, hash, path: `blobs/glb/${hash}.glb`}; };
   const fine = make('lod 0 props tile'), extra = make('lod 0 props extra'), ground = make('lod 0 ground tile');
   const made = [fine, extra, ground];

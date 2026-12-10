@@ -75,3 +75,13 @@ one corpus folder), 63 in `test/proof`, 42 in `test/parity`, 13 in
   export helper is `corpusExport.ts`. Every import (extensionless ones
   too), path string, tsconfig and lint list moved with them;
   typecheck and the 80 test files that read them pass.
+- Batch 3: the corpus copy is `test/fixtures/corpus/mesa/` (and
+  `mesa.pin.json`); `corpus-export.mjs` takes `--as <name>` for the
+  folder now and refuses without it, so a re-export can't bring the
+  slug back. Its tree hash is over paths inside the folder, so the pin's
+  numbers hold. One path inside still names the zone: the build's own
+  `mounts/shardfiles/<slug>/discovery.json`, which is the product's
+  layout and in its hash. The six proof folders under `test/proof/`
+  take their biome word (`nativeCompatibility` takes the folder);
+  `test/shards/` (12 files, no reader left) is deleted. 51 test files
+  that read them, and typecheck, pass.

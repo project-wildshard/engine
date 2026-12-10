@@ -14,7 +14,7 @@ import {castRay,floorBelow} from '../../../src/shared/engine/physics/query';
 import {physicsState,sameBytes} from '../../../src/test/engine/simState';
 import {installWalkRopeBodies} from '../../../src/test/game/headless/ropeBodies';
 import {installNativeWalkBounds} from '../../../src/test/game/headless/nativeBounds';
-import {prepareHeadlessRuntime} from '../../proof/driftwood-isle/worker';
+import {prepareHeadlessRuntime} from '../../proof/island/worker';
 import {DRIFTWOOD_SPOTS} from '../../../src/shards/driftwood-isle/generators/spots';
 import {readNativeQuestSpots} from '@wildshard/engine/game/quest/nativeComposition';
 import {eyeReaches} from '../../../src/shared/game/quest/interactionRows';

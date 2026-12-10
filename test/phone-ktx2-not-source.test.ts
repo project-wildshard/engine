@@ -35,7 +35,7 @@ it('names a glTF\'s image URIs against its own URL, never a data URI', () => {
 });
 
 it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a reader fetches raw', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const mount = `/assets/${held.slug}/tex/made_up/diffuse.jpg`, discovery = pageTable();
   const far = `/assets/${held.slug}/baked/far-impostor.png`;
   const model = `/assets/${held.slug}/models/crate/crate.gltf`, modelTexture = `/assets/${held.slug}/models/crate/textures/crate_diff.jpg`;
@@ -82,7 +82,7 @@ it('lists a cooked image mount as its KTX2 alone on a phone, and keeps what a re
 // Pine's cabin-materials crate, barrel, bucket and hatchet named 12 JPGs no phone list carried, read past the download
 // on every visit (2.2 MB).
 it('lists the mount images a product GLB names on a phone that reads that GLB', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const discovery = pageTable(), texture = `/assets/${held.slug}/models/crate/textures/crate_diff.jpg`;
   const json = new TextEncoder().encode(JSON.stringify({asset: {version: '2.0'}, images: [{mimeType: 'image/jpeg', uri: texture}]}));
   const padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(0x20); padded.set(json);
@@ -121,7 +121,7 @@ it('lists the mount images a product GLB names on a phone that reads that GLB', 
 // and never the image; a named one stays listed (a reader that names it decodes it raw: Nalati's horse atlas is a skin's
 // map and a posed specimen's atlas); UI art no rule names is read by an `<img>` and gets no KTX2. The desktop keeps both.
 it('lists a material image blob as its KTX2 alone on each tier, and makes no KTX2 of UI art', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const discovery = pageTable();
   const mapHash = digest(png), mapPath = `blobs/image/${mapHash}.png`, mapUrl = `/shardfiles/${held.slug}/${mapPath}`;
   const uiHash = digest(other), uiPath = `blobs/image/${uiHash}.jpg`, uiUrl = `/shardfiles/${held.slug}/${uiPath}`;
@@ -161,7 +161,7 @@ it('lists a material image blob as its KTX2 alone on each tier, and makes no KTX
 // Meta ZONE-SIZE-LIMITS ZL24: a desktop samples a splat ground's layers as their `#layer` KTX2 alone (`clientSplatLayers`), so its
 // sets list the KTX2 and never the layer image: Pine's desktop whole set listed 12 layer images, 5.1 MB, beside their KTX2.
 it('lists a splat layer as its KTX2 alone on a desktop', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const discovery = pageTable();
   const layers = [png, jpg, other].map(bytes => {
     const hash = digest(bytes), ext = bytes === png ? 'png' : 'jpg', path = `blobs/image/${hash}.${ext}`;

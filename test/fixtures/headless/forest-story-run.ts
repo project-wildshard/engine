@@ -36,7 +36,7 @@ try{
     plan=await prepareHeadlessRuntime(preparation);return plan;
   });
   assert.ok(plan);const active=resident;measured('resident');
-  const {pineTape,kingRow,kingSnapshotRow}=await import('../../proof/pine-hollow/controller');
+  const {pineTape,kingRow,kingSnapshotRow}=await import('../../proof/forest/controller');
   const navBytes=await product.file('server/navmesh.bin');
   const controller=pineTape(plan,navBytes),{host}=resident;measured('controller');
   retireRopes=installWalkRopeBodies(host,product);installNativeWalkBounds(host);

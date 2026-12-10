@@ -19,7 +19,7 @@ import {createNativeProofWorker} from '../headless-worker';
 import {prepareHeadlessRuntime} from '../plains-kokpar-native';
 import {runNativeHeadlessTape,type HeadlessTapeSegment} from '../../../src/shared/host/headlessTape';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
-import {nalatiCampTalkTape} from '../../proof/nalati-grasslands/verbTape';
+import {nalatiCampTalkTape} from '../../proof/plains/verbTape';
 import {SKY_ROAD} from '../../../src/shards/nalati-grasslands/generators/layout';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 

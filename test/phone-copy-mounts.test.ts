@@ -8,7 +8,7 @@ import {folderTarball} from '../src/cook/game/folderTarball';
 // shard's phone copy, so the phone asked `scroll.png` and got two 404s and an abort; Pine's phone 404ed the same way on
 // `rock_moss_set_01_lod.glb` beside its `.phone.glb`. A phone keeps every shard original, model or image.
 it('a phone set keeps a shard original beside its hand-made phone copy, of any format, models too', () => {
-  const shard = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const shard = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const A = `/assets/${shard.slug}/`;
   const urls = [`${A}scroll.png`, `${A}scroll.phone.png`, `${A}leaf.webp`, `${A}leaf.phone.webp`, `${A}rock.jpg`, `${A}rock.phone.webp`, `${A}far.glb`, `${A}far.phone.glb`,
     `${A}rock_moss_set_01_lod.glb`, `${A}rock_moss_set_01_lod.phone.glb`, `${A}sky.desktop.jpg`];

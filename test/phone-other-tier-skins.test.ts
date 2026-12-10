@@ -16,7 +16,7 @@ type Keyed = Readonly<Record<Key, string>>;
 interface Made { readonly key: Key; readonly kind: 'json' | 'glb' | 'image'; readonly bytes: Uint8Array; readonly dependencies: readonly string[] }
 
 function skinShard(fence: (hashes: Keyed) => readonly string[]): {fixture: OpenShardfile; paths: Keyed} {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   // a desktop skin and a phone skin, each a JSON binding over its own GLB and map
   const deskGlb = bytesOf('desktop glb'), deskMap = bytesOf('desktop map'), phoneGlb = bytesOf('phone glb'), phoneMap = bytesOf('phone map');
   const made: Made[] = [

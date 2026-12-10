@@ -4,7 +4,7 @@ import '../../../src/shared/engine/core/portableMathFirst';
 import assert from 'node:assert/strict';
 import * as v from 'valibot';
 import {openFolderSession} from './folderSession';
-import {nalatiCampIntroTape} from '../../proof/nalati-grasslands/verbTape';
+import {nalatiCampIntroTape} from '../../proof/plains/verbTape';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import type {HeadlessTapeObservation,HeadlessTapePlan} from '../../../src/shared/host/headlessTape';
 

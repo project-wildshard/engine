@@ -9,8 +9,8 @@ import {loadRapier} from '../../../src/shared/engine/physics/rapier';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';
 import {installWalkRopeBodies} from '../../../src/test/game/headless/ropeBodies';
 import {installNativeWalkBounds} from '../../../src/test/game/headless/nativeBounds';
-import {prepareHeadlessRuntime} from '../../proof/driftwood-isle/worker';
-import {playDriftwood} from '../../proof/driftwood-isle/tape';
+import {prepareHeadlessRuntime} from '../../proof/island/worker';
+import {playDriftwood} from '../../proof/island/tape';
 import {recordedCheckpoints} from './recordedCheckpoints';
 
 const journey=process.argv[2]??'sealed-ring';

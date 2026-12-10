@@ -3,7 +3,7 @@
 **Signal Dunes, Sky Reach and Nine Dragon pass (`compatible: true`, SF72).** Their current native reports prove
 real gameplay, canonical replay and durable Ledger facts. Pine, Driftwood and Nalati retain `compatible: false`
 reports with partial native coverage; their per-shard reports describe that coverage. Signal's witness
-(`test/proof/sunscar-dunes/witness.ts`) runs its renderer-free native entry `runtime/headless.ts`, composed as the
+(`test/proof/desert/witness.ts`) runs its renderer-free native entry `runtime/headless.ts`, composed as the
 platform's native adapter composes it, on a tape of tick commands alone: it walks the signal quest from the spawn,
 lights the fire, fells the Dune Matriarch (no health, flag, position or fact is ever written), restores her
 storm-phase checkpoint byte-exactly in process and in the shipping worker (`HeadlessSimulation` + `nativeRuntime`),
@@ -20,9 +20,9 @@ value-import paths from that clean source; it is a dependency inventory, not a c
 Run, for example:
 
 ```sh
-node --import ./src/scripts/sim-node-loader.mjs test/proof/sunscar-dunes/run.mjs all
+node --import ./src/scripts/sim-node-loader.mjs test/proof/desert/run.mjs all
 # Signal Dunes: exit 0, compatible:true. Modes: all, headless, replay, ledger.
-pnpm exec vitest run test/proof/compatibility test/proof/sunscar-dunes test/proof/far-reach test/proof/pine-hollow test/proof/driftwood-isle test/proof/nalati-grasslands test/proof/nine-dragon-stack
+pnpm exec vitest run test/proof/compatibility test/proof/desert test/proof/cliff test/proof/forest test/proof/island test/proof/plains test/proof/tower
 ```
 
 Vitest checks native gameplay and replay slices alongside the unfinished contracts' fail-closed reports. Separate native
@@ -161,7 +161,7 @@ world controllers (no declared quest/feat/state or creature rows are invented he
 strike/pending actions, grapple cable/anchor/climb/zip state, player attachment and portal transition
 fences, gate/guard state and any gameplay-relevant world clocks. (Historical: since SF72 the witness runs
 the renderer-free entry, and since G285 Nine declares two feats whose facts its tape emits from gameplay;
-see `test/proof/nine-dragon-stack/README.md`.)
+see `test/proof/tower/README.md`.)
 
 ## Delivery boundary
 

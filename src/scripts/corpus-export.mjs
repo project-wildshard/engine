@@ -7,12 +7,12 @@
 //   2. extracts that commit with `git archive` into tmp/corpus-export/<slug>/ (never the checkout's working tree);
 //   3. installs its own lockfile there (`pnpm install --frozen-lockfile --ignore-scripts`);
 //   4. runs `wildshard build .` there, from the sdk that commit pins;
-//   5. replaces test/fixtures/corpus/<slug>/ with the built folder, less blobs/glb/, and writes the pin beside it.
+//   5. replaces test/fixtures/corpus/<name>/ (`--as`) with the built folder, less blobs/glb/, and writes the pin beside it.
 // blobs/glb/ stays out: one zone's is about 19 MB in 40-odd files, some over engine's 1 MB blob cap and the whole export
 // over its 10 MB push cap (src/scripts/storage-policy.json). The pin keeps the full folder's tree hash and file count, the
 // same numbers shard-format's pin carries, so the two copies are provably one build; `kept` hashes what engine holds.
 // Nothing runs in CI (no cross-repo CI, J342); the test checks the committed folder against the pin.
-//   node src/scripts/corpus-export.mjs --zone <slug> [--commit <rev>] [--repo <checkout>] [--repo-url <url>] [--floor <rev>]
+//   node src/scripts/corpus-export.mjs --zone <slug> --as <name> [--commit <rev>] [--repo <checkout>] [--repo-url <url>] [--floor <rev>]
 //        [--check] [--keep]
 // --commit defaults to the pin's commit; --repo to the sibling checkout named by the pin's repo URL (`--repo-url` for a
 // first export); --floor (kept in the pin) is the oldest commit an export may bake; --check builds and compares, writing
@@ -63,7 +63,10 @@ function main() {
   const check = args.includes('--check'), keep = args.includes('--keep');
   const slug = flag('--zone');
   if (slug === undefined || !/^[a-z0-9][a-z0-9-]*$/u.test(slug)) throw new Error('pass --zone <slug>');
-  const folder = `test/fixtures/corpus/${slug}`, exported = path.join(ROOT, folder), pinFile = path.join(ROOT, `${folder}.pin.json`);
+  // HOST-AUDIT HA5: the folder is named by `--as` (a word for the build, never the zone's name), the slug stays the build's
+  const name = flag('--as');
+  if (name === undefined || !/^[a-z0-9][a-z0-9-]*$/u.test(name)) throw new Error('pass --as <folder name> (not the slug)');
+  const folder = `test/fixtures/corpus/${name}`, exported = path.join(ROOT, folder), pinFile = path.join(ROOT, `${folder}.pin.json`);
   const pinned = readPin(pinFile);
   const repoUrl = flag('--repo-url') ?? pinned?.repo;
   if (repoUrl === undefined) throw new Error(`no pin for ${slug} yet: pass --repo-url <its shard repo's URL>`);
@@ -96,7 +99,7 @@ function main() {
     const all = listFiles(built), kept = all.filter((file) => !file.startsWith(OMIT)), omitted = all.filter((file) => file.startsWith(OMIT));
     /** @type {Pin} */
     const pin = {
-      about: `J506: ${folder}/ is \`wildshard build\` of this ${repoName} commit less ${OMIT} (engine's blob and push caps), written by node src/scripts/corpus-export.mjs --zone ${slug}. files and tree are the whole build's, as shard-format's corpus/exports/${slug}.pin.json gives them; kept is what engine holds. Do not edit it by hand: change ${repoName}, then re-export.`,
+      about: `J506: ${folder}/ is \`wildshard build\` of this ${repoName} commit less ${OMIT} (engine's blob and push caps), written by node src/scripts/corpus-export.mjs --zone ${slug} --as ${name}. files and tree are the whole build's, as shard-format's corpus/exports/${slug}.pin.json gives them; kept is what engine holds. Do not edit it by hand: change ${repoName}, then re-export.`,
       repo: repoUrl,
       commit,
       ...(floor === undefined ? {} : { floor }),

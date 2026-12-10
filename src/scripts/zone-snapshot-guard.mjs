@@ -20,9 +20,9 @@ const LIVE='test/pins/';
 const SELF=new Set(['src/scripts/zone-snapshot-guard.mjs','src/scripts/zone-snapshot-guard.d.mts',BASELINE,'test/zone-snapshot-guard.test.ts']);
 const TEXT=/\.(?:json|ts|mts|mjs|js|cjs|tsx)$/u;
 // J506 (Jake, 2026-11-23): Brasscap Mesa's export is the one zone copy kept on purpose (src/scripts/corpus-export.mjs
-// --zone brasscap-mesa rebuilds it from a shard-brasscap commit). It passes only at the current format: an older export is
+// --zone brasscap-mesa --as mesa rebuilds it from a shard-brasscap commit). It passes only at the current format: an older export is
 // a snapshot like any other.
-const KEPT_EXPORTS=new Set(['test/fixtures/corpus/brasscap-mesa/shard.json']);
+const KEPT_EXPORTS=new Set(['test/fixtures/corpus/mesa/shard.json']);
 /** Short names the tree uses for zones beside their slugs. */
 const ALIASES=['dunes','nine','nine-dragon','pine','nalati','sunscar','brasscap','driftwood','mossgate','glowfen'];
 const PIN_RECORD=/["']?slug["']?\s*:\s*["'][a-z0-9-]+["'][^{}]{0,400}?["']?(?:hash|sha256)["']?\s*:\s*["'][0-9a-f]{64}["']|["']?(?:hash|sha256)["']?\s*:\s*["'][0-9a-f]{64}["'][^{}]{0,400}?["']?slug["']?\s*:\s*["'][a-z0-9-]+["']/u;

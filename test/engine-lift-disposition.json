@@ -6397,7 +6397,7 @@
       "./fixtures/nalati-goldenKing-original.json",
       "../src/shards/nalati-grasslands/data/bossArenaRoom.json",
       "./fixtures/nalati-king-continuation",
-      "./proof/nalati-grasslands/king",
+      "./proof/plains/king",
       "../src/shards/nalati-grasslands/generators/layout"
     ],
     "sourceRevision": "6dcc052fa686a053423396ac4a50c1a537b66d8e"
@@ -6778,7 +6778,7 @@
       "../src/shared/engine/physics/rapier",
       "@wildshard/engine/host/headlessProduct",
       "./fixtures/builtProduct",
-      "./proof/nalati-grasslands/nativeAssets",
+      "./proof/plains/nativeAssets",
       "./fixtures/nalati-product-source",
       "./fixtures/nalati-strikes",
       "../src/shards/nalati-grasslands/generators/ecology.mjs"
@@ -13225,7 +13225,7 @@
     "file": "test/sky-roost-verbs.test.ts",
     "outcome": "migrated",
     "target": "test/sky-roost-verbs.test.ts",
-    "decision": "CI21 C8 verified destination landing (mini-ci21b): every original case and assertion runs in shard-sky-reach blocking pnpm test:shards on engine 0.1.32; no cases retired. Installed-engine loader. Runner sky-roost-run.ts, SkyTape (test/proof/far-reach/tape.ts) and the far-reach proof worker moved with it; the session takes the shard sky-verbs prepare module by URL (engine 0.1.32 productSession); physics from the installed engine rapier package (identical bytes).",
+    "decision": "CI21 C8 verified destination landing (mini-ci21b): every original case and assertion runs in shard-sky-reach blocking pnpm test:shards on engine 0.1.32; no cases retired. Installed-engine loader. Runner sky-roost-run.ts, SkyTape (test/proof/cliff/tape.ts) and the far-reach proof worker moved with it; the session takes the shard sky-verbs prepare module by URL (engine 0.1.32 productSession); physics from the installed engine rapier package (identical bytes).",
     "originalTests": [
       "Sky earns the roost with actual fan swings, while the same walk without swings cannot"
     ],
@@ -13300,7 +13300,7 @@
     "file": "test/signal-quest-verbs.test.ts",
     "outcome": "migrated",
     "target": "test/signal-quest-verbs.test.ts",
-    "decision": "CI21 C9 verified destination landing (mini-ci21b): every original case and assertion runs in shard-dunes blocking pnpm test:shards on engine 0.1.32; no cases retired. Installed-engine loader. Runner signal-story-run.ts and the SignalTape witness (test/proof/sunscar-dunes/witness.ts) moved with it; the replay keeps the original no-folder HeadlessSimulation harness (engine 0.1.32 productSession with the built folder diverges at tick ~9300, reported).",
+    "decision": "CI21 C9 verified destination landing (mini-ci21b): every original case and assertion runs in shard-dunes blocking pnpm test:shards on engine 0.1.32; no cases retired. Installed-engine loader. Runner signal-story-run.ts and the SignalTape witness (test/proof/desert/witness.ts) moved with it; the replay keeps the original no-folder HeadlessSimulation harness (engine 0.1.32 productSession with the built folder diverges at tick ~9300, reported).",
     "originalTests": [
       "Signal earns the full quest and a bounded Matriarch storm retry through real input replay"
     ],

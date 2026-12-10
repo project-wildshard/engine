@@ -1,7 +1,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- Bind the actual earned continuation and input ledger between two bounded children.
 import {createHash} from 'node:crypto';
 import * as v from 'valibot';
-import type {TitanBowCursor} from '../../proof/nalati-grasslands/titanCombat';
+import type {TitanBowCursor} from '../../proof/plains/titanCombat';
 import {HeadlessTapePlanSchema,HeadlessTapeReportSchema,TickCommandSchema} from '../../../src/shared/host/tickProtocol';
 
 const natural=v.pipe(v.number(),v.safeInteger(),v.minValue(0));

@@ -6,7 +6,7 @@ import { folderTarball } from '../src/cook/game/folderTarball';
 import { openShardfile, shardHalf, type OpenShardfile } from '../src/cook/game/shardCook';
 
 test("a fence shard's phone whole pack carries its own slot set, not another music folder", () => {
-  const shard = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), { preparationOnly: true });
+  const shard = openShardfile(folderTarball('test/fixtures/corpus/mesa'), { preparationOnly: true });
   const dir = `/assets/${shard.slug}/music/${shard.slug}-piano/`;
   const paths = [`${dir}music.json`, `${dir}island-calm-05125ed8.m4a`, `${dir}island-tension-7faf0468.m4a`];
   const mounts = [...paths, `/assets/${shard.slug}/music/another/calm-00000000.m4a`].map((url, index) => ({

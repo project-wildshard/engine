@@ -16,7 +16,7 @@ import {folderHeadlessSections} from '../../../src/shared/host/headlessSections'
 import {runNativeHeadlessTape,type HeadlessTapeSegment} from '../../../src/shared/host/headlessTape';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import {prepareHeadlessRuntime} from '../plains-verbs';
-import {nalatiCampTalkTape} from '../../proof/nalati-grasslands/verbTape';
+import {nalatiCampTalkTape} from '../../proof/plains/verbTape';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
 const directory=builtFolder('nalati-grasslands'),product=await loadHeadlessFolder(directory),source=product.shardfile;

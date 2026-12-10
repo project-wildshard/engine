@@ -74,7 +74,7 @@ it('still admits and cooks a stored shardfile carrying legacy KTX2', async () =>
 }, 60_000);
 
 it('lists a fetched phone texture blob once and still carries a texture outside the fence', () => {
-  const held = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const held = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const discovery = pageTable(), discoveryPath = 'mounts/discovery.json';
   const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
   const blob = (bytes: Uint8Array, suffix: string) => {
@@ -104,7 +104,7 @@ it('lists a fetched phone texture blob once and still carries a texture outside 
 });
 
 it('lists the phone ARM texture once when the ground layer has two aliases', async () => {
-  const shard = openShardfile(folderTarball('test/fixtures/corpus/brasscap-mesa'), {preparationOnly: true});
+  const shard = openShardfile(folderTarball('test/fixtures/corpus/mesa'), {preparationOnly: true});
   const arm = `/assets/${shard.slug}/tex/forest_ground_04/arm.png`;
   const pixels = new Uint8Array(await sharp(png).resize(16, 16).png().toBuffer());
   const inputs = new Map([[`/shardfiles/${shard.slug}/discovery.json`, pageTable()], [arm, pixels]]);
