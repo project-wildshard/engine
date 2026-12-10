@@ -144,3 +144,13 @@ landing (a land would have cancelled that run again).
   write-back, field layout, variant far images). The engine
   typechecks against 0.101 unchanged, and 239 related test files pass
   on it. The cook again records the same output at 1.39.0.
+
+## Landing 0.101 with the open-plot pins
+
+- v0.1.133 went live on both channels at 01:04Z. The train paused
+  once at 00:44Z on "Could not run gh release from the release
+  checkout" with no stderr; rerunning release-now resumed past it,
+  so it looks transient.
+- The API now serves 0.101.0 (api-server v0.41.15). The held pin and
+  the readers land together with the ten r5 open-plot pins (ember-forge
+  through sky-harbor). The staging pin refresh had nothing more to add.
