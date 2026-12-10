@@ -179,8 +179,8 @@ export class WorldScenePlacement {
    * T3 (one draw per model): an instanced or merged placement spanning tiles, not drawn into a set nor following a copy,
    * draws all its copies in one draw, each resident tile drawing its range of it (its copies' instances, or its copies'
    * triangles by centroid: `tiledMesh`), so tiling never multiplies its draws. FC12 (G913): an instanced one culled per
-   * copy too (Nine's facade pieces and crowd, one draw per tile each): its culler keeps only the resident tiles' copies.
-   * Also on a forest view (Pine's boulders, stumps and logs): the forest hands the view, the culler follows the tiles.
+   * copy too (one zone's facade pieces and crowd, one draw per tile each): its culler keeps only the resident tiles' copies.
+   * Also on a forest view (a second zone's boulders, stumps and logs): the forest hands the view, the culler follows the tiles.
    */
   private ranged(): boolean {
     const row = this.row, cull = row.cull;
@@ -355,7 +355,7 @@ export class WorldScenePlacement {
     const tiles = this.spans() ? this.copyTiles() : row.poses.map(pose => [tileKey(tileOf(pose.x, pose.z))]), id = `${row.piece?.id ?? definition.id}.coarse`;
     const drawn = (i: number): boolean => { for (const tile of tiles[i] ?? []) if (rendered(tile)) return true; return false; };
     // a model that builds a whole object draws `single` (one object per copy): its few copies hide by tile each frame.
-    // PF10: a row its fine tiles batch (Pine's crags) batches its stand-in too, one draw for all its parts, not one per part
+    // PF10: a row its fine tiles batch (one zone's crags) batches its stand-in too, one draw for all its parts, not one per part
     const single = row.draw === 'single', draw = single ? 'single' : row.draw === 'batched' ? 'batched' : 'instanced';
     const prepared = await poseCopies(row.poses, scope), slice = slicer();
     const placed = await withOwner(scope, () => placeSliced(model, prepared, { ctx: sharedModelContext(world.sky, world.game), registry: world.registry,

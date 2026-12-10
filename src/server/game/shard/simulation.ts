@@ -463,7 +463,7 @@ export interface ShardfileSimulation {
   groups: ReadonlyMap<string, DeclaredGroupPolicy>;
   crowds: PreparedCrowds['policies'];
   movers: MoverRuntime | undefined;
-  /** MIRROR-SALT-ZONE MSZ9b: its `world/vehicles` docks' vehicles, when it has any. */
+  /** MSZ9b: its `world/vehicles` docks' vehicles, when it has any. */
   vehicles: VehicleRuntime | null;
   /** CC40b1: the riding primitive, when a species declares a mount. */
   riding: DeclaredRiding | null;
@@ -543,7 +543,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const water = ports.water ?? new WaterBodies();
     if (ports.water === undefined) for (const row of [...shard.water].sort((a, b) => Number(a.kind === 'sea') - Number(b.kind === 'sea'))) water.add(declaredWaterBody(row, hostWaterClock(host, shard.rows)), host.scope);
     // ONE-FORMAT OF40a: the `water.sea` primitive from a plain upload. A declared sea row gives the player its water (wade,
-    // swim, the swell), as Driftwood's native host does; a native product keeps installing its own.
+    // swim, the swell), as one zone's native host does; a native product keeps installing its own.
     const sea = ports.water === undefined && shard.runtime === null && !host.embedded && !host.hasWater ? water.sea : null;
     // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`)
     if (sea !== null) { const swell = sea.swellAt; host.useWater({ surfaceAt: sea.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
@@ -740,7 +740,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       }),
       goals: { items: (player, item) => hostBags(host)?.of(player).count(item) ?? 0,
         placeTags: player => { const at = host.players.get(player)?.position; return at === undefined ? [] : questTags.tagsAt(at.x, at.y, at.z); } },
-      // MIRROR-SALT-ZONE MSZ31: a race's `ride` reads a seat in a vehicle, the hoverboard, or foot (the vehicles install below)
+      // MSZ31: a race's `ride` reads a seat in a vehicle, the hoverboard, or foot (the vehicles install below)
       ride: player => hostVehicles(host)?.seatOf(player) !== undefined ? 'vehicle' : host.players.get(player)?.board.on === true ? 'board' : 'foot',
       // MSZ33: a race's rival is a vehicle the server's runtime drives for each run
       rival: { start: (player, race) => { hostVehicles(host)?.startRival(player, race); }, finished: (player, race) => hostVehicles(host)?.rivalFinished(player, race) ?? false,
@@ -835,7 +835,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     installSimReads(host, ports.sections?.get('sim/reads')); // H18: what the sim reads of a body or a slot, as project modules
     // All individual/custom aliases and encounter recipes have admitted successfully before setup draws or group work.
     const groups = preparedGroups.install(ports.restoring ?? false);
-    // MIRROR-SALT-ZONE MSZ9b: the docks' vehicles, on the wire and in the saves, before the first physics step
+    // MSZ9b: the docks' vehicles, on the wire and in the saves, before the first physics step
     const vehicleRuntime = installVehicles(host, vehicles, ports.restoring === true || isSimHostRestoring(host));
     // MSZ33: every race's rival drives a vehicle a dock of this shard hands out
     for (const race of shard.quests.races ?? []) if (race.rival !== undefined && !vehicles.docks.some(dock => dock.id === race.rival?.dock)) throw new Error(`Race ${race.id}'s rival has no vehicle dock ${race.rival.dock}`);
@@ -949,13 +949,13 @@ export async function proveAuthoredGrid(source: Shardfile, assets: ReadonlyMap<s
   const goods: Record<string, number> = {}, baselineGoods: Record<string, number> = {};
   // SHARD-SOURCE SS-GF1a1c: a tape's E on a pickup (an item scene that takes a tool off its stand, `world.pickup`) runs
   // the kit as a data cell's page does (cellWorld): the take and the quest flag it raises. Without the kit the press ran
-  // only the prompt's script scene, so Glowfen's lanterns filed no flag and its proof could never finish. The caller
+  // only the prompt's script scene, so one zone's lanterns filed no flag and its proof could never finish. The caller
   // installs it (`installDeclaredKitItems`; this module cannot import it: the kit's native items import this one).
   const takes = (sim: ShardfileSimulation): void => {
     const kit = kitOf?.(sim) ?? null;
     if (kit === null) return;
     const scene = sim.interact, lead = (): string | undefined => sim.host.players.keys().next().value;
-    // TEMPLATE-E2E TC-NE5: a tape names a prompt by its id; on an item action's prompt (Mossgate's chest refills the
+    // TEMPLATE-E2E TC-NE5: a tape names a prompt by its id; on an item action's prompt (a second zone's chest refills the
     // lantern) the page sends the prompt's scene (`clientScene`), so the kit is handed that scene, as the page's press is
     const items = new Set((source.targets.itemActions ?? []).map(row => row.scene));
     // only while that prompt is the one the player's E would pick, as the page offers it

@@ -224,7 +224,7 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
   }
   const identity = { id: source.identity.slug, seed: source.identity.seed };
   if (plan.level.id !== identity.id || plan.level.seed !== identity.seed) throw new Error('Native runtime simulation identity mismatch');
-  // MIRROR-SALT-ZONE MSZ9b: the product's `world/vehicles`, run by `VehicleRuntime` beside the declared movers
+  // MSZ9b: the product's `world/vehicles`, run by `VehicleRuntime` beside the declared movers
   const vehicles = provided.sections !== undefined ? shardVehicles(source, provided.sections) : decks === undefined ? shardVehicles(source) : folderVehicles(decks);
   return { ...plan, install: (host, context) => {
     installRoomRespawn(host, places, placement);
@@ -250,8 +250,8 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
     plan.install(host, context);
     if (carried.length > 0) registerInstalled(host, 'movers'); // SS3
     installVehicles(host, vehicles, context.restoring);
-    // SERVER-PARITY HS2: every other declared mover the page stands on (Driftwood's moored boat, a `platform` on the swell), when
-    // the plan has no mover motion of its own. A plan that drives movers (Far Reach's recipe) owns them all, its skipped rows too.
+    // SERVER-PARITY HS2: every other declared mover the page stands on (one zone's moored boat, a `platform` on the swell), when
+    // the plan has no mover motion of its own. A plan that drives movers (a second zone's recipe) owns them all, its skipped rows too.
     // Rope chains stay with the rope decks above (NL5). Its own step, joined: a room saved before HS2 has none and builds them.
     const rows = shardRows(host).bodies, planMoves = declared.some(row => rows.has(`script:${row.id}`) && row.carry === undefined);
     const moored = planMoves ? [] : declared.filter(row => row.carry === undefined && row.kind !== 'chain');

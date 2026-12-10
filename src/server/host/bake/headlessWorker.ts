@@ -45,8 +45,8 @@ await runTickWorker(async raw => {
     const { loadHeadlessFolder } = await import('../headlessFolder');
     return openWorldAdapter({ shard, assets: payload.assets, rapier, product: await loadHeadlessFolder(payload.product) }, payload.snapshot);
   }
-  // SERVER-PARITY HS1 left: a runtime plan carried as sections, with no product, still ticks the bare resident. Far Reach's and
-  // Dunes' proof witnesses build their checkpoints that way; moving it to `openWorldAdapter` re-records them.
+  // SERVER-PARITY HS1 left: a runtime plan carried as sections, with no product, still ticks the bare resident. Two
+  // zones' proof witnesses build their checkpoints that way; moving it to `openWorldAdapter` re-records them.
   // oxlint-disable-next-line typescript/no-deprecated -- HS1 left, above
   if (sections.has('sim/runtime-plan')) return createNativeHeadlessAdapter({ shard, assets: payload.assets, rapier, sections }, payload.snapshot);
   let commands: ReadonlyMap<string, number> = new Map();

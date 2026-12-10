@@ -133,6 +133,10 @@ Three commits, by area (the journal hook wants a line in each):
 - batch 2: 34 files in client game grid and shardfile.
 - batch 3: 26 files in server and shared, with the pruned baseline
   and this section.
+- batch 4: 15 of the 25 held files, once their main edits had landed
+  (same rules, same identity check: all 15 identical). Baseline 85
+  names in 26 files to 21 in 11. `streamedCover.ts` keeps its one: a
+  `far` and a `reach` in code, a line apart.
 
 ## HA27: the profilers' v1 names
 

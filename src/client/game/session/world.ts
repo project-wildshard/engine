@@ -101,7 +101,7 @@ async function buildWorld(ctx: Awaited<ReturnType<typeof dataStage>>, level: Lev
   // what the view-dependent layers (ground cover, grass, mist) fill around: the player, or Explore's free camera (E66)
   const viewer = (): THREE.Vector3 => (world.freeCamera ? game.camera.position : player.position);
   boot.runtime.viewer = viewer;
-  // a structure-first shard (ShardManifest.ground.structures, Nine Dragon Stack): no ground cover / cabins / props / walkways — its world is built in the props step
+  // a structure-first shard (ShardManifest.ground.structures, one zone): no ground cover / cabins / props / walkways — its world is built in the props step
   const built = game.level.ground.structures;
 
   // ── world dressing ──
@@ -111,7 +111,7 @@ async function buildWorld(ctx: Awaited<ReturnType<typeof dataStage>>, level: Lev
     await macrotask(); // boundary · water · horizon each in its own task
     const water = hasPond() ? new (await import('@wildshard/engine/world/pond')).Water(sky, forest.trees, { ...(chunk.pondClip === undefined ? {} : { clip: chunk.pondClip }), ...(chunk.pondLilyExclusions === undefined ? {} : { lilyExclusions: chunk.pondLilyExclusions }) }).build() : null;
     if (water) game.rootScene.add(water.group);
-    // PH-L9: Pine Hollow's creek, waterfall, plunge foam and spray (two draws; they run on the wind clock)
+    // PH-L9: one zone's creek, waterfall, plunge foam and spray (two draws; they run on the wind clock)
     const streams = null;
     await macrotask();
     // the booted spec's declared horizon only (G552: no engine default); in the grid it yields to the cube (gridLevel, G99)
@@ -128,7 +128,7 @@ async function buildWorld(ctx: Awaited<ReturnType<typeof dataStage>>, level: Lev
       // for them (finish.ts), shown whole at control instead of fading in after it
       horizonReady = matte.load(undefined, true);
     }
-    // the painted land horizon (Pine Hollow, PH-L5) likewise: its phone pack was read 0.2 s after control (DL17)
+    // the painted land horizon (one zone, PH-L5) likewise: its phone pack was read 0.2 s after control (DL17)
     const painted = horizon.painted;
     if (painted !== null) horizonReady = Promise.all([horizonReady, painted.load(true)]).then(() => undefined);
     // observed now (sp-x6): an early refusal must not surface as an unhandled rejection before the loader's own failure;

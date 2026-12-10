@@ -162,7 +162,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
   const speedLines = new SpeedLines(); // dodge / lunge edge streaks
   const perf = new Perf(game); // frame meter: top-left on desktop, PAUSE's row on phones (?perf=0 hides)
   const minimap = new Minimap(); // circular minimap (Heightfield is installed by now)
-  if (chunk.hud?.dayBadge === true) minimap.showDayBadge(); // the sun / moon on its rim (Nalati)
+  if (chunk.hud?.dayBadge === true) minimap.showDayBadge(); // the sun / moon on its rim (one zone)
   const fullMap = new FullMap(minimap); // the menu's MAP tab (Menu.ts mounts it); tap the minimap / M to open
   const keepAlive = new KeepAlive(game.engineScope); // the session's Game: a same-page re-entry (ZE10a2) retires it with the Game
   let gridBackgroundReady = false;
@@ -214,7 +214,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
   if (grid === null) installShardHoverSpeed(player, game.levelScope, manifest.hoverSpeedClass);
   await step('menu', async (p) => { // the cards' art in memory before the title builds its deck (showIntro below)
     // + the practice room's dummies when this boot lands in it (a travel in arena mode): full on its first frame (E291). Any
-    // other boot loads them when the room opens, in every mode (G187: −33.6 MB of GL on Pine; SF47 made it the only path).
+    // other boot loads them when the room opens, in every mode (G187: −33.6 MB of GL on one zone; SF47 made it the only path).
     const practice = isDev() && session.arrival?.mode === 'arena' ? prepareArena().then(room => room.preload()) : null;
     if (pageMode() !== 'grid' && !exploreApp) await (menuLoad ?? startMenuPreload(files, chunk)).wait(p); // the grid has no title deck (data.ts)
     await practice; // the grid's streaming is covered by its entry reveal (G98, below), not the loading screen
@@ -228,7 +228,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     player.spawn(arrivalSpawn.x, arrivalSpawn.z, arrivalSpawn.yaw, arrivalSpawn.y); if (!boot.handoff?.arrive) { const y = boot.runtime.hooks.spawnFloor?.(player.position.x, player.position.z); if (y !== undefined) player.position.y = y; }
   };
   const respawn = () => { toSpawn(); music.sting('death'); };
-  // every play has fall recovery (ENG-18): a level without authored bounds, Driftwood, gets a fall floor; in the grid the horizontal check is the grid's
+  // every play has fall recovery (ENG-18): a level without authored bounds (one zone) gets a fall floor; in the grid the horizontal check is the grid's
   const authoredBounds = resolveLevelBounds(game.level.bounds, boot.runtime.hooks);
   const bounds = playBounds(authoredBounds, grid !== null);
   // SS6b: in the grid the home cell's floor is read at the player's x/z, by the rule its room reads (`fallFloor.ts`'s `shardPlayArea`)
@@ -354,11 +354,11 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     const q = queuedCount(), badge = String(q); noteDisc.classList.toggle('queued', q > 0); if (noteBadge !== null && noteBadge.textContent !== badge) noteBadge.textContent = badge; // FC14: only on change
   };
   onReview(syncNoteDisc);
-  progress.onEarned = (d) => { if (app.events.ask('feat.toast', { id: d.id, ...(d.event === undefined ? {} : { event: d.event }), allowed: true }).allowed) hud.toast(`Achievement · ${d.name} — title unlocked: ${d.title}`); if (!audio.cue('cue.feat.earned')) audio.hitMarker(); }; // a Nalati chapter's own caption announces its title
+  progress.onEarned = (d) => { if (app.events.ask('feat.toast', { id: d.id, ...(d.event === undefined ? {} : { event: d.event }), allowed: true }).allowed) hud.toast(`Achievement · ${d.name} — title unlocked: ${d.title}`); if (!audio.cue('cue.feat.earned')) audio.hitMarker(); }; // a shard chapter's own caption announces its title
   const masterGain = () => { if (!audio.muted) audio.master.gain.setTargetAtTime(0.6 * getNumber('volume'), audio.ctx.currentTime, 0.05); };
   onNumber('volume', masterGain);
 
-  const hands = new Hands(sky, game.camera, swimArms ?? null); // the swimming hands (shown only while player.swimming): the shard's arm rig swimming (Driftwood, E334), else white gloves
+  const hands = new Hands(sky, game.camera, swimArms ?? null); // the swimming hands (shown only while player.swimming): the shard's arm rig swimming (one zone, E334), else white gloves
   const combatCues = new CombatCues(kit.combatCues(audio, boot.runtime.hooks.meleeSilent === true));
   if ('onHeavy' in crossbow) crossbow.onHeavy = () => { combatCues.cue(crossbow.row.cues?.heavy ?? 'cue.sword.heavy'); };
   // Content cue routing retains each weapon's existing sound source and fallback.
@@ -382,7 +382,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     if (killed) { kills++; audio.kill(); }
     buzz(killed ? HAPTIC.kill : HAPTIC.hit);
   };
-  // aim assist reads the live array; Nalati hands it a filtered copy each frame (B9 / B15: a wolf hidden in long grass, the
+  // aim assist reads the live array; one zone hands it a filtered copy each frame (B9 / B15: a wolf hidden in long grass, the
   // horse you ride and the camp horses / Tulpar are not targets — the sabre's pass side reads the same list)
   const aimList: AimTarget[] = [];
   setAimTargets(aimList);
@@ -397,8 +397,8 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     onPickup: (row) => { audio.hitMarker(); music.sting('pickup'); hud.pickupCard({ name: row.ui.name, icon: row.ui.icon }); },
     hold: params.get('weapon') === 'iron' ? 'weapon.sword-iron' : undefined });
   await weapons.settleSelection();
-  // ── Nalati's adventure (NALATI-MERGE Q1–Q5: the camp's people, the quest line, places with saved discovery on the full map;
-  // src/shards/nalati-grasslands/adventure.ts on the shared quest core) — null on any other shard ──
+  // ── one zone's adventure (Q1–Q5: the camp's people, the quest line, places with saved discovery on the full map;
+  // src/shards/<slug>/adventure.ts on the shared quest core) — null on any other shard ──
   // Registered cosmetics restyle the held model and persist in this shard's locker.
   const weaponModel = (w: SkinDef['weapon']) => { const model = weapons.get(w).model; return model instanceof THREE.Group ? model : null; };
   const wearSkin = (skin: SkinDef) => { const m = weaponModel(skin.weapon); if (m) { applySkin(m, skin, sky); effects.sync(weapons.get(skin.weapon), [{ id: `effect.finish.${skin.id}` }]); } skins.wear(skin.weapon, skin.id); };
@@ -410,7 +410,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     if (player.link === null) progress.recordKill(a.kind, a.variant);
   };
   // E314 stage 3: the body shadow (ShardManifest.bodyShadow, src/engine/player/BodyShadow.ts) — hidden off play (the title, a practice
-  // room, the free camera / tour) — and Driftwood's keepsakes (src/shards/driftwood-isle/loot/keepsakes.ts): the sea glass chime + charms,
+  // room, the free camera / tour) — and a second zone's keepsakes (src/shards/<slug>/loot/keepsakes.ts): the sea glass chime + charms,
   // the trophy plaques and drops, the captain's hat; chains onKill after the loot's coin bursts
   const bodyShadow = chunk.bodyShadow === true
     ? installBodyShadow({ game, player, hidden: () => !hud.entered || practiceRoom.open || world.freeCamera || world.tour.active || explore?.active === true })
@@ -429,7 +429,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     trauma: (value) => CameraFX.for(game).addTrauma(value),
   });
   animals.onSound = (name, pos) => { audio.animal(name, pos, player.position, player.yaw); };
-  // E297 fight rules (Driftwood): an amber edge chevron toward an enemy winding up where you can't see it (src/client/engine/ui/WindupWarn.ts);
+  // E297 fight rules (one zone): an amber edge chevron toward an enemy winding up where you can't see it (src/client/engine/ui/WindupWarn.ts);
   // chained after the wind-up's sound cue
   const windupWarn = grid !== null || Number.isFinite(game.level.fight.attackers) ? new WindupWarn<(typeof animals.animals)[number]>() : null;
   // the session owns the wind-up hook: the typed 'ai.windup' event first (listeners subscribe there), then the sound cue, then the edge chevron
@@ -448,7 +448,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
       const d = a.position.distanceTo(player.position);
       if (d < 60) near++;
       if (a.motor !== null) motors++;
-      if (a.state === 'charge' || a.state === 'stalk' || a.state === 'attack' || (a.state === 'sidestep' && d < 80)) chase++; // 'sidestep' = a Pine Hollow fight owns it (pinehollow/ctx.ts SCRIPTED): the elite, the bull's rivals
+      if (a.state === 'charge' || a.state === 'stalk' || a.state === 'attack' || (a.state === 'sidestep' && d < 80)) chase++; // 'sidestep' = a zone's fight owns it (<slug>/ctx.ts SCRIPTED): the elite, the bull's rivals
       else if (a.state === 'flee') flee++;
     }
     const ph = app.physics;
@@ -476,7 +476,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
   player.onLunge = () => { audio.lunge(); buzz(HAPTIC.lunge); };
   player.onLand = (hard) => playerHurt.fall(hard);
   // ── death (E295): a fade to dark with a "Mauled by a brown bear / respawning at Wreck Cove" card (src/client/engine/ui/DeathFade.ts),
-  // the respawn under the dark at the last named place you reached (src/game/LastPlace.ts; Driftwood's places, the spawn
+  // the respawn under the dark at the last named place you reached (src/game/LastPlace.ts; the shard's places, the spawn
   // when none), input frozen and no hit taken until the view is back. A boss fight's death keeps its own checkpoint. ──
   // QA 11-13 (Jake: "It needs a button, a Respawn now button"): its words live here, in the session, not in the engine table the title carries
   const deathFade = new DeathFade({ now: 'Respawn now', waiting: 'Respawning…' });
@@ -538,8 +538,8 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     },
   });
   // ── first-time control hints (E308, src/client/engine/ui/FirstHints.ts: every shard's one system; after main's onJump / onDodge, which
-  // it chains): a label + pulsing ring on the touch control the first time it matters. Driftwood feeds its six triggers
-  // (src/shards/driftwood-isle/firstMinutes.ts); another shard shows none until it feeds its own ──
+  // it chains): a label + pulsing ring on the touch control the first time it matters. One shard feeds its six triggers
+  // (src/shards/<slug>/firstMinutes.ts); another shard shows none until it feeds its own ──
   const firstHints = new FirstHints(player, { touch: touchControls.active, paused: () => !hud.entered || hud.paused || deathFade.active || away() || world.freeCamera || world.tour.active || firstPlayCardUp() });
   game.onUpdate((dt) => { firstHints.update(dt); }, 'first hints');
 
@@ -760,13 +760,13 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
       musicPoll = t;
       syncNoteDisc(); // the ✎ disc follows entered / the touch layer / the Quick note switch, once a second
       if (music.state.mode !== 'combat' && music.state.mode !== 'menu') {
-        // (the steppe's herds and the flock dog go 'alert' as you ride by: only a hostile one lifts Nalati's score — NALATI-MERGE A2)
+        // (the steppe's herds and the flock dog go 'alert' as you ride by: only a hostile one lifts one zone's score — A2)
         const noticed = animals.animals.some((a) => a.alive && (a.state === 'alert' || a.state === 'stalk') && (!alertOnlyHostile || a.aggressive) && a.position.distanceTo(player.position) < 40);
         music.setState({ mode: noticed ? 'alert' : 'calm', intensity: noticed ? 0.5 : 0 });
       }
     }
     boundary.update(dt, t);
-    // Driftwood's ocean · boat · palms · gulls · bridge planks · seabed · cove · shrine: its plugin's systems (src/shards/driftwood-isle/world/systems.ts)
+    // one zone's ocean · boat · palms · gulls · bridge planks · seabed · cove · shrine: its plugin's systems (src/shards/<slug>/world/systems.ts)
     mark('world');
     hands.update(dt, player);
     mark('player');
@@ -804,7 +804,7 @@ async function buildPlay(ctx: Awaited<ReturnType<typeof loadoutStage>>) : Promis
     mark('audio');
 
     // nearest interactable: standalone and in the grid's home frame the page runtime's own; inside an entered runtime cell
-    // (Sky Reach's RIDE, a cell's talk / pickup / open) that cell's own, in its frame (grid-interact, src/client/game/grid/enteredInteract.ts)
+    // (one zone's RIDE, a cell's talk / pickup / open) that cell's own, in its frame (grid-interact, src/client/game/grid/enteredInteract.ts)
     if (exploreApp) return;
     const physics = app.physics;
     const homeActive = grid === null || gridLive === null;

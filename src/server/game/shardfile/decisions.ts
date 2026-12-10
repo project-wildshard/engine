@@ -389,7 +389,7 @@ export class ShardDecisions {
   }
   /** The player the running binding deals with; between bindings, the host's. */
   private get player(): DecisionRuntime['player'] { return this.dealing ?? this.sim.player; }
-  /** Meta MOSSGATE-ZONE MZ20: who a strike at `handle` lands on. The player handle is the player this binding deals with
+  /** MZ20: who a strike at `handle` lands on. The player handle is the player this binding deals with
    *  (OF25a: nearest its creature, or nearest `near` for a move's strike outside the script's call), never the id the
    *  handle table took at install: on a server of two that was always the first player, so a boss struck only at them. */
   private targetId(handle: number, near?: { x: number; y: number; z: number }): string {

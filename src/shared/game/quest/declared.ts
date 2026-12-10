@@ -46,9 +46,9 @@ export interface QuestDataPorts {
   script?: QuestScriptPorts;
   fact?: (name: string, entity: string) => void;
   coins?: (quantity: number, entity: string) => void;
-  /** MIRROR-SALT-ZONE MSZ31: how a player moves now, for a race that names its `ride`; without it every run is admitted. */
+  /** MSZ31: how a player moves now, for a race that names its `ride`; without it every run is admitted. */
   ride?: (player: string) => RaceRide;
-  /** MIRROR-SALT-ZONE MSZ33: the server's rivals, for a race that names one; without it a rival race runs as a plain one. */
+  /** MSZ33: the server's rivals, for a race that names one; without it a rival race runs as a plain one. */
   rival?: RaceRivalPort;
 }
 /** MSZ33: a race's rival, driven by the server's vehicles for each player's run. */

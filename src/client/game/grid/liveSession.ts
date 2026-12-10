@@ -154,7 +154,7 @@ export interface LiveGridPage {
   readonly crossingSaveReady?: (instance: string) => GridCheckpointResult;
   /** Page-owned script notices; regional scripts never construct another HUD. */
   /** SS6b: the home cell's declared fall floor at a cell-local x/z (`declaredPlayArea(...).floorAt`, the rule its room reads),
-   *  read on every check: a floor read once at the spawn said 25 all over Nine Dragon, where its room says −20 past 200 m.
+   *  read on every check: a floor read once at the spawn said 25 all over one zone, where its room says −20 past 200 m.
    *  Neighbour floors come from their own declarations. */
   readonly homeFloorAt?: (x: number, z: number) => number;
   /** Profile rewards are restricted to the platform's admitted catalogue. */
@@ -243,7 +243,7 @@ const LINK: ReadinessLink = { speed: 30, linkBitsPerSecond: 5_000_000, requestLa
  *  more, plus 8 m, covers the walk to its square. */
 const ROAD_AHEAD = { minSpeed: 8, margin: 1.25, leadMetres: 8 } as const;
 /** J500 rule 1 (QA 11-23-b row 17): the zone just left stays whole beside the road up to the J410 memory refusal line (engine
- *  budgets `memory/loading/*`, 1.5 GB), not the 1.0 GB playing envelope (J445's may-crash target): on a phone Driftwood alone
+ *  budgets `memory/loading/*`, 1.5 GB), not the 1.0 GB playing envelope (J445's may-crash target): on a phone one zone alone
  *  plays 1.18 GB, so the envelope retired it the moment its gate was crossed and walking back in rebuilt it at the gate. */
 /** J500: a tile-ground zone's deferred ground pin asks again after this long */
 const ROAD_GROUND_RETRY_MS = 2000;
@@ -251,7 +251,7 @@ const DEPARTED_PLAYING_BYTES = 1_500_000_000;
 
 /** G598: a preparation that fails (or a road approach abandoned for another crossing, T7) frees its half-built region as a
  *  crossing's retirement does (O20):
- *  its stepped disposal under the loading slice, never one long frame (Driftwood's entry drive held 206 ms here). */
+ *  its stepped disposal under the loading slice, never one long frame (one zone's entry drive held 206 ms here). */
 async function disposeInSteps(region: PreparedRegionalRuntime['region']): Promise<void> {
   const retire = region.retire;
   if (retire === undefined) { region.dispose(); return; }
@@ -278,7 +278,7 @@ export function homeSpawnFeet(height: number | undefined, terrain: () => number,
   return height === undefined ? standing() + 0.5 : Math.max(height, terrain() + 0.1);
 }
 /** QA 11-25 row 152: the outcome of each play install of an entered data cell, on a developer page a performance mark
- *  (`DATA_STAY_MARK`) that shard drills read: nine-dragon's GPU restart drill waits for Nine's plan to install. */
+ *  (`DATA_STAY_MARK`) that shard drills read: one shard's GPU restart drill waits for its plan to install. */
 export const DATA_STAY_MARK = 'wildshard.grid.data-stay';
 export type DataStayOutcome = 'installed' | 'left' | 'refused';
 function noteDataStay(kind: string, instance: string, outcome: DataStayOutcome): void {
@@ -520,7 +520,7 @@ export class LiveGridSession {
       const runtime = this.runtimeRegions.get(instance), flush = (): boolean => true;
       if (runtime === undefined) return { checkpoint: flush, stow: () => { this.keepPrograms('home-edge:cell'); stowGridMount(this.page.traveller); }, interior: () => { this.keepPrograms('home-edge:road'); } };
       // ZE2: the home edge swaps the lights, shadows and kit drawn, so three moves every material to another program key
-      // and releases the old one; walking back linked it again on the edge frame (Pine 133 to 650 ms, every lap). Each side's
+      // and releases the old one; walking back linked it again on the edge frame (one zone 133 to 650 ms, every lap). Each side's
       // programs are pinned as the feet leave it, so the way back finds them compiled.
       const edge = (loadout: GridLoadout): GridLoadout => ({ ...loadout, stow: () => { this.keepPrograms('home-edge:cell'); loadout.stow(); },
         interior: () => { this.keepPrograms('home-edge:road'); loadout.interior(); } });
@@ -781,7 +781,7 @@ export class LiveGridSession {
       loadingUnits('Home region', 1)(1, `${cell.slug} · Physics ${colliders} colliders · Trees ${regional.forest.trees.length} forest records`);
     }
     // Source spawn height may be terrain-derived; query only after its entered world services finish installing. A spawn
-    // with no height stands on the highest surface there, a deck included: terrain alone put Driftwood's pier spawn under
+    // with no height stands on the highest surface there, a deck included: terrain alone put one zone's pier spawn under
     // its deck at water level (E463).
     const at = this.page.traveller.position;
     this.page.traveller.position.y = this.spawnHeight(runtime.queries, at, spawn);
@@ -941,7 +941,7 @@ export class LiveGridSession {
     const page = this.page.runtimePage?.();
     if (page === undefined || page === null) throw new GridCellWaitingError('Regional page services are not ready');
     // PZ22 (WILDSHARD-GAME-8G): Auto picks KTX2 only for a shard whose table is registered (DL17), so the table goes in
-    // before the one texture choice is made; resolved first, Driftwood read "no KTX2 set" and drew images on an iPhone.
+    // before the one texture choice is made; resolved first, one zone read "no KTX2 set" and drew images on an iPhone.
     if (choice.textures === undefined) await registerRegionalTextureTable(manifest);
     const textures = choice.textures ??= resolveRegionalRuntimeTextures(manifest, this.ports.allocator.cost().input), bytes = regionalRuntimeAccountedBytes(retained.admitted, manifest, textures.mode);
     const prepareEntry = async (): Promise<void> => {
@@ -1257,7 +1257,7 @@ export class LiveGridSession {
 
   /**
    * J500: whether a zone built from the road has its ground to draw on: once played its tiles are up; a zone whose world draws
-   * its own ground (`cellGround: 'world'`, Nalati) has it. A zone whose ground is its tiles (Pine) drew its pieces floating over
+   * its own ground (`cellGround: 'world'`, one zone) has it. A zone whose ground is its tiles (a second zone) drew its pieces floating over
    * nothing, so its tiles are pinned first, from the edge nearest the walker (the render-only approach pin a gate uses), and it
    * draws once they are up.
    */

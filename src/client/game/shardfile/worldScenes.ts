@@ -510,7 +510,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
               const result = await geometryIntake.next();
               if (result.done) throw new Error(`Missing scene model read: ${model.id}`);
               const geometry = result.value;
-              // MG9: a phone keeps no idle revisit templates beside the live copies (Pine: 9.6 MB of CPU arrays at control)
+              // MG9: a phone keeps no idle revisit templates beside the live copies (one zone: 9.6 MB of CPU arrays at control)
               finish.push(TIER === 'phone' ? geometry.retire : geometry.done); models.set(model.id, geometry);
               modelProgress(modelIndex + 1, model.id);
               requireSceneOwner(owner);
@@ -583,7 +583,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       // Cold specimens have captured intake. Played consumers keep their maps;
       // late welds prepare their otherwise unused source/surface rows below.
       // G782: a surface or source material's textures load up to MODEL_READ_AHEAD rows ahead and are taken in order, so their
-      // waits overlap (Pine's material intake idled on one row's textures at a time); every other kind, each take, publish
+      // waits overlap (one zone's material intake idled on one row's textures at a time); every other kind, each take, publish
       // and checkpoint stays in order. Started loads are drained before a failure leaves.
       const started = new Map<number, Promise<Material>>();
       const startAhead = (from: number): void => {
@@ -633,7 +633,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
     }
     const sky = ctx.game.runtime?.world?.sky, game = ctx.game.runtime?.world?.game;
     // each library copy (a whole library clones and places its model per call) and each tiled part is a slice's worth:
-    // in one task they were ~117 ms of a 133 ms Nine Dragon world-step frame at phone 4x (~55 ms of clones)
+    // in one task they were ~117 ms of a 133 ms world-step frame in one zone at phone 4x (~55 ms of clones)
     const copies = workSlice(undefined, owner);
     const publishResources = (row: WorldSceneWeld, geometryOf: (library: string, model: string) => BufferGeometry | null | undefined): void => {
       for (const resource of row.resources) {
@@ -671,7 +671,7 @@ async function buildPrepared(ctx: ShardContext, section: WorldScenesSection, res
       const from = residentTileEntry(resident) ?? product.shardfile.spawn, owned = new Map(section.libraries.flatMap(row => row.kind === 'owned' ? [[row.id, row] as const] : []));
       const away = (row: WorldSceneWeld): number => { const at = lateWelds.get(row.id) ?? [0, 0]; return Math.hypot(at[0] - from.x, at[1] - from.z); };
       const late = welds.filter(row => lateWelds.has(row.id)).sort((a, b) => away(a) - away(b));
-      // MG9: the late welds' decoded templates are idle once every late weld has made its copies (Pine: 9.8 MB of CPU arrays)
+      // MG9: the late welds' decoded templates are idle once every late weld has made its copies (one zone: 9.8 MB of CPU arrays)
       const retired: (() => void)[] = [];
       const pending = late.map(row => refinementQueue().add(`weld:${row.id}`, { x: lateWelds.get(row.id)?.[0] ?? 0, z: lateWelds.get(row.id)?.[1] ?? 0 }, async () => {
           const shapes = new Map<string, WorldSceneGeometry>();

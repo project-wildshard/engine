@@ -21,7 +21,7 @@ import { hostClimateWind } from '../weather/climate';
 import { playerVehicle, rivalVehicle, vehicleDockPrompt, vehicleLeavePrompt, vehicleHornRow, vehicleMotionRow, vehicleSeatPrompt, vehicleSeatRow, vehicleWornRow, vehicleWreckRow } from '../../../shared/game/shardfile/wirePrompts';
 
 /**
- * MIRROR-SALT-ZONE MSZ8 and MSZ9: the vehicles a cell's server runs, beside `MoverRuntime`. It spawns each kind from its
+ * MSZ8 and MSZ9: the vehicles a cell's server runs, beside `MoverRuntime`. It spawns each kind from its
  * docks (a `shared` dock's vehicle at once, a `player` dock's on a player's ask, one each, on a clear dock), owns each
  * vehicle's kinematic body and hull (`dockHulls`, the kind's boxes), and steps it with MSZ7's `stepVehicle` from its
  * driver's stick (`driverStick`). A per-player vehicle goes `VEHICLE_IDLE_DESPAWN` s after its driver leaves; a shared one

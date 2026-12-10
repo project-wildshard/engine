@@ -81,7 +81,7 @@ export interface SimCommand extends LocalMovementCommand {
   dive?: boolean; surface?: boolean;
   /** Developer boost held this tick (`hoverSpeed`), where the host allows it: `allowDeveloperBoost`. */
   boost?: true;
-  /** MIRROR-SALT-ZONE MSZ12: a vehicle seat's BRAKE (to a stop, never into reverse), handbrake and horn, held this tick;
+  /** MSZ12: a vehicle seat's BRAKE (to a stop, never into reverse), handbrake and horn, held this tick;
    *  read only by a seated driver's vehicle (`vehicleRuntime.ts` `driverStick`). */
   brake?: true; handbrake?: true; horn?: true;
   /** J116: the body the client says it is locked on: its orbit and side-hop bend round it, if it is real and in reach. */
@@ -735,7 +735,7 @@ export class SimHost {
   waterSurfaceAt(x:number,z:number):number|null{return this.water?.surfaceAt(x,z)??null;}
   /** Whether the host has water (useWater). */
   get hasWater(): boolean { return this.water !== undefined; }
-  /** Register board-only colliders (Sky Reach's hover decks and updraft, `Piece.active` = the player is on the board):
+  /** Register board-only colliders (one zone's hover decks and updraft, `Piece.active` = the player is on the board):
    * enabled only while a player rides, synced every step before physics. Their handles are snapshot state. */
   boardColliders(colliders: readonly { readonly handle: number }[]): void {
     if (this.disposed || this.embedded) throw new Error('Board-only colliders belong to an owned host');

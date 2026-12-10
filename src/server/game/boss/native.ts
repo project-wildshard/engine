@@ -52,8 +52,8 @@ const LANE_STATES = ['none', 'tell', 'run', 'skid'] as const;
 /** A declared spawn row as the fight reads it: its id and spawn group. */
 export interface GroundBossSpawn { readonly id: string; readonly group?: string | undefined }
 /**
- * ONE-FORMAT OF23d: the fight's declared bodies, the `creatures.spawns` rows in its spawn group (its fight step, Pine's
- * `pine.king`). The one of the boss's kind is the boss: the fight raises it in place of the roster's parked body. The rest
+ * ONE-FORMAT OF23d: the fight's declared bodies, the `creatures.spawns` rows in its spawn group (its fight step, one zone's
+ * `<slug>.king`). The one of the boss's kind is the boss: the fight raises it in place of the roster's parked body. The rest
  * are its thralls, by kind (each of an add kind and variant): a summon of a kind with declared thralls stands a fallen or
  * absent one of them, at least one per add lane. Each is out of the world until the fight stands it (absent, as a `when`
  * row is), a retired one leaves again, and a layer hunt stands aside for them all (scripted). The roster keeps every kind

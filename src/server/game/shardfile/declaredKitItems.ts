@@ -3,7 +3,7 @@
 // HOST_PROBE and the lantern never lit. Each player now holds their own runtimes here, fed by their wire: a press with its
 // aim, a held heavy, an equip by slot and a lantern scene. What the lantern burns reaches its owner as owned lines. A blow's
 // status (the whip heavy's poison) goes to the room's status owner (`statusEffects.ts`, HS5).
-// TE-ENG2: a declared lever-action (`kit.lever`) is a seat here too: Pine's per-round cycle (`RangedAction.Cycle`) and a hitscan
+// TE-ENG2: a declared lever-action (`kit.lever`) is a seat here too: one zone's per-round cycle (`RangedAction.Cycle`) and a hitscan
 // along the wire's aim at any body the host holds, population, declared enemies or posts alike. It starts locked; an item scene
 // (a rack's prompt) takes it, and what it holds reaches its owner as owned lines (`leverLines`).
 import { Vector3 } from 'three';
@@ -99,7 +99,7 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
   // A scene a prompt runs is taken only near that prompt: a page may name the scene, but the server judges where its player stands.
   const prompts = new Map<string, { readonly at: readonly [number, number, number]; readonly radius: number }[]>();
   for (const row of shard.targets.interactions) prompts.set(row.scene, [...(prompts.get(row.scene) ?? []), row]);
-  // TEMPLATE-E2E TC-E7: an item action may raise a declared quest flag for the player whose use it accepts (Mossgate's
+  // TEMPLATE-E2E TC-E7: an item action may raise a declared quest flag for the player whose use it accepts (one zone's
   // chest refills the lantern and opens the chest's quest step). The kit takes the prompt, so quests never see it.
   const raise = (player: string, row: { readonly setsFlag?: string }): void => {
     if (row.setsFlag !== undefined) questBooks(host).of(player).flags.set(row.setsFlag);
@@ -114,7 +114,7 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
   const scenes = new Map((shard.targets.itemActions ?? []).filter(row => rows.some(item => item.id === row.item)).map(row => [row.scene, row] as const));
   const flagged = [...scenes.values()].flatMap(row => row.setsFlag === undefined ? [] : [row.setsFlag]);
   if (flagged.length > 0) questBooks(host).claim(flagged);
-  // TEMPLATE-E2E TC-E4 (J361: Mossgate's sword is found on a rack): a melee weapon a rack takes starts on that rack, per player
+  // TEMPLATE-E2E TC-E4 (J361: one zone's sword is found on a rack): a melee weapon a rack takes starts on that rack, per player
   const rackMelee = rackMeleeRows(shard);
   // SHARD-SOURCE SS-GF1a1a: a tool the loadout does not carry and a stand takes starts on that stand, per player
   const rackTools = rackToolRows(shard), stands = standScenes(shard), onRacks = new Set([...rackMelee, ...rackTools]);
@@ -172,7 +172,7 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
         for (const [id, seat] of seated) {
           const lever = levers.get(id); if (lever === undefined) continue;
           seat.sinceEmpty += dt;
-          // Pine's window: an empty gun in hand starts its own reload a beat after the dry pull, and only within its close.
+          // One zone's window: an empty gun in hand starts its own reload a beat after the dry pull, and only within its close.
           const due = seat.taken && holding === id && seat.act.wantsAutoReload && seat.sinceEmpty > lever.profile.autoReload && seat.sinceEmpty < lever.profile.lever.autoReloadClose;
           for (const _event of seat.act.events(dt, due)) { /* The seat has no presentation: the page plays its own cycle. */ }
         }
@@ -231,7 +231,7 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
   const eyeAt = new Vector3(), along = new Vector3(), end = new Vector3(), across = new Vector3();
   const hitscan = (player: PlayerSim, row: LeverRow, profile: LeverProfile, direction: AimCommand['direction'], seq: number): void => {
     eyeAt.set(player.position.x, player.position.y + EYE, player.position.z); along.set(direction.x, direction.y, direction.z).normalize();
-    // The row's hip spread, drawn from the command's own seq as Pine's rounds are (P1-E5.3-E4), so a replay lands the same.
+    // The row's hip spread, drawn from the command's own seq as one zone's rounds are (P1-E5.3-E4), so a replay lands the same.
     if (profile.spreadHip > 0) shotSpread(along, profile.spreadHip * (Math.PI / 180), shotRandom(seq), { radius: profile.spreadRadius, axisScale: 1 }, across);
     const wall = worldHit(host.physics, eyeAt, end.copy(eyeAt).addScaledVector(along, profile.range), 0);
     const hit = nativeRangedHit([...host.entities.values()], eyeAt, along, wall === null ? profile.range : wall.distance), body = hit?.body ?? null;
@@ -240,7 +240,7 @@ export function installDeclaredKitItems(host: SimHost, shard: Pick<Shardfile, 'i
       dir: along.clone(), weaponId: row.id, moveId: row.light.id, headshot: hit.head, attackSeq: seq,
       ...(hit.part === undefined ? {} : { part: hit.part, partMultiplier: hit.multiplier }) });
   };
-  // Pine's trigger (`cycleItem`): a chambered round fires; an empty chamber throws the lever, or starts a reload when the tube is dry too.
+  // One zone's trigger (`cycleItem`): a chambered round fires; an empty chamber throws the lever, or starts a reload when the tube is dry too.
   const pull = (player: PlayerSim, lever: NonNullable<ReturnType<typeof heldLever>>, direction: AimCommand['direction'], seq: number): void => {
     const { seat } = lever, { act } = seat;
     if (!seat.taken || !player.health.alive) return;

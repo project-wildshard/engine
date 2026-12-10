@@ -79,7 +79,7 @@ const MOTION_WINDOW = 0.1, HIT_CHANGE = 5, HIT_QUIET = 0.3, JUMP = 5;
 export interface VehicleDress { readonly look: (kind: VehicleKind, id: string) => VehicleLook | null; readonly fx?: VehicleFxPort }
 
 /**
- * MIRROR-SALT-ZONE MSZ9b: the vehicles on a page, as the server's `VehicleRuntime` puts them on the wire. Nothing steps here:
+ * MSZ9b: the vehicles on a page, as the server's `VehicleRuntime` puts them on the wire. Nothing steps here:
  * each vehicle's `script:` row poses its hull (a kinematic body the page's walk meets, as `FollowedMovers` does a mover's) and
  * its look, and each taken seat's `state` row says who sits where. A per-player vehicle's row comes and goes with it, so its
  * body is made on its first row and freed when its row leaves; a shared dock's stands at its dock from the start.
