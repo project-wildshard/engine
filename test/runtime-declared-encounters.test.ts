@@ -98,6 +98,26 @@ test('the quest page binds its summon to a declared boss encounter beside a runt
   try { plan.install(host, context(false)); expect(fight(host).state).toBe('dormant'); } finally { host.dispose(); }
 }, 120_000);
 
+test('HA29: a posted encounter (no `respawn`) finds its world/waypoints post in the sections the world is given', async () => {
+  const POSTED = 'ha29.posted-fight', fixture = await dunes(), recipe = emptied(fixture.plan), sections = cellSections(fixture);
+  const probe = await prepareRuntimePlan(fixture.shard, fixture.assets, fixture.plan.baked, fixture.plan.recipe, fixture.sections);
+  const ground = probe.ports.heightAt(ARENA[0], ARENA[1]), declared = declaring(fixture.shard, ground);
+  const posted = { ...declared, encounters: declared.encounters.map(({ respawn: _respawn, ...row }) => ({ ...row, id: POSTED })) } as unknown as Shardfile;
+  const posts = [{ id: 'start', kind: 'respawn', at: [0, ground, 0], yaw: 0, start: true },
+    { id: `${POSTED}.respawn`, kind: 'respawn', at: [ARENA[0], ground, ARENA[1] + 20], yaw: 0, encounter: POSTED }];
+  // the posts are only in the sections this world is handed (the report world's), never in the shard's own descriptor
+  const given = new Map(sections);
+  given.set('sim/scripts', parseDecisionScripts(sections.get('sim/scripts')).map(row => ({ ...row, binding: { encounter: POSTED } })));
+  given.set('world/waypoints', { posts });
+  const world = await prepareRuntimeWorld(posted, fixture.assets, fixture.plan.baked, recipe, given);
+  const host = createSimHost(world.level, { ...world.ports, rapier: fixture.rapier });
+  try { expect(world.install(host, context(false)).declared.has(BOSS)).toBe(true); } finally { host.dispose(); }
+  // and with the post nowhere, it is refused by name
+  const bare = await prepareRuntimeWorld(posted, fixture.assets, fixture.plan.baked, recipe, sections);
+  const empty = createSimHost(bare.level, { ...bare.ports, rapier: fixture.rapier });
+  try { expect(() => { bare.install(empty, context(false)); }).toThrow(/names no respawn/u); } finally { empty.dispose(); }
+}, 120_000);
+
 test('a declared boss waits out of the world for its summon, rises with its decision row, and saves', async () => {
   const fixture = await dunes(), recipe = emptied(fixture.plan), sections = cellSections(fixture);
   const probe = await prepareRuntimePlan(fixture.shard, fixture.assets, fixture.plan.baked, fixture.plan.recipe, fixture.sections);
