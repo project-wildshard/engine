@@ -13,7 +13,7 @@ import { publishEntryOwner } from '../src/shared/game/shardfile/entryOwners';
 import { publishBoundQuest } from '../src/shared/game/quest/boundState';
 import { installDeclaredQuestSpawns, type QuestSpawnCapability } from '../src/client/game/quest/chapterDirector';
 import * as spawn from '../src/server/game/population/spawnScript';
-import {frozenDecisionGuest as compileDecisionScripts} from './fixtures/sdk-built/scriptGuests';
+import {pinnedDecisionRows as compileDecisionScripts} from './fixtures/sdk-built/scriptGuests';
 import { parseSpawnScript, spawnScriptRegistries, type SpawnScriptRows } from '@wildshard/format/spawnScripts';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import type { NetClient } from '../src/client/engine/net/client';
@@ -26,7 +26,7 @@ beforeAll(async () => {
     slots: [{ id: 'bird', handle: 1 }], species: [{ id: 'bird', kind: 'heron', variant: 'reed' }],
     sites: [{ id: 'nest', slot: 'bird', point: [3, 4], face: 'player' }], spawns: [{ id: 'bird', species: 'bird', site: 'nest' }],
     fields: [], flags: ['done:watch'], cues: ['puff', 'sound'], channels: ['count'], moves: [],
-    script: { id: 'marsh.spawn', abi: '1.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/marsh.as',
+    script: { id: 'marsh.spawn', abi: '2.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/marsh.as',
       binding: { shard: true }, pages: 1, onFail: 'hold', tick: 10, on: ['tick'], reads: ['flag'], commands: ['flag', 'cue', 'channel'],
       stateVersion: 1, state: [], params: {}, flags: { done: 'done:watch' }, cues: { puff: 'puff', sound: 'sound' }, channels: { count: 'count' } } });
   const built = await compileDecisionScripts([rows.script], spawnScriptRegistries(rows), new Map([['behaviour/marsh.as',

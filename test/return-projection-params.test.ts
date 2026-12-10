@@ -16,7 +16,7 @@ const names={fields:{a:'a',z:'z'},signals:{first:'first',second:'second'},channe
 const registry=(values:readonly string[])=>new Map(values.map((name,index)=>[name,index+1] as const));
 
 test('a v2 return row may declare params, and answers as the same row without them',async()=>{
-  const witness=await pinnedDecisionRows([{id:'paramsFixture',abi:'1.0',side:'sim',module:`blobs/wasm/${'0'.repeat(64)}.wasm`,source:'behaviour/params.as',
+  const witness=await pinnedDecisionRows([{id:'paramsFixture',abi:'2.0',side:'sim',module:`blobs/wasm/${'0'.repeat(64)}.wasm`,source:'behaviour/params.as',
     binding:{shard:true},pages:1,onFail:'hold',on:['signal'],tick:null,reads:['field'],commands:['channel'],...names,stateVersion:1,state:[],params:{home:-12.5}}],
     {fields:registry(['a','z']),signals:registry(['first','second']),channels:registry(['signal','value'])},
     new Map([['behaviour/params.as',`import {Read,Do,Field,Channel,Params} from './generated/paramsFixture';
@@ -25,9 +25,9 @@ test('a v2 return row may declare params, and answers as the same row without th
   const script=witness.rows[0],module=witness.blobs[0];
   if(script===undefined||module===undefined)throw new Error('Missing params witness');
   const answers=(params:Readonly<Record<string,number>>)=>{
-    const owner=new Scope('params-projection'),row={...script,params};
+    const owner=new Scope('params-projection'),row={...script,params,module:`blobs/wasm/${hash}.wasm`};
     try {
-      ReturnProgram.lendModules(owner,new Map([[hash,bytes],[script.module.slice(11,-5),module.bytes]]),[row,{id:'params.projection',module:`blobs/wasm/${hash}.wasm`,
+      ReturnProgram.lendModules(owner,new Map([[hash,bytes]]),[{id:'params.projection',module:`blobs/wasm/${hash}.wasm`,
         side:'sim',abi:2,lane:'project',pages:1,ioBytes:layout.bytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
       const program=ReturnProgram.page({script:row,bytes:'',v2},owner);
       return [program.project('first',{a:1,z:2}),program.project('second',{a:-3.5,z:0})];

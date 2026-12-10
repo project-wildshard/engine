@@ -16,7 +16,7 @@ test('the complete runtime and story grammar preserve original data and serializ
   const runtime = v.parse(QuestRuntimeDocumentSchema, runtimeFixture);
   expect(runtime).toEqual(runtimeFixture);
   expect(encode(runtime)).toHaveLength(29_289);
-  expect(hashImmutableBytes(encode(runtime))).toBe('92d6503d0356e9140fa1362f767f5fd24c12d9512cf81847d66450dc62cb65bf');
+  expect(hashImmutableBytes(encode(runtime))).toBe('ff82a0bea164878b68a499f3270be89b6c69826007037040e2c2f48ea51ce6fa');
   expect(validateNamedJsonSchema(namedJsonSchema(QuestRuntimeDocumentSchema), encode(runtimeFixture))).toEqual(runtimeFixture);
   const fixture = roots['quests/forest-story.json'], input: unknown = JSON.parse(fixture.body);
   const story = v.parse(QuestStoryBindingsSchema, input);

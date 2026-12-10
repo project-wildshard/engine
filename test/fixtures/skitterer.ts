@@ -35,7 +35,7 @@ export function onStrikeDone(strike: i32, hit: bool): void { State.step = 4; Do.
 export function onDeath(by: i32): void { State.step = 5; }
 export function onStop(): void { Do.stop(Clock.self); }
 `;
-export const SKITTERER_ROW = { id: 'sunscar.skitterer.decision', abi: '1.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/skitterer-decision.as',
+export const SKITTERER_ROW = { id: 'sunscar.skitterer.decision', abi: '2.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/skitterer-decision.as',
   binding: { spawnGroup: 'sunscar.skitterers' }, pages: 1, onFail: 'hold', on: ['start', 'tick', 'move.done', 'strike.done', 'death', 'stop'], tick: 10,
   actors: { body0: 'sk.0', body1: 'sk.1', body2: 'sk.2' }, reads: ['nearestPlayer', 'distance', 'strikeState', 'random', 'moving'], commands: ['move', 'strike', 'stop', 'field'],
   moves: { burrow: 'sk.burrow', surface: 'sk.surface', retreat: 'sk.retreat', ring0: 'sk.ring.0', ring1: 'sk.ring.1', ring2: 'sk.ring.2', ring3: 'sk.ring.3' },

@@ -12,7 +12,7 @@
 // request.json is the JSON `["compileScript", [source, options]]`. The harness writes it for you when a test
 // runs with WS_FREEZE_GUESTS=1 and a pin is missing. WASM-HOST H24: `["compileSimV2", [program, { io, ioBytes }]]`
 // pins an ABI-2 sim guest the same way, for `frozenSimGuest`. WASM-HOST H13: `["compileDecisionScripts", [rows,
-// registries, authored, options]]` (Maps as {map: [...entries]}) pins a whole decision compile, rows under abi '1.0' or
+// registries, authored, options]]` (Maps as {map: [...entries]}) pins a whole decision compile, rows under abi
 // '2.0', rows and blobs in one JSON, for `pinnedDecisionRows`; `["compileReturnProjectionV2", [row, registries, authored,
 // options]]` pins a return projection's v2 compile for `pinnedReturnProjection`; `["compileNumericScriptV2", [entry, sources, options]]` pins
 // a numeric script (script lane, item hook, director) on ABI v2 for `numericGuest`.

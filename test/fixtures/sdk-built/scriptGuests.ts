@@ -42,7 +42,7 @@ export async function frozenDecisionGuest(...args: readonly unknown[]) {
   if (rows.some(row => !hashes.has(row.module))) throw new Error('Frozen decision guest module differs');
   return {rows, blobs};
 }
-/** WASM-HOST H13: a whole pinned decision compile (rows under abi '1.0' or '2.0'); pins it first under WS_FREEZE_GUESTS=1
+/** WASM-HOST H13: a whole pinned decision compile (rows under abi '2.0'); pins it first under WS_FREEZE_GUESTS=1
  * with sharddev's real compiler (freeze-script-guest.mjs). */
 export async function pinnedDecisionRows(...args: readonly unknown[]): ReturnType<typeof frozenDecisionGuest> {
   try { return await frozenDecisionGuest(...args); } catch (error) {

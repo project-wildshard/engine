@@ -26,8 +26,8 @@
       "captureEngineRevision": "aeb86d13"
     },
     "sdk-return-group.json": {
-      "bytes": 22036,
-      "sha256": "bb60e05985b8a61f1f9074b53f974588c5e5093e8b948ac4bee0f4103922dc54",
+      "bytes": 16496,
+      "sha256": "4980472cd7e3c009ef4571a74e2c3474354ec30e486e7a71287c0da0e435a88a",
       "sourceRepo": "project-wildshard/sharddev",
       "sourceRevision": "9b3a2509a69b3009cc2bbb23c7a6864941d376d6",
       "sourceModule": "test/fixtures/return-group.ts",
@@ -42,7 +42,8 @@
         "engine": "0.1.24",
         "format": "0.5.10",
         "node": "24.18.1"
-      }
+      },
+      "abiRefreeze": "HOST-AUDIT HA27 (2026-12-10): script abi 2.0, its module the v2 artifact (or none), the ABI 1 witness bytes dropped; the rest as the SDK wrote it."
     },
     "sdk-scene-graphs.json": {
       "bytes": 2363,
@@ -73,12 +74,14 @@
       "sha256": "7296283c55755307a03752ef955d1020dcf5ab46b0fa51f2f34497c25925caa7"
     },
     "marsh-returns.json": {
-      "bytes": 7728,
-      "sha256": "2cb52707cdcaadcebbe3b3395f49a1ab69736fe90ecd1097e9602935e547a247"
+      "bytes": 1380,
+      "sha256": "a49431ac1d526709cba7e612e6ea5beaf04b3c4643de0f2386b6bee4e6d876c5",
+      "abiRefreeze": "HOST-AUDIT HA27 (2026-12-10): script abi 2.0, its module the v2 artifact (or none), the ABI 1 witness bytes dropped; the rest as the SDK wrote it."
     },
     "saltmarsh-returns.json": {
-      "bytes": 7036,
-      "sha256": "e951027e986888726d22a4af57d2f74fda9fb3785629ba69fb8d4025b3af67d3"
+      "bytes": 1384,
+      "sha256": "67345b69fbc71f7235536c9a237f43132e83179bbd66c0666b9b6ed25d2de316",
+      "abiRefreeze": "HOST-AUDIT HA27 (2026-12-10): script abi 2.0, its module the v2 artifact (or none), the ABI 1 witness bytes dropped; the rest as the SDK wrote it."
     }
   },
   "exportRecipes": {

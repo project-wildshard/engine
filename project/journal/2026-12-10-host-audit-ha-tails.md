@@ -1,0 +1,52 @@
+# HOST-AUDIT tails, lane ha-tails (2026-12-10)
+
+The leftover tails of HA5 (paths naming zones), HA27 (decision fixtures
+on `abi '1.0'`) and HA6's D step (homes for the look sections' leftover
+fields), beside `ha-engine` (the v0.1.135 cut, the format pin) and
+`ha-pine`. Started 09:30 UTC; engine main freezes at 12:00.
+
+## HA27: decision fixtures on 2.0
+
+What still keyed a frozen compile, or carried a script row, on `'1.0'`:
+
+- Four decision pins (`compileDecisionScripts`) were compiled from
+  `'1.0'` rows. Two had no caller left (the skitterer's v1 build, which
+  the parity test no longer runs, and the native-body test, already on
+  2.0); two were live: the params witness in
+  `return-projection-params.test.ts` and the marsh spawn in
+  `quest-spawn-capability.test.ts`. Those two pass `'2.0'` rows now and
+  are refrozen with sharddev main's compiler (`8ed96e3e`); all four old
+  pins are gone. The params test pages its row on the v2 template's own
+  module, as a 2.0 return row must (`admitReturn`).
+- `SKITTERER_ROW` and the parity test's row are `'2.0'`: callers that
+  spread `abi: '2.0'` over them read the same pin key.
+- The made-up marsh return programs and the return-group snapshot were
+  SDK outputs carrying an ABI 1 witness and a `'1.0'` script. Only the
+  declaration (marsh) or the v2 candidate (group) was ever read, so each
+  is now `abi '2.0'`, its module the v2 artifact (or none), its witness
+  bytes dropped; `runtime-manifest.json` records the new size and sha
+  and says why. A scratch compare held every other field identical.
+- `quest-runtime.json`'s lead program (bytes empty, never run) is
+  `'2.0'`; the two tests that pin its canonical hash take the new one.
+- The wire-document test's row is `'2.0'`.
+
+Left on `'1.0'`, on purpose:
+
+- The refusal tests (`decision-sim-lane.test.ts`'s two `abi: '1.0'`
+  host rows) and the `compileScript` (ABI 1 module) pins they and the
+  spawn fixtures feed.
+- The spawn script's `v2` shape (`spawnV2Cell.ts`, `badModules.ts`,
+  `spawn-script-v2-queries.test.ts`): a `'1.0'` descriptor naming an
+  ABI 1 module in `bytes`, with the v2 artifact beside it (WASM-HOST
+  H26). Turning the descriptor to `'2.0'` makes the decision host load
+  the ABI 1 bytes as v2 and refuse. No pin ships this shape: every
+  pinned spawn script is `'2.0'` with empty `bytes` and its module lent
+  raw. So this shape is dead for products, and its D step is a format
+  plus engine delete (the `v2` spawn field and its `OwnedSimBatchV2`
+  path, or its move onto the raw-loan shape), not a refreeze.
+- `originalBalbalRows.json`: a frozen pre-migration oracle whose point
+  is the ABI 1 artifact.
+- The brasscap corpus (`test/fixtures/corpus/`): an export of an older
+  shard build ("do not edit by hand"); its `sim/scripts.json` row is
+  `'1.0'`. The current pin of that shard ships `'2.0'`, so a re-export
+  (`corpus-export.mjs`) moves it.

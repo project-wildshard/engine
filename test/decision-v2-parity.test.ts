@@ -44,7 +44,7 @@ export function onStrikeDone(strike: i32, hit: bool): void { State.step = 4; Do.
 export function onDeath(by: i32): void { State.step = 5; }
 export function onStop(): void { Do.stop(Clock.self); }
 `;
-const ROW = { id: 'sunscar.skitterer.decision', abi: '1.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/skitterer-decision.as',
+const ROW = { id: 'sunscar.skitterer.decision', abi: '2.0', side: 'sim', module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: 'behaviour/skitterer-decision.as',
   binding: { spawnGroup: 'sunscar.skitterers' }, pages: 1, onFail: 'hold', on: ['start', 'tick', 'move.done', 'strike.done', 'death', 'stop'], tick: 10,
   actors: { body0: 'sk.0', body1: 'sk.1', body2: 'sk.2' }, reads: ['nearestPlayer', 'distance', 'strikeState', 'random', 'moving'], commands: ['move', 'strike', 'stop', 'field'],
   moves: { burrow: 'sk.burrow', surface: 'sk.surface', retreat: 'sk.retreat', ring0: 'sk.ring.0', ring1: 'sk.ring.1', ring2: 'sk.ring.2', ring3: 'sk.ring.3' },
@@ -57,13 +57,13 @@ const REGISTRIES: DecisionRegistries = { actors: registry(['sk.0', 'sk.1', 'sk.2
 const AUTHORED = new Map([['behaviour/skitterer-decision.as', SOURCE]]);
 const PLAYER = 0x7fffffff;
 
-async function built(v2: boolean): Promise<{ row: DecisionScriptRow; bytes: Uint8Array }> {
-  const out = await pinnedDecisionRows([{ ...ROW, abi: v2 ? '2.0' : '1.0' }], REGISTRIES, AUTHORED, { asLineCeiling: 100 }), row = out.rows[0], blob = out.blobs[0];
+async function built(): Promise<{ row: DecisionScriptRow; bytes: Uint8Array }> {
+  const out = await pinnedDecisionRows([ROW], REGISTRIES, AUTHORED, { asLineCeiling: 100 }), row = out.rows[0], blob = out.blobs[0];
   if (row === undefined || blob === undefined) throw new Error('Missing frozen skitterer');
   return { row, bytes: blob.bytes };
 }
 let v2: { row: DecisionScriptRow; bytes: Uint8Array };
-beforeAll(async () => { v2 = await built(true); });
+beforeAll(async () => { v2 = await built(); });
 /** WASM-HOST H13: what the ABI 1 build of this pack staged over 1200 ticks (600 calls), recorded before the engine stopped
  * running ABI 1: the sha256 of its trace and of its sampled states. */
 const V1_RECORDED = { calls: 600, trace: '3bf708f19f15d4087d959347a57a01f8f528a6d5286b66dadfc9de866f48f1af',

@@ -13,7 +13,7 @@ import { SKITTERER_AUTHORED, SKITTERER_REGISTRIES, SKITTERER_ROW } from './fixtu
 const PLAYER = 0x7fffffff;
 let v2: { row: DecisionScriptRow; bytes: Uint8Array };
 beforeAll(async () => {
-  const out = await pinnedDecisionRows([{ ...SKITTERER_ROW, abi: '2.0' }], SKITTERER_REGISTRIES, SKITTERER_AUTHORED, { asLineCeiling: 100 });
+  const out = await pinnedDecisionRows([SKITTERER_ROW], SKITTERER_REGISTRIES, SKITTERER_AUTHORED, { asLineCeiling: 100 });
   const row = out.rows[0], blob = out.blobs[0];
   if (row === undefined || blob === undefined) throw new Error('Missing frozen skitterer');
   v2 = { row, bytes: blob.bytes };

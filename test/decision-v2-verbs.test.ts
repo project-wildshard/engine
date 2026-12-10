@@ -124,7 +124,7 @@ async function hooked(body: string) {
   source.rows = parseRows({ ...source.rows, strikes: [{ ...bite, recover: 0.1 }, { ...bite, id: 'fixture.claw' }] });
   const row = { id: 'controller', side: 'sim', source: 'behaviour/controller.as', binding: { brain: ACTOR }, onFail: 'hold', on: ['hit', 'part.broken'], reads: [], commands: ['ability'],
     stateVersion: 1, state: [{ name: 'seen', type: 'f64', default: -1, scope: 'binding' }], params: {}, actors: { self: ACTOR }, strikes: { claw: 'fixture.claw' }, tags: { fire: 'dmg.fire', ice: 'dmg.ice' } };
-  const boot = async (abi: '1.0' | '2.0', wasm: Uint8Array, script?: DecisionScriptRow) => {
+  const boot = async (abi: '2.0', wasm: Uint8Array, script?: DecisionScriptRow) => {
     const hash = hashImmutableBytes(wasm);
     const scripts = parseDecisionScripts([{ ...row, ...script, abi, module: `blobs/wasm/${hash}.wasm` }]);
     return createShardfileSim(source, new Map([[hash, wasm]]), { rapier: await rapier, sections: new Map([['sim/scripts', scripts]]) });

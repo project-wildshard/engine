@@ -14,7 +14,7 @@ const encode = (value: unknown): Uint8Array => new TextEncoder().encode(encodeCa
 const json = (text: string): unknown => JSON.parse(text);
 const cases = [
   { name: 'quests/runtime.json', schema: QuestRuntimeDocumentSchema, input: runtimeFixture,
-    bytes: encode(runtimeFixture), hash: '92d6503d0356e9140fa1362f767f5fd24c12d9512cf81847d66450dc62cb65bf', length: 29_289 },
+    bytes: encode(runtimeFixture), hash: 'ff82a0bea164878b68a499f3270be89b6c69826007037040e2c2f48ea51ce6fa', length: 29_289 },
   { name: 'quests/forest-story.json', schema: QuestStoryBindingsSchema,
     input: json(roots['quests/forest-story.json'].body), bytes: new TextEncoder().encode(roots['quests/forest-story.json'].body),
     hash: roots['quests/forest-story.json'].sha256, length: 7_937 },
