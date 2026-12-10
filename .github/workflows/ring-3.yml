@@ -17,6 +17,10 @@ on:
         description: Exact engine commit (empty uses this workflow ref)
         type: string
         default: ''
+      pack_only:
+        description: Only push the packed candidate as ring3/<engine>; dispatch no receiver (shard-check.ts sends its own)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -77,6 +81,7 @@ jobs:
             if [ -n "$when" ] && [ "$(date -u -d "$when" +%s)" -lt "$cutoff" ]; then gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/${ref}" || true; fi
           done
       - name: Mint the dedicated nightly App token for the seven receivers
+        if: ${{ !inputs.pack_only }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         id: app-token
         with:
@@ -94,17 +99,18 @@ jobs:
           permission-actions: write
           permission-issues: write
       - name: Dispatch exact candidates, wait, and file red-shard issues
+        if: ${{ !inputs.pack_only }}
         run: node src/scripts/ring3.ts run
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
       - name: Publish the release qualification aggregate
-        if: always()
+        if: ${{ always() && !inputs.pack_only }}
         run: |
           if [ -f tmp/ring3/summary.md ]; then
             cat tmp/ring3/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
           node src/scripts/ring3.ts report
-      - if: always()
+      - if: ${{ always() && !inputs.pack_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ring-3-verdict
