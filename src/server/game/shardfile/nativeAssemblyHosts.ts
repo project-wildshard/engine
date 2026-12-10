@@ -34,7 +34,7 @@ import { prepareSlots } from '../boss/slotsNative';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
-import { readDirectorDocument } from '../../../shared/game/shard/director';
+import { namedDirectorFile, readDirectorDocument } from '../../../shared/game/shard/director';
 import { installNativeItems, otherCombatFrame } from '../weapons/nativeItems';
 import { addBakedPieces, bindNativeLoadout, weaponRow } from '../shard/simulation';
 import { installHostPortalRide, type PortalRideRows } from '../../../shared/game/shardfile/portalRide';
@@ -187,7 +187,9 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
   const counters = parseAchievementCounterData(await read(row.counters)), content = row.document === undefined ? undefined : parse(QuestRuntimeDocumentSchema, await read(row.document));
   const spots = await read<NativeQuestCompositionInput['spots']>(row.spots), contracts = row.contracts === undefined ? undefined : await read<NonNullable<NativeQuestCompositionInput['contracts']>>(row.contracts);
   const table = row.table === undefined ? need(content, 'Native quest needs a table').table : await read<NativeQuestCompositionInput['table']>(row.table);
-  const rows = parseNativeQuestComposition(await read(row.rows)), director = row.director === true ? await readDirectorDocument(product) : undefined;
+  // HOST-AUDIT HA22: `director` is `true` (the default director) or the file it names
+  const named: unknown = row.director, rows = parseNativeQuestComposition(await read(row.rows));
+  const director = named === true || typeof named === 'string' ? await readDirectorDocument(product, undefined, namedDirectorFile(named)) : undefined;
   const feats = counters.feats.filter(feat => feat.kind === undefined);
   const native = row.nativeFeats !== true ? counters : parseAchievementCounterData({ ...counters, feats, write: 'each',
     flags: feats.map(feat => counters.flags.find(flag => flag.id === feat.id) ?? { id: feat.id, method: 'count', value: { constant: 0 } }) });
@@ -406,7 +408,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       };
     }
     case 'quest.chapter': {
-      const director = await readDirectorDocument(product), input = parseChapterDirector(await readAssemblyInput(product, row.rows)), wake = parseChapterWake(await readAssemblyInput(product, row.wake));
+      const input = parseChapterDirector(await readAssemblyInput(product, row.rows)), wake = parseChapterWake(await readAssemblyInput(product, row.wake));
+      const director = await readDirectorDocument(product, undefined, namedDirectorFile((input as { readonly director?: unknown }).director));
       const captain = rows['captain'] as { pool: { x: number; z: number }; arena: unknown };
       // OF22c1: a wake row naming a declared spawn with a boss encounter wakes that fight, not the population's reserved body
       const fight = declaredWakeFight(product.shardfile, wake.spawn);

@@ -142,11 +142,20 @@ export async function prepareEmbeddedDirector(data: unknown, module: { readonly 
 
 const embeddedFolder = v.strictObject({ declaration: v.unknown(), module: v.strictObject({ module: v.string(), bytes: v.string(), file: v.exactOptional(v.pipe(v.string(),v.minLength(1),v.maxLength(240))) }),
   stages: v.unknown(), bindings: v.unknown(), seed: v.number() });
+/** HOST-AUDIT HA22: the director a row reads when it names none. */
+export const DEFAULT_DIRECTOR_FILE = 'directors/main.json';
+/** HOST-AUDIT HA22 (format 0.110, read loosely): the director file a row names (`directors/<id>.json`); a row naming
+ * none, or `true`, reads the default. */
+export function namedDirectorFile(named: unknown): string {
+  if (named === undefined || named === true) return DEFAULT_DIRECTOR_FILE;
+  if (typeof named === 'string' && /^directors\/[\w-][\w.-]{0,179}\.json$/u.test(named)) return named;
+  throw new Error('Invalid director file');
+}
 /** Read the verified binary file and stage contracts from the admitted product; inline modules refuse. */
-export async function readDirectorDocument(product: { file: (name: string) => Promise<Uint8Array> }, scope?: { readonly disposed: boolean; readonly disposing?: boolean }): Promise<{
+export async function readDirectorDocument(product: { file: (name: string) => Promise<Uint8Array> }, scope?: { readonly disposed: boolean; readonly disposing?: boolean }, file: string = DEFAULT_DIRECTOR_FILE): Promise<{
   readonly create: () => DirectorLane; readonly bytes: Uint8Array; readonly stages: unknown;
 }> {
-  const data = v.parse(embeddedFolder, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file('directors/main.json'))));
+  const data = v.parse(embeddedFolder, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(file))));
   if (data.module.file === undefined) throw new Error('Director requires a named binary file');
   if (data.module.bytes !== '' || data.module.module !== parseDirector(data.declaration).module) throw new Error('Raw director module is stale or mixed');
   const module = { ...data.module, bytes: await product.file(data.module.file) };

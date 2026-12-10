@@ -2,6 +2,7 @@ import { EasedFields } from '@wildshard/engine/world/easedFields';
 import { parseEasedFields } from '@wildshard/format/easedFields';
 import { readableQuestState } from '../../../shared/game/quest/boundState';
 import { sceneScalar } from './sceneInputs';
+import { climateChannelField } from '../../../shared/game/weather/climate';
 import { installEnteredRuntimeService } from '../shard/retainedHooks';
 import type { ShardContext } from '../shard/context';
 
@@ -16,13 +17,16 @@ export function installWeatherFields(ctx: ShardContext, input: unknown, quest: s
   // grid stay may install after this plan): until it is installed the fields hold their else values, and its first read snaps
   const flags = (): readonly string[] | undefined => readableQuestState(ctx.scope, ctx.product.slug, quest)?.flags.all;
   let snapped = false;
-  const publish = (): void => { for (const row of fields.rows.fields) sceneScalar(ctx.product.slug, row.field).value = fields.value(row.field); };
+  // HOST-AUDIT HA9: a field a climate channel writes is the climate's (the page's climate view writes it from the server's rows)
+  const climate = new Set(ctx.product.shardfile.rows.weather.flatMap(row => 'climate' in row ? (row.climate?.channels ?? []).flatMap(channel => climateChannelField(channel) ?? []) : []));
+  const own = fields.rows.fields.filter(row => !climate.has(row.field));
+  const publish = (): void => { for (const row of own) sceneScalar(ctx.product.slug, row.field).value = fields.value(row.field); };
   const snap = (): void => { const all = flags(); snapped = all !== undefined; fields.step(0, all ?? [], true); publish(); };
   weatherFields.set(ctx.product.slug, fields);
   ctx.debug.expose('weatherFields', fields);
   ctx.scope.onDispose(() => { if (weatherFields.get(ctx.product.slug) === fields) weatherFields.delete(ctx.product.slug); });
   installEnteredRuntimeService(ctx, scope => { snap(); scope.onDispose(() => {
-    for (const row of fields.rows.fields) sceneScalar(ctx.product.slug, row.field).value = row.else;
+    for (const row of own) sceneScalar(ctx.product.slug, row.field).value = row.else;
   }); });
   ctx.system({ id: 'game.weather.fields', phase: 'update', run: dt => {
     const all = flags();

@@ -51,3 +51,53 @@ the engine's worktree cap is full).
   the branch" was tsc's build cache under `.tsc-layers`, which did not
   see a relinked `node_modules/@wildshard/format`. Clear that cache
   before trusting a relinked check.
+
+## Second session: HA22 directors by name
+
+Branch `plan/w2-generic` again, a fresh scratch clone
+(`engine/tmp/w2-generic-2/`).
+
+- The director reader opens the file a row names. Format 0.110
+  (`plan/w2-format-generic`) admits `directors/<id>.json` and
+  `scenes/<id>.json` by pattern, and lets a row name its director:
+  `quest.composition`'s `director` is `true` or a file, and a
+  chapter's rows carry an optional `director`. `namedDirectorFile`
+  reads both loosely (a row naming none, or `true`, reads
+  `directors/main.json`), so on the 0.109 pin nothing moves.
+- Why a row names it: the reverted format commit (982502d9) admitted
+  `directors/finale.json` while the engine read only `main`, so a
+  director under any other id would admit and never run.
+- Proof, format branch linked (scratch harness, not committed): the
+  two director users, the island's chapter and the forest's quest
+  composition, each boot twice, as shipped and with the director moved
+  to `directors/finale.json`, `directors/main.json` refusing to open
+  and the row naming the new file. 1800 ticks with a player in: the
+  pose and every quest-book part (the chapter's stage lane among them)
+  equal on every tick. Typechecked against the 0.109 pin and the
+  linked branch, `.tsc-layers` cleared each time.
+
+## Second session: HA9 eased fields on the one weather
+
+Two zones' eased `weather.fields` (the dunes' `dusk`, the fen's
+`glowfen.glow`) move onto a climate channel by format's repair (held,
+`plan/w2-format-weather`). The engine half, additive (no pinned
+product has a plain climate row, a linear channel or a channel field):
+
+- A channel with `easing: 'linear'` steps `ease` units a second, the
+  old `easeField` law, bit for bit (`climateLinear`).
+- On the model's first step a held channel snaps to its hold, as a
+  page snapped its fields on entering; an unheld one eases as before.
+- A native world (the dunes are one) installed no plain climate at
+  all: it now runs a plain row's climate when its plan publishes no
+  weather host, on the plan's own day.
+- The page writes a channel's `field` to that declared field
+  (`sceneScalar`), so `light.emitters` and the painted look follow it;
+  the old `weather.fields` yields a field a climate channel writes.
+
+Proof (scratch, format branch linked): each zone's repaired product
+boots in a dedicated room, the beat's flags fall one at a time, and
+the climate channel equals the old `EasedFields` every tick for 6000
+ticks (dunes 3003 changes, fen 326); a world entered with the beat
+done reads the end value from its first step. Not proved here: the
+page's frame (the emitters and the painted look reading the written
+field), and the carrier row's weather rows on the wire.

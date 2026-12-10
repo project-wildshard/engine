@@ -1,0 +1,22 @@
+# HOST-AUDIT HA7: a toon look's light from the style (lane w2-driftwood)
+
+Branch `plan/w2-driftwood-light`, a linked worktree of the lane's scratch engine clone
+(`shard-driftwood/tmp/w2-driftwood-3/engine`; the engine's worktree cap is full), the way
+lane w2-generic landed its painted half.
+
+- Format 0.110 (`plan/w2-format-driftwood-2`) lets a toon look name no `lighting`: it reads
+  the `look/look` style's `toon` preset, the lift, rim, cloud shadow and night the
+  `ha7-look-style` repair writes there. The held arms' look and a `streamed-cover` stage may
+  name none too and follow the look's.
+- The snag is identity. `toonLighting` keeps one uniform state per lighting id; the toon sky
+  animates it and the ground, the cover, the arms and the world updates copy from it. The
+  old rows all named one id. Now one resolver gives the shard's row
+  (`shardToonLighting`: `look/toon`'s own, else the preset under the engine's fixed id
+  `look.style.toon`), and every reader goes through it: the look and its ground, the sky,
+  the held arms (`ownOrShardToonLighting`), the cover (`coverLighting`, the stage's id
+  else the world's, carried on the assembly's cover port) and the `toon-look` world update.
+- The preset has no sea level or cloud clock: the engine gives -10000 and 0, the numbers
+  every old row wrote; a param the preset leaves out lights nothing.
+- Read loosely: on the 0.109 pin every row names its own, read as before. Typechecked
+  against the pin and against the format branch linked, `.tsc-layers` cleared each time;
+  `test/toon-lighting-own-or-style.test.ts` admits both shapes and compares every uniform.

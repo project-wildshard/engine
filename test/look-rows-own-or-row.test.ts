@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import type { PaintedNumbers } from '@wildshard/format/paintedLook';
 import type { ToonLookRow } from '@wildshard/format/toonLook';
-import { paintedNumbers, STYLE_PAINTER, type LoosePainted } from '../src/shared/game/looks/paintedRows';
+import { paintedNumbers, paintedSkyClock, STYLE_PAINTER, type LoosePainted } from '../src/shared/game/looks/paintedRows';
+import { DayCycle, type DayCycleSpec } from '../src/shared/engine/world/dayCycle';
 import { toonSkyDay } from '../src/shared/game/looks/daySkyInput';
 import type { WorldDayRow } from '../src/shared/game/looks/worldDay';
 
@@ -33,4 +34,17 @@ test('HA6: a toon sky names its own day, else the row\'s; neither is refused', (
   expect(() => toonSkyDay(bare, undefined)).toThrow('look/toon names no sky.day or sky.cycleSeconds');
   // a row without a toon sky cannot stand for one
   expect(() => toonSkyDay(bare, ROW)).toThrow('world/days sky: not a toon dome');
+});
+
+test('HA6: a painted sky runs its own clock, else the days row\'s, the same day; neither is refused', () => {
+  const own = { ...CLOCK, pauseOnPin: true } as unknown as DayCycleSpec;
+  expect(paintedSkyClock({ clock: own }, ROW)).toBe(own);
+  const row = { id: 'day', ...CLOCK, pauseOnPin: true } as unknown as WorldDayRow;
+  const [a, b] = [new DayCycle(own), new DayCycle(paintedSkyClock({}, row))];
+  for (let i = 0; i < 600; i++) {
+    expect([b.hour, b.dayPhase, b.sunElevation, b.paused]).toEqual([a.hour, a.dayPhase, a.sunElevation, a.paused]);
+    a.update(7); b.update(7);
+  }
+  a.pin('dusk'); b.pin('dusk'); expect([b.hour, b.paused]).toEqual([a.hour, true]);
+  expect(() => paintedSkyClock({}, undefined)).toThrow('the painted sky names no clock');
 });

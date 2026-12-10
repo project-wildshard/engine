@@ -4,7 +4,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishDay } from '@wildshard/engine/sim/shardRows';
 import { declaredDay, declaredWeather } from '../../../shared/game/shard/declaredRows';
-import { publishWeather } from '../weather/wire';
+import { hostHasWeather, publishWeather } from '../weather/wire';
 import { installClimate, type ClimateHostPorts } from '../weather/climate';
 import { climateCoverPorts, moverAnchors } from '../../../shared/game/weather/climateCover';
 import { stepWaterClock, type WaterClock } from '@wildshard/engine/world/water/levelDriver';
@@ -49,4 +49,11 @@ export function installDeclaredClimate(host: SimHost, rows: Pick<ShardRows, 'day
   else if (sky !== undefined) publishWeather(host, sky);
   if (own === undefined && weathers.length === 0) return;
   host.onStep('climate.declared', dt => { own?.update(dt); climateRun?.hold(); for (const weather of weathers) weather.update(dt, day); climateRun?.step(dt); });
+}
+
+/** HOST-AUDIT HA9: a native world whose plan publishes no weather runs a plain row's climate (an eased field moved onto the
+ *  one weather), on the plan's own day; its quest holds read the world's flags. */
+export function installNativeClimate(host: SimHost, rows: Pick<ShardRows, 'weather'> & Partial<Pick<ShardRows, 'strikes'>>): void {
+  const climates = rows.weather.filter(row => !('program' in row) && row.climate !== undefined);
+  if (climates.length > 0 && !hostHasWeather(host)) installDeclaredClimate(host, { days: [], weather: climates, ...(rows.strikes === undefined ? {} : { strikes: rows.strikes }) });
 }
