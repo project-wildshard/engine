@@ -90,7 +90,7 @@ export async function play(browser, phone, base, only = '') {
     await step('Nalati: a natural raid makes the guardian bark, and the page flock bleats', () => guardian(browser, phone, base));
     return steps;
   }
-  if (runs('pine-economy')) { const { pineEconomy } = await import('./worker-client-pine.mjs'); await pineEconomy(browser, phone, base, step); }
+  // HOST-AUDIT HA5: one zone's shop and finish proof moved to its own shard repo
   if (runs('hurt')) { const { hurt } = await import('./worker-client-hurt.mjs'); await hurt(browser, phone, base, step); }
   if (runs('windup')) { const { windup } = await import('./worker-client-windup.mjs'); await windup(browser, phone, base, step); }
   if (runs('grid-entry')) { const { gridEntry } = await import('./worker-client-grid-entry.mjs'); await gridEntry(browser, phone, base, step); }

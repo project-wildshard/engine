@@ -55,3 +55,14 @@ HA16's done-when, beside `ha-engine` (releases, the format pin). Started
 - The v2 bytes moved a little (sharddev's compiler moved since the
   first freeze); layout, pages and IO are the same, and the 30 test
   files that read script guests pass.
+
+## HA5: the shop proof went home
+
+- `worker-client-pine.mjs` (the shop, pitch bolts and ghost-stag finish
+  proof that `worker-client-proof --play` ran) is shard-pine-hollow's
+  `src/scripts/pine-economy-proof.mjs` now (`f124fcd` there), a
+  standalone script that launches its own Chromium against an engine
+  page: `--base=<url> --engine=<engine checkout>`. Its paid save still
+  runs engine source in that checkout, since the sdk exports no
+  population roster. Deleted here, and the play dispatcher's entry
+  with it. Not run in a browser on either side this session.
