@@ -13,15 +13,15 @@ import { followToonLighting, shardToonLighting, toonLighting, toonLightingRow } 
 import { toonSkyBackdrop } from './toonSky';
 import { daySectionWithLeftovers, daySkyRow, toonSkyOf } from '../../../shared/game/looks/daySkyInput';
 
-function createState(row: ToonLookRow, style: StyleLighting) : { dayLight: { uToonLift: { value: THREE.Color; }; uToonRim: { value: THREE.Color; }; uCloudShadow: { value: number; }; uToonNight: { value: number; }; uSeaLevel: { value: number; }; uCloudTime: { value: number; }; }; rampFog: ColourRampFog; } { return { dayLight: toonLighting(toonLightingRow(row.lighting, style)), rampFog: new ColourRampFog(row.fog) }; }
+function createState(row: ToonLookRow, style: StyleLighting, owner: string) : { dayLight: { uToonLift: { value: THREE.Color; }; uToonRim: { value: THREE.Color; }; uCloudShadow: { value: number; }; uToonNight: { value: number; }; uSeaLevel: { value: number; }; uCloudTime: { value: number; }; }; rampFog: ColourRampFog; } { return { dayLight: toonLighting(toonLightingRow(row.lighting, style, owner)), rampFog: new ColourRampFog(row.fog) }; }
 type StyleLighting = LookStyle['lighting'] | undefined;
 const states = new Map<string, ReturnType<typeof createState>>();
 /** Row admission happens in render setup, before any native material or stream is built. A look naming no lighting
  *  takes the `look/look` style's toon preset (HOST-AUDIT HA7, `toonLightingRow`). */
-export function prepareToonLook(input: unknown, style?: StyleLighting): ReturnType<typeof createState> {
+export function prepareToonLook(input: unknown, style?: StyleLighting, owner = ''): ReturnType<typeof createState> {
   const row = parseToonLook(input);
   let state = states.get(row.id);
-  if (state === undefined) { state = createState(row, style); states.set(row.id, state); }
+  if (state === undefined) { state = createState(row, style, owner); states.set(row.id, state); }
   return state;
 }
 /** Resolve the product's prepared toon state. Missing render setup refuses. */
@@ -46,7 +46,7 @@ async function prepareGround(context: WorldLookContext, product: ShardFolder, ro
     if (material === undefined) throw new Error(`Toon ground lacks kit graph: ${id}`);
     bindLowPolyMaterial(context.sky, variant, material, context.scope);
   }
-  return { ground, slab, follow: followToonLighting(toonLightingRow(row.lighting, product.shardfile.look.style?.lighting).id, toon) };
+  return { ground, slab, follow: followToonLighting(toonLightingRow(row.lighting, product.shardfile.look.style?.lighting, product.slug).id, toon) };
 }
 
 /** HOST-AUDIT HA6: the toon look with the sky a `world/days` row's toon dome carries, when it carries one. */
@@ -58,7 +58,7 @@ function toonSkyRow(product: ShardFolder, row: ToonLookRow): ToonLookRow {
 /** Client-only toon look from a single admitted platform section. All rendering hooks are owned here.
  * The terrain painter decodes the existing baked ground/slab and never regenerates terrain at runtime. */
 export function toonLook(product: ShardFolder): LookStrategy {
-  const row = parseToonLook(product.section('look/toon')), state = prepareToonLook(row, product.shardfile.look.style?.lighting);
+  const row = parseToonLook(product.section('look/toon')), state = prepareToonLook(row, product.shardfile.look.style?.lighting, product.slug);
   const loans = new WeakMap<Scope, GroundLoan>();
   const painter: TerrainPainter = { build: async (terrain, field, scope) => {
     await field.ready();

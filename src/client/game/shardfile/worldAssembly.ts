@@ -17,7 +17,7 @@ import { painterlyMaterial } from '@wildshard/engine/world/painterly';
 import { worldBuildYield } from './worldBuildYield';
 import { CoverCompositionSchema } from '@wildshard/format/streamedCover';
 import { coverLighting, createStreamedCover } from '../looks/streamedCover';
-import { shardToonLighting, toonLightingOf } from '../looks/toonLighting';
+import { coverToonLighting, toonLightingOf } from '../looks/toonLighting';
 import { createAmbientFlock } from '../ambient/ambientFlock';
 import { BuildingLifeDocumentSchema } from '@wildshard/format/buildings';
 import { LivingBuildings } from './livingBuildings';
@@ -56,8 +56,8 @@ export interface WorldAssemblyPorts {
   readonly product?: Pick<ShardFolder, 'file'>;
   /** The original early-read cells, native viewer and Game registration receiver. */
   readonly cover?: { readonly cells: Uint8Array; readonly viewer: () => Vector3; readonly updates: Pick<Game, 'onUpdate'>;
-    /** HA7: the world's toon lighting id, which a cover row naming no lighting follows */
-    readonly lighting?: () => string };
+    /** HA7: a cover row's toon lighting id from its own (`coverToonLighting`): the world's when it names none */
+    readonly lighting?: (own: string | undefined) => string };
   /** Original simulation and fixed-post registration authority for rope chains. */
   readonly physics?: Physics;
   readonly fixed?: Pick<Game, 'onFixed'>;
@@ -174,7 +174,7 @@ export class WorldAssembly {
       try { return WorldAssembly.admit(parsed, {
         scope, ...(scenes === undefined ? {} : { scenes }), ...(native === undefined ? {} : { weatherContext: native }), ...(ports.sites === undefined ? {} : { sites: ports.sites }),
         context: sharedModelContext(sky, game), registry, slice, product, ...(draws === undefined ? {} : { draws }), physics, fixed: game,
-        ...(cells === undefined ? {} : { cover: { cells, viewer, updates: game, lighting: () => shardToonLighting(product).id } }),
+        ...(cells === undefined ? {} : { cover: { cells, viewer, updates: game, lighting: own => coverToonLighting(own, product) } }),
         entry: { root, scope, tier: game.tier, physics, ...(ports.variant === undefined ? {} : { variant: ports.variant }), piece: piece => { registry.add(piece); } },
       }); } finally { constructionStages.delete(parsed); }
     };
@@ -393,7 +393,7 @@ export class WorldAssembly {
         return { name, slot, handle: draws.handle(slot) };
       });
       const looks = stage.rows.kinds.flatMap(kind => [ ...kind.far === undefined ? [] : [`${stage.rows.look}-${kind.name}-far`], `${stage.rows.look}-${kind.name}` ]).map(lookId => ({ id: lookId, material: lentLook(lookId), toon: lentToon(lookId) }));
-      const lightingId = coverLighting(stage.rows.lighting, cover.lighting), lighting = toonLightingOf(lightingId);
+      const own: string | undefined = stage.rows.lighting, lightingId = cover.lighting === undefined ? coverLighting(own, undefined) : cover.lighting(own), lighting = toonLightingOf(lightingId);
       const unchanged = (): void => {
         live();
         if (this.ports.scenes !== scenes || this.ports.cover !== cover || cover.viewer !== viewer || cover.updates !== updates || updates.onUpdate !== onUpdate || cover.cells !== cells
