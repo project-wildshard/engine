@@ -136,3 +136,11 @@ landing (a land would have cancelled that run again).
   and faces the body's yaw plus its own. With no body it holds and
   reads disabled. It keeps no state, so a restore re-poses from the
   body on its first step.
+
+## 0.101 instead of 0.99
+
+- The API goes straight to 0.101.0, so the held pin follows it.
+  0.100 and 0.101 only add things (camp parts, items.arms, setting
+  write-back, field layout, variant far images). The engine
+  typechecks against 0.101 unchanged, and 239 related test files pass
+  on it. The cook again records the same output at 1.39.0.
