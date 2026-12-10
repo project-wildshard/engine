@@ -17,6 +17,7 @@ import { declaredFightOwns } from './declaredHerds';
 import { sizeCreatureSpawns } from './creatureSizes';
 import { dataPerchBrains, preflightPlainPerches } from './dataPerchBrains';
 import { dataCreaturePorts } from '../../../shared/game/shardfile/dataCreaturePorts';
+import { bindCampStreams } from '../../../shared/game/shardfile/creatureCamps';
 import { installBodySchedule, speciesResolver, simStrikes } from '../ai/brain';
 import { prepareCreaturePolicies, resolveCreatureLayers } from './creatureLayers';
 import { installLayerHunts } from './layerHunts';
@@ -167,6 +168,8 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   installDeclaredWorld(host, shard, ports.world);
   preflightPlainPerches(shard, assets);
   const creatures = prepareCreaturePolicies(shard.rows, shard.creatures);
+  // HOST-AUDIT Wave 2: a camp saying `stream: 'own'` gives its bodies' brains its own ai stream
+  bindCampStreams(host, { creatures });
   installCreatureSensesContract(host, shard.rows, creatures.spawns);
   installCreatureVolumes(host, shard, assets);
   installDataCreatureBands(host, shard.rows, creatures);

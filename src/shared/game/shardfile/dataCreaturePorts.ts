@@ -8,6 +8,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import type { StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { UpdraftModeSchema, type UpdraftMode, type TraverseMode } from '@wildshard/format/modes';
 import type { ShardCreatures } from '@wildshard/format/creatures';
+import { bodyAiStream } from './creatureCamps';
 import type { ShardRows } from '@wildshard/format/rows';
 import type { DeclaredBrainPorts } from '../../../server/game/shardfile/brainRuntime';
 import type { DeclaredGroupPorts, DeclaredPackRecipe } from '../../../server/game/shardfile/groupRuntime';
@@ -149,7 +150,7 @@ export function dataCreaturePorts(host: SimHost, rows: ShardRows, spawns: ShardC
       used = true;
       const target = observation(actor);
       return { ...target.binding, strike, observe: dt => ({ ...target.observe(dt), home,
-        rng: host.rng.stream('ai'), reach: target.reach, claim: body => host.events.ask('ai.claim', body),
+        rng: bodyAiStream(host, actor.entityId), reach: target.reach, claim: body => host.events.ask('ai.claim', body),
         hurt: damage => { target.hurt(damage, strike.tags, strike.id); },
         strikeHit: selected => { target.hurt(selected.damage, selected.tags, selected.id); },
       }), body: () => undefined };
@@ -202,7 +203,7 @@ export function dataCreaturePorts(host: SimHost, rows: ShardRows, spawns: ShardC
         // The stock group has only its actual player target; injected recipes own animal prey.
         preyIdentity: () => { throw new Error('Undeclared data-host pack prey'); }, resolvePrey: () => null,
       }, observe: (body, dt) => ({ dt, t: host.clock.now, player: foe(body).position,
-        playerSpeed: speedOf(body), calm: calm(body), rng: host.rng.stream('ai'),
+        playerSpeed: speedOf(body), calm: calm(body), rng: bodyAiStream(host, body.entityId),
         sound: () => undefined,
         claim: actor => host.events.ask('ai.claim', actor) && (directors.get(actor)?.take(actor) ?? false),
         steer: (actor, yaw, speed, turn) => { actor.setMotion(yaw, speed, turn); },
@@ -235,7 +236,7 @@ export function dataCreaturePorts(host: SimHost, rows: ShardRows, spawns: ShardC
         // No declared pack owner is installed by this herd-only recipe.
         scarePack: () => false, resolveActor: id => host.entities.get(id) ?? null,
       }, observe: (actor, dt) => ({ dt, t: host.clock.now, player: foe(actor).position, playerSpeed: speedOf(actor),
-        calm: calm(actor), rng: host.rng.stream('ai'),
+        calm: calm(actor), rng: bodyAiStream(host, actor.entityId),
         // Cues are presentation-only; this owner has no audio callback, reward or event grant.
         sound: () => undefined, hurt: (damage: number) => { hurt(actor, damage, ['animal.herd', 'feel.blow'], group.id); },
         steer: (body, yaw, speed, turn) => { body.setMotion(yaw, speed, turn); },
