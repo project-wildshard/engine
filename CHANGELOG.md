@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.135 (2026-12-10)
+
+- Release v0.1.135: 68 green commits since v0.1.134.
+- Keep-away takes the nearest place
+- Keep-away; a view slot hides
+- Three tests read renamed fixtures
+- Optional zig-zag flight
+
 ## v0.1.134 (2026-12-09)
 
 - Release v0.1.134: 49 green commits since v0.1.133.
