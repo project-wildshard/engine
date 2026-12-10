@@ -29,6 +29,7 @@ import { prepareReturns } from './nativeRuntimeLoans';
 import { recordPrimitives } from './hostPrimitives';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
+import { declaresCamps } from '../../../shared/game/shardfile/creatureCamps';
 import { productWaypoints } from '../../../shared/game/shardfile/waypoints';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import { decisionScriptsFromSections } from '@wildshard/format/scriptContract';
@@ -186,11 +187,13 @@ const POPULATION_FILES = { environment: 'server/habitat.json', shelter: 'actors/
  *  plan that still names them runs its own rows as written, as before OF29e3; OF29e1 proved them tick for tick the family. */
 export async function withSectionPopulation(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
   if (features.some(row => row.host.startsWith('population.'))) return features;
-  if (!product.hasFile(POPULATION_FILES.roster)) return features;
+  // HOST-AUDIT HA15: a shard of camps needs no roster file; its elites and spawn scripts still stand
+  const roster = product.hasFile(POPULATION_FILES.roster);
+  if (!roster && !declaresCamps(product.shardfile)) return features;
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
   if (product.hasFile(POPULATION_FILES.shelter)) family.push({ host: 'population.shelter', rows: { file: POPULATION_FILES.shelter } });
-  family.push({ host: 'population.roster', rows: { file: POPULATION_FILES.roster } });
+  if (roster) family.push({ host: 'population.roster', rows: { file: POPULATION_FILES.roster } });
   const elites = product.hasFile(POPULATION_FILES.elites);
   const owned = new Set<string>();
   if (elites) {

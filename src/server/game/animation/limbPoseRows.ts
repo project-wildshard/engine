@@ -1,5 +1,5 @@
 import type { ShardCreatures } from '@wildshard/format/creatures';
-import type { SimHost } from '@wildshard/engine/sim';
+import type { SimBodyStep, SimHost } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { installNativeLimbPoses } from './limbPopulation';
 
@@ -11,14 +11,17 @@ export function limbPoseStep(id: string): string { return `limbs.${id}`; }
  * population roster's part). Each row stands one service, on the step `limbs.<id>`, posing every stood body of the species
  * it names: the declared spawn rows and the camps' bodies, in spawn order, up to its `limit`. A shard with no rows installs
  * nothing. `creatures` is the counted view the simulation stands (`countedShard`), so the bodies are already in the host.
- * The service owns the host's body step hooks, so a shard poses through one row, and not beside a population roster's.
+ * The rows share one body step hook (the host takes one installer), so they pose beside each other but never beside a
+ * population roster's own pose service.
  */
 export function installCreatureLimbPoses(host: SimHost, creatures: Pick<ShardCreatures, 'limbPoses' | 'spawns'>): void {
-  const rows = creatures.limbPoses ?? [];
-  if (rows.length > 1) throw new Error(`A shard poses its limbs through one limbPoses row, not ${String(rows.length)}`);
+  const rows = creatures.limbPoses ?? [], hooks: SimBodyStep[] = [];
+  if (rows.length === 0) return;
+  host.useBodyStep({ before: (id, body, dt) => { for (const hook of hooks) hook.before?.(id, body, dt); },
+    after: (id, body, dt) => { for (const hook of hooks) hook.after?.(id, body, dt); } });
   for (const row of rows) {
     const { id, species, ...rest } = row, kinds = new Set(species);
-    const service = installNativeLimbPoses(host, { ...rest, step: limbPoseStep(id) });
+    const service = installNativeLimbPoses(host, { ...rest, step: limbPoseStep(id) }, step => { hooks.push(step); });
     for (const spawn of creatures.spawns) {
       if (!kinds.has(spawn.species)) continue;
       const body: AnimalSim | undefined = host.entities.get(spawn.id);

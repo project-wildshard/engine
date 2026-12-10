@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { Vector3 } from 'three';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
-import type { SimHost } from '@wildshard/engine/sim';
+import type { SimBodyStep, SimHost } from '@wildshard/engine/sim';
 import { NativeCreaturePose, type NativeCreaturePoseRecipe } from '@wildshard/engine/game/animation/creaturePoses';
 import { newLimbPose, type LimbPose } from '../../../shared/game/animation/limbRig';
 import { LimbAnimator } from '../../../shared/game/animation/limbBlend';
@@ -40,7 +40,8 @@ function placeJoints(bones: NativeCreaturePose['bones'], rest: readonly [number,
  * onto four baked collision joints. The body-step hook follows its moved actor; the final afterBodies callback is the
  * ordinary render publication; a forced ribcage read publishes only the root/chest chain; ranged volumes read the
  * contacts sampled at the start of the step. */
-export function installNativeLimbPoses(host: SimHost, input: unknown): {
+/** `useBodyStep` is the host's own unless a caller shares one hook among several services (`limbPoseRows`). */
+export function installNativeLimbPoses(host: SimHost, input: unknown, useBodyStep: (hooks: SimBodyStep) => void = hooks => { host.useBodyStep(hooks); }): {
   attach: (body: Body) => void;
   retire: (id: string) => void;
 } {
@@ -83,7 +84,7 @@ export function installNativeLimbPoses(host: SimHost, input: unknown): {
       if (!row.body.hidden) sample(row);
     }
   });
-  host.useBodyStep({ before: (id, body) => {
+  useBodyStep({ before: (id, body) => {
     const entry = byId.get(id);
     if (entry?.body === body) entry.near = body.position.distanceToSquared(host.nearestPlayer(body.position).position) < NEAR_SQUARED;
   }, after: (id, body, dt) => {

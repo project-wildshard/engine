@@ -54,7 +54,7 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
     // HOST-AUDIT HA15: in a shard of camps a fight's main stands from the start; its other bodies (a camp's rivals) wait
     // out of the world until the program stands them, as the roster made them only then
     if (boot.camps === true && boot.restoring !== true && group !== undefined)
-      for (const spawn of declared) if (spawn.group === group && spawn.variant !== undefined && spawn.variant !== row.variant) program.release(spawn.id);
+      for (const id of lent) { const body = host.entities.get(id); if (body !== undefined && (body.kind !== row.kind || body.variant !== row.variant)) program.release(id); }
     lentAll.push(...lent);
     return new EliteDecisions(row, () => program, rows, host.level.seed);
   });

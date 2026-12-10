@@ -63,3 +63,11 @@ which floors strikes. Both now only happen in a shard of camps. A
 restored rival held out of the world comes back hidden. Moving camp rows
 first changes a camp shard's fingerprint, but no shipped shard declares
 a camp yet, so there are no saves to migrate.
+
+Codex round 2: a camp shard that drops `actors/roster.json` lost its
+elites and spawn scripts with it (the family was gated on the roster
+file), so a camp shard now stands them without one. Elite rivals are
+matched on the live body's kind and variant. limbPoses rows share one
+body step hook, so several rows pose side by side. Left as is: the
+parked-body height sentinel (the same law the spawn-script adapter
+already uses) and spread not bounded by a model's footprint.

@@ -75,17 +75,35 @@ test('the King fights the same fight, tick for tick, on his declared bodies with
   old.dispose(); camped.dispose();
 }, loadScaledMs(240_000));
 
-test('a limbPoses row poses the species\' standing bodies, as the roster\'s pose part posed its kinds', async () => {
+test('limbPoses rows pose their species\' standing bodies, side by side, as the roster\'s pose part posed its kinds', async () => {
   const shipped = await zoneProduct(ZONE);
   const roster = JSON.parse(new TextDecoder().decode(await shipped.product.file('actors/roster.json'))) as { limbPose: { step: string } & Record<string, unknown> };
   const { step: _step, ...pose } = roster.limbPose;
   const king = shipped.product.shardfile.creatures.spawns.find(row => row.group === KING && row.id.endsWith('antler-king'));
   if (king === undefined) throw new Error('Missing King row');
   const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
-  const live = await zoneRoom(await zoneProduct(ZONE, shard => ({ ...campedCreatures(shard, new Set(), scripts), limbPoses: [{ id: 'crowned', species: [king.species], ...pose } as never] })));
+  const live = await zoneRoom(await zoneProduct(ZONE, shard => ({ ...campedCreatures(shard, new Set(), scripts), limbPoses: [{ id: 'crowned', species: [king.species], ...pose } as never,
+    { id: 'herd', species: ['zz-unstood'], ...pose } as never] })));
   try {
     const saved = live.host.adapters.get('limbs.crowned')?.snapshot() as { bodies: { id: string }[] } | undefined;
     expect(saved?.bodies.map(row => row.id)).toEqual([king.id]);
+    expect(live.host.adapters.has('limbs.herd'), 'a second row stands beside it').toBe(true);
     traceWorld(live, Array.from({ length: 30 }, (): HeadlessCommand[] => []));
+  } finally { live.dispose(); }
+}, loadScaledMs(120_000));
+
+test('a shard of camps with no roster file still stands its elites and its spawn scripts', async () => {
+  const shipped = await zoneProduct(ZONE);
+  const scripts = shipped.product.section('actors/spawn-scripts') as readonly (ScriptSpecies & { step: string })[];
+  const camped = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts));
+  const product = { ...camped.product, hasFile: (path: string) => path !== 'actors/roster.json' && camped.product.hasFile(path) };
+  const live = await zoneRoom({ ...camped, product });
+  try {
+    expect(populationRosterOf(live.host, 'pine.roster')).toBeUndefined();
+    const elites = JSON.parse(new TextDecoder().decode(await camped.product.file('actors/elites.json'))) as { step: string; fights: { program: { step: string } }[] };
+    const owned = new Set(elites.fights.map(fight => fight.program.step));
+    expect(live.host.adapters.has(elites.step), 'the elites stand').toBe(true);
+    for (const row of scripts) if (!owned.has(row.step)) expect(live.host.hasStep(row.step), row.step).toBe(true);
+    traceWorld(live, Array.from({ length: 60 }, (): HeadlessCommand[] => []));
   } finally { live.dispose(); }
 }, loadScaledMs(120_000));
