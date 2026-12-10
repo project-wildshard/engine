@@ -79,7 +79,7 @@
       "./fixtures/productFile",
       "../src/client/game/models/figureCatalogue",
       "../src/client/engine/models/model",
-      "./fixtures/pine-wildlife",
+      "./fixtures/forest-wildlife",
       "../src/client/game/models/explorerCatalogue",
       "../src/client/game/shardfile/worldScenes",
       "../src/client/game/shardfile/sceneDraws",
@@ -3515,7 +3515,7 @@
       "@wildshard/format/movers",
       "@wildshard/engine/game/shardfile/movers",
       "./fixtures/sky-movers",
-      "./fixtures/driftwood-movers",
+      "./fixtures/island-movers",
       "./fixtures/pine-sources",
       "../src/shards/pine-hollow/generators/timberWorldRows"
     ],
@@ -3588,7 +3588,7 @@
       "../src/shared/game/inventoryLaw",
       "../src/shared/game/loadout/itemCatalogue",
       "../src/shards/pine-hollow/generators/channelSections",
-      "./fixtures/driftwood-items"
+      "./fixtures/island-items"
     ],
     "sourceRevision": "08cbdf735af1263dc0d0228c0379b9ae89789237"
   },
@@ -4519,7 +4519,7 @@
       "vitest",
       "three",
       "../src/shared/engine/sim/cableTraversal",
-      "./fixtures/driftwood-zipline/shipping",
+      "./fixtures/island-zipline/shipping",
       "../src/shards/pine-hollow/generators/zipline",
       "../src/shards/pine-hollow/generators/spots"
     ],
@@ -5265,7 +5265,7 @@
       "test('actual Nalati metadata, pond, water and required native terrain retain the predecessor laws', () => {"
     ],
     "internalImports": [
-      "./fixtures/nalati-scalar-blocks",
+      "./fixtures/plains-scalar-blocks",
       "node:fs",
       "vitest",
       "fflate",
@@ -5278,7 +5278,7 @@
       "../src/shared/engine/world/water/body",
       "../src/shared/engine/world/scalarChannel",
       "../src/shards/nalati-grasslands/generators/layout",
-      "./fixtures/nalati-terrain",
+      "./fixtures/plains-terrain",
       "../src/shards/nalati-grasslands/discovery.generated"
     ],
     "sourceRevision": "6dcc052fa686a053423396ac4a50c1a537b66d8e"
@@ -5932,7 +5932,7 @@
       "@wildshard/sharddev/blobs",
       "../src/shards/nalati-grasslands/discovery.generated",
       "./fixtures/nalati-geography-blocks.json",
-      "./fixtures/nalati-scalar-blocks"
+      "./fixtures/plains-scalar-blocks"
     ],
     "sourceRevision": "6dcc052fa686a053423396ac4a50c1a537b66d8e"
   },
@@ -7512,7 +7512,7 @@
       "test.each(['world','retire','length']as const)('raw floor preflight refuses %s before allocation',async failure=>{"
     ],
     "internalImports": [
-      "./fixtures/nalati-scalar-blocks",
+      "./fixtures/plains-scalar-blocks",
       "./fixtures/nalati-specimens",
       "./fixtures/nalati-balbal",
       "./fixtures/nalati-runtime",
@@ -12835,9 +12835,9 @@
         "fixturePath": "test/fixtures/nalati-ambient-original.json",
         "fixtureBlob": "4de13fb18556107c236d01eb8614076da5da560a",
         "observationHelper": {
-          "sourcePath": "test/fixtures/nalati-ambient-observation.ts",
+          "sourcePath": "test/fixtures/plains-ambient-observation.ts",
           "sourceBlob": "8e6f7ca0bf50765eb0ce59ce1642bee9124e0bfe",
-          "targetPath": "test/fixtures/nalati-ambient-observation.ts",
+          "targetPath": "test/fixtures/plains-ambient-observation.ts",
           "changes": "Only owner imports rewritten; original observation/byte/hash/bound/topology/disposal logic unchanged. Actual module runner executes offline author code without a simulation-closure claim.",
           "targetBlob": "190f8de06f5659bbebf346acc81687a2c2b6ed1b"
         },
@@ -13146,7 +13146,7 @@
           "scene nodes preserve actor omissions, slot order and detached material/child arrays",
           "the POI scene source is one config-safe author chunk"
         ],
-        "fixturePath": "test/fixtures/nalati-poi-scenes.json",
+        "fixturePath": "test/fixtures/plains-poi-scenes.json",
         "fixtureBlob": "bef28f5274b891faff7884e4cc69b9480e55c03a",
         "changes": "Complete original assertions and both metadata inputs retained; two loop registrations expanded to direct test calls through the unchanged assertion body. Owner source imports and physical bundle entry rewritten only. Real source compiler/lint admission. Equivalent property-access spelling changed for typed lint; no assertion or oracle changed. Root verifies actual engine main source and fixture Git blobs after reviewer Git access refusal.",
         "sourceRepository": "project-wildshard/engine",

@@ -1,5 +1,5 @@
 import {fixtureFolderFile,fixtureJsonCheck} from './fixtures/folderFile';
-import { liveBalbalProjection, liveNight as NALATI_NIGHT, liveStrikeProfiles } from './fixtures/liveNalati';
+import { liveBalbalProjection, liveNight as NALATI_NIGHT, liveStrikeProfiles } from './fixtures/livePlains';
 import { ReturnModulesSchema } from '@wildshard/format/scriptContract';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';

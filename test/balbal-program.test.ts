@@ -6,8 +6,8 @@ import { CreatureGuestSchema } from '@wildshard/format/speciesBookRows';
 import { program } from './fixtures/projectedCreature';
 import * as strikes from '../src/shared/engine/ai/strikeRows';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
-import { liveBalbalGuest } from './fixtures/liveNalati';
-import { lendLiveNalati } from './fixtures/liveNalati';
+import { liveBalbalGuest } from './fixtures/livePlains';
+import { lendLiveNalati } from './fixtures/livePlains';
 const rows = liveBalbalGuest;
 
 const generated=parse(CreatureGuestSchema,rows);

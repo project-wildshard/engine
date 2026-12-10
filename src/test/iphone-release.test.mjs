@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { memoryChange, releaseReading, releaseSuite, releaseTable } from '../scripts/memory/iphone/release.mjs';
-import driftwood from '../../test/fixtures/iphone-memory/driftwood-route.json';
+import driftwood from '../../test/fixtures/iphone-memory/island-route.json';
 import recorded from '../../test/fixtures/iphone-memory/recorded-boots.json';
 
 /** @param {number} peak @param {string} [build] @param {number} [seconds] */

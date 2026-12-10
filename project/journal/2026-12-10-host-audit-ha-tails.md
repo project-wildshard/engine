@@ -66,3 +66,12 @@ one corpus folder), 63 in `test/proof`, 42 in `test/parity`, 13 in
   name: the CI and timing lists, `test-folders.json`, the boundary
   workflow, comments, the CI fixtures that quote test names. A test's
   body is unchanged; it still loads its pin by slug.
+- Batch 2: `test/fixtures` outside the corpus, 159 paths. 21 had no
+  reader anywhere (no import, no path, no glob; checked by stem): dead
+  oracles, provenance files and old builds, deleted. The other 138 are
+  renamed with one rule so a pin's fixtures stay together: the zone's
+  slug or name becomes its biome word (plains, forest, island, desert,
+  cliff, tower, mesa, bog), in file and folder names alike; the corpus
+  export helper is `corpusExport.ts`. Every import (extensionless ones
+  too), path string, tsconfig and lint list moved with them;
+  typecheck and the 80 test files that read them pass.

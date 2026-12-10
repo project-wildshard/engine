@@ -4,7 +4,7 @@ import * as reachQueries from '../src/shared/engine/ai/reach';
 import { StrikeRunner } from '../src/shared/engine/ai/strikes';
 import { strikeFromData } from '../src/shared/engine/ai/strikeRows';
 import { patrolContactLands } from '../src/server/game/boss/patrolNative';
-import { liveStrikeProfiles } from './fixtures/liveNalati';
+import { liveStrikeProfiles } from './fixtures/livePlains';
 import { parse, object } from 'valibot';
 import { CreatureStrikeSchema } from '@wildshard/format/creatures';
 

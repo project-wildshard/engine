@@ -5,7 +5,7 @@ import {parseReturnProjectionV2} from '@wildshard/format/returnProjectionV2';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
-import {liveTitanInline as titan} from './fixtures/liveNalati';
+import {liveTitanInline as titan} from './fixtures/livePlains';
 
 // WASM-HOST H13 (R1-17): a projection that declares a batch answers independent requests (Nalati's weather broadcast,
 // one per listener; the carried chapter rounds, one per seat) in one call per batch: the same answers as one call each,

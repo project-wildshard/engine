@@ -27,7 +27,7 @@ import {
   liveReturnRow,
   liveReturnWitnessFree,
 } from './fixtures/returnPrograms'
-import { liveTitanInline as frozenTitanInline } from './fixtures/liveNalati';
+import { liveTitanInline as frozenTitanInline } from './fixtures/livePlains';
 import { perchFixture } from './fixtures/plain-perch'
 import { groundFixture } from './fixtures/plain-ground'
 

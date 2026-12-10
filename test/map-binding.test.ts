@@ -1,13 +1,13 @@
-import {scalarBlockBytes} from './fixtures/nalati-scalar-blocks';
+import {scalarBlockBytes} from './fixtures/plains-scalar-blocks';
 import { expect,test } from 'vitest';
 import { zlibSync,unzlibSync } from 'fflate';
 import { declaredMapColour as declaredMapColourInput } from '../src/client/game/shard/manifest';
 import {ScalarLatticeBindings} from '../src/shared/engine/world/scalarChannel';
 import { bakedSamplers } from '@wildshard/format/bakedTerrainSampling';
 import { mapPalette } from '@wildshard/format/minimap';
-import { readNalatiGeography } from './fixtures/nalati-geography';
+import { readNalatiGeography } from './fixtures/plains-geography';
 
-import { NALATI_MINIMAP } from './fixtures/nalati-terrain';
+import { NALATI_MINIMAP } from './fixtures/plains-terrain';
 
 const geography=readNalatiGeography();
 

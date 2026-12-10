@@ -9,9 +9,9 @@ import { pageAir } from '../src/client/game/population/pageAir';
 import { CrowdTargets } from '../src/shared/game/shardfile/crowdRuntime';
 import { FlockBrain } from '../src/shared/engine/ai/flock';
 import { parseFlock } from '@wildshard/format/crowds';
-import { liveWildlife as frozenWildlife } from './fixtures/liveNalati';
+import { liveWildlife as frozenWildlife } from './fixtures/livePlains';
 const headlessAssembly = { constants: { pageWildlife: frozenWildlife } };
-import { lendLiveNalati as lendNalatiPasture } from './fixtures/liveNalati';
+import { lendLiveNalati as lendNalatiPasture } from './fixtures/livePlains';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
 

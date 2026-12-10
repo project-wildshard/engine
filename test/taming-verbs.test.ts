@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
-import {runNalatiFieldApproach} from './fixtures/headless/nalati-taming-run';
-import {prepareHeadlessRuntime} from './fixtures/nalati-verbs';
-import {withNalatiCompanions} from './fixtures/nalati-companions-native';
+import {runNalatiFieldApproach} from './fixtures/headless/plains-taming-run';
+import {prepareHeadlessRuntime} from './fixtures/plains-verbs';
+import {withNalatiCompanions} from './fixtures/plains-companions-native';
 
 // FAST-SLOW-TESTS FS4: the field taming runs as two legs in two files. This leg walks from spawn and earns the prompt;
 // taming-verbs-rounds.test.ts rides all five rounds from a saved breaking start, with the mid-round checkpoint,

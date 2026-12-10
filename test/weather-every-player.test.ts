@@ -11,7 +11,7 @@ import { NativeWildEnvironment } from '../src/server/game/population/nativeManag
 import { installWeatherContinuation } from '../src/server/game/weather/continuation';
 import { nativeWeatherBundle } from '../src/server/game/weather/reactions';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import nalati from './fixtures/engine-lift/nalati-weather.json' with { type: 'json' };
+import nalati from './fixtures/engine-lift/plains-weather.json' with { type: 'json' };
 import { weatherWitness } from './fixtures/engine-lift/pins';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 

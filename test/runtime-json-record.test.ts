@@ -5,7 +5,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { bindRuntimeJsonRecord } from '../src/shared/game/shardfile/runtimeRows';
 import { bindAdventurePersistence } from '../src/shared/game/quest/persistence';
 import { bossesSave,elitesSave } from '../src/shared/game/saves';
-import rows from './fixtures/engine-lift/pine-persistence.json' with { type: 'json' };
+import rows from './fixtures/engine-lift/forest-persistence.json' with { type: 'json' };
 import { pinePin } from './fixtures/engine-lift/pins';
 const source = pinePin.product.shardfile;
 

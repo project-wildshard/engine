@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {tamingRig} from './fixtures/tamingServices';
-import {liveRidingWitness} from './fixtures/liveNalati';
+import {liveRidingWitness} from './fixtures/livePlains';
 
 // WASM-HOST H13: the legacy side runs the ABI 1 riding witness, which a witness-free pin (sdk 0.9.19) no longer ships
 const legacyTest=test.skipIf(liveRidingWitness===undefined);

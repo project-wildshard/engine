@@ -1,7 +1,7 @@
-import {scalarBlockBytes} from './fixtures/nalati-scalar-blocks';
-import {nalatiWetBlock,originalNalatiWet} from './fixtures/nalati-wet';
+import {scalarBlockBytes} from './fixtures/plains-scalar-blocks';
+import {nalatiWetBlock,originalNalatiWet} from './fixtures/plains-wet';
 import { expect,test,vi } from 'vitest';
-import { prepareNalatiPopulation } from './fixtures/nalati-world';
+import { prepareNalatiPopulation } from './fixtures/plains-world';
 import * as population from '../src/server/game/population/environment';
 import * as riding from '../src/server/game/riding/native';
 import type { SimHost } from '../src/server/engine/sim';

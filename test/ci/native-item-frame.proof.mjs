@@ -17,7 +17,7 @@ import { fillNativeCombatFrame } from "../../src/server/host/headlessRuntime.ts"
 import { loadRapier } from "../../src/shared/engine/physics/rapier.ts";
 import { snapshotSimHost } from "../../src/shared/engine/sim/snapshot.ts";
 import { GustContinuation } from "../../src/shared/engine/world/weatherContinuation.ts";
-import originalProfiles from "../fixtures/engine-lift/pine-item-profiles.json" with { type: "json" };
+import originalProfiles from "../fixtures/engine-lift/forest-item-profiles.json" with { type: "json" };
 import { SIM_LEVEL } from "../fixtures/sim-level/level.ts";
 import {
   installPineCrossbow,

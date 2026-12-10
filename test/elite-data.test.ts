@@ -14,7 +14,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { DayCycle } from '../src/shared/engine/world/dayCycle';
 import { keyedSkyDaySpec } from '../src/shared/game/looks/keyedSkyClock';
 import { eliteStream } from '../src/shared/game/quest/eliteStreams';
-import PINE_SKY from './fixtures/engine-lift/pine-sky.json' with { type: 'json' };
+import PINE_SKY from './fixtures/engine-lift/forest-sky.json' with { type: 'json' };
 import { pineElites as data,pineSpecies as PINE_SPECIES_PROGRAMS,pinePin } from './fixtures/engine-lift/pins';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 const PINE_ELITE_MODULES = pinePin.assets;

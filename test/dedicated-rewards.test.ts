@@ -12,7 +12,7 @@ import type { SaveWrite } from '../src/server/host/dedicated/saves/saveStore';
 import { serverInput } from './fixtures/dedicated/roomBench';
 import { readReleaseFile } from '../src/server/host/dedicated/releaseFile';
 import { Vector3 } from 'three';
-import { declareOrdinaryGhosts, ordinaryGhost } from './fixtures/pine-ordinary-ghosts';
+import { declareOrdinaryGhosts, ordinaryGhost } from './fixtures/forest-ordinary-ghosts';
 import { mountedPlayerOf } from '../src/server/game/riding/native';
 import { exportPlayer, importPlayer } from '../src/server/host/dedicated/playerDoc';
 

@@ -17,7 +17,7 @@ import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
 import { builtFolder } from '../src/test/game/builtFolder';
 
-// The long grass the native stealth proof walks into (test/fixtures/headless/nalati-stealth-run.ts).
+// The long grass the native stealth proof walks into (test/fixtures/headless/plains-stealth-run.ts).
 const GRASS = { x: 34, z: 198 }, RANGE = 3;
 
 test('a room bow shot from Hidden deals double damage on the server', { timeout: 180_000 }, async () => {

@@ -1,6 +1,6 @@
 import { app } from '../../src/client/engine/app/runtime';
 import { ActorProjectionV2 } from '../../src/server/game/population/actorProjectionV2';
-import { liveBalbalProjection } from './liveNalati';
+import { liveBalbalProjection } from './livePlains';
 
 /** Nalati's live balbal projection feeds the real production binder and its scoped cache. */
 export const projection = new ActorProjectionV2('balbal', liveBalbalProjection, app);

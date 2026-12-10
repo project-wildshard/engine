@@ -4,7 +4,7 @@ import {SlotViewSchema} from '@wildshard/format/encounterRows';
 import {Rng} from '@wildshard/format/seededRng';
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {SlotEncounterLaw,type SlotActor} from '../src/shared/game/boss/slotLaw';
-import { liveNight as nightInput } from './fixtures/liveNalati';
+import { liveNight as nightInput } from './fixtures/livePlains';
 import {withWeatherWitness} from './fixtures/weatherInlineWitness';
 
 const night=withWeatherWitness(nightInput);

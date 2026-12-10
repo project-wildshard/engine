@@ -14,7 +14,7 @@ import { shardLevel } from '../src/server/game/shard/simulation';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { emptyShardfile } from '../src/shared/host/author';
 import { nalatiPin } from './fixtures/engine-lift/pins';
-import { installNalatiReadings } from './fixtures/nalati-verbs';
+import { installNalatiReadings } from './fixtures/plains-verbs';
 const content=v.parse(ChapterViewSchema,await nalatiPin.product.json('quests/content.json'));
 const peopleRows=content.figures;
 const chapters=await nalatiPin.product.json('quests/chapters.json');

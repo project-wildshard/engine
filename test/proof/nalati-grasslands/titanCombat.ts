@@ -11,13 +11,13 @@ import {bowLaunchSpeed,bowMuzzle,bowMount} from '../../../src/shared/engine/comb
 import {projectileFlightStep} from '../../../src/shared/engine/combat/projectileFlight';
 import {Wind} from '../../../src/shared/engine/world/worldWind';
 import {mountedPlayerOf} from '../../../src/server/game/riding/native';
-import {nalatiTitanOf} from '../../fixtures/nalati-titan-native';
+import {nalatiTitanOf} from '../../fixtures/plains-titan-native';
 import {readArenaScriptData} from '../../../src/shared/game/boss/openArenaFight';
 import type {SimHost} from '../../../src/server/engine/sim';
 import type {ShardFolder} from '../../../src/shared/game/shardfile/shardFolder';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import {parseHeldSlots} from '@wildshard/format/heldArms';
-import {nalatiPatrolOf} from '../../fixtures/nalati-patrol-native';
+import {nalatiPatrolOf} from '../../fixtures/plains-patrol-native';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
 function snapshotValue(owner:{readonly snapshot:()=>unknown}):unknown{

@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {HeadlessCommand,HeadlessEffect} from '../src/shared/host/tickProtocol';
-import {createNalatiChapterPresentation,nalatiChapterPresentationOf} from './fixtures/nalati-chapter-presentation';
+import {createNalatiChapterPresentation,nalatiChapterPresentationOf} from './fixtures/plains-chapter-presentation';
 
 function fixture(){
   const scope=new Scope('chapter-panel'),steps=new Map<string,(dt:number)=>void>(),clock={now:0},effects:HeadlessEffect[]=[];

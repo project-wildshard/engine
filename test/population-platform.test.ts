@@ -19,7 +19,7 @@ import { Rng } from '@wildshard/format/seededRng';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { RespawnQueue } from '../src/shared/game/population/respawn';
-import weatherRows from './fixtures/engine-lift/pine-weather.json' with { type: 'json' };
+import weatherRows from './fixtures/engine-lift/forest-weather.json' with { type: 'json' };
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 test('native dormant bodies detach from physics and herds, then rematerialize without a draw or new identity', async () => {

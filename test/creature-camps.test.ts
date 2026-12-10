@@ -19,7 +19,7 @@ import { SIM_LEVEL } from './fixtures/sim-level/level';
 const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
 type Spawn = Shardfile['creatures']['spawns'][number];
 /** The layered deer row (its hunt temperament), from the pinned forest zone's declared rows. */
-const DEER = (JSON.parse(readFileSync('test/fixtures/pine-of23b-rows.json', 'utf8')) as { rows: { species: Shardfile['rows']['species'] } }).rows.species.find(row => row.kind === 'deer') as
+const DEER = (JSON.parse(readFileSync('test/fixtures/forest-of23b-rows.json', 'utf8')) as { rows: { species: Shardfile['rows']['species'] } }).rows.species.find(row => row.kind === 'deer') as
   (Shardfile['rows']['species'][number] & { temperament: NonNullable<Shardfile['rows']['species'][number]['temperament']> }) | undefined;
 
 function shard(camps: Camp[], spawns: Partial<Spawn>[] = [], slots?: number): Shardfile {

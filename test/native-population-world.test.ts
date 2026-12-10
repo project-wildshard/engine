@@ -16,7 +16,7 @@ import { installWeatherContinuation } from '../src/server/game/weather/continuat
 import { nativeWeatherBundle } from '../src/server/game/weather/reactions';
 import { Rng } from '@wildshard/format/seededRng';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import pine from './fixtures/engine-lift/pine-weather.json' with { type: 'json' };
+import pine from './fixtures/engine-lift/forest-weather.json' with { type: 'json' };
 import { weatherWitness as storm } from './fixtures/engine-lift/pins';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 

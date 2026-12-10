@@ -6,8 +6,8 @@ import { MathUtils, Vector3 } from 'three';
 import { Scope } from '../src/shared/engine/app/scope';
 import { HeldDecision } from '../src/shared/game/weapons/heldDecision';
 import { PolearmDecision, type PolearmTarget } from '../src/shared/game/weapons/polearmDecision';
-import { lendLiveNalati as lendNalatiHeld } from './fixtures/liveNalati';
-import { liveHeldMetadata as originalHeldMetadata } from './fixtures/liveNalati';
+import { lendLiveNalati as lendNalatiHeld } from './fixtures/livePlains';
+import { liveHeldMetadata as originalHeldMetadata } from './fixtures/livePlains';
 
 const { held: rows } = originalHeldMetadata();
 let scope: Scope;

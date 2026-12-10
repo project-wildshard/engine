@@ -1,7 +1,7 @@
 // ZONE-SNAPSHOTS ZS9 (J507): Nalati's live weather reactions, their guest and the night's parameters, from the live pin.
 import { liveJson, livePath, liveSection } from './livePin';
 import {ReturnModulesSchema,type ReturnModuleRow} from '@wildshard/format/scriptContract';
-import { liveNight as NALATI_NIGHT } from './liveNalati';
+import { liveNight as NALATI_NIGHT } from './livePlains';
 import * as v from 'valibot';
 import {WeatherReactionsSchema} from '@wildshard/format/weatherProgram';
 import {DecisionScriptsSchema} from '@wildshard/format/decisionScripts';

@@ -1,7 +1,7 @@
 import {afterEach} from 'vitest';
 import {Scope} from '../../src/shared/engine/app/scope';
-import {liveAdmissionPage, liveTitanPrograms} from './liveNalati';
-export {lendLiveNalati as lendNalatiPasture} from './liveNalati';
+import {liveAdmissionPage, liveTitanPrograms} from './livePlains';
+export {lendLiveNalati as lendNalatiPasture} from './livePlains';
 /** ZONE-SNAPSHOTS ZS9 (J507): Nalati's live pasture wind guest. */
 export const pasture=liveTitanPrograms.wind;
 const owners:Scope[]=[];

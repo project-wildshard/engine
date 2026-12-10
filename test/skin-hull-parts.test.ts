@@ -9,8 +9,8 @@ import type { SkinBinding, SkinRow } from '@wildshard/format/skinData';
 import { Scope } from '@wildshard/engine/app/scope';
 import { loadSkin } from '../src/client/game/shardfile/skinPlayback';
 
-const glb = new Uint8Array(readFileSync(new URL('./fixtures/hull-parts/pine-boar-thrall.glb', import.meta.url)));
-const { row, binding } = JSON.parse(readFileSync(new URL('./fixtures/hull-parts/pine-boar-thrall.skin.json', import.meta.url), 'utf8')) as { row: SkinRow; binding: SkinBinding };
+const glb = new Uint8Array(readFileSync(new URL('./fixtures/hull-parts/forest-boar-thrall.glb', import.meta.url)));
+const { row, binding } = JSON.parse(readFileSync(new URL('./fixtures/hull-parts/forest-boar-thrall.skin.json', import.meta.url), 'utf8')) as { row: SkinRow; binding: SkinBinding };
 
 test('a hull skin with rigid parts loads as the hull plus its plain and glowing part groups', async () => {
   await prepareGlbCost();

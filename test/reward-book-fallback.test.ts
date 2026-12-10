@@ -13,7 +13,7 @@ import { declaredFolderCompendium } from '../src/shared/game/shard/declaredRows'
 import { SkinLocker } from '../src/client/game/cosmetics/locker';
 import { WirePage } from '../src/client/game/shardfile/wirePage';
 import { compendiumSave, skinSave, finishPickupSave, creatureRewardSave, syncPageRewards } from '../src/shared/game/saves';
-import { declareOrdinaryGhosts, ordinaryGhost } from './fixtures/pine-ordinary-ghosts';
+import { declareOrdinaryGhosts, ordinaryGhost } from './fixtures/forest-ordinary-ghosts';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import type { HeadlessRuntimeInput } from '../src/server/host/headlessRuntime';
 import type { StandaloneGrid } from '../src/server/host/standalone/gridServer';

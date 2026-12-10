@@ -9,7 +9,7 @@ import {nativePopulationOf} from '../src/server/game/riding/nativePopulation';
 import {builtFolder} from '../src/test/game/builtFolder';
 import { foldedPlan, withPlanFile } from '../src/test/game/shippedPlan';
 import {createNativeProofResident,prepareFolderPlan as prepareHeadlessRuntime} from '../src/test/game/headlessNative';
-import {prepareNalatiWorld} from './fixtures/nalati-world';
+import {prepareNalatiWorld} from './fixtures/plains-world';
 import {readPatrolIntake,readPatrolPoses} from '../src/server/game/boss/patrolNative';
 import {canonicalSimDigest} from '../src/test/engine/simState';
 import {AnimalSim} from '../src/shared/engine/entities/AnimalSim';

@@ -1,5 +1,5 @@
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
-import { liveAdmissionNative as admissionNative, liveAdmissionProgram as admission } from './fixtures/liveNalati';
+import { liveAdmissionNative as admissionNative, liveAdmissionProgram as admission } from './fixtures/livePlains';
 import { expect, test, vi } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
 import type { SimHost } from '../src/server/engine/sim';

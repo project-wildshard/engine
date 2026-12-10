@@ -13,7 +13,7 @@ import {runCookJob} from '../src/cook/game/cookJob';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {admitFolder,type FolderOptions} from '../src/client/game/shardfile/folder';
 import {hashImmutableBytes} from '../src/shared/host/immutable';
-import {wholeBrasscapExport} from './fixtures/brasscapExport';
+import {wholeBrasscapExport} from './fixtures/corpusExport';
 
 // Brasscap Mesa's export, since J434 retired the handwritten Template 2 (TEMPLATE-E2E TR-10).
 const fixture=wholeBrasscapExport();

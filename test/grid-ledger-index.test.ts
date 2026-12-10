@@ -4,7 +4,7 @@ import { ResidencyAllocator, type ResidencyClaim } from '../src/shared/game/grid
 import { ReferenceResidencyAllocator } from './fixtures/grid/allocator-before';
 import { MemoryAdmission, type MemoryAdmissionRequest } from '@wildshard/format/memoryAdmission';
 import { CONTENT_CAPS } from '../src/shared/engine/core/config';
-import recorded from './fixtures/grid/pine-ledger-sequence.json' with { type: 'json' };
+import recorded from './fixtures/grid/forest-ledger-sequence.json' with { type: 'json' };
 
 type Ledger = Pick<ReferenceResidencyAllocator, 'reserve' | 'reservePageComponent' | 'markMeasuredPage' | 'cost' | 'entries' | 'has'>;
 type LedgerLease = NonNullable<ReturnType<Ledger['reserve']>>;

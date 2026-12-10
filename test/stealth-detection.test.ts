@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
-import { lendLiveNalati as lendNalatiHeld } from './fixtures/liveNalati';
+import { lendLiveNalati as lendNalatiHeld } from './fixtures/livePlains';
 import { StealthDetection } from '../src/shared/game/stealth/stealthLaw';
-import { liveHeldMetadata as originalHeldMetadata } from './fixtures/liveNalati';
+import { liveHeldMetadata as originalHeldMetadata } from './fixtures/livePlains';
 import {onFault,type Fault} from '../src/shared/engine/core/faults';
 
 const { stealth: rows } = originalHeldMetadata();

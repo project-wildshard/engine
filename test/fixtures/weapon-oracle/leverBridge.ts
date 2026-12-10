@@ -3,7 +3,7 @@ import { RangedAction, type RangedCycleEvent } from '@wildshard/engine/combat/Fi
 import { parseNativeFirearmProfile, type FirearmWeaponProfileSchema } from '@wildshard/format/weaponProfiles';
 import { LEVER_WEAPON_PROFILE } from '../engine-lift/nativeItemProfiles';
 import type { FirearmProfile } from './firearmProfile';
-import { AR15 } from './pineFirearmProfile';
+import { AR15 } from './forestFirearmProfile';
 
 /** Rounds in a full gun (the tube and the chamber) and the reserve a fresh rifle carries. */
 export const MAGAZINE = LEVER_WEAPON_PROFILE.magazine, RESERVE_START = LEVER_WEAPON_PROFILE.reserve;

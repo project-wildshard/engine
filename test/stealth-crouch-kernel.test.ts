@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { Scope } from '../src/shared/engine/app/scope';
-import { lendLiveNalati as lendNalatiHeld } from './fixtures/liveNalati';
+import { lendLiveNalati as lendNalatiHeld } from './fixtures/livePlains';
 import { StealthCrouch, StealthDetection, type StealthObservation, type StealthPose } from '../src/shared/game/stealth/stealthLaw';
-import { liveHeldMetadata as originalHeldMetadata } from './fixtures/liveNalati';
+import { liveHeldMetadata as originalHeldMetadata } from './fixtures/livePlains';
 import { parse } from 'valibot';
 import { StealthRowsSchema } from '@wildshard/format/stealth';
 

@@ -4,7 +4,7 @@ import {Rng} from '@wildshard/format/seededRng';
 import {parseBossProfile} from '@wildshard/format/bossProfiles';
 import {bossFight,type PhasedBossBody} from '../src/server/game/boss/bossPhase';
 import {parse,object,unknown} from 'valibot';
-import { liveGoldenKing } from './fixtures/liveNalati';
+import { liveGoldenKing } from './fixtures/livePlains';
 
 const king=parse(object({page:object({profile:unknown()})}),liveGoldenKing);
 

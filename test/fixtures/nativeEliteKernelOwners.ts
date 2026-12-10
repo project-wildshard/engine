@@ -1,4 +1,4 @@
-import { lendLiveNalati as lendNalatiAdmission } from './liveNalati';
+import { lendLiveNalati as lendNalatiAdmission } from './livePlains';
 import { vi, type Mock } from 'vitest';
 import { Vector3 } from 'three';
 import { Scope } from '../../src/shared/engine/app/scope';
@@ -11,7 +11,7 @@ import type { AnimalSim } from '../../src/shared/engine/entities/AnimalSim';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { CreatureStrikeSchema } from '@wildshard/format/creatures';
 import { strikeFromData } from '../../src/shared/engine/ai/strikeRows';
-import { liveEliteKernels, liveStrikeProfiles } from './liveNalati';
+import { liveEliteKernels, liveStrikeProfiles } from './livePlains';
 import { object, parse, unknown, array, string, number, picklist } from 'valibot';
 const kernelRows = liveEliteKernels;
 const strikes = parse(object({swipe: CreatureStrikeSchema, pounce: CreatureStrikeSchema, bite: CreatureStrikeSchema}), liveStrikeProfiles);

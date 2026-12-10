@@ -1,4 +1,4 @@
-import { liveAdmissionPage as admissionPage } from './fixtures/liveNalati';
+import { liveAdmissionPage as admissionPage } from './fixtures/livePlains';
 import {expect,test} from 'vitest';
 import {Scope} from '../src/shared/engine/app/scope';
 import {NativeEliteProjection,type NativeEliteFrame} from '../src/server/engine/ai/eliteRoster';

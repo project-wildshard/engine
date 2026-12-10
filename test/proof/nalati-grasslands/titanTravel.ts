@@ -5,7 +5,7 @@ import {mountedPlayerOf} from '../../../src/server/game/riding/native';
 import {PhysicsRouteCursor,type WalkPoint} from '../../../src/shared/host/headlessJourney';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
 import {SKY_ROAD} from '../../../src/shards/nalati-grasslands/generators/layout';
-import {nalatiTitanOf} from '../../fixtures/nalati-titan-native';
+import {nalatiTitanOf} from '../../fixtures/plains-titan-native';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
 /** The real entry, borrowed horse and storm prefix. No wait advances a clock

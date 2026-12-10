@@ -4,7 +4,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import type { TamingHerd,TamingHorse,TamingServices } from '../src/shared/game/riding/bindingTypes';
 import { TamingSession as TamingBinding } from '../src/shared/game/riding/taming';
-import rows from './fixtures/engine-lift/nalati-assembly-input.json' with { type: 'json' };
+import rows from './fixtures/engine-lift/plains-assembly-input.json' with { type: 'json' };
 import { lendNalatiRiding,NALATI_RIDING_PROGRAMS as programs } from './fixtures/engine-lift/pins';
 
 let scope:Scope;

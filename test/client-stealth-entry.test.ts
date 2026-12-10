@@ -20,7 +20,7 @@ import { createShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { emptyShardfile } from '../src/shared/host/author';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
-import { lendLiveNalati as lendFrozenNalatiAdmission } from './fixtures/liveNalati';
+import { lendLiveNalati as lendFrozenNalatiAdmission } from './fixtures/livePlains';
 import { frozenStealthRows } from './fixtures/stealthRows';
 
 const row: Extract<ClientFeatureRow, {kind: 'stealth.entry'}> = {

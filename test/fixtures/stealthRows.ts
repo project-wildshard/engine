@@ -1,4 +1,4 @@
-import { liveAdmissionProgram } from './liveNalati';
+import { liveAdmissionProgram } from './livePlains';
 
 /** Engine-owned row for admission-only stealth preparation tests, on Nalati's live admission guest. */
 export const frozenStealthRows = {

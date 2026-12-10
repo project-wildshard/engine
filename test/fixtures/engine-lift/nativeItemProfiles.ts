@@ -4,7 +4,7 @@ import {
 } from '@wildshard/format/weaponProfiles'
 import * as v from 'valibot'
 
-import original from './pine-item-profiles.json' with { type: 'json' }
+import original from './forest-item-profiles.json' with { type: 'json' }
 
 /** Frozen inputs for the preserved legacy installers; current rows are independently read from the real product. */
 export const CROSSBOW_WEAPON_PROFILE = parseNativeFirearmProfile(

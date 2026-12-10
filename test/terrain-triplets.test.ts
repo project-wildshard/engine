@@ -1,4 +1,4 @@
-import {scalarBlockBytes} from './fixtures/nalati-scalar-blocks';
+import {scalarBlockBytes} from './fixtures/plains-scalar-blocks';
 // oxlint-disable-next-line import/no-nodejs-modules -- validate numeric geography fixtures without inferring the full generated JSON type
 import { liveGeographyRows } from './fixtures/liveGeography';
 import * as v from 'valibot';
@@ -9,7 +9,7 @@ import {ScalarLatticeBindings} from '../src/shared/engine/world/scalarChannel';
 import { ScalarTripletSchema } from '@wildshard/format/scalarChannel';
 import { bakedSamplers } from '@wildshard/format/bakedTerrainSampling';
 import { formatJsonSchema } from '../src/shared/host/formatJsonSchema';
-import { groundColor,surfaceAt,GROUND } from './fixtures/nalati-terrain';
+import { groundColor,surfaceAt,GROUND } from './fixtures/plains-terrain';
 
 const finite=v.pipe(v.number(),v.finite());
 const geography=v.parse(v.object({res:finite,size:finite,seed:finite,pigment:ScalarTripletSchema,surface:ScalarTripletSchema}),

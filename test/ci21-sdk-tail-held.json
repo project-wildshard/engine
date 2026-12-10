@@ -622,9 +622,9 @@
           "fixturePath": "test/fixtures/nalati-ambient-original.json",
           "fixtureBlob": "4de13fb18556107c236d01eb8614076da5da560a",
           "observationHelper": {
-            "sourcePath": "test/fixtures/nalati-ambient-observation.ts",
+            "sourcePath": "test/fixtures/plains-ambient-observation.ts",
             "sourceBlob": "8e6f7ca0bf50765eb0ce59ce1642bee9124e0bfe",
-            "targetPath": "test/fixtures/nalati-ambient-observation.ts",
+            "targetPath": "test/fixtures/plains-ambient-observation.ts",
             "changes": "Only owner imports rewritten; original observation/byte/hash/bound/topology/disposal logic unchanged. Actual module runner executes offline author code without a simulation-closure claim.",
             "targetBlob": "190f8de06f5659bbebf346acc81687a2c2b6ed1b"
           },

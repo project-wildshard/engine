@@ -14,9 +14,9 @@ import { TimedEncounters } from '../src/client/game/boss/timedEncounters';
 import { setTerrainHeight, setTerrainPlacement } from '../src/shared/engine/world/terrainHeight';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { lendLooks } from '../src/client/game/shardfile/lentLooks';
-import { liveNight as nightInput } from './fixtures/liveNalati';
+import { liveNight as nightInput } from './fixtures/livePlains';
 import {withWeatherWitness} from './fixtures/weatherInlineWitness';
-import { liveStrikeProfiles } from './fixtures/liveNalati';
+import { liveStrikeProfiles } from './fixtures/livePlains';
 
 const strikes=parse(object({arrow:unknown()}),liveStrikeProfiles);
 

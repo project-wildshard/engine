@@ -17,7 +17,7 @@ type Targets = Shardfile['targets'];
 interface Mossgate { readonly interactions: Targets['interactions']; readonly conditions: Shardfile['hooks']['conditions'] }
 interface LeverFixture { readonly row: Extract<Shardfile['items']['rows'][number], { kind: 'weapon' }>; readonly interaction: Targets['interactions'][number]; readonly itemActions: NonNullable<Targets['itemActions']> }
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The fixtures are the authors' rows, typed as the format reads them.
-const mossgate = JSON.parse(readFileSync('test/fixtures/spent-prompt/mossgate.json', 'utf8')) as Mossgate;
+const mossgate = JSON.parse(readFileSync('test/fixtures/spent-prompt/bog.json', 'utf8')) as Mossgate;
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The fixtures are the authors' rows, typed as the format reads them.
 const lever = JSON.parse(readFileSync('test/fixtures/declared-lever/rows.json', 'utf8')) as LeverFixture;
 

@@ -1,8 +1,8 @@
 import {expect,test} from 'vitest';
 import * as v from 'valibot';
-import {runNalatiFieldRounds,UNEARNED_FLAGS} from './fixtures/headless/nalati-taming-run';
-import {prepareHeadlessRuntime} from './fixtures/nalati-verbs';
-import {withNalatiCompanions} from './fixtures/nalati-companions-native';
+import {runNalatiFieldRounds,UNEARNED_FLAGS} from './fixtures/headless/plains-taming-run';
+import {prepareHeadlessRuntime} from './fixtures/plains-verbs';
+import {withNalatiCompanions} from './fixtures/plains-companions-native';
 import type {HeadlessCommand} from '../src/shared/host/tickProtocol';
 
 const press=(actorId:string):HeadlessCommand=>({kind:'script',actorId,value:1});

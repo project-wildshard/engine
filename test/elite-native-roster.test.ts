@@ -1,4 +1,4 @@
-import { liveAdmissionNative as admissionNative } from './fixtures/liveNalati';
+import { liveAdmissionNative as admissionNative } from './fixtures/livePlains';
 import { expect, expectTypeOf, test, vi } from 'vitest';
 import { NativeEliteRoster, NativeEliteProjection, type NativeEliteRosterRows, type NativeEliteScript } from '../src/server/engine/ai/eliteRoster';
 import { NativeEliteLifecycle } from '../src/server/engine/ai/eliteLifecycle';

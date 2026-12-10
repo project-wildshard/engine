@@ -42,7 +42,7 @@ function fixture() {
   const root = mkdtempSync(resolvePath('tmp/codex-pins-ll4-tests/product-')); roots.push(root);
   const product = wholeBrasscapProduct(), source = join(root, 'producer/out/brasscap-mesa');
   // Local admission checks today's upload rules. The published pin below is still a stored product.
-  const candidate = brotliDecompressSync(readFileSync('test/fixtures/pin-local-brasscap.tar.br'));
+  const candidate = brotliDecompressSync(readFileSync('test/fixtures/pin-local-mesa.tar.br'));
   for (const [path, bytes] of readTar(candidate)) {
     mkdirSync(dirname(join(source, path)), {recursive: true}); writeFileSync(join(source, path), bytes);
   }

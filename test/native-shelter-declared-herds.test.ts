@@ -22,7 +22,7 @@ import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
 
-const rows = JSON.parse(readFileSync('test/fixtures/pine-of23b-rows.json', 'utf8')) as {
+const rows = JSON.parse(readFileSync('test/fixtures/forest-of23b-rows.json', 'utf8')) as {
   rows: { species: ShardRows['species']; brains: ShardCreatures['brains']; strikes: ShardRows['strikes'] };
 };
 type Spawn = ShardCreatures['spawns'][number];

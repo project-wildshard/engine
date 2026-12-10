@@ -50,7 +50,7 @@ const timeout = (/** @type {number} */ ms) => ms * timeoutScale;
 if (!Number.isFinite(SECONDS) || SECONDS < 5 || !Number.isFinite(DELAY_MS) || DELAY_MS < 0) throw new Error('--seconds is at least 5 and --delay-ms at least 0');
 mkdirSync(out, { recursive: true });
 const IPHONE = { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' };
-/** Driftwood's way from the pier to the rope bridge (test/fixtures/headless/driftwood-optional-run.ts) and across it (NL5's route). */
+/** Driftwood's way from the pier to the rope bridge (test/fixtures/headless/island-optional-run.ts) and across it (NL5's route). */
 const TO_BRIDGE = [[0, -186.5], [-8, -172], [-17, -161], [-20, -150], [-30, -142], [-30, -130], [-30, -118], [-30, -106], [-30, -104], [-24, -80], [-22, -71.5], [-8, -50], [10.8, -27.8], [15.4, -8.6], [15.6, -7], [13.88, 11.88]];
 const ACROSS = [[15.29, 13.29], [23.99, 21.99], [31.98, 29.98], [34.38, 32.38], [35.8, 33.8]], SPAN = { a: { x: 15.29, z: 13.29 }, b: { x: 34.38, z: 32.38 } };
 /** @param {number} ms */

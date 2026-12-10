@@ -14,7 +14,7 @@ describe('SF14: zone art from the page', () => {
     expect(zoneArtFromPage('/assets/pine-hollow/tex/bark.ktx2', known)).toBe(true);
     expect(zoneArtFromPage('/assets/gpu/models/driftwood-blender/lm-ao-880aa796.ktx2', known)).toBe(true);
     expect(zoneArtFromPage('/shardfiles/sunscar-dunes/discovery.json', known)).toBe(true);
-    expect(zoneArtFromPage('/programs/sunscar-dunes.json', known)).toBe(true);
+    expect(zoneArtFromPage('/programs/desert.json', known)).toBe(true);
   });
 
   it('lets the page serve engine art (fingerprinted or not), the title art, the runtime and its own shell', () => {

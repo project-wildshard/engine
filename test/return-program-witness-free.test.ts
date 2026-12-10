@@ -8,7 +8,7 @@ import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
-import { lendLiveNalati, liveRiding, liveTitanInline } from './fixtures/liveNalati';
+import { lendLiveNalati, liveRiding, liveTitanInline } from './fixtures/livePlains';
 
 /** The program as a witness-free sdk writes it: its script (kept for its names, abi '1.0' by default) names the v2 module, and it carries no witness. */
 function witnessFree<T extends { script: { module: string }; bytes: string; v2: { artifact: { hash: string } } }>(row: T, abi = '1.0'): T {

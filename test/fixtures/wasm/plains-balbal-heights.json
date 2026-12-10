@@ -1,0 +1,9 @@
+{
+  "source": "// WASM-HOST H18 (W18): a balbal's height as a sim read, the server's own: a stateless SCRIPT-ABI v2 project module the\n// server runs per balbal at 10 Hz (generators/simReads.ts), writing the body's yOffset. It is the height half of\n// creatureViews.as, whose crack glow (and the page's own copy of the height) stays a view. Its fields, sorted as the row\n// declares them: alive, carry:dead, dt, ground, mem:field, mem:floorY, mem:rise, scale. Its channels: carry:dead (1), the\n// time this body has lain dead, which the server keeps per body and resets when the actor changes; yOffset (2).\n// A risen balbal (field 1) climbs out of the ground as its rise goes 0 to 1; one on a floor stands on it; a dead one\n// sinks 1.1 m a second after 0.9 s.\nimport * as core from './core';\n\nexport function ws_abi(): i32 { return 2; }\nexport function ws_io(): i32 { return 0; }\nexport function ws_init(lo: i32, hi: i32, fuel: i32): i32 { return fuel; }\n\nfunction smooth01(x: f64): f64 { if (x <= 0) return 0; if (x >= 1) return 1; return x * x * (3 - 2 * x); }\nfunction or(index: i32, otherwise: f64): f64 { return core.fieldPresent(index) ? core.field(index) : otherwise; }\n\nexport function ws_project(fuel: i32): i32 {\n  core.beginState(); assert(core.beginBinding(0));\n  const alive = or(0, 1) > 0.5, dt = or(2, 0), ground = or(3, 0), field = or(4, 0), rise = or(6, 1), scale = or(7, 1);\n  const dead: f64 = alive ? 0 : or(1, 0) + dt;\n  const sink = Math.max(0, dead - 0.9) * 1.1;\n  const lift: f64 = field == 1 ? -(1 - smooth01(rise)) * 2.5 * scale : core.fieldPresent(5) ? core.field(5) - ground : 0;\n  core.pageOutput(1, dead); core.pageOutput(2, lift - sink);\n  core.endBinding(); return fuel;\n}\n",
+  "fixture": "plains-balbal-heights.wasm",
+  "ioBytes": 2240,
+  "fields": 8,
+  "channels": 2,
+  "compiler": "sharddev compileScriptV2 (WASM-HOST H18)",
+  "from": "shard-nalati src/behaviour (nalati-balbal-heights)"
+}

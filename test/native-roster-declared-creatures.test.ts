@@ -1,7 +1,7 @@
 // ONE-FORMAT OF23b: a native roster runs declared spawns beside it. Pine Hollow runs as a native assembly whose
 // `population.roster` host stands its bodies; OF22b0 made an assembly stand declared spawns after its hosts, proven on
 // Driftwood's mixed population. This proves it on Pine's roster with Pine's own species as rows (shard-pine-hollow OF23a,
-// `fixtures/pine-of23b-rows.json`): a deer that hunts with only the motion numbers it authors (walk and trample; the
+// `fixtures/forest-of23b-rows.json`): a deer that hunts with only the motion numbers it authors (walk and trample; the
 // charge, windup and ring stay the hunt's own) and a boar with all five stand from the level beside the roster's bodies,
 // tick, and save and restore exactly; a declared `creature:N` moves the roster's own ids past it (OF23c).
 // oxlint-disable-next-line import/no-nodejs-modules -- The native proof reads the shipped product bytes and physics module.
@@ -23,7 +23,7 @@ import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
 
-const rows = JSON.parse(readFileSync('test/fixtures/pine-of23b-rows.json', 'utf8')) as {
+const rows = JSON.parse(readFileSync('test/fixtures/forest-of23b-rows.json', 'utf8')) as {
   rows: { species: ShardRows['species']; brains: ShardCreatures['brains']; strikes: ShardRows['strikes'] };
 };
 type Spawn = ShardCreatures['spawns'][number];

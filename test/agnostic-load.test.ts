@@ -18,7 +18,7 @@ import {runCookJob} from '../src/cook/game/cookJob';
 import {checkShardfile} from '../src/server/host/checkShardfile';
 import {admitFolder,type FolderOptions} from '../src/client/game/shardfile/folder';
 import {hashImmutableBytes} from '../src/shared/host/immutable';
-import {wholeBrasscapExport} from './fixtures/brasscapExport';
+import {wholeBrasscapExport} from './fixtures/corpusExport';
 
 // PR7b: a release candidate loads pinned products the last releases prepared; the CI tests unit installs the pins first.
 const release=(process.env['GITHUB_REF']??'').startsWith('refs/heads/release/');

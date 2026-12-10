@@ -16,7 +16,7 @@ import { directLoopback, type DirectLoopback } from '../src/test/engine/netLoopb
 import { BAD_MODES, badModuleBytes, badOwner, retiringSpawn, type BadMode, type BadOwner } from './fixtures/badModules';
 import { folderInput } from './fixtures/dedicated/roomBench';
 import { GAMEPLAY_SLICE } from './fixtures/gameplaySlice';
-import { lendLiveNalati, liveRiding } from './fixtures/liveNalati';
+import { lendLiveNalati, liveRiding } from './fixtures/livePlains';
 import type { Scope } from '../src/shared/engine/app/scope';
 
 const A = 'driftwood-isle', B = 'nalati-grasslands';

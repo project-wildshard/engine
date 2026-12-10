@@ -13,9 +13,9 @@ import {FIXED_STEP} from '../../../src/shared/engine/core/fixedStep';
 import {ARROW_RADIUS} from '../../../src/shared/engine/combat/projectileLaw';
 import {worldHit} from '../../../src/shared/engine/physics/query';
 import {SKY_ROAD} from '../../../src/shards/nalati-grasslands/generators/layout';
-import {nalatiBalbalsOf} from '../../fixtures/nalati-balbal-native';
+import {nalatiBalbalsOf} from '../../fixtures/plains-balbal-native';
 import {readNalatiWeaponObservation,type NalatiWeaponObservation} from '../../fixtures/nalati-weapon-observation';
-import {nalatiChapterPresentationOf} from '../../fixtures/nalati-chapter-presentation';
+import {nalatiChapterPresentationOf} from '../../fixtures/plains-chapter-presentation';
 import {chapterWalkInputs,chapterRideInputs} from './chapterOne';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 

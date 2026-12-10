@@ -15,7 +15,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { fixtureBytes } from '@wildshard/engine/test/nativeBytes';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { BAD_LAYOUT, badModuleBytes, badOwner, retiringSpawn, type BadMode } from './fixtures/badModules';
-import { lendLiveNalati, liveRiding } from './fixtures/liveNalati';
+import { lendLiveNalati, liveRiding } from './fixtures/livePlains';
 
 const REASONS: Record<BadMode, RegExp> = { trap: /unreachable/u, invalid: /Invalid native v2 state candidate/u, fuel: /unreachable/u, retired: /Stale v2 input event subject/u };
 

@@ -20,7 +20,7 @@ import type { DamageRequest } from '../src/shared/engine/combat/pipeline';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { createNativeProofResident } from '../src/test/game/headlessNative';
-import { prepareNalatiWorld } from './fixtures/nalati-world';
+import { prepareNalatiWorld } from './fixtures/plains-world';
 import { readPatrolIntake } from '../src/server/game/boss/patrolNative';
 import { prepareArenaBody } from '../src/server/game/boss/arenaRoomEntry';
 import { canonicalSimDigest } from '../src/test/engine/simState';
