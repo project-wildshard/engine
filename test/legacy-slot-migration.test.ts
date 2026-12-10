@@ -62,7 +62,7 @@ describe('legacy slot to declared item', () => {
   });
 
   test('the locked save fixtures carry no slot-keyed worn map, so the step leaves them as they are', () => {
-    for (const name of ['v2-driftwood-isle', 'v2-global']) {
+    for (const name of ['v2-island', 'v2-global']) {
       const keys = (JSON.parse(readFileSync(`test/fixtures/saves/${name}.json`, 'utf8')) as { keys: Record<string, { data?: unknown }> }).keys;
       const worn = (keys['skins']?.data as { worn?: Record<string, string> } | undefined)?.worn ?? {};
       roundTrip(rowsOf(worldOf('driftwood-isle')), worn);

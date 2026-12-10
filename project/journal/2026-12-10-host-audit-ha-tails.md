@@ -102,3 +102,9 @@ one corpus folder), 63 in `test/proof`, 42 in `test/parity`, 13 in
   real move is one decision away: the shard repo owns its parity
   baselines, calibration and save pins, and engine fetches them by pin
   as it fetches the product. Not done here.
+- Main went red on 2a09457c1 (CI 48519159957): three tests built a
+  fixture name at run time (`fixtures/wasm/${name}.wasm` with the name
+  in a list, `saves/${name}.json`), so neither the path rewrite nor my
+  run of the tests whose text changed caught them. Fixed forward by
+  naming the renamed files in those lists; the red run's full suite
+  failed on those three files only.

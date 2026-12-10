@@ -257,7 +257,7 @@ const BALBALS: SimReadRow = {
   tick: 10,
   carry: ['dead'],
   projection: projection(
-    'nalati-balbal-heights',
+    'plains-balbal-heights',
     [
       'alive',
       'carry:dead',
@@ -279,7 +279,7 @@ const TITAN: SimReadRow = {
   tickReason: 'the eased pose feeds the next fight decisions',
   carry: [],
   projection: projection(
-    'nalati-titan-pose',
+    'plains-titan-pose',
     [
       'dt',
       life('alpha'),
