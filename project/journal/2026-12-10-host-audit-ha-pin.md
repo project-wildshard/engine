@@ -123,3 +123,16 @@ decisions; and typed reads in place of the `Reflect.get` readers that
   So a format move on the API no longer breaks v0.1.134 and v0.1.135
   cooks, and this pin can read the 0.109 copies as soon as the API
   lists them. The cook hash is unchanged (1.42.0, 44a525a6).
+
+## Before landing
+
+- The API serves 0.109: api-server v0.42.0 (ad213b9) deployed, with
+  0034 `chain_copies` on Neon first. The refresh writes 60a64779 copies
+  beside the 20a70058 ones, and the catalogue's `migrations` stays on
+  20a70058 for v0.1.134 and v0.1.135.
+- Production heads on the pin, rebased onto 32ab01c01 (the forest day
+  clock fix): release-prod-play 27/27 advanced 600 room ticks. Before
+  that fix, Nalati r13 refused, as it did on v0.1.135.
+- The local full suite hit heavy-lane's 30-minute cap on a loaded
+  machine (load ~31). The coordinator ruled that the lander's gate and
+  main's full CI are the check here.
