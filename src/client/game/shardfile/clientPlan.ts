@@ -61,13 +61,8 @@ function loadFeature<R>(load: () => Promise<(ctx: ShardContext, row: R, resident
     await install(ctx, row, resident);
   };
 }
-/** HOST-AUDIT HA2: kinds no pin or kept upload declares; admission refuses them, and the format deletes them next. */
-type RetiredKind = 'boss.held' | 'boss.spawned' | 'held.claims.enter';
-const RETIRED_KINDS: ReadonlySet<string> = new Set<RetiredKind>(['boss.held', 'boss.spawned', 'held.claims.enter']);
-type LiveKind = Exclude<AdmittedFeatureRow['kind'], RetiredKind>;
-const isLive = (kind: AdmittedFeatureRow['kind']): kind is LiveKind => !RETIRED_KINDS.has(kind);
 /** Compiled-in client-only registry. Adding a kind requires its strict format schema and a reviewed platform host. */
-export const CLIENT_FEATURES: Readonly<Record<LiveKind, ClientFeature>> = {
+export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], ClientFeature>> = {
   'content.catalogue': { phase: 'kit', rank: 15, lifetime: 'entered',
     // Item/quest/journal envelopes are root data; finishes are streamed separately.
     sections: ['held/finishes'], install: loadFeature(async () => (await import('./clientCatalogue')).installClientCatalogue) },
@@ -372,9 +367,8 @@ export const CLIENT_FEATURES: Readonly<Record<LiveKind, ClientFeature>> = {
     } else ctx.debug.expose(row.name, ctx.game.runtime);
   } },
 };
-/** The installer of an admitted row's kind; a retired kind never passes admission. */
+/** The installer of an admitted row's kind. */
 function featureOf(kind: AdmittedFeatureRow['kind']): ClientFeature {
-  if (!isLive(kind)) throw new Error(`${String(kind)} is retired (HOST-AUDIT HA2)`);
   return CLIENT_FEATURES[kind];
 }
 /** ONE-FORMAT OF29e8: the engine's own page population row. A quest page always binds its population from the declared
@@ -402,19 +396,6 @@ function stageCpuMicros(product: ShardFolder): number {
 }
 /** ONE-FORMAT OF29e: the wildlife population's files, at the names its writer ships them. HOST-AUDIT HA3: they go once
  *  every pinned upload that ships them names its own `population.wildlife` plan row. */
-export const WILDLIFE_FILES = { file: 'actors/wildlife.json', crowd: { json: 'actors/sheep.json', binary: 'actors/sheep.bin' } } as const;
-/** The engine's own frame for a wildlife population no plan row names: before the creatures, as its named row ran. */
-export const WILDLIFE_FRAME = 'engine.population.wildlife';
-/** ONE-FORMAT OF29e: a plan that names no `population.wildlife` row stands it from the product's declared wildlife files
- *  (published as `wildlife`, steering on the nav grid, before the creatures), as OF29e1 stands the server's population
- *  family. A plan naming the row keeps its own (J486). */
-function withDeclaredWildlife<P extends { readonly features: readonly ClientFeatureRow[] }>(product: ShardFolder, plan: P): P {
-  if (plan.features.some(row => row.kind === 'population.wildlife')) return plan;
-  if (![WILDLIFE_FILES.file, WILDLIFE_FILES.crowd.json, WILDLIFE_FILES.crowd.binary].every(file => product.hasFile(file))) return plan;
-  const row = { kind: 'population.wildlife', file: WILDLIFE_FILES.file, crowd: { ...WILDLIFE_FILES.crowd }, navSteer: true, publish: 'wildlife',
-    frame: { id: WILDLIFE_FRAME, after: [], before: ['engine.creatures.update'] } };
-  return { ...plan, features: [...plan.features, ...readClientPlan(product.shardfile, { version: 1, features: [row] }).features] };
-}
 /** The engine's own system for a page population no plan row names. */
 export const HOMES_SYSTEM = 'engine.population.homes';
 /** ONE-FORMAT OF29e4/OF29e8: a quest page binds its population from the declared files (`sim/runtime-plan`'s homes and the
@@ -431,7 +412,7 @@ export function pageHomes(features: readonly ClientFeatureRow[]): AdmittedClient
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = withDeclaredWildlife(product, readClientPlan(product.shardfile, input)), plan = pageHomes(read.features);
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(read.features);
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {
@@ -440,7 +421,6 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     }
     if(plan.features.some(row=>row.kind==='held.claims.install')&&plan.features.some(row=>row.kind==='held.melee'||row.kind==='held.ranged-page'))throw new Error('Held claims require their sole native equipment builder');
     for (const row of plan.features) if (row.kind === 'world.assembly') preflightWorldAssembly(product, row);
-    for (const row of plan.features) if (RETIRED_KINDS.has(row.kind)) throw new Error(`${row.kind} is retired (HOST-AUDIT HA2): no pinned or kept upload declares it`);
     const prepare = plan.features.find(row => row.kind === 'held.claims.prepare'), install = plan.features.find(row => row.kind === 'held.claims.install');
     if(install?.preparation==='world'){
       if(prepare!==undefined&&(prepare.source===undefined||prepare.id!==install.claims))throw new Error('World-prepared held claims cannot repeat kit preparation');

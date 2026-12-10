@@ -66,3 +66,37 @@ HA16's done-when, beside `ha-engine` (releases, the format pin). Started
   runs engine source in that checkout, since the sdk exports no
   population roster. Deleted here, and the play dispatcher's entry
   with it. Not run in a browser on either side this session.
+
+## HA3: two fallbacks no pinned shard reads any more
+
+Checked against every pin in `out/` (`hasFile`, `client/plan`,
+`world/days`):
+
+- The wildlife synthesis (`withDeclaredWildlife`, `WILDLIFE_FILES`):
+  the one pin that ships the wildlife files now declares its own
+  `population.wildlife` row, and a plan naming the row always kept its
+  own. So the synthesis ran for nobody. Gone, with its test turned
+  round: files alone stand no population.
+- The forest weather's sky clock (`forestClock`): two pins ship the
+  forest weather file. One carries no clock in it; the other has a
+  `world/days` row, which `sectionWorld` reads first (or a `day.*` host,
+  which skips the clock anyway). Gone. The file's storm rows stay: the
+  weather host still reads them.
+
+## HA2: the D check
+
+Format deleted eleven names (page kinds `boss.held`, `boss.spawned`,
+`held.claims.enter`; section `world/field`; module `waterField`;
+families `actors/projection.json`, `actors/creature-install.json`;
+hosts `population.mixed/.poses/.reactions/.settle`). Engine still named
+four of them in two places:
+
+- `clientPlan.ts` kept a `RETIRED_KINDS` refusal "until the format
+  deletes them". Format 0.101 (the pin) has deleted them, so its
+  admission refuses an unknown kind first and the guard could never
+  fire. Gone, with the `LiveKind` narrowing it needed.
+- `client-kit-entry.test.ts` put an `actors/creature-install.json` file
+  in its product; nothing read it.
+
+Now no engine source, test, fixture or doc outside `project/` names any
+of the eleven.

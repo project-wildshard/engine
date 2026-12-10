@@ -8,12 +8,11 @@ import * as claims from '../src/client/game/shardfile/heldClaimsEntry';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 
 
-function fixture(namedFile = true, omitLegacy?: 'economy/loot') {
+function fixture(omitLegacy?: 'economy/loot') {
   const source = emptyShardfile({ slug: 'kit-orchard', name: 'Orchard', author: 'Fixture', revision: 1, seed: 7 });
   const sections = new Map<string, unknown>([['held/arms', {}], ['economy/loot', {}]]);
   if (omitLegacy !== undefined) sections.delete(omitLegacy);
   const files = new Map<string, { hash: string; url: string }>();
-  if (namedFile) files.set('actors/creature-install.json', { hash: '0'.repeat(64), url: 'https://example.invalid/creature-install.json' });
   const product = createShardFolder({ slug: source.identity.slug, revision: 1, shardfile: source, sections, files,
     read: () => Promise.reject(new Error('No fixture read permitted')) });
   const scope = new Scope('kit-orchard'), ctx = legacyDouble<ShardContext>({ scope, product });
