@@ -4,7 +4,7 @@ import {appendFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {pushSelection} from './push-selection.mjs';
 import {provesCode} from './ci-proof-jobs.mjs';
-import {provesBoundaries,releaseOnlyParent} from './release-gate.mjs';
+import {cancelledRunIds,mainRunsPath,mainRunsRed,mergeBackParent,provesBoundaries,releaseOnlyParent} from './release-gate.mjs';
 
 const shaPattern=/^[a-f0-9]{40}$/u;
 /** @param {unknown} value @returns {value is Record<string,unknown>} */
@@ -71,13 +71,26 @@ export async function selectCI(env=process.env,cwd=process.cwd(),historyOnly=fal
   const version=historyOnly?undefined:releaseRef.exec(env.GITHUB_REF??'')?.[1];
   const parent=version===undefined?null:releaseOnlyParent(cwd,sha,version);
   if(parent!==null){
-   const data=await api(`actions/workflows/ci.yml/runs?head_sha=${parent}&branch=main&event=push&status=success&per_page=20`);
+   // The cut's own green main run first. A cut at a release's merge-back commit with none (and no failed one) is proved by its
+   // main-side parent's green run (mergeBackParent).
+   const merged=mergeBackParent(cwd,parent);
+   let proofs=[parent];
+   if(merged!==null){
+    const at=await api(mainRunsPath(parent));
+    /** @type {Map<number,unknown>} */
+    const jobsOfCancelled=new Map();
+    for(const id of cancelledRunIds(at))jobsOfCancelled.set(id,{jobs:await jobsOf(id)});
+    if(!mainRunsRed(at,id=>jobsOfCancelled.get(id)))proofs=[parent,merged];
+   }
+   for(const proof of proofs){
+   const data=await api(`actions/workflows/ci.yml/runs?head_sha=${proof}&branch=main&event=push&status=success&per_page=20`);
    for(const run of record(data)&&Array.isArray(data.workflow_runs)?data.workflow_runs:[]){
-    if(!record(run)||run.head_sha!==parent||run.head_branch!=='main'||run.event!=='push'||run.status!=='completed'||run.conclusion!=='success'||
+    if(!record(run)||run.head_sha!==proof||run.head_branch!=='main'||run.event!=='push'||run.status!=='completed'||run.conclusion!=='success'||
        typeof run.id!=='number'||!Number.isSafeInteger(run.id)||!record(run.head_repository)||run.head_repository.full_name!==repo)continue;
     const jobs=await jobsOf(run.id);
     if(!provesCode('ci.yml',jobs)||!provesBoundaries(jobs))continue;
-    return {docs:true,base:parent,tests:[...RELEASE_READER_TESTS],reason:`Release ${version} only stamps its version and notes over ${parent.slice(0,10)}, proved by main CI run ${run.id}; the docs lane runs the release readers`};
+    return {docs:true,base:parent,tests:[...RELEASE_READER_TESTS],reason:`Release ${version} only stamps its version and notes over ${parent.slice(0,10)}, proved by main CI run ${run.id}${proof===parent?'':` at ${proof.slice(0,10)}, its merge-back's main-side parent`}; the docs lane runs the release readers`};
+   }
    }
   }
   const data=await api('actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100');

@@ -101,6 +101,37 @@ Use `--dry-run` to check the source and cadence before cutting.
 A first cut refuses within an hour of the last one (meta LEAN-RELEASE D1).
 Repeat `--require <sha>` to select a green main containing every commit
 in a coordinated batch.
+
+**The merge-back is green by its parent (Jake, 2026-12-10, "less waiting on
+CI").** A release's merge-back commit has no CI run of its own, and the
+next cut used to wait for one (15 to 20 minutes) before it had a green
+commit that descends from the last tag. Now it does not: a merge-back
+counts as the green run of its main-side parent when, read from git by
+content and never by its message (`release-gate.mjs` `mergeBackParent`):
+
+- it has exactly two parents, and the second is the commit tag `vX` names
+  (X from the merge's own `package.json`), a release-only stamp over a cut
+  that is in the first parent's history;
+- its diff against the first parent is `CHANGELOG.md` (lines added, none
+  removed) and `package.json` (only `version`, set to X), both plainly
+  modified with no mode change, and nothing else;
+- the first parent has a green full main `ci` run, every other workflow
+  there is green (the train checks it, `mainWorkflowRefusal`; repo-kit's
+  own check skips a `--from` with no run), and the merge-back has no failed
+  `ci` run of its own. A green run of its own wins over the parent's.
+
+Then `release-now.mjs` (`eligibleGreen`) offers the merge-back commit as
+the cut, `release-train.ts` takes it with that parent's run as its proof
+(the START receipt names both), and the release branch's `ci` and the tag
+push's gate reuse the same parent run (`ci-selection.mjs`,
+`hostedReleaseProof`; `npm-publish.yml` checks out depth 4 so the shallow
+clone still sees the merge-back whole, and there the tag check applies only
+when the tag is present). The released tree is the green parent's plus the
+two files the kit stamps. A merge-back with any other file or field, a
+conflict fixed by hand, a red or missing parent run, or a second parent
+that is not the tag's commit is no proof: the cut waits for a green run on
+a descendant of the tag, as before. A later green commit that carries more
+commits still wins.
 Before local QA the train runs `src/scripts/cook-prefill.mjs` from the cut:
 the staging page reads every pinned zone at the cut's cook, which the
 staging cook writes only at go-live, so a moved cook hash cooks (or, with

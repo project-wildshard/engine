@@ -334,6 +334,27 @@ export function runFromRest(run, jobs) {
   };
 }
 
+/** Why main's workflows at `sha` are not all green, or undefined: the newest push, schedule or dispatch run of each workflow on main
+ * counts, red or still running refuses (the rule of repo-kit's release-cut.mjs mainWorkflowRefusal, which a merge-back cut skips:
+ * its `--from` has no exact-SHA run). @param {readonly { databaseId: number, name?: string, event?: string, headBranch?: string,
+ * headSha?: string, status?: string, conclusion?: string }[]} rows @param {string} sha @returns {string | undefined} */
+export function mainWorkflowRefusal(rows, sha) {
+  /** @type {Map<string, (typeof rows)[number]>} */ const latest = new Map();
+  for (const row of rows) {
+    if (row.headSha !== sha || row.headBranch !== 'main' || !['push', 'schedule', 'workflow_dispatch'].includes(row.event ?? '') || typeof row.name !== 'string') continue;
+    const seen = latest.get(row.name);
+    if (seen === undefined || row.databaseId > seen.databaseId) latest.set(row.name, row);
+  }
+  const running = [], red = [];
+  for (const [name, row] of [...latest].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
+    if (row.status !== 'completed') running.push(name);
+    else if (!['success', 'skipped', 'neutral'].includes(row.conclusion ?? '')) red.push(`${name} (${row.conclusion})`);
+  }
+  if (red.length > 0) return `main workflows are red at ${sha.slice(0, 12)}: ${red.join(', ')}; fix main forward before cutting`;
+  if (running.length > 0) return `main workflows still run at ${sha.slice(0, 12)}: ${running.join(', ')}; wait for them before cutting`;
+  return undefined;
+}
+
 /** release-now.mjs `--cut=<sha>` (meta WASM-HOST H19): the named green main commit an unprepared train must cut, or undefined
  *  for the newest. A prepared tag's own commit always wins over it. @param {NodeJS.ProcessEnv} env @returns {string | undefined} */
 export function trainCut(env) {

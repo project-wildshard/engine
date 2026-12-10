@@ -5,8 +5,11 @@
 // npm next), the tag, production page, Doctor, placed-zone flip, cook, merge-back (which nudges the plans whose Ship rows it
 // carries, and whose npm-final.mjs checks npm latest detached: meta FAST-ENGINE-RELEASE FER1, FER37). It refuses when a
 // release holds the lock, the last cut is under an hour old (release-due.mjs), or main has nothing new or no green full
-// CI. An on-demand release has no hours: it starts at any hour (meta LEAN-RELEASE D12; Jake 2026-12-10: "Ok the timer is
-// off and it's on demand so we can nuke the 10pm to 8am quiet period for on demand, and keep it for timers"). The 08:00
+// CI; a merge-back that only stamps the last release over a green main commit counts as that commit's run (see eligibleGreen,
+// release-gate.mjs mergeBackParent, docs/server-release.md "The merge-back is green by its parent"), so a release never
+// waits for a fresh CI on its own merge-back. An on-demand release has no hours: it starts at any hour (meta LEAN-RELEASE D12;
+// Jake 2026-12-10: "Ok the timer is off and it's on demand so we can nuke the 10pm to 8am quiet period for on demand, and
+// keep it for timers"). The 08:00
 // to 22:00 Cancún window binds only a timer-driven run (`decide({ timer: true })`); nothing in this repo schedules one
 // today. A step that fails writes `<lane> HOLD vX.Y.Z train. ...`; the lane that ran it fixes the hold inside the release
 // and runs this again, which resumes the prepared tag (Jake 11-30, FER26).
@@ -25,6 +28,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statS
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cancelledRunIds, mainRunsPath, mainRunsRed, mergeBackOf, mergeBackParent } from './release-gate.mjs';
+import { provesTrainSource } from './release-train-proof.mjs';
 import { refreshReminderRefs, releaseDueFromRefs, supersededTags } from './release-due.mjs';
 import { dropOnExit, running, takeLock } from './release-lock.mjs';
 import { noteProblem } from './changelog.mjs';
@@ -80,20 +85,33 @@ export function startedBy(log, tag) {
  * The newest green main CI run the train may cut (meta FAST-ENGINE-RELEASE FER3): it descends from the last release's
  * build, is on origin/main, and carries commits since that build. The train's own pick (release-train.ts) adds its
  * proofs on top; this only says one exists. Of several, the one carrying the most commits.
+ *
+ * A merge-back stands in for its own run (Jake 2026-12-10, "less waiting on CI"): `mergeBack` is the last release's
+ * merge-back commit with the main-side parent whose green run proves it (release-gate.mjs `mergeBackOf`, which has read its
+ * diff: only CHANGELOG.md and package.json's version, from the release tag's commit). A green run on that `proof` makes the
+ * merge-back commit itself eligible, `{ sha: <merge-back>, proof: <the green commit> }`, so the next cut need not wait for a
+ * CI run on a commit that only stamps a version and notes. The released code is that green tree.
  * @param {{ headSha: string, conclusion: string }[]} runs @param {string} build @param {(args: string[]) => string} readGit
- * @returns {{ sha: string, newCommits: number } | null}
+ * @param {{ commit: string, proof: string } | null} [mergeBack]
+ * @returns {{ sha: string, newCommits: number, proof?: string } | null}
  */
-export function eligibleGreen(runs, build, readGit) {
-  /** @type {{ sha: string, newCommits: number } | null} */ let best = null;
+export function eligibleGreen(runs, build, readGit, mergeBack = null) {
+  /** @type {{ sha: string, newCommits: number, proof?: string } | null} */ let best = null;
+  // A merge-back with a green run of its own is cut on that run; the parent's covers only one with none.
+  const own = new Set(runs.filter(run => run.conclusion === 'success').map(run => run.headSha));
   for (const run of runs) {
-    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha) || run.headSha === best?.sha) continue;
-    let newCommits;
-    try {
-      readGit(['merge-base', '--is-ancestor', build, run.headSha]);
-      readGit(['merge-base', '--is-ancestor', run.headSha, 'refs/remotes/origin/main']);
-      newCommits = Number(readGit(['rev-list', '--no-merges', '--count', `${build}..${run.headSha}`]));
-    } catch { continue; }
-    if (newCommits > 0 && newCommits > (best?.newCommits ?? 0)) best = { sha: run.headSha, newCommits };
+    if (run.conclusion !== 'success' || !/^[0-9a-f]{40}$/u.test(run.headSha)) continue;
+    const covered = mergeBack !== null && run.headSha === mergeBack.proof && !own.has(mergeBack.commit);
+    for (const sha of covered ? [run.headSha, mergeBack.commit] : [run.headSha]) {
+      if (sha === best?.sha) continue;
+      let newCommits;
+      try {
+        readGit(['merge-base', '--is-ancestor', build, sha]);
+        readGit(['merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main']);
+        newCommits = Number(readGit(['rev-list', '--no-merges', '--count', `${build}..${sha}`]));
+      } catch { continue; }
+      if (newCommits > 0 && newCommits > (best?.newCommits ?? 0)) best = { sha, newCommits, ...(sha === run.headSha ? {} : { proof: run.headSha }) };
+    }
   }
   return best;
 }
@@ -105,7 +123,7 @@ export function eligibleGreen(runs, build, readGit) {
  * reruns that tag, whatever the hour's cadence says. `started` is the lane that started the next tag, if any; `lane` is ours.
  * @param {{ due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
  *   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
- *   eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, timer?: boolean }} input
+ *   eligible?: { sha: string, newCommits: number, proof?: string } | null, resume?: string, now: number, timer?: boolean }} input
  * @returns {{ start: boolean, tag: string, why: string, resume?: boolean }}
  */
 export function decide({ due, holder, started, lane, green, eligible, resume, now, timer = false }) {
@@ -123,7 +141,9 @@ export function decide({ due, holder, started, lane, green, eligible, resume, no
   if (eligible === null) return { start: false, tag, why: `no eligible green main CI carries commits since ${due.tag}${green === false ? ' (main tip is red)' : ''}` };
   if (eligible === undefined && green !== true) return { start: false, tag, why: green === false ? 'engine main is red' : 'no main-watch verdict for engine main yet' };
   const source = eligible === undefined ? 'main green'
-    : `green main ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}${green === false ? ' (main tip red; the cut is that green commit)' : ''}`;
+    : eligible.proof === undefined
+      ? `green main ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}${green === false ? ' (main tip red; the cut is that green commit)' : ''}`
+      : `merge-back ${eligible.sha.slice(0, 10)} carries ${eligible.newCommits}: it only stamps the last release over green main ${eligible.proof.slice(0, 10)}${green === false ? ' (main tip red)' : ''}`;
   return { start: true, tag, why: `${due.newCommits} commits since ${due.tag}, cut ${age} ago; ${source}; no release running` };
 }
 
@@ -272,10 +292,11 @@ export function parseCut(argv) {
   return sha;
 }
 
-/** The CI runs a cut may use: every run, or with `--cut` only that commit's. @template {{ headSha: string }} Run
- * @param {readonly Run[]} runs @param {string | undefined} cut @returns {Run[]} */
-export function cutRuns(runs, cut) {
-  return cut === undefined ? [...runs] : runs.filter(run => run.headSha === cut);
+/** The CI runs a cut may use: every run, or with `--cut` only that commit's (and, when it is a merge-back, its `proof`'s).
+ * @template {{ headSha: string }} Run
+ * @param {readonly Run[]} runs @param {string | undefined} cut @param {string} [proof] @returns {Run[]} */
+export function cutRuns(runs, cut, proof) {
+  return cut === undefined ? [...runs] : runs.filter(run => run.headSha === cut || run.headSha === proof);
 }
 
 /** v0.1.129's production tag step made its annotated tag, then its push was refused: the local tag stayed, and the next
@@ -310,12 +331,29 @@ function decisionNow(root, lane, cut) {
   const log = existsSync(RECEIPTS) ? readFileSync(RECEIPTS, 'utf8') : '';
   // FER18: a superseded cut is no release; the clock reads the one before it, and the next version comes after both.
   const due = releaseDueFromRefs(refs, (args) => git(root, args), Date.now(), supersededTags(log));
-  /** @type {{ sha: string, newCommits: number } | null | undefined} */ let eligible;
+  /** @type {{ sha: string, newCommits: number, proof?: string } | null | undefined} */ let eligible;
   if (due.status === 'due') {
-    const runs = JSON.parse(execFileSync('gh', ['run', 'list', '-R', 'project-wildshard/engine', '--workflow', 'ci.yml', '--branch', 'main',
-      '--status', 'success', ...(cut === undefined ? [] : ['--commit', cut]), '--limit', '30', '--json', 'headSha,conclusion'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
+    // The last release's merge-back has no run of its own; the green run of its main-side parent stands for it.
+    const gh = (/** @type {string[]} */ args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8', timeout: 60_000 });
+    const list = (/** @type {string} */ status, /** @type {string | undefined} */ commit) => JSON.parse(gh(['run', 'list', '-R', 'project-wildshard/engine',
+      '--workflow', 'ci.yml', '--branch', 'main', '--status', status, ...(commit === undefined ? [] : ['--commit', commit]), '--limit', '30', '--json', 'databaseId,headSha,conclusion']));
+    const api = (/** @type {string} */ path) => JSON.parse(gh(['api', `repos/project-wildshard/engine/${path}`]));
+    let mergeBack = mergeBackOf(root, due.build);
+    if (mergeBack !== null) {
+      // A merge-back with a red run of its own is no green by its parent; and the parent's run must be the full one the train takes
+      // as a source (a docs-lane run proves no code): else the cut waits for a green run of its own.
+      const at = api(mainRunsPath(mergeBack.commit));
+      const jobs = new Map(cancelledRunIds(at).map(id => [id, api(`actions/runs/${id}/jobs?filter=latest&per_page=100`)]));
+      const proof = mergeBack.proof;
+      const run = list('success', proof).find((/** @type {{ headSha: string }} */ row) => row.headSha === proof);
+      const full = run !== undefined && provesTrainSource(JSON.parse(gh(['run', 'view', String(run.databaseId), '-R', 'project-wildshard/engine',
+        '--json', 'databaseId,headSha,status,conclusion,jobs,workflowName,event,headBranch,displayTitle'])), proof);
+      if (mainRunsRed(at, id => jobs.get(id)) || !full) mergeBack = null;
+    }
+    const cutProof = cut === undefined ? undefined : mergeBackParent(root, cut) ?? undefined;
+    const runs = cut === undefined ? list('success', undefined) : [...list('success', cut), ...(cutProof === undefined ? [] : list('success', cutProof))];
     const readGit = (/** @type {string[]} */ args) => git(root, args);
-    eligible = eligibleGreen(cutRuns(runs, cut), due.build, readGit);
+    eligible = eligibleGreen(cutRuns(runs, cut, cutProof), due.build, readGit, mergeBack?.commit === cut || cut === undefined ? mergeBack : null);
   }
   const resume = resumable(refs, log, supersededTags(log), lane);
   return { due, decision: decide({ due, holder: running(), started: startedBy(log, due.next ?? nextTag(due.tag)), lane, green: mainGreen(log), eligible, ...(resume === undefined ? {} : { resume }), now: Date.now() }) };

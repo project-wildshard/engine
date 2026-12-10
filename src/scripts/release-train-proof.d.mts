@@ -42,5 +42,6 @@ export const TRAIN_ORDER: readonly string[];
 export const TRAIN_BESIDE: readonly string[];
 export function taggedRefusal(tag: string): string;
 export function trainCut(env: NodeJS.ProcessEnv): string | undefined;
+export function mainWorkflowRefusal(rows: readonly { databaseId: number, name?: string, event?: string, headBranch?: string, headSha?: string, status?: string, conclusion?: string }[], sha: string): string | undefined;
 export function stepFailure(file: string, log: string, code: number | null, signal: string | null, text: string): string;
 export function assetWaitPolls(uploadedHere: boolean): number;

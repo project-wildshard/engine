@@ -4,10 +4,10 @@ export function startedBy(log: string, tag: string): string | undefined;
 export function decide(input: {
   due: { status: string, tag: string, newCommits: number, cutAt: string, next?: string },
   holder?: { tag: string, lane: string }, started?: string, lane?: string, green: boolean | undefined,
-  eligible?: { sha: string, newCommits: number } | null, resume?: string, now: number, timer?: boolean,
+  eligible?: { sha: string, newCommits: number, proof?: string } | null, resume?: string, now: number, timer?: boolean,
 }): { start: boolean, tag: string, why: string, resume?: boolean };
-export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string):
-  { sha: string, newCommits: number } | null;
+export function eligibleGreen(runs: { headSha: string, conclusion: string }[], build: string, readGit: (args: string[]) => string,
+  mergeBack?: { commit: string, proof: string } | null): { sha: string, newCommits: number, proof?: string } | null;
 export function timerNotes(tag: string, base: string, subjects: readonly string[]): string;
 export function trainSteps(input: { tag: string, root: string, notes: string }):
   { name: string, cwd: string, argv: () => string[], env?: () => Record<string, string>, beside?: boolean, after?: string }[];
@@ -28,5 +28,5 @@ export function runGroup<S extends { name: string, after?: string }>(group: S[],
 }): Promise<{ hold?: string, ran: string[] }>;
 export function stageEnded(tag: string, name: string, since: string, file?: string): boolean;
 export function parseCut(argv: readonly string[]): string | undefined;
-export function cutRuns<Run extends { headSha: string }>(runs: readonly Run[], cut: string | undefined): Run[];
+export function cutRuns<Run extends { headSha: string }>(runs: readonly Run[], cut: string | undefined, proof?: string): Run[];
 export function publishedRefs(refs: readonly string[], remote: readonly string[]): string[];

@@ -103,7 +103,7 @@ test('the history-base lookup never takes the release shortcut', async () => {
 // The readers list stays complete: a new test that reads the real version or notes joins it, or the release lane would
 // ship a stamp no test read. Fixtures that only write their own CHANGELOG.md or package.json are named here.
 const FIXTURE_ONLY = new Set(['test/ci-release-reuse.test.ts', 'test/push-selection.test.ts', 'test/server-release-history.test.ts',
-  'src/test/release-gate.test.mjs', 'test/release-train.test.ts', 'test/release-prune.test.ts',
+  'src/test/release-gate.test.mjs', 'src/test/merge-back-green.test.mjs', 'test/release-train.test.ts', 'test/release-prune.test.ts',
   // Meta LEAN-RELEASE LR4: runs the changelog push guard on a made-up v9.9.9 tag, never this release's version or notes.
   'test/release-bot-hooks.test.ts']);
 const reader = /src\/scripts\/changelog\.mjs|\/whatsNew(?:Banner)?(?:\.ts)?['"]|\/buildCheck(?:\.ts)?['"]|versionFiles(?:\.ts)?['"]|CHANGELOG\.md|readFileSync\(\s*['"](?:\.\/)?package\.json['"][^\n]*\bversion\b|\.\.\/package\.json['"][^\n]*\bversion\b|version\b[^\n]*readFileSync\(\s*['"](?:\.\/)?package\.json/u;

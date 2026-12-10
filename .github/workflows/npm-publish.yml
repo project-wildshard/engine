@@ -66,8 +66,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.publish_final != '' && format('refs/tags/{0}', inputs.publish_final) || inputs.staging_build }}
-          # FR6: the release build's parent (its cut on main) re-proves a reused release CI below.
-          fetch-depth: 2
+          # FR6: the release build's parent (its cut on main) re-proves a reused release CI below. Depth 4 reaches a merge-back
+          # cut's own parents and the release stamp it merged (release-gate.mjs mergeBackParent).
+          fetch-depth: 4
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
