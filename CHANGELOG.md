@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.133 (2026-12-09)
+
+- Release v0.1.133: 64 green commits since v0.1.131.
+- The page's climate reads cover
+- World fields lent to their graphs
+- Read givers, refuse scripted fights
+- Mover arenas ride their mover
+
 ## v0.1.131 (2026-12-09)
 
 - Release v0.1.131: 7 green commits since v0.1.130.
