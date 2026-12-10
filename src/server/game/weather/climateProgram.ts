@@ -51,19 +51,27 @@ const triples = (value: unknown, what: string): readonly Triple[] => {
     throw new Error(`A climate program's ${what} are [x, z, size] rows`);
   return value as readonly Triple[];
 };
-/** A program file: `{ program, points?, shelters? }`, the decision program and the server data its probes and shelter read. */
-function programFile(file: unknown): { program: unknown; points: readonly Triple[]; shelters?: { circles: readonly Triple[]; margin: number } } {
+/** A program file: `{ program, programs?, points?, shelters? }`: the decision program, other named ones a step may call,
+ *  and the server data its probes and shelter read. */
+function programFile(file: unknown): { program: unknown; programs: Readonly<Record<string, unknown>>; points: readonly Triple[]; shelters?: { circles: readonly Triple[]; margin: number } } {
   if (typeof file !== 'object' || file === null || !('program' in file)) throw new Error('A climate program file holds its program');
-  const { program, points, shelters } = file as { program: unknown; points?: unknown; shelters?: { circles?: unknown; margin?: unknown } };
+  const { program, programs = {}, points, shelters } = file as { program: unknown; programs?: Record<string, unknown>; points?: unknown; shelters?: { circles?: unknown; margin?: unknown } };
+  if (typeof programs !== 'object' || programs === null || Array.isArray(programs)) throw new Error('A climate program file\'s programs are named');
   if (shelters !== undefined && (typeof shelters.margin !== 'number' || !Number.isFinite(shelters.margin))) throw new Error('A climate program\'s shelter margin is a number');
-  return { program, points: points === undefined ? [] : triples(points, 'points'),
+  return { program, programs, points: points === undefined ? [] : triples(points, 'points'),
     ...shelters === undefined ? {} : { shelters: { circles: triples(shelters.circles, 'shelters'), margin: shelters.margin as number } } };
 }
 
 /** Run `program` (its decision program from `file`) over `chain` on `host`; the caller calls `beat` after each chain step. */
 export function installClimateProgram(host: SimHost, row: { readonly id: string }, program: ClimateProgram, file: unknown, chain: ProgramWeather,
   channels: ProgramChannels): { readonly beat: (dt: number) => void; readonly registers: Readonly<Record<string, number>> } {
-  const parts = programFile(file), decisions = ReturnProgram.native(host, parts.program), registers: Record<string, number> = { ...program.registers };
+  const parts = programFile(file), main = ReturnProgram.native(host, parts.program), registers: Record<string, number> = { ...program.registers };
+  const named = new Map<string, ReturnProgram>();
+  for (const step of program.steps) if (step.program !== undefined && !named.has(step.program)) {
+    const input = Object.hasOwn(parts.programs, step.program) ? parts.programs[step.program] : undefined;
+    if (input === undefined) throw new Error(`A climate program's file has no program ${step.program}`);
+    named.set(step.program, ReturnProgram.native(host, input));
+  }
   const inputs: Record<string, number> = { px: 0, py: 0, pz: 0, crouched: 0, mounted: 0, sheltered: 0, count: 0, ...program.inputs };
   const grid = new TreeGrid<{ x: number; z: number; r: number; top: number; index: number }>();
   parts.points.forEach(([x, z, top], index) => { grid.add({ x, z, r: 0, top, index }); });
@@ -98,6 +106,7 @@ export function installClimateProgram(host: SimHost, row: { readonly id: string 
       candidates.sort((a, b) => ((a['x'] ?? 0) - x) ** 2 + ((a['z'] ?? 0) - z) ** 2 - (((b['x'] ?? 0) - x) ** 2 + ((b['z'] ?? 0) - z) ** 2) || (a['index'] ?? 0) - (b['index'] ?? 0));
       candidates.length = Math.min(candidates.length, PROBED); observed['count'] = candidates.length;
     }
+    const decisions = step.program === undefined ? main : named.get(step.program) ?? main;
     const output = decisions.project(step.signal, observed, step.random ? chain.stream : undefined, candidates);
     for (const [answer, target] of step.write) {
       const value = output[answer]; if (value === undefined) continue;
