@@ -167,3 +167,7 @@ landing (a land would have cancelled that run again).
   that staging hides. The fix the coordinator chose is data: staging's
   grid will carry production's hidden placements. pin-shard's SF24
   comment now says so, and Desert Ruin stays on its old pin until then.
+- Update: staging's grid now mirrors production's hidden placements
+  (api-server project/journal/2026-12-10-staging-grid-hidden-plots.md).
+  Desert Ruin pinned from staging like any other zone, and its r5 pin
+  branch rides this batch. Thin Ice follows after its upload.
