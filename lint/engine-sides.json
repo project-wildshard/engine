@@ -1899,6 +1899,7 @@
     "src/shared/engine/sim/dayClock.ts": "shared",
     "src/shared/engine/sim/edgeProfiles.ts": "shared",
     "src/shared/engine/sim/encounterRows.ts": "shared",
+    "src/shared/engine/sim/encounterSaveContract.ts": "shared",
     "src/shared/engine/sim/leadPlayer.ts": "shared",
     "src/shared/engine/sim/moverLifecycle.ts": "shared",
     "src/shared/engine/sim/moverMotion.ts": "shared",

@@ -760,6 +760,7 @@
     "./sim/bands": "./src/shared/engine/sim/bands.ts",
     "./input/netButtons": "./src/shared/engine/input/netButtons.ts",
     "./sim/encounterRows": "./src/shared/engine/sim/encounterRows.ts",
+    "./sim/encounterSaveContract": "./src/shared/engine/sim/encounterSaveContract.ts",
     "./sim/leadPlayer": "./src/shared/engine/sim/leadPlayer.ts",
     "./sim/nearPlayer": "./src/shared/engine/sim/nearPlayer.ts",
     "./sim/netMotion": "./src/shared/engine/sim/netMotion.ts",

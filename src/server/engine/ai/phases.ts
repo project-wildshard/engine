@@ -5,6 +5,7 @@ import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
 import type { SimHost, SimStrike, SimValue } from '../sim';
 import type { DamageRequest } from '../../../shared/engine/combat/pipeline';
 import { BossContenders } from './bossContenders';
+import { sameSavedContract, savedEncounterRow } from '../../../shared/engine/sim/encounterSaveContract';
 import { NO_MOMENTS, publishEncounter } from '../../../shared/engine/sim/encounterRows';
 import type { ArenaPlace, EncounterFight, Modifier, PhaseFight } from '@wildshard/format/bossArena';
 import { fnv1a32 } from '@wildshard/format/seededRng';
@@ -323,7 +324,7 @@ export class PhaseEncounter {
   restore(value: SimValue): void {
     if (typeof value !== 'string') throw new Error('Invalid encounter snapshot');
     const input: unknown = JSON.parse(value), saved = v.parse(checkpointSchema, input);
-    if (saved.contract !== this.contract) throw new Error('Incompatible encounter snapshot');
+    if (!sameSavedContract(saved.contract, this.contract, savedEncounterRow)) throw new Error('Incompatible encounter snapshot');
     this.boss.restore(saved.boss); this.settleSpawn(true); this.was = saved.boss.state;
     const now = this.sim.state.tick, fight = saved.fight;
     this.fight.since = now + (fight?.since ?? 0); this.fight.runs = fight?.runs ?? 0; this.fight.keep = fight?.keep === undefined || fight.keep === null ? null : now + fight.keep;
