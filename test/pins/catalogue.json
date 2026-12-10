@@ -698,9 +698,9 @@
     {
       "slug": "open-plot-patchwork-fairground",
       "name": "Open Plot · Patchwork Fairground",
-      "uploadNumber": 4,
-      "hash": "cf176460faf5a8e544efa4dd8f492b0922ee5bf0f0f522ac51778113e65f3e98",
-      "shardVersion": "0.0.4"
+      "uploadNumber": 5,
+      "hash": "cfa5abab71e7407d9acff83485e3d31dd032f75cea7a083b8f15fa164cca61f3",
+      "shardVersion": "0.0.5"
     },
     {
       "slug": "open-plot-saltwind-lighthouse",

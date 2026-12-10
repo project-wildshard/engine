@@ -115,10 +115,10 @@
     },
     {
       "slug": "open-plot-patchwork-fairground",
-      "uploadNumber": 4,
-      "shardVersion": "0.0.4",
-      "hash": "cf176460faf5a8e544efa4dd8f492b0922ee5bf0f0f522ac51778113e65f3e98",
-      "bytes": 9812480
+      "uploadNumber": 5,
+      "shardVersion": "0.0.5",
+      "hash": "cfa5abab71e7407d9acff83485e3d31dd032f75cea7a083b8f15fa164cca61f3",
+      "bytes": 9785856
     },
     {
       "slug": "open-plot-saltwind-lighthouse",
