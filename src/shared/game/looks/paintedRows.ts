@@ -43,7 +43,7 @@ export function paintedNumbers(look: LoosePainted, day: WorldDayRow | undefined,
   return { ...look, clock, light };
 }
 
-/** HOST-AUDIT HA6 (lane w2-nalati; format plan/w2-format-nalati): a forest-weather painted sky's clock, its own, else the
+/** HOST-AUDIT HA6 (Wave 2, format 0.110): a forest-weather painted sky's clock, its own, else the
  *  shard's first `world/days` row's (the page and the world then keep one day). Read loosely: the pinned format may
  *  still say every painted sky names its clock. */
 export function paintedSkyClock(rows: { readonly clock?: DayCycleSpec }, day: WorldDayRow | undefined): DayCycleSpec {
