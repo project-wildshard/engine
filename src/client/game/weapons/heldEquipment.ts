@@ -105,6 +105,8 @@ export class HeldEquipment {
   }
   /** Refuse an unprepared catalogue, rather than inventing a default weapon. */
   static current(slug: string): HeldEquipment { const host = catalogues.get(slug); if (host === undefined) throw new Error(`Held equipment not admitted: ${slug}`); return host; }
+  /** The admitted catalogue, or undefined when the shard has none (HOST-AUDIT HA16: a timed harvest's optional tool). */
+  static find(slug: string): HeldEquipment | undefined { return catalogues.get(slug); }
   /** Install the admitted native families by item ids. The platform resolves its world and targets itself. */
   install(context: ShardContext): void {
     const runtime = context.game.runtime, world = runtime?.world;

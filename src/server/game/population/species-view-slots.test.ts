@@ -43,6 +43,10 @@ test('set tints an unshared coat as a share of its own colour and fades a body o
   expect(coat.color.toArray()).toEqual([0.25, 0.2, 0.1]);
   slots.actor(0)?.set('tint', 1); expect(coat.color.toArray()).toEqual([0.5, 0.4, 0.2]);
   slots.actor(1)?.set('tint', 0.5); expect(shared.color.toArray()).toEqual([1, 1, 1]);
-  slots.actor(0)?.set('fade', 0.4); slots.actor(0)?.set('fade', 1);
+  slots.actor(0)?.set('fade', 0.4); slots.actor(0)?.set('fade', 1); slots.actor(0)?.set('fade', 1);
   expect(fades).toEqual(['a']);
+  // a body never tinted keeps what else colours it (a flash), and a share written again changes nothing
+  const own = new MeshStandardMaterial({ color: new Color(0.3, 0.3, 0.3) }), d = { ...actor('d'), mesh: new Mesh(undefined, own) };
+  const lone = speciesViewSlots(() => [d], 'balbal', 1, () => 0); lone.refresh?.();
+  own.color.setRGB(1, 0, 0); lone.actor(0)?.set('tint', 1); expect(own.color.toArray()).toEqual([1, 0, 0]);
 });

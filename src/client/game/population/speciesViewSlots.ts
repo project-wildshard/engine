@@ -35,26 +35,29 @@ function sharesMaterial(mesh: Object3D, material: unknown): boolean {
  * A slot's fields read the actor's numeric memory, else its attack phase, scale, height offset or seed, else 0; a field
  * `has:<key>` reads 1 when the memory holds `key`, else 0 (a module integrates its own death time from `alive`);
  * `set` writes the actor's visual fields only: its height offset (`yOffset`), its body's colour as a share of its own
- * (`tint`, HOST-AUDIT HA16: the first coat material's colour times the value, 1 its own; a coat shared with another actor
- * of the pool is left as it is) and its fade (`fade`: above 0.5 the body fades out and hides, once). `animals` is read
+ * (`tint`, HOST-AUDIT HA16: the first coat material's colour times the value, 1 its own, written only when the value
+ * changes; a coat shared with another actor of the pool is left as it is) and its fade (`fade`: above 0.5 the body fades out and hides, once). `animals` is read
  * each refresh (null: none yet).
  */
 export function speciesViewSlots(animals: () => readonly SpeciesViewActor[] | null, kind: string, count: number,
   ground: (x: number, z: number) => number): ViewSlots {
   const slots: (SpeciesViewActor | null)[] = Array.from({ length: count }, () => null);
   // each tinted coat's own colour, kept from the first write
-  const coats = new WeakMap<SpeciesViewActor, { readonly color: Color; readonly own: Color }>();
+  const coats = new WeakMap<SpeciesViewActor, { readonly color: Color; readonly own: Color; value: number }>();
+  const faded = new WeakSet<SpeciesViewActor>();
   const tint = (actor: SpeciesViewActor, value: number): void => {
     let coat = coats.get(actor);
+    // a coat is only written when its share changes, so a body never tinted (1) keeps whatever else colours it
+    if (coat?.value === value || (coat === undefined && value === 1)) return;
     if (coat === undefined) {
       const material: unknown = Reflect.get(actor.mesh, 'material'), first: unknown = Array.isArray(material) ? material[0] : material;
       const color: unknown = typeof first === 'object' && first !== null ? Reflect.get(first, 'color') : undefined;
       if (!(color instanceof Color)) return;
       const shared = (animals() ?? []).some(other => other !== actor && other.kind === kind && sharesMaterial(other.mesh, first));
       if (shared) return;
-      coat = { color, own: color.clone() }; coats.set(actor, coat);
+      coat = { color, own: color.clone(), value: 1 }; coats.set(actor, coat);
     }
-    coat.color.copy(coat.own).multiplyScalar(value);
+    coat.value = value; coat.color.copy(coat.own).multiplyScalar(value);
   };
   const view = (actor: SpeciesViewActor): ViewSlotActor => ({
     identity: actor.entityId, object: actor.mesh, x: actor.position.x, y: actor.position.y, z: actor.position.z, yaw: actor.yaw,
@@ -65,7 +68,7 @@ export function speciesViewSlots(animals: () => readonly SpeciesViewActor[] | nu
     set: (name, value) => {
       if (name === 'yOffset') { actor.yOffset = value; return; }
       if (name === 'tint') { tint(actor, value); return; }
-      if (name === 'fade') { if (value > 0.5) actor.fadeOut?.(); return; }
+      if (name === 'fade') { if (value > 0.5 && !faded.has(actor)) { faded.add(actor); actor.fadeOut?.(); } return; }
       throw new Error(`Species view field is not visual: ${name}`);
     },
   });

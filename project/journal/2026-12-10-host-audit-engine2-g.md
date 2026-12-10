@@ -41,3 +41,11 @@ through untouched) puts its root in the world like a models step does, and each 
 view programs as an `object` by its published id, held per product for as long as the scenes' owner lives. The view
 program's `object` port tries the entry owners first, then these parts. No WaterSurface needed: those rows wrote no
 per-frame params, so a plain mesh in the look draws the same.
+
+## Gentler slot writes, an optional tool
+
+A view program lands its whole channel bank every frame, so a module that dims one carcass writes `tint` 1 to every
+other slot each landing. That must not stomp a hit flash, so a slot's tint now writes only when its share changes, and
+a body never tinted ignores 1; a fade fires once. Codex (format round 1) objected that a timed harvest's tool leaned on
+the deprecated one-shard `held/equipment`: the format no longer requires it, and the engine shows the tool only where
+the shard has held equipment (`HeldEquipment.find`), else the hold runs with no tool.

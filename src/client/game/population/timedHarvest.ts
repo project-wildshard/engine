@@ -1,7 +1,7 @@
 /**
  * HOST-AUDIT HA16: the timed harvest (format species `harvestTime`, 0.106). A body whose species gives its harvest a time
  * holds the player for `seconds` before the page asks for the drops: the weapon is stowed (shown again after, unless the
- * player is swimming), the shard's held tool (`held/equipment` `tool`) is shown through the hold when `tool` is set, and
+ * player is swimming), the shard's held tool (`held/equipment` `tool`, where the shard has one) is shown through the hold when `tool` is set, and
  * the body stays (`keep`) or fades once the drops are given, as an untimed harvest's does. One kneeling step sounds as the
  * hold starts. A species with no time harvests at once, through whatever harvest the page had before.
  *
@@ -98,7 +98,7 @@ export function installTimedHarvest(ctx: ShardContext, options: { readonly tool:
   const previous = hooks.harvest, previousBusy = hooks.harvestBusy, retained = retainsRuntimeServices(ctx);
   const hold = new TimedHold<Animal>(holdReading(hooks, ctx.scope), {
     weapons, retained, swimming: () => player.swimming,
-    tool: options.tool ? HeldEquipment.current(ctx.manifest.slug).tool(ctx, { len: 1 }) : null,
+    tool: options.tool ? HeldEquipment.find(ctx.manifest.slug)?.tool(ctx, { len: 1 }) ?? null : null,
     // the kneel's one step, on the ground the player stands on
     step: () => { const surface: StepSurface | undefined = hooks.stepSurface?.(player.position); audio.footstep(false, surface); },
     ...(previous === undefined ? {} : { previous }),
