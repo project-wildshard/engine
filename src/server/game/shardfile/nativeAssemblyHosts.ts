@@ -55,7 +55,7 @@ import { installNativeEliteFeature, readEliteFeature } from '../quest/eliteFeatu
 import { eliteDrops } from '../quest/eliteDrops';
 import { installQuestKillSteps } from '../quest/killSteps';
 import { declaredQuestBodies } from '../quest/declaredQuestBodies';
-import { installNativeChapterDirector } from '../quest/nativeChapter';
+import { installNativeChapterDirector, type OwnWakeFlags } from '../quest/nativeChapter';
 import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
 import { readNativeQuestSecret } from '../quest/nativeSecret';
 import { installMountedPlayer } from '../riding/native';
@@ -98,9 +98,11 @@ export interface AssemblyRun<C extends NativeAssemblyContext> {
   declared?: ReadonlyMap<string, RuntimeEncounter>;
 }
 /** OF22c1: the declared boss fight on a chapter wake row's spawn, if the shard declares one. */
-export function declaredWakeFight(shard: Pick<Shardfile, 'encounters'>, spawn: string): { readonly encounter: string; readonly entity: string } | undefined {
+export function declaredWakeFight(shard: Pick<Shardfile, 'encounters'>, spawn: string): { readonly encounter: string; readonly entity: string; readonly own: OwnWakeFlags } | undefined {
   const row = shard.encounters.find(entry => entry.entity === spawn && entry.kind === 'boss');
-  return row === undefined ? undefined : { encounter: row.id, entity: row.entity };
+  // HOST-AUDIT HA18: a fight that declares its own `flags` wakes or files its win itself, each apart (read loosely until the pin)
+  const flags = (row as { readonly flags?: { readonly wake?: string; readonly won?: string } } | undefined)?.flags;
+  return row === undefined ? undefined : { encounter: row.id, entity: row.entity, own: { ...(flags?.wake === undefined ? {} : { wake: flags.wake }), ...(flags?.won === undefined ? {} : { won: flags.won }) } };
 }
 type Step<C extends NativeAssemblyContext> = (run: AssemblyRun<C>) => void;
 const combatOf = <C extends NativeAssemblyContext>(run: AssemblyRun<C>) => need(run.context.combat, 'Native assembly requires its combat frame');
@@ -412,7 +414,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       // OF22c1: a wake row naming a declared spawn with a boss encounter wakes that fight, not the population's reserved body
       const fight = declaredWakeFight(product.shardfile, wake.spawn);
       return run => {
-        const declared = fight === undefined ? undefined : { ...fight, summon: () => { need(run.declared?.get(fight.entity), 'A declared wake needs its encounter').summon(); } };
+        const wonFlags = new Set(product.shardfile.encounters.flatMap(entry => { const won = (entry as { readonly flags?: { readonly won?: string } }).flags?.won; return won === undefined ? [] : [won]; }));
+        const declared = fight === undefined ? undefined : { ...fight, wonFlags, summon: () => { need(run.declared?.get(fight.entity), 'A declared wake needs its encounter').summon(); } };
         installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }), wake: { ...(row.population === undefined ? {} : { population: row.population }), encounter: wake.encounter, placement: { pool: { x: captain.pool.x, z: captain.pool.z }, arena: captain.arena }, cues: wake.cues.map(({ id, operation }) => ({ id, operation })) } }, run.context.restoring, declared);
       };
     }
