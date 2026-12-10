@@ -93,11 +93,13 @@ export function installDeclaredSpawnWhen(host: SimHost, rows: readonly SpawnRow[
     for (const player of host.players.keys()) if ((books.of(player).quests.find(state => state.def.id === when.id)?.index ?? -1) >= when.stage) return true;
     return false;
   };
+  // HOST-AUDIT HA15: the old `time`, read without its format type so this typechecks on the format that deletes it
+  const timeOf = (when: When): 'day' | 'night' | undefined => (when as { readonly time?: 'day' | 'night' }).time;
   // HOST-AUDIT HA6: the row's own night phases, else dusk and night as before
   const night = (): boolean => worldNight(hostDay(host), ['dusk', 'night']);
   const reads = world ?? hostSpawnWorld(host, undefined);
   const met = (when: When, row: SpawnRow): boolean => quest(when.quest)
-    && (when.time === undefined || when.night !== undefined || (when.time === 'night') === night())
+    && (timeOf(when) === undefined || when.night !== undefined || (timeOf(when) === 'night') === night())
     && (when.wave === undefined || when.wave.index === 1 || opened.has(waveKey(when.wave.set, when.wave.index)))
     && spawnWorldHolds(when, row, reads);
   // OF29b: a counted row's copy `slot` stands once the cell's players call for that many bodies
