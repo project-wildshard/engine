@@ -46,3 +46,8 @@ ten uniform numbers are equal between the builds.
   shards sharing one would hand the second's water the first's light while its sky used its
   own per-shard preset. They are keyed by shard and id now. (Format now refuses authored
   lighting ids under `look.style.`, the preset's key space.)
+- Codex round 3: `createStreamedCover` preferred the row's own id again over the one the
+  world resolved, so a cover still naming the old row in a preset shard would throw; the
+  resolved id is passed in now. The lazy sword's rows never pass the format, so an authored
+  row taking `look.style.toon:` is refused here too, by name. Held hosts cached by look id
+  across shards (a SHOULD) stay as they were: a pre-existing cache, no user.

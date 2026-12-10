@@ -68,3 +68,10 @@ test('HA7: a cover in a shard whose look admitted nothing finds the preset; two 
   expect(second).not.toBe(first);
   expect([second.uCloudShadow.value, second.uCloudTime.value]).toEqual([0.2, 0]);
 });
+
+test('HA7: an authored row taking a preset id is refused by name', () => {
+  const taken: ToonLightingRow = { ...OWN, id: `${STYLE_TOON_LIGHTING}:fixture` };
+  expect(() => ownOrShardToonLighting(taken, product(OWN, undefined))).toThrow('takes an id the engine keeps for style presets');
+  expect(() => coverToonLighting(taken.id, product(undefined, PRESET))).toThrow('takes an id the engine keeps for style presets');
+  expect(() => shardToonLighting(product(taken, undefined))).toThrow('takes an id the engine keeps for style presets');
+});
