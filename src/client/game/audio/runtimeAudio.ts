@@ -165,6 +165,13 @@ function audioFloor(value:unknown):value is NonNullable<AudioSurfacePorts['floor
 function audioDusk(value:unknown):value is NonNullable<DeclaredGameplayPorts['dusk']>{return typeof value==='object'&&value!==null&&'setDusk' in value&&typeof value.setDusk==='function';}
 function audioPoints(value:unknown):value is readonly {x:number;z:number}[]{return Array.isArray(value)&&value.length<=2048&&value.every((point:unknown)=>typeof point==='object'&&point!==null&&'x' in point&&typeof point.x==='number'&&'z' in point&&typeof point.z==='number');}
 /** Install admitted gameplay bindings using native owner loans, with no shard callbacks. */
+/** HOST-AUDIT HA16: a shard's audio-bus cue routes (its view programs' sounds) on a page that declares no gameplay cues,
+ *  binding only the voices those routes name, on the owners the page lends (its sound bank as `sfx`). */
+export function installPageCues(audio:Pick<Audio,'installCues'>,rows:Pick<AudioData,'routing'|'voiceBindings'>,lent:{readonly sfx:object;readonly playback?:object;readonly listener?:object},scope:Scope):void {
+  const routes=rows.routing.filter(row=>row.bus==='audio'),named=new Set(routes.flatMap(row=>row.actions.map(action=>action.voice)));
+  const owners=new Map<string,object>(Object.entries(lent).filter((entry):entry is [string,object]=>entry[1]!==undefined));
+  audio.installCues(createCueRouter(routes,{voices:new Map(),bindings:(rows.voiceBindings??[]).filter(row=>named.has(row.id)),owners}),scope);
+}
 export async function installRuntimeGameplayAudio(context:ShardContext,borrowed:RuntimeGameplayAudioPorts,native?:RuntimeGameplayAudioEnvironment):Promise<void> {
   const live=():void=>{
     if(context.scope.disposed||context.scope.disposing)throw new Error('Gameplay audio owner has ended');
@@ -237,6 +244,10 @@ export async function installRuntimeGameplayAudio(context:ShardContext,borrowed:
     const water=ports.audio.setUnderwater.bind(ports.audio);
     if(events.underwater)ports.audio.setUnderwater=on=>{water(on);ports.ambience.setUnderwater(on);};
     restoreEvents=()=>{swordEvents.onSwing=previous.onSwing;swordEvents.onStrike=previous.onStrike;swordEvents.onClang=previous.onClang;if(events.underwater)ports.audio.setUnderwater=water;};
+  }else if(rows.routing.some(row=>row.bus==='audio')){
+    // HOST-AUDIT HA16: a page's audio-bus cues (its view programs' sounds) route with no melee events, on the page's own
+    // sound bank (the ambience's, page life's)
+    installPageCues(ports.audio,rows,{sfx:bank??ports.ambience.sfx,...(bank===undefined?{}:{playback:bank.playback}),...(ports.listener===undefined?{}:{listener:ports.listener})},context.scope);
   }
   const diagnostic=policy.diagnostic;
   if(!policy.entered){for(const system of controller.systems)context.system(system);controller.enter(context.scope,false);}
