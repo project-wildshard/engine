@@ -1,0 +1,36 @@
+# HOST-AUDIT Wave 3: the engine deletes, built ahead (lane w3-deletes)
+
+Wave 3 deletes every old name. Most can't go yet. Production still plays the pre-port heads (Driftwood r16,
+Nalati r14, Pine r21). The Wave 2 ports add each generic row *beside* the old one, so the zones' generators still
+write the old rows with every switch on. Meta `support/host-audit/W3-DELETES.md` has the table: per D row, who uses
+each name now, who will after Wave 2, and what holds it.
+
+This branch (`plan/w3-engine`, a scratch clone, ALLOW_BRANCH=1) takes only what no production head needs. Each
+commit is replayed on all 27 production heads (`release-prod-play.ts`, 600 room ticks, rule 11) with format
+`plan/w3-format` linked into `node_modules/@wildshard/format` (checked with `realpath`).
+
+## HA3: the forest weather's day clock fallback
+
+86fd4e541 brought this back because Nalati's production head r13 still took its day from
+`world/forest-weather.json`. That head is gone. Only Nalati and Pine ship the forest weather file (the
+`weather.forest-family` users). Nalati's production head r14, Wave 1's r15 and the Wave 2 build each carry a
+`world/days` row, which `sectionWorld` reads first. Pine stands its day from `look/keyed-sky` before the fallback.
+So no production head can reach the fallback any more, and 27/27 play without it. `FOREST_WEATHER` stays: the
+storm's shelters still read it (HA9).
+
+## HA15: a spawn row's `time`
+
+Format `plan/w3-format` deletes `when.time` and its `ha15-spawn-night` repair. No kept original or engine pin
+carries it. The reader's `time` clause goes with it. Day or night is `when.night`, read in `spawnWorldHolds`. The
+OF29a night/day test now declares `night: true` and `night: false`, with the same schedule and the same presences.
+
+## Left on purpose
+
+- `population.shelter` (`server/game/population/shelter.ts`, register verdict `dead`). No production head names the
+  host. Deleting it needs the format's host row and its native-assembly variant out first, so it's a Wave 3 format
+  row of its own.
+- HA18's `bounds`: the format drops it from declared encounter rows. The engine's `EncounterBounds` in
+  `ai/phases.ts` is still fed by the native boss hosts (Nalati's room and open arenas), so it goes with HA18's host
+  delete.
+- HA28's `bolt.cycle` and `hover` are still the engine's own action ids (`InputService` aliases `ammo.next` and
+  `mode.toggle` to them). Data can't name them after the format delete. Renaming the engine ids is engine-only work.
