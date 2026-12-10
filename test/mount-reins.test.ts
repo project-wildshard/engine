@@ -208,4 +208,8 @@ test('HA17: road lines come from a tag\'s links in declared order', () => {
   expect(taggedRoads(TAGS, 'road')).toEqual(ROADS);
   expect(taggedRoads(TAGS, 'lane')).toEqual([]);
   expect(taggedRoads(undefined, 'road')).toEqual([]);
+  // a link to a point riding a piece is in two frames at once: no road
+  const deck = { ...TAGS, points: [...TAGS.points, { id: 'deck', at: [15, 0, 0], on: { piece: 'raft' }, tags: ['road'] }],
+    links: [...TAGS.links, { from: 'road.0.0', to: 'deck', tags: ['road'] }] };
+  expect(taggedRoads(deck, 'road')).toEqual(ROADS);
 });

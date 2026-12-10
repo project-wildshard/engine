@@ -30,3 +30,6 @@ right (the left past the cell's edge, over a deck when it stood on one) and bolt
 the same test file rides both laws 460 ticks through five creature signals (a near scare, a far bolt, a bite on the
 rider, one out of range, one the row does not name), dismounts and walks 30 more: equal every tick, the rider's site
 included. The mount's accept rule stays the primitive's own (bonds are next).
+
+Format review round 2 found a road link with an end riding a piece measured in two frames at once; format now lays a
+road on world points only, and `taggedRoads` skips such a link the same way.

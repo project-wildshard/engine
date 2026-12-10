@@ -47,10 +47,12 @@ const reinsOf = (row: MountRow | undefined): MountReins => { const reins: Partia
 /** HA17: the road lines a `world/tags` tag's links draw, in declared order: a link from the last one's end extends it. */
 export function taggedRoads(section: unknown, tag: string): RoadXZ[][] {
   if (section === undefined) return [];
-  const tags = parsePlaceTags(section), at = new Map((tags.points ?? []).map(row => [row.id, row.at] as const));
+  // a road is laid on world points (format's mount rule): a point riding a mover or piece is in its frame, and no road
+  const tags = parsePlaceTags(section), riding = new Set((tags.points ?? []).filter(row => row.on !== undefined).map(row => row.id));
+  const at = new Map((tags.points ?? []).map(row => [row.id, row.at] as const));
   const lines: RoadXZ[][] = []; let line: RoadXZ[] | null = null, end: string | null = null;
   for (const link of tags.links ?? []) {
-    if (!(link.tags ?? []).includes(tag)) continue;
+    if (!(link.tags ?? []).includes(tag) || riding.has(link.from) || riding.has(link.to)) continue;
     const from = at.get(link.from), to = at.get(link.to);
     if (from === undefined || to === undefined) throw new Error(`A road link names an unknown point (${link.from}, ${link.to})`);
     if (line === null || end !== link.from) { line = [[from[0], from[2]]]; lines.push(line); }
