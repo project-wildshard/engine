@@ -833,7 +833,7 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
       point: place => { const pose = questTags.point(place)?.pose; return pose === undefined ? undefined : [pose.x, pose.y, pose.z] as const; },
       mover: name => movers?.data.some(row => row.id === name) === true ? movers.pose(name) : undefined } }), ports.hud, decisionEncounters); later.encounters = encounters;
     const adds = installEncounterAdds(host, shard.encounters, creatures.spawns, encounters, ports.restoring === true); // CC59c: phase adds wait for their phase
-    const decisions = decisionRows.length === 0 ? undefined : new ShardDecisions(decisionRuntime(host, sceneFields(lane), adds ?? undefined), shard, assets, ports.sections ?? new Map(), encounters, quest, movers, ports.quest?.fact, ports.restoring ?? false, ports.navigation, ports.scriptDisabled);
+    const decisions = decisionRows.length === 0 ? undefined : new ShardDecisions(decisionRuntime(host, sceneFields(lane), adds ?? undefined, { shard, rows: decisionRows }), shard, assets, ports.sections ?? new Map(), encounters, quest, movers, ports.quest?.fact, ports.restoring ?? false, ports.navigation, ports.scriptDisabled);
     installSimReads(host, ports.sections?.get('sim/reads')); // H18: what the sim reads of a body or a slot, as project modules
     // All individual/custom aliases and encounter recipes have admitted successfully before setup draws or group work.
     const groups = preparedGroups.install(ports.restoring ?? false);

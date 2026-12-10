@@ -9,7 +9,9 @@ import { parseWorldTargets, worldTargetSpots } from '@wildshard/format/worldTarg
 import { worldLight } from './worldSenses';
 import { hostDay } from './declaredClimate';
 import { worldNight } from '../../../shared/game/looks/worldDay';
-import { hostWeatherShare } from '../weather/wire';
+import { hostWeatherChannel, hostWeatherShare } from '../weather/wire';
+import { WEATHER_CHANNELS } from '@wildshard/format/weatherClimate';
+import { installCampGoals } from './campGoals';
 import { SCRIPT_COMMANDS, SCRIPT_EVENTS, SCRIPT_READS, SCRIPT_LISTS, type ScriptEvent, type ScriptCommand, type ScriptReadName, type ScriptListName } from '@wildshard/format/scriptAbiIds';
 import type { DeclaredBodyOps } from '../quest/bodyOps';
 import { admitScriptContract } from '@wildshard/format/scriptContract';
@@ -104,7 +106,11 @@ export interface DecisionRuntime extends Pick<SimHost, 'scope' | 'events' | 'phy
     readonly weatherShare: (weather: string) => number;
     /** Whether the day clock calls it night. */
     readonly night: () => boolean;
+    /** HOST-AUDIT HA15: a weather channel's value now, 0 to 1 (a sky with none reads 0). */
+    readonly weatherChannel?: (channel: string) => number;
   };
+  /** HOST-AUDIT HA15: what a row says to a camp (`camp.goal`, `camp.centre`). Absent: those commands refuse. */
+  readonly camps?: ReturnType<typeof installCampGoals>;
   readonly playerVerbs?: {
     /** Draw `player` up to `metres` toward (x, z), never past it: a knockback aimed at the creature. */
     readonly pull: (player: string, x: number, z: number, metres: number) => void;
@@ -118,12 +124,16 @@ export function focusPlayer(host: SimHost): DecisionRuntime['player'] {
   return { id, position: host.playerFocus, get yaw() { return host.focusedPlayer.yaw; }, get health() { return host.focusedPlayer.health; }, get motor() { return host.focusedPlayer.motor; } };
 }
 /** A host's decision runtime: its scripts deal with the player nearest the body that runs them. */
-export function decisionRuntime(host: SimHost, scene?: DecisionRuntime['scene'], adds?: EncounterAdds): DecisionRuntime {
+export function decisionRuntime(host: SimHost, scene?: DecisionRuntime['scene'], adds?: EncounterAdds,
+  camps?: { readonly shard: Pick<Shardfile, 'creatures'>; readonly rows: readonly { readonly commands: readonly string[] }[] }): DecisionRuntime {
+  // HOST-AUDIT HA15: the camp goals stand (and save) only where a row says something to a camp
+  const campOwner = camps !== undefined && camps.rows.some(row => row.commands.some(name => name === 'camp.goal' || name === 'camp.centre'))
+    ? installCampGoals(host, camps.shard) : undefined;
   const playerVerbs: DecisionRuntime['playerVerbs'] = host.embedded ? undefined : {
     pull: (id, x, z, metres) => { host.players.get(id)?.pullToward(x, z, metres); },
     root: (id, seconds, source) => { const player = host.players.get(id); if (player !== undefined) installStatusEffects(host).apply(player.health, 'effect.root', source, seconds); },
   };
-  return { ...(scene === undefined ? {} : { scene }), ...(playerVerbs === undefined ? {} : { playerVerbs }), ...(adds === undefined ? {} : { adds }), scope: host.scope, events: host.events, flags: host.flags, get physics() { return host.physics; }, groundHeightAt: (x, z) => host.groundHeightAt(x, z), player: focusPlayer(host),
+  return { ...(scene === undefined ? {} : { scene }), ...(playerVerbs === undefined ? {} : { playerVerbs }), ...(campOwner === undefined ? {} : { camps: campOwner }), ...(adds === undefined ? {} : { adds }), scope: host.scope, events: host.events, flags: host.flags, get physics() { return host.physics; }, groundHeightAt: (x, z) => host.groundHeightAt(x, z), player: focusPlayer(host),
     nearestPlayer: point => host.nearestPlayer(point), isPlayer: id => host.players.has(id),
     seats: () => [...host.players.values()].filter(row => !host.parked.has(row.id)), seatInput: id => host.tickInput(id),
     state: host.state, slots: host.slots, entities: host.entities, strikes: host.strikes,
@@ -135,6 +145,7 @@ export function decisionRuntime(host: SimHost, scene?: DecisionRuntime['scene'],
       waterLevel: () => { const at = host.playerFocus; return host.water?.surfaceAt(at.x, at.z) ?? host.water?.surfaceAt(0, 0) ?? 0; },
       weatherShare: weather => hostWeatherShare(host, weather),
       night: () => worldNight(hostDay(host), ['dusk', 'night']),
+      weatherChannel: channel => hostWeatherChannel(host, channel),
     } };
 }
 /** Existing encounter authority; a retained encounter can lend its real BossBrain without a replacement encounter. */
@@ -430,6 +441,7 @@ export class ShardDecisions {
       return this.sim.world?.weatherShare(name) ?? 0;
     }
     if (op === SCRIPT_READS.night) return Number(this.sim.world?.night() ?? false);
+    if (op === SCRIPT_READS.weatherChannel) return this.sim.world?.weatherChannel?.(requireValue(WEATHER_CHANNELS[a], 'weather channel')) ?? 0;
     if (op === 18) {
       const name = this.name('spawns', a), members = this.spawnGroups.get(name) ?? [name];
       return members.reduce((count, id) => count + Number(this.sim.entities.get(id)?.alive === true), 0);
@@ -523,7 +535,7 @@ export class ShardDecisions {
     // G566: one transaction; declared body commands validate before anything here commits, and apply in order with the rest
     const body = bodyCommands.length === 0 ? null : requireValue(this.bodies, 'body authority').prepare(bodyCommands);
     if (body !== null) apply.push(() => { body.commit(); });
-    for (const [op, target, a, b] of commands) {
+    for (const [op, target, a, b, c] of commands) {
       if (op === 8 || (op >= SCRIPT_COMMANDS['body.spawn'] && op <= SCRIPT_COMMANDS['body.retire'])) continue; // Timers are the DecisionHost's transaction, not another clock.
       if (op === 4 && target === 0) {
         const scene = requireValue(this.sim.scene, 'scene field owner'); this.validateField(a, b);
@@ -611,6 +623,13 @@ export class ShardDecisions {
           const source = self?.combatActor() ?? this.player.health;
           apply.push(() => { verbs.root(player, a, source); });
         }
+      } else if (op === SCRIPT_COMMANDS['camp.goal'] || op === SCRIPT_COMMANDS['camp.centre']) {
+        // HOST-AUDIT HA15: a camp is named among the row's spawns; neither command moves a body or holds its brain
+        const camps = requireValue(this.sim.camps, 'camp owner'), name = this.name('spawns', target);
+        const camp = requireValue(this.source.creatures.camps?.find(row => row.id === name), 'decision camp');
+        if (!Number.isFinite(a) || !Number.isFinite(b) || (op === SCRIPT_COMMANDS['camp.goal'] && !(c >= 0 && Number.isFinite(c)))) throw new Error('Decision camp place');
+        if (op === SCRIPT_COMMANDS['camp.goal']) apply.push(() => { camps.goal(camp.id, c === 0 ? null : { x: a, z: b, r: c }); });
+        else { if (camp.group === undefined) throw new Error(`Decision camp ${camp.id} has no group to centre`); apply.push(() => { camps.centre(camp.id, a, b); }); }
       } else if (op === 15) {
         const binding = requireValue(this.rows.find(row => row.id === context.script.id), 'binding').binding;
         if (!('encounter' in binding)) throw new Error('Decision encounter ownership');

@@ -1540,6 +1540,7 @@
     "src/server/game/shardfile/dataCreatureBands.ts": "server",
     "src/server/game/shardfile/layerHunts.ts": "server",
     "src/server/game/shardfile/dataRespawn.ts": "server",
+    "src/server/game/shardfile/campGoals.ts": "server",
     "src/server/game/shardfile/decisions.ts": "server",
     "src/server/game/shardfile/dataScriptBrains.ts": "server",
     "src/server/game/shardfile/declaredAttackable.ts": "server",

@@ -14,6 +14,7 @@ import { bindCreatureSenses } from './creatureSenses';
 import { declaredHerdGoal, declaredHerdOf, installDeclaredHerdSave, joinDeclaredGroup } from './declaredHerds';
 import { campOf } from '../../../shared/game/shardfile/creatureCamps';
 import { campShelterGoal } from './campShelter';
+import { campGoal } from './campGoals';
 
 const finite = v.pipe(v.number(), v.finite());
 const Saved = v.strictObject({ contract: v.string(), clock: finite, memory: v.unknown(),
@@ -114,7 +115,8 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
       ports: { ground, nav: () => null, reach: (body, target) => canReach(body, target, host.physics),
         // HOST-AUDIT HA15: a camp body wanders to the goal its camp's shelter gives it; OF23c: a body in a declared herd to
         // the goal the herd shelter gives its herd
-        wanderGoal: () => campShelterGoal(host, actor.entityId) ?? (group === undefined ? null : declaredHerdGoal(host, actor)),
+        // HOST-AUDIT HA15: a goal the shard's own decision row gives its camp comes first
+        wanderGoal: () => campGoal(host, { creatures }, actor.entityId) ?? campShelterGoal(host, actor.entityId) ?? (group === undefined ? null : declaredHerdGoal(host, actor)),
         herdOf: () => group === undefined ? null : declaredHerdOf(host, actor), unaware: () => {
           if (perception === undefined) return !host.nearestPlayer(actor.position).health.alive;
           return observed === undefined || !observed.health.alive || host.parked.has(observed.id);

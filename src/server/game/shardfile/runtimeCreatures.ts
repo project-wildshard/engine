@@ -211,7 +211,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   new Set(rows.filter(row => actors.has(row.entity)).map(row => row.id)));
   fights.value = encounters;
   const adds = installEncounterAdds(host, rows, creatures.spawns, encounters, ports.restoring);
-  if (owned.length > 0) new ShardDecisions(decisionRuntime(host, undefined, adds ?? undefined), shard, assets, new Map([...sections, ['sim/scripts', owned]]), encounters, undefined,
+  if (owned.length > 0) new ShardDecisions(decisionRuntime(host, undefined, adds ?? undefined, { shard, rows: owned }), shard, assets, new Map([...sections, ['sim/scripts', owned]]), encounters, undefined,
     undefined, ports.fact, ports.restoring);
   groups.install(ports.restoring);
   installDeclaredAttackable(host, shard);

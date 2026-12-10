@@ -50,3 +50,4 @@ v0.1.136 is cut.
 ## Commits
 
 - HA6 sky: renderers read the day row only (held patch, ha-tails).
+- Camps: goal, centre, weather read (held patch, ha-engine3).
