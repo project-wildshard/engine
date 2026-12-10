@@ -71,3 +71,8 @@ matched on the live body's kind and variant. limbPoses rows share one
 body step hook, so several rows pose side by side. Left as is: the
 parked-body height sentinel (the same law the spawn-script adapter
 already uses) and spread not bounded by a model's footprint.
+
+Round 3 leftovers: two limb rows whose ids differ only by `.hitboxes`
+are refused by name at install (they shared a step). Still held: a
+legacy plan naming `population.*` hosts in a camp shard skips the
+camp-shard elite discovery.

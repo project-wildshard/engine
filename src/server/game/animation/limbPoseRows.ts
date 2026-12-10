@@ -17,6 +17,9 @@ export function limbPoseStep(id: string): string { return `limbs.${id}`; }
 export function installCreatureLimbPoses(host: SimHost, creatures: Pick<ShardCreatures, 'limbPoses' | 'spawns'>): void {
   const rows = creatures.limbPoses ?? [], hooks: SimBodyStep[] = [];
   if (rows.length === 0) return;
+  // each service also steps `<step>.hitboxes`, so one row's id can't be another's under `.hitboxes`
+  const ids = new Set(rows.map(row => row.id)), clash = rows.find(row => ids.has(`${row.id}.hitboxes`));
+  if (clash !== undefined) throw new Error(`Limb pose rows ${clash.id} and ${clash.id}.hitboxes share a step`);
   host.useBodyStep({ before: (id, body, dt) => { for (const hook of hooks) hook.before?.(id, body, dt); },
     after: (id, body, dt) => { for (const hook of hooks) hook.after?.(id, body, dt); } });
   for (const row of rows) {
