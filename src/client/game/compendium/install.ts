@@ -27,6 +27,7 @@ import type * as THREE from 'three';
 import './compendium.css';
 import { compendiumFor } from '../../../shared/game/compendium/registry';
 import { CompendiumState } from '../../../shared/game/compendium/state';
+import { lendCompendiumToViews } from '../shardfile/viewPageValues';
 import { CompendiumTracker } from '../../../shared/game/compendium/tracker';
 import { Journal } from './Journal';
 import { compendiumFinds } from '../../../shared/game/compendium/finds';
@@ -56,6 +57,12 @@ export interface CompendiumWallPort { refresh: () => void; update: (camera: THRE
 const GLYPH_BOOK = '<svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 5.8 14.5 4 17.5 4 20 5.5V19c-2.5-1.4-5.5-1.4-8 .5-2.5-1.9-5.5-1.9-8-.5z M12 5.8V19.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
 export function installCompendium(host: CompendiumHost): { state: CompendiumState; journal: Journal; wall: CompendiumWallPort | null } | null {
+  const installed = installCompendiumBook(host);
+  // HOST-AUDIT HA16: the entered page's view programs read its places (`compendium.places`)
+  if (installed !== null && host.context !== undefined) lendCompendiumToViews(host.context.scope, installed.state);
+  return installed;
+}
+function installCompendiumBook(host: CompendiumHost): { state: CompendiumState; journal: Journal; wall: CompendiumWallPort | null } | null {
   const def = compendiumFor(host.chunkId);
   if (!def) return null;
   if (host.context !== undefined && retainsRuntimeServices(host.context)) return installRetainedCompendium(host, host.context, def);

@@ -37,6 +37,8 @@ const STRIDES = [64, 8, 8, 8, 96, 16, 80, 32, 56, 64, 80, 64, 8, 1, 32, 8, 80, 8
 const BINDINGS = 1, COMMANDS = 10, SAMPLE_DIRECTORY = 15, SAMPLE_COLUMNS = 16, TRANSFORMS = 17, CHANNELS = 18, ARRAYS = 23, BATCHES = 24;
 /** one batch record's header words (total, first changed, changed, pad) before its matrices and attribute values */
 const BATCH_HEADER = 4;
+/** The most values one batch copy carries: two attributes of up to four components (HOST-AUDIT HA16). */
+const MAX_ITEM = 8;
 /** The most view command records one frame may propose. */
 const MAX_COMMANDS = 256;
 const MAGIC = 0x32565357, HEADER = 128, ENTRY = 24, LANE_VIEW = 3;
@@ -55,7 +57,7 @@ export interface ViewLaneRows {
   /** view arrays (kind 23): each lent array's length, in order; the host writes their current values as f32 */
   readonly arrays?: readonly number[];
   /** view batches (kind 24): per lent instanced draw, its instance count, the copies one frame may write (capacity) and
-   *  its per-instance attribute's components (0: none) */
+   *  its per-instance values per copy (0: none; up to 8, the components of up to two attributes in order, HOST-AUDIT HA16) */
   readonly batches?: readonly ViewBatchRow[];
   /** HOST-AUDIT HA7: view commands (kind 10): the records one frame may propose and the command ids (100 up) the module's
    *  rows declare; a record naming any other id, a binding the lane lacks or a non-finite operand refuses the frame */
@@ -68,7 +70,7 @@ export interface ViewLaneRows {
   readonly fuel: number;
 }
 /** One batch: a lent instanced draw of `instances` copies; one frame writes at most `capacity` of them, each a matrix and
- *  `itemSize` attribute values (0-4). */
+ *  `itemSize` values (0-8: one attribute's components, or two attributes' one after the other). */
 export interface ViewBatchRow { readonly instances: number; readonly capacity: number; readonly itemSize: number }
 /** Where a validated frame lands: the renderer adapter the owner supplies (an InstancedMesh, bones, look channels). */
 export interface ViewTargets {
@@ -205,7 +207,7 @@ export class ViewLane {
         [SAMPLE_COLUMNS, rows.bindings.reduce((n, row) => n + 2 * row.columns, 0)], [TRANSFORMS, rows.transforms.length], [CHANNELS, rows.channels],
         [COMMANDS, rows.commands?.capacity ?? 0], [ARRAYS, (rows.arrays ?? []).reduce((n, length) => n + length, 0)], [BATCHES, (rows.batches ?? []).reduce((n, row) => n + batchWords(row), 0)]]);
       // a batch's capacity may exceed its draw's instances (one row, several tiers' draws): its total never may
-      for (const row of rows.batches ?? []) if (![row.instances, row.capacity, row.itemSize].every(Number.isInteger) || row.instances < 0 || row.capacity < 1 || row.itemSize < 0 || row.itemSize > 4) throw new Error('Invalid view batch');
+      for (const row of rows.batches ?? []) if (![row.instances, row.capacity, row.itemSize].every(Number.isInteger) || row.instances < 0 || row.capacity < 1 || row.itemSize < 0 || row.itemSize > MAX_ITEM) throw new Error('Invalid view batch');
       if (rows.commands !== undefined && (!Number.isInteger(rows.commands.capacity) || rows.commands.capacity < 0 || rows.commands.capacity > MAX_COMMANDS
         || rows.commands.ops.some(op => !Number.isInteger(op) || op < 100))) throw new Error('Invalid view commands');
       let end = align16(HEADER + STRIDES.length * ENTRY);

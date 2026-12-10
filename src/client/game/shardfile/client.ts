@@ -91,7 +91,8 @@ import { clientViews } from './clientViews';
 import { createShardfileClientScripts, captureClientScriptPosition } from './clientScripts';
 
 import { installClientFalls, installClientWater, undrawnWater } from './clientWater';
-import { pageWaterClock } from './water';
+import { pageWaterClock, setPageWaterFlags } from './water';
+import { triggerToasts } from '../../../shared/game/quest/triggerToasts';
 import { detailLayerFiles, installClientDetails } from './clientDetails';
 import { windClockFallback } from '@wildshard/engine/world/wind';
 import { SwingField, setLampSwings } from '@wildshard/engine/world/swings';
@@ -844,6 +845,11 @@ export class ShardfileClient {
     if (ctx.product.has('ui/completion')) { if (ctx.product.section('ui/completion').trigger === 'quest') installCompletion(ctx, flags, play.progress); }
     else { const rows = defaultCompletionRows(source.identity.slug, source.identity.name, source.quests.quests); if (rows !== undefined) installCompletion(ctx, flags, play.progress, undefined, undefined, rows); }
     runtime.hooks.questFlags = () => flags.all; runtime.hooks.adventureFlags = () => flags.all;
+    // HOST-AUDIT HA16: driven water's `when` reads this page's flags; a trigger's `toast` shows as it raises its flag here,
+    // once the page has taken the server's book (its first mirror raises every held flag at once)
+    setPageWaterFlags(ctx.scope, flag => flags.has(flag));
+    const toasts = triggerToasts(source.quests.triggers);
+    if (toasts.size > 0) ctx.scope.onDispose(flags.onChange((flag, on) => { const text = on && (wirePage.client === null || wirePage.settled) ? toasts.get(flag) : undefined; if (text !== undefined) play.hud.toast(text); }));
     // An admitted scene installs its own declared profiles once in the play phase.
     if (this.bindings.audioOwner !== 'runtime' && !this.plan?.features.some(row => row.kind === 'audio.scene')) installDeclaredAudio(source.audio, { audio: play.audio, cues: play.cues, voices: this.bindings.voices(play.audio), music: play.music, scope: ctx.scope, profiles: this.bindings.audioProfiles?.(play, { source: source.audio, read: this.assets.audioRead() }) ?? pageScoreProfiles(source.audio, play, source.quests.races) });
     ctx.debug.expose('shardfile', { source, items: items.runtimes, colliders, fine: tiles.fine, weather,

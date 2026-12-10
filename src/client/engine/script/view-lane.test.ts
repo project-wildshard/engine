@@ -258,6 +258,11 @@ test('all guest numeric global bits continue, including non-finite values and i6
   }
 });
 
+test('a batch copy carries up to two attributes\' values (8); more is refused (HA16)', () => {
+  expect(() => lane({ batches: [{ instances: 2, capacity: 2, itemSize: 8 }] })).not.toThrow();
+  expect(() => lane({ batches: [{ instances: 2, capacity: 2, itemSize: 9 }] })).toThrow('Invalid view batch');
+});
+
 test('partial binding freezes and nonzero batch totals survive the next real frame', () => {
   const outputs: number[][] = [[], []];
   const create = (index: number): ViewLane => new ViewLane(viewModule(false, false, [], 1), 1,

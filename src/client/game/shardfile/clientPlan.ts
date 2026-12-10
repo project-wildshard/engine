@@ -152,9 +152,10 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   } },
   'view.program': { phase: 'play', rank: -20, lifetime: 'entered', sections: ['view/modules'], install: async (ctx, row) => {
     if (row.kind !== 'view.program') throw new Error('Invalid view program feature');
-    const { installViewProgram } = await import('./clientViewProgram');
+    const { installViewDraws, installViewProgram } = await import('./clientViewProgram');
     const live = (): void => { if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('View program owner has ended'); };
     live(); const bytes = await ctx.product.file(row.module); live();
+    await installViewDraws(ctx, row.rows); live();
     installViewProgram(ctx, row, bytes);
   } },
   'world.bind-sets': { phase: 'play', rank: -10, lifetime: 'entered', sections: [], install: async (ctx, row) => {

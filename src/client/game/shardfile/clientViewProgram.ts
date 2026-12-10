@@ -13,6 +13,7 @@ import { prepareViewMemory } from '@wildshard/engine/script/viewLane';
 import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
 import { speciesViewSlots } from '../population/speciesViewSlots';
 import type { Scope } from '@wildshard/engine/app/scope';
+import { pageViewArray, pageViewValues } from './viewPageValues';
 import type { ShardContext } from '../shard/context';
 import { entryOwner, presentEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { setLentParam } from './lentLooks';
@@ -66,6 +67,35 @@ export function lendViewCell(scope: Scope, id: string, cell: { value: number }):
 /** An owner lends a ground tell its scope's view programs draw (`tell` channels). */
 export function lendViewTell(scope: Scope, id: string, tell: ViewTell): void { lend(lentTells, scope, id, tell, 'tell'); }
 
+/** HOST-AUDIT HA16 (format 0.105): a program's own posed draws (`draws`: a posed library's instanced draw of `capacity`
+ *  copies, none drawn until a frame writes them), loaded, added to the scene and lent to the scope's view programs under
+ *  their ids before the program builds; a draw leaves the scene with the scope. Read off the rows, so it reads on either pin. */
+export async function installViewDraws(ctx: ShardContext, rows: object): Promise<void> {
+  const draws: unknown = Reflect.get(rows, 'draws');
+  if (draws === undefined) return;
+  if (!Array.isArray(draws) || draws.length > 8) throw new Error('Invalid view draws');
+  const world = ctx.game.runtime?.world;
+  if (world === undefined || world === null) throw new Error('View draws require their entered world');
+  const live = (): void => { if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('View draw owner has ended'); };
+  const rowsOf = draws.map((entry: unknown) => {
+    const id: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'id') : undefined;
+    const library: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'library') : undefined;
+    const capacity: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'capacity') : undefined;
+    if (typeof id !== 'string' || typeof library !== 'string' || typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1 || capacity > 4096) throw new Error('Invalid view draw');
+    return { id, library, capacity };
+  });
+  preflightViewLends(ctx.scope, { draws: rowsOf.map(row => row.id) });
+  const { PosedDraw } = await import('../looks/posedInstances'); live();
+  for (const row of rowsOf) {
+    const posed = await PosedDraw.library(ctx.product, row.library); live();
+    await posed.preload(); live();
+    const draw = posed.draw(row.capacity), mesh = draw.mesh;
+    mesh.count = 0; world.game.scene.add(mesh);
+    ctx.scope.onDispose(() => { mesh.removeFromParent(); });
+    lendViewDraw(ctx.scope, row.id, mesh);
+  }
+}
+
 export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeatureRow, { kind: 'view.program' }>, module: Uint8Array): void {
   const world = ctx.game.runtime?.world;
   if (world === undefined || world === null) throw new Error('View program requires its entered world');
@@ -93,10 +123,10 @@ export function installViewProgram(ctx: ShardContext, row: Extract<ClientFeature
   const build = (): ViewProgram | null => viewProgram(bytes, row.rows, { scope: ctx.scope, player: world.player, camera: world.game.camera,
     ...(preparedMemory === undefined ? {} : { preparedMemory }),
     floor: piece => { const found = world.registry.get(piece); return found === undefined ? null : (x, z) => found.floor?.(x, z); },
-    slots: group => lentSlots.get(ctx.scope)?.get(group) ?? speciesPool(group), values: source => lentValues.get(ctx.scope)?.get(source) ?? null, object: id => entryOwner(ctx.scope, 'object', id),
+    slots: group => lentSlots.get(ctx.scope)?.get(group) ?? speciesPool(group), values: source => lentValues.get(ctx.scope)?.get(source) ?? pageViewValues(ctx, source), object: id => entryOwner(ctx.scope, 'object', id),
     cell: id => { const cell = lentCells.get(ctx.scope)?.get(id); if (cell === undefined) throw new Error(`View cell ${id} is not lent`); return cell; },
     tell: id => { const tell = lentTells.get(ctx.scope)?.get(id); if (tell === undefined) throw new Error(`View tell ${id} is not lent`); return tell; },
-    array: id => { const read = lentArrays.get(ctx.scope)?.get(id); if (read === undefined) throw new Error(`View array ${id} is not lent`); return read; },
+    array: id => { const read = lentArrays.get(ctx.scope)?.get(id) ?? pageViewArray(ctx.scope, id, row.rows.arrays?.find(entry => entry.id === id)?.length ?? 0); if (read === undefined || read === null) throw new Error(`View array ${id} is not lent`); return read; },
     draw: id => viewDraw(ctx.scope, id), look: (look, param, value) => { setLentParam(look, param, value); } });
   if (slot !== undefined) {
     lend(installedFrames, ctx.scope, slot, build, 'frame program');

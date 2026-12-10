@@ -98,6 +98,30 @@ const materials = (object: Object3D): Material[] => {
 /** One write site over a lent object: claim it (saving what it restores) and set a value; re-made when a slot rebinds. */
 type Site = (object: Object3D, release: (restore: () => void, key: string) => void) => (value: number | Matrix4) => void;
 
+/** A batch row's attributes in lane order: its one `attribute`, or (HOST-AUDIT HA16, format 0.105) its `attributes`, up to
+ *  two, read off the row so it reads on either pin. */
+export function batchAttributes(row: object): readonly { readonly name: string; readonly itemSize: number }[] {
+  const one: unknown = Reflect.get(row, 'attribute'), many: unknown = Reflect.get(row, 'attributes');
+  const list: readonly unknown[] = Array.isArray(many) ? many : one === undefined ? [] : [one];
+  if (list.length > 2 || (Array.isArray(many) && one !== undefined)) throw new Error('A view batch names one attribute or up to two attributes');
+  return list.map(entry => {
+    const name: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'name') : undefined;
+    const itemSize: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'itemSize') : undefined;
+    if (typeof name !== 'string' || typeof itemSize !== 'number' || !Number.isInteger(itemSize) || itemSize < 1 || itemSize > 4) throw new Error('Invalid view batch attribute');
+    return { name, itemSize };
+  });
+}
+/** One landed batch's values onto its attributes: each copy's values are its attributes' components one after the other
+ *  (`itemSize` the sum; HA16: a posed draw's two pose attributes), `changed` copies from `first`. */
+export function writeBatchValues(attributes: readonly { readonly attribute: Pick<BufferAttribute, 'setComponent' | 'needsUpdate'>; readonly itemSize: number }[],
+  itemSize: number, first: number, changed: number, values: ArrayLike<number>): void {
+  let offset = 0;
+  for (const { attribute, itemSize: size } of attributes) {
+    for (let k = 0; k < changed; k++) for (let c = 0; c < size; c++) attribute.setComponent(first + k, c, values[k * itemSize + offset + c] ?? 0);
+    if (changed > 0) attribute.needsUpdate = true;
+    offset += size;
+  }
+}
 /** Install a program over its admitted module bytes, or null when a sampled piece or a pool's group is absent. */
 export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: ViewProgramPorts): ViewProgram | null {
   const floors = new Map<string, (x: number, z: number) => number | undefined>(), pools = new Map<string, { readonly slots: ViewSlots; readonly row: ViewProgramRows['pools'][number] }>();
@@ -235,23 +259,25 @@ export function viewProgram(bytes: Uint8Array, rows: ViewProgramRows, ports: Vie
   const arrays = arrayRows.map(row => { const read = ports.array?.(row.id); if (read === undefined) throw new Error(`View array ${row.id} is not lent`); return read; });
   const batches = batchRows.map(row => {
     const mesh = ports.draw?.(row.draw); if (mesh === undefined) throw new Error(`View draw ${row.draw} is not lent`);
-    const found: unknown = row.attribute === undefined ? null : mesh.geometry.getAttribute(row.attribute.name);
-    const attribute = isAttribute(found) ? found : null;
-    if (row.attribute !== undefined && (attribute === null || attribute.itemSize < row.attribute.itemSize || attribute.count < mesh.instanceMatrix.count)) throw new Error(`View draw ${row.draw} lacks its attribute`);
+    const attributes = batchAttributes(row).map(want => {
+      const found: unknown = mesh.geometry.getAttribute(want.name), attribute = isAttribute(found) ? found : null;
+      if (attribute === null || attribute.itemSize < want.itemSize || attribute.count < mesh.instanceMatrix.count) throw new Error(`View draw ${row.draw} lacks its attribute`);
+      return { attribute, itemSize: want.itemSize };
+    });
     const saved = mesh.count; claim(scope, mesh, 'batch', () => { mesh.count = saved; });
-    return { mesh, attribute, itemSize: row.attribute?.itemSize ?? 0 };
+    return { mesh, attributes, itemSize: attributes.reduce((sum, entry) => sum + entry.itemSize, 0) };
   });
   const lane = new ViewLane(bytes, rows.budget.pages, { bindings: [{ handle: 1, columns: n }],
     transforms: rows.transforms.map((_, output) => ({ binding: 0, output, element: 0 })), channels: rows.channels.length,
     arrays: arrayRows.map(row => row.length),
-    batches: batchRows.map((row, i) => ({ instances: batches[i]?.mesh.instanceMatrix.count ?? 0, capacity: row.capacity, itemSize: row.attribute?.itemSize ?? 0 })),
+    batches: batchRows.map((row, i) => ({ instances: batches[i]?.mesh.instanceMatrix.count ?? 0, capacity: row.capacity, itemSize: batches[i]?.itemSize ?? 0 })),
     bounds: rows.bounds, targetMs: rows.budget.targetMs, fuel: rows.budget.fuel }, {
     batch: (index, total, first, changed, matrices, values) => {
       const batch = batches[index]; if (batch === undefined || !live()) return;
-      const { mesh, attribute, itemSize } = batch;
+      const { mesh, attributes, itemSize } = batch;
       for (let k = 0; k < changed; k++) mesh.instanceMatrix.array.set(matrices.subarray(k * 16, k * 16 + 16), (first + k) * 16);
-      if (attribute !== null) for (let k = 0; k < changed; k++) for (let c = 0; c < itemSize; c++) attribute.setComponent(first + k, c, values[k * itemSize + c] ?? 0);
-      if (changed > 0) { mesh.instanceMatrix.needsUpdate = true; if (attribute !== null) attribute.needsUpdate = true; }
+      writeBatchValues(attributes, itemSize, first, changed, values);
+      if (changed > 0) mesh.instanceMatrix.needsUpdate = true;
       mesh.count = total;
     },
     write: (index, matrix) => { const staging = staged[index]; if (staging === undefined) throw new Error('Unknown view transform'); if (live()) { staging.fromArray(matrix); dirty.add(index); } },

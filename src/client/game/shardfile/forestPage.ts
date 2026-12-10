@@ -1,4 +1,5 @@
 import { sceneLivingBytes } from '@wildshard/format/worldScenePages';
+import { lendViewCell } from './clientViewProgram';
 /** Client-only forest fields, living buildings and their native resource lifetime. */
 import type { FieldModelsContext } from '../shard/manifest';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshStandardMaterial, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
@@ -88,6 +89,8 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
     const topology = sceneLivingBytes(await ctx.product.file(variant.file), variant), group = new Group(); resources.publish(row.root, group);
     const geometry = new Map(topology.geometry.map(entry => [entry.key, resources.geometry(entry.id)]));
     const life = ctx.scope.run(() => new LivingBuildings(resources, row.life)), owner = residentWorldScope(ctx);
+    // HOST-AUDIT HA16: the wheels' speed is a cell the scope's view programs write (`cell` channel `buildings.wheelSpeed`)
+    lendViewCell(ctx.scope, 'buildings.wheelSpeed', { get value(): number { return life.wheelSpeed; }, set value(speed: number) { life.wheelSpeed = speed; } });
     const sites = v.parse(LivingPageSitesSchema, await ctx.product.json(row.sites));
     const roots: Object3D[] = [];
     game.scene.add(group);

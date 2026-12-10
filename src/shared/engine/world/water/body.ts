@@ -23,6 +23,9 @@ export interface WaterBody {
   readonly swell?: GerstnerTerms;
   /** HOST-AUDIT HA10: what moves the body's level (`world/water` `driver`), when it names one */
   readonly driver?: WaterLevel;
+  /** HOST-AUDIT HA16: a level by name, now: the body's own (its id) or one of a stream's live levels (driven, set or at rest);
+   *  undefined for a name it lacks */
+  readonly liveLevel?: (name: string) => number | undefined;
   /** whether the point (x, y, z) is under this body's surface */
   readonly inside: (x: number, z: number, y: number) => boolean;
   /** the rest surface over (x, z) — what the player swims and wades against — or null where the body doesn't reach */
@@ -43,6 +46,11 @@ export class WaterBodies {
 
   get(id: string): WaterBody | null { return this.bodies.get(id) ?? null; }
 
+  /** HOST-AUDIT HA16: a level by name, now: a body's own (its id) or a stream's live level; undefined when none names it */
+  liveLevel(name: string): number | undefined {
+    for (const body of this.bodies.values()) { const level = body.liveLevel?.(name); if (level !== undefined) return level; }
+    return undefined;
+  }
   /** the open sea, or null on a level without one */
   get sea(): WaterBody | null { return this.get('sea'); }
 

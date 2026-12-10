@@ -15,7 +15,8 @@ const climateDays = new WeakMap<SimHost, Pick<ReturnType<typeof declaredDay>, 'd
 /** HOST-AUDIT HA10: the clock a driven water level reads on this host, the page's own law (`stepWaterClock`): its tick's
  *  fixed-step seconds, and days of the shard's `world/days` length (none without a row, so a tide by days stands still). */
 export function hostWaterClock(host: SimHost, rows: Pick<ShardRows, 'days'>): WaterClock {
-  return stepWaterClock(() => host.state.tick * FIXED_STEP, worldDaySeconds(rows));
+  // HOST-AUDIT HA16: a states driver's `when` reads the world's flags here; one player's own flags never move a shared body
+  return { ...stepWaterClock(() => host.state.tick * FIXED_STEP, worldDaySeconds(rows)), flags: flag => host.flags.has(flag) };
 }
 /** The day `host` runs: its own clock, else the shard's authored `world/days` row this installed (OF29a's `time` reads it). */
 export function hostDay(host: SimHost): Pick<ReturnType<typeof declaredDay>, 'dayPhase' | 'nightPhases'> | undefined { return host.dayClock ?? climateDays.get(host); }

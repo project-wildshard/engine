@@ -1,0 +1,69 @@
+import { Vector3 } from 'three';
+import { ownedArray } from '@wildshard/engine/core/ownedBuffer';
+import type { Scope } from '@wildshard/engine/app/scope';
+import type { ShardContext } from '../shard/context';
+import type { CompendiumRules } from '../../../shared/game/compendium/rules';
+
+/**
+ * HOST-AUDIT HA16: what every entered page lends its view programs with no owner row, so a shard's view module can read
+ * the page state its old one-zone host read in the engine. Each is resolved when the program samples it, so a page that
+ * installs the thing later (its quests, its compendium) is read once it has; until then a value reads 0.
+ *
+ * `value` sources (a `value` sample's `source` and `field`):
+ * - `sky`: `night`, the sky's night (0 day to 1 night).
+ * - `combat`: `fighting`, 1 while the score plays combat.
+ * - `quest.flags`: any flag id as the field: 1 while this page's player holds it (the world's flags among them).
+ * - `water`: a water body's id or a stream's live level name as the field: its level now (NaN for a name none declares).
+ * - `viewer`: `fx` and `fz`, the camera's flat forward (unit, 0 when it looks straight down), and `sprinting` (0 or 1).
+ *
+ * arrays (an `arrays` row's `id`):
+ * - `compendium.places`: per compendium entry with a place, in entry order: its x, z, radius and whether it is seen (1, or 0);
+ *   zeros past the entries and before the compendium installs.
+ */
+export const PAGE_VIEW_VALUES = ['sky', 'combat', 'quest.flags', 'water', 'viewer'] as const;
+export const PAGE_VIEW_ARRAYS = ['compendium.places'] as const;
+
+const compendiums = new WeakMap<Scope, CompendiumRules>();
+/** The entered page's compendium, for its view programs' `compendium.places` (one a scope). */
+export function lendCompendiumToViews(scope: Scope, state: CompendiumRules): void {
+  compendiums.set(scope, state);
+  scope.onDispose(() => { if (compendiums.get(scope) === state) compendiums.delete(scope); });
+}
+
+/** A page source's reader, or null for a source the page does not lend. */
+export function pageViewValues(ctx: ShardContext, source: string): ((field: string) => number) | null {
+  const world = (): NonNullable<NonNullable<ShardContext['game']['runtime']>['world']> | null => ctx.game.runtime?.world ?? null;
+  switch (source) {
+    case 'sky': return field => field === 'night' ? world()?.sky.dayNight?.night ?? 0 : Number.NaN;
+    case 'combat': return field => field === 'fighting' ? (ctx.game.runtime?.play?.music.state.mode === 'combat' ? 1 : 0) : Number.NaN;
+    case 'quest.flags': return field => (ctx.game.runtime?.hooks.questFlags?.() ?? []).includes(field) ? 1 : 0;
+    case 'water': return field => ctx.app.world.water.liveLevel(field) ?? Number.NaN;
+    case 'viewer': {
+      const forward = new Vector3();
+      return field => {
+        const seen = world(); if (seen === null) return 0;
+        if (field === 'sprinting') return seen.player.sprinting ? 1 : 0;
+        seen.game.camera.getWorldDirection(forward); forward.y = 0;
+        const length = forward.length();
+        return field === 'fx' ? (length > 0 ? forward.x / length : 0) : field === 'fz' ? (length > 0 ? forward.z / length : 0) : Number.NaN;
+      };
+    }
+    default: return null;
+  }
+}
+
+/** A page array's reader (`length` values, read whole once a frame), or null for an array the page does not lend. */
+export function pageViewArray(scope: Scope, id: string, length: number): (() => ArrayLike<number>) | null {
+  if (id !== 'compendium.places') return null;
+  const out = ownedArray(Float64Array, length, { owner: 'shardfile/view-page-values', asset: 'compendium-places', kind: 'scratch' });
+  return () => {
+    out.fill(0);
+    const state = compendiums.get(scope); if (state === undefined) return out;
+    let at = 0;
+    for (const entry of state.def.entries) {
+      if (entry.place === undefined || at + 4 > length) continue;
+      out[at] = entry.place.x; out[at + 1] = entry.place.z; out[at + 2] = entry.place.r; out[at + 3] = state.reached(entry.id, 'seen') ? 1 : 0; at += 4;
+    }
+    return out;
+  };
+}

@@ -61,6 +61,36 @@ describe('a declared body\'s swell and driven level (HA10)', () => {
     pool.driver?.move('dry'); seconds = 40; expect(pool.restAt(0, 0)).toBe(-2);
     expect(pool.driver?.move('flooded')).toBe(false);
   });
+  it('moves a states level by its states\' flag conditions, on the clock\'s flags (HA16)', () => {
+    let seconds = 0; const flags = new Set<string>();
+    // a `when` is format 0.105's; the engine reads it off the row
+    const states = [{ id: 'full', level: 5 }, { id: 'low', level: 1, when: { all: ['open:gate'] } }, { id: 'dry', level: -2, when: { all: ['open:gate', 'open:drain'] } }];
+    const driver = { kind: 'states' as const, states, start: 'full', ease: 10, exponent: 2 };
+    const pool = declaredWaterBody({ id: 'pool', kind: 'pool', level: 5, shape: { kind: 'circle', x: 0, z: 0, radius: 4 }, driver }, { seconds: () => seconds, flags: flag => flags.has(flag) });
+    expect(pool.restAt(0, 0)).toBe(5);
+    flags.add('open:gate'); expect(pool.restAt(0, 0)).toBe(5);
+    seconds = 5; expect(pool.restAt(0, 0)).toBeCloseTo(5 - 4 * (1 - 0.5 ** 2));
+    seconds = 20; expect(pool.restAt(0, 0)).toBe(1); expect(pool.driver?.state()).toBe('low');
+    flags.add('open:drain'); seconds = 40; expect(pool.restAt(0, 0)).toBe(1);
+    seconds = 50; expect(pool.restAt(0, 0)).toBe(-2);
+    flags.clear(); seconds = 70; expect(pool.restAt(0, 0)).toBe(-2); seconds = 80; expect(pool.restAt(0, 0)).toBe(5);
+    // with no flags on its clock (a reader that lends none) no `when` holds
+    const still = declaredWaterBody({ id: 'pool', kind: 'pool', level: 5, shape: { kind: 'circle', x: 0, z: 0, radius: 4 }, driver }, { seconds: () => seconds });
+    seconds = 200; expect(still.restAt(0, 0)).toBe(5);
+  });
+  it('drives a stream\'s live level, ahead of a set one, and names levels by liveLevel (HA16)', () => {
+    let seconds = 0; const flags = new Set<string>();
+    const row = { id: 'creek', kind: 'stream' as const, width: 4, levels: { pond: -3 },
+      points: [{ x: 0, z: 0, level: -4, under: 'pond' }, { x: 10, z: 0, level: -4, under: 'pond' }],
+      drivers: { pond: { kind: 'states', states: [{ id: 'full', level: -3 }, { id: 'low', level: -3.68, when: { all: ['open:sluice'] } }], start: 'full', ease: 8, exponent: 2 } } };
+    const creek = declaredWaterBody(row, { seconds: () => seconds, flags: flag => flags.has(flag) });
+    expect(creek.restAt(5, 0)).toBe(-3); expect(creek.liveLevel?.('pond')).toBe(-3);
+    flags.add('open:sluice'); creek.restAt(5, 0); seconds = 8;
+    expect(creek.restAt(5, 0)).toBeCloseTo(-3.68); expect(creek.liveLevel?.('pond')).toBeCloseTo(-3.68);
+    expect(creek.liveLevel?.('creek')).toBe(-4); expect(creek.liveLevel?.('lake')).toBeUndefined();
+    const stray = { ...row, drivers: { lake: row.drivers.pond } };
+    expect(() => declaredWaterBody(stray)).toThrow('names no live level');
+  });
   it('reads depth over ground with the format\'s waterDepth', () => {
     const pool = declaredWaterBody({ id: 'pond', kind: 'pool', level: 2, shape: { kind: 'circle', x: 0, z: 0, radius: 10 } });
     expect(bodyDepth(pool, 0, 0, 0.5, 0)).toBe(1.5);
