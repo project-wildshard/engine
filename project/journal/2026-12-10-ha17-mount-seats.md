@@ -29,3 +29,9 @@ ticks equal. The reins, ride-field, water and native riding tests are unchanged.
 
 Not done here: the shard's switch build and the whole-zone tick-for-tick run (taming rounds, fights, senses, weather)
 on it; the argymaq (no mount row of its own) breaks at the seat's speeds with no stride.
+
+Push gate, first try: `test/host-ruler-server-roots.test.ts` read `nativeAssemblyHosts.ts` statically and found
+`installDeclaredRiding` reached by no host case (the declared mount's step is spliced in by `nativeAssembly.ts`, not
+a plan row). The step now lives in `declaredMountStep.ts` and the ruler roots it under `riding.roster`
+(`NATIVE_GATED`), since only a roster with no `riding.mounted` row stands it. Honest for the ruler: a product with
+no roster never pays for it.

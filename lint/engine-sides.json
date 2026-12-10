@@ -1552,6 +1552,7 @@
     "src/server/game/shardfile/declaredRanks.ts": "server",
     "src/server/game/shardfile/runtimeCreatures.ts": "server",
     "src/server/game/shardfile/declaredPortalRide.ts": "server",
+    "src/server/game/shardfile/declaredMountStep.ts": "server",
     "src/server/game/shardfile/declaredRiding.ts": "server",
     "src/server/game/shardfile/declaredSpawnCount.ts": "server",
     "src/server/game/shardfile/declaredSpawnWhen.ts": "server",

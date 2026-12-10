@@ -13,7 +13,8 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredMount, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, standsDeclaredMount, type AssemblyRun } from './nativeAssemblyHosts';
+import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
 import { parseChapterWake } from '@wildshard/format/chapterDirector';

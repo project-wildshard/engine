@@ -22,7 +22,9 @@ export const NATIVE_ASSEMBLY_ROOT = '@native-assembly';
 export const NATIVE_ASSEMBLY_FILE = 'server/native-assembly.json';
 /** nativeAssembly.ts bindings called only when the plan declares one host id (`plan.features.find(row => row.host ===
  * 'encounter.patrol')` reads the patrol's encounter intake). The test checks each is a value import there. */
-export const NATIVE_GATED = Object.freeze({ 'encounter.patrol': ['readPatrolIntake', 'readSlotIntake', 'readWindIntake', 'withEncounters'] });
+export const NATIVE_GATED = Object.freeze({ 'encounter.patrol': ['readPatrolIntake', 'readSlotIntake', 'readWindIntake', 'withEncounters'],
+  // HA17: the declared mount stands only beside a roster with no riding.mounted row
+  'riding.roster': ['prepareDeclaredMount'] });
 /** Names a case may use that no file declares. Anything else unplaced makes the case unmeasured. */
 const GLOBALS = new Set(['undefined', 'Error', 'TypeError', 'Promise', 'Map', 'Set', 'Object', 'Array', 'JSON', 'Math', 'Number', 'String',
   'Boolean', 'structuredClone', 'Float32Array', 'Uint8Array', 'TextDecoder', 'Infinity', 'NaN', 'console']);
