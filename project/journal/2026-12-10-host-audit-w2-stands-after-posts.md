@@ -25,3 +25,8 @@ sha printed per run.
 `combat/items` `swept` (format 0.92, the row the `ha14-item-templates` repair copies `held/melee` into) before the
 `held/melee` section, so a shard can drop the section. The island's shipped product with the policy moved onto the
 items and the section gone swings the same three blows on the nearest crab (`native-held-melee-section.test.ts`).
+
+**HA28 tabs.** No engine change: `declared-tabs-parity.test.ts` proves that the bag's own five tabs as `ui/ui` tab rows
+(MAP 0, GEAR 10, FINDS 20, PACK 30, FEATS 40, no title or icon) draw a tab bar DOM-equal to the engine's fixed tabs
+(only the MAP button's `data-order` says it was placed), and that a row out of order moves its button. Driftwood's
+switch `tabs` writes exactly those rows.
