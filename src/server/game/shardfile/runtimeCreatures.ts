@@ -40,7 +40,7 @@ import { installDeclaredPatrols } from './declaredPatrols';
 import { installDeclaredRanks, rankCreatureSpawns } from './declaredRanks';
 import { countSlots } from './declaredSpawnCount';
 import { decisionRuntime, ShardDecisions } from './decisions';
-import { installDeclaredEncounters } from '../shard/declaredEncounters';
+import { installDeclaredEncounters, postedEncounters } from '../shard/declaredEncounters';
 import { installEncounterAdds } from './encounterAdds';
 import { declaredOwnerHooks, keeperProgram, type NativePopulationRows } from './bossRow';
 import type { PhaseEncounter } from '@wildshard/engine/ai/phases';
@@ -206,7 +206,7 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
     return declaredOwnerHooks(host, owner.row, body, { fact: ports.fact, coins: owner.coins }, () => fights.value?.get(id)?.boss);
   };
   // OF23d: a `boss` row on a body a native fight owns declares that boss; the native fight runs him, so no PhaseEncounter
-  const rows = shard.encounters.filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)));
+  const rows = postedEncounters(shard).filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)));
   const encounters = installDeclaredEncounters(host, rows, id => ({ ...hooks(id), summoned: rows.some(row => row.id === id && ports.summoned.has(row.entity)) }), undefined,
   new Set(rows.filter(row => actors.has(row.entity)).map(row => row.id)));
   fights.value = encounters;
