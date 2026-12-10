@@ -185,10 +185,10 @@
     },
     {
       "slug": "glowfen",
-      "uploadNumber": 11,
-      "shardVersion": "0.0.11",
-      "hash": "469a148c7a5dfd3c48eb93774df8d534518842f606a76f717d8cdc5790bd2600",
-      "bytes": 8151040
+      "uploadNumber": 12,
+      "shardVersion": "0.0.12",
+      "hash": "99e8218d2da6c605435b63aa4fabe839381c79ab5cc7c238eabb6d63099af78e",
+      "bytes": 8150528
     }
   ]
 }
