@@ -232,7 +232,7 @@ export function toonSkyOf(row: WorldDayRow, sky: ToonSky): ToonSky {
     ...(curves.dusk === undefined ? {} : { dusk: curves.dusk }), ...(curves.dawn === undefined ? {} : { dawn: curves.dawn }),
     ...keyedFrames(day.keys, TOON_PRESET, 'toon') };
   return {
-    ...sky, day: clock as unknown as ToonSky['day'], cycleSeconds: dayLength(row, 1),
+    ...sky, day: clock as unknown as NonNullable<ToonSky['day']>, cycleSeconds: dayLength(row, 1),
     dome: { ...sky.dome, look: day.dome.graph ?? sky.dome.look, radius: day.dome.radius ?? sky.dome.radius },
     clouds: { ...sky.clouds, look: puffs.model, puffs: puffs.placed as unknown as ToonSky['clouds']['puffs'] },
   };
