@@ -649,9 +649,9 @@
     {
       "slug": "open-plot-ember-forge",
       "name": "Open Plot · Ember Forge",
-      "uploadNumber": 5,
-      "hash": "4e40f406779b11d5635f113b924da2e78fa87f0df40b7f3b3e85d27f7f3a1ee7",
-      "shardVersion": "0.0.5"
+      "uploadNumber": 6,
+      "hash": "4c9e1b06fc9a5f615cd08493e030a273320e41c0d06f1fb4d9e60ed31244be9b",
+      "shardVersion": "0.0.6"
     },
     {
       "slug": "open-plot-fossil-badlands",
