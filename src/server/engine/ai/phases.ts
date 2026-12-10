@@ -19,7 +19,13 @@ export interface PhaseEncounterSpec extends EncounterFight {
   respawn: { at: readonly [number, number, number]; yaw: number }; phases: readonly EncounterPhase[];
   /** OF34b: how the fight starts (absent: `placed`), and whether the boss's blows skip the fight cap. */
   start?: EncounterStart; capExempt?: true;
+  /** HOST-AUDIT HA18 (format 0.110, read loosely until the pin): the world flags the fight reads and writes. `wake`: it
+   *  waits dormant (a spawned boss out of the world) until the flag holds, then arms, on that very step; `won`: raised as it
+   *  is won, cleared once its body stands again. */
+  flags?: EncounterFlags;
 }
+/** HA18: an encounter's own world flags (`PhaseEncounterSpec.flags`). */
+export interface EncounterFlags { readonly wake?: string; readonly won?: string }
 /** ONE-FORMAT OF34a/OF34b (J420 (1)): `placed` stands from load (as before); `spawned` has no body until a player enters the
  *  arena; `resident` fights from the first player blow, wherever it stands. */
 export type EncounterStart = 'placed' | 'spawned' | 'resident';
@@ -282,7 +288,12 @@ export class PhaseEncounter {
       const now = keptNow(), text = JSON.stringify(now);
       if (text !== keptText) { keptText = text; kept.keep(now); }
     };
+    // HA18 `flags`: the fight's own wake and win flags, where a chapter's wake cue and death flag were
+    const wakeFlag = spec.flags?.wake, wonFlag = spec.flags?.won;
+    if (wonFlag !== undefined) sim.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === spec.id && outcome === 'won') sim.flags.set(wonFlag); }, sim.scope);
     sim.onStep(`encounter.${spec.id}`, (_dt) => {
+      if (wonFlag !== undefined && actor.alive && sim.flags.has(wonFlag)) sim.flags.clear(wonFlag);
+      if (wakeFlag !== undefined && this.boss.state === 'dormant' && sim.flags.has(wakeFlag)) this.boss.arm();
       if (this.boss.state === 'victory' && actor.alive) { this.boss.returnBeaten(); this.boss.arm(); }
       party.observe(this.boss);
       // OF34b bounds: `room` once nobody is inside (a room of several already resets in `observe`), `open` once the boss is drawn out
@@ -296,7 +307,7 @@ export class PhaseEncounter {
       this.settleSpawn();
       keepStep();
     }, { snapshot: () => this.snapshot(), restore: (value) => { this.restore(value); } });
-    sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true) this.boss.arm(); this.settleSpawn();
+    sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true && wakeFlag === undefined) this.boss.arm(); this.settleSpawn();
     if (kept?.read !== undefined) this.takeKept(kept.read, parts);
     publishEncounter(sim, spec.id, () => ({ ...NO_MOMENTS, kind: spec.kind === 'boss' ? 'boss' : 'elite', state: this.boss.state, hp: actor.hp / actor.maxHp, phase: this.boss.phase, shield: this.shield, body: actor.entityId }));
   }

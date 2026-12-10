@@ -175,3 +175,20 @@ test('HA18: a scripted fight waits for its begin verb, never a player in the are
     try { placed.applyDecision(ENCOUNTER_BEGIN_VERB, 0); expect(placed.boss.state).toBe('armed'); } finally { other.dispose(); }
   } finally { host.dispose(); }
 });
+
+test('HA18 flags: a fight waits dormant for its wake flag, arms on that step, and files its won flag until it stands again', () => {
+  const { host, body, fight } = arena({ start: 'spawned', flags: { wake: 'used:altar', won: 'dead:beast' } });
+  try {
+    tick(host, 30);
+    expect([fight.boss.state, body.alive], 'a player in the arena wakes nothing').toEqual(['dormant', false]);
+    host.flags.set('used:altar'); tick(host);
+    expect(fight.boss.state, 'the step the flag holds').not.toBe('dormant');
+    expect(body.alive, 'and it stands').toBe(true);
+    until(host, () => fight.boss.state === 'fight');
+    shoot(host, body, body.maxHp * 0.6); until(host, () => fight.boss.phase === 1 && fight.boss.state === 'fight');
+    shoot(host, body, body.maxHp); until(host, () => host.flags.has('dead:beast'));
+    expect(body.alive).toBe(false);
+    body.alive = true; tick(host);
+    expect(host.flags.has('dead:beast'), 'its body stands again').toBe(false);
+  } finally { host.dispose(); }
+});

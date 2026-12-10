@@ -23,7 +23,10 @@ const nativeChapter = v.strictObject({ id: chapterName, rows: ChapterDirectorSch
  * stands again. No population body and no wake shell stand for it. `summon` is the declared host's, installed after the
  * chapter, so it is read when a cue runs.
  */
-export interface DeclaredWake { readonly encounter: string; readonly entity: string; readonly summon: () => void }
+export interface DeclaredWake { readonly encounter: string; readonly entity: string; readonly summon: () => void;
+  /** HOST-AUDIT HA18: the fight's own row names its wake and win flags (`flags`), so the wake row neither summons it nor files
+   *  its death flag: its cues are the page's alone. */
+  readonly own?: boolean }
 /** Renderer-free chapter entry. Closed rows borrow the declared wake fight
  * and reward owners; the caller retains its existing step and save envelope. */
 export function installNativeChapterDirector(host: SimHost, director: Awaited<ReturnType<typeof readDirectorDocument>>, input: unknown, restoring = false, declared?: DeclaredWake): {
@@ -80,6 +83,7 @@ export function installNativeChapterDirector(host: SimHost, director: Awaited<Re
  *  own continuation), its win files the row's death flag, and its body standing again clears it. */
 function bindDeclaredWake(host: SimHost, input: unknown, declared: DeclaredWake): (cue: string, cues: ReadonlyMap<string, { readonly operation: string }>) => void {
   const row = parseWakeEncounter(input);
+  if (declared.own === true) return (id, cues) => { if (!cues.has(id)) throw new Error('Unknown native chapter cue'); };
   host.events.on('boss.attempt', ({ boss, outcome }) => { if (boss === declared.encounter && outcome === 'won') host.flags.set(row.deadFlag); }, host.scope);
   host.onStep(`${row.step}.declared`, () => {
     if (host.flags.has(row.deadFlag) && host.entities.get(declared.entity)?.alive === true) host.flags.clear(row.deadFlag);

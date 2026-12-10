@@ -411,7 +411,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // OF22c1: a chapter wake row's declared fight waits, as a quest page's summoned one does, for its wake cue
   for (const row of features) if (row.host === 'quest.chapter') {
     const { spawn } = parseChapterWake(await readAssemblyInput(product, row.wake));
-    if (declaredWakeFight(shard, spawn) !== undefined) summoned.add(spawn);
+    const fight = declaredWakeFight(shard, spawn);
+    if (fight !== undefined && !fight.own) summoned.add(spawn); // HA18: a fight with its own wake flag waits for that
   }
   const declaredLevel: SimLevel = { ...level, entities: declaredSpawnEntities(counted) };
   const world = sectionWorld(product, plan, meadow ? prepared.field : null, await forestClock(product));
