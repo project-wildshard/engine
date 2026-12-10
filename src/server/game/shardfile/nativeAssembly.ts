@@ -38,6 +38,7 @@ import { countedShard } from './declaredSpawnCount';
 import { DayCycle, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { declaredWaterBody } from '@wildshard/engine/world/water/declared';
 import { TOON_DAY_PRESET } from '@wildshard/format/toonLook';
+import { toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { declaredDay } from '../../../shared/game/shard/declaredRows';
@@ -138,7 +139,7 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   // HOST-AUDIT HA6 (G2): the `world/days` row is the clock, read before the look sections; a look the format's
   // `ha6-day-sky` repair copied it from lends only the light curves the row has no field for
   const days = families.has('day') ? undefined : shard.rows.days[0];
-  const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec.curves : keyed?.curves;
+  const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toonSkyDay(toon, days).day, { dusk: 'dusk' }).spec.curves : keyed?.curves;
   const meadow = families.has('water') ? null : field;
   const sea = families.has('water') || meadow !== null ? undefined : shard.water.find(row => row.kind === 'sea');
   const row = sea === undefined ? undefined : structuredClone(sea);
@@ -147,7 +148,7 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
     // HOST-AUDIT HA10: the sea's own swell (the lagoon's for `waves: true`) and its driven level, on this host's clock
     else if (row !== undefined) { const body = declaredWaterBody(row, hostWaterClock(host, shard.rows)), swell = body.swellAt; host.useWater({ surfaceAt: body.restAt, ...(swell === undefined ? {} : { bob: (x: number, z: number) => swell(x, z, host.clock.now) }) }); }
     if (days !== undefined) return host.useDayClock(declaredDay(days, lookCurves));
-    if (toon !== undefined) { const clock = new DayCycle(dayClock(TOON_DAY_PRESET, toon.day, { dusk: 'dusk' }).spec); clock.cycle = toon.cycleSeconds; return host.useDayClock(clock); }
+    if (toon !== undefined) { const own = toonSkyDay(toon, undefined), clock = new DayCycle(dayClock(TOON_DAY_PRESET, own.day, { dusk: 'dusk' }).spec); clock.cycle = own.cycleSeconds; return host.useDayClock(clock); }
     if (keyed !== undefined) return host.useDayClock(new DayCycle(keyed));
     return forest === undefined || families.has('day') ? null : host.useDayClock(new DayCycle(forest));
   };

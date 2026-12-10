@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SkyBackdropFactory } from '@wildshard/engine/render/look';
 import { TOON_DAY_PRESET, type ToonLookRow } from '@wildshard/format/toonLook';
+import { toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { driveDayLight, runDayClock } from './daySky';
@@ -33,7 +34,7 @@ export function cumulusGeometry(puffs: readonly (readonly number[])[], detail = 
 
 /** Internal client-only graph toon sky. Geometry, clock, palette and graph/channel identities are declared as data. */
 export function toonSkyBackdrop(product: ShardFolder, row: ToonLookRow, rampFog: ColourRampFog): SkyBackdropFactory {
-  const day = dayClock(TOON_DAY_PRESET, row.sky.day, { dusk: 'dusk' });
+  const own = toonSkyDay(row.sky, product.shardfile.rows.days[0]), day = dayClock(TOON_DAY_PRESET, own.day, { dusk: 'dusk' }); // HA6: the row's when the look names none
   const dayLight = toonLighting(row.lighting);
   const style = day.style, mid = row.sky.midday, rgb = (c: readonly [number, number, number]): THREE.Color => new THREE.Color(...c);
   const startSun = new THREE.Vector3(...style.startSun).normalize(), second = style.frames[1]?.[1] ?? style.frames[0]?.[1], first = day.presets[second ?? ''];
@@ -46,7 +47,7 @@ export function toonSkyBackdrop(product: ShardFolder, row: ToonLookRow, rampFog:
     clouds.frustumCulled = false; clouds.renderOrder = row.sky.clouds.order; dome.add(clouds); // drawn after the world (depth-tested against it)
     scene.environmentIntensity = level.sky.envIntensity;
     rampFog.zenith.value.copy(rgb(mid.zenith)); // the colour-ramp fog fades into the dome's own gradient
-    const clock = runDayClock(day, row.sky.cycleSeconds), P = day.clone(first), sun = new THREE.Vector3(), moon = new THREE.Vector3();
+    const clock = runDayClock(day, own.cycleSeconds), P = day.clone(first), sun = new THREE.Vector3(), moon = new THREE.Vector3();
     const sunIScale = level.sky.sunIntensity / style.sunIBase, shadowStep = style.shadowStepDeg * (Math.PI / 180);
     const palette = { uHorizon: { value: rgb(mid.horizon) }, uCloudLit: { value: rgb(mid.cloudLit) }, uSunGlow: { value: rgb(mid.sunGlow) }, uSunDir: { value: startSun.clone() } };
     return Promise.resolve({
