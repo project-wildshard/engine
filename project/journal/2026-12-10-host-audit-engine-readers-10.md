@@ -135,3 +135,13 @@ opens at 13:00 for v0.1.135; until 12:00 this session builds.
   account copy and its restore), `declared-settings.test.ts` (send,
   pending pick, repaint, no send), `wire-values.test.ts` (the act
   reads back through wire v1), `contract-cross` and `room-frame-bytes`.
+
+## Fix forward: the grapple register rows
+
+- cf556638c (HA5, ha-engine2) made the server grapple tool load only
+  when a shard declares it, so only driftwood-isle, nalati-grasslands
+  and nine-dragon-stack reach `grapple/course.ts` and `grapple/sim.ts`.
+  The register still named 27 users each, and `host-register-feed`
+  went red on main (e098db5f9). Its session had ended; the
+  coordinator gave the fix to this lane. The two rows now name the
+  three products that measure them.
