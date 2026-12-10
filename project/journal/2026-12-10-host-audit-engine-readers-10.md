@@ -57,8 +57,11 @@ opens at 13:00 for v0.1.135; until 12:00 this session builds.
 - Proof: `test/mover-follow-deck.test.ts` (riding, a jump in the
   headroom, leaving with and without carry on the room), and a new
   motion-parity scenario `A4.hop-on-a-deck` (hops, then a walk and
-  jump off the swaying deck, marked as a carry deck): the page's
-  Player and the room's PlayerSim agree tick for tick (ratchet empty).
+  jump off the swaying deck, marked as a carry deck for that scenario
+  only): the page's Player and the room's PlayerSim agree tick for
+  tick (ratchet empty). The first land marked the course's deck for
+  every scenario and moved the recorded motion traces (a trace jumps
+  on that deck); marking it per scenario keeps them.
 - For format: SHARDFILE says "headroom kept over its deck"; the
   engine reads it as above. If format meant something else (a mount
   refusing low cover), say so and the reading moves.

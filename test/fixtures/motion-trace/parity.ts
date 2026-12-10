@@ -74,7 +74,7 @@ export interface Course {
   /** The low deck off a row, for a client that can't work it out: `next` for the next physics step, and with `at` that pose now. */
   lowDeck: (next: { readonly x: number; readonly y: number; readonly z: number }, at?: { readonly x: number; readonly y: number; readonly z: number }) => void;
 }
-function buildCourse(physics: Physics): Course {
+function buildCourse(physics: Physics, followDeck = false): Course {
   const { R, world } = physics, grid = courseGrid();
   addTerrain(physics, grid, RES, SIZE);
   const box = (hx: number, hy: number, hz: number, x: number, y: number, z: number): number => {
@@ -87,8 +87,9 @@ function buildCourse(physics: Physics): Course {
   const gate = box(3, 2, .25, -32, 2, GATE_Z);
   const rest = deckAt(0), deck = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(rest.x, rest.y, rest.z));
   tagCollider(world.createCollider(R.ColliderDesc.cuboid(DECK.half, .1, DECK.half).setCollisionGroups(groups('WORLD')), deck), 'wood');
-  // HOST-AUDIT HA17: the swaying deck is a follow deck (a huge mount's): a jump rides on in its headroom, and one who leaves it keeps its motion
-  markDeck(deck, { carry: true, clearance: 1 });
+  // HOST-AUDIT HA17: for a scenario that asks, the swaying deck is a follow deck (a huge mount's): a jump rides on in its
+  // headroom, and one who leaves it keeps its motion. Marking moves no body, so every other scenario's bytes stay
+  if (followDeck) markDeck(deck, { carry: true, clearance: 1 });
   const low = lowDeckAt(0), lowDeck = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(low.x, low.y, low.z));
   tagCollider(world.createCollider(R.ColliderDesc.cuboid(LOW_DECK.half, .1, LOW_DECK.half).setCollisionGroups(groups('WORLD')), lowDeck), 'wood');
   return { gate, advance: tick => { deck.setNextKinematicTranslation(deckAt(tick)); lowDeck.setNextKinematicTranslation(lowDeckAt(tick)); },
@@ -141,6 +142,8 @@ export interface MotionView {
   readonly grounded: boolean; readonly swimming: boolean; readonly hover: boolean;
 }
 export interface MotionScenario {
+  /** HOST-AUDIT HA17: the swaying deck is a follow deck with `carry` (`markDeck`). */
+  readonly followDeck?: true;
   /** `<row>.<what>`: the row whose done-when it measures */
   readonly id: string;
   readonly start: { readonly x: number; readonly y?: number; readonly z: number; readonly yaw: number };
@@ -181,7 +184,7 @@ export class PageSide implements MotionEvents {
   private readonly target: AimTarget | undefined;
   constructor(R: Rapier, scenario: MotionScenario) {
     const physics = this.physics = new Physics(R);
-    this.course = buildCourse(physics);
+    this.course = buildCourse(physics, scenario.followDeck === true);
     const { start } = scenario, player = this.player = new Player(this.camera, physics, document.createElement('canvas'), { waterLine: { update: () => undefined, setHint: () => undefined } });
     player.boardLaw = HOVERBOARD;
     player.bindFrame(physics, player.motor, { heightAt: courseHeightAt, waterSurfaceAt: courseWaterAt, platforms: courseFloors });
@@ -245,7 +248,7 @@ export class HostSide implements MotionEvents {
       // a level's own walking speed, as Sunscar authors one: A2's 18th difference
       ground: { size: SIZE, height: 0 }, player: { at: { x: start.x, y: start.y ?? courseHeightAt(start.x, start.z), z: start.z }, yaw: start.yaw, speed: 5 } };
     const host = this.host = createSimHost(level, { rapier: R, ground: false, heightAt: courseHeightAt, board: HOVERBOARD });
-    this.course = buildCourse(host.physics); this.scenario = scenario; this.player = leadPlayer(host);
+    this.course = buildCourse(host.physics, scenario.followDeck === true); this.scenario = scenario; this.player = leadPlayer(host);
     host.floors.push(...courseFloors);
     for (const actor of host.entities.values()) actor.harnessHold = true;
     if (scenario.dry !== true) host.useWater({ surfaceAt: courseWaterAt, ...(scenario.sea === true ? { bob: (x: number, z: number): number => seaSwell(x, z, host.clock.now) } : {}) });
