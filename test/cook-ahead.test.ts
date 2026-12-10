@@ -12,7 +12,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterAll, expect, test} from 'vitest';
-import {aheadPlist, cookLockPath, decideAhead, LANE, lockfHeld, prefillWait} from '../src/scripts/cook-ahead.mjs';
+import {aheadPlist, cookLockPath, decideAhead, errorLine, LANE, lockfHeld, prefillWait} from '../src/scripts/cook-ahead.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'cook-ahead-'));
 afterAll(() => { rmSync(scratch, {recursive: true, force: true}); });
@@ -65,4 +65,12 @@ test('the LaunchAgent runs every 10 minutes at low priority, a dry run unless in
   expect(dry).toContain('<key>Nice</key><integer>10</integer>');
   expect(aheadPlist('/e', '/h', true)).toContain('<string>--live</string>');
   expect(dry).toContain('<key>PATH</key><string>/h/Library/pnpm:/opt/homebrew/bin:');
+});
+
+test('a red receipt names the error, never the version line a crashed node prints last', () => {
+  const crash = ['file:///x/cook-prefill.mjs:310', '      if (failed) throw new Error(failed);', '            ^', '',
+    'Error: Promotion refused: build fae4b3 has no cook index for live shards brasscap-mesa', '    at main (file:///x/cook-prefill.mjs:310:23)', '', 'Node.js v24.18.1', ''].join('\n');
+  expect(errorLine(crash)).toBe('Error: Promotion refused: build fae4b3 has no cook index for live shards brasscap-mesa');
+  expect(errorLine('fatal: could not read\n')).toBe('fatal: could not read');
+  expect(errorLine('\n')).toBeUndefined();
 });

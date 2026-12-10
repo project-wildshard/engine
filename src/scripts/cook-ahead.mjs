@@ -48,6 +48,14 @@ export function decideAhead({gpuHeld, green, newest, holder, release, missing}) 
  * @param {{ pid: number, tag: string, lane: string } | undefined} holder @param {string} cookHash @param {number} [parent]
  * @returns {'wait' | 'go'}
  */
+// A crashed node prints the error, its stack and then its own version line ("Node.js v24.18.1"), so the last stderr line
+// says nothing. The summary is the last line naming an error, else the last line that isn't a stack frame or the version.
+export function errorLine(stderr) {
+  const lines = `${stderr ?? ''}`.split('\n').map((line) => line.trim()).filter(Boolean);
+  const named = lines.findLast((line) => /^(\w*Error\b|error:)/u.test(line));
+  return named ?? lines.findLast((line) => !/^(at |Node\.js v)/u.test(line));
+}
+
 export const prefillWait = (holder, cookHash, parent) =>
   (holder !== undefined && holder.pid !== parent && holder.lane === LANE && holder.tag === cookHash ? 'wait' : 'go');
 
@@ -124,7 +132,7 @@ async function main(argv) {
       const check = spawnSync(process.execPath, ['--import', './src/scripts/bake-loader.mjs', 'src/scripts/cook-prefill.mjs', '--check'], {cwd: clone, encoding: 'utf8'});
       const count = /(\d+) zone\(s\) have no index/u.exec(`${check.stdout}${check.stderr}`)?.[1];
       decision = decideAhead({...base, newest, missing: check.status === 0 ? 0 : count === undefined ? undefined : Number(count)});
-      if (check.status !== 0 && count === undefined) decision = {cook: false, why: `the index check failed: ${`${check.stderr}`.trim().split('\n').at(-1) ?? ''}`};
+      if (check.status !== 0 && count === undefined) decision = {cook: false, why: `the index check failed: ${errorLine(check.stderr) ?? `exit ${check.status}`}`};
     }
   }
   console.log(`${new Date().toISOString()} cook-ahead ${live ? 'live' : 'dry run'}: ${decision.cook ? 'COOK' : 'nothing'}: ${decision.why}`);
@@ -139,7 +147,7 @@ async function main(argv) {
   appendFileSync(join(home, '.cache/wildshard/cook-ahead.log'), `${cook.stdout}${cook.stderr}`);
   const at = `${newest.sha.slice(0, 10)} cook ${newest.cookVersion} ${newest.cookHash.slice(0, 12)}`;
   if (cook.status === 0) receipt(`DONE ${at}: cooked ahead in ${minutes} min (meta FAST-ENGINE-RELEASE FER2g)`);
-  else receipt(`RED ${at}: ${(`${cook.stderr}`.trim().split('\n').filter(Boolean).at(-1) ?? `exit ${cook.status}`).slice(0, 160)}; log ~/.cache/wildshard/cook-ahead.log`);
+  else receipt(`RED ${at}: ${(errorLine(cook.stderr) ?? `exit ${cook.status}`).slice(0, 160)}; log ~/.cache/wildshard/cook-ahead.log`);
   return cook.status === 0 ? 0 : 1;
 }
 
