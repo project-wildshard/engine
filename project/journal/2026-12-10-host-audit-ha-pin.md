@@ -114,3 +114,4 @@ decisions; and typed reads in place of the `Reflect.get` readers that
 - 85ddd88fb (the hidden camp bodies' own random stream) is in the
   branch.
 - Flock tints follow their bird (Codex round 1).
+- Page cues without gameplay.cues (w1-pine patch).
