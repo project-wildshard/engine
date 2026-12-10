@@ -73,11 +73,10 @@ test.skipIf(!carried)('a climate program with no file refuses to stand', () => {
   try { expect(() => { installDeclaredClimate(sim.host, declared); }).toThrow('A climate program needs its file'); } finally { sim.dispose(); }
 });
 
-test.skipIf(!carried)('a program file holds its program, its points and its shelters', () => {
-  const declared = rows(), base = emptyShardfile({ slug: 'climate-program', name: 'Climate program', author: 'Test', revision: 1, seed: 9 });
-  const sim = createShardfileSim({ ...base, rows: declared }, new Map(), { rapier });
-  try {
-    expect(() => { installDeclaredClimate(sim.host, declared, { program: weatherInline }); }).toThrow('A climate program file holds its program');
-    expect(() => { installDeclaredClimate(sim.host, declared, { program: { program: weatherInline, points: [[1, 2]] } }); }).toThrow('are [x, z, size] rows');
-  } finally { sim.dispose(); }
+test.skipIf(!carried)('a program file holds its program, and its points are [x, z, top]', () => {
+  for (const [file, message] of [[weatherInline, 'A climate program file holds its program'], [{ program: weatherInline, points: [[1, 2]] }, 'are [x, z, size] rows']] as const) {
+    const declared = rows(), base = emptyShardfile({ slug: 'climate-program', name: 'Climate program', author: 'Test', revision: 1, seed: 9 });
+    const sim = createShardfileSim({ ...base, rows: declared }, new Map(), { rapier });
+    try { expect(() => { installDeclaredClimate(sim.host, declared, { program: file }); }).toThrow(message); } finally { sim.dispose(); }
+  }
 });
