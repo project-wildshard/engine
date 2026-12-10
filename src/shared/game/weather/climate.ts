@@ -4,7 +4,9 @@
  * says (`server/game/weather/climate.ts`), the page reads the rows the server publishes.
  *
  * - **channels**: the five built-in channels are the chain's numbers; a declared one eases (`ease` per second, snaps
- *   without) toward its state's value, else its rest. A strike's flash channel jumps to its top and eases back.
+ *   without; `ease` units a second when its `easing` is `linear`) toward its state's value, else its rest. On the
+ *   first step a held channel snaps to its hold, so a world entered with holds already holding starts there (as a page
+ *   snapped its eased fields on entering). A strike's flash channel jumps to its top and eases back.
  * - **odds**: weighted next states, drawn from the weather's own stream (`climateOdds`, the profile's `nextOf`).
  * - **cells**: a cell stands while the global state is one of its `states` (always without), drifting from `at`
  *   (`bound` folds the drift back and forth along its velocity). Inside, weight 1 fades to 0 over `edge` metres in
@@ -114,6 +116,19 @@ export function climateSail(declared: Readonly<ClimateSailWind>, now: () => Clim
 /** A vehicle's handling whose sail follows the climate (`climateSail`); one with no sail, the same object. */
 export function climateHandling<H extends { readonly wind?: Readonly<ClimateSailWind> }>(handling: H, now: () => ClimateWindNow | null): H {
   return handling.wind === undefined ? handling : { ...handling, wind: climateSail(handling.wind, now) };
+}
+
+/** HOST-AUDIT HA9 (format 0.110, read loosely): a channel that eases `ease` units a second (`easing: 'linear'`). */
+function linearEasing(channel: object): boolean { return Reflect.get(channel, 'easing') === 'linear'; }
+/** A constant-speed step of at most `step` from `value` toward `target` (the eased fields' law). */
+export function climateLinear(value: number, target: number, step: number): number {
+  const delta = target - value;
+  return value + Math.sign(delta) * Math.min(Math.abs(delta), step);
+}
+/** HOST-AUDIT HA9 (format 0.110, read loosely): the declared field a channel writes on the page, if it names one. */
+export function climateChannelField(channel: object): string | undefined {
+  const field: unknown = Reflect.get(channel, 'field');
+  return typeof field === 'string' ? field : undefined;
 }
 
 /** Whether a hold's condition holds. */
@@ -238,6 +253,8 @@ export class ClimateModel {
   private readonly out: { changes: ClimateStateChange[]; strikes: ClimateStrikeFall[] } = { changes: [], strikes: [] };
   private readonly standing: ClimatePoint[] = [];
   private readonly holds = { global: undefined as WeatherHold | undefined, cells: new Map<string, WeatherHold>(), values: new Map<string, WeatherHold>() };
+  /** HOST-AUDIT HA9: whether the model has stepped; on its first step a held channel snaps to its hold. */
+  private stepped = false;
 
   constructor(row: { readonly id: string; readonly climate: WeatherClimate; readonly states: readonly { readonly id: string; readonly numbers: Readonly<Record<string, number>> }[] },
     chain: ClimateChain, rng: Rng, cover: ClimateCoverPorts = {}) {
@@ -323,12 +340,16 @@ export class ClimateModel {
       const flash = this.flashes.get(channel);
       if (flash !== undefined) { this.chain.n[channel] = Math.max(this.chain.n[channel] ?? 0, flash); this.flashes.set(channel, flash * Math.exp(-FLASH_FADE * dt)); }
     }
+    // HOST-AUDIT HA9: on the first step a held channel stands where its hold puts it
+    const first = !this.stepped;
+    this.stepped = true;
     for (const channel of this.climate.channels ?? []) {
       if (this.written.has(channel.id)) continue;
       const target = this.forcedValues.get(channel.id) ?? this.target(channel.id, this.chain.state), value = this.values[channel.id] ?? target;
       // a flash channel with no ease of its own fades at FLASH_FADE, so a flash outlives a snapshot
       const ease = channel.ease ?? (this.flashChannels.has(channel.id) ? FLASH_FADE : undefined);
-      this.values[channel.id] = ease === undefined ? target : value + (target - value) * (1 - Math.exp(-ease * dt));
+      this.values[channel.id] = (first && this.forcedValues.has(channel.id)) || ease === undefined ? target : linearEasing(channel) ? climateLinear(value, target, ease * dt)
+        : value + (target - value) * (1 - Math.exp(-ease * dt));
     }
     for (const strike of this.climate.strikes ?? []) {
       const standing = this.standing;

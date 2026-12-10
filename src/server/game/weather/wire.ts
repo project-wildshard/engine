@@ -14,6 +14,8 @@ export function hostWeatherChannel(host: SimHost, channel: string): number {
   const air = skies.get(host);
   return air === undefined ? 0 : air.n[channel] ?? air.registers?.[channel] ?? 0;
 }
+/** HOST-AUDIT HA9: whether a sky is published on `host` (a native plan's weather host, or the declared climate). */
+export function hostHasWeather(host: SimHost): boolean { return skies.has(host); }
 /** HOST-AUDIT HA18: how much of a declared weather holds on `host` now, 0 to 1: the sky's state is it, or it is not. */
 export function hostWeatherShare(host: SimHost, weather: string): number { return skies.get(host)?.state === weather ? 1 : 0; }
 /** HOST-AUDIT HA9: whether a weather owner already publishes `host`'s sky. */

@@ -19,6 +19,7 @@ import { retireTerrain } from '@wildshard/engine/physics/terrain';
 import { timeClientPreparation } from './preparationTiming';
 import { wirePage } from './wirePage';
 import { installClimateView } from '../weather/climateView';
+import { sceneScalar } from './sceneInputs';
 import { climateCoverPorts, moverAnchors } from '../../../shared/game/weather/climateCover';
 import { RaceClockChip, SteerChip } from '@wildshard/engine/quest/view/ui';
 import { NET_BUTTONS } from '@wildshard/engine/input/netButtons';
@@ -716,7 +717,9 @@ export class ShardfileClient {
           // the page's cover: its tag volumes (riding the page's movers where they stand) and placed shelter, so no rain falls
           // where the camera stands covered, as on a grid stay
           cover: climateCoverPorts(climateRow.climate, name => (folderHas(name) ? folderSection(name) : undefined),
-            moverAnchors(id => (pageMovers !== null && pageMovers.data.some(row => row.id === id) ? pageMovers.pose(id) : null))) });
+            moverAnchors(id => (pageMovers !== null && pageMovers.data.some(row => row.id === id) ? pageMovers.pose(id) : null))),
+          // HOST-AUDIT HA9: a channel naming a declared field writes the page value its followers read
+          field: name => sceneScalar(ctx.product.slug, name) });
       ctx.system({ id: 'game.weather.climate', phase: 'update', run: frame });
     }
     // SF25 / G66: presentation-only client scripts; live creatures keep their sim pose and clips, a frozen home (the
