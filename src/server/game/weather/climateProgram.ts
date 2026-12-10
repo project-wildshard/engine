@@ -36,6 +36,12 @@ export class ProgramWeather extends Weather {
   protected override outputs(dt: number, phase: number): void { super.outputs(dt, phase); this.heard.step?.(dt); }
 }
 
+/** A host's running climate program: its chain, registers and declared channels (a proof's or a later effect's reader). */
+export interface HostClimateProgram { readonly chain: ProgramWeather; readonly registers: Readonly<Record<string, number>>; readonly channels: Readonly<Record<string, number>> }
+const running = new WeakMap<SimHost, HostClimateProgram>();
+/** The climate program running on `host`, if one stands. */
+export function hostClimateProgram(host: SimHost): HostClimateProgram | undefined { return running.get(host); }
+
 /** Where a program's declared channels stand: the climate's own values, which it stops easing once a program writes one. */
 export interface ProgramChannels { readonly values: Record<string, number>; readonly written: Set<string> }
 
@@ -112,6 +118,7 @@ export function installClimateProgram(host: SimHost, row: { readonly id: string 
   chain.heard.enter = () => { moment('enter', 0); };
   chain.heard.force = () => { moment('force', 0); };
   chain.heard.step = dt => { moment('step', dt); };
+  running.set(host, { chain, registers, channels: channels.values });
   let elapsed = 0;
   return { registers, beat: dt => {
     if (dt <= 0) return;
