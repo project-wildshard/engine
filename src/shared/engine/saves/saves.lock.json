@@ -369,6 +369,11 @@
       "shape": "680e4ab83a24f76b",
       "migrations": []
     },
+    "shard/encounters": {
+      "version": 1,
+      "shape": "bac5386107621ac9",
+      "migrations": []
+    },
     "shard/finish-pickups": {
       "version": 1,
       "shape": "4dd393919ac5b1b8",

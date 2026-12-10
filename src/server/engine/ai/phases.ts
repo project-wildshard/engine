@@ -43,7 +43,17 @@ export interface PhaseEncounterPorts { saved: BossSaved; persist: (saved: BossSa
     /** A `world/tags` point's place now (a `route` arena's points). */
     readonly point?: (id: string) => readonly [number, number, number] | undefined;
     /** A native `world/movers` row's pose now (a `mover` arena rides it; its `at` is in the mover's frame). */
-    readonly mover?: (id: string) => { readonly position: { x: number; y: number; z: number }; readonly euler: { x: number; y: number; z: number } } | undefined } }
+    readonly mover?: (id: string) => { readonly position: { x: number; y: number; z: number }; readonly euler: { x: number; y: number; z: number } } | undefined };
+  /** HOST-AUDIT HA18 `persist`: what the world's save kept of this fight and where it keeps it now. Lent only for a row that
+   *  declares `persist`; `read` is absent on a restore (the continuation holds the fight). */
+  kept?: EncounterKeptPort }
+/** What the world's save keeps of a fight between restarts (HA18 `persist`): its wounds (health share and phase) and where its
+ *  body stood. */
+export interface EncounterKept { readonly wounds?: { readonly hp: number; readonly phase: number }; readonly place?: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } }
+export interface EncounterKeptPort { readonly read?: EncounterKept; readonly keep: (kept: EncounterKept) => void }
+/** Ticks between looks at what a fight keeps (a write only when it changed). */
+const KEEP_EVERY = 60;
+const hundredth = (value: number): number => Math.round(value * 100) / 100;
 const finite = v.pipe(v.number(), v.finite(), v.minValue(0));
 const natural = v.pipe(finite, v.integer());
 const continuation = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: natural, checkpoint: natural, attempts: natural, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: natural }) });
@@ -258,6 +268,20 @@ export class PhaseEncounter {
         }
       }
     };
+    // HA18 `persist`: a fight comes back with what the world's save kept (its wounds, where its body stood), then keeps them
+    const parts = new Set(spec.persist), kept = parts.size > 0 ? ports.kept : undefined;
+    const keptNow = (): EncounterKept => {
+      const standing = actor.alive && !held() && !this.absent;
+      const wounds = parts.has('wounds') && standing && this.boss.state !== 'victory' && actor.hp < actor.maxHp ? { hp: Math.min(1, Math.max(0.01, hundredth(actor.hp / actor.maxHp))), phase: this.boss.phase } : undefined;
+      const place = parts.has('place') && standing ? { x: hundredth(actor.position.x), y: hundredth(actor.position.y), z: hundredth(actor.position.z), yaw: hundredth(actor.yaw) } : undefined;
+      return { ...(wounds === undefined ? {} : { wounds }), ...(place === undefined ? {} : { place }) };
+    };
+    let keptText = JSON.stringify(kept?.read ?? {});
+    const keepStep = (): void => {
+      if (kept === undefined || sim.state.tick % KEEP_EVERY !== 0) return;
+      const now = keptNow(), text = JSON.stringify(now);
+      if (text !== keptText) { keptText = text; kept.keep(now); }
+    };
     sim.onStep(`encounter.${spec.id}`, (_dt) => {
       if (this.boss.state === 'victory' && actor.alive) { this.boss.returnBeaten(); this.boss.arm(); }
       party.observe(this.boss);
@@ -270,9 +294,24 @@ export class PhaseEncounter {
       stepFight();
       stepRoute(); stepMover();
       this.settleSpawn();
+      keepStep();
     }, { snapshot: () => this.snapshot(), restore: (value) => { this.restore(value); } });
     sim.scope.onDispose(() => { this.boss.disarm(); }); if (ports.summoned !== true) this.boss.arm(); this.settleSpawn();
+    if (kept?.read !== undefined) this.takeKept(kept.read, parts);
     publishEncounter(sim, spec.id, () => ({ ...NO_MOMENTS, kind: spec.kind === 'boss' ? 'boss' : 'elite', state: this.boss.state, hp: actor.hp / actor.maxHp, phase: this.boss.phase, shield: this.shield, body: actor.entityId }));
+  }
+  /** HA18 `persist`: a fresh fight takes what the world's save kept. Wounds come back on a waiting fight as its checkpoint (its
+   *  phase, the health share held to that phase's threshold); a place comes back on a body that stands in the world. */
+  private takeKept(read: EncounterKept, parts: ReadonlySet<string>): void {
+    const { actor, spec } = this, wounds = read.wounds, place = read.place;
+    if (parts.has('wounds') && wounds !== undefined && (this.boss.state === 'armed' || this.boss.state === 'dormant') && actor.alive) {
+      const phase = Math.min(spec.phases.length - 1, Math.max(0, Math.trunc(wounds.phase))), top = spec.phases[phase]?.at ?? 1;
+      this.boss.checkpoint = phase; this.boss.phase = phase;
+      actor.hp = actor.maxHp * Math.min(top, Math.max(0.01, wounds.hp));
+    }
+    if (parts.has('place') && place !== undefined && actor.alive && !this.absent && [place.x, place.y, place.z, place.yaw].every(Number.isFinite)) {
+      actor.place(place.x, place.z, place.yaw, place.y); actor.motor?.resetAt?.(actor.position);
+    }
   }
   /** Damage modification and phase transitions use the existing shared combat/clock; no raw health callback is authored. */
   snapshot(): SimValue {

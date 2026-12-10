@@ -18,7 +18,8 @@ import type { GridResident } from '@wildshard/engine/game/grid/simulation';
 import { bindShardfileSim, createShardfileSim, type ShardfileSimPorts, type ShardfileSimulation } from '@wildshard/engine/game/shard/simulation';
 import { hostVehicles } from '@wildshard/engine/game/vehicles/vehicleRuntime';
 import { installRoomRespawn } from '@wildshard/engine/game/roomRespawn';
-import { productWaypoints } from '@wildshard/engine/game/shardfile/waypoints';
+import { productWaypoints, shardStamp } from '@wildshard/engine/game/shardfile/waypoints';
+import { keptEncounterPorts } from '@wildshard/engine/game/shard/keptEncounters';
 import { productPlayerPlaces } from '@wildshard/engine/game/playerPlaces';
 import { hasNativeAssembly } from '@wildshard/engine/game/shardfile/nativeAssembly';
 import { installDeclaredClimate } from '@wildshard/engine/game/shardfile/declaredClimate';
@@ -117,8 +118,10 @@ function installDataCellLoot(host: SimHost, shard: HeadlessRuntimeInput['shard']
     item: (player, item, count) => { effects.push({ kind: 'item', item, count, actorId: player }); } }, alone);
 }
 
+/** Where a data cell's fights keep what they declare (`persist`): the world's save, under the cell's instance. */
+interface KeptWorld { readonly saves: SaveStore; readonly namespace: string }
 /** A cell with no native plan: a shard, which any host can run from its output. */
-async function openDataCell(input: HeadlessRuntimeInput, snapshot: string | SimSnapshot | undefined, effects: HeadlessEffect[], alone: boolean): Promise<Pick<CellWorld, 'host' | 'dispose'> & { readonly sim: () => ShardfileSimulation | undefined; readonly kit: () => DeclaredKitItems | null }> {
+async function openDataCell(input: HeadlessRuntimeInput, snapshot: string | SimSnapshot | undefined, effects: HeadlessEffect[], alone: boolean, kept?: KeptWorld): Promise<Pick<CellWorld, 'host' | 'dispose'> & { readonly sim: () => ShardfileSimulation | undefined; readonly kit: () => DeclaredKitItems | null }> {
   await Promise.resolve();
   const { shard, assets, rapier } = input;
   // A shard's decisions, moves and targets ride its product sections (TE-ENG1's boss rows): without them the
@@ -128,7 +131,9 @@ async function openDataCell(input: HeadlessRuntimeInput, snapshot: string | SimS
   // OF41b: a plain upload's portal rides from its `client/plan` `portal.ride` rows, as the page does.
   const portalRide = hasServerPlan(input.product) ? planPortalRide(serverPlanFeatures(input.product)) : null;
   const ports: ShardfileSimPorts = { rapier, ...(sections === undefined ? {} : { sections }), portalRide,
-    quest: { fact: (name, actorId) => { effects.push({ kind: 'fact', name, actorId }); }, coins: (amount, actorId) => { effects.push({ kind: 'coins', amount, actorId }); } } };
+    quest: { fact: (name, actorId) => { effects.push({ kind: 'fact', name, actorId }); }, coins: (amount, actorId) => { effects.push({ kind: 'coins', amount, actorId }); } },
+    // HOST-AUDIT HA18: a fight that declares `persist` keeps its record, wounds and place in the world's save
+    ...(kept === undefined ? {} : { encounters: keptEncounterPorts(kept.saves, kept.namespace, shard.encounters, shardStamp(shard), snapshot !== undefined) }) };
   // SR11: the kit items install with the simulation, so a restore finds their seats where the save put them.
   const kitOf = (sim: ShardfileSimulation): DeclaredKitItems | null => installDeclaredKitItems(sim.host, shard, sim.itemHooks);
   if (snapshot === undefined) {
@@ -215,7 +220,7 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
       stepResident(resident, player.id, inputs);
     } };
   }
-  const effects: HeadlessEffect[] = [], { host, dispose, sim, kit } = await bootTask(snapshot === undefined ? 'server:data-simulation-and-collision' : 'server:data-continuation-restore', () => openDataCell(input, snapshot, effects, options.pageless === true || !lone));
+  const effects: HeadlessEffect[] = [], { host, dispose, sim, kit } = await bootTask(snapshot === undefined ? 'server:data-simulation-and-collision' : 'server:data-continuation-restore', () => openDataCell(input, snapshot, effects, options.pageless === true || !lone, { saves: options.saves, namespace: cell.instance }));
   if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
   // HOST-AUDIT HA29 (G26): a shard with `world/waypoints` takes the generic placement; one with no posts keeps its own
   const posts = input.product === undefined ? undefined : productPlayerPlaces(input.product);

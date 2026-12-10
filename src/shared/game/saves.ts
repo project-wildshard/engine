@@ -21,6 +21,17 @@ export const vehicleGarageSave: SaveSlot<VehicleGarageState> = saves.define(vehi
 export const bountySave: SaveSlot<Record<string, number>> = define('bounty', numbers, () => ({}));
 export const compendiumSave: SaveSlot<Record<string, { s: number; n: number; t: number; b: number; }>> = define('compendium', v.record(v.string(), v.object({ s: finite, n: finite, t: finite, b: finite })), () => ({}));
 export const bossesSave: SaveSlot<Record<string, { defeated: boolean; rewardTaken: boolean; kills: number; }>> = define('bosses', v.record(v.string(), v.object({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: finite })), () => ({}));
+/** HOST-AUDIT HA18 (`persist`, format 0.98): the world's record of each fight that declares `persist`, by encounter id: its
+ *  record (beaten, reward taken, wins), and the parts it keeps between restarts, its `wounds` (health share and phase) and its
+ *  body's `place` (with the world stamp it was taken under: a place taken under another world is not restored, HA29). It is
+ *  the encounter's, shared by every player, never one player's save. */
+export interface KeptEncounter { defeated: boolean; rewardTaken: boolean; kills: number; wounds?: { hp: number; phase: number } | undefined; place?: { at: [number, number, number]; yaw: number; stamp: string } | undefined }
+const share = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(1));
+const KeptEncounterSchema = v.object({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: v.pipe(finite, v.integer(), v.minValue(0)),
+  wounds: v.optional(v.object({ hp: share, phase: v.pipe(finite, v.integer(), v.minValue(0)) })),
+  place: v.optional(v.object({ at: v.tuple([finite, finite, finite]), yaw: finite, stamp: v.string() })) });
+export const keptEncountersKey: SaveKeyDef<Record<string, KeptEncounter>> = { key: 'encounters', scope: 'shard', version: 1, schema: v.record(v.string(), KeptEncounterSchema), initial: () => ({}) };
+export const keptEncountersSave: SaveSlot<Record<string, KeptEncounter>> = saves.define(keptEncountersKey);
 export const elitesSave: SaveSlot<Record<string, { timer: number; discovered: boolean; skinTaken: boolean; kills: number; retired: boolean; }>> = define('elites', v.record(v.string(), v.object({ timer: finite, discovered: v.boolean(), skinTaken: v.boolean(), kills: finite, retired: v.boolean() })), () => ({}));
 /** Legacy actor APIs accept strings until their shard phase; normalize the old identifier at this boundary. */
 export function saveSlug(id: string): string { return id.replace(/^chunk:\/\/local\//u, ''); }
