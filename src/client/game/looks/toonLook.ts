@@ -16,17 +16,20 @@ import { daySectionWithLeftovers, daySkyRow, toonSkyOf } from '../../../shared/g
 function createState(row: ToonLookRow, style: StyleLighting, owner: string) : { dayLight: { uToonLift: { value: THREE.Color; }; uToonRim: { value: THREE.Color; }; uCloudShadow: { value: number; }; uToonNight: { value: number; }; uSeaLevel: { value: number; }; uCloudTime: { value: number; }; }; rampFog: ColourRampFog; } { return { dayLight: toonLighting(toonLightingRow(row.lighting, style, owner)), rampFog: new ColourRampFog(row.fog) }; }
 type StyleLighting = LookStyle['lighting'] | undefined;
 const states = new Map<string, ReturnType<typeof createState>>();
+/** A prepared look's key: its shard and its id, so two shards sharing a look id keep their own light (Codex HA7 r2). */
+const stateKey = (owner: string, id: string): string => JSON.stringify([owner, id]);
 /** Row admission happens in render setup, before any native material or stream is built. A look naming no lighting
  *  takes the `look/look` style's toon preset (HOST-AUDIT HA7, `toonLightingRow`). */
 export function prepareToonLook(input: unknown, style?: StyleLighting, owner = ''): ReturnType<typeof createState> {
   const row = parseToonLook(input);
-  let state = states.get(row.id);
-  if (state === undefined) { state = createState(row, style, owner); states.set(row.id, state); }
+  const key = stateKey(owner, row.id);
+  let state = states.get(key);
+  if (state === undefined) { state = createState(row, style, owner); states.set(key, state); }
   return state;
 }
 /** Resolve the product's prepared toon state. Missing render setup refuses. */
 export function toonLookState(product: ShardFolder): ReturnType<typeof createState> {
-  const row = product.section('look/toon'), state = states.get(row.id);
+  const row = product.section('look/toon'), state = states.get(stateKey(product.slug, row.id));
   if (state === undefined) throw new Error(`Toon look requires render preparation: ${row.id}`);
   return state;
 }
