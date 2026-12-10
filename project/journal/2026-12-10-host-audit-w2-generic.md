@@ -51,3 +51,27 @@ the engine's worktree cap is full).
   the branch" was tsc's build cache under `.tsc-layers`, which did not
   see a relinked `node_modules/@wildshard/format`. Clear that cache
   before trusting a relinked check.
+
+## Second session: HA22 directors by name
+
+Branch `plan/w2-generic` again, a fresh scratch clone
+(`engine/tmp/w2-generic-2/`).
+
+- The director reader opens the file a row names. Format 0.110
+  (`plan/w2-format-generic`) admits `directors/<id>.json` and
+  `scenes/<id>.json` by pattern, and lets a row name its director:
+  `quest.composition`'s `director` is `true` or a file, and a
+  chapter's rows carry an optional `director`. `namedDirectorFile`
+  reads both loosely (a row naming none, or `true`, reads
+  `directors/main.json`), so on the 0.109 pin nothing moves.
+- Why a row names it: the reverted format commit (982502d9) admitted
+  `directors/finale.json` while the engine read only `main`, so a
+  director under any other id would admit and never run.
+- Proof, format branch linked (scratch harness, not committed): the
+  two director users, the island's chapter and the forest's quest
+  composition, each boot twice, as shipped and with the director moved
+  to `directors/finale.json`, `directors/main.json` refusing to open
+  and the row naming the new file. 1800 ticks with a player in: the
+  pose and every quest-book part (the chapter's stage lane among them)
+  equal on every tick. Typechecked against the 0.109 pin and the
+  linked branch, `.tsc-layers` cleared each time.
