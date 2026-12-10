@@ -91,6 +91,16 @@ export class WorldFieldCells {
     this.sinceUpload += dt;
     if (this.dirty && this.sinceUpload >= UPLOAD_EVERY) { this.texture.needsUpdate = true; this.dirty = false; this.sinceUpload = 0; }
   }
+  /** HOST-AUDIT HA7: a baked field's cells, from its decoded file (`at` samples a cell's centre exactly), as the cells'
+   *  base: what a stamp marks off and relaxes back to is still the row's `rest`. Channels past the file's keep their rest. */
+  bake(at: (x: number, z: number, channel: number) => number, channels: number): void {
+    const { row } = this;
+    for (let iz = 0; iz < this.depth; iz++) for (let ix = 0; ix < this.width; ix++) {
+      const x = row.min[0] + (ix + 0.5) * row.cell, z = row.min[1] + (iz + 0.5) * row.cell, cell = iz * this.width + ix;
+      for (let channel = 0; channel < Math.min(4, channels); channel++) this.data[cell * 4 + channel] = Math.round(Math.min(1, Math.max(0, at(x, z, channel))) * 255);
+    }
+    this.texture.needsUpdate = true;
+  }
   /** Lend the cells to every graph reading this field; the returned call takes them back. */
   lend(): () => void {
     const uniforms = worldFieldUniforms(this.row.id), { row } = this;

@@ -88,3 +88,14 @@ cut had its sha.
   the send. Native-plan and grid-cell pages draw the rows with no
   route behind them, which is harmless while nothing is sent. The page
   reads the index by its field name.
+
+## HA7: the page reads baked fields
+
+- A `bake` field's cells now come from its file on the page, decoded
+  by the same `bakedWorldField` the server's senses read (ha-engine3
+  built it: u8, u16, f16, f32), sampled at each cell's centre into the
+  RGBA8 texture. A file the page doesn't hold, or bytes that don't fit
+  the layout, leave the field at rest with a warning, never a throw.
+- Left for HA7: script writes (`view.worldField`, 106: it needs the
+  view lane to lower an id outside `SCRIPT_COMMANDS`) and the mask
+  target.
