@@ -67,3 +67,27 @@ them blind.
   field cover, ambush on sensing bodies only, senses with no spawns.
 - `feat(stealth): senses stand the old host down`: server and page
   gates, the page's crouch answer, SS3's `stealth` key description.
+- `test(senses): ported stealth plays as the old`: the proof.
+
+## The proof (test/senses-stealth-parity.test.ts)
+
+- The pinned grassland product, opened as shipped and again with an
+  `actors/senses` section derived from its `player/stealth` rows. The
+  old law's Hidden is crouched with cover = (grass - floor) /
+  (low - floor) >= hiddenCover and no threat near; so the field cover's
+  `min` is floor + hiddenCover x (low - floor) = 0.915 m (as a share of
+  2 m), notice 0 (unseen at any range), ambush x sneak.multiplier (2).
+  The field is the old host's own `grassStandingAt` baked at 0.125 m
+  over the walk (f32), added to the look and the server's files.
+- A 2040-tick crouched walk into the grass, a stand, a crouch, out:
+  the old host turns Hidden on/off at ticks 787, 1207, 1327, 1633; the
+  senses at 783, 1200, 1320, 1630. Same spans; the old host lags 3 to 7
+  ticks because it decides at 10 Hz over a crouch its walk rules also
+  read at 10 Hz. The test allows 0 to 12 ticks of lag, never a lead.
+- The bow: standing shot 43 on both, shot from hiding 86 on both. The
+  shipped leopard is a population body with no species senses, so the
+  proof binds senses (`notice: 20`) to it and asks them each tick, as a
+  camp body's brain will once the population moves onto camps.
+- Not proven here: "seen". The old Noticed/Detected came from pack and
+  herd awareness (population); the senses' seen comes from species
+  senses on declared bodies. That parity waits on the camp port.
