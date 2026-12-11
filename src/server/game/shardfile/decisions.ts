@@ -452,6 +452,9 @@ export class ShardDecisions {
       if (candidate.kind === 'region' && candidate.id === zone) { row = candidate; break; }
     }
     if (row?.kind !== 'region') throw new Error('Missing decision zone');
+    // A declared body that is not standing (a camp body not stood, or retired until it returns) is outside every
+    // region: it has no place, and asking for one threw out of the whole step.
+    if (actor !== DECISION_PLAYER_HANDLE && !this.sim.entities.has(requireValue(this.actors.get(actor), 'unknown actor'))) return false;
     const point = this.position(actor); return Math.hypot(point.x - row.x, point.z - row.z) <= row.radius;
   }
   private read(op: number, a: number, b: number, _context?: DecisionContext): number {

@@ -83,6 +83,34 @@ test('region observations retain ordered enter/leave events and exact continuati
   } finally { enqueue.mockRestore(); live.dispose(); }
 });
 
+// HOST-AUDIT w2-tail-pd: a zone's first region trigger threw "Decision world: absent actor" once a camp body was down
+// between death and return; a body that is not standing is outside every region, and leaves the one it stood in.
+test('a declared body that is not standing is outside every region instead of throwing', async () => {
+  const f = fixture(await module('')), row = f.scripts[0];
+  if (row === undefined) throw new Error('Missing zone decision');
+  row.on = ['start', 'zone.enter', 'zone.leave'];
+  f.source.quests.flags.push('hut');
+  f.source.quests.triggers = [{ id: 'hut', kind: 'region', flag: 'hut', x: 0, z: 6, radius: 2 }];
+  const live = createShardfileSim(f.source, f.assets, { ...f.options, rapier: await rapier }), decision = live.decisions;
+  if (decision === undefined) throw new Error('Missing native decision');
+  const zone = decision.registries.zones?.get('hut'), a = decision.registries.actors?.get('actor.a'), b = decision.registries.actors?.get('actor.b');
+  if (zone === undefined || a === undefined || b === undefined) throw new Error('Missing original zone handles');
+  const enqueue = vi.spyOn(decision.host, 'enqueue');
+  const events = (): unknown[] => enqueue.mock.calls.filter(([, event]) => event[0] === 4 || event[0] === 5);
+  try {
+    live.host.step();
+    expect(events()).toEqual([[1, [4, zone, a, 0, 0, 0]], [1, [4, zone, b, 0, 0, 0]]]);
+    const body = live.host.entities.get('actor.a'); if (body === undefined) throw new Error('Missing native zone actor');
+    live.host.entities.delete('actor.a');
+    enqueue.mockClear(); expect(() => live.host.step()).not.toThrow();
+    expect(events()).toEqual([[1, [5, zone, a, 0, 0, 0]]]);
+    enqueue.mockClear(); live.host.step(); expect(events()).toEqual([]);
+    live.host.entities.set('actor.a', body);
+    enqueue.mockClear(); live.host.step(); expect(events()).toEqual([[1, [4, zone, a, 0, 0, 0]]]);
+    const saved = decision.snapshot(); decision.restore(saved); expect(decision.snapshot()).toBe(saved);
+  } finally { enqueue.mockRestore(); live.dispose(); }
+});
+
 test('region key reuse preserves renamed trigger order and exact silent continuation', async () => {
   const f = fixture(await module('')), row = f.scripts[0];
   if (row === undefined) throw new Error('Missing native region decision');
