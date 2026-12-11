@@ -17,6 +17,10 @@ const part = 'https://cooked.example/shards/other/0.0.1/cooks/1.0.0/assets/spawn
 const missing = 'https://cooked.example/shards/other/0.0.1/cooks/1.0.0/assets/spawn/parts/0000000000000000.pack.br';
 const partBytes = Uint8Array.from({length: 64}, (_, at) => at);
 const models = Array.from({length: 8}, (_, at) => ({path: `/shardfiles/other/blobs/glb/${String(at).repeat(64)}.glb`, offset: at * 8, bytes: 8}));
+// page-entry (staging 2026-12-11): a download's own loose rows that are cooked members, one 8-byte slice each of one part
+const membered = Array.from({length: 6}, (_, at) => ({url: `/shardfiles/membered/blobs/glb/${String(at).repeat(64)}.glb`, bytes: 8, hash: sha(partBytes.subarray(at * 8, at * 8 + 8))}));
+const memberedText = JSON.stringify({version: 1, shard: 'membered', tier: 'phone', flow: 'client', files: membered, totalBytes: 48});
+const memberedAddress = {url: '/assets/spawn/membered-fedcba0987654321.json', bytes: memberedText.length, totalBytes: 48, files: membered.length};
 
 test('every reader of a cooked part shares one read of it, and a later reader is answered without the network', async () => {
   const reads: string[] = [];
@@ -33,6 +37,7 @@ test('every reader of a cooked part shares one read of it, and a later reader is
     const url = new URL(input instanceof URL ? input.href : input); reads.push(url.href);
     if (url.pathname.endsWith('packs-proof.json')) return Response.json({book: 'packs', build: 'proof', client: {example: {phone: address}}});
     if (url.pathname === address.url) return new Response(text);
+    if (url.pathname === memberedAddress.url) return new Response(memberedText);
     if (url.pathname === loose.url) return new Response(looseBytes);
     if (url.href === part) { await held; return new Response(partBytes); }
     return new Response('', {status: 404});
@@ -73,6 +78,16 @@ test('every reader of a cooked part shares one read of it, and a later reader is
   reads.length = 0;
   const member = await fetch(`${page}${loose.url.slice(1)}`);
   expect(new Uint8Array(await member.arrayBuffer())).toEqual(partBytes.subarray(0, 4));
+  expect(reads.filter(url => url.startsWith(`${page}shardfiles/`))).toEqual([]);
+
+  // page-entry (staging 2026-12-11): the spawn download's loose rows that are cooked members share the part's one read too.
+  // Pine's grid download fetched one 9.2 MB part about 40 times, once per member row: 409 MB over the network for 95 MB.
+  document.body.innerHTML = `<script id="boot-module-files" type="application/json">${JSON.stringify({spawnManifests: {cacheName: 'assets', client: {example: {phone: address}, membered: {phone: memberedAddress}}}})}</script>`;
+  forgetCookedParts(); releaseSpawnMembers(); reads.length = 0;
+  installCookedMembers(membered.map((row, at) => [row.url, {part, offset: at * 8, bytes: 8, hash: row.hash}]));
+  prefetchSpawnDownload('membered', 'phone', 'client');
+  await currentSpawnDownload()?.ready;
+  expect(reads.filter(url => url === part)).toHaveLength(1);
   expect(reads.filter(url => url.startsWith(`${page}shardfiles/`))).toEqual([]);
   clearCookedObjects(); forgetCookedParts(); vi.unstubAllGlobals();
 });
