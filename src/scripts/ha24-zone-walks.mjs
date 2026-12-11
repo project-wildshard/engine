@@ -25,10 +25,11 @@ const named = flag('zones', '').split(',').filter(slug => slug !== '');
 for (const slug of named) if (!live.has(slug)) throw new Error(`${slug} is not live on staging`);
 const zones = (named.length > 0 ? named : [...live.keys()]).map(slug => /** @type {{ slug: string, name: string, revision: number }} */ (live.get(slug)));
 
-/** One command to its end, its lines prefixed. @param {string} label @param {string[]} command @returns {Promise<number>} */
-const run = (label, command) => new Promise(done => {
+/** One command to its end, its lines prefixed; `seen` hears each line. @param {string} label @param {string[]} command
+ * @param {(line: string) => void} [seen] @returns {Promise<number>} */
+const run = (label, command, seen = () => undefined) => new Promise(done => {
   const child = spawn(command[0] ?? '', command.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
-  const echo = (/** @type {Buffer} */ chunk) => { for (const line of chunk.toString().split('\n')) if (line !== '') console.log(`  [${label}] ${line}`); };
+  const echo = (/** @type {Buffer} */ chunk) => { for (const line of chunk.toString().split('\n')) if (line !== '') { console.log(`  [${label}] ${line}`); seen(line); } };
   child.stdout.on('data', echo); child.stderr.on('data', echo);
   child.on('close', status => { done(status ?? 1); });
 });
@@ -45,7 +46,17 @@ for (const zone of zones) {
   console.log(`${zone.slug} r${String(zone.revision)} (${zone.name}), tag ${tag}`);
   if (dry) { console.log(`  phone: ${phone.join(' ')}`); if (!solo) console.log(`  peer:  ${peer.join(' ')}`); continue; }
   mkdirSync(dir, { recursive: true });
-  const [phoneCode, peerCode] = await Promise.all([run('phone', phone), solo ? Promise.resolve(null) : run('peer', peer)]);
+  // The peer goes first and the phone waits for it to stand in the zone: a booted Simulator takes the CPU ledger's browser
+  // slots, so a peer launched beside it can wait out its five-minute admission (2026-12-11, Pine).
+  /** @type {Promise<number | null>} */
+  let peerRun = Promise.resolve(null);
+  if (!solo) {
+    let stands = () => undefined;
+    const standing = new Promise(resolve => { stands = () => { resolve(true); }; });
+    peerRun = run('peer', peer, line => { if (line.startsWith('ok   peer in ')) stands(); });
+    if (await Promise.race([standing, peerRun.then(() => false)]) !== true) { rows.push({ slug: zone.slug, revision: zone.revision, phone: 1, peer: await peerRun, failed: ['peer never stood in the zone'] }); console.log(`FAIL ${zone.slug}: the peer never stood in the zone`); continue; }
+  }
+  const [phoneCode, peerCode] = await Promise.all([run('phone', phone), peerRun]);
   const failed = [report(join(dir, 'report-safari.json')), report(join(dir, 'report-peer.json'))]
     .flatMap(each => each?.steps.filter(step => !step.ok).map(step => `${step.item ?? 'peer'} ${step.step}`) ?? []);
   rows.push({ slug: zone.slug, revision: zone.revision, phone: phoneCode, peer: peerCode, failed });
