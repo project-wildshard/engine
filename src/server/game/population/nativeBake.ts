@@ -164,7 +164,7 @@ function nativeBakeReader<E extends object>(input: unknown, options: {
 }): NativeBakeReader<E> {
   const finite = v.pipe(v.number(), v.finite());
   const body = { id: v.string(), kind: v.string(), variant: v.string(), spec: options.spec, seed: finite, scale: finite };
-  // HOST-AUDIT HA11: a collision bake (`world/collision`'s `nativeCollision`) carries no population, so no actors or herds
+  // HOST-AUDIT HA11: a collision bake (format 0.112's `world/native-collision`) carries no population, so no actors or herds
   const schema = v.object({ version: v.literal(1), ground: nativeGroundRecordSchema(options.resolution,true), solids: v.array(options.solid),
     actors: v.optional(v.array(v.strictObject({ id: body.id, kind: body.kind, variant: body.variant, herd: finite, spec: body.spec, seed: finite, scale: finite, scripted: v.boolean() })), []),
     parked: v.exactOptional(v.array(v.strictObject(body))),
