@@ -2,9 +2,9 @@
   "slices": [
     {
       "slug": "far-reach",
-      "from": "c073b12700e6fdd6f7f55b8771193050a2a47742857fb5d538968f17ae38f862",
-      "hash": "249656f1bd226c834d11c75990eca4964add776b6f35bfb35a25ae9370513ac5",
-      "bytes": 3920384,
+      "from": "89a357020c0a00cc14e5ef2fe4ed0d671febbccb6da00af753bf67608a9511e9",
+      "hash": "e3b41cfa38d3dd0588e72fbfa36e55f2201b421ba512a6ccf3bfd0b1d0c4c5ef",
+      "bytes": 3919872,
       "files": 119
     },
     {
@@ -30,8 +30,8 @@
     },
     {
       "slug": "nine-dragon-stack",
-      "from": "4fe21ce978e08144ede74708a57766137f5b04d87d807227b1dc1ec423224d24",
-      "hash": "0a7dbfbb3791b719c69550ff3e2603461c91a5a8b4ba46990f7ebec52b9b251b",
+      "from": "6ee53295ac623842faa766c8bc02e4ab89e5c035deefc96c9090908f1324e7f1",
+      "hash": "22014925ef12cf31063f845c730252851abe8da8a06408457146c020660716d2",
       "bytes": 12780544,
       "files": 149
     }
