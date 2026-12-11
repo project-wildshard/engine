@@ -84,7 +84,8 @@ export const NOT_ROWS = /(?:\.rival\d+|^pine\.hares\.\d+)(?=:|$)/u;
  * host's rows, read back from the camps' points (place, yaw, variant, scale, seed, id, the camp's id as the group), in
  * the old rows' order (`creature:<n>` ascending, the named rows where the product keeps them). Checked against the last
  * pins of rows when the camps were pinned: Pine r21 back exactly; Driftwood r16 but one `respawnWhen.fade` (1.5 s on
- * creature:21), which a camp's respawn cannot say. The camps go, so the old roster, habitat and rain shelter stand.
+ * creature:21), which a camp's respawn could not say before format `camps[].respawn.fade` (read here by `Reflect.get`,
+ * as the engine reads it). The camps go, so the old roster, habitat and rain shelter stand.
  */
 export function uncampedCreatures(shard: Shardfile): Shardfile['creatures'] {
   const made: SpawnRow[] = [];
@@ -95,7 +96,8 @@ export function uncampedCreatures(shard: Shardfile): Shardfile['creatures'] {
       if (NOT_ROWS.test(point.id ?? '')) continue;
       if (point.id === undefined || point.variant === undefined || point.yaw === undefined || point.seed === undefined || typeof point.scale !== 'number') throw new Error(`Camp ${camp.id} has a drawn point`);
       const respawn = camp.respawn, when = respawn === undefined ? {} : {
-        ...(respawn.spread === undefined ? {} : { spread: respawn.spread }), ...(respawn.away === undefined ? {} : { away: respawn.away }) };
+        ...(respawn.spread === undefined ? {} : { spread: respawn.spread }), ...(respawn.away === undefined ? {} : { away: respawn.away }),
+        ...(typeof Reflect.get(respawn, 'fade') === 'number' ? { fade: Reflect.get(respawn, 'fade') as number } : {}) };
       made.push({ at: [...point.at], brain: camp.brain, group: camp.id, id: point.id, scale: point.scale, seed: point.seed, species: camp.species,
         strike: camp.strike, variant: point.variant, yaw: point.yaw,
         ...(camp.rank === undefined ? {} : { rank: camp.rank }),

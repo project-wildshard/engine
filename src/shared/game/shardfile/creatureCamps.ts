@@ -118,6 +118,7 @@ export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'mov
         const yaw = mover.euler.y, cos = Math.cos(yaw), sin = Math.sin(yaw);
         at = [mover.at.x + at[0] * cos + at[2] * sin, mover.at.y + at[1], mover.at.z - at[0] * sin + at[2] * cos];
       }
+      const fade = camp.respawn === undefined ? undefined : fadeOf(camp.respawn);
       const drawnVariant = variantOf(camp, first, rng), drawnYaw = rng.next() * Math.PI * 2, drawnSeed = (rng.next() * 0x1_0000_0000) >>> 0;
       const variant = point?.variant ?? drawnVariant, yaw = point?.yaw ?? drawnYaw, seed = point?.seed ?? drawnSeed;
       rows.push({
@@ -130,9 +131,10 @@ export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'mov
         ...(leash === undefined ? {} : { leash }),
         ...(camp.respawn === undefined ? {} : {
           respawn: camp.respawn.after,
-          ...(camp.respawn.spread === undefined && camp.respawn.away === undefined ? {} : { respawnWhen: {
+          ...(camp.respawn.spread === undefined && camp.respawn.away === undefined && fade === undefined ? {} : { respawnWhen: {
             ...(camp.respawn.spread === undefined ? {} : { spread: camp.respawn.spread }),
-            ...(camp.respawn.away === undefined ? {} : { away: camp.respawn.away }) } }),
+            ...(camp.respawn.away === undefined ? {} : { away: camp.respawn.away }),
+            ...(fade === undefined ? {} : { fade }) } }),
         }),
       });
       out.set(id, { camp, index });
@@ -142,6 +144,13 @@ export function campSpawnRows(shard: Pick<Shardfile, 'creatures' | 'rows' | 'mov
   // touches in is its own, so a port that gathers interleaved spawn rows into camps keeps every body's turn (HA15)
   rows.sort((a, b) => BY_NAME.compare(a.id, b.id));
   return { rows, bodies: out };
+}
+
+/** HOST-AUDIT HA15 (format `camps[].respawn.fade`, read off the row so it reads on either pin): the seconds the fallen
+ *  body fades once its return's conditions hold, a spawn row's `respawnWhen.fade`. */
+function fadeOf(respawn: object): number | undefined {
+  const fade: unknown = Reflect.get(respawn, 'fade');
+  return typeof fade === 'number' ? fade : undefined;
 }
 
 /** HD40: every creature strike row winds up for at least the population's least wind-up, on the server, whoever

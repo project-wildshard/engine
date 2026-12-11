@@ -253,6 +253,25 @@ test('HA15: an unseen respawn waits while a player near it faces its spot', () =
   } finally { sim.dispose(); }
 });
 
+// HOST-AUDIT HA15: a camp's return fades as a spawn row's `respawnWhen.fade` (format `camps[].respawn.fade`, read off the
+// row so it reads on 0.110 too): its body stands that many seconds after the rest of its return holds
+test('HA15: a camp respawn fade stands the body that much later, as a spawn row\'s', () => {
+  const faded = { after: 1, scope: 'body', fade: 1.5 } as unknown as NonNullable<Camp['respawn']>;
+  const row = campSpawnRows(shard([camp({ id: 'den', area: { kind: 'disc', at: [150, 150], radius: 1 }, respawn: faded })]), undefined).rows[0];
+  expect(row).toMatchObject({ respawn: 1, respawnWhen: { fade: 1.5 } });
+  const back = (respawn: NonNullable<Camp['respawn']>): number => {
+    const sim = respawnSim(respawn, [150, 150]);
+    try {
+      fell(sim, 'den.1');
+      for (let tick = 1; tick <= 600; tick++) { sim.host.step(); if (sim.host.entities.get('den.1')?.alive === true) return tick; }
+      return -1;
+    } finally { sim.dispose(); }
+  };
+  const plain = back({ after: 1, scope: 'body' }), fading = back(faded);
+  expect(plain).toBeGreaterThan(0);
+  expect(fading - plain, '1.5 s at 60 Hz').toBe(90);
+});
+
 test('HA15: a body the budget refuses backs out to its ring and circles there', () => {
   const source = shard([], [{ at: [1, 0, 1] }, { at: [1, 0, -1] }]);
   source.creatures.population = { windup: { min: 0.2 }, budget: { attackers: 1, ring: { inner: 5, outer: 9 } } };
