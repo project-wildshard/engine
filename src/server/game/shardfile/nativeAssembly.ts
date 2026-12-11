@@ -214,7 +214,8 @@ export async function withSectionPopulation(product: ShardFolder, features: read
   if (!roster && (!declaresCamps(product.shardfile) || features.some(row => row.host === 'riding.roster'))) return features;
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
-  if (product.hasFile(POPULATION_FILES.shelter)) family.push({ host: 'population.shelter', rows: { file: POPULATION_FILES.shelter } });
+  // HOST-AUDIT HA9 bridge: the Wave 3 format drops this host row, so it is named off the format's type; plays as before
+  if (product.hasFile(POPULATION_FILES.shelter)) family.push({ host: 'population.shelter', rows: { file: POPULATION_FILES.shelter } } as unknown as NativeAssemblyFeature);
   if (roster) family.push({ host: 'population.roster', rows: { file: POPULATION_FILES.roster } });
   const elites = product.hasFile(POPULATION_FILES.elites);
   const owned = new Set<string>();

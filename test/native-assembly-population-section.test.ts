@@ -30,7 +30,8 @@ const plan = async (product: ShardFolder): Promise<NativeAssemblyPlan> => await 
 /** The final six features from Pine r10's native assembly plan (pin 0022c95d). */
 const legacyPopulation: readonly NativeAssemblyFeature[] = [
   {host: 'population.environment', rows: {file: 'server/habitat.json'}},
-  {host: 'population.shelter', rows: {file: 'actors/shelter.json'}},
+  // HOST-AUDIT HA9 bridge: the Wave 3 format drops the shelter host row, so the old plan's row is named off its type
+  {host: 'population.shelter', rows: {file: 'actors/shelter.json'}} as unknown as NativeAssemblyFeature,
   {host: 'population.roster', rows: {file: 'actors/roster.json'}},
   {host: 'population.elites', file: 'actors/elites.json'},
   {host: 'population.spawn-script', id: 'pine.night'},
