@@ -30,3 +30,8 @@ export function stageEnded(tag: string, name: string, since: string, file?: stri
 export function parseCut(argv: readonly string[]): string | undefined;
 export function cutRuns<Run extends { headSha: string }>(runs: readonly Run[], cut: string | undefined, proof?: string): Run[];
 export function publishedRefs(refs: readonly string[], remote: readonly string[]): string[];
+export function unpinnedUploads(
+  pins: { shards: readonly { slug: string, uploadNumber: number, shardVersion?: string }[] },
+  catalogue: { shards: readonly { slug: string, live?: { revision: number, shardVersion?: string } | null, preview?: { revision: number, shardVersion?: string } | null }[] },
+): { slug: string, revision: number, version?: string, channels: string[], pin: number, pinVersion?: string }[];
+export function unpinnedLines(rows: ReturnType<typeof unpinnedUploads>): string[];

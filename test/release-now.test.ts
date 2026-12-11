@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 // oxlint-disable-next-line import/no-nodejs-modules -- Fixture paths.
 import {join} from 'node:path';
 import {afterEach, expect, test} from 'vitest';
-import {publishedRefs, cancunHour, inReleaseHours, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps} from '../src/scripts/release-now.mjs';
+import {publishedRefs, cancunHour, inReleaseHours, cutRuns, decide, parseCut, resumable, doctorKey, eligibleGreen, mainGreen, runGroup, stageEnded, stepHold, nextTag, PRODUCTION_PAGE, signingKey, stagingVerdict, startedBy, stepEnv, timerNotes, trainSteps, unpinnedLines, unpinnedUploads} from '../src/scripts/release-now.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true}); });
@@ -332,4 +332,29 @@ test('a version tag only origin lacks is no release, so the prepared release res
   const refs = ['refs/tags/v0.1.128', 'refs/tags/v0.1.129', 'refs/tags/server-staging-abc', 'refs/remotes/origin/release/v0.1.129'];
   expect(publishedRefs(refs, ['refs/tags/v0.1.128'])).toEqual(['refs/tags/v0.1.128', 'refs/tags/server-staging-abc', 'refs/remotes/origin/release/v0.1.129']);
   expect(resumable(publishedRefs(refs, ['refs/tags/v0.1.128']), '00:00 UTC opus-x START v0.1.129 cut\n', [], 'opus-x')).toBe('v0.1.129');
+});
+
+test('unpinnedUploads: names each live upload past main\'s pin, the release would put it back (lane pins-catchup)', () => {
+  // v0.1.139 shape, made-up slugs: production and staging both past the pin, staging alone past it, at the pin, behind it, unpinned.
+  const pins = {shards: [
+    {slug: 'zone-a', uploadNumber: 13, shardVersion: '0.0.12'}, {slug: 'zone-b', uploadNumber: 14, shardVersion: '0.0.13'},
+    {slug: 'zone-c', uploadNumber: 20, shardVersion: '0.0.19'}, {slug: 'zone-d', uploadNumber: 7},
+  ]};
+  const catalogue = {shards: [
+    {slug: 'zone-a', live: {revision: 16, shardVersion: '0.0.15'}, preview: {revision: 16, shardVersion: '0.0.15'}},
+    {slug: 'zone-b', live: {revision: 14, shardVersion: '0.0.13'}, preview: {revision: 16, shardVersion: '0.0.15'}},
+    {slug: 'zone-c', live: {revision: 20}, preview: {revision: 20}},
+    {slug: 'zone-d', live: {revision: 6}, preview: null},
+    {slug: 'unpinned', live: {revision: 5}, preview: {revision: 5}},
+  ]};
+  const rows = unpinnedUploads(pins, catalogue);
+  expect(rows).toEqual([
+    {slug: 'zone-a', revision: 16, version: '0.0.15', channels: ['production', 'staging'], pin: 13, pinVersion: '0.0.12'},
+    {slug: 'zone-b', revision: 16, version: '0.0.15', channels: ['staging'], pin: 14, pinVersion: '0.0.13'},
+  ]);
+  const lines = unpinnedLines(rows);
+  expect(lines[0]).toMatch(/^ {2}WARN 2 live uploads past main's pin: this release puts each back on its pin/u);
+  expect(lines[1]).toBe('  WARN unpinned zone-a r16 0.0.15 (production, staging), main pins r13 0.0.12: plan/pin-zone-a-r16');
+  expect(lines[2]).toBe('  WARN unpinned zone-b r16 0.0.15 (staging), main pins r14 0.0.13: plan/pin-zone-b-r16');
+  expect(unpinnedLines([])).toEqual(['  unpinned uploads: none; every live upload is pinned on main']);
 });

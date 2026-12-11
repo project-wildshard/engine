@@ -592,6 +592,19 @@ starts `bench.yml` on hosted macOS: the tag against the release tag
 before it on Driftwood, its verdict in the job summary. It never holds
 the release (D4).
 
+**Every live upload is pinned before the cut (lane pins-catchup,
+2026-12-10).** A release signs each zone at engine's pin
+(`test/pins/shardfiles.json` at the cut), its rooms start on that file,
+and `production-pointers` moves the API's production pointers to it. So
+an upload since the last cut that nobody pinned goes back: v0.1.139 put
+Dunes, Nine Dragon, Far Reach and 15 open plots back a version. Before a
+cut, land each live upload's shard-pin branch (`plan/pin-<slug>-rN`).
+`release-now.mjs`, dry run and live, prints one `WARN unpinned <slug>
+rN` line for each live upload past main's pin (`unpinnedUploads`, read
+from the API's catalogue), and a live run writes them in a NOTE
+receipt. It warns and never refuses: a staging-only upload waiting on a
+walk is its lane's call.
+
 After production go-live and the merge-back, every release checks:
 
 1. **Production moved with no restart.** `ssh wildshard-agent journalctl

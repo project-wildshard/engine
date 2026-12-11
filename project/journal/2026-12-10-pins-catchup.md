@@ -30,3 +30,17 @@ the host register's feed check is clean. Ring 1's digests are unchanged on all t
 Pinned: Dunes r16, Far Reach r16, Nine Dragon r19, Glowfen r14, Mirror Salt r14, and the 17 open plots (r7; Coral
 Drift and Thin Ice r8). Left: Nalati (r14 on production; its r15 and r16 branches wait on Jake's walk), Script Demo and
 Stranger (Jake's call), Pine r26 and Driftwood r20 (already pinned).
+
+The pins landed as 8c9ef2ad3, and main's `ci` is green on it.
+
+## So it doesn't happen again
+
+Nothing said that a cut reverts an unpinned upload. `docs/server-release.md` "Every release" says it now: land every
+live upload's pin before a cut. `release-now.mjs` prints a `WARN unpinned <slug> rN` line in the dry run (and a NOTE
+receipt in a live run) for each live upload, from the API's catalogue, that is past origin/main's pin
+(`unpinnedUploads`). It only warns. A staging-only upload waiting on a walk (Nalati r16 today) is its lane's call, and
+a refusal would hold every cut behind it. The check never refuses for a read that fails either; it prints one line.
+Meta's `ci-and-repos.md` pin-bump paragraph says the same.
+
+The Nine Dragon staging check couldn't prove 0.0.18 yet. Staging's rooms run the signed file's r16 until the next
+cut, and the grid-spawn proof's card path landed in Driftwood (Nine isn't on the featured deck).

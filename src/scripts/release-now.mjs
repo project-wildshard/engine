@@ -317,6 +317,43 @@ export function stepEnv(base, step, lane) {
   return { ...rest, ...step, WS_LANE_NAME: lane, ...(base.ASSISTED_BY ? {} : { SKIP_ATTRIB: '1' }) };
 }
 
+/**
+ * Lane pins-catchup (2026-12-10): a release signs each zone at engine's pin, its rooms start on that file and
+ * production-pointers moves the API's production pointers to it, so an upload since the last cut that nobody pinned goes
+ * back (v0.1.139 put 18 zones back a version). The live uploads past main's pin,
+ * one row per slug and revision. It warns and never refuses: a staging-only upload waiting on a walk is its lane's call.
+ * @param {{shards: readonly {slug: string, uploadNumber: number, shardVersion?: string}[]}} pins  main's test/pins/shardfiles.json
+ * @param {{shards: readonly {slug: string, live?: {revision: number, shardVersion?: string} | null,
+ *   preview?: {revision: number, shardVersion?: string} | null}[]}} catalogue  GET /api/catalogue; `preview` is staging's pointer
+ * @returns {{slug: string, revision: number, version?: string, channels: string[], pin: number, pinVersion?: string}[]}
+ */
+export function unpinnedUploads(pins, catalogue) {
+  const pinned = new Map(pins.shards.map((pin) => [pin.slug, pin]));
+  /** @type {Map<string, {slug: string, revision: number, version?: string, channels: string[], pin: number, pinVersion?: string}>} */
+  const rows = new Map();
+  for (const shard of catalogue.shards) {
+    const pin = pinned.get(shard.slug);
+    if (pin === undefined) continue;
+    for (const [channel, pointer] of /** @type {const} */ ([['production', shard.live], ['staging', shard.preview]])) {
+      if (pointer === undefined || pointer === null || pointer.revision <= pin.uploadNumber) continue;
+      const key = `${shard.slug}@${pointer.revision}`;
+      const row = rows.get(key) ?? { slug: shard.slug, revision: pointer.revision, ...(pointer.shardVersion === undefined ? {} : { version: pointer.shardVersion }),
+        channels: [], pin: pin.uploadNumber, ...(pin.shardVersion === undefined ? {} : { pinVersion: pin.shardVersion }) };
+      row.channels.push(channel);
+      rows.set(key, row);
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.slug.localeCompare(b.slug) || a.revision - b.revision);
+}
+
+/** The dry run's warning lines for `unpinnedUploads`. @param {ReturnType<typeof unpinnedUploads>} rows */
+export function unpinnedLines(rows) {
+  if (rows.length === 0) return ['  unpinned uploads: none; every live upload is pinned on main'];
+  const named = (/** @type {number} */ revision, /** @type {string | undefined} */ version) => `r${revision}${version === undefined ? '' : ` ${version}`}`;
+  return [`  WARN ${rows.length} live upload${rows.length === 1 ? '' : 's'} past main's pin: this release puts each back on its pin; land its plan/pin branch first (docs/server-release.md "Every release")`,
+    ...rows.map((row) => `  WARN unpinned ${row.slug} ${named(row.revision, row.version)} (${row.channels.join(', ')}), main pins ${named(row.pin, row.pinVersion)}: plan/pin-${row.slug}-r${row.revision}`)];
+}
+
 // --- CLI ---
 
 const stamp = () => new Date().toISOString().slice(11, 16);
@@ -402,6 +439,20 @@ function runStep(argv, cwd, env) {
   return { done, stop: () => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM'); } };
 }
 
+/** `unpinnedUploads` on origin/main's pins and the API's catalogue; an unreadable one is a line, never a refusal. @param {string} root */
+async function readUnpinned(root) {
+  try {
+    const pins = JSON.parse(git(root, ['show', 'origin/main:test/pins/shardfiles.json']));
+    const { agentFetch } = await import('./agent-requests.mjs');
+    const answer = await agentFetch('https://api.wildshard.io/api/catalogue', { signal: AbortSignal.timeout(30_000) });
+    if (!answer.ok) throw new Error(`GET /api/catalogue: HTTP ${answer.status}`);
+    const rows = unpinnedUploads(pins, await answer.json());
+    return { rows, lines: unpinnedLines(rows) };
+  } catch (error) {
+    return { rows: [], lines: [`  WARN unpinned uploads unread: ${error instanceof Error ? error.message : String(error)}`] };
+  }
+}
+
 async function placements() {
   const { placedCells, readPlacementMoves } = await import('./server-release/production-placements.mjs');
   const { agentFetch } = await import('./agent-requests.mjs');
@@ -428,6 +479,9 @@ async function main(argv) {
   console.log(`${new Date().toISOString()} release-now ${live ? 'live' : 'dry run'}: ${decision.start ? 'START' : 'no release'} ${decision.tag}: ${decision.why}`);
   if (!decision.start && live) return 1;
   const { tag } = decision;
+  const unpinned = await readUnpinned(root);
+  for (const line of unpinned.lines) console.log(line);
+  if (live && unpinned.rows.length > 0) receipt(lane, `NOTE ${tag} release-now: ${unpinned.rows.length} live uploads past main's pin go back with this release: ${unpinned.rows.map((row) => `${row.slug} r${row.revision}`).join(', ')}`);
   const work = join(root, 'tmp', lane || 'unnamed');
   const notes = join(work, `${tag}-notes.md`);
   const steps = trainSteps({ tag, root, notes });
