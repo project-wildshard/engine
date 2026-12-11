@@ -9,6 +9,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { installCatalogue, installedCatalogue } from '../src/shared/game/grid/catalogueSlot';
 import { learnPlacedCells } from '../src/client/game/grid/placedCells';
+import type { RoomsHints } from '../src/client/game/grid/roomsRevision';
 import { clearPlacedSpawns, devCookedMap, placedSpawn } from '../src/client/game/boot/placedSpawn';
 import { clearCookedObjects, cookedObjectURL } from '@wildshard/engine/boot/contentBase';
 import { installTitleManifests, titleManifests, type TitleManifest } from '../src/client/game/shard/titleList';
@@ -176,6 +177,32 @@ test('HERO-GATE HG4: a placed slug with no hero keeps its cell, its card Develop
     expect(gridSlugs(), why).toContain(SLUG);
     expect(placedSpawn(SLUG), why).toBeDefined();
     expect(titleManifests().find(item => item.slug === SLUG)?.status, why).toBe('hidden');
+  }
+});
+
+// Incident 2026-12-10: every baked zone uploaded after v0.1.138's cut sat on the updating card for good, on staging and production.
+// The rooms ran the upload, the signed placement file names only the cells the baked grid lacks, so the page had no shard version to
+// key the upload's cooked index by and marked the zone behind. Its version now comes from the API's catalogue entry.
+test('incident 2026-12-10: a baked slug uploaded after the cut follows its rooms, its version from the API\'s catalogue entry', async () => {
+  const OLD = 'b'.repeat(64);
+  const baked = { ...PIN, shards: [...(PIN.shards ?? []), { ...(PIN.shards ?? [])[0], slug: SLUG, revision: 1, hash: OLD }] } as typeof PIN;
+  const hints = (): RoomsHints => ({ read: () => ({ revisions: { [SLUG]: HASH }, reloaded: {} }), write: () => undefined });
+  const entry = (pointers: Record<string, unknown>): typeof fetch => {
+    const inner = store(undefined, undefined, []);
+    const answer = (url: string | URL | Request): Promise<Response> => String(url) === ENTRY_AT
+      ? Promise.resolve(json({ slug: SLUG, name: 'Glass Orchard', ...pointers })) : inner(url);
+    return Object.assign(answer, { asked: inner.asked }) as typeof fetch;
+  };
+  for (const [why, pointers, followed] of [
+    ['production\'s pointer names the rooms\' upload', { live: { hash: HASH, shardVersion: VERSION }, preview: { hash: OLD, shardVersion: '0.1.0' } }, true],
+    ['staging\'s pointer names it', { live: null, preview: { hash: HASH, shardVersion: VERSION } }, true],
+    ['no pointer names it', { live: { hash: OLD, shardVersion: '0.1.0' } }, false],
+    ['an entry with no pointers', {}, false],
+  ] as const) {
+    installCatalogue(baked); installTitleManifests(TITLE); clearPlacedSpawns(); clearCookedObjects();
+    const read = await learnPlacedCells(URL_AT, { fetch: entry(pointers), publicKey, api: API, hints: hints(), keep: { read: () => Promise.resolve(null), write: () => Promise.resolve() } });
+    expect(read, why).toMatchObject(followed ? { followed: [SLUG], behind: [] } : { followed: [], behind: [SLUG] });
+    expect(placedSpawn(SLUG) !== undefined, why).toBe(followed);
   }
 });
 

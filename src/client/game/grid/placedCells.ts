@@ -20,7 +20,7 @@ import { bareSlug, installCatalogue, installedCatalogue, type CatalogueDocument 
 import { clearBehindRooms, markBehindRooms } from '../boot/placedSpawn';
 import { noteFollowed, sessionHints, type RoomsHints } from './roomsRevision';
 import { findTitleManifest, installTitleManifests, titleManifests, type TitleManifest } from '../shard/titleList';
-import { catalogueCards } from './placedCards';
+import { catalogueCards, catalogueShardVersion } from './placedCards';
 import { bakedZoneTable, cookedZone } from './cookedZones';
 import { installPlacedContent, type PlacedContent } from './placedContent';
 import { zoneRef } from '../../../shared/game/grid/zoneTable';
@@ -163,7 +163,7 @@ export interface PlacedPorts {
   readonly keepWriteAfterMs?: number;
 }
 /** The same cook as the baked zones, by the version and raw hash from the signed placement. */
-function cookContent(read: typeof fetch, file: PlacementFile, cookedReady: Promise<void> | undefined): NonNullable<PlacedPorts['content']> {
+function cookContent(read: typeof fetch, file: PlacementFile, cookedReady: Promise<void> | undefined, api: string | undefined): NonNullable<PlacedPorts['content']> {
   const table = typeof document === 'undefined' ? undefined : bakedZoneTable();
   const revision: unknown = Reflect.get(globalThis, '__WS_SHARDFILE_VALIDATOR__'), validator = typeof revision === 'string' ? revision : null;
   return async (slug, hash, signal) => {
@@ -174,8 +174,11 @@ function cookContent(read: typeof fetch, file: PlacementFile, cookedReady: Promi
     if (table === undefined) return undefined;
     const name = bareSlug(slug);
     const placed = file.cells.find(row => bareSlug(row.slug) === name && row.hash === hash);
-    if (placed?.shardVersion === undefined) return undefined;
-    const identity = {slug:name,shardVersion:placed.shardVersion};
+    // incident 2026-12-10: a baked slug's upload after the cut has no row (the file names only the cells the baked grid lacks), so
+    // the API's catalogue entry names its version (`catalogueShardVersion`)
+    const shardVersion = placed?.shardVersion ?? await catalogueShardVersion(name, hash, {fetch:read, signal, ...(api === undefined ? {} : {api})});
+    if (shardVersion === undefined) return undefined;
+    const identity = {slug:name,shardVersion};
     const index = cookedIndexKey(zoneRef(table, identity));
     const zone = await cookedZone(table, {...identity,index}, {fetch:read, signal, validator, rawHash:hash});
     if (zone === undefined) return undefined;
@@ -259,7 +262,7 @@ export async function learnPlacedCells(url: string, ports: PlacedPorts = {}): Pr
     // SA46: a cell the box would open whose slug this build has no card for (an upload after the build) is carded from its catalogue
     // entry, after the build's own cells are in, so a slow or absent API costs them nothing; a slug it does not card stays out
     const unknown = addPlacedCells(placed.document, file).added.map(cell => cell.slug);
-    const content = ports.content ?? cookContent(ports.fetch ?? fetch, file, ports.cookedReady);
+    const content = ports.content ?? cookContent(ports.fetch ?? fetch, file, ports.cookedReady, ports.api);
     // NB2 (J494): a slug the build baked whose rooms run another upload: until that upload's own copy is in, entering it refuses
     // with Reload (`spawnDownload.ts`). The cook's index for this build and those bytes is what the rooms preloaded (activation).
     const follow = roomsRevisions(document, file, (ports.hints ?? sessionHints()).read().revisions), followed: string[] = [], behind: string[] = [];

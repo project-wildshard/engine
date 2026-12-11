@@ -51,6 +51,27 @@ async function catalogueCard(slug: string, order: number, ports: CardPorts): Pro
   } catch { return undefined; }
 }
 
+const Pointer = v.nullish(v.looseObject({ hash: v.string(), shardVersion: v.string() }));
+const PointersSchema = v.looseObject({ slug: v.string(), live: Pointer, preview: Pointer });
+/** Incident 2026-12-10 (lane updating-incident): the shard version of the upload `hash` of `slug`, from the API's catalogue entry
+ *  (the channel pointer that names that hash), or undefined. The signed placement file names only the cells the baked grid lacks, so
+ *  a baked slug uploaded after the cut has no row to name its version, and the page could never follow its rooms onto it: every
+ *  baked zone uploaded after v0.1.138's cut sat on the updating card for good, on staging and production. The version only picks the
+ *  cooked index's path; the index itself is checked against the raw hash and this page's validator, so a wrong answer enters nothing.
+ *  Never throws. */
+export async function catalogueShardVersion(slug: string, hash: string, ports: Pick<CardPorts, 'fetch' | 'api' | 'signal'>): Promise<string | undefined> {
+  try {
+    const url = `${ports.api ?? apiOrigin()}/api/catalogue/shards/${encodeURIComponent(slug)}`;
+    const read = ports.fetch, response = await read(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: ports.signal });
+    if (!response.ok) { await response.body?.cancel(); return undefined; }
+    const text = await response.text();
+    if (text.length > ENTRY_BYTES) return undefined;
+    const entry = v.safeParse(PointersSchema, JSON.parse(text));
+    if (!entry.success || !new Set([slug]).has(entry.output.slug)) return undefined;
+    return [entry.output.live, entry.output.preview].find(pointer => pointer?.hash === hash)?.shardVersion;
+  } catch { return undefined; }
+}
+
 /** The plain title rows of `slugs` the API's catalogue names, in their order; slugs it does not know are left out. */
 export async function catalogueCards(slugs: readonly string[], ports: CardPorts): Promise<readonly TitleManifest[]> {
   const asked = [...new Set(slugs)];
