@@ -24,3 +24,13 @@ camps, so the family still stands the old herd shelter there. The four shelter t
 r10 plan run tick for tick against the family. The real delete (host, `population/shelter.ts`, its tests) rides
 `plan/w3-engine` with the Wave 3 pin, once the pin is past r21. On the 0.111 format that r10 plan leg is refused by name,
 which is the point (HD6).
+
+## Red main, fixed forward (J249)
+
+e0cc4fa04 turned main's `ci` red in `host-register-feed`: the ruler said Driftwood, Nalati and Pine now reach
+`population/shelter.ts`. Nothing new ran. The host-ruler roots a host's module only through a string-literal `case`
+in the one `switch (row.host)` of `prepareAssemblyFeature`. My bridge read the shelter in an `if` above the switch,
+so its import fell into the shared part every native-assembly product reaches. The fix puts the case back in the
+switch. The function widens its row to `NativeAssemblyFeature | LegacyShelterRow`, so the literal typechecks on the
+Wave 3 format too, and the exhaustiveness disable goes. The split gate's related tests never ran the feed test; only
+main's full suite did. Next time a dispatcher edit like this needs the feed test run by hand.

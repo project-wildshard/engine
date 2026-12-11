@@ -222,16 +222,13 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
     elites.bindProjected(row.projected, ReturnProgram.native(host, boot.admission), core); elites.install(); run.nativeElites = elites; run.eliteCore = core;
   };
 }
+/** HOST-AUDIT HA9 bridge: format 0.110's herd shelter host row, which the Wave 3 format drops. The switch names it as
+ *  its own variant so its case stays a literal (host-ruler roots the shelter there); plan/w3-engine's delete drops it. */
+interface LegacyShelterRow { readonly host: 'population.shelter'; readonly rows: Parameters<typeof readAssemblyInput>[1] }
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
-export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
+export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(assemblyRow: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, rows: Readonly<Record<string, unknown>> = at.bake, bake: unknown = at.bake;
-  // HOST-AUDIT HA9 bridge: the Wave 3 format drops the shelter host row, so it is read off the format's type; plays as before
-  if ((row.host as string) === 'population.shelter') {
-    if (declaresCamps(shard)) return () => undefined;
-    const input = await readAssemblyInput(product, (row as unknown as { readonly rows: Parameters<typeof readAssemblyInput>[1] }).rows);
-    return run => { installNativeHerdShelter(run.host, rows['shelterTrees'] as Parameters<typeof installNativeHerdShelter>[1], input); };
-  }
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- HA9 bridge: the shelter is read above, off the format's type; plan/w3-engine's delete drops this line
+  const row = assemblyRow as NativeAssemblyFeature | LegacyShelterRow;
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -390,6 +387,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), campedShard(shard).creatures.spawns); };
     }
     case 'population.environment': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installPopulationEnvironment(run.host, need(at.grid, 'Population environment needs its grid'), input); }; }
+    case 'population.shelter': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installNativeHerdShelter(run.host, rows['shelterTrees'] as Parameters<typeof installNativeHerdShelter>[1], input); }; }
     case 'population.roster': {
       // HOST-AUDIT HA15: a shard that declares camps stands its creatures from them; its named population files stop
       const input = await readAssemblyInput<{ step: string }>(product, row.rows);
