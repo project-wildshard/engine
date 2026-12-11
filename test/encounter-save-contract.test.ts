@@ -1,5 +1,5 @@
 // HOST-AUDIT HA18, HA29: a room saved before a zone moves its fight's wake, win and retry onto data restores after it. A save
-// checks its encounter rows without `flags` and `respawn`; every other field still refuses.
+// checks its encounter rows without `flags` and `respawn`; every other field still refuses. HA19: nor its `panel`.
 import { expect, test } from 'vitest';
 import { sameSavedContract, savedEncounterRow, savedEncountersContract } from '../src/shared/engine/sim/encounterSaveContract';
 
@@ -13,6 +13,13 @@ test('an encounter save restores across its flags and respawn moving onto data',
   // key order is no part of the check
   const { phases, ...rest } = row;
   expect(sameSavedContract(JSON.stringify({ phases, ...rest }), JSON.stringify(row), savedEncounterRow)).toBe(true);
+});
+
+test('HA19: an encounter save restores across the fight gaining or changing its page panel', () => {
+  const drawn = { ...row, panel: null }, paneled = { ...after, panel: 'a.bar' };
+  expect(sameSavedContract(JSON.stringify(drawn), JSON.stringify(paneled), savedEncounterRow)).toBe(true);
+  expect(sameSavedContract(JSON.stringify(paneled), JSON.stringify(drawn), savedEncounterRow)).toBe(true);
+  expect(sameSavedContract(JSON.stringify({ ...drawn, name: 'B' }), JSON.stringify(paneled), savedEncounterRow)).toBe(false);
 });
 
 test('every other encounter field still refuses', () => {

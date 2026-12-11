@@ -1,7 +1,7 @@
 // SHARD-SOURCE SS-GP3: a shard's declared fields as its page reads them, and its declared HUD and boss panels, one install for
 // a one-shard page (`client.ts`) and a grid data cell (`grid/dataCellHud.ts`), so the grid cannot miss them again.
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
+import type { BossPanelCue, DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import { BossRowBar, type EncounterRow } from '../boss/barFeed';
 import { mountDeclaredUi, type DeclaredUiPorts } from '../shard/declaredUi';
 import { installDeclaredIcons } from '../shard/declaredIcons';
@@ -59,6 +59,8 @@ export interface BossPanelPorts {
   readonly lock: (on: boolean) => void;
   readonly attempt: (boss: string, outcome: 'started' | 'won' | 'lost' | 'left') => void;
   readonly died: (then: () => void) => void;
+  /** HOST-AUDIT HA19: say a panel moment's cue on the page (its toast, sting and combat score); none where nothing can */
+  readonly cue?: (cue: BossPanelCue) => void;
 }
 /** The HUD's ports, the field reader, the encounter rows (null: hold this frame) and the boss panels' page. */
 export interface DeclaredHudInstall extends DeclaredUiPorts {
@@ -107,8 +109,13 @@ export function installDeclaredHud(source: Pick<Shardfile, 'ui' | 'encounters' |
   const panels = [...handles.bosses].map(([id, panel]) => {
     const encounter = source.encounters.find(row => row.id === id);
     if (encounter === undefined) throw new Error(`Boss panel requires its declared encounter: ${id}`);
-    const bar = new BossRowBar(panel.presentation, { id, ...panel.definition, phases: encounter.phases.map(phase => ({ at: phase.at, caption: phase.caption, name: phase.name })), ...(panel.marks === undefined ? {} : { marks: panel.marks }) }, null, {
-      lock: boss.lock, attempt: outcome => { boss.attempt(id, outcome === 'died' ? 'lost' : outcome); } });
+    // HOST-AUDIT HA19: a panel may show no captions and hold no weapons through the intro, and its fight's two moments may
+    // speak: `summoned` (a quest armed it from dormant) and `won`, each heard only as it happens in view (BossRowBar)
+    const parts = panel.parts, { cue } = boss, said = (row: BossPanelCue | undefined): (() => void) | undefined => row === undefined || cue === undefined ? undefined : () => { cue(row); };
+    const summoned = said(parts?.on?.summoned), won = said(parts?.on?.won);
+    const bar = new BossRowBar(panel.presentation, { id, ...panel.definition, phases: encounter.phases.map(phase => ({ at: phase.at, caption: parts?.captions === false ? '' : phase.caption, name: phase.name })), ...(panel.marks === undefined ? {} : { marks: panel.marks }) }, null, {
+      ...(parts?.lock === false ? {} : { lock: boss.lock }), attempt: outcome => { boss.attempt(id, outcome === 'died' ? 'lost' : outcome); },
+      ...(summoned === undefined ? {} : { summoned }), ...(won === undefined ? {} : { won }) });
     boss.died(() => { bar.playerDied(); });
     return bar;
   });

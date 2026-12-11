@@ -424,7 +424,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const summoned = new Set((shard.questHost?.stages ?? []).flatMap(stage => stage.row.stages.flatMap(entry => entry.do.flatMap(action => 'spawn' in action ? [action.spawn] : []))));
   // OF22c1: a chapter wake row's declared fight waits, as a quest page's summoned one does, for its wake cue
   for (const row of features) if (row.host === 'quest.chapter') {
-    const { spawn } = parseChapterWake(await readAssemblyInput(product, row.wake));
+    const wake = (row as { readonly wake?: Parameters<typeof readAssemblyInput>[1] }).wake; if (wake === undefined) continue; // HA19: no wake row
+    const { spawn } = parseChapterWake(await readAssemblyInput(product, wake));
     const fight = declaredWakeFight(shard, spawn);
     if (fight !== undefined && fight.own.wake === undefined) summoned.add(spawn); // HA18: a fight with its own wake flag waits for that
   }
