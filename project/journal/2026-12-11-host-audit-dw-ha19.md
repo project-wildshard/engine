@@ -12,6 +12,10 @@ for the next cut; format `plan/w3-dw-ha19` carries the fields.
   The chapter's bar said no title, retry or captions and held no weapons; with these a panel draws it the same.
 - **Saves ignore the panel.** `panel` joins `flags` and `respawn` in `encounterSaveContract.ts`: an encounter gaining its
   page panel is a page's bar, never the fight's state, so a live room saved before the switch restores after it.
+- **Saves ignore place guides.** The decision host's contract holds `quests/quests` (less its achievements), so a
+  place guide row refused every save across the switch (`Incompatible decision continuation`). It is each page's
+  pointer, never a server's state: the contract leaves `placeGuides` out too (decisions.ts), and with none the
+  contract's text is unchanged.
 - **A finale with no wake file.** The quest page with `files.director` and no `files.encounter` takes the reward anchor
   from its own director and lets each frame's director cues go (they had one listener, the wake row).
 - **The server's chapter may name no wake.** No wake row: no cue is checked against one, nothing is summoned or filed

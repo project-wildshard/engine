@@ -286,7 +286,9 @@ export class ShardDecisions {
     const moveErrors = actorMoveRules(this.moves, { spots: new Set(this.registries.spots?.keys()), fields: new Set(this.registries.fields?.keys()), strikes: new Set(this.strikes.keys()) });
     if (moveErrors.length > 0) throw new Error(moveErrors.join('; '));
     // Display and admission provenance never change the executable continuation.
-    const { achievements: _achievements, ...quests } = source.quests;
+    // HOST-AUDIT HA19: nor a quest table's place guides, each page's own pointer toward a place (never a server's state)
+    const { achievements: _achievements, ...questRows } = source.quests;
+    const quests = Object.fromEntries(Object.entries(questRows).filter(([key]) => key !== 'placeGuides'));
     this.contract = JSON.stringify({ rows: this.rows.map(decisionScriptContract), moves: this.moves, ...(this.spots.size === 0 ? {} : { spots: [...this.spots] }), actors: [...this.names], state: source.state,
       ...(this.spawnGroups.size === 0 ? {} : { spawnGroups: [...this.spawnGroups] }),
       ...(sim.borrowedActors === undefined ? {} : { borrowed: [...sim.borrowedActors].sort() }),
