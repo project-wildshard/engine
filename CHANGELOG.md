@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.139 (2026-12-10)
+
+- Release v0.1.139: 20 green commits since v0.1.138.
+- Follow a baked slug's late upload
+- Give archive transfers 20 minutes
+- Plan pages draw their climate
+- A camp's return can fade
+
 ## v0.1.138 (2026-12-10)
 
 - Release v0.1.138: 16 green commits since v0.1.137.
