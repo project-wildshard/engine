@@ -1,6 +1,7 @@
 import { populationEnvironment } from '../src/server/game/population/environment';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
-import { pineShelter as shelterProgram } from './fixtures/engine-lift/pins';
+// HOST-AUDIT Wave 2: no pinned zone ships a herd shelter since Pine r25; the made-up rows run a made-up shelter
+import { madeUpShelter as shelterProgram } from './fixtures/returnPrograms';
 import { fixtureNativeRoster } from './fixtures/native-roster';
 import { FIXTURE_HUNT_TUNING } from './fixtures/hunt-tuning';
 import { flatPopulationEnvironment } from './fixtures/population-environment';

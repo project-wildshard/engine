@@ -3,19 +3,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
-import { campedCreatures, traceWorld, zoneProduct, zoneRoom } from './fixtures/campPort';
+import { rowsProduct, traceWorld, zoneProduct, zoneRoom } from './fixtures/campPort';
 import { loadScaledMs } from './fixtures/loadBudget';
 
 // HOST-AUDIT HA15 (Z for the island zone): its herd rows moved onto camps, one camp per herd with a point per body, play
 // as its rows played. The island stands no population host of its own any more (its population is declared spawn rows
 // since ONE-FORMAT OF23), so declaring camps switches nothing else off; the rows the camps can't say (a perch home, a
-// held field) stay rows.
+// held field) stay rows. From Driftwood r20 the shipped product is the camped side and the old rows are read back from
+// its camps (`rowsProduct`: r16's rows, but one respawn fade a camp cannot say).
 
 const ZONE = 'driftwood-isle', SHARD_PROOF = '../../../shard-driftwood/src/proof.json';
 
 async function rooms(): Promise<{ old: NativeHeadlessResident; camped: NativeHeadlessResident; camps: number }> {
-  const camped = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set()));
-  return { old: await zoneRoom(await zoneProduct(ZONE)), camped: await zoneRoom(camped), camps: camped.product.shardfile.creatures.camps?.length ?? 0 };
+  const camped = await zoneProduct(ZONE);
+  return { old: await zoneRoom(await rowsProduct(ZONE)), camped: await zoneRoom(camped), camps: camped.product.shardfile.creatures.camps?.length ?? 0 };
 }
 
 test('the island on camps stands the same bodies, walks its tape the same and fights a herd blow for blow', async () => {

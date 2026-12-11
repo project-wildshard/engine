@@ -14,14 +14,18 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { serializeSimSnapshot, snapshotSimHost, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { asRows } from './fixtures/campPort';
 import { foldedPlan, shippedPlan, withPlanFile } from '../src/test/game/shippedPlan';
 
 async function shipped() {
-  const directory = builtFolder('pine-hollow'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
-  const descriptor = outputDescriptor(shard);
+  const directory = builtFolder('pine-hollow'), loaded = await loadHeadlessFolder(directory);
+  const descriptor = outputDescriptor(loaded.shardfile);
   if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
-  const assets = new Map(serverInputFiles(descriptor.index.files, shard)
+  const assets = new Map(serverInputFiles(descriptor.index.files, loaded.shardfile)
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them, with a made-up
+  // rain shelter (`asRows`)
+  const product = await asRows(loaded), shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   return { product, shard, assets, rapier };
 }

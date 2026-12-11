@@ -21,6 +21,7 @@ import { serializeSimSnapshot, snapshotSimHost, snapshotSimHostBytes } from '../
 import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { asRows } from './fixtures/campPort';
 
 const rows = JSON.parse(readFileSync('test/fixtures/forest-of23b-rows.json', 'utf8')) as {
   rows: { species: ShardRows['species']; brains: ShardCreatures['brains']; strikes: ShardRows['strikes'] };
@@ -32,11 +33,14 @@ interface ShelterSave { readonly shelters: readonly ({ readonly spot: { readonly
 const HERD = [12, 7] as const, PLAYER = [12, 57] as const, TICKS = 7200;
 
 async function shipped() {
-  const directory = builtFolder('pine-hollow'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
-  const descriptor = outputDescriptor(shard);
+  const directory = builtFolder('pine-hollow'), loaded = await loadHeadlessFolder(directory);
+  const descriptor = outputDescriptor(loaded.shardfile);
   if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
-  const assets = new Map(serverInputFiles(descriptor.index.files, shard)
+  const assets = new Map(serverInputFiles(descriptor.index.files, loaded.shardfile)
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them, with a made-up
+  // rain shelter (`asRows`)
+  const product = await asRows(loaded), shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   const shelter = await product.json('actors/shelter.json') as ShelterRows;
   return { product, shard, assets, rapier, shelter };

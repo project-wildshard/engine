@@ -5,6 +5,7 @@ import { creatureRank } from '@wildshard/format/creatureRanks';
 import { array, boolean, looseObject, number, object, optional, parse, string } from 'valibot';
 import { LEGACY_HEALTH, speciesHealth } from '../src/shared/engine/entities/species/registry';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
+import { campedShard } from '../src/shared/game/shardfile/creatureCamps';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
@@ -45,7 +46,8 @@ test('pinned Pine Hollow: the page gives every creature the health the server gi
       return { kind, aggressive: first.aggressive, tuning: first.temperament?.tuning,
         variant: (id: string | undefined) => variants.find(row => row.id === id) ?? variants[0] };
     };
-    const ranks = new Map(product.creatures.spawns.flatMap(row => row.rank === undefined ? [] : [[row.id, creatureRank(row.rank).hp] as const]));
+    // Pine r25 stands its herds and elites from camps (HOST-AUDIT HA15): a camp's rank goes on each of its bodies' rows
+    const ranks = new Map(campedShard(product).creatures.spawns.flatMap(row => row.rank === undefined ? [] : [[row.id, creatureRank(row.rank).hp] as const]));
     const actors = [...resident.host.entities.values()];
     const deer = actors.filter(actor => actor.kind === 'deer');
     expect(deer.length).toBeGreaterThan(0);

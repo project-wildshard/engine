@@ -24,6 +24,8 @@ const KNOWN: Readonly<Record<string, { readonly row: string; readonly lines: rea
   'driftwood-isle': { row: 'HS6: `bridge-sway` is a page-only pose view, and SS2 sides every view.program `both` for the slots and open arena',
     lines: ['plan view.program (poseViews)'] },
   'nine-dragon-stack': { row: 'HS6: `movers` is a page-only pose view', lines: ['plan view.program (poseViews)'] },
+  'pine-hollow': { row: 'HS6: the wildlife, skinning and hare view modules (HOST-AUDIT HA16, r25 on) are page-only views',
+    lines: ['plan view.program (poseViews)'] },
 };
 
 /** The pins whose products declare a `both` or `server` kind today: one that loses them in a re-cook fails, not skips. */

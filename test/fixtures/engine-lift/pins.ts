@@ -45,8 +45,6 @@ function inlineProgram(input: unknown, assets: ReadonlyMap<string, Uint8Array>) 
   const witness = witnessFree ? new Uint8Array(0) : assets.get(hash); if (witness === undefined) throw new Error('Missing pinned return witness');
   return { ...row, bytes: Buffer.from(witness).toString('base64'), ...(row.v2 === undefined ? {} : { v2: { ...row.v2, bytes: Buffer.from(assets.get(row.v2.artifact.hash) ?? []).toString('base64') } }) };
 }
-export const pineLife = inlineProgram(v.parse(v.object({ program: v.unknown() }), await pinePin.product.json('actors/page-life.json')).program, pinePin.assets);
-export const pineShelter = inlineProgram(v.parse(v.object({ program: v.unknown() }), await pinePin.product.json('actors/shelter.json')).program, pinePin.assets);
 // OF23e4: Pine r10 ships no species programs (its roster is declared), so this is empty from r10 on.
 import { declaredRosterPopulation } from '../../../src/server/game/population/declaredNative';
 import { parseNativePopulationRows } from '@wildshard/format/populationRoster';

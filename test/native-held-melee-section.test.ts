@@ -54,13 +54,25 @@ function swings(live: NativeHeadlessResident): { readonly crab: string; readonly
   return { crab: crab.entityId, hp, swung: nativeMeleeItem(live.host, STEP).swings() };
 }
 
+/** Driftwood r20 ships the HA14 move: its policy is `combat/items` swept and the held/melee section is gone. The OF22d2
+ *  shape puts it back as it was: the same value as the section, and no swept on the items. */
+function onSection(product: ShardFolder): ShardFolder {
+  const { swept, ...items } = product.shardfile.items;
+  if (swept === undefined) throw new Error('Driftwood ships no swept policy');
+  const section = ((name: Parameters<ShardFolder['section']>[0]) => name === 'held/melee' ? swept : product.section(name)) as ShardFolder['section'];
+  return { ...product, shardfile: { ...product.shardfile, items }, has: name => name === 'held/melee' || product.has(name), section };
+}
+
 test('a native plan with no item.swept host swings its held/melee section\'s sword', async () => {
   const fixture = await shipped(), { product } = fixture;
-  // Driftwood rev 7 (OF22e2) ships the move: its plan names no item.swept host and its policy is the held/melee section
+  // Driftwood rev 7 (OF22e2) shipped the move: its plan names no item.swept host and its policy was the held/melee
+  // section; rev 20 moved it on to combat/items (HA14), so the section is the shipped policy put back (`onSection`)
   const plan = await shippedPlan(product); // FP16b: no plan file from the SDK 0.4.30 pin on, so no host named
   expect(plan.features.map(row => row.host)).not.toContain('item.swept');
-  expect(product.has('held/melee')).toBe(true);
-  const live = await resident(fixture, product);
+  expect(product.has('held/melee')).toBe(false);
+  const old = onSection(product);
+  expect(old.has('held/melee')).toBe(true);
+  const live = await resident(fixture, old);
   try {
     expect(() => nativeMeleeItem(live.host, STEP), 'the section stands the sword').not.toThrow();
     const swung = swings(live);
@@ -70,12 +82,13 @@ test('a native plan with no item.swept host swings its held/melee section\'s swo
 }, 180_000);
 
 test('HOST-AUDIT HA14: the same policy on combat/items swept, with no held/melee section, swings the same blows', async () => {
-  const fixture = await shipped(), { product } = fixture, policy = product.section('held/melee');
-  // the policy moves as the format's `ha14-item-templates` repair moves it: the section's value, verbatim
-  const items = { ...product.shardfile.items, swept: policy as NonNullable<typeof product.shardfile.items.swept> };
-  const moved: ShardFolder = { ...product, shardfile: { ...product.shardfile, items }, has: name => name !== 'held/melee' && product.has(name) };
-  const [old, now] = [await resident(fixture, product), await resident(fixture, moved)];
+  const fixture = await shipped(), { product } = fixture;
+  // Driftwood r20 ships the move as the format's `ha14-item-templates` repair writes it: the section's value, verbatim
+  expect(product.shardfile.items.swept).toBeDefined();
+  const [old, now] = [await resident(fixture, onSection(product)), await resident(fixture, product)];
   try {
-    expect(swings(now)).toEqual(swings(old));
+    const swung = swings(now);
+    expect(swung.swung).toBe(3);
+    expect(swung).toEqual(swings(old));
   } finally { old.dispose(); now.dispose(); }
 }, 180_000);

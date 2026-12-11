@@ -8,6 +8,7 @@ import { declaresCamps } from '../src/shared/game/shardfile/creatureCamps';
 import type { SimHost } from '../src/server/engine/sim';
 import { readAssemblyInput } from '../src/server/game/shardfile/nativeAssemblyInput';
 import { campShelterGoal } from '../src/server/game/shardfile/campShelter';
+import { campGoal } from '../src/server/game/shardfile/campGoals';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import type { NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { campedCreatures, zoneProduct, zoneRoom, type ScriptSpecies } from './fixtures/campPort';
@@ -29,7 +30,7 @@ const HERD = 'pine.herd.29', PLAYER = [12, 57] as const;
 interface ShelterLook { readonly kinds: readonly string[]; readonly bigTree: number; readonly reach: number; readonly spotR: number; readonly wet: number }
 type Tree = readonly [x: number, z: number, radius: number, height: number, cover: number];
 type Room = NativeHeadlessResident;
-interface World { readonly old: Room | undefined; readonly camped: Room; readonly trees: readonly Tree[]; readonly herd: readonly string[]; readonly home: { x: number; z: number } }
+interface World { readonly old: Room | undefined; readonly camped: Room; readonly trees: readonly Tree[]; readonly herd: readonly string[]; readonly home: { x: number; z: number }; readonly shard: Pick<Shardfile, 'creatures'> }
 
 /** The herd's places: its rows in the old product, its camp's points in the port. */
 function herdPlaces(shard: Shardfile): { id: string; at: readonly number[] }[] {
@@ -40,14 +41,20 @@ function herdPlaces(shard: Shardfile): { id: string; at: readonly number[] }[] {
 
 async function rooms(): Promise<World> {
   const shipped = await zoneProduct(ZONE), product = shipped.product;
+  const rows = herdPlaces(product.shardfile);
+  const home = { x: rows.reduce((sum, row) => sum + (row.at[0] ?? 0), 0) / rows.length, z: rows.reduce((sum, row) => sum + (row.at[2] ?? 0), 0) / rows.length };
+  // the real port, once pinned (Pine r25): its own camps, shelters and tagged trees, as shipped; its big trees are the
+  // `world/tags` points its shelter names (the old shelter file is gone with the old host)
+  if (declaresCamps(product.shardfile)) {
+    const tags = (product as unknown as { section: (name: string) => unknown }).section('world/tags') as { points: { at: readonly number[]; tags: readonly string[] }[] };
+    const trees = tags.points.filter(point => point.tags.includes('crown')).map((point): Tree => [point.at[0] ?? 0, point.at[2] ?? 0, 0, 0, 0]);
+    expect(trees.length, 'the port tags its big trees').toBeGreaterThan(0);
+    return { old: undefined, camped: await zoneRoom(shipped), trees, herd: rows.map(row => row.id), home, shard: product.shardfile };
+  }
   const { look } = await product.json('actors/shelter.json') as { look: ShelterLook };
   const world = (product as unknown as { section: (name: string) => unknown }).section('server/world') as { bake: { owners: Parameters<typeof readAssemblyInput>[1] } };
   const trees = (await readAssemblyInput<{ shelterTrees: readonly Tree[] }>(product, world.bake.owners)).shelterTrees.filter(tree => tree[3] >= look.bigTree);
   const kinds = new Map(product.shardfile.rows.species.map(row => [row.id, row.kind]));
-  const rows = herdPlaces(product.shardfile);
-  const home = { x: rows.reduce((sum, row) => sum + (row.at[0] ?? 0), 0) / rows.length, z: rows.reduce((sum, row) => sum + (row.at[2] ?? 0), 0) / rows.length };
-  // the real port, once pinned: its own camps, shelters and tagged trees, as shipped
-  if (declaresCamps(product.shardfile)) return { old: undefined, camped: await zoneRoom(shipped), trees, herd: rows.map(row => row.id), home };
   const scripts = (product.has('actors/spawn-scripts') ? product.section('actors/spawn-scripts') : []) as readonly ScriptSpecies[];
   const ported = await zoneProduct(ZONE, shard => {
     const creatures = campedCreatures(shard, new Set(), scripts);
@@ -62,8 +69,12 @@ async function rooms(): Promise<World> {
   const own = sections.get('world/tags') as { tags?: unknown[]; points?: unknown[] } | undefined;
   sections.set('world/tags', { ...own, tags: [...own?.tags ?? [], { id: 'crown', meaning: 'under a big tree, out of the rain' }],
     points: [...own?.points ?? [], ...trees.map(([x, z], index) => ({ id: `tree.${String(index)}`, at: [x, 0, z], tags: ['crown'] }))] });
-  return { old: await zoneRoom(shipped), camped: await zoneRoom(ported), trees, herd: rows.map(row => row.id), home };
+  return { old: await zoneRoom(shipped), camped: await zoneRoom(ported), trees, herd: rows.map(row => row.id), home, shard: ported.product.shardfile };
 }
+
+/** The wander goal the camped room gives a body, as its brains read it (`layerHunts`): a decision row's camp goal (Pine
+ *  r25's rain shelter is its `camp.goal` script) or the declared camp shelter's. */
+const goalOf = (w: World, id: string) => campGoal(w.camped.host, w.shard, id) ?? campShelterGoal(w.camped.host, id);
 
 function weather(host: SimHost, mode: 'rain' | 'clear'): void {
   const climate = actRoutes(host).climate; if (climate === undefined || climate === null) throw new Error('No climate route');
@@ -97,7 +108,7 @@ test('the camp shelter plays as the old herd shelter: in under a tree through th
     // through the rain every member stands in under a big tree, in both: within the old spot's reach of a trunk
     // (its 2.2 m clearance plus its 3.5 m wander)
     for (const room of both) { const seen = herdAt(w, room).trees; expect(Math.max(...seen), `${name(room)} ${seen.join(' ')}`).toBeLessThan(2.2 + 3.5); }
-    expect(campShelterGoal(w.camped.host, w.herd[0] ?? '')?.r, 'the camp gives the brains a goal of the old spot\'s wander').toBe(3.5);
+    expect(goalOf(w, w.herd[0] ?? '')?.r, 'the camp gives the brains a goal of the old spot\'s wander').toBe(3.5);
     // a blow on a sheltering body: its brain answers it in both (it bolts, and the shelter holds no one there)
     for (const room of both) {
       const body = room.host.entities.get(w.herd[0] ?? ''), lead = leadPlayer(room.host); if (body === undefined) throw new Error('Missing member');
@@ -118,7 +129,7 @@ test('the camp shelter plays as the old herd shelter: in under a tree through th
     for (const [room, gaps] of nearest) expect(Math.max(...gaps), `${name(room)} ${gaps.map(gap => gap.toFixed(1)).join(' ')}`).toBeLessThan(10);
     // the camp's goals now are home or none: no body is sent to the tree in the dry
     for (const id of w.herd) {
-      const goal = campShelterGoal(w.camped.host, id);
+      const goal = goalOf(w, id);
       expect(goal === null || Math.hypot(goal.x - w.home.x, goal.z - w.home.z) < 1, id).toBe(true);
     }
   } finally { w.old?.dispose(); w.camped.dispose(); }

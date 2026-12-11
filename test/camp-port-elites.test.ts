@@ -7,25 +7,25 @@ import { populationRosterOf } from '../src/server/game/population/roster';
 import { withSectionPopulation } from '../src/server/game/shardfile/nativeAssembly';
 import type { NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
-import { campedCreatures, traceWorld, zoneProduct, zoneRoom, type ScriptSpecies } from './fixtures/campPort';
+import { NOT_ROWS, rowsProduct, traceWorld, uncampedCreatures, zoneProduct, zoneRoom, type ScriptSpecies } from './fixtures/campPort';
 import { loadScaledMs } from './fixtures/loadBudget';
 
 // HOST-AUDIT HA15 (Z for the first camp zone): the zone's creature rows moved onto camps, as its shard lane writes them,
 // play as the old host played them. Its herds and elites become camps with a point per body; the night thralls and the
 // fight's bodies stay rows (a fight's and a script's own). Declaring a camp switches the roster, habitat and rain
 // shelter off, so the fight and the night script run on their declared bodies alone.
+// From Pine r25 the shipped product is the camped side, and the old host's rows are read back from its camps
+// (`uncampedCreatures`, which gives r21's rows exactly).
 
 const ZONE = 'pine-hollow', KING = 'pine.king', CLEARING = { x: 150, z: -30 };
 const SHARD_PROOF = '../../../shard-pine-hollow/src/proof.json';
 
 async function rooms(): Promise<{ old: NativeHeadlessResident; camped: NativeHeadlessResident }> {
-  const shipped = await zoneProduct(ZONE);
-  const scripts = (shipped.product.has('actors/spawn-scripts') ? shipped.product.section('actors/spawn-scripts') : []) as readonly ScriptSpecies[];
-  return { old: await zoneRoom(shipped), camped: await zoneRoom(await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts))) };
+  return { old: await zoneRoom(await rowsProduct(ZONE)), camped: await zoneRoom(await zoneProduct(ZONE)) };
 }
-/** The elite's rivals, which the camps declare and the roster only made when called: out of the world until then. */
-const RIVAL = /\.rival\d+:/u;
-const bodiesOf = (row: string): string => row.split(' ').filter(cell => !RIVAL.test(cell)).join(' ');
+/** The elite's rivals, which the camps declare and the roster only made when called: out of the world until then; and
+ *  the hares, on their own stream (HOST-AUDIT Wave 2), which the old host never stood. */
+const bodiesOf = (row: string): string => row.split(' ').filter(cell => !NOT_ROWS.test(cell)).join(' ');
 
 test('the camps stand every body where the roster world stood it, and the walk tape lands the same blows', async () => {
   const { old, camped } = await rooms();
@@ -48,9 +48,10 @@ test('the camps stand every body where the roster world stood it, and the walk t
 test('herd and elite fights land the same blows on the same ticks: the lead stands 3 m off for 1500 ticks', async () => {
   const shipped = await zoneProduct(ZONE);
   const kinds = new Map(shipped.product.shardfile.rows.species.map(row => [row.id, row.kind]));
+  const rows = uncampedCreatures(shipped.product.shardfile).spawns;
   // a bear of a herd (its herd mates interleave with another herd's rows) and the elite whose lair is beside it
-  const bear = shipped.product.shardfile.creatures.spawns.find(row => row.group?.startsWith('pine.herd.') === true && kinds.get(row.species) === 'bear');
-  const elite = shipped.product.shardfile.creatures.spawns.find(row => row.group === 'pine.elite.blackpaw');
+  const bear = rows.find(row => row.group?.startsWith('pine.herd.') === true && kinds.get(row.species) === 'bear');
+  const elite = rows.find(row => row.group === 'pine.elite.blackpaw');
   if (bear === undefined || elite === undefined) throw new Error('Missing fighters');
   for (const id of [bear.id, elite.id]) {
     const { old, camped } = await rooms(), traces = [old, camped].map(live => {
@@ -104,8 +105,7 @@ test('limbPoses rows pose their species\' standing bodies, side by side, as the 
   const { step: _step, ...pose } = roster.limbPose;
   const king = shipped.product.shardfile.creatures.spawns.find(row => row.group === KING && row.id.endsWith('antler-king'));
   if (king === undefined) throw new Error('Missing King row');
-  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
-  const live = await zoneRoom(await zoneProduct(ZONE, shard => ({ ...campedCreatures(shard, new Set(), scripts), limbPoses: [{ id: 'crowned', species: [king.species], ...pose } as never,
+  const live = await zoneRoom(await zoneProduct(ZONE, shard => ({ ...shard.creatures, limbPoses: [{ id: 'crowned', species: [king.species], ...pose } as never,
     { id: 'herd', species: ['zz-unstood'], ...pose } as never] })));
   try {
     const saved = live.host.adapters.get('limbs.crowned')?.snapshot() as { bodies: { id: string }[] } | undefined;
@@ -118,7 +118,7 @@ test('limbPoses rows pose their species\' standing bodies, side by side, as the 
 test('a shard of camps with no roster file still stands its elites and its spawn scripts', async () => {
   const shipped = await zoneProduct(ZONE);
   const scripts = shipped.product.section('actors/spawn-scripts') as readonly (ScriptSpecies & { step: string })[];
-  const camped = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts));
+  const camped = await zoneProduct(ZONE, shard => shard.creatures);
   const product = { ...camped.product, hasFile: (path: string) => path !== 'actors/roster.json' && camped.product.hasFile(path) };
   const live = await zoneRoom({ ...camped, product });
   try {
@@ -132,11 +132,9 @@ test('a shard of camps with no roster file still stands its elites and its spawn
 }, loadScaledMs(120_000));
 
 test('a spawn script that can hold more bodies of one variant than its camp lends is refused by name, never left short', async () => {
-  const shipped = await zoneProduct(ZONE);
-  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
   // the night script holds up to five elk thralls at once (four roams and a race); lend it one
   const camped = await zoneProduct(ZONE, shard => {
-    const creatures = campedCreatures(shard, new Set(), scripts);
+    const creatures = shard.creatures;
     let kept = 0;
     return { ...creatures, spawns: creatures.spawns.filter(row => row.group !== 'pine.night' || row.variant !== 'thrall' || row.species !== shard.creatures.spawns.find(spawn => spawn.group === 'pine.night' && spawn.variant === 'thrall')?.species || kept++ === 0) };
   });
@@ -144,12 +142,10 @@ test('a spawn script that can hold more bodies of one variant than its camp lend
 }, loadScaledMs(120_000));
 
 test('a kept plan that names population hosts is refused by name on a shard of camps, and runs as written on the old', async () => {
-  const shipped = await zoneProduct(ZONE);
-  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
-  const camped = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts));
+  const camped = await zoneProduct(ZONE);
   // a legacy plan that hand-picks the roster and leaves its elites and night script out
   const legacy = [{ host: 'population.roster', rows: { file: 'actors/roster.json' } }] as Parameters<typeof withSectionPopulation>[1];
-  expect(await withSectionPopulation(shipped.product, legacy), 'the old shard runs it as stored (CP16)').toEqual(legacy);
+  expect(await withSectionPopulation((await rowsProduct(ZONE)).product, legacy), 'the old shard runs it as stored (CP16)').toEqual(legacy);
   await expect(withSectionPopulation(camped.product, legacy)).rejects.toThrow('its native plan names population.roster: drop those rows');
   // with no population rows the camps stand the family: its elites and every script no elite owns
   const family = (await withSectionPopulation(camped.product, [])).map(row => row.host);
@@ -159,12 +155,11 @@ test('a kept plan that names population hosts is refused by name on a shard of c
 
 test('a declared body scheduler stands the roster\'s with no roster file: the same bodies and blows on the same ticks', async () => {
   const shipped = await zoneProduct(ZONE);
-  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
   const roster = JSON.parse(new TextDecoder().decode(await shipped.product.file('actors/roster.json'))) as { hunt: { bands: { states: string[]; scripted?: boolean } } };
   const { states, scripted } = roster.hunt.bands;
-  const withRoster = await zoneProduct(ZONE, shard => campedCreatures(shard, new Set(), scripts));
+  const withRoster = await zoneProduct(ZONE, shard => shard.creatures);
   // the format's `creatures.schedule` (0.102): what the roster file's hunt bands said, as a row
-  const scheduled = await zoneProduct(ZONE, shard => ({ ...campedCreatures(shard, new Set(), scripts), schedule: { states, ...scripted === undefined ? {} : { scripted } } }) as never);
+  const scheduled = await zoneProduct(ZONE, shard => ({ ...shard.creatures, schedule: { states, ...scripted === undefined ? {} : { scripted } } }) as never);
   const rosterless = { ...scheduled, product: { ...scheduled.product, hasFile: (path: string) => path !== 'actors/roster.json' && scheduled.product.hasFile(path) } };
   const a = await zoneRoom(withRoster), b = await zoneRoom(rosterless);
   try {

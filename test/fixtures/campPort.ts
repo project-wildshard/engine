@@ -12,6 +12,7 @@ import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../../src/shared/host/tickProtocol';
 import { builtFolder } from '../../src/test/game/builtFolder';
+import { madeUpShelter } from './returnPrograms';
 
 /**
  * HOST-AUDIT HA15 port fixtures: a zone's shipped creature rows moved onto `actors/creatures` camps, as its shard lane
@@ -74,6 +75,48 @@ export function campedCreatures(shard: Shardfile, owned: ReadonlySet<string>, sc
   return v.parse(CreaturesSchema, creatures);
 }
 
+/** Ids of the bodies the camps stand that the old host never stood as rows: an elite's rivals (the roster made them
+ *  when its script called) and a camp on its own stream (HOST-AUDIT Wave 2's hidden bodies, Pine's hares). */
+export const NOT_ROWS = /(?:\.rival\d+|^pine\.hares\.\d+)(?=:|$)/u;
+
+/**
+ * The inverse of `campedCreatures`, for a zone whose shard lane shipped its camps (Pine r25, Driftwood r20): the old
+ * host's rows, read back from the camps' points (place, yaw, variant, scale, seed, id, the camp's id as the group), in
+ * the old rows' order (`creature:<n>` ascending, the named rows where the product keeps them). Checked against the last
+ * pins of rows when the camps were pinned: Pine r21 back exactly; Driftwood r16 but one `respawnWhen.fade` (1.5 s on
+ * creature:21), which a camp's respawn cannot say. The camps go, so the old roster, habitat and rain shelter stand.
+ */
+export function uncampedCreatures(shard: Shardfile): Shardfile['creatures'] {
+  const made: SpawnRow[] = [];
+  for (const camp of shard.creatures.camps ?? []) {
+    if (camp.stream === 'own') continue;
+    if (camp.points === undefined) throw new Error(`Camp ${camp.id} draws its bodies: no rows to read back`);
+    for (const point of camp.points) {
+      if (NOT_ROWS.test(point.id ?? '')) continue;
+      if (point.id === undefined || point.variant === undefined || point.yaw === undefined || point.seed === undefined || typeof point.scale !== 'number') throw new Error(`Camp ${camp.id} has a drawn point`);
+      const respawn = camp.respawn, when = respawn === undefined ? {} : {
+        ...(respawn.spread === undefined ? {} : { spread: respawn.spread }), ...(respawn.away === undefined ? {} : { away: respawn.away }) };
+      made.push({ at: [...point.at], brain: camp.brain, group: camp.id, id: point.id, scale: point.scale, seed: point.seed, species: camp.species,
+        strike: camp.strike, variant: point.variant, yaw: point.yaw,
+        ...(camp.rank === undefined ? {} : { rank: camp.rank }),
+        ...(camp.leash === undefined ? {} : { leash: camp.leash }),
+        ...(camp.tags === undefined ? {} : { tags: camp.tags }),
+        ...(respawn === undefined ? {} : { respawn: respawn.after, ...(Object.keys(when).length === 0 ? {} : { respawnWhen: when }) }) });
+    }
+  }
+  const number = (row: SpawnRow): number | undefined => { const at = /^creature:(\d+)$/u.exec(row.id)?.[1]; return at === undefined ? undefined : Number(at); };
+  made.sort((a, b) => (number(a) ?? 0) - (number(b) ?? 0));
+  // each made row goes before the first kept `creature:<n>` row past it; with none, after the last kept one, or first
+  const spawns = [...shard.creatures.spawns];
+  for (const row of made) {
+    const n = number(row) ?? 0, past = spawns.findIndex(kept => (number(kept) ?? -1) > n);
+    const last = spawns.reduce((at, kept, index) => number(kept) === undefined ? at : index, -1);
+    spawns.splice(past !== -1 ? past : last + 1, 0, row);
+  }
+  const { camps: _camps, population: _population, ...rest } = shard.creatures;
+  return v.parse(CreaturesSchema, { ...rest, spawns });
+}
+
 /** A zone's shipped product, and a copy whose creatures `edit` rewrites (the rest, its sections included, shared). */
 export async function zoneProduct(slug: string, edit?: (shard: Shardfile) => Shardfile['creatures']): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
   const directory = builtFolder(slug), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
@@ -85,6 +128,41 @@ export async function zoneProduct(slug: string, edit?: (shard: Shardfile) => Sha
   const assets = new Map(serverInputFiles(descriptor.index.files, shardfile)
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
   return { product: edit === undefined ? product : { ...product, shardfile }, assets };
+}
+
+/** The made-up herd shelter's tuning: a forest's (big trees from 20 m, the bodies 2.2 m off a trunk and 3.5 m about it). */
+const SHELTER_LOOK = { kinds: ['deer', 'elk', 'boar'], bigTree: 20, reach: 90, clear: 2.2, spotR: 3.5, homeR: 10, homeHold: 90, wet: 0.3, dry: 0.05,
+  heightBias: 0.8, coverBias: 12 };
+const SHELTER = 'actors/shelter.json', ROSTER = 'actors/roster.json', WEATHER = 'world/weather.json';
+
+/**
+ * The old host's product from a product that ships camps (a fresh load: its sections are its own): its rows read back
+ * (`uncampedCreatures`), the camps' own sim scripts (a script that commands `camp.*`, Pine r25's camp-goal rain shelter)
+ * cut with them, and, where the zone ships a roster but no herd shelter (Pine from r25), a made-up herd shelter
+ * (`madeUpShelter`; ZONE-SNAPSHOTS J507, no zone copy) on the roster's own environment and the zone's weather step, so
+ * the old roster, elites, night script and rain shelter all stand.
+ */
+export async function asRows(product: ShardFolder): Promise<ShardFolder> {
+  const shardfile: Shardfile = { ...product.shardfile, creatures: uncampedCreatures(product.shardfile) };
+  const sections = outputDescriptor(shardfile)?.sections as Map<string, unknown> | undefined;
+  if (sections === undefined) throw new Error('Missing sections');
+  const scripts = sections.get('sim/scripts');
+  if (Array.isArray(scripts)) sections.set('sim/scripts', scripts.filter(row => !(v.is(v.looseObject({ commands: v.array(v.string()) }), row) && row.commands.some(command => command.startsWith('camp.')))));
+  if (product.hasFile(SHELTER) || !product.hasFile(ROSTER) || !product.hasFile(WEATHER)) return { ...product, shardfile };
+  const roster = v.parse(v.looseObject({ environment: v.string(), step: v.string(), limit: v.number() }), JSON.parse(new TextDecoder().decode(await product.file(ROSTER))));
+  const weather = v.parse(v.looseObject({ air: v.looseObject({ step: v.string() }) }), JSON.parse(new TextDecoder().decode(await product.file(WEATHER))));
+  const shelter = { environment: roster.environment, herdLimit: roster.limit, look: SHELTER_LOOK, program: madeUpShelter, roster: roster.step,
+    step: 'marsh.rain-shelter', weather: weather.air.step };
+  const bytes = new TextEncoder().encode(JSON.stringify(shelter));
+  return { ...product, shardfile, hasFile: name => name === SHELTER || product.hasFile(name),
+    file: name => name === SHELTER ? Promise.resolve(bytes) : product.file(name),
+    json: ((name: string) => name === SHELTER ? Promise.resolve(shelter) : product.json(name as never)) as ShardFolder['json'] };
+}
+
+/** `asRows` of a zone's shipped product, with the server files a room reads. */
+export async function rowsProduct(slug: string): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
+  const shipped = await zoneProduct(slug, uncampedCreatures);
+  return { product: await asRows(shipped.product), assets: shipped.assets };
 }
 
 /** A room resident on a product. */

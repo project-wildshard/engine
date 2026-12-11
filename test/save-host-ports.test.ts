@@ -16,7 +16,7 @@ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { openCellWorld } from '../src/server/host/standalone/cellWorld';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
-import { campedCreatures, traceWorld, zoneProduct, type ScriptSpecies } from './fixtures/campPort';
+import { rowsProduct, traceWorld, zoneProduct } from './fixtures/campPort';
 import { loadScaledMs } from './fixtures/loadBudget';
 
 const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
@@ -75,9 +75,9 @@ test.each([true, false])('a room saved before the senses port restores whole on 
 }, loadScaledMs(240_000));
 
 test('a room saved before the camps port opens on the camps with its progress', async () => {
-  const SLUG = 'pine-hollow', shipped = await zoneProduct(SLUG);
-  const scripts = shipped.product.section('actors/spawn-scripts') as readonly ScriptSpecies[];
-  const camped = await zoneProduct(SLUG, shard => campedCreatures(shard, new Set(), scripts));
+  // Pine r25 ships the camps port: the room saved before it is r21's, its rows read back from the camps (`rowsProduct`)
+  const SLUG = 'pine-hollow', shipped = await rowsProduct(SLUG);
+  const camped = await zoneProduct(SLUG);
   const old = await room(shipped);
   traceWorld(old, walk(120));
   // progress the room made: a step reached, a record kept, a receipt filed

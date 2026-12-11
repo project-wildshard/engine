@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
+import { campedShard } from '../src/shared/game/shardfile/creatureCamps';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
@@ -44,12 +45,14 @@ test('Driftwood spawns, moves, kills and returns its declared population headles
   const live = await resident();
   let restored: NativeHeadlessResident | undefined;
   try {
-    // spawning: every declared spawn row (Driftwood rev 7, OF22e2) stands in the world; the Captain waits out of it for his wake
+    // spawning: every declared spawn row (Driftwood rev 7, OF22e2) and, from rev 20, every camp's body (the rows its
+    // camps stand as, `campedShard`) stands in the world; the Captain waits out of it for his wake
+    const rows = campedShard(shard).creatures.spawns;
     const born = populationCensus(live.host);
-    expect(born.bodies.map(body => body.id).sort()).toEqual(shard.creatures.spawns.map(row => row.id).sort());
+    expect(born.bodies.map(body => body.id).sort()).toEqual(rows.map(row => row.id).sort());
     expect(born.kinds).toEqual({ captain: { alive: 0, fallen: 1 }, boar: { alive: 11, fallen: 0 }, bear: { alive: 2, fallen: 0 }, crab: { alive: 9, fallen: 0 }, monkey: { alive: 11, fallen: 0 }, sailor: { alive: 1, fallen: 0 } });
     expect(born.alive).toBe(34);
-    expect(shard.creatures.spawns.find(row => row.id === PRACTICE)?.species).toBe('creature.crab');
+    expect(rows.find(row => row.id === PRACTICE)?.species).toBe('creature.crab');
     const wire = JSON.stringify(born); // plain JSON: no live body, vector or clock
     expect(JSON.parse(wire)).toEqual(born);
 

@@ -22,6 +22,7 @@ import { populationCensus } from '../src/shared/game/population/census';
 import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { asRows } from './fixtures/campPort';
 
 const rows = JSON.parse(readFileSync('test/fixtures/forest-of23b-rows.json', 'utf8')) as {
   rows: { species: ShardRows['species']; brains: ShardCreatures['brains']; strikes: ShardRows['strikes'] };
@@ -32,12 +33,15 @@ const DEER = 'of23b.deer', BOAR = 'of23b.boar', TICKS = 600;
 const HOLD = [0, -228] as const;
 
 async function shipped() {
-  const directory = builtFolder('pine-hollow'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
-  const descriptor = outputDescriptor(shard);
+  const directory = builtFolder('pine-hollow'), loaded = await loadHeadlessFolder(directory);
+  const descriptor = outputDescriptor(loaded.shardfile);
   if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
   // every file the product holds: Pine r8's declared herds read their skin rigs
   const assets = new Map(descriptor.index.files
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them, with a made-up
+  // rain shelter (`asRows`)
+  const product = await asRows(loaded), shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   return { product, shard, assets, rapier };
 }
