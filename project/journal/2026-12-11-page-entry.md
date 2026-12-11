@@ -41,3 +41,27 @@ than the last (4.6 s to 89 s) as they shared the link. The spawn download's own 
 part once per row (`readCookedResponse(…, ports.fetch(member.part))`): the page's member reads got a shared read in QA 11-28
 row 2 (b458795d0), the download loop did not. Now it uses the same `sharedCookedMember` (one read per part, kept 16 MiB), its
 fetch no one reader's signal. `test/cooked-part-reads.test.ts` fails on the old loop (six rows, six fetches) and passes now.
+
+## "Terrain seams · 0 batches": what it waits on
+
+Not fixed outright; the finding, with evidence. The line (`session.ts` 508) stays up through four waits in a row: the road's
+strip book and every block it names, fetched at once from the page's origin (`readGridStripsOrSeeds`; on Pine about a dozen
+`grid-strip-mesh-*.bin` of 0.5 to 1.5 MB), the seam plans when no compiled strips match, native generation (it counts a batch
+only after a 12 ms slice, so seeded or compiled roads count none), and then the road grain and sign workers
+(`roadGrainPreparation.ts`, `roadSignPreparation.ts`), each with a 30 s deadline started when the worker is created. None of the
+fetches is a named wait or reports bytes, so the card says "0 batches" with nothing moving.
+
+It is tied to slow fetches through the workers. The staging walk's stalled row read "World assembly · Terrain seams · 0 batches
+28.6 s" beside "worker grain uses original painting: worker deadline" and the same for signs: the step sat out the workers' 30 s.
+The staging Pine request log shows why a worker can be that late: the two worker scripts (7 and 8 KB) waited 6.9 s for their
+first byte, queued behind the strip meshes and the cooked part's repeated 9 MB reads; on a slower link that queue passes 30 s.
+Throttled locally (600 ms RTT, 8 Mbit/s, no part repeats on Dunes or Driftwood) World assembly took 4 to 9 s and no worker missed
+its deadline. The part fix above takes the largest load off that queue. The 186 s on "Joining the world": on a fresh device
+the page asks the Name before it joins (`askNameToJoin`), and a headless run that does not answer sits there for good (this
+lane's staging probe did, screenshot in its scratch); the walk's own case also had socket closes, not established either way.
+
+Plan note (follow-up rows for the loading plan, not built here):
+- road workers: start each worker's deadline once its script has answered (or preload both scripts with the boot modules), so
+  a slow script is not counted as a worker fault;
+- name the road's strip, shape and plan reads as waits with their bytes on the card ("Road strips · 3.2 of 9.8 MB");
+- fetch the strip blocks a few at a time rather than all at once beside the spawn download.

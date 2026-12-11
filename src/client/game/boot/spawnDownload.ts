@@ -868,7 +868,7 @@ export function downloadSpawnManifest(address: SpawnManifestAddress, ports: Spaw
                 const source = new URL(url), page = new URL(base);
                 const member = source.origin === page.origin ? cookedMember(source.pathname) : undefined;
                 // page-entry (staging 2026-12-11): every member row shares its part's one read, as the page's reads do (QA 11-28
-                // row 2); Pine's grid download read one 9.2 MB part about 40 times, 409 MB over the network for a 95 MB zone. The
+                // row 2); one zone's grid download read one 9.2 MB part about 40 times, 409 MB over the network for 95 MB. The
                 // shared read is no one reader's: a cancelled job ends its own waits, never a page read's of the same part
                 if (member !== undefined) return sharedCookedMember(source, member, () => ports.fetch(member.part, new AbortController().signal), signal);
                 // SA48: a slug placed after the build reads its loose files from its upload's own folder in the store
