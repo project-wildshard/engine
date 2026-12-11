@@ -37,7 +37,15 @@ export interface DeclaredBossPanel {
   readonly phases?: readonly number[];
   /** HOST-AUDIT HA28: the sub-line under the bar: a declared field or an engine read */
   readonly sub?: Binding;
+  /** HOST-AUDIT HA19: false: the bar shows no phase captions */
+  readonly captions?: boolean;
+  /** HOST-AUDIT HA19: false: the intro holds no weapons */
+  readonly lock?: boolean;
+  /** HOST-AUDIT HA19: what the fight's moments say on the page: armed from dormant by a quest, and won */
+  readonly on?: { readonly summoned?: BossPanelCue; readonly won?: BossPanelCue };
 }
+/** HOST-AUDIT HA19: what one boss panel moment says: a toast, a sting and the combat score's intensity */
+export interface BossPanelCue { readonly toast?: string; readonly sting?: 'pickup' | 'death' | 'chunk' | 'dawn'; readonly combat?: number }
 /** a label (and optional engine icon) on one of the shared touch discs */
 export interface DeclaredRelabel { readonly kind: 'relabel'; readonly id: string; readonly spot: DiscSpot; readonly label: string; readonly icon: IconId | null }
 /** a text section inside a menu tab */
@@ -54,6 +62,8 @@ export interface DeclaredBoss {
   readonly marks?: readonly number[];
   /** HOST-AUDIT HA28: the panel's sub-line: what it reads, and the bar's line it shows on */
   readonly sub?: { readonly binding: Binding; readonly show: (text: string) => void };
+  /** HOST-AUDIT HA19: the panel's captions, intro hold and moments, as it declares them */
+  readonly parts?: Pick<DeclaredBossPanel, 'captions' | 'lock' | 'on'>;
 }
 /** the shared HUD verbs, frame systems, scope and field reads a declaration set draws with */
 export interface DeclaredHudPorts {
@@ -120,7 +130,9 @@ export function mountDeclaredHud(list: readonly DeclaredHud[], ports: DeclaredHu
       const bar = ports.bossRoot === undefined ? new BossBar() : new BossBar(ports.bossRoot);
       ports.scope.onDispose(() => { bar.scope.dispose(); });
       bosses.set(d.encounter, { presentation: bar, definition: { name: d.name, title: d.title, retryTitle: d.retry }, ...(d.phases === undefined ? {} : { marks: d.phases }),
-        ...(d.sub === undefined ? {} : { sub: { binding: d.sub, show: (text: string) => { bar.setSub(text); } } }) });
+        ...(d.sub === undefined ? {} : { sub: { binding: d.sub, show: (text: string) => { bar.setSub(text); } } }),
+        ...(d.captions === undefined && d.lock === undefined && d.on === undefined ? {} : { parts: { ...(d.captions === undefined ? {} : { captions: d.captions }),
+          ...(d.lock === undefined ? {} : { lock: d.lock }), ...(d.on === undefined ? {} : { on: d.on }) } }) });
     } else ports.hud.relabel(d.spot, d.label, d.icon === null ? '' : icon(d.icon));
   }
   if (counters.size > 0 || gated.length > 0) ports.system({ id: 'engine.declared.counters', phase: 'late', run: () => {

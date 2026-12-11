@@ -933,9 +933,16 @@ export class ShardfileClient {
   }
 }
 
-/** What a page's declared boss panel does: hold its weapons through the intro, count an attempt, hear its player die. */
-function bossPanelPorts(ctx: ShardContext, play: { readonly weapons: { setEnabled: (on: boolean) => void } }): BossPanelPorts {
+/** What a page's declared boss panel does: hold its weapons through the intro, count an attempt, hear its player die, and
+ *  (HOST-AUDIT HA19) say a moment's cue: its toast in the HUD, its sting and its combat score, as a quest's effects do. */
+function bossPanelPorts(ctx: ShardContext, play: { readonly weapons: { setEnabled: (on: boolean) => void }; readonly hud: { toast: (text: string) => void };
+  readonly music: { sting: (name: 'pickup' | 'death' | 'chunk' | 'dawn') => void; combat: (intensity?: number) => void } }): BossPanelPorts {
   return { lock: on => { play.weapons.setEnabled(!on); },
     attempt: (boss, outcome) => { ctx.app.events.emit('boss.attempt', { boss, outcome }); },
-    died: then => { ctx.on('player.died', ({ actor }) => { if (actor === ctx.app.player) then(); }); } };
+    died: then => { ctx.on('player.died', ({ actor }) => { if (actor === ctx.app.player) then(); }); },
+    cue: ({ toast, sting, combat }) => {
+      if (toast !== undefined) play.hud.toast(toast);
+      if (combat !== undefined) play.music.combat(combat);
+      if (sting !== undefined) play.music.sting(sting);
+    } };
 }

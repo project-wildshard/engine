@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { installQuestGuides } from './questGuides';
+import { placeGuideRows, placeGuideSource } from './placeGuides';
 import { installCompendiumAchievements } from './compendiumAchievements';
 import { lendViewValues } from '../shardfile/clientViewProgram';
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
@@ -274,8 +275,12 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   facets.motion = mover?.motion ?? null;
   const director = facets.director = rows.files.director === undefined ? null : await readChapterDirector(ctx, rows.files.director);
   if (director !== null) { ui.retainRoot(director.caption.root, () => { director.caption.show(false); }); scope.onDispose(() => { director.caption.root.remove(); }); }
+  // HOST-AUDIT HA19: with no wake file the page's own director runs the finale, and its cues have no listener here (the
+  // fight's `ui` boss panel says its moments), so each frame's are let go
+  const looseCues = rows.files.encounter === undefined;
   update((dt, t) => {
     talks.update(dt, t, world.player.position); mover?.update(); director?.update(dt);
+    if (looseCues) director?.takeCues();
     if (!practiceRoom.open) chapter.chip.update(t, world.player);
   }, rows.systems.talks);
   update(cable.update, rows.systems.cable);
@@ -283,23 +288,28 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   const places = chapter.discover(rows.places ?? (content?.places ?? []).map(site => { const p = place(site.at);
     return { id: site.id, label: site.label, x: p.x, z: p.z, r: site.r, quiet: rows.quietPlaces.includes(site.id) }; }));
   adventure.places = places;
-  let guide: PlaceGuide<Places['points'][number]> | null = null;
+  const guides: PlaceGuide<Places['points'][number]>[] = [];
   const flock = d?.flock ?? null;
-  if (content !== null && rows.systems.guide !== undefined) {
+  const installGuide = (source: string, schedule: { readonly wander: number; readonly idle: number; readonly idleSpeed: number; readonly cooldown: number; readonly retry: number }, height: number): void => {
     // HOST-AUDIT HA16: with no ambient flock named, the guide's requests are lent to the scope's view programs under the
-    // guide's system id (`requests` so far, and the last target's `x` and `z`); the shard's own view module flies them
+    // guide's source (`requests` so far, and the last target's `x` and `z`); the shard's own view module flies them
     const request = { requests: 0, x: 0, z: 0 };
-    if (flock === null) lendViewValues(scope, rows.systems.guide, field => field === 'requests' ? request.requests : field === 'x' ? request.x : field === 'z' ? request.z : Number.NaN);
+    if (flock === null) lendViewValues(scope, source, field => field === 'requests' ? request.requests : field === 'x' ? request.x : field === 'z' ? request.z : Number.NaN);
     const fly = (target: { readonly x: number; readonly z: number }): boolean => {
       if (flock !== null) return flock.guide(world.player.position, target.x, target.z);
       request.requests++; request.x = target.x; request.z = target.z; return true;
     };
-    const height = rows.guideHeight ?? Infinity; guide = new PlaceGuide<Places['points'][number]>({ distance: 'edge', min: 0, schedule: { kind: 'idle', ...content.guide } },
+    const { wander, idle, idleSpeed, cooldown, retry } = schedule;
+    const guide = new PlaceGuide<Places['points'][number]>({ distance: 'edge', min: 0, schedule: { kind: 'idle', wander, idle, idleSpeed, cooldown, retry } },
       { points: () => places.points, discovered: places.discovered, position: () => world.player.position, fly });
-    const liveGuide = guide;
+    guides.push(guide);
     update(dt => { if (dt > 0 && h.hud.entered && !h.hud.paused && world.player.position.y <= height)
-      liveGuide.update(dt, Math.hypot(world.player.velocity.x, world.player.velocity.z)); }, rows.systems.guide);
-  }
+      guide.update(dt, Math.hypot(world.player.velocity.x, world.player.velocity.z)); }, source);
+  };
+  // HOST-AUDIT HA19: the quest table's place guides (placeGuides.ts), else the discovery file's guide on the page's system
+  const tableGuides = placeGuideRows(ctx.product.shardfile.quests), oldGuide: unknown = content === null ? undefined : Reflect.get(content, 'guide');
+  if (tableGuides.length > 0) for (const row of tableGuides) installGuide(placeGuideSource(row), row, row.below ?? Infinity);
+  else if (content !== null && oldGuide !== undefined && rows.systems.guide !== undefined) installGuide(rows.systems.guide, oldGuide as Parameters<typeof installGuide>[1], rows.guideHeight ?? Infinity);
   if (rows.chapter.completion) adventure.complete = installCompletion(ctx, flags, h.progress, adventure.spine.objective.root, anchors);   // before the finale: its reward hands over to the card
   if (rows.boss !== undefined && rows.files.encounter !== undefined) {
     const pool = place(rows.boss.pool);
@@ -307,7 +317,14 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
     setAnchor(rows.boss.reward, finale.rewardAt);
     adventure.finale = { get actor() { return finale.actor; }, rewardAt: finale.rewardAt, rewardPose: finale.rewardPose };
   }
-  scope.onDispose(flags.onChange((flag, on) => { ironDrop?.bindGuardFlags(flags.all); if (on && !flag.startsWith('plate:')) guide?.progressed(); }));
+  // HOST-AUDIT HA19: a finale with no wake file: its fight is declared and draws its `ui` boss panel, and the reward anchor is
+  // the page's own director's (`files.director`)
+  else if (rows.boss !== undefined) {
+    if (director === null || director.rewardAt === null || director.rewardPose === undefined) throw new Error('A finale with no wake file needs its director and reward');
+    setAnchor(rows.boss.reward, director.rewardAt);
+    adventure.finale = { actor: null, rewardAt: director.rewardAt, rewardPose: director.rewardPose };
+  }
+  scope.onDispose(flags.onChange((flag, on) => { ironDrop?.bindGuardFlags(flags.all); if (on && !flag.startsWith('plate:')) for (const guide of guides) guide.progressed(); }));
   if (rows.files.returns !== undefined) adventure.ecology = installPageReturns(ctx, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await ctx.product.file(rows.files.returns))));
 
   // the slow gate: E350 F-J1, a perf lap's teleports discover no place
