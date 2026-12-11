@@ -9,3 +9,6 @@ rows build: bull at dusk identical over 1000 rows (player dies at tick 955, as o
 This pins r26 so that no engine release names the elite rivals. The shard-pin run (48701699854) made the two commits,
 rebased here onto 0245718a0. All 187 engine test files that read Pine's pin pass on r26 (1507 tests). The release
 lane for v0.1.139 waits on this pin.
+
+The first push (fe5a052b2) sent only this journal; main-push kept the two shard-pin commits back (row 58). They go
+in the next push with ALLOW_CARRY=1 (J381), as Pine r25's did in 5c2cce7dd.
