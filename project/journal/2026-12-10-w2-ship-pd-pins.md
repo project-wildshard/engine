@@ -73,3 +73,21 @@ script sets, before `campShelterGoal`.
 **Left for HA15 D:** shelter-contract.yml (report only, daily) defaults to
 Pine and reads `actors/shelter.json`. No pinned zone ships one now, so it
 will throw (continue-on-error) until the old shelter host and its job go.
+
+## The register follows the pins
+
+The push gate's split suite found host-register-feed red on the new pins
+(my widened run had missed it: it names no zone).
+`host-ruler.mjs --feed` gives:
+
+- Page features go from 29 to 27 and file families from 68 to 67 one-user
+  counts.
+- `installClientAmbientLife` has no users left: Driftwood r20's ambient life
+  is a view module. A silly row with no users fails the register's own check,
+  so it is `dead` now, with the reason in its note.
+
+At first the feed also wanted the `dead` row for `population/shelter.ts` to
+list Driftwood, Nalati and Pine. That came from w3-deletes' HA9 bridge
+(e0cc4fa04), which took the shelter host out of the switch the ruler reads.
+w3-deletes fixed it forward on main (6e68dde49), and on that main the feed
+asks for nothing more.
