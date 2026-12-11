@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.140 (2026-12-11)
+
+- Release v0.1.140: 4 green commits since v0.1.139.
+- Wave 3 deletes, format 0.111
+- Warn of live uploads past pins
+- Land 22 uploads v0.1.139 reverted
+- Engine v0.1.139 released
+
 ## v0.1.139 (2026-12-10)
 
 - Release v0.1.139: 20 green commits since v0.1.138.
