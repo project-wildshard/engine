@@ -747,9 +747,9 @@
     {
       "slug": "sunscar-dunes",
       "name": "Signal Dunes",
-      "uploadNumber": 13,
-      "hash": "a4a4504d37a24bb6bd57e68c9f1d17ad08791515a78634ef5df52b85ff6fa444",
-      "shardVersion": "0.0.12"
+      "uploadNumber": 16,
+      "hash": "ea359fb0e1a103b2be39c1338d5ac824135d297cfbc82e39d5c20a8f75d07ec5",
+      "shardVersion": "0.0.15"
     },
     {
       "slug": "mossgate",

@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "a9ae4411d23f1cedfa8a15c67775aec2b35aaf48164ea9192d304db5f1e15141",
+  "catalogueHash": "eccc61769f0af91e45fd8e6ccb41e107cc29c3d14e2bc82ae361d8a7fbe8bfdb",
   "releaseHash": "d639f81bd431db84913e6c87bec671e340175488a11cf52e1e7c9963da372a5c",
   "catalogue": {
     "version": 0,
@@ -630,9 +630,9 @@
       {
         "slug": "far-reach",
         "name": "Sky Reach",
-        "uploadNumber": 14,
-        "shardVersion": "0.0.14",
-        "hash": "59912cdef081558f0dac8b301a76a7a2b8f3904e914d4edf4458b1f8a92647dd"
+        "uploadNumber": 15,
+        "shardVersion": "0.0.15",
+        "hash": "61abc64754c0e77f4fd5ad7c0c388497a7e64f769aa4e6446e5e69dd4b0f165e"
       },
       {
         "slug": "glowfen",
@@ -665,9 +665,9 @@
       {
         "slug": "nine-dragon-stack",
         "name": "Nine Dragon Stack",
-        "uploadNumber": 17,
-        "shardVersion": "0.0.16",
-        "hash": "f3a4b4af2919771773c9baef5c421908bec5f946b1d2d795694c761d240dc10b"
+        "uploadNumber": 18,
+        "shardVersion": "0.0.17",
+        "hash": "0482ec7bf67ccdf4cf71f0b05a2990a3c8a62303ffab97abeb2d061777c1a0bc"
       },
       {
         "slug": "open-plot-alien-plain",
@@ -798,9 +798,9 @@
       {
         "slug": "sunscar-dunes",
         "name": "Signal Dunes",
-        "uploadNumber": 15,
-        "shardVersion": "0.0.14",
-        "hash": "faeaf76603d238563048858af8daf24c313948feb6de21df3cc57fd9fc6ea6f5"
+        "uploadNumber": 16,
+        "shardVersion": "0.0.15",
+        "hash": "ea359fb0e1a103b2be39c1338d5ac824135d297cfbc82e39d5c20a8f75d07ec5"
       }
     ],
     "missing": []
@@ -822,10 +822,10 @@
     },
     {
       "slug": "far-reach",
-      "uploadNumber": 14,
-      "shardVersion": "0.0.14",
-      "hash": "59912cdef081558f0dac8b301a76a7a2b8f3904e914d4edf4458b1f8a92647dd",
-      "bytes": 55776768
+      "uploadNumber": 15,
+      "shardVersion": "0.0.15",
+      "hash": "61abc64754c0e77f4fd5ad7c0c388497a7e64f769aa4e6446e5e69dd4b0f165e",
+      "bytes": 55729152
     },
     {
       "slug": "glowfen",
@@ -857,10 +857,10 @@
     },
     {
       "slug": "nine-dragon-stack",
-      "uploadNumber": 17,
-      "shardVersion": "0.0.16",
-      "hash": "f3a4b4af2919771773c9baef5c421908bec5f946b1d2d795694c761d240dc10b",
-      "bytes": 148939264
+      "uploadNumber": 18,
+      "shardVersion": "0.0.17",
+      "hash": "0482ec7bf67ccdf4cf71f0b05a2990a3c8a62303ffab97abeb2d061777c1a0bc",
+      "bytes": 147517952
     },
     {
       "slug": "open-plot-alien-plain",
@@ -990,10 +990,10 @@
     },
     {
       "slug": "sunscar-dunes",
-      "uploadNumber": 15,
-      "shardVersion": "0.0.14",
-      "hash": "faeaf76603d238563048858af8daf24c313948feb6de21df3cc57fd9fc6ea6f5",
-      "bytes": 12408832
+      "uploadNumber": 16,
+      "shardVersion": "0.0.15",
+      "hash": "ea359fb0e1a103b2be39c1338d5ac824135d297cfbc82e39d5c20a8f75d07ec5",
+      "bytes": 12408320
     }
   ]
 }
