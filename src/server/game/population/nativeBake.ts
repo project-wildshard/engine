@@ -164,10 +164,11 @@ function nativeBakeReader<E extends object>(input: unknown, options: {
 }): NativeBakeReader<E> {
   const finite = v.pipe(v.number(), v.finite());
   const body = { id: v.string(), kind: v.string(), variant: v.string(), spec: options.spec, seed: finite, scale: finite };
+  // HOST-AUDIT HA11: a collision bake (`world/collision`'s `nativeCollision`) carries no population, so no actors or herds
   const schema = v.object({ version: v.literal(1), ground: nativeGroundRecordSchema(options.resolution,true), solids: v.array(options.solid),
-    actors: v.array(v.strictObject({ id: body.id, kind: body.kind, variant: body.variant, herd: finite, spec: body.spec, seed: finite, scale: finite, scripted: v.boolean() })),
+    actors: v.optional(v.array(v.strictObject({ id: body.id, kind: body.kind, variant: body.variant, herd: finite, spec: body.spec, seed: finite, scale: finite, scripted: v.boolean() })), []),
     parked: v.exactOptional(v.array(v.strictObject(body))),
-    herds: v.array(v.strictObject({ kind: v.string(), members: v.array(v.string()) })) });
+    herds: v.optional(v.array(v.strictObject({ kind: v.string(), members: v.array(v.string()) })), []) });
   const decodeSolid = ({ vertices, indices, body: _body, ...rest }: NativeColliderRecord): NativeCollisionSolid => {
     if ((rest.shape === 6 || rest.shape === 9) !== (vertices !== undefined) || (rest.shape === 6) !== (indices !== undefined)) throw new Error(`Unbuildable baked ${options.label} collider`);
     return { ...rest, ...(vertices === undefined ? {} : { points: new Float32Array(colliderBytes(vertices,options.colliderBlocks).buffer) }), ...(indices === undefined ? {} : { indices: new Uint32Array(colliderBytes(indices,options.colliderBlocks).buffer) }) };
