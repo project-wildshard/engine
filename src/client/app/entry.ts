@@ -49,6 +49,7 @@ import { isLeavingPlay, showEnd } from '@wildshard/engine/boot/endPlay';
 import { consumeCrashResume, type CrashResume } from '@wildshard/engine/game/session/crashResume';
 import { bootAwait, bootMark, bootTask, bootTiming, endBootOperation } from '@wildshard/engine/boot/timing';
 import { exploreSlugOfPath, retiredSlugs, slugOfPath, slugPathOf } from './slugPath';
+import type { CookedZonesRead, EntryZones } from '@wildshard/engine/game/grid/cookedZones';
 
 
 import { installForceUpdate } from '@wildshard/engine/boot/forceUpdate';
@@ -97,7 +98,7 @@ installTitleManifests(titleRows);
 // Fix preview PV4: a page that bakes a zone table (preview) loads every zone from the cook, beside the placement read and on its deadline;
 // a late answer still installs (it only adds the zones' spawn rows and object table).
 const {wait:cookedZones, settled:bakedCooks} = learnCookedZonesOnce();
-const placedCells = Promise.all([learnPlacedCellsOnce(bakedCooks), cookedZones]).then(() => undefined);
+const placedCells = Promise.all([learnPlacedCellsOnce(bakedCooks.then(() => undefined)), cookedZones]).then(() => undefined);
 // G727 / I9: Settings' "Download everything"; the prefetch loads only when the player opens or presses it
 installOfflineDownload({
   size: async owner => (await import('@wildshard/engine/game/grid/prefetch')).remainingDownloadBytes(owner),
@@ -159,25 +160,48 @@ function learnPlacedCellsOnce(cookedReady: Promise<void>): Promise<void> {
   const deadline = new Promise<void>(resolve => { entryScope.timeout(PLACED_DEADLINE_MS, () => { late.abort(); resolve(); }); });
   return Promise.race([read, deadline]);
 }
-/** PV4: every zone of the page's baked zone table, read from the cooked bucket; a page with none reads nothing and imports nothing. */
-function learnCookedZonesOnce(): {wait: Promise<void>; settled: Promise<void>} {
+/** PV4: every zone of the page's baked zone table, read from the cooked bucket; a page with none reads nothing and imports nothing.
+ *  `wait` is the title's (it paints on `PLACED_DEADLINE_MS`); `settled` is the whole read, which an entry waits for (`zoneFiles`). */
+function learnCookedZonesOnce(): {wait: Promise<void>; settled: Promise<CookedZonesRead | undefined>} {
   if (document.getElementById('ws-zone-table') === null) {
-    const done = Promise.resolve();
-    return {wait:done, settled:done};
+    const done = Promise.resolve(undefined);
+    return {wait:done.then(() => undefined), settled:done};
   }
-  const read = (async (): Promise<void> => {
+  const read = (async (): Promise<CookedZonesRead | undefined> => {
     try {
       const { bakedZoneTable, learnCookedZones } = await import('@wildshard/engine/game/grid/cookedZones');
       const table = bakedZoneTable();
-      if (table === undefined) return;
+      if (table === undefined) return undefined;
       const validator: unknown = Reflect.get(globalThis, '__WS_SHARDFILE_VALIDATOR__');
       const answer = await bootTask('app:cooked-zones', () => learnCookedZones(table, { fetch: (input, init) => fetch(input, init), signal: new AbortController().signal,
         validator: typeof validator === 'string' ? validator : null }));
-      console.info(`[grid] cooked zones from ${table.from.channel} serial ${String(table.from.serial)}, cook ${table.cookVersion}: ${String(answer.installed.length)} installed${answer.missing.length === 0 ? '' : `, missing ${answer.missing.join(', ')}`}`);
-    } catch (error) { console.warn('[grid] cooked zones not read:', error); }
+      console.info(`[grid] cooked zones from ${table.from.channel} serial ${String(table.from.serial)}, cook ${table.cookVersion}: ${String(answer.installed.length)} installed${answer.missing.length === 0 ? '' : `, missing ${answer.missing.join(', ')}`}${answer.failed.length === 0 ? '' : `, failed ${answer.failed.join(', ')}`}`);
+      return answer;
+    } catch (error) { console.warn('[grid] cooked zones not read:', error); return undefined; }
   })();
   const deadline = new Promise<void>(resolve => { entryScope.timeout(PLACED_DEADLINE_MS, resolve); });
-  return {wait:Promise.race([read, deadline]), settled:read};
+  return {wait:Promise.race([read.then(() => undefined), deadline]), settled:read};
+}
+/** page-entry (a staging walk, 2026-12-11: two of five entries died "Discovery of … answered 404"): a page with a zone
+ *  table holds no zone file of its own (PV3), so entering a zone before its cooked index is in read the build's paths, which are
+ *  gone. The entry waits for the table's read itself (the title's 3 s is only the title's), the card naming the wait, up to
+ *  `ENTRY_ZONES_DEADLINE_MS`; a zone the bucket has no copy of is PV11's "Wildshard was updated" card (the read's own event). */
+async function zoneFiles(slug: string): Promise<EntryZones> {
+  if (document.getElementById('ws-zone-table') === null) return { ok: true };
+  const { bakedZoneTable, entryZones } = await import('@wildshard/engine/game/grid/cookedZones');
+  return waitFor('World files', entryZones(bakedCooks, bakedZoneTable(), slug), 'file');
+}
+/** page-entry: an entry whose zone files did not come lands on the title with the drop modal saying why, and Retry. */
+function zoneFilesTitle(slug: string, why: 'late' | 'failed'): Promise<void> {
+  const name = findTitleManifest(slug)?.name ?? slug;
+  consumeTitleArrival(slug);
+  history.replaceState(history.state, '', new URL('/', location.origin));
+  document.documentElement.classList.add('title-first');
+  const line = why === 'late'
+    ? `${name}'s files are taking too long to arrive. Check your connection and try again.`
+    : `${name}'s files could not be downloaded. Check your connection and try again.`;
+  showEnd({ code: 'ZONE-FILES', zone: slug, what: `Couldn't load ${name}`, why: line, retry: true });
+  return showPageTitle(line);
 }
 async function enterPage(): Promise<unknown> {
   if (exploreIndex) return showExploreIndex();
@@ -328,6 +352,9 @@ async function enterPage(): Promise<unknown> {
       // OF23a: the inline shard is admitted by its own index, never as a stale copy of a product this build pins
       if (inlineShard) releaseInlineCandidate(document.getElementById('ws-shardfile')?.textContent);
       if (typeof slug === 'string' && !inlineShard) {
+        const files = await zoneFiles(slug);
+        // a zone the bucket has no copy of: PV11's card is up (reload or Reload), and the boot reads no path that is gone
+        if (!files.ok) { if (files.why !== 'missing') await zoneFilesTitle(slug, files.why); return undefined; }
         // CP10: a one-cell world reads its own zone's set, never a neighbour's files (the grid set lists every neighbour's discovery)
         const mode = menu.gridMode(), flow = inlineCell === null && (pageGridRecovery() !== null || pendingGridEntry(slug)) ? 'grid' : 'client';
         spawn.setSpawnPacks(runtimePacksOn());

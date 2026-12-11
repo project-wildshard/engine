@@ -88,7 +88,7 @@ test('learning the table installs each found zone and names the missing ones for
   const seen: unknown[] = [];
   addEventListener(COOKED_ZONE_MISSING, event => { seen.push((event as CustomEvent).detail); });
   const answer = await learnCookedZones(table, ports(store()));
-  expect(answer).toEqual({ installed: [SLUG], missing: ['pine-hollow'] });
+  expect(answer).toEqual({ installed: [SLUG], missing: ['pine-hollow'], failed: [] });
   expect(seen).toEqual([{ slugs: ['pine-hollow'], cook: `${COOK}/${HASH.slice(0, 12)}` }]);
   expect(placedSpawn(`_${SLUG}`)?.entry.desktop?.url).toBe(ROWS[1]?.url);
   // the content resolver: page paths read where the cook stored them, and back

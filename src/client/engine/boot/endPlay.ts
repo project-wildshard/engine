@@ -26,6 +26,7 @@ export const END_CODES = {
   'NOT-IN-WORLD': 'the world does not open the zone the page was sent to',
   'UNLISTED': 'the address names a world this build does not list',
   'ENTRY-GATE': 'Enter MMO could not ask the world whether it is up',
+  'ZONE-FILES': 'the zone\'s cooked files did not arrive (too slow, or the network failed every read)',
   'RESTORE-FAIL': 'the world could not be restored after the last session ended',
   'BOOT-FAIL': 'the game hit an error while starting',
   'DROP-MODAL': 'the error modal itself could not open',
