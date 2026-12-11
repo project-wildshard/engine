@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { assetWaitPolls, archiveAccepted, stepFailure, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
+import { assetWaitPolls, archiveAccepted, commandFailure, commandTimeout, stepFailure, trainCut, archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, gateInputsMoved, localAttemptDir, heldStagingAttempt, nextAdmission, passedLocalQa, provesNpmNext, releaseCiAdmission, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, TRAIN_STAGES, watchTrainRun } from '../src/scripts/release-train-proof.mjs';
 import { readTimes, stageClock, timesLine } from '../src/scripts/release-times.mjs';
 import { createTempRepo } from '../src/test/helpers/git';
 
@@ -556,4 +556,24 @@ test('a failed step names its exit and its last error line, not "did not finish"
 test('an archive the CI uploads is waited on for forty minutes, the train\'s own for five', () => {
   expect(assetWaitPolls(true) * 15).toBe(5 * 60);
   expect(assetWaitPolls(false) * 15).toBe(40 * 60);
+});
+
+describe('the train\'s tool runner', () => {
+  test('a client archive download or upload gets 20 min; every other call keeps 30 s', () => {
+    expect(commandTimeout('gh', ['release', 'download', 'server-staging-x', '-p', 'devserver-client.tar.gz'])).toBe(1_200_000);
+    expect(commandTimeout('gh', ['release', 'upload', 'server-staging-x', 'devserver-client.tar.gz'])).toBe(1_200_000);
+    expect(commandTimeout('gh', ['release', 'view', 'server-staging-x'])).toBe(30_000);
+    expect(commandTimeout('gh', ['run', 'list'])).toBe(30_000);
+    expect(commandTimeout('git', ['release', 'download'])).toBe(30_000);
+  });
+
+  test('a killed call says it timed out; a failed one names its last stderr line', () => {
+    let killed: unknown;
+    try { execFileSync('sleep', ['5'], { timeout: 100, stdio: 'pipe' }); } catch (error) { killed = error; }
+    expect(commandFailure('gh', ['release', 'download'], killed, 100)).toBe('Could not run gh release from the release checkout: timed out after 0.1 s');
+    let failed: unknown;
+    try { execFileSync('sh', ['-c', 'echo first >&2; echo "HTTP 404: Not Found" >&2; exit 1'], { encoding: 'utf8', stdio: 'pipe' }); } catch (error) { failed = error; }
+    expect(commandFailure('gh', ['api'], failed, 30_000)).toBe('Could not run gh api from the release checkout: HTTP 404: Not Found');
+    expect(commandFailure('gh', ['run'], new Error('spawn gh ENOENT'), 30_000)).toBe('Could not run gh run from the release checkout');
+  });
 });

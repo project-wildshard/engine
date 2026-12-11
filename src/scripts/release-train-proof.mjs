@@ -136,6 +136,22 @@ export function attributionGap(env, prepared) {
  * @template T @param {() => T} read @param {{tries?: number, pauseMs?: number, pause?: (ms: number) => void}} [opts]
  * @returns {T}
  */
+// The train's tool runner kills a call at 30 s, which a client archive outlives: v0.1.131 to v0.1.138 held five times on
+// "Could not run gh release" when the release CI had uploaded the 392 MB devserver archive first and the train downloaded
+// it to read its version.json. A `gh release download` or `upload` gets 20 min; every other call keeps 30 s.
+export function commandTimeout(file, args) {
+  return file === 'gh' && args[0] === 'release' && ['download', 'upload'].includes(args[1] ?? '') ? 20 * 60_000 : 30_000;
+}
+
+// The hold names the tool's own last words (CM5: v0.1.121's hold said only "Could not run gh run"), and a call the
+// runner killed says it timed out, since a killed tool leaves no stderr.
+export function commandFailure(file, args, error, timeoutMs) {
+  const stderr = error instanceof Error && 'stderr' in error ? String(error.stderr ?? '').trim().split('\n').at(-1) ?? '' : '';
+  const timedOut = error instanceof Error && 'code' in error && error.code === 'ETIMEDOUT';
+  const why = stderr !== '' ? stderr.slice(0, 200) : timedOut ? `timed out after ${timeoutMs / 1000} s` : '';
+  return `Could not run ${file} ${args[0] ?? ''} from the release checkout${why === '' ? '' : `: ${why}`}`;
+}
+
 export function retryRead(read, {tries = 5, pauseMs = 5000, pause = ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }} = {}) {
   for (let attempt = 1; ; attempt++) {
     try {

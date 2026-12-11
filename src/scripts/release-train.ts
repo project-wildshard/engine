@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { archiveRefusal, attributionGap, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
+import { archiveRefusal, attributionGap, commandFailure, commandTimeout, cutTree, fullCommitArgs, treeDirt, writeHold, holdLine, taggedRefusal, TRAIN_STAGES, gateInputsMoved, localAttemptDir, nextAdmission, passedLocalQa, heldStagingAttempt, releaseCiAdmission, provesNpmNext, provesReleaseReuse, provesTrainCi, provesTrainSource, retryRead, runFromRest, TRAIN_BESIDE, TRAIN_ORDER, trainSha as sha, trainTag as tagPattern, watchTrainRun,
   stepFailure, trainCut, assetWaitPolls, mainWorkflowRefusal, type Alias, type Leg, type Run } from './release-train-proof.mjs';
 import { CHANNELS, localQaGap, RELEASE_PUBLIC_KEY, type QaVerdict } from './page-release/flow.mjs';
 import { pidLock } from './.kit/pid-lock.mjs';
@@ -40,13 +40,12 @@ interface Version { build?: string; clientVersion?: string; preparationOnly?: bo
 interface Room { build?: string; serial?: number }
 
 function command(cwd: string, file: string, args: string[], input?: string): string {
+  const timeout = commandTimeout(file, args);
   try {
-    return execFileSync(file, args, { cwd, input, encoding: 'utf8', timeout: 30_000, maxBuffer: 8 << 20,
+    return execFileSync(file, args, { cwd, input, encoding: 'utf8', timeout, maxBuffer: 8 << 20,
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] }).trim();
   } catch (error) {
-    // The hold names the tool's own last words (CM5: v0.1.121's hold said only "Could not run gh run").
-    const stderr = error instanceof Error && 'stderr' in error ? String(error.stderr ?? '').trim().split('\n').at(-1) ?? '' : '';
-    throw new Error(`Could not run ${file} ${args[0] ?? ''} from the release checkout${stderr === '' ? '' : `: ${stderr.slice(0, 200)}`}`);
+    throw new Error(commandFailure(file, args, error, timeout));
   }
 }
 

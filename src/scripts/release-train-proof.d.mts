@@ -45,3 +45,5 @@ export function trainCut(env: NodeJS.ProcessEnv): string | undefined;
 export function mainWorkflowRefusal(rows: readonly { databaseId: number, name?: string, event?: string, headBranch?: string, headSha?: string, status?: string, conclusion?: string }[], sha: string): string | undefined;
 export function stepFailure(file: string, log: string, code: number | null, signal: string | null, text: string): string;
 export function assetWaitPolls(uploadedHere: boolean): number;
+export function commandTimeout(file: string, args: readonly string[]): number;
+export function commandFailure(file: string, args: readonly string[], error: unknown, timeoutMs: number): string;
