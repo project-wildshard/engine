@@ -48,6 +48,7 @@ import { installDropNotes, markDropStep, takeDrop, type Drop } from '@wildshard/
 import { isLeavingPlay, showEnd } from '@wildshard/engine/boot/endPlay';
 import { consumeCrashResume, type CrashResume } from '@wildshard/engine/game/session/crashResume';
 import { bootAwait, bootMark, bootTask, bootTiming, endBootOperation } from '@wildshard/engine/boot/timing';
+import { diagnosticNow as cardNow } from '@wildshard/engine/core/clock';
 import { exploreSlugOfPath, retiredSlugs, slugOfPath, slugPathOf } from './slugPath';
 import type { CookedZonesRead, EntryZones } from '@wildshard/engine/game/grid/cookedZones';
 
@@ -189,7 +190,17 @@ function learnCookedZonesOnce(): {wait: Promise<void>; settled: Promise<CookedZo
 async function zoneFiles(slug: string): Promise<EntryZones> {
   if (document.getElementById('ws-zone-table') === null) return { ok: true };
   const { bakedZoneTable, entryZones } = await import('@wildshard/engine/game/grid/cookedZones');
-  return waitFor('World files', entryZones(bakedCooks, bakedZoneTable(), slug), 'file');
+  // the card is the static shell here (Loading adopts it later): its foot names the wait, as the spawn download's painter does
+  const foot = document.querySelector<HTMLElement>('.ws-load:not([data-veil]) [data-el="foot"]'), started = cardNow();
+  const line = (): string => `Now waiting for: World files · ${(Math.max(0, cardNow() - started) / 1000).toFixed(0)} s`;
+  const say = (): void => { if (foot !== null) foot.textContent = line(); };
+  const clock = entryScope.child('entry.zone-files');
+  say(); clock.interval(1000, say);
+  try { return await waitFor('World files', entryZones(bakedCooks, bakedZoneTable(), slug), 'file'); }
+  finally {
+    clock.dispose();
+    if (foot?.textContent?.startsWith('Now waiting for: World files') === true) foot.textContent = '';
+  }
 }
 /** page-entry: an entry whose zone files did not come lands on the title with the drop modal saying why, and Retry. */
 function zoneFilesTitle(slug: string, why: 'late' | 'failed'): Promise<void> {
