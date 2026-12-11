@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Meta HOST-AUDIT HA24 (Wave 4): "every live zone runs on staging on a phone with two players". For each zone in the staging
+// catalogue (or `--zones`), one after another: the Simulator's Safari walks it on a real touch (staging-phones-proof.mjs
+// --device=safari --zone, under sim-lane.sh: one Simulator machine-wide) while one headless Chromium page with a phone's
+// screen (staging-peer.mjs, under browser-lane.sh) enters the same zone as the second player; each must draw the other and
+// read the other's chat line (XR-9). `--solo` walks the phone alone. J205: staging only. The receipt is <out>/receipt.json,
+// each zone's reports and shots under <out>/<slug>/.
+//   node src/scripts/ha24-zone-walks.mjs --out=<dir> [--zones=<slug>,<slug>] [--solo] [--dry-run] [--peer-wait=<min>]
+// Exit 0: every zone passed; 1: a zone failed (the receipt names its failed steps).
+import { agentFetch as fetch } from './agent-requests.mjs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const CATALOGUE = 'https://api.wildshard.io/api/catalogue.json?channel=staging', DEVICE = 'wildshard-iphone';
+/** @param {string} name @param {string} fallback */
+const flag = (name, fallback) => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+const out = resolve(flag('out', 'tmp/ha24-zone-walks')), solo = process.argv.includes('--solo'), dry = process.argv.includes('--dry-run');
+const peerWait = flag('peer-wait', '12');
+if (!/^\d{1,2}$/u.test(peerWait)) throw new Error('--peer-wait is whole minutes');
+
+const catalogue = /** @type {{ shards: { slug: string, name: string, revision: number }[] }} */ (await (await fetch(CATALOGUE, { cache: 'no-store', signal: AbortSignal.timeout(30_000) })).json());
+const live = new Map(catalogue.shards.map(shard => [shard.slug, shard]));
+const named = flag('zones', '').split(',').filter(slug => slug !== '');
+for (const slug of named) if (!live.has(slug)) throw new Error(`${slug} is not live on staging`);
+const zones = (named.length > 0 ? named : [...live.keys()]).map(slug => /** @type {{ slug: string, name: string, revision: number }} */ (live.get(slug)));
+
+/** One command to its end, its lines prefixed. @param {string} label @param {string[]} command @returns {Promise<number>} */
+const run = (label, command) => new Promise(done => {
+  const child = spawn(command[0] ?? '', command.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
+  const echo = (/** @type {Buffer} */ chunk) => { for (const line of chunk.toString().split('\n')) if (line !== '') console.log(`  [${label}] ${line}`); };
+  child.stdout.on('data', echo); child.stderr.on('data', echo);
+  child.on('close', status => { done(status ?? 1); });
+});
+/** @param {string} file */
+const report = file => existsSync(file) ? /** @type {{ steps: { ok: boolean, step: string, item?: string }[] }} */ (JSON.parse(readFileSync(file, 'utf8'))) : null;
+
+/** @type {{ slug: string, revision: number, phone: number, peer: number | null, failed: string[] }[]} */
+const rows = [];
+mkdirSync(out, { recursive: true });
+for (const zone of zones) {
+  const tag = `h${Date.now().toString(36).slice(-5)}`, dir = join(out, zone.slug);
+  const phone = ['src/scripts/sim-lane.sh', 'run', '--max', '30', DEVICE, 'node', 'src/scripts/staging-phones-proof.mjs', '--device=safari', `--zone=${zone.slug}`, `--tag=${tag}`, `--out=${dir}`, `--peer-wait=${peerWait}`, ...solo ? ['--solo'] : []];
+  const peer = ['src/scripts/browser-lane.sh', 'node', 'src/scripts/staging-peer.mjs', `--zone=${zone.slug}`, `--tag=${tag}`, `--out=${dir}`, `--minutes=${String(Number(peerWait) + 10)}`];
+  console.log(`${zone.slug} r${String(zone.revision)} (${zone.name}), tag ${tag}`);
+  if (dry) { console.log(`  phone: ${phone.join(' ')}`); if (!solo) console.log(`  peer:  ${peer.join(' ')}`); continue; }
+  mkdirSync(dir, { recursive: true });
+  const [phoneCode, peerCode] = await Promise.all([run('phone', phone), solo ? Promise.resolve(null) : run('peer', peer)]);
+  const failed = [report(join(dir, 'report-safari.json')), report(join(dir, 'report-peer.json'))]
+    .flatMap(each => each?.steps.filter(step => !step.ok).map(step => `${step.item ?? 'peer'} ${step.step}`) ?? []);
+  rows.push({ slug: zone.slug, revision: zone.revision, phone: phoneCode, peer: peerCode, failed });
+  console.log(`${phoneCode === 0 && (peerCode ?? 0) === 0 ? 'PASS' : 'FAIL'} ${zone.slug}${failed.length === 0 ? '' : `: ${failed.join('; ')}`}`);
+  writeFileSync(join(out, 'receipt.json'), JSON.stringify({ schema: 'ha24-zone-walks/1', at: new Date().toISOString(), solo, rows }, null, 1));
+}
+if (dry) process.exit(0);
+const passed = rows.filter(row => row.phone === 0 && (row.peer ?? 0) === 0).length;
+console.log(`${String(passed)}/${String(rows.length)} zones passed`);
+process.exit(passed === rows.length ? 0 : 1);

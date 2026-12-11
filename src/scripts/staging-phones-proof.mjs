@@ -6,7 +6,7 @@
 //         reads the other's chat line saying so. The chat line is the only channel between the two jobs.
 // A proof against the live staging page, not a test (J186): it needs a booted device and minutes. J205: staging only, never an
 // agent socket on production. STAGING-QA SQ14 retired the hosted nightly (phones.yml): the MacBook runs Safari every deploy.
-//   SIM_UDID=<booted> node src/scripts/staging-phones-proof.mjs --device=safari --tag=<run> --out=<dir> [--peer-wait=<min>] [--solo]
+//   SIM_UDID=<booted> node src/scripts/staging-phones-proof.mjs --device=safari --tag=<run> --out=<dir> [--peer-wait=<min>] [--solo] [--zone=<slug>]
 //   ANDROID_SERIAL=<booted> node src/scripts/staging-phones-proof.mjs --device=android --tag=<run> --out=<dir> [...]
 // Safari needs `ios_webkit_debug_proxy` and `idb` (with idb_companion) on PATH; Android needs `adb` (ANDROID_HOME). `--solo` skips XR-9.
 // Meta STAGING-QA SQ14 (J426: the Simulator runs every deploy; J428: only the obvious, stable checks): `staging-qa.mjs` runs
@@ -29,12 +29,15 @@ import { ownSimulatorHid } from './staging-qa-idb.mjs';
 import { chatLinePattern, playerNameSource, roomsHealthURL, splitRoomsHealthLines } from './staging-proof-lines.mjs';
 import { SAVE_PREFIX, tapDocument } from './zone-entry.mjs';
 
-const STAGING = 'https://staging.wildshard.io', RELEASE = 'https://releases.wildshard.io/staging.json', SHARD = 'driftwood-isle';
+const STAGING = 'https://staging.wildshard.io', RELEASE = 'https://releases.wildshard.io/staging.json';
 const SOCKETS = new Set(['wss://rooms-staging.wildshard.io', 'wss://wildshard.tailb41b20.ts.net:8443']);
 /** @param {string} name @param {string} fallback */
 const flag = (name, fallback) => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const device = flag('device', ''), tag = flag('tag', Date.now().toString(36).slice(-6)), out = flag('out', 'tmp/staging-phones'), solo = process.argv.includes('--solo');
 const peerWait = Number(flag('peer-wait', '15')) * 60_000;
+// Meta HOST-AUDIT HA24: any live zone, Driftwood by default (XR-9's room); staging-peer.mjs is the second player there.
+const SHARD = flag('zone', 'driftwood-isle');
+if (!/^[a-z0-9-]{1,40}$/u.test(SHARD)) throw new Error('--zone is a shard slug');
 const BASE = flag('base', STAGING).replace(/\/$/u, ''), expectBuild = flag('build', ''), loopback = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(BASE);
 if (BASE !== STAGING && !loopback) throw new Error('--base is staging or a loopback rig (J205: never production)');
 if (expectBuild !== '' && !/^[0-9a-f]{40}$/u.test(expectBuild)) throw new Error('--build is a 40-character SHA');
@@ -323,7 +326,7 @@ try {
   await phone.shot('stopped').catch(() => undefined);
 } finally {
   const items = [...new Set(steps.map(each => each.item))].map(item => ({ item, ok: steps.filter(each => each.item === item).every(each => each.ok) }));
-  writeFileSync(join(out, `report-${device}.json`), JSON.stringify({ device, me, peer, build: version.build, socket, items, steps }, null, 1));
+  writeFileSync(join(out, `report-${device}.json`), JSON.stringify({ device, zone: SHARD, me, peer, build: version.build, socket, items, steps }, null, 1));
   await phone.close();
 }
 console.log(code === 0 ? 'PASS' : 'FAIL');
