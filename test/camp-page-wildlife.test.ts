@@ -3,8 +3,8 @@ import { Scope } from '../src/shared/engine/app/scope';
 import type { ShardContext } from '../src/client/game/shard/context';
 import { CLIENT_FEATURES } from '../src/client/game/shardfile/clientPlan';
 
-// Lane nalati-walk (HOST-AUDIT HA15's page half): a shard that declares camps stands its bodies from them, but its page keeps
-// the wildlife the riding, taming, elite and stealth entries borrow. Skipped, Nalati's camps build stopped in phone WebKit at
+// HOST-AUDIT HA15's page half: a shard that declares camps stands its bodies from them, but its page keeps
+// the wildlife the riding, taming, elite and stealth entries borrow. Skipped, a camped page with riding stopped in phone WebKit at
 // "Wildlife feature is not installed".
 const installs = vi.hoisted(() => [] as unknown[]);
 vi.mock('../src/client/game/population/wildlifeFeature', () => ({ installClientWildlife: (_ctx: unknown, row: unknown) => { installs.push(row); } }));

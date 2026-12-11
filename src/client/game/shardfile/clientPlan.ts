@@ -244,7 +244,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   'practice.course': { phase: 'play', rank: 100, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('../practice/registration')).installPracticeCourse) },
   // HOST-AUDIT HA15: a shard that declares camps stands its bodies from them, but the page keeps its wildlife: a page's view
   // stands no pack, herd or mount (each is a row), and its crowds, foragers, wind and wet are what the riding, taming, elite
-  // and stealth entries borrow (lane nalati-walk: with the page's wildlife skipped they stopped at "Wildlife feature is not
+  // and stealth entries borrow (skipped, a camped page with riding stopped at "Wildlife feature is not
   // installed"). The bodies are the camps' either way; `animalsReady` loads their looks before `animalsBuilt` builds this.
   'population.wildlife': { phase: 'world', rank: 49, lifetime: 'entered', sections: [], install: loadFeature(async () => (await import('../population/wildlifeFeature')).installClientWildlife),
     play: { rank: 120, install: async (ctx, row) => {
