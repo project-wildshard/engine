@@ -60,6 +60,8 @@ test.each([{grid: false, packs: false}, {grid: true, packs: false}, {grid: false
       if (name === './assetTables') return Promise.resolve({prepareAssetTables: () => tables.ready});
       if (name.endsWith('/core/tier')) return Promise.resolve(tier);
       if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({developer: true, devserver: false}), gridModeKey});
+      // seams: a grid entry starts the road painters' scripts before its spawn download
+      if (name.endsWith('/grid/roadWorkers')) return Promise.resolve({warmRoadWorkers: () => {transport.push('road workers');}});
       if (name.endsWith('/boot/spawnDownload')) return Promise.resolve({
         setSpawnPacks: (enabled: boolean) => {transport.push(enabled);},
         startSpawnDownload: (...args: unknown[]) => {transport.push('start'); calls.push(args); started.finish(); return job;},
@@ -72,7 +74,7 @@ test.each([{grid: false, packs: false}, {grid: true, packs: false}, {grid: false
     document: {querySelector: () => ({})},
   });
   await beforeCompletion(started.ready, run); await Promise.resolve();
-  expect(transport).toEqual([packs, ['boot', 0, 'phone', 'example'], 'download', 'start']);
+  expect(transport).toEqual([packs, ...(grid ? ['road workers'] : []), ['boot', 0, 'phone', 'example'], 'download', 'start']);
   expect(calls).toEqual([['example', grid ? 'grid' : 'client', 'phone', '100'], 'paint']);
   tables.finish(); await run; expect(calls).toHaveLength(2);
   job.finish(); await job.ready; expect(calls.at(-1)).toBe('stop');
@@ -87,6 +89,7 @@ test.each(['late', 'failed', 'missing'] as const)('a zone whose files are %s sta
       if (name === './assetTables') return Promise.resolve({prepareAssetTables: () => Promise.resolve()});
       if (name.endsWith('/core/tier')) return Promise.resolve({TIER: 'phone', initializeTier: () => Promise.resolve()});
       if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({}), gridModeKey});
+      if (name.endsWith('/grid/roadWorkers')) return Promise.resolve({warmRoadWorkers: () => undefined});
       if (name.endsWith('/boot/spawnDownload')) return Promise.resolve({setSpawnPacks: () => undefined,
         startSpawnDownload: () => {starts.push('start'); return null;}, observeSpawnHolds: () => undefined, adoptSpawnReruns: () => undefined});
       throw new Error(`Unexpected early import: ${name}`);
@@ -103,6 +106,7 @@ test('an early transport refusal rejects its gate wait without hiding the origin
       if (name === './assetTables') return Promise.resolve({prepareAssetTables: () => Promise.resolve()});
       if (name.endsWith('/core/tier')) return Promise.resolve({TIER: 'phone', initializeTier: () => Promise.resolve()});
       if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({}), gridModeKey});
+      if (name.endsWith('/grid/roadWorkers')) return Promise.resolve({warmRoadWorkers: () => undefined});
       if (name.endsWith('/boot/spawnDownload')) return Promise.resolve({setSpawnPacks: () => {throw reason;},
         startSpawnDownload: () => {started.finish(); return null;}, observeSpawnHolds: () => undefined, adoptSpawnReruns: () => undefined});
       throw new Error(`Unexpected early import: ${name}`);
