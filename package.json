@@ -1003,6 +1003,7 @@
     "./game/grid/oneWayIn": "./src/client/game/grid/oneWayIn.ts",
     "./game/grid/worldRestart": "./src/client/game/grid/worldRestart.ts",
     "./game/grid/menu": "./src/client/game/grid/menu.ts",
+    "./game/grid/roadWorkers": "./src/client/game/grid/roadWorkers.ts",
     "./game/grid/entryDownloads": "./src/client/game/grid/entryDownloads.ts",
     "./game/grid/prefetch": "./src/client/game/grid/prefetch.ts",
     "./game/grid/farView": "./src/client/game/grid/farView.ts",

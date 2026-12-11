@@ -2,8 +2,10 @@ import type { SignLine } from '../../../shared/game/grid/roadLayout';
 import { paintRoadSignCanvas, roadSignPaintLayout, SIGN_SCALES } from './roadSignPaint';
 import { packRoadSignPixels } from './roadSignPixels';
 import { installWorkerBootTiming } from '@wildshard/engine/boot/workerTiming';
+import { sayRoadWorkerLoaded } from './roadWorkerHello';
 
 installWorkerBootTiming('road-sign');
+sayRoadWorkerLoaded();
 let canvas: OffscreenCanvas | undefined;
 
 function signLines(value: unknown): value is readonly SignLine[] {

@@ -125,6 +125,7 @@ import { readGridSeamData, type GridSeamAddress } from '../../../shared/game/gri
 import { OUTER_BLOCK_READS, readGridStripsOrSeeds } from '../../../shared/game/grid/compiledStrips';
 import { startRoadGrain } from './roadGrainPreparation';
 import { roadSignWorkerSource, startRoadSigns } from './roadSignPreparation';
+import { waitRoadPainters, type RoadPaintersWait } from './roadWorkers';
 import { stageRoadSignAtlas } from './roadSignUpload';
 import { roadDeckPacedOn, stageRoadDeck } from './roadDeckUpload';
 import { roadBuildLeanOn } from './roadBuildLean';
@@ -228,6 +229,8 @@ export interface GridSessionState {
   readonly seams: SeamLookState;
   /** ZE4: where the home's initial seams came from: its shared strip blocks, or generation on the page (a missing block). */
   readonly seamSource: 'compiled' | 'native' | null;
+  /** the loading card's Terrain seams step: how long it took (ms) and its wait on the road painters (null: no such step) */
+  readonly seamStep: { readonly ms: number; readonly painters: RoadPaintersWait } | null;
   /** G85's soft walls: how many edges are closed */
   readonly softWalls: SoftWallState;
   /** ZE8: the buffer the feet stand in and its count (null: none), and the card's text while it shows */
@@ -389,6 +392,7 @@ export class GridSession {
   private road: RoadLookState = { segments: 0, junctions: 0, roundabouts: 0, signs: 0, lights: 0, draws: 0 };
   private seams: SeamLookState = { triangles: 0, draws: 0, buckets: {} };
   private readonly seamSource: 'compiled' | 'native' | null;
+  private readonly seamStep: GridSessionState['seamStep'];
   private roadRoots: readonly Object3D[] = [];
   /** whether the road install has landed (or failed: the reveal never waits on a road that cannot come) */
   private roadSettled = false;
@@ -505,7 +509,9 @@ export class GridSession {
     // workSlice still observes the drawn-frame budget if this is called while the game is presenting.
     const construction = workSlice(30, host.scope);
     let batches = 0;
-    progress?.set(1, 3, 'Terrain seams · 0 batches');
+    // each wait of this step is named on the card: the road's strip book and blocks, the seam plans, the painters
+    const seamsBegan = diagnosticNow();
+    progress?.set(1, 3, 'Terrain seams · road strips');
     const nativePlanReader = data.readPlans, inlinePlans = data.plans;
     let nativePlans: Promise<Map<string, readonly number[][]>> | undefined;
     const seamPlans = (): Promise<Map<string, readonly number[][]>> => {
@@ -530,6 +536,7 @@ export class GridSession {
     const compiled = initialRead !== null && 'strips' in initialRead ? initialRead : null;
     // a let, cleared once built: a closure here keeps its context for the page's life (T10's spawn-heap note below)
     let initialSeeds = initialRead !== null && 'seeds' in initialRead ? initialRead.seeds : undefined;
+    if (compiled === null) progress?.detail('Terrain seams · seam plans');
     const fallbackPlans = compiled === null ? await seamPlans() : undefined;
     let flatPlatform = false;
     const preparedOuter = compiled?.readOuter;
@@ -541,8 +548,9 @@ export class GridSession {
     }))];
     initialSeeds = undefined;
     timing?.mark('compiled-page');
-    if (grain !== undefined) await waitFor('Grid road grain', grain.ready, 'worker');
-    if (signs !== undefined) await waitFor('Grid road signs', signs.ready, 'worker');
+    const painters = await waitRoadPainters(host.scope, [...(grain === undefined ? [] : [{ ...grain, name: 'grain' }]),
+      ...(signs === undefined ? [] : [{ ...signs, name: 'signs' }])], progress);
+    const seamStep = { ms: diagnosticNow() - seamsBegan, painters };
     timing?.mark('worker-wait');
     if (host.scope.disposed || host.scope.disposing) throw new Error('Grid session left during seam preparation');
     const roadScope = host.scope.child('grid-road-construction');
@@ -620,7 +628,7 @@ export class GridSession {
       }
       if (host.scope.disposed || host.scope.disposing) throw new Error('Grid session left during collider preparation');
       timing?.mark('collider-join');
-      const session = new GridSession(host, edges, allocator, strips, { road, outer, outerStrips, publishStrips: added => { strips.push(...added); }, plans, collidersInstalled: true, seamSource: compiled === null ? 'native' : 'compiled' });
+      const session = new GridSession(host, edges, allocator, strips, { road, outer, outerStrips, publishStrips: added => { strips.push(...added); }, plans, collidersInstalled: true, seamSource: compiled === null ? 'native' : 'compiled', seamStep });
       session.initialHomeMetadata = metadata ?? null;
       timing?.mark('session');
       progress?.set(3, 3, `${assembly.cells.length} cells · ${strips.length} seams`);
@@ -636,11 +644,12 @@ export class GridSession {
     return completed;
   }
 
-  constructor(host: GridSessionHost, edges?: readonly PlatformCell[], allocator?: ResidencyAllocator, prebuilt?: readonly GeneratedStrip[], preparedRoad?: { readonly road: PlatformRoad | Promise<PlatformRoad>; readonly outer?: () => Promise<PlatformRoad>; readonly outerStrips?: (scope: Scope) => Promise<readonly GeneratedStrip[]>; readonly publishStrips?: (strips: readonly GeneratedStrip[]) => void; readonly plans: Map<Mesh, CullPlan>; readonly collidersInstalled?: true; readonly seamSource?: 'compiled' | 'native' }) {
+  constructor(host: GridSessionHost, edges?: readonly PlatformCell[], allocator?: ResidencyAllocator, prebuilt?: readonly GeneratedStrip[], preparedRoad?: { readonly road: PlatformRoad | Promise<PlatformRoad>; readonly outer?: () => Promise<PlatformRoad>; readonly outerStrips?: (scope: Scope) => Promise<readonly GeneratedStrip[]>; readonly publishStrips?: (strips: readonly GeneratedStrip[]) => void; readonly plans: Map<Mesh, CullPlan>; readonly collidersInstalled?: true; readonly seamSource?: 'compiled' | 'native'; readonly seamStep?: GridSessionState['seamStep'] }) {
     this.constructorTiming?.('fields');
     this.host = host;
     this.roadPlans = preparedRoad?.plans ?? new Map<Mesh, CullPlan>();
     this.seamSource = preparedRoad?.seamSource ?? null;
+    this.seamStep = preparedRoad?.seamStep ?? null;
     // before the page's first render: the lights a region's own pool shows through (regionalWorld `mirrorInto`)
     if (isScene(host.scene)) {
       LightPool.for(host.scene).reserve(GRID_REGION_POINT_LIGHTS);
@@ -1488,7 +1497,7 @@ export class GridSession {
       pitch: this.assembly.pitch,
       home: this.home.instance, inside: gridCells.cell?.instance ?? null, feet: { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 },
       cells: this.assembly.cells.map((cell) => { const d = drawn(cell.instance); return { instance: cell.instance, slug: cell.slug, cell: cell.cell, shows: shows(cell.instance, d), drawn: d }; }),
-      strips: this.strips.length, road: this.road, seams: this.seams, seamSource: this.seamSource, softWalls: this.softWalls.state(), gate: { cell: this.gateState.cell, count: this.gateState.count, card: this.gateCard?.text ?? null }, shimmer: this.shimmer.state(), cellLoading: null, cellStage: null, cellStep: null, runtimePage: this.live?.runtimePageState() ?? null, ringsReady: this.rings.ready(), ringsWait: { cells: this.rings.waiting(), far: this.rings.farPlan(), preparation: this.farPreparation(), waits: { count: pending.length, oldest: pending.map(({ label, kind, ageMs }) => ({ label, kind, ageMs })).sort((a, b) => b.ageMs - a.ageMs).slice(0, 16) } },
+      strips: this.strips.length, road: this.road, seams: this.seams, seamSource: this.seamSource, seamStep: this.seamStep, softWalls: this.softWalls.state(), gate: { cell: this.gateState.cell, count: this.gateState.count, card: this.gateCard?.text ?? null }, shimmer: this.shimmer.state(), cellLoading: null, cellStage: null, cellStep: null, runtimePage: this.live?.runtimePageState() ?? null, ringsReady: this.rings.ready(), ringsWait: { cells: this.rings.waiting(), far: this.rings.farPlan(), preparation: this.farPreparation(), waits: { count: pending.length, oldest: pending.map(({ label, kind, ageMs }) => ({ label, kind, ageMs })).sort((a, b) => b.ageMs - a.ageMs).slice(0, 16) } },
       residentMB: Math.round(cost.accounted / 1e4) / 100, playingMB: Math.round(cost.playing / 1e4) / 100, envelopeMB: Math.round(this.allocator.envelope() / 1e4) / 100,
       accountedBytes: cost.accounted,
       rings: { frame: stats.frame, far: stats.resident.far, l1: stats.resident.l1, l0: stats.resident.l0, refused: stats.refused, inFlight: stats.inFlight, queued: stats.queued,

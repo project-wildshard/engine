@@ -6,17 +6,17 @@ import type { RoadSign } from '../../../shared/game/grid/roadLayout';
 import { coverageTable } from './roadSolid';
 import { roadSignPaintLayout, type RoadSignSource } from './roadSignPaint';
 import { roadSignScale } from './roadSignScale';
+import { isRoadWorkerLoaded } from './roadWorkerHello';
+import { ROAD_WORKER_JOB_MS, ROAD_WORKER_SCRIPT_MS, roadWorker, type RoadPainter, type RoadWorker } from './roadWorkers';
 
-export interface RoadSignPreparation { readonly ready: Promise<void>; readonly get: RoadSignSource; readonly release: () => void }
-interface SignWorkerLease { readonly worker: Worker; readonly reusable: boolean; readonly release: (completed: boolean) => void }
+export interface RoadSignPreparation extends RoadPainter { readonly get: RoadSignSource; readonly release: () => void }
+interface SignWorkerLease { readonly worker: RoadWorker; readonly reusable: boolean; readonly release: (completed: boolean) => void }
 type SignWorkerSource = () => SignWorkerLease;
 
-function startSignWorker(): Worker {
-  return new Worker(new URL('roadSign.worker.ts', import.meta.url), { type: 'module', name: 'grid-road-signs' });
-}
+function startSignWorker(): RoadWorker { return roadWorker('signs'); }
 function oneShotSignWorker(): SignWorkerLease {
   const worker = startSignWorker();
-  return { worker, reusable: false, release: () => { worker.terminate(); } };
+  return { worker, reusable: false, release: () => { worker.worker.terminate(); } };
 }
 
 /** Reuse the grid's painter across banks. Retiring a canvas worker can block a
@@ -25,9 +25,9 @@ function oneShotSignWorker(): SignWorkerLease {
 export function roadSignWorkerSource(owner: Scope,
   reuse: boolean = TIER === 'desktop' && worldWatchAsync()): SignWorkerSource {
   if (!reuse) return oneShotSignWorker;
-  let worker: Worker | undefined;
+  let worker: RoadWorker | undefined;
   let busy = false;
-  const stop = (): void => { worker?.terminate(); worker = undefined; };
+  const stop = (): void => { worker?.worker.terminate(); worker = undefined; };
   owner.onDispose(stop);
   return () => {
     if (busy) return oneShotSignWorker();
@@ -54,7 +54,7 @@ export function startRoadSigns(parent: Scope, allocator: ResidencyAllocator, hom
   if (lease === null) return undefined;
   if (parent.disposed || parent.disposing) { lease.release(); return undefined; }
   const scope = parent.child(phase === 'outer' ? 'road-signs-outer' : 'road-signs'); let painter: SignWorkerLease | undefined, plane: Uint8Array<ArrayBuffer> | undefined;
-  let settled = false, complete: (() => void) | undefined, deadline: ReturnType<Scope['timeout']> | undefined;
+  let settled = false, complete: (() => void) | undefined, deadline: ReturnType<Scope['timeout']> | undefined, started: RoadWorker | undefined;
   const ready = new Promise<void>(resolve => { complete = resolve; }), listeners: (() => void)[] = [];
   const stop = (completed: boolean): void => {
     scope.cancelTimer(deadline); deadline = undefined;
@@ -65,10 +65,11 @@ export function startRoadSigns(parent: Scope, allocator: ResidencyAllocator, hom
   scope.onDispose(() => { stop(false); plane = undefined; lease.release(); finish(); });
   const failed = (message: string): void => { console.warn(`[grid] worker signs use original painting: ${message}`); scope.dispose(); };
   try {
-    painter = acquire();
-    const { worker, reusable } = painter;
+    painter = acquire(); started = painter.worker;
+    const { worker: { worker, loaded }, reusable } = painter;
     listeners.push(scope.listen(worker, 'message', event => {
       const reply: unknown = event.data;
+      if (isRoadWorkerLoaded(reply)) return;
       if (typeof reply !== 'object' || reply === null) { failed('invalid reply'); return; }
       const pixels: unknown = Reflect.get(reply, 'pixels');
       if (!(pixels instanceof Uint8Array) || !(pixels.buffer instanceof ArrayBuffer) || pixels.length !== count * 2
@@ -77,10 +78,17 @@ export function startRoadSigns(parent: Scope, allocator: ResidencyAllocator, hom
     }));
     listeners.push(scope.listen(worker, 'error', event => { event.preventDefault(); failed('worker failed'); }));
     listeners.push(scope.listen(worker, 'messageerror', () => { failed('transfer failed'); }));
-    deadline = scope.timeout(30_000, () => { failed('worker deadline'); });
+    // the deadline is the painting's, from the script's answer: a script slow over the network is the seams step's wait
+    deadline = scope.timeout(ROAD_WORKER_SCRIPT_MS, () => { failed('worker script never answered'); });
+    void loaded.then(() => {
+      if (settled) return undefined;
+      scope.cancelTimer(deadline); deadline = scope.timeout(ROAD_WORKER_JOB_MS, () => { failed('worker deadline'); }); return undefined;
+    });
     const colours = { from: '#0d6b3c', to: '#e9ebe6', blueFromRed: 0.45, sentinel: { v: 1.5, colour: '#6f7378' } };
     worker.postMessage({ rows, scale: layout.scale, reusable, red: coverageTable(colours, 0), green: coverageTable(colours, 1) }, { transfer: [] });
   } catch (error) { failed(error instanceof Error ? error.message : String(error)); }
-  return { ready, get: current => settled && current.width === layout.width && current.height === layout.height && current.scale === layout.scale
+  const painted = (): boolean => settled && plane !== undefined, row = started;
+  return { ready, worker: row, loaded: () => row !== undefined && row.loadedAt !== null, settled: () => settled, painted,
+    abandon: why => { if (!settled) failed(why); }, get: current => settled && current.width === layout.width && current.height === layout.height && current.scale === layout.scale
     && JSON.stringify([...current.lines.values()]) === signature ? plane : undefined, release: () => { scope.dispose(); } };
 }

@@ -840,6 +840,8 @@
     "src/client/game/grid/roadSignPaint.ts": "client",
     "src/client/game/grid/roadSignPixels.ts": "client",
     "src/client/game/grid/roadSignPreparation.ts": "client",
+    "src/client/game/grid/roadWorkerHello.ts": "client",
+    "src/client/game/grid/roadWorkers.ts": "client",
     "src/client/game/grid/roadSignScale.ts": "client",
     "src/client/game/grid/roadDeckUpload.ts": "client",
     "src/client/game/grid/roadBuildLean.ts": "client",

@@ -353,8 +353,8 @@ async function enterPage(): Promise<unknown> {
     if (chunk !== null) markDropStep({ world: chunk, name: findTitleManifest(chunk)?.name ?? chunk, step: 'Start', arrivedBy: came.kind === 'fresh' ? '' : came.reason });
     const tables = prepareBootImports(bootTask('app:tables-import-and-prepare', () => import('./assetTables').then(module => module.prepareAssetTables())));
     try {
-      const [tier, menu, spawn] = await bootTask('app:tier-menu-download-imports', () => Promise.all([import('@wildshard/engine/core/tier'),
-        import('@wildshard/engine/game/grid/menu'), import('@wildshard/engine/game/boot/spawnDownload')]));
+      const [tier, menu, spawn, roadWorkers] = await bootTask('app:tier-menu-download-imports', () => Promise.all([import('@wildshard/engine/core/tier'),
+        import('@wildshard/engine/game/grid/menu'), import('@wildshard/engine/game/boot/spawnDownload'), import('@wildshard/engine/game/grid/roadWorkers')]));
       await tier.initializeTier();
       const slug = bootZone();
       // SA43: a page that owns its inline shard (`wildshard dev`, `wildshard prepare`) has no catalogue download
@@ -369,6 +369,8 @@ async function enterPage(): Promise<unknown> {
         // CP10: a one-cell world reads its own zone's set, never a neighbour's files (the grid set lists every neighbour's discovery)
         const mode = menu.gridMode(), flow = inlineCell === null && (pageGridRecovery() !== null || pendingGridEntry(slug)) ? 'grid' : 'client';
         spawn.setSpawnPacks(runtimePacksOn());
+        // the road painters' two scripts ask before the spawn download: queued behind it they once outwaited the seams step
+        if (flow === 'grid') roadWorkers.warmRoadWorkers();
         // LD2 (J208): a Start read this download holds (selected discovery behind the warm check) is named from the tap
         spawn.observeSpawnHolds((held, path) => waitFor('Spawn download', held, 'file', `spawn-download:${path}`));
         noteWorldBoot(0, tier.TIER, slug);

@@ -1,7 +1,9 @@
 import { ROAD_GRAIN_PLANES, roadGrainSteps } from './roadGrain';
 import { installWorkerBootTiming } from '@wildshard/engine/boot/workerTiming';
+import { sayRoadWorkerLoaded } from './roadWorkerHello';
 
 installWorkerBootTiming('road-grain');
+sayRoadWorkerLoaded();
 
 self.onmessage = (event: MessageEvent<unknown>): void => {
   const kind = event.data;
