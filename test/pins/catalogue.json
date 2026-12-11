@@ -656,9 +656,9 @@
     {
       "slug": "open-plot-fossil-badlands",
       "name": "Open Plot · Fossil Badlands",
-      "uploadNumber": 6,
-      "hash": "339b7c6c93efe5e76f758e5e65c6eae3a48edd597660fa549227d7484f5df8ad",
-      "shardVersion": "0.0.6"
+      "uploadNumber": 7,
+      "hash": "912cd559ba4185820d2a4be81cc78d76f19fdfd835f74c93e2860f9814fcccd1",
+      "shardVersion": "0.0.7"
     },
     {
       "slug": "open-plot-frostline-peaks",
