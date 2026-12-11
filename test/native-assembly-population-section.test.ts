@@ -1,6 +1,6 @@
 // ONE-FORMAT OF29e1: a native plan that names no `population.*` host stands the population family from the product's declared
-// files (environment, shelter, roster, elites, the night director, elites ready), in the hosts' order. The current Pine pin
-// has no explicit population hosts; the r10 pin's six declarations run as written (CP16, kept originals).
+// files (environment, roster, elites, the night director, elites ready), in the hosts' order. The current Pine pin has no
+// explicit population hosts; the r10 pin's declarations run as written (CP16, kept originals), less its herd shelter (HA9).
 // oxlint-disable-next-line import/no-nodejs-modules -- The native proof reads the shipped product bytes and physics module.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -23,19 +23,16 @@ async function shipped() {
   if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
   const assets = new Map(serverInputFiles(descriptor.index.files, loaded.shardfile)
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them, with a made-up
-  // rain shelter (`asRows`)
+  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them (`asRows`)
   const product = await asRows(loaded), shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   return { product, shard, assets, rapier };
 }
 type Shipped = Awaited<ReturnType<typeof shipped>>;
 const plan = async (product: ShardFolder): Promise<NativeAssemblyPlan> => await shippedPlan(product);
-/** The final six features from Pine r10's native assembly plan (pin 0022c95d). */
+/** The final features from Pine r10's native assembly plan (pin 0022c95d), less `population.shelter` (HOST-AUDIT HA9 deleted it). */
 const legacyPopulation: readonly NativeAssemblyFeature[] = [
   {host: 'population.environment', rows: {file: 'server/habitat.json'}},
-  // HOST-AUDIT HA9 bridge: the Wave 3 format drops the shelter host row, so the old plan's row is named off its type
-  {host: 'population.shelter', rows: {file: 'actors/shelter.json'}} as unknown as NativeAssemblyFeature,
   {host: 'population.roster', rows: {file: 'actors/roster.json'}},
   {host: 'population.elites', file: 'actors/elites.json'},
   {host: 'population.spawn-script', id: 'pine.night'},
@@ -62,7 +59,7 @@ test('Pine with no population host in its plan stands the family from its files,
   const declared = await open(fixture, fixture.product);
   let restored: NativeHeadlessResident | undefined, legacy: NativeHeadlessResident | undefined;
   try {
-    // CP16 (kept originals admit as stored): the r10 spelling, six named population hosts (Pine r5, r6 and r10), runs as
+    // CP16 (kept originals admit as stored): the r10 spelling, its named population hosts (Pine r5, r6 and r10), runs as
     // written and tick for tick as the family stood from the files (OF29e1's proof, kept).
     legacy = await open(fixture, await withLegacyPopulation(fixture));
     const twin = await open(fixture, fixture.product);

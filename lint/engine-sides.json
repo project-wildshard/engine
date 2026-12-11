@@ -1494,7 +1494,6 @@
     "src/server/game/population/relations.ts": "server",
     "src/server/game/population/roster.ts": "server",
     "src/server/game/population/scriptStrikes.ts": "server",
-    "src/server/game/population/shelter.ts": "server",
     "src/server/game/population/spawnScript.ts": "server",
     "src/server/game/quest/bodyOps.ts": "server",
     "src/server/game/quest/chapterRecords.ts": "server",

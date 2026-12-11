@@ -23,6 +23,7 @@ describe('the committed register', () => {
   });
   test('it carries all five sources; every row has its verdict (HOST-AUDIT HA4: no pending, no recheck left)', () => {
     expect(Object.keys(register.sources).sort()).toEqual(['chargebacks', 'host-bar', 'host-reviews', 'listed-view', 'pending-users']);
+    // HOST-AUDIT HA9 deleted the herd shelter; the client ambient life host is dead since the Wave 2 pins, its delete next
     expect(new Set(register.rows.map(entry => entry.verdict))).toEqual(new Set(['engine', 'game', 'silly', 'dead']));
     expect(register.rows.filter(entry => entry.recheck !== undefined)).toEqual([]);
     // Each HA4 verdict names its SILLY-LIST row or says it is in none.

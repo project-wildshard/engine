@@ -6,16 +6,13 @@ import * as v from 'valibot';
 
 /**
  * ONE-FORMAT OF23c: declared herds. One zone's herds stand as declared spawns, each herd's bodies sharing a spawn `group`, and
- * a layer hunt drives each body. The rain shelter (`population.shelter`) shelters them as it sheltered the roster's herds:
- * a herd's centre starts where its bodies stand, the shelter moves it under a big tree through a shower and back home
- * after, and its bodies' wanders walk to the goal it publishes. A group a script owns (an elite program's declared main, a
+ * a layer hunt drives each body. A herd's centre starts where its bodies stand and its members ease it (HOST-AUDIT HA9
+ * deleted the herd shelter that moved it; a camp's `shelter` is the rain shelter now). A group a script owns (an elite program's declared main, a
  * spawn script's thralls: the bodies `lendDeclaredBodies` names) is that script's, never a herd.
  */
 export interface DeclaredHerd {
   readonly kind: string; cx: number; cz: number;
   readonly members: AnimalSim[];
-  /** the shelter's latest wander goal for this herd; null when it holds none */
-  goal: { x: number; z: number; r: number } | null;
 }
 interface Ledger {
   readonly groups: Map<string, { readonly members: AnimalSim[]; readonly at: [number, number][] }>;
@@ -71,7 +68,7 @@ export function declaredHerds(host: SimHost): readonly DeclaredHerd[] {
       const first = members[0];
       if (first === undefined || members.some(body => book.lent.has(body.entityId))) continue;
       const herd: DeclaredHerd = { kind: first.kind, cx: at.reduce((sum, [x]) => sum + x, 0) / at.length,
-        cz: at.reduce((sum, [, z]) => sum + z, 0) / at.length, members, goal: null };
+        cz: at.reduce((sum, [, z]) => sum + z, 0) / at.length, members };
       herds.push(herd);
       for (const body of members) byBody.set(body, herd);
     }
@@ -86,16 +83,12 @@ export function declaredHerdOf(host: SimHost, body: AnimalSim): DeclaredHerd | n
   return ledgers.get(host)?.byBody?.get(body) ?? null;
 }
 
-/** The shelter's wander goal for a declared body's herd; null when it is in no herd or the herd holds none. */
-export function declaredHerdGoal(host: SimHost, body: AnimalSim): { x: number; z: number; r: number } | null {
-  return declaredHerdOf(host, body)?.goal ?? null;
-}
 
 const finite = v.pipe(v.number(), v.finite());
 const SavedCentres = v.array(v.tuple([finite, finite]));
 const SAVE = 'creatures.herds';
 const REFILL_STEP = 'creatures.herds.refill', EMPTY: SimValue = { clock: 0, pending: [] };
-/** A declared herd's centre is saved state (the shelter moves it, its members ease it), as a roster herd's is. Installed
+/** A declared herd's centre is saved state (its members ease it), as a roster herd's is. Installed
  *  once the layer hunts joined a group; a shard with no grouped hunt saves nothing new.
  *
  *  OF23c, J109 (authors change nothing): in a room (two players, or a served world) a declared herd body that falls comes

@@ -39,8 +39,7 @@ async function shipped() {
   // every file the product holds: Pine r8's declared herds read their skin rigs
   const assets = new Map(descriptor.index.files
     .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them, with a made-up
-  // rain shelter (`asRows`)
+  // HOST-AUDIT Wave 2: Pine r25 ships camps; the old host's Pine is its r21 rows read back from them (`asRows`)
   const product = await asRows(loaded), shard = product.shardfile;
   const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   return { product, shard, assets, rapier };

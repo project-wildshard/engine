@@ -1,8 +1,9 @@
 // ONE-FORMAT OF29a (OF28c, Q-CC35): a declared spawn row's `when`. A body whose row says `when` stands in the world only
 // while its condition holds; the rest of the time it is absent: out of the world (deep under it, as a hidden native body
 // is), not alive, so no brain runs it, no blow lands on it and its leaving pays no death, credit or loot. Conditions:
-// `quest` from that stage on (any player in the cell at or past it), `time` by day (dawn to golden) or by night (dusk
-// and night) on the host's day (its clock, else the shard's `world/days` row, `hostDay`), `wave` index N of a set once every body of wave N-1 has fallen (wave 1 at once). A row naming several needs
+// `quest` from that stage on (any player in the cell at or past it), `night` or `phase` on the host's day (its clock,
+// else the shard's `world/days` row, `hostDay`; HOST-AUDIT Wave 3 deleted the old `time`), `wave` index N of a set once
+// every body of wave N-1 has fallen (wave 1 at once). A row naming several needs
 // them all. A body killed while present stays to its own `respawn` row; one that comes back while its condition is off
 // leaves on the next step. The absent bodies and the opened waves are the host's state (one adapter), so a save keeps them.
 import * as v from 'valibot';
@@ -93,13 +94,8 @@ export function installDeclaredSpawnWhen(host: SimHost, rows: readonly SpawnRow[
     for (const player of host.players.keys()) if ((books.of(player).quests.find(state => state.def.id === when.id)?.index ?? -1) >= when.stage) return true;
     return false;
   };
-  // HOST-AUDIT HA15: the old `time`, read without its format type so this typechecks on the format that deletes it
-  const timeOf = (when: When): 'day' | 'night' | undefined => (when as { readonly time?: 'day' | 'night' }).time;
-  // HOST-AUDIT HA6: the row's own night phases, else dusk and night as before
-  const night = (): boolean => worldNight(hostDay(host), ['dusk', 'night']);
   const reads = world ?? hostSpawnWorld(host, undefined);
   const met = (when: When, row: SpawnRow): boolean => quest(when.quest)
-    && (timeOf(when) === undefined || when.night !== undefined || (timeOf(when) === 'night') === night())
     && (when.wave === undefined || when.wave.index === 1 || opened.has(waveKey(when.wave.set, when.wave.index)))
     && spawnWorldHolds(when, row, reads);
   // OF29b: a counted row's copy `slot` stands once the cell's players call for that many bodies

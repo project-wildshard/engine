@@ -11,7 +11,7 @@ import type { ShardRows } from '@wildshard/format/rows';
 import type { ShardCreatures } from '@wildshard/format/creatures';
 import { resolveCreatureLayers } from './creatureLayers';
 import { bindCreatureSenses } from './creatureSenses';
-import { declaredHerdGoal, declaredHerdOf, installDeclaredHerdSave, joinDeclaredGroup } from './declaredHerds';
+import { declaredHerdOf, installDeclaredHerdSave, joinDeclaredGroup } from './declaredHerds';
 import { campOf, campStream, campStreamOf } from '../../../shared/game/shardfile/creatureCamps';
 import { campShelterGoal } from './campShelter';
 import { campGoal } from './campGoals';
@@ -118,7 +118,7 @@ export function installLayerHunts(host: SimHost, rows: ShardRows, creatures: Sha
         // HOST-AUDIT HA15: a camp body wanders to the goal its camp's shelter gives it; OF23c: a body in a declared herd to
         // the goal the herd shelter gives its herd
         // HOST-AUDIT HA15: a goal the shard's own decision row gives its camp comes first
-        wanderGoal: () => campGoal(host, { creatures }, actor.entityId) ?? campShelterGoal(host, actor.entityId) ?? (group === undefined ? null : declaredHerdGoal(host, actor)),
+        wanderGoal: () => campGoal(host, { creatures }, actor.entityId) ?? campShelterGoal(host, actor.entityId),
         herdOf: () => group === undefined ? null : declaredHerdOf(host, actor), unaware: () => {
           if (perception === undefined) return !host.nearestPlayer(actor.position).health.alive;
           return observed === undefined || !observed.health.alive || host.parked.has(observed.id);

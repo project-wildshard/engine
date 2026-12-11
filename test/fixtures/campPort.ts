@@ -12,7 +12,6 @@ import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../../src/shared/host/tickProtocol';
 import { builtFolder } from '../../src/test/game/builtFolder';
-import { madeUpShelter } from './returnPrograms';
 
 /**
  * HOST-AUDIT HA15 port fixtures: a zone's shipped creature rows moved onto `actors/creatures` camps, as its shard lane
@@ -132,17 +131,11 @@ export async function zoneProduct(slug: string, edit?: (shard: Shardfile) => Sha
   return { product: edit === undefined ? product : { ...product, shardfile }, assets };
 }
 
-/** The made-up herd shelter's tuning: a forest's (big trees from 20 m, the bodies 2.2 m off a trunk and 3.5 m about it). */
-const SHELTER_LOOK = { kinds: ['deer', 'elk', 'boar'], bigTree: 20, reach: 90, clear: 2.2, spotR: 3.5, homeR: 10, homeHold: 90, wet: 0.3, dry: 0.05,
-  heightBias: 0.8, coverBias: 12 };
-const SHELTER = 'actors/shelter.json', ROSTER = 'actors/roster.json', WEATHER = 'world/weather.json';
-
 /**
  * The old host's product from a product that ships camps (a fresh load: its sections are its own): its rows read back
- * (`uncampedCreatures`), the camps' own sim scripts (a script that commands `camp.*`, Pine r25's camp-goal rain shelter)
- * cut with them, and, where the zone ships a roster but no herd shelter (Pine from r25), a made-up herd shelter
- * (`madeUpShelter`; ZONE-SNAPSHOTS J507, no zone copy) on the roster's own environment and the zone's weather step, so
- * the old roster, elites, night script and rain shelter all stand.
+ * (`uncampedCreatures`), and the camps' own sim scripts (a script that commands `camp.*`, Pine r25's camp-goal rain
+ * shelter) cut with them, so the old roster, elites and night script stand. HOST-AUDIT HA9 deleted the herd shelter host,
+ * so no rain shelter stands in it.
  */
 export async function asRows(product: ShardFolder): Promise<ShardFolder> {
   const shardfile: Shardfile = { ...product.shardfile, creatures: uncampedCreatures(product.shardfile) };
@@ -150,15 +143,7 @@ export async function asRows(product: ShardFolder): Promise<ShardFolder> {
   if (sections === undefined) throw new Error('Missing sections');
   const scripts = sections.get('sim/scripts');
   if (Array.isArray(scripts)) sections.set('sim/scripts', scripts.filter(row => !(v.is(v.looseObject({ commands: v.array(v.string()) }), row) && row.commands.some(command => command.startsWith('camp.')))));
-  if (product.hasFile(SHELTER) || !product.hasFile(ROSTER) || !product.hasFile(WEATHER)) return { ...product, shardfile };
-  const roster = v.parse(v.looseObject({ environment: v.string(), step: v.string(), limit: v.number() }), JSON.parse(new TextDecoder().decode(await product.file(ROSTER))));
-  const weather = v.parse(v.looseObject({ air: v.looseObject({ step: v.string() }) }), JSON.parse(new TextDecoder().decode(await product.file(WEATHER))));
-  const shelter = { environment: roster.environment, herdLimit: roster.limit, look: SHELTER_LOOK, program: madeUpShelter, roster: roster.step,
-    step: 'marsh.rain-shelter', weather: weather.air.step };
-  const bytes = new TextEncoder().encode(JSON.stringify(shelter));
-  return { ...product, shardfile, hasFile: name => name === SHELTER || product.hasFile(name),
-    file: name => name === SHELTER ? Promise.resolve(bytes) : product.file(name),
-    json: ((name: string) => name === SHELTER ? Promise.resolve(shelter) : product.json(name as never)) as ShardFolder['json'] };
+  return { ...product, shardfile };
 }
 
 /** `asRows` of a zone's shipped product, with the server files a room reads. */

@@ -1,26 +1,18 @@
-import { populationEnvironment } from '../src/server/game/population/environment';
-import { ReturnProgram } from '../src/shared/game/population/returnProgram';
-// HOST-AUDIT Wave 2: no pinned zone ships a herd shelter since Pine r25; the made-up rows run a made-up shelter
-import { madeUpShelter as shelterProgram } from './fixtures/returnPrograms';
 import { fixtureNativeRoster } from './fixtures/native-roster';
 import { FIXTURE_HUNT_TUNING } from './fixtures/hunt-tuning';
 import { flatPopulationEnvironment } from './fixtures/population-environment';
 // oxlint-disable-next-line import/no-nodejs-modules -- Exercise the actual shipped native physics owner, without a browser.
 import { readSpeciesPrograms } from '@wildshard/format/speciesPrograms';
-import { parseWeatherProgram } from '@wildshard/format/weatherProgram';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { createSimHost } from '../src/server/engine/sim';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { installPopulationRoster } from '../src/server/game/population/roster';
-import { HerdShelter,installNativeHerdShelter } from '../src/server/game/population/shelter';
 import { createNativeCreatureRoster } from '../src/server/game/shardfile/homeKeeper';
-import { installWeatherContinuation } from '../src/server/game/weather/continuation';
 import { Rng } from '@wildshard/format/seededRng';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { RespawnQueue } from '../src/shared/game/population/respawn';
-import weatherRows from './fixtures/engine-lift/forest-weather.json' with { type: 'json' };
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 test('native dormant bodies detach from physics and herds, then rematerialize without a draw or new identity', async () => {
@@ -95,42 +87,9 @@ test('made-up salt-marsh roster reserves and adopts a body without draws and res
   } finally { host.dispose(); }
 });
 
-test('made-up marsh rows shelter a flock and return nocturnal bodies in reverse death order', () => {
-  const herds = [{ kind: 'heron', cx: 4, cz: 0, members: [] }];
-  const shelter = new HerdShelter({ herds }, [{ x: 0, z: 0, r: 1, height: 8, cover: 1 }],
-    { kinds: ['heron'], bigTree: 5, reach: 20, homeHold: 2, clear: 1, spotR: 2, homeR: 4, wet: .4, dry: .2, heightBias: 1, coverBias: 2 }, ReturnProgram.page(shelterProgram));
-  shelter.update(1, 1); expect(shelter.wanderGoal(0, 1)).toEqual({ x: 2, z: 0, r: 2 });
-  const saved = shelter.snapshot(); shelter.restore(saved); expect(shelter.snapshot()).toEqual(saved);
+test('made-up marsh rows return nocturnal bodies in reverse death order', () => {
   const queue = new RespawnQueue({ heron: { delay: { min: 2, max: 2 }, night: true } }, 10);
   const first = queue.add('heron', 'reed', 0, 20, 0, 0, .25), second = queue.add('heron', 'white', 0, 25, 0, 0, .25);
   expect(queue.take(3, 0, 0, 0)).toEqual([]); expect(queue.take(3, 20, 0, 1)).toEqual([]);
   expect(queue.take(3, 0, 0, 1)).toEqual([second, first]);
-});
-
-
-test('native shelter resolves its actual roster and weather without ports, preserving its v1 step and wire', async () => {
-  const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
-  const host = createSimHost({ ...SIM_LEVEL, entities: [] }, { rapier });
-  flatPopulationEnvironment(host);
-  const weather = parseWeatherProgram(weatherRows), step = weather.air?.step;
-  if (step === undefined) throw new Error('Missing native weather cadence');
-  const air = installWeatherContinuation(host, weather, { phase: 0 }, 'rain');
-  const look = { kinds: ['marsh-beast'], bigTree: 5, reach: 20, homeHold: 3, clear: 1, spotR: 2, homeR: 6, wet: .3, dry: .1, heightBias: 0, coverBias: 0 };
-  const rows = { environment: 'fixture.habitat', step: 'marsh.shelter', roster: 'marsh.roster', weather: step, herdLimit: 8, look, program: shelterProgram };
-  const shelter = installNativeHerdShelter(host, [[0,0,1,8,1]], rows);
-  try {
-    expect(() => shelter.snapshot()).toThrow('Missing native population service');
-    const population = readSpeciesPrograms({ page: [], native: [], hunt: { limit: 8, player: 'host', fight: {}, bands: { states: [] }, hit: { namespace: 'marsh', tags: [] } } });
-    const roster = installPopulationRoster(host, { population, bake: { actors: [], parked: [], herds: [] }, spawnY: 0, nav: null },
-      { version: 1, environment: 'fixture.habitat', step: rows.roster, seed: 71, bodyCount: 0, limit: 8,
-        scripted: 'sidestep', encounter: 'marsh', poseKinds: [], spawn: { x: 0, z: 0 }, fauna: [], identities: [], ordinary: {}, reserves: [], homes: [] });
-    roster.hunt.addHerd('marsh-beast', 4, 0);
-    host.step();
-    expect(populationEnvironment(host, rows.environment).wanderGoals[0]).toEqual(shelter.wanderGoal(0,air.rain));
-    const before = shelter.snapshot();
-    expect(before.version).toBe(1); expect(before.shelters).toHaveLength(1);
-    shelter.restore(before); expect(shelter.snapshot()).toEqual(before);
-    const ids = snapshotSimHost(host).adapters.map(row => row.id);
-    expect(ids.indexOf(rows.step)).toBeLessThan(ids.indexOf(rows.roster));
-  } finally { host.dispose(); }
 });
