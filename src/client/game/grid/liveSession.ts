@@ -105,6 +105,7 @@ import { RuntimePageSession, type RuntimePageResident } from '../shardfile/runti
 import { enterDataCellKit, holdsItems } from './dataCellKit';
 import { DATA_CELL_PLAN_ENTRIES, dataCellPlanFrame, dataCellPlanRows, enterDataCellPlan } from './dataCellPlan';
 import { cellClimate, cellClimateCover, enterDataCellClimate } from './dataCellClimate';
+import { sceneScalar } from '../shardfile/sceneInputs';
 import { enterPlotAudio, pagePlotAudioPorts, plotAudioScene, type PlotAudioPorts, type PlotAudioScene } from './plotAudio';
 import { shardFolderFromAdmission } from '../shardfile/runtimeFolder';
 import { createRegionalRuntimeFactory, regionalRuntimeAccountedBytes, type PreparedRegionalRuntime, type RegionalRuntimePage, type RegionalRuntimeTextures } from './regionalRuntime';
@@ -1082,7 +1083,9 @@ export class LiveGridSession {
     if (climate !== null) {
       const frame = dataCellPlanFrame(this.ports.assembly.cell(instance), this.ports.home);
       this.enterDataStay('climate', instance, (stay, here) => {
-        enterDataCellClimate(climate.row, page, stay, instance, frame, here, cellClimateCover(climate.row, climate.folder(), this.dataMovers.get(instance)?.movers ?? null));
+        const folder = climate.folder();
+        enterDataCellClimate(climate.row, page, stay, instance, frame, here, cellClimateCover(climate.row, folder, this.dataMovers.get(instance)?.movers ?? null),
+          name => sceneScalar(folder.slug, name));
       });
     }
   }

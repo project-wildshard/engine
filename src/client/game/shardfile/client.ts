@@ -19,6 +19,7 @@ import { retireTerrain } from '@wildshard/engine/physics/terrain';
 import { timeClientPreparation } from './preparationTiming';
 import { wirePage } from './wirePage';
 import { installClimateView } from '../weather/climateView';
+import { cellClimateRow, planPageClimateRow } from '../grid/dataCellClimate';
 import { sceneScalar } from './sceneInputs';
 import { climateCoverPorts, moverAnchors } from '../../../shared/game/weather/climateCover';
 import { RaceClockChip, SteerChip } from '@wildshard/engine/quest/view/ui';
@@ -235,6 +236,8 @@ export function worldStep(ctx: Pick<ShardContext, 'progress'>, label: string): v
   loadingUnits('World data', WORLD_STEPS)(Math.min(done, WORLD_STEPS), label);
 }
 
+/** Where a climate reads a page's camera before its world stands (its cells weigh nothing there). */
+const NOWHERE = new Vector3();
 export class ShardfileClient {
   private plan: AdmittedClientPlan | undefined;
   private readonly source: Shardfile;
@@ -569,6 +572,8 @@ export class ShardfileClient {
     // ONE-FORMAT OF20c / OF19c1: a runtime-plan page's declared boss (its owner row on a declared spawn) has no page feature:
     // the page draws its declared `ui` rows, boss panels among them, off the wire as an ordinary page does
     if (this.mode === 'full' && this.nativeFeatures && hasDeclaredHud(this.source)) this.nativeHud(ctx);
+    // HOST-AUDIT HA9: a client-plan page draws its plain climate as a data page does (its server runs it: installNativeClimate)
+    if (this.mode === 'full' && this.nativeFeatures) this.installPageClimate(ctx, () => ctx.game.runtime?.world?.game.camera.position ?? NOWHERE, () => null);
     // HOST-AUDIT HA19/HA28: a declared panel over the quest book (collections, chapters) draws in the Bag
     if (this.mode === 'full') installQuestBookPanels(ctx, this.source.widgets ?? []);
     // HOST-AUDIT HA12/HA13: a page that declares `world/pages` draws its layers, interiors and cover from them
@@ -602,6 +607,25 @@ export class ShardfileClient {
       read: binding => fieldValue(binding.scope, binding.state) });
     // HOST-AUDIT HA30: the progress reads, from player/levels and the XP the server publishes on the player's line
     if (ctx.product.has('player/levels')) serveProgressReads(ctx.product.section('player/levels'), () => (wirePage.client === null ? undefined : wirePage.line(XP_LINE)), ctx.scope);
+  }
+
+  /** HOST-AUDIT HA9: the one plain weather row with a climate is the server's; the page reads its rows (the sky's channels,
+   *  the HUD's state, the wind) and writes each channel that names a declared field, which emitters and painted looks
+   *  follow. A data page and a client-plan page both draw it (a plan page installed none, so a field moved onto the climate
+   *  never moved on its page); a plan whose forest weather draws the server's native sky keeps that one, as its server does. */
+  private installPageClimate(ctx: ShardContext, at: () => Vector3, movers: () => FollowedMovers | null): void {
+    const climateRow = this.nativeFeatures ? planPageClimateRow(this.source, this.plan?.features ?? []) : cellClimateRow(this.source);
+    if (climateRow === null) return;
+    const folderHas = ctx.product.has as (name: string) => boolean, folderSection = ctx.product.section as (name: string) => unknown;
+    const frame = installClimateView(climateRow,
+      { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); }, at,
+        // the page's cover: its tag volumes (riding the page's movers where they stand) and placed shelter, so no rain falls
+        // where the camera stands covered, as on a grid stay
+        cover: climateCoverPorts(climateRow.climate, name => (folderHas(name) ? folderSection(name) : undefined),
+          moverAnchors(id => { const now = movers(); return now !== null && now.data.some(row => row.id === id) ? now.pose(id) : null; })),
+        // HOST-AUDIT HA9: a channel naming a declared field writes the page value its followers read
+        field: name => sceneScalar(ctx.product.slug, name) });
+    ctx.system({ id: 'game.weather.climate', phase: 'update', run: frame });
   }
 
   private *playSteps(ctx: ShardContext, presentation: typeof ScriptPresentation | null, lootPresentation: typeof LootPresentation | null, compendium: typeof CompendiumPresentation | null): Generator<void, void> {
@@ -708,20 +732,7 @@ export class ShardfileClient {
     if (ownsDay) { ctx.app.registerDayCycle(day, ctx.scope); runtimeDays.add(day); }
     // OF23e3: a row that names its program runs on the server; the page draws it through its own weather feature
     const weather = new Map(source.rows.weather.flatMap((row) => 'program' in row ? [] : [[row.id, declaredWeather(row, ctx.app.rng.stream('cosmetic').fork(row.id))] as const]));
-    // HOST-AUDIT HA9: the one plain row with a climate is the server's; the page reads its rows
-    const climateRow = source.rows.weather.find(row => !('program' in row) && row.climate !== undefined);
-    const folderHas = ctx.product.has as (name: string) => boolean, folderSection = ctx.product.section as (name: string) => unknown;
-    if (climateRow !== undefined && !('program' in climateRow) && climateRow.climate !== undefined) {
-      const frame = installClimateView({ id: climateRow.id, climate: climateRow.climate, states: climateRow.states },
-        { rows: wirePage.climateRows, root: ctx.root, scope: ctx.scope, emit: (name, payload) => { ctx.app.events.emit(name, payload); }, at: () => world.game.camera.position,
-          // the page's cover: its tag volumes (riding the page's movers where they stand) and placed shelter, so no rain falls
-          // where the camera stands covered, as on a grid stay
-          cover: climateCoverPorts(climateRow.climate, name => (folderHas(name) ? folderSection(name) : undefined),
-            moverAnchors(id => (pageMovers !== null && pageMovers.data.some(row => row.id === id) ? pageMovers.pose(id) : null))),
-          // HOST-AUDIT HA9: a channel naming a declared field writes the page value its followers read
-          field: name => sceneScalar(ctx.product.slug, name) });
-      ctx.system({ id: 'game.weather.climate', phase: 'update', run: frame });
-    }
+    this.installPageClimate(ctx, () => world.game.camera.position, () => pageMovers);
     // SF25 / G66: presentation-only client scripts; live creatures keep their sim pose and clips, a frozen home (the
     // traveller in another frame) breathes and grazes on top of it. The lane sees copies; its sim is never stepped here.
     if (source.clientScripts.bindings.length > 0) {

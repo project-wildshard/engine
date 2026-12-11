@@ -25,6 +25,12 @@ export function cellClimateRow(source: Pick<Shardfile, 'rows'>): ClimateViewRow 
   return null;
 }
 
+/** HOST-AUDIT HA9: the plain climate a client-plan page draws, or null: none when its plan's forest weather draws the
+ *  server's native sky, as its server then runs no climate (`installNativeClimate`). */
+export function planPageClimateRow(source: Pick<Shardfile, 'rows'>, features: readonly { readonly kind: string }[]): ClimateViewRow | null {
+  return features.some(row => row.kind === 'weather.forest') ? null : cellClimateRow(source);
+}
+
 /** The cell's climate row and its product, when it has one (what the climate stay mounts on entry). */
 export function cellClimate(source: Pick<Shardfile, 'rows'>, folder: () => ShardFolder): { readonly row: ClimateViewRow; readonly folder: () => ShardFolder } | null {
   const row = cellClimateRow(source);
@@ -46,14 +52,16 @@ export function cellClimateRows(here: () => boolean, rows: Pick<NetClient, 'late
 /** Mount `row`'s view for the stay: `frame` is where the cell stands in the page (null for the home, which is the page's).
  *  The frame step it registers, returned. */
 export function enterDataCellClimate(row: ClimateViewRow, page: Pick<RegionalRuntimePage, 'world' | 'context'>, stay: Scope, instance: string,
-  frame: DataCellPlanFrame | null, here: () => boolean, cover?: ClimateCoverPorts): (dt: number) => void {
+  frame: DataCellPlanFrame | null, here: () => boolean, cover?: ClimateCoverPorts, field?: (name: string) => { value: number }): (dt: number) => void {
   const root = frame === null ? page.context.root : dataCellPlanRoot(page.world.game.rootScene, frame, stay);
   const camera = page.world.game.camera, dx = frame?.x ?? 0, dz = frame?.z ?? 0, at = { x: 0, y: 0, z: 0 };
   const step = installClimateView(row, { rows: cellClimateRows(here), root, scope: stay,
     emit: (name, payload) => { page.context.app.events.emit(name, payload); },
     // the camera in the cell's frame, the one the server's rows place its cells in
     at: () => { const p = camera.position; at.x = p.x - dx; at.y = p.y; at.z = p.z - dz; return at; },
-    ...(cover === undefined ? {} : { cover }) });
+    ...(cover === undefined ? {} : { cover }),
+    // HOST-AUDIT HA9: a channel naming a declared field writes the page value its followers (emitters, painted looks) read
+    ...(field === undefined ? {} : { field }) });
   app.addSystem({ id: `grid.${instance}.weather.climate`, phase: 'update', run: step }, stay);
   return step;
 }

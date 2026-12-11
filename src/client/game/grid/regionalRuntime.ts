@@ -53,6 +53,8 @@ import type { EnteredEquipment } from './enteredEquipment';
 import { regionalKitOnWire } from './regionalKitWire';
 import { hasDeclaredHud } from '../shardfile/declaredHud';
 import { enterDataCellHud } from './dataCellHud';
+import { cellClimateCover, enterDataCellClimate, planPageClimateRow } from './dataCellClimate';
+import { sceneScalar } from '../shardfile/sceneInputs';
 import { SkinLocker } from '../cosmetics/locker';
 import { coverRuntimeAssets } from './assetResidency';
 import { FrameCamera } from '@wildshard/engine/world/frameCamera';
@@ -498,6 +500,16 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               if (hasDeclaredClientPage(declared) && hasDeclaredHud(declared)) {
                 const hudPlay = localPlay;
                 installEnteredRuntimeService(entered, entry => { enterDataCellHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, () => true, request.admitted.assets); });
+              }
+              // HOST-AUDIT HA9: a declared page's plain climate, which its cell server runs (`installNativeClimate`). The one-shard page
+              // draws it in ShardfileClient (installPageClimate); here it mounts on the entered cell as a data cell's does, in the
+              // cell's frame, and writes each channel's declared field for the page's emitters and painted look
+              const climateFolder = shardFolderFromAdmission(request.admitted, scope), climatePlan = climateFolder.has('client/plan') ? climateFolder.section('client/plan').features : [];
+              const climateRow = hasDeclaredClientPage(declared) ? planPageClimateRow(declared, climatePlan) : null;
+              if (climateRow !== null) {
+                const cdx = request.cell.origin.x - ports.home.x, cdz = request.cell.origin.z - ports.home.z, climateFrame = cdx === 0 && cdz === 0 ? null : { name: request.cell.instance, x: cdx, z: cdz };
+                installEnteredRuntimeService(entered, entry => { enterDataCellClimate(climateRow, request.page, entry, request.cell.instance, climateFrame, () => true,
+                  cellClimateCover(climateRow, climateFolder, null), name => sceneScalar(climateFolder.slug, name)); });
               }
               for (const animal of localPlay.animals.animals) animal.motionConstraint = hostConstraint(host, animal.dims.bodyRadius * animal.scale);
               // G217 stays up until the actual page composer has warmed this newly entered world and kit.
