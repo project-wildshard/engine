@@ -41,3 +41,16 @@ OF29a night/day test now declares `night: true` and `night: false`, with the sam
   `time`-only spawn would stand at every hour. This branch lands only with the format 0.111 pin, in the same window.
 - MUST: `encounter-starts.test.ts` built its arenas with `bounds`, which format `plan/w3-format` (HA18) refuses. It
   now uses `reset: 'left'` and `reset: 'drawn'`; the fights reset the same way.
+
+## The headless list guard (second session)
+
+`test/headless-sections-readers.test.ts` scans the data cell's readers (the shard sim and what it hands its sections to)
+for every section they take by name, and fails when format's `HEADLESS_CONTEXT_SECTIONS` misses one. Format
+`plan/w3-format` adds the six the engine read but never got on a data cell or in the check (posts, pages, senses,
+levels, library, scenes). The engine's pre-push runs on the locked 0.110, so the guard tolerates exactly those six, in a
+set the 0.111 pin empties; any other missing section is red on either format.
+
+The HA9 shelter delete is built (`plan/w3-engine-shelter`, stacked on this branch, held in the scratch clone) but
+can't be pushed: on the engine's Pine pin r21 it changes play (its herds stop sheltering), so the gate's ring-1 digest
+for Pine differs, and that digest lives under `test/pins/`, which only main-push or land may move. It lands with the
+Wave 3 pin past r21, which re-records the digests anyway.
