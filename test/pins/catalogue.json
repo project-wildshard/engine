@@ -663,9 +663,9 @@
     {
       "slug": "open-plot-frostline-peaks",
       "name": "Open Plot · Frostline Peaks",
-      "uploadNumber": 6,
-      "hash": "4f97439d155fdd4b7c6e879e479c01160d469083a04ca2d67396326a1696ff7e",
-      "shardVersion": "0.0.6"
+      "uploadNumber": 7,
+      "hash": "af0eca027e1eb7bab4fc0fae87de7e0326dd5f9d684340a07d85178d280384bf",
+      "shardVersion": "0.0.7"
     },
     {
       "slug": "open-plot-jungle-ziggurat",
