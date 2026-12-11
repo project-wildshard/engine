@@ -40,7 +40,9 @@ function continuation(ports: Record<string, unknown>): Promise<unknown> {
   const result: unknown = runInNewContext(stripTypeScriptTypes(`(async () => {${body}})()`), {
     prepareBootImports, bootAwait, bootMark, bootTask, bootTiming, search: new URLSearchParams('mute=1'),
     // CP10 (J522): the zone this boot enters; no one-cell world here
-    inlineCell: null, bootZone: () => 'example', ...ports,
+    inlineCell: null, bootZone: () => 'example',
+    // page-entry: the zone's cooked files are in (a page with no zone table answers the same at once)
+    zoneFiles: () => Promise.resolve({ok: true}), zoneFilesTitle: () => Promise.reject(new Error('Unexpected zone files title')), ...ports,
   });
   if (!(typeof result === 'object' && result !== null && 'then' in result && typeof result.then === 'function')) throw new Error('Missing root work');
   return Promise.resolve(result);
@@ -74,6 +76,24 @@ test.each([{grid: false, packs: false}, {grid: true, packs: false}, {grid: false
   expect(calls).toEqual([['example', grid ? 'grid' : 'client', 'phone', '100'], 'paint']);
   tables.finish(); await run; expect(calls).toHaveLength(2);
   job.finish(); await job.ready; expect(calls.at(-1)).toBe('stop');
+});
+
+// page-entry (staging 2026-12-11): a zone whose cooked files are late or failed never starts its download from the build's paths
+test.each(['late', 'failed', 'missing'] as const)('a zone whose files are %s starts no spawn download', async why => {
+  const titles: unknown[] = [], starts: unknown[] = [];
+  const run = continuation({runtimePacksOn: () => false,
+    zoneFiles: () => Promise.resolve({ok: false, why}), zoneFilesTitle: (...args: unknown[]) => {titles.push(args); return Promise.resolve();},
+    load: (name: string): Promise<unknown> => {
+      if (name === './assetTables') return Promise.resolve({prepareAssetTables: () => Promise.resolve()});
+      if (name.endsWith('/core/tier')) return Promise.resolve({TIER: 'phone', initializeTier: () => Promise.resolve()});
+      if (name.endsWith('/grid/menu')) return Promise.resolve({DEVSERVER: false, gridMode: () => ({}), gridModeKey});
+      if (name.endsWith('/boot/spawnDownload')) return Promise.resolve({setSpawnPacks: () => undefined,
+        startSpawnDownload: () => {starts.push('start'); return null;}, observeSpawnHolds: () => undefined, adoptSpawnReruns: () => undefined});
+      throw new Error(`Unexpected early import: ${name}`);
+    }, pageGridRecovery: () => null, pendingGridEntry: () => false});
+  expect(await run).toBeUndefined();
+  expect(starts).toEqual([]);
+  expect(titles).toEqual(why === 'missing' ? [] : [['example', why]]);
 });
 
 test('an early transport refusal rejects its gate wait without hiding the original error', async () => {
