@@ -642,9 +642,9 @@
     {
       "slug": "open-plot-desert-ruin",
       "name": "Open Plot · Desert Ruin",
-      "uploadNumber": 6,
-      "hash": "1f21e2aa85b59247641050ca94301e00b52544e5a338ff25fefe65ce4c6792e9",
-      "shardVersion": "0.0.6"
+      "uploadNumber": 7,
+      "hash": "2f91680e774c5c2f8038bbba69925cf67d6616ed06fa8e75cc241112d5e084ec",
+      "shardVersion": "0.0.7"
     },
     {
       "slug": "open-plot-ember-forge",
