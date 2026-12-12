@@ -385,8 +385,9 @@ measurements do not establish a player cap or a 49-cell capacity.
 SC7 still owes the 49-cell matrix when those cells exist.
 
 Read-only recheck on 2026-11-16: production has 25 resident cells
-on four workers with an 18 GiB unit cap; staging has 26 (Thin Ice
-is placed) on two workers with a 6 GiB cap. Dormant cells stay
+on four workers with an 18 GiB unit cap; staging had 26 (Thin Ice
+was placed until J498 took it off on 11-23; both have 25 now) on two
+workers with a 6 GiB cap. Dormant cells stay
 resident and take no world ticks. The limits are memory per unit
 and awake work per worker, rather than the number of empty cells.
 
