@@ -1,0 +1,151 @@
+name: release candidate qa
+# Lane remote-qa (draft, plan/remote-qa; Jake decides whether to adopt it). Staging go-live's candidate legs on a hosted
+# Mac instead of the release MacBook (docs/server-release.md "Remote candidate QA (draft)"). One run is one leg:
+#   qualification  staging-qa.mjs --candidate --deploy-checks: K1-K6, gate-chromium, Doctor, read-only WebKit
+#   zone-entry     zone-entry-tour.mjs --candidate: the 16 seeded phone WebKit crossings
+# The release commit's own scripts run them, with the same budgets and P0/P1 rules as on the Mac; the MacBook's
+# src/scripts/remote-candidate-qa.mjs dispatches the run and judges its verdict with the same qaGap/zoneEntryGap.
+# Read-only by construction: this workflow reads no secret, so it cannot move an alias, sign, publish or reach production.
+run-name: candidate QA ${{ inputs.leg }} ${{ inputs.release }} ${{ inputs.request }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      leg:
+        description: qualification or zone-entry
+        type: choice
+        options: [qualification, zone-entry]
+        required: true
+      release:
+        description: The release version (vX.Y.Z)
+        type: string
+        required: true
+      build:
+        description: The full release commit the candidate is built from
+        type: string
+        required: true
+      deployment_url:
+        description: The staging Worker version URL from the staging check
+        type: string
+        required: true
+      deployment_id:
+        description: The staging Worker version id
+        type: string
+        required: true
+      serial:
+        description: The signed staging rooms serial the check saw
+        type: string
+        required: true
+      paths:
+        description: Every served dist/ path (gzip, base64), from the MacBook's stage clone
+        type: string
+        required: true
+      digest:
+        description: sha256 over the MacBook's dist/ (remote-candidate-qa-runner.mjs treeDigest)
+        type: string
+        required: true
+      request:
+        description: The dispatcher's id for this run
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-candidate-qa-${{ inputs.request }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: github.repository == 'project-wildshard/engine'
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      BROWSER: none
+      WS_LANE_NAME: remote-qa
+      # D7: the rooms' /health is tailnet-only; the MacBook makes the Doctor's two private reads around this run.
+      WS_PRIVATE_HEALTH: skip
+      WS_RCQ_LEG: ${{ inputs.leg }}
+      WS_RCQ_RELEASE: ${{ inputs.release }}
+      WS_RCQ_BUILD: ${{ inputs.build }}
+      WS_RCQ_DEPLOYMENT_URL: ${{ inputs.deployment_url }}
+      WS_RCQ_DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+      WS_RCQ_SERIAL: ${{ inputs.serial }}
+      WS_RCQ_PATHS: ${{ inputs.paths }}
+      WS_RCQ_DIGEST: ${{ inputs.digest }}
+      WS_RCQ_REQUEST: ${{ inputs.request }}
+    steps:
+      - name: Check the build input before checkout
+        run: |
+          [[ "$WS_RCQ_BUILD" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::build must be a full commit"; exit 1; }
+      # The QA runs from the release commit's tree, as go-live runs it from the stage clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.build }}
+          persist-credentials: false
+      # The runner half (mirror, keeper) comes from this workflow's own ref.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .qa-tools
+          persist-credentials: false
+          sparse-checkout: |
+            src/scripts/remote-candidate-qa-runner.mjs
+            src/scripts/remote-candidate-qa-keep.mjs
+          sparse-checkout-cone-mode: false
+      - name: Mirror the checked candidate from its Worker version
+        run: node .qa-tools/src/scripts/remote-candidate-qa-runner.mjs prepare --root "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/ring-setup
+        with:
+          pins-cache-scope: release-preflight
+      - run: pnpm exec playwright install webkit chromium
+      - name: Keep the run's scratch for upload
+        run: |
+          mkdir -p "$RUNNER_TEMP/qa/keep" "$RUNNER_TEMP/qa/seed" "$RUNNER_TEMP/qa/out"
+          echo "WS_QA_KEEP_DIR=$RUNNER_TEMP/qa/keep" >> "$GITHUB_ENV"
+      # K1/K2 start from the newest saved profiles of the release before (staging-smoke/store.mjs). The Mac keeps them from
+      # its last clean candidate run; a fresh runner seeds them from the live alias, which still serves that release.
+      - name: Seed K1/K2's old profiles from the live alias
+        if: inputs.leg == 'qualification'
+        run: |
+          live=$(curl -fsS https://staging.wildshard.io/version.json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).clientVersion)')
+          [[ "v$live" != "$WS_RCQ_RELEASE" ]] || { echo "::error::the staging alias already serves $WS_RCQ_RELEASE"; exit 1; }
+          bash src/scripts/browser-lane.sh --max 20 node src/scripts/staging-qa.mjs --release "v$live" --only K1,K2 \
+            --out "$RUNNER_TEMP/qa/seed/out" > "$RUNNER_TEMP/qa/seed/run.log" 2>&1 || true
+          tail -20 "$RUNNER_TEMP/qa/seed/run.log"
+      # The same command staging-deploy.mjs runQa starts for the candidate leg.
+      - name: Candidate QA (qualification)
+        if: inputs.leg == 'qualification'
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/.qa-tools/src/scripts/remote-candidate-qa-keep.mjs
+        run: |
+          set -o pipefail
+          bash src/scripts/browser-lane.sh --max 20 node src/scripts/staging-qa.mjs --root "$GITHUB_WORKSPACE" \
+            --build "$WS_RCQ_BUILD" --release "$WS_RCQ_RELEASE" --out "$RUNNER_TEMP/qa/out/qualification" \
+            --candidate "$WS_RCQ_DEPLOYMENT_URL" --deploy-checks 2>&1 | tee "$RUNNER_TEMP/qa/out/run.log" || true
+      # The same command staging-deploy.mjs runZoneEntry starts for the candidate tour.
+      - name: Candidate zone-entry tour
+        if: inputs.leg == 'zone-entry'
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/.qa-tools/src/scripts/remote-candidate-qa-keep.mjs
+        run: |
+          set -o pipefail
+          bash src/scripts/browser-lane.sh --max 120 node src/scripts/zone-entry-tour.mjs --out="$RUNNER_TEMP/qa/out/zone-entry" \
+            --expected-build="$WS_RCQ_BUILD" --candidate="$WS_RCQ_DEPLOYMENT_URL" --root="$GITHUB_WORKSPACE" \
+            2>&1 | tee "$RUNNER_TEMP/qa/out/run.log" || true
+      # The verdict the MacBook reads, small; the evidence (videos, screens, boards) beside it.
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: candidate-qa-${{ inputs.leg }}-${{ inputs.request }}
+          path: ${{ runner.temp }}/qa/out
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: candidate-qa-${{ inputs.leg }}-${{ inputs.request }}-evidence
+          path: |
+            ${{ runner.temp }}/qa/keep
+            ${{ runner.temp }}/qa/seed/run.log
+          if-no-files-found: ignore
+          retention-days: 14
