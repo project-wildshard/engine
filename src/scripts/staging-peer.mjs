@@ -31,12 +31,15 @@ const sleep = (/** @type {number} */ ms) => new Promise(done => { setTimeout(don
 const version = /** @type {{ build: string }} */ (await (await fetch(`${BASE}/version.json`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) })).json());
 const browser = await chromium.launch({ headless: true, args: [...KEYCHAIN_ARGS, '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] });
 let code = 1;
+/** The page, for the shot and the words a stop leaves. @type {import('playwright').Page | null} */
+let shown = null;
 try {
   const context = await browser.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await context.addInitScript(guardStagingSockets, DOOR);
   await context.addInitScript(capFrames);
   await saveFixture(context, { scope: 'global', key: 'settings', data: { music: false, sfx: false, volume: 0 }, merge: true });
   const page = await context.newPage();
+  shown = page;
   page.on('pageerror', error => { console.log(`peer page error: ${error.message.slice(0, 200)}`); });
   await enterZone(page, { zone, base: BASE, flags: 'mute=1&nolock=1&skipintro=1', timeout: 90_000 });
   await page.locator('#ws-name-box input').waitFor({ timeout: 120_000 });
@@ -72,7 +75,9 @@ try {
   }
   code = steps.every(each => each.ok) ? 0 : 1;
 } catch (error) {
-  note('the peer stopped', false, { error: String(error).slice(0, 400) });
+  const said = await shown?.evaluate(() => (document.body?.innerText ?? '').replace(/\s+/gu, ' ').slice(0, 300)).catch(() => '') ?? '';
+  await shown?.screenshot({ path: join(out, 'peer-stopped.png') }).catch(() => undefined);
+  note('the peer stopped', false, { error: String(error).slice(0, 400), shows: said });
 } finally {
   writeFileSync(join(out, 'report-peer.json'), JSON.stringify({ zone, me, phone, build: version.build, steps }, null, 1));
   await browser.close();

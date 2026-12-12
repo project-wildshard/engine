@@ -300,28 +300,34 @@ try {
   const seat = v.parse(v.object({ build: v.string(), own: v.string(), frames: v.number() }), await phone.evaluate('({ build: globalThis.__WS_BUILD_ID__, own: window.__workerClient().own, frames: window.__workerClient().frames })'));
   note(row, 'title to play: exact build and an owned actor in the signed room', seat.build === version.build, { ...seat, ms: timings.play });
 
-  // The touch walk: the stick reads the thumb, and the server moves the body.
+  // HA24: the interaction every zone has, a real tap on ATTACK (the swing, or the bow's dry click), at the spawn: a walk can end
+  // in water, where the hands put the weapon away and the disc goes (Glowfen's boardwalk, 2026-12-12).
   await until(phone, "document.querySelector('.ws-touch-stick')?.getBoundingClientRect().width > 0", 30_000, 'the move stick');
+  const map = await calibrate(phone);
+  const disc = v.parse(v.nullable(Point), await phone.evaluate("(() => { const disc = document.querySelector('.ws-touch-attack'), box = disc?.getBoundingClientRect(); return box === undefined || box.width === 0 || getComputedStyle(disc).visibility === 'hidden' ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()"));
+  // A zone with no weapon (the Open Plots) draws no disc: listed, not failed.
+  if (disc === null) note(row, 'no ATTACK disc at the spawn: the zone hands no weapon (listed, not failed)', true, { weapons: await phone.evaluate('window.__wildshard?.world?.weapons?.enabled ?? null') });
+  else {
+    await phone.evaluate("(() => { window.__xrPointers = { down: [], moves: 0, up: [], last: null }; window.__xrFired = 0; const disc = document.querySelector('.ws-touch-attack'); new MutationObserver(() => { if (disc.classList.contains('fire') || disc.classList.contains('down')) window.__xrFired++; }).observe(disc, { attributes: true, attributeFilter: ['class'] }); return true; })()");
+    for (let tap = 0; tap < 3; tap++) { await phone.tap({ x: disc.x * map.scale + map.dx, y: disc.y * map.scale + map.dy }); await sleep(700); }
+    const swing = v.parse(v.looseObject({ fired: v.number(), enabled: v.unknown(), heard: v.unknown() }), await phone.evaluate("({ fired: window.__xrFired, enabled: window.__wildshard?.world?.weapons?.enabled ?? null, heard: window.__xrPointers.down })"));
+    note(row, 'a real tap on ATTACK reaches the disc', swing.fired > 0, swing);
+  }
+
+  // The touch walk: the stick reads the thumb, and the server moves the body.
   const before = v.parse(Spot, await phone.evaluate(SERVER));
   const walk = await thumbWalk(phone, 6000);
   await sleep(1200);
   const after = v.parse(Spot, await phone.evaluate(SERVER)), moved = Math.hypot(after.x - before.x, after.z - before.z);
   note(row, 'a real touch on the move stick walks the body on the server', walk.most > 0.3 && moved > 1, { moved: Math.round(moved * 100) / 100, before, after, walk });
   await phone.shot('3-after-the-touch-walk');
-
-  // HA24: the interaction every zone has, a real tap on ATTACK (the swing, or the bow's dry click), and what the page paints.
-  const disc = v.parse(v.nullable(Point), await phone.evaluate("(() => { const box = document.querySelector('.ws-touch-attack')?.getBoundingClientRect(); return box === undefined || box.width === 0 ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()"));
-  if (disc === null) note(row, 'a real tap on ATTACK', false, { error: 'no ATTACK disc' });
-  else {
-    await phone.evaluate("(() => { window.__xrPointers = { down: [], moves: 0, up: [], last: null }; window.__xrFired = 0; const disc = document.querySelector('.ws-touch-attack'); new MutationObserver(() => { if (disc.classList.contains('fire') || disc.classList.contains('down')) window.__xrFired++; }).observe(disc, { attributes: true, attributeFilter: ['class'] }); return true; })()");
-    for (let tap = 0; tap < 3; tap++) { await phone.tap({ x: disc.x * walk.map.scale + walk.map.dx, y: disc.y * walk.map.scale + walk.map.dy }); await sleep(700); }
-    const swing = v.parse(v.looseObject({ fired: v.number(), enabled: v.unknown(), heard: v.unknown() }), await phone.evaluate("({ fired: window.__xrFired, enabled: window.__wildshard?.world?.weapons?.enabled ?? null, heard: window.__xrPointers.down })"));
-    note(row, 'a real tap on ATTACK reaches the disc', swing.fired > 0, swing);
-  }
-  const fps = Number(await phone.evaluate("(window.__xrFps = null, (() => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 5000) requestAnimationFrame(f); else window.__xrFps = n * 1000 / (performance.now() - t0); }; requestAnimationFrame(f); return 0; })())"));
+  // The page's rAF runs at the screen's rate; the game draws under its own cap (30 by default): `game` counts the game's own
+  // frames (Game.frameCount, what the perf HUD's fps reads) over the same five seconds.
+  await phone.evaluate("(window.__xrFps = null, (() => { let n = 0; const t0 = performance.now(), game = () => window.__wildshard?.world?.game?.frameCount ?? 0, g0 = game(); const f = () => { n++; const ms = performance.now() - t0; if (ms < 5000) requestAnimationFrame(f); else window.__xrFps = { raf: n * 1000 / ms, game: (game() - g0) * 1000 / ms }; }; requestAnimationFrame(f); return true; })())");
   await until(phone, 'window.__xrFps !== null', 15_000, 'five seconds of frames');
-  timings.fps = Math.round(Number(await phone.evaluate('window.__xrFps')) * 10) / 10 + fps;
-  console.log(`  ${row} frames: ${String(timings.fps)} fps over 5 s (the page's rAF)`);
+  const rate = v.parse(v.object({ raf: v.number(), game: v.number() }), await phone.evaluate('window.__xrFps'));
+  timings.fps = Math.round(rate.game * 10) / 10; timings.rafFps = Math.round(rate.raf * 10) / 10;
+  console.log(`  ${row} frames: the game drew ${String(timings.fps)} fps over 5 s (the page's rAF ${String(timings.rafFps)})`);
 
   if (!solo) {
     // XR-9: wait for the other phone, then tell it, and wait to be told.

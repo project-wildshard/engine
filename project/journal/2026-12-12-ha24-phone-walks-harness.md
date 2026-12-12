@@ -21,3 +21,13 @@ Added for the HA24 table: time to the title and from the Name to thirty
 world frames, a real tap on ATTACK (the interaction every zone has), and
 five seconds of the page's frame rate. The two-player run works as the
 runner orders it: the peer stands first, then the Simulator boots.
+
+Later the same morning, from the first pass over every zone: the ATTACK
+tap moved to the spawn, before the walk, because Glowfen's boardwalk
+turns and the straight walk ends swimming, where the weapon is put away.
+A zone with no weapon (the Open Plots) draws no disc, which is listed,
+not failed. The frame rate is now the game's own (Game.frameCount; the
+page's rAF runs at the screen's 60 while the game draws at its cap of
+30). The peer leaves a shot and the page's words when it stops: that is
+how Thin Ice's "NOT-IN-WORLD" showed (live in the staging catalogue, but
+the world doesn't open it).
