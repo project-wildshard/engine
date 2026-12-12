@@ -1,8 +1,5 @@
 import { expect, test } from "vitest";
-import { Scope } from "@wildshard/engine/app/scope";
 import { ShardfileClient } from "../src/client/game/shardfile/client";
-import { installChapterWakeEncounter } from "../src/client/game/quest/chapterDirector";
-import { publishBoundQuest } from "../src/shared/game/quest/boundState";
 import type { ShardContext } from "../src/client/game/shard/context";
 import { huntFixture } from "./fixtures/layer-hunt";
 import { emptyShardfile } from "../src/shared/host/author";
@@ -44,31 +41,4 @@ test("a runtime page whose runtime binds items plays its declared roster with no
 
 test("a runtime page that leaves items to its data still needs them installed before play", () => {
   expect(() => firstPlayStep(runtimePage(["spawns"]))).toThrow("Shardfile requires the normal play stage");
-});
-
-// Driftwood's shipped wake row (quests/wake-boss.json, shard-driftwood e271cc9)
-const WAKE = { version: 1, quest: "sealed-ring", spawn: "driftwood.captain", director: "quests/chapter-director.json",
-  cues: [{ effects: [], id: "captain.restore", operation: "restore" }, { combat: 1, effects: [{ kind: "toast", text: "The pool boils" }], id: "captain.wake", operation: "wake" },
-    { effects: [{ kind: "sting", name: "chunk" }], id: "captain.dead", operation: "effects" }],
-  encounter: { arena: { radius: 22 }, deadFlag: "dead:captain", events: { restore: "captain.restore", wake: "captain.wake" },
-    fields: { arena: "arena", awake: "awake", phase: "phase", poolX: "poolX", poolZ: "poolZ", rise: "rise" }, id: "boss.captain", kind: "captain",
-    level: "driftwood-isle", name: "The Drowned Captain", phases: [{ at: 1 }, { at: 0.66 }, { at: 0.33 }], presentation: { cuts: [0.66, 0.33], riseAbove: 0.5 },
-    step: "driftwood.captain", wakeFlag: "used:altar" },
-  systems: { before: ["main.world"], director: "shard.driftwood.director", encounter: "shard.driftwood-isle.installFinale" } };
-
-function wakeContext(encounters: readonly object[]): ShardContext {
-  const shardfile = { ...roster(["spawns"]), encounters }, scope = new Scope("entered");
-  publishBoundQuest(scope, { def: { id: "sealed-ring" }, flags: {} } as never);
-  // the director read comes after the boss binding: reaching it means the page bound what it needed
-  return { scope, product: { shardfile, file: () => Promise.reject(new Error("K6b director read")) } } as unknown as ShardContext;
-}
-
-test("a chapter wake naming a declared boss spawn binds no runtime boss on the page", async () => {
-  const fight = { id: "boss.captain", entity: "driftwood.captain", kind: "boss" };
-  await expect(installChapterWakeEncounter(wakeContext([fight]), WAKE, { x: 0, z: 0 })).rejects.toThrow("K6b director read");
-});
-
-// SHARD-COMPAT CP16, FORMAT-PRUNE FP21 s8: kept originals Driftwood r4 and r5 wake the island's reserved Captain, which the page binds
-test("a chapter wake naming no declared fight still needs its runtime boss row", async () => {
-  await expect(installChapterWakeEncounter(wakeContext([]), WAKE, { x: 0, z: 0 })).rejects.toThrow("Undeclared runtime boss driftwood.captain");
 });

@@ -45,7 +45,7 @@ import { bindRuntimeQuest } from '../../../shared/game/quest/pageState';
 import { installQuestShop, type QuestTrader } from './trader';
 import { PlaceGuide } from '@wildshard/engine/quest/view';
 import type {Places} from '@wildshard/engine/quest/discovery';
-import { installChapterWakeEncounter, readChapterDirector } from './chapterDirector';
+import { readChapterDirector } from './chapterDirector';
 import { installCompletion, type Completion as Complete } from '../complete/declared';
 import { installPageReturns } from '../population/pageReturns';
 import type { Placed } from '@wildshard/engine/models/place';
@@ -275,12 +275,11 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   facets.motion = mover?.motion ?? null;
   const director = facets.director = rows.files.director === undefined ? null : await readChapterDirector(ctx, rows.files.director);
   if (director !== null) { ui.retainRoot(director.caption.root, () => { director.caption.show(false); }); scope.onDispose(() => { director.caption.root.remove(); }); }
-  // HOST-AUDIT HA19: with no wake file the page's own director runs the finale, and its cues have no listener here (the
-  // fight's `ui` boss panel says its moments), so each frame's are let go
-  const looseCues = rows.files.encounter === undefined;
+  // HOST-AUDIT HA19: the page's own director runs the finale, and its cues have no listener here (the fight's `ui` boss
+  // panel says its moments), so each frame's are let go
   update((dt, t) => {
     talks.update(dt, t, world.player.position); mover?.update(); director?.update(dt);
-    if (looseCues) director?.takeCues();
+    director?.takeCues();
     if (!practiceRoom.open) chapter.chip.update(t, world.player);
   }, rows.systems.talks);
   update(cable.update, rows.systems.cable);
@@ -311,15 +310,10 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   if (tableGuides.length > 0) for (const row of tableGuides) installGuide(placeGuideSource(row), row, row.below ?? Infinity);
   else if (content !== null && oldGuide !== undefined && rows.systems.guide !== undefined) installGuide(rows.systems.guide, oldGuide as Parameters<typeof installGuide>[1], rows.guideHeight ?? Infinity);
   if (rows.chapter.completion) adventure.complete = installCompletion(ctx, flags, h.progress, adventure.spine.objective.root, anchors);   // before the finale: its reward hands over to the card
-  if (rows.boss !== undefined && rows.files.encounter !== undefined) {
-    const pool = place(rows.boss.pool);
-    const finale = await installChapterWakeEncounter(ctx, await ctx.product.json(rows.files.encounter), pool);
-    setAnchor(rows.boss.reward, finale.rewardAt);
-    adventure.finale = { get actor() { return finale.actor; }, rewardAt: finale.rewardAt, rewardPose: finale.rewardPose };
-  }
-  // HOST-AUDIT HA19: a finale with no wake file: its fight is declared and draws its `ui` boss panel, and the reward anchor is
-  // the page's own director's (`files.director`)
-  else if (rows.boss !== undefined) {
+  // HOST-AUDIT HA18 (lane w4-deletes): the chapter wake file is deleted: a finale's fight is declared, draws its `ui` boss
+  // panel and wakes on its own encounter `flags`, and the reward anchor is the page's own director's (`files.director`)
+  if (rows.files.encounter !== undefined) throw new Error('The quest page names a chapter wake file, deleted (HOST-AUDIT HA18): the fight wakes on its own encounter flags');
+  if (rows.boss !== undefined) {
     if (director === null || director.rewardAt === null || director.rewardPose === undefined) throw new Error('A finale with no wake file needs its director and reward');
     setAnchor(rows.boss.reward, director.rewardAt);
     adventure.finale = { actor: null, rewardAt: director.rewardAt, rewardPose: director.rewardPose };

@@ -11,7 +11,7 @@ import { DayCycle, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { declaredWaterBody } from '@wildshard/engine/world/water/declared';
 import { waveHeight } from '@wildshard/engine/world/waves';
 import { parseAchievementCounterData } from '@wildshard/format/achievementCounters';
-import { parseChapterDirector, parseChapterWake } from '@wildshard/format/chapterDirector';
+import { parseChapterDirector } from '@wildshard/format/chapterDirector';
 import { parseBarterEconomy } from '@wildshard/format/lootEconomy';
 import type { NativeAssemblyFeature, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
 import type { NativeRidingRows } from '@wildshard/format/nativeRiding';
@@ -54,7 +54,7 @@ import { installNativeEliteFeature, readEliteFeature } from '../quest/eliteFeatu
 import { eliteDrops } from '../quest/eliteDrops';
 import { installQuestKillSteps } from '../quest/killSteps';
 import { declaredQuestBodies } from '../quest/declaredQuestBodies';
-import { installNativeChapterDirector, type OwnWakeFlags } from '../quest/nativeChapter';
+import { installNativeChapterDirector } from '../quest/nativeChapter';
 import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
 import { readNativeQuestSecret } from '../quest/nativeSecret';
 import { installMountedPlayer } from '../riding/native';
@@ -95,13 +95,6 @@ export interface AssemblyRun<C extends NativeAssemblyContext> {
   wild?: NativeWildEnvironment; groups?: ReturnType<typeof installNativeGroupRows>; nativeElites?: NativeEliteRoster; eliteCore?: ReturnType<typeof nativeEliteCore>; creatures?: ReturnType<typeof installNativePopulationHunt>; taming?: ReturnType<typeof installNativeTaming>;
   /** OF22c1: the declared encounters by their spawn, once the declared creature host stands (after every host). */
   declared?: ReadonlyMap<string, RuntimeEncounter>;
-}
-/** OF22c1: the declared boss fight on a chapter wake row's spawn, if the shard declares one. */
-export function declaredWakeFight(shard: Pick<Shardfile, 'encounters'>, spawn: string): { readonly encounter: string; readonly entity: string; readonly own: OwnWakeFlags } | undefined {
-  const row = shard.encounters.find(entry => entry.entity === spawn && entry.kind === 'boss');
-  // HOST-AUDIT HA18: a fight that declares its own `flags` wakes or files its win itself, each apart (read loosely until the pin)
-  const flags = (row as { readonly flags?: { readonly wake?: string; readonly won?: string } } | undefined)?.flags;
-  return row === undefined ? undefined : { encounter: row.id, entity: row.entity, own: { ...(flags?.wake === undefined ? {} : { wake: flags.wake }), ...(flags?.won === undefined ? {} : { won: flags.won }) } };
 }
 type Step<C extends NativeAssemblyContext> = (run: AssemblyRun<C>) => void;
 const combatOf = <C extends NativeAssemblyContext>(run: AssemblyRun<C>) => need(run.context.combat, 'Native assembly requires its combat frame');
@@ -223,7 +216,7 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
 }
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
-  const { product, assets, plan, nav } = at, shard = product.shardfile, rows: Readonly<Record<string, unknown>> = at.bake, bake: unknown = at.bake;
+  const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -406,19 +399,11 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       };
     }
     case 'quest.chapter': {
-      // HOST-AUDIT HA19: a chapter whose fight names its own flags and draws its page panel names no wake row
-      const wakeRead = (row as { readonly wake?: Parameters<typeof readAssemblyInput>[1] }).wake;
-      const input = parseChapterDirector(await readAssemblyInput(product, row.rows)), wake = wakeRead === undefined ? null : parseChapterWake(await readAssemblyInput(product, wakeRead));
+      // HOST-AUDIT HA18 (lane w4-deletes): a chapter names no wake row (the nativeAssembly prepare refuses one): its fight
+      // wakes on its own encounter `flags` and draws its page panel
+      const input = parseChapterDirector(await readAssemblyInput(product, row.rows));
       const director = await readDirectorDocument(product, undefined, namedDirectorFile((input as { readonly director?: unknown }).director));
-      if (wake === null) return run => { installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }) }, run.context.restoring); };
-      const captain = rows['captain'] as { pool: { x: number; z: number }; arena: unknown };
-      // OF22c1: a wake row naming a declared spawn with a boss encounter wakes that fight, not the population's reserved body
-      const fight = declaredWakeFight(product.shardfile, wake.spawn);
-      return run => {
-        const wonFlags = new Set(product.shardfile.encounters.flatMap(entry => { const won = (entry as { readonly flags?: { readonly won?: string } }).flags?.won; return won === undefined ? [] : [won]; }));
-        const declared = fight === undefined ? undefined : { ...fight, wonFlags, summon: () => { need(run.declared?.get(fight.entity), 'A declared wake needs its encounter').summon(); } };
-        installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }), wake: { ...(row.population === undefined ? {} : { population: row.population }), encounter: wake.encounter, placement: { pool: { x: captain.pool.x, z: captain.pool.z }, arena: captain.arena }, cues: wake.cues.map(({ id, operation }) => ({ id, operation })) } }, run.context.restoring, declared);
-      };
+      return run => { installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }) }, run.context.restoring); };
     }
     // HOST-AUDIT HA2: a host no installer reads (the island population's, which the format deletes) is refused here
     default: throw new Error(`${(row as { readonly host: string }).host} has no installer: declare the creatures`);

@@ -65,6 +65,14 @@ function run(live: NativeHeadlessResident, pool: Shipped['pool'], ticks: number)
 
 test('Driftwood\'s chapter wakes the declared Captain: the fight waits for the altar, his fall files its flag, no reserved body stands', async () => {
   const fixture = await shipped(), shard = declaring(fixture);
+  // HOST-AUDIT HA18 (lane w4-deletes): the chapter wake row is deleted. A pinned Driftwood that still names one (r20, built
+  // before its `unwake` switch) is refused: that is the delete's gate. Its build with `panel` and `unwake` wakes the
+  // Captain on his encounter's own `wake` flag and files `won`, and plays the rest of this proof unchanged.
+  const quest = fixture.product.has('server/quest') ? fixture.product.section('server/quest') as unknown as { readonly hosts: readonly { readonly host: string; readonly wake?: unknown }[] } : undefined;
+  if (quest?.hosts.some(row => row.host === 'quest.chapter' && row.wake !== undefined) === true) {
+    await expect(resident(fixture, shard)).rejects.toThrow('deleted (HOST-AUDIT HA18)');
+    return;
+  }
   const live = await resident(fixture, shard);
   let restored: NativeHeadlessResident | undefined;
   try {

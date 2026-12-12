@@ -13,11 +13,10 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { declaredWakeFight, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
-import { parseChapterWake } from '@wildshard/format/chapterDirector';
 import { NativeBossBindingSchema } from '@wildshard/format/bossEncounter';
 import { declaredHarvest } from '../population/declaredNative';
 import { installAssemblySolids, standsOwnSolids } from './assemblySolids';
@@ -437,13 +436,9 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const counted = countedShard(ordinary), sections = outputDescriptor(shard)?.sections ?? new Map<string, unknown>(), keeper = assemblyKeeper(counted, sections, declaredBossScripts(plan));
   admitRuntimeCreatures(counted, sections, keeper);
   const summoned = new Set((shard.questHost?.stages ?? []).flatMap(stage => stage.row.stages.flatMap(entry => entry.do.flatMap(action => 'spawn' in action ? [action.spawn] : []))));
-  // OF22c1: a chapter wake row's declared fight waits, as a quest page's summoned one does, for its wake cue
-  for (const row of features) if (row.host === 'quest.chapter') {
-    const wake = (row as { readonly wake?: Parameters<typeof readAssemblyInput>[1] }).wake; if (wake === undefined) continue; // HA19: no wake row
-    const { spawn } = parseChapterWake(await readAssemblyInput(product, wake));
-    const fight = declaredWakeFight(shard, spawn);
-    if (fight !== undefined && fight.own.wake === undefined) summoned.add(spawn); // HA18: a fight with its own wake flag waits for that
-  }
+  // HOST-AUDIT HA18 (lane w4-deletes): the chapter wake row is deleted: a declared fight wakes on its own encounter `flags`
+  for (const row of features) if (row.host === 'quest.chapter' && (row as { readonly wake?: unknown }).wake !== undefined)
+    throw new Error('quest.chapter names a wake row, deleted (HOST-AUDIT HA18): the fight wakes on its own encounter flags');
   const declaredLevel: SimLevel = { ...level, entities: declaredSpawnEntities(counted) };
   const world = sectionWorld(product, plan, meadow ? prepared.field : null);
   // OF22a3: with no collision host the bake lends its ground alone and the shard's prop solids stand beside it
