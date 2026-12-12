@@ -21,8 +21,10 @@ test('a room player who enters the hollow log finds its secret in their own book
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
   const trigger = (product.shardfile.quests?.triggers ?? []).find(row => row.id === 'hollow-log');
-  if (trigger?.kind !== 'region' || trigger.when?.world?.height === undefined) throw new Error('pine-hollow: no hollow-log region trigger with a height band');
-  const { min, max } = trigger.when.world.height, secret = { mid: [trigger.x, 0, trigger.z] as const, floorY: (min + max) / 2 };
+  if (trigger?.kind !== 'region') throw new Error('pine-hollow: no hollow-log region trigger');
+  const { min, max } = trigger.when?.world?.height ?? {};
+  if (min === undefined || max === undefined) throw new Error('pine-hollow: the hollow-log trigger has no height band');
+  const secret = { mid: [trigger.x, 0, trigger.z] as const, floorY: (min + max) / 2 };
   const live = await createNativeHeadlessResident({ product, shard: product.shardfile, assets, rapier: await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm'))) }, undefined, { room: true });
   try {
     const { host } = live, lead = leadPlayer(host), books = questBooks(host), [x, , z] = secret.mid;
