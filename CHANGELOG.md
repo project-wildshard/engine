@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.142 (2026-12-11)
+
+- Release v0.1.142: 12 green commits since v0.1.139.
+- Road painters start early, named wait
+- Download reads each part once
+- The card names the zone files wait
+- Wait for the zone files, never 404
+
 ## v0.1.139 (2026-12-10)
 
 - Release v0.1.139: 20 green commits since v0.1.138.
