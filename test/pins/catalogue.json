@@ -600,9 +600,9 @@
     {
       "slug": "far-reach",
       "name": "Sky Reach",
-      "uploadNumber": 16,
-      "hash": "89a357020c0a00cc14e5ef2fe4ed0d671febbccb6da00af753bf67608a9511e9",
-      "shardVersion": "0.0.16"
+      "uploadNumber": 18,
+      "hash": "a582ca7d0251f2368b96d8ad80f53d05a748da49a9ca29cfbc006532a9584059",
+      "shardVersion": "0.0.18"
     },
     {
       "slug": "nalati-grasslands",
