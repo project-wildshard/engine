@@ -712,9 +712,9 @@
     {
       "slug": "open-plot-sky-harbor",
       "name": "Open Plot · Sky Harbor",
-      "uploadNumber": 7,
-      "hash": "72538b6b7c000d58be4d9d9e229206d3fb67e6e04ab6e1829c1306e11e02a7b2",
-      "shardVersion": "0.0.7"
+      "uploadNumber": 9,
+      "hash": "6b8acefb63cd5866c68ee5b70945f3699e653d7b2667324448ee58222c090607",
+      "shardVersion": "0.0.9"
     },
     {
       "slug": "open-plot-sky-race",
