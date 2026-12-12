@@ -9,11 +9,14 @@ import type { SimBodyBands, SimHost } from '@wildshard/engine/sim';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import type { SpeciesProgramRows } from '../ai/brain';
 import { BossContenders } from '@wildshard/engine/ai/bossContenders';
-import { BossBounty } from '../boss/bounty';
+import { BossBounty } from '@wildshard/engine/ai/bossBounty';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { NO_MOMENTS, publishEncounter, type EncounterReward } from '@wildshard/engine/sim/encounterRows';
 import { sayFightView } from '@wildshard/engine/sim/shardRows';
 import { BOSS_STRIKE } from '../../../shared/game/shardfile/wirePrompts';
+
+/** The ledger key a player's share of a boss's reward is kept under, by the fight's step. */
+export const bossLedger = (step: string) => (player: string): string => `loot:${player}:boss:${step}`;
 
 /** What a boss row's encounter is given: its definition and view-free script, its body, its record and its fight state. */
 export interface BossRowSpec {
@@ -76,7 +79,7 @@ const Saved = v.strictObject({ version: v.picklist([1, 2]), boss: Boss, fight: v
 export function installBossRow(host: SimHost, spec: BossRowSpec): { boss: BossBrain; party: BossContenders; bounty: BossBounty; summon: () => void; locked: () => boolean } {
   const party = new BossContenders(host.players, point => spec.script.inArena(point), (player, position, yaw) => { const to = host.respawn.settle?.(player.id, position); if (to === undefined) player.position.copy(position); else player.position.set(to.x, to.y, to.z); player.yaw = yaw; spec.returned?.(player); },
     { served: () => host.respawn.served, rearm: spec.armed === true }, host.parked);
-  const bounty = new BossBounty(host, spec.body, spec.step);
+  const bounty = new BossBounty(host, spec.body, bossLedger(spec.step));
   host.events.on('world.slept', ({ seconds }) => { party.slept(seconds); }, host.scope);
   const ports = { events: host.events, player: party.player,
     lockInput: (on: boolean) => { if (actRoutes(host).introLocks === true) for (const player of host.players.values()) if (!on || spec.script.inArena(player.position)) player.moveScale = on ? 0 : 1; },
@@ -134,7 +137,7 @@ export function declaredOwnerHooks(host: SimHost, input: unknown, body: AnimalSi
   const record = row.record === undefined ? undefined : bossFlagRecord(host.flags, row.record);
   const saved = record?.saved ?? row.saved ?? { defeated: false, rewardTaken: false, kills: 0 };
   const persist = record?.persist ?? (() => undefined);
-  const bounty = new BossBounty(host, () => body, row.step);
+  const bounty = new BossBounty(host, () => body, bossLedger(row.step));
   const marks = row.profile.pattern === 'spawned' ? row.profile.fight : null;
   // OF20c: its strikes are said as the keeper's borrowed decisions say them (`boss.strike.<id>`), so a page's lane sheet draws them
   host.onStep(row.step, dt => {

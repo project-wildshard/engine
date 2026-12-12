@@ -1,15 +1,16 @@
 /** J105 for a boss's own reward: its coins or orb go to everyone with meaningful damage, each once, through the same damage
- *  book and ledger dedupe as a creature's personal roll (loot/personal.ts). A served world is a room with one player in it, who
+ *  book and ledger dedupe as a creature's personal roll; the host names each earner's ledger key. A served world is a room with one player in it, who
  *  earned it alone. Only a page's own world holds nothing and pays nothing here: its lone player's reward is the row's, unread. */
-import type { SimHost } from '@wildshard/engine/sim';
+import type { SimHost } from '../sim';
 
 interface BountyBody { readonly entityId: string; readonly combatActor: () => unknown }
 export class BossBounty {
   private earners: readonly string[] = [];
   private readonly host: SimHost;
-  private readonly key: string;
-  constructor(host: SimHost, body: () => BountyBody | null, key: string) {
-    this.host = host; this.key = key;
+  private readonly paid: (player: string) => string;
+  /** `paid` names the ledger dedupe key a player's share is kept under (a save holds it). */
+  constructor(host: SimHost, body: () => BountyBody | null, paid: (player: string) => string) {
+    this.host = host; this.paid = paid;
     // The book's page closes on the death, so read it from the killing blow, which comes first.
     host.events.on('damage.dealt', ({ req, killed }) => {
       const actor = body();
@@ -17,7 +18,6 @@ export class BossBounty {
     }, host.scope);
   }
   get room(): boolean { return this.host.players.size > 1 || this.host.respawn.served; }
-  private paid(player: string): string { return `loot:${player}:boss:${this.key}`; }
   /** Name who earned it where the body is no creature in the book (a heart): those there at the end. */
   award(players: readonly string[]): void { this.earners = [...players]; }
   /** Those who earned it and have not had it, in the order they first hit. */

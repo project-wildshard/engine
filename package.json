@@ -313,6 +313,8 @@
     "./ai/grazer": "./src/server/engine/ai/grazer.ts",
     "./ai/BossBrain": "./src/shared/engine/ai/BossBrain.ts",
     "./ai/bossContenders": "./src/server/engine/ai/bossContenders.ts",
+    "./ai/bossBounty": "./src/server/engine/ai/bossBounty.ts",
+    "./ai/brainEncounter": "./src/server/engine/ai/brainEncounter.ts",
     "./ai/bossScale": "./src/shared/engine/ai/bossScale.ts",
     "./ai/CreatureBrain": "./src/server/engine/ai/CreatureBrain.ts",
     "./ai/GroupBrain": "./src/shared/engine/ai/GroupBrain.ts",

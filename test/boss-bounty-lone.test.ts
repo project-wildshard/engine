@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
 import { createSimHost, type SimHost } from '../src/server/engine/sim';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
-import { BossBounty } from '../src/server/game/boss/bounty';
+import { BossBounty } from '../src/server/engine/ai/bossBounty';
+
+const ledger = (player: string): string => `loot:${player}:boss:fight`;
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 // Flip checklist 1: a served world is a room with one player in it. A boss's share has to reach that one player.
@@ -16,7 +18,7 @@ const hostOf = (served: boolean, others: readonly string[] = []): SimHost => {
   return host;
 };
 test('alone in a served world the boss\'s share is the player\'s, once', () => {
-  const host = hostOf(true), bounty = new BossBounty(host, () => null, 'fight'), paid: string[] = [], [only] = host.players.keys();
+  const host = hostOf(true), bounty = new BossBounty(host, () => null, ledger), paid: string[] = [], [only] = host.players.keys();
   expect(bounty.room).toBe(true);
   bounty.pay(50, player => { paid.push(player); }, 'body');
   bounty.pay(50, player => { paid.push(player); }, 'body');
@@ -25,11 +27,11 @@ test('alone in a served world the boss\'s share is the player\'s, once', () => {
 });
 
 test('a page\'s own world stays out of it: its lone player\'s reward is the row\'s', () => {
-  expect(new BossBounty(hostOf(false), () => null, 'fight').room).toBe(false);
+  expect(new BossBounty(hostOf(false), () => null, ledger).room).toBe(false);
 });
 
 test('a room pays only those who earned it', () => {
-  const host = hostOf(true, ['b']), bounty = new BossBounty(host, () => null, 'fight');
+  const host = hostOf(true, ['b']), bounty = new BossBounty(host, () => null, ledger);
   expect(bounty.owed).toEqual([]);
   bounty.award(['b']);
   expect(bounty.owed).toEqual(['b']);

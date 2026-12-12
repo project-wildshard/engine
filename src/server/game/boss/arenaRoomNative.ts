@@ -18,7 +18,7 @@ import { declareStandingLooks, publishWorldState, sayFightView } from '@wildshar
 import { ARENA_STANDING } from '../../../shared/game/shardfile/wirePrompts';
 import { ArenaPortalLaw, type ArenaPortalEntrance } from '../../../shared/game/boss/arenaPortal';
 import type { ArenaRoomPortalRows, BoundedArenaFight } from '../../../shared/game/boss/arenaRoomRows';
-import type { BossBounty } from './bounty';
+import type { BossBounty } from '@wildshard/engine/ai/bossBounty';
 import { arenaRoomFight, type ArenaFightBody, type ArenaFightTarget } from './arenaRoomFight';
 import { NativeArenaSand } from './nativeArenaSand';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
