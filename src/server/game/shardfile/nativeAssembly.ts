@@ -13,7 +13,7 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { parseHeldSlots } from '@wildshard/format/heldArms';
 import { armsSlots } from '../../../shared/game/shardfile/armsSlots';
@@ -26,7 +26,7 @@ import { readSlotIntake } from '../boss/slotsNative';
 import { readWindIntake } from '../boss/windEliteNative';
 import { withEncounters, type EncounterIntake } from '../population/encounterIntake';
 import { installNativeHarvest } from '../loot/harvest';
-import { prepareReturns } from './nativeRuntimeLoans';
+import { installBodyScripts, prepareReturns } from './nativeRuntimeLoans';
 import { recordPrimitives } from './hostPrimitives';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
@@ -234,6 +234,8 @@ const HOST_SECTIONS: readonly { readonly name: string; readonly owns: (host: str
  * is the order every pinned native world was proven in, digest for digest. A host the list leaves out keeps its place
  * after these.
  */
+/** HOST-AUDIT HA19: where shard-bound body scripts stand (no row names them; the deleted host's place and name). */
+const BODY_SCRIPTS_PLACE = 'quest.body-scripts';
 const HOST_STAGES: readonly (readonly string[])[] = [
   // the input plumbing: reads nothing; every scripted host below reads its decisions and commands
   ['decisions', 'commands'],
@@ -248,7 +250,7 @@ const HOST_STAGES: readonly (readonly string[])[] = [
   // held arms read the weather and the bodies; the patrol and the open arena read the arms' hits
   ['held.arms', 'encounter.patrol', 'boss.open-arena'],
   // the quest family: reads every body, fight and step above
-  ['quest.chapter', 'quest.kill-steps', 'quest.body-scripts', 'quest.composition'],
+  ['quest.chapter', 'quest.kill-steps', BODY_SCRIPTS_PLACE, 'quest.composition'],
 ];
 const HOST_ORDER: readonly string[] = HOST_STAGES.flat();
 /** The untyped presence check and read, for sections this engine's pinned format may not name yet. */
@@ -354,16 +356,17 @@ async function withSectionArms(product: ShardFolder, features: readonly NativeAs
   const at = features.findIndex(row => row.host === 'encounter.patrol' || row.host === 'boss.open-arena');
   return at === -1 ? [...features, arms] : [...features.slice(0, at), arms, ...features.slice(at)];
 }
-/** HOST-AUDIT HA19: where a plan names no `quest.body-scripts` row, a world whose sections declare shard-bound body scripts
- *  (`sim/bodies` and a shard-bound `sim/scripts` row with bodies) stands them as the host did, at its place: after the
- *  hosts before it in `HOST_ORDER` (the chapter and kill steps), before the quest composition, which reads their props. */
-function withSectionBodyScripts(product: ShardFolder, features: readonly NativeAssemblyFeature[]): readonly NativeAssemblyFeature[] {
-  if (features.some(row => row.host === 'quest.body-scripts')) return features;
+/** HOST-AUDIT HA19: the sections body scripts read to decide whether a world stands them (`standsBodyScripts`). */
+function bodyScriptSections(product: ShardFolder): ReadonlyMap<string, unknown> {
   const sections = new Map<string, unknown>();
   for (const name of ['sim/scripts', 'sim/bodies'] as const) if (product.has(name)) sections.set(name, product.section(name));
-  if (!standsBodyScripts(sections)) return features;
-  let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank('quest.body-scripts')) after = at; });
-  return [...features.slice(0, after + 1), { host: 'quest.body-scripts' }, ...features.slice(after + 1)];
+  return sections;
+}
+/** HOST-AUDIT D steps: refuse a world that names a deleted host (`DELETED_HOSTS`), by name, before anything is read. */
+function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): readonly NativeAssemblyFeature[] {
+  const row = features.find(deletedHost);
+  if (row !== undefined) throw new Error(`A native world names ${row.host as string}, ${DELETED_HOSTS[row.host as keyof typeof DELETED_HOSTS]}`);
+  return features;
 }
 /** True when this product ships a native-assembly plan. */
 /** FORMAT-PRUNE FP21: a native world's own settings, the section that replaces the plan file (format `server-world.ts`). */
@@ -404,8 +407,13 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
-  const features = withSectionBodyScripts(product, await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features))))));
+  const features = refuseDeletedHosts(await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features))))));
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
+  // HOST-AUDIT HA19: shard-bound body scripts stand where `quest.body-scripts` stood, before the quest composition
+  if (standsBodyScripts(bodyScriptSections(product))) {
+    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank(BODY_SCRIPTS_PLACE)) after = at; });
+    steps.splice(after + 1, 0, run => { installBodyScripts(run.host, run.context, preparation); });
+  }
   // HOST-AUDIT HA17: the declared mount stands where `riding.mounted` would, after the hosts whose bodies it rides
   if (standsDeclaredMount(shard, features.map(row => row.host))) {
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank('riding.mounted')) after = at; });

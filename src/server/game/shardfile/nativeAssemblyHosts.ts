@@ -72,7 +72,7 @@ import { nativeWeatherBundle, type WeatherReactions } from '../weather/reactions
 import { nativeDecisionAuthority } from './borrowedDecisions';
 import { installNativeGroupRows } from './groupRuntime';
 import { need, readAssemblyInput, type AssemblyPrepared, type NativeAssemblyContext } from './nativeAssemblyInput';
-import { installBodyScripts, installCombatMotion } from './nativeRuntimeLoans';
+import { installCombatMotion } from './nativeRuntimeLoans';
 import { registerInstalled } from './installedSides';
 import { hostWaterClock } from './declaredClimate';
 import { scenePages } from '../../../shared/game/shardfile/scenePages';
@@ -214,9 +214,18 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
     elites.bindProjected(row.projected, ReturnProgram.native(host, boot.admission), core); elites.install(); run.nativeElites = elites; run.eliteCore = core;
   };
 }
+/** HOST-AUDIT D steps: hosts a generic row replaced, each with its refusal. The engine drops a deleted host's installer
+ *  first and refuses the name at load; the format deletes the literal at the pin that follows. */
+export const DELETED_HOSTS = {
+  'quest.body-scripts': 'deleted (HOST-AUDIT HA19): shard-bound body scripts stand from `sim/bodies` and `sim/scripts` alone',
+} as const;
+type DeletedFeature = Extract<NativeAssemblyFeature, { host: keyof typeof DELETED_HOSTS }>;
+/** Whether a feature names a deleted host (the guard narrows nothing once the format drops the literal). */
+export function deletedHost(row: NativeAssemblyFeature): row is DeletedFeature { return Object.hasOwn(DELETED_HOSTS, row.host); }
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
+  if (deletedHost(row)) throw new Error(`A native world names ${row.host as string}, ${DELETED_HOSTS[row.host as keyof typeof DELETED_HOSTS]}`);
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -389,7 +398,6 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'population.spawn-script': { const input = await readSpawnScript(product, row.id); return run => { installNativeSpawnScript(run.host, dayOf(run), input, undefined, undefined, undefined, { spawns: campedShard(shard).creatures.spawns, restoring: run.context.restoring }); }; }
     case 'population.elites-ready': return run => { need(run.elites, 'Native elites are not installed').initialize(); };
     case 'quest.composition': return prepareQuest(row, at);
-    case 'quest.body-scripts': return run => { installBodyScripts(run.host, run.context, { product, assets: at.assets }); };
     case 'quest.kill-steps': {
       const input = await readAssemblyInput(product, row.rows), counters = parseAchievementCounterData(await readAssemblyInput(product, row.counters));
       // OF22e1: the declared bodies (a body's kind is its species row's)
