@@ -17,6 +17,8 @@
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs [--dry-run]   the decision and the train's steps; runs nothing
 //   WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live        decide, and when it may, run the train
 //   ... --cut=<full sha>   cut that green main commit instead of the newest (a bridge release; parseCut)
+//   WS_REMOTE_CANDIDATE_QA=1 ...   draft (lane remote-qa), off by default: staging go-live runs its candidate legs on a hosted
+//                          Mac and reads their verdicts (src/scripts/remote-candidate-qa.mjs); the environment passes through
 //
 // Production needs inputs the train leaves behind or the Mac holds: the staging go-live verdict (newest verdict.json
 // under the train's proof folder), the release signing key for the production page build (E7_RELEASE_SIGNING_KEY, else

@@ -29,6 +29,7 @@ export function keptLegs(prior, build, place) {
   return { ...(qaKept ? { qa } : {}), ...(tourKept ? { tour } : {}), resumeTour };
 }
 import { keepReleaseProof, openReleaseRun } from '../release-run.mjs';
+import { remoteCandidateQa, remoteLeg } from '../remote-candidate-qa.mjs';
 
 const stage = CHANNELS.staging;
 const scripts = absolute(import.meta.dirname, '..');
@@ -129,6 +130,20 @@ async function runQa({ root, out, proof, build, release, name, candidate, deploy
     ...(candidate === undefined ? ['--url', stage.origin] : ['--candidate', candidate]), ...(deploy ? ['--deploy-checks'] : [])],
   cwd: toolsRoot, out, name });
   return finishQaLeg({work: out, proof, name, code: await job.done, log});
+}
+
+/**
+ * Lane remote-qa (draft): the candidate QA leg on a hosted Mac (WS_REMOTE_CANDIDATE_QA=1, src/scripts/remote-candidate-qa.mjs).
+ * The remote verdict lands where runQa's would, and finishQaLeg keeps it the same way.
+ * @param {{ root:string, out:string, proof:string, build:string, release:string, name:string, log:(line:string)=>void }} options
+ */
+async function runRemoteQa({ root, out, proof, build, release, name, log }) {
+  const verdict = await remoteLeg({ leg: 'qualification', root, build, release, dir: join(out, name), logFile: join(out, `${name}.log`), log });
+  if (verdict.problem !== undefined) {
+    keepReleaseProof(out, proof, [`${name}.log`]);
+    return verdict;
+  }
+  return finishQaLeg({ work: out, proof, name, code: verdict.hold === false ? 0 : 1, log });
 }
 
 /**
@@ -299,6 +314,9 @@ export async function deployStaging({ root, build, release, source, out, observe
     }
     step = 'deploy smoke';
     const candidate = alreadyLive ? undefined : readState().check.deployment.url;
+    // Lane remote-qa (draft): off unless the lane sets WS_REMOTE_CANDIDATE_QA=1; only the candidate legs move, never the live smoke.
+    const remote = candidate !== undefined && remoteCandidateQa(process.env);
+    if (remote) log(`remote-qa: candidate QA and the zone-entry tour run on ${process.env.WS_REMOTE_CANDIDATE_QA_REF || 'main'}'s release-candidate-qa.yml`);
     if (!alreadyLive) place = { deploymentId: readState().check.deployment.id, serial: readState().check.serial };
     const prior = legsFrom === undefined ? undefined : read(legsFrom), priorTour = prior?.deploy?.zoneEntry;
     // Already live: the tour walks the live page, so only its held crossings carry over.
@@ -316,6 +334,7 @@ export async function deployStaging({ root, build, release, source, out, observe
         }
         const verdict = await retryLeg({ leg: 'candidate QA', release, flake, log, problem: value => qaGap(value, build), run: () => {
           rmSync(join(work, 'qualification'), { recursive: true, force: true });
+          if (remote) return runRemoteQa({ root, build, release, out: work, proof: out, log, name: 'qualification' });
           return runQa({ root, build, release, out: work, proof: out, log, name: 'qualification', ...(candidate === undefined ? {} : { candidate }), deploy: true });
         } });
         keepReleaseProof(work, out, ['qualification/leg.json']);
@@ -329,6 +348,8 @@ export async function deployStaging({ root, build, release, source, out, observe
           const resume = attempt === 1 ? zoneEntryResume ?? (kept.resumeTour ? legsFrom : undefined)
             : existsSync(held) && read(held)?.failure !== undefined ? (renameSync(held, firstProof), firstProof) : undefined;
           if (attempt > 1) rmSync(join(work, 'zone-entry'), { recursive: true, force: true });
+          // remote-qa: a remote tour walks every crossing (no resume input), stricter than a resume, never looser
+          if (remote) return remoteLeg({ leg: 'zone-entry', root, build, release, dir: join(work, 'zone-entry'), logFile: join(work, 'zone-entry.log'), log });
           return runZoneEntry(work, build, resume, candidate === undefined ? undefined : { root, url: candidate });
         } });
         mkdirSync(join(work, 'zone-entry'), { recursive: true });
