@@ -178,10 +178,10 @@
     },
     {
       "slug": "mirror-salt",
-      "uploadNumber": 14,
-      "shardVersion": "0.0.14",
-      "hash": "bdd74898419cc757551d2b4d6aca5c7cd7a244192b9c5dfe6b73620dba8af853",
-      "bytes": 11405824
+      "uploadNumber": 16,
+      "shardVersion": "0.0.16",
+      "hash": "f9867f3395375697ce68b962d0452ac6d31eb391aca1df1aeeb6ba745da746b8",
+      "bytes": 11406336
     },
     {
       "slug": "glowfen",
