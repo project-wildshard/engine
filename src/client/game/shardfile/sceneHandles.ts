@@ -109,7 +109,7 @@ export class SceneHandles {
     return content;
   }
   /** HOST-AUDIT HA12: the placements no host has placed yet that cull by cells (`cull.cells`: a page's floor cover as
-   *  scene rows), in publication order; a forest page with no ground of its own takes them by tile. */
+   *  scene rows), in publication order; a forest page takes them by tile. */
   cover(): readonly string[] {
     const ids: string[] = [];
     for (const [id, value] of this.values) if (value instanceof WorldScenePlacement && value.celled() && !this.has(`${id}.root`)) ids.push(id);

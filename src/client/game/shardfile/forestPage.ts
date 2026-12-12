@@ -2,7 +2,7 @@ import { sceneLivingBytes } from '@wildshard/format/worldScenePages';
 import { lendViewCell } from './clientViewProgram';
 /** Client-only forest fields, living buildings and their native resource lifetime. */
 import type { FieldModelsContext } from '../shard/manifest';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshStandardMaterial, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Group, Matrix4, Object3D, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import * as v from 'valibot';
 import type { Scope } from '@wildshard/engine/app/scope';
 import { macrotask, slicer } from '@wildshard/engine/boot/plan';
@@ -11,12 +11,11 @@ import { Grass } from '@wildshard/engine/world/Grass';
 import { setSight } from '@wildshard/engine/world/interact/Interactables';
 import { LightPool } from '@wildshard/engine/fx/LightPool';
 import { floorAtRects } from '@wildshard/engine/physics/box';
-import { defineModel, sharedModelContext, type ModelDef, type Placement } from '@wildshard/engine/models/model';
+import { sharedModelContext, type Placement } from '@wildshard/engine/models/model';
 import { placeSliced } from '@wildshard/engine/models/place';
 import { folderTreePool, treeSetModel, TreeSetFactory, type TreeSetParams } from '../models/treeSet';
 import { farStandIn } from './farStandIn';
 import { ForestPageSchema, LivingPageSitesSchema, type ForestPageRows } from '@wildshard/format/forestPage';
-import { ForestGround } from '../looks/forestGround';
 import { folderCoverAppearance } from '../looks/coverAppearance';
 import { emptyBuildingLifeRows } from '@wildshard/format/buildings';
 import { Particles } from '../systems/looks/particles';
@@ -33,8 +32,8 @@ import type { SceneHandles } from './sceneHandles';
 import type { ShardContext } from '../shard/context';
 import { followResidentTiles, noteTileBytes, folderTileRing, residentTiles } from './tileDriver';
 import { StreamingCamera } from './streamingView';
-import { bucketByTile, followTile, ring, tileKey } from './tileContent';
-import { tileOf, type CellTile } from '../../../shared/game/shardfile/tileOrder';
+import { bucketByTile, followTile, ring } from './tileContent';
+import type { CellTile } from '../../../shared/game/shardfile/tileOrder';
 import { withOwner } from '@wildshard/engine/app/ownership';
 import { wirePage } from './wirePage';
 import { buildingDoorFlag } from '../../../shared/game/shardfile/buildingDoor';
@@ -48,8 +47,7 @@ export interface LivingPage {
 }
 export interface ForestPage {
   readonly rows: ForestPageRows; readonly resources: SceneHandles; readonly cabins: LivingPage;
-  /** HOST-AUDIT HA12: null when the page leaves its floor cover to `world/scenes` placements of library rows */
-  readonly grass: Grass; readonly under: ForestGround | null; readonly particles: Particles;
+  readonly grass: Grass; readonly particles: Particles;
   readonly streams: { group: Group; water: Object3D; spray: Object3D };
   readonly update: (dt: number, time: number) => void;
   readonly roofAt: (x: number, z: number) => boolean; readonly finish: () => Promise<void>;
@@ -66,7 +64,13 @@ export async function prepareForestPageLooks(ctx: ShardContext, input: unknown):
   const rows = v.parse(ForestPageSchema, input);
   lendLooks(ctx.scope, await runtimeLookMaterials(ctx, ctx.product.shardfile, true, rows.graphs));
 }
+/** HOST-AUDIT HA12 (D): the page's own floor cover (`ground`, `world/floor.json`) is deleted; a shard places its floor as
+ *  `world/scenes` placements. Read loosely: the pinned format may still type the member. */
+function refuseGround(input: unknown): void {
+  if (typeof input === 'object' && input !== null && Object.hasOwn(input, 'ground')) throw new Error('Forest page names a ground, deleted (HOST-AUDIT HA12): place the floor as world/scenes placements');
+}
 export async function prepareForestPage(ctx: ShardContext, input: unknown): Promise<ForestPage> {
+  refuseGround(input);
   const rows = v.parse(ForestPageSchema, input), runtime = ctx.game.runtime, world = runtime?.world, step = runtime?.step;
   if (runtime === undefined || world === undefined || world === null || step === undefined || step === null) throw new Error('Forest page requires staged native services');
   if (pages.get(ctx.scope)?.has(rows.id) === true) throw new Error('Duplicate forest page');
@@ -79,10 +83,10 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
   const streams = { group: resources.group(rows.streams.group), water: resources.mesh(rows.streams.water), spray: resources.mesh(rows.streams.spray) }; game.scene.add(streams.group);
   const carpet = await step('grass', async () => {
     const grass = ctx.scope.run(() => new Grass(sky, forest, { trample: { field: trample, glsl: TRAMPLE_GLSL } }).build()); await macrotask();
-    const under = rows.ground === undefined ? null : await ForestGround.prepare(ctx, rows.ground, forest, sky), particles = ctx.scope.run(() => new Particles(sky, forest).build());
-    game.scene.add(grass.group, particles.group); if (under !== null) game.scene.add(under.group); return { grass, under, particles };
+    const particles = ctx.scope.run(() => new Particles(sky, forest).build());
+    game.scene.add(grass.group, particles.group); return { grass, particles };
   });
-  runtime.overhead.push(carpet.grass.group, carpet.particles.group); if (carpet.under !== null) runtime.overhead.push(carpet.under.group);
+  runtime.overhead.push(carpet.grass.group, carpet.particles.group);
   const cabins = await step('cabins', async () => {
     const row = rows.buildings, tier = buildTier(), knob = (id: string): boolean => plumbingKnob(ctx.product.shardfile.plumbing, tier, id, 'boolean', TIER_CONFIG);
     const shadow = knob(row.shadow), shared = knob(row.shared), variant = row.variants.find(entry => entry.tier === tier && entry.shadow === shadow && entry.shared === shared);
@@ -163,7 +167,7 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
       const trees = world.forest.factory, treeParam = (id: string, name: string, value: readonly number[]): void => {
         if (!(trees instanceof TreeSetFactory && trees.setLookParam(id, name, value))) setLentParam(id, name, value); };
       for (const binding of rows.treeLooks) { const fade = trees.fade[binding.band].value; treeParam(binding.look, binding.fade, [fade.x, fade.y]); treeParam(binding.look, binding.viewer, [viewer.x, viewer.y, viewer.z]); }
-      carpet.grass.update(dt, viewer); carpet.under?.update(dt, viewer); carpet.particles.update(dt, viewer, game.camera);
+      carpet.grass.update(dt, viewer); carpet.particles.update(dt, viewer, game.camera);
       // PF5: the night lights' level is a clock curve evaluated per read: once a frame
       const lamps = sky.lamps;
       sky.viewCamera.getWorldPosition(eye); cabins.life.tick(dt, time, eye, lamps); lanterns.present(time, eye, lamps); sun[0] = sky.sunColor.r; sun[1] = sky.sunColor.g; sun[2] = sky.sunColor.b;
@@ -174,32 +178,32 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
 
 /**
  * The page's world by tile, in the order the page lists it: each landmark of this tier (a coarse stand-in beyond the ring,
- * T11), then the props. HOST-AUDIT HA12: a page with no `ground` of its own leaves its floor cover to the shard's celled
- * `world/scenes` placements (`cull.cells`), and those go by tile here too, after the props; no other host names them, so
- * without this a play page drew none of the floor.
+ * T11), then the props. HOST-AUDIT HA12: the floor cover is the shard's celled `world/scenes` placements (`cull.cells`),
+ * and those go by tile here too, after the props; no other host names them, so without this a play page drew none of the
+ * floor.
  */
-export async function tileForestPageWorld(resources: Pick<SceneHandles, 'tile' | 'object' | 'cover'>, rows: Pick<ForestPageRows, 'landmarks' | 'props' | 'ground'>,
+export async function tileForestPageWorld(resources: Pick<SceneHandles, 'tile' | 'object' | 'cover'>, rows: Pick<ForestPageRows, 'landmarks' | 'props'>,
   tier: 'phone' | 'desktop', pause: () => Promise<void>): Promise<void> {
   for (const mark of rows.landmarks) if (mark.tier === undefined || mark.tier === tier) {
     if ('place' in mark) resources.tile(mark.place, { coarse: true }); else resources.object(mark.object);
     await pause();
   }
   for (const id of rows.props) resources.tile(id);
-  if (rows.ground === undefined) for (const id of resources.cover()) resources.tile(id);
+  for (const id of resources.cover()) resources.tile(id);
 }
 
 /** Native drawing context for a shard's counted model definitions. */
-export function forestFieldModels(ctx: ShardContext, id: string): FieldModelsContext<ForestGround> {
-  const page = forestPage(ctx.scope, id), world = ctx.game.runtime?.world;
+export function forestFieldModels(ctx: ShardContext, id: string): FieldModelsContext<never> {
+  const world = ctx.game.runtime?.world;
   if (world === undefined || world === null) throw new Error('Forest drawing requires its native world');
-  return { sky: world.sky, renderer: world.game.renderer, forest: world.forest, under: page.under, registry: world.registry };
+  forestPage(ctx.scope, id);
+  return { sky: world.sky, renderer: world.game.renderer, forest: world.forest, under: null, registry: world.registry };
 }
 
 /** The page's lanterns: one additive glow point each (banked by day, full at night, a slow flicker, not drawn past
  *  `range` of the nearest lit one) and a pooled lamp site each in the living buildings. */
 async function forestLanterns(ctx: ShardContext, rows: ForestPageRows, cabins: LivingPage): Promise<{ points: Points; set: (id: string, lit: boolean) => void; present: (time: number, eye: Vector3, lamps: number) => void }> {
-  // read loosely: format 0.112 adds `lanterns.appearance` (the engine still pins 0.111)
-  const row = rows.lanterns, appearance = (row as { readonly appearance?: string }).appearance ?? rows.ground?.appearance;
+  const row = rows.lanterns, appearance = row.appearance;
   if (appearance === undefined) throw new Error('Forest lanterns require their appearance');
   const glow = await (await folderCoverAppearance(ctx.product, appearance)).texture(ctx.product, row.texture);
   const geometry = new BufferGeometry(), lit = row.rows.map(() => true); geometry.setAttribute('position', new BufferAttribute(Float32Array.from(row.rows.flatMap(entry => entry.at)), 3));
@@ -221,28 +225,15 @@ async function forestLanterns(ctx: ShardContext, rows: ForestPageRows, cabins: L
       let near = Infinity; row.rows.forEach((entry, i) => { if (lit[i] === true) near = Math.min(near, at.fromArray(entry.at).distanceToSquared(eye)); });
       points.visible = near < row.range * row.range; } };
 }
-const HOST_FILE = 'src/client/game/shardfile/forestPage.ts';
-/** One floor kind as a model: the field's own geometry and cover material, walked through; the Explorer's specimen
- *  wears the kind's texture in a plain lit material tinted like its first copy (the cover shader fades by distance). */
-function groundModel(kind: NonNullable<ForestPageRows['ground']>['kinds'][number], under: ForestGround): ModelDef<Record<string, never>> {
-  const draw = under.kinds[kind.id]; if (draw === undefined) throw new Error('Missing forest cover kind');
-  return defineModel<Record<string, never>>({ id: kind.model, name: kind.name, category: 'nature', pipeline: 'code', file: HOST_FILE, defaults: {},
-    build: () => [{ geometry: draw.geometry, material: draw.material, castShadow: draw.castShadow, receiveShadow: true }],
-    specimen: (ctx) => [{ geometry: draw.geometry, castShadow: true, receiveShadow: true, material: ctx.once(`${kind.model}:specimen`, () => {
-      const src = draw.material, first = under.layout[kind.id]?.[0];
-      const m = new MeshStandardMaterial({ map: src.map, alphaTest: src.alphaTest, side: DoubleSide, roughness: src.roughness, metalness: 0 });
-      m.name = `${src.name}-specimen`; if (first !== undefined) m.color.setRGB(first.r, first.g, first.b); ctx.sky.setupMaterial(m); return m;
-    }) }] });
-}
-/** Draw the page's declared tree set and floor kinds as models, in slices of `sliceMs` letting frames through. A forest
+/** Draw the page's declared tree set as models, in slices of `sliceMs` letting frames through. A forest
  *  whose factory is not the declared set (a build without its files) draws itself and collides as its own capsules. */
 export async function placeForestPageModels(ctx: ShardContext, id: string): Promise<void> {
-  const page = forestPage(ctx.scope, id), due = slicer(page.rows.sliceMs).due, h = forestFieldModels(ctx, id), { forest, registry } = h, under = page.under;
+  const page = forestPage(ctx.scope, id), due = slicer(page.rows.sliceMs).due, h = forestFieldModels(ctx, id), { forest, registry } = h;
   const models = sharedModelContext(h.sky, h), trees = treeSetModel(folderTreePool(ctx.product, ctx.product.section('world/trees')));
   const variants = trees.model.variants; if (variants === undefined) throw new Error('Forest model requires its variants');
-  // tile streaming P3/P4: the trees and the floor cover keep to the tiles around the viewer (the trees' follower moves the ring);
+  // tile streaming P3: the trunk colliders keep to the tiles around the viewer (the trees' follower moves the ring);
   // a whole-cell level (`ring: 'cell'`, DL17) keeps every tile, so nothing streams in play (sp-o1, as one zone's ground)
-  const radius = folderTileRing(ctx.product.shardfile)(), residency = { resident: (_x: number, _z: number): boolean => true };
+  const radius = folderTileRing(ctx.product.shardfile)();
   if (forest !== null && forest.trees.length > 0) {
     if (forest.drawer !== 'model' || forest.factory.variants.length !== variants.length) {
       const own = forest.drawer === 'model'; forest.drawItself();
@@ -277,8 +268,7 @@ export async function placeForestPageModels(ctx: ShardContext, id: string): Prom
         forest.setResidency(viewer => {
           const next = followTile(centre, viewer.x, viewer.z);
           if (centre === null || next.i !== centre.i || next.j !== centre.j) {
-            centre = next; const keys = ring(next, radius);
-            residency.resident = (x, z) => keys.has(tileKey(tileOf(x, z)));
+            centre = next;
             collide(ring(next, Math.min(radius, 1)));
           }
           return everyTree;
@@ -287,24 +277,4 @@ export async function placeForestPageModels(ctx: ShardContext, id: string): Prom
       }
     }
   }
-  // HOST-AUDIT HA12: a page with no floor cover of its own places none here
-  if (under === null || page.rows.ground === undefined) return;
-  const cells = under.cells(), cull = { view: under.view, cells: { size: cells.size, pad: cells.pad }, far: cells.far };
-  for (const kind of page.rows.ground.kinds) {
-    const items = under.layout[kind.id] ?? []; if (items.length === 0) continue;
-    const model = groundModel(kind, under);
-    // P4: the cover keeps to the trees' ring (after its own cell and range tests)
-    const kept = { test: (i: number): boolean => { const it = items[i]; return it === undefined || residency.resident(it.x, it.z); } };
-    await placeSliced(model, items.map((it) => ({ x: it.x, y: it.y, z: it.z, matrix: it.matrix === undefined ? groundPlacementMatrix(it) : new Matrix4().fromArray(it.matrix), color: new Color(it.r, it.g, it.b) })),
-      { ctx: models, draw: 'instanced', registry, piece: { id: model.id }, cull: { ...cull, ...kept }, parent: under.group }, due);
-  }
-}
-
-const UP = new Vector3(0, 1, 0), groundNormal = new Vector3(), groundPoint = new Vector3(), groundSize = new Vector3(), groundTilt = new Quaternion();
-/** A forest-floor placement's instance matrix from its facts (iPhone downloads I2: the layout ships no per-instance matrix):
- *  a yaw of `rot` about up, then a tilt of up onto the ground normal, at the point, at a uniform `scale`. */
-export function groundPlacementMatrix(it: { readonly x: number; readonly y: number; readonly z: number; readonly nx: number; readonly ny: number; readonly nz: number; readonly rot: number; readonly scale: number }): Matrix4 {
-  groundTilt.setFromUnitVectors(UP, groundNormal.set(it.nx, it.ny, it.nz));
-  const turn = new Quaternion().setFromAxisAngle(UP, it.rot).premultiply(groundTilt);
-  return new Matrix4().compose(groundPoint.set(it.x, it.y, it.z), turn, groundSize.set(it.scale, it.scale, it.scale));
 }

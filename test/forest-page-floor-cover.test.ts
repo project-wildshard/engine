@@ -29,26 +29,17 @@ function handles(scope: Scope): SceneHandles {
     out.publish(placement.id, new WorldScenePlacement(ctx, placement, catalogue, scope, new Map(), []));
   return out;
 }
-const page = (ground: boolean): Pick<ForestPageRows, 'landmarks' | 'props' | 'ground'> => ({ landmarks: [], props: ['props.rocks'],
-  ...(ground ? { ground: {} as NonNullable<ForestPageRows['ground']> } : {}) });
+const page = (): Pick<ForestPageRows, 'landmarks' | 'props'> => ({ landmarks: [], props: ['props.rocks'] });
 
-test('a forest page with no ground of its own tiles the celled floor placements after its props', async () => {
+test('a forest page tiles the celled floor placements after its props', async () => {
   const scope = new Scope('floor-cover'), resources = handles(scope);
   try {
-    await tileForestPageWorld(resources, page(false), 'desktop', () => Promise.resolve());
+    await tileForestPageWorld(resources, page(), 'desktop', () => Promise.resolve());
     expect(resources.tiled().map(content => content.id)).toEqual(['props.rocks', 'undergrowth.desktop.ferns', 'undergrowth.desktop.moss']);
     // the tile driver attaches each floor kind's copies on the tiles they stand on (both ends of the page)
     const ferns = resources.tiled().find(content => content.id === 'undergrowth.desktop.ferns');
     expect([...ferns?.tiles() ?? []].length).toBe(2);
     // a placement another host owns (no cells) is left to it
     expect(resources.has('cabins.desktop.0.root')).toBe(false);
-  } finally { scope.dispose(); }
-});
-
-test('a forest page that draws its own ground leaves celled placements alone', async () => {
-  const scope = new Scope('floor-ground'), resources = handles(scope);
-  try {
-    await tileForestPageWorld(resources, page(true), 'desktop', () => Promise.resolve());
-    expect(resources.tiled().map(content => content.id)).toEqual(['props.rocks']);
   } finally { scope.dispose(); }
 });

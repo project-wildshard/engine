@@ -185,7 +185,6 @@
  "src/client/game/grid/view-admissions.test.ts",
  "src/client/game/inputContexts.test.ts",
  "src/client/game/looks/day-air.test.ts",
- "src/client/game/looks/forest-ground-inputs.test.ts",
  "src/client/game/looks/painted-ground-lifetime.test.ts",
  "src/client/game/looks/painter-key-light.test.ts",
  "src/client/game/looks/painterly-world.test.ts",

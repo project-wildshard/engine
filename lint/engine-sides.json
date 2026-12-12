@@ -894,8 +894,6 @@
     "src/client/game/looks/coverAppearance.ts": "client",
     "src/client/game/looks/coverVertexReject.ts": "client",
     "src/client/game/looks/daySky.ts": "client",
-    "src/client/game/looks/forestGround.ts": "client",
-    "src/client/game/looks/forestGroundInputs.ts": "client",
     "src/client/game/looks/forestRoofMask.ts": "client",
     "src/client/game/looks/forestWeather.ts": "client",
     "src/client/game/looks/graphDaySky.ts": "client",
