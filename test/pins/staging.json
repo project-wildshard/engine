@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "1c67ee181699aab178883692fd1fc09bbddcf42371504d66c46dc47108b85782",
+  "catalogueHash": "7900b94bfe07344487015bc14758b8a5e5d44f20bfeeefceeea9ad4f75acb9b7",
   "releaseHash": "84c0ee878ab4c77b6f947f47326f12626dd010cac7f7f63f91196b0be6d6fe92",
   "catalogue": {
     "version": 0,
@@ -665,9 +665,9 @@
       {
         "slug": "nine-dragon-stack",
         "name": "Nine Dragon Stack",
-        "uploadNumber": 21,
-        "shardVersion": "0.0.20",
-        "hash": "f2660c16f02957648027a4b5b3afceaa701a1fd43f663b1967abb25f426e1535"
+        "uploadNumber": 20,
+        "shardVersion": "0.0.19",
+        "hash": "1db697dc375f8086a622a24fd113fb0a4c3a2e218f208f058da218fd4ee39068"
       },
       {
         "slug": "open-plot-alien-plain",
@@ -857,9 +857,9 @@
     },
     {
       "slug": "nine-dragon-stack",
-      "uploadNumber": 21,
-      "shardVersion": "0.0.20",
-      "hash": "f2660c16f02957648027a4b5b3afceaa701a1fd43f663b1967abb25f426e1535",
+      "uploadNumber": 20,
+      "shardVersion": "0.0.19",
+      "hash": "1db697dc375f8086a622a24fd113fb0a4c3a2e218f208f058da218fd4ee39068",
       "bytes": 147517952
     },
     {
