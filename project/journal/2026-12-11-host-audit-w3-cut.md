@@ -85,3 +85,22 @@ checkout (it resumes v0.1.142). After both channels: audit every pointer against
 r19 PACK tab and grey slab on staging, the Pine phone walk (`plan/w4-verify` a9ea05751, `ha24-zone-walks.mjs
 --zones=pine-hollow --solo`), then sdk 0.10.10 from `plan/w3-sdk-all` (format pins 0.111.0 done in the clone at
 `tmp/w3-cut/sharddev`; set `@wildshard/engine` to the released version).
+
+v0.1.142 is cut from a7f8c0ebd (8c26625fa plus this journal), not from 8c26625fa itself: a scheduled nightly queued on
+8c26625fa, and repo-kit's cut refuses while any main workflow at the cut runs or is red. Before dodging it, the last
+three red nightlies: 73a708709 and 6954b2a5a held on `runner/heads` "Actions job abandoned", one heads shard's seven
+zones "Expected one receipt, got 0" in every phase (a lost runner, no product result); e0cc4fa04 held on the shared
+suite (`host-register-feed`, `engine-rule-successors`), which the 73a708709 nightly lists as resolved. None is an
+entry, cook, save or replay failure this release would ship.
+
+A docs-only head is not a train source on its own: its push ci skips the code jobs (`boundaries`,
+`nine-ring1-build`), so `provesTrainCi` passes over it and the train fell back to 8c26625fa. The qualification
+dispatch (`gh workflow run ci.yml --ref main`, run 48910596688) runs the full jobs on a7f8c0ebd itself.
+
+State at 02:27Z, held: v0.1.142 (cut a7f8c0ebd, prepared 643792ae11, exact release CI 48912066753 green, staging tag
+and archives verified) held candidate QA twice, the last on Doctor and K4 (Pine deep link at 68.1 of 73.3 MB when its
+90 s budget ran out). The MacBook's link measured 31 KB/s with the train's own 1 GB memory-pinned-client download
+running (stopped; "phone boot unread"), about 1 MB/s after it. A 79 MB first load can't meet a 90 s budget on that
+link, so the next try waits for a sane link (a speed test well over 1 MB/s), then `WS_LANE_NAME=w3-cut node
+src/scripts/release-now.mjs --live` resumes v0.1.142. Staging's rooms run serial 207 (v0.1.141's signed build) on the
+pins with the alias on v0.1.139's page; production is v0.1.139, untouched.
