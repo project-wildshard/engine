@@ -1,12 +1,14 @@
-import { parse, object, unknown, looseObject } from 'valibot';
+import { parse, object, unknown, looseObject, tupleWithRest } from 'valibot';
 import { CreaturesSchema } from '@wildshard/format/creatures';
 import { groundFixture } from './plain-ground';
 import { liveReturnInline } from './returnPrograms';
-import { liveJson } from './livePin';
+import { liveJson, liveSection } from './livePin';
 
 // ZONE-SNAPSHOTS ZS9 (J507): Driftwood's live monkey perch policy and enemy volley pool.
 const perch = parse(object({ perch: unknown() }), liveJson('driftwood-isle', 'poses/monkey.json')).perch;
-const volley = parse(object({ volley: unknown() }), liveJson('driftwood-isle', 'sim/enemy-placement.json')).volley;
+// Driftwood r22 (`unplace`) dropped `sim/enemy-placement.json`; its volley is the perch body's projectile pool.
+const volley = parse(object({ creatures: object({ perchBodies: tupleWithRest([object({ projectile: object({ pool: unknown() }) })], unknown()) }) }),
+  liveSection('driftwood-isle', 'actors/creatures')).creatures.perchBodies[0].projectile.pool;
 /** Original native root/action and real admitted VM bytes in an unrelated plain body. */
 export function perchFixture() {
   const base = groundFixture();
