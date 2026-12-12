@@ -1932,6 +1932,7 @@
     "src/shared/engine/world/BakedTerrain.ts": "shared",
     "src/shared/engine/world/bakedTerrainField.ts": "shared",
     "src/shared/engine/world/dayCycle.ts": "shared",
+    "src/shared/engine/world/deformableFloor.ts": "shared",
     "src/shared/engine/world/easedFields.ts": "shared",
     "src/shared/engine/world/trees/placement.ts": "shared",
     "src/shared/engine/world/trees/treeSpec.ts": "shared",
