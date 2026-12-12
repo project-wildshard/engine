@@ -1413,6 +1413,7 @@
     "src/server/engine/net/simWorld.ts": "server",
     "src/server/engine/net/tiers.ts": "server",
     "src/server/engine/physics/edgeEntries.ts": "server",
+    "src/server/engine/physics/nativeFloor.ts": "server",
     "src/server/engine/physics/rapierBindings.ts": "server",
     "src/server/engine/saves/forwardedStorage.ts": "server",
     "src/server/engine/script/composition.ts": "server",

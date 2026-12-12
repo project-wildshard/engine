@@ -23,6 +23,11 @@ square the floor answers nothing and the brain's `ground` (the room's
 own height) stands, which is the dromos number exactly; the x band is
 behind the walls. The compare in Nalati will say if anyone stands there.
 
-Next: the native host half (the `HeightPatch` publish `NativeArenaSand`
-does today, over a `DeformableFloor`), then `PhaseEncounter` running
-`brainFight` over these pieces.
+The native half followed: `NativeFloor` (`src/server/engine/physics/`)
+is `NativeArenaSand` over a `DeformableFloor`: the clock publishes, the
+vertex means go into one owned `HeightPatch`, a save carries the grid
+and the collider, a quiet restore borrows it. Side by side with the
+room's native sand on the same piles it leaves the physics world, the
+wire rows and a mid-run restore identical, step for step.
+
+Next: `PhaseEncounter` running `brainFight` over these pieces.
