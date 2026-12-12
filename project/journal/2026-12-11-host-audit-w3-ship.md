@@ -22,3 +22,13 @@ The lane's rule for a hold on a good link is to stop and report: no third supers
 v0.1.139, the alias hasn't moved and npm next isn't published. The resume command is unchanged:
 `WS_LANE_NAME=w3-cut node src/scripts/release-now.mjs --live`, run once Pine's discovery stall is fixed or proven to
 be staging-side.
+
+## Correction: the frames came from the wrong run
+
+The frames above came from `qa-WtrPqg`, the 02:04Z run on the slow link, not from the 04:03Z run they were meant
+to judge. The 04:03Z run's video is gone. Lane pine-discovery (`2026-12-11-pine-discovery.md`) found no Pine stall.
+On a phone, selected-discovery holds until the whole spawn download lands, so it lasts as long as the download. The
+04:03Z verdict shows Pine downloading at about 1.5 MB/s while the QA browsers shared the link. Pine needs more than
+2 MB/s during QA. The watcher now waits for two readings of 6 MB/s and logs a small sample every 2 min while the
+train runs (`link-qa.log`), so the next hold can be judged on the link during QA. Lesson: cite frames only from the
+run being judged.
