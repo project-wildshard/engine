@@ -677,9 +677,9 @@
     {
       "slug": "open-plot-lantern-bayou",
       "name": "Open Plot · Lantern Bayou",
-      "uploadNumber": 7,
-      "hash": "d06cf4e899b768fe33e622c9b6f8cd297029eab2b8b9deb2e4cfed6902a52ab8",
-      "shardVersion": "0.0.7"
+      "uploadNumber": 9,
+      "hash": "16f5e9e01127b99e03639a6cf7e4c7f9b6baf8bc6ee14f94ce3397665e0574cc",
+      "shardVersion": "0.0.9"
     },
     {
       "slug": "open-plot-mosslight-ruins",
