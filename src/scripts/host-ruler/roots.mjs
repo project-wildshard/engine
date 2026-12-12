@@ -53,6 +53,7 @@ export const SECTION_HOSTS = Object.freeze({
   'world/tags': ['src/shared/game/shardfile/placeTags.ts#productPlaceTags'], // HOST-AUDIT HA8 (format 0.90.0)
   'world/waypoints': ['src/shared/game/shardfile/waypoints.ts#productWaypoints'], // HOST-AUDIT HA29 (format 0.91.0): respawn, checkpoint and travel posts
   'world/physics': [], // Handed to the runtime's explicitly imported native host.
+  'world/native-collision': [], // HOST-AUDIT HA11 (format 0.112.0): the bake's floor and solids, as world/physics.
   'world/days': ['src/shared/game/shard/declaredRows.ts#declaredDay'],
   'world/weather': ['src/shared/game/shard/declaredRows.ts#declaredWeather'],
   'look/look': ['src/client/game/shardfile/look.ts#shardfileLook'],

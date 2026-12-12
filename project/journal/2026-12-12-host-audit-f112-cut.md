@@ -31,3 +31,33 @@ still name the rows, and the engine's own gate refuses them (J486). They ride on
   (server hosts 15/15, page features 27/29, sections 16/16, file families 67/68, zone nouns 7/7: nothing rises), 313
   test files. Its engine typecheck reads engine origin/main, so format pushes after this land.
 - Production play (`release-prod-play.ts`): 27/27 advanced 600 room ticks.
+
+## Main red, fixed forward (b6a5f925b)
+
+05b629240's `test/graph-view-inputs.test.ts` compiles the `keyLightColour` and `viewerPosition` graph ops, which only
+format 0.112 admits; on the 0.111 pin main's `ci` (tests (5), run 48985509722) refused them. The w4-renderer lane had
+run it with format linked only. b6a5f925b skips it until the pinned format's `GRAPH_OPS` names both, so the pin turns
+it back on by itself: on the pin it runs and passes (not skipped). Main `ci` 48987778697 green.
+
+## The proofs (scratch clones, linked to these clones' engine and format)
+
+- Pine (e1856e2 with the floor diff and the packed-sky patch), `w3-ports.sh` base against `collision,sky,floor` all on:
+  both tapes pass; walk 1440 rows, fights at creature 8, 4, 158, 164 (1500 each), rivals (1000 rows, 22 events)
+  identical; the rain beat equal on every field; the tick-900 save restores on both, bodies identical for 900 ticks.
+- Driftwood (6f5bbeb), base against `panel,unwake,gulls`: walk plus fights at creature 22 and 6 (3240 ticks, 27/27
+  and 21/21 blows), the shrine journey (21,107 ticks, 85/85 events, the Captain dead at 20,986) identical every tick;
+  `ha-saves-across.mjs` base into all three and back, saves at 5000, 19000, 19900, 20680: all equal (67, 34, 27, 11).
+- Nalati (21ac618), camps off against on: walk and pack 3240 ticks identical (5/5 blows); ride, taming, stealth and
+  the old saves (13736 ticks, bonded at 12236) identical; the elite (41500 ticks) identical.
+
+## Format 0.112.0 and the API
+
+- Format main 058c628 (one squash, tree equal to `plan/f112-cut`), release tag 43985ff8, npm 0.112.0 (publish run
+  48989255113), merged back. The chain does not move: `chainIdOf` is `c8e69560` (24 steps) on 0.111.0 and 0.112.0.
+- api-server d3f75e5 pins 0.112.0 (no Neon migration, no new copies: same chain).
+
+## The pin
+
+One commit: `@wildshard/format` 0.112.0 from npm, `'world/native-collision': []` in `SECTION_HOSTS`
+(`test/host-ruler-roots.test.ts` wants exactly the pinned format's sections), and the cook record: same output at
+1.42.0, `sameOutputFrom` b5d81cce. Engine typecheck green on the install.
