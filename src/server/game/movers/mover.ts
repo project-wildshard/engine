@@ -215,8 +215,10 @@ function nativeMotion(row: MoverData[number]): NativeMoverMotion {
   if (row.driver === undefined || row.trigger === undefined) throw new Error('Missing admitted native mover motion');
   return { driver: row.driver, trigger: row.trigger, at: row.at, euler: row.euler, ...(row.track === undefined ? {} : { track: row.track }), ...(row.carry === undefined ? {} : { carry: row.carry }) };
 }
+// HOST-AUDIT HA13: a row's `view` (the drawn owner its client poses) is no part of a mover's saved role: a room saved
+// before a zone names its movers' views restores after it.
 function continuationRows(rows: MoverData): MoverData {
-  return rows.map(({ execution: _execution, ...source }) => {
+  return rows.map(({ execution: _execution, view: _view, ...source }) => {
     const { track: _track, driver, trigger: _trigger, ...compiled } = source;
     return driver?.kind === 'track' || driver?.kind === 'pendulum' || source.restoreFrom !== undefined || source.carry !== undefined ? source : compiled;
   });

@@ -2,7 +2,8 @@
 // `flags`, and its retry onto a respawn post (the row's `respawn` goes). Neither changes what a saved fight's state means:
 // the fight's machine, its body and its decision guests are the same. So a save checks its encounter rows without those
 // two fields, and a room saved before the switch restores after it. HOST-AUDIT HA19: the same for its `panel`, the
-// `ui` boss panel its page draws it with: a page's bar, never the fight's state.
+// `ui` boss panel its page draws it with: a page's bar, never the fight's state. HOST-AUDIT HA13: the same for a mover
+// row's `view`, the drawn owner its client poses (once the `world.movers` plan row's bindings): never the mover's state.
 
 /** The encounter fields a save's contract leaves out: where a fight wakes, what its win files, where it stands again,
  *  and which panel a page draws it with. */
@@ -28,10 +29,18 @@ export function sameSavedContract(saved: string, current: string, pick: (contrac
   try { before = JSON.parse(saved); now = JSON.parse(current); } catch { return false; }
   return JSON.stringify(canonical(pick(before))) === JSON.stringify(canonical(pick(now)));
 }
-/** A contract whose `encounters` list holds encounter rows, each read as a save checks it. */
+/** One mover row as a save checks it: without the drawn owner its client poses (`view`). */
+function savedMoverRow(row: unknown): unknown {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return row;
+  const { view: _view, ...kept } = row as Record<string, unknown>;
+  return kept;
+}
+/** A contract whose `encounters` list holds encounter rows and whose `movers` list holds mover rows, each read as a save
+ *  checks it. */
 export function savedEncountersContract(contract: unknown): unknown {
   if (contract === null || typeof contract !== 'object' || Array.isArray(contract)) return contract;
   const record = contract as Record<string, unknown>;
-  const encounters = record['encounters'];
-  return Array.isArray(encounters) ? { ...record, encounters: encounters.map(savedEncounterRow) } : record;
+  const { encounters, movers } = record;
+  return { ...record, ...(Array.isArray(encounters) ? { encounters: encounters.map(savedEncounterRow) } : {}),
+    ...(Array.isArray(movers) ? { movers: movers.map(savedMoverRow) } : {}) };
 }

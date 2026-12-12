@@ -36,3 +36,13 @@ test('a decision contract checks its encounter rows the same way, and the rest e
   expect(sameSavedContract(contract(before), contract({ ...after, name: 'B' }), savedEncountersContract)).toBe(false);
   expect(savedEncountersContract({ rows: [] })).toEqual({ rows: [] });
 });
+
+test('HA13: a decision save restores across a mover row gaining the drawn owner it poses (view)', () => {
+  const mover = { id: 'boat', entity: 'boat.body', driver: { kind: 'ride' } };
+  const viewed = { ...mover, view: { kind: 'object', owner: 'boat', moor: { look: 'moor', water: 0, cleats: [-2.9, 2.9] } } };
+  const contract = (rows: object[]): string => JSON.stringify({ rows: [{ id: 'r' }], encounters: [], movers: rows });
+  expect(sameSavedContract(contract([mover]), contract([viewed]), savedEncountersContract)).toBe(true);
+  expect(sameSavedContract(contract([viewed]), contract([mover]), savedEncountersContract)).toBe(true);
+  expect(sameSavedContract(contract([mover]), contract([{ ...viewed, entity: 'raft.body' }]), savedEncountersContract)).toBe(false);
+  expect(sameSavedContract(contract([mover]), contract([mover, { ...mover, id: 'raft' }]), savedEncountersContract)).toBe(false);
+});
