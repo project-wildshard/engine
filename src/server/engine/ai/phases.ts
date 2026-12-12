@@ -61,6 +61,8 @@ export interface EncounterKeptPort { readonly read?: EncounterKept; readonly kee
 /** Ticks between looks at what a fight keeps (a write only when it changed). */
 const KEEP_EVERY = 60;
 const hundredth = (value: number): number => Math.round(value * 100) / 100;
+/** A clocked hazard's period; format 0.113 leaves it out only on a brain-driven hazard, which no phase starts. */
+const clockOf = (row: { readonly every?: number }): number | undefined => row.every;
 const finite = v.pipe(v.number(), v.finite(), v.minValue(0));
 const natural = v.pipe(finite, v.integer());
 const continuation = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: natural, checkpoint: natural, attempts: natural, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: natural }) });
@@ -262,8 +264,9 @@ export class PhaseEncounter {
       // HA18: a phase starts its hazards; each strikes the players in its shape every `every` seconds until `lasts` or the end
       for (const id of this.spec.phases[this.boss.phase]?.hazards ?? []) if (!this.fight.hazards.has(id)) this.fight.hazards.set(id, now);
       for (const [id, began] of this.fight.hazards) {
-        const row = hazards.get(id), strike = hazardStrikes.get(id); if (row === undefined || strike === undefined) continue;
-        const ticks = now - began, every = Math.max(1, Math.round(row.every / FIXED_STEP));
+        const row = hazards.get(id), strike = hazardStrikes.get(id), period = row === undefined ? undefined : clockOf(row);
+        if (row === undefined || strike === undefined || period === undefined) continue;
+        const ticks = now - began, every = Math.max(1, Math.round(period / FIXED_STEP));
         if (row.lasts !== undefined && ticks * FIXED_STEP > row.lasts) continue;
         if (ticks === 0 || ticks % every !== 0) continue;
         const [cx, , cz] = row.at ?? spec.arena.at;

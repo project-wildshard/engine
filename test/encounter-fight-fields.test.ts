@@ -65,6 +65,18 @@ test('HA18: a phase starts its disc hazard, which strikes the players inside it 
   } finally { host.dispose(); }
 });
 
+test('HA18 (format 0.113): a hazard with no period, a brain-driven one, is never stepped on a phase clock', () => {
+  // 0.113 leaves `every` out only on a `drive: 'brain'` hazard, which no phase starts; one that reached the clock anyway stands idle
+  const driven = { id: 'fire', shape: 'disc', radius: 5, strike: 'burn' } as unknown as NonNullable<PhaseEncounterSpec['hazards']>[number];
+  const { host, lead, fight } = arena({ hazards: [driven], phases: [{ ...BASE.phases[0]!, hazards: ['fire'] }, BASE.phases[1]!] });
+  try {
+    until(host, () => fight.boss.state === 'fight');
+    const before = lead.health.attributes.health;
+    tick(host, 61);
+    expect(lead.health.attributes.health).toBe(before);
+  } finally { host.dispose(); }
+});
+
 test('HA18: a `full` resume sends a wipe back to the first phase; the default keeps the checkpoint', () => {
   for (const [mode, phase] of [['full', 0], ['phase', 1]] as const) {
     const { host, body, fight } = arena({ resume: { mode } });
