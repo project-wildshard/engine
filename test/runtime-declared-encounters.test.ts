@@ -23,6 +23,9 @@ import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
+import { SaveStore } from '../src/shared/engine/saves/store';
+import { keptEncounterPorts } from '../src/server/game/shard/keptEncounters';
+import { keptEncountersKey } from '../src/shared/game/saves';
 import { builtFolder, runtimeAssets } from './fixtures/engine-lift/folder';
 
 const rows = JSON.parse(readFileSync('test/fixtures/dunes-of11b-rows.json', 'utf8')) as {
@@ -167,4 +170,42 @@ test('a runtime plan whose keeper stands a boss or a home refuses (FORMAT-PRUNE 
   const homed = { ...fixture.plan.recipe, population: { ...fixture.plan.recipe.population,
     rows: { ...kept, homes: [{ id: 'retired.home', kind: KEEPER_BOSS.kind, at: [0, 0], yaw: 0, respawn: 30 }] } } } as unknown as NativeRuntimeRecipe;
   await expect(prepareRuntimePlan(fixture.shard, fixture.assets, fixture.plan.baked, homed, fixture.sections)).rejects.toThrow(retired);
+}, 120_000);
+
+/** An in-memory save store, as a room's world keeps. */
+function memoryStore(): SaveStore {
+  const rows = new Map<string, string>();
+  const storage = { get length() { return rows.size; }, key: (i: number) => [...rows.keys()][i] ?? null, getItem: (k: string) => rows.get(k) ?? null,
+    setItem: (k: string, value: string) => { rows.set(k, value); }, removeItem: (k: string) => { rows.delete(k); } };
+  return new SaveStore({ local: storage, session: null });
+}
+
+test('HA18: a native world lends its fights the strike rows, place reads and the world\'s kept record', async () => {
+  const fixture = await dunes(), recipe = emptied(fixture.plan), sections = cellSections(fixture);
+  const probe = await prepareRuntimePlan(fixture.shard, fixture.assets, fixture.plan.baked, fixture.plan.recipe, fixture.sections);
+  const ground = probe.ports.heightAt(ARENA[0], ARENA[1]), declared = declaring(fixture.shard, ground);
+  // the fight's first phase burns a disc around its arena; its second takes the horns as its move; it keeps its wounds
+  const shard = { ...declared, encounters: declared.encounters.map(row => ({ ...row, persist: ['wounds'],
+    hazards: [{ id: 'sand', shape: 'disc', radius: 12, strike: 'sunscar.strider.charge', every: 0.5 }],
+    phases: row.phases.map((phase, at) => at === 0 ? { ...phase, hazards: ['sand'] } : { ...phase, moves: ['sunscar.strider.horns'] }) })) } as unknown as Shardfile;
+  const store = memoryStore(), world = await prepareRuntimeWorld(shard, fixture.assets, fixture.plan.baked, recipe, sections);
+  const host = createSimHost(world.level, { ...world.ports, rapier: fixture.rapier });
+  try {
+    const environment = world.install(host, { ...context(false), encounters: keptEncounterPorts(store, 'world', shard.encounters, 'stamp', false) });
+    const player = leadPlayer(host), burns: string[] = [];
+    host.events.on('damage.dealt', ({ req }) => { if (req.target === player.health) burns.push(...req.sourceTags.filter(tag => tag.startsWith('hazard.'))); }, host.scope);
+    host.events.answer('damage.modify', request => request?.target === player.health ? { ...request, amount: 0 } : request, host.scope);
+    const stand = (): void => { player.position.set(ARENA[0], ground + 0.1, ARENA[1] + 5); player.velocity.set(0, 0, 0); };
+    environment.declared.get(BOSS)?.summon();
+    for (let i = 0; i < 600 && fight(host).state !== 'fight'; i++) { stand(); host.step(); }
+    expect(fight(host).state).toBe('fight');
+    for (let i = 0; i < 90; i++) { stand(); host.step(); }
+    expect(burns).toContain('hazard.sand');
+    // wounded past its second phase, the world's save keeps the wounds for the next boot
+    const boss = host.entities.get(BOSS);
+    if (boss === undefined) throw new Error('Missing declared boss');
+    boss.hp = boss.maxHp * 0.4;
+    for (let i = 0; i < 120; i++) { stand(); host.step(); }
+    expect(store.define(keptEncountersKey).read('world')[FIGHT]?.wounds?.phase).toBe(1);
+  } finally { host.dispose(); }
 }, 120_000);

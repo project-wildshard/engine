@@ -1,5 +1,6 @@
 import {createNativeHeadlessTape} from '../../shared/host/headlessTape';
 import * as v from 'valibot';
+import type { WorldEncounterPorts } from '@wildshard/engine/game/shard/keptEncounters';
 import { runHeadlessJourney } from '../../shared/host/headlessJourney';
 import { registerNativeQuestInputs } from '@wildshard/engine/game/quest/nativeInputs';
 import { HOVERBOARD } from '@wildshard/engine/game/hoverboard/board';
@@ -70,6 +71,8 @@ export interface HeadlessRuntimeInstallation {
   /** Another player's commands this tick. */
   playerCommands?: (id: string) => readonly HeadlessCommand[];
   emit: (effect: HeadlessEffect) => void;
+  /** HOST-AUDIT HA18: what the world lends each declared fight (its record, its `persist` parts); left out, they keep nothing. */
+  encounters?: (id: string) => WorldEncounterPorts;
 }
 /** Tick readers borrow the current admitted tape; no input state or simulation clock is retained. */
 export interface HeadlessCommandPorts {
@@ -266,7 +269,9 @@ export async function prepareNativeRuntime(provided: HeadlessRuntimeInput, room?
 export async function createNativeHeadlessResident(preparation: HeadlessRuntimeInput, snapshot?: string | Readonly<SimSnapshot | SimSnapshotBytes>, world?: { readonly room?: boolean; readonly grid?: boolean; readonly near?: NearColliders; readonly page?: PageProgress; readonly install?: (host: SimHost, fact: (name: string, entity: string) => void) => void;
   /** Runs before the native plan installs: owners it installs ask what this put (WASM-HOST H18's sim reads). Without it the
    *  resident installs the product's sim reads itself. */
-  readonly first?: (host: SimHost) => void }): Promise<NativeHeadlessResident> {
+  readonly first?: (host: SimHost) => void;
+  /** HOST-AUDIT HA18: what the world's save lends each declared fight (`keptEncounterPorts`), as a data cell's fights get it. */
+  readonly encounters?: (id: string) => WorldEncounterPorts }): Promise<NativeHeadlessResident> {
   // The roster rolls its herds while this installs, so a room opened afterwards is too late: a save from a native-Math boot
   // would hold recipes its restore on the portable table can't reproduce.
   installPortableMath();
@@ -277,7 +282,8 @@ export async function createNativeHeadlessResident(preparation: HeadlessRuntimeI
   const saved = snapshot === undefined ? undefined : typeof snapshot === 'string' ? decodeSimSnapshotBytes(snapshot) : admitSimSnapshotBytes(snapshot);
   const combat = createNativeCombatFrame();
   const otherCommands = new Map<string, readonly HeadlessCommand[]>();
-  const context: HeadlessRuntimeInstallation = { combat, ...(world?.room === true ? { room: true } : {}), restoring: saved !== undefined, ...(saved === undefined ? {} : { snapshot: saved }), commands: () => commands, playerCommands: id => otherCommands.get(id) ?? [], emit: effect => { effects.push(effect); } };
+  const context: HeadlessRuntimeInstallation = { combat, ...(world?.room === true ? { room: true } : {}), restoring: saved !== undefined, ...(saved === undefined ? {} : { snapshot: saved }), commands: () => commands, playerCommands: id => otherCommands.get(id) ?? [], emit: effect => { effects.push(effect); },
+    ...(world?.encounters === undefined ? {} : { encounters: world.encounters }) };
   const ports = { ...plan.ports, rapier: preparation.rapier, board: HOVERBOARD }; // HOST-AUDIT HA5: the game's hoverboard
   // H18: with no `first` of its own, a resident installs its product's sim reads first, as a cell world does: the server runs
   // no view module, so the slot and arena owners refuse a world whose reads they can't find

@@ -1,4 +1,5 @@
 import { installDataCreatureBands } from '../shardfile/dataCreatureBands';
+import type { WorldEncounterPorts } from './keptEncounters';
 import { installCreatureLimbPoses } from '../animation/limbPoseRows';
 import { bindCreatureSenses, installCreatureSensesContract } from '../shardfile/creatureSenses';
 import { installCreatureVolumes } from '../shardfile/creatureVolumes';
@@ -224,7 +225,7 @@ function retiredKeeper(rows: NativePopulationRows, owner: unknown): void {
 /** Shared native world preparation: declarations select static collision, spawn and optional scripted motion on the same host. */
 export async function prepareRuntimeWorld(shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, baked: unknown, recipe: RuntimeWorldRecipe, sections: ReadonlyMap<string, unknown> = outputDescriptor(shard)?.sections ?? new Map()): Promise<{
   level: SimLevel; ports: { ground: false; heightAt: (x: number, z: number) => number };
-  install: (host: SimHost, context: { restoring: boolean; emit: Parameters<typeof ledgerPorts>[0]; snapshot?: Readonly<Omit<SimSnapshot, 'physics'>> }) => { ledger: ReturnType<typeof ledgerPorts>; hooks: ReturnType<ReturnType<typeof declaredItemScriptBindings>['hooks']>;
+  install: (host: SimHost, context: { restoring: boolean; emit: Parameters<typeof ledgerPorts>[0]; snapshot?: Readonly<Omit<SimSnapshot, 'physics'>>; encounters?: (id: string) => WorldEncounterPorts }) => { ledger: ReturnType<typeof ledgerPorts>; hooks: ReturnType<ReturnType<typeof declaredItemScriptBindings>['hooks']>;
     hookTick: () => number; motion?: MoverRuntime; seats: ScriptSeats; declared: ReadonlyMap<string, RuntimeEncounter> };
 }> {
   const { pieces } = v.parse(v.object({ pieces: v.unknown() }), baked);
@@ -280,6 +281,7 @@ export async function prepareRuntimeWorld(shard: Shardfile, assets: ReadonlyMap<
     if (think === 'legacy') host.useBodyBands({ rate: () => 'legacy' }); else if ('bands' in think) host.useBodyBands(think.bands);
     host.retireAdapter(policy.rows.step);
     const declared = installRuntimeCreatures(host, counted, assets, sections, { restoring, keeper, fact: ledger.fact, summoned, world,
+      ...(context.encounters === undefined ? {} : { encounters: context.encounters }),
       ...(owned === undefined ? {} : { owner: { row: policy.owner, actor: owned, coins: ledger.coins } }) });
     return { ...environment, ledger, declared };
   } };
@@ -297,6 +299,8 @@ interface NativeRuntimeContext {
   readonly emit: (effect: NativeRuntimeEffect) => void; readonly commands: () => readonly NativeMeleeInput[];
   /** Another player's commands this tick. */
   readonly playerCommands?: (id: string) => readonly NativeMeleeInput[];
+  /** HOST-AUDIT HA18: what the world lends each declared fight (`keptEncounterPorts`); left out, they keep nothing. */
+  readonly encounters?: (id: string) => WorldEncounterPorts;
 }
 /** Native quest facts, rewards and bounded player-facing contact hints publish only with a completed tick. */
 export type NativeRuntimeEffect = Parameters<Parameters<typeof ledgerPorts>[0]>[0] | { readonly kind: 'hint'; readonly text: string };

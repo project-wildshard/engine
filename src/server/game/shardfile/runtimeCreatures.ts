@@ -44,7 +44,10 @@ import { decisionRuntime, ShardDecisions } from './decisions';
 import { installDeclaredEncounters, postedEncounters } from '../shard/declaredEncounters';
 import { installEncounterAdds } from './encounterAdds';
 import { declaredOwnerHooks, keeperProgram, type NativePopulationRows } from './bossRow';
-import type { PhaseEncounter } from '@wildshard/engine/ai/phases';
+import type { PhaseEncounter, PhaseEncounterPorts } from '@wildshard/engine/ai/phases';
+import type { WorldEncounterPorts } from '../shard/keptEncounters';
+import { PlaceTagIndex } from '../../../shared/game/shardfile/placeTags';
+import { scenePages } from '../../../shared/game/shardfile/scenePages';
 import { creatureFloor } from './homeKeeper';
 import { killBelowWorld } from '@wildshard/engine/entities/killHeight';
 
@@ -116,6 +119,20 @@ export interface RuntimeCreaturePorts {
   /** OF20c / OF19c1: the plan's owner row when it names a declared encounter's spawn (`declaredOwner`): that encounter
    *  files its victory, pays its reward and keeps its record (`declaredOwnerHooks`), paid through `coins`. */
   readonly owner?: { readonly row: unknown; readonly actor: string; readonly coins: (amount: number, actorId: string) => void };
+  /** HOST-AUDIT HA18: what the world lends each fight (`keptEncounterPorts`): its record and, for a row that declares
+   *  `persist`, what the world's save kept. Left out, a fight keeps nothing (the owner row's encounter keeps its own). */
+  readonly encounters?: (id: string) => WorldEncounterPorts;
+}
+const NOTHING_KEPT = (): WorldEncounterPorts => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined });
+
+/** HOST-AUDIT HA18: the reads a native world's fights take, as an ordinary upload's do: the shard's strike rows (a phase's
+ *  `moves`, a hazard's strike), its `world/tags` volumes and points (a `volume` hazard or arena, a `route` arena) and its
+ *  `world/pages` (an `interior` arena). A `mover` arena stays refused by name: a native world lends no mover pose. */
+function nativeFightReads(shard: Shardfile, sections: ReadonlyMap<string, unknown>): NonNullable<PhaseEncounterPorts['fight']> {
+  const strikes = new Map(shard.rows.strikes.map(row => [row.id, row])), tags = new PlaceTagIndex(sections.get('world/tags')), pages = scenePages(sections.get('world/pages'));
+  return { strike: id => strikes.get(id), inTags: (wanted, x, y, z) => tags.tagsAt(x, y, z).some(tag => wanted.includes(tag)),
+    inPage: (page, x, y, z) => pages.pageAt(x, y, z)?.id === page,
+    point: place => { const pose = tags.point(place)?.pose; return pose === undefined ? undefined : [pose.x, pose.y, pose.z] as const; } };
 }
 export const DECLARED_KILL_STEP = 'runtime.declared-kill';
 
@@ -203,16 +220,20 @@ export function installRuntimeCreatures(host: SimHost, shard: Shardfile, assets:
   const actors = new Set(owned.flatMap(row => Object.values(row.actors)));
   // OF20c: the encounter the plan's owner row names takes its hooks; every other one keeps no record and pays nothing
   const fights: { value?: ReadonlyMap<string, PhaseEncounter> } = {};
+  // HA18: every other fight keeps what the world lends it (its record, its `persist` parts), as an ordinary upload's does
+  const lent = ports.encounters ?? NOTHING_KEPT;
   const hooks = (id: string) => {
     const row = shard.encounters.find(entry => entry.id === id), owner = ports.owner, body = row === undefined ? undefined : host.entities.get(row.entity);
-    if (owner === undefined || row?.entity !== owner.actor || body === undefined) return { saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined };
-    return declaredOwnerHooks(host, owner.row, body, { fact: ports.fact, coins: owner.coins }, () => fights.value?.get(id)?.boss);
+    if (owner === undefined || row?.entity !== owner.actor || body === undefined) return lent(id);
+    const { kept } = lent(id);
+    return { ...declaredOwnerHooks(host, owner.row, body, { fact: ports.fact, coins: owner.coins }, () => fights.value?.get(id)?.boss), ...(kept === undefined ? {} : { kept }) };
   };
   // OF23d: a `boss` row on a body a native fight owns declares that boss; the native fight runs him, so no PhaseEncounter
   const posted = postedEncounters(shard, sections), rows = posted.filter(row => !(row.kind === 'boss' && declaredFightOwns(host, row.entity)));
   // Codex HA18 r2: a native fight's boss reads no encounter `flags` (read loosely until the pin): refused, never dropped
   for (const row of posted) if (!rows.includes(row) && (row as { readonly flags?: unknown }).flags !== undefined) throw new Error(`Encounter ${row.id} names flags, but a native fight runs its boss`);
-  const encounters = installDeclaredEncounters(host, rows, id => ({ ...hooks(id), summoned: rows.some(row => row.id === id && ports.summoned.has(row.entity)) }), undefined,
+  const fight = rows.length === 0 ? undefined : nativeFightReads(shard, sections);
+  const encounters = installDeclaredEncounters(host, rows, id => ({ ...hooks(id), summoned: rows.some(row => row.id === id && ports.summoned.has(row.entity)), ...(fight === undefined ? {} : { fight }) }), undefined,
   new Set(rows.filter(row => actors.has(row.entity)).map(row => row.id)));
   fights.value = encounters;
   const adds = installEncounterAdds(host, rows, creatures.spawns, encounters, ports.restoring);

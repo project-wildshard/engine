@@ -17,11 +17,14 @@ import type { PastureCues } from '../../../shared/game/riding/pastureCues';
 import type { WeatherReactions } from '../weather/reactions';
 import type { NativeCollisionBake } from '../population/nativeBake';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import type { WorldEncounterPorts } from '../shard/keptEncounters';
 
 /** What a server host hands one install. The tick protocol belongs to the SDK: `ports` adapts it. */
 export interface NativeAssemblyContext { readonly combat?: NativeCombatFrame; readonly restoring: boolean; readonly snapshot?: Readonly<Omit<SimSnapshot, 'physics'>>;
   /** A net room's world: it also runs the fights a page or a tape keeps to itself. */
-  readonly room?: boolean }
+  readonly room?: boolean;
+  /** HOST-AUDIT HA18: what the world lends each declared fight (its record, its `persist` parts); left out, they keep nothing. */
+  readonly encounters?: (id: string) => WorldEncounterPorts }
 /** The SDK's tick-protocol loans. No module URL or shard code crosses this boundary. */
 export interface NativeAssemblyPorts<C extends NativeAssemblyContext> {
   readonly rapier: Rapier;

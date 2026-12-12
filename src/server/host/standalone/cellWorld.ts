@@ -206,7 +206,9 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
     // H18: a native world's sim reads install with it, so a restore finds their continuations
     const reads = simReadsSection(input.sections, input.product);
     // H18: sim reads install first, so the fight and slot owners the plan installs know what they cover
+    // HOST-AUDIT HA18: a fight that declares `persist` keeps its record, wounds and place in the world's save, as a data cell's does
     const installed = { ...around, first: (host: SimHost): void => { installSimReads(host, reads); },
+      encounters: keptEncounterPorts(options.saves, cell.instance, input.shard.encounters, shardStamp(input.shard), snapshot !== undefined),
       ...(chapters === undefined && options.install === undefined ? {} : { install: (host: SimHost, record: (name: string, entity: string) => void): void => { chapters?.(host, record); options.install?.(host); } }) };
     const resident = await bootTask(snapshot === undefined ? 'server:simulation-and-collision-create' : 'server:continuation-restore', () => createNativeHeadlessResident(input, snapshot, page === undefined ? installed : { ...installed, page })), { host } = resident;
     if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls

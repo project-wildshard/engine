@@ -476,6 +476,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
     // The arena finishes a borrowed patrol before installing the fight. A patrol can also own its room alone.
     run.finishPatrol?.();
     run.declared = installRuntimeCreatures(host, counted, assets, sections, { restoring: context.restoring, keeper, summoned,
+      ...(context.encounters === undefined ? {} : { encounters: context.encounters }),
       fact: (name, actor) => { need(run.input, 'A declared decision grant needs the commands host').ledger.fact(name, actor); } });
     installNativeHarvest(host, harvest);
   } };

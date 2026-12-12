@@ -10,7 +10,9 @@ import { keptEncountersKey, type KeptEncounter } from '../../../shared/game/save
 
 /** What a row says about its keeping. */
 export interface KeptEncounterRow { readonly id: string; readonly persist?: readonly string[] }
-type Ports = Omit<PhaseEncounterPorts, 'presentation' | 'fight'>;
+/** What a world lends one fight: its record, its reward and (for a row that declares `persist`) what its save kept. */
+export type WorldEncounterPorts = Omit<PhaseEncounterPorts, 'presentation' | 'fight'>;
+type Ports = WorldEncounterPorts;
 
 const fresh = (): KeptEncounter => ({ defeated: false, rewardTaken: false, kills: 0 });
 const nothingKept = (): Ports => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined });
