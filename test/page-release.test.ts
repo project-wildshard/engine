@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process';
 import {afterEach, expect, test} from 'vitest';
 import {CHANNELS, CHECKED_DOCUMENTS, PHASES, PUBLIC_ROOMS, QA_LEGS, RELEASE_PUBLIC_KEY, qaGap, pinnedReleaseKey, RefusedError, runPhase, ownTablePath, type Channel, type Deps, type PageHost, type Phase} from '../src/scripts/page-release/flow.mjs';
 import {runRedacted} from '../src/scripts/page-release/redact.mjs';
-import {candidateLegs, finishQaLeg} from '../src/scripts/page-release/staging-deploy.mjs';
+import {candidateLegs, finishQaLeg, qaSerial} from '../src/scripts/page-release/staging-deploy.mjs';
 import {CONFIG, WORKERS, isVersionUrl, servedPaths, workersHost} from '../src/scripts/page-release/hosts/workers.mjs';
 import {measureAssets} from '../src/scripts/app-build/assetLimits.mjs';
 
@@ -343,6 +343,32 @@ test('FER7: both candidate legs start before either ends, and either failing ref
   expect(refused).toBeGreaterThan(legs);
   expect(alias).toBeGreaterThan(refused);
   expect(deploy.slice(alias)).not.toContain('runZoneEntry(');
+});
+
+// WS_QA_SERIAL=1: on a slow release link the tour starts only after candidate QA ends; both legs still run and judge alike.
+test('WS_QA_SERIAL runs candidate QA, then the tour, and still refuses on either', async () => {
+  expect(qaSerial({})).toBe(false);
+  expect(qaSerial({WS_QA_SERIAL: '0'})).toBe(false);
+  expect(qaSerial({WS_QA_SERIAL: '1'})).toBe(true);
+  const events: string[] = [];
+  const leg = <T>(name: string, ms: number, value: T) => async () => {
+    events.push(`${name} start`);
+    await new Promise(done => { setTimeout(done, ms); });
+    events.push(`${name} end`);
+    return value;
+  };
+  const pass = {qaProblem: (qa?: string) => (qa === 'ok' ? undefined : `qa ${qa}`), tourProblem: (tour?: string) => (tour === 'ok' ? undefined : `tour ${tour}`)};
+  expect(await candidateLegs({build, qa: leg('qa', 20, 'ok'), tour: leg('tour', 1, 'ok'), ...pass, serial: true})).toEqual({qa: 'ok', tour: 'ok'});
+  expect(events).toEqual(['qa start', 'qa end', 'tour start', 'tour end']);
+  events.length = 0;
+  // A held QA still lets the tour run, so a retry can keep a passing tour (FER34), and the hold names QA first.
+  expect(await candidateLegs({build, qa: leg('qa', 1, 'held'), tour: leg('tour', 1, 'ok'), ...pass, serial: true}))
+    .toMatchObject({problem: 'qa held', step: 'deploy smoke', tour: 'ok'});
+  expect(events).toEqual(['qa start', 'qa end', 'tour start', 'tour end']);
+  expect(await candidateLegs({build, qa: () => Promise.reject(new Error('browser died')), tour: leg('tour', 1, 'held'), ...pass, serial: true}))
+    .toMatchObject({problem: 'browser died', step: 'deploy smoke'});
+  expect(await candidateLegs({build, qa: leg('qa', 1, 'ok'), tour: leg('tour', 1, 'held'), ...pass, serial: true}))
+    .toMatchObject({qa: 'ok', problem: 'tour held', step: 'zone entry'});
 });
 
 test('staging moves the cook once the new rooms release is signed, before waiting on rooms', async () => {

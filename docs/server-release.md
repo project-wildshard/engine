@@ -300,6 +300,19 @@ attempt for the tag (FER34).
 The train runs local QA beside prepare, the staging page build and the
 exact CI, and holds on it before the book upload and npm next; a local
 QA hold burns the prepared version (FER36).
+On a slow release link, the parallel legs split the bandwidth, and a
+large zone's first load can miss its 90 s. Two env flags, both off by
+default, trade wall time for bandwidth; the legs, budgets and P0/P1
+rules stay the same. `WS_QA_SERIAL=1` makes go-live run candidate QA
+first and the zone-entry tour after it (`candidateLegs`), not side by
+side. `WS_TOUR_WALKERS=<1|2|3>` sets how many walkers share the tour's
+queue (`tourWalkers`; unset: three, two in a CI loopback). Set them on
+the `release-now.mjs` command; the env reaches go-live. They take
+effect only for a release whose stage tree carries them, since go-live
+runs from that tree:
+
+    WS_QA_SERIAL=1 WS_TOUR_WALKERS=1 WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live
+
 Pass the held staging verdict (or its `zone-entry/zone-entry.json`) as
 `--zone-entry-resume=<file>` to rerun only the failing crossings.
 

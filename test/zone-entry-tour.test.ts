@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, takeStep, HOP_TAPS, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, smokeGap, stagedTourProof, walkQueue, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
+import { approachBudget, arrived, cookedZoneFile, featuredZoneEntry, proofHeading, settledDeck, rejoinLegs, spawnApproach, portalExitPlan, unstick, takeStep, HOP_TAPS, resumeZoneEntry, retrySmokeEntries, retryZoneEntry, roadApproach, smokeBatches, tourWalkers, smokeGap, stagedTourProof, walkQueue, walkZoneEntryTour, zoneEntryCorridor, zoneEntryTour, type Tour } from '../src/scripts/zone-entry-tour.mjs';
 import { zoneEntryGap } from '../src/scripts/page-release/flow.mjs';
 import { TOUR_FEATURED as curated } from '../src/scripts/zone-entry-featured.mjs';
 
@@ -18,6 +18,17 @@ const featuredCells = [
   {instance:'driftwood-isle', slug:'driftwood-isle', cell:[0,0] as const},
   {instance:'far-reach', slug:'far-reach', cell:[0,-1] as const},
 ];
+
+test('WS_TOUR_WALKERS sets the walkers from 1 to 3; unset keeps three, or two in a CI loopback', () => {
+  expect(tourWalkers(undefined, {})).toBe(3);
+  expect(tourWalkers('loopback', {GITHUB_ACTIONS: 'true'})).toBe(2);
+  expect(tourWalkers('loopback', {})).toBe(3);
+  expect(tourWalkers(undefined, {WS_TOUR_WALKERS: ''})).toBe(3);
+  expect(tourWalkers(undefined, {WS_TOUR_WALKERS: '1'})).toBe(1);
+  expect(tourWalkers('loopback', {WS_TOUR_WALKERS: '3', GITHUB_ACTIONS: 'true'})).toBe(3);
+  for (const bad of ['0', '4', 'two', '1.5']) expect(() => tourWalkers(undefined, {WS_TOUR_WALKERS: bad})).toThrow(/WS_TOUR_WALKERS must be 1, 2 or 3/u);
+  expect(readFileSync('src/scripts/zone-entry-tour.mjs', 'utf8')).toContain('const walkers = tourWalkers(scope);');
+});
 
 test('the smoke seeds two real entries per featured shard and assigns 5/5/6', () => {
   const route = featuredZoneEntry(featuredCells, 476);

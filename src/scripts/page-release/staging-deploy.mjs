@@ -156,6 +156,11 @@ async function runZoneEntry(out, build, resume, candidate) {
   return proof;
 }
 
+/** Whether go-live runs candidate QA and the zone-entry tour one after the other (`WS_QA_SERIAL=1`) instead of side by side
+ * (the default, FER7). For a release Mac on a slow link: the parallel legs split it and a large zone's spawn download misses 90 s.
+ * @param {NodeJS.ProcessEnv} [env] @returns {boolean} */
+export const qaSerial = (env = process.env) => env.WS_QA_SERIAL === '1';
+
 /**
  * Meta LEAN-RELEASE LR5 (D6): a staging leg that fails (candidate QA, the tour's crossings, the live smoke) runs once more in
  * place before the train holds. A retry that passes writes `FLAKE vX.Y.Z <leg>: <first error>`, which the weekly release
@@ -191,11 +196,14 @@ export function flakeReceipt(line) {
  * follow the live smoke, after the alias); the alias moves only after both pass. Saves the shorter leg, about 12 minutes.
  * @template Q, T
  * @param {{build:string, qa:() => Promise<Q>, tour:() => Promise<T>, qaProblem:(qa:Q|undefined) => string|undefined,
- *   tourProblem:(tour:T|undefined) => string|undefined}} legs
+ *   tourProblem:(tour:T|undefined) => string|undefined, serial?:boolean}} legs  `serial`: one leg after the other (qaSerial)
  * @returns {Promise<{qa?:Q, tour?:T, problem?:string, step?:'deploy smoke'|'zone entry'}>}
  */
-export async function candidateLegs({qa, tour, qaProblem, tourProblem}) {
-  const [qaRun, tourRun] = await Promise.allSettled([qa(), tour()]);
+export async function candidateLegs({qa, tour, qaProblem, tourProblem, serial = qaSerial()}) {
+  // WS_QA_SERIAL=1: the tour starts after candidate QA ends, so a slow link carries one leg's downloads at a time. Both still
+  // run and judge exactly as in parallel; only the wall time grows.
+  const [qaRun, tourRun] = serial ? [(await Promise.allSettled([qa()]))[0], (await Promise.allSettled([tour()]))[0]]
+    : await Promise.allSettled([qa(), tour()]);
   const why = (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error));
   const qaValue = qaRun.status === 'fulfilled' ? qaRun.value : undefined, tourValue = tourRun.status === 'fulfilled' ? tourRun.value : undefined;
   const values = {...(qaValue === undefined ? {} : {qa: qaValue}), ...(tourValue === undefined ? {} : {tour: tourValue})};

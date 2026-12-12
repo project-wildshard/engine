@@ -53,4 +53,6 @@ export function candidateLegs<Q, T>(legs: {
   tour: () => Promise<T>;
   qaProblem: (qa: Q | undefined) => string | undefined;
   tourProblem: (tour: T | undefined) => string | undefined;
+  serial?: boolean;
 }): Promise<{qa?: Q; tour?: T; problem?: string; step?: 'deploy smoke' | 'zone entry'}>;
+export function qaSerial(env?: NodeJS.ProcessEnv): boolean;

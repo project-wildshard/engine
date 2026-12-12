@@ -71,6 +71,21 @@ export function featuredZoneEntry(cells, seed) {
   }));
 }
 
+/**
+ * How many walkers share the tour's queue. Each hosted batch gives its WebKit guest a runner (2 in a CI loopback); staging keeps
+ * three. `WS_TOUR_WALKERS` (1 to 3) sets it, so a release Mac on a slow link walks fewer crossings at once; the crossings and
+ * their 90 s budget are unchanged.
+ * @param {string | undefined} scope @param {NodeJS.ProcessEnv} [env] @returns {number}
+ */
+export function tourWalkers(scope, env = process.env) {
+  const set = env.WS_TOUR_WALKERS;
+  if (set !== undefined && set !== '') {
+    if (!/^[123]$/u.test(set)) throw new Error(`WS_TOUR_WALKERS must be 1, 2 or 3, not ${JSON.stringify(set)}`);
+    return Number(set);
+  }
+  return scope === 'loopback' && env.GITHUB_ACTIONS === 'true' ? 2 : 3;
+}
+
 /** @template T @param {readonly T[]} pending @param {2|3} [walkers] @returns {T[][]} */
 export function smokeBatches(pending, walkers = 3) {
   if (walkers === 3 && pending.length === 16) return [pending.slice(0,5), pending.slice(5,10), pending.slice(10)];
@@ -952,8 +967,7 @@ async function runSmoke({build, out, seed, prior, loopback}) {
       return verdict;
     };
     save();
-    // Each hosted batch gives its WebKit guest a runner. Staging keeps three walkers.
-    const walkers = scope === 'loopback' && process.env.GITHUB_ACTIONS === 'true' ? 2 : 3;
+    const walkers = tourWalkers(scope);
     // FER35: one queue for the walkers; a loopback batch is already one walker's fixed slice.
     console.log(batchId === undefined ? `J476 queue ${pending.length} crossings, ${Math.min(walkers, pending.length)} walkers` : `J476 batch ${batchId} ${pending.length}`);
     await walkQueue(pending, batchId === undefined ? walkers : 1, async (index, lane) => {
