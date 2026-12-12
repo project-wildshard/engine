@@ -705,9 +705,9 @@
     {
       "slug": "open-plot-saltwind-lighthouse",
       "name": "Open Plot · Saltwind Lighthouse",
-      "uploadNumber": 7,
-      "hash": "2d96299477a3b5a69f966631d186ceb7b7f95fdfbf653b5cd0bee1e5504094d5",
-      "shardVersion": "0.0.7"
+      "uploadNumber": 9,
+      "hash": "e97955208562a244cf6c32a44bd919595a00534f79220b32f3166820cc37b39e",
+      "shardVersion": "0.0.9"
     },
     {
       "slug": "open-plot-sky-harbor",
