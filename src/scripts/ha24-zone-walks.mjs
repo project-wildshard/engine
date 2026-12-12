@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Meta HOST-AUDIT HA24 (Wave 4): "every live zone runs on staging on a phone with two players". For each zone in the staging
-// catalogue (or `--zones`), one after another: the Simulator's Safari walks it on a real touch (staging-phones-proof.mjs
-// --device=safari --zone, under sim-lane.sh: one Simulator machine-wide) while one headless Chromium page with a phone's
-// screen (staging-peer.mjs, under browser-lane.sh) enters the same zone as the second player; each must draw the other and
-// read the other's chat line (XR-9). `--solo` walks the phone alone. J205: staging only. The receipt is <out>/receipt.json,
-// each zone's reports and shots under <out>/<slug>/.
+// Meta HOST-AUDIT HA24 (Wave 4): "every live zone runs on staging on a phone with two players". For each zone a staging
+// catalogue grid cell places (or `--zones`, each needing a cell), one after another: the Simulator's Safari walks it on a
+// real touch (staging-phones-proof.mjs --device=safari --zone, under sim-lane.sh: one Simulator machine-wide) while one
+// headless Chromium page with a phone's screen (staging-peer.mjs, under browser-lane.sh) enters the same zone as the second
+// player; each must draw the other and read the other's chat line (XR-9). `--solo` walks the phone alone. J205: staging
+// only. The receipt is <out>/receipt.json, each zone's reports and shots under <out>/<slug>/.
 //   node src/scripts/ha24-zone-walks.mjs --out=<dir> [--zones=<slug>,<slug>] [--solo] [--dry-run] [--peer-wait=<min>]
 // Exit 0: every zone passed; 1: a zone failed (the receipt names its failed steps).
 import { agentFetch as fetch } from './agent-requests.mjs';
@@ -19,10 +19,16 @@ const out = resolve(flag('out', 'tmp/ha24-zone-walks')), solo = process.argv.inc
 const peerWait = flag('peer-wait', '12');
 if (!/^\d{1,2}$/u.test(peerWait)) throw new Error('--peer-wait is whole minutes');
 
-const catalogue = /** @type {{ shards: { slug: string, name: string, revision: number }[] }} */ (await (await fetch(CATALOGUE, { cache: 'no-store', signal: AbortSignal.timeout(30_000) })).json());
-const live = new Map(catalogue.shards.map(shard => [shard.slug, shard]));
+const catalogue = /** @type {{ shards: { slug: string, name: string, revision: number }[], grid?: { cells?: { slug: string }[] } }} */ (await (await fetch(CATALOGUE, { cache: 'no-store', signal: AbortSignal.timeout(30_000) })).json());
+// A zone is walkable only where a grid cell places it: `shards` also lists heads with no cell (off-grid drafts such as a
+// solo placement), which the page refuses as NOT-IN-WORLD by design (OF3, J498; engine journal 2026-12-12-placed-plots.md).
+const cells = new Set((catalogue.grid?.cells ?? []).map(cell => cell.slug));
+const live = new Map(catalogue.shards.filter(shard => cells.has(shard.slug)).map(shard => [shard.slug, shard]));
 const named = flag('zones', '').split(',').filter(slug => slug !== '');
-for (const slug of named) if (!live.has(slug)) throw new Error(`${slug} is not live on staging`);
+for (const slug of named) {
+  if (!catalogue.shards.some(shard => shard.slug === slug)) throw new Error(`${slug} is not live on staging`);
+  if (!cells.has(slug)) throw new Error(`${slug} has no grid cell on staging: the page refuses it (NOT-IN-WORLD), nothing to walk`);
+}
 const zones = (named.length > 0 ? named : [...live.keys()]).map(slug => /** @type {{ slug: string, name: string, revision: number }} */ (live.get(slug)));
 
 /** One command to its end, its lines prefixed; `seen` hears each line. @param {string} label @param {string[]} command
