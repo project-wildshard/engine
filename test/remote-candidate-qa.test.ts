@@ -219,6 +219,31 @@ describe('one remote leg end to end, with a fake gh', () => {
 });
 
 describe('keeping the runner scratch', () => {
+  it('the preload copies a scratch directory out just before release-run.mjs removes it', async () => {
+    const root = scratch(), keep = scratch();
+    const work = join(root, 'tmp', 'remote-qa', 'zone-Zz9999');
+    mkdirSync(work, { recursive: true });
+    writeFileSync(join(work, 'zone-entry.json'), '{}');
+    const saved = { keep: process.env['WS_QA_KEEP_DIR'], lane: process.env['WS_LANE_NAME'] };
+    process.env['WS_QA_KEEP_DIR'] = keep;
+    process.env['WS_LANE_NAME'] = 'remote-qa';
+    const fs = (await import('node:fs')).default;
+    const { syncBuiltinESMExports } = await import('node:module');
+    const original = fs.rmSync;
+    try {
+      await import('../src/scripts/remote-candidate-qa-keep.mjs');
+      fs.rmSync(work, { recursive: true, force: true });
+    } finally {
+      // vitest isolates modules per file; put the builtin back for the rest of this file anyway
+      fs.rmSync = original;
+      syncBuiltinESMExports();
+      if (saved.keep === undefined) delete process.env['WS_QA_KEEP_DIR']; else process.env['WS_QA_KEEP_DIR'] = saved.keep;
+      if (saved.lane === undefined) delete process.env['WS_LANE_NAME']; else process.env['WS_LANE_NAME'] = saved.lane;
+    }
+    expect(existsSync(work)).toBe(false);
+    expect(readFileSync(join(keep, 'zone-Zz9999', 'zone-entry.json'), 'utf8')).toBe('{}');
+  });
+
   it('copies only this lane\'s release scratch, never profiles or the certificate', () => {
     const root = scratch(), keep = scratch();
     const work = join(root, 'tmp', 'remote-qa', 'qa-AbC123');

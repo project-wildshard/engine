@@ -313,6 +313,59 @@ runs from that tree:
 
     WS_QA_SERIAL=1 WS_TOUR_WALKERS=1 WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live
 
+### Remote candidate QA (draft, lane remote-qa; not adopted)
+
+A draft on branch `plan/remote-qa`, for Jake to adopt or drop. It moves
+where the candidate legs run, not how strict they are: go-live's
+candidate QA (K1–K6, gate, Doctor, read-only WebKit) and its candidate
+zone-entry tour run on a hosted Mac, `release-candidate-qa.yml`, one
+leg a run, instead of on the release MacBook's link. Off by default:
+
+    WS_REMOTE_CANDIDATE_QA=1 WS_LANE_NAME=<lane> node src/scripts/release-now.mjs --live
+
+`WS_REMOTE_CANDIDATE_QA_REF` names the workflow's ref (default `main`).
+As with `WS_QA_SERIAL`, it works only for a release whose stage tree
+carries it. One leg by hand, against the candidate a stage clone's
+staging check names (read-only):
+
+    node src/scripts/remote-candidate-qa.mjs --root <stage clone> --leg qualification --out <dir>
+
+How it stays the same QA (`src/scripts/remote-candidate-qa.mjs`, the
+runner half `remote-candidate-qa-runner.mjs`):
+
+- The runner checks out the release commit and runs its own
+  `staging-qa.mjs --candidate --deploy-checks` and `zone-entry-tour.mjs
+  --candidate`, the command lines go-live starts, under `browser-lane.sh`
+  with the same `--max`: the same budgets, scenarios and P0/P1 rules.
+- The candidate's page comes from the candidate. The MacBook sends its
+  stage clone's served path list and one digest over `dist/`; the runner
+  fetches every path from the Worker version URL and refuses unless the
+  digest matches. Then the usual check compares the four documents with
+  the Worker.
+- Doctor's private `/health` is on the tailnet, which the runner is not.
+  The runner sets `WS_PRIVATE_HEALTH=skip`; the MacBook makes the same
+  reads before the dispatch and after the run, and a failed one is a P0
+  Doctor finding.
+- K1/K2 need the previous release's saved profiles, which live on the
+  Mac. The runner first runs K1/K2 against the live alias, which still
+  serves that release, to seed them. Without that, K1/K2 would `skip`.
+- The verdict lands where go-live's own legs write it
+  (`qualification/leg.json`, `zone-entry/zone-entry.json`), so `qaGap`,
+  `zoneEntryGap`, LR5's one retry and FER34's kept legs apply as they
+  are. A verdict for another build, version, Worker version or rooms
+  serial is refused. A remote tour retry walks every crossing again.
+- Each run uploads `candidate-qa-<leg>-<request>` (verdict and log, which
+  the MacBook downloads) and `…-evidence` (videos, screens, boards; 14
+  days). The live smoke after the alias stays on the Mac.
+
+The workflow reads no secret and only `contents: read`, so it cannot
+move an alias, sign, publish or reach production; its only writes are a
+guest's on staging, as the Mac's QA makes. The MacBook side needs `gh`
+logged in with `actions: write` on engine (it dispatches and downloads).
+While a draft, the workflow also triggers on a push of `plan/remote-qa`
+(a skipped job) so it can be dispatched before main has it. Adopting it:
+land the branch without that trigger, and set the flag on a release.
+
 Pass the held staging verdict (or its `zone-entry/zone-entry.json`) as
 `--zone-entry-resume=<file>` to rerun only the failing crossings.
 

@@ -18,6 +18,9 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 export const STAGING_WORKER = 'wildshard-play-staging';
 export const REMOTE_LEGS = Object.freeze(/** @type {const} */ (['qualification', 'zone-entry']));
+// The agent marker (agent-marker.mjs agentHeaders, actorMarkers.json), so the metrics audit never counts the mirror as a player.
+const AGENT_HEADERS = Object.freeze({ 'accept-encoding': 'identity', 'cache-control': 'no-cache', 'x-wildshard-agent': 'remote-qa',
+  'user-agent': 'node WildshardAgent/1 (remote-qa)' });
 const VERSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /** The served file list as the workflow input carries it: sorted, newline-joined, gzip, base64 (873 paths are ~13 KB).
@@ -73,7 +76,7 @@ export function readInputs(env) {
  * @param {string} url @param {number} [hops] @returns {Promise<Buffer>} */
 function getRaw(url, hops = 0) {
   return new Promise((done, fail) => {
-    const req = request(url, { headers: { 'accept-encoding': 'identity', 'cache-control': 'no-cache' }, timeout: 60_000 }, response => {
+    const req = request(url, { headers: AGENT_HEADERS, timeout: 60_000 }, response => {
       const status = response.statusCode ?? 0, location = response.headers.location;
       if ((status === 307 || status === 308) && location !== undefined && hops === 0 && new URL(location, url).origin === new URL(url).origin) {
         response.resume();

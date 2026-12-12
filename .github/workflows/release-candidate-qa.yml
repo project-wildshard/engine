@@ -9,6 +9,10 @@ name: release candidate qa
 run-name: candidate QA ${{ inputs.leg }} ${{ inputs.release }} ${{ inputs.request }}
 
 on:
+  # Draft only: a push of this branch registers the workflow, so it can be dispatched before it is on main. The job runs
+  # only when dispatched. Adoption drops this trigger.
+  push:
+    branches: [plan/remote-qa]
   workflow_dispatch:
     inputs:
       leg:
@@ -52,13 +56,16 @@ on:
 permissions:
   contents: read
 
+env:
+  WS_AGENT_UA: WildshardAgent/1 (ci-remote-candidate-qa)
+
 concurrency:
   group: release-candidate-qa-${{ inputs.request }}
   cancel-in-progress: false
 
 jobs:
   candidate:
-    if: github.repository == 'project-wildshard/engine'
+    if: github.repository == 'project-wildshard/engine' && github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -108,7 +115,7 @@ jobs:
       - name: Seed K1/K2's old profiles from the live alias
         if: inputs.leg == 'qualification'
         run: |
-          live=$(curl -fsS https://staging.wildshard.io/version.json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).clientVersion)')
+          live=$(curl -A "$WS_AGENT_UA" -fsS -m 30 "https://staging.wildshard.io/version.json?t=$(date +%s)" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).clientVersion)')
           [[ "v$live" != "$WS_RCQ_RELEASE" ]] || { echo "::error::the staging alias already serves $WS_RCQ_RELEASE"; exit 1; }
           bash src/scripts/browser-lane.sh --max 20 node src/scripts/staging-qa.mjs --release "v$live" --only K1,K2 \
             --out "$RUNNER_TEMP/qa/seed/out" > "$RUNNER_TEMP/qa/seed/run.log" 2>&1 || true

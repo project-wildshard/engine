@@ -16,9 +16,6 @@
 //   --observer-armed         staging go-live: the release train runs the MS9 observer and writes its report to --qa-out (FER33).
 //   --legs-from=<file>       staging go-live: a held attempt's verdict.json; its passing legs on the same deployment and rooms
 //                            serial are kept, and a tour held on crossings resumes them (FER34).
-//   WS_REMOTE_CANDIDATE_QA=1 staging go-live (draft, lane remote-qa; off by default): candidate QA and the candidate tour run
-//                            on a hosted Mac (release-candidate-qa.yml at WS_REMOTE_CANDIDATE_QA_REF, default main) and
-//                            their verdicts are read back: src/scripts/remote-candidate-qa.mjs
 //   --qa=<verdict.json>      production needs staging go-live's verdict with the J451 phone tour for its exact build.
 //   --content                retired (fix preview PV15): no channel publishes a content set; refused
 //   --catalogue=<file>       preview build: bake this catalogue, the grid borrowed from staging (SHARD-AUTHORING SA35,
