@@ -205,6 +205,10 @@ const INSIDE = "typeof window.__workerClient === 'function' && window.__wildshar
 const GPU = "(() => { const gl = document.createElement('canvas').getContext('webgl2'); if (gl === null) return null; const debug = gl.getExtension('WEBGL_debug_renderer_info'); return { renderer: debug === null ? gl.getParameter(gl.RENDERER) : gl.getParameter(debug.UNMASKED_RENDERER_WEBGL), astc: gl.getExtension('WEBGL_compressed_texture_astc') !== null, etc: gl.getExtension('WEBGL_compressed_texture_etc') !== null, agent: navigator.userAgent, screen: [screen.width, screen.height], inner: [innerWidth, innerHeight], ratio: devicePixelRatio, coarse: matchMedia('(pointer: coarse)').matches }; })()";
 /** What the game's canvas holds over a dozen frames: a black world must not pass for a world. */
 const CANVAS = "(async () => { window.__xrCanvas = null; const canvas = document.querySelector('canvas#game'), gl = canvas.getContext('webgl2'), read = (u, v) => { const pixel = new Uint8Array(4); gl.readPixels(Math.floor(canvas.width * u), Math.floor(canvas.height * v), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return [...pixel]; }; let pixels = []; for (let frame = 0; frame < 12 && !pixels.some(([red, green, blue]) => red + green + blue > 30); frame++) { await new Promise(next => { requestAnimationFrame(next); }); pixels = [[0.5, 0.5], [0.25, 0.75], [0.75, 0.25], [0.5, 0.9], [0.5, 0.1]].map(([u, v]) => read(u, v)); } window.__xrCanvas = { size: [canvas.width, canvas.height], pixels }; })(); true";
+// HA24 (2026-12-12): the Simulator keeps the origin's storage between runs, so the last run's save resumed its world (grid
+// recovery, Driftwood) over the tap and skipped the Name box. Each walk starts as a new player: the origin's local and session
+// storage and its IndexedDB saves go first. The HTTP and asset caches stay (they hold no player state).
+const WIPE = "(() => { window.__xrWiped = null; localStorage.clear(); sessionStorage.clear(); (async () => { const names = typeof indexedDB.databases === 'function' ? (await indexedDB.databases()).map(each => each.name ?? '') : []; await Promise.all(names.filter(name => name !== '').map(name => new Promise(done => { const ask = indexedDB.deleteDatabase(name); ask.onsuccess = ask.onerror = ask.onblocked = () => { done(undefined); }; }))); window.__xrWiped = names; })(); return true; })()";
 const SETUP = `(() => { ${saveFixtureCode({ scope: 'device', key: 'devMode', data: true })}; ${saveFixtureCode({ scope: 'global', key: 'settings', data: { music: false, sfx: false, volume: 0 }, merge: true })}; return true; })()`;
 const SERVER = '({ x: window.__workerClient().serverX, z: window.__workerClient().serverZ })';
 const others = async (/** @type {Phone} */ phone) => v.parse(Others, await phone.evaluate('window.__onlinePlayers?.() ?? []'));
@@ -229,10 +233,14 @@ async function thumbWalk(phone, ms) {
   const map = await calibrate(phone);
   const stick = v.parse(v.object({ x: v.number(), y: v.number(), reach: v.number() }), await phone.evaluate("(() => { const box = document.querySelector('.ws-touch-stick').getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2, reach: box.height / 2 }; })()"));
   const from = { x: stick.x * map.scale + map.dx, y: stick.y * map.scale + map.dy }, to = { x: from.x, y: from.y - stick.reach * 0.75 * map.scale };
+  // What the page heard of the swipe: pointer events on the window (capture), so a walk that reads 0 says whether the touch
+  // never came, landed off the stick, or came and the stick ignored it.
+  await phone.evaluate("(() => { const seen = window.__xrPointers = { down: [], moves: 0, up: [], last: null }; if (window.__xrPointerHooked) return true; window.__xrPointerHooked = true; const at = event => ({ x: Math.round(event.clientX), y: Math.round(event.clientY), type: event.pointerType, target: String(event.target?.className ?? '').slice(0, 40) }); addEventListener('pointerdown', event => { window.__xrPointers.down.push(at(event)); }, { capture: true }); addEventListener('pointermove', event => { window.__xrPointers.moves++; window.__xrPointers.last = at(event); }, { capture: true }); addEventListener('pointerup', event => { window.__xrPointers.up.push(at(event)); }, { capture: true }); addEventListener('pointercancel', event => { window.__xrPointers.up.push({ ...at(event), cancel: true }); }, { capture: true }); return true; })()");
   await phone.evaluate('(() => { window.__xrStick = 0; const read = () => { const p = window.__wildshard?.world?.player; if (p !== undefined) window.__xrStick = Math.max(window.__xrStick, p.touchMove.y); if (window.__xrStick !== null) requestAnimationFrame(read); }; requestAnimationFrame(read); return true; })()');
   await phone.swipe(from, to, ms);
   const most = Number(await phone.evaluate('(() => { const most = window.__xrStick; window.__xrStick = null; return most; })()'));
-  return { map, stick, from, to, most };
+  const heard = await phone.evaluate('window.__xrPointers');
+  return { map, stick, from, to, most, heard };
 }
 
 const faultsOf = (/** @type {Phone} */ phone, /** @type {string} */ socket) => splitRoomsHealthLines(phone.errors, socket === '' ? null : roomsHealthURL(socket));
@@ -255,20 +263,29 @@ const phone = device === 'safari' ? safari(process.env.SIM_UDID ?? '') : android
 // CHUNK-PARAM-REMOVAL CP16 (J522): the zone rides the tap in the tab, written on the origin before the bare page opens.
 const url = agentUrl(`${BASE}/?mute=1&nolock=1&skipintro=1`);
 let code = 1;
+/** Milliseconds: `title` from opening `/` to the Name box, `play` from the Name to thirty world frames (time to play). */
+const timings = /** @type {Record<string, number>} */ ({});
 try {
   await phone.open(`${BASE}/version.json`);
+  await phone.evaluate(WIPE);
+  await until(phone, 'window.__xrWiped !== null', 20_000, 'the wiped origin');
+  console.log(`  ${row} a new player: storage wiped, databases ${JSON.stringify(await phone.evaluate('window.__xrWiped'))}`);
   await phone.evaluate(SETUP);
   await phone.evaluate(`sessionStorage.setItem(${JSON.stringify(`${SAVE_PREFIX}session`)}, ${JSON.stringify(tapDocument({ zone: SHARD }))}); true`);
   console.log(`  ${row} browser and GPU at open: ${JSON.stringify(await phone.evaluate(GPU).catch((/** @type {unknown} */ error) => String(error).slice(0, 200)))}`);
+  const opened = Date.now();
   await phone.evaluate(`location.replace(${JSON.stringify(url)}); true`).catch(() => undefined);
   // The hosted Android emulator draws on a software GPU at 1 to 2 fps: its title took over 4 minutes (run 43977695438).
   await until(phone, "document.querySelector('#ws-name-box input') !== null", 480_000, 'the title and its Name box');
-  note(row, 'the title shows, with the Name box', true, await phone.evaluate('({ build: globalThis.__WS_BUILD_ID__, href: location.href })'));
+  timings.title = Date.now() - opened;
+  note(row, 'the title shows, with the Name box', true, { ...v.parse(v.record(v.string(), v.unknown()), await phone.evaluate('({ build: globalThis.__WS_BUILD_ID__, href: location.href })')), ms: timings.title });
   await phone.shot('1-title');
   await phone.evaluate(`(() => { const field = document.querySelector('#ws-name-box input'); field.value = ${JSON.stringify(me)}; field.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#ws-name-box').requestSubmit(); return true; })()`);
+  const named = Date.now();
   await until(phone, INSIDE, 480_000, 'the world');
   await phone.evaluate('(window.__wildshard.world.hud.enterNow(), true)');
   await until(phone, '(window.__workerClient?.().frames ?? 0) > 30', 120_000, 'thirty frames');
+  timings.play = Date.now() - named;
   if (await phone.evaluate('window.__wildshard?.world?.game.app.clock.paused === true') === true) await phone.evaluate("(() => { const button = [...document.querySelectorAll('button')].find(each => /^resume$/iu.test(each.textContent?.trim() ?? '')); button?.click(); return button !== undefined; })()");
   await until(phone, 'window.__wildshard?.world?.game.app.clock.paused === false', 30_000, 'an unpaused clock');
   note(row, 'the phone\'s browser and GPU', true, await phone.evaluate(GPU));
@@ -281,7 +298,7 @@ try {
   // A lit solo world has frames but no server actor. Wait for ownership before taking either position.
   await until(phone, '(() => { const room = window.__workerClient?.(); return typeof room?.own === "string" && room.own.length > 0 && room.closed === null; })()', 30_000, 'an owned actor in the signed room');
   const seat = v.parse(v.object({ build: v.string(), own: v.string(), frames: v.number() }), await phone.evaluate('({ build: globalThis.__WS_BUILD_ID__, own: window.__workerClient().own, frames: window.__workerClient().frames })'));
-  note(row, 'title to play: exact build and an owned actor in the signed room', seat.build === version.build, seat);
+  note(row, 'title to play: exact build and an owned actor in the signed room', seat.build === version.build, { ...seat, ms: timings.play });
 
   // The touch walk: the stick reads the thumb, and the server moves the body.
   await until(phone, "document.querySelector('.ws-touch-stick')?.getBoundingClientRect().width > 0", 30_000, 'the move stick');
@@ -291,6 +308,20 @@ try {
   const after = v.parse(Spot, await phone.evaluate(SERVER)), moved = Math.hypot(after.x - before.x, after.z - before.z);
   note(row, 'a real touch on the move stick walks the body on the server', walk.most > 0.3 && moved > 1, { moved: Math.round(moved * 100) / 100, before, after, walk });
   await phone.shot('3-after-the-touch-walk');
+
+  // HA24: the interaction every zone has, a real tap on ATTACK (the swing, or the bow's dry click), and what the page paints.
+  const disc = v.parse(v.nullable(Point), await phone.evaluate("(() => { const box = document.querySelector('.ws-touch-attack')?.getBoundingClientRect(); return box === undefined || box.width === 0 ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()"));
+  if (disc === null) note(row, 'a real tap on ATTACK', false, { error: 'no ATTACK disc' });
+  else {
+    await phone.evaluate("(() => { window.__xrPointers = { down: [], moves: 0, up: [], last: null }; window.__xrFired = 0; const disc = document.querySelector('.ws-touch-attack'); new MutationObserver(() => { if (disc.classList.contains('fire') || disc.classList.contains('down')) window.__xrFired++; }).observe(disc, { attributes: true, attributeFilter: ['class'] }); return true; })()");
+    for (let tap = 0; tap < 3; tap++) { await phone.tap({ x: disc.x * walk.map.scale + walk.map.dx, y: disc.y * walk.map.scale + walk.map.dy }); await sleep(700); }
+    const swing = v.parse(v.looseObject({ fired: v.number(), enabled: v.unknown(), heard: v.unknown() }), await phone.evaluate("({ fired: window.__xrFired, enabled: window.__wildshard?.world?.weapons?.enabled ?? null, heard: window.__xrPointers.down })"));
+    note(row, 'a real tap on ATTACK reaches the disc', swing.fired > 0, swing);
+  }
+  const fps = Number(await phone.evaluate("(window.__xrFps = null, (() => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 5000) requestAnimationFrame(f); else window.__xrFps = n * 1000 / (performance.now() - t0); }; requestAnimationFrame(f); return 0; })())"));
+  await until(phone, 'window.__xrFps !== null', 15_000, 'five seconds of frames');
+  timings.fps = Math.round(Number(await phone.evaluate('window.__xrFps')) * 10) / 10 + fps;
+  console.log(`  ${row} frames: ${String(timings.fps)} fps over 5 s (the page's rAF)`);
 
   if (!solo) {
     // XR-9: wait for the other phone, then tell it, and wait to be told.
@@ -326,7 +357,7 @@ try {
   await phone.shot('stopped').catch(() => undefined);
 } finally {
   const items = [...new Set(steps.map(each => each.item))].map(item => ({ item, ok: steps.filter(each => each.item === item).every(each => each.ok) }));
-  writeFileSync(join(out, `report-${device}.json`), JSON.stringify({ device, zone: SHARD, me, peer, build: version.build, socket, items, steps }, null, 1));
+  writeFileSync(join(out, `report-${device}.json`), JSON.stringify({ device, zone: SHARD, me, peer, build: version.build, socket, timings, items, steps }, null, 1));
   await phone.close();
 }
 console.log(code === 0 ? 'PASS' : 'FAIL');
