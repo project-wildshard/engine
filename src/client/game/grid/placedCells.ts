@@ -175,7 +175,7 @@ function cookContent(read: typeof fetch, file: PlacementFile, cookedReady: Promi
     const name = bareSlug(slug);
     const placed = file.cells.find(row => bareSlug(row.slug) === name && row.hash === hash);
     // incident 2026-12-10: a baked slug's upload after the cut has no row (the file names only the cells the baked grid lacks), so
-    // the API's catalogue entry names its version (`catalogueShardVersion`)
+    // the API names its version by the hash, whatever upload a channel pointer names (`catalogueShardVersion`)
     const shardVersion = placed?.shardVersion ?? await catalogueShardVersion(name, hash, {fetch:read, signal, ...(api === undefined ? {} : {api})});
     if (shardVersion === undefined) return undefined;
     const identity = {slug:name,shardVersion};

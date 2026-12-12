@@ -34,42 +34,52 @@ const unnamed = (slug: string, name: string): boolean => new Set([slug]).has(nam
 /** `mu9-auto-20261116` → `Mu9 Auto 20261116` */
 const slugName = (slug: string): string => slug.split(/[-_]+/u).filter(word => word !== '').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 
-/** One slug's catalogue row, or undefined for anything but an entry that names this slug. Never throws. */
-async function catalogueCard(slug: string, order: number, ports: CardPorts): Promise<TitleManifest | undefined> {
+/** `slug`'s answer at `url` read by `schema`, or undefined for any failure or an answer about another slug. Never throws. */
+async function catalogueRead<T extends { readonly slug: string }>(url: string, slug: string, schema: v.GenericSchema<unknown, T>, bytes: number,
+  ports: Pick<CardPorts, 'fetch' | 'signal'>): Promise<T | undefined> {
   try {
-    const url = `${ports.api ?? apiOrigin()}/api/catalogue/shards/${encodeURIComponent(slug)}`;
     // called bare: a browser's `fetch` called as a method of another object throws Illegal invocation
     const read = ports.fetch, response = await read(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: ports.signal });
     if (!response.ok) { await response.body?.cancel(); return undefined; }
     const text = await response.text();
-    if (text.length > ENTRY_BYTES) return undefined;
-    const entry = v.safeParse(EntrySchema, JSON.parse(text));
-    if (!entry.success || !new Set([slug]).has(entry.output.slug)) return undefined;
-    // STAGING-BUGBASH SB12: an upload named only by its slug (staging's `mu9-auto-20261116`, an auto-placement test) is a test
-    // placement: a Developer sees it under a readable name, a player not at all
-    return unnamed(slug, entry.output.name) ? { ...catalogueTitleRow(slug, slugName(slug), order), status: 'hidden' } : catalogueTitleRow(slug, entry.output.name, order);
+    if (text.length > bytes) return undefined;
+    const answer = v.safeParse(schema, JSON.parse(text));
+    return answer.success && new Set([slug]).has(answer.output.slug) ? answer.output : undefined;
   } catch { return undefined; }
 }
 
-const Pointer = v.nullish(v.looseObject({ hash: v.string(), shardVersion: v.string() }));
+/** One slug's catalogue row, or undefined for anything but an entry that names this slug. Never throws. */
+async function catalogueCard(slug: string, order: number, ports: CardPorts): Promise<TitleManifest | undefined> {
+  const entry = await catalogueRead(`${ports.api ?? apiOrigin()}/api/catalogue/shards/${encodeURIComponent(slug)}`, slug, EntrySchema, ENTRY_BYTES, ports);
+  if (entry === undefined) return undefined;
+  // STAGING-BUGBASH SB12: an upload named only by its slug (staging's `mu9-auto-20261116`, an auto-placement test) is a test
+  // placement: a Developer sees it under a readable name, a player not at all
+  return unnamed(slug, entry.name) ? { ...catalogueTitleRow(slug, slugName(slug), order), status: 'hidden' } : catalogueTitleRow(slug, entry.name, order);
+}
+
+const ShardVersion = v.pipe(v.string(), v.regex(/^\d+\.\d+\.\d+$/u));
+const Pointer = v.nullish(v.looseObject({ hash: v.string(), shardVersion: ShardVersion }));
 const PointersSchema = v.looseObject({ slug: v.string(), live: Pointer, preview: Pointer });
-/** Incident 2026-12-10 (lane updating-incident): the shard version of the upload `hash` of `slug`, from the API's catalogue entry
- *  (the channel pointer that names that hash), or undefined. The signed placement file names only the cells the baked grid lacks, so
- *  a baked slug uploaded after the cut has no row to name its version, and the page could never follow its rooms onto it: every
- *  baked zone uploaded after v0.1.138's cut sat on the updating card for good, on staging and production. The version only picks the
- *  cooked index's path; the index itself is checked against the raw hash and this page's validator, so a wrong answer enters nothing.
- *  Never throws. */
+const VersionsSchema = v.looseObject({ slug: v.string(), versions: v.array(v.looseObject({ hash: v.string(), shardVersion: ShardVersion })) });
+/** One upload's row in the versions list is ~190 bytes; a list past this is not one. */
+const VERSIONS_BYTES = 512 * 1024;
+
+/** Incident 2026-12-10 (lane updating-incident): the shard version of the upload `hash` of `slug`, or undefined. The signed placement
+ *  file names only the cells the baked grid lacks, so a baked slug uploaded after the cut has no row to name its version, and the page
+ *  could never follow its rooms onto it: every baked zone uploaded after v0.1.138's cut sat on the updating card for good.
+ *  Lane pointer-guard (2026-12-11): read by the hash itself, from every upload the slug holds (`GET /api/catalogue/shards/<slug>/versions`,
+ *  CORS to the game origins), never by which upload a channel pointer names. The rooms name the upload they run, and the pointer may
+ *  name another: staging's pointer named an upload whose rooms notice had failed while the rooms ran the pin, and a page that asked the
+ *  pointer for the rooms' upload found no version. The entry's pointers are read only when the list is unreadable (an API without it).
+ *  The version only picks the cooked index's path; the index itself is checked against the raw hash and this page's validator, so a
+ *  wrong answer enters nothing. Never throws. */
 export async function catalogueShardVersion(slug: string, hash: string, ports: Pick<CardPorts, 'fetch' | 'api' | 'signal'>): Promise<string | undefined> {
-  try {
-    const url = `${ports.api ?? apiOrigin()}/api/catalogue/shards/${encodeURIComponent(slug)}`;
-    const read = ports.fetch, response = await read(url, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: ports.signal });
-    if (!response.ok) { await response.body?.cancel(); return undefined; }
-    const text = await response.text();
-    if (text.length > ENTRY_BYTES) return undefined;
-    const entry = v.safeParse(PointersSchema, JSON.parse(text));
-    if (!entry.success || !new Set([slug]).has(entry.output.slug)) return undefined;
-    return [entry.output.live, entry.output.preview].find(pointer => pointer?.hash === hash)?.shardVersion;
-  } catch { return undefined; }
+  const entry = `${ports.api ?? apiOrigin()}/api/catalogue/shards/${encodeURIComponent(slug)}`;
+  const listed = await catalogueRead(`${entry}/versions`, slug, VersionsSchema, VERSIONS_BYTES, ports);
+  // a list that does not hold the hash is the answer: no pointer can name an upload the slug does not hold
+  if (listed !== undefined) return listed.versions.find(row => row.hash === hash)?.shardVersion;
+  const pointers = await catalogueRead(entry, slug, PointersSchema, ENTRY_BYTES, ports);
+  return [pointers?.live, pointers?.preview].find(pointer => pointer?.hash === hash)?.shardVersion;
 }
 
 /** The plain title rows of `slugs` the API's catalogue names, in their order; slugs it does not know are left out. */

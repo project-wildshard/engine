@@ -9,6 +9,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { installCatalogue, installedCatalogue } from '../src/shared/game/grid/catalogueSlot';
 import { learnPlacedCells } from '../src/client/game/grid/placedCells';
+import { catalogueShardVersion } from '../src/client/game/grid/placedCards';
 import type { RoomsHints } from '../src/client/game/grid/roomsRevision';
 import { clearPlacedSpawns, devCookedMap, placedSpawn } from '../src/client/game/boot/placedSpawn';
 import { clearCookedObjects, cookedObjectURL } from '@wildshard/engine/boot/contentBase';
@@ -182,25 +183,56 @@ test('HERO-GATE HG4: a placed slug with no hero keeps its cell, its card Develop
 
 // Incident 2026-12-10: every baked zone uploaded after v0.1.138's cut sat on the updating card for good, on staging and production.
 // The rooms ran the upload, the signed placement file names only the cells the baked grid lacks, so the page had no shard version to
-// key the upload's cooked index by and marked the zone behind. Its version now comes from the API's catalogue entry.
-test('incident 2026-12-10: a baked slug uploaded after the cut follows its rooms, its version from the API\'s catalogue entry', async () => {
-  const OLD = 'b'.repeat(64);
+// key the upload's cooked index by and marked the zone behind. Its version now comes from the API.
+// Lane pointer-guard (2026-12-11): it came from the channel pointer that named the rooms' hash, so a pointer naming another upload than
+// the rooms run (staging's named an upload whose rooms notice failed, the rooms ran the pin) left the page no version for the rooms'
+// upload and the zone behind. The version is read by the hash, from every upload the slug holds; the pointers only when that list
+// is unreadable.
+const VERSIONS_AT = `${ENTRY_AT}/versions`, OLD = 'b'.repeat(64);
+const row = (hash: string, shardVersion: string): Record<string, string> => ({ shardVersion, version: shardVersion, hash, commit: '0'.repeat(40) });
+/** The cooked store with the API's entry (`pointers`) and versions list (`versions`: a body, or a Response for a failed read). */
+const catalogue = (pointers: Record<string, unknown>, versions: unknown): typeof fetch & { readonly asked: string[] } => {
+  const inner = store(undefined, undefined, []);
+  const answer = (url: string | URL | Request): Promise<Response> => {
+    const at = String(url);
+    if (at === VERSIONS_AT) { inner.asked.push(at); return Promise.resolve(versions instanceof Response ? versions : json(versions)); }
+    if (at === ENTRY_AT) { inner.asked.push(at); return Promise.resolve(json({ slug: SLUG, name: 'Glass Orchard', ...pointers })); }
+    return inner(url);
+  };
+  return Object.assign(answer, { asked: inner.asked }) as typeof fetch & { readonly asked: string[] };
+};
+const LISTED = { slug: SLUG, versions: [row(OLD, '0.1.0'), row(HASH, VERSION), row('d'.repeat(64), '0.3.0')] };
+const AHEAD = { live: { hash: OLD, shardVersion: '0.1.0' }, preview: { hash: 'd'.repeat(64), shardVersion: '0.3.0' } };
+
+test('pointer-guard: the version of the rooms\' upload is read by its hash, whatever upload a channel pointer names', async () => {
+  const signal = new AbortController().signal;
+  for (const [why, pointers, versions, expected, asksEntry] of [
+    ['no pointer names it, the list does (the 2026-12-11 staging pointer)', AHEAD, LISTED, VERSION, false],
+    ['the pointers name it too', { live: { hash: HASH, shardVersion: VERSION } }, LISTED, VERSION, false],
+    ['the list does not hold it: the answer, no pointer asked', { preview: { hash: HASH, shardVersion: VERSION } }, { slug: SLUG, versions: [row(OLD, '0.1.0')] }, undefined, false],
+    ['a list that is unreadable, a pointer names it', { preview: { hash: HASH, shardVersion: VERSION } }, json({ error: 'no' }, 404), VERSION, true],
+    ['a list of another slug, a pointer names it', { live: { hash: HASH, shardVersion: VERSION } }, { slug: 'another-shard', versions: [row(HASH, '9.9.9')] }, VERSION, true],
+    ['a list that is junk, no pointer names it', AHEAD, new Response('<html>'), undefined, true],
+    ['a list whose version is not one', AHEAD, { slug: SLUG, versions: [row(HASH, 'latest')] }, undefined, true],
+  ] as const) {
+    const read = catalogue(pointers, versions);
+    expect(await catalogueShardVersion(SLUG, HASH, { fetch: read, api: API, signal }), why).toBe(expected);
+    expect(read.asked, why).toEqual(asksEntry ? [VERSIONS_AT, ENTRY_AT] : [VERSIONS_AT]);
+  }
+});
+
+test('incident 2026-12-10, pointer-guard: a baked slug whose rooms run another upload follows them, whichever upload the pointers name', async () => {
   const baked = { ...PIN, shards: [...(PIN.shards ?? []), { ...(PIN.shards ?? [])[0], slug: SLUG, revision: 1, hash: OLD }] } as typeof PIN;
   const hints = (): RoomsHints => ({ read: () => ({ revisions: { [SLUG]: HASH }, reloaded: {} }), write: () => undefined });
-  const entry = (pointers: Record<string, unknown>): typeof fetch => {
-    const inner = store(undefined, undefined, []);
-    const answer = (url: string | URL | Request): Promise<Response> => String(url) === ENTRY_AT
-      ? Promise.resolve(json({ slug: SLUG, name: 'Glass Orchard', ...pointers })) : inner(url);
-    return Object.assign(answer, { asked: inner.asked }) as typeof fetch;
-  };
-  for (const [why, pointers, followed] of [
-    ['production\'s pointer names the rooms\' upload', { live: { hash: HASH, shardVersion: VERSION }, preview: { hash: OLD, shardVersion: '0.1.0' } }, true],
-    ['staging\'s pointer names it', { live: null, preview: { hash: HASH, shardVersion: VERSION } }, true],
-    ['no pointer names it', { live: { hash: OLD, shardVersion: '0.1.0' } }, false],
-    ['an entry with no pointers', {}, false],
+  for (const [why, pointers, versions, followed] of [
+    ['production\'s pointer names the rooms\' upload', { live: { hash: HASH, shardVersion: VERSION }, preview: { hash: OLD, shardVersion: '0.1.0' } }, LISTED, true],
+    ['no pointer names it: staging\'s names a later upload', AHEAD, LISTED, true],
+    ['an entry with no pointers', {}, LISTED, true],
+    ['no upload of the slug is the rooms\'', AHEAD, { slug: SLUG, versions: [row(OLD, '0.1.0')] }, false],
+    ['no list and no pointer names it', AHEAD, json({ error: 'no' }, 404), false],
   ] as const) {
     installCatalogue(baked); installTitleManifests(TITLE); clearPlacedSpawns(); clearCookedObjects();
-    const read = await learnPlacedCells(URL_AT, { fetch: entry(pointers), publicKey, api: API, hints: hints(), keep: { read: () => Promise.resolve(null), write: () => Promise.resolve() } });
+    const read = await learnPlacedCells(URL_AT, { fetch: catalogue(pointers, versions), publicKey, api: API, hints: hints(), keep: { read: () => Promise.resolve(null), write: () => Promise.resolve() } });
     expect(read, why).toMatchObject(followed ? { followed: [SLUG], behind: [] } : { followed: [], behind: [SLUG] });
     expect(placedSpawn(SLUG) !== undefined, why).toBe(followed);
   }
