@@ -1438,6 +1438,7 @@
     "src/server/game/boss/arenaRoomNative.ts": "server",
     "src/server/game/boss/arenaWords.ts": "server",
     "src/server/game/boss/bounty.ts": "server",
+    "src/server/game/boss/encounterBrain.ts": "server",
     "src/server/game/boss/captainNative.ts": "server",
     "src/server/game/boss/continuation.ts": "server",
     "src/server/game/boss/headlessArenaPose.ts": "server",

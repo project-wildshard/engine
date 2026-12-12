@@ -1,0 +1,333 @@
+/**
+ * HOST-AUDIT HA18 (format 0.113): the in-step encounter brain's host. A `combat/encounters` row's `brain` is the zone's
+ * module; this calls it inside the fixed step for the encounter's own body and applies its verbs in the same step, in
+ * the order written, over the same ports a fixed-arena fight is lent (`PhasedBossPorts`), so a host that ran the old
+ * law runs a brain by swapping one call. The engine keeps the body (spawn, bind, place, motion, attacks, damage),
+ * contact (strike rows, driven hazards), the floor and the saves; the module keeps the fight's law and its numbers.
+ *
+ * Order is the point: the module draws the host's shared stream through the projection's borrowed bank (the
+ * stream's Mulberry32 state lent for the call, taken back when the call is kept), the verbs apply after it, and an `again` verb applies what was written and calls the same entry again (its `stage` input), so a host
+ * effect that draws the stream (a body standing) falls between the module's draws where the law had it.
+ *
+ *   const fight = brainFight({ brain, hazards, ground }, program, host.rng.stream('ai'), ports);
+ *   fight.script.reset(0);   fight.brain.think(body, context);
+ */
+import { Vector3 } from 'three';
+import * as v from 'valibot';
+import { BRAIN_ENTRIES, BRAIN_VERBS, type Brain } from '@wildshard/format/encounterBrain';
+import type { Hazard } from '@wildshard/format/bossArena';
+import type { Rng } from '@wildshard/format/seededRng';
+import type { BossScript } from '@wildshard/engine/ai/BossBrain';
+import type { PhasedBossBody, PhasedBossBrain, PhasedBossPorts } from './bossPhase';
+
+const MIN_PUSH = 0.1;
+/** The most `again` rounds one entry takes, so a module that never stops asking is refused. */
+const MAX_ROUNDS = 8;
+const VERB_ARGS = 5;
+/** Add slots the frame carries (`add.h.alive`, `add.h.hidden`). */
+const ADD_SLOTS = 16;
+
+/** One verb as written: its id and its five arguments. */
+export interface BrainVerb { readonly verb: number; readonly args: readonly [number, number, number, number, number] }
+
+/** What a brain calls: a return program's (or projection's) prepare, its stream borrowed until `accept`. */
+export interface BrainProgram {
+  readonly prepare: (signal: string, observations: Readonly<Record<string, number>>, random?: Rng) =>
+    { readonly values: Readonly<Record<string, number>>; readonly accept: () => void };
+}
+
+/** The entry names by their ids, the projection's signals. */
+const ENTRY_NAME: ReadonlyMap<number, string> = new Map(Object.entries(BRAIN_ENTRIES).map(([name, id]) => [id, name]));
+
+/**
+ * One admitted brain program over its memory columns, on a return projection's v2 frame: `call(entry, frame)` answers
+ * one pure call, the host's shared stream lent through the borrowed bank and taken back only when the call is kept
+ * (null when the module refused it: no memory, no verb, no draw).
+ */
+export class EncounterBrainLane {
+  readonly brain: Brain;
+  private readonly program: BrainProgram;
+  private readonly random: Rng;
+  private values: number[];
+  constructor(brain: Brain, program: BrainProgram, random: Rng) {
+    this.brain = brain; this.program = program; this.random = random;
+    this.values = brain.memory.map(slot => slot.initial);
+  }
+  /** The memory columns as they stand. */
+  memory(): readonly number[] { return [...this.values]; }
+  /** Adopt saved memory columns (a restore), after checking them whole. */
+  adopt(values: readonly number[]): void {
+    if (values.length !== this.values.length || !values.every(Number.isFinite)) throw new Error('Incompatible encounter brain memory');
+    this.values = [...values];
+  }
+  /** One call: the entry's signal over the frame plus the memory fields. */
+  call(entry: number, frame: Readonly<Record<string, number>>): readonly BrainVerb[] | null {
+    const signal = ENTRY_NAME.get(entry);
+    if (signal === undefined) throw new Error(`Unknown encounter brain entry ${entry}`);
+    const observations: Record<string, number> = { ...frame };
+    this.brain.memory.forEach((slot, i) => { observations[slot.field] = this.values[i] ?? slot.initial; });
+    let prepared: ReturnType<BrainProgram['prepare']>;
+    try { prepared = this.program.prepare(signal, observations, this.random); } catch { return null; }
+    const out = prepared.values, verbs: BrainVerb[] = [];
+    for (let i = 0; i < this.brain.verbs; i++) {
+      const verb = out[`verb.${i}`];
+      if (verb === undefined) break;
+      const arg = (k: number): number => out[`verb.${i}.${k}`] ?? 0;
+      verbs.push({ verb, args: [arg(1), arg(2), arg(3), arg(4), arg(VERB_ARGS)] });
+    }
+    prepared.accept();
+    this.brain.memory.forEach((slot, i) => { const next = out[slot.field]; if (next !== undefined) this.values[i] = next; });
+    return verbs;
+  }
+}
+
+/** What a brain fight reads of its encounter row: the brain, its driven hazards and the arena's ground height. */
+export interface BrainFightRows {
+  readonly brain: Brain;
+  readonly hazards: readonly Hazard[];
+  /** the height a point off the floor stands at (the arena's own) */
+  readonly ground: number;
+}
+
+/** A driven hazard's live contact state: its once latch and its cooldown. */
+interface DrivenState { latched: boolean; cooldown: number }
+/** A live add: its body and the handle the brain names it by. */
+interface BrainAdd<A> { readonly a: A; readonly handle: number }
+
+/** A brain fight's continuation: its memory, the host's own latches and handles, and the bodies' identities. */
+export interface BrainFightContinuation {
+  readonly version: 1; readonly memory: readonly number[]; readonly king: string | null;
+  readonly adds: readonly { readonly id: string; readonly handle: number }[];
+  readonly hazards: readonly DrivenState[]; readonly shield: boolean; readonly hidden: boolean;
+}
+const finite = v.pipe(v.number(), v.finite());
+const count = v.pipe(finite, v.integer(), v.minValue(0));
+const identity = v.pipe(v.string(), v.minLength(1), v.maxLength(512));
+const ContinuationSchema = v.strictObject({ version: v.literal(1), memory: v.array(finite), king: v.nullable(identity),
+  adds: v.array(v.strictObject({ id: identity, handle: count })),
+  hazards: v.array(v.strictObject({ latched: v.boolean(), cooldown: finite })),
+  shield: v.boolean(), hidden: v.boolean() });
+
+/** A brain fight: the engine's `BossScript`, the body's brain, its bodies and its continuation. */
+export interface BrainFight<A extends PhasedBossBody> {
+  readonly script: BossScript;
+  readonly brain: PhasedBossBrain<A>;
+  readonly lane: EncounterBrainLane;
+  readonly body: () => A | null;
+  readonly adds: () => readonly A[];
+  readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
+  readonly restore: (saved: unknown, find: (id: string) => A | null) => void;
+}
+
+/**
+ * Run an encounter's brain over the host's bodies, strikes, floor and views. Every port call keeps the order the
+ * module wrote its verbs in; a refused call changes nothing (the body stands still that step, a refused hit deals none).
+ */
+export function brainFight<A extends PhasedBossBody>(rows: BrainFightRows, program: BrainProgram, random: Rng, ports: PhasedBossPorts<A>): BrainFight<A> {
+  const { brain, ground } = rows;
+  const driven = rows.hazards.filter(row => row.drive === 'brain');
+  const state: DrivenState[] = driven.map(() => ({ latched: false, cooldown: 0 }));
+  let king: A | null = null, adds: BrainAdd<A>[] = [], shield = false;
+  const _p = new Vector3(), _h = new Vector3(), _down = new Vector3(0, -1, 0), _focus = new Vector3();
+  const floorAt = (x: number, z: number): number => ports.arena.floorAt(x, z) ?? ground;
+  const lane = new EncounterBrainLane(brain, program, random);
+  // the body's brain, set once it is built below; the body verb binds it
+  const bound = {} as { brain: PhasedBossBrain<A> };
+  /** A view called with exactly the count of numbers the brain gave (the page binding publishes what it is given). */
+  const view = (index: number, numbers: number, args: readonly number[]): void => {
+    const name = brain.views[index], fn = name === undefined ? undefined : ports.views[name];
+    if (fn === undefined) throw new Error(`Encounter brain called an unbound view ${index}`);
+    if (!Number.isInteger(numbers) || numbers < 0 || numbers > args.length) throw new Error(`Encounter brain view ${name} wants ${numbers} numbers`);
+    fn(...args.slice(0, numbers));
+  };
+
+  /** The fields of one call: the entry's argument and flag, the body, its head, the target, the floor, marks, adds. */
+  const inputs = (arg: number, flag: number, dt: number, stage: number, hit?: Vector3): Record<string, number> => {
+    const pl = ports.player.position, k = king;
+    const frame: Record<string, number> = { arg, flag, dt, stage, present: k === null ? 0 : 1, playerX: pl.x, playerY: pl.y, playerZ: pl.z,
+      floorPlayer: floorAt(pl.x, pl.z), addsAlive: adds.filter(row => row.a.alive).length };
+    if (k !== null) {
+      k.headWorld(_h);
+      Object.assign(frame, { bodyX: k.position.x, bodyY: k.position.y, bodyZ: k.position.z, bodyYaw: k.yaw, hp: k.hp, maxHp: k.maxHp,
+        alive: k.alive ? 1 : 0, hidden: k.hidden ? 1 : 0, attackPhase: k.attackPhase, scale: k.scale, headX: _h.x, headY: _h.y, headZ: _h.z,
+        floorBody: floorAt(k.position.x, k.position.z) });
+      brain.marks.forEach((field, i) => { frame[`mark.${i}`] = k.mem[field] ?? 0; });
+    }
+    if (hit !== undefined) Object.assign(frame, { hitX: hit.x, hitY: hit.y, hitZ: hit.z });
+    for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
+    return frame;
+  };
+
+  /** A driven hazard placed this step: its contact by its rule and its push (a burn on the body is the brain's `wound`). */
+  const placeHazard = (index: number, cx: number, cz: number, radius: number, dt: number): void => {
+    const row = driven[index], live = state[index];
+    if (row === undefined || live === undefined) throw new Error('Encounter brain placed an undeclared hazard');
+    const pl = ports.player.position, dp = Math.hypot(pl.x - cx, pl.z - cz), ring = row.shape === 'ring';
+    const inside = ring ? Math.abs(dp - radius) < (row.band ?? 0) : dp < radius;
+    const clear = row.jump === undefined || pl.y - floorAt(pl.x, pl.z) < row.jump;
+    const damage = row.damage ?? 0, options = ring ? { ringRadius: radius } : undefined;
+    const strike = (): void => { ports.hazard(row.strike, _p.set(cx, pl.y, cz), () => { ports.hurt(damage, true); }, options); };
+    let touched = false;
+    if (row.once === true) {
+      if (!live.latched && inside && clear) { live.latched = true; touched = true; }
+    } else if (row.every !== undefined) {
+      live.cooldown -= dt;
+      if (live.cooldown <= 0 && inside && clear) { live.cooldown = row.every; touched = true; }
+    } else if (row.chance !== undefined) touched = inside && clear && ports.rng() < dt * row.chance;
+    if (touched) {
+      strike();
+      if (row.push !== undefined) {
+        const l = Math.max(MIN_PUSH, dp);
+        ports.player.dash((pl.x - cx) / l * row.push.speed, (pl.z - cz) / l * row.push.speed, row.push.seconds);
+      }
+    }
+  };
+
+  /** The lowest add slot no live add holds: the brain counts the same way. */
+  const freeSlot = (): number => {
+    for (let slot = 0; slot < ADD_SLOTS; slot++) if (!adds.some(row => row.handle === slot)) return slot;
+    throw new Error('Encounter brain stood more adds than its slots');
+  };
+
+  /** The body verb: a missing or fallen body is retired and stood again at x, z; the body is bound to the brain. */
+  const stand = (x: number, z: number): void => {
+    let k = king;
+    if (k === null || !k.alive) {
+      if (k !== null) ports.body.retire(k);
+      k = ports.body.spawn(x, z);
+      if (k === null) throw new Error('The declared boss body could not be spawned');
+      king = k;
+    }
+    ports.body.bind(k, bound.brain);
+  };
+
+  /** Apply one call's verbs in order; returns the hit's multiplier, the intro's focus and whether it asked again. */
+  const apply = (verbs: readonly BrainVerb[], dt: number): { multiplier: number | undefined; again: number | undefined; focus: boolean } => {
+    let multiplier: number | undefined, again: number | undefined, focus = false;
+    const V = BRAIN_VERBS;
+    for (let at = 0; at < verbs.length; at++) {
+      const entry = verbs[at];
+      if (entry === undefined) break;
+      const { verb, args } = entry, [a, b, c, d, e] = args, k = king;
+      switch (verb) {
+        case V.steer: k?.setMotion(a, b, c); break;
+        case V.attack: k?.startAttack(a); break;
+        case V.cancel: k?.cancelAttack(); break;
+        case V.mark: { const field = brain.marks[a]; if (k !== null && field !== undefined) k.mem[field] = b; break; }
+        case V.yaw: if (k !== null) k.yaw = a; break;
+        case V.place: k?.place(a, b, c); break;
+        case V.hp: if (k !== null) k.hp = a; break;
+        case V.look: if (k !== null) { if (b === 1) k.lookTarget.copy(ports.player.position); k.lookWeight = a; } break;
+        case V.view: {
+          // [index, count, three numbers]; a view past three numbers takes the rest from the `more` verb after it
+          const more = verbs[at + 1]?.verb === V.more ? verbs[at + 1] : undefined;
+          if (more !== undefined) at++;
+          view(a, b, more === undefined ? [c, d, e] : [c, d, e, ...more.args]);
+          break;
+        }
+        case V.more: throw new Error('Encounter brain wrote more numbers after no view');
+        case V.line: { const line = brain.lines[a]; if (line !== undefined) ports.feed(line); break; }
+        case V.add: adds.push({ a: ports.spawnAdd(a, b, c, d), handle: freeSlot() }); break;
+        case V.retire: {
+          if (a < 0) { if (k !== null) ports.body.retire(k); break; }
+          const slot = adds.findIndex(row => row.handle === a), add = adds[slot];
+          if (add !== undefined) { if (b !== 1) ports.body.retire(add.a); adds.splice(slot, 1); }
+          break;
+        }
+        case V.contact: {
+          const shove = c;
+          if (k !== null && ports.cut(a, k, () => { ports.hurt(b); })) {
+            const pl = ports.player.position, dx = pl.x - k.position.x, dz = pl.z - k.position.z, l = Math.max(MIN_PUSH, Math.hypot(dx, dz));
+            ports.player.dash(dx / l * shove, dz / l * shove, 0.15);
+          }
+          break;
+        }
+        case V.hazard: placeHazard(a, b, c, d, dt); break;
+        case V.hazardOff: { const live = state[a]; if (live !== undefined && b === 1) live.latched = false; break; }
+        case V.dash: ports.player.dash(a, b, c); break;
+        case V.pile: ports.arena.pile(a, b, c, d, e); break;
+        case V.clear: ports.arena.clear(); break;
+        case V.drain: ports.arena.drain(a, b); break;
+        case V.seal: ports.arena.seal(a === 1); break;
+        case V.wound: if (k !== null) { k.headWorld(_h); k.applyDamage(a, _h, _down); } break;
+        case V.multiplier: multiplier = a; break;
+        case V.hidden: if (k !== null) k.hidden = a === 1; break;
+        case V.again: again = a; break;
+        case V.focus: _focus.set(a, b, c); focus = true; break;
+        case V.shield: shield = a === 1; break;
+        case V.ready: if (k !== null) { k.hidden = false; ports.body.ready(k, a); } break;
+        case V.body: stand(a, b); break;
+        case V.position: if (k !== null) { k.position.x = a; k.position.z = b; } break;
+        default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
+      }
+    }
+    return { multiplier, again, focus };
+  };
+
+  /** Call an entry, applying its verbs, and again while it asks (at most `MAX_ROUNDS` rounds). */
+  const run = (entry: number, arg: number, flag: number, dt: number, hit?: Vector3): { multiplier: number | undefined; focus: boolean } => {
+    let stage = 0, focus = false;
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      const verbs = lane.call(entry, inputs(arg, flag, dt, stage, hit));
+      if (verbs === null) return { multiplier: undefined, focus };
+      const out = apply(verbs, dt);
+      focus ||= out.focus;
+      if (out.again === undefined) return { multiplier: out.multiplier, focus };
+      stage = out.again;
+    }
+    throw new Error('Encounter brain asked again past its rounds');
+  };
+
+  const brainOf: PhasedBossBrain<A> = {
+    think: (_a, c) => { run(BRAIN_ENTRIES.think, 0, 0, c.dt); },
+    act: () => { run(BRAIN_ENTRIES.act, 0, 0, 0); },
+    damageMul: (_a, point) => run(BRAIN_ENTRIES.hit, 0, 0, 0, point).multiplier ?? 0,
+  };
+  bound.brain = brainOf;
+
+  const script: BossScript = {
+    get hpFrac() { return king ? Math.max(0, king.hp / king.maxHp) : 0; },
+    get shielded() { return shield; },
+    get dead() { return king !== null && !king.alive; },
+    inArena: p => ports.arena.inArena(p),
+    seal: on => { ports.arena.seal(on); },
+    clampHp: frac => { run(BRAIN_ENTRIES.clamp, frac, 0, 0); },
+    setInvulnerable: on => { run(BRAIN_ENTRIES.guard, on ? 1 : 0, 0, 0); },
+    rewardPoint: () => ports.rewardPoint(),
+    respawnPoint: () => ports.respawnPoint(),
+    reset: phase => { run(BRAIN_ENTRIES.reset, phase, 0, 0); },
+    intro: (t, short) => {
+      const out = run(BRAIN_ENTRIES.intro, t, short ? 1 : 0, 0);
+      if (out.focus) return _focus;
+      if (king !== null) return king.headWorld(_focus);
+      return _focus;
+    },
+    begin: phase => { run(BRAIN_ENTRIES.begin, phase, 0, 0); },
+    enterPhase: phase => { run(BRAIN_ENTRIES.phase, phase, 0, 0); },
+    victory: () => { run(BRAIN_ENTRIES.victory, 0, 0, 0); },
+    update: (dt, t, fighting) => { run(BRAIN_ENTRIES.update, t, fighting ? 1 : 0, dt); },
+  };
+
+  return {
+    script, brain: brainOf, lane, body: () => king, adds: () => adds.map(row => row.a),
+    continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
+      adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
+      shield, hidden: king?.hidden ?? false }),
+    restore: (input, find) => {
+      const saved = v.parse(ContinuationSchema, input);
+      if (saved.hazards.length !== state.length || saved.adds.some(add => add.handle >= ADD_SLOTS)) throw new Error('Incompatible encounter brain continuation');
+      const ids = [...(saved.king === null ? [] : [saved.king]), ...saved.adds.map(add => add.id)];
+      if (new Set(ids).size !== ids.length) throw new Error('Duplicate encounter brain body');
+      const bodies = new Map(ids.map(id => { const body = find(id); if (body === null) throw new Error('Missing encounter brain body'); return [id, body] as const; }));
+      if (new Set(bodies.values()).size !== bodies.size) throw new Error('Aliased encounter brain body');
+      lane.adopt(saved.memory);
+      // Actor memory, hp, attacks and physics were restored by their owner: no reset, no draw, no view.
+      const restored = saved.king === null ? null : bodies.get(saved.king) ?? null;
+      if (restored !== null) { ports.body.bind(restored, brainOf); restored.hidden = saved.hidden; }
+      king = restored;
+      adds = saved.adds.map(add => { const a = bodies.get(add.id); if (a === undefined) throw new Error('Missing encounter brain add'); return { a, handle: add.handle }; });
+      shield = saved.shield;
+      saved.hazards.forEach((live, i) => { const own = state[i]; if (own !== undefined) Object.assign(own, live); });
+    },
+  };
+}
