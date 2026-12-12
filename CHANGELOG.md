@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.144 (2026-12-12)
+
+- Release v0.1.144: 8 green commits since v0.1.143.
+- Native worlds lend fight reads
+- Body scripts stand from sections
+- View inputs wait for format 0.112
+- R2 readers, sky, HA12 floor
+
 ## v0.1.143 (2026-12-12)
 
 - Release v0.1.143: 18 green commits since v0.1.139.
