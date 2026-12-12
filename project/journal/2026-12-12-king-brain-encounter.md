@@ -32,3 +32,19 @@ format's `arena` row should say them in step 5.
 The test needs pinned products: in a `.worktrees/` checkout, copy
 `out/nalati-grasslands` and `out/pine-hollow` (shard 0.0.13 / 0.0.25)
 from a clone that has them.
+
+## The doors
+
+The room's doors came out of `installArenaRoom` into
+`arenaRoomDoors.ts` (game): one portal law per player, the floor law
+for a player inside, saved per player. The room steps them as before;
+the arena room tests are unchanged and green. The brain encounter takes
+them as a `doors` port (advance, snapshot, restore), stepped first in
+the body's step as the room did. `floorRoomDoors` builds them over a
+brain encounter's floor: the room's own ground for the volume and the
+dromos, its sand copied from the floor each step, so the band past the
+chamber's edge (where the bilinear sand bleeds) reads the same too.
+
+The compare's third test starts both players at the door outside: the
+portal walks them down, the fight runs to its third phase, a fall
+reopens the door, and a save at tick 1500 restores the doors on both.

@@ -9,7 +9,7 @@
  * brain running its law play tick for tick: a hit on the body is refused only while the brain's shield stands (no
  * grace, guard or phase clamp: the brain's `clamp` entry does that), a death in the fight is the contenders', and each
  * step runs the boss (focus, contenders, `BossBrain.update`), then the floor (seal, publish), then the body's brain
- * (think every `brain.think` seconds, act every step).
+ * (think every `brain.think` seconds, act every step). A room's doors (the host's law) step first in the body's step.
  *
  *   const fight = installBrainEncounter(host, rows, ports);   fight.boss.state;   fight.floor.floor.floorAt(x, z);
  */
@@ -84,6 +84,14 @@ export interface BrainEncounterPorts<A extends BrainEncounterBody> {
   /** A player the fight just put back: their motor and kit. */
   readonly returned?: (player: PlayerSim) => void;
   readonly feed?: (line: string) => void;
+  /** The room's doors, stepped first in the body's step (before the seal), kept in the encounter's continuation. */
+  readonly doors?: BrainEncounterDoors;
+}
+/** A room's doors as the encounter steps and saves them; the host owns their law. */
+export interface BrainEncounterDoors {
+  readonly advance: (dt: number) => void;
+  readonly snapshot: () => unknown;
+  readonly restore: (saved: unknown) => void;
 }
 
 /** What an installed brain encounter answers. */
@@ -99,7 +107,7 @@ export interface BrainEncounter<A extends BrainEncounterBody> {
 const finite = v.pipe(v.number(), v.finite());
 const BossState = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: finite, checkpoint: finite,
   attempts: finite, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: finite }) });
-const Saved = v.strictObject({ version: v.literal(1), boss: BossState, think: finite, sealed: v.boolean(), fight: v.unknown(), floor: v.unknown(),
+const Saved = v.strictObject({ version: v.literal(1), boss: BossState, think: finite, sealed: v.boolean(), fight: v.unknown(), floor: v.unknown(), doors: v.exactOptional(v.unknown()),
   engaged: v.exactOptional(finite), earners: v.exactOptional(v.array(v.string())) });
 
 /** Install a brain encounter armed, waiting for a player inside. No body stands until the first reset. */
@@ -177,12 +185,15 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     snapshot: () => {
       const { engaged } = party, { earned } = bounty;
       return JSON.stringify({ version: 1, boss: boss.snapshot(), think, sealed: sealWanted, fight: fight.continuation(actor => actor.entityId), floor: floor.snapshot(),
+        ...(ports.doors === undefined ? {} : { doors: ports.doors.snapshot() }),
         ...(engaged === 0 ? {} : { engaged }), ...(earned.length === 0 ? {} : { earners: earned }) });
     },
     restore: value => {
       if (typeof value !== 'string') throw new Error(`Invalid ${step} continuation`);
       const saved = v.parse(Saved, JSON.parse(value));
+      if ((saved.doors === undefined) !== (ports.doors === undefined)) throw new Error(`Incompatible ${step} doors continuation`);
       boss.restore(saved.boss); think = saved.think; sealWanted = saved.sealed;
+      if (saved.doors !== undefined) ports.doors?.restore(saved.doors);
       floor.restore(saved.floor); floor.republish(); fight.restore(saved.fight, ports.find);
       party.restoreEngaged(saved.engaged ?? 0); bounty.restore(saved.earners ?? []);
     },
@@ -190,7 +201,7 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
   publishEncounter(host, rows.row, () => ({ ...NO_MOMENTS, kind: 'boss', state: boss.state, hp: script.hpFrac, phase: boss.phase, shield: script.shielded || boss.state === 'beat',
     body: fight.body()?.entityId ?? null, skip: boss.skipHeldFor, reward: ports.rewardPoint?.() ?? null }));
   host.onStep(`${step}.brain`, dt => {
-    seal(); floor.advance(dt);
+    ports.doors?.advance(dt); seal(); floor.advance(dt);
     const body = fight.body(); if (body === null || !body.alive) return;
     const foe = party.nearest(body.position).position;
     think += dt; if (think >= brain.think) { fight.brain.think(body, { dt: think, player: foe }); think = 0; }

@@ -1439,6 +1439,7 @@
     "src/server/game/bake/entryways.ts": "server",
     "src/server/game/boss/arenaRoomEntry.ts": "server",
     "src/server/game/boss/arenaRoomFight.ts": "server",
+    "src/server/game/boss/arenaRoomDoors.ts": "server",
     "src/server/game/boss/arenaRoomNative.ts": "server",
     "src/server/game/boss/arenaWords.ts": "server",
     "src/server/game/boss/captainNative.ts": "server",

@@ -19,7 +19,10 @@ import { ArenaFightPageSchema, ArenaRoomSchema } from '../src/shared/game/boss/a
 import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import room from './fixtures/engine-lift/boss-room.json' with { type: 'json' };
 import view from './fixtures/engine-lift/kurgan-view.json' with { type: 'json' };
-import { nalatiPin } from './fixtures/engine-lift/pins';
+import { nalatiPin, titanPrograms } from './fixtures/engine-lift/pins';
+import { floorRoomDoors } from '../src/server/game/boss/arenaRoomDoors';
+import type { ArenaRoomDoorRows } from '../src/server/game/boss/arenaRoomNative';
+import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { phasedLawBrain } from './helpers/phasedLawBrain';
 
@@ -78,17 +81,22 @@ function read(host: SimHost, boss: { state: string; phase: number; attempts: num
   const wire = JSON.stringify([...book.world.values()].map(rows => rows()));
   return `${boss.state} p${String(boss.phase)} a${String(boss.attempts)} c${String(boss.checkpoint)} seal${seal.join('')} rng${JSON.stringify(host.rng.stream('ai').snapshot())} sand${Array.from(heights).join(',')} || ${players} || ${bodies} views ${views} wire ${wire}`;
 }
-function oldRoom(host: SimHost): Room {
+/** The way in from the surface, each player's own, by the King's row and its program; the door stands outside the room. */
+const ENTRANCE = { x: 14, y: 0, z: 14, facing: 0 };
+const portalOf = (host: SimHost): ArenaRoomDoorRows => ({ rows: king.portal, program: ReturnProgram.native(host, titanPrograms.rules), entrance: ENTRANCE });
+function oldRoom(host: SimHost, portal: boolean): Room {
   const { seal, ports } = lend(host);
-  const fight = installArenaRoom<Body>(host, { step: 'room.king', room: roomRows, definition, fight: fightRows }, ports);
+  const fight = installArenaRoom<Body>(host, { step: 'room.king', room: roomRows, definition, fight: fightRows, ...(portal ? { portal: portalOf(host) } : {}) }, ports);
   return { host, seal, read: () => read(host, fight.boss, fight.ground.sand, seal) };
 }
-function brainRoom(host: SimHost): Room {
-  const { seal, ports } = lend(host);
+function brainRoom(host: SimHost, portal: boolean): Room {
+  const { seal, ports } = lend(host), live: { fight: ReturnType<typeof installBrainEncounter<Body>> | null } = { fight: null };
+  const doors = portal ? floorRoomDoors(host, 'room.king', portalOf(host), roomRows, () => live.fight?.floor.floor.heights ?? new Float32Array(), () => live.fight?.boss.engaged === true) : undefined;
   const fight = installBrainEncounter<Body>(host, { step: 'room.king', row: definition.id, definition, brain: law.brain, hazards: law.hazards, program: law.reference,
     floor: FLOOR, material: 'sand', wire: `sand.${roomRows.id}`, strikes: { cuts: fightRows.cuts, hazards: fightRows.hazards }, damageTag: fightRows.damageTag,
     inArena: p => ground.inChamber(p) && p.z < fightRows.maxZ, reward: fightRows.reward, respawn: fightRows.respawn, yaw: fightRows.yaw },
-  { ...ports, waiting: p => ground.inDromos(p) });
+  { ...ports, waiting: p => ground.inDromos(p), ...(doors === undefined ? {} : { doors: { advance: doors.advance, snapshot: doors.snapshot, restore: doors.restoreSaved } }) });
+  live.fight = fight;
   return { host, seal, read: () => read(host, fight.boss, fight.floor.floor.heights, seal) };
 }
 function players(host: SimHost): void {
@@ -97,11 +105,12 @@ function players(host: SimHost): void {
   host.addPlayer('bot:1', { x: CENTRE.x + 2, y: 0, z: CENTRE.z });
 }
 /** The pilot: walks each player in and out of reach and lands blows on whatever stands, the same on either host. */
-function pilot(host: SimHost, tick: number): void {
+function pilot(host: SimHost, tick: number, portal: boolean): void {
   const commands = new Map<string, SimCommand>();
   [...host.players.values()].forEach((player, i) => {
     commands.set(player.id, { moveX: 0, moveZ: 0, yaw: 0 });
     // every half second a new spot on a ring round the chamber's middle, in and out of his reach
+    if (portal && tick < 300) { player.position.set(ENTRANCE.x + i, 0, ENTRANCE.z + 1.5); player.motor.resetAt(player.position); return; }
     if (tick % 30 !== 0 || !player.health.alive) return;
     const a = tick * 0.011 + i * 2.1, r = 1.5 + 3 * (0.5 + 0.5 * Math.sin(tick * 0.0037 + i));
     player.position.set(CENTRE.x + r * Math.cos(a), 0, CENTRE.z + 1 + r * Math.sin(a)); player.motor.resetAt(player.position);
@@ -122,13 +131,13 @@ function pilot(host: SimHost, tick: number): void {
   host.step(commands);
 }
 
-function compare(steps: number, saveAt?: number): string[] {
-  const make = (install: (host: SimHost) => Room): Room => { const host = createSimHost(LEVEL, { rapier }); players(host); return install(host); };
+function compare(steps: number, { saveAt, portal = false }: { saveAt?: number; portal?: boolean } = {}): string[] {
+  const make = (install: (host: SimHost, portal: boolean) => Room): Room => { const host = createSimHost(LEVEL, { rapier }); players(host); return install(host, portal); };
   let rooms = [make(oldRoom), make(brainRoom)];
   const seen: string[] = [];
   try {
     for (let tick = 0; tick < steps; tick++) {
-      for (const r of rooms) pilot(r.host, tick);
+      for (const r of rooms) pilot(r.host, tick, portal);
       const [a, b] = rooms.map(r => r.read());
       if (a !== b) { expect({ tick, brain: b?.slice(0, 6000) }).toEqual({ tick, brain: a?.slice(0, 6000) }); }
       if (a !== undefined) {
@@ -139,11 +148,13 @@ function compare(steps: number, saveAt?: number): string[] {
         for (const view of a.match(/ views (.*?) wire /u)?.[1]?.match(/[a-z.]+\(/gu) ?? []) seen.push(view);
         const host = rooms[0]?.host;
         if (host !== undefined && [...host.players.values()].some(p => p.health.attributes.health < p.health.attributes.maxHealth)) seen.push('hurt');
+        // a player stood at the door and the portal walked them into the chamber
+        if (host !== undefined && tick < 300 && [...host.players.values()].some(p => ground.inVolume(p.position))) seen.push('down');
         if (host !== undefined && [...host.entities.values()].some(e => e.entityId.startsWith('add.') && !hidden(e) && e.position.x < 20)) seen.push('add');
       }
       if (tick === saveAt) rooms = rooms.map((r, i) => {
         const saved = snapshotSimHost(r.host); let next: Room | undefined;
-        const restored = restoreSimHost(LEVEL, { rapier }, saved, target => { next = (i === 0 ? oldRoom : brainRoom)(target); });
+        const restored = restoreSimHost(LEVEL, { rapier }, saved, target => { next = (i === 0 ? oldRoom : brainRoom)(target, portal); });
         r.host.dispose(); if (next === undefined) throw new Error('No room restored');
         next.seal.push(...r.seal); return { ...next, host: restored };
       });
@@ -158,5 +169,10 @@ test('HA18: the brain encounter plays the King\'s room tick for tick', () => {
 }, 600_000);
 
 test('HA18: a brain encounter saved mid-fight plays on as the room does', () => {
-  compare(3000, 1500);
+  compare(3000, { saveAt: 1500 });
+}, 600_000);
+
+test('HA18: with the portal on, the doors take each player down and the fight plays as the room\'s', () => {
+  const states = compare(9000, { portal: true, saveAt: 1500 });
+  expect(states).toEqual(expect.arrayContaining(['down', 'fight p2', 'reopened', 'sand', 'hurt', 'add']));
 }, 600_000);

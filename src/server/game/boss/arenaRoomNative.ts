@@ -8,7 +8,6 @@ import type { BossDefinition, BossSaved } from '@wildshard/engine/ai/BossBrain';
 import type { BossContenders } from '@wildshard/engine/ai/bossContenders';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { SimHost } from '@wildshard/engine/sim';
-import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { parseBossProfile } from '@wildshard/format/bossProfiles';
 import type { PhasedBossFight } from './bossPhase';
@@ -16,7 +15,8 @@ import { installBossRow } from '../shardfile/bossRow';
 import { sandWireName, type ArenaRoomGround } from '../../../shared/game/boss/arenaGround';
 import { declareStandingLooks, publishWorldState, sayFightView } from '@wildshard/engine/sim/shardRows';
 import { ARENA_STANDING } from '../../../shared/game/shardfile/wirePrompts';
-import { ArenaPortalLaw, type ArenaPortalEntrance } from '../../../shared/game/boss/arenaPortal';
+import type { ArenaPortalLaw, ArenaPortalEntrance } from '../../../shared/game/boss/arenaPortal';
+import { arenaRoomDoors, parseArenaDoors } from './arenaRoomDoors';
 import type { ArenaRoomPortalRows, BoundedArenaFight } from '../../../shared/game/boss/arenaRoomRows';
 import type { BossBounty } from '@wildshard/engine/ai/bossBounty';
 import { arenaRoomFight, type ArenaFightBody, type ArenaFightTarget } from './arenaRoomFight';
@@ -64,8 +64,7 @@ export interface ArenaRoomNativePorts<A extends ArenaRoomBody> {
 }
 const THINK = 0.1;
 const finite = v.pipe(v.number(), v.finite());
-const Door = v.strictObject({ inside: v.boolean(), elapsed: finite, fade: finite, pending: v.nullable(v.picklist(['enter', 'exit'])) });
-const Saved = v.strictObject({ think: finite, sealed: v.boolean(), fight: v.unknown(), sand: v.unknown(), doors: v.exactOptional(v.array(v.tuple([v.string(), Door]))), poses: v.exactOptional(v.unknown()) });
+const Saved = v.strictObject({ think: finite, sealed: v.boolean(), fight: v.unknown(), sand: v.unknown(), doors: v.exactOptional(v.unknown()), poses: v.exactOptional(v.unknown()) });
 
 /** Install the fight in its armed state, waiting at the door. No body is spawned until the first reset. */
 export function installArenaRoom<A extends ArenaRoomBody>(host: SimHost, rows: ArenaRoomNativeRows, ports: ArenaRoomNativePorts<A>): {
@@ -75,8 +74,7 @@ export function installArenaRoom<A extends ArenaRoomBody>(host: SimHost, rows: A
   publishWorldState(host, `${rows.step}.sand`, () => sand.wire);
   if (profile.pattern !== 'arena') throw new Error('Arena room requires an arena boss profile');
   const owner: { party: BossContenders | null; fight: PhasedBossFight<A> | null } = { party: null, fight: null };
-  const doors = new Map<string, ArenaPortalLaw>();
-  let sealWanted = false, sealShown = false, think = 0;
+  let sealWanted = false, sealShown = false, think = 0, engaged = (): boolean => false;
   /** The door shuts with the fight, and stands open while anyone waits outside it to come back in (J107). */
   const seal = (): void => {
     const waiting = host.players.size > 1 && [...host.players.values()].some(player => ground.inDromos(player.position));
@@ -89,6 +87,7 @@ export function installArenaRoom<A extends ArenaRoomBody>(host: SimHost, rows: A
     const player = party.nearest(body === null ? at : body.position);
     return { position: player.position, dash: (x, z, seconds) => { player.dashAt(x, z, seconds); }, health: player.health };
   };
+  const doors = arenaRoomDoors(host, rows.step, rows.portal, at, ground, () => engaged(), ports.returned);
   declareStandingLooks(host, ARENA_STANDING);
   const { phased: fight, script } = arenaRoomFight<A>({
     room: { floorHeightAt: (x, z) => ground.floorAt(x, z), addSand: (...pile) => { ground.addSand(...pile); }, clearSand: () => { ground.clearSand(); },
@@ -101,42 +100,18 @@ export function installArenaRoom<A extends ArenaRoomBody>(host: SimHost, rows: A
     ...(ports.spawnReward === undefined ? {} : { spawnReward: ports.spawnReward }), ...(ports.rewardPoint === undefined ? {} : { rewardPoint: ports.rewardPoint }), ...(ports.returned === undefined ? {} : { returned: ports.returned }),
     fight: { snapshot: () => ({ think, sealed: sealWanted, fight: fight.continuation(actor => actor.entityId), sand: sand.snapshot(),
       ...(ports.poses === undefined ? {} : { poses: ports.poses.snapshot() }),
-      ...(rows.portal === undefined ? {} : { doors: [...doors].map(([id, law]) => [id, law.snapshot()]) }) }),
+      ...(rows.portal === undefined ? {} : { doors: doors.snapshot() }) }),
       restore: value => {
-        const saved = v.parse(Saved, value);
+        const saved = v.parse(Saved, value), savedDoors = parseArenaDoors(saved.doors ?? []);
         if (saved.poses !== undefined && ports.poses === undefined) throw new Error('Arena continuation lost its contact pose owner');
         think = saved.think; sealWanted = saved.sealed;
-        for (const [id, door] of saved.doors ?? []) { const portal = rows.portal; if (portal !== undefined) { const law = new ArenaPortalLaw(portal.program, portal.rows, portal.entrance); law.restore(door); doors.set(id, law); } }
+        doors.restore(savedDoors);
         sand.restore(saved.sand); sand.republish(); fight.restore(saved.fight, ports.find);
         if (saved.poses !== undefined) ports.poses?.restore(saved.poses);
       } } });
-  owner.party = row.party; owner.fight = fight;
-  const { portal } = rows;
-  const put = (player: PlayerSim, x: number, y: number, z: number, yaw: number): void => { player.position.set(x, y, z); player.motor.resetAt(player.position); player.yaw = yaw; ports.returned?.(player); };
-  /** H21: a new door's seats take turns over the six steps of its 10 Hz projection */
-  const staggered = (law: ArenaPortalLaw, player: PlayerSim): ArenaPortalLaw => { law.restore({ ...law.snapshot(), elapsed: seatCadenceStart(`${rows.step}.door:${player.id}`, host.state.tick) }); return law; };
-  const through = (player: PlayerSim, door: ArenaRoomDoorRows, dt: number): void => {
-    const law = doors.get(player.id) ?? staggered(new ArenaPortalLaw(door.program, door.rows, door.entrance), player), p = player.position; doors.set(player.id, law);
-    const step = law.step(dt, () => ({ px: p.x, py: p.y, pz: p.z, floor: ground.floorAt(p.x, p.z), volume: ground.inVolume(p), engaged: row.boss.engaged,
-      sand: ground.inChamber(p) ? ground.sandAt(p.x - at.x, p.z - at.z) : 0, originY: at.y, originZ: at.z }));
-    const out = (): void => { const { x, y, z, facing } = door.entrance, back = door.rows.exitOffset; put(player, x - Math.sin(facing) * back, y, z - Math.cos(facing) * back, facing); law.inside = false; player.moveScale = 1; };
-    if (step.kind === 'faded') {
-      if (step.pending === 'enter') { const { spawn } = door.rows; put(player, at.x + spawn.x, at.y, at.z + spawn.z, spawn.yaw); law.inside = true; } else if (step.pending === 'exit') out();
-    } else if (step.kind === 'decided') {
-      if (!law.inside) { if (step.enter) law.begin('enter', door.rows.fade.hold); return; }
-      if (step.exit === 2) { law.begin('exit', door.rows.fade.hold); return; }
-      if (step.exit !== 0) { law.inside = false; player.moveScale = 1; return; }
-      player.moveScale = step.slow ? door.rows.slow : 1;
-    }
-    if (!law.inside || step.kind === 'fading') return;
-    // The page's floor law (J112): a body a little under the floor stands back on it. Past the row's depth it's a fall, and the fall's owner has it.
-    const floor = ground.floorAt(p.x, p.z), { tolerance, depth } = door.rows.floor;
-    if (floor !== undefined && p.y < floor - tolerance && p.y > floor - depth) { p.y = floor; player.motor.resetAt(p); }
-  };
+  owner.party = row.party; owner.fight = fight; engaged = () => row.boss.engaged;
   host.onStep(`${rows.step}.brain`, dt => {
-    if (portal !== undefined) for (const player of host.players.values()) through(player, portal, dt);
-    // SC10 (J328): a long-lived world forgets the doors of those who left (one who comes back starts outside, as a fresh world's would)
-    for (const id of doors.keys()) if (!host.players.has(id)) doors.delete(id);
+    doors.advance(dt);
     seal(); sand.advance(dt);
     const body = fight.body(); if (body === null || !body.alive) return;
     const foe = row.party.nearest(body.position).position, initial = rows.initialize;
@@ -147,7 +122,7 @@ export function installArenaRoom<A extends ArenaRoomBody>(host: SimHost, rows: A
     think += dt; if (think >= THINK) { fight.brain.think(body, { dt: think, player: foe }); think = 0; }
     fight.brain.act(body, { player: foe });
   });
-  const inside = (id: string): boolean => doors.get(id)?.inside === true;
+  const { inside } = doors;
   actRoutes(host).inside = inside;
   return { boss: row.boss, party: row.party, bounty: row.bounty, inside, fight, ground, locked: row.locked };
 }
