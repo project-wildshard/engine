@@ -9,7 +9,7 @@ import type { WorldSceneSurface } from '@wildshard/format/worldSceneSurface';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { folderCoverAppearance } from '../looks/coverAppearance';
 import { gridPage } from '../../../shared/game/grid/pageMode';
-import { lentMappedLook, setLentTexture } from './lentLooks';
+import { lentLook, lentMappedLook, setLentTexture } from './lentLooks';
 import { app } from '@wildshard/engine/app/runtime';
 
 interface Lease { readonly owners: Set<Scope>; readonly scope: Scope }
@@ -100,7 +100,17 @@ async function makeBase(row: WorldSceneSurface, product: ShardFolder, lease: Lea
 function finish(row: WorldSceneSurface, sky: SkyRig, base: MeshStandardMaterial): Material {
   const material = row.look === undefined ? base : lentMappedLook(row.look, base);
   if (row.look === undefined) sky.setupMaterial(material);
-  else for (const [param, slot] of Object.entries(row.lookTextures)) {
+  else {
+    // HOST-AUDIT HA12: the look's own material takes the row's plain properties (an alpha cut, a depth offset), as a cover
+    // appearance's kinds set them; read loosely: format 0.112 adds `lookProperties` (the engine still pins 0.111)
+    const over = (row as { readonly lookProperties?: Readonly<Record<string, number | boolean>> }).lookProperties;
+    if (over !== undefined) {
+      // only on the row's own mapped copy: a look with no mesh map lends its one shared material, which must not change
+      if (material === lentLook(row.look)) throw new Error(`Surface ${row.id} sets look properties on an unmapped look: ${row.look}`);
+      Object.assign(material, over);
+    }
+  }
+  if (row.look !== undefined) for (const [param, slot] of Object.entries(row.lookTextures)) {
     const texture = base[slot]; if (texture === null) throw new Error(`Missing surface texture: ${row.id}/${slot}`);
     setLentTexture(row.look, param, texture);
   }

@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { FORMAT_MIGRATIONS } from '@wildshard/format/formatMigrations';
 import { parseKeyedSky, type KeyedSkyStyle } from '@wildshard/format/keyedSky';
+import { keyedSkyDaySpec } from '../src/shared/game/looks/keyedSkyClock';
 import { parseToonLook } from '@wildshard/format/toonLook';
-import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, toonSkyDay, toonSkyOf } from '../src/shared/game/looks/daySkyInput';
+import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, photosUnpacked, toonSkyDay, toonSkyOf } from '../src/shared/game/looks/daySkyInput';
 import { builtFolder } from '../src/test/game/builtFolder';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 
@@ -124,7 +125,8 @@ test('a sky part no renderer draws is refused by name (HA6)', () => {
   };
   refused(row => { delete row.sky!.curves; }, /sky\.curves/);
   refused(row => { delete row.sky!.curves!.dawn; }, /dawn/);
-  refused(row => { if (row.sky?.dome.kind === 'photo') delete row.sky.dome.photos[0]!.image; }, /unpacked image/);
+  refused(row => { if (row.sky?.dome.kind === 'photo') delete row.sky.dome.photos[0]!.image; }, /unpacked image or gain map without the other/);
+  refused(row => { if (row.sky?.dome.kind === 'photo') delete row.sky.dome.photos[0]!.gain; }, /unpacked image or gain map without the other/);
   refused(row => { const look = row.sky!.keys[0]!.look; delete look.far; }, /key 0 lacks far/);
   refused(row => { row.sky!.keys[0]!.look = { ...row.sky!.keys[0]!.look, exposure: 1 }; }, /key 0 sets exposure/);
   refused(row => { row.rate = 0; }, /frozen rate/);
@@ -133,6 +135,40 @@ test('a sky part no renderer draws is refused by name (HA6)', () => {
   refused(row => { if (row.sky?.dome.kind === 'photo') row.sky.dome.moon = 'nowhere'; }, /moon/);
   refused(row => { if (row.sky?.dome.kind === 'photo') delete row.sky.dome.photos[0]!.width; }, /not packed/);
   refused(row => { delete row.path!.moon; }, /path/);
+});
+
+test('a packed photo that names no unpacked image draws from its packed key (HA6)', () => {
+  const pin = repairedPins().find(p => rowWith(p.all.get('world/days'), 'photo') !== undefined);
+  const photo = structuredClone(pin === undefined ? undefined : rowWith(pin.all.get('world/days'), 'photo'));
+  if (pin === undefined || photo?.sky?.dome.kind !== 'photo') throw new Error('no photo pin');
+  expect(photosUnpacked(photo)).toBe(true);
+  const packed = structuredClone(photo);
+  if (packed.sky?.dome.kind !== 'photo') throw new Error('no photo dome');
+  // a shard that ships only its packed keys names neither file; the drawn sky is the same, and the page decodes packed
+  for (const row of packed.sky.dome.photos) { delete row.image; delete row.gain; }
+  expect(photoKeyFiles(packed)).toEqual({});
+  expect(photosUnpacked(packed)).toBe(false);
+  expect(photoShape(parseKeyedSky(photoSkyInput(packed)))).toEqual(photoShape(parseKeyedSky(photoSkyInput(photo))));
+  // one photo without them is enough for the page to draw every key packed
+  const mixed = structuredClone(photo);
+  if (mixed.sky?.dome.kind !== 'photo') throw new Error('no photo dome');
+  delete mixed.sky.dome.photos[0]!.image; delete mixed.sky.dome.photos[0]!.gain;
+  expect(Object.keys(photoKeyFiles(mixed))).toHaveLength(photo.sky.dome.photos.length - 1);
+  expect(photosUnpacked(mixed)).toBe(false);
+});
+
+test('a photo row with no look left lends the server clock the look\'s light curves (HA6)', () => {
+  const pin = repairedPins().find(p => rowWith(p.all.get('world/days'), 'photo') !== undefined);
+  const photo = pin === undefined ? undefined : rowWith(pin.all.get('world/days'), 'photo');
+  if (pin === undefined || photo === undefined) throw new Error('no photo pin');
+  // the server's clock (nativeAssembly `sectionWorld`) reads these once the look is gone: night, dusk, dawn and lamps at
+  // every phase must be the look's, or a creature that reads the night acts otherwise
+  const look = keyedSkyDaySpec(pin.all.get('look/keyed-sky')).curves, row = keyedSkyDaySpec(photoSkyInput(photo)).curves;
+  if (look === undefined || row === undefined) throw new Error('no curves');
+  const phases = Array.from({ length: 401 }, (_, i) => i / 400);
+  for (const name of ['night', 'dusk', 'dawn', 'lamps'] as const) {
+    expect(phases.map(p => near(row[name](p))), name).toEqual(phases.map(p => near(look[name](p))));
+  }
 });
 
 test('keys that make one preset share it, and a dome the look cannot draw is refused (HA6)', () => {

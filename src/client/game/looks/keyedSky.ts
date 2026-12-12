@@ -25,7 +25,7 @@ import type { KeyedSkyStyle, SkyKeyRow } from '@wildshard/format/keyedSky';
 import { graphicsMode } from '@wildshard/engine/core/graphicsMode';
 
 import { keyedSkyDay, type KeyedSkyDay, type SkyPreset } from '../../../shared/game/looks/keyedSkyClock';
-import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, type PhotoKeyFiles } from '../../../shared/game/looks/daySkyInput';
+import { daySectionWithLeftovers, daySkyRow, photoKeyFiles, photoSkyInput, photosUnpacked, type PhotoKeyFiles } from '../../../shared/game/looks/daySkyInput';
 
 /**
  * Client-only day / night presentation from photographic keys (SHARD-PLATFORM M3, look-family rows): the backdrop half of a keyed sky,
@@ -89,7 +89,8 @@ export interface KeyedSkyOptions {
   readonly trimKeys: boolean;
   /** a 512×256 environment equirect (a 128 cube) instead of 1024×512 */
   readonly smallEnv: boolean;
-  /** HOST-AUDIT HA6: each key's unpacked image and gain map, by key id, when a `world/days` photo dome names them */
+  /** HOST-AUDIT HA6: each key's unpacked image and gain map, by key id, when a `world/days` photo dome names them (a
+   *  dome whose photos name none draws packed keys, `packKeys`) */
   readonly files?: Readonly<Record<string, PhotoKeyFiles>>;
 }
 
@@ -401,10 +402,11 @@ export function keyedSkyRender(product: ShardFolder, rows: { readonly channels: 
   readonly looks: { readonly dome: string; readonly env: string }; readonly trim: { readonly shard: boolean; readonly grid: boolean } }): LookStrategy {
   const trim = pageModeValue(rows.trim), options = { packKeys: trim, smallEnv: trim, channels: rows.channels };
   // HOST-AUDIT HA6: a `world/days` row with a photo dome is the sky drawn, the look section no longer read (a row cooked
-  // before the leftovers repair gets it here, while its look is still there)
+  // before the leftovers repair gets it here, while its look is still there); photos that name no unpacked image (a
+  // shard that ships only the packed keys) are drawn packed on every page
   const day = product.has('world/days') ? daySkyRow(daySectionWithLeftovers(product), 'photo') : undefined;
   const backdrop = day === undefined ? keyedSkyBackdrop(product.section('look/keyed-sky'), options, { product, ...rows.looks })
-    : keyedSkyBackdrop(photoSkyInput(day), { ...options, files: photoKeyFiles(day) }, { product, ...rows.looks });
+    : keyedSkyBackdrop(photoSkyInput(day), { ...options, packKeys: trim || !photosUnpacked(day), files: photoKeyFiles(day) }, { product, ...rows.looks });
   return { compose: () => ({}), backdrop };
 }
 

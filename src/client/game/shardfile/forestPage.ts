@@ -48,7 +48,8 @@ export interface LivingPage {
 }
 export interface ForestPage {
   readonly rows: ForestPageRows; readonly resources: SceneHandles; readonly cabins: LivingPage;
-  readonly grass: Grass; readonly under: ForestGround; readonly particles: Particles;
+  /** HOST-AUDIT HA12: null when the page leaves its floor cover to `world/scenes` placements of library rows */
+  readonly grass: Grass; readonly under: ForestGround | null; readonly particles: Particles;
   readonly streams: { group: Group; water: Object3D; spray: Object3D };
   readonly update: (dt: number, time: number) => void;
   readonly roofAt: (x: number, z: number) => boolean; readonly finish: () => Promise<void>;
@@ -78,10 +79,10 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
   const streams = { group: resources.group(rows.streams.group), water: resources.mesh(rows.streams.water), spray: resources.mesh(rows.streams.spray) }; game.scene.add(streams.group);
   const carpet = await step('grass', async () => {
     const grass = ctx.scope.run(() => new Grass(sky, forest, { trample: { field: trample, glsl: TRAMPLE_GLSL } }).build()); await macrotask();
-    const under = await ForestGround.prepare(ctx, rows.ground, forest, sky), particles = ctx.scope.run(() => new Particles(sky, forest).build());
-    game.scene.add(grass.group, under.group, particles.group); return { grass, under, particles };
+    const under = rows.ground === undefined ? null : await ForestGround.prepare(ctx, rows.ground, forest, sky), particles = ctx.scope.run(() => new Particles(sky, forest).build());
+    game.scene.add(grass.group, particles.group); if (under !== null) game.scene.add(under.group); return { grass, under, particles };
   });
-  runtime.overhead.push(carpet.grass.group, carpet.under.group, carpet.particles.group);
+  runtime.overhead.push(carpet.grass.group, carpet.particles.group); if (carpet.under !== null) runtime.overhead.push(carpet.under.group);
   const cabins = await step('cabins', async () => {
     const row = rows.buildings, tier = buildTier(), knob = (id: string): boolean => plumbingKnob(ctx.product.shardfile.plumbing, tier, id, 'boolean', TIER_CONFIG);
     const shadow = knob(row.shadow), shared = knob(row.shared), variant = row.variants.find(entry => entry.tier === tier && entry.shadow === shadow && entry.shared === shared);
@@ -166,7 +167,7 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
       const trees = world.forest.factory, treeParam = (id: string, name: string, value: readonly number[]): void => {
         if (!(trees instanceof TreeSetFactory && trees.setLookParam(id, name, value))) setLentParam(id, name, value); };
       for (const binding of rows.treeLooks) { const fade = trees.fade[binding.band].value; treeParam(binding.look, binding.fade, [fade.x, fade.y]); treeParam(binding.look, binding.viewer, [viewer.x, viewer.y, viewer.z]); }
-      carpet.grass.update(dt, viewer); carpet.under.update(dt, viewer); carpet.particles.update(dt, viewer, game.camera);
+      carpet.grass.update(dt, viewer); carpet.under?.update(dt, viewer); carpet.particles.update(dt, viewer, game.camera);
       // PF5: the night lights' level is a clock curve evaluated per read: once a frame
       const lamps = sky.lamps;
       sky.viewCamera.getWorldPosition(eye); cabins.life.tick(dt, time, eye, lamps); lanterns.present(time, eye, lamps); sun[0] = sky.sunColor.r; sun[1] = sky.sunColor.g; sun[2] = sky.sunColor.b;
@@ -185,7 +186,10 @@ export function forestFieldModels(ctx: ShardContext, id: string): FieldModelsCon
 /** The page's lanterns: one additive glow point each (banked by day, full at night, a slow flicker, not drawn past
  *  `range` of the nearest lit one) and a pooled lamp site each in the living buildings. */
 async function forestLanterns(ctx: ShardContext, rows: ForestPageRows, cabins: LivingPage): Promise<{ points: Points; set: (id: string, lit: boolean) => void; present: (time: number, eye: Vector3, lamps: number) => void }> {
-  const row = rows.lanterns, glow = await (await folderCoverAppearance(ctx.product, rows.ground.appearance)).texture(ctx.product, row.texture);
+  // read loosely: format 0.112 adds `lanterns.appearance` (the engine still pins 0.111)
+  const row = rows.lanterns, appearance = (row as { readonly appearance?: string }).appearance ?? rows.ground?.appearance;
+  if (appearance === undefined) throw new Error('Forest lanterns require their appearance');
+  const glow = await (await folderCoverAppearance(ctx.product, appearance)).texture(ctx.product, row.texture);
   const geometry = new BufferGeometry(), lit = row.rows.map(() => true); geometry.setAttribute('position', new BufferAttribute(Float32Array.from(row.rows.flatMap(entry => entry.at)), 3));
   const material = new PointsMaterial({ map: glow, color: row.color, size: row.size, sizeAttenuation: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false });
   const points = new Points(geometry, material); points.name = 'lantern-glow'; points.renderOrder = row.order;
@@ -208,7 +212,7 @@ async function forestLanterns(ctx: ShardContext, rows: ForestPageRows, cabins: L
 const HOST_FILE = 'src/client/game/shardfile/forestPage.ts';
 /** One floor kind as a model: the field's own geometry and cover material, walked through; the Explorer's specimen
  *  wears the kind's texture in a plain lit material tinted like its first copy (the cover shader fades by distance). */
-function groundModel(kind: ForestPageRows['ground']['kinds'][number], under: ForestGround): ModelDef<Record<string, never>> {
+function groundModel(kind: NonNullable<ForestPageRows['ground']>['kinds'][number], under: ForestGround): ModelDef<Record<string, never>> {
   const draw = under.kinds[kind.id]; if (draw === undefined) throw new Error('Missing forest cover kind');
   return defineModel<Record<string, never>>({ id: kind.model, name: kind.name, category: 'nature', pipeline: 'code', file: HOST_FILE, defaults: {},
     build: () => [{ geometry: draw.geometry, material: draw.material, castShadow: draw.castShadow, receiveShadow: true }],
@@ -271,6 +275,8 @@ export async function placeForestPageModels(ctx: ShardContext, id: string): Prom
       }
     }
   }
+  // HOST-AUDIT HA12: a page with no floor cover of its own places none here
+  if (under === null || page.rows.ground === undefined) return;
   const cells = under.cells(), cull = { view: under.view, cells: { size: cells.size, pad: cells.pad }, far: cells.far };
   for (const kind of page.rows.ground.kinds) {
     const items = under.layout[kind.id] ?? []; if (items.length === 0) continue;

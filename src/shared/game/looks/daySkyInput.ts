@@ -11,7 +11,8 @@ import type { WorldDayRow } from './worldDay';
  * toon dome, read it through this module, so a shard that edits its row sees the edit drawn.
  *
  * The row holds everything the old look sections did, once the format's `ha6-sky-leftovers` repair has filled it: the
- * curves, a toon key's lift, rim, night and dusk, each photo's unpacked image and gain map, the photo dome's radius.
+ * curves, a toon key's lift, rim, night and dusk, each photo's unpacked image and gain map (when the shard ships them), the
+ * photo dome's radius.
  * What only a renderer's tuning is (texture sizes, resident keys, overcast ops, the dome's mesh, the light's base, the
  * moon disc) is that dome kind's default (`@wildshard/format/daySkyDefaults`). So neither renderer reads
  * `look/keyed-sky` or `look/toon`'s `sky.day` any more; the toon look keeps its own dome, clouds and channels (HA7).
@@ -176,30 +177,41 @@ export interface PhotoKeyFiles { readonly color: string; readonly gain: string }
  *  files from `photoKeyFiles`, never from this pattern. */
 const BY_PHOTO = { color: '{id}', gain: '{id}' } as const;
 
-/** Each photo's unpacked image and gain map, by photo id; a photo with neither is refused by name. */
+/** Each photo's unpacked image and gain map, by photo id, for the photos that name them. A packed photo may name
+ *  neither: `file` is its packed key, and it draws from that on every page (`photosUnpacked`). A photo naming one of
+ *  the pair without the other is refused by name. */
 export function photoKeyFiles(row: WorldDayRow): Readonly<Record<string, PhotoKeyFiles>> {
   const sky = row.sky;
   if (sky?.dome.kind !== 'photo') throw new Error('world/days sky: not a photo dome');
-  return Object.fromEntries(sky.dome.photos.map(photo => {
-    if (photo.image === undefined || photo.gain === undefined) throw new Error(`world/days sky: photo ${photo.id} names no unpacked image and gain map`);
-    return [photo.id, { color: photo.image, gain: photo.gain }];
+  return Object.fromEntries(sky.dome.photos.flatMap((photo): [string, PhotoKeyFiles][] => {
+    if ((photo.image === undefined) !== (photo.gain === undefined)) throw new Error(`world/days sky: photo ${photo.id} names its unpacked image or gain map without the other`);
+    return photo.image === undefined || photo.gain === undefined ? [] : [[photo.id, { color: photo.image, gain: photo.gain }]];
   }));
+}
+
+/** Whether every photo names its unpacked image and gain map. When one does not, a page that would decode the unpacked
+ *  images (no page-mode trim) draws every key from its packed key instead: a shard that ships only packed keys names
+ *  no image it does not ship. */
+export function photosUnpacked(row: WorldDayRow): boolean {
+  const files = photoKeyFiles(row), sky = row.sky;
+  return sky?.dome.kind === 'photo' && sky.dome.photos.every(photo => files[photo.id] !== undefined);
 }
 
 /** The photo-keyed sky (`look/keyed-sky`'s shape) a row with a photo dome stands for: the clock, keys, curves, packed
  *  keys and radius the row's, the response, overcast ops and dome mesh the photo dome's defaults. Every photo is a
- *  packed key (its texels and horizon given, `file` the packed key) with its unpacked image (`photoKeyFiles`). */
+ *  packed key (its texels and horizon given, `file` the packed key), with or without its unpacked image
+ *  (`photoKeyFiles`). */
 export function photoSkyInput(row: WorldDayRow): Json {
   const sky = row.sky;
   if (sky?.dome.kind !== 'photo') throw new Error('world/days sky: not a photo dome');
   refuseUnread(row, sky, 'photo');
   if (sky.objects !== undefined) throw new Error('world/days sky: a photo dome does not draw objects yet');
-  const files = photoKeyFiles(row), keys: Json = {}, packed: Json = {}, base = structuredClone(PHOTO_DOME_DEFAULTS);
+  photoKeyFiles(row);
+  const keys: Json = {}, packed: Json = {}, base = structuredClone(PHOTO_DOME_DEFAULTS);
   for (const photo of sky.dome.photos) {
     if (photo.width === undefined || photo.height === undefined || photo.horizon === undefined) {
       throw new Error(`world/days sky: photo ${photo.id} is not packed (width, height, horizon); unpacked photos are not drawn yet`);
     }
-    if (files[photo.id] === undefined) throw new Error(`world/days sky: photo ${photo.id} names no unpacked image`);
     keys[photo.id] = { id: photo.id, sunU: photo.sunAzimuth / TURN, sunEl: photo.sunElevation, paint: photo.paint ?? 0 };
     packed[photo.id] = { file: photo.file, width: photo.width, height: photo.height, horizon: photo.horizon };
   }

@@ -44,7 +44,8 @@ export function installNativeChapterDirector(host: SimHost, director: Awaited<Re
   const cues = new Map(policy.wake?.cues.map(cue => [cue.id, cue]));
   if (cues.size !== (policy.wake?.cues.length ?? 0)) throw new Error('Duplicate native chapter cue');
   for (const effects of Object.values(rows.actions)) for (const effect of effects) {
-    if (effect.kind === 'cue' && !cues.has(effect.id)) throw new Error('Missing native chapter cue');
+    // HOST-AUDIT HA19: with no wake row a cue is the page's alone (its director's presentation): the server has nothing to run
+    if (effect.kind === 'cue' && policy.wake !== undefined && !cues.has(effect.id)) throw new Error('Missing native chapter cue');
     if (effect.kind === 'reward' && policy.reward === undefined) throw new Error('Missing native chapter reward owner');
     if (!['flag', 'phase', 'cue', 'reward'].includes(effect.kind)) throw new Error('Native chapter requires closed native effects');
   }

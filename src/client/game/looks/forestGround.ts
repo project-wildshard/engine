@@ -24,7 +24,7 @@ export class ForestGround {
   private constructor(view: Forest, sky: SkyRig, appearance: CoverAppearance,
     kinds: Record<string, ForestGroundDraw>, layout: Record<string, GroundPlacement[]>, grid: { size: number; pad: number; far: number }) {
     this.view = view; this.sky = sky; this.appearance = appearance; this.grid = grid; this.kinds = kinds; this.layout = layout; }
-  static async prepare(ctx: ShardContext, rows: ForestPageRows['ground'], view: Forest, sky: SkyRig): Promise<ForestGround> {
+  static async prepare(ctx: ShardContext, rows: NonNullable<ForestPageRows['ground']>, view: Forest, sky: SkyRig): Promise<ForestGround> {
     const source = ctx.product.shardfile;
     const [appearanceInput, layoutInput, geometryInput] = await readForestGroundInputs(ctx, rows);
     if (appearanceInput.status === 'rejected') throw appearanceInput.reason;

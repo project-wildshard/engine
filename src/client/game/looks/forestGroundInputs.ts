@@ -14,7 +14,7 @@ type GroundInputs = readonly [PromiseSettledResult<CoverAppearance>, PromiseSett
  * validates them in its original appearance/layout/geometry order. Geometry keeps
  * the same construction scope, including its normal cancellation and disposal. */
 export async function readForestGroundInputs(ctx: Pick<ShardContext, 'product' | 'scope'>,
-  rows: Pick<ForestPageRows['ground'], 'appearance' | 'layout' | 'sources'>,
+  rows: Pick<NonNullable<ForestPageRows['ground']>, 'appearance' | 'layout' | 'sources'>,
   ports: ForestGroundInputPorts = INPUT_PORTS): Promise<GroundInputs> {
   if (ctx.scope.disposed || ctx.scope.disposing) throw new Error('Forest ground owner is retired');
   const result = await Promise.allSettled([

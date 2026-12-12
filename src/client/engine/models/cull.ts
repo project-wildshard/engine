@@ -74,7 +74,7 @@ export interface CullOptions {
   /**
    * the copies that may draw at all (a placement drawn as one set over a ring of streamed tiles: its resident tiles'
    * copies), before every other test; a new `version` re-chooses with the camera still (a tile attached or retired).
-   * Instanced copies only (`InstancedCull`).
+   * Instanced copies only (`InstancedCull`, and `CelledCopiesCull` after its cell and range tests, as `test`).
    */
   readonly resident?: { readonly has: (i: number) => boolean; readonly version: () => number };
 }
@@ -671,6 +671,11 @@ export class CelledCopiesCull {
   private readonly far: number;
   /** `CullOptions.test`, after the cell and range tests: a copy it refuses is not drawn (a tile ring, say) */
   private readonly test: ((i: number, d2: number) => boolean) | null;
+  /** HOST-AUDIT HA12: `CullOptions.resident`, after the cell and range tests as `test` (a scene placement's resident
+   *  tiles, the ring the forest floor kept to as a page field), and its version, last chosen at `chosen` */
+  private readonly resident: ((i: number) => boolean) | null;
+  private readonly residentVersion: (() => number) | null;
+  private chosen = 0;
   private readonly from2: Float32Array;
   private readonly levels: number;
   private readonly variantOf: Uint16Array;
@@ -688,6 +693,8 @@ export class CelledCopiesCull {
     this.sinks = new Sinks(groups, matrices, colors);
     this.far = o.far ?? Number.POSITIVE_INFINITY;
     this.test = o.test ?? null;
+    this.resident = o.resident?.has ?? null;
+    this.residentVersion = o.resident?.version ?? null;
     this.from2 = Float32Array.from(from, (d) => d * d);
     const { size, pad } = o.cells, n = origins.length / 3;
     const buckets = new Map<string, number[]>();
@@ -715,7 +722,8 @@ export class CelledCopiesCull {
 
   /** @frame */
   update(camera: THREE.Camera): void {
-    if (this.view.changed(camera)) this.choose();
+    const version = this.residentVersion?.() ?? 0;
+    if (this.view.changed(camera) || version !== this.chosen) this.choose();
   }
 
   /** a view handed in (`CullOptions.view`) @frame */
@@ -726,7 +734,8 @@ export class CelledCopiesCull {
 
   /** @frame */
   private choose(): void {
-    const sinks = this.sinks, p = this.origins, e = this.view.eye;
+    this.chosen = this.residentVersion?.() ?? 0;
+    const sinks = this.sinks, p = this.origins, e = this.view.eye, resident = this.resident;
     const far = this.far, max2 = far * far, cells = this.cells, from2 = this.from2;
     sinks.reset();
     for (let c = 0; c + 1 < this.start.length; c++) {
@@ -738,7 +747,7 @@ export class CelledCopiesCull {
       for (let j = this.start[c] ?? 0; j < (this.start[c + 1] ?? 0); j++) {
         const i = this.order[j] ?? 0;
         const ex = (p[i * 3] ?? 0) - e.x, ez = (p[i * 3 + 2] ?? 0) - e.z, d2 = ex * ex + ez * ez;
-        if (d2 > max2 || (this.test !== null && !this.test(i, d2))) continue;
+        if (d2 > max2 || (this.test !== null && !this.test(i, d2)) || (resident !== null && !resident(i))) continue;
         let l = from2.length - 1;
         while (l > 0 && d2 < (from2[l] ?? 0)) l--;
         sinks.d2 = d2; sinks.put(i, (this.variantOf[i] ?? 0) * this.levels + l);

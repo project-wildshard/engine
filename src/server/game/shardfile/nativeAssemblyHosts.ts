@@ -406,8 +406,11 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       };
     }
     case 'quest.chapter': {
-      const input = parseChapterDirector(await readAssemblyInput(product, row.rows)), wake = parseChapterWake(await readAssemblyInput(product, row.wake));
+      // HOST-AUDIT HA19: a chapter whose fight names its own flags and draws its page panel names no wake row
+      const wakeRead = (row as { readonly wake?: Parameters<typeof readAssemblyInput>[1] }).wake;
+      const input = parseChapterDirector(await readAssemblyInput(product, row.rows)), wake = wakeRead === undefined ? null : parseChapterWake(await readAssemblyInput(product, wakeRead));
       const director = await readDirectorDocument(product, undefined, namedDirectorFile((input as { readonly director?: unknown }).director));
+      if (wake === null) return run => { installNativeChapterDirector(run.host, director, { id: row.id, rows: input, ...(row.reward === undefined ? {} : { reward: row.reward }) }, run.context.restoring); };
       const captain = rows['captain'] as { pool: { x: number; z: number }; arena: unknown };
       // OF22c1: a wake row naming a declared spawn with a boss encounter wakes that fight, not the population's reserved body
       const fight = declaredWakeFight(product.shardfile, wake.spawn);

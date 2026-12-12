@@ -39,7 +39,7 @@ import { countedShard } from './declaredSpawnCount';
 import { DayCycle, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
 import { declaredWaterBody } from '@wildshard/engine/world/water/declared';
 import { TOON_DAY_PRESET } from '@wildshard/format/toonLook';
-import { toonSkyDay } from '../../../shared/game/looks/daySkyInput';
+import { photoSkyInput, toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import { dayClock } from '../../../shared/game/looks/dayClock';
 import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { declaredDay } from '../../../shared/game/shard/declaredRows';
@@ -127,7 +127,8 @@ function declaredBossScripts(plan: NativeAssemblyPlan): ReadonlySet<string> {
 }
 /**
  * OF22a1: the day and the sea a native assembly's plan names no host for, from its sections: HOST-AUDIT HA6, the first
- * `world/days` row (a look the repair copied it from lends its light curves), else the look's toon sky clock
+ * `world/days` row (a look the repair copied it from lends its light curves; a photo dome's row with no look, its own
+ * `sky.curves`), else the look's toon sky clock
  * (`look/toon` `sky.day` over `sky.cycleSeconds`, as the page's toon sky runs it), else the keyed sky's clock (`look/keyed-sky`, as
  * the `day.keyed-sky` host, OF23e2); the declared sea row's water
  * (as the `water.sea` host, its swell when the row has `waves`). A plan that still names a `day.*` or `water.*` host keeps it.
@@ -137,9 +138,11 @@ function sectionWorld(product: ShardFolder, plan: NativeAssemblyPlan, field: Nat
   const toon = families.has('day') || !product.has('look/toon') ? undefined : product.section('look/toon').sky;
   const keyed = families.has('day') || toon !== undefined || !product.has('look/keyed-sky') ? undefined : keyedSkyDaySpec(product.section('look/keyed-sky'));
   // HOST-AUDIT HA6 (G2): the `world/days` row is the clock, read before the look sections; a look the format's
-  // `ha6-day-sky` repair copied it from lends only the light curves the row has no field for
+  // `ha6-day-sky` repair copied it from lends only the light curves the row has no field for. A photo dome's row with no
+  // keyed look left carries its curves in `sky.curves`, read as the page's photo sky reads them (`photoSkyInput`)
   const days = families.has('day') ? undefined : shard.rows.days[0];
-  const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toonSkyDay(toon, days).day, { dusk: 'dusk' }).spec.curves : keyed?.curves;
+  const photoCurves = keyed !== undefined || toon !== undefined || days?.sky?.dome.kind !== 'photo' ? undefined : keyedSkyDaySpec(photoSkyInput(days)).curves;
+  const lookCurves = toon !== undefined ? dayClock(TOON_DAY_PRESET, toonSkyDay(toon, days).day, { dusk: 'dusk' }).spec.curves : keyed?.curves ?? photoCurves;
   // HOST-AUDIT HA10 (G4): declared pools and streams are the world's water in place of a population field's baked
   // surface; a shard with no field keeps the sea's own path below
   const bodies = families.has('water') || field === null ? [] : shard.water.filter(entry => entry.kind !== 'sea').map(entry => structuredClone(entry));
@@ -424,7 +427,8 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const summoned = new Set((shard.questHost?.stages ?? []).flatMap(stage => stage.row.stages.flatMap(entry => entry.do.flatMap(action => 'spawn' in action ? [action.spawn] : []))));
   // OF22c1: a chapter wake row's declared fight waits, as a quest page's summoned one does, for its wake cue
   for (const row of features) if (row.host === 'quest.chapter') {
-    const { spawn } = parseChapterWake(await readAssemblyInput(product, row.wake));
+    const wake = (row as { readonly wake?: Parameters<typeof readAssemblyInput>[1] }).wake; if (wake === undefined) continue; // HA19: no wake row
+    const { spawn } = parseChapterWake(await readAssemblyInput(product, wake));
     const fight = declaredWakeFight(shard, spawn);
     if (fight !== undefined && fight.own.wake === undefined) summoned.add(spawn); // HA18: a fight with its own wake flag waits for that
   }

@@ -58,7 +58,7 @@ export type GraphGlslUniform =
   | { readonly name: string; readonly type: 'sampler2D' | 'vec4'; readonly from: 'field'; readonly field: string; readonly part: 'cells' | 'bounds' };
 /** the uniforms a host program feeds (the engine's own clocks, lights and targets) */
 export type GraphGlslHostUniform =
-  | 'time' | 'windTime' | 'windGust' | 'fogZenithColour' | 'atmosphereSunDirection' | 'atmosphereSunColour'
+  | 'time' | 'windTime' | 'windGust' | 'fogZenithColour' | 'atmosphereSunDirection' | 'atmosphereSunColour' | 'keyLightColour' | 'viewerPosition'
   | 'skyLightDirection' | 'skyLightColour' | 'materialColour' | 'materialEmissive' | 'materialEmissiveIntensity' | 'screenSize' | 'codecStep' | 'codecOrigin'
   | 'scene' | 'depth' | 'normal' | 'mask' | 'depthNear' | 'depthFar' | 'weight' | 'meshMap' | 'bumpMap'
   | 'viewForward' | 'viewRight' | 'viewUp';
@@ -756,6 +756,9 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
         case 'fogColour': return { t: 'vec3', e: 'wsFogColour()' };
         case 'atmosphereSunDirection': return { t: 'vec3', e: host('atmosphereSunDirection', 'vec3') };
         case 'atmosphereSunColour': return { t: 'vec3', e: host('atmosphereSunColour', 'vec3') };
+        // HOST-AUDIT HA12: the sky rig's key light colour and the frame's viewer (world/viewInputs.ts)
+        case 'keyLightColour': return { t: 'vec3', e: host('keyLightColour', 'vec3') };
+        case 'viewerPosition': return { t: 'vec3', e: host('viewerPosition', 'vec3') };
         case 'skyLightDirection': return { t: 'vec3', e: host('skyLightDirection', 'vec3') };
         case 'skyLightColour': return { t: 'vec3', e: host('skyLightColour', 'vec3') };
         case 'instanceHash': {

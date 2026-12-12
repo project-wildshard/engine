@@ -29,3 +29,14 @@ test.each(['AAAAAAAAAAAAAAAA','not-base64!',''])('inline native collider channel
     expect(decode).not.toHaveBeenCalled();
   }finally{decode.mockRestore();}
 });
+
+test('HOST-AUDIT HA11: a collision bake with no population reads as one with empty actors and herds',()=>{
+  const wall={...solid,shape:1,half:[1,2,3],material:'edge'};
+  const {actors:_actors,herds:_herds,...collision}={...input,solids:[wall]};
+  const reader=(rows:object)=>createNativeBakeReader(rows,{...options,parked:true},floor);
+  const bare=reader({...collision,parked:[]}).read(),full=reader({...input,solids:[wall],parked:[]}).read();
+  expect(bare.actors).toEqual([]);
+  expect(bare.herds).toEqual([]);
+  expect(bare).toEqual(full);
+  expect(()=>reader(collision).read()).toThrow('Missing baked Binary native parked roster');
+});

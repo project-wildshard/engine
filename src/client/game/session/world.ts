@@ -39,6 +39,7 @@ import { installEntrySockets } from '@wildshard/engine/physics/entrySockets';
 import { installPagePathRamps } from '../shardfile/pagePreparation';
 import { showError } from '@wildshard/engine/ui/ErrorModal';
 import { Boundary } from '@wildshard/engine/world/Boundary';
+import { serveViewInputs } from '@wildshard/engine/world/viewInputs';
 import { hasPond } from '@wildshard/engine/world/Heightfield';
 import { Horizon } from '@wildshard/engine/world/Horizon';
 import { HorizonMatte } from '@wildshard/engine/world/HorizonMatte';
@@ -101,6 +102,8 @@ async function buildWorld(ctx: Awaited<ReturnType<typeof dataStage>>, level: Lev
   // what the view-dependent layers (ground cover, grass, mist) fill around: the player, or Explore's free camera (E66)
   const viewer = (): THREE.Vector3 => (world.freeCamera ? game.camera.position : player.position);
   boot.runtime.viewer = viewer;
+  // HOST-AUDIT HA12: the graph inputs `keyLightColour` and `viewerPosition` read this sky rig and this viewer
+  serveViewInputs(sky, viewer, run => { game.onLate(run, 'engine.view-inputs'); }, game.levelScope);
   // a structure-first shard (ShardManifest.ground.structures, one zone): no ground cover / cabins / props / walkways — its world is built in the props step
   const built = game.level.ground.structures;
 

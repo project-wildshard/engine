@@ -27,6 +27,7 @@ import type { ToonLook } from '../families/toon';
 import { windUniforms } from '../../world/wind';
 import { worldFieldUniforms } from './worldFields';
 import { fogUniforms } from '../../world/Atmosphere';
+import { viewInputs } from '../../world/viewInputs';
 import { worldTime } from '../../../../shared/engine/core/time';
 
 /** the toon preset's params, read from the family's own uniforms (`ToonLook.uniforms`) */
@@ -624,6 +625,8 @@ function uniformValue(glsl: GraphGlsl, u: GraphGlslUniform, opts: GraphShaderOpt
         case 'windGust': return windUniforms.uGust;
         case 'atmosphereSunDirection': return fogUniforms.fogSunDir;
         case 'atmosphereSunColour': return fogUniforms.fogSunColor;
+        case 'keyLightColour': return viewInputs.keyLight;
+        case 'viewerPosition': return viewInputs.viewer;
         case 'time': return HOST_TIME;
         case 'screenSize': return HOST_SCREEN;
         case 'codecStep': case 'weight': case 'materialEmissiveIntensity': return { value: 1 };

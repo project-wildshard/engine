@@ -418,10 +418,23 @@ function withHeldRows(features: readonly ClientFeatureRow[], product: ShardFolde
   const feel = !named('held.ranged-feel') && product.shardfile.items.rows.some(row => row.kind === 'weapon' && row.equipment?.rangedFeel !== undefined);
   return cosmetics || feel ? [...features, ...cosmetics ? [{ kind: 'held.cosmetics' } as const] : [], ...feel ? [{ kind: 'held.ranged-feel' } as const] : []] : features;
 }
+/** HOST-AUDIT HA13 (G1): mover rows that name their drawn owner (`world/movers` `view`, format 0.112) install as the
+ *  movers feature with no `world.movers` plan row: every mover names one, in row order, under the shard's own system id.
+ *  Read loosely: the engine still pins format 0.111, whose mover rows have no `view`. */
+function withMoverViews(features: readonly ClientFeatureRow[], product: ShardFolder): readonly ClientFeatureRow[] {
+  if (!product.has('world/movers')) return features;
+  const movers = product.section('world/movers').movers;
+  const views = movers.map(row => (row as { readonly view?: { readonly kind: 'object' | 'chain'; readonly owner: string } }).view);
+  if (views.every(view => view === undefined)) return features;
+  if (features.some(row => row.kind === 'world.movers')) throw new Error('Mover views and a movers plan row both bind the movers');
+  const bindings: { readonly id: string; readonly kind: 'object' | 'chain'; readonly owner: string }[] = [];
+  movers.forEach((row, i) => { const view = views[i]; if (view === undefined) throw new Error('Mover views require every mover to name its owner'); bindings.push({ id: row.id, ...view }); });
+  return [...features, { kind: 'world.movers', system: `shard.${product.slug}.movers`, bindings }];
+}
 /** Validate the whole plan and all required sections before the first feature can mutate the page. */
 export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedClientPlan {
   try {
-    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withHeldRows(read.features, product));
+    const read = readClientPlan(product.shardfile, input), plan = pageHomes(withMoverViews(withHeldRows(read.features, product), product));
     const limit = stageCpuMicros(product);
     // A row is the smallest host installer we can pace between drawn frames.
     for (const row of plan.features) {

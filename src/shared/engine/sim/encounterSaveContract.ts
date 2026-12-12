@@ -1,10 +1,12 @@
 // HOST-AUDIT HA18 and HA29, saves across a switch: a live zone moves a fight's wake and win onto its encounter row's
 // `flags`, and its retry onto a respawn post (the row's `respawn` goes). Neither changes what a saved fight's state means:
 // the fight's machine, its body and its decision guests are the same. So a save checks its encounter rows without those
-// two fields, and a room saved before the switch restores after it.
+// two fields, and a room saved before the switch restores after it. HOST-AUDIT HA19: the same for its `panel`, the
+// `ui` boss panel its page draws it with: a page's bar, never the fight's state.
 
-/** The encounter fields a save's contract leaves out: where a fight wakes, what its win files, where it stands again. */
-const UNSAVED = ['flags', 'respawn'] as const;
+/** The encounter fields a save's contract leaves out: where a fight wakes, what its win files, where it stands again,
+ *  and which panel a page draws it with. */
+const UNSAVED = ['flags', 'respawn', 'panel'] as const;
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
