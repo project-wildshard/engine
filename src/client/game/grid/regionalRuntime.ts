@@ -496,15 +496,16 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               // OF22e2 audit: a declared page's `ui` rows and boss panels (one zone's Storm Roc, a second zone's Dune Matriarch). The
               // one-shard page draws them in ShardfileClient (nativeHud); nothing on the grid built that client, so the boss
               // bar never showed from a grid entry. They mount on the entered cell as a data cell's do (dataCellHud.ts).
-              const declared = request.admitted.source;
+              // HOST-AUDIT HA19/HA28: with the cell's folder, its quest book panels go in the Bag too
+              const declared = request.admitted.source, cellFolder = shardFolderFromAdmission(request.admitted, scope);
               if (hasDeclaredClientPage(declared) && hasDeclaredHud(declared)) {
                 const hudPlay = localPlay;
-                installEnteredRuntimeService(entered, entry => { enterDataCellHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, () => true, request.admitted.assets); });
+                installEnteredRuntimeService(entered, entry => { enterDataCellHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, () => true, request.admitted.assets, cellFolder); });
               }
               // HOST-AUDIT HA9: a declared page's plain climate, which its cell server runs (`installNativeClimate`). The one-shard page
               // draws it in ShardfileClient (installPageClimate); here it mounts on the entered cell as a data cell's does, in the
               // cell's frame, and writes each channel's declared field for the page's emitters and painted look
-              const climateFolder = shardFolderFromAdmission(request.admitted, scope), climatePlan = climateFolder.has('client/plan') ? climateFolder.section('client/plan').features : [];
+              const climateFolder = cellFolder, climatePlan = climateFolder.has('client/plan') ? climateFolder.section('client/plan').features : [];
               const climateRow = hasDeclaredClientPage(declared) ? planPageClimateRow(declared, climatePlan) : null;
               if (climateRow !== null) {
                 const cdx = request.cell.origin.x - ports.home.x, cdz = request.cell.origin.z - ports.home.z, climateFrame = cdx === 0 && cdz === 0 ? null : { name: request.cell.instance, x: cdx, z: cdz };

@@ -13,6 +13,8 @@ import type { RegionalRuntimePage } from './regionalRuntime';
 import { stayContext } from './stayContext';
 import { bagMenu } from '../bag/tabs';
 import type { Tab } from '@wildshard/format/uiWidgets';
+import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import { installQuestBookPanels } from '../quest/questBookPanels';
 
 type HudSource = Pick<Shardfile, 'ui' | 'encounters' | 'state' | 'targets' | 'sim' | 'widgets'>;
 /** The stay's HUD, Bag, frame clock and boss panels' page: the page's (`enterDataCellHud`), or a test's. */
@@ -33,10 +35,11 @@ export function installCellHud(source: HudSource, stay: Scope, here: () => boole
   return installDeclaredHud(source, { ...ports, scope: stay, read, encounters: () => (here() ? wirePage.encounters() : null) });
 }
 
-/** The page's install: the HUD on the page's context bound to the stay; a boss intro holds the page's weapons. */
+/** The page's install: the HUD on the page's context bound to the stay; a boss intro holds the page's weapons. `product`,
+ *  the cell's own folder, also puts its quest book panels in the page's Bag. */
 export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePage, 'context' | 'play'>, stay: Scope, instance: string, here: () => boolean,
-  assets?: ReadonlyMap<string, Uint8Array>): void {
-  const at = stayContext(page.context, stay, instance);
+  assets?: ReadonlyMap<string, Uint8Array>, product?: ShardFolder): void {
+  const at = stayContext(page.context, stay, instance, product);
   // HOST-AUDIT HA28: the cell's tab rows shape the page's bag for the stay; the page's come back when the feet leave
   const tabs = (source.widgets ?? []).filter((row): row is Tab => row.kind === 'tab');
   if (tabs.length > 0) bagMenu(page.play.menu).declare(tabs, stay);
@@ -49,6 +52,9 @@ export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePa
       read: binding => fields.value(binding.scope, binding.state), send: (id, option) => { if (here()) wirePage.setting(id, option); },
       every: repaint => { at.system({ id: 'game.grid.cell-settings', phase: 'update', run: repaint }); } });
   }
+  // HOST-AUDIT HA19/HA28: a `quests` panel over the cell's quest table draws in the Bag (a Finds page with no tab row), as
+  // ShardfileClient.play installs it on a one-shard page; a grid page builds no such client
+  if (product !== undefined) installQuestBookPanels(at, source.widgets ?? []);
   // HOST-AUDIT HA28: the cell's admitted assets, where its icon atlas image is read, as a one-shard page reads its own
   installCellHud(source, stay, here, { hud: at.hud, bag: at.bag, system: at.system, ...(assets === undefined ? {} : { assets }), ...pageMode(page.context), boss: {
     lock: on => { page.play.weapons.setEnabled(!on); },
