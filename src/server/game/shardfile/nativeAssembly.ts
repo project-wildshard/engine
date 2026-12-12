@@ -45,6 +45,7 @@ import { keyedSkyDaySpec } from '../../../shared/game/looks/keyedSkyClock';
 import { declaredDay } from '../../../shared/game/shard/declaredRows';
 import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
 import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
+import { standsBodyScripts } from '../quest/nativeBodyScripts';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -354,6 +355,17 @@ async function withSectionArms(product: ShardFolder, features: readonly NativeAs
   const at = features.findIndex(row => row.host === 'encounter.patrol' || row.host === 'boss.open-arena');
   return at === -1 ? [...features, arms] : [...features.slice(0, at), arms, ...features.slice(at)];
 }
+/** HOST-AUDIT HA19: where a plan names no `quest.body-scripts` row, a world whose sections declare shard-bound body scripts
+ *  (`sim/bodies` and a shard-bound `sim/scripts` row with bodies) stands them as the host did, at its place: after the
+ *  hosts before it in `HOST_ORDER` (the chapter and kill steps), before the quest composition, which reads their props. */
+function withSectionBodyScripts(product: ShardFolder, features: readonly NativeAssemblyFeature[]): readonly NativeAssemblyFeature[] {
+  if (features.some(row => row.host === 'quest.body-scripts')) return features;
+  const sections = new Map<string, unknown>();
+  for (const name of ['sim/scripts', 'sim/bodies'] as const) if (product.has(name)) sections.set(name, product.section(name));
+  if (!standsBodyScripts(sections)) return features;
+  let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank('quest.body-scripts')) after = at; });
+  return [...features.slice(0, after + 1), { host: 'quest.body-scripts' }, ...features.slice(after + 1)];
+}
 /** True when this product ships a native-assembly plan. */
 /** FORMAT-PRUNE FP21: a native world's own settings, the section that replaces the plan file (format `server-world.ts`). */
 const WORLD_SECTION = 'server/world';
@@ -393,7 +405,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
-  const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)))));
+  const features = withSectionBodyScripts(product, await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features))))));
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
   // HOST-AUDIT HA17: the declared mount stands where `riding.mounted` would, after the hosts whose bodies it rides
   if (standsDeclaredMount(shard, features.map(row => row.host))) {

@@ -10,13 +10,21 @@ import { lendQuestBodyScripts } from '../../../shared/game/quest/nativeProps';
 import { focusPlayer, ShardDecisions, type DecisionRuntime } from '../shardfile/decisions';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 
+/** The shard-bound `sim/scripts` rows that drive `sim/bodies` bodies: what the body scripts run. */
+function shardBodyScripts(sections: ReadonlyMap<string, unknown>): ReturnType<typeof parseDecisionScripts> {
+  return parseDecisionScripts(sections.get('sim/scripts') ?? []).filter(row => 'shard' in row.binding && Object.keys(row.bodies ?? {}).length > 0);
+}
+/** HOST-AUDIT HA19: whether a native world stands body scripts from its sections alone (`sim/bodies` and a shard-bound
+ *  `sim/scripts` row with bodies), as the `quest.body-scripts` host did, with no plan row naming them. */
+export function standsBodyScripts(sections: ReadonlyMap<string, unknown>): boolean {
+  return sections.has('sim/bodies') && shardBodyScripts(sections).length > 0;
+}
 /** G566: a native world's shard-bound body scripts (sim/scripts rows over sim/bodies, one zone's tide barrel watch) on
  *  its own fixed step. They add no snapshot adapter, so old saves keep their exact adapter set: the quest props envelope
  *  carries each body's native handle and the scripts' continuation. Install before the quest props. */
 export function installNativeBodyScripts(host: SimHost, shard: Shardfile, assets: ReadonlyMap<string, Uint8Array>, restoring: boolean,
   sections: ReadonlyMap<string, unknown> = outputDescriptor(shard)?.sections ?? new Map()): void {
-  const declared = sections.get('sim/bodies');
-  const rows = parseDecisionScripts(sections.get('sim/scripts') ?? []).filter(row => 'shard' in row.binding && Object.keys(row.bodies ?? {}).length > 0);
+  const declared = sections.get('sim/bodies'), rows = shardBodyScripts(sections);
   if (declared === undefined || rows.length === 0) return;
   const bodies = DeclaredBodyOps.native(host, declared), before: (() => void)[] = [], after: (() => void)[] = [];
   const runtime: DecisionRuntime = { scope: host.scope, events: host.events, get physics() { return host.physics; }, groundHeightAt: (x, z) => host.groundHeightAt(x, z),
