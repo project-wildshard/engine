@@ -66,3 +66,22 @@ Proof on the pin commit itself (npm 0.111.0, no link): production play 27/27 (th
 r13, Nine r16, Dunes r13 and the open plots r6 among them), and the same replay over the 27 pins this release flips
 production to (`tmp/w3-cut/prod-play-pins.ts`, release-prod-play with the pins as its heads): 27/27, four of them on
 a second run after the API's download timed out.
+
+## The cut: v0.1.140 and v0.1.141 superseded, v0.1.142
+
+The pin's content rides unchanged in whichever version goes out. v0.1.140 (cut bc7d86bdc, prepared 8e0d3a3f) held at
+staging's candidate QA four times: Doctor and K3/K5 on this MacBook's slow link ("Discovery of ... answered 404",
+bd00da2de's bug). Superseded by v0.1.141 (cut e486e7aa1, the entry fix in it), which held twice on slow first loads at
+load average 9 (K4/K5/K6 never reached play: the seams stall e486e7aa1's journal names). Superseded by v0.1.142 from
+8c26625fa (58b526d93's road painters). Both supersedes have FER18 receipts; neither moved the alias or published npm
+next, and production never moved.
+
+K6 failing only on Nalati was the pointer, not the load: staging's API pointer named r16 while the signed staging
+release (the rooms) named r14, and the page reads a zone's version from the catalogue. The staging pointer went back to
+r14 with `POST /api/channels/staging/flip` (the pin's hash). r16 stays uploaded for the nalati-walk lane.
+
+Runbook state if this lane stops: resume with `WS_LANE_NAME=w3-cut node src/scripts/release-now.mjs --live` from this
+checkout (it resumes v0.1.142). After both channels: audit every pointer against `test/pins/shardfiles.json`, Nine
+r19 PACK tab and grey slab on staging, the Pine phone walk (`plan/w4-verify` a9ea05751, `ha24-zone-walks.mjs
+--zones=pine-hollow --solo`), then sdk 0.10.10 from `plan/w3-sdk-all` (format pins 0.111.0 done in the clone at
+`tmp/w3-cut/sharddev`; set `@wildshard/engine` to the released version).
