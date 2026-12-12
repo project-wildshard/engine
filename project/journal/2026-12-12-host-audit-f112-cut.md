@@ -61,3 +61,21 @@ it back on by itself: on the pin it runs and passes (not skipped). Main `ci` 489
 One commit: `@wildshard/format` 0.112.0 from npm, `'world/native-collision': []` in `SECTION_HOSTS`
 (`test/host-ruler-roots.test.ts` wants exactly the pinned format's sections), and the cook record: same output at
 1.42.0, `sameOutputFrom` b5d81cce. Engine typecheck green on the install.
+
+## The train, v0.1.144
+
+- First start (16:48Z) held in seconds: `release-train.ts` finds repo-kit at `<root>/../repo-kit`, and a clone under
+  `engine/tmp/<lane>/engine` has none beside it. A scratch symlink fixed it; clone trains need one (or the train should
+  read repo-kit beside the main checkout).
+- Restart 16:58Z: prepared bb999a4639 from 2032baa448, production page uploaded before the tag (FER10, 135 s), staging
+  tag and both client archives verified 17:12Z, staging release serial 210 passed.
+- Held 17:58Z at staging go-live, FR-A19: 13 staging heads (driftwood-isle 8fe57d5b, 12 open plots; zones-small's
+  staging uploads) had no packs for bb999a46 after 45 min. Not a slow cook: the worker's every try ends "Pending
+  shardfile answered 404" (the api's `/uploads/<id>/source`), retried each poll. zones-small found the api bug
+  (`pending()` offered BF4 recooks of live uploads that `source()` refused) and shipped api v0.42.4 (0f6cc6d). The
+  worker's backoff (in memory) was then up to 80 min, so I restarted `wildshard-cook` with the agents' sudo rule
+  (vps-setup MS3.3; the rule names the bare unit, not `.service`). All 11 remaining heads cooked on the first poll.
+- Resumed 19:17Z with the same `release-now --live` (the ledger skipped clone and page upload). Staging QA PASS
+  (10.9 min), staging live at rooms/210, npm next 0.1.144-next.bb999a46, tag bb999a463, production page live,
+  Doctor, placed zones, cook, merge-back 35ce4f046; exit 0 at 20:29:47Z (221 min train start to merge-back, two holds
+  inside). npm latest 0.1.144 showed on the registry at about 20:42Z, 12 min after the publish run, as with 0.1.143.
