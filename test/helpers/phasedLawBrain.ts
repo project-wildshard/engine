@@ -2,7 +2,7 @@ import { MathUtils } from 'three';
 import { BRAIN_VERBS as V, type Brain } from '@wildshard/format/encounterBrain';
 import type { Hazard } from '@wildshard/format/bossArena';
 import { Rng } from '@wildshard/format/seededRng';
-import type { BrainProgram } from '../../src/server/game/boss/encounterBrain';
+import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import type { BossEffect, BossModeRow, BossViewCall, PhasedBossRow } from '../../src/server/game/boss/bossPhase';
 
 /**

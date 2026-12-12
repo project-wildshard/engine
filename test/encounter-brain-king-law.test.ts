@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import {Vector3} from 'three';
 import {Rng} from '@wildshard/format/seededRng';
 import {phasedBossFight,type PhasedBossBody,type PhasedBossBrain,type PhasedBossPorts,type PhasedBossRow} from '../src/server/game/boss/bossPhase';
-import {brainFight,type BrainFight} from '../src/server/game/boss/encounterBrain';
+import {brainFight,type BrainFight} from '../src/server/engine/ai/encounterBrain';
 import type {BossScript} from '@wildshard/engine/ai/BossBrain';
 import {phasedLawBrain} from './helpers/phasedLawBrain';
 import KING from './fixtures/encounter-brain/king-law-row.json';

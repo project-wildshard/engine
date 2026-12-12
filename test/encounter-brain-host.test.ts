@@ -7,7 +7,7 @@ import type {Brain} from '@wildshard/format/encounterBrain';
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
-import {brainFight} from '../src/server/game/boss/encounterBrain';
+import {brainFight} from '../src/server/engine/ai/encounterBrain';
 import type {PhasedBossBody,PhasedBossPorts} from '../src/server/game/boss/bossPhase';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 

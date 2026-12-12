@@ -277,6 +277,7 @@
     "./sim/rivalDriver": "./src/shared/engine/sim/rivalDriver.ts",
     "./sim/vehicleHull": "./src/shared/engine/sim/vehicleHull.ts",
     "./ai/moves": "./src/server/engine/ai/moves.ts",
+    "./ai/encounterBrain": "./src/server/engine/ai/encounterBrain.ts",
     "./script/decision": "./src/server/engine/script/decision.ts",
     "./script/moduleV2": "./src/shared/engine/script/moduleV2.ts",
     "./script/numericModuleV2": "./src/shared/engine/script/numericModuleV2.ts",

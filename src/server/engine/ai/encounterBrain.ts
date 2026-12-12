@@ -1,7 +1,7 @@
 /**
  * HOST-AUDIT HA18 (format 0.113): the in-step encounter brain's host. A `combat/encounters` row's `brain` is the zone's
  * module; this calls it inside the fixed step for the encounter's own body and applies its verbs in the same step, in
- * the order written, over the same ports a fixed-arena fight is lent (`PhasedBossPorts`), so a host that ran the old
+ * the order written, over the same ports a fixed-arena fight is lent (`EncounterPorts`), so a host that ran the old
  * law runs a brain by swapping one call. The engine keeps the body (spawn, bind, place, motion, attacks, damage),
  * contact (strike rows, driven hazards), the floor and the saves; the module keeps the fight's law and its numbers.
  *
@@ -17,8 +17,74 @@ import * as v from 'valibot';
 import { BRAIN_ENTRIES, BRAIN_VERBS, type Brain } from '@wildshard/format/encounterBrain';
 import type { Hazard } from '@wildshard/format/bossArena';
 import type { Rng } from '@wildshard/format/seededRng';
-import type { BossScript } from '@wildshard/engine/ai/BossBrain';
-import type { PhasedBossBody, PhasedBossBrain, PhasedBossPorts } from './bossPhase';
+import type { BossScript } from '../../../shared/engine/ai/BossBrain';
+
+/** The body an encounter fight drives: the engine's animal (browser or headless) structurally. */
+export interface EncounterBody {
+  readonly position: Vector3;
+  yaw: number;
+  hp: number;
+  readonly maxHp: number;
+  readonly alive: boolean;
+  hidden: boolean;
+  readonly mem: Record<string, number>;
+  readonly attackPhase: number;
+  readonly scale: number;
+  readonly lookTarget: Vector3;
+  lookWeight: number;
+  startAttack: (seconds: number) => void;
+  cancelAttack: () => void;
+  setMotion: (yaw: number, speed: number, turn?: number) => void;
+  place: (x: number, z: number, yaw: number) => void;
+  headWorld: (out: Vector3) => Vector3;
+  applyDamage: (amount: number, point: Vector3, dir: Vector3) => boolean;
+}
+/** The body's brain its species forwards to: the think on its cadence, the per-step act and the damage rule. */
+export interface EncounterBodyBrain<A extends EncounterBody> {
+  think: (a: A, c: { dt: number; player: Vector3 }) => void;
+  act: (a: A, c: { player: Vector3 }) => void;
+  damageMul: (a: A, point: Vector3) => number;
+}
+/** A fight's views by name: each publishes exactly the numbers it is called with. */
+export type EncounterViews = Readonly<Record<string, (...args: number[]) => void>>;
+/** What an encounter fight is lent: the arena and its floor, the bodies, the target, the hit resolvers, the stream, the
+ *  feed and the views. */
+export interface EncounterPorts<A extends EncounterBody> {
+  readonly arena: {
+    /** The walkable height at a world point (the floor included), undefined off the arena. */
+    readonly floorAt: (x: number, z: number) => number | undefined;
+    /** Pile the floor (arena-local): a mound of radius r rising by dh, capped. */
+    readonly pile: (x: number, z: number, r: number, dh: number, cap: number) => void;
+    readonly clear: () => void;
+    readonly drain: (dt: number, rate: number) => void;
+    readonly inArena: (p: Vector3) => boolean;
+    readonly seal: (on: boolean) => void;
+  };
+  readonly body: {
+    /** Spawn the fight's body at a world point (footing set). */
+    readonly spawn: (x: number, z: number) => A | null;
+    /** Out of the fight for good (hidden, out of every list). */
+    readonly retire: (a: A) => void;
+    readonly bind: (a: A, brain: EncounterBodyBrain<A>) => void;
+    /** Shown and footed at the reset (its floor height). */
+    readonly ready: (a: A, floorY: number) => void;
+  };
+  /** Spawn the add for spot `i` at a world point and yaw. */
+  readonly spawnAdd: (i: number, x: number, z: number, yaw: number) => A;
+  readonly player: { readonly position: Vector3; readonly dash: (x: number, z: number, seconds: number) => void };
+  /** The target takes `damage` (through walls for hazards). */
+  readonly hurt: (damage: number, throughWalls?: boolean) => void;
+  /** Resolve strike `i` from the body (true when it connects; `onHit` deals it). */
+  readonly cut: (i: number, a: A, onHit: () => void) => boolean;
+  /** Resolve a hazard's contact from a world point (the strike row by name). */
+  readonly hazard: (strike: string, from: Vector3, onHit: () => void, opts?: { ringRadius: number }) => void;
+  readonly rng: () => number;
+  readonly feed: (line: string) => void;
+  readonly views: EncounterViews;
+  /** Where the reward floats and where a fallen target comes back. */
+  readonly rewardPoint: () => Vector3;
+  readonly respawnPoint: () => { pos: Vector3; yaw: number };
+}
 
 const MIN_PUSH = 0.1;
 /** The most `again` rounds one entry takes, so a module that never stops asking is refused. */
@@ -109,9 +175,9 @@ const ContinuationSchema = v.strictObject({ version: v.literal(1), memory: v.arr
   shield: v.boolean(), hidden: v.boolean() });
 
 /** A brain fight: the engine's `BossScript`, the body's brain, its bodies and its continuation. */
-export interface BrainFight<A extends PhasedBossBody> {
+export interface BrainFight<A extends EncounterBody> {
   readonly script: BossScript;
-  readonly brain: PhasedBossBrain<A>;
+  readonly brain: EncounterBodyBrain<A>;
   readonly lane: EncounterBrainLane;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
@@ -123,7 +189,7 @@ export interface BrainFight<A extends PhasedBossBody> {
  * Run an encounter's brain over the host's bodies, strikes, floor and views. Every port call keeps the order the
  * module wrote its verbs in; a refused call changes nothing (the body stands still that step, a refused hit deals none).
  */
-export function brainFight<A extends PhasedBossBody>(rows: BrainFightRows, program: BrainProgram, random: Rng, ports: PhasedBossPorts<A>): BrainFight<A> {
+export function brainFight<A extends EncounterBody>(rows: BrainFightRows, program: BrainProgram, random: Rng, ports: EncounterPorts<A>): BrainFight<A> {
   const { brain, ground } = rows;
   const driven = rows.hazards.filter(row => row.drive === 'brain');
   const state: DrivenState[] = driven.map(() => ({ latched: false, cooldown: 0 }));
@@ -132,7 +198,7 @@ export function brainFight<A extends PhasedBossBody>(rows: BrainFightRows, progr
   const floorAt = (x: number, z: number): number => ports.arena.floorAt(x, z) ?? ground;
   const lane = new EncounterBrainLane(brain, program, random);
   // the body's brain, set once it is built below; the body verb binds it
-  const bound = {} as { brain: PhasedBossBrain<A> };
+  const bound = {} as { brain: EncounterBodyBrain<A> };
   /** A view called with exactly the count of numbers the brain gave (the page binding publishes what it is given). */
   const view = (index: number, numbers: number, args: readonly number[]): void => {
     const name = brain.views[index], fn = name === undefined ? undefined : ports.views[name];
@@ -278,7 +344,7 @@ export function brainFight<A extends PhasedBossBody>(rows: BrainFightRows, progr
     throw new Error('Encounter brain asked again past its rounds');
   };
 
-  const brainOf: PhasedBossBrain<A> = {
+  const brainOf: EncounterBodyBrain<A> = {
     think: (_a, c) => { run(BRAIN_ENTRIES.think, 0, 0, c.dt); },
     act: () => { run(BRAIN_ENTRIES.act, 0, 0, 0); },
     damageMul: (_a, point) => run(BRAIN_ENTRIES.hit, 0, 0, 0, point).multiplier ?? 0,

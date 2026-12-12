@@ -3,6 +3,7 @@ import { EliteScriptLane } from '../ai/brain';
 import { bodyBossFight, type BodyBossActor, type HeldBossFight, type HeldBossPorts, type HeldBossRow, type SpawnedBossFight, type SpawnedBossPorts, type SpawnedBossRow } from '../../../shared/game/boss/bodyBoss';
 import { createRoamingBossFight } from "../shardfile/phasedBossRoaming";
 import type { BossScript } from '@wildshard/engine/ai/BossBrain';
+import type { EncounterBody, EncounterBodyBrain, EncounterPorts, EncounterViews } from '@wildshard/engine/ai/encounterBrain';
 import { MathUtils, Vector3 } from 'three';
 import * as v from 'valibot';
 
@@ -21,7 +22,7 @@ import * as v from 'valibot';
 /** A declared view call as data: the view's name and its numeric arguments (`['arena.shaft', 0, 0.38]`). */
 export type BossViewCall = readonly [string, ...number[]];
 /** The shard's view bindings: one function per declared view name, numeric arguments only (positions are world space). */
-export type BossViewBinding = Readonly<Record<string, (...args: number[]) => void>>;
+export type BossViewBinding = EncounterViews;
 
 /** What a mode change does, applied in this order: the mode clock, the attack cancel, memory, yaw, motion, hp lock, views, adds, cooldowns, a feed line. */
 export interface BossEffect {
@@ -188,71 +189,10 @@ export interface PhasedBossRow {
   readonly views: readonly string[];
 }
 
-/** The body a phased boss fight drives: the engine's animal (browser or headless) structurally. */
-export interface PhasedBossBody {
-  readonly position: Vector3;
-  yaw: number;
-  hp: number;
-  readonly maxHp: number;
-  readonly alive: boolean;
-  hidden: boolean;
-  readonly mem: Record<string, number>;
-  readonly attackPhase: number;
-  readonly scale: number;
-  readonly lookTarget: Vector3;
-  lookWeight: number;
-  startAttack: (seconds: number) => void;
-  cancelAttack: () => void;
-  setMotion: (yaw: number, speed: number, turn?: number) => void;
-  place: (x: number, z: number, yaw: number) => void;
-  headWorld: (out: Vector3) => Vector3;
-  applyDamage: (amount: number, point: Vector3, dir: Vector3) => boolean;
-}
-
-/** The boss body's brain the species forwards to: the 10 Hz think, the per-frame act and the damage rule. */
-export interface PhasedBossBrain<A extends PhasedBossBody> {
-  think: (a: A, c: { dt: number; player: Vector3 }) => void;
-  act: (a: A, c: { player: Vector3 }) => void;
-  damageMul: (a: A, point: Vector3) => number;
-}
-
-/** What a phased boss fight is lent: the arena, the bodies, the player, the hit resolvers, the rng, the feed and the views. */
-export interface PhasedBossPorts<A extends PhasedBossBody> {
-  readonly arena: {
-    /** The walkable height at a world point (the drifts included), undefined off the arena. */
-    readonly floorAt: (x: number, z: number) => number | undefined;
-    /** Pile drift (arena-local): a mound of radius r rising by dh, capped. */
-    readonly pile: (x: number, z: number, r: number, dh: number, cap: number) => void;
-    readonly clear: () => void;
-    readonly drain: (dt: number, rate: number) => void;
-    readonly inArena: (p: Vector3) => boolean;
-    readonly seal: (on: boolean) => void;
-  };
-  readonly body: {
-    /** Spawn the boss body at a world point (herd, footing set). */
-    readonly spawn: (x: number, z: number) => A | null;
-    /** Out of the fight for good (hidden, out of every list). */
-    readonly retire: (a: A) => void;
-    readonly bind: (a: A, brain: PhasedBossBrain<A>) => void;
-    /** Shown and footed at the reset (its floor height). */
-    readonly ready: (a: A, floorY: number) => void;
-  };
-  /** Spawn the add for spot `i` at a world point and yaw. */
-  readonly spawnAdd: (i: number, x: number, z: number, yaw: number) => A;
-  readonly player: { readonly position: Vector3; readonly dash: (x: number, z: number, seconds: number) => void };
-  /** The player takes `damage` (through walls for hazards). */
-  readonly hurt: (damage: number, throughWalls?: boolean) => void;
-  /** Resolve the combo's cut `i` from the body (true when it connects; `onHit` deals it). */
-  readonly cut: (i: number, a: A, onHit: () => void) => boolean;
-  /** Resolve a hazard's contact from a world point (the shard's strike row by name). */
-  readonly hazard: (strike: string, from: Vector3, onHit: () => void, opts?: { ringRadius: number }) => void;
-  readonly rng: () => number;
-  readonly feed: (line: string) => void;
-  readonly views: BossViewBinding;
-  /** Where the reward floats and where a dead player comes back. */
-  readonly rewardPoint: () => Vector3;
-  readonly respawnPoint: () => { pos: Vector3; yaw: number };
-}
+/** The body a phased boss fight drives, the boss body's brain and its views: the engine's encounter pieces. */
+export type PhasedBossBody = EncounterBody;
+export type PhasedBossBrain<A extends PhasedBossBody> = EncounterBodyBrain<A>;
+export type PhasedBossPorts<A extends PhasedBossBody> = EncounterPorts<A>;
 
 interface Ring { r: number; delay: number; active: boolean; hit: boolean; cx: number; cz: number }
 interface Stream { st: number; t: number }
