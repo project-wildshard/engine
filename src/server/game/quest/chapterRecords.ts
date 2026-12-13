@@ -17,6 +17,8 @@ export interface ChapterRecords extends ObservedRecords {
     readonly write:(value:Readonly<Record<string,BossRecord>>)=>boolean;
   };
   readonly outcomes:{readonly kill:(kind:string,variant?:string)=>void;readonly feat:(event:string,total?:number)=>void};
+  /** The feat counts the outcomes keep, as a compare reads them. */
+  readonly counts:()=>Readonly<Record<string,number>>;
 }
 export type InstallChapterRecords=(host:SimHost,facts?:Pick<NativeQuestInputs['ledger'],'fact'>)=>ChapterRecords;
 /** Whose steps these are: the record step, and the elite owner it reads. */
@@ -86,7 +88,7 @@ export async function prepareChapterRecords(product:Pick<ShardFolder,'json'|'sha
     const owner:ChapterRecords={bosses:{read,write},elites:{read:()=>{
       live();return v.parse(elites,eliteOwner.snapshot()).records;
     }},outcomes:{kill:(kind,variant)=>{featOutcome(counterRows,counterPorts,'kill',kind,variant);},
-      feat:(event,total)=>{featOutcome(counterRows,counterPorts,'event',event,undefined,total);}}};
+      feat:(event,total)=>{featOutcome(counterRows,counterPorts,'event',event,undefined,total);}},counts:readCounts};
     registerInstalled(host,'saves'); // SS3b: the boss record and feat counts of quests/persistence.json, in the room's continuation
     host.onStep(ids.step,()=>{/* Encounters own all writes; this adapter adds no tick work. */}, {
       snapshot:()=>JSON.stringify({version:1,bosses:read(),counts:readCounts()}),restore:value=>{

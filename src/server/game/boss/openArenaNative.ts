@@ -42,7 +42,7 @@ const TAKE = 2;
 export interface OpenArenaRow { readonly id: string; readonly fight: string; readonly geometry: string; readonly view: string; readonly groups: string;
   readonly input: { readonly use: string; readonly skip: string }; readonly target: string; readonly grants: readonly { readonly item: string; readonly count: number }[] }
 export interface NativeOpenArena { readonly fight: OpenArenaFight<ArenaDraw>; readonly boss: BossBrain; readonly target: string; readonly locked: () => boolean; readonly reward: () => boolean; readonly storm: () => boolean;
-  readonly records: ChapterRecords; readonly weather: () => { state: string; left: number }; readonly rewardPrompt: () => { position: Vector3; radius: number; label: string } | null }
+  readonly records: ChapterRecords; readonly toasts: readonly string[]; readonly feeds: readonly string[]; readonly weather: () => { state: string; left: number }; readonly rewardPrompt: () => { position: Vector3; radius: number; label: string } | null }
 /** The drawing side's stand-ins, which a headless host lends: a server draws nothing, but the fight reads its body and its eased pose. */
 export interface OpenArenaPresentation {
   readonly views: (host: SimHost, data: ArenaScriptData) => OpenArenaViews<ArenaDraw>;
@@ -129,7 +129,7 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
           const at=itemPickupFloor(host.physics,fight.rewardPoint());rewardPoint=new Vector3(at.x,at.y+ITEM_PICKUP_HOVER+.5,at.z);reward=true;
         },persist:saved=>{if(!saved.defeated){reward=false;rewardPoint=null;}/* SC10: the heart stands again, its untaken orb goes */records.bosses.write({...records.bosses.read(),[data.definition.id]:saved});},toast,feed},ui,current);
       encounter.boss=boss;room.bind(boss,fight,()=>rewardPoint);first.health.checkpoint(host.scope,()=>room.party.died(boss));
-      const boundaryPorts={boss,fight,prompt,get player(){return room.near.position;},get motor(){return room.near.motor;},toast,
+      const boundaryPorts={boss,fight,prompt,get player(){return room.contender.position;},get motor(){return room.contender.motor;},toast,
         wall:()=>{hit('wall',room.near.position,data.view.wallDamage,data.lines.wall);},clear:()=>{actual.storm.weather.force(data.weather.clearing);},
         persistence:records.outcomes};
       // J105: in a room the heart's reward is each earner's own, and it stands until the last of them has taken theirs.
@@ -166,7 +166,7 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
       publishOwned(host,`${row.id}.tie`,(_player,out)=>{out.set(OWNED_ROW.tie,Math.round(prompt.radius*100)*10+(prompt.label===data.lines.tieOnFoot?1:prompt.label===data.lines.tieQuiet?2:0));});
       bindHeldArrowTarget(host, { key: row.target, target: fight.combatTarget,
         ray: (from, dir, distance, nearest) => fight.target(from, dir, distance, nearest) });
-      advance=run;owners.set(host,{fight,boss,records,target:row.target,locked:()=>locked,reward:()=>reward,storm:()=>actual.storm.stormActive,
+      advance=run;owners.set(host,{fight,boss,records,toasts,feeds,target:row.target,locked:()=>locked,reward:()=>reward,storm:()=>actual.storm.stormActive,
         weather:()=>({state:actual.storm.weather.state,left:actual.storm.weather.phaseLeft}),
         rewardPrompt:()=>rewardPoint===null?null:{position:rewardPoint.clone(),radius:2.6,label:data.reward.prompt}});
       host.scope.onDispose(()=>{owners.delete(host);advance=undefined;weather=undefined;damageShares.clear();});

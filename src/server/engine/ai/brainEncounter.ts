@@ -67,6 +67,9 @@ export interface BrainEncounterRows {
   /** Where the room counts a contender in (its deaths, shares and returns); absent: `inArena`. An open arena's fight
    *  reads its own threshold while its room counts the ring (titan-5). */
   readonly within?: (p: Vector3) => boolean;
+  /** Whom the fight deals with (its player, dashes, hurts and cuts): absent, the player nearest its body (or `centre`);
+   *  `contender`, the room's contender, the first player in it, as the open arena's old fight read (titan-6). */
+  readonly foe?: 'contender';
   readonly reward: readonly [number, number, number];
   readonly respawn: readonly [number, number, number];
   readonly yaw: number;
@@ -155,7 +158,8 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
   const target = (): PlayerSim => {
     const { party } = owner, body = owner.fight?.body() ?? null;
     if (party === null) throw new Error('Brain encounter has no room yet');
-    return party.nearest(body === null ? centre : body.position);
+    const contender = rows.foe === 'contender' ? host.players.get(party.player.id) : undefined;
+    return contender ?? party.nearest(body === null ? centre : body.position);
   };
   const fight: BrainFight<A> = brainFight<A>({ brain, hazards: rows.hazards, ground: at[1] }, rows.program, stream, {
     arena: { floorAt: (x, z) => floor?.floor.floorAt(x, z), pile: (x, z, r, dh, cap) => { floor?.floor.pile(x, z, r, dh, cap); },
@@ -203,7 +207,9 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
   const boss = new BossBrain(rows.definition, script, { events: host.events, player: party.player,
     lockInput: (on: boolean) => { if (actRoutes(host).introLocks === true) for (const player of host.players.values()) if (!on || script.inArena(player.position)) player.moveScale = on ? 0 : 1; },
     skipHeld: () => actRoutes(host).skipHeld || ports.skipHeld?.() === true, respawn: party.respawn, faceToward: party.faceToward,
-    spawnReward: () => { ports.spawnReward?.(); }, persist: ports.persist }, silentBossPresentation(), ports.saved);
+    spawnReward: () => { ports.spawnReward?.(); }, persist: ports.persist,
+    // the brain's own lines: a phase's name card to the feed, a paid win's line to the toasts (as the fights it replaces)
+    feed: line => { ports.feed?.(line); }, toast: line => { ports.pieces?.toast?.(line); } }, silentBossPresentation(), ports.saved);
   owner.boss = boss;
   // a posed body is no creature in the damage book: the fight's own hurts echo from where it stands
   const bodiless = brain.body?.kind === 'posed';

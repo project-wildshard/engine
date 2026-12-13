@@ -10,21 +10,26 @@ import { openArenaOf } from '../src/server/game/boss/openArenaNative';
 import { lendOpenArenaBrain, openArenaBrainOf } from '../src/server/game/boss/openArenaBrain';
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
 import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
+import { encounterRows } from '../src/shared/engine/sim/encounterRows';
+import type { CellField } from '../src/shared/game/systems/cellField';
+import type { ChapterRecords } from '../src/server/game/quest/chapterRecords';
 import { admittedResidents, press, step } from './fixtures/engine-lift/residents';
 import { titanLawBrain, titanLawReference } from './helpers/titanLawBrain';
 
-// HOST-AUDIT HA18 (lane titan-5): the Storm Titan's room compare, first cut. Two room residents on Nalati's built
-// product: one runs the old fight (`OpenArenaFight` under `BossBrain`), the other the brain branch of the arena's install
-// (`installBrainEncounter` over the same world owners) with the reference law lent. One pilot drives both; every tick's
-// boss, player, mount, riders, `ai` stream and toasts must stand the same.
+// HOST-AUDIT HA18 (lanes titan-5, titan-6): the Storm Titan's room compare. Two room residents on Nalati's built product:
+// one runs the old fight (`OpenArenaFight` under `BossBrain`), the other the brain branch of the arena's install
+// (`installBrainEncounter` over the same world owners) with the reference law lent. One pilot drives both to the win and
+// the reward; every tick's boss, players, mounts, riders, `ai` stream, fire cells, whirls, toasts, feeds, records and the
+// published encounter row must stand the same, alone and with a second player in the ring.
 const { input, open } = admittedResidents(['nalati-grasslands']);
-const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json';
+const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json', BOT = 'bot:2';
 
 /** One resident as the pilot reads it, whichever fight it runs. */
 interface Side { readonly live: NativeHeadlessResident; readonly state: () => string; readonly phase: () => number; readonly focus: () => Vector3; readonly hp: () => number; readonly tied: () => boolean; readonly storm: () => boolean;
-  readonly toasts: () => readonly string[]; readonly centre: { x: number; z: number }; readonly cairn: { x: number; z: number } }
+  readonly toasts: () => readonly string[]; readonly feeds: () => readonly string[]; readonly field: () => CellField; readonly whirls: () => string; readonly records: () => ChapterRecords;
+  readonly reward: () => Vector3 | null; readonly row: string; readonly bot: boolean; readonly centre: { x: number; z: number }; readonly cairn: { x: number; z: number } }
 
-async function side(brain: boolean, data: ArenaScriptData, saved?: ReturnType<typeof snapshotSimHostBytes>, broken = false): Promise<Side> {
+async function side(brain: boolean, data: ArenaScriptData, saved?: ReturnType<typeof snapshotSimHostBytes>, broken = false, bot = false): Promise<Side> {
   const back = brain ? lendOpenArenaBrain(ROW, rows => {
     const row = titanLawBrain(rows, GEOMETRY), enter = `life.${rows.script.fight.retainEvents.step.enter}`;
     // a deliberate break: the law's hits on the heart go unanswered (its health never moves)
@@ -36,21 +41,34 @@ async function side(brain: boolean, data: ArenaScriptData, saved?: ReturnType<ty
   }) : () => undefined;
   let live: NativeHeadlessResident;
   try { live = await open('nalati-grasslands', saved); } finally { back(); }
-  const host = live.host, centre = data.arena.center, cairn = data.arena.anchor;
+  const host = live.host, centre = data.arena.center, cairn = data.arena.anchor, row = `encounter:${data.definition.id}`;
   if (brain) {
     const owner = openArenaBrainOf(host); if (owner === undefined) throw new Error('No brain arena');
     return { live, state: () => owner.encounter.boss.state, phase: () => owner.encounter.boss.phase, focus: () => owner.focus(new Vector3()), hp: () => owner.encounter.fight.script.hpFrac, tied: () => owner.column('life.tied') === 1, storm: owner.storm,
-      toasts: () => owner.toasts, centre, cairn };
+      toasts: () => owner.toasts, feeds: () => owner.feeds, field: () => owner.field, records: () => owner.records, reward: owner.rewardPoint,
+      whirls: () => `${owner.movers.drawn.map(d => `${d.k},${d.shown},${d.x},${d.y},${d.z}`).join(';')}|${JSON.stringify(owner.movers.snapshot().laws)}`, row, bot, centre, cairn };
   }
   const owner = openArenaOf(host); if (owner === undefined) throw new Error('No arena');
-  return { live, state: () => owner.boss.state, phase: () => owner.boss.phase, focus: () => owner.fight.rowlessFocus().clone(), hp: () => owner.fight.hpFrac, tied: () => owner.fight.tied, storm: owner.storm, toasts: () => [], centre, cairn };
+  const loan = owner.fight.viewLoan;
+  return { live, state: () => owner.boss.state, phase: () => owner.boss.phase, focus: () => owner.fight.rowlessFocus().clone(), hp: () => owner.fight.hpFrac, tied: () => owner.fight.tied, storm: owner.storm,
+    toasts: () => owner.toasts, feeds: () => owner.feeds, field: () => loan.field, records: () => owner.records, reward: () => owner.rewardPrompt()?.position ?? null,
+    whirls: () => `${loan.whirls.drawn.map(d => `${d.k},${d.shown},${d.x},${d.y},${d.z}`).join(';')}|${JSON.stringify(loan.whirls.snapshot().laws)}`, row, bot, centre, cairn };
 }
 
-/** A tick's line: the boss, the player and the mount, the riders, the stream. */
+/** A tick's line: the boss, every player and their mount, the riders, the stream, the fire's cells, the whirls, the
+ *  lines, the records and the encounter row a page reads. */
 function line(s: Side, label: string): string {
-  const host = s.live.host, p = leadPlayer(host).position, mount = mountedPlayerOf(host);
+  const host = s.live.host;
+  const players = [...host.players.values()].map(player => `${player.id}@${player.position.toArray().join(',')}:${player.health.attributes.health}:${mountedPlayerOf(host, player.id)?.mounted}`).join('/');
   const riders = [...host.entities.values()].filter(body => body.kind === 'ghost-rider' && body.alive).map(body => `${body.position.toArray().join(',')}:${body.hp}`).join('/');
-  return `${label} ${s.state()} ph${s.phase()} hp${s.hp()} tied${s.tied()} storm${s.storm()} p${p.toArray().join(',')} hl${leadPlayer(host).health.attributes.health} m${mount?.mounted} r${riders} ai${host.rng.stream('ai').snapshot().state}`;
+  const field = s.field(), idle = field.rows.states.idle, modes = field.modeCells, lifetimes = field.lifetimeCells, cells: string[] = [];
+  for (let cell = 0; cell < modes.length; cell++) if (modes[cell] !== idle) cells.push(`${cell}:${modes[cell]}:${lifetimes[cell]}`);
+  const records = s.records(), toasts = s.toasts(), feeds = s.feeds(), read = encounterRows(host).get(s.row);
+  if (read === undefined) throw new Error(`No ${s.row} row`);
+  const row = read();
+  return `${label} ${s.state()} ph${s.phase()} hp${s.hp()} tied${s.tied()} storm${s.storm()} p${players} r${riders} ai${host.rng.stream('ai').snapshot().state}`
+    + ` f${cells.join(',')} w${s.whirls()} t${toasts.length}:${toasts.at(-1)} n${feeds.length}:${feeds.slice(-3).join('|')}`
+    + ` b${JSON.stringify(records.bosses.read())} e${JSON.stringify(records.elites.read())} c${JSON.stringify(records.counts())} row${JSON.stringify(row)}`;
 }
 
 /** The pilot to the fight and `fight` ticks into it, standing mounted by the heart. */
@@ -58,24 +76,34 @@ function pilot(s: Side, fight: number, out: string[], held = { blade: false }): 
   const live = s.live, host = live.host, player = leadPlayer(host), mount = mountedPlayerOf(host);
   if (mount?.mountables[0] === undefined) throw new Error('No horse');
   step(live, 120); out.push(line(s, 'settled'));
+  const settled = player.position.clone();
   const horse = mount.mountables[0]; player.resetPose(horse.position, horse.yaw); mount.mount(horse.entityId);
   mount.teleport(s.cairn.x, s.cairn.z, 0);
   actRoutes(host).climate?.({ op: 'force', name: 'storm', at: .1 });
+  // a second player on foot (a room's sky takes no player's forcing, so after it), where the lead woke, far from the ring
+  // until the fight starts (the tie at the cairn reads the seat of the nearest player in the ring), then standing in it: the fight's count,
+  // its target, its echoes and its bounty
+  const drop = (body: { resetPose: (at: { x: number; y: number; z: number }, yaw: number) => void }, x: number, z: number): void => { body.resetPose({ x, y: host.groundHeightAt(x, z) + 1, z }, 0); };
+  if (s.bot) drop(host.addPlayer(BOT), settled.x + 2, settled.z);
   for (let tick = 0; tick < 4000 && !s.storm(); tick++) { step(live); if (tick % 60 === 0) out.push(line(s, 'storming')); }
   press(live, `${ROW}.tie`); out.push(line(s, 'tied'));
   host.combat.playerRules(host.scope, { bossGod: true });
   for (let tick = 0; tick < 240 && s.state() !== 'fight'; tick++) { live.step([{ kind: 'script', actorId: 'nalati.titan.skip', value: 1 }]); out.push(line(s, 'intro')); }
   mount.teleport(s.centre.x + 10, s.centre.z + 10, 0);
+  const bot = host.players.get(BOT);
+  // the whirls throw the rider nearest the ring's centre, the second player on foot then, so the lead gets down to fight
+  if (bot !== undefined) { drop(bot, s.centre.x - 8, s.centre.z - 6); mount.dismount(); out.push(line(s, 'bot in')); }
   fightOn(s, fight, out, 0, held);
 }
 /** `ticks` of the fight: arrows at the heart, the blade at a rider in phase II (the successors' earnTitanPhase pilot). */
 /** `held.blade`: the pilot's own memory of the weapon it swapped to, carried across a save. */
-function fightOn(s: Side, ticks: number, out: string[], from = 0, held = { blade: false }): void {
+function fightOn(s: Side, ticks: number, out: string[], from = 0, held = { blade: false }, until = (): boolean => false): number {
   const live = s.live, host = live.host, player = leadPlayer(host), mount = mountedPlayerOf(host);
   if (mount === undefined) throw new Error('No mount');
   // a player rule is no world state: an opened save takes it again
   host.combat.playerRules(host.scope, { bossGod: true });
-  for (let tick = from; tick < from + ticks; tick++) {
+  let tick = from;
+  for (; tick < from + ticks && !until(); tick++) {
     if (tick % 900 === 0) heldArmsOf(host)?.of(player).refill();
     const rider = s.phase() === 1 ? [...host.entities.values()].find(body => body.alive && body.kind === 'ghost-rider') : undefined;
     const target = rider?.position.clone() ?? s.focus(), p = player.position;
@@ -90,23 +118,67 @@ function fightOn(s: Side, ticks: number, out: string[], from = 0, held = { blade
     { kind: 'script', actorId: 'nalati.weapon.aim', value: 1 }, { kind: 'script', actorId: 'nalati.weapon.pitch', value: pitch }]);
     out.push(line(s, `fight ${tick}`));
   }
+  return tick;
+}
+
+/** On from `from` to the heart's fall, then to its reward: the pilot stands by it, takes it, and the world settles. */
+function toTheReward(s: Side, out: string[], from: number, held = { blade: false }): void {
+  const live = s.live, host = live.host, player = leadPlayer(host);
+  const end = fightOn(s, s.bot ? 14_000 : 60_000, out, from, held, () => s.state() === 'victory');
+  out.push(line(s, `fallen ${end}`));
+  for (let tick = 0; tick < 1200 && s.reward() === null; tick++) { step(live); out.push(line(s, 'falling')); }
+  const at = s.reward(); if (at === null) { out.push(line(s, 'no reward')); return; }
+  mountedPlayerOf(host)?.dismount();
+  for (const each of host.players.values()) each.resetPose({ x: at.x, y: host.groundHeightAt(at.x, at.z) + 0.2, z: at.z + 1 }, 0);
+  step(live); out.push(line(s, 'by the reward'));
+  const route = actRoutes(host).interactions.get(`${ROW}.reward`); if (route === undefined) throw new Error('No reward route');
+  // the second player first, twice (a share is taken once), then the lead
+  for (const who of [...host.players.keys()].reverse().flatMap(id => id === player.id ? [id] : [id, id])) {
+    step(live, 1, [{ kind: 'script', actorId: route.actorId, value: route.value, ...(who === player.id ? {} : { playerId: who }) }]);
+    out.push(`${line(s, `taken ${who}`)} items${live.effects.flatMap(effect => effect.kind === 'item' ? [`${effect.actorId}:${effect.item}`] : []).join(',')}`);
+  }
+  for (let tick = 0; tick < 600; tick++) { step(live); if (tick % 30 === 0) out.push(line(s, 'after')); }
 }
 
 function compare(a: readonly string[], b: readonly string[]): void {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) expect({ i, line: b[i] }).toEqual({ i, line: a[i] });
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) {
+    // the first words that differ, so a long line's difference reads
+    const x = a[i]?.split(' ') ?? [], y = b[i]?.split(' ') ?? [], at = x.findIndex((word, k) => word !== y[k]);
+    expect({ i, label: y.slice(0, 2).join(' '), words: y.slice(at, at + 40).join(' ') }).toEqual({ i, label: x.slice(0, 2).join(' '), words: x.slice(at, at + 40).join(' ') });
+  }
 }
 
-test('HA18 titan room: the brain branch stands the fight the old one does, tick for tick', async () => {
+test('HA18 titan room: the brain branch stands the fight the old one does, tick for tick, to the win and the reward', async () => {
   const product = input('nalati-grasslands').product;
   if (product === undefined) throw new Error('No product');
   const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
   const old = await side(false, data), brain = await side(true, data), a: string[] = [], b: string[] = [];
   try {
-    pilot(old, 6000, a); pilot(brain, 6000, b);
+    const held = { blade: false };
+    pilot(old, 6000, a, held); toTheReward(old, a, 6000, held);
+    held.blade = false; pilot(brain, 6000, b, held); toTheReward(brain, b, 6000, held);
     expect(a.filter(row => / fight ph[12] /.test(row)).length).toBeGreaterThan(0);
+    expect(a.find(row => row.startsWith('taken '))).toMatch(/items.+naizagai/);
+    expect(a.at(-1)).toMatch(/"defeated":true,"rewardTaken":true/);
     compare(a, b);
   } finally { old.live.dispose(); brain.live.dispose(); }
-}, 120_000);
+}, 600_000);
+
+test('HA18 titan room: two players, one fighting and one standing in the ring, to the win and each taking the reward', async () => {
+  const product = input('nalati-grasslands').product;
+  if (product === undefined) throw new Error('No product');
+  const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
+  const old = await side(false, data, undefined, false, true), brain = await side(true, data, undefined, false, true), a: string[] = [], b: string[] = [];
+  try {
+    const held = { blade: false };
+    pilot(old, 6000, a, held); toTheReward(old, a, 6000, held);
+    held.blade = false; pilot(brain, 6000, b, held); toTheReward(brain, b, 6000, held);
+    const takes = a.filter(row => row.startsWith('taken ')).map(row => row.slice(row.lastIndexOf(' items') + 6));
+    expect(takes).toEqual([`${BOT}:naizagai,${BOT}:sky-marked-saddle`, '', expect.stringMatching(/:naizagai,.+:sky-marked-saddle$/)]);
+    expect(a.at(-1)).toMatch(/"rewardTaken":true/);
+    compare(a, b);
+  } finally { old.live.dispose(); brain.live.dispose(); }
+}, 600_000);
 
 /** The pilot to `at` fight ticks, the world saved and opened again from the save, then on to `end`. */
 async function resumed(brain: boolean, data: ArenaScriptData, at: number, end: number): Promise<string[]> {

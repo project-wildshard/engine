@@ -548,8 +548,9 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
   /** A support rider's law at `site` and its damage share on `a` (spawned, or the host's restored actor). */
   private riderLaw(site: number, rider: ArenaSupportRider): ProjectedState {
     const rows=this.data.support,actors=rows.actors,at=this.data.supportSites[site];if(actors===undefined||at===undefined)throw new Error('Missing support actor rows');
-    const law=new ProjectedState({initial:{...rows.member,theta:at.theta},parameters:rows.parameters,signals:rows.signals,signal:'member',outputsEvents:{member:this.memberOutputs,damage:['alpha']}},this.author),player=this.host.player.position;
-    rider.share((scale,x,z)=>law.event('damage',{x,z,px:player.x,pz:player.z,radius:scale})['alpha']??1);
+    const law=new ProjectedState({initial:{...rows.member,theta:at.theta},parameters:rows.parameters,signals:rows.signals,signal:'member',outputsEvents:{member:this.memberOutputs,damage:['alpha']}},this.author);
+    // the fight's player as the blow lands (titan-6): a room's contender changes, and a save reopened read whoever led then
+    rider.share((scale,x,z)=>{const player=this.host.player.position;return law.event('damage',{x,z,px:player.x,pz:player.z,radius:scale})['alpha']??1;});
     return law;
   }
 

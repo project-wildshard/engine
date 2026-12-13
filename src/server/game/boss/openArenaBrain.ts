@@ -58,8 +58,11 @@ export interface NativeOpenArenaBrain {
   readonly encounter: BrainEncounter<HuntBody>;
   readonly column: (field: string) => number;
   readonly reward: () => boolean;
+  /** Where the untaken reward stands, as a pilot walks to it. */
+  readonly rewardPoint: () => Vector3 | null;
   readonly storm: () => boolean;
   readonly toasts: readonly string[];
+  readonly records: ChapterRecords;
   readonly feeds: readonly string[];
   readonly field: CellField;
   readonly movers: ArenaWhirls;
@@ -116,10 +119,11 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   };
   const tells = new Set(Object.keys(data.geometry.arena.tells));
   const current = records.bosses.read()[id] ?? { defeated: false, rewardTaken: false, kills: 0 };
+  const ring = (p: { readonly x: number; readonly z: number }): boolean => (p.x - data.arena.center.x) ** 2 + (p.z - data.arena.center.z) ** 2 < data.place.arenaRadius ** 2;
   const encounter = installBrainEncounter<HuntBody>(host, {
     step: row.id, row: id, definition: { ...data.definition, reward: {} }, brain, hazards: [], program: loan.program({ author, ground }),
     centre: [data.arena.center.x, ground(data.arena.center.x, data.arena.center.z), data.arena.center.z], inArena: () => loan.inArena(column), rearm: false,
-    within: p => (p.x - data.arena.center.x) ** 2 + (p.z - data.arena.center.z) ** 2 < data.place.arenaRadius ** 2,
+    within: ring, foe: 'contender',
     strikes: { cuts: [], hazards: {} }, damageTag: `boss.${data.record.kind}`,
     reward: [rewardAt.x, ground(rewardAt.x, rewardAt.z) + data.view.reward.lift, rewardAt.z], respawn: [respawnAt.x, ground(respawnAt.x, respawnAt.z), respawnAt.z], yaw: respawnAt.yaw,
   }, {
@@ -137,7 +141,8 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
     persist: saved => { if (!saved.defeated) { reward = false; rewardPoint = null; } records.bosses.write({ ...records.bosses.read(), [id]: saved }); },
     ledger: bossLedger(id),
     spawnReward: () => {
-      room.heartFell();
+      // J105: a heart is no creature in the damage book, so its earners are those in the ring when it falls (the brain's bounty)
+      if (host.players.size > 1) live().bounty.award([...host.players.values()].filter(player => ring(player.position)).map(player => player.id));
       const at = itemPickupFloor(host.physics, new Vector3(rewardAt.x, ground(rewardAt.x, rewardAt.z) + data.view.reward.lift, rewardAt.z));
       rewardPoint = new Vector3(at.x, at.y + ITEM_PICKUP_HOVER + 0.5, at.z); reward = true;
     },
@@ -146,6 +151,7 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
     views: Object.fromEntries(brain.views.map(name => [name, tells.has(name) ? tell(name) : (...args: number[]): void => { sayFightView(host, name, args); }])),
     driven: true,
     skipHeld: () => ports.commands().some(command => command.kind === 'script' && command.actorId === row.input.skip && command.value === 1),
+    // the fire and the whirls sense the player the fight reads (the room's contender), as the old fight's did (titan-6)
     pieces: {
       mount: { mounted: room.mounted, dismount: room.throwRider, steed: room.horseSteed },
       weather: { storm: () => actual.storm.stormActive, flash: () => actual.storm.flash, sky: () => { actual.storm.weather.force(data.weather.clearing); },
@@ -153,18 +159,18 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
       posed: { show: on => { shown = on; body.setVisible(on); }, pose: (channel, value) => { pose[channel] = value; }, focus: out => body.focusWorld(out) },
       field: { ignite: (x, z) => { field.activate(x, z); }, spread: dt => { for (const cell of field.update(dt, { wx: actual.wind.dirX, wz: actual.wind.dirZ })) scorch(cell); },
         sense: dt => {
-          const near = room.near.position, contact = field.sense(dt, near, { mounted: Number(room.mounted()) });
+          const near = room.contender.position, contact = field.sense(dt, near, { mounted: Number(room.mounted()) });
           if ((contact['hurt'] ?? 0) > 0) room.contact('fire', near, contact['hurt'] ?? 0, data.lines.burning);
           if ((contact['speed'] ?? 0) < 0) room.horseSteed(contact['speed'] ?? 0);
         },
         out: () => { for (const cell of field.deactivate()) scorch(cell); }, clear: () => { field.clear(); } },
       movers: { show: (i, on, ease) => { movers.show(i, on, ease); }, step: (dt, think) => {
-        const near = room.near.position;
+        const near = room.contender.position;
         for (const at of movers.wander(host.clock.now, dt > 0, think, { wx: actual.wind.dirX, wz: actual.wind.dirZ, px: near.x, pz: near.z }))
           if (room.contact('whirl', new Vector3(at.x, at.y, at.z), data.tuning.whirlDamage, data.lines.whirl)) room.throwRider();
       } },
       prompt: (radius, label) => { prompt.radius = radius; prompt.label = label; },
-      hold: (x, z) => { const p = room.near.position, dx = x - p.x, dz = z - p.z; if (dx !== 0 || dz !== 0) room.near.motor.move(p, { x: dx, y: 0, z: dz }); },
+      hold: (x, z) => { const held = room.contender, p = held.position, dx = x - p.x, dz = z - p.z; if (dx !== 0 || dz !== 0) held.motor.move(p, { x: dx, y: 0, z: dz }); },
       record: () => { records.outcomes.kill(data.record.kind, data.record.variant); records.outcomes.feat(data.record.kind); },
       toast, contact: room.contact,
     },
@@ -199,9 +205,9 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   const take = (player: string, eye: { readonly x: number; readonly y: number; readonly z: number }): void => {
     if (!reward || rewardPoint === null || pickPrompt([{ position: rewardPoint, radius: 2.6 }], eye, host.physics) === undefined) return;
     const { bounty } = encounter;
-    if (host.players.size > 1 && !bounty.take(player)) return;
+    if (bounty.room && !bounty.take(player)) return;
     for (const { item, count } of world.grants) ports.grantItem?.(player, item, count);
-    if (host.players.size > 1 && bounty.owed.length > 0) return;
+    if (bounty.room && bounty.owed.length > 0) return;
     reward = false; rewardPoint = null; boss.takeReward();
   };
   const presses = (commands: readonly HeldCommand[]): void => {
@@ -225,7 +231,7 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   actRoutes(host).interactions.set(`${id}.tie`, { actorId: row.input.use, value: 1 });
   actRoutes(host).tied = () => column('life.tied') === 1;
   publishOwned(host, `${row.id}.tie`, (_player, out) => { out.set(OWNED_ROW.tie, Math.round(prompt.radius * 100) * 10 + (prompt.label === data.lines.tieOnFoot ? 1 : prompt.label === data.lines.tieQuiet ? 2 : 0)); });
-  brainOwners.set(host, { encounter, column, reward: () => reward, storm: () => actual.storm.stormActive, toasts, feeds, field, movers, prompt, focus: out => body.focusWorld(out) });
+  brainOwners.set(host, { encounter, column, reward: () => reward, rewardPoint: () => rewardPoint?.clone() ?? null, storm: () => actual.storm.stormActive, toasts, records, feeds, field, movers, prompt, focus: out => body.focusWorld(out) });
   host.scope.onDispose(() => { brainOwners.delete(host); });
   // the host's own half of the continuation: the reward, the prompt, the lines, the field's cells and the whirls' laws
   host.onStep(`${row.id}.host`, () => undefined, {

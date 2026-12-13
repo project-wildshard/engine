@@ -48,6 +48,8 @@ export class OpenArenaRoom {
   };
   /** Whom the fight deals with now. */
   get near(): PlayerSim { return this.party.nearest(this.centre); }
+  /** Whom the fight reads (the first player in the ring, else the first): the boundary holds them, not the nearest (titan-6). */
+  get contender(): PlayerSim { return this.host.players.get(this.party.player.id) ?? this.near; }
   get player(): { readonly position: Vector3 } { return this.party.player; }
   readonly mounted = (): boolean => mountSeatOf(this.host, this.near.id)?.mounted === true;
   readonly throwRider = (): void => { mountSeatOf(this.host, this.near.id)?.dismount(true); };
