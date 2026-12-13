@@ -19,7 +19,7 @@ import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { phasedLawBrain } from './helpers/phasedLawBrain';
-import { goldenKingModule } from './helpers/goldenKingModule';
+import { folded, goldenKingModule } from './helpers/goldenKingModule';
 
 // HOST-AUDIT HA18 step 5c: the King's room on Nalati's built product, a room's world as a server stands it, run by the
 // room's own fight and by the brain encounter (his law as Nalati's AssemblyScript module, the room's sand as the brain's
@@ -44,7 +44,7 @@ const input: unknown = await product.json(row.file);
 const entry = v.parse(v.object({ room: v.unknown(), encounter: v.object({ page: v.unknown() }) }), input);
 const room = v.parse(ArenaRoomSchema, entry.room), page = v.parse(ArenaFightPageSchema, entry.encounter.page), profile = parseBossProfile(page.profile);
 if (profile.pattern !== 'arena') throw new Error('The King is an arena fight');
-const law = phasedLawBrain(profile.fight as PhasedBossRow), kingModule = await goldenKingModule(law.brain, room.origin);
+const law0 = phasedLawBrain(profile.fight as PhasedBossRow), law = { ...law0, brain: folded(law0.brain) }, kingModule = await goldenKingModule(law.brain, room.origin);
 // the module's bytes ride the product's own asset map, as a product's return-scripts module would
 assets.set(kingModule.hash, Uint8Array.from(kingModule.binary));
 const { cover, pedestal } = room;
@@ -142,5 +142,5 @@ test('HA18: a room\'s brain is its definition\'s encounter row and the module it
   const found = real(shipped([kingRow], [{ ...kingModule.moduleRow, id: law.brain.program }]), input);
   expect(found?.brain).toBe(law.brain);
   expect(found?.floor).toBe(FLOOR);
-  expect(() => real(shipped([kingRow], [kingModule.moduleRow]), input)).toThrow(/names no project module/u);
+  expect(() => real(shipped([kingRow], [{ ...kingModule.moduleRow, id: 'nalati.other.projection' }]), input)).toThrow(/names no project module/u);
 });

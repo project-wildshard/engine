@@ -17,6 +17,7 @@ import { brainProgramRow } from '../../src/server/engine/ai/encounterBrain';
  * is field `mark<i>`; the arena's origin is a param (a module per arena frame).
  */
 const SOURCE = readFileSync('test/fixtures/encounter-brain/goldenKing.as', 'utf8');
+const ADMISSION = JSON.parse(readFileSync('test/fixtures/encounter-brain/admission-frame.json', 'utf8')) as { module: string; fields: string[]; channels: string[]; signals: string[] };
 const ARGS = 'abcde';
 const registry = (values: readonly string[]): Map<string, number> => new Map([...values].sort().map((name, index) => [name, index + 1] as const));
 
@@ -31,8 +32,23 @@ export function goldenKingNames(brain: Brain): { fields: Record<string, string>;
     channels[`v${String(i)}`] = `verb.${String(i)}`;
     for (let k = 1; k <= 5; k++) channels[`v${String(i)}${ARGS[k - 1] ?? ''}`] = `verb.${String(i)}.${String(k)}`;
   }
-  const signals = Object.fromEntries(Object.keys(BRAIN_ENTRIES).map(name => [name, name]));
+  const signals: Record<string, string> = Object.fromEntries(Object.keys(BRAIN_ENTRIES).map(name => [name, name]));
+  // a shared module's other names, each once (a name the King reads too is his)
+  const share = (into: Record<string, string>, prefix: string, names: readonly string[] = []): void => {
+    const have = new Set(Object.values(into)); names.filter(name => !have.has(name)).forEach((name, i) => { into[`${prefix}${String(i)}`] = name; });
+  };
+  share(fields, 'shareField', brain.shares?.fields); share(channels, 'shareChannel', brain.shares?.channels); share(signals, 'shareSignal', brain.shares?.signals);
   return { fields, channels, signals };
+}
+
+/**
+ * HA18 (coordinator, Jake away): the eight-module cap is the per-level instance budget, so Nalati folds the King's law into
+ * its admission projection. The King's brain row then shares that module's frame: its other names (Nalati's built
+ * admission frame, `fixtures/encounter-brain/admission-frame.json`) and an output room of 128.
+ */
+export function folded(brain: Brain): Brain {
+  const { fields, channels, signals } = ADMISSION;
+  return { ...brain, program: ADMISSION.module, shares: { fields, channels, signals, outputCapacity: 128 } };
 }
 
 /** The King's module for a brain row and an arena origin: lend it to a scope, then stand it on a host. */
@@ -42,11 +58,11 @@ export async function goldenKingModule(brain: Brain, origin: { readonly x: numbe
     binding: { shard: true }, pages: 1, onFail: 'hold', on: ['signal'], tick: null, reads: ['field', 'random'], commands: ['channel'], ...names,
     stateVersion: 1, state: [], params: { originX: origin.x, originY: origin.y, originZ: origin.z } },
   { fields: registry(Object.values(names.fields)), signals: registry(Object.values(names.signals)), channels: registry(Object.values(names.channels)) },
-  new Map([['behaviour/goldenKing.as', SOURCE]]), { asLineCeiling: 600, outputCapacity: 128 });
+  new Map([['behaviour/goldenKing.as', SOURCE]]), { asLineCeiling: 600, outputCapacity: brain.shares?.outputCapacity ?? 128 });
   const candidate = parseReturnProjectionV2({ ...(built.candidate as object), bytes: '' }), hash = candidate.artifact.hash, module = `blobs/wasm/${hash}.wasm`;
   const assets = new Map([[hash, built.binary]]);
   // the product's `actors/return-scripts` row: the module, never its names
-  const moduleRow = { id: 'goldenKing.projection', module, side: 'sim', abi: 2, lane: 'project', pages: candidate.artifact.pages,
+  const moduleRow = { id: brain.program, module, side: 'sim', abi: 2, lane: 'project', pages: candidate.artifact.pages,
     ioBytes: candidate.artifact.ioBytes, compilerRevision: SCRIPT_V2_REVISIONS.compiler, admissionRevision: SCRIPT_V2_REVISIONS.admission } as const;
   const lend = (scope: Scope): void => { ReturnProgram.lendModules(scope, assets, [moduleRow]); };
   // the engine stands the program from the brain and the module row alone (format 0.113 brainFrame)

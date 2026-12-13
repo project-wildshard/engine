@@ -521,6 +521,8 @@ function guard():void{
   if(on&&present)mem[LOCK_HP]=bhp;}
 
 export function onSignal(signal:i32,value:f64,source:i32):void{
+  // the King shares Nalati's admission module and its `begin`: only his calls carry his frame (`present` among it)
+  if(!Read.present(0,Field.present))return;
   for(let s=0;s<MEMORY;s++){const x=fld(MEM_F[s]);mem[s]=x;was[s]=x;}
   // a frame carries the body's fields and marks only while the encounter has its body (an absent field traps)
   nv=0;present=fld(Field.present)==1;

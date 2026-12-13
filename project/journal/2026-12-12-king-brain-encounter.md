@@ -106,3 +106,18 @@ world both ways and plays on equal to the win (and equal to the world
 that never stopped). A first try installed the entry on a tape world
 by hand; a tape world has no native population, so the adds had no
 owner. Room worlds it is.
+
+## The law folds into admission's module (king-full-5)
+
+The eight-module cap is the per-level instance budget, so the
+coordinator's call (Jake away) was to fold, not raise it. Only Nalati's
+admission projection has frame room for the King (221 fields, 248
+channels, 41 signals joined, under 256). Format 2d00197b adds
+`brain.shares` (the module's other names); the pnpm patch carries it.
+The two share a `begin` signal and admission sends it with no fields, so
+`goldenKing.as` asks `Read.present(0, Field.present)` first: a new sdk
+helper, held as a patch (sharddev tmp/king-full-5/patches) for the next
+sdk release, frozen here with WS_SHARDDEV at that clone. The pins are
+the folded module now (admission's names from Nalati's built product,
+`admission-frame.json`); both compares and the room-entry test stay
+tick-equal on it, and the old unfolded pins are gone.

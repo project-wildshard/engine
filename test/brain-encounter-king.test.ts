@@ -25,7 +25,7 @@ import type { ArenaRoomDoorRows } from '../src/server/game/boss/arenaRoomNative'
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { phasedLawBrain } from './helpers/phasedLawBrain';
-import { goldenKingModule } from './helpers/goldenKingModule';
+import { folded, goldenKingModule } from './helpers/goldenKingModule';
 import { installPortableMath } from '../src/shared/engine/core/portableMath';
 
 // HOST-AUDIT HA18 steps 4-5: the King's live room (`installArenaRoom` over `installBossRow`) and the engine's brain
@@ -50,7 +50,7 @@ const roomRows = { ...admitted, origin: ORIGIN };
 const definition = { ...king.encounter, intro: 0.2, introShort: 0.1, reward: {} };
 const profile = parseBossProfile(fightRows.profile);
 if (profile.pattern !== 'arena') throw new Error('The King is an arena fight');
-const law = phasedLawBrain(profile.fight as PhasedBossRow);
+const law0 = phasedLawBrain(profile.fight as PhasedBossRow), law = { ...law0, brain: folded(law0.brain) };
 // HA18 step 5: the brain's program is the King's module in AssemblyScript (Nalati's `behaviour/goldenKing.as`)
 const kingModule = await goldenKingModule(law.brain, ORIGIN);
 const ground = new ArenaRoomGround(roomRows), { cover, pedestal } = roomRows;

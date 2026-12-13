@@ -5,8 +5,8 @@ import {phasedBossFight,type PhasedBossBody,type PhasedBossBrain,type PhasedBoss
 import {brainFight,type BrainFight} from '../src/server/engine/ai/encounterBrain';
 import type {BossScript} from '@wildshard/engine/ai/BossBrain';
 import {phasedLawBrain} from './helpers/phasedLawBrain';
-import {goldenKingModule} from './helpers/goldenKingModule';
-import {brainProgramErrors} from '@wildshard/format/encounterBrain';
+import {folded,goldenKingModule} from './helpers/goldenKingModule';
+import {brainFields,brainProgramErrors} from '@wildshard/format/encounterBrain';
 import {installPortableMath} from '../src/shared/engine/core/portableMath';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
@@ -21,7 +21,8 @@ import KING from './fixtures/encounter-brain/king-law-row.json';
 // AssemblyScript (Nalati's `behaviour/goldenKing.as`), on the sim's portable Math as a stepping realm is.
 installPortableMath();
 const ROW=KING as unknown as PhasedBossRow,DT=1/60,o=ROW.origin;
-const LAW=phasedLawBrain(ROW),KING_MODULE=await goldenKingModule(LAW.brain,o);
+// the brain shares Nalati's admission module (the King's law folds into it)
+const LAW0=phasedLawBrain(ROW),LAW={...LAW0,brain:folded(LAW0.brain)},KING_MODULE=await goldenKingModule(LAW.brain,o);
 
 class Body implements PhasedBossBody {
   readonly position=new Vector3();yaw=0;hp:number;readonly maxHp:number;hidden=false;readonly mem:Record<string,number>={};
@@ -182,5 +183,5 @@ test('HA18: a brain saved and restored mid-fight plays on as the law does',()=>{
 
 test('HA18 (0.113): the King\'s module row is compiled to his brain\'s frame, as the format checks it',()=>{
   expect(brainProgramErrors('king',LAW.brain,new Map([[LAW.brain.program,KING_MODULE.moduleRow]]))).toEqual([]);
-  expect(brainProgramErrors('king',{...LAW.brain,memory:LAW.brain.memory.slice(1)},new Map([[LAW.brain.program,KING_MODULE.moduleRow]]))).toEqual(['king brain program is compiled to its brain\'s frame']);
+  expect(brainProgramErrors('king',{...LAW.brain,shares:{...LAW.brain.shares!,fields:LAW.brain.shares!.fields.filter(name=>!brainFields(LAW0.brain).includes(name)).slice(1)}},new Map([[LAW.brain.program,KING_MODULE.moduleRow]]))).toEqual(['king brain program is compiled to its brain\'s frame']);
 });
