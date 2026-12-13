@@ -102,6 +102,7 @@ export class ArenaScriptFight implements BossScript {
   constructor(ctx: ArenaScriptWorld, host: OriginalOpenArenaEncounter, data: ArenaScriptData) {
     this.ctx = ctx; this.host = host;
     this.data = data; this.pose={...data.pose};
+    if(data.programs.attack===undefined)throw new Error('Missing encounter command program');
     const scene = ctx.game.scene;
     const clocks=this.data.clocks;
     const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
