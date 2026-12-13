@@ -1,6 +1,11 @@
+import { BRAIN_VERBS as V, type Brain } from '@wildshard/format/encounterBrain';
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
-import type { Brain } from '@wildshard/format/encounterBrain';
-import type { ProjectedSnapshot } from '../../src/shared/game/population/returnProgram';
+import { Rng } from '@wildshard/format/seededRng';
+import { V2_ACTION_OPS, type V2ActionBinding } from '@wildshard/format/scriptActionsV2';
+import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
+import { ProjectedState, type ProjectedSnapshot, type ReturnProgram } from '../../src/shared/game/population/returnProgram';
+import { installChannelPrograms } from '../../src/shared/game/animation/channelPrograms';
+import { ARENA_TELL_CALLS } from '../../src/shared/game/shardfile/wirePrompts';
 import type { OpenArenaFightSnapshot } from '../../src/shared/game/boss/openArenaFight';
 
 /**
@@ -139,4 +144,383 @@ export function unpackTitan(brain: Brain, values: readonly number[]): TitanLawSt
     spear: [memory.get('spear.x'), memory.get('spear.y'), memory.get('spear.z')],
     body: { visible: memory.get('look.visible') === 1, alpha: memory.get('look.alpha'), flash: memory.get('look.flash'), dome: memory.get('look.dome') === 1 },
     fireOn: memory.get('fire.on') === 1, fireClear: memory.get('fire.clear') === 1, mask: memory.get('boundary.mask') };
+}
+
+// ---- the reference program (titan-3): `OpenArenaFight`'s sequence over brain memory ----
+
+/** What the reference program calls besides its memory: titan's attack program (each projected state's and the
+ *  commands' program, lent by the zone's module) and the ground's height (the projection's `groundHeight` query). */
+export interface TitanLawDeps { readonly author: ReturnProgram; readonly ground: (x: number, z: number) => number }
+type Frame = Readonly<Record<string, number>>;
+/** An entry's round: its steps from `stage` on, as many as fit one call's verbs. */
+interface TitanStep { readonly run: () => void; readonly draws?: boolean }
+
+/**
+ * The Titan's law as an in-step encounter brain, `OpenArenaFight` line for line: each projected state is restored from
+ * memory, its projection called (the same rows on the same program, so the numbers stay Nalati's) and written back; every
+ * port call the fight made is a verb in the fight's order. An entry is a list of steps; a call runs as many as fit its
+ * verbs and asks `again` with the next one's index, and a step that draws the shared stream after a verb whose host
+ * effect draws it (an add standing, a cell lit) waits for the next round, so the draws fall in the fight's order.
+ */
+export function titanLawReference(data: ArenaScriptData, brain: Brain, deps: TitanLawDeps): BrainProgram {
+  const { author } = deps, rows = data.support, actors = rows.actors, gateRows = data.whirls.gate;
+  if (actors === undefined) throw new Error('The Titan names no rider rows');
+  const memberOutputs = ['show', 'alpha', 'hurt', ...Object.values(actors.memory)];
+  const states = {
+    life: new ProjectedState(data.script.fight, author), clocks: new ProjectedState(data.clocks.frame, author),
+    support: new ProjectedState({ ...rows, signal: 'couple', outputs: ['index', 'hp', 'mask', 'broke'] }, author),
+    gate: new ProjectedState({ ...gateRows.law, signals: { step: gateRows.law.signal, arm: gateRows.arm }, signal: 'step', outputs: Object.keys(gateRows.law.retain) }, author),
+    riders: data.supportSites.map(site => new ProjectedState({ initial: { ...rows.member, theta: site.theta }, parameters: rows.parameters, signals: rows.signals, signal: 'member',
+      outputsEvents: { member: memberOutputs, damage: ['alpha'] } }, author)),
+  };
+  const pose: Record<string, number> = { ...data.pose }, alpha = { value: 1 }, flash = { value: 0 };
+  const viewRead = { fighting: 0, victoryT: -1, phase: 0, domeBroken: 0, open: 0, flash: 0 };
+  const fightDraw = installChannelPrograms(data.geometry.poses, data.view.group, new Map<string, unknown>([['pose', pose], ['alpha', alpha], ['flash', flash], ['fight', viewRead]]));
+  const shared = { states, pose, alpha, flash, viewRead, fightDraw, memberOutputs };
+  return {
+    prepare: (signal, observations, random) => {
+      const draws = new Rng(0);
+      if (random !== undefined) draws.restore(random.snapshot());
+      const values = new TitanCall(data, brain, deps, shared, observations, draws).run(signal);
+      return { values, accept: () => { if (random !== undefined) random.restore(draws.snapshot()); } };
+    },
+  };
+}
+
+interface TitanShared {
+  readonly states: { readonly life: ProjectedState; readonly clocks: ProjectedState; readonly support: ProjectedState; readonly gate: ProjectedState; readonly riders: readonly ProjectedState[] };
+  readonly pose: Record<string, number>; readonly alpha: { value: number }; readonly flash: { value: number };
+  readonly viewRead: { fighting: number; victoryT: number; phase: number; domeBroken: number; open: number; flash: number };
+  readonly fightDraw: ReturnType<typeof installChannelPrograms>; readonly memberOutputs: readonly string[];
+}
+const BIT_BROKE = 2 ** 16, BIT_INVULN = 2 ** 17, BIT_EARLY = 2 ** 18, BIT_RIDERS = 2 ** 19;
+const bit = (word: number, at: number): boolean => Math.floor(word / 2 ** at) % 2 === 1;
+
+/** One call of the Titan's law: the memory and frame it read, the verbs it writes, the memory it leaves. */
+class TitanCall {
+  private readonly m: Record<string, number> = {};
+  private readonly start: Record<string, number>;
+  private readonly verbs: number[][] = [];
+  /** a verb this round whose host effect draws the shared stream (an add standing, a cell lit) */
+  private hostDrew = false;
+  constructor(private readonly data: ArenaScriptData, private readonly brain: Brain, private readonly deps: TitanLawDeps, private readonly s: TitanShared,
+    private readonly f: Frame, private readonly rng: Rng) {
+    for (const slot of brain.memory) this.m[slot.field] = f[slot.field] ?? slot.initial;
+    this.start = { ...this.m };
+  }
+
+  run(signal: string): Record<string, number> {
+    const stage = this.f['stage'] ?? 0;
+    this.steps(this.entry(signal), stage);
+    if (this.verbs.length > this.brain.verbs) throw new Error(`Titan law: ${signal} stage ${stage} wrote ${this.verbs.length} verbs`);
+    const out: Record<string, number> = {};
+    for (const slot of this.brain.memory) { const next = this.m[slot.field]; if (next !== undefined && !Object.is(next, this.f[slot.field] ?? slot.initial)) out[slot.field] = next; }
+    this.verbs.forEach((verb, i) => { out[`verb.${i}`] = verb[0] ?? 0; verb.slice(1).forEach((value, k) => { out[`verb.${i}.${k + 1}`] = value; }); });
+    return out;
+  }
+
+  /** Run steps from `from` while they fit the call (its verbs, the host's state verbs after them and an `again`). */
+  private steps(list: readonly TitanStep[], from: number): void {
+    for (let i = from; i < list.length; i++) {
+      const step = list[i];
+      if (step === undefined) break;
+      if (step.draws === true && this.hostDrew) { this.verb(V.again, i); this.sync(); return; }
+      const mark = { m: { ...this.m }, verbs: this.verbs.length, rng: this.rng.snapshot(), hostDrew: this.hostDrew };
+      this.load(); step.run(); this.save();
+      const more = i + 1 < list.length;
+      if (this.verbs.length + this.syncCount() + (more ? 1 : 0) > this.brain.verbs) {
+        if (mark.verbs === 0) throw new Error(`Titan law: step ${i} alone writes ${this.verbs.length} verbs`);
+        Object.assign(this.m, mark.m); this.verbs.length = mark.verbs; this.rng.restore(mark.rng); this.hostDrew = mark.hostDrew;
+        this.verb(V.again, i); this.sync(); return;
+      }
+    }
+    this.sync();
+  }
+  // the host's own state the law's memory decides (the cloud shown, the heart, the health, the shimmer), written when it moved
+  private heartOf(m: Readonly<Record<string, number>>): number {
+    return m['life.fighting'] === 1 && m['look.visible'] === 1 && (m['life.victoryT'] ?? 0) < 0 ? (m['life.open'] === 1 ? 1 : 0) : -1;
+  }
+  private syncs(): number[][] {
+    const a = this.start, b = this.m, out: number[][] = [];
+    if (a['look.visible'] !== b['look.visible']) out.push([V.hidden, b['look.visible'] === 1 ? 0 : 1]);
+    if (this.heartOf(a) !== this.heartOf(b)) out.push([V.heart, this.heartOf(b)]);
+    if (a['life.hp'] !== b['life.hp']) out.push([V.hp, b['life.hp'] ?? 0]);
+    const shield = this.data.script.fight.retainEvents.step.shield;
+    if (a[`life.${shield}`] !== b[`life.${shield}`]) out.push([V.shield, b[`life.${shield}`] ?? 0]);
+    return out;
+  }
+  private syncCount(): number { return this.syncs().length; }
+  private sync(): void { for (const verb of this.syncs()) this.verbs.push(verb); }
+
+  // ---- memory: the projected states restored before a step and written back after it ----
+  private load(): void {
+    const { states, pose } = this.s, take = (group: string, ps: ProjectedState): void => {
+      const state: Record<string, number> = {};
+      for (const key of Object.keys(ps.state)) state[key] = this.m[`${group}.${key}`] ?? Number.NaN;
+      ps.restore({ state, elapsed: this.m[`acc.${group}`] ?? 0 });
+    };
+    take('life', states.life); take('clocks', states.clocks); take('support', states.support); take('gate', states.gate);
+    states.riders.forEach((ps, i) => { take(`rider.${String(i)}`, ps); });
+    for (const key of Object.keys(pose)) pose[key] = this.m[`pose.${key}`] ?? Number.NaN;
+  }
+  private save(): void {
+    const { states, pose } = this.s, put = (group: string, ps: ProjectedState): void => {
+      const snap = ps.snapshot();
+      for (const [key, value] of Object.entries(snap.state)) this.m[`${group}.${key}`] = value;
+      this.m[`acc.${group}`] = snap.elapsed;
+    };
+    put('life', states.life); put('clocks', states.clocks); put('support', states.support); put('gate', states.gate);
+    states.riders.forEach((ps, i) => { put(`rider.${String(i)}`, ps); });
+    for (const [key, value] of Object.entries(pose)) this.m[`pose.${key}`] = value;
+  }
+  private get life(): ProjectedState { return this.s.states.life; }
+  private get clocks(): ProjectedState { return this.s.states.clocks; }
+  private lv(key: string): number { return this.life.value(key); }
+  private get step(): ArenaScriptData['script']['fight']['retainEvents']['step'] { return this.data.script.fight.retainEvents.step; }
+
+  // ---- verbs ----
+  private verb(id: number, ...args: number[]): void { this.verbs.push([id, ...args]); if (id === V.add || id === V.ignite) this.hostDrew = true; }
+  private tell(kind: typeof TITAN_TELLS[number], index: number, call: typeof ARENA_TELL_CALLS[number], ...args: number[]): void {
+    const numbers = [index, ARENA_TELL_CALLS.indexOf(call), ...args];
+    this.verb(V.view, this.brain.views.indexOf(kind), numbers.length, ...numbers.slice(0, 3));
+    if (numbers.length > 3) this.verb(V.more, ...numbers.slice(3));
+  }
+  private lineIndex(text: string): number { const i = this.brain.lines.indexOf(text); if (i < 0) throw new Error(`Titan law: line ${text}`); return i; }
+  private feed(text: string): void { if (text.length > 0) this.verb(V.line, this.lineIndex(text)); }
+  private strike(name: typeof TITAN_STRIKES[number], x: number, y: number, z: number, damage: number, line: string, thrown: boolean): void {
+    this.verb(V.strike, this.brain.strikes.indexOf(name), x, y, z, damage); this.verb(V.more, this.lineIndex(line), thrown ? 1 : 0);
+  }
+  private bolt(x: number, z: number): void { this.verb(V.bolt, x, z); this.m['look.flash'] = 1; }
+  /** The fight's ignite command (its program's `commands.ignite`), lit where the program puts it. */
+  private ignite(x: number, z: number): void {
+    const project = this.deps.author.prepareWorld;
+    if (project === undefined) throw new Error('Missing encounter command transport');
+    const binding: V2ActionBinding = { identity: 'arena', handle: 1, targets: new Map([[1, { identity: 'field', kind: 'cell-field' }]]), operations: new Set([V2_ACTION_OPS.ignite]),
+      maxCommands: 1, bounds: { coordinate: Number.MAX_VALUE, velocity: 0 } };
+    const prepared = project(this.data.commands.ignite, { x, z }, new Map([[1, binding]])), action = prepared.actions[0];
+    if (Object.keys(prepared.values).length > 0 || prepared.actions.length !== 1 || action === undefined || action.kind !== 'ignite') throw new Error('Invalid encounter command result');
+    prepared.accept();
+    this.verb(V.ignite, action.x, action.z);
+  }
+
+  // ---- the riders: list index i is the i-th site with a rider, in site order (its add handle is its site) ----
+  private sites(): number[] { const on = this.m['riders.on'] ?? 0, out: number[] = []; for (let i = 0; i < this.data.supportSites.length; i++) if (bit(on, i)) out.push(i); return out; }
+  private setRider(site: number, on: boolean): void { const word = this.m['riders.on'] ?? 0; this.m['riders.on'] = on === bit(word, site) ? word : on ? word + 2 ** site : word - 2 ** site; }
+  private clearRiders(): void {
+    for (const site of this.sites()) { this.tell('lane', site, 'hide'); this.verb(V.retire, site, this.f[`add.${String(site)}.alive`] === 1 ? 0 : 1); this.setRider(site, false); }
+  }
+  private setBroke(on: boolean): void { this.life.event('support', { hp: this.lv('hp'), broke: Number(on) }); }
+
+  // ---- the entries ----
+  private entry(signal: string): readonly TitanStep[] {
+    const f = this.f, arg = f['arg'] ?? 0;
+    switch (signal) {
+      case 'reset': return this.reset(arg);
+      case 'intro': return [{ run: () => { this.intro(arg, f['flag'] === 1); } }];
+      case 'begin': return this.phaseEffects('begin', arg);
+      case 'phase': return this.phaseEffects('phase', arg);
+      case 'victory': return this.victory();
+      case 'update': return this.update();
+      case 'hit': return [{ run: () => { this.hit(); } }];
+      case 'clamp': return [{ run: () => { this.life.event('clamp', { share: arg }); } }];
+      case 'guard': return [{ run: () => { this.life.event('invulnerable', { amount: arg }); } }];
+      case 'tie': return [{ run: () => { this.life.event('tied', { amount: 1 }); } }];
+      case 'seal': return [{ run: () => { this.life.event('seal', { amount: arg }); } }];
+      case 'think': case 'act': return [];
+      default: throw new Error(`Titan law: no entry ${signal}`);
+    }
+  }
+
+  private reset(phase: number): TitanStep[] {
+    const d = this.data;
+    return [
+      { run: () => {
+        this.life.restart({ phase, share: d.phases[phase]?.at ?? 1, tied: this.lv('tied'), sealed: this.lv('sealed') }); this.clocks.reset();
+        this.m['boundary.mask'] = 0;
+        Object.assign(this.s.pose, d.pose); this.m['look.alpha'] = 1; this.m['look.dome'] = 0; this.m['look.visible'] = 0;
+        this.tell('spear', 0, 'hide'); this.tell('fork', 0, 'hide');
+      } },
+      { run: () => { this.clearRiders(); } },
+      { run: () => {
+        this.setBroke(false); this.s.states.support.reset();
+        this.verb(V.fieldClear); this.m['fire.clear'] = 1; this.m['fire.on'] = 0;
+        this.clocks.set(d.clocks.clear); d.clocks.landings.forEach((_row, i) => { this.tell('chain', i, 'hide'); });
+      } },
+      { run: () => {
+        const gate = this.s.states.gate;
+        gate.event('arm', { [d.whirls.gate.inputs.mask]: 0 });
+        d.whirls.gate.slots.forEach((slot, i) => { this.verb(V.mover, i, 0, gate.value(slot.weight)); });
+      } },
+    ];
+  }
+
+  private intro(t: number, short: boolean): void {
+    const d = this.data, ev = d.script.fight.retainEvents.intro;
+    if (this.m['look.visible'] !== 1) this.m['look.visible'] = 1;
+    if (this.life.event('introClock', { t })['zzzzIntroTick'] === 1) {
+      const answer = this.life.event('intro', { t, amount: Number(short) });
+      this.s.pose['rise'] = this.lv(ev.rise); this.s.pose['kneel'] = this.lv(ev.kneel);
+      this.m['look.alpha'] = this.lv(ev.alpha); this.m['look.flash'] = answer['flash'] ?? this.m['look.flash'] ?? 0;
+      if (answer['strike'] === 1) this.bolt(d.arena.center.x + d.view.introBolt.x, d.arena.center.z + d.view.introBolt.z);
+    }
+    this.verb(V.focus, this.f['headX'] ?? 0, this.f['headY'] ?? 0, this.f['headZ'] ?? 0);
+  }
+
+  /** begin and enterPhase: the life's row (kept in the step slots across rounds), then its effects. */
+  private phaseEffects(event: 'begin' | 'phase', phase: number): TitanStep[] {
+    const d = this.data, m = this.m;
+    return [
+      { run: () => {
+        const row = this.life.event(event, { phase });
+        this.clocks.set({ mode: row['mode'] ?? 0, cd: row['cd'] ?? 0 }); this.tell('spear', 0, 'hide'); this.tell('fork', 0, 'hide');
+        const p = this.s.pose; p['bend'] = d.pose.bend; p['raise'] = d.pose.raise; p['rise'] = row['rise'] ?? p['rise'] ?? 0;
+        this.s.states.gate.event('arm', { [d.whirls.gate.inputs.mask]: (row['mask'] ?? 0) | 0 });
+        m['step.riders'] = row['arm'] ?? 0; m['step.mask'] = row['spread'] ?? 0; m['step.chains'] = row['index'] ?? -1;
+      } },
+      { run: () => { if (m['step.riders'] === 1) this.setBroke(false); this.clearRiders(); } },
+      { run: () => {
+        if (m['step.riders'] !== 1) return;
+        d.supportSites.forEach((site, i) => {
+          this.verb(V.add, i, site.x, site.z, 0); this.setRider(i, true);
+          const ps = this.s.states.riders[i]; ps?.reset();
+        });
+      } },
+      { run: () => {
+        if (m['step.mask'] !== 1) return;
+        m['fire.on'] = 1;
+        for (const seed of d.seeds) this.ignite((this.f['playerX'] ?? 0) + seed.x, (this.f['playerZ'] ?? 0) + seed.z);
+      } },
+      { run: () => { this.feed(d.phaseLines[m['step.chains'] ?? -1] ?? ''); } },
+    ];
+  }
+
+  private victory(): TitanStep[] {
+    const d = this.data;
+    return [
+      { run: () => {
+        this.life.event('victory');
+        this.clocks.set({ mode: 0 }); this.tell('spear', 0, 'hide'); this.tell('fork', 0, 'hide');
+        this.clocks.set(d.clocks.clear); d.clocks.landings.forEach((_row, i) => { this.tell('chain', i, 'hide'); });
+      } },
+      { run: () => { this.clearRiders(); } },
+      { run: () => { this.verb(V.fieldOut); this.m['fire.on'] = 0; this.s.states.gate.event('arm', { [d.whirls.gate.inputs.mask]: 0 }); } },
+    ];
+  }
+
+  private hit(): void {
+    const f = this.f, flag = f['flag'] ?? 0;
+    if (flag > 0) {
+      // an add's share: its rider law's damage event while it rides (no rider: whole damage)
+      const site = flag - 1, ps = this.s.states.riders[site];
+      const k = ps !== undefined && bit(this.m['riders.on'] ?? 0, site)
+        ? ps.event('damage', { x: f['hitX'] ?? 0, z: f['hitZ'] ?? 0, px: f['playerX'] ?? 0, pz: f['playerZ'] ?? 0, radius: f['arg'] ?? 0 })['alpha'] ?? 1 : 1;
+      this.verb(V.multiplier, k); return;
+    }
+    const answer = this.life.event('damage', { amount: f['arg'] ?? 0, mode: this.clocks.value('mode') });
+    if (answer['show'] === 1) this.verb(V.toast, this.lineIndex(this.data.immuneLines[answer['index'] ?? 0] ?? ''));
+    if (answer['flash'] === 1) this.m['look.flash'] = 1;
+  }
+
+  // ---- update: the head (the life, the pose, the clocks and the spear), the couple, each rider, the dome, each chain,
+  //      the tail (the tells' clock, the whirlwinds, the fire) ----
+  private update(): TitanStep[] {
+    const riders: TitanStep[] = [];
+    for (let i = this.data.supportSites.length - 1; i >= 0; i--) riders.push({ run: () => { this.rider(i); } });
+    return [{ run: () => { this.head(); }, draws: true }, { run: () => { this.couple(); }, draws: true }, ...riders,
+      { run: () => { this.dome(); } }, ...this.data.clocks.landings.map((_row, k) => ({ run: () => { this.chain(k); } })), { run: () => { this.tail(); } }];
+  }
+  private get early(): boolean { return bit(this.m['step.mask'] ?? 0, 18); }
+  private head(): void {
+    const d = this.data, f = this.f, m = this.m, dt = f['dt'] ?? 0, t = f['arg'] ?? 0, fighting = f['flag'] ?? 0, boss = f['boss'] ?? 0;
+    for (const slot of STEP_SLOTS) m[slot] = 0;
+    const decision = this.life.step(dt, { px: f['playerX'] ?? 0, pz: f['playerZ'] ?? 0, cx: d.arena.center.x, cz: d.arena.center.z, radius: d.place.arenaRadius,
+      mounted: f['mounted'] ?? 0, fighting, mode: this.clocks.value('mode'), engaged: Number(boss >= 2 && boss <= 4), storm: f['storm'] ?? 0,
+      armed: Number(boss === 1), victory: Number(boss === 5) });
+    m['step.think'] = decision.dt;
+    if (decision.dt > 0) { m['boundary.mask'] = this.lv(this.step.mask); if (decision.values['show'] === 0) { m['look.visible'] = 0; m['look.dome'] = 0; } }
+    if (m['look.visible'] !== 1 && this.lv('victoryT') < 0) { m['step.mask'] = BIT_EARLY; return; }
+    const { viewRead, alpha, flash, fightDraw } = this.s;
+    Object.assign(viewRead, { fighting, victoryT: this.lv('victoryT'), phase: this.lv('phase'), domeBroken: this.lv('broke'), open: this.lv('open'), flash: f['flash'] ?? 0 });
+    alpha.value = m['look.alpha'] ?? 1; flash.value = m['look.flash'] ?? 0;
+    fightDraw.evaluate({ time: t, delta: dt, values: {} });
+    m['look.alpha'] = alpha.value; m['look.flash'] = flash.value;
+    m['look.dome'] = Number(m['look.visible'] === 1 && this.lv(this.step.dome) === 1);
+    if (this.lv(this.step.active) === 1 && this.lv('fighting') === 1) {
+      const step = this.clocks.step(dt, { phase: this.lv('phase'), fighting, px: f['playerX'] ?? 0, pz: f['playerZ'] ?? 0 }, this.rng);
+      if (this.lv(this.step.weapon) === 1 && step.values[d.clocks.spear] === 1) this.spear(step.values);
+      m['step.dt'] = step.dt;
+      if (this.lv(this.step.arm) === 1 && step.dt > 0) m['step.mask'] = BIT_RIDERS;
+      if (this.lv(this.step.spread) === 1 && step.dt > 0) {
+        let chains = 0;
+        d.clocks.landings.forEach((row, k) => { if (step.values[row.strike] === 1) chains += 2 ** k; if (step.values[row.hurt] === 1) chains += 2 ** (k + 8); });
+        m['step.chains'] = chains;
+      }
+    }
+  }
+  private spear(answer: Frame): void {
+    const d = this.data, m = this.m, n = (key: string): number => { const value = answer[key]; if (value === undefined) throw new Error('Missing attack decision'); return value; };
+    m['spear.x'] = this.clocks.value('x'); m['spear.z'] = this.clocks.value('z');
+    const x = m['spear.x'], z = m['spear.z'];
+    if (n('strike') === 1) {
+      const y = m['spear.y'] = this.deps.ground(x, z); this.bolt(x, z);
+      if (n('hurt') === 1) this.strike('spear', x, y, z, d.tuning.spearDamage, d.lines.spear, true);
+      if (n('spread') === 1) this.ignite(x, z);
+    }
+    if (n('stuck') === 1) this.feed(d.lines.spearStuck);
+  }
+  private couple(): void {
+    const m = this.m, f = this.f, word = m['step.mask'] ?? 0;
+    if (!bit(word, 19)) return;
+    const sites = this.sites(), hp = this.lv('hp'), invuln = Number(this.lv('invuln') === 1);
+    const frame = { dt: m['step.dt'] ?? 0, px: f['playerX'] ?? 0, pz: f['playerZ'] ?? 0, hp, invuln };
+    const state = this.s.states.support.project({ ...frame, count: sites.length }, this.rng,
+      sites.map(site => ({ x: f[`add.${String(site)}.x`] ?? 0, z: f[`add.${String(site)}.z`] ?? 0, hit: f[`add.${String(site)}.alive`] ?? 0, mode: this.s.states.riders[site]?.value('mode') ?? 0 })));
+    const selected = sites[state['index'] ?? -1];
+    if (selected !== undefined) {
+      const ps = this.s.states.riders[selected];
+      ps?.set(this.data.support.commit); ps?.set(Object.fromEntries(['x0', 'z0', 'x1', 'z1'].map(key => [key, state[key] ?? 0] as const)));
+    }
+    this.life.event('support', { hp: state['hp'] ?? hp, broke: this.lv('broke') });
+    m['step.hp'] = hp; m['step.riders'] = sites.length;
+    m['step.mask'] = BIT_RIDERS + (state['mask'] ?? 0) + (state['broke'] === 1 ? BIT_BROKE : 0) + (invuln === 1 ? BIT_INVULN : 0);
+  }
+  private rider(i: number): void {
+    const d = this.data, m = this.m, f = this.f, word = m['step.mask'] ?? 0;
+    if (!bit(word, 19) || i >= (m['step.riders'] ?? 0)) return;
+    const site = this.sites()[i];
+    if (site === undefined) throw new Error(`Titan law: no rider at list index ${i}`);
+    if (bit(word, i)) {
+      this.tell('lane', site, 'hide'); this.verb(V.retire, site, 1); this.setRider(site, false);
+      this.feed(riderBreakLine(d, this.sites().length)); return;
+    }
+    const ps = this.s.states.riders[site], ax = f[`add.${String(site)}.x`] ?? 0, az = f[`add.${String(site)}.z`] ?? 0;
+    if (ps === undefined) throw new Error('Titan law: no rider law');
+    const answer = ps.project({ dt: m['step.dt'] ?? 0, px: f['playerX'] ?? 0, pz: f['playerZ'] ?? 0, hp: m['step.hp'] ?? 0, invuln: Number(bit(word, 17)), ax, az });
+    const n = (key: string): number => { const value = answer[key]; if (value === undefined) throw new Error('Missing support decision'); return value; };
+    for (const [slot, channel] of Object.entries(d.support.actors?.memory ?? {})) this.verb(V.addMark, site, this.brain.marks.indexOf(slot), n(channel));
+    if (n('show') === 1) this.tell('lane', site, 'lane', ps.value('x0'), ps.value('z0'), ps.value('x1'), ps.value('z1'), 4.2, n('alpha')); else this.tell('lane', site, 'hide');
+    if (n('hurt') === 1) this.strike('wind', ax, this.deps.ground(ax, az), az, d.tuning.chargeDamage, d.lines.charge, true);
+  }
+  private dome(): void {
+    if (bit(this.m['step.mask'] ?? 0, 16) && this.lv('broke') !== 1) { this.setBroke(true); this.m['look.flash'] = 1; }
+  }
+  private chain(k: number): void {
+    const d = this.data, row = d.clocks.landings[k], chains = this.m['step.chains'] ?? 0;
+    if (row === undefined || this.early || !bit(chains, k)) return;
+    const x = this.clocks.value(row.x), z = this.clocks.value(row.z);
+    this.tell('chain', k, 'hide'); this.bolt(x, z); this.ignite(x, z);
+    if (bit(chains, k + 8)) this.strike('chain', x, this.f['playerY'] ?? 0, z, d.tuning.chainDamage, d.lines.chain, false);
+  }
+  private tail(): void {
+    if (this.early) return;
+    const d = this.data, f = this.f, m = this.m, t = f['arg'] ?? 0, dt = f['dt'] ?? 0, think = m['step.think'] ?? 0;
+    if (think > 0) this.life.event('tell', { t, mode: this.clocks.value('mode'), spearT: this.clocks.value('t'), chainLeft: this.clocks.value(d.clocks.left), bend: this.s.pose['bend'] ?? 0, raise: this.s.pose['raise'] ?? 0 });
+    const live = Number(f['flag'] === 1 && this.lv('victoryT') < 0), gate = this.s.states.gate, inputs = d.whirls.gate.inputs;
+    d.whirls.gate.slots.forEach((slot, i) => {
+      gate.project({ [inputs.delta]: dt, [inputs.live]: live, [inputs.ease]: d.whirls.ease, [inputs.index]: i });
+      this.verb(V.mover, i, gate.value(slot.shown) === 1 ? 1 : 0, gate.value(slot.weight));
+    });
+    this.verb(V.moversStep, live, think);
+    if (m['fire.on'] === 1 && live === 1) this.verb(V.fieldStep, 1, think);
+  }
 }
