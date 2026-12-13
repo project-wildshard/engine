@@ -1,6 +1,7 @@
-// HOST-AUDIT D steps: a host the engine deleted is refused by name wherever a native world names it, a family section or
-// a kept plan file, before anything is read. HA17: `riding.mounted`, whose place the declared mount (a species row's
-// `mount`) stands in.
+// HOST-AUDIT D steps: a host the engine deleted is refused wherever a native world names it, a family section or a kept
+// plan file, before anything is read. HA17: `riding.mounted`, whose place the declared mount (a species row's `mount`)
+// stands in. Since format 0.113 (HA17's format half) the format's own host list refuses the name, before the engine's
+// by-name check (`DELETED_HOSTS`) is reached; the refusal still names it.
 import { expect, test } from 'vitest';
 import { standingHosts } from '../src/server/game/shardfile/nativeAssembly';
 import { standsDeclaredMount } from '../src/server/game/shardfile/declaredMountStep';
@@ -16,15 +17,15 @@ function product(sections: Readonly<Record<string, unknown>>, files: Readonly<Re
 }
 const riding = (hosts: readonly unknown[]): ShardFolder => product({ 'server/world': WORLD, 'server/riding': { version: 1, hosts } });
 
-test('HA17: a riding section naming riding.mounted is refused by name; the roster alone stands', async () => {
+test('HA17: a riding section naming riding.mounted is refused, naming it; the roster alone stands', async () => {
   await expect(standingHosts(riding([{ host: 'riding.roster' }, { host: 'riding.mounted', profile: { file: 'riding/profile.json' } }])))
-    .rejects.toThrow(/riding\.mounted, deleted \(HOST-AUDIT HA17\)/);
+    .rejects.toThrow(/Invalid type: Expected .*but received "riding\.mounted"/s);
   expect((await standingHosts(riding([{ host: 'riding.roster' }]))).map(row => row.host)).toEqual(['riding.roster']);
 });
 
-test('HA17: a kept plan file naming riding.mounted is refused by name', async () => {
+test('HA17: a kept plan file naming riding.mounted is refused, naming it', async () => {
   const plan = { kind: 'native-assembly', ...WORLD, version: undefined, features: [{ host: 'riding.roster' }, { host: 'riding.mounted', profile: { file: 'riding/profile.json' } }] };
-  await expect(standingHosts(product({}, { [PLAN_FILE]: plan }))).rejects.toThrow(/riding\.mounted, deleted \(HOST-AUDIT HA17\)/);
+  await expect(standingHosts(product({}, { [PLAN_FILE]: plan }))).rejects.toThrow(/Invalid type: Expected .*but received "riding\.mounted"/s);
 });
 
 test('HA17: the declared mount stands beside any roster whose species declares a mount', () => {

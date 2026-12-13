@@ -34,5 +34,7 @@ export function frozenDecisionWorkerFolder(input:Shardfile,moduleBytes:Uint8Arra
   // the sim budget the product declared covered its one guest exactly; it covers the v2 guest the same way
   const sim=(frozen as {budgets?:{sim?:{resident:number;compressed:number}}}).budgets?.sim;if(sim!==undefined){sim.resident+=moduleBytes.length-before;sim.compressed+=moduleBytes.length-before;}}
  if(frozen.requires!==undefined)Reflect.deleteProperty(frozen.requires,'sdk');
+ // HA29 (format 0.113 refuses the key): the frozen product's fights still carry the deleted `respawn`
+ for(const row of (frozen as {encounters?:Record<string,unknown>[]}).encounters??[])Reflect.deleteProperty(row,'respawn');
  return {shard:parseShardfile(frozen),assets};
 }
