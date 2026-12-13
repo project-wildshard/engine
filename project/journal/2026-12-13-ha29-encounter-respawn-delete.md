@@ -22,3 +22,12 @@ grep missed it (it names neither the slice nor the corpus). The fixture now hold
 repair writes it: `sections/world/waypoints.json` added, the encounter row without `respawn`, both section rows,
 `build.sourceHash` and validation.json's `indexHash` recomputed, all canonical JSON. The source hash is computed with
 the format's own `writtenSourceBytes`, which reproduces the old declared hash on the old bytes.
+
+Second fix forward (v0.1.145 held at cook prefill): proof-stranger r3 (0.0.3, format 0.101) is live on the catalogue
+but has no engine pin, no grid cell and no production-catalogue row. My 27-head replay never saw it, and cook prefill
+refused it: "Encounter fixture.dragon.fight: no world/waypoints respawn post names it". Uploads are frozen during the
+train, so the engine reads the old field again for such files. A fight a post names still retries at the post. A fight
+no post names keeps its row's own `respawn` when that field is a pose. Only a fight with neither is refused. The D
+step's deletion of the engine read waits until no live original names the field, not just no pin or production head.
+Proof: release-prod-play's player over every live, staging and preview head the API serves (29, proof-stranger
+included) advanced all 29 by 600 room ticks on this tree.

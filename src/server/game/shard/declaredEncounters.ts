@@ -13,17 +13,27 @@ interface Respawn { at: [number, number, number]; yaw: number }
 /** An encounter row with its retry place known. */
 export type PostedEncounter = Omit<EncounterRow, 'respawn'> & { respawn: Respawn };
 
-/** HOST-AUDIT HA29 (the D step): the shard's encounters, each retrying at the `world/waypoints` respawn post naming it.
- *  A row's own `respawn` (`combat.encounter-respawn`, deprecated at format 0.110) is no longer read: every engine-pinned
- *  head writes its posts. One with no post is refused by name. */
+/** An old original's own `respawn` (`combat.encounter-respawn`, format 0.110 and before), when it is a pose. */
+function ownRespawn(row: { readonly respawn?: unknown }): Respawn | undefined {
+  const own = row.respawn;
+  if (typeof own !== 'object' || own === null) return undefined;
+  const { at, yaw } = own as { at?: unknown; yaw?: unknown };
+  if (!Array.isArray(at) || at.length !== 3 || !at.every(n => typeof n === 'number' && Number.isFinite(n))) return undefined;
+  if (typeof yaw !== 'number' || !Number.isFinite(yaw)) return undefined;
+  return { at: [at[0] as number, at[1] as number, at[2] as number], yaw };
+}
+
+/** HOST-AUDIT HA29: the shard's encounters, each retrying at the `world/waypoints` respawn post naming it. A live
+ *  original from before the posts (no engine pin, no grid cell, stored on the catalogue) still carries its row's own
+ *  `respawn`, so a row no post names keeps that one; with neither it is refused by name. */
 export function postedEncounters(shard: Shardfile, sections: ReadonlyMap<string, unknown> = outputDescriptor(shard)?.sections ?? new Map()): PostedEncounter[] {
   const rows: readonly (EncounterRow & { readonly respawn?: unknown })[] = shard.encounters;
   let posts: ReturnType<typeof sectionWaypoints> | undefined;
   return rows.map((row): PostedEncounter => {
     const post = (posts ??= sectionWaypoints(shard.spawn, sections)).encounterRespawn(row.id);
-    if (post === undefined) throw new Error(`Encounter ${row.id}: no world/waypoints respawn post names it`);
+    const respawn: Respawn | undefined = post === undefined ? ownRespawn(row) : { at: [post.pose.x, post.pose.y, post.pose.z], yaw: post.pose.yaw };
+    if (respawn === undefined) throw new Error(`Encounter ${row.id}: no world/waypoints respawn post names it`);
     const { respawn: _old, ...kept } = row;
-    const respawn: Respawn = { at: [post.pose.x, post.pose.y, post.pose.z], yaw: post.pose.yaw };
     return Object.assign(structuredClone(kept), { respawn });
   });
 }
