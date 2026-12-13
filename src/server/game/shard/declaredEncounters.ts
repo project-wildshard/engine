@@ -36,10 +36,12 @@ export function installDeclaredEncounters(sim: SimHost, rows: readonly PhaseEnco
   // row owns could never begin, so it is refused by name
   for (const row of rows) if (row.scripted === true && !decisionOwned.has(row.id)) throw new Error(`Encounter ${row.id} is scripted, and no decision row binds it to begin it`);
   // each row keeps the retry place `postedEncounters` read from its post. The format no longer carries one (HA29, format
-  // 0.113 refuses the key), so the row is checked without it and the place is put back after
+  // 0.113 refuses the key), so the row is checked without it and the place is put back after, just before `phases`,
+  // where 0.112's schema kept it: a room's state walks the row's keys in order, and Ring 1's digests read that order
   const checked: PhaseEncounterSpec[] = v.parse(EncountersSchema, rows.map(({ respawn: _place, ...row }) => row)).map((row, at) => {
     const spec = rows[at]; if (spec === undefined) throw new Error('Missing encounter row');
-    return Object.assign(row, { respawn: spec.respawn });
+    const keys = Object.entries(row).flatMap(([key, value]): [string, unknown][] => key === 'phases' ? [['respawn', spec.respawn], [key, value]] : [[key, value]]);
+    return Object.fromEntries(keys) as unknown as PhaseEncounterSpec;
   });
   for (const row of checked) {
     if (!sim.entities.has(row.entity) || sim.adapters.has(`encounter.${row.id}`)) throw new Error('Missing actor or already installed encounter');
