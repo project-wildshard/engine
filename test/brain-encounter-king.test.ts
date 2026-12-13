@@ -25,12 +25,16 @@ import type { ArenaRoomDoorRows } from '../src/server/game/boss/arenaRoomNative'
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { phasedLawBrain } from './helpers/phasedLawBrain';
+import { goldenKingModule } from './helpers/goldenKingModule';
+import { installPortableMath } from '../src/shared/engine/core/portableMath';
 
-// HOST-AUDIT HA18 step 4: the King's live room (`installArenaRoom` over `installBossRow`) and the engine's brain
-// encounter, on one room and one level, each on its own host. The brain encounter's row has the reference brain (the
-// King's law on the brain frame) and the room's floor as a `floor`; every step the two hosts take the same commands and
-// blows and must stand the same: the boss's state, every body, every player, the `ai` stream, the floor and the door,
-// through the intro, the phases, deaths and a save restored mid-fight on both.
+// HOST-AUDIT HA18 steps 4-5: the King's live room (`installArenaRoom` over `installBossRow`) and the engine's brain
+// encounter, on one room and one level, each on its own host. The brain encounter's row has the King's brain (his law
+// as Nalati's AssemblyScript module) and the room's floor as a `floor`; every step the two hosts take the same commands
+// and blows and must stand the same: the boss's state, every body, every player, the `ai` stream, the floor and the door,
+// through the intro, the phases, deaths and a save restored mid-fight on both. The realm steps on the sim's portable
+// Math, as a server's does (the module's sin, cos, atan2 and hypot are its twins).
+installPortableMath();
 const king = v.parse(ArenaKingRowsSchema, (await nalatiPin.product.json<{ king: unknown }>('combat/titan-fight.json')).king);
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
@@ -47,6 +51,8 @@ const definition = { ...king.encounter, intro: 0.2, introShort: 0.1, reward: {} 
 const profile = parseBossProfile(fightRows.profile);
 if (profile.pattern !== 'arena') throw new Error('The King is an arena fight');
 const law = phasedLawBrain(profile.fight as PhasedBossRow);
+// HA18 step 5: the brain's program is the King's module in AssemblyScript (Nalati's `behaviour/goldenKing.as`)
+const kingModule = await goldenKingModule(law.brain, ORIGIN);
 const ground = new ArenaRoomGround(roomRows), { cover, pedestal } = roomRows;
 const FLOOR: Floor = { at: [ORIGIN.x, ORIGIN.y, ORIGIN.z], half: roomRows.halfWidth, cells: roomRows.sandCells, material: 'sand', publish: 15, raised: [
   { shape: 'box', at: [cover.x, cover.z], half: [cover.wid / 2 + 0.65, cover.len / 2 + 0.6], height: cover.plinthH },
@@ -92,7 +98,7 @@ function oldRoom(host: SimHost, portal: boolean): Room {
 function brainRoom(host: SimHost, portal: boolean): Room {
   const { seal, ports } = lend(host), live: { fight: ReturnType<typeof installBrainEncounter<Body>> | null } = { fight: null };
   const doors = portal ? floorRoomDoors(host, 'room.king', portalOf(host), roomRows, () => live.fight?.floor.floor.heights ?? new Float32Array(), () => live.fight?.boss.engaged === true) : undefined;
-  const fight = installBrainEncounter<Body>(host, { step: 'room.king', row: definition.id, definition, brain: law.brain, hazards: law.hazards, program: law.reference,
+  const fight = installBrainEncounter<Body>(host, { step: 'room.king', row: definition.id, definition, brain: law.brain, hazards: law.hazards, program: kingModule.program(host),
     floor: FLOOR, material: 'sand', wire: `sand.${roomRows.id}`, strikes: { cuts: fightRows.cuts, hazards: fightRows.hazards }, damageTag: fightRows.damageTag,
     inArena: p => ground.inChamber(p) && p.z < fightRows.maxZ, reward: fightRows.reward, respawn: fightRows.respawn, yaw: fightRows.yaw },
   { ...ports, waiting: p => ground.inDromos(p), ...(doors === undefined ? {} : { doors: { advance: doors.advance, snapshot: doors.snapshot, restore: doors.restoreSaved } }) });
@@ -139,7 +145,7 @@ function compare(steps: number, { saveAt, portal = false }: { saveAt?: number; p
     for (let tick = 0; tick < steps; tick++) {
       for (const r of rooms) pilot(r.host, tick, portal);
       const [a, b] = rooms.map(r => r.read());
-      if (a !== b) { expect({ tick, brain: b?.slice(0, 6000) }).toEqual({ tick, brain: a?.slice(0, 6000) }); }
+      if (a !== b) { let at = 0; while (at < (a?.length ?? 0) && a?.[at] === b?.[at]) at++; const from = Math.max(0, at - 300); expect({ tick, at, brain: b?.slice(from, at + 300) }).toEqual({ tick, at, brain: a?.slice(from, at + 300) }); }
       if (a !== undefined) {
         seen.push(a.split(' ', 2).join(' '), a.split(' ')[2] ?? '');
         // what the pilot reached: a piled floor, a hurt player, an add standing, the door both ways

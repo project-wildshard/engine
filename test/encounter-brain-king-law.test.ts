@@ -5,6 +5,10 @@ import {phasedBossFight,type PhasedBossBody,type PhasedBossBrain,type PhasedBoss
 import {brainFight,type BrainFight} from '../src/server/engine/ai/encounterBrain';
 import type {BossScript} from '@wildshard/engine/ai/BossBrain';
 import {phasedLawBrain} from './helpers/phasedLawBrain';
+import {goldenKingModule} from './helpers/goldenKingModule';
+import {installPortableMath} from '../src/shared/engine/core/portableMath';
+import {Scope} from '../src/shared/engine/app/scope';
+import type {SimHost} from '@wildshard/engine/sim';
 import KING from './fixtures/encounter-brain/king-law-row.json';
 
 // HOST-AUDIT HA18: the King's law as an in-step brain plays the old fight tick for tick. One pilot drives both: the old
@@ -12,8 +16,11 @@ import KING from './fixtures/encounter-brain/king-law-row.json';
 // the same fake bodies, floor and ports, and a shared stream that the host's spawns also draw (the pessimistic case for
 // the brain's draw order). Every port call, every body's state and the stream's state are logged per step; the logs
 // must match line for line, through intro, the three phases, the adds, rings, pour, sweep, a checkpoint resume and the
-// victory, and through a brain saved and restored mid-fight.
+// victory, and through a brain saved and restored mid-fight. HA18 step 5: the brain's program is the King's module in
+// AssemblyScript (Nalati's `behaviour/goldenKing.as`), on the sim's portable Math as a stepping realm is.
+installPortableMath();
 const ROW=KING as unknown as PhasedBossRow,DT=1/60,o=ROW.origin;
+const LAW=phasedLawBrain(ROW),KING_MODULE=await goldenKingModule(LAW.brain,o);
 
 class Body implements PhasedBossBody {
   readonly position=new Vector3();yaw=0;hp:number;readonly maxHp:number;hidden=false;readonly mem:Record<string,number>={};
@@ -75,7 +82,7 @@ function side(kind:'law'|'brain',seed:number):Side {
     rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),
   };
   if(kind==='law'){const fight=phasedBossFight(ROW,ports);return {script:fight.script,king:fight.body,adds:fight.adds,log,stream,player};}
-  const {brain,hazards,reference}=phasedLawBrain(ROW);
+  const {brain,hazards}=LAW,scope=new Scope('king-module'),reference=KING_MODULE.program({scope,groundHeightAt:()=>0} as unknown as SimHost);
   let fight:BrainFight<Body>=brainFight({brain,hazards,ground:o.y},reference,stream,ports);
   const script:BossScript=new Proxy({} as BossScript,{get:(_t,key)=>(fight.script as unknown as Record<PropertyKey,unknown>)[key]});
   const saveLoad=():void=>{

@@ -48,3 +48,24 @@ chamber's edge (where the bilinear sand bleeds) reads the same too.
 The compare's third test starts both players at the door outside: the
 portal walks them down, the fight runs to its third phase, a fall
 reopens the door, and a save at tick 1500 restores the doors on both.
+
+## The law in AssemblyScript (step 5a, king-full-5)
+
+`test/fixtures/encounter-brain/goldenKing.as` is the King's law as the
+module Nalati will ship (`behaviour/goldenKing.as`): the reference
+brain translated line for line, the King's numbers written in, the
+arena's origin a projection param. `test/helpers/goldenKingModule.ts`
+compiles it with sharddev's real compiler (pinned) and both compares
+now run it in place of the reference program. All green the first time
+it ran whole: the 36000 ticks, the checkpoint resume, both mid-fight
+saves, the portal. A one-number mutation (the ranged armour 0.5 to
+0.51) turns the law compare red at step 255.
+
+What the v2 frame taught, for the next module: it allocates nothing
+(a `StaticArray` pulls in `memory.fill`, which admission refuses), so
+tables are `memory.data` behind small unmanaged views; reading a field
+the frame does not carry traps (the body's fields and marks come only
+while there is a body), so the module asks `present` first; and the
+realm must run the sim's portable Math, or AssemblyScript's twins of
+`atan2` and friends are an ulp off the old law's native ones. The
+compares now install it, as every server realm does.
