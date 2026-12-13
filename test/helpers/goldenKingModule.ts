@@ -1,6 +1,6 @@
 // oxlint-disable-next-line import/no-nodejs-modules -- the module's source is a fixture file.
 import { readFileSync } from 'node:fs';
-import { BRAIN_ENTRIES, BRAIN_FIELDS, type Brain } from '@wildshard/format/encounterBrain';
+import { brainEntries, BRAIN_FIELDS, type Brain } from '@wildshard/format/encounterBrain';
 import { SCRIPT_V2_REVISIONS } from '@wildshard/format/scriptAdmissionV2';
 import { parseReturnProjectionV2 } from '@wildshard/format/returnProjectionV2';
 import type { SimHost } from '@wildshard/engine/sim';
@@ -32,7 +32,7 @@ export function goldenKingNames(brain: Brain): { fields: Record<string, string>;
     channels[`v${String(i)}`] = `verb.${String(i)}`;
     for (let k = 1; k <= 5; k++) channels[`v${String(i)}${ARGS[k - 1] ?? ''}`] = `verb.${String(i)}.${String(k)}`;
   }
-  const signals: Record<string, string> = Object.fromEntries(Object.keys(BRAIN_ENTRIES).map(name => [name, name]));
+  const signals: Record<string, string> = Object.fromEntries(brainEntries(brain).map(name => [name, name]));
   // a shared module's other names, each once (a name the King reads too is his)
   const share = (into: Record<string, string>, prefix: string, names: readonly string[] = []): void => {
     const have = new Set(Object.values(into)); names.filter(name => !have.has(name)).forEach((name, i) => { into[`${prefix}${String(i)}`] = name; });

@@ -117,7 +117,7 @@ function play(s: Side, opts: { readonly saveAt?: number; readonly seconds?: numb
   let t = 0, phase = 0, step = 0, won = false;
   const flush = (label: string): void => {
     const f = s.fight, loan = f.viewLoan, whirls = loan.whirls.drawn.map(d => `${d.k},${d.shown},${d.x},${d.z}`).join('/');
-    const field = loan.field.modeCells.join('');
+    const field = Array.from(loan.field.modeCells).join('');
     out.push(`${step} ${label} ${s.log.join(' ; ')} || ${s.words()} || look ${f.lookWord().join(',')} || whirls ${whirls} || field ${field} || ${s.riders.map(r => r.state()).join(' | ')} || rng${s.stream.snapshot().state} hp${f.hpFrac} sh${f.shielded} d${f.dead} in${f.inArena(s.player)} tied${f.tied} m${s.mount.on}`);
     s.log.length = 0; step++;
   };

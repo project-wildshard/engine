@@ -84,6 +84,23 @@ export interface EncounterPorts<A extends EncounterBody> {
   /** Where the reward floats and where a fallen target comes back. */
   readonly rewardPoint: () => Vector3;
   readonly respawnPoint: () => { pos: Vector3; yaw: number };
+  /** HA18 (0.114): the target's mount, lent to a brain with `mount` (its `mounted` field, `dismount`, `steed`). */
+  readonly mount?: EncounterMount;
+  /** HA18 (0.114): the weather, lent to a brain with `weather` (its `storm` field, `bolt`, `sky`). */
+  readonly weather?: EncounterWeather;
+}
+/** HA18 (0.114): the target's seat: whether it rides, the throw out of the saddle, the mount's steadiness moved. */
+export interface EncounterMount {
+  readonly mounted: () => boolean;
+  readonly dismount: () => void;
+  readonly steed: (amount: number) => void;
+}
+/** HA18 (0.114): the weather a brain reads and writes: a storm on, a bolt at a point (the weather's strike event, its
+ *  flash, the wildlife told; the host's to raise), the sky forced to its clearing. */
+export interface EncounterWeather {
+  readonly storm: () => boolean;
+  readonly bolt: (x: number, z: number) => void;
+  readonly sky: () => void;
 }
 
 const MIN_PUSH = 0.1;
@@ -224,6 +241,11 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   const _p = new Vector3(), _h = new Vector3(), _down = new Vector3(0, -1, 0), _focus = new Vector3();
   const floorAt = (x: number, z: number): number => ports.arena.floorAt(x, z) ?? ground;
   const lane = new EncounterBrainLane(brain, program, random);
+  const { mount, weather } = ports;
+  if (brain.mount === true && mount === undefined) throw new Error('Encounter brain names a mount it was not lent');
+  if (brain.weather !== undefined && weather === undefined) throw new Error('Encounter brain names a weather it was not lent');
+  const seat = (): EncounterMount => { if (brain.mount !== true || mount === undefined) throw new Error('Encounter brain wrote a mount verb without its mount'); return mount; };
+  const sky = (): EncounterWeather => { if (brain.weather === undefined || weather === undefined) throw new Error('Encounter brain wrote a weather verb without its weather'); return weather; };
   // the body's brain, set once it is built below; the body verb binds it
   const bound = {} as { brain: EncounterBodyBrain<A> };
   /** A view called with exactly the count of numbers the brain gave (the page binding publishes what it is given). */
@@ -247,6 +269,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       brain.marks.forEach((field, i) => { frame[`mark.${i}`] = k.mem[field] ?? 0; });
     }
     if (hit !== undefined) Object.assign(frame, { hitX: hit.x, hitY: hit.y, hitZ: hit.z });
+    if (brain.mount === true && mount !== undefined) frame['mounted'] = mount.mounted() ? 1 : 0;
+    if (brain.weather !== undefined && weather !== undefined) frame['storm'] = weather.storm() ? 1 : 0;
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
     return frame;
   };
@@ -351,6 +375,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.ready: if (k !== null) { k.hidden = false; ports.body.ready(k, a); } break;
         case V.body: stand(a, b); break;
         case V.position: if (k !== null) { k.position.x = a; k.position.z = b; } break;
+        case V.dismount: seat().dismount(); break;
+        case V.steed: seat().steed(a); break;
+        case V.bolt: sky().bolt(a, b); break;
+        case V.sky: sky().sky(); break;
         default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
       }
     }
