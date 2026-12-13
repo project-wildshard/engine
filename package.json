@@ -929,7 +929,6 @@
     "./game/shardfile/forestPage": "./src/client/game/shardfile/forestPage.ts",
     "./game/looks/forestRoofMask": "./src/client/game/looks/forestRoofMask.ts",
     "./game/looks/forestWeather": "./src/client/game/looks/forestWeather.ts",
-    "./game/looks/forestGround": "./src/client/game/looks/forestGround.ts",
     "./game/quest/nativeInputs": "./src/server/game/quest/nativeInputs.ts",
     "./game/quest/serverChapters": "./src/server/game/quest/serverChapters.ts",
     "./game/quest/serverDoors": "./src/server/game/quest/serverDoors.ts",
