@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "389817116930cc60587a8525e80264c4a9bb2624f469b2e6c8c312010c385dec",
+  "catalogueHash": "3cd6eee98bba85feb1db4eb15caa7acdfb96b0b6e8ff0c389c25264a8fcd387d",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -623,9 +623,9 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 24,
-        "shardVersion": "0.0.23",
-        "hash": "3a2219b164b46d83c4257a7a8211e36c2c5a1afe1918df396f2172492b612908"
+        "uploadNumber": 26,
+        "shardVersion": "0.0.25",
+        "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d"
       },
       {
         "slug": "far-reach",
@@ -658,9 +658,9 @@
       {
         "slug": "nalati-grasslands",
         "name": "Nalati Grasslands",
-        "uploadNumber": 19,
-        "shardVersion": "0.0.18",
-        "hash": "b11269d7a42ee8fdb3f6683c02d10b936f4d3dcc008aa076cc486e681167ab60"
+        "uploadNumber": 22,
+        "shardVersion": "0.0.21",
+        "hash": "ce752298c5bd5846ae7bcbb3993eeb6e6a52b08c2eefdf1cb69cf84c8411c9e7"
       },
       {
         "slug": "nine-dragon-stack",
@@ -815,10 +815,10 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 24,
-      "shardVersion": "0.0.23",
-      "hash": "3a2219b164b46d83c4257a7a8211e36c2c5a1afe1918df396f2172492b612908",
-      "bytes": 98680832
+      "uploadNumber": 26,
+      "shardVersion": "0.0.25",
+      "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d",
+      "bytes": 98680320
     },
     {
       "slug": "far-reach",
@@ -850,10 +850,10 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 19,
-      "shardVersion": "0.0.18",
-      "hash": "b11269d7a42ee8fdb3f6683c02d10b936f4d3dcc008aa076cc486e681167ab60",
-      "bytes": 210089984
+      "uploadNumber": 22,
+      "shardVersion": "0.0.21",
+      "hash": "ce752298c5bd5846ae7bcbb3993eeb6e6a52b08c2eefdf1cb69cf84c8411c9e7",
+      "bytes": 210088960
     },
     {
       "slug": "nine-dragon-stack",
