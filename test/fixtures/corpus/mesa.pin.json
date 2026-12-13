@@ -1,18 +1,18 @@
 {
   "about": "J506: test/fixtures/corpus/mesa/ is `wildshard build` of this shard-brasscap commit less blobs/glb/ (engine's blob and push caps), written by node src/scripts/corpus-export.mjs --zone brasscap-mesa --as mesa. files and tree are the whole build's, as shard-format's corpus/exports/brasscap-mesa.pin.json gives them; kept is what engine holds. Do not edit it by hand: change shard-brasscap, then re-export.",
   "repo": "https://github.com/project-wildshard/shard-brasscap",
-  "commit": "9d885aac94f98aa6d6d5298da75aa5e077c3d70c",
+  "commit": "a17ad3007a0406493b1986d150c55bf80ec6ff9a",
   "floor": "4a6ff4ee9cc3081c7d5c3c71f9b5c65f1698427d",
   "folder": "test/fixtures/corpus/mesa",
-  "files": 223,
-  "tree": "88d5b10998eddd96285f39d3a8d4ebc580f69c160c3fa4857df112e7af6fc9ba",
+  "files": 225,
+  "tree": "dabb8b832a7e0196e425a61e48084c741e25c9b8194a95364ebd1266cf374d70",
   "omitted": {
     "prefix": "blobs/glb/",
     "files": 83,
-    "bytes": 19647524
+    "bytes": 9834748
   },
   "kept": {
-    "files": 140,
-    "tree": "a5b456b540cb25e1e00d0396b0afc177518a0949091e5bbdd9de748aef72db2e"
+    "files": 142,
+    "tree": "d3f56f9ae9c446db40238c8dc6373f41f7546b31439fb3cb768c24b437f2a3ce"
   }
 }

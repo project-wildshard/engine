@@ -28,6 +28,7 @@ import { loadRapier } from '../../src/shared/engine/physics/rapier';
 import type { ShardDecisions } from '../../src/server/game/shardfile/decisions';
 import { SIM_LEVEL } from './sim-level/level';
 import { frozenDecisionGuestV2, frozenLegacyGuest } from './sdk-built/scriptGuests';
+import { encounterPosts } from './encounterPosts';
 
 /** The guest's I/O base address, the one every existing test guest uses. */
 export const GUEST_IO = 16384;
@@ -108,7 +109,7 @@ export function decisionWorld(wasm: Uint8Array, script: ScriptInput = {}): Decis
   source.rows.strikes = [{ id: 'bump', shape: { kind: 'sphere', radius: 3 }, windup: 0.02, active: 0.05, recover: 0.02, cooldown: 0.02, range: 3, damage: 7, tags: ['dmg.melee'], weight: 1, speed: 0 }];
   source.creatures.spawns = ['actor.a', 'actor.b'].map((id, index) => ({ id, species: 'boar', variant: 'boar', brain: null, strike: null, seed: index + 1, scale: 1, at: [0, 0, 5 + index * 2], yaw: 0 }));
   source.encounters = ['actor.a', 'actor.b'].map((entity, index) => ({ id: `encounter.${index}`, entity, kind: 'boss', panel: null, name: entity, title: 'Test', retry: 'Retry',
-    arena: { at: [0, 0, 6], radius: 20 }, intro: 0, introShort: 0, respawn: { at: [0, 0, 0], yaw: 0 }, phases: [{ at: 1, name: 'Fight', caption: 'Fight', speed: 0, stopDistance: 0, turnRate: 2 }] }));
+    arena: { at: [0, 0, 6], radius: 20 }, intro: 0, introShort: 0, phases: [{ at: 1, name: 'Fight', caption: 'Fight', speed: 0, stopDistance: 0, turnRate: 2 }] }));
   source.state.shared = [{ id: HARNESS_IDS.phase, name: 'phase', type: 'i32', privacy: 'public', default: 0, min: 0, max: 3 }];
   source.quests.flags = ['done'];
   const moves = parseActorMoves([{ id: 'approach', kind: 'stalk', speed: 1, turn: 2, ground: true, altitude: 0, standOff: 0, ready: { kind: 'band', tolerance: 0.05 } }]);
@@ -117,7 +118,8 @@ export function decisionWorld(wasm: Uint8Array, script: ScriptInput = {}): Decis
     on: ['start', 'move.done', 'strike.done', 'hit', 'death'], reads: [], commands: ['move', 'strike', 'field', 'flag'], stateVersion: 1, state: [{ name: 'calls', type: 'i32', default: 0, scope: 'binding' }], params: {},
     actors: { a: 'actor.a', b: 'actor.b' }, moves: { approach: 'approach' }, strikes: { bump: 'bump' }, fields: { phase: 'phase' }, flags: { done: 'done' }, ...script }]);
   if (row === undefined) throw new Error('Missing harness script row');
-  return { source, assets: new Map([[hash, wasm]]), sections: new Map<string, unknown>([['sim/scripts', [row]], ['actors/moves', moves]]), script: row };
+  return { source, assets: new Map([[hash, wasm]]), sections: new Map<string, unknown>([['sim/scripts', [row]], ['actors/moves', moves],
+    ['world/waypoints', encounterPosts(source.encounters.map(fight => ({ id: fight.id, at: [0, 0, 0] })), source.spawn)]]), script: row };
 }
 
 const rapier = loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));

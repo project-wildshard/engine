@@ -26,6 +26,7 @@ import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor'
 import { emptyShardfile } from '../src/shared/host/author';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { builtFolder, runtimeAssets } from './fixtures/engine-lift/folder';
+import { withFightPost } from './fixtures/encounterPosts';
 
 const rows = JSON.parse(readFileSync('test/fixtures/dunes-of11b-rows.json', 'utf8')) as {
   rows: { species: ShardRows['species']; brains: ShardCreatures['brains']; strikes: ShardRows['strikes'] };
@@ -60,7 +61,7 @@ function declaring(source: Shardfile, ground: number): Shardfile {
   const parsed = parseShardfile({ ...base, rows: { ...base.rows, species, strikes: rows.rows.strikes, looks },
     creatures: { ...base.creatures, spawns: [{ id: BOSS, species: 'of20c.creature.boss', variant: 'dusk', brain: null, strike: 'sunscar.strider.horns', seed: 3, scale: 1, at, yaw: 0 }] },
     encounters: [{ id: FIGHT, entity: BOSS, kind: 'boss', panel: null, name: 'Dune Matriarch', title: 'Mother of the Sands', retry: 'Again',
-      start: 'spawned', arena: { at, radius: 30 }, intro: 0.25, introShort: 0.25, respawn: { at: [ARENA[0], ground, ARENA[1] + 20], yaw: 0 },
+      start: 'spawned', arena: { at, radius: 30 }, intro: 0.25, introShort: 0.25,
       phases: [{ at: 1, name: 'one', caption: 'She rises', speed: 0, stopDistance: 2, turnRate: 6 }, { at: 0.5, name: 'two', caption: 'She rages', speed: 0, stopDistance: 2, turnRate: 8 }] }] });
   return { ...source, rows: { ...source.rows, species: [...source.rows.species, ...parsed.rows.species], strikes: [...source.rows.strikes, ...parsed.rows.strikes],
     looks: [...source.rows.looks, ...parsed.rows.looks] },
@@ -85,6 +86,8 @@ async function arena(owner?: (row: Owner) => Owner): Promise<Arena> {
   const fixture = await dunes(), recipe = keeperless(fixture.plan, owner), sections = cellSections(fixture);
   const probe = await prepareRuntimePlan(fixture.shard, fixture.assets, fixture.plan.baked, fixture.plan.recipe, fixture.sections);
   const ground = probe.ports.heightAt(ARENA[0], ARENA[1]), shard = declaring(fixture.shard, ground);
+  // HA29: the fight retries at its respawn post, 20 m short of the arena
+  sections.set('world/waypoints', withFightPost(sections.get('world/waypoints'), { id: FIGHT, at: [ARENA[0], ground, ARENA[1] + 20] }));
   const world = await prepareRuntimeWorld(shard, fixture.assets, fixture.plan.baked, recipe, sections);
   const effects: NativeRuntimeEffect[] = [];
   const install = (target: SimHost, restoring: boolean, snapshot?: ReturnType<typeof snapshotSimHost>): void => {

@@ -1,0 +1,1 @@
+{"posts":[{"at":[0,1,0],"id":"start","kind":"respawn","start":true,"yaw":0},{"at":[0,0,0],"encounter":"template.elite","id":"template.elite.respawn","kind":"respawn","yaw":0},{"at":[0,0,0],"encounter":"template.boss","id":"template.boss.respawn","kind":"respawn","yaw":0}]}

@@ -93,7 +93,8 @@ function main() {
     run('tar', ['-xf', archive, '-C', source], work);
     run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], source);
     run('pnpm', ['exec', 'wildshard', 'build', '.'], source);
-    const built = path.join(source, 'public/shardfiles', slug);
+    // sdk 0.10 builds into out/<slug>/; older sdks wrote public/shardfiles/<slug>/
+    const built = [path.join(source, 'out', slug), path.join(source, 'public/shardfiles', slug)].find((dir) => existsSync(path.join(dir, 'shard.json'))) ?? path.join(source, 'out', slug);
     const index = JSON.parse(readFileSync(path.join(built, 'shard.json'), 'utf8'));
     if (index.identity?.slug !== slug) throw new Error(`the build at ${commit} is not ${slug}`);
     const all = listFiles(built), kept = all.filter((file) => !file.startsWith(OMIT)), omitted = all.filter((file) => file.startsWith(OMIT));

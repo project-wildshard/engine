@@ -27,6 +27,7 @@ import { GridRegionDurability } from '../src/server/game/grid/durability';
 import { FIXTURE_RUNTIME_COST } from './fixtures/clientPlanRuntime';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import { saveRevision } from '../src/shared/game/shardfile/saveRevision';
+import { encounterPosts } from './fixtures/encounterPosts';
 
 const rapier = loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
 let bytes: Uint8Array = new Uint8Array(), refused: Uint8Array = new Uint8Array();
@@ -45,14 +46,14 @@ function fixture(wasm = bytes, binding?: { shard: true } | { encounter: string }
     variants: [{ id: 'boar', label: 'Boar', rarity: 'common', weight: 1, scale: [1, 1], hp: 100, mods: structuredClone(native.spec.mods) }] }];
   source.rows.strikes = [{ id: 'bump', shape: { kind: 'sphere', radius: 3 }, windup: 0.02, active: 0.05, recover: 0.02, cooldown: 0.02, range: 3, damage: 7, tags: ['dmg.melee'], weight: 1, speed: 0 }];
   source.creatures.spawns = ['actor.a', 'actor.b'].map((id, index) => ({ id, species: 'boar', variant: 'boar', brain: null, strike: null, seed: index + 1, scale: 1, at: [0, 0, 5 + index * 2], yaw: 0 }));
-  source.encounters = ['actor.a', 'actor.b'].map((entity, index) => ({ id: `encounter.${index}`, entity, kind: 'boss', panel: null, name: entity, title: 'Test', retry: 'Retry', arena: { at: [0, 0, 6], radius: 20 }, intro: 0, introShort: 0, respawn: { at: [0, 0, 0], yaw: 0 }, phases: [{ at: 1, name: 'Fight', caption: 'Fight', speed: 0, stopDistance: 0, turnRate: 2 }] }));
+  source.encounters = ['actor.a', 'actor.b'].map((entity, index) => ({ id: `encounter.${index}`, entity, kind: 'boss', panel: null, name: entity, title: 'Test', retry: 'Retry', arena: { at: [0, 0, 6], radius: 20 }, intro: 0, introShort: 0, phases: [{ at: 1, name: 'Fight', caption: 'Fight', speed: 0, stopDistance: 0, turnRate: 2 }] }));
   source.state.shared = [{ id: 89, name: 'phase', type: 'i32', privacy: 'public', default: 0, min: 0, max: 3 }];
   source.quests.flags = ['done'];
   const moves = parseActorMoves([{ id: 'approach', kind: 'stalk', speed: 1, turn: 2, ground: true, altitude: 0, standOff: 0, ready: { kind: 'band', tolerance: 0.05 } }]);
   const hash = hashImmutableBytes(wasm), scripts = parseDecisionScripts([{ id: 'controller', abi: '2.0', side: 'sim', module: `blobs/wasm/${hash}.wasm`, source: 'behaviour/controller.as', binding: binding ?? { shard: true }, onFail: 'hold',
     on: ['start', 'move.done', 'strike.done', 'hit', 'death'], reads: [], commands: ['move', 'strike', 'field', 'flag'], stateVersion: 1, state: [{ name: 'calls', type: 'i32', default: 0, scope: 'binding' }], params: {},
     actors: { a: 'actor.a', b: 'actor.b' }, moves: { approach: 'approach' }, strikes: { bump: 'bump' }, fields: { phase: 'phase' }, flags: { done: 'done' } }]);
-  const sections = new Map<string, unknown>([['sim/scripts', scripts], ['actors/moves', moves]]), assets = new Map([[hash, wasm]]);
+  const sections = new Map<string, unknown>([['sim/scripts', scripts], ['actors/moves', moves], ['world/waypoints', encounterPosts(source.encounters.map(fight => ({ id: fight.id, at: [0, 0, 0] })), source.spawn)]]), assets = new Map([[hash, wasm]]);
   return { source, assets, sections, scripts, options: { sections } };
 }
 
@@ -458,7 +459,7 @@ test('activation delivers the real player handle even without a start subscripti
 });
 
 test('retained actors lend their actual body, public memory and strike owner without another simulation', async () => {
-  const f = fixture(), sim = createShardfileSim(f.source, f.assets, { rapier: await rapier });
+  const f = fixture(), sim = createShardfileSim(f.source, f.assets, { rapier: await rapier, sections: new Map([['world/waypoints', f.sections.get('world/waypoints')]]) });
   try {
     const actor = sim.host.entities.get('actor.a'); if (actor === undefined) throw new Error('Missing retained actor');
     actor.mem['phase'] = 2;
@@ -570,7 +571,7 @@ test('a refused asynchronous strike acknowledges completion instead of stranding
 
 
 test('retained pose and eased depth read one admitted body and refuse a bad frame atomically', async () => {
-  const f=fixture(await module('')),sim=createShardfileSim(f.source,f.assets,{rapier:await rapier});
+  const f=fixture(await module('')),sim=createShardfileSim(f.source,f.assets,{rapier:await rapier,sections: new Map([['world/waypoints', f.sections.get('world/waypoints')]])});
   try{
     const actor=sim.host.entities.get('actor.a');if(actor===undefined)throw new Error('Missing retained pose body');
     const source=structuredClone(f.source);source.creatures.spawns=[];
@@ -598,7 +599,7 @@ test('retained pose and eased depth read one admitted body and refuse a bad fram
 
 
 test('a yielded spawn-group build publishes its step only after every declared body binds', async () => {
-  const f = fixture(await module('')), sim = createShardfileSim(f.source, f.assets, { rapier: await rapier });
+  const f = fixture(await module('')), sim = createShardfileSim(f.source, f.assets, { rapier: await rapier, sections: new Map([['world/waypoints', f.sections.get('world/waypoints')]]) });
   try {
     const source = structuredClone(f.source); source.creatures.spawns = [];
     source.runtime = { kind: 'client-plan', cost: FIXTURE_RUNTIME_COST, binds: ['spawns'], spawns: { homes: [], actors: [], bosses: [

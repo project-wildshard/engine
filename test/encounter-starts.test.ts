@@ -9,6 +9,7 @@ import { emptyShardfile } from '../src/shared/host/author';
 import { createShardfileSim, type ShardfileSimulation } from '../src/server/game/shard/simulation';
 import { primitivesOf } from '../src/server/game/shardfile/hostPrimitives';
 import type { SimCommand } from '../src/server/engine/sim';
+import { encounterPosts } from './fixtures/encounterPosts';
 
 // ONE-FORMAT OF34b (J420 (1), Jake 2026-11-18: bosses are three parts): the declared encounter runs each `start` from a
 // plain upload. `placed` stands from load (as before), `spawned` has no body until a player enters the arena, `resident`
@@ -35,13 +36,15 @@ function bossShard(fields: Partial<Pick<Encounter, 'start' | 'capExempt'>> & { r
   const { reset, ...rest } = fields;
   const encounter: Encounter = { id: 'fixture.fight', entity: BOSS, kind: 'boss', panel: null, name: 'Boss', title: 'of the fixture', retry: 'Again',
     ...rest, arena: { at: HOME, radius: RADIUS, ...(reset === undefined ? {} : { reset }) }, intro: 0, introShort: 0,
-    respawn: { at: [0, 0, 0], yaw: 0 }, phases: [{ at: 1, name: 'I', caption: 'one', speed: 0, stopDistance: 1, turnRate: 4 }] };
+    phases: [{ at: 1, name: 'I', caption: 'one', speed: 0, stopDistance: 1, turnRate: 4 }] };
   return { ...base, spawn: { x: 0, y: 0, z: 0, yaw: 0 }, rows, creatures: { brains: [], groups: [], spawns }, encounters: [encounter] };
 }
 const rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
+// HA29: the fight's respawn post (the encounter row names no `respawn`)
+const POSTED = new Map<string, unknown>([['world/waypoints', encounterPosts([{ id: 'fixture.fight', at: [0, 0, 0] }])]]);
 const still: SimCommand = { moveX: 0, moveZ: 0, yaw: 0 };
 function world(fields: Parameters<typeof bossShard>[0]) {
-  const sim = createShardfileSim(bossShard(fields), new Map(), { rapier });
+  const sim = createShardfileSim(bossShard(fields), new Map(), { rapier, sections: POSTED });
   const player = sim.host.players.values().next().value, body = sim.host.entities.get(BOSS), fight = sim.encounters.get('fixture.fight');
   if (player === undefined || body === undefined || fight === undefined) throw new Error('Missing player, body or fight');
   const tick = (count = 1): void => { for (let i = 0; i < count; i++) sim.host.step(new Map([[player.id, still]])); };
@@ -144,7 +147,7 @@ test('OF34b: a drawn reset resets the fight once the boss is drawn past its radi
 // product without the row runs neither.
 test('OF17b2: a boss section alone switches the boss primitive on, and taking it out switches it off', () => {
   const runs = (shard: ReturnType<typeof bossShard>): readonly string[] => {
-    const sim = createShardfileSim(shard, new Map(), { rapier });
+    const sim = createShardfileSim(shard, new Map(), { rapier, sections: POSTED });
     try { return primitivesOf(sim.host); } finally { sim.dispose(); }
   };
   for (const start of ['placed', 'spawned', 'resident'] as const) {

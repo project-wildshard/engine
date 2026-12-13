@@ -13,7 +13,10 @@ export function frozenDecisionWorkerFolder(input:Shardfile,moduleBytes:Uint8Arra
  // then capabilities as an empty list
  const {sdk:_sdk,capabilities=[],...rest}=lineage.requires as Record<string,unknown>;
  // FP24 (format drops the two-part 0.1): the pin hashed the captured `version: '0.1'`; the test now passes the 0.1.0.1 floor
- const written={...lineage,version:'0.1',requires:{sdk:'0.1',capabilities,...rest}};
+ // HA29 (the encounter `respawn` deleted): the pin hashed each fight with `respawn: { at: [0, 0, 0], yaw: 0 }` after
+ // introShort; today's fights retry at their world/waypoints posts
+ const encounters=lineage.encounters.map(row=>Object.fromEntries(Object.entries(row).flatMap(([key,value])=>key==='introShort'?[[key,value],['respawn',{at:[0,0,0],yaw:0}]]:[[key,value]])));
+ const written={...lineage,encounters,version:'0.1',requires:{sdk:'0.1',capabilities,...rest}};
  if(sha256(new TextEncoder().encode(JSON.stringify(written)))!==pin.inputSha256)throw new Error('Frozen worker fixture source differs');
  const assets=new Map(pin.assets.map(([hash,encoded])=>{
   const bytes=Uint8Array.from(Buffer.from(encoded,'base64'));

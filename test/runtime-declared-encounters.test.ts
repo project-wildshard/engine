@@ -61,7 +61,7 @@ function declaring(source: Shardfile, ground: number): Shardfile {
   const parsed = parseShardfile({ ...base, rows: { ...base.rows, species, strikes: rows.rows.strikes, looks },
     creatures: { ...base.creatures, spawns: [{ id: BOSS, species: 'of19c0.creature.boss', variant: 'dusk', brain: null, strike: null, seed: 3, scale: 1, at, yaw: 0 }] },
     encounters: [{ id: FIGHT, entity: BOSS, kind: 'boss', panel: null, name: 'Dune Matriarch', title: 'Mother of the Sands', retry: 'Again',
-      start: 'spawned', arena: { at, radius: 30 }, intro: 0.5, introShort: 0.25, respawn: { at: [ARENA[0], ground, ARENA[1] + 20], yaw: 0 },
+      start: 'spawned', arena: { at, radius: 30 }, intro: 0.5, introShort: 0.25,
       phases: [{ at: 1, name: 'one', caption: 'She rises', speed: 4, stopDistance: 2, turnRate: 6 }, { at: 0.5, name: 'two', caption: 'She rages', speed: 6, stopDistance: 2, turnRate: 8 }] }] });
   const strikes = [...source.rows.strikes.filter(row => !parsed.rows.strikes.some(entry => entry.id === row.id)), ...parsed.rows.strikes];
   return { ...source, rows: { ...source.rows, species: [...source.rows.species, ...parsed.rows.species], strikes,
@@ -101,11 +101,11 @@ test('the quest page binds its summon to a declared boss encounter beside a runt
   try { plan.install(host, context(false)); expect(fight(host).state).toBe('dormant'); } finally { host.dispose(); }
 }, 120_000);
 
-test('HA29: a posted encounter (no `respawn`) finds its world/waypoints post in the sections the world is given', async () => {
+test('HA29: an encounter finds its world/waypoints post in the sections the world is given', async () => {
   const POSTED = 'ha29.posted-fight', fixture = await dunes(), recipe = emptied(fixture.plan), sections = cellSections(fixture);
   const probe = await prepareRuntimePlan(fixture.shard, fixture.assets, fixture.plan.baked, fixture.plan.recipe, fixture.sections);
   const ground = probe.ports.heightAt(ARENA[0], ARENA[1]), declared = declaring(fixture.shard, ground);
-  const posted = { ...declared, encounters: declared.encounters.map(({ respawn: _respawn, ...row }) => ({ ...row, id: POSTED })) } as unknown as Shardfile;
+  const posted = { ...declared, encounters: declared.encounters.map(row => ({ ...row, id: POSTED })) } as unknown as Shardfile;
   const posts = [{ id: 'start', kind: 'respawn', at: [0, ground, 0], yaw: 0, start: true },
     { id: `${POSTED}.respawn`, kind: 'respawn', at: [ARENA[0], ground, ARENA[1] + 20], yaw: 0, encounter: POSTED }];
   // the posts are only in the sections this world is handed (the report world's), never in the shard's own descriptor
@@ -118,7 +118,7 @@ test('HA29: a posted encounter (no `respawn`) finds its world/waypoints post in 
   // and with the post nowhere, it is refused by name
   const bare = await prepareRuntimeWorld(posted, fixture.assets, fixture.plan.baked, recipe, sections);
   const empty = createSimHost(bare.level, { ...bare.ports, rapier: fixture.rapier });
-  try { expect(() => { bare.install(empty, context(false)); }).toThrow(/names no respawn/u); } finally { empty.dispose(); }
+  try { expect(() => { bare.install(empty, context(false)); }).toThrow(/no world\/waypoints respawn post names it/u); } finally { empty.dispose(); }
 }, 120_000);
 
 test('a declared boss waits out of the world for its summon, rises with its decision row, and saves', async () => {

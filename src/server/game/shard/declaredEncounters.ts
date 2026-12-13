@@ -8,25 +8,23 @@ import { sectionWaypoints } from '../../../shared/game/shardfile/waypoints';
 import { outputDescriptor } from '../../../shared/game/shardfile/outputDescriptor';
 
 type EncounterRow = Shardfile['encounters'][number];
-type Respawn = NonNullable<EncounterRow['respawn']>;
+/** Where a fight's fallen stand up: the pose of the `world/waypoints` respawn post naming the fight. */
+interface Respawn { at: [number, number, number]; yaw: number }
 /** An encounter row with its retry place known. */
 export type PostedEncounter = Omit<EncounterRow, 'respawn'> & { respawn: Respawn };
-// read loosely: the pinned format may still say every encounter names one
-type LooseEncounter = Omit<EncounterRow, 'respawn'> & { respawn?: Respawn };
-const namesOwn = (row: LooseEncounter): row is PostedEncounter => row.respawn !== undefined;
 
-/** HOST-AUDIT HA29 (format 0.110: an encounter's `respawn` is optional): the shard's encounters, each that names no
- *  `respawn` retrying at the `world/waypoints` respawn post naming it. One with neither is refused by name. */
+/** HOST-AUDIT HA29 (the D step): the shard's encounters, each retrying at the `world/waypoints` respawn post naming it.
+ *  A row's own `respawn` (`combat.encounter-respawn`, deprecated at format 0.110) is no longer read: every engine-pinned
+ *  head writes its posts. One with no post is refused by name. */
 export function postedEncounters(shard: Shardfile, sections: ReadonlyMap<string, unknown> = outputDescriptor(shard)?.sections ?? new Map()): PostedEncounter[] {
-  const rows: readonly LooseEncounter[] = shard.encounters;
+  const rows: readonly (EncounterRow & { readonly respawn?: unknown })[] = shard.encounters;
   let posts: ReturnType<typeof sectionWaypoints> | undefined;
   return rows.map((row): PostedEncounter => {
-    // a row that names its own keeps its identity (readers cache by it)
-    if (namesOwn(row)) return row;
     const post = (posts ??= sectionWaypoints(shard.spawn, sections)).encounterRespawn(row.id);
-    if (post === undefined) throw new Error(`Encounter ${row.id} names no respawn and no world/waypoints respawn post names it`);
+    if (post === undefined) throw new Error(`Encounter ${row.id}: no world/waypoints respawn post names it`);
+    const { respawn: _old, ...kept } = row;
     const respawn: Respawn = { at: [post.pose.x, post.pose.y, post.pose.z], yaw: post.pose.yaw };
-    return Object.assign(structuredClone(row), { respawn });
+    return Object.assign(structuredClone(kept), { respawn });
   });
 }
 
@@ -36,8 +34,7 @@ export function installDeclaredEncounters(sim: SimHost, rows: readonly PhaseEnco
   // HA18 (format 0.98): a `scripted` fight waits for its decision row's begin verb (`ENCOUNTER_BEGIN_VERB`); one no decision
   // row owns could never begin, so it is refused by name
   for (const row of rows) if (row.scripted === true && !decisionOwned.has(row.id)) throw new Error(`Encounter ${row.id} is scripted, and no decision row binds it to begin it`);
-  // each row keeps the retry place it came in with (format 0.110 parses a row's `respawn` as optional; `postedEncounters`
-  // filled any the row left out)
+  // each row keeps the retry place `postedEncounters` read from its post (the format no longer carries one)
   const checked: PhaseEncounterSpec[] = v.parse(EncountersSchema, rows).map((row, at) => {
     const spec = rows[at]; if (spec === undefined) throw new Error('Missing encounter row');
     return Object.assign(row, { respawn: spec.respawn });

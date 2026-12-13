@@ -12,6 +12,7 @@ import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { emptyShardfile } from '../src/shared/host/author';
 import { openCellWorld } from '../src/server/host/standalone/cellWorld';
+import { encounterPosts } from './fixtures/encounterPosts';
 
 // HOST-AUDIT HA18 `persist` (format 0.98): a fight that declares it keeps its wounds and its body's place in the world's save
 // between restarts, and its record; one that doesn't keeps nothing. The HA29 save rules hold.
@@ -110,8 +111,8 @@ test('HA18 persist: a data cell keeps a fight\'s wounds in the world\'s save acr
     variants: [{ id: 'warden', label: 'Warden', rarity: 'common', weight: 1, scale: [1, 1], hp: 400, mods: structuredClone(native.spec.mods) }] }];
   source.creatures.spawns = [{ id: 'warden', species: 'warden', variant: 'warden', brain: null, strike: null, seed: 1, scale: 1, at: [0, 0, 6], yaw: 0 }];
   source.encounters = [{ id: 'warden.fight', entity: 'warden', kind: 'boss', panel: null, name: 'Warden', title: 'Test', retry: 'Retry', arena: { at: [0, 0, 6], radius: 30 },
-    intro: 0, introShort: 0, respawn: { at: [0, 0, 0], yaw: 0 }, persist: ['wounds'], phases: [{ at: 1, name: 'Fight', caption: 'Fight', speed: 0, stopDistance: 0, turnRate: 2 }] }];
-  const store = memory(), open = () => openCellWorld({ instance: 'kept-cell' }, { shard: source, assets: new Map(), sections: new Map(), rapier } as never,
+    intro: 0, introShort: 0, persist: ['wounds'], phases: [{ at: 1, name: 'Fight', caption: 'Fight', speed: 0, stopDistance: 0, turnRate: 2 }] }];
+  const store = memory(), open = () => openCellWorld({ instance: 'kept-cell' }, { shard: source, assets: new Map(), sections: new Map([['world/waypoints', encounterPosts([{ id: 'warden.fight', at: [0, 0, 0] }])]]), rapier } as never,
     undefined, { saves: store, lone: true, pageless: true });
   const first = await open();
   try {
