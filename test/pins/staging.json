@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "929b35e4789c7eea57b5da09e97accf4b6a77f0b83cf7ef5e53953356179f7ec",
+  "catalogueHash": "2ee4c8f674081e432a7f65f3bfc30e1c4c666ba7680feb645c270d05cc691d26",
   "releaseHash": "84c0ee878ab4c77b6f947f47326f12626dd010cac7f7f63f91196b0be6d6fe92",
   "catalogue": {
     "version": 0,
@@ -623,9 +623,9 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 22,
-        "shardVersion": "0.0.21",
-        "hash": "e4e7976a55cade45ba6201432d2e855e22594cadc1863de2ced28281f53d87a5"
+        "uploadNumber": 23,
+        "shardVersion": "0.0.22",
+        "hash": "27469c8d56124445adad6479cad735c869e81c58b553ad7cf80391569cd8a65b"
       },
       {
         "slug": "far-reach",
@@ -658,9 +658,9 @@
       {
         "slug": "nalati-grasslands",
         "name": "Nalati Grasslands",
-        "uploadNumber": 17,
-        "shardVersion": "0.0.16",
-        "hash": "8b5e929ddbc228f58f086707a8e166c66e888de38c233f0d17971d9bfe0ed32e"
+        "uploadNumber": 18,
+        "shardVersion": "0.0.17",
+        "hash": "62bd1dad0ca28b05ed448c137e08ed312b0b5f40c2498acb86acaa7e68c4c947"
       },
       {
         "slug": "nine-dragon-stack",
@@ -791,9 +791,9 @@
       {
         "slug": "pine-hollow",
         "name": "Pine Hollow",
-        "uploadNumber": 28,
-        "shardVersion": "0.0.27",
-        "hash": "d72fe9165937752311a7bbc4cc66c5ad0219303a165ef4c011b16bd485be4908"
+        "uploadNumber": 31,
+        "shardVersion": "0.0.30",
+        "hash": "4b5adb66e87d70204256835df1e3038f410573a12fc35d3f0b3b90d629124300"
       },
       {
         "slug": "sunscar-dunes",
@@ -815,10 +815,10 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 22,
-      "shardVersion": "0.0.21",
-      "hash": "e4e7976a55cade45ba6201432d2e855e22594cadc1863de2ced28281f53d87a5",
-      "bytes": 98687488
+      "uploadNumber": 23,
+      "shardVersion": "0.0.22",
+      "hash": "27469c8d56124445adad6479cad735c869e81c58b553ad7cf80391569cd8a65b",
+      "bytes": 98680832
     },
     {
       "slug": "far-reach",
@@ -850,10 +850,10 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 17,
-      "shardVersion": "0.0.16",
-      "hash": "8b5e929ddbc228f58f086707a8e166c66e888de38c233f0d17971d9bfe0ed32e",
-      "bytes": 210087936
+      "uploadNumber": 18,
+      "shardVersion": "0.0.17",
+      "hash": "62bd1dad0ca28b05ed448c137e08ed312b0b5f40c2498acb86acaa7e68c4c947",
+      "bytes": 210089984
     },
     {
       "slug": "nine-dragon-stack",
@@ -983,10 +983,10 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 28,
-      "shardVersion": "0.0.27",
-      "hash": "d72fe9165937752311a7bbc4cc66c5ad0219303a165ef4c011b16bd485be4908",
-      "bytes": 160030208
+      "uploadNumber": 31,
+      "shardVersion": "0.0.30",
+      "hash": "4b5adb66e87d70204256835df1e3038f410573a12fc35d3f0b3b90d629124300",
+      "bytes": 161499648
     },
     {
       "slug": "sunscar-dunes",
