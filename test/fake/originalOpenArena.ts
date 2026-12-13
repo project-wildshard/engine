@@ -105,7 +105,7 @@ export class ArenaScriptFight implements BossScript {
     if(data.programs.attack===undefined)throw new Error('Missing encounter command program');
     const scene = ctx.game.scene;
     const clocks=this.data.clocks;
-    const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
+    const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack?.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
     if(clocks.frame.parameters[clocks.count]!==clocks.landings.length||new Set(slots).size!==slots.length||outputs===undefined
       ||[clocks.left,...slots,...retain.map(([,slot])=>slot)].some(key=>!Object.hasOwn(state,key))
       ||new Set(retain.map(([,slot])=>slot)).size!==Object.keys(state).length

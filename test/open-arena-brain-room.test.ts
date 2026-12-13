@@ -19,14 +19,15 @@ import { Scope } from '../src/shared/engine/app/scope';
 import type { SimHost } from '../src/server/engine/sim';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { titanBrainModule } from './helpers/titanBrainModule';
-import { titanLawBrain, titanLawReference } from './helpers/titanLawBrain';
+import { titanLawBrain, titanLawPoints, titanLawReference } from './helpers/titanLawBrain';
 
 // HOST-AUDIT HA18 (lanes titan-5, titan-6): the Storm Titan's room compare. Two room residents on Nalati's built product:
 // one runs the old fight (`OpenArenaFight` under `BossBrain`), the other the brain branch of the arena's install
 // (`installBrainEncounter` over the same world owners) with the reference law lent. One pilot drives both to the win and
 // the reward; every tick's boss, players, mounts, riders, `ai` stream, fire cells, whirls, toasts, feeds, records and the
 // published encounter row must stand the same, alone and with a second player in the ring.
-const { input, open } = admittedResidents(['nalati-grasslands']);
+// HA18 step 2 (titan-11): Nalati plan/titan's builds, `king,titan` on (`nalati-titan`, the brain its own row) and off
+const { input, open } = admittedResidents(['nalati-grasslands', 'nalati-titan', 'nalati-titan-off']);
 const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json', BOT = 'bot:2';
 /** HA18 (lane titan-9): the law as Nalati writes it (`titanBrainModule`), lent in its own scope over the room's ground. */
 let asModule: Awaited<ReturnType<typeof titanBrainModule>> | undefined;
@@ -41,19 +42,22 @@ interface Side { readonly live: NativeHeadlessResident; readonly state: () => st
   readonly toasts: () => readonly string[]; readonly feeds: () => readonly string[]; readonly field: () => CellField; readonly whirls: () => string; readonly records: () => ChapterRecords;
   readonly reward: () => Vector3 | null; readonly row: string; readonly bot: boolean; readonly centre: { x: number; z: number }; readonly cairn: { x: number; z: number } }
 
-async function side(brain: boolean, data: ArenaScriptData, saved?: ReturnType<typeof snapshotSimHostBytes>, broken = false, bot = false, as = false): Promise<Side> {
+async function side(brain: boolean, data: ArenaScriptData, saved?: ReturnType<typeof snapshotSimHostBytes>, broken = false, bot = false, as = false, slug = 'nalati-grasslands'): Promise<Side> {
   const module = as ? await asLawModule(data) : undefined;
-  const back = brain ? lendOpenArenaBrain(ROW, rows => {
-    const row = titanLawBrain(rows, GEOMETRY), enter = `life.${rows.script.fight.retainEvents.step.enter}`;
+  // a product with its own brain row (HA18 step 2, `nalati-titan`) stands it itself: nothing lent
+  const back = brain && slug === 'nalati-grasslands' ? lendOpenArenaBrain(ROW, rows => {
+    const row = titanLawBrain(rows, GEOMETRY), enter = `life.${rows.script.fight.retainEvents.step.enter}`, attack = rows.programs.attack;
+    if (attack === undefined) throw new Error('The reference law runs over the attack program');
     // a deliberate break: the law's hits on the heart go unanswered (its health never moves)
-    const program = (deps: Parameters<typeof titanLawReference>[2]): ReturnType<typeof titanLawReference> => {
-      const law = module !== undefined ? asLaw(module, deps.ground) : titanLawReference(rows, row, deps);
+    const program = (host: SimHost): ReturnType<typeof titanLawReference> => {
+      const ground = (x: number, z: number): number => host.groundHeightAt(x, z);
+      const law = module !== undefined ? asLaw(module, ground) : titanLawReference(rows, row, { author: ReturnProgram.page(attack, host.scope), ground });
       return broken ? { prepare: (signal, observations, random) => signal === 'hit' && observations['flag'] === 0 ? { values: {}, accept: () => undefined } : law.prepare(signal, observations, random) } : law;
     };
-    return { brain: row, program, inArena: column => column(enter) === 1 };
+    return { brain: row, program, inArena: column => column(enter) === 1, ...titanLawPoints(rows) };
   }) : () => undefined;
   let live: NativeHeadlessResident;
-  try { live = await open('nalati-grasslands', saved); } finally { back(); }
+  try { live = await open(slug, saved); } finally { back(); }
   const host = live.host, centre = data.arena.center, cairn = data.arena.anchor, row = `encounter:${data.definition.id}`;
   if (brain) {
     const owner = openArenaBrainOf(host); if (owner === undefined) throw new Error('No brain arena');
@@ -205,11 +209,11 @@ test('HA18 titan room: two players, one fighting and one standing in the ring, t
 }, 600_000);
 
 /** The pilot to `at` fight ticks, the world saved and opened again from the save, then on to `end`. */
-async function resumed(brain: boolean, data: ArenaScriptData, at: number, end: number, as = false): Promise<string[]> {
-  const out: string[] = [], first = await side(brain, data, undefined, false, false, as), held = { blade: false };
+async function resumed(brain: boolean, data: ArenaScriptData, at: number, end: number, as = false, slug = 'nalati-grasslands'): Promise<string[]> {
+  const out: string[] = [], first = await side(brain, data, undefined, false, false, as, slug), held = { blade: false };
   let saved: ReturnType<typeof snapshotSimHostBytes>;
   try { pilot(first, at, out, held); saved = snapshotSimHostBytes(first.live.host); } finally { first.live.dispose(); }
-  const second = await side(brain, data, saved, false, false, as);
+  const second = await side(brain, data, saved, false, false, as, slug);
   // the words the opening says (each fight's standing looks, again for a page that joins) are the opening's: the
   // unbroken run said its own at install, before its first line
   shardRows(second.live.host).calls.splice(0);
@@ -274,4 +278,39 @@ test('HA18 titan room: the AS program saved mid-fight and opened again plays on 
     }
     expect(lawScopes.length).toBe(4);
   } finally { for (const scope of lawScopes.splice(0)) scope.dispose(); }
+}, 900_000);
+
+// HA18 step 2 (lane titan-11): the brain as the product ships it. Nalati's `king,titan` build stands the Titan's brain
+// from its own `storm-titan` row (its module titan's, its points the row's, its fight naming no attack program); the off
+// build runs the old fight. Tick for tick to the win and the reward, alone and with a second player, and saved mid-fight.
+test('HA18 titan room: the product\'s brain stands the old fight tick for tick, alone and with a second player, to the reward', async () => {
+  const product = input('nalati-titan-off').product;
+  if (product === undefined) throw new Error('No product');
+  const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
+  for (const bot of [false, true]) {
+    const old = await side(false, data, undefined, false, bot, false, 'nalati-titan-off'), law = await side(true, data, undefined, false, bot, false, 'nalati-titan');
+    const a: string[] = [], b: string[] = [];
+    try {
+      expect(openArenaOf(law.live.host)).toBeUndefined();
+      const held = { blade: false };
+      pilot(old, 6000, a, held); toTheReward(old, a, 6000, held);
+      held.blade = false; pilot(law, 6000, b, held); toTheReward(law, b, 6000, held);
+      expect(a.at(-1)).toMatch(/"rewardTaken":true/);
+      compare(a, b);
+    } finally { old.live.dispose(); law.live.dispose(); }
+  }
+}, 900_000);
+
+test('HA18 titan room: the product\'s brain saved mid-fight and opened again plays on as the unbroken one', async () => {
+  const product = input('nalati-titan-off').product;
+  if (product === undefined) throw new Error('No product');
+  const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
+  const old = await side(false, data, undefined, false, false, false, 'nalati-titan-off'), a: string[] = [];
+  try { pilot(old, 6000, a); } finally { old.live.dispose(); }
+  const riders = a.findIndex(row => / fight ph1 /.test(row) && / r[-\d]/.test(row)), at = riders < 0 ? 3000 : Number(a[riders + 120]?.split(' ')[1] ?? 3000);
+  const unworded = (rows: readonly string[]): string[] => rows.map(row => row.slice(0, row.lastIndexOf(' v')));
+  for (const tick of [1500, at]) {
+    const oldAgain = await resumed(false, data, tick, 6000, false, 'nalati-titan-off'), lawAgain = await resumed(true, data, tick, 6000, false, 'nalati-titan');
+    compare(unworded(a), unworded(lawAgain)); compare(oldAgain, lawAgain);
+  }
 }, 900_000);

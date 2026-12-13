@@ -10,7 +10,7 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import { terrainHeight as heightAt } from '@wildshard/engine/world/terrainHeight';
 import type { ArenaWhirlsRows } from '@wildshard/format/encounterRows';
-import { ProjectedState, type ProjectedSnapshot, type ReturnProgram } from '../population/returnProgram';
+import { ProjectedState, type NumericProjection, type ProjectedSnapshot, type ReturnProgram } from '../population/returnProgram';
 
 /** a whirlwind that touched the player this tick, where it stands */
 export interface WhirlHit { x: number; y: number; z: number }
@@ -31,7 +31,8 @@ export class ArenaWhirls {
   /** CI12: the ground each whirlwind stands on (its drawn and hit y): the page's terrainHeight, or a native host's sampler */
   private readonly ground: (x: number, z: number) => number;
   private readonly nativeScope: Scope;
-  constructor(input: ArenaWhirlsRows, program: ReturnProgram, gateProgram: ReturnProgram, nativeScope: Scope,
+  /** `gateProgram`: the gate law's program (`UNASKED_PROJECTION` when a brain runs the gate: `show`, `wander`) */
+  constructor(input: ArenaWhirlsRows, program: ReturnProgram, gateProgram: NumericProjection, nativeScope: Scope,
     ground: (x: number, z: number) => number = heightAt) {
     this.nativeScope = nativeScope; this.ground = ground;
     this.live(); ArenaWhirls.preflight(input); const gate = input.gate;

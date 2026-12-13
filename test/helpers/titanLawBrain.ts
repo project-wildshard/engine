@@ -577,3 +577,25 @@ class TitanCall {
     if (bit(word, 4)) { this.life.event('tied', { amount: 0 }); this.verb(V.sky); this.verb(V.record); }
   }
 }
+
+/** titan.as's bounded heading polynomial (the law's `heading`), the same arithmetic. */
+function heading(y: number, x: number): number {
+  const ax = Math.abs(x), ay = Math.abs(y), m = Math.max(ax, ay); if (m === 0) return 0;
+  const a = Math.min(ax, ay) / m, s = a * a;
+  let r = ((((.0208351 * s - .085133) * s + .180141) * s - .3302995) * s + .999866) * a;
+  if (ay > ax) r = Math.PI / 2 - r; if (x < 0) r = Math.PI - r; return y < 0 ? -r : r;
+}
+/** HA18 step 2b (titan-11): the life's `bossPoint` answers as a lent brain's rows (Nalati's `titanPoint`): from the cairn
+ *  toward the centre by the respawn's or the reward's distance, facing the body. The product test proves them equal to
+ *  the law's own answers. */
+export function titanLawPoints(data: ArenaScriptData): { readonly respawn: { x: number; z: number; yaw: number }; readonly reward: { x: number; z: number } } {
+  const at = data.arena.anchor, c = data.arena.center, b = data.arena.body, p = data.script.fight.parameters as Readonly<Record<string, number>>;
+  const point = (distance: number | undefined): { x: number; z: number; yaw: number } => {
+    if (distance === undefined) throw new Error('The Titan names no point distance');
+    const dx = c.x - at.x, dz = c.z - at.z, length = Math.sqrt(dx * dx + dz * dz), k = length === 0 ? 1 : length;
+    const x = at.x + dx / k * distance, z = at.z + dz / k * distance;
+    return { x, z, yaw: heading(-(b.x - x), -(b.z - z)) };
+  };
+  const reward = point(p['rewardDistance']);
+  return { respawn: point(p['respawnDistance']), reward: { x: reward.x, z: reward.z } };
+}

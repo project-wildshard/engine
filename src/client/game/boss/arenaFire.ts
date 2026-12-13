@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TIER } from '@wildshard/engine/core/tier';
 import { lentLook, setLentParam } from '../shardfile/lentLooks';
-import type { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import type { NumericProjection, ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { ArenaWhirls, type ArenaWhirlsSnapshot, type WhirlFrame } from '../../../shared/game/boss/arenaWhirls';
 import type {Scope} from '@wildshard/engine/app/scope';
 import {presentEntryOwner,publishEntryOwner} from '../../../shared/game/shardfile/entryOwners';
@@ -88,7 +88,7 @@ export class ArenaWhirlsView {
   readonly funnels: readonly THREE.Object3D[];
   readonly debris: THREE.InstancedMesh;
   private readonly nativeScope: Scope;
-  constructor(input: ArenaWhirlsRows, program: ReturnProgram, funnels: readonly THREE.Object3D[], debris: THREE.InstancedMesh, gateProgram: ReturnProgram,nativeScope:Scope) {
+  constructor(input: ArenaWhirlsRows, program: ReturnProgram, funnels: readonly THREE.Object3D[], debris: THREE.InstancedMesh, gateProgram: NumericProjection,nativeScope:Scope) {
     this.debris = debris; this.nativeScope = nativeScope;
     this.live();ArenaWhirlsView.preflight(input);
     if (funnels.length !== input.laws.length || debris.instanceMatrix.count < input.laws.length * input.debris.count) throw new Error('Whirlwinds need a funnel each and room for their debris');

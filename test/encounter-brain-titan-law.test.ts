@@ -98,7 +98,7 @@ const AS_LAW = await titanBrainModule(DATA, BRAIN);
 // one loan a scope: the product's modules and the law's together
 const AS_ASSETS = new Map([...assets, ...AS_LAW.assets]), AS_MODULES = [
   // a loan holds eight modules: the two the fight's programs run (attack, wind), then the law's
-  ...(modules as readonly { readonly module: string }[]).filter(row => [DATA.programs.attack, DATA.programs.wind].some(p => (p.script as { module?: string }).module === row.module)),
+  ...(modules as readonly { readonly module: string }[]).filter(row => [DATA.programs.attack, DATA.programs.wind].some(p => (p?.script as { module?: string }).module === row.module)),
   AS_LAW.moduleRow] as unknown as typeof modules;
 /** The lines the host's own pieces toast (the field's and the movers' contacts). */
 const HOST_LINES: Readonly<Record<string, string>> = { fire: DATA.lines.burning, whirl: DATA.lines.whirl };

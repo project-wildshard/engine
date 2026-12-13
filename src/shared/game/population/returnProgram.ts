@@ -361,6 +361,13 @@ export interface NumericProjection {
   };
 }
 
+/** HA18 (lane titan-11): the law of a projected state nobody asks: a page that follows a server's fight, or a brain's
+ *  fight whose module carries no projections (its fight names no attack program). Its state is set from what the page
+ *  hears or the brain decides; asking it is a bug. */
+export const UNASKED_PROJECTION: NumericProjection = {
+  project: signal => { throw new Error(`No law answers ${signal}: this projection follows, it decides nothing`); },
+};
+
 /** Native continuation for admitted numeric projections. The guest owns rules;
  * rows name retained channels and event aliases. Both live arena clocks and
  * practice courses use the same state owner and optional ten-Hz sampling. */

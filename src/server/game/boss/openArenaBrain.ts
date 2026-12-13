@@ -3,8 +3,11 @@
  * install stands `installBrainEncounter` (driven from the patrol's advance, as the old fight's `run` was) over the same
  * world owners the old fight used: the patrol's riders as the brain's adds, the posed cloud from the presentation's
  * views, the fire field over the wind program, the whirlwinds' wander laws, the storm, the mount and the room's
- * contacts. The brain decides; this file only lends what is not law. Until the shard ships its encounter row the brain is
- * lent by `lendOpenArenaBrain` (the room compare lends the reference law).
+ * contacts. The brain decides; this file only lends what is not law. The brain is the product's own (HA18 step 2, lane
+ * titan-11): the `combat/encounters` row named as the fight's definition, with a `brain`, its module the
+ * `actors/return-scripts` row the brain names, its respawn and reward points the row's (`openArenaProductBrain`). A test
+ * may lend another (`lendOpenArenaBrain`: the room compare lends the reference law). The branch pages no attack program
+ * (HA18 step 2b): a fight a brain runs names none, its module being the brain's.
  */
 import * as v from 'valibot';
 import { Vector3 } from 'three';
@@ -20,8 +23,11 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { publishOwned, sayFightView } from '@wildshard/engine/sim/shardRows';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import { installBrainEncounter, type BrainEncounter } from '@wildshard/engine/ai/brainEncounter';
-import type { BrainProgram } from '@wildshard/engine/ai/encounterBrain';
-import { ReturnProgram, ProjectedState } from '../../../shared/game/population/returnProgram';
+import { brainProgramRow, type BrainProgram } from '@wildshard/engine/ai/encounterBrain';
+import { ReturnProgram, UNASKED_PROJECTION } from '../../../shared/game/population/returnProgram';
+import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
+import { productWaypoints } from '../../../shared/game/shardfile/waypoints';
 import { CellField } from '../../../shared/game/systems/cellField';
 import { ArenaWhirls } from '../../../shared/game/boss/arenaWhirls';
 import { ARENA_TELL_CALLS } from '../../../shared/game/shardfile/wirePrompts';
@@ -38,12 +44,15 @@ import type { NativePatrol } from './patrolNative';
 import type { OpenArenaPorts, OpenArenaRow } from './openArenaNative';
 import { arenaWords } from './arenaWords';
 
-/** What a lent brain gives an arena: its row and its program over the arena's attack program and ground. */
+/** What a brain gives an arena: its row, its program on the arena's host, and where the fallen respawn and the reward
+ *  stands (x and z: the arena stands both on its ground, as it does the arena's centre). */
 export interface OpenArenaBrainLoan {
   readonly brain: Brain;
-  readonly program: (deps: { readonly author: ReturnProgram; readonly ground: (x: number, z: number) => number }) => BrainProgram;
+  readonly program: (host: SimHost) => BrainProgram;
   /** Whether the fight counts a point inside (the brain's arena), read from its memory columns by name. */
   readonly inArena: (column: (field: string) => number) => boolean;
+  readonly respawn: { readonly x: number; readonly z: number; readonly yaw: number };
+  readonly reward: { readonly x: number; readonly z: number };
 }
 const loans = new Map<string, (data: ArenaScriptData) => OpenArenaBrainLoan>();
 /** Lend a brain to the arena row `row` (its assembly id) for every install until the returned call takes it back. */
@@ -53,6 +62,26 @@ export function lendOpenArenaBrain(row: string, loan: (data: ArenaScriptData) =>
   return () => { loans.delete(row); };
 }
 export function openArenaBrainLoan(row: string): ((data: ArenaScriptData) => OpenArenaBrainLoan) | undefined { return loans.get(row); }
+
+/**
+ * HA18 step 2 (titan-11): the arena's brain, when the product has one: the `combat/encounters` row named as the fight's
+ * definition, with a `brain`, and the `actors/return-scripts` module row its brain names (the product lends its modules,
+ * `ReturnProgram.framed` stands the program). The fight counts a point inside by its life's `enter` column (the fight
+ * rows name it); the reward point is the row's, the respawn point the `world/waypoints` respawn post naming the
+ * encounter (format 0.113 deleted an encounter's own `respawn`, HA29). Absent, the arena runs its own fight.
+ */
+export function openArenaProductBrain(product: Pick<ShardFolder, 'shardfile' | 'has' | 'section'>, data: ArenaScriptData): OpenArenaBrainLoan | undefined {
+  const id = data.definition.id, encounter = product.shardfile.encounters.find(row => row.id === id), brain = encounter?.brain;
+  if (encounter === undefined || brain === undefined) return undefined;
+  const modules = product.has('actors/return-scripts') ? serverReturnRows(product.section('actors/return-scripts')) : [];
+  const module = modules.find(row => row.id === brain.program);
+  if (module?.abi !== 2 || module.lane !== 'project') throw new Error(`Open arena brain ${id} names no project module ${brain.program}`);
+  const { reward } = encounter, respawn = productWaypoints(product).encounterRespawn(id)?.pose;
+  if (respawn === undefined || reward === undefined) throw new Error(`Open arena brain ${id} names no respawn post or reward place`);
+  const program = brainProgramRow(brain, module), enter = `life.${data.script.fight.retainEvents.step.enter}`;
+  return { brain, program: host => ReturnProgram.framed(host, program), inArena: column => column(enter) === 1,
+    respawn: { x: respawn.x, z: respawn.z, yaw: respawn.yaw }, reward: { x: reward.at[0], z: reward.at[2] } };
+}
 
 /** The brain arena's owner, as tests and the weather cover read it. */
 export interface NativeOpenArenaBrain {
@@ -94,22 +123,17 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   loan: OpenArenaBrainLoan): { readonly advance: (dt: number) => void; readonly eliteDamage: (actor: HuntBody, point: { readonly x: number; readonly z: number }) => number | undefined; readonly engaged: () => boolean } {
   const { actual, patrol, env, records, room } = world, { brain } = loan, id = data.definition.id;
   const ground = (x: number, z: number): number => host.groundHeightAt(x, z);
-  const author = ReturnProgram.page(data.programs.attack, host.scope), windLaw = ReturnProgram.page(data.programs.wind, host.scope);
+  const windLaw = ReturnProgram.page(data.programs.wind, host.scope);
   const stream = host.rng.stream('ai'), camera = ports.presentation.camera();
   const views = ports.presentation.views(host, data), arena = views.arena(), pose: Record<string, number> = { ...data.pose }, body = views.body(pose);
-  const field = new CellField(data.field, windLaw, stream), movers = new ArenaWhirls(data.whirls, windLaw, author, host.scope, ground);
+  const field = new CellField(data.field, windLaw, stream), movers = new ArenaWhirls(data.whirls, windLaw, UNASKED_PROJECTION, host.scope, ground);
   const toasts: string[] = [], feeds: string[] = [];
   const toast = (line: string): void => { toasts.push(line); if (toasts.length > 256) toasts.shift(); };
   const feed = (line: string): void => { feeds.push(line); if (feeds.length > 256) feeds.shift(); };
   const prompt = { position: new Vector3(data.arena.anchor.x, ground(data.arena.anchor.x, data.arena.anchor.z) + data.view.promptLift, data.arena.anchor.z), radius: 0, label: data.lines.tie };
   let reward = false, rewardPoint: Vector3 | null = null, shown = false;
-  // the reward's and the respawn's points: the life's `point` event on a scratch life (pure: constant inputs, no state kept)
-  const point = (respawn: boolean): { x: number; z: number; yaw: number } => {
-    const life = new ProjectedState(data.script.fight, author), at = { x: data.arena.anchor.x, z: data.arena.anchor.z }, c = data.arena.center, b = data.arena.body;
-    const answer = life.event('point', { x: at.x, z: at.z, cx: c.x, cz: c.z, bodyX: b.x, bodyZ: b.z, amount: Number(respawn) });
-    return { x: answer['x'] ?? at.x, z: answer['z'] ?? at.z, yaw: answer['yaw'] ?? 0 };
-  };
-  const rewardAt = point(false), respawnAt = point(true);
+  // the reward's and the respawn's points, the brain's rows (HA18 step 2b: the old fight asked its life's `point` event)
+  const rewardAt = loan.reward, respawnAt = loan.respawn;
   const scorch = (cell: number): void => { env.trample(field.x(cell), field.z(cell), data.tuning.cell * 0.6, 1, 0, 0); };
   const holder: { encounter?: BrainEncounter<HuntBody> } = {};
   const live = (): BrainEncounter<HuntBody> => { if (holder.encounter === undefined) throw new Error('Open arena brain read before it stood'); return holder.encounter; };
@@ -122,7 +146,7 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   const current = records.bosses.read()[id] ?? { defeated: false, rewardTaken: false, kills: 0 };
   const ring = (p: { readonly x: number; readonly z: number }): boolean => (p.x - data.arena.center.x) ** 2 + (p.z - data.arena.center.z) ** 2 < data.place.arenaRadius ** 2;
   const encounter = installBrainEncounter<HuntBody>(host, {
-    step: row.id, row: id, definition: { ...data.definition, reward: {} }, brain, hazards: [], program: loan.program({ author, ground }),
+    step: row.id, row: id, definition: { ...data.definition, reward: {} }, brain, hazards: [], program: loan.program(host),
     centre: [data.arena.center.x, ground(data.arena.center.x, data.arena.center.z), data.arena.center.z], inArena: () => loan.inArena(column), rearm: false,
     within: ring, foe: 'contender',
     strikes: { cuts: [], hazards: {} }, damageTag: `boss.${data.record.kind}`,

@@ -520,12 +520,14 @@ async function buildOpenArenaEncounter(Encounter:typeof ArenaRoomEncounter,ports
   };
   constructionLive();
   const data = await Encounter.readOpen(product, stage.files); constructionLive();
-  for (const program of [data.programs.attack, data.programs.wind]) {
+  // HA18 (titan-11): a fight an encounter brain runs names no attack program; the page admits the programs it names
+  const programs = [data.programs.attack, data.programs.wind].filter(program => program !== undefined);
+  for (const program of programs) {
     if (Encounter.prepareProgram(program, owner)) { await buildYield(owner); constructionLive(); }
   }
   // G639: the fight's programmes admit in their own build slices, into the same level-scope cache the encounter's
   // constructor reads (one world-hook frame in one zone held the read, both admissions and the views: 136 ms at phone 4x)
-  for (const program of [data.programs.attack, data.programs.wind]) { await buildYield(owner); constructionLive(); Encounter.admitProgram(program, owner); }
+  for (const program of programs) { await buildYield(owner); constructionLive(); Encounter.admitProgram(program, owner); }
   await buildYield(owner); constructionLive();
   // its fire and cloud looks compile a build step each first: inside the constructor they shared one frame (~50 ms of a
   // 133 ms world-hook frame in one zone at phone 4x)

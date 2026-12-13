@@ -10,7 +10,7 @@ import type { ArenaScriptData, ArenaScriptFightFile, ArenaScriptRows } from '@wi
 import { ARENA_BURNT_PER_FRAME, ARENA_VIEW } from '@wildshard/format/arenaView';
 import { ARENA_TELL_CALLS, OPEN_ARENA_VIEW } from '../shardfile/wirePrompts';
 import { V2_ACTION_OPS, type V2ActionBinding } from '@wildshard/format/scriptActionsV2';
-import { ReturnProgram, ProjectedState, type ProjectedSnapshot } from '../population/returnProgram';
+import { ReturnProgram, ProjectedState, UNASKED_PROJECTION, type NumericProjection, type ProjectedSnapshot } from '../population/returnProgram';
 import { installChannelPrograms } from '../animation/channelPrograms';
 import { CellField, type CellFieldSnapshot } from '../systems/cellField';
 import { prepareV2WorldActions, type V2WorldActionLoan } from '../shardfile/worldActionsV2';
@@ -30,7 +30,7 @@ export async function readArenaScriptData(product: Pick<ShardFolder,'json'>, fil
   // T10: the fight's two programme declarations are read-only; frozen, ReturnProgram admits each once (its frozen-input
   // memo) instead of re-parsing it in projectionBindings, page and prepareMemory (two 8-11 ms parses inside the encounter's
   // constructor frame of a drive in one zone at phone 4x)
-  for (const program of [root.programs.attack, root.programs.wind]) freezeDeclaration(program);
+  for (const program of [root.programs.attack, root.programs.wind]) if (program !== undefined) freezeDeclaration(program);
   return {...root.arenaScript,programs:root.programs,arenaFire:root.arenaFire,geometry};
 }
 function freezeDeclaration(value: unknown): void {
@@ -60,7 +60,7 @@ export type ArenaWhirlsPort = Pick<ArenaWhirlsView, 'arm' | 'reset' | 'update' |
 export interface OpenArenaViews<D extends ArenaDraw = THREE.InstancedMesh> {
   readonly body: (pose: Readonly<Record<string, number>>) => ArenaBodyPort;
   readonly arena: () => ArenaScenePort<D>;
-  readonly whirls: (arena: ArenaScenePort<D>, wind: ReturnProgram, author: ReturnProgram, scope: Scope) => ArenaWhirlsPort;
+  readonly whirls: (arena: ArenaScenePort<D>, wind: ReturnProgram, author: NumericProjection, scope: Scope) => ArenaWhirlsPort;
   readonly fire: () => ArenaFirePort<D>;
   /** the whirlwind rows' admission against the attack program's bindings (ArenaWhirlsView.preflight), run in place */
   readonly whirlsPreflight: (rows: ArenaScriptData['whirls'], bindings: ReturnType<typeof ReturnProgram.projectionBindings>) => void;
@@ -177,7 +177,8 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
   private hazardDt = 0;
   readonly boundary: ArenaBoundary;
   private boundaryEffect: Readonly<Record<string,number>> | null = null;
-  private readonly author: ReturnProgram;
+  /** the attack program's law; a follower of a fight that names none (an encounter brain's) asks it nothing */
+  private readonly author: NumericProjection;
   readonly life: ProjectedState;
   private readonly fightDraw: ReturnType<typeof installChannelPrograms>;
   private readonly viewRead = { fighting: 0, victoryT: -1, phase: 0, domeBroken: 0, open: 0, flash: 0 };
@@ -202,7 +203,7 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
     // HA18 (format 0.114): a brain-run fight names no attack program; this old fight needs one and says so
     if(data.programs.attack===undefined)throw new Error('Missing encounter command program');
     const clocks=this.data.clocks;
-    const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
+    const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack?.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
     const decides=ctx.follows!==true;
     if(decides&&(clocks.frame.parameters[clocks.count]!==clocks.landings.length||new Set(slots).size!==slots.length||outputs===undefined
       ||[clocks.left,...slots,...retain.map(([,slot])=>slot)].some(key=>!Object.hasOwn(state,key))
@@ -215,6 +216,7 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
     this.memberOutputs=['show','alpha','hurt',...Object.values(actors.memory)];
     // the law's names in the attack program: a follower asks none (its rows are still checked as rows)
     if(decides){
+      if(data.programs.attack===undefined)throw new Error('Missing encounter command program');
       const bindings=ReturnProgram.projectionBindings(data.programs.attack);
       ProjectedState.preflight(data.script.fight,bindings);
       ProjectedState.preflight(clocks.frame,bindings);ProjectedState.preflight({...data.support,signal:'couple',outputs:['index','hp','mask','broke']},bindings);
@@ -226,8 +228,10 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
     for(const law of data.whirls.laws)ProjectedState.preflight(law,windBindings);
     if(data.field.contact!==undefined)ProjectedState.preflight(data.field.contact.law,windBindings);
     if(Object.entries(data.field.channels).some(([kind,channel])=>!Object.values(kind==='state'?windBindings.script.fields:windBindings.script.channels).includes(channel))||Object.values(data.field.signals).some(signal=>!Object.values(windBindings.script.signals).includes(signal)))throw new Error('Missing cell field program binding');
-    if(data.programs.attack.v2===undefined)throw new Error('Missing encounter command program');
-    this.author=ReturnProgram.page(this.data.programs.attack,ctx.scope);
+    // HA18 (titan-11): a fight an encounter brain runs names no attack program; its follower pages none
+    const attack=data.programs.attack;
+    if(attack!==undefined&&attack.v2===undefined)throw new Error('Missing encounter command program');
+    this.author=attack===undefined?UNASKED_PROJECTION:ReturnProgram.page(attack,ctx.scope);
     this.clocks=new ProjectedState(clocks.frame,this.author);
     const windLaw = ReturnProgram.page(this.data.programs.wind, ctx.scope);
     this.field = new CellField(this.data.field, windLaw, ctx.ai());

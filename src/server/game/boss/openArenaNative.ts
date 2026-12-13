@@ -31,7 +31,7 @@ import { heldArmsOf, type HeldArrowTargets, type HeldCommand } from '../weapons/
 import { bindHeldArrowTarget, heldArrowTargets } from '../weapons/nativeHeldTargets';
 import { lendSimReadSlot, simReadsCover } from '../shardfile/simReads';
 import { ARENA_VIEW } from '@wildshard/format/arenaView';
-import { installOpenArenaBrain, openArenaBrainLoan } from './openArenaBrain';
+import { installOpenArenaBrain, openArenaBrainLoan, openArenaProductBrain } from './openArenaBrain';
 
 /** The original tape adapter uses the same registered encounter target. */
 export const openArenaArrows: HeldArrowTargets = heldArrowTargets;
@@ -64,8 +64,10 @@ export interface OpenArenaRuntime {
 }
 
 /** Read the arena's rows now, then bind each install to its own host. */
-export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | 'section' | 'file' | 'shardfile'>, row: OpenArenaRow): Promise<(host: SimHost) => OpenArenaRuntime> {
+export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | 'section' | 'file' | 'shardfile' | 'has'>, row: OpenArenaRow): Promise<(host: SimHost) => OpenArenaRuntime> {
   const data = await readArenaScriptData(product, { fight: row.fight, geometry: row.geometry });
+  // HA18 step 2 (titan-11): the product's own brain, when its encounter row has one
+  const productBrain = openArenaProductBrain(product, data);
   const [prefix] = row.id.split('.');
   const installRecords = await prepareChapterRecords(product, { step: `${prefix ?? row.id}.chapter-records`, elites: `${prefix ?? row.id}.elites` });
   return host => {
@@ -82,11 +84,11 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
       const records=installRecords(host,ports.ledger),camera=ports.presentation.camera();
       const weapons=():NonNullable<ReturnType<typeof heldArmsOf>>=>{const owner=heldArmsOf(host);
         if(owner===undefined)throw new Error('Open arena requires its actual held equipment owner');return owner;};
-      // HA18 (titan-5): a lent brain stands the brain branch over the same world owners
-      const loan=openArenaBrainLoan(row.id);
+      // HA18 (titan-5): a brain stands the brain branch over the same world owners: the product's (step 2), or one a test lends
+      const lent=openArenaBrainLoan(row.id),loan=lent===undefined?productBrain:lent(data);
       if(loan!==undefined){
         const room=new OpenArenaRoom(host,data,(player,position,yaw)=>{respawnNativeMounted(host,position,yaw,data.view.respawn,player.id);weapons().of(player).refill();});
-        const branch=installOpenArenaBrain(host,data,row,ports,{actual,patrol:patrolOwner,env,records,room,grants:row.grants},loan(data));
+        const branch=installOpenArenaBrain(host,data,row,ports,{actual,patrol:patrolOwner,env,records,room,grants:row.grants},loan);
         advance=branch.advance;engagedNow=branch.engaged;
         damageShares.clear();brainShare=branch.eliteDamage;
         host.scope.onDispose(()=>{advance=undefined;weather=undefined;engagedNow=undefined;brainShare=undefined;});
