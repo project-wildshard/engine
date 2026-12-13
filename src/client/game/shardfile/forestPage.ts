@@ -147,11 +147,7 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
         // tile streaming P5: a landmark placement goes by tile (its draws on the render ring, its colliders on the collider
         // ring, a coarse stand-in beyond the ring: T11, the skyline); the props (rocks, stumps, the log) go by tile too, their
         // colliders on the collider ring (T8)
-        for (const mark of rows.landmarks) if (mark.tier === undefined || mark.tier === TIER) {
-          if ('place' in mark) resources.tile(mark.place, { coarse: true }); else resources.object(mark.object);
-          await macrotask();
-        }
-        for (const id of rows.props) resources.tile(id);
+        await tileForestPageWorld(resources, rows, TIER, macrotask);
         // the page's tiled world (landmarks, and recipe meshes spanning tiles) follows the player by tile, as an assembled world's
         const owner = residentWorldScope(ctx), shard = ctx.product.shardfile;
         // G748: beyond the render ring the trees and props stop drawing; the page's own near view stands in for them
@@ -174,6 +170,22 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
       setLentParam(row.hearth, row.sunParam, sun); setLentParam(row.hearth, row.lampsParam, lamps); setLentParam(row.hearth, row.shadeParam, 1 - row.nightShade * sky.night); } };
   const book = pages.get(ctx.scope) ?? new Map<string, ForestPage>(); book.set(rows.id, page); pages.set(ctx.scope, book); ctx.scope.onDispose(() => { book.delete(rows.id); });
   Object.assign(runtime.objects, { cabins, streams, ...carpet }); return page;
+}
+
+/**
+ * The page's world by tile, in the order the page lists it: each landmark of this tier (a coarse stand-in beyond the ring,
+ * T11), then the props. HOST-AUDIT HA12: a page with no `ground` of its own leaves its floor cover to the shard's celled
+ * `world/scenes` placements (`cull.cells`), and those go by tile here too, after the props; no other host names them, so
+ * without this a play page drew none of the floor.
+ */
+export async function tileForestPageWorld(resources: Pick<SceneHandles, 'tile' | 'object' | 'cover'>, rows: Pick<ForestPageRows, 'landmarks' | 'props' | 'ground'>,
+  tier: 'phone' | 'desktop', pause: () => Promise<void>): Promise<void> {
+  for (const mark of rows.landmarks) if (mark.tier === undefined || mark.tier === tier) {
+    if ('place' in mark) resources.tile(mark.place, { coarse: true }); else resources.object(mark.object);
+    await pause();
+  }
+  for (const id of rows.props) resources.tile(id);
+  if (rows.ground === undefined) for (const id of resources.cover()) resources.tile(id);
 }
 
 /** Native drawing context for a shard's counted model definitions. */

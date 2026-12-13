@@ -110,6 +110,8 @@ export class WorldScenePlacement {
   /** A single moving copy lends its own pose and collider frame. An extra
    * tiled container would apply the mover's absolute pose a second time. */
   requiresWhole(): boolean { return this.row.piece?.follows === 'copy'; }
+  /** HOST-AUDIT HA12: its copies cull by cells (`cull.cells`), as a page's floor cover does. */
+  celled(): boolean { return this.row.cull?.cells !== undefined; }
   /** The model its copies are (the placed model's id, as `load()`'s `Placed.model`). */
   modelId(): string { return this.catalogue.model(this.row.model).id; }
   /** T3: the tiles (keys j * 8 + i, cell-local) holding this placement's copies, or reached by its authored colliders. */

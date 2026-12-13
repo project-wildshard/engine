@@ -108,6 +108,13 @@ export class SceneHandles {
     this.tileContents.push(content);
     return content;
   }
+  /** HOST-AUDIT HA12: the placements no host has placed yet that cull by cells (`cull.cells`: a page's floor cover as
+   *  scene rows), in publication order; a forest page with no ground of its own takes them by tile. */
+  cover(): readonly string[] {
+    const ids: string[] = [];
+    for (const [id, value] of this.values) if (value instanceof WorldScenePlacement && value.celled() && !this.has(`${id}.root`)) ids.push(id);
+    return ids;
+  }
   /** The model placement `id`'s copies are (`Placed.model`), placed whole or by tile. */
   placementModel(id: string): string {
     const value = this.value(id);
