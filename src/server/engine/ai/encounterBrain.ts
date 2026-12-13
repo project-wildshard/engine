@@ -379,8 +379,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     if (brain.mount === true && mount !== undefined) frame['mounted'] = mount.mounted() ? 1 : 0;
     if (brain.weather !== undefined && weather !== undefined) frame['storm'] = weather.storm() ? 1 : 0;
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
-    // HA18 (0.114): a brain that tracks its adds reads each one's ground position (the riders' law steers by it)
-    if (brain.track === true) for (const row of adds) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
+    // HA18 (0.114): a brain that tracks its first `track` add slots reads each one's ground position (the riders' law)
+    if (brain.track !== undefined) for (const row of adds) if (row.handle < brain.track) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
     return frame;
   };
 

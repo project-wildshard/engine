@@ -36,7 +36,7 @@ const built=await pinnedReturnProjection({id:'brainAdds',abi:'2.0',side:'sim',mo
   {fields:registry(FIELDS),signals:registry(SIGNALS),channels:registry(CHANNELS)},new Map([['behaviour/brain.as',source]]),{asLineCeiling:16});
 const candidate=parseReturnProjectionV2({...(built.candidate as object),bytes:''}),hash=candidate.artifact.hash;
 const program={script:{...(built.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate};
-const BRAIN:Brain={program:'brainAdds',think:0.1,verbs:1,memory:[],marks:['tx'],views:[],lines:[],strikes:[],track:true};
+const BRAIN:Brain={program:'brainAdds',think:0.1,verbs:1,memory:[],marks:['tx'],views:[],lines:[],strikes:[],track:2};
 
 function body(x:number,z:number):PhasedBossBody{
   return {position:new Vector3(x,0,z),yaw:0,hp:100,maxHp:100,alive:true,hidden:false,mem:{},attackPhase:-1,scale:1,lookTarget:new Vector3(),lookWeight:0,
