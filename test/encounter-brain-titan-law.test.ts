@@ -9,7 +9,8 @@ import { Scope } from '../src/shared/engine/app/scope';
 import { installPortableMath } from '../src/shared/engine/core/portableMath';
 import { shardRows } from '../src/shared/engine/sim/shardRows';
 import type { SimHost } from '../src/server/engine/sim';
-import { ProjectedState, ReturnProgram, type ProjectedSnapshot } from '../src/shared/game/population/returnProgram';
+import { ReturnProgram } from '../src/shared/game/population/returnProgram';
+import { ArenaWhirls, type ArenaWhirlsSnapshot } from '../src/shared/game/boss/arenaWhirls';
 import { OpenArenaFight, readArenaScriptData, type ArenaDraw, type ArenaSupportBody, type ArenaSupportRider, type OpenArenaFightSnapshot } from '../src/shared/game/boss/openArenaFight';
 import { openArenaNativeViews } from '../src/server/game/boss/headlessArenaViews';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
@@ -164,38 +165,6 @@ function oldSide(seed: number, opts: { readonly breakContact?: boolean } = {}): 
   return s;
 }
 
-/** The whirlwinds' wander laws, the movers piece's host half (`ArenaWhirls` without its gate, which is the brain's). */
-class Movers {
-  private readonly laws: ProjectedState[];
-  readonly drawn = DATA.whirls.laws.map(() => ({ k: 0, shown: 0, x: 0, y: 0, z: 0 }));
-  constructor(wind: ReturnProgram, private readonly player: Vector3, private readonly clock: { now: number }, private readonly hit: (at: Vector3) => void) {
-    this.laws = DATA.whirls.laws.map(row => new ProjectedState(row, wind));
-  }
-  show(i: number, shown: boolean, k: number): void { const d = this.drawn[i]; if (d !== undefined) { d.k = k; d.shown = Number(shown); } }
-  /** The shown ones stepped: `dt` 0 is a step that is not live (the gate's `open`), `think` a decision's seconds. */
-  step(dt: number, think: number): void {
-    const shared = this.laws[0], live = Number(dt > 0), hits: Vector3[] = [];
-    this.laws.forEach((law, i) => {
-      const d = this.drawn[i];
-      if (d?.shown !== 1) return;
-      let hurt = false;
-      if (think > 0) {
-        const result = law.project({ dt: think, t: this.clock.now, index: i, wx: WIND.dirX, wz: WIND.dirZ, cd: shared?.value('cd') ?? 0, hit: Number(i === 0), px: this.player.x, pz: this.player.z, open: live });
-        if (result['broke'] === 1) shared?.set({ cd: result['cd'] ?? 0 });
-        hurt = result['hurt'] === 1;
-      }
-      d.x = law.value('x'); d.z = law.value('z'); d.y = ground(d.x, d.z);
-      if (hurt) hits.push(new Vector3(d.x, d.y, d.z));
-    });
-    for (const at of hits) this.hit(at);
-  }
-  snapshot(): MoversSnapshot { return { laws: this.laws.map(law => law.snapshot()), drawn: this.drawn.map(d => ({ ...d })) }; }
-  restore(saved: MoversSnapshot): void {
-    this.laws.forEach((law, i) => { const row = saved.laws[i]; if (row !== undefined) law.restore(row); });
-    saved.drawn.forEach((d, i) => { const own = this.drawn[i]; if (own !== undefined) Object.assign(own, d); });
-  }
-}
-interface MoversSnapshot { readonly laws: readonly ProjectedSnapshot[]; readonly drawn: readonly { k: number; shown: number; x: number; y: number; z: number }[] }
 type CloudBodyPort = ReturnType<ReturnType<typeof openArenaNativeViews>['body']>;
 
 function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {}): Side {
@@ -207,14 +176,15 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
   const live = (): BrainFight<Rider> => { if (holder.fight === undefined) throw new Error('no brain fight'); return holder.fight; };
   const column = (field: string): number => live().lane.column(field)?.get() ?? Number.NaN;
   const poseKeys = Object.keys(DATA.pose), step = DATA.script.fight.retainEvents.step;
-  const build = (saved?: { field: CellFieldSnapshot; movers: MoversSnapshot }): { field: CellField; movers: Movers; body: CloudBodyPort; pose: Record<string, number> } => {
+  const build = (saved?: { field: CellFieldSnapshot; movers: ArenaWhirlsSnapshot }): { field: CellField; movers: ArenaWhirls; body: CloudBodyPort; pose: Record<string, number> } => {
     ReturnProgram.lendModules(scope, assets, modules);
     const author = ReturnProgram.page(DATA.programs.attack, scope), wind = ReturnProgram.page(DATA.programs.wind, scope);
     const views = openArenaNativeViews(fakeHost, DATA), arena = views.arena(), pose: Record<string, number> = { ...DATA.pose }, body = views.body(pose);
     const field = new CellField(DATA.field, wind, stream);
     const scorch = (cell: number): void => { k.wild.trample(field.x(cell), field.z(cell), DATA.tuning.cell * 0.6, 1, 0, 0); };
     const seat = { mounted: () => mount.on, dismount: () => { log.push('throw'); mount.on = false; mount.off = 0; }, steed: (amount: number) => { log.push(`steed ${amount}`); } };
-    const movers = new Movers(wind, player, clock, at => { if (k.contact('whirl', at, DATA.tuning.whirlDamage, HOST_LINES['whirl'] ?? '')) seat.dismount(); });
+    // the movers piece's host half: the whirlwinds' wander laws, their gate the brain's
+    const movers = new ArenaWhirls(DATA.whirls, wind, author, scope, ground);
     if (saved !== undefined) { field.restore(saved.field); movers.restore(saved.movers); }
     const tell = (kind: string) => (index: number, call: number, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0): void => {
       const told = arena.tell(kind, index), name = ARENA_TELL_CALLS[call];
@@ -240,7 +210,10 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
           if ((contact['speed'] ?? 0) < 0) seat.steed(contact['speed'] ?? 0);
         },
         out: () => { for (const cell of field.deactivate()) scorch(cell); }, clear: () => { field.clear(); } },
-      movers: { show: (i, shown, ease) => { movers.show(i, shown, ease); }, step: (dt, think) => { movers.step(dt, think); } },
+      movers: { show: (i, shown, ease) => { movers.show(i, shown, ease); }, step: (dt, think) => {
+        for (const at of movers.wander(clock.now, dt > 0, think, { wx: WIND.dirX, wz: WIND.dirZ, px: player.x, pz: player.z }))
+          if (k.contact('whirl', new Vector3(at.x, at.y, at.z), DATA.tuning.whirlDamage, HOST_LINES['whirl'] ?? '')) seat.dismount();
+      } },
       prompt: () => undefined, hold: () => undefined, record: () => undefined, state: () => boss.state, contact: k.contact,
     };
     holder.fight = brainFight({ brain: BRAIN, hazards: [], ground: 0 }, titanLawReference(DATA, BRAIN, { author, ground }), stream, ports);
@@ -274,7 +247,7 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
     },
     saveLoad: () => {
       const saved: unknown = JSON.parse(JSON.stringify(live().continuation(body => body.id)));
-      const held = JSON.parse(JSON.stringify({ field: parts.field.snapshot(), movers: parts.movers.snapshot() })) as { field: CellFieldSnapshot; movers: MoversSnapshot };
+      const held = JSON.parse(JSON.stringify({ field: parts.field.snapshot(), movers: parts.movers.snapshot() })) as { field: CellFieldSnapshot; movers: ArenaWhirlsSnapshot };
       s.words(); scope.dispose(); scope = new Scope('titan-brain'); fakeHost = host();
       parts = build(held);
       live().restore(saved, id => riders.find(r => r.id === id) ?? null);

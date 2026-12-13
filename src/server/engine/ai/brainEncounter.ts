@@ -33,7 +33,7 @@ import { NativeFloor } from '../physics/nativeFloor';
 import { BossBounty } from './bossBounty';
 import { BossContenders } from './bossContenders';
 import { silentBossPresentation } from './phases';
-import { brainFight, type BrainFight, type BrainProgram, type EncounterBody } from './encounterBrain';
+import { brainFight, type BrainFight, type BrainProgram, type EncounterBody, type EncounterPorts } from './encounterBrain';
 
 /** A body a brain encounter drives: a host's animal that strike rows and the reach test can read. */
 export type BrainEncounterBody = AnimalSim & EncounterBody & StrikeContext['actor'] & ReachActor;
@@ -49,10 +49,15 @@ export interface BrainEncounterRows {
   /** The row's hazards; the brain places the driven ones. */
   readonly hazards: readonly Hazard[];
   readonly program: BrainProgram;
-  readonly floor: Floor;
-  readonly material: Material;
+  /** The floor the fight piles and drains; absent (a fight on open ground), `centre` and `inArena` say where it is. */
+  readonly floor?: Floor;
+  readonly material?: Material;
   /** The name the floor's wire rows go out under. */
-  readonly wire: string;
+  readonly wire?: string;
+  /** Where a fight without a floor stands (its focus and its echo's point). */
+  readonly centre?: readonly [number, number, number];
+  /** Whether a beaten fight arms again once its arena stands empty in a served world (SC5); absent: it does. */
+  readonly rearm?: boolean;
   /** Contact strikes: the brain's cuts by index, its hazards' strikes by name. */
   readonly strikes: { readonly cuts: readonly StrikeData[]; readonly hazards: Readonly<Record<string, StrikeData>> };
   /** The tag the fight's hurts wear (a hazard wearing it shares as the body's blows do, J104). */
@@ -88,7 +93,15 @@ export interface BrainEncounterPorts<A extends BrainEncounterBody> {
   readonly doors?: BrainEncounterDoors;
   /** The body's contact pose, kept in the encounter's continuation (the host advances it). */
   readonly poses?: { readonly snapshot: () => unknown; readonly restore: (saved: unknown) => void };
+  /** HA18 (0.114): the pieces a brain's row asks for (mount, weather, posed body, field, movers, prompt, hold, record,
+   *  toast, contact), lent by the host; the encounter answers `state` itself. */
+  readonly pieces?: BrainEncounterPieces<A>;
+  /** The host steps the encounter itself (`BrainEncounter.advance`, at its own point of its step) instead of the
+   *  encounter's own steps; the continuation is the same. */
+  readonly driven?: boolean;
 }
+/** HA18 (0.114): the optional pieces of a brain's ports a host lends to its encounter. */
+export type BrainEncounterPieces<A extends BrainEncounterBody> = Pick<EncounterPorts<A>, 'mount' | 'weather' | 'posed' | 'field' | 'movers' | 'prompt' | 'hold' | 'record' | 'toast' | 'contact'>;
 /** A room's doors as the encounter steps and saves them; the host owns their law. */
 export interface BrainEncounterDoors {
   readonly advance: (dt: number) => void;
@@ -102,26 +115,31 @@ export interface BrainEncounter<A extends BrainEncounterBody> {
   readonly party: BossContenders;
   readonly bounty: BossBounty;
   readonly fight: BrainFight<A>;
-  readonly floor: NativeFloor;
+  /** The floor, when the row has one. */
+  readonly floor: NativeFloor | null;
   readonly locked: () => boolean;
+  /** One step of the encounter (the boss, then the floor and the body's brain): a `driven` host calls it. */
+  readonly advance: (dt: number) => void;
 }
 
 const finite = v.pipe(v.number(), v.finite());
 const BossState = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: finite, checkpoint: finite,
   attempts: finite, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: finite }) });
-const Saved = v.strictObject({ version: v.literal(1), boss: BossState, think: finite, sealed: v.boolean(), fight: v.unknown(), floor: v.unknown(), doors: v.exactOptional(v.unknown()),
-  poses: v.exactOptional(v.unknown()), engaged: v.exactOptional(finite), earners: v.exactOptional(v.array(v.string())) });
+const Saved = v.strictObject({ version: v.literal(1), boss: BossState, think: finite, sealed: v.boolean(), fight: v.unknown(), floor: v.exactOptional(v.unknown()), doors: v.exactOptional(v.unknown()),
+  poses: v.exactOptional(v.unknown()), shown: v.exactOptional(v.boolean()), engaged: v.exactOptional(finite), earners: v.exactOptional(v.array(v.string())) });
 
 /** Install a brain encounter armed, waiting for a player inside. No body stands until the first reset. */
 export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHost, rows: BrainEncounterRows, ports: BrainEncounterPorts<A>): BrainEncounter<A> {
-  const { step, brain } = rows, at = rows.floor.at, half = rows.floor.half;
-  const floor = new NativeFloor(host, rows.floor, rows.material, `${step}.floor`, rows.wire);
-  publishWorldState(host, `${step}.floor`, () => floor.wire);
+  const { step, brain } = rows, at = rows.floor?.at ?? rows.centre, half = rows.floor?.half ?? 0;
+  if (at === undefined || (rows.floor === undefined && rows.inArena === undefined)) throw new Error(`Brain encounter ${step} has no floor, nor a centre and an arena`);
+  const floor = rows.floor === undefined ? null : new NativeFloor(host, rows.floor, rows.material ?? 'sand', `${step}.floor`, rows.wire ?? `${step}.floor`);
+  if (floor !== null) publishWorldState(host, `${step}.floor`, () => floor.wire);
   const inArena = rows.inArena ?? ((p: Vector3): boolean => { const y = p.y - at[1]; return Math.abs(p.x - at[0]) < half && Math.abs(p.z - at[2]) < half && y > -3 && y < 8; });
   const cuts = rows.strikes.cuts.map(strikeFromData), hazards = new Map(Object.entries(rows.strikes.hazards).map(([id, row]) => [id, strikeFromData(row)]));
   const contacts = new StrikeRunner(), stream = host.rng.stream('ai'), centre = new Vector3(at[0], at[1], at[2]);
-  const owner: { party: BossContenders | null; fight: BrainFight<A> | null } = { party: null, fight: null };
-  let sealWanted = false, sealShown = false, think = 0;
+  const owner: { party: BossContenders | null; fight: BrainFight<A> | null; boss: BossBrain | null } = { party: null, fight: null, boss: null };
+  let sealWanted = false, sealShown = false, think = 0, shown = false;
+  const posed = ports.pieces?.posed;
   /** The door shuts with the fight, and stands open while anyone waits outside it to come back in (J107). */
   const seal = (): void => {
     const waiting = host.players.size > 1 && ports.waiting !== undefined && [...host.players.values()].some(player => ports.waiting?.(player.position) === true);
@@ -133,8 +151,8 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     return party.nearest(body === null ? centre : body.position);
   };
   const fight: BrainFight<A> = brainFight<A>({ brain, hazards: rows.hazards, ground: at[1] }, rows.program, stream, {
-    arena: { floorAt: (x, z) => floor.floor.floorAt(x, z), pile: (x, z, r, dh, cap) => { floor.floor.pile(x, z, r, dh, cap); },
-      clear: () => { floor.floor.clear(); }, drain: (dt, rate) => { floor.floor.drain(dt, rate); }, inArena, seal: on => { sealWanted = on; seal(); } },
+    arena: { floorAt: (x, z) => floor?.floor.floorAt(x, z), pile: (x, z, r, dh, cap) => { floor?.floor.pile(x, z, r, dh, cap); },
+      clear: () => { floor?.floor.clear(); }, drain: (dt, rate) => { floor?.floor.drain(dt, rate); }, inArena, seal: on => { sealWanted = on; seal(); } },
     body: { spawn: (x, z) => ports.spawnBody(x, z), retire: actor => { ports.retire(actor); },
       bind: (actor, bound) => { actor.combatActor().damageMul = request => bound.damageMul(actor, request.point); },
       ready: (actor, floorY) => { actor.yOffset = floorY - actor.position.y; actor.position.y = floorY; } },
@@ -161,12 +179,16 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     views: Object.fromEntries(brain.views.map(id => [id, (...args: number[]): void => { sayFightView(host, id, args); }])),
     rewardPoint: () => new Vector3().fromArray(rows.reward),
     respawnPoint: () => ({ pos: new Vector3().fromArray(rows.respawn), yaw: rows.yaw }),
+    ...ports.pieces, state: () => owner.boss?.state ?? 'dormant',
+    arm: (on, first) => { const { boss: brainOf } = owner; if (brainOf === null) return; if (on) { if (first) brainOf.disarm(); brainOf.arm(); } else brainOf.disarm(); },
+    // the posed body's showing, which a dormant encounter's step reads (a shown body is a fight's, fading or not)
+    ...(posed === undefined ? {} : { posed: { ...posed, show: on => { shown = on; posed.show(on); } } }),
   });
   const { script } = fight; owner.fight = fight;
   const party = new BossContenders(host.players, point => script.inArena(point), (player, position, yaw) => {
     const to = host.respawn.settle?.(player.id, position); if (to === undefined) player.position.copy(position); else player.position.set(to.x, to.y, to.z);
     player.yaw = yaw; ports.returned?.(player);
-  }, { served: () => host.respawn.served, rearm: true }, host.parked);
+  }, { served: () => host.respawn.served, rearm: rows.rearm ?? true }, host.parked);
   owner.party = party;
   const bounty = new BossBounty(host, () => fight.body(), ports.ledger);
   host.events.on('world.slept', ({ seconds }) => { party.slept(seconds); }, host.scope);
@@ -174,20 +196,38 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     lockInput: (on: boolean) => { if (actRoutes(host).introLocks === true) for (const player of host.players.values()) if (!on || script.inArena(player.position)) player.moveScale = on ? 0 : 1; },
     skipHeld: () => actRoutes(host).skipHeld, respawn: party.respawn, faceToward: party.faceToward,
     spawnReward: () => { ports.spawnReward?.(); }, persist: ports.persist }, silentBossPresentation(), ports.saved);
+  owner.boss = boss;
+  // a posed body is no creature in the damage book: the fight's own hurts echo from where it stands
+  const bodiless = brain.body?.kind === 'posed';
   host.events.answer('damage.modify', request => { const body = fight.body(); return request !== null && body !== null && request.target === body.combatActor() ? script.shielded ? null : party.scaled(request) : request; }, host.scope);
-  host.events.on('damage.dealt', ({ req }) => { const body = fight.body(); if (body !== null && party.owns(req, body, rows.damageTag)) party.echo(req, body, host.combat); }, host.scope);
+  host.events.on('damage.dealt', ({ req }) => {
+    const body = fight.body(), from = body ?? (bodiless ? { position: centre } : null);
+    if (from !== null && party.owns(req, body, rows.damageTag)) party.echo(req, from, host.combat);
+  }, host.scope);
   host.events.answer('death.checkpoint', value => party.died(boss) || value === true, host.scope);
   host.events.on('player.died', ({ actor }) => { if (host.players.size > 1) party.fell(actor.id, boss); }, host.scope);
-  boss.arm();
-  host.onStep(step, dt => {
+  // a brain with a prompt is armed by its press (its `tie` entry), not by standing
+  const prompted = brain.prompt !== undefined;
+  if (!prompted) boss.arm();
+  const bossStep = (dt: number): void => {
     const body = fight.body(); if (body !== null) host.focusOn(body.position);
     party.observe(boss, dt);
-    boss.update(dt, host.clock.now);
-  }, {
+    // a dormant prompted encounter still steps its law, not fighting (its prompt, its weather, a fading body)
+    if (prompted && boss.state === 'dormant' && !shown) fight.script.update(dt, host.clock.now, false); else boss.update(dt, host.clock.now);
+  };
+  const brainStep = (dt: number): void => {
+    ports.doors?.advance(dt); seal(); floor?.advance(dt);
+    const body = fight.body(); if (body === null || !body.alive) return;
+    const foe = party.nearest(body.position).position;
+    think += dt; if (think >= brain.think) { fight.brain.think(body, { dt: think, player: foe }); think = 0; }
+    fight.brain.act(body, { player: foe });
+  };
+  const driven = ports.driven === true;
+  host.onStep(step, driven ? () => undefined : bossStep, {
     snapshot: () => {
       const { engaged } = party, { earned } = bounty;
-      return JSON.stringify({ version: 1, boss: boss.snapshot(), think, sealed: sealWanted, fight: fight.continuation(actor => actor.entityId), floor: floor.snapshot(),
-        ...(ports.doors === undefined ? {} : { doors: ports.doors.snapshot() }), ...(ports.poses === undefined ? {} : { poses: ports.poses.snapshot() }),
+      return JSON.stringify({ version: 1, boss: boss.snapshot(), think, sealed: sealWanted, fight: fight.continuation(actor => actor.entityId), ...(floor === null ? {} : { floor: floor.snapshot() }),
+        ...(ports.doors === undefined ? {} : { doors: ports.doors.snapshot() }), ...(ports.poses === undefined ? {} : { poses: ports.poses.snapshot() }), ...(shown ? { shown } : {}),
         ...(engaged === 0 ? {} : { engaged }), ...(earned.length === 0 ? {} : { earners: earned }) });
     },
     restore: value => {
@@ -199,21 +239,17 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
       const saved = parsed.output;
       if ((saved.doors === undefined) !== (ports.doors === undefined)) throw new Error(`Incompatible ${step} doors continuation`);
       if (saved.poses !== undefined && ports.poses === undefined) throw new Error(`${step} continuation lost its contact pose owner`);
-      boss.restore(saved.boss); think = saved.think; sealWanted = saved.sealed;
+      boss.restore(saved.boss); think = saved.think; sealWanted = saved.sealed; shown = saved.shown === true;
       if (saved.doors !== undefined) ports.doors?.restore(saved.doors);
-      floor.restore(saved.floor); floor.republish(); fight.restore(saved.fight, ports.find);
+      if ((saved.floor === undefined) !== (floor === null)) throw new Error(`Incompatible ${step} floor continuation`);
+      if (floor !== null) { floor.restore(saved.floor); floor.republish(); }
+      fight.restore(saved.fight, ports.find);
       if (saved.poses !== undefined) ports.poses?.restore(saved.poses);
       party.restoreEngaged(saved.engaged ?? 0); bounty.restore(saved.earners ?? []);
     },
   });
   publishEncounter(host, rows.row, () => ({ ...NO_MOMENTS, kind: 'boss', state: boss.state, hp: script.hpFrac, phase: boss.phase, shield: script.shielded || boss.state === 'beat',
     body: fight.body()?.entityId ?? null, skip: boss.skipHeldFor, reward: ports.rewardPoint?.() ?? null }));
-  host.onStep(`${step}.brain`, dt => {
-    ports.doors?.advance(dt); seal(); floor.advance(dt);
-    const body = fight.body(); if (body === null || !body.alive) return;
-    const foe = party.nearest(body.position).position;
-    think += dt; if (think >= brain.think) { fight.brain.think(body, { dt: think, player: foe }); think = 0; }
-    fight.brain.act(body, { player: foe });
-  });
-  return { boss, party, bounty, fight, floor, locked: () => boss.state === 'intro' };
+  if (!driven) host.onStep(`${step}.brain`, brainStep);
+  return { boss, party, bounty, fight, floor, locked: () => boss.state === 'intro', advance: dt => { bossStep(dt); brainStep(dt); } };
 }

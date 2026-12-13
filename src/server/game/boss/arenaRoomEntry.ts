@@ -232,7 +232,7 @@ ports: ArenaRoomNativePorts<ArenaEntryBody>): ArenaEntryFight {
     inArena: p => ground.inChamber(p) && p.z < page.maxZ, reward: page.reward, respawn: page.respawn, yaw: page.yaw },
   { ...rest, spawnBody: () => spawnBody(), ledger: bossLedger(step), waiting: p => ground.inDromos(p),
     doors: { advance: doors.advance, snapshot: doors.snapshot, restore: doors.restoreSaved }, ...(poses === undefined ? {} : { poses }) });
-  live.floor = () => fight.floor.floor.heights; live.engaged = () => fight.boss.engaged;
+  live.floor = () => fight.floor?.floor.heights ?? new Float32Array(); live.engaged = () => fight.boss.engaged;
   actRoutes(host).inside = doors.inside;
   return { boss: fight.boss, party: fight.party, bounty: fight.bounty, inside: doors.inside, locked: fight.locked, fight: fight.fight };
 }

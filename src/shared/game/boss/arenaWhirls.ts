@@ -66,13 +66,23 @@ export class ArenaWhirls {
   /** Ease and gate them and step the shown ones' laws on a decision tick (`thinkDt` > 0) with `frame` (wx, wz, px, pz);
    *  `drawn` then holds what to draw. The whirlwinds that touch the player this tick, where they stand. */
   update(dt: number, t: number, live: boolean, thinkDt: number, frame: WhirlFrame): readonly WhirlHit[] {
-    this.live(); const rows = this.rows, shared = this.laws[0];
+    return this.step(t, live, thinkDt, frame, (i, drawn) => {
+      const rows = this.rows, slot = rows.gate.slots[i], inputs = rows.gate.inputs; if (slot === undefined) return;
+      this.gate.project({ [inputs.delta]: dt, [inputs.live]: Number(live), [inputs.ease]: rows.ease, [inputs.index]: i });
+      drawn.k = this.gate.value(slot.weight); drawn.shown = Number(this.gate.value(slot.shown) === 1);
+    });
+  }
+  /** HA18 (0.114): whirlwind `i` eased to `k` and shown or not by a brain that runs the gate itself (the movers piece). */
+  show(i: number, shown: boolean, k: number): void { const drawn = this.drawn[i]; if (drawn !== undefined) { drawn.k = k; drawn.shown = Number(shown); } }
+  /** HA18 (0.114): the shown ones' wander laws stepped as `update` steps them, the gate left to the brain (`show`). */
+  wander(t: number, live: boolean, thinkDt: number, frame: WhirlFrame): readonly WhirlHit[] { return this.step(t, live, thinkDt, frame, () => undefined); }
+  private step(t: number, live: boolean, thinkDt: number, frame: WhirlFrame, gate: (i: number, drawn: { k: number; shown: number }) => void): readonly WhirlHit[] {
+    this.live(); const shared = this.laws[0];
     let hit = 0;
     for (let i = 0; i < this.laws.length; i++) {
-      const law = this.laws[i], drawn = this.drawn[i], slot = rows.gate.slots[i]; if (law === undefined || drawn === undefined || slot === undefined) continue;
-      const inputs = rows.gate.inputs; this.gate.project({ [inputs.delta]: dt, [inputs.live]: Number(live), [inputs.ease]: rows.ease, [inputs.index]: i });
-      const shown = this.gate.value(slot.shown) === 1; drawn.k = this.gate.value(slot.weight); drawn.shown = Number(shown);
-      if (!shown) continue;
+      const law = this.laws[i], drawn = this.drawn[i]; if (law === undefined || drawn === undefined) continue;
+      gate(i, drawn);
+      if (drawn.shown !== 1) continue;
       let hurt = false;
       if (thinkDt > 0) {
         const result = law.project({ dt: thinkDt, t, index: i, wx: frame.wx, wz: frame.wz, cd: shared?.value('cd') ?? 0, hit: Number(i === 0), px: frame.px, pz: frame.pz, open: Number(live) });

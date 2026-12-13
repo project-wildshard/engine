@@ -107,6 +107,9 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly contact?: (strike: string, from: Vector3, damage: number, line: string) => boolean;
   /** HA18 (0.114): the encounter's state (a brain with a `prompt` reads it as its `boss` field). */
   readonly state?: () => BossState;
+  /** HA18 (0.114): the encounter armed (disarmed first when `first`) or disarmed (a brain with a `prompt`: its press
+   *  arms it, its boundary disarms it). */
+  readonly arm?: (on: boolean, first: boolean) => void;
 }
 /** HA18 (0.114): the encounter's states as the `boss` field numbers them. */
 export const BRAIN_BOSS_STATES: readonly BossState[] = ['dormant', 'armed', 'intro', 'fight', 'beat', 'victory'];
@@ -514,6 +517,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
           lent(true, ports.prompt, 'prompt')(a, label);
           break;
         }
+        case V.arm: lent(brain.prompt !== undefined, ports.arm, 'arm')(a === 1, b === 1); break;
         case V.hold: lent(true, ports.hold, 'hold')(a, b); break;
         case V.record: lent(true, ports.record, 'record')(); break;
         case V.toast: { const line = brain.lines[a]; if (line === undefined) throw new Error(`Encounter brain toasted no line ${a}`); lent(true, ports.toast, 'toast')(line); break; }

@@ -97,13 +97,13 @@ function oldRoom(host: SimHost, portal: boolean): Room {
 }
 function brainRoom(host: SimHost, portal: boolean): Room {
   const { seal, ports } = lend(host), live: { fight: ReturnType<typeof installBrainEncounter<Body>> | null } = { fight: null };
-  const doors = portal ? floorRoomDoors(host, 'room.king', portalOf(host), roomRows, () => live.fight?.floor.floor.heights ?? new Float32Array(), () => live.fight?.boss.engaged === true) : undefined;
+  const doors = portal ? floorRoomDoors(host, 'room.king', portalOf(host), roomRows, () => live.fight?.floor?.floor.heights ?? new Float32Array(), () => live.fight?.boss.engaged === true) : undefined;
   const fight = installBrainEncounter<Body>(host, { step: 'room.king', row: definition.id, definition, brain: law.brain, hazards: law.hazards, program: kingModule.program(host),
     floor: FLOOR, material: 'sand', wire: `sand.${roomRows.id}`, strikes: { cuts: fightRows.cuts, hazards: fightRows.hazards }, damageTag: fightRows.damageTag,
     inArena: p => ground.inChamber(p) && p.z < fightRows.maxZ, reward: fightRows.reward, respawn: fightRows.respawn, yaw: fightRows.yaw },
   { ...ports, waiting: p => ground.inDromos(p), ...(doors === undefined ? {} : { doors: { advance: doors.advance, snapshot: doors.snapshot, restore: doors.restoreSaved } }) });
   live.fight = fight;
-  return { host, seal, read: () => read(host, fight.boss, fight.floor.floor.heights, seal) };
+  return { host, seal, read: () => read(host, fight.boss, fight.floor?.floor.heights ?? [], seal) };
 }
 function players(host: SimHost): void {
   const lead = [...host.players.values()][0]; if (lead === undefined) throw new Error('No lead');
