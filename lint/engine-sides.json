@@ -1516,7 +1516,6 @@
     "src/server/game/quest/questWorld.ts": "server",
     "src/server/game/quest/serverChapters.ts": "server",
     "src/server/game/quest/spokenFlags.ts": "server",
-    "src/server/game/quest/serverDoors.ts": "server",
     "src/server/game/quest/serverPlaces.ts": "server",
     "src/server/game/quest/completionSeen.ts": "server",
     "src/server/game/riding/mountSeat.ts": "server",

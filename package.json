@@ -934,7 +934,6 @@
     "./game/looks/forestWeather": "./src/client/game/looks/forestWeather.ts",
     "./game/quest/nativeInputs": "./src/server/game/quest/nativeInputs.ts",
     "./game/quest/serverChapters": "./src/server/game/quest/serverChapters.ts",
-    "./game/quest/serverDoors": "./src/server/game/quest/serverDoors.ts",
     "./game/boss/roamingProjection": "./src/client/game/boss/roamingProjection.ts",
     "./game/boss/socketRig": "./src/client/game/boss/socketRig.ts",
     "./game/boss/openArenaFight": "./src/shared/game/boss/openArenaFight.ts",

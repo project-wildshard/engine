@@ -36,7 +36,6 @@ import { bindCompletionSeen, completionCardRows } from '@wildshard/engine/game/q
 import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
 import { RESPAWN_NOW_ACT, STORY_ACT, UNSTUCK_ACT } from '@wildshard/engine/net/acts';
 import { prepareServerChapters } from '@wildshard/engine/game/quest/serverChapters';
-import { installServerDoors } from '@wildshard/engine/game/quest/serverDoors';
 import { buildingDoorFlag, pageOpenDoors } from '@wildshard/engine/game/shardfile/buildingDoor';
 import { pageRuntimeState } from '@wildshard/engine/game/shardfile/runtimeState';
 import { commandsOf } from '@wildshard/engine/game/grid/roomNet';
@@ -215,7 +214,7 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
     const resident = await bootTask(snapshot === undefined ? 'server:simulation-and-collision-create' : 'server:continuation-restore', () => createNativeHeadlessResident(input, snapshot, page === undefined ? installed : { ...installed, page })), { host } = resident;
     if (snapshot !== undefined) removeChunkEdgeWalls(host.physics); // GC36: a world saved while lone cells had walls
     installNativeClimate(host, input.shard.rows);
-    bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product)); bindCompletionSeen(host, completionCardRows(input.product, input.shard)); await installServerDoors(host, input.product, seeded ? pageOpenDoors(options.saves, placed) : undefined, snapshot !== undefined);
+    bindDiscovery(host, input.product === undefined ? [] : await serverDiscoveries(input.product)); bindCompletionSeen(host, completionCardRows(input.product, input.shard));
     host.respawn.served = true; actRoutes(host).introLocks = true;
     const owned = ownedOf(host, input, options.owned, options.profiles, options.shard), fallFloor = (): FallFloor => fallFloorOf(input, host, lone);
     return { host, owned, fallFloor, fall: fallFloor(), resident, dispose: () => { resident.dispose(); }, fact, effects: () => resident.effects,
