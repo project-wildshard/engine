@@ -153,7 +153,7 @@ export class MoverMechanic {
       if (raising === 1 && raised === 0) { angle = Math.min(0, angle + frame.dt * driver.speed); if (angle >= 0) { raised = 1; raising = 0; } }
       field(1, angle); field(4, raised); field(5, raised); field(6, raising); return { entity, effects };
     }
-    if (driver.kind === 'winch') {
+    if (driver.kind === 'winch' && driver.mode === 'ride') {
       let phase = fields[5] ?? 0, active = fields[6] ?? 0;
       const commanded = driver.return === 'command', reverse = active === 0.5 || commanded && (active === 0 || active === 0.25) && frame.action === 2;
       if (commanded) {
