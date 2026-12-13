@@ -10,10 +10,10 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 24,
-      "shardVersion": "0.0.23",
-      "hash": "3a2219b164b46d83c4257a7a8211e36c2c5a1afe1918df396f2172492b612908",
-      "bytes": 98680832
+      "uploadNumber": 26,
+      "shardVersion": "0.0.25",
+      "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d",
+      "bytes": 98680320
     },
     {
       "slug": "far-reach",
