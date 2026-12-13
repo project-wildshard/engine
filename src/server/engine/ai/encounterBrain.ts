@@ -90,6 +90,34 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly weather?: EncounterWeather;
   /** HA18 (0.114): the posed body, lent to a brain whose `body` is `posed` (no creature is spawned). */
   readonly posed?: EncounterPosed;
+  /** HA18 (0.114): the cell field, lent to a brain with a `field` (the host runs its rows and program). */
+  readonly field?: EncounterField;
+  /** HA18 (0.114): the movers, lent to a brain with `movers` (the host runs their wander laws and their contact). */
+  readonly movers?: EncounterMovers;
+  /** HA18 (0.114): the encounter's prompt sized and labelled (a brain with a `prompt`; its press is `tie`). */
+  readonly prompt?: (radius: number, label: string) => void;
+  /** HA18 (0.114): the target moved to a point through its motor (a boundary's hold). */
+  readonly hold?: (x: number, z: number) => void;
+  /** HA18 (0.114): the encounter's record kept (its kill and its feat). */
+  readonly record?: () => void;
+  /** HA18 (0.114): a line toasted to the target. */
+  readonly toast?: (line: string) => void;
+}
+/** HA18 (0.114): a spreading cell field the host owns (its draws on the shared stream where the old law drew): lit at a
+ *  point, spread by a step's seconds (what burns out the host draws), the target sensed on a decision's seconds (its
+ *  strike and its mount slowed, the host's contact), every burning cell put out, or all cleared. */
+export interface EncounterField {
+  readonly ignite: (x: number, z: number) => void;
+  readonly spread: (dt: number) => void;
+  readonly sense: (dt: number) => void;
+  readonly out: () => void;
+  readonly clear: () => void;
+}
+/** HA18 (0.114): movers on their own wander laws, the host's: one shown or not at an ease, the shown ones stepped (a
+ *  step's seconds, a decision's seconds; one that touches the target strikes it, the host's contact). */
+export interface EncounterMovers {
+  readonly show: (index: number, shown: boolean, ease: number) => void;
+  readonly step: (dt: number, think: number) => void;
 }
 /** HA18 (0.114): a body that is no creature (a cloud): shown or not, posed by channel name, and its weak point's world
  *  centre (read after the body's channel programs ran this step). */
@@ -250,6 +278,8 @@ export interface BrainFight<A extends EncounterBody> {
   /** HA18 (0.114): an add's share of a hit on it (`scale` the hit body's, the point struck): the brain's `hit` entry with
    *  `flag` its handle + 1; no multiplier is whole damage. */
   readonly addShare: (add: A, scale: number, point: Vector3) => number;
+  /** HA18 (0.114): the prompt was pressed (`seat` the presser's, 1 mounted): the brain's `tie` entry. */
+  readonly tie: (seat: number) => void;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
@@ -275,6 +305,16 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   const shape = brain.body, posed = ports.posed;
   if (shape !== undefined && posed === undefined) throw new Error('Encounter brain names a posed body it was not lent');
   const cloud = shape === undefined || posed === undefined ? null : { shape, port: posed, hp: shape.hp, heart: -1 };
+  if (brain.field !== undefined && ports.field === undefined) throw new Error('Encounter brain names a field it was not lent');
+  if (brain.movers !== undefined && ports.movers === undefined) throw new Error('Encounter brain names movers it was not lent');
+  if (brain.prompt !== undefined && ports.prompt === undefined) throw new Error('Encounter brain names a prompt it was not lent');
+  /** A piece's port, refused when the brain never named the piece (or the host never lent it). */
+  const lent = <P>(named: boolean, port: P | undefined, what: string): P => {
+    if (!named || port === undefined) throw new Error(`Encounter brain wrote a ${what} verb without its ${what}`);
+    return port;
+  };
+  const fieldPort = (): EncounterField => lent(brain.field !== undefined, ports.field, 'field');
+  const moversPort = (): EncounterMovers => lent(brain.movers !== undefined, ports.movers, 'movers');
   const seat = (): EncounterMount => { if (brain.mount !== true || mount === undefined) throw new Error('Encounter brain wrote a mount verb without its mount'); return mount; };
   const sky = (): EncounterWeather => { if (brain.weather === undefined || weather === undefined) throw new Error('Encounter brain wrote a weather verb without its weather'); return weather; };
   // the body's brain, set once it is built below; the body verb binds it
@@ -416,6 +456,25 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.steed: seat().steed(a); break;
         case V.bolt: sky().bolt(a, b); break;
         case V.sky: sky().sky(); break;
+        case V.ignite: fieldPort().ignite(a, b); break;
+        case V.fieldStep: { const field = fieldPort(); if (a === 1) field.spread(dt); if (b > 0) field.sense(b); break; }
+        case V.fieldOut: fieldPort().out(); break;
+        case V.fieldClear: fieldPort().clear(); break;
+        case V.mover: {
+          if (!Number.isInteger(a) || a < 0 || a >= (brain.movers?.count ?? 0)) throw new Error(`Encounter brain moved no mover ${a}`);
+          moversPort().show(a, b === 1, c);
+          break;
+        }
+        case V.moversStep: moversPort().step(a === 1 ? dt : 0, b); break;
+        case V.prompt: {
+          const label = brain.prompt?.labels[b];
+          if (label === undefined) throw new Error(`Encounter brain labelled its prompt ${b}`);
+          lent(true, ports.prompt, 'prompt')(a, label);
+          break;
+        }
+        case V.hold: lent(true, ports.hold, 'hold')(a, b); break;
+        case V.record: lent(true, ports.record, 'record')(); break;
+        case V.toast: { const line = brain.lines[a]; if (line === undefined) throw new Error(`Encounter brain toasted no line ${a}`); lent(true, ports.toast, 'toast')(line); break; }
         case V.addMark: {
           const add = adds.find(row => row.handle === a), field = brain.marks[b];
           if (field === undefined) throw new Error(`Encounter brain marked no mark ${b}`);
@@ -493,6 +552,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
 
   return {
     script, brain: brainOf, lane, heart, body: () => king,
+    tie: presser => {
+      if (brain.prompt === undefined) throw new Error('Encounter brain has no prompt to press');
+      run(BRAIN_ENTRIES.tie, presser, 0, 0);
+    },
     addShare: (add, scale, point) => {
       const row = adds.find(entry => entry.a === add);
       if (row === undefined) throw new Error('Encounter brain weighed a body not one of its adds');
