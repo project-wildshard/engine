@@ -18,7 +18,7 @@ import { arenaTie, arenaTieWord, arenaBoundary } from '../../../shared/game/boss
 import { OWNED_ROW } from '../../../shared/game/loot/ownedRows';
 import { publishOwned, sayFightView } from '@wildshard/engine/sim/shardRows';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { arenaWords } from './arenaWords';
+import { arenaWords, fightLooks } from './arenaWords';
 import { OpenArenaRoom } from './openArenaRoom';
 import { OpenArenaSaved } from './openArenaState';
 import { patrolOf } from './patrolNative';
@@ -142,7 +142,7 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
         reward=false;rewardPoint=null;
         boss.takeReward();
       };
-      const sayLooks=arenaWords(host,fight);
+      const sayLooks=arenaWords(host,fightLooks(fight));
       const run=(dt:number):void=>{
         for(const command of ports.commands())if(command.kind==='script'&&command.actorId===row.input.use){
           const actor=host.players.get(command.playerId??first.id);

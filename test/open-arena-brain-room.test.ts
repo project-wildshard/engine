@@ -11,6 +11,7 @@ import { lendOpenArenaBrain, openArenaBrainOf } from '../src/server/game/boss/op
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
 import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
 import { encounterRows } from '../src/shared/engine/sim/encounterRows';
+import { shardRows } from '../src/shared/engine/sim/shardRows';
 import type { CellField } from '../src/shared/game/systems/cellField';
 import type { ChapterRecords } from '../src/server/game/quest/chapterRecords';
 import { admittedResidents, press, step } from './fixtures/engine-lift/residents';
@@ -66,9 +67,11 @@ function line(s: Side, label: string): string {
   const records = s.records(), toasts = s.toasts(), feeds = s.feeds(), read = encounterRows(host).get(s.row);
   if (read === undefined) throw new Error(`No ${s.row} row`);
   const row = read();
+  // G8: the words a page follows (the look, the tells, the whirls, the fire and its cells), taken off the host each tick
+  const words = shardRows(host).calls.splice(0).map(({ name, args }) => `${name}(${args.join(',')})`).join(';');
   return `${label} ${s.state()} ph${s.phase()} hp${s.hp()} tied${s.tied()} storm${s.storm()} p${players} r${riders} ai${host.rng.stream('ai').snapshot().state}`
     + ` f${cells.join(',')} w${s.whirls()} t${toasts.length}:${toasts.at(-1)} n${feeds.length}:${feeds.slice(-3).join('|')}`
-    + ` b${JSON.stringify(records.bosses.read())} e${JSON.stringify(records.elites.read())} c${JSON.stringify(records.counts())} row${JSON.stringify(row)}`;
+    + ` b${JSON.stringify(records.bosses.read())} e${JSON.stringify(records.elites.read())} c${JSON.stringify(records.counts())} row${JSON.stringify(row)} v${words}`;
 }
 
 /** The pilot to the fight and `fight` ticks into it, standing mounted by the heart. */
@@ -160,6 +163,8 @@ test('HA18 titan room: the brain branch stands the fight the old one does, tick 
     expect(a.filter(row => / fight ph[12] /.test(row)).length).toBeGreaterThan(0);
     expect(a.find(row => row.startsWith('taken '))).toMatch(/items.+naizagai/);
     expect(a.at(-1)).toMatch(/"defeated":true,"rewardTaken":true/);
+    // the page's words were heard: the look as it fights, a whirl, the fire's cells
+    for (const word of ['open-arena.look(1,', 'open-arena.whirl(', 'open-arena.cells(']) expect(a.some(row => row.includes(word))).toBe(true);
     compare(a, b);
   } finally { old.live.dispose(); brain.live.dispose(); }
 }, 600_000);
@@ -186,6 +191,9 @@ async function resumed(brain: boolean, data: ArenaScriptData, at: number, end: n
   let saved: ReturnType<typeof snapshotSimHostBytes>;
   try { pilot(first, at, out, held); saved = snapshotSimHostBytes(first.live.host); } finally { first.live.dispose(); }
   const second = await side(brain, data, saved);
+  // the words the opening says (each fight's standing looks, again for a page that joins) are the opening's: the
+  // unbroken run said its own at install, before its first line
+  shardRows(second.live.host).calls.splice(0);
   try { fightOn(second, end - at, out, at, held); } finally { second.live.dispose(); }
   return out;
 }
@@ -198,7 +206,13 @@ test('HA18 titan room: saved mid-fight and opened again, both fights play on as 
   try { pilot(old, 6000, a); } finally { old.live.dispose(); }
   // in the riders' phase and in the first phase's arrows
   const riders = a.findIndex(row => / fight ph1 /.test(row) && / r[-\d]/.test(row)), at = riders < 0 ? 3000 : Number(a[riders + 120]?.split(' ')[1] ?? 3000);
-  for (const tick of [1500, at]) { compare(a, await resumed(false, data, tick, 6000)); compare(a, await resumed(true, data, tick, 6000)); }
+  // the page's words keep their own cadence, cells said and fire-out count outside the continuation (the old fight's too),
+  // so a reopened world's words are compared fight to fight, and the rest to the unbroken run (titan-7)
+  const unworded = (rows: readonly string[]): string[] => rows.map(row => row.slice(0, row.lastIndexOf(' v')));
+  for (const tick of [1500, at]) {
+    const oldAgain = await resumed(false, data, tick, 6000), brainAgain = await resumed(true, data, tick, 6000);
+    compare(unworded(a), unworded(oldAgain)); compare(unworded(a), unworded(brainAgain)); compare(oldAgain, brainAgain);
+  }
   const broken = await side(true, data, undefined, true), b: string[] = [];
   try { pilot(broken, 6000, b); } finally { broken.live.dispose(); }
   expect(a.findIndex((row, i) => row !== b[i])).toBeGreaterThan(0);

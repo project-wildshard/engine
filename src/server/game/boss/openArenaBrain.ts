@@ -36,6 +36,7 @@ import type { HeldCommand } from '../weapons/nativeHeld';
 import type { OpenArenaRoom } from './openArenaRoom';
 import type { NativePatrol } from './patrolNative';
 import type { OpenArenaPorts, OpenArenaRow } from './openArenaNative';
+import { arenaWords } from './arenaWords';
 
 /** What a lent brain gives an arena: its row and its program over the arena's attack program and ground. */
 export interface OpenArenaBrainLoan {
@@ -86,7 +87,7 @@ export interface OpenArenaWorld {
 const TAKE = 2;
 const HostSaved = v.strictObject({ version: v.literal(1), reward: v.boolean(), rewardPoint: v.nullable(v.tuple([v.number(), v.number(), v.number()])),
   prompt: v.strictObject({ radius: v.number(), label: v.string() }), toasts: v.array(v.string()), feeds: v.array(v.string()), contacts: v.number(),
-  field: v.unknown(), movers: v.unknown(), shown: v.boolean() });
+  field: v.unknown(), movers: v.unknown(), shown: v.boolean(), aim: v.tuple([v.number(), v.number()]) });
 
 /** Stand the brain branch; returns the patrol's advance and the adds' damage share. */
 export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row: OpenArenaRow, ports: OpenArenaPorts, world: OpenArenaWorld,
@@ -183,8 +184,10 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
     const found = encounter.fight.lane.column(name); if (found === undefined) throw new Error(`Open arena brain has no ${name}`);
     return { get value() { return found.get(); }, set value(value: number) { found.set(value); } };
   };
+  // the aim's two cells, drawing only: a page's look word reads them a tick on, so a save keeps them (titan-7)
+  const aim = { struck: { value: 0 }, alpha: { value: 0 } };
   const ids = ARENA_VIEW.cells, cells = new Map<string, { value: number }>([[ids.bend, memoryCell('view.bend')], [ids.raise, memoryCell('view.raise')], [ids.castL, memoryCell('view.castL')],
-    [ids.struck, { value: 0 }], [ids.alpha, { value: 0 }]]);
+    [ids.struck, aim.struck], [ids.alpha, aim.alpha]]);
   host.scope.onDispose(lendSimReadSlot(host, ARENA_VIEW.slot, {
     source: name => { const at = name.lastIndexOf('/'), group = groups.get(name.slice(0, at)); if (at <= 0 || group === undefined) throw new Error(`Arena slot source ${name} names no field`); return column(`${group}.${name.slice(at + 1)}`); },
     cell: name => { const cell = cells.get(name); if (cell === undefined) throw new Error(`Arena slot lends no cell ${name}`); return cell; } }));
@@ -236,17 +239,23 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   // the host's own half of the continuation: the reward, the prompt, the lines, the field's cells and the whirls' laws
   host.onStep(`${row.id}.host`, () => undefined, {
     snapshot: () => JSON.stringify({ version: 1, reward, rewardPoint: rewardPoint === null ? null : rewardPoint.toArray(), prompt: { radius: prompt.radius, label: prompt.label },
-      toasts: [...toasts], feeds: [...feeds], contacts: room.contacts, field: field.snapshot(), movers: movers.snapshot(), shown }),
+      toasts: [...toasts], feeds: [...feeds], contacts: room.contacts, field: field.snapshot(), movers: movers.snapshot(), shown, aim: [aim.struck.value, aim.alpha.value] }),
     restore: value => {
       const saved = v.parse(HostSaved, typeof value === 'string' ? JSON.parse(value) : value);
       reward = saved.reward; rewardPoint = saved.rewardPoint === null ? null : new Vector3().fromArray(saved.rewardPoint);
       prompt.radius = saved.prompt.radius; prompt.label = saved.prompt.label; toasts.splice(0, toasts.length, ...saved.toasts); feeds.splice(0, feeds.length, ...saved.feeds);
       room.contacts = saved.contacts; field.restore(saved.field as Parameters<CellField['restore']>[0]); movers.restore(saved.movers as Parameters<ArenaWhirls['restore']>[0]);
-      shown = saved.shown; body.setVisible(shown);
+      shown = saved.shown; body.setVisible(shown); [aim.struck.value, aim.alpha.value] = saved.aim;
     },
   });
+  // G8: a page follows the brain's looks by the old fight's words (arenaWords): its look from memory, the whirls, the field
+  const mask = `life.${data.script.fight.retainEvents.step.mask}`, visible = (): boolean => column('look.visible') === 1;
+  const sayLooks = arenaWords(host, { visible, whirls: movers, field, fireOn: () => column('fire.on') === 1,
+    lookWord: () => [column('look.visible'), column('look.alpha'), column('look.flash'), column('look.dome'),
+      ...['sealed', 'fighting', 'open', 'victoryT', 'hp', 'tied'].map(key => column(`life.${key}`)), column(mask),
+      aim.struck.value, visible() ? aim.alpha.value : 0, column('spear.x'), column('spear.y'), column('spear.z'), ...Object.values(pose)] });
   return {
-    advance: dt => { presses(ports.commands()); encounter.advance(dt); poseBody(); },
+    advance: dt => { presses(ports.commands()); encounter.advance(dt); poseBody(); sayLooks(dt); },
     eliteDamage: (actor, at) => encounter.fight.adds().includes(actor) ? fight.addShare(actor, actor.scale, new Vector3(at.x, 0, at.z)) : undefined,
     engaged: () => boss.engaged,
   };
