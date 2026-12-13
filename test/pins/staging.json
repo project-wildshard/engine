@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "3cd6eee98bba85feb1db4eb15caa7acdfb96b0b6e8ff0c389c25264a8fcd387d",
+  "catalogueHash": "a43fa230704d5000c668f7d945d69211fd688028adabdb5e67a0afd27a3cae46",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -658,9 +658,9 @@
       {
         "slug": "nalati-grasslands",
         "name": "Nalati Grasslands",
-        "uploadNumber": 22,
-        "shardVersion": "0.0.21",
-        "hash": "ce752298c5bd5846ae7bcbb3993eeb6e6a52b08c2eefdf1cb69cf84c8411c9e7"
+        "uploadNumber": 23,
+        "shardVersion": "0.0.22",
+        "hash": "e19990c37cc9f067e2f2d48960ddfcd5f9f2bb4673a0d21149588b23c3ca2f5c"
       },
       {
         "slug": "nine-dragon-stack",
@@ -791,9 +791,9 @@
       {
         "slug": "pine-hollow",
         "name": "Pine Hollow",
-        "uploadNumber": 33,
-        "shardVersion": "0.0.32",
-        "hash": "5a7e5855c2a17dea96d45807a05420b16b05ffe519756808bf26bd64a6e167bb"
+        "uploadNumber": 35,
+        "shardVersion": "0.0.34",
+        "hash": "8aa955f36a5a984aa8552da415a0e79011e4a9f29a1912686da915d2f349ebad"
       },
       {
         "slug": "sunscar-dunes",
@@ -850,10 +850,10 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 22,
-      "shardVersion": "0.0.21",
-      "hash": "ce752298c5bd5846ae7bcbb3993eeb6e6a52b08c2eefdf1cb69cf84c8411c9e7",
-      "bytes": 210088960
+      "uploadNumber": 23,
+      "shardVersion": "0.0.22",
+      "hash": "e19990c37cc9f067e2f2d48960ddfcd5f9f2bb4673a0d21149588b23c3ca2f5c",
+      "bytes": 210174464
     },
     {
       "slug": "nine-dragon-stack",
@@ -983,10 +983,10 @@
     },
     {
       "slug": "pine-hollow",
-      "uploadNumber": 33,
-      "shardVersion": "0.0.32",
-      "hash": "5a7e5855c2a17dea96d45807a05420b16b05ffe519756808bf26bd64a6e167bb",
-      "bytes": 165633024
+      "uploadNumber": 35,
+      "shardVersion": "0.0.34",
+      "hash": "8aa955f36a5a984aa8552da415a0e79011e4a9f29a1912686da915d2f349ebad",
+      "bytes": 165480448
     },
     {
       "slug": "sunscar-dunes",
