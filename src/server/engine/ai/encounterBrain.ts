@@ -247,6 +247,9 @@ export interface BrainFight<A extends EncounterBody> {
   readonly lane: EncounterBrainLane;
   /** HA18 (0.114): the posed body's weak point (answers null without one). */
   readonly heart: EncounterHeart;
+  /** HA18 (0.114): an add's share of a hit on it (`scale` the hit body's, the point struck): the brain's `hit` entry with
+   *  `flag` its handle + 1; no multiplier is whole damage. */
+  readonly addShare: (add: A, scale: number, point: Vector3) => number;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
@@ -304,6 +307,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     if (brain.mount === true && mount !== undefined) frame['mounted'] = mount.mounted() ? 1 : 0;
     if (brain.weather !== undefined && weather !== undefined) frame['storm'] = weather.storm() ? 1 : 0;
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
+    // HA18 (0.114): a brain that tracks its adds reads each one's ground position (the riders' law steers by it)
+    if (brain.track === true) for (const row of adds) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
     return frame;
   };
 
@@ -411,6 +416,12 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.steed: seat().steed(a); break;
         case V.bolt: sky().bolt(a, b); break;
         case V.sky: sky().sky(); break;
+        case V.addMark: {
+          const add = adds.find(row => row.handle === a), field = brain.marks[b];
+          if (field === undefined) throw new Error(`Encounter brain marked no mark ${b}`);
+          if (add !== undefined) add.a.mem[field] = c;
+          break;
+        }
         case V.pose: { const channel = cloud?.shape.pose[a]; if (cloud === null || channel === undefined) throw new Error(`Encounter brain posed no channel ${a}`); cloud.port.pose(channel, b); break; }
         case V.heart: if (cloud === null) throw new Error('Encounter brain opened a heart without a posed body'); cloud.heart = a === 1 ? 1 : a < 0 ? -1 : 0; break;
         default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
@@ -481,7 +492,12 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   };
 
   return {
-    script, brain: brainOf, lane, heart, body: () => king, adds: () => adds.map(row => row.a),
+    script, brain: brainOf, lane, heart, body: () => king,
+    addShare: (add, scale, point) => {
+      const row = adds.find(entry => entry.a === add);
+      if (row === undefined) throw new Error('Encounter brain weighed a body not one of its adds');
+      return run(BRAIN_ENTRIES.hit, scale, row.handle + 1, 0, point).multiplier ?? 1;
+    }, adds: () => adds.map(row => row.a),
     continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
       adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
       shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }) }),
