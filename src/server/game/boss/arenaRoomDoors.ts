@@ -1,17 +1,23 @@
 /** The arena room's doors (P1-E3.4, J107, J112): each player's own portal from the surface, decided by the row's admitted
- *  program, and the page's floor law for a player inside. The King's room (`installArenaRoom`) and a brain encounter
- *  over the same room (`installBrainEncounter`'s `doors`) step them alike: first in the fight's brain step, before the
- *  seal. Nothing here draws. */
+ *  program, and the page's floor law for a player inside. A room's brain encounter (`installBrainEncounter`'s `doors`)
+ *  steps them first in the fight's brain step, before the seal. Nothing here draws. */
 import * as v from 'valibot';
 import type { SimHost } from '@wildshard/engine/sim';
 import { seatCadenceStart } from '@wildshard/engine/script/scriptStagger';
 import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
-import { ArenaPortalLaw } from '../../../shared/game/boss/arenaPortal';
+import { ArenaPortalLaw, type ArenaPortalEntrance } from '../../../shared/game/boss/arenaPortal';
 import { ArenaRoomGround } from '../../../shared/game/boss/arenaGround';
-import type { ArenaRoomDoorRows } from './arenaRoomNative';
+import type { ArenaRoomPortalRows } from '../../../shared/game/boss/arenaRoomRows';
+
+/** The portal's rows and the admitted program that decides it. */
+export interface ArenaRoomDoorRows {
+  readonly rows: Pick<ArenaRoomPortalRows, 'signal' | 'end' | 'spawn' | 'exitOffset' | 'slow' | 'floor'> & { readonly fade: Pick<ArenaRoomPortalRows['fade'], 'hold'> };
+  readonly program: ConstructorParameters<typeof ArenaPortalLaw>[0];
+  readonly entrance: ArenaPortalEntrance;
+}
 
 /** What the doors read of the room: its walkable heights, its volume and the sand under a player. */
-export interface ArenaDoorGround {
+interface ArenaDoorGround {
   readonly floorAt: (x: number, z: number) => number | undefined;
   readonly inVolume: (p: PlayerSim['position']) => boolean;
   readonly inChamber: (p: PlayerSim['position']) => boolean;
@@ -24,7 +30,7 @@ const DoorsSaved = v.array(v.tuple([v.string(), Door]));
 /** The doors' continuation: each player's portal law. */
 export type ArenaDoorsSnapshot = [string, ReturnType<ArenaPortalLaw['snapshot']>][];
 /** Check a saved doors continuation whole. */
-export function parseArenaDoors(input: unknown): ArenaDoorsSnapshot { return v.parse(DoorsSaved, input); }
+function parseArenaDoors(input: unknown): ArenaDoorsSnapshot { return v.parse(DoorsSaved, input); }
 
 /** A room's doors: one portal law per player, made on their first step, forgotten when they leave the world. */
 export interface ArenaRoomDoors {
@@ -35,7 +41,7 @@ export interface ArenaRoomDoors {
   readonly restore: (saved: ArenaDoorsSnapshot) => void;
 }
 
-export function arenaRoomDoors(host: SimHost, step: string, portal: ArenaRoomDoorRows | undefined, origin: { readonly x: number; readonly y: number; readonly z: number },
+function arenaRoomDoors(host: SimHost, step: string, portal: ArenaRoomDoorRows | undefined, origin: { readonly x: number; readonly y: number; readonly z: number },
   ground: ArenaDoorGround, engaged: () => boolean, returned?: (player: PlayerSim) => void): ArenaRoomDoors {
   const doors = new Map<string, ArenaPortalLaw>(), at = origin;
   const put = (player: PlayerSim, x: number, y: number, z: number, yaw: number): void => { player.position.set(x, y, z); player.motor.resetAt(player.position); player.yaw = yaw; returned?.(player); };

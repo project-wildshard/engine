@@ -10439,7 +10439,8 @@
     ],
     "sourceRevision": "8481ca0f54ac12412de2b25f5befef0d24346079",
     "sourceBlob": "474a9abf2e8e141a9632ea4612dc637111f11ad0",
-    "retirementProof": "No cases retired; complete original runtime assertions retained."
+    "retirementProof": "No cases retired; complete original runtime assertions retained.",
+    "laterRetired": "HOST-AUDIT HA18 (ship-146, 2026-12-13): deleted with the fixed arena law it restored (bossPhase.ts fixedPhasedBossFight). The King's room runs only as its brain encounter; its mid-fight save and restore is test/arena-entry-brain.test.ts and test/arena-room-native.test.ts."
   },
   {
     "repo": "engine",

@@ -38,6 +38,8 @@
   "test/headless-launcher-commands.test.ts": ["pine-hollow", "nalati-grasslands"],
   "test/native-riding.test.ts": ["pine-hollow", "nalati-grasslands"],
   "test/arena-room-native.test.ts": ["pine-hollow", "nalati-grasslands"],
+  "test/arena-room-shield-return.test.ts": ["pine-hollow", "nalati-grasslands"],
+  "test/arena-entry-brain.test.ts": ["nalati-grasslands"],
   "test/barrel-saves.test.ts": ["driftwood-isle"],
   "test/elite-data.test.ts": ["pine-hollow", "nalati-grasslands"],
   "test/headless-combat-motion.test.ts": ["pine-hollow", "nalati-grasslands"],

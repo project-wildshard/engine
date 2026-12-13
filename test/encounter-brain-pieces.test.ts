@@ -7,8 +7,7 @@ import {BRAIN_VERBS,type Brain} from '@wildshard/format/encounterBrain';
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
-import {brainFight,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
-import type {PhasedBossBody} from '../src/server/game/boss/bossPhase';
+import {brainFight,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 
 // HOST-AUDIT HA18 (format 0.114, lane titan-2): the pieces a fight whose body is no creature needs (the Storm Titan's),
@@ -41,7 +40,7 @@ const program={script:{...(built.script as object),module:`blobs/wasm/${hash}.wa
 const PLAIN:Brain={program:'brainPieces',think:0.1,verbs:4,memory:[{field:'seen',initial:0}],marks:[],views:[],lines:[],strikes:[]};
 const BRAIN:Brain={...PLAIN,mount:true,weather:{strike:'events/lightning',clearing:'weather/clear'}};
 
-function body():PhasedBossBody{
+function body():EncounterBody{
   return {position:new Vector3(),yaw:0,hp:100,maxHp:100,alive:true,hidden:false,mem:{},attackPhase:-1,scale:1,lookTarget:new Vector3(),lookWeight:0,
     startAttack:()=>undefined,cancelAttack:()=>undefined,setMotion:()=>undefined,place:()=>undefined,headWorld:out=>out.set(0,2,0),applyDamage:()=>true};
 }

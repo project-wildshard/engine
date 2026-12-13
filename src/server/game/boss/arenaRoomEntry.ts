@@ -1,10 +1,12 @@
-/** A room fight from its product rows (P1-E3.4): the page's `combat/room-entry.json` on a SimHost. `installArenaRoom` is the
- *  fight; this lends it the shard's bodies, door collider and reward. Only a net room installs it: a tape's or a page's
- *  host has no such fight, so a one-player save keeps its adapters. */
+/** A room fight from its product rows (P1-E3.4): the page's `combat/room-entry.json` on a SimHost, run by its
+ *  `combat/encounters` row's brain (HOST-AUDIT HA18, `installBrainEncounter`); this lends it the shard's bodies, door
+ *  collider and reward. Only a net room installs it: a tape's or a page's host has no such fight, so a one-player save
+ *  keeps its adapters. */
 import { pageBoss } from '../../../shared/game/boss/bossRecord';
 import * as v from 'valibot';
-import type { BossBrain, BossSaved, BossScript } from '@wildshard/engine/ai/BossBrain';
-import type { AnimalSimSpec } from '@wildshard/engine/entities/AnimalSim';
+import type { BossBrain, BossDefinition, BossSaved } from '@wildshard/engine/ai/BossBrain';
+import type { AnimalSim, AnimalSimSpec } from '@wildshard/engine/entities/AnimalSim';
+import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import { isArenaSeal } from '../../../shared/game/boss/arenaCollision';
 import type { SimHost, SimSpawn } from '@wildshard/engine/sim';
 import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
@@ -13,19 +15,18 @@ import { declareStandingLooks } from '@wildshard/engine/sim/shardRows';
 import { ARENA_STANDING } from '../../../shared/game/shardfile/wirePrompts';
 import { pickPrompt } from '@wildshard/engine/world/interact/prompts';
 import type { EncounterReward } from '@wildshard/engine/sim/encounterRows';
-import { installArenaRoom, type ArenaRoomBody, type ArenaRoomNativePorts } from './arenaRoomNative';
 import type { Brain, Floor } from '@wildshard/format/encounterBrain';
 import type { Hazard } from '@wildshard/format/bossArena';
 import type { BossContenders } from '@wildshard/engine/ai/bossContenders';
 import type { BossBounty } from '@wildshard/engine/ai/bossBounty';
 import type { Material } from '@wildshard/engine/physics/surface';
 import { installBrainEncounter, type BrainEncounterBody } from '@wildshard/engine/ai/brainEncounter';
-import { brainProgramRow, type BrainProgram } from '@wildshard/engine/ai/encounterBrain';
+import { brainProgramRow, type BrainFight, type BrainProgram } from '@wildshard/engine/ai/encounterBrain';
 import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
-import { floorRoomDoors } from './arenaRoomDoors';
+import { floorRoomDoors, type ArenaRoomDoorRows } from './arenaRoomDoors';
 import { ArenaRoomGround, sandWireName } from '../../../shared/game/boss/arenaGround';
 import { bossLedger } from '../shardfile/bossRow';
-import { ArenaFightPageSchema, ArenaRoomSchema } from '../../../shared/game/boss/arenaRoomRows';
+import { ArenaFightPageSchema, ArenaRoomSchema, type ArenaRoomRows, type BoundedArenaFight } from '../../../shared/game/boss/arenaRoomRows';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { slotsOf } from './slotsNative';
@@ -37,13 +38,13 @@ const Entry = v.object({ room: v.unknown(), encounter: v.object({ definition: v.
 /** How far a press reaches the orb, and the eye it's judged from. */
 const ORB_REACH = 2.6, ORB_EYE = 1.68;
 const entered = new WeakMap<SimHost, ArenaEntryFight>();
-/** A room fight as its host reads it, whichever runs it: the boss, the room, the bounty and the fight's bodies. */
+/** A room fight as its host reads it: the boss, the room, the bounty and the brain's fight over its bodies. */
 export interface ArenaEntryFight {
   readonly boss: BossBrain; readonly party: BossContenders; readonly bounty: BossBounty; readonly inside: (id: string) => boolean; readonly locked: () => boolean;
-  readonly fight: { readonly script: BossScript; readonly body: () => ArenaEntryBody | null; readonly adds: () => readonly ArenaEntryBody[] };
+  readonly fight: BrainFight<ArenaEntryBody>;
 }
-/** A room's body: the room's own, and a brain encounter's. */
-export type ArenaEntryBody = ArenaRoomBody & BrainEncounterBody;
+/** A room's body: a host's animal the brain encounter drives. */
+export type ArenaEntryBody = AnimalSim & BrainEncounterBody;
 /**
  * HA18 (format 0.113): the fight's brain, when its `combat/encounters` row has one: the brain, its hazards and floor,
  * and the program its module runs. The room's page keeps the rest (strikes, damage tag, reward, respawn, the door).
@@ -63,8 +64,27 @@ export interface ArenaEntryPorts {
   readonly grantItem: (player: string, item: string, count: number) => void;
   /** The restored save, whose dynamic actors go back before its adapters do. */
   readonly snapshot?: Readonly<Omit<SimSnapshot, 'physics'>> | undefined;
-  /** The fight's brain: present, the brain encounter runs the room, else the room's own fight. */
-  readonly brain?: ArenaEntryBrain;
+  /** The fight's brain: the brain encounter runs the room (`arenaEntryBrain`). */
+  readonly brain: ArenaEntryBrain;
+}
+/** What the host's roster and world lend the room's fight. */
+export interface ArenaRoomPorts {
+  readonly spawnBody: () => ArenaEntryBody | null;
+  readonly spawnAdd: (index: number, x: number, z: number, yaw: number) => ArenaEntryBody;
+  readonly retire: (actor: ArenaEntryBody) => void;
+  /** A body by its entity id, for a restore. */
+  readonly find: (id: string) => ArenaEntryBody | null;
+  /** The door's collider. */
+  readonly seal: (on: boolean) => void;
+  readonly saved: BossSaved;
+  readonly persist: (saved: BossSaved) => void;
+  readonly spawnReward?: () => void;
+  /** Where the reward lies on its row: the room's own orb. */
+  readonly rewardPoint?: () => EncounterReward | null;
+  /** A player the fight just put back: their motor and kit. */
+  readonly returned?: (player: PlayerSim) => void;
+  /** The body's admitted contact pose, carried by the room. */
+  readonly poses?: { readonly snapshot: () => unknown; readonly restore: (value: unknown) => void };
 }
 
 const Species = v.object({ species: v.array(v.object({ kind: v.string(), aggressive: v.boolean(), lockable: v.optional(v.boolean()), dims: v.record(v.string(), v.unknown()),
@@ -84,14 +104,14 @@ function legacyArenaSpecies(input: unknown, kind: string, variant: string): Anim
 }
 
 /**
- * HA18 (format 0.113): the room's brain, when the product has one: the `combat/encounters` row named as the room's
- * definition, with a `brain` and a `floor`, and the `actors/return-scripts` module row its brain names. The engine
- * stands the program from those two (the product lends its modules); absent, the room runs its own fight.
+ * HA18 (format 0.113): the room's brain: the `combat/encounters` row named as the room's definition, with a `brain` and
+ * a `floor`, and the `actors/return-scripts` module row its brain names. The engine stands the program from those two
+ * (the product lends its modules). A room has no other fight, so a row without its brain or floor is refused by name.
  */
-export function arenaEntryBrain(product: Pick<ShardFolder, 'shardfile' | 'has' | 'section'>, input: unknown): ArenaEntryBrain | undefined {
+export function arenaEntryBrain(product: Pick<ShardFolder, 'shardfile' | 'has' | 'section'>, input: unknown): ArenaEntryBrain {
   const id = String(v.parse(Entry, input).encounter.definition['id']), encounter = product.shardfile.encounters.find(row => row.id === id);
   const brain = encounter?.brain, floor = encounter?.floor;
-  if (brain === undefined || floor === undefined) return undefined;
+  if (brain === undefined || floor === undefined) throw new Error(`Room ${id} has no brain: its combat/encounters row needs a brain and a floor`);
   const modules = product.has('actors/return-scripts') ? serverReturnRows(product.section('actors/return-scripts')) : [];
   const module = modules.find(row => row.id === brain.program);
   if (module?.abi !== 2 || module.lane !== 'project') throw new Error(`Room brain ${id} names no project module ${brain.program}`);
@@ -151,10 +171,10 @@ export function installArenaEntry(host: SimHost, input: unknown, row: ArenaEntry
   const [x, , z, facing] = row.entrance, { encounter } = data, [ox, oy, oz] = page.reward, orbAt = { x: ox, y: oy, z: oz };
   // A save holds the flags, so the orb an earner left is back on its pedestal.
   let orb: EncounterReward | null = saved.defeated && !saved.rewardTaken ? orbAt : null;
-  const definition = { ...encounter.definition, reward: {} } as Parameters<typeof installArenaRoom>[1]['definition'];
-  const portal = { rows: v.parse(v.looseObject({}), encounter.portal) as NonNullable<Parameters<typeof installArenaRoom>[1]['portal']>['rows'], program: ReturnProgram.native(host, encounter.program),
+  const definition = { ...encounter.definition, reward: {} } as BossDefinition;
+  const portal: ArenaRoomDoorRows = { rows: v.parse(v.looseObject({}), encounter.portal) as ArenaRoomDoorRows['rows'], program: ReturnProgram.native(host, encounter.program),
     entrance: { x, y: host.groundHeightAt(x, z) + 0.1, z, facing } };
-  const lent: ArenaRoomNativePorts<ArenaEntryBody> = {
+  const lent: ArenaRoomPorts = {
     spawnBody: () => spawn(`${row.id}.body`, room.origin.x, room.origin.z, 0),
     spawnAdd: (_index, ax, az, yaw) => {
       const population = nativePopulationOf(host), slots = slotsOf(host);
@@ -187,8 +207,7 @@ export function installArenaEntry(host: SimHost, input: unknown, row: ArenaEntry
         for (const [id, wire] of restored) poses.get(id)?.restore(wire);
       },
     } }) };
-  const fight: ArenaEntryFight = ports.brain === undefined ? installArenaRoom<ArenaEntryBody>(host, { step: row.id, room, definition, fight: page, portal }, lent)
-    : installArenaBrain(host, { step: row.id, room, definition, page, portal, brain: ports.brain }, lent);
+  const fight = installArenaBrain(host, { step: row.id, room, definition, page, portal, brain: ports.brain }, lent);
   // J105: the orb on the pedestal is each earner's own, through the ledger, and it stands until the last of them has taken theirs.
   const pressed = new Set<string>();
   actRoutes(host).claims.set(`${fight.boss.def.id}.reward`, player => { pressed.add(player); });
@@ -217,12 +236,13 @@ export function arenaEntryOf(host: SimHost): ArenaEntryFight | undefined { retur
 /**
  * HA18: the room run by the brain encounter. Its brain, hazards, floor and program are the encounter row's; the room's
  * page keeps its strikes, damage tag, reward and respawn, the room keeps the chamber, the waiting place and the door
- * (a per-player portal over the brain's floor), and the room's ledger and standing looks are the old room's, so a
- * room plays tick for tick as `installArenaRoom` did.
+ * (a per-player portal over the brain's floor; absent, players walk in), and the room keeps its ledger and standing
+ * looks (the King's own room fight, which this replaced tick for tick, kept the same ones). `installArenaEntry` runs it
+ * from a product's rows; a room test runs it on a level of its own.
  */
-function installArenaBrain(host: SimHost, rows: { readonly step: string; readonly room: Parameters<typeof installArenaRoom>[1]['room']; readonly definition: Parameters<typeof installArenaRoom>[1]['definition'];
-  readonly page: Parameters<typeof installArenaRoom>[1]['fight']; readonly portal: NonNullable<Parameters<typeof installArenaRoom>[1]['portal']>; readonly brain: ArenaEntryBrain },
-ports: ArenaRoomNativePorts<ArenaEntryBody>): ArenaEntryFight {
+export function installArenaBrain(host: SimHost, rows: { readonly step: string; readonly room: ArenaRoomRows; readonly definition: BossDefinition;
+  readonly page: BoundedArenaFight; readonly portal?: ArenaRoomDoorRows; readonly brain: ArenaEntryBrain },
+ports: ArenaRoomPorts): ArenaEntryFight {
   const { step, room, page, brain } = rows, ground = new ArenaRoomGround(room), live: { floor: (() => Float32Array) | null; engaged: () => boolean } = { floor: null, engaged: () => false };
   const doors = floorRoomDoors(host, step, rows.portal, room, () => live.floor?.() ?? new Float32Array(), () => live.engaged(), ports.returned);
   declareStandingLooks(host, ARENA_STANDING);

@@ -14,10 +14,10 @@ import { brainProgramRow } from '../../src/server/engine/ai/encounterBrain';
  * (`fixtures/encounter-brain/goldenKing.as`, the source Nalati ships as `behaviour/goldenKing.as`) compiled as the
  * brain's return projection (sharddev's real compiler, pinned under WS_FREEZE_GUESTS=1). Its frame is the brain's:
  * memory slot `i` is field and channel `m<i>`, verb `i` is channel `v<i>` with its arguments `v<i>a` to `v<i>e`, mark `i`
- * is field `mark<i>`; the arena's origin is a param (a module per arena frame).
+ * is field `mark<i>`; the arena's origin is a param (a module per arena frame). The brain row is the product's
+ * (Nalati folds the King's law into its admission projection, so his row names that module and shares its frame).
  */
 const SOURCE = readFileSync('test/fixtures/encounter-brain/goldenKing.as', 'utf8');
-const ADMISSION = JSON.parse(readFileSync('test/fixtures/encounter-brain/admission-frame.json', 'utf8')) as { module: string; fields: string[]; channels: string[]; signals: string[] };
 const ARGS = 'abcde';
 const registry = (values: readonly string[]): Map<string, number> => new Map([...values].sort().map((name, index) => [name, index + 1] as const));
 
@@ -39,16 +39,6 @@ export function goldenKingNames(brain: Brain): { fields: Record<string, string>;
   };
   share(fields, 'shareField', brain.shares?.fields); share(channels, 'shareChannel', brain.shares?.channels); share(signals, 'shareSignal', brain.shares?.signals);
   return { fields, channels, signals };
-}
-
-/**
- * HA18 (coordinator, Jake away): the eight-module cap is the per-level instance budget, so Nalati folds the King's law into
- * its admission projection. The King's brain row then shares that module's frame: its other names (Nalati's built
- * admission frame, `fixtures/encounter-brain/admission-frame.json`) and an output room of 128.
- */
-export function folded(brain: Brain): Brain {
-  const { fields, channels, signals } = ADMISSION;
-  return { ...brain, program: ADMISSION.module, shares: { fields, channels, signals, outputCapacity: 128 } };
 }
 
 /** The King's module for a brain row and an arena origin: lend it to a scope, then stand it on a host. */

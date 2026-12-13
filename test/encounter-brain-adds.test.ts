@@ -7,8 +7,7 @@ import {BRAIN_VERBS,type Brain} from '@wildshard/format/encounterBrain';
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
-import {brainFight,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
-import type {PhasedBossBody} from '../src/server/game/boss/bossPhase';
+import {brainFight,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 
 // HOST-AUDIT HA18 (format 0.114, lane titan-2) G2: adds the brain drives (the Storm Titan's riders). Their bodies are the
@@ -38,16 +37,16 @@ const candidate=parseReturnProjectionV2({...(built.candidate as object),bytes:''
 const program={script:{...(built.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate};
 const BRAIN:Brain={program:'brainAdds',think:0.1,verbs:1,memory:[],marks:['tx'],views:[],lines:[],strikes:[],track:2};
 
-function body(x:number,z:number):PhasedBossBody{
+function body(x:number,z:number):EncounterBody{
   return {position:new Vector3(x,0,z),yaw:0,hp:100,maxHp:100,alive:true,hidden:false,mem:{},attackPhase:-1,scale:1,lookTarget:new Vector3(),lookWeight:0,
     startAttack:()=>undefined,cancelAttack:()=>undefined,setMotion:()=>undefined,place:()=>undefined,headWorld:out=>out.set(0,2,0),applyDamage:()=>true};
 }
 function fight(){
-  const scope=new Scope('encounter-brain-adds'),stream=new Rng(3),king=body(0,0),riders:PhasedBossBody[]=[];
+  const scope=new Scope('encounter-brain-adds'),stream=new Rng(3),king=body(0,0),riders:EncounterBody[]=[];
   ReturnProgram.lendModules(scope,new Map([[hash,built.binary]]),[{id:'brain.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
     pages:1,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
   const projected=ReturnProgram.native({scope,groundHeightAt:()=>0} as unknown as SimHost,program);
-  const ports:EncounterPorts<PhasedBossBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
+  const ports:EncounterPorts<EncounterBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
     body:{spawn:()=>king,retire:()=>undefined,bind:()=>undefined,ready:()=>undefined},
     spawnAdd:(_i,x,z)=>{const rider=body(x,z);riders.push(rider);return rider;},
     player:{position:new Vector3(0,0,60),dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>stream.next(),feed:()=>undefined,
@@ -68,7 +67,7 @@ test('HA18 (0.114): the brain reads its adds where they are, marks their steerin
     expect(second.mem).toEqual({tx:7-20});
     expect(riders[0]?.mem).toEqual({});
     expect(encounter.addShare(second,2.5,new Vector3(7,1,-2))).toBe(12.5);
-    expect(encounter.addShare(riders[0] as PhasedBossBody,2.5,new Vector3())).toBe(2.5);
+    expect(encounter.addShare(riders[0] as EncounterBody,2.5,new Vector3())).toBe(2.5);
     expect(()=>encounter.addShare(king,1,new Vector3())).toThrow(/not one of its adds/u);
   } finally { scope.dispose(); }
 });

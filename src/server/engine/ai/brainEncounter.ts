@@ -5,8 +5,8 @@
  * every contact, and the door the fight seals. The zone's module keeps the law and its numbers; nothing here knows a
  * boss by name.
  *
- * It answers the host as the King's own room did (`installArenaRoom` over `installBossRow`), so the old fight and a
- * brain running its law play tick for tick: a hit on the body is refused only while the brain's shield stands (no
+ * It answers the host as the King's own room fight did before it was deleted (HA18, ship-146), so a brain running that
+ * law played it tick for tick: a hit on the body is refused only while the brain's shield stands (no
  * grace, guard or phase clamp: the brain's `clamp` entry does that), a death in the fight is the contenders', and each
  * step runs the boss (focus, contenders, `BossBrain.update`), then the floor (seal, publish), then the body's brain
  * (think every `brain.think` seconds, act every step). A room's doors (the host's law) step first in the body's step.

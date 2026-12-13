@@ -2,8 +2,7 @@ import {expect,test} from 'vitest';
 import {Vector3} from 'three';
 import {Rng} from '@wildshard/format/seededRng';
 import {BRAIN_VERBS as V,brainFields,type Brain} from '@wildshard/format/encounterBrain';
-import {brainFight,type BrainProgram,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
-import type {PhasedBossBody} from '../src/server/game/boss/bossPhase';
+import {brainFight,type BrainProgram,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 import type {BossState} from '../src/shared/engine/ai/BossBrain';
 
 // HOST-AUDIT HA18 (format 0.114, lane titan-3): the Titan's law lands contacts from a point (the spear where it struck,
@@ -24,8 +23,8 @@ function fight(){
     verbs.forEach((verb,i)=>{values[`verb.${i}`]=verb[0]??0;verb.slice(1).forEach((value,k)=>{values[`verb.${i}.${k+1}`]=value;});});
     return {values,accept:()=>undefined};
   }};
-  const none=():PhasedBossBody=>{throw new Error('no body');};
-  const ports:EncounterPorts<PhasedBossBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:on=>{log.push(`seal ${on}`);}},
+  const none=():EncounterBody=>{throw new Error('no body');};
+  const ports:EncounterPorts<EncounterBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:on=>{log.push(`seal ${on}`);}},
     body:{spawn:none,retire:()=>undefined,bind:()=>undefined,ready:()=>undefined},spawnAdd:none,
     player:{position:new Vector3(),dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>0,feed:()=>undefined,
     views:{},rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),

@@ -241,7 +241,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'boss.arena': {
       const input = await readAssemblyInput<unknown>(product, { file: row.file }), spec = await prepareArenaBody(product, row.body);
       const poses = at.ports.room === true ? await readEncounterPoses(product, [row.body.kind]) : undefined, brain = arenaEntryBrain(product, input);
-      return run => { if (run.context.room === true) { installArenaEntry(run.host, input, row, { spec, ...(poses === undefined ? {} : { poses }), ...(brain === undefined ? {} : { brain }),
+      return run => { if (run.context.room === true) { installArenaEntry(run.host, input, row, { spec, ...(poses === undefined ? {} : { poses }), brain,
         grantItem: at.ports.grantItem(run.context), snapshot: run.context.snapshot }); registerInstalled(run.host, 'arenaRoom'); } };
     }
     case 'held.arms': {

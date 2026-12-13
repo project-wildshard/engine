@@ -7,8 +7,7 @@ import {BRAIN_ENTRIES,BRAIN_VERBS,type Brain} from '@wildshard/format/encounterB
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
-import {brainFight,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
-import type {PhasedBossBody} from '../src/server/game/boss/bossPhase';
+import {brainFight,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 
 // HOST-AUDIT HA18 (format 0.114, lane titan-2) G5, G6, G7: the pieces the Storm Titan's law sequences but the engine
@@ -45,9 +44,9 @@ function fight(brain:Brain=BRAIN){
   ReturnProgram.lendModules(scope,new Map([[hash,built.binary]]),[{id:'brain.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
     pages:1,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
   const projected=ReturnProgram.native({scope,groundHeightAt:()=>0} as unknown as SimHost,program);
-  const king:PhasedBossBody={position:new Vector3(),yaw:0,hp:100,maxHp:100,alive:true,hidden:false,mem:{},attackPhase:-1,scale:1,lookTarget:new Vector3(),lookWeight:0,
+  const king:EncounterBody={position:new Vector3(),yaw:0,hp:100,maxHp:100,alive:true,hidden:false,mem:{},attackPhase:-1,scale:1,lookTarget:new Vector3(),lookWeight:0,
     startAttack:()=>undefined,cancelAttack:()=>undefined,setMotion:()=>undefined,place:()=>undefined,headWorld:out=>out.set(0,2,0),applyDamage:()=>true};
-  const ports:EncounterPorts<PhasedBossBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
+  const ports:EncounterPorts<EncounterBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
     body:{spawn:()=>king,retire:()=>undefined,bind:()=>undefined,ready:()=>undefined},spawnAdd:()=>king,
     player:{position:new Vector3(0,0,60),dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>stream.next(),feed:()=>undefined,
     views:{},rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),

@@ -7,8 +7,7 @@ import type {Brain} from '@wildshard/format/encounterBrain';
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
-import {brainFight} from '../src/server/engine/ai/encounterBrain';
-import type {PhasedBossBody,PhasedBossPorts} from '../src/server/game/boss/bossPhase';
+import {brainFight,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 
 // HOST-AUDIT HA18 (format 0.113): an encounter's in-step brain. Its think steers the body in the step it is called (not
@@ -36,7 +35,7 @@ const candidate=parseReturnProjectionV2({...(built.candidate as object),bytes:''
 const program={script:{...(built.script as object),module:`blobs/wasm/${hash}.wasm`},bytes:'',v2:candidate};
 const BRAIN:Brain={program:'brainFixture',think:0.1,verbs:1,memory:[{field:'thinks',initial:0}],marks:[],views:[],lines:[],strikes:[]};
 
-function body():PhasedBossBody&{motions:number[][]}{
+function body():EncounterBody&{motions:number[][]}{
   const motions:number[][]=[];
   return {motions,position:new Vector3(),yaw:0,hp:100,maxHp:100,alive:true,hidden:false,mem:{},attackPhase:-1,scale:1,lookTarget:new Vector3(),lookWeight:0,
     startAttack:()=>undefined,cancelAttack:()=>undefined,setMotion:(yaw,speed,turn=0)=>{motions.push([yaw,speed,turn]);},place:()=>undefined,
@@ -50,7 +49,7 @@ function fight(seed:number){
   const ports={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
     body:{spawn:()=>king,retire:()=>undefined,bind:()=>undefined,ready:()=>undefined},spawnAdd:()=>king,
     player:{position:new Vector3(3,0,4),dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>stream.next(),feed:()=>undefined,
-    views:{},rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0})} satisfies PhasedBossPorts<typeof king>;
+    views:{},rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0})} satisfies EncounterPorts<typeof king>;
   const brain=brainFight({brain:BRAIN,hazards:[],ground:0},projected,stream,ports);
   brain.restore({version:1,memory:[0],king:'king',adds:[],hazards:[],shield:false,hidden:false},()=>king);
   return {scope,stream,king,brain};

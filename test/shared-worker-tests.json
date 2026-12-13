@@ -461,7 +461,6 @@
  "test/encounter-loans.test.ts",
  "test/native-phrases.test.ts",
  "test/qara-handoff.test.ts",
- "test/room-sand.test.ts",
  "test/native-actor-bound.test.ts",
  "test/native-bake-file-only.test.ts",
  "test/native-program-fixture.test.ts",

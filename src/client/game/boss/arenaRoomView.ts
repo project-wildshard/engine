@@ -1,5 +1,6 @@
 /** The arena room's view half (P1-E4.2): the drawn room, its portal's scene and fades, the fight's looks and what the page
- *  lends the encounter's server half (`ArenaRoomPage`). The fight itself is arenaRoomFight.ts; this half reads its state. */
+ *  lends the encounter's server half (`ArenaRoomPage`). The fight itself is the server's room brain encounter
+ *  (arenaRoomEntry.ts, HOST-AUDIT HA18); this half draws the views it tells (`BossViewBinding`). */
 import * as THREE from 'three';
 import * as v from 'valibot';
 import { app } from '@wildshard/engine/app/runtime';

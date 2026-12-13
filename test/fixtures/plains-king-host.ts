@@ -13,14 +13,15 @@ import {ReturnProgram} from '../../src/shared/game/population/returnProgram';
 import {nativePopulationOf} from '../../src/server/game/riding/nativePopulation';
 import {mountedPlayerOf} from '../../src/server/game/riding/native';
 import {attachNativeCreaturePose,type NativeCreaturePose} from '../../src/shared/game/animation/creaturePoses';
-import type {PhasedBossBrain} from '../../src/server/game/boss/bossPhase';
+import type {EncounterBodyBrain} from '../../src/server/engine/ai/encounterBrain';
+import type {Floor} from '@wildshard/format/encounterBrain';
 import type {NalatiKingData} from './nalati-king-data';
 import type {ChapterRecords as NalatiChapterRecords} from '../../src/server/game/quest/chapterRecords';
 import {nalatiWeaponsOf} from './nalati-weapons-native';
 import {nalatiBalbalsOf} from './plains-balbal-native';
 import {restoreEncounterBrains} from './restoreEncounterBrains';
-import {NativeArenaSand} from '../../src/server/game/boss/nativeArenaSand';
-import {sandWireName} from '../../src/shared/game/boss/arenaGround';
+import {NativeFloor} from '../../src/server/engine/physics/nativeFloor';
+import {ArenaRoomGround,sandWireName} from '../../src/shared/game/boss/arenaGround';
 import {KingContinuation,type KingObservation} from './nalati-king-continuation';
 import {nativeKingSeal} from './plains-king-seal';
 import {readNalatiWeaponObservation} from './nalati-weapon-observation';
@@ -59,7 +60,14 @@ export function installNativeKing(host:SimHost,context:Pick<HeadlessRuntimeInsta
   if(population===undefined||weapons===undefined||mount===undefined||balbals===undefined||mount.mounted)
     throw new Error('King needs its original entered population, weapons, on-foot motor and balbal owners');
   population.validateSpawn(data.declared.kind,data.declared.look);
-  const sand=new NativeArenaSand(host,data.room,'nalati.king.sand',sandWireName('nalati.king')),seal=nativeKingSeal(host,data.room),poses=new Map<string,NativeCreaturePose>();
+  // HA18 (ship-146): the room's own native sand went with its old fight; the brain path's floor publishes the drifts
+  // (native-floor.test.ts holds it to the page's publication) and the room's ground reads them for its walkable heights.
+  const {room}=data,{cover,pedestal}=room,floorRow:Floor={at:[room.origin.x,room.origin.y,room.origin.z],half:room.halfWidth,cells:room.sandCells,material:'sand',publish:15,raised:[
+    {shape:'box',at:[cover.x,cover.z],half:[cover.wid/2+.65,cover.len/2+.6],height:cover.plinthH},{shape:'box',at:[pedestal.x,pedestal.z],half:[.8,.7],height:.18},
+    ...room.beams.map(beam=>({shape:'log' as const,from:[beam.a.x,beam.a.z] as [number,number],to:[beam.b.x,beam.b.z] as [number,number],radius:beam.r,sink:.02}))]};
+  const sand=new NativeFloor(host,floorRow,'sand','nalati.king.sand',sandWireName('nalati.king')),ground=new ArenaRoomGround(room);
+  const read=():ArenaRoomGround=>{ground.sand.set(sand.floor.heights);return ground;};
+  const seal=nativeKingSeal(host,data.room),poses=new Map<string,NativeCreaturePose>();
   const animate=data.poses.animations((x,z)=>host.groundHeightAt(x,z)).get(data.declared.kind);
   if(animate===undefined)throw new Error('King has no original packed frame');
   const owned=new Map<AnimalSim,NonNullable<ReturnType<NativeEliteBindings['brains']['get']>>>();
@@ -79,7 +87,7 @@ export function installNativeKing(host:SimHost,context:Pick<HeadlessRuntimeInsta
     body.levelGround=true;
     const actor=nativeBody(body);bindings.pinned.add(actor);if(!present)actor.hidden=true;if(sample)actor.sampleTerrain();return actor;
   };
-  const bind=(body:KingBody,brain:PhasedBossBrain<KingBody>):void=>{
+  const bind=(body:KingBody,brain:EncounterBodyBrain<KingBody>):void=>{
     if(!poses.has(body.entityId))attach(body);
     const initial=data.control.initialize;
     const owner:NonNullable<ReturnType<NativeEliteBindings['brains']['get']>>={think:(actor,frame)=>{
@@ -108,9 +116,9 @@ export function installNativeKing(host:SimHost,context:Pick<HeadlessRuntimeInsta
     host.combat.hit({source:'env',sourceTags:[data.encounter.page.damageTag,'feel.blow','cover.checked'],target:leadPlayer(host).health,amount,
       point:body.position,dir:new Vector3(),cause:{kind:body.kind,label:body.label}});
   };
-  const core=new KingContinuation<KingBody>(data,{scope:host.scope,ground:sand.ground,player,population,moveScale:{read:()=>leadPlayer(host).moveScale,write:value=>{leadPlayer(host).moveScale=value;}},
-    fight:{arena:{floorAt:(x,z)=>sand.ground.floorAt(x,z),pile:(...args)=>{sand.ground.addSand(...args);},clear:()=>{sand.ground.clearSand();},
-      drain:(dt,rate)=>{sand.ground.drainSand(dt,rate);},inArena:p=>sand.ground.inChamber(p)&&p.z<data.encounter.page.maxZ,seal:on=>{seal.set(on);}},
+  const core=new KingContinuation<KingBody>(data,{scope:host.scope,ground:read(),player,population,moveScale:{read:()=>leadPlayer(host).moveScale,write:value=>{leadPlayer(host).moveScale=value;}},
+    fight:{arena:{floorAt:(x,z)=>read().floorAt(x,z),pile:(...args)=>{sand.floor.pile(...args);},clear:()=>{sand.floor.clear();},
+      drain:(dt,rate)=>{sand.floor.drain(dt,rate);},inArena:p=>ground.inChamber(p)&&p.z<data.encounter.page.maxZ,seal:on=>{seal.set(on);}},
       body:{spawn:()=>{const body=population.spawnElite(data.declared.kind,data.declared.at[0],data.declared.at[1],data.declared.yaw,data.declared.look);
         body.herd=-1;return attach(body,true);},bind,retire:body=>{
         body.hidden=true;body.position.y=-9999;retired.add(body.entityId);},ready:(body,y)=>{body.yOffset=y-body.position.y;}},
@@ -137,7 +145,7 @@ export function installNativeKing(host:SimHost,context:Pick<HeadlessRuntimeInsta
     ui,saved:record,identify:body=>body.entityId,find:id=>{const body=host.entities.get(id);return body===undefined?null:nativeBody(body);},publishPlayer,
     present:on=>{present=on;const state=encounter.core?.observe(),ids=[...(state?.body===null||state?.body===undefined?[]:[state.body.id]),...state?.adds.map(body=>body.id)??[]];
       for(const id of ids){const body=host.entities.get(id);if(body===undefined)throw new Error('King presence lost its actual body');
-        nativeBody(body).hidden=!on||retired.has(id);}},sealed:seal.read,advanceRoom:dt=>{sand.advance(dt);}},ReturnProgram.native(host,data.encounter.program));
+        nativeBody(body).hidden=!on||retired.has(id);}},sealed:seal.read,advanceRoom:dt=>{sand.advance(dt);read();}},ReturnProgram.native(host,data.encounter.program));
   encounter.core=core;const ownedCore=core;
   if(context.restoring)onSimHostRestored(host,()=>{restoreEncounterBrains(owned,bindings.brains,
     body=>host.entities.get(body.entityId)===body&&body.kind===data.declared.kind&&poses.has(body.entityId)&&!host.scope.disposed);
@@ -161,7 +169,7 @@ export function installNativeKing(host:SimHost,context:Pick<HeadlessRuntimeInsta
       if(saved.poses.length!==poses.size||new Set(saved.poses.map(([id])=>id)).size!==saved.poses.length
         ||new Set(saved.views.map(([id])=>id)).size!==saved.views.length||saved.views.some(([id])=>!data.profile.fight.views.includes(id)))throw new Error('King continuation lost its original pose/view inventory');
       for(const [id,wire]of saved.poses){const pose=poses.get(id);if(pose===undefined)throw new Error('Missing restored King joints');pose.restore(wire);}
-      seal.restore(saved.seal);sand.restore(saved.sand);ownedCore.restore(saved.core);Object.assign(uiState,saved.ui);visual.clear();
+      seal.restore(saved.seal);sand.restore(saved.sand);read();ownedCore.restore(saved.core);Object.assign(uiState,saved.ui);visual.clear();
       for(const [id,args]of saved.views)visual.set(id,[...args]);lines.splice(0,lines.length,...saved.lines.map((row):['feed'|'toast',string]=>[row[0],row[1]]));retired.clear();for(const id of saved.retired)retired.add(id);present=ownedCore.observe().inside;
       for(const id of [...poses.keys(),...ownedCore.observe().adds.map(body=>body.id)]){
         const body=host.entities.get(id);if(body===undefined)throw new Error('Restored King presence lost its body');nativeBody(body).hidden=!present||retired.has(id);

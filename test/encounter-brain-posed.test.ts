@@ -7,8 +7,7 @@ import {BRAIN_VERBS,type Brain} from '@wildshard/format/encounterBrain';
 import {ReturnProgram} from '../src/shared/game/population/returnProgram';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
-import {brainFight,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
-import type {PhasedBossBody} from '../src/server/game/boss/bossPhase';
+import {brainFight,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 import {pinnedReturnProjection} from './fixtures/sdk-built/scriptGuests';
 
 // HOST-AUDIT HA18 (format 0.114, lane titan-2) G1: a posed body, for a fight whose body is no creature (the Storm Titan's
@@ -49,8 +48,8 @@ function fight(){
   ReturnProgram.lendModules(scope,new Map([[hash,built.binary]]),[{id:'brain.projection',module:`blobs/wasm/${hash}.wasm`,side:'sim',abi:2,lane:'project',
     pages:1,ioBytes:candidate.artifact.ioBytes,compilerRevision:SCRIPT_V2_REVISIONS.compiler,admissionRevision:SCRIPT_V2_REVISIONS.admission}]);
   const projected=ReturnProgram.native({scope,groundHeightAt:()=>0} as unknown as SimHost,program);
-  const none=():PhasedBossBody=>{ throw new Error('a posed fight spawns no creature'); };
-  const ports:EncounterPorts<PhasedBossBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
+  const none=():EncounterBody=>{ throw new Error('a posed fight spawns no creature'); };
+  const ports:EncounterPorts<EncounterBody>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
     body:{spawn:none,retire:()=>undefined,bind:()=>undefined,ready:()=>undefined},spawnAdd:none,
     player:{position:new Vector3(0,0,60),dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>stream.next(),feed:()=>undefined,
     views:{},rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),
