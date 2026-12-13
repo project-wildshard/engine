@@ -8,7 +8,7 @@ import { titanLawBrain } from './helpers/titanLawBrain';
 
 // HOST-AUDIT HA18 (lane titan-2): the Storm Titan's brain row, laid out from Nalati's built rows, fits the brain frame
 // format 0.114 allows: its memory under 192 slots, and the module's fields and channels (memory, the call's inputs, the
-// tracked adds, the mount and the storm; memory and 15 verbs of six) inside the frame's 256 each.
+// tracked adds, the mount, the storm and its flash, the encounter's state; memory and 14 verbs of six) inside the frame's 256 each.
 const product = await loadHeadlessFolder(builtFolder('nalati-grasslands'));
 const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
 const row = v.parse(v.looseObject({ fight: v.string(), geometry: v.string() }), hosts.find(entry => entry.host === 'boss.open-arena'));
@@ -21,6 +21,7 @@ test('HA18 titan: the brain row from the real rows fits the 0.114 frame', () => 
   expect(brain.memory.length).toBeLessThanOrEqual(192);
   expect(frame.fields.length).toBeLessThanOrEqual(256);
   expect(frame.channels.length).toBeLessThanOrEqual(256);
-  // the counts, for the record (the design's 159 missed the accumulators): 3 riders tracked, 15 verbs a call
-  expect({ memory: brain.memory.length, fields: frame.fields.length, channels: frame.channels.length }).toEqual({ memory: 165, fields: 236, channels: 255 });
+  // the counts, for the record (the design's 159 missed the accumulators; titan-3 added 6 slots an update carries across
+  // its rounds): 3 riders tracked, 14 verbs a call
+  expect({ memory: brain.memory.length, fields: frame.fields.length, channels: frame.channels.length }).toEqual({ memory: 171, fields: 244, channels: 255 });
 });

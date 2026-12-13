@@ -20,6 +20,22 @@ function projected(group: string, initial: Readonly<Record<string, number>>): { 
   return [...Object.keys(initial).sort().map(key => ({ field: `${group}.${key}`, initial: initial[key] ?? 0 })), { field: `acc.${group}`, initial: 0 }];
 }
 
+/** The slots an update carries across its rounds. */
+export const STEP_SLOTS = ['step.think', 'step.dt', 'step.hp', 'step.riders', 'step.mask', 'step.chains'] as const;
+/** The arena's tells, the brain's views. */
+export const TITAN_TELLS = ['spear', 'fork', 'chain', 'lane'] as const;
+/** The strike rows the law lands contacts by. */
+export const TITAN_STRIKES = ['spear', 'wind', 'chain', 'fire', 'whirl'] as const;
+/** A rider's break as the law feeds it, with `count` riders left (none: the last rider's line). */
+export function riderBreakLine(data: ArenaScriptData, count: number): string {
+  return count > 0 ? data.lines.riderBreaks + data.view.remaining.replace('{count}', String(count)) : data.lines.lastRider;
+}
+/** Every line the law speaks, each once. */
+function titanLines(data: ArenaScriptData): string[] {
+  const all = [...Object.values(data.lines), ...data.phaseLines, ...data.immuneLines, ...data.supportSites.map((_site, i) => riderBreakLine(data, i))];
+  return [...new Set(all)].filter(line => line.length > 0);
+}
+
 /** The Titan's brain row over his fight's rows (`readArenaScriptData`) and his geometry file (the posed body's specimen);
  *  `program` the module row it names. */
 export function titanLawBrain(data: ArenaScriptData, geometry: string, program = 'titan-law'): Brain {
@@ -38,16 +54,22 @@ export function titanLawBrain(data: ArenaScriptData, geometry: string, program =
     // the riders the law still holds (a bit a site), the fire's two flags, the boundary's mask (the hazards' decision dt
     // is set and spent in one update, so it needs no slot)
     ...['riders.on', 'fire.on', 'fire.clear', 'boundary.mask'].map(field => ({ field, initial: 0 })),
+    // what an update decided that its later rounds (`again`) still need: the life's decision seconds, the clocks' step
+    // seconds and the target's health at that step, the riders the step saw, the couple's mask (with its broke and the
+    // invulnerability), the chains' strikes and hurts (titan-3)
+    ...STEP_SLOTS.map(field => ({ field, initial: 0 })),
   ];
   const actors = support.actors;
   if (actors === undefined) throw new Error('The Titan names no rider rows');
   return {
     program, think: 0.1,
-    // the most verbs one call writes: memory and 6 x 15 channels fill the module's 256 (format 0.114 counts it)
-    verbs: 15, memory,
+    // the most verbs one call writes: memory and 6 x 14 channels fill the module's 256 (format 0.114 counts it)
+    verbs: 14, memory,
     // the riders' steering reads their memory by the rows' names (addMark)
     marks: Object.keys(actors.memory).sort(),
-    views: [], lines: [...Object.values(data.lines), ...data.phaseLines, ...data.immuneLines], strikes: ['spear', 'wind', 'chain', 'fire', 'whirl'],
+    // the arena's tells, each called [index, call (ARENA_TELL_CALLS), its numbers]; every line the law speaks, a rider's
+    // break with each count it can leave
+    views: [...TITAN_TELLS], lines: titanLines(data), strikes: [...TITAN_STRIKES],
     body: { kind: 'posed', specimen: geometry, pose: Object.keys(data.pose), hp: data.place.heartHp,
       closed: data.view.target.closed, open: data.view.target.open, lock: data.view.target.range },
     track: data.supportSites.length, mount: true, weather: { strike: data.weather.strike, clearing: data.weather.clearing },

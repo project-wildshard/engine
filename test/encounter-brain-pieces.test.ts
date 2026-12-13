@@ -55,7 +55,7 @@ function fight(brain:Brain,lend:{mount?:boolean;weather?:boolean}={mount:true,we
     player:{position:new Vector3(3,0,4),dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>stream.next(),feed:()=>undefined,
     views:{},rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),
     ...(lend.mount===true?{mount:{mounted:()=>seat.on,dismount:()=>{log.push('dismount');seat.on=false;},steed:amount=>{log.push(`steed ${amount}`);}}}:{}),
-    ...(lend.weather===true?{weather:{storm:()=>sky.storm,bolt:(x,z)=>{log.push(`bolt ${x},${z}`);},sky:()=>{log.push('sky');sky.storm=false;}}}:{})};
+    ...(lend.weather===true?{weather:{storm:()=>sky.storm,flash:()=>0,bolt:(x,z)=>{log.push(`bolt ${x},${z}`);},sky:()=>{log.push('sky');sky.storm=false;}}}:{})};
   const encounter=brainFight({brain,hazards:[],ground:0},projected,stream,ports);
   encounter.restore({version:1,memory:[0],king:'king',adds:[],hazards:[],shield:false,hidden:false},()=>king);
   return {scope,king,encounter,log};

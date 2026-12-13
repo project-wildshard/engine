@@ -55,7 +55,7 @@ function fight(brain:Brain=BRAIN){
       out:()=>{log.push('out');},clear:()=>{log.push('clear');}},
     movers:{show:(i,shown,k)=>{log.push(`mover ${i} ${shown} ${k}`);},step:(dt,think)=>{log.push(`movers ${dt} ${think}`);}},
     prompt:(radius,label)=>{log.push(`prompt ${radius} ${label}`);},hold:(x,z)=>{log.push(`hold ${x},${z}`);},record:()=>{log.push('record');},
-    toast:line=>{log.push(`toast ${line}`);}};
+    toast:line=>{log.push(`toast ${line}`);},state:()=>'fight'};
   const encounter=brainFight({brain,hazards:[],ground:0},projected,stream,ports);
   encounter.restore({version:1,memory:[],king:'king',adds:[],hazards:[],shield:false,hidden:false},()=>king);
   return {scope,log,encounter};

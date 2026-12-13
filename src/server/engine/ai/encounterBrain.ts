@@ -17,7 +17,7 @@ import * as v from 'valibot';
 import { BRAIN_ENTRIES, BRAIN_VERBS, brainFrame, type Brain } from '@wildshard/format/encounterBrain';
 import type { Hazard } from '@wildshard/format/bossArena';
 import type { Rng } from '@wildshard/format/seededRng';
-import type { BossScript } from '../../../shared/engine/ai/BossBrain';
+import type { BossScript, BossState } from '../../../shared/engine/ai/BossBrain';
 
 /** The body an encounter fight drives: the engine's animal (browser or headless) structurally. */
 export interface EncounterBody {
@@ -102,7 +102,14 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly record?: () => void;
   /** HA18 (0.114): a line toasted to the target. */
   readonly toast?: (line: string) => void;
+  /** HA18 (0.114): strike row `strike` lands on the target from a world point for `damage` (its shape and cover the
+   *  host's), `line` its toast; true when it landed (a brain's `strike` verb). */
+  readonly contact?: (strike: string, from: Vector3, damage: number, line: string) => boolean;
+  /** HA18 (0.114): the encounter's state (a brain with a `prompt` reads it as its `boss` field). */
+  readonly state?: () => BossState;
 }
+/** HA18 (0.114): the encounter's states as the `boss` field numbers them. */
+export const BRAIN_BOSS_STATES: readonly BossState[] = ['dormant', 'armed', 'intro', 'fight', 'beat', 'victory'];
 /** HA18 (0.114): a spreading cell field the host owns (its draws on the shared stream where the old law drew): lit at a
  *  point, spread by a step's seconds (what burns out the host draws), the target sensed on a decision's seconds (its
  *  strike and its mount slowed, the host's contact), every burning cell put out, or all cleared. */
@@ -147,6 +154,8 @@ export interface EncounterMount {
  *  flash, the wildlife told; the host's to raise), the sky forced to its clearing. */
 export interface EncounterWeather {
   readonly storm: () => boolean;
+  /** the sky's flash as it stands (1 at a bolt, easing out) */
+  readonly flash: () => number;
   readonly bolt: (x: number, z: number) => void;
   readonly sky: () => void;
 }
@@ -377,7 +386,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     }
     if (hit !== undefined) Object.assign(frame, { hitX: hit.x, hitY: hit.y, hitZ: hit.z });
     if (brain.mount === true && mount !== undefined) frame['mounted'] = mount.mounted() ? 1 : 0;
-    if (brain.weather !== undefined && weather !== undefined) frame['storm'] = weather.storm() ? 1 : 0;
+    if (brain.weather !== undefined && weather !== undefined) { frame['storm'] = weather.storm() ? 1 : 0; frame['flash'] = weather.flash(); }
+    if (brain.prompt !== undefined) frame['boss'] = BRAIN_BOSS_STATES.indexOf(lent(true, ports.state, 'state')());
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
     // HA18 (0.114): a brain that tracks its first `track` add slots reads each one's ground position (the riders' law)
     if (brain.track !== undefined) for (const row of adds) if (row.handle < brain.track) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
@@ -514,6 +524,15 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
           break;
         }
         case V.pose: { const channel = cloud?.shape.pose[a]; if (cloud === null || channel === undefined) throw new Error(`Encounter brain posed no channel ${a}`); cloud.port.pose(channel, b); break; }
+        case V.strike: {
+          // [strike, x, y, z, damage], then optionally more [line, 1 to throw from the saddle when it lands]
+          const more = verbs[at + 1]?.verb === V.more ? verbs[at + 1] : undefined;
+          if (more !== undefined) at++;
+          const name = brain.strikes[a], line = more === undefined ? '' : brain.lines[more.args[0]];
+          if (name === undefined || line === undefined) throw new Error(`Encounter brain struck with no strike ${a}`);
+          if (lent(true, ports.contact, 'contact')(name, _p.set(b, c, d), e, line) && more?.args[1] === 1) seat().dismount();
+          break;
+        }
         case V.heart: if (cloud === null) throw new Error('Encounter brain opened a heart without a posed body'); cloud.heart = a === 1 ? 1 : a < 0 ? -1 : 0; break;
         default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
       }
@@ -564,7 +583,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     get shielded() { return shield; },
     get dead() { return cloud !== null ? cloud.hp <= 0 : king !== null && !king.alive; },
     inArena: p => ports.arena.inArena(p),
-    seal: on => { ports.arena.seal(on); },
+    // HA18 (0.114): a brain with a threshold (`prompt`) hears its arena sealed after the host sealed it
+    seal: on => { ports.arena.seal(on); if (brain.prompt !== undefined) run(BRAIN_ENTRIES.seal, on ? 1 : 0, 0, 0); },
     clampHp: frac => { run(BRAIN_ENTRIES.clamp, frac, 0, 0); },
     setInvulnerable: on => { run(BRAIN_ENTRIES.guard, on ? 1 : 0, 0, 0); },
     rewardPoint: () => ports.rewardPoint(),
