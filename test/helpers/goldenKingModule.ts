@@ -7,6 +7,7 @@ import type { SimHost } from '@wildshard/engine/sim';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { Scope } from '../../src/shared/engine/app/scope';
 import { pinnedReturnProjection } from '../fixtures/sdk-built/scriptGuests';
+import { brainProgramRow } from '../../src/server/engine/ai/encounterBrain';
 
 /**
  * HOST-AUDIT HA18 step 5: the Golden King's law as Nalati writes it, an AssemblyScript module
@@ -44,10 +45,11 @@ export async function goldenKingModule(brain: Brain, origin: { readonly x: numbe
   new Map([['behaviour/goldenKing.as', SOURCE]]), { asLineCeiling: 600, outputCapacity: 128 });
   const candidate = parseReturnProjectionV2({ ...(built.candidate as object), bytes: '' }), hash = candidate.artifact.hash, module = `blobs/wasm/${hash}.wasm`;
   const assets = new Map([[hash, built.binary]]);
-  const lend = (scope: Scope): void => {
-    ReturnProgram.lendModules(scope, assets, [{ id: 'goldenKing.projection', module, side: 'sim', abi: 2, lane: 'project', pages: candidate.artifact.pages,
-      ioBytes: candidate.artifact.ioBytes, compilerRevision: SCRIPT_V2_REVISIONS.compiler, admissionRevision: SCRIPT_V2_REVISIONS.admission }]);
-  };
-  const row = { script: { ...(built.script as object), module }, bytes: '', v2: candidate };
-  return { lend, row, program: (host: SimHost): ReturnProgram => { lend(host.scope); return ReturnProgram.native(host, row); } };
+  // the product's `actors/return-scripts` row: the module, never its names
+  const moduleRow = { id: 'goldenKing.projection', module, side: 'sim', abi: 2, lane: 'project', pages: candidate.artifact.pages,
+    ioBytes: candidate.artifact.ioBytes, compilerRevision: SCRIPT_V2_REVISIONS.compiler, admissionRevision: SCRIPT_V2_REVISIONS.admission } as const;
+  const lend = (scope: Scope): void => { ReturnProgram.lendModules(scope, assets, [moduleRow]); };
+  // the engine stands the program from the brain and the module row alone (format 0.113 brainFrame)
+  const row = brainProgramRow(brain, moduleRow);
+  return { lend, row, moduleRow, program: (host: SimHost): ReturnProgram => { lend(host.scope); return ReturnProgram.native(host, row); } };
 }

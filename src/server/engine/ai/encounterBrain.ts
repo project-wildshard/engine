@@ -14,7 +14,7 @@
  */
 import { Vector3 } from 'three';
 import * as v from 'valibot';
-import { BRAIN_ENTRIES, BRAIN_VERBS, type Brain } from '@wildshard/format/encounterBrain';
+import { BRAIN_ENTRIES, BRAIN_VERBS, brainFrame, type Brain } from '@wildshard/format/encounterBrain';
 import type { Hazard } from '@wildshard/format/bossArena';
 import type { Rng } from '@wildshard/format/seededRng';
 import type { BossScript } from '../../../shared/engine/ai/BossBrain';
@@ -100,6 +100,33 @@ export interface BrainVerb { readonly verb: number; readonly args: readonly [num
 export interface BrainProgram {
   readonly prepare: (signal: string, observations: Readonly<Record<string, number>>, random?: Rng) =>
     { readonly values: Readonly<Record<string, number>>; readonly accept: () => void };
+}
+
+/** A brain's `actors/return-scripts` module row: the v2 project module its program runs. */
+export interface BrainModuleRow {
+  readonly id: string; readonly module: string; readonly pages: number; readonly ioBytes: number;
+  readonly compilerRevision: number; readonly admissionRevision: number;
+}
+const byCodeUnit = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
+/**
+ * HA18 (0.113): a brain's program row, stood from the brain and its module row alone. The brain fixes the frame
+ * (`brainFrame`: its fields, the entries, its channels and output room), a projection numbers each list in code-unit
+ * order, and the module row names the bytes, so a product ships no program document. Feed it to
+ * `ReturnProgram.native` once the module is lent.
+ */
+export function brainProgramRow(brain: Brain, row: BrainModuleRow): { readonly script: object; readonly bytes: ''; readonly v2: object } {
+  const frame = brainFrame(brain), [fields = [], signals = [], channels = []] = [frame.fields, frame.signals, frame.channels].map(names => [...names].sort(byCodeUnit));
+  const alias = (prefix: string, names: readonly string[]): Record<string, string> => Object.fromEntries(names.map((name, i) => [`${prefix}${String(i)}`, name]));
+  const hash = /^blobs\/wasm\/([a-f0-9]{64})\.wasm$/u.exec(row.module)?.[1];
+  if (hash === undefined) throw new Error(`Brain module ${row.id} names no v2 module`);
+  return {
+    script: { id: row.id, abi: '2.0', side: 'sim', module: row.module, source: 'behaviour/brain.as', binding: { encounter: row.id }, pages: row.pages, onFail: 'hold',
+      on: ['signal'], tick: null, reads: ['field', 'random'], commands: ['channel'], fields: alias('field', fields), signals: alias('signal', signals),
+      channels: alias('channel', channels), stateVersion: 1, state: [], params: {} },
+    bytes: '',
+    v2: { artifact: { abi: 2, minor: 0, compilerRevision: row.compilerRevision, admissionRevision: row.admissionRevision, hash, lane: 'project', pages: row.pages,
+      ioBytes: row.ioBytes }, fields, signals, channels, outputCapacity: frame.outputCapacity, bytes: '' },
+  };
 }
 
 /** The entry names by their ids, the projection's signals. */

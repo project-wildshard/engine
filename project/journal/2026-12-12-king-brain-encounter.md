@@ -69,3 +69,16 @@ while there is a body), so the module asks `present` first; and the
 realm must run the sim's portable Math, or AssemblyScript's twins of
 `atan2` and friends are an ulp off the old law's native ones. The
 compares now install it, as every server realm does.
+
+## The program stands from the brain and the module row (king-full-5)
+
+A product's `actors/return-scripts` rows are module rows (id, module,
+lane, pages, ioBytes), not script rows with names, and 0.113's check
+read names, so it refused every real brain. Format (plan branch
+918c7ce5) now checks the named row is a v2 project module whose I/O
+bytes are the brain's frame layout (`brainFrame`). The engine side is
+`brainProgramRow(brain, moduleRow)`: it builds the script and v2
+candidate from the frame alone, with generated aliases (`field0`, not
+`f0`: `f`/`c`/`s` are reserved by scriptIdentifier). Both compares
+now run the King's module through it and stay tick-equal; the format
+pnpm patch is refreshed to carry the new check.

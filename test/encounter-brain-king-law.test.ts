@@ -6,6 +6,7 @@ import {brainFight,type BrainFight} from '../src/server/engine/ai/encounterBrain
 import type {BossScript} from '@wildshard/engine/ai/BossBrain';
 import {phasedLawBrain} from './helpers/phasedLawBrain';
 import {goldenKingModule} from './helpers/goldenKingModule';
+import {brainProgramErrors} from '@wildshard/format/encounterBrain';
 import {installPortableMath} from '../src/shared/engine/core/portableMath';
 import {Scope} from '../src/shared/engine/app/scope';
 import type {SimHost} from '@wildshard/engine/sim';
@@ -177,4 +178,9 @@ test('HA18: a checkpoint resume plays the old fight tick for tick',()=>{
 
 test('HA18: a brain saved and restored mid-fight plays on as the law does',()=>{
   compare(play(side('law',11),{}),play(side('brain',11),{saveAt:2600}));
+});
+
+test('HA18 (0.113): the King\'s module row is compiled to his brain\'s frame, as the format checks it',()=>{
+  expect(brainProgramErrors('king',LAW.brain,new Map([[LAW.brain.program,KING_MODULE.moduleRow]]))).toEqual([]);
+  expect(brainProgramErrors('king',{...LAW.brain,memory:LAW.brain.memory.slice(1)},new Map([[LAW.brain.program,KING_MODULE.moduleRow]]))).toEqual(['king brain program is compiled to its brain\'s frame']);
 });
