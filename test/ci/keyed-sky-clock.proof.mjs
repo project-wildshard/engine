@@ -7,17 +7,25 @@ import { parseKeyedSky, SKY_PRESET } from '@wildshard/format/keyedSky'
 import { overcastOver } from '../../src/client/game/looks/overcast.ts'
 import { loadHeadlessFolder } from '../../src/server/host/headlessFolder.ts'
 import { DayCycle } from '../../src/shared/engine/world/dayCycle.ts'
+import { daySkyRow, photoSkyInput } from '../../src/shared/game/looks/daySkyInput.ts'
 import { dayClock } from '../../src/shared/game/looks/dayClock.ts'
 import { keyedSkyDay } from '../../src/shared/game/looks/keyedSkyClock.ts'
 
+// Pine's keyed sky: since r31 (lane pine-r2) a `world/days` photo row in place of `look/keyed-sky`, read as the input its
+// renderer draws (world-days-sky-parity.test.ts proves that input is r28's look).
 async function sky() {
-  return (await loadHeadlessFolder('out/pine-hollow')).section(
-    'look/keyed-sky',
-  )
+  const folder = await loadHeadlessFolder('out/pine-hollow')
+  if (folder.has('look/keyed-sky')) return folder.section('look/keyed-sky')
+  const row = daySkyRow(folder.section('world/days'), 'photo')
+  assert.ok(row, 'pine-hollow has neither look/keyed-sky nor a world/days photo row')
+  return photoSkyInput(row)
 }
 function independent(stock) {
   // Authored rows do not carry the old product's packed image catalogue into a different set of keys.
   const { packedKeys: _packed, ...base } = stock
+  // The preset the day shows at a phase: a look names its own, a world/days row names them afresh (key.<i>).
+  const shown = (phase) =>
+    base.presets[base.frames.findLast(([at]) => at <= phase)[1]]
   return {
     ...base,
     cycleMinutes: 7,
@@ -28,8 +36,8 @@ function independent(stock) {
       lunar: { id: 'invented-moon', sunU: 0.8, sunEl: 50, paint: 0 },
     },
     presets: {
-      bright: { ...base.presets.day, key: 'blue', lightI: 9, lamps: 0.25 },
-      dark: { ...base.presets.night, key: 'lunar', lightI: 0.2 },
+      bright: { ...shown(base.fixed.midday), key: 'blue', lightI: 9, lamps: 0.25 },
+      dark: { ...shown(base.fixed.night), key: 'lunar', lightI: 0.2 },
     },
     frames: [
       [0, 'bright'],

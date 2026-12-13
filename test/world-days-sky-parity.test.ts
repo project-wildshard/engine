@@ -26,6 +26,14 @@ const domeOf = (section: unknown): string | undefined => (section as { rows?: { 
 /** The row with that dome, when the product's row has one. */
 const rowWith = (section: unknown, dome: 'photo' | 'toon'): ReturnType<typeof daySkyRow> => domeOf(section) === dome ? daySkyRow(section, dome) : undefined;
 const READS = ['look/toon', 'look/keyed-sky', 'look/painted', 'world/days'] as const;
+/** Pine's photo row as the look a pin cooked before the repair held: since r31 (lane pine-r2) no pin carries a photo-keyed
+ *  look, so the photo half of these proofs repairs the look Pine's own pinned row draws (no checked-in snapshot, J507). */
+function frozenLook(): Map<string, unknown> {
+  const path = join(builtFolder('pine-hollow'), 'sections/world/days.json'), row = existsSync(path) ? rowWith(read(path), 'photo') : undefined;
+  if (row === undefined) throw new Error('pine-hollow ships no world/days photo row');
+  return new Map<string, unknown>([['look/keyed-sky', photoSkyInput(row)], ['world/days', { rows: { days: [] } }]]);
+}
+const FROZEN = 'pine-hollow (the look its row draws)';
 
 /** A clock with its frames as (point, preset) pairs, so preset names drop out. */
 function framed<T extends Framed>(clock: T): Omit<T, 'frames' | 'presets'> & { shown: unknown[] } {
@@ -47,7 +55,7 @@ function photoShape(style: KeyedSkyStyle): unknown {
 /** Each pinned product's repaired sections, when it has a look sky the repair reads. */
 function repairedPins(): { slug: string; all: Map<string, unknown> }[] {
   const pins = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards;
-  return pins.flatMap(pin => {
+  const pinned = pins.flatMap(pin => {
     const folder = builtFolder(pin.slug), all = new Map<string, unknown>();
     if (!existsSync(join(folder, 'sections'))) return [];
     for (const name of READS) { const path = join(folder, 'sections', `${name}.json`); if (existsSync(path)) all.set(name, read(path)); }
@@ -56,6 +64,9 @@ function repairedPins(): { slug: string; all: Map<string, unknown> }[] {
     for (const repair of repairs) if (repair?.repairs?.(shard) === true) repair.apply(shard);
     return [{ slug: pin.slug, all }];
   });
+  const all = frozenLook(), shard = { index: {}, sections: all, mounts: new Map<string, unknown>() };
+  for (const repair of repairs) if (repair?.repairs?.(shard) === true) repair.apply(shard);
+  return [...pinned, { slug: FROZEN, all }];
 }
 
 test('a repaired world/days sky draws the look it came from (HA6)', () => {
@@ -194,10 +205,14 @@ test('keys that make one preset share it, and a dome the look cannot draw is ref
 test('a pin cooked before the leftovers repair gets it in memory, while its look is there (HA6)', () => {
   const first = FORMAT_MIGRATIONS.find(step => step.id === 'ha6-day-sky');
   let drawn = 0;
-  for (const pin of (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards) {
+  const products = (read('test/pins/shardfiles.json') as { shards: readonly PinRow[] }).shards.map(pin => {
     const folder = builtFolder(pin.slug), all = new Map<string, unknown>();
-    if (!existsSync(join(folder, 'sections'))) continue;
-    for (const name of READS) { const path = join(folder, 'sections', `${name}.json`); if (existsSync(path)) all.set(name, read(path)); }
+    if (existsSync(join(folder, 'sections')))
+      for (const name of READS) { const path = join(folder, 'sections', `${name}.json`); if (existsSync(path)) all.set(name, read(path)); }
+    return { slug: pin.slug, all };
+  });
+  for (const pin of [...products, { slug: FROZEN, all: frozenLook() }]) {
+    const all = pin.all;
     if (!all.has('look/keyed-sky') && !all.has('look/toon')) continue;
     const shard = { index: {}, sections: all, mounts: new Map<string, unknown>() };
     if (first?.repairs?.(shard) === true) first.apply(shard);
@@ -210,4 +225,23 @@ test('a pin cooked before the leftovers repair gets it in memory, while its look
     expect(all.get('world/days'), pin.slug).toEqual(before);
   }
   expect(drawn).toBeGreaterThanOrEqual(2);
+});
+
+test('Pine\'s pinned world/days sky comes back from the repair of the look it draws, photo for photo (HA6, lane pine-r2)', () => {
+  // Pine r31 (0.0.30) builds its row with the same repair from its look; the photos come in key order there, by id here.
+  // The drawn look names each photo's files by id (photoKeyFiles holds them), so they are compared apart.
+  const shipped = rowWith(read(join(builtFolder('pine-hollow'), 'sections/world/days.json')), 'photo');
+  const repaired = rowWith(repairedPins().find(pin => pin.slug === FROZEN)?.all.get('world/days'), 'photo');
+  expect(shipped).toBeDefined(); expect(repaired).toBeDefined();
+  const byId = (row: typeof shipped): unknown => {
+    const copy = structuredClone(row);
+    if (copy?.sky?.dome.kind !== 'photo') return copy;
+    copy.sky.dome.photos.sort((a, b) => a.id.localeCompare(b.id));
+    for (const photo of copy.sky.dome.photos) { delete photo.image; delete photo.gain; }
+    return copy;
+  };
+  expect(byId(repaired)).toEqual(byId(shipped));
+  const files = photoKeyFiles(shipped!);
+  for (const [id, file] of Object.entries(files)) expect(file.color, id).toMatch(/^\/assets\/pine-hollow\/hdri\/.+\.key\.jpg$/);
+  expect(Object.keys(files).sort()).toEqual(Object.keys(photoKeyFiles(repaired!)).sort());
 });
