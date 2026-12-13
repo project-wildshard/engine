@@ -171,10 +171,10 @@
     },
     {
       "slug": "mossgate",
-      "uploadNumber": 32,
-      "shardVersion": "0.1.28",
-      "hash": "06883bebf94048285963e249ee5f6766e9b552ad2774de849933f74e844b34df",
-      "bytes": 17354752
+      "uploadNumber": 33,
+      "shardVersion": "0.1.29",
+      "hash": "97fb40a2cd51d7d5033df48f7623993d1586f153544cb5f828980a70d88fb52a",
+      "bytes": 17356800
     },
     {
       "slug": "mirror-salt",

@@ -754,9 +754,9 @@
     {
       "slug": "mossgate",
       "name": "Mossgate Hollow",
-      "uploadNumber": 32,
-      "hash": "06883bebf94048285963e249ee5f6766e9b552ad2774de849933f74e844b34df",
-      "shardVersion": "0.1.28"
+      "uploadNumber": 33,
+      "hash": "97fb40a2cd51d7d5033df48f7623993d1586f153544cb5f828980a70d88fb52a",
+      "shardVersion": "0.1.29"
     },
     {
       "slug": "mirror-salt",
