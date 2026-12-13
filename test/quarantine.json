@@ -13,7 +13,7 @@
     {
       "file": "test/open-arena-brain-room.test.ts",
       "owner": "f114",
-      "addedAt": "2026-12-13T23:07:49.000Z",
+      "addedAt": "2026-12-13T23:08:57.000Z",
       "deadline": "2026-12-15T22:08:49.000Z",
       "reason": "HOST-AUDIT HA18 (lane f114): the Titan's old-vs-brain room compares run minutes a test (5/5 green alone locally, 455 s for the three Titan files at load 15) and stuck hosted shard 25 past its wall on main bca918251 (run 49174043835). The old fight's delete (titan-11 b61080a39, step 7) drops the compares and leaves the brain-only fight; J200 deadline"
     }
