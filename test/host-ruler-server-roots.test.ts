@@ -10,7 +10,8 @@ const ownModules = (roots: ReturnType<typeof hostRoots>) => new Set(roots.roots.
 
 describe('nativeAssemblyHosts.ts read statically', () => {
   test('every case is attributed, every imported binding is reached, every root resolves', () => {
-    expect(table.hosts.size).toBeGreaterThan(40);
+    // a floor that proves the static read found the table, not a ratchet: HOST-AUDIT D steps delete hosts (HA19 left 40)
+    expect(table.hosts.size).toBeGreaterThan(30);
     expect([...table.hosts].filter(([, entry]) => entry.unplaced.length > 0)).toEqual([]);
     expect(table.unattributed).toEqual([]);
     expect(unresolvedRoots([...table.hosts.values()].flatMap(entry => entry.roots))).toEqual([]);

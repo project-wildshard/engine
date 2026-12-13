@@ -351,10 +351,6 @@
    ],
    "producers": [
     {
-     "file": "src/client/game/quest/chapterDirector.ts",
-     "emits": "ctx.app.events.emit('boss.attempt'"
-    },
-    {
      "file": "src/client/game/Boss.ts",
      "emits": "app.events.emit('boss.attempt'"
     },
@@ -418,7 +414,6 @@
    "name": "player.died",
    "bus": "page",
    "listeners": [
-    "src/client/game/quest/chapterDirector.ts",
     "src/client/game/Boss.ts"
    ],
    "producers": [
