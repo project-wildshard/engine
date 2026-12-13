@@ -2,8 +2,8 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "2c6ebec768b7e624f17e44a152c201e64e3d1a2ec75bcad80abc3541567f2162",
-  "releaseHash": "84c0ee878ab4c77b6f947f47326f12626dd010cac7f7f63f91196b0be6d6fe92",
+  "catalogueHash": "c0284f7506d67ef04fa2173a58b3b7f3a3959dd5143f2a21a5bce1af62a0e8d4",
+  "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
     "placements": [
@@ -616,9 +616,9 @@
       {
         "slug": "brasscap-mesa",
         "name": "Brasscap Mesa",
-        "uploadNumber": 20,
-        "shardVersion": "0.5.22",
-        "hash": "0acbbdc9f190f5ed101d25cd182266e8e253405bb4f6f17218dabce4a7d3c66c"
+        "uploadNumber": 22,
+        "shardVersion": "0.5.24",
+        "hash": "9d7f005bfd9c15adb7858c23fd11e6f8e55a251a44bdb11da48969564d065c6e"
       },
       {
         "slug": "driftwood-isle",
@@ -658,9 +658,9 @@
       {
         "slug": "nalati-grasslands",
         "name": "Nalati Grasslands",
-        "uploadNumber": 18,
-        "shardVersion": "0.0.17",
-        "hash": "62bd1dad0ca28b05ed448c137e08ed312b0b5f40c2498acb86acaa7e68c4c947"
+        "uploadNumber": 19,
+        "shardVersion": "0.0.18",
+        "hash": "b11269d7a42ee8fdb3f6683c02d10b936f4d3dcc008aa076cc486e681167ab60"
       },
       {
         "slug": "nine-dragon-stack",
@@ -808,10 +808,10 @@
   "shards": [
     {
       "slug": "brasscap-mesa",
-      "uploadNumber": 20,
-      "shardVersion": "0.5.22",
-      "hash": "0acbbdc9f190f5ed101d25cd182266e8e253405bb4f6f17218dabce4a7d3c66c",
-      "bytes": 12672512
+      "uploadNumber": 22,
+      "shardVersion": "0.5.24",
+      "hash": "9d7f005bfd9c15adb7858c23fd11e6f8e55a251a44bdb11da48969564d065c6e",
+      "bytes": 12674048
     },
     {
       "slug": "driftwood-isle",
@@ -850,9 +850,9 @@
     },
     {
       "slug": "nalati-grasslands",
-      "uploadNumber": 18,
-      "shardVersion": "0.0.17",
-      "hash": "62bd1dad0ca28b05ed448c137e08ed312b0b5f40c2498acb86acaa7e68c4c947",
+      "uploadNumber": 19,
+      "shardVersion": "0.0.18",
+      "hash": "b11269d7a42ee8fdb3f6683c02d10b936f4d3dcc008aa076cc486e681167ab60",
       "bytes": 210089984
     },
     {

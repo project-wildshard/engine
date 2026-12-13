@@ -3,10 +3,10 @@
   "shards": [
     {
       "slug": "brasscap-mesa",
-      "uploadNumber": 20,
-      "shardVersion": "0.5.22",
-      "hash": "0acbbdc9f190f5ed101d25cd182266e8e253405bb4f6f17218dabce4a7d3c66c",
-      "bytes": 12672512
+      "uploadNumber": 22,
+      "shardVersion": "0.5.24",
+      "hash": "9d7f005bfd9c15adb7858c23fd11e6f8e55a251a44bdb11da48969564d065c6e",
+      "bytes": 12674048
     },
     {
       "slug": "driftwood-isle",
