@@ -14,7 +14,19 @@ export interface MoverFrame { readonly tick: number; readonly dt: number; readon
   /** SS-GP5c: a wall stands at the steer vehicle's bow (`steerGround`): it does not move on, though it still turns. */
   readonly blocked?: boolean;
   /** HOST-AUDIT HA17: a follow platform's body this tick (its position and yaw); none while the body is absent. */
-  readonly follow?: MoverBodyPose }
+  readonly follow?: MoverBodyPose;
+  /** HOST-AUDIT HA12: a door's side this tick (its world flag) and whether every player is past its rearm radius. */
+  readonly door?: MoverDoorFrame }
+/** HOST-AUDIT HA12: a winch door's row (format `mover-door.ts`), read loosely so this host typechecks on a format before it. */
+export interface MoverDoorRows { readonly kind: 'winch'; readonly mode: 'door'; readonly seconds: number; readonly angle: number; readonly rearm: number;
+  readonly flag: string; readonly bar?: { readonly x: number; readonly z: number; readonly hw: number; readonly hd: number; readonly yTop: number; readonly yBottom: number } }
+/** A driver's door rows, if it is a winch door. */
+export function moverDoor(driver: { readonly kind: string } | undefined): MoverDoorRows | undefined {
+  const row: { readonly kind: string; readonly mode?: unknown } | undefined = driver;
+  return row?.kind === 'winch' && row.mode === 'door' ? row as unknown as MoverDoorRows : undefined;
+}
+/** What a door reads each tick: the side its flag holds, and whether no player stands within its rearm radius of the hinge. */
+export interface MoverDoorFrame { readonly open: boolean; readonly clear: boolean }
 /** Where a followed body stands and faces. */
 export interface MoverBodyPose { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 /** A rider's stick for a steer vehicle. */
@@ -72,12 +84,30 @@ export function followFrame(input: readonly number[]): Pick<MoverFrame, 'follow'
   const [there = 0, x = 0, y = 0, z = 0, yaw = 0] = input.slice(STEER_INPUT);
   return there === 1 && [x, y, z, yaw].every(Number.isFinite) ? { follow: { x, y, z, yaw } } : {};
 }
+/** HA12: a door's input after the common twelve: its flag's side, then whether its hinge is clear of players. */
+export function doorInput(door: MoverDoorFrame): number[] { return [Number(door.open), Number(door.clear)]; }
+/** The side and clearance `doorInput` wrote. Read only by a door driver. */
+export function doorFrame(input: readonly number[]): Pick<MoverFrame, 'door'> {
+  const [open, clear] = input.slice(STEER_INPUT);
+  return open === undefined || clear === undefined ? {} : { door: { open: open === 1, clear: clear === 1 } };
+}
+/** HA12: a door leaf's yaw at swing `t` (0 shut, 1 open) when it opens by `angle` rad: eased in and out, both ways. The page's
+ *  leaf (`buildingDoorYaw`) turns by the same law. */
+export function doorSwingYaw(t: number, angle: number): number {
+  const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  return -eased * angle;
+}
 /** A detached next state; the existing world validates and commits it before publishing collision or views. */
 export interface MoverAdvance { readonly entity: ScriptEntity; readonly effects: readonly ScriptEffect[] }
 const tau = 2 * Math.PI;
 const wrap = (angle: number): number => Math.max(-Math.PI, Math.min(Math.PI, angle - Math.floor(angle / tau + 0.5) * tau)); // fields hold [-π, π] exactly
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+/** HA12: the fields of a door standing open (its rest pitch and roll, its yaw turned the whole way), for a world that boots with
+ *  its flag up: a save that kept its doors as flags comes back with them open, not swinging open. */
+export function doorOpenFields(rest: { readonly x: number; readonly y: number; readonly z: number }, angle: number): Record<number, number> {
+  return { 1: rest.x, 2: wrap(rest.y + doorSwingYaw(1, angle)), 3: rest.z, 4: 1, 5: 1, 6: 1 };
+}
 function sine(value: number): number {
   const x = value - Math.floor(value / tau + 0.5) * tau, z = x * x;
   return x * (1 + z * (-1 / 6 + z * (1 / 120 + z * (-1 / 5040 + z * (1 / 362880 + z * (-1 / 39916800 + z / 6227020800))))));
@@ -145,6 +175,17 @@ export class MoverMechanic {
       const inWorld = (value: number): number => Math.max(-COORD, Math.min(COORD, value));
       position(inWorld(body.x + ox * cos + oz * sin), inWorld(body.y + oy), inWorld(body.z - ox * sin + oz * cos));
       field(1, 0); field(2, yaw); field(3, 0); field(4, 1); return { entity, effects };
+    }
+    const door = moverDoor(driver);
+    if (door !== undefined) {
+      // HOST-AUDIT HA12: it swings toward the side its flag holds, `seconds` either way, about its own origin (the hinge). Its
+      // boxes stand off while it swings and until its hinge is clear of players. With no frame it holds its side.
+      const open = frame.door?.open ?? fields[6] === 1, target = open ? 1 : 0;
+      let t = fields[5] ?? 0, enabled = fields[4] ?? 1;
+      if (t !== target) t = clamp(t + Math.sign(target - t) * frame.dt / door.seconds);
+      if (t !== target) enabled = 0; else if (enabled === 0) enabled = Number(frame.door?.clear === true);
+      field(1, motion.euler.x); field(2, wrap(motion.euler.y + doorSwingYaw(t, door.angle))); field(3, motion.euler.z);
+      field(4, enabled); field(5, t); field(6, target); return { entity, effects };
     }
     if (driver.kind === 'winch' && driver.mode === 'hinge') {
       let angle = fields[1] ?? 0, raised = fields[5] ?? 0, raising = fields[6] ?? 0;

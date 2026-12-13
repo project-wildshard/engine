@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { BuildingContinuationSchema, type BuildingContinuation } from '@wildshard/format/buildings';
 import type { InstanceSaveKeyDef, SaveStore } from '@wildshard/engine/saves/store';
 import { instanceSave, type LocalSaveInstance } from '../instanceSaves';
+import { doorSwingYaw } from '@wildshard/engine/sim/moverMotion';
 
 /** A building door's own state, toggle and clock, with no scene, renderer, prompt or light: LivingBuildings poses its leaf
  *  and relabels its prompt from it, and the Node simulation (CI12's door verbs) drives the same owner without a renderer.
@@ -38,11 +39,8 @@ export function stepBuildingDoor(door: BuildingDoorState, dt: number, seconds: n
   return true;
 }
 
-/** The leaf's yaw at swing `t` for a door that opens by `angle` rad (ease in-out). */
-export function buildingDoorYaw(t: number, angle: number): number {
-  const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-  return -eased * angle;
-}
+/** The leaf's yaw at swing `t` for a door that opens by `angle` rad (ease in-out): a door mover's own law (HA12). */
+export function buildingDoorYaw(t: number, angle: number): number { return doorSwingYaw(t, angle); }
 
 /** The moving leaf's collision this frame: off while it swings, back on once `clear()` (the player is past the hinge). */
 export function buildingDoorCollides(door: BuildingDoorState, clear: () => boolean): boolean {

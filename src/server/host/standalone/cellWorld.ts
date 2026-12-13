@@ -37,7 +37,7 @@ import type { PlaceArea } from '@wildshard/engine/quest/lastPlace';
 import { RESPAWN_NOW_ACT, STORY_ACT, UNSTUCK_ACT } from '@wildshard/engine/net/acts';
 import { prepareServerChapters } from '@wildshard/engine/game/quest/serverChapters';
 import { installServerDoors } from '@wildshard/engine/game/quest/serverDoors';
-import { pageOpenDoors } from '@wildshard/engine/game/shardfile/buildingDoor';
+import { buildingDoorFlag, pageOpenDoors } from '@wildshard/engine/game/shardfile/buildingDoor';
 import { pageRuntimeState } from '@wildshard/engine/game/shardfile/runtimeState';
 import { commandsOf } from '@wildshard/engine/game/grid/roomNet';
 import { pageSavedFlags } from '@wildshard/engine/world/interact/flags';
@@ -201,7 +201,9 @@ export async function openCellWorld(cell: Pick<GridCell, 'instance'>, input: Hea
     if (near !== undefined && snapshot !== undefined) (await bootTask('server:restore-collision-inventory', () => createNativeHeadlessResident(input, undefined, around))).dispose();
     // A world with no save of its own takes the page's: the flags and records its fights read as they install.
     const seeded = snapshot === undefined && options.pageless !== true;
-    const page = seeded ? { flags: [...new Set([...new Set([input.shard.identity.slug, cell.instance])].flatMap(level => pageSavedFlags(level)).concat(refused?.flags ?? []))], state: pageRuntimeState(options.saves, cell.instance) } : undefined;
+    // HOST-AUDIT HA12: the doors the page's own save left open come as their world flags, so a door mover boots standing open
+    const pageDoors = seeded ? [...pageOpenDoors(options.saves, placed)].map(buildingDoorFlag) : [];
+    const page = seeded ? { flags: [...new Set([...new Set([input.shard.identity.slug, cell.instance])].flatMap(level => pageSavedFlags(level)).concat(refused?.flags ?? [], pageDoors))], state: pageRuntimeState(options.saves, cell.instance) } : undefined;
     const chapters = await prepareServerChapters(input.product, input.shard);
     // H18: a native world's sim reads install with it, so a restore finds their continuations
     const reads = simReadsSection(input.sections, input.product);

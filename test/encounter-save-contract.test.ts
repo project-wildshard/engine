@@ -46,3 +46,13 @@ test('HA13: a decision save restores across a mover row gaining the drawn owner 
   expect(sameSavedContract(contract([mover]), contract([{ ...viewed, entity: 'raft.body' }]), savedEncountersContract)).toBe(false);
   expect(sameSavedContract(contract([mover]), contract([mover, { ...mover, id: 'raft' }]), savedEncountersContract)).toBe(false);
 });
+
+test('HA12: a decision save restores across a zone turning its doors into door movers, both ways', () => {
+  const canoe = { id: 'canoe', entity: 2001, driver: { kind: 'winch', mode: 'ride' } };
+  const door = { id: 'cabin-door', entity: 2002, driver: { kind: 'winch', mode: 'door', seconds: 0.6, angle: 1.85, rearm: 1.4, flag: 'door:cabin-door' } };
+  const contract = (rows: object[]): string => JSON.stringify({ rows: [{ id: 'r' }], encounters: [], movers: rows });
+  expect(sameSavedContract(contract([canoe]), contract([canoe, door]), savedEncountersContract)).toBe(true);
+  expect(sameSavedContract(contract([canoe, door]), contract([canoe]), savedEncountersContract)).toBe(true);
+  // a hinge is no door: its rows still count
+  expect(sameSavedContract(contract([canoe]), contract([canoe, { ...door, driver: { kind: 'winch', mode: 'hinge', speed: 1 } }]), savedEncountersContract)).toBe(false);
+});

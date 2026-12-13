@@ -4,6 +4,7 @@
 // two fields, and a room saved before the switch restores after it. HOST-AUDIT HA19: the same for its `panel`, the
 // `ui` boss panel its page draws it with: a page's bar, never the fight's state. HOST-AUDIT HA13: the same for a mover
 // row's `view`, the drawn owner its client poses (once the `world.movers` plan row's bindings): never the mover's state.
+// HOST-AUDIT HA12: and a winch door row altogether (its state is its world flag).
 
 /** The encounter fields a save's contract leaves out: where a fight wakes, what its win files, where it stands again,
  *  and which panel a page draws it with. */
@@ -35,6 +36,14 @@ function savedMoverRow(row: unknown): unknown {
   const { view: _view, ...kept } = row as Record<string, unknown>;
   return kept;
 }
+/** HOST-AUDIT HA12: whether a mover row is a winch door. A door's whole state is its world flag (saved with the world's
+ *  flags), it has no end a decision guest is signalled by, and it runs in its own joined step: a zone that turns its doors
+ *  into movers changes no decision save, so a save checks the movers without them. */
+function doorRow(row: unknown): boolean {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return false;
+  const driver = (row as { readonly driver?: unknown }).driver;
+  return driver !== null && typeof driver === 'object' && (driver as { readonly kind?: unknown }).kind === 'winch' && (driver as { readonly mode?: unknown }).mode === 'door';
+}
 /** A contract whose `encounters` list holds encounter rows and whose `movers` list holds mover rows, each read as a save
  *  checks it. */
 export function savedEncountersContract(contract: unknown): unknown {
@@ -42,5 +51,5 @@ export function savedEncountersContract(contract: unknown): unknown {
   const record = contract as Record<string, unknown>;
   const { encounters, movers } = record;
   return { ...record, ...(Array.isArray(encounters) ? { encounters: encounters.map(savedEncounterRow) } : {}),
-    ...(Array.isArray(movers) ? { movers: movers.map(savedMoverRow) } : {}) };
+    ...(Array.isArray(movers) ? { movers: movers.filter(row => !doorRow(row)).map(savedMoverRow) } : {}) };
 }

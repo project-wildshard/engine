@@ -1,4 +1,4 @@
-import type { Flags } from '@wildshard/engine/world/interact/flags';
+import { test, type Flags } from '@wildshard/engine/world/interact/flags';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
 import { Vector3 } from 'three';
 import { tagOf } from "@wildshard/engine/physics/surface";
@@ -21,7 +21,7 @@ import type { MoverBox, MoverPose } from "@wildshard/format/moverPose";
 import { RopeChain } from "@wildshard/engine/physics/ropeChain";
 import { MOVER_FIELDS, MOVER_FIELD_RANGES, moverScriptEntities } from "../../../shared/game/shardfile/movers";
 import { MoverLifecycle, MoverLifecycleStateSchema, moverEndState, type MoverEndEvent } from '@wildshard/engine/sim/moverLifecycle';
-import { followBodyInput, followFrame, MoverMechanic, STEER_PROBE, steerFrame, steerGround, steerInput, steerReach, steerStick, type MoverBodyPose, type MoverSteer, type NativeMoverMotion } from '@wildshard/engine/sim/moverMotion';
+import { doorFrame, doorInput, doorOpenFields, moverDoor, type MoverDoorRows, followBodyInput, followFrame, MoverMechanic, STEER_PROBE, steerFrame, steerGround, steerInput, steerReach, steerStick, type MoverBodyPose, type MoverSteer, type NativeMoverMotion } from '@wildshard/engine/sim/moverMotion';
 import { floorBelow } from '@wildshard/engine/physics/query';
 import { localWalkingMove } from '@wildshard/engine/player/walk';
 import { parseMovers, type MoverData } from "@wildshard/format/movers";
@@ -29,6 +29,8 @@ import { carryPrompt } from "../../../shared/game/shardfile/wirePrompts";
 import { actRoutes } from "@wildshard/engine/sim/actRoutes";
 import { questBooks } from '@wildshard/engine/quest/players';
 import { publishScriptBody } from '@wildshard/engine/sim/shardRows';
+import type { Cond } from '@wildshard/format/interactTable';
+import { QuestFlagGates } from '../../../shared/game/quest/flagGates';
 
 /** One declared entryway as the shardfile states it (a midpoint opening on an edge). */
 export interface TerrainEntryway { readonly edge: 'north' | 'east' | 'south' | 'west'; readonly kind?: string | undefined }
@@ -44,6 +46,36 @@ export interface TerrainEntryWalk {
 function vehiclePoint(entity: { readonly position: readonly [number, number, number]; readonly fields: Readonly<Record<number, number>> }, [x, y, z]: readonly [number, number, number]): [number, number, number] {
   const yaw = entity.fields[MOVER_FIELDS.yaw] ?? 0, cos = Math.cos(yaw), sin = Math.sin(yaw);
   return [entity.position[0] + cos * x + sin * z, entity.position[1] + y, entity.position[2] - sin * x + cos * z];
+}
+/** HOST-AUDIT HA12: how far a press reaches a door past its leaf's own reach: the server has the body a command behind. */
+const DOOR_REACH = 3.4;
+type MoverRow = MoverData[number];
+type DoorDriver = MoverDoorRows;
+/** A row's door driver, if it is a door. */
+const doorOf = (row: MoverRow): DoorDriver | undefined => moverDoor(row.driver);
+/** The condition a row's press must pass in the presser's own books (J106). */
+const pressWhen = (row: MoverRow): Cond | undefined => row.trigger?.kind === 'interact' ? (row.trigger as { readonly when?: Cond }).when : undefined;
+type Collider = ReturnType<Physics['world']['getCollider']>;
+/** Whether a collider's owner names the baked piece `piece:<id>`. */
+function bakedPieceOf(collider: Collider, id: string): boolean {
+  const owner = tagOf(collider)?.owner;
+  return typeof owner === 'object' && owner !== null && Object.values(owner).includes(`piece:${id}`);
+}
+/** HA12: a door stands the baked piece of its own id (its old leaf) off: on a fresh world, and on joining a world saved
+ *  before it was a mover, whose physics still holds that leaf, shut or swung. */
+function retireBakedPiece(physics: Physics, id: string): void {
+  physics.world.forEachCollider(collider => { if (bakedPieceOf(collider, id) && collider.isEnabled()) collider.setEnabled(false); });
+}
+/** HA12: a door's bar, the baked box of its exact shape (a native quest gate's box) that is not the door's own old leaf. */
+function barCollider(physics: Physics, door: string, box: NonNullable<MoverDoorRows['bar']>): Collider | null {
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3, cy = (box.yTop + box.yBottom) / 2, hy = (box.yTop - box.yBottom) / 2;
+  let found: Collider | null = null;
+  physics.world.forEachCollider(collider => {
+    const at = collider.translation(), half = collider.halfExtents();
+    if (found === null && half !== null && collider.parent() === null && !bakedPieceOf(collider, door) && near(at.x, box.x) && near(at.y, cy) && near(at.z, box.z)
+      && near(half.x, box.hw) && near(half.y, hy) && near(half.z, box.hd)) found = collider;
+  });
+  return found;
 }
 /** Metres past a carry prompt's radius a press still lands: it is judged a command behind the page. */
 const CARRY_REACH = 2;
@@ -204,6 +236,8 @@ export interface MoverActivationPorts {
   shared?: (field: number) => number | boolean | undefined;
   /** HOST-AUDIT HA17: a follow platform's body by name (a single-body spawn or a runtime actor); undefined while absent. */
   body?: (name: string) => MoverBodyPose | undefined;
+  /** HOST-AUDIT HA12: where every player stands, for a door's rearm radius. */
+  players?: () => Iterable<{ readonly x: number; readonly y: number; readonly z: number }>;
 }
 /** The shared script host already owns modules, entity handles and one beginTick per fixed step. */
 export interface MoverPorts { lane?: ScriptLanePort; flags?: Pick<Flags, 'has' | 'set'>;
@@ -260,9 +294,12 @@ export class MoverRuntime {
   private readonly activation: MoverActivationPorts;
   private readonly mechanics = new Map<string, MoverMechanic>();
   private readonly hulls: ReadonlyMap<string, readonly MoverBox[]>;
+  /** HA12: the per-player bars of the doors whose press is gated (J106). */
+  private bars: QuestFlagGates | null = null;
   constructor(data: MoverData, ports: MoverPorts) {
     this.data = admitMovers(data); this.flags = ports.flags; this.riderFlags = ports.riderFlags; this.hulls = ports.hulls ?? new Map();
     for (const row of this.data) if (row.carry?.arrival !== undefined && this.flags === undefined) throw new Error('Mover arrival requires the actual flags owner');
+    if (this.data.some(row => doorOf(row) !== undefined) && this.flags === undefined) throw new Error('A door keeps its side in the actual world flags');
     this.host = ports.host; this.composed = ports.lane; this.activation = ports.activation ?? {};
     for (const row of this.data) this.mechanics.set(row.id, new MoverMechanic(nativeMotion(row)));
     this.lifecycle = new MoverLifecycle(this.data.map(row => ({ id: row.id,
@@ -276,6 +313,8 @@ export class MoverRuntime {
       }
     }
     const physics = ports.physics; this.physics = typeof physics === 'function' ? physics : () => physics;
+    // HA12: a door owns its leaf; a bake that still stands the old one (a zone mid-port) has it stood off before any step
+    if (ports.restoring !== true) for (const row of this.data) if (doorOf(row) !== undefined) retireBakedPiece(this.physics(), row.id);
     if (ports.restoring && (ports.adopt !== undefined || this.data.some(row => row.kind === 'chain'))) throw new Error('Native mover restore requires declared platform/static bodies');
     for (const m of this.data) if (ports.host.world.entity(m.entity) === undefined) throw new Error('Missing mover script entity');
     const restored = new Map(this.data.flatMap(row => ports.restoring !== true && row.restoreFrom !== undefined && ports.restoreFlags?.has(row.restoreFrom.flag) === true
@@ -289,6 +328,8 @@ export class MoverRuntime {
       }
       this.host.world.restore(state);
     }
+    // HA12: a fresh world's door whose flag is up (a page's save, an older room's flags) stands open, as the save left it
+    if (ports.restoring !== true) this.openDoors(ports.restoreFlags ?? this.flags);
     for (const row of this.data) this.lifecycle.seed(row.id, this.host.world.entity(row.entity)?.fields ?? {});
     for (const m of this.data) {
       const adopted = ports.adopt?.(m.id);
@@ -308,10 +349,26 @@ export class MoverRuntime {
       }
     }
   }
+  /** HA12: stand each door whose flag `flags` holds up at its open end, through the host's own effect commit (a composed
+   *  lane's world takes no wholesale restore). */
+  private openDoors(flags: Pick<Flags, 'has'> | undefined): void {
+    for (const row of this.data) {
+      const door = doorOf(row);
+      if (door === undefined || flags?.has(door.flag) !== true) continue;
+      const effects = Object.entries(doorOpenFields(row.euler, door.angle)).map(([id, value]) => ({ op: 1, a: Number(id), b: value, c: 0, d: 0 }));
+      this.host.world.prepare(effects, row.entity, 0, 0).commit();
+    }
+  }
   /** Queue a host-validated interact command; scene dispatch resolves the stable mover id, never an arbitrary function export. */
   command(id: string, action: 1 | 2 | 3, player?: string): void {
     const rider = player === this.nativeOwner ? undefined : player;
     const row = this.data.find(m => m.id === id); if (row === undefined) throw new Error('Unknown mover');
+    const door = doorOf(row);
+    if (door !== undefined) {
+      // HA12: a door's side is its world flag, so a press turns the flag (1 toggles, 2 shuts, 3 opens) and the door follows it
+      const flags = this.flags; if (flags === undefined) throw new Error('A door keeps its side in the actual world flags');
+      flags.set(door.flag, action === 1 ? !flags.has(door.flag) : action === 3); return;
+    }
     if (row.carry !== undefined && row.driver?.kind === 'steer') {
       // SS-MS2a1b: a steer vehicle is boarded when free and left only by its own rider
       if (action === 3 || (action === 1 ? this.riding(id) || this.carrying(rider) : !this.riding(id) || this.riders.get(id) !== rider)) return;
@@ -403,6 +460,41 @@ export class MoverRuntime {
     }, host.scope);
     host.onStep('movers.carry', () => { this.carryNative(host); }, undefined, 'afterBodies');
   }
+  /**
+   * HOST-AUDIT HA12: a door's press is a world act named by its id, from a player within reach of its hinge, and passes only when
+   * its condition holds in the presser's own books (J106); its flag is shown to every page, which draws its leaf. A gated door's
+   * bar stands for every player whose books fail the condition. `restoring`: the bar's collider comes back with the physics.
+   */
+  bindDoors(host: SimHost, id: string, restoring: boolean): void {
+    const doors = this.data.flatMap(row => { const door = doorOf(row); return door === undefined ? [] : [{ row, door }]; });
+    if (doors.length === 0) return;
+    const books = questBooks(host), routes = actRoutes(host);
+    books.show(doors.map(({ door }) => door.flag));
+    for (const { row } of doors) {
+      const when = pressWhen(row), reach = DOOR_REACH + Math.max(0, ...row.boxes.map(box => Math.hypot(box.x, box.z)));
+      routes.claims.set(row.id, player => {
+        const body = host.players.get(player);
+        if (body === undefined || Math.hypot(body.position.x - row.at.x, body.position.z - row.at.z) > reach) return;
+        if (when !== undefined && !test(books.of(player).flags, when)) return;
+        this.command(row.id, 1, player);
+      });
+    }
+    const gated = doors.flatMap(({ row, door }) => { const when = pressWhen(row); return when === undefined ? [] : [{ row, door, when }]; });
+    books.claim(gated.flatMap(({ when }) => [...when.all ?? [], ...when.any ?? [], ...when.none ?? []]));
+    const boxes = new Map(gated.flatMap(({ row, door }) => door.bar === undefined ? [] : [[row.id, door.bar] as const]));
+    const bars = gated.flatMap(({ row, when }) => boxes.has(row.id) ? [{ id: `${row.id}.bar`, opensWhen: when, target: { kind: 'piece' as const, piece: row.id } }] : []);
+    if (bars.length === 0) return;
+    const gates = new QuestFlagGates(host, { gates: bars }, restoring, undefined, door => { const box = boxes.get(door); return box === undefined ? null : barCollider(host.physics, door, box); });
+    this.bars = gates;
+    host.onStep(`${id}.bars`, () => { gates.sync(); });
+  }
+  /** HA12: after a restore's physics, the bars find their colliders again. */
+  barsRestored(): void { this.bars?.physicsRestored(); }
+  /** HA12: whether no player stands within a door's rearm radius of its hinge. */
+  private doorClear(row: MoverRow, door: DoorDriver): boolean {
+    for (const at of this.activation.players?.() ?? []) if (Math.hypot(at.x - row.at.x, at.y - row.at.y, at.z - row.at.z) <= door.rearm) return false;
+    return true;
+  }
   /** Read this mover role's ABI input without starting a tick or touching any other script role's allowance. */
   scriptInput(id: string, tick: number, permission = 0): readonly number[] {
     const m = this.data.find(row => row.id === id), e = m === undefined ? undefined : this.host.world.entity(m.entity);
@@ -419,6 +511,8 @@ export class MoverRuntime {
       e.fields[MOVER_FIELDS.pitch] ?? 0, e.fields[MOVER_FIELDS.yaw] ?? 0, e.fields[MOVER_FIELDS.roll] ?? 0,
       e.fields[MOVER_FIELDS.enabled] ?? 0, e.fields[MOVER_FIELDS.raised] ?? 0, e.fields[MOVER_FIELDS.raising] ?? 0];
     if (m.driver?.kind === 'follow') return [...input, ...followBodyInput(this.activation.body?.(m.driver.body))];
+    const door = doorOf(m);
+    if (door !== undefined) return [...input, ...doorInput({ open: this.flags?.has(door.flag) === true, clear: this.doorClear(m, door) })];
     if (m.driver?.kind !== 'steer') return input;
     // SS-MS2a1b: the rider's stick (only while ridden) and the ground under the vehicle ride after the common twelve
     const yaw = e.fields[MOVER_FIELDS.yaw] ?? 0, ridden = e.fields[MOVER_FIELDS.raising] === 1;
@@ -451,7 +545,7 @@ export class MoverRuntime {
     for (const m of this.data) {
       const input = this.scriptInput(m.id, tick, permissions.get(m.id) ?? 0), mechanic = this.mechanics.get(m.id);
       const entity = this.host.world.entity(m.entity); if (entity === undefined || mechanic === undefined) throw new Error('Missing native mover');
-      const next = mechanic.step(entity, { tick, dt: 1 / 60, action: input[2] ?? 0, permission: input[4] ?? 0, ...steerFrame(input), ...followFrame(input) });
+      const next = mechanic.step(entity, { tick, dt: 1 / 60, action: input[2] ?? 0, permission: input[4] ?? 0, ...steerFrame(input), ...followFrame(input), ...doorFrame(input) });
       this.host.world.prepare(next.effects, m.entity, 0, 0).commit(); this.publish(m.id, true);
     }
   }
@@ -510,6 +604,9 @@ export class MoverRuntime {
     if (this.data.some(row => row.kind === 'chain')) throw new Error('Unsupported mover native rebuild');
     // no saved script world either: a once-only mover whose restored flag is set stands at its end, as a fresh install puts it
     const ends = new Map(this.data.flatMap(row => row.restoreFrom !== undefined && this.flags?.has(row.restoreFrom.flag) === true ? [[row.entity, moverEndState(row)] as const] : []));
+    // HA12: a door stands at the side its restored flag holds, and its old baked leaf goes
+    this.openDoors(this.flags);
+    for (const row of this.data) if (doorOf(row) !== undefined) retireBakedPiece(this.physics(), row.id);
     if (ends.size > 0) {
       const state = this.host.world.state();
       for (const entity of state) { const end = ends.get(entity.id); if (end !== undefined) { entity.position = end.position; entity.fields = { ...entity.fields, ...end.fields }; } }
@@ -613,8 +710,9 @@ export class MoverScriptDriver {
       ...(options.hulls === undefined ? {} : { hulls: options.hulls }),
       activation: { ground: () => playerGrounds(sim), steer: (rider, yaw) => riderStick(sim, rider ?? options.owner ?? 'actor.player', yaw),
         body: name => { const body = sim.entities.get(name); return body === undefined ? undefined : { x: body.position.x, y: body.position.y, z: body.position.z, yaw: body.yaw }; },
+        players: () => [...sim.players.values()].map(player => player.position),
         ...options.activation } });
-    this.runtime = runtime; runtime.bindNativeCarry(sim, options.owner);
+    this.runtime = runtime; runtime.bindNativeCarry(sim, options.owner); runtime.bindDoors(sim, options.id, options.restoring === true);
     for (const row of this.data) publishScriptBody(sim, row.id, () => runtime.pose(row.id));
     // `joined`: a save from before these movers had their step holds none of it, so its world has no bodies to reconnect: build them
     let continued = false;
@@ -622,7 +720,7 @@ export class MoverScriptDriver {
     sim.onStep(options.id, () => { if (options.drive === true) lane.step(sim.state.tick); runtime.capture(); }, {
       snapshot: () => runtime.snapshotState(this.resetIds), restore: value => {
         if (typeof value !== 'string') throw new Error('Invalid mover continuation'); runtime.restoreState(value); continued = true;
-      }, physicsRestored: () => { if (continued || options.joined !== true) runtime.reconnect(this.resetIds); else runtime.rebuild(); continued = false; }, ...joined });
+      }, physicsRestored: () => { if (continued || options.joined !== true) runtime.reconnect(this.resetIds); else runtime.rebuild(); runtime.barsRestored(); continued = false; }, ...joined });
     if (options.drive === true) sim.onStep(`${options.id}.script`, () => undefined, { snapshot: () => lane.snapshot(), restore: value => {
       if (typeof value !== 'string') throw new Error('Invalid script adapter snapshot'); lane.restore(value);
     }, ...joined });
