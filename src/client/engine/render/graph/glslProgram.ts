@@ -627,6 +627,8 @@ function uniformValue(glsl: GraphGlsl, u: GraphGlslUniform, opts: GraphShaderOpt
         case 'atmosphereSunColour': return fogUniforms.fogSunColor;
         case 'keyLightColour': return viewInputs.keyLight;
         case 'viewerPosition': return viewInputs.viewer;
+        case 'lampLevel': return viewInputs.lamps;
+        case 'nightLevel': return viewInputs.night;
         case 'time': return HOST_TIME;
         case 'screenSize': return HOST_SCREEN;
         case 'codecStep': case 'weight': case 'materialEmissiveIntensity': return { value: 1 };

@@ -143,7 +143,7 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
     return page;
   });
   const lanterns = await forestLanterns(ctx, rows, cabins); game.scene.add(lanterns.points);
-  const eye = new Vector3(), sun = [1, 1, 1], row = rows.buildings;
+  const eye = new Vector3(), sun = [1, 1, 1], row = rows.buildings, hearth = forestHearthParams(row);
   let finished = false;
   const page: ForestPage = { rows, resources, cabins, ...carpet, streams,
     finish: async () => { if (finished) throw new Error('Forest page already finished'); finished = true;
@@ -170,8 +170,9 @@ export async function prepareForestPage(ctx: ShardContext, input: unknown): Prom
       carpet.grass.update(dt, viewer); carpet.particles.update(dt, viewer, game.camera);
       // PF5: the night lights' level is a clock curve evaluated per read: once a frame
       const lamps = sky.lamps;
-      sky.viewCamera.getWorldPosition(eye); cabins.life.tick(dt, time, eye, lamps); lanterns.present(time, eye, lamps); sun[0] = sky.sunColor.r; sun[1] = sky.sunColor.g; sun[2] = sky.sunColor.b;
-      setLentParam(row.hearth, row.sunParam, sun); setLentParam(row.hearth, row.lampsParam, lamps); setLentParam(row.hearth, row.shadeParam, 1 - row.nightShade * sky.night); } };
+      sky.viewCamera.getWorldPosition(eye); cabins.life.tick(dt, time, eye, lamps); lanterns.present(time, eye, lamps);
+      if (hearth !== null) { sun[0] = sky.sunColor.r; sun[1] = sky.sunColor.g; sun[2] = sky.sunColor.b;
+        setLentParam(hearth.hearth, hearth.sunParam, sun); setLentParam(hearth.hearth, hearth.lampsParam, lamps); setLentParam(hearth.hearth, hearth.shadeParam, 1 - hearth.nightShade * sky.night); } } };
   const book = pages.get(ctx.scope) ?? new Map<string, ForestPage>(); book.set(rows.id, page); pages.set(ctx.scope, book); ctx.scope.onDispose(() => { book.delete(rows.id); });
   Object.assign(runtime.objects, { cabins, streams, ...carpet }); return page;
 }
@@ -190,6 +191,16 @@ export async function tileForestPageWorld(resources: Pick<SceneHandles, 'tile' |
   }
   for (const id of rows.props) resources.tile(id);
   for (const id of resources.cover()) resources.tile(id);
+}
+
+/** The hearth params a page writes on its hearth look each frame. HOST-AUDIT HA12 (cabin life): null when the page names
+ *  none, its hearth look reading the graph inputs `keyLightColour`, `lampLevel` and `nightLevel` itself (format 0.114 lets
+ *  the five go, all together; read loosely, since an older pin types them as required). */
+export interface ForestHearthParams { readonly hearth: string; readonly sunParam: string; readonly lampsParam: string; readonly shadeParam: string; readonly nightShade: number }
+export function forestHearthParams(buildings: unknown): ForestHearthParams | null {
+  const row = buildings as Partial<ForestHearthParams>;
+  if (row.hearth === undefined || row.sunParam === undefined || row.lampsParam === undefined || row.shadeParam === undefined || row.nightShade === undefined) return null;
+  return { hearth: row.hearth, sunParam: row.sunParam, lampsParam: row.lampsParam, shadeParam: row.shadeParam, nightShade: row.nightShade };
 }
 
 /** Native drawing context for a shard's counted model definitions. */

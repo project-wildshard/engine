@@ -16,7 +16,7 @@ test.skipIf(!admitted)('keyLightColour and viewerPosition borrow the world sky r
     key: { op: 'keyLightColour' }, viewer: { op: 'viewerPosition' }, colour: { op: 'add', in: ['key', 'viewer'] },
   }, stages: { surface: { colour: 'colour' } } } as unknown as GraphIr;
   const material = compileClassicGraph(ir).material;
-  const scope = new Scope('view-inputs'), sky = { sunColor: new THREE.Color(1, 0.5, 0.25) }, player = new THREE.Vector3(3, 4, 5);
+  const scope = new Scope('view-inputs'), sky = { sunColor: new THREE.Color(1, 0.5, 0.25), lamps: 1, night: 0 }, player = new THREE.Vector3(3, 4, 5);
   const late: { run?: () => void } = {};
   try {
     expect(material.uniforms['wsKeyLightColour']).toBe(viewInputs.keyLight);

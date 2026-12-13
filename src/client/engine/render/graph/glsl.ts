@@ -58,7 +58,7 @@ export type GraphGlslUniform =
   | { readonly name: string; readonly type: 'sampler2D' | 'vec4'; readonly from: 'field'; readonly field: string; readonly part: 'cells' | 'bounds' };
 /** the uniforms a host program feeds (the engine's own clocks, lights and targets) */
 export type GraphGlslHostUniform =
-  | 'time' | 'windTime' | 'windGust' | 'fogZenithColour' | 'atmosphereSunDirection' | 'atmosphereSunColour' | 'keyLightColour' | 'viewerPosition'
+  | 'time' | 'windTime' | 'windGust' | 'fogZenithColour' | 'atmosphereSunDirection' | 'atmosphereSunColour' | 'keyLightColour' | 'viewerPosition' | 'lampLevel' | 'nightLevel'
   | 'skyLightDirection' | 'skyLightColour' | 'materialColour' | 'materialEmissive' | 'materialEmissiveIntensity' | 'screenSize' | 'codecStep' | 'codecOrigin'
   | 'scene' | 'depth' | 'normal' | 'mask' | 'depthNear' | 'depthFar' | 'weight' | 'meshMap' | 'bumpMap'
   | 'viewForward' | 'viewRight' | 'viewUp';
@@ -705,6 +705,10 @@ export function emitGraphGlsl(input: unknown, opts: EmitGraphGlslOptions = {}): 
         if (postFog === undefined || n.name !== ir.postFog?.name) throw new Error('material graph: missing named post fog');
         return out('vec4', `wsGraphFogSample(${ins.map((value, index) => index === 4 ? asFloat(value) : widen(value, 'vec3')).join(', ')})`);
       }
+      // HOST-AUDIT HA12 (cabin life): the sky rig's lamp curve and night (world/viewInputs.ts); read loosely, since a pin
+      // before format 0.114 does not type the two ops
+      const loose: string = n.op;
+      if (loose === 'lampLevel' || loose === 'nightLevel') return { t: 'float', e: host(loose, 'float') };
       const vertexOnly = ctx === 'vertex';
       switch (n.op) {
         // inputs
