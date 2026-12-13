@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.145 (2026-12-12)
+
+- Release v0.1.145: 62 green commits since v0.1.144.
+- HA29 reads old own respawn
+- Pin-local fixture gains the wyrm post
+- HA17 delete riding.mounted
+- HA29 drop encounter respawn
+
 ## v0.1.144 (2026-12-12)
 
 - Release v0.1.144: 8 green commits since v0.1.143.
