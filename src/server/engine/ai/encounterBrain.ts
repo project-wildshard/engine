@@ -322,8 +322,9 @@ export interface BrainFight<A extends EncounterBody> {
   /** HA18 (0.114): an add's share of a hit on it (`scale` the hit body's, the point struck): the brain's `hit` entry with
    *  `flag` its handle + 1; no multiplier is whole damage. */
   readonly addShare: (add: A, scale: number, point: Vector3) => number;
-  /** HA18 (0.114): the prompt was pressed (`seat` the presser's, 1 mounted): the brain's `tie` entry. */
-  readonly tie: (seat: number) => void;
+  /** HA18 (0.114): the prompt was pressed (`seat` the presser's, 1 mounted; `standing` the encounter's reward stands
+   *  untaken): the brain's `tie` entry, its `flag` 1 when standing. */
+  readonly tie: (seat: number, standing?: boolean) => void;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
@@ -608,9 +609,9 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
 
   return {
     script, brain: brainOf, lane, heart, body: () => king,
-    tie: presser => {
+    tie: (presser, standing = false) => {
       if (brain.prompt === undefined) throw new Error('Encounter brain has no prompt to press');
-      run(BRAIN_ENTRIES.tie, presser, 0, 0);
+      run(BRAIN_ENTRIES.tie, presser, standing ? 1 : 0, 0);
     },
     addShare: (add, scale, point) => {
       const row = adds.find(entry => entry.a === add);

@@ -7,7 +7,8 @@ import { Rng } from '@wildshard/format/seededRng';
 import type { ArenaScriptData } from '@wildshard/format/arenaScriptRows';
 import { Scope } from '../src/shared/engine/app/scope';
 import { installPortableMath } from '../src/shared/engine/core/portableMath';
-import { shardRows } from '../src/shared/engine/sim/shardRows';
+import { sayFightView, shardRows } from '../src/shared/engine/sim/shardRows';
+import { arenaBoundary, arenaTie } from '../src/shared/game/boss/arenaAnswers';
 import type { SimHost } from '../src/server/engine/sim';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { ArenaWhirls, type ArenaWhirlsSnapshot } from '../src/shared/game/boss/arenaWhirls';
@@ -16,7 +17,7 @@ import { openArenaNativeViews } from '../src/server/game/boss/headlessArenaViews
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
-import { packTitan, titanLawBrain, titanLawReference, titanLawState, unpackTitan, TITAN_TELLS } from './helpers/titanLawBrain';
+import { packTitan, titanLawBrain, titanLawReference, titanLawState, titanTieView, unpackTitan, TITAN_TELLS } from './helpers/titanLawBrain';
 import { brainFight, type BrainFight, type EncounterPorts } from '../src/server/engine/ai/encounterBrain';
 import type { BossScript, BossState } from '../src/shared/engine/ai/BossBrain';
 import { CellField, type CellFieldSnapshot } from '../src/shared/game/systems/cellField';
@@ -72,7 +73,9 @@ class Rider implements ArenaSupportBody {
 interface Side {
   readonly script: BossScript; readonly log: string[]; readonly stream: Rng; readonly player: Vector3;
   readonly riders: Rider[]; readonly mount: { on: boolean; off: number }; readonly boss: { state: BossState };
-  readonly tie: () => void; readonly tied: () => boolean;
+  readonly weather: { stormActive: boolean };
+  /** the tie prompt pressed (`standing` the reward stands untaken), through the fight's tie decision */
+  readonly tie: (standing: boolean) => void; readonly tied: () => boolean;
   /** the heart's world point, where the pilot aims */
   readonly focus: () => Vector3;
   /** an arrow from `eye` along `dir` (25 damage when it finds the heart): what the pilot logs */
@@ -95,7 +98,13 @@ const HOST_LINES: Readonly<Record<string, string>> = { fire: DATA.lines.burning,
 /** The fakes both sides share: the log, the stream, the player, the riders, the mount, the boss brain, the weather. */
 function fakes(seed: number, breakContact: boolean) {
   const log: string[] = [], stream = new Rng(seed), player = new Vector3(centre.x, 0, centre.z + 30), riders: Rider[] = [], bySite = new Map<number, Rider>();
-  const mount = { on: true, off: 0 }, boss = { state: 'armed' as BossState };
+  const mount = { on: true, off: 0 }, boss = { state: 'dormant' as BossState };
+  // the encounter's arming (the tie press and the boundary's answer arm and disarm it)
+  const arming = { arm: (): void => { log.push('arm'); boss.state = 'armed'; }, disarm: (): void => { log.push('disarm'); boss.state = 'dormant'; } };
+  // the boundary's own ports: the prompt (logged as its label lands, after its reach), the hold, the wall, the clear
+  const prompt = { radius: 0, said: DATA.lines.tie, get label(): string { return this.said; }, set label(text: string) { this.said = text; log.push(`prompt ${this.radius} ${text}`); } };
+  const hold = (dx: number, dz: number): void => { if (dx === 0 && dz === 0) return; player.x += dx; player.z += dz; log.push(`hold ${player.x},${player.z}`); };
+  const record = { kill: (kind: string, variant: string): void => { log.push(`kill ${kind} ${variant}`); }, feat: (kind: string): void => { log.push(`feat ${kind}`); } };
   const weather = { stormActive: true, flash: 0, raise: (event: string, fields: Readonly<Record<string, number>>): void => { log.push(`raise ${event} ${Object.entries(fields).map(([k, n]) => `${k}=${n}`).join(',')}`); } };
   const contact = (name: string, origin: Vector3, amount: number, why: string): boolean => {
     log.push(`contact ${name} ${origin.toArray().join(',')} ${amount} ${why}`);
@@ -108,7 +117,7 @@ function fakes(seed: number, breakContact: boolean) {
   };
   const wild = { trample: (...args: number[]): void => { log.push(`trample ${args.join(',')}`); }, onEvent: (name: string, x: number, z: number): void => { log.push(`wild ${name} ${x},${z}`); } };
   const words = (host: SimHost): string => shardRows(host).calls.splice(0).map(call => `${call.name}(${call.args.join(',')})`).join(' ');
-  return { log, stream, player, riders, bySite, mount, boss, weather, contact, spawn, wild, words };
+  return { log, stream, player, riders, bySite, mount, boss, weather, contact, spawn, wild, words, arming, prompt, hold, record };
 }
 
 function oldSide(seed: number, opts: { readonly breakContact?: boolean } = {}): Side {
@@ -140,8 +149,13 @@ function oldSide(seed: number, opts: { readonly breakContact?: boolean } = {}): 
       const value: unknown = Reflect.get(fight, key);
       return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(fight) : value;
     } }),
-    log, stream, player, riders, mount, boss,
-    tie: () => { fight.tied = true; }, tied: () => fight.tied,
+    log, stream, player, riders, mount, boss, weather,
+    tie: standing => {
+      const word = titanTieView(DATA);
+      arenaTie(fight.life, { engaged: engagedIn(boss.state), victory: boss.state === 'victory', hit: standing, mounted: mount.on, storm: weather.stormActive }, DATA.tieLines,
+        { boss: k.arming, fight, toast: line => { log.push(`toast ${line}`); sayFightView(fakeHost, word, [DATA.tieLines.indexOf(line)]); } });
+    },
+    tied: () => fight.tied,
     focus: () => fight.body.focusWorld(new Vector3()),
     loose: (eye, dir) => {
       const hit = fight.target(eye, dir, 400, null);
@@ -152,7 +166,13 @@ function oldSide(seed: number, opts: { readonly breakContact?: boolean } = {}): 
     look: () => fight.lookWord(),
     whirls: () => fight.viewLoan.whirls.drawn.map(d => `${d.k},${d.shown},${d.x},${d.z}`).join('/'),
     field: () => Array.from(fight.viewLoan.field.modeCells).join(''),
-    after: () => undefined,
+    // the boundary's answer, applied after the update as the fight's host does
+    after: () => {
+      const answer = fight.takeBoundary();
+      if (answer !== null) arenaBoundary(answer, DATA.lines, DATA.record, { boss: k.arming, fight, toast: () => undefined, prompt: k.prompt, player,
+        motor: { move: (_p, d) => { k.hold(d.x, d.z); return { grounded: true } as never; } },
+        wall: () => { k.contact('wall', player.clone(), DATA.view.wallDamage, DATA.lines.wall); }, clear: () => { log.push('sky'); }, persistence: k.record });
+    },
     saveLoad: () => {
       const saved = JSON.parse(JSON.stringify(fight.snapshot())) as OpenArenaFightSnapshot;
       s.words(); scope.dispose(); scope = new Scope('titan-law'); fakeHost = host();
@@ -197,10 +217,10 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
       spawnAdd: (i, x, z) => k.spawn(i, x, z), player: { position: player, dash: () => undefined },
       hurt: () => undefined, cut: () => false, hazard: () => undefined, rng: () => stream.next(),
       feed: line => { log.push(`feed ${line}`); }, toast: line => { log.push(`toast ${line}`); },
-      views: Object.fromEntries(TITAN_TELLS.map(kind => [kind, tell(kind)])),
+      views: { ...Object.fromEntries(TITAN_TELLS.map(kind => [kind, tell(kind)])), [titanTieView(DATA)]: (...args: number[]) => { sayFightView(fakeHost, titanTieView(DATA), args); } },
       rewardPoint: () => new Vector3(), respawnPoint: () => ({ pos: new Vector3(), yaw: 0 }),
       mount: seat,
-      weather: { storm: () => weather.stormActive, flash: () => weather.flash, sky: () => undefined,
+      weather: { storm: () => weather.stormActive, flash: () => weather.flash, sky: () => { log.push('sky'); },
         bolt: (x, z) => { weather.raise(DATA.weather.strike, { x, y: ground(x, z), z, kind: 0 }); weather.flash = 1; k.wild.onEvent('lightning', x, z); } },
       posed: { show: on => { body.setVisible(on); }, pose: (channel, value) => { pose[channel] = value; }, focus: out => body.focusWorld(out) },
       field: { ignite: (x, z) => { field.activate(x, z); }, spread: dt => { for (const cell of field.update(dt, { wx: WIND.dirX, wz: WIND.dirZ })) scorch(cell); },
@@ -214,7 +234,11 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
         for (const at of movers.wander(clock.now, dt > 0, think, { wx: WIND.dirX, wz: WIND.dirZ, px: player.x, pz: player.z }))
           if (k.contact('whirl', new Vector3(at.x, at.y, at.z), DATA.tuning.whirlDamage, HOST_LINES['whirl'] ?? '')) seat.dismount();
       } },
-      prompt: () => undefined, hold: () => undefined, record: () => undefined, state: () => boss.state, contact: k.contact,
+      prompt: (radius, label) => { k.prompt.radius = radius; k.prompt.label = label; },
+      hold: (x, z) => { k.hold(x - player.x, z - player.z); },
+      record: () => { k.record.kill(DATA.record.kind, DATA.record.variant); k.record.feat(DATA.record.kind); },
+      arm: (on, first) => { if (on) { if (first) k.arming.disarm(); k.arming.arm(); } else k.arming.disarm(); },
+      state: () => boss.state, contact: k.contact,
     };
     holder.fight = brainFight({ brain: BRAIN, hazards: [], ground: 0 }, titanLawReference(DATA, BRAIN, { author, ground }), stream, ports);
     return { field, movers, body, pose };
@@ -225,8 +249,8 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
     script: new Proxy({} as BossScript, { get: (_t, key) => key === 'update'
       ? (dt: number, t: number, fighting: boolean): void => { clock.now = t; live().script.update(dt, t, fighting); }
       : Reflect.get(live().script, key) }),
-    log, stream, player, riders, mount, boss,
-    tie: () => { live().tie(0); }, tied: () => column('life.tied') === 1,
+    log, stream, player, riders, mount, boss, weather,
+    tie: standing => { live().tie(mount.on ? 1 : 0, standing); }, tied: () => column('life.tied') === 1,
     focus: () => parts.body.focusWorld(new Vector3()),
     loose: (eye, dir) => {
       const hit = live().heart.target(eye, dir, 400);
@@ -271,7 +295,7 @@ function play(s: Side, opts: { readonly saveAt?: number; readonly seconds?: numb
     if (!s.mount.on && (s.mount.off += DT) > 3) s.mount.on = true;
     sc.update(DT, t, fighting); s.after(t); t += DT;
   };
-  s.tie(); sc.reset(0); flush('reset');
+  s.tie(false); flush('tie'); sc.reset(0); flush('reset');
   s.boss.state = 'intro';
   sc.seal(true); sc.setInvulnerable(true);
   for (let it = 0; it < DATA.definition.intro; it += DT) { const focus = sc.intro(it, false); tick(false); flush(`intro ${focus.toArray().join(',')}`); }
@@ -310,6 +334,43 @@ function play(s: Side, opts: { readonly saveAt?: number; readonly seconds?: numb
 }
 
 const side = oldSide;
+
+/**
+ * The threshold pilot (titan-5): the tie prompt and the boundary on their own. On foot, then in a calm, the press
+ * only speaks; mounted in the storm it arms; riding out of the ring disarms; tied again, it rides out mid-fight and the
+ * wall holds it; after the win the press finds the reward standing. `saveAt` saves and restores at that step.
+ */
+function threshold(s: Side, opts: { readonly saveAt?: number } = {}): string[] {
+  const out: string[] = [], sc = s.script;
+  let t = 0, step = 0;
+  const flush = (label: string): void => {
+    out.push(`${step} ${label} ${s.log.join(' ; ')} || ${s.words()} || look ${s.look().join(',')} || ${s.riders.map(r => r.state()).join(' | ')} || rng${s.stream.snapshot().state} hp${sc.hpFrac} tied${s.tied()} m${s.mount.on} b${s.boss.state} p${s.player.x},${s.player.z}`);
+    s.log.length = 0; step++;
+  };
+  const at = (r: number): void => { s.player.set(centre.x, 0, centre.z + r); s.player.y = ground(s.player.x, s.player.z); };
+  const wait = (seconds: number, fighting: boolean, label: string): void => {
+    for (let end = t + seconds; t < end; t += DT) {
+      for (const r of s.riders) r.step(DT);
+      sc.update(DT, t, fighting); s.after(t);
+      if (opts.saveAt !== undefined && step === opts.saveAt) s.saveLoad();
+      flush(label);
+    }
+  };
+  const press = (standing: boolean, label: string): void => { s.tie(standing); flush(label); };
+  at(30); s.mount.on = false; wait(0.5, false, 'foot'); press(false, 'press foot');
+  s.mount.on = true; s.weather.stormActive = false; wait(0.5, false, 'calm'); press(false, 'press calm');
+  s.weather.stormActive = true; wait(0.5, false, 'storm'); press(false, 'press storm');
+  at(110); wait(1, false, 'out'); at(30); wait(0.5, false, 'back'); press(false, 'press again');
+  s.weather.stormActive = false; wait(0.5, false, 'calm again'); s.weather.stormActive = true; press(false, 'press third');
+  sc.reset(0); flush('reset'); s.boss.state = 'intro'; sc.seal(true);
+  for (let it = 0; it < 1; it += DT) { sc.intro(it, true); wait(DT, false, 'intro'); }
+  s.boss.state = 'fight'; sc.begin(0); flush('begin');
+  wait(1, true, 'fight'); s.mount.on = false; at(90); wait(1.5, true, 'wall'); at(30); wait(1, true, 'in'); s.mount.on = true;
+  sc.clampHp(0); s.boss.state = 'victory'; sc.victory(); flush('victory');
+  wait(2, false, 'won'); press(true, 'press won'); at(90); wait(1, false, 'leave');
+  return out;
+}
+
 
 function compare(a: string[], b: string[]): void {
   for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) expect({ step: i, line: b[i]?.slice(0, 4000) }).toEqual({ step: i, line: a[i]?.slice(0, 4000) });
@@ -370,3 +431,23 @@ test('HA18 titan: a deliberate break on the brain side turns the compare red', (
   const a = play(side(11), {}), b = play(brainSide(11, { breakContact: true }), {});
   expect(a.findIndex((line, i) => line !== b[i])).toBeGreaterThan(0);
 }, 300_000);
+
+test('HA18 titan: the threshold (the tie press and the boundary\'s answer) plays alike on both sides, saved and restored', () => {
+  const law = threshold(side(11)), all = law.join('\n');
+  // every tie line, every prompt label, both disarms, the wall's hold and hurt, the clear's sky and records
+  const parts = [...DATA.tieLines.map(line => `toast ${line}`), ...[DATA.lines.tie, DATA.lines.tieOnFoot, DATA.lines.tieQuiet].map(label => `${label} ;`),
+    'arm ;', 'disarm', 'hold', 'contact wall', 'sky', 'kill', 'feat', `${titanTieView(DATA)}(2)`];
+  expect(parts.filter(part => !all.includes(part))).toEqual([]);
+  compare(law, threshold(side(11), { saveAt: 200 }));
+  compare(law, threshold(brainSide(11)));
+  // tied and armed; then mid-fight, on foot at the wall
+  compare(law, threshold(brainSide(11), { saveAt: 200 }));
+  compare(law, threshold(brainSide(11), { saveAt: 340 }));
+}, 120_000);
+
+test('HA18 titan: a deliberate break of the threshold on the brain side turns it red', () => {
+  const law = threshold(side(11)), broken = brainSide(11), tie = broken.tie;
+  Object.assign(broken, { tie: (standing: boolean) => { tie(!standing); } });
+  const b = threshold(broken);
+  expect(law.findIndex((line, i) => line !== b[i])).toBeGreaterThan(0);
+}, 120_000);

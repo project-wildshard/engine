@@ -7,6 +7,7 @@ import { ProjectedState, type ProjectedSnapshot, type ReturnProgram } from '../.
 import { installChannelPrograms } from '../../src/shared/game/animation/channelPrograms';
 import { ARENA_TELL_CALLS } from '../../src/shared/game/shardfile/wirePrompts';
 import type { OpenArenaFightSnapshot } from '../../src/shared/game/boss/openArenaFight';
+import { arenaTieWord } from '../../src/shared/game/boss/arenaAnswers';
 
 /**
  * HOST-AUDIT HA18 (lane titan-2): the Storm Titan's sequence (`OpenArenaFight`) as an in-step encounter brain, step 3
@@ -30,14 +31,22 @@ export const STEP_SLOTS = ['step.think', 'step.dt', 'step.hp', 'step.riders', 's
 /** The arena's tells, the brain's views. */
 export const TITAN_TELLS = ['spear', 'fork', 'chain', 'lane'] as const;
 /** The strike rows the law lands contacts by. */
-export const TITAN_STRIKES = ['spear', 'wind', 'chain', 'fire', 'whirl'] as const;
+export const TITAN_STRIKES = ['spear', 'wind', 'chain', 'fire', 'whirl', 'wall'] as const;
+/** What a think step's boundary answer leaves for the update's last rounds (titan-5): its prompt's reach, its hold, and a
+ *  word of its label (bits 0-1) and its disarm, wall, clear and held x and z bits. */
+export const BOUND_SLOTS = ['bound.radius', 'bound.x', 'bound.z', 'bound.word'] as const;
+const BOUND_DISARM = 4, BOUND_HURT = 8, BOUND_CLEAR = 16, BOUND_X = 32, BOUND_Z = 64;
+/** The tie prompt's labels by the boundary's `label` (0 on horseback, 1 on foot, 2 the wind quiet). */
+export const titanPromptLabels = (data: ArenaScriptData): string[] => [data.lines.tie, data.lines.tieOnFoot, data.lines.tieQuiet];
+/** The view a page hears a tie press's line by (the fight's `arenaTieWord`). */
+export const titanTieView = (data: ArenaScriptData): string => arenaTieWord(data.definition.id);
 /** A rider's break as the law feeds it, with `count` riders left (none: the last rider's line). */
 export function riderBreakLine(data: ArenaScriptData, count: number): string {
   return count > 0 ? data.lines.riderBreaks + data.view.remaining.replace('{count}', String(count)) : data.lines.lastRider;
 }
 /** Every line the law speaks, each once. */
 function titanLines(data: ArenaScriptData): string[] {
-  const all = [...Object.values(data.lines), ...data.phaseLines, ...data.immuneLines, ...data.supportSites.map((_site, i) => riderBreakLine(data, i))];
+  const all = [...Object.values(data.lines), ...data.phaseLines, ...data.immuneLines, ...data.tieLines, ...data.supportSites.map((_site, i) => riderBreakLine(data, i))];
   return [...new Set(all)].filter(line => line.length > 0);
 }
 
@@ -63,23 +72,26 @@ export function titanLawBrain(data: ArenaScriptData, geometry: string, program =
     // seconds and the target's health at that step, the riders the step saw, the couple's mask (with its broke and the
     // invulnerability), the chains' strikes and hurts (titan-3)
     ...STEP_SLOTS.map(field => ({ field, initial: 0 })),
+    // the boundary answer a think step decided, applied after the update's other rounds as the fight's host did (titan-5)
+    ...BOUND_SLOTS.map(field => ({ field, initial: 0 })),
   ];
   const actors = support.actors;
   if (actors === undefined) throw new Error('The Titan names no rider rows');
   return {
     program, think: 0.1,
-    // the most verbs one call writes: memory and 6 x 14 channels fill the module's 256 (format 0.114 counts it)
-    verbs: 14, memory,
+    // the most verbs one call writes: memory and 6 x 13 channels fit the module's 256 (format 0.114 counts it; the
+    // boundary's 4 slots took the 14th verb, titan-5)
+    verbs: 13, memory,
     // the riders' steering reads their memory by the rows' names (addMark)
     marks: Object.keys(actors.memory).sort(),
     // the arena's tells, each called [index, call (ARENA_TELL_CALLS), its numbers]; every line the law speaks, a rider's
     // break with each count it can leave
-    views: [...TITAN_TELLS], lines: titanLines(data), strikes: [...TITAN_STRIKES],
+    views: [...TITAN_TELLS, titanTieView(data)], lines: titanLines(data), strikes: [...TITAN_STRIKES],
     body: { kind: 'posed', specimen: geometry, pose: Object.keys(data.pose), hp: data.place.heartHp,
       closed: data.view.target.closed, open: data.view.target.open, lock: data.view.target.range },
     track: data.supportSites.length, mount: true, weather: { strike: data.weather.strike, clearing: data.weather.clearing },
     field: { rows: 'arena/field', program: data.programs.wind.script.id }, movers: { rows: 'arena/whirls', program: data.programs.wind.script.id, count: whirls.laws.length },
-    prompt: { labels: ['tie'] },
+    prompt: { labels: titanPromptLabels(data) },
   };
 }
 
@@ -279,7 +291,7 @@ class TitanCall {
   private get step(): ArenaScriptData['script']['fight']['retainEvents']['step'] { return this.data.script.fight.retainEvents.step; }
 
   // ---- verbs ----
-  private verb(id: number, ...args: number[]): void { this.verbs.push([id, ...args]); if (id === V.add || id === V.ignite) this.hostDrew = true; }
+  private verb(id: number, ...args: number[]): void { this.verbs.push([id, ...args]); if (id === V.add || id === V.ignite || id === V.hold) this.hostDrew = true; }
   private tell(kind: typeof TITAN_TELLS[number], index: number, call: typeof ARENA_TELL_CALLS[number], ...args: number[]): void {
     const numbers = [index, ARENA_TELL_CALLS.indexOf(call), ...args];
     this.verb(V.view, this.brain.views.indexOf(kind), numbers.length, ...numbers.slice(0, 3));
@@ -324,7 +336,7 @@ class TitanCall {
       case 'hit': return [{ run: () => { this.hit(); } }];
       case 'clamp': return [{ run: () => { this.life.event('clamp', { share: arg }); } }];
       case 'guard': return [{ run: () => { this.life.event('invulnerable', { amount: arg }); } }];
-      case 'tie': return [{ run: () => { this.life.event('tied', { amount: 1 }); } }];
+      case 'tie': return [{ run: () => { this.tie(arg, f['flag'] === 1); } }];
       case 'seal': return [{ run: () => { this.life.event('seal', { amount: arg }); } }];
       case 'think': case 'act': return [];
       default: throw new Error(`Titan law: no entry ${signal}`);
@@ -427,7 +439,10 @@ class TitanCall {
     const riders: TitanStep[] = [];
     for (let i = this.data.supportSites.length - 1; i >= 0; i--) riders.push({ run: () => { this.rider(i); } });
     return [{ run: () => { this.head(); }, draws: true }, { run: () => { this.couple(); }, draws: true }, ...riders,
-      { run: () => { this.dome(); } }, ...this.data.clocks.landings.map((_row, k) => ({ run: () => { this.chain(k); } })), { run: () => { this.tail(); } }];
+      { run: () => { this.dome(); } }, ...this.data.clocks.landings.map((_row, k) => ({ run: () => { this.chain(k); } })), { run: () => { this.tail(); } },
+      // the boundary answer, as the fight's host applied it after the update: the prompt, a disarm and the hold, then (a
+      // round later when the hold moved the target) the wall where the target stands and the clear
+      { run: () => { this.boundary(); } }, { run: () => { this.boundaryAfter(); }, draws: true }];
   }
   private get early(): boolean { return bit(this.m['step.mask'] ?? 0, 18); }
   private head(): void {
@@ -437,7 +452,13 @@ class TitanCall {
       mounted: f['mounted'] ?? 0, fighting, mode: this.clocks.value('mode'), engaged: Number(boss >= 2 && boss <= 4), storm: f['storm'] ?? 0,
       armed: Number(boss === 1), victory: Number(boss === 5) });
     m['step.think'] = decision.dt;
-    if (decision.dt > 0) { m['boundary.mask'] = this.lv(this.step.mask); if (decision.values['show'] === 0) { m['look.visible'] = 0; m['look.dome'] = 0; } }
+    if (decision.dt > 0) {
+      m['boundary.mask'] = this.lv(this.step.mask); if (decision.values['show'] === 0) { m['look.visible'] = 0; m['look.dome'] = 0; }
+      const a = decision.values, label = a['label'] === 1 ? 1 : a['label'] === 2 ? 2 : 0;
+      m['bound.radius'] = a['radius'] ?? 0; m['bound.x'] = a['x'] ?? 0; m['bound.z'] = a['z'] ?? 0;
+      m['bound.word'] = label + (a['disarm'] === 1 ? BOUND_DISARM : 0) + (a['hurt'] === 1 ? BOUND_HURT : 0) + (a['clear'] === 1 ? BOUND_CLEAR : 0)
+        + (a['x'] === undefined ? 0 : BOUND_X) + (a['z'] === undefined ? 0 : BOUND_Z);
+    }
     if (m['look.visible'] !== 1 && this.lv('victoryT') < 0) { m['step.mask'] = BIT_EARLY; return; }
     const { viewRead, alpha, flash, fightDraw } = this.s;
     Object.assign(viewRead, { fighting, victoryT: this.lv('victoryT'), phase: this.lv('phase'), domeBroken: this.lv('broke'), open: this.lv('open'), flash: f['flash'] ?? 0 });
@@ -522,5 +543,31 @@ class TitanCall {
     });
     this.verb(V.moversStep, live, think);
     if (m['fire.on'] === 1 && live === 1) this.verb(V.fieldStep, 1, think);
+  }
+
+  // ---- the threshold (titan-5): the tie press and the boundary answer, `arenaTie` and `arenaBoundary` line for line ----
+  /** The tie press (`seat` 1 mounted; `standing` the reward stands untaken): the life's tie decision, armed (disarmed
+   *  first when it says), and its line toasted and told to a page. */
+  private tie(seat: number, standing: boolean): void {
+    const f = this.f, boss = f['boss'] ?? 0;
+    const answer = this.life.event('tie', { engaged: Number(boss >= 2 && boss <= 4), victory: Number(boss === 5), hit: Number(standing), mounted: seat, storm: f['storm'] ?? 0 });
+    if (answer['arm'] === 1) { this.life.event('tied', { amount: 1 }); this.verb(V.arm, 1, answer['disarm'] === 1 ? 1 : 0); }
+    const index = answer['index'] ?? -1, line = this.data.tieLines[index];
+    if (line) { this.verb(V.toast, this.lineIndex(line)); this.verb(V.view, this.brain.views.indexOf(titanTieView(this.data)), 1, index); }
+  }
+  private get bound(): number { return (this.m['step.think'] ?? 0) > 0 ? this.m['bound.word'] ?? 0 : -1; }
+  private boundary(): void {
+    const word = this.bound, m = this.m, f = this.f;
+    if (word < 0) return;
+    this.verb(V.prompt, m['bound.radius'] ?? 0, word % 4);
+    if (bit(word, 2)) { this.life.event('tied', { amount: 0 }); this.verb(V.arm, 0, 0); }
+    const px = f['playerX'] ?? 0, pz = f['playerZ'] ?? 0, x = bit(word, 5) ? m['bound.x'] ?? px : px, z = bit(word, 6) ? m['bound.z'] ?? pz : pz;
+    if (x - px !== 0 || z - pz !== 0) this.verb(V.hold, x, z);
+  }
+  private boundaryAfter(): void {
+    const word = this.bound, f = this.f, d = this.data;
+    if (word < 0) return;
+    if (bit(word, 3)) this.strike('wall', f['playerX'] ?? 0, f['playerY'] ?? 0, f['playerZ'] ?? 0, d.view.wallDamage, d.lines.wall, false);
+    if (bit(word, 4)) { this.life.event('tied', { amount: 0 }); this.verb(V.sky); this.verb(V.record); }
   }
 }
