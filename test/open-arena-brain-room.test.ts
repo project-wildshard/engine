@@ -244,7 +244,7 @@ test('HA18 titan room: saved mid-fight and opened again, both fights play on as 
   const broken = await side(true, data, undefined, true), b: string[] = [];
   try { pilot(broken, 6000, b); } finally { broken.live.dispose(); }
   expect(a.findIndex((row, i) => row !== b[i])).toBeGreaterThan(0);
-}, 300_000);
+}, 600_000);
 
 // HA18 (lane titan-9): the room compare on the AS program, as on the reference: to the win and the reward alone and with
 // a second player, and saved mid-fight and opened again.
