@@ -15,6 +15,7 @@ import { openArenaNativeViews } from '../src/server/game/boss/headlessArenaViews
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { packTitan, titanLawBrain, titanLawState, unpackTitan } from './helpers/titanLawBrain';
 
 // HOST-AUDIT HA18 (lane titan): the Storm Titan's law compare, its old side. One pilot drives `OpenArenaFight` on
 // Nalati's built product (its two return modules lent, the real rows) over fake ports: the player, the mount, the
@@ -179,4 +180,21 @@ test('HA18 titan: a fight saved and restored mid-fight plays on as the unbroken 
 test('HA18 titan: a deliberate break turns the compare red', () => {
   const a = play(side(11), {}), b = play(side(11, { breakContact: true }), {});
   expect(a.findIndex((line, i) => line !== b[i])).toBeGreaterThan(0);
+}, 120_000);
+
+test('HA18 titan: the law\'s state packs into the brain\'s memory and back, mid-fight (phase II and III)', () => {
+  const brain = titanLawBrain(DATA, arenaRow.geometry);
+  for (const at of [5500, 6700]) {
+    const s = side(11), held = s.saveLoad;
+    let packed = 0;
+    Object.assign(s, { saveLoad: () => {
+      const law = titanLawState(JSON.parse(JSON.stringify(s.fight.snapshot())) as OpenArenaFightSnapshot), memory = packTitan(brain, law);
+      expect(memory).toHaveLength(brain.memory.length);
+      expect(memory.every(Number.isFinite)).toBe(true);
+      expect(unpackTitan(brain, memory)).toEqual(law);
+      packed++; held();
+    } });
+    play(s, { saveAt: at, seconds: at / 60 + 30 });
+    expect(packed).toBe(1);
+  }
 }, 120_000);
