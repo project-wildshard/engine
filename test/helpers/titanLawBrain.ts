@@ -93,7 +93,7 @@ export function titanLawBrain(data: ArenaScriptData, geometry: string, program =
     views: [...TITAN_TELLS, titanTieView(data)], lines: titanLines(data), strikes: [...TITAN_STRIKES],
     body: { kind: 'posed', specimen: geometry, pose: Object.keys(data.pose), hp: data.place.heartHp,
       closed: data.view.target.closed, open: data.view.target.open, lock: data.view.target.range },
-    track: data.supportSites.length, mount: true, weather: { strike: data.weather.strike, clearing: data.weather.clearing },
+    track: data.supportSites.length, mount: true, ground: true, weather: { strike: data.weather.strike, clearing: data.weather.clearing },
     field: { rows: 'arena/field', program: data.programs.wind.script.id }, movers: { rows: 'arena/whirls', program: data.programs.wind.script.id, count: whirls.laws.length },
     prompt: { labels: titanPromptLabels(data) },
   };

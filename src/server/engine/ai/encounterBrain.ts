@@ -188,7 +188,8 @@ const byCodeUnit = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 /**
  * HA18 (0.113): a brain's program row, stood from the brain and its module row alone. The brain fixes the frame
  * (`brainFrame`: its fields, the entries, its channels and output room), a projection numbers each list in code-unit
- * order, and the module row names the bytes, so a product ships no program document. Feed it to
+ * order, and the module row names the bytes, so a product ships no program document. A brain with `ground` (0.114) reads the
+ * ground under a point: its row declares the projection's ground-height queries, which the owner host answers. Feed it to
  * `ReturnProgram.framed` once the module is lent: it joins the instance another declaration of the module stands.
  */
 export function brainProgramRow(brain: Brain, row: BrainModuleRow): { readonly script: object; readonly bytes: ''; readonly v2: object } {
@@ -198,11 +199,11 @@ export function brainProgramRow(brain: Brain, row: BrainModuleRow): { readonly s
   if (hash === undefined) throw new Error(`Brain module ${row.id} names no v2 module`);
   return {
     script: { id: row.id, abi: '2.0', side: 'sim', module: row.module, source: 'behaviour/brain.as', binding: { encounter: row.id }, pages: row.pages, onFail: 'hold',
-      on: ['signal'], tick: null, reads: ['field', 'random'], commands: ['channel'], fields: alias('field', fields), signals: alias('signal', signals),
+      on: ['signal'], tick: null, reads: frame.queries === undefined ? ['field', 'random'] : ['field', 'random', 'groundHeight'], commands: ['channel'], fields: alias('field', fields), signals: alias('signal', signals),
       channels: alias('channel', channels), stateVersion: 1, state: [], params: {} },
     bytes: '',
     v2: { artifact: { abi: 2, minor: 0, compilerRevision: row.compilerRevision, admissionRevision: row.admissionRevision, hash, lane: 'project', pages: row.pages,
-      ioBytes: row.ioBytes }, fields, signals, channels, outputCapacity: frame.outputCapacity, bytes: '' },
+      ioBytes: row.ioBytes }, fields, signals, channels, outputCapacity: frame.outputCapacity, ...(frame.queries === undefined ? {} : { queries: frame.queries }), bytes: '' },
   };
 }
 
