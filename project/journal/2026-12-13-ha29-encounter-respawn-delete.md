@@ -15,3 +15,10 @@ old rows, so `workerFolder.ts` puts the old `respawn` back for its hash only, li
 
 Proof: the encounter tests and every test on the slice or the mesa corpus pass (50 files, 165 tests).
 `release-prod-play.ts` on this tree advanced all 27 production heads 600 room ticks.
+
+Fix forward (main red on 9ec3fc390, CI tests (7)): `test/pin-local.test.ts` admits a stored Brasscap product from
+`test/fixtures/pin-local-mesa.tar.br`, an old build whose wyrm still named `respawn` and carried no posts. My related-test
+grep missed it (it names neither the slice nor the corpus). The fixture now holds the wyrm's post the way the format
+repair writes it: `sections/world/waypoints.json` added, the encounter row without `respawn`, both section rows,
+`build.sourceHash` and validation.json's `indexHash` recomputed, all canonical JSON. The source hash is computed with
+the format's own `writtenSourceBytes`, which reproduces the old declared hash on the old bytes.
