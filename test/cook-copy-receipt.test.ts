@@ -50,5 +50,7 @@ describe('a copy without a receipt', () => {
     const index = await readVersionedCook(store, {slug, shardVersion, cookVersion: '1.37.0', cookHash}, raw);
     expect(index).toMatchObject({hash: raw, provenance: {digest: record.digest}});
     expect(index?.provenance?.source).toBeUndefined();
+    // HA29 (v0.1.146's prefill HOLD, proof-stranger r3): the chain's copy keeps the raw's receipt, so the index has a verdict
+    expect(index?.verdict?.revision, 'the raw\'s receipt is the copy\'s').toBe(validator);
   }, 180_000);
 });

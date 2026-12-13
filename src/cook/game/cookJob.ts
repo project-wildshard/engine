@@ -124,14 +124,18 @@ const folderOf = (files: ReadonlyMap<string, Uint8Array>): Parameters<typeof val
   paths: () => files.keys(),
 });
 
-/** CP1: the chain's copy of an original this validator refuses, validated as the API validates a migrated copy. */
-function chainedCopy(chain: () => ChainRun, refusal: unknown, armed?: boolean): Admitted {
+/** CP1: the chain's copy of an original this validator refuses, validated as the API validates a migrated copy. The chain
+ *  drops the author's receipt (the header moves), so the original's own receipt, when it holds for the original, is the copy's:
+ *  CM5's rule that a raw whose chain made the copy keeps its verdict. HA29: a 0.101 original naming an encounter `respawn`
+ *  is refused as it is at format 0.113 and cooks only as its copy; without this its index had no verdict and v0.1.146's
+ *  prefill held on proof-stranger r3. */
+function chainedCopy(chain: () => ChainRun, refusal: unknown, original: ReadonlyMap<string, Uint8Array>, armed?: boolean): Admitted {
   const {copy: chained, error} = chain();
   if (chained === undefined) throw error;
   if (chained.applied.length === 0) throw refusal;
   const preparation = chained.preparation === 'author' ? {preparation: 'author' as const} : {};
   const product = validateMigrated(chained.files, {...admission(armed), ...preparation});
-  const receipt = cookReceipt(chained.files);
+  const receipt = cookReceipt(chained.files) ?? cookReceipt(original);
   return {product, cooked: chained.tar(), applied: chained.applied, chain, ...(receipt === undefined ? {} : {receipt})};
 }
 
@@ -149,7 +153,7 @@ function admit(tarball: Uint8Array, cap: number, migrations?: readonly FormatMig
     let product: ValidatedShardfile;
     try {
       product = validateShardfileFolder(folderOf(files), admission(armed));
-    } catch (refusal) { return chainedCopy(chain, refusal, armed); }
+    } catch (refusal) { return chainedCopy(chain, refusal, files, armed); }
     const receipt = cookReceipt(files);
     return {product, cooked: tarball, applied: [], chain, ...(receipt === undefined ? {} : {receipt})};
   } catch (error) { throw new ShardfileRefusedError(error instanceof Error ? error.message : 'Shardfile refused', {cause: error}); }
