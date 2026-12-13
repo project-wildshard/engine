@@ -10,6 +10,7 @@ import {loadHeadlessFolder} from '../../../src/server/host/headlessFolder';
 import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescriptor';
 import {loadRapier} from '../../../src/shared/engine/physics/rapier';
 import {mountedPlayerOf} from '../../../src/server/game/riding/native';
+import {DECLARED_RIDE_STEP} from '../../../src/server/game/shardfile/declaredRiding';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';
 import {createNativeProofWorker} from '../headless-worker';
 import {folderHeadlessSections} from '../../../src/shared/host/headlessSections';
@@ -19,6 +20,8 @@ import {prepareHeadlessRuntime} from '../plains-verbs';
 import {nalatiCampTalkTape} from '../../proof/plains/verbTape';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
+// Nalati r19 rides on the declared mount (HOST-AUDIT HA17), which saves under `riding.declared`.
+const RIDE=DECLARED_RIDE_STEP;
 const directory=builtFolder('nalati-grasslands'),product=await loadHeadlessFolder(directory),source=product.shardfile;
 const descriptor=outputDescriptor(source);assert.ok(descriptor);
 const assets=new Map(descriptor.index.files.map(file=>[file.commons===true?`commons:${file.hash}`:file.hash,
@@ -29,7 +32,7 @@ const frames:HeadlessCommand[][]=[],marks:{id:string;tick:number;mounted:boolean
 try{
   const mounted=mountedPlayerOf(resident.host);assert.ok(mounted);
   const step=(commands:readonly HeadlessCommand[]):void=>{frames.push(structuredClone([...commands]));resident.step(commands);};
-  const mark=(id:string):void=>{const state=resident.host.adapters.get('nalati.mounted');assert.ok(state);
+  const mark=(id:string):void=>{const state=resident.host.adapters.get(RIDE);assert.ok(state);
     marks.push({id,tick:frames.length,mounted:mounted.mounted,speed:mounted.body.speed,gait:mounted.body.gait,state:JSON.stringify(state.snapshot())});};
   step([{kind:'script',actorId:'nalati.ride',value:1}]);assert.equal(mounted.mounted,false);mark('mount-out-of-reach');
   const camp=nalatiCampTalkTape(source.spawn),end=camp.segments.findIndex(row=>row.id==='walk-to-herderRail')+1;
@@ -58,13 +61,14 @@ const replay=await createNativeProofWorker(source,assets,'nalati-verbs',undefine
 try{
   const segments:HeadlessTapeSegment[]=[];let start=0;
   for(const mark of marks){segments.push({id:mark.id,ticks:mark.tick-start,commands:[],frames:frames.slice(start,mark.tick)});start=mark.tick;}
-  const report=await replay.verbTape({version:1,observe:['nalati.mounted'],segments});
+  const report=await replay.verbTape({version:1,observe:[RIDE],segments});
   for(const mark of marks){
     const observation=report.observations.find(row=>row.id===mark.id);assert.ok(observation);
-    const state=observation.adapters.find(row=>row.id==='nalati.mounted');assert.ok(state);
+    const state=observation.adapters.find(row=>row.id===RIDE);assert.ok(state);
     assert.deepEqual(JSON.parse(state.state),JSON.parse(mark.state),'fresh inputs reproduce the actual native rider and motor');
-    const rider=v.parse(v.object({horse:v.nullable(v.string())}),JSON.parse(state.state));
-    assert.equal(rider.horse!==null,mark.mounted);
+    // the declared mount saves a seat for a rider on a mount, and keeps the walker's body under `afoot` otherwise
+    const rider=v.parse(v.object({seats:v.array(v.object({horse:v.nullable(v.string())}))}),JSON.parse(state.state));
+    assert.equal(rider.seats.some(seat=>seat.horse!==null),mark.mounted);
     for(const flag of ['tamed:horse','won:kokpar','quest:tulpar'])assert.equal(observation.flags.includes(flag),false);
   }
   assert.equal(report.ticks,frames.length);assert.equal(replay.quarantined,false);

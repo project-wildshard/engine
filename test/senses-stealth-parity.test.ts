@@ -1,17 +1,13 @@
-// HOST-AUDIT HA20 (E step): Nalati ported onto `actors/senses` plays as its `player/stealth` host did. The same pinned
-// product is opened twice: as shipped (the old host: grass meter, crouch law, Hidden state, the bow's x2 from Hidden),
-// and with an `actors/senses` section derived from its `player/stealth` rows plus a baked `look.fields` grass field
-// (the grass the old host read, sampled onto cells). With senses declared the old host installs nothing, and the senses
-// host carries it: crouched where the grass reaches the old Hidden cover is a `field` cover, and the x2 is `ambush`.
-// The same player, on the same ticks, in the same grass, is hidden in both, and a shot from hiding deals the same damage.
+// HOST-AUDIT HA20 (E step): Nalati ported onto `actors/senses` plays as its `player/stealth` host did. From Nalati r19
+// the pinned product ships the port itself: an `actors/senses` tall-grass cover over a baked `look.fields` grass field,
+// beside the `player/stealth` rows. So the same product is opened twice: with its `actors/senses` taken out (the old
+// host: grass meter, crouch law, Hidden state, the bow's x2 from Hidden), and as shipped. With senses declared the old
+// host installs nothing, and the senses host carries it: crouched where the grass reaches the old Hidden cover is a
+// `field` cover, and the x2 is `ambush`. The same player, on the same ticks, in the same grass, is hidden in both, and
+// a shot from hiding deals the same damage.
 // oxlint-disable-next-line import/no-nodejs-modules -- A world runs the shipped product bytes and physics module.
 import { readFileSync } from 'node:fs';
-// oxlint-disable-next-line import/no-nodejs-modules -- The baked field's file is addressed by its hash.
-import { createHash } from 'node:crypto';
-import * as v from 'valibot';
 import { expect, test } from 'vitest';
-import { StealthRowsSchema } from '@wildshard/format/stealth';
-import type { WorldField } from '@wildshard/format/lookStyle';
 import type { AnimalSim } from '../src/shared/engine/entities/AnimalSim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
@@ -20,59 +16,37 @@ import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { nativeStealthOf } from '../src/server/game/stealth/nativeStealth';
 import { hostWorldSenses } from '../src/server/game/shardfile/worldSenses';
-import { nativeGroupCollection } from '../src/server/game/shardfile/groupRuntime';
 import { installedKeys } from '../src/server/game/shardfile/installedSides';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
 import { builtFolder } from '../src/test/game/builtFolder';
 
-const SLUG = 'nalati-grasslands', GROUPS = 'nalati.groups';
-// The long grass the native stealth proofs walk into (test/net-sneak-shot.test.ts), and the field baked around it.
-const GRASS = { x: 34, z: 198 }, RANGE = 3, FIELD = { min: [14, 186] as [number, number], max: [74, 222] as [number, number], cell: 0.125 };
-// Grass heights become shares of this many metres (a field channel is 0 to 1).
-const TALLEST = 2;
+const SLUG = 'nalati-grasslands', SENSES = 'actors/senses';
+// The long grass the native stealth proofs walk into (test/net-sneak-shot.test.ts).
+const GRASS = { x: 34, z: 198 }, RANGE = 3;
 const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
 
-interface Port { readonly section: unknown; readonly field: WorldField; readonly bytes: Uint8Array }
-async function open(port?: Port): Promise<NativeHeadlessResident> {
+/** The pinned room: as shipped (`senses` undefined), with its `actors/senses` taken out (null, the old host), or with
+ *  another `actors/senses` section in its place. */
+async function open(senses?: unknown): Promise<NativeHeadlessResident> {
   const directory = builtFolder(SLUG), loaded = await loadHeadlessFolder(directory), descriptor = outputDescriptor(loaded.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map<string, Uint8Array>(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
   let product: ShardFolder = loaded;
-  if (port !== undefined) {
-    // the ported shard: its sections (the server's reader and the product's) hold `actors/senses`, its look the field
-    (descriptor.sections as Map<string, unknown>).set('actors/senses', port.section);
-    loaded.shardfile.look.fields = [port.field];
-    if (port.field.file === undefined) throw new Error('A baked field names its file');
-    assets.set(port.field.file, port.bytes);
-    // a plain copy, as the encounter intake copies a product (its own keys only)
-    product = { ...loaded, has: name => name === 'actors/senses' || loaded.has(name),
-      section: ((name: string): unknown => name === 'actors/senses' ? port.section : loaded.section(name as never)) as ShardFolder['section'] };
+  if (senses !== undefined) {
+    if (!loaded.has(SENSES)) throw new Error('The pinned product ships no actors/senses');
+    // the server's reader and the product's both hold (or lose) `actors/senses`; a plain copy, as the encounter intake
+    // copies a product (its own keys only)
+    const sections = descriptor.sections as Map<string, unknown>;
+    if (senses === null) sections.delete(SENSES); else sections.set(SENSES, senses);
+    product = { ...loaded, has: name => name === SENSES ? senses !== null : loaded.has(name),
+      section: ((name: string): unknown => name === SENSES && senses !== null ? senses : loaded.section(name as never)) as ShardFolder['section'] };
   }
   return createNativeHeadlessResident({ product, shard: product.shardfile, assets, rapier }, undefined, { room: true });
 }
-
-/** The old host's grass, sampled onto a baked f32 field (format world-field-bytes layout). */
-function bake(live: NativeHeadlessResident): { field: WorldField; bytes: Uint8Array } {
-  const grass = nativeGroupCollection(live.host, GROUPS).environment;
-  if (grass === undefined) throw new Error('The shipped shard has no grass');
-  const width = Math.ceil((FIELD.max[0] - FIELD.min[0]) / FIELD.cell), depth = Math.ceil((FIELD.max[1] - FIELD.min[1]) / FIELD.cell);
-  const cells = new Float32Array(width * depth);
-  for (let j = 0; j < depth; j++) for (let i = 0; i < width; i++)
-    cells[j * width + i] = grass.grassStandingAt(FIELD.min[0] + (i + 0.5) * FIELD.cell, FIELD.min[1] + (j + 0.5) * FIELD.cell) / TALLEST;
-  expect(cells.reduce((a, b) => Math.max(a, b), 0), 'every height fits the share').toBeLessThanOrEqual(1);
-  const bytes = new Uint8Array(cells.buffer), file = createHash('sha256').update(bytes).digest('hex');
-  return { bytes, field: { id: 'grass', channels: 1, cell: FIELD.cell, min: FIELD.min, max: FIELD.max, rest: [0], source: 'bake', file, encoding: 'f32' } };
-}
-
-/** `actors/senses` from the shipped `player/stealth` rows: Hidden is crouched in grass whose crouched cover reaches
- *  `hiddenCover`, so cover = (grass - floor) / (low - floor) >= hiddenCover, which is grass >= floor + hiddenCover x
- *  (low - floor). Hidden is unseen at any range (notice 0); the sneak multiplier is the ambush. */
-function sensesOf(stealth: unknown): unknown {
-  const rows = v.parse(StealthRowsSchema, stealth), tuning = (name: string): number => v.parse(v.number(), rows.tuning[name]);
-  const floor = tuning('floor'), min = (floor + tuning('hiddenCover') * (tuning('low') - floor)) / TALLEST;
-  return { version: 1, cover: [{ id: 'tall-grass', kind: 'field', tags: [], notice: 0, crouch: true, still: false, except: ['sprinting'],
-    worldField: { id: 'grass', channel: 0, min } }], ambush: { damage: rows.sneak.multiplier, crit: 0 } };
+/** The shipped `actors/senses` section. */
+async function shippedSenses(): Promise<{ cover: { except: string[] }[] }> {
+  return structuredClone((await loadHeadlessFolder(builtFolder(SLUG))).section(SENSES as never)) as { cover: { except: string[] }[] };
 }
 
 const command = (fields: { crouch?: boolean; draw?: boolean; pitch?: number }): HeadlessCommand => ({ kind: 'player', moveX: 0, moveZ: 0, yaw: 0, commandVersion: 1,
@@ -137,21 +111,18 @@ function shots(live: NativeHeadlessResident): number[] {
 }
 
 test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot deals the same damage', { timeout: 300_000 }, async () => {
-  const old = await open();
-  let port: Port;
+  const old = await open(null);
   const oldHidden: boolean[] = [];
   let oldShots: number[];
   try {
-    const { field, bytes } = bake(old);
-    port = { field, bytes, section: sensesOf((await loadHeadlessFolder(builtFolder(SLUG))).section('player/stealth')) };
     const seat = nativeStealthOf(old.host)?.of(leadPlayer(old.host));
-    if (seat === undefined) throw new Error('The shipped room has its old stealth host');
+    if (seat === undefined) throw new Error('Without its senses the room has its old stealth host');
     oldHidden.push(...hiddenTicks(old, () => seat.state() === 'hidden'));
   } finally { old.dispose(); }
-  const oldShot = await open();
+  const oldShot = await open(null);
   try { oldShots = shots(oldShot); } finally { oldShot.dispose(); }
 
-  const ported = await open(port);
+  const ported = await open();
   let newHidden: boolean[];
   try {
     expect(nativeStealthOf(ported.host), 'the old host installs nothing once the senses are declared').toBeUndefined();
@@ -160,7 +131,7 @@ test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot 
     if (senses === undefined) throw new Error('The ported room has no senses');
     newHidden = hiddenTicks(ported, () => senses.cover(lead) !== undefined);
   } finally { ported.dispose(); }
-  const newShot = await open(port);
+  const newShot = await open();
   let newShots: number[];
   try { newShots = shots(newShot); } finally { newShot.dispose(); }
 
@@ -179,15 +150,9 @@ test('HA20: Nalati on actors/senses hides on the same ticks and its hidden shot 
 });
 
 test('HA20: a cover row\'s `except: striking` fires for the native held blade: hidden crouched, seen mid-swing, hidden after', { timeout: 300_000 }, async () => {
-  const old = await open();
-  let port: Port;
-  try {
-    const { field, bytes } = bake(old);
-    const section = sensesOf((await loadHeadlessFolder(builtFolder(SLUG))).section('player/stealth')) as { cover: { except: string[] }[] };
-    for (const row of section.cover) row.except = ['sprinting', 'striking'];
-    port = { field, bytes, section };
-  } finally { old.dispose(); }
-  const live = await open(port);
+  const section = await shippedSenses();
+  for (const row of section.cover) row.except = ['sprinting', 'striking'];
+  const live = await open(section);
   try {
     const { host } = live, lead = leadPlayer(host), senses = hostWorldSenses(host);
     if (senses === undefined) throw new Error('The ported room has no senses');

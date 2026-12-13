@@ -1,7 +1,7 @@
 // SERVER-PARITY SS4: Nalati's sneak shot on the server. The page doubles a bow shot loosed from Hidden for 4 s, but the room
 // server dealt plain damage, so prey the page showed dying survived online. A room player's arrow from Hidden in long grass
 // now lands at ×2 on the server for 4 s, and the same arrow from standing lands at ×1.
-// Red on main: the Hidden arrow dealt 43, the same as the standing one.
+// Red on main: the Hidden arrow dealt 43, the same as the standing one. From Nalati r19 the senses host deals the x2.
 // oxlint-disable-next-line import/no-nodejs-modules -- A world runs the shipped product bytes and physics module.
 import { readFileSync } from 'node:fs';
 import * as v from 'valibot';
@@ -12,7 +12,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
-import { nativeStealthOf } from '../src/server/game/stealth/nativeStealth';
+import { hostWorldSenses } from '../src/server/game/shardfile/worldSenses';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import type { HeadlessCommand } from '../src/shared/host/tickProtocol';
 import { builtFolder } from '../src/test/game/builtFolder';
@@ -65,11 +65,13 @@ test('a room bow shot from Hidden deals double damage on the server', { timeout:
     const sneak = shoot(true);
     expect(sneak, 'a shot from Hidden lands at ×2 on the server').toBeGreaterThanOrEqual(body(2)[0]);
     expect(sneak).toBeLessThanOrEqual(body(2)[1]);
-    const seat = nativeStealthOf(host)?.of(lead);
-    if (seat === undefined) throw new Error('The room has no server stealth');
-    expect(seat.sneakMultiplier(), 'the sneak window is open').toBe(2);
+    // Nalati r19 hides on `actors/senses` (HOST-AUDIT HA20): its tall-grass cover hides the crouched player and its
+    // `ambush` is the x2, so a standing player is seen and deals plain damage.
+    const senses = hostWorldSenses(host);
+    if (senses === undefined) throw new Error('The room has no server senses');
+    expect(senses.cover(lead), 'still hidden in the grass').toBeDefined();
     for (let t = 0; t < 4 * 60 + 6; t++) tick({});
-    expect(seat.sneakMultiplier(), 'and shut 4 s after the shot').toBe(1);
+    expect(senses.cover(lead), 'and seen once standing').toBeUndefined();
     const after = shoot(false);
     expect(after, 'a standing shot after the window lands plain').toBeLessThanOrEqual(body(1)[1]);
   } finally { live.dispose(); }

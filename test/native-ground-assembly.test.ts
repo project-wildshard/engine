@@ -13,6 +13,7 @@ import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { canonicalSimDigest } from '../src/test/engine/simState';
 import { folderClosureFile } from '../src/shared/game/shardfile/shardFolder';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
+import { serverFieldFiles } from '../src/shared/game/shardfile/serverSkinRigs';
 import { leadCommands } from '@wildshard/engine/sim/leadPlayer';
 
 // Frozen pre-consolidation decoder: the independent old sampling admission and storage law.
@@ -25,7 +26,8 @@ function originalTerrain(bytes: Uint8Array | undefined,seed: number,row: { resol
 test('declared sampling rows retain the original native checkpoint and restore suffix',async () => {
   const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing pinned native output descriptor');
-  const nativeFiles = new Set([product.shardfile.navigation?.file, product.shardfile.terrain?.sampling?.file]);
+  // the files the native entry reads: navigation, sampling, and (Nalati r19, HOST-AUDIT HA20) the senses' baked grass
+  const nativeFiles = new Set([product.shardfile.navigation?.file, product.shardfile.terrain?.sampling?.file, ...serverFieldFiles(product.shardfile)]);
   const assets = new Map(await Promise.all(descriptor.index.files.filter(file => nativeFiles.has(file.hash)).map(async file => {
     const key = file.commons === true ? `commons:${file.hash}` : file.hash;
     return [key, await folderClosureFile(product, key)] as const;

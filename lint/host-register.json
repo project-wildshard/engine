@@ -77,8 +77,8 @@
     {"key":"src/server/game/population/shelter.ts","from":{"source":"host-bar","line":82,"selector":"game/server/population/shelter"},"reason":"deleted by HOST-AUDIT HA9 (Wave 3, lane w3-deletes): no production head ships actors/shelter.json; a camp's shelter is the rain shelter now"}
   ],
   "counts": {
-    "products.single-shard-server-hosts": 14,
-    "products.single-shard-page-features": 28,
+    "products.single-shard-server-hosts": 13,
+    "products.single-shard-page-features": 26,
     "products.single-shard-sections": 15,
     "products.single-shard-file-families": 64
   },

@@ -25,14 +25,16 @@ const walk = (ticks: number, from = 0): HeadlessCommand[][] => Array.from({ leng
   return [{ kind: 'player', moveX: Math.sin(tick / 150), moveZ: -1, yaw: tick / 400, ...tick % 120 === 30 ? { jump: true } : {} }];
 });
 
-/** The grasslands with an `actors/senses` section, as its port declares it (the old rows may stay or go). */
-async function sensesProduct(slug: string, keepStealth: boolean): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
-  const { product: loaded, assets } = await zoneProduct(slug), section = { version: 1, stance: { crouch: 0.5, sprint: 1.5 }, ambush: { damage: 2, crit: 0 } };
+/** The grasslands with or without its shipped `actors/senses` (Nalati r19 ships the port): `senses` false takes the
+ *  section out, which is the room before the port (the old stealth host stands on the `player/stealth` rows); true keeps
+ *  it, and the old rows may stay or go. */
+async function sensesProduct(slug: string, senses: boolean, keepStealth = true): Promise<{ product: ShardFolder; assets: Map<string, Uint8Array> }> {
+  const { product: loaded, assets } = await zoneProduct(slug), name = 'actors/senses';
   const sections = outputDescriptor(loaded.shardfile)?.sections as Map<string, unknown> | undefined;
   if (sections === undefined) throw new Error('Missing output');
-  sections.set('actors/senses', section);
-  const product: ShardFolder = { ...loaded, has: name => name === 'actors/senses' || ((keepStealth || name !== 'player/stealth') && loaded.has(name)),
-    section: ((name: string): unknown => name === 'actors/senses' ? section : loaded.section(name as never)) as ShardFolder['section'] };
+  if (!loaded.has(name)) throw new Error(`${slug} ships no actors/senses`);
+  if (!senses) sections.delete(name);
+  const product: ShardFolder = { ...loaded, has: row => row === name ? senses : (keepStealth || row !== 'player/stealth') && loaded.has(row) };
   return { product, assets };
 }
 /** Every 60 ticks the lead strikes the nearest living body, so the trace holds blows and deaths. */
@@ -53,14 +55,15 @@ const room = (input: { product: ShardFolder; assets: Map<string, Uint8Array> }, 
   createNativeHeadlessResident({ shard: input.product.shardfile, assets: input.assets, rapier, product: input.product }, snapshot, { room: true });
 
 test.each([true, false])('a room saved before the senses port restores whole on it (player/stealth kept: %s)', async keepStealth => {
-  const SLUG = 'nalati-grasslands', shipped = await zoneProduct(SLUG);
+  // Nalati r19 ships the senses port: the room saved before it is the product without its `actors/senses`
+  const SLUG = 'nalati-grasslands', shipped = await sensesProduct(SLUG, false);
   const old = await room(shipped);
   traceWorld(old, walk(240));
   const saved = snapshotSimHostBytes(old.host), wire = serializeSimSnapshot(saved);
   old.dispose();
   const stealth = saved.adapters.filter(entry => entry.id.endsWith('stealth.crouch')).map(entry => entry.id);
   expect(stealth, 'the old host saved its seats').toHaveLength(1);
-  const before = await room(shipped, wire), after = await room(await sensesProduct(SLUG, keepStealth), wire);
+  const before = await room(shipped, wire), after = await room(await sensesProduct(SLUG, true, keepStealth), wire);
   try {
     expect(after.host.retiredAdapters.has(stealth[0] ?? ''), 'the stealth seats retire').toBe(true);
     expect(after.host.state.tick).toBe(before.host.state.tick);

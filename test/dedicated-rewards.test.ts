@@ -71,12 +71,20 @@ test('reward profiles checkpoint, restart on another seat, and release both iden
   } finally { fresh?.dispose(); room.dispose(); }
 });
 
+// Nalati r19 rides on the declared mount (HOST-AUDIT HA17), whose saddle reads the rider's own bag: the rider is a seated
+// player, as every rider in a room is.
 test('a checkpoint leaves a live rider mounted and restores on foot', async () => {
   const input = await serverInput('nalati-grasslands');
   const boot = (): Promise<DedicatedRoom> => DedicatedRoom.boot({ slug: 'nalati-grasslands', build: '', bootId: 'rider', input, now: () => 0, post: () => undefined });
+  const enter = (room: DedicatedRoom, device: string): void => {
+    const link = directLoopback(), client = new NetClient(link.client);
+    room.seat({ device, name: device, body: `p.${device}`, seq: 0, doc: null }, link.server, () => { client.hello('', { player: device, name: device }); link.pump(); });
+    link.pump();
+  };
   const room = await boot(), fresh = await boot();
   try {
-    const mounted = mountedPlayerOf(room.host), player = room.host.players.get('actor.player'), back = fresh.host.players.get('actor.player'), horse = mounted?.mountables[0];
+    enter(room, 'a'); enter(fresh, 'a');
+    const player = room.bodyOf('a'), back = fresh.bodyOf('a'), mounted = player === undefined ? undefined : mountedPlayerOf(room.host, player.id), horse = mounted?.mountables[0];
     if (mounted === undefined || player === undefined || back === undefined || horse === undefined) throw new Error('No mounted player');
     expect(mounted.mount(horse.entityId)).toBe(true);
     const before = player.position.clone(), saved = exportPlayer(room.host, player, { store: {}, ledger: { serial: 0, rows: [] } });
@@ -84,7 +92,7 @@ test('a checkpoint leaves a live rider mounted and restores on foot', async () =
     expect(mounted.mounted).toBe(true); expect(mounted.horse).toBe(horse);
     expect(player.modes.current()).toBe('ride'); expect(player.position.distanceTo(before)).toBe(0);
     importPlayer(fresh.host, back, saved);
-    expect(back.modes.current()).toBe('foot'); expect(mountedPlayerOf(fresh.host)?.mounted).toBe(false);
+    expect(back.modes.current()).toBe('foot'); expect(mountedPlayerOf(fresh.host, back.id)?.mounted).toBe(false);
   } finally { fresh.dispose(); room.dispose(); }
 });
 

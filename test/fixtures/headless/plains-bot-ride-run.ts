@@ -11,6 +11,8 @@ import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescr
 import {loadRapier} from '../../../src/shared/engine/physics/rapier';
 import {NET_BUTTONS} from '../../../src/shared/engine/input/netButtons';
 import {mountedPlayerOf} from '../../../src/server/game/riding/native';
+import {DECLARED_RIDE_STEP} from '../../../src/server/game/shardfile/declaredRiding';
+import * as v from 'valibot';
 import {createNativeProofResident} from '../../../src/test/game/headlessNative';
 import {prepareHeadlessRuntime} from '../plains-verbs';
 
@@ -49,8 +51,9 @@ try{
   assert.ok(bot.position.distanceTo(seat.body.feet)<4,'the rider sits on it');
   assert.ok(Math.hypot(theirs.position.x-seat.body.feet.x,theirs.position.z-seat.body.feet.z)<1,'and the world sees the horse there');
   assert.ok(first.body.feet.distanceTo(firstAt)<.1,'the first player rests on their own horse');
-  const saved=host.adapters.get('nalati.mounted')?.snapshot();
-  assert.ok(typeof saved==='object'&&saved!==null&&'others' in saved,'the bot\'s seat saves with the world');
+  // Nalati r19 rides on the declared mount (HOST-AUDIT HA17), which saves every rider's seat by player
+  const saved=v.parse(v.object({seats:v.array(v.object({player:v.string(),horse:v.nullable(v.string())}))}),host.adapters.get(DECLARED_RIDE_STEP)?.snapshot());
+  assert.ok(saved.seats.some(row=>row.player===bot.id&&row.horse!==null),'the bot\'s seat saves with the world');
   const gait=seat.body.gait,horse=seat.horse;
   seat.dismount();assert.equal(seat.mounted,false);assert.equal(horse?.driven,false);assert.equal(bot.modes.current(),'foot');assert.equal(first.mounted,true);
   console.info(JSON.stringify({story:'bot-ride',gait,ridden,ticks:host.state.tick}));
