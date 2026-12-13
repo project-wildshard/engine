@@ -51,8 +51,7 @@ import { readOnlySave, wirePage } from '../shardfile/wirePage';
 import { keptItems, Owned } from '../../../shared/game/loot/Owned';
 import type { EnteredEquipment } from './enteredEquipment';
 import { regionalKitOnWire } from './regionalKitWire';
-import { hasDeclaredHud } from '../shardfile/declaredHud';
-import { enterDataCellHud } from './dataCellHud';
+import { enterRegionalPageHud } from './dataCellHud';
 import { cellClimateCover, enterDataCellClimate, planPageClimateRow } from './dataCellClimate';
 import { sceneScalar } from '../shardfile/sceneInputs';
 import { SkinLocker } from '../cosmetics/locker';
@@ -498,10 +497,8 @@ export function createRegionalRuntimeFactory(ports: RegionalRuntimeFactoryPorts)
               // bar never showed from a grid entry. They mount on the entered cell as a data cell's do (dataCellHud.ts).
               // HOST-AUDIT HA19/HA28: with the cell's folder, its quest book panels go in the Bag too
               const declared = request.admitted.source, cellFolder = shardFolderFromAdmission(request.admitted, scope);
-              if (hasDeclaredClientPage(declared) && hasDeclaredHud(declared)) {
-                const hudPlay = localPlay;
-                installEnteredRuntimeService(entered, entry => { enterDataCellHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, () => true, request.admitted.assets, cellFolder); });
-              }
+              const hudPlay = localPlay;
+              installEnteredRuntimeService(entered, entry => { enterRegionalPageHud(declared, { context: request.page.context, play: hudPlay }, entry, request.cell.instance, request.admitted.assets, cellFolder, entered.scope); });
               // HOST-AUDIT HA9: a declared page's plain climate, which its cell server runs (`installNativeClimate`). The one-shard page
               // draws it in ShardfileClient (installPageClimate); here it mounts on the entered cell as a data cell's does, in the
               // cell's frame, and writes each channel's declared field for the page's emitters and painted look

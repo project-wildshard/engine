@@ -42,6 +42,13 @@ export function questBookValues(table: QuestTableLists, quest: QuestRead): Quest
   return { collections, chapters };
 }
 
+/** The `ui/ui` panels over the quest book (`source: quests`). */
+function questBookPanels(widgets: readonly UiWidget[]): Extract<UiWidget, { kind: 'panel' }>[] {
+  return widgets.filter((row): row is Extract<UiWidget, { kind: 'panel' }> => row.kind === 'panel' && row.source === 'quests');
+}
+/** Whether any `ui/ui` panel draws over the quest book. */
+export function hasQuestBookPanels(widgets: readonly UiWidget[]): boolean { return questBookPanels(widgets).length > 0; }
+
 /**
  * HOST-AUDIT HA19, HA28: a `ui/ui` panel with `source: quests` drawn in the Bag over the quest book's values. A tab row
  * that opens it puts it on its own tab (the row's title, icon and order); with none it is a page of the Finds tab, as a
@@ -49,8 +56,7 @@ export function questBookValues(table: QuestTableLists, quest: QuestRead): Quest
  * it has no body). Each draw reads the book afresh, as the Bag draws on open.
  */
 export function installQuestBookPanels(ctx: Pick<ShardContext, 'product' | 'scope' | 'bag'>, widgets: readonly UiWidget[]): void {
-  // `source` is format 0.110's, read ahead of the pin
-  const rows = widgets.filter((row): row is Extract<UiWidget, { kind: 'panel' }> => row.kind === 'panel' && (row as { readonly source?: string }).source === 'quests');
+  const rows = questBookPanels(widgets);
   if (rows.length === 0) return;
   const table: QuestTableLists = ctx.product.has('quests/quests') ? ctx.product.section('quests/quests').quests : { quests: [] };
   const slug = ctx.product.slug, values = (): QuestBookValues => questBookValues(table, id => readableQuestState(ctx.scope, slug, id));

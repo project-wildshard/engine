@@ -5,7 +5,7 @@
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { DeclaredHudHandles } from '@wildshard/engine/ui/declared';
 import type { Shardfile } from '@wildshard/format/shardSchema';
-import { declaredFields, installDeclaredHud, pageMode, type DeclaredHudInstall } from '../shardfile/declaredHud';
+import { declaredFields, hasDeclaredHud, installDeclaredHud, pageMode, type DeclaredHudInstall } from '../shardfile/declaredHud';
 import { ownedLineFields } from '../shardfile/ownedLines';
 import { wirePage } from '../shardfile/wirePage';
 import { installDeclaredSettings } from '../shardfile/declaredSettings';
@@ -14,7 +14,8 @@ import { stayContext } from './stayContext';
 import { bagMenu } from '../bag/tabs';
 import type { Tab } from '@wildshard/format/uiWidgets';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
-import { installQuestBookPanels } from '../quest/questBookPanels';
+import { hasQuestBookPanels, installQuestBookPanels } from '../quest/questBookPanels';
+import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 
 type HudSource = Pick<Shardfile, 'ui' | 'encounters' | 'state' | 'targets' | 'sim' | 'widgets'>;
 /** The stay's HUD, Bag, frame clock and boss panels' page: the page's (`enterDataCellHud`), or a test's. */
@@ -60,4 +61,20 @@ export function enterDataCellHud(source: HudSource, page: Pick<RegionalRuntimePa
     lock: on => { page.play.weapons.setEnabled(!on); },
     attempt: (boss, outcome) => { at.app.events.emit('boss.attempt', { boss, outcome }); },
     died: then => { at.on('player.died', ({ actor }) => { if (actor === at.app.player) then(); }); } } });
+}
+
+/** OF22e2 audit, HOST-AUDIT HA19/HA28: an entered regional home's page installs. A declared client page mounts its `ui` rows,
+ *  boss panels, tab rows and quest book panels as a data cell's do (the one-shard page draws them in ShardfileClient). A
+ *  compiled client-plan runtime (`runtime` set) keeps the rest to its runtime, but its quest book panels go in the
+ *  Bag too: on the one-shard page its data client (mode `full`) puts them there, and the grid builds no such client. They
+ *  read the quests its plan binds on `quests`, the entered context's scope, and leave the Bag with the stay. */
+export function enterRegionalPageHud(source: HudSource & Pick<Shardfile, 'runtime' | 'questHost'>, page: Pick<RegionalRuntimePage, 'context' | 'play'>,
+  stay: Scope, instance: string, assets: ReadonlyMap<string, Uint8Array> | undefined, product: ShardFolder, quests: Scope): void {
+  if (hasDeclaredClientPage(source)) {
+    if (hasDeclaredHud(source)) enterDataCellHud(source, page, stay, instance, () => true, assets, product);
+    return;
+  }
+  const widgets = source.widgets ?? [];
+  if (source.runtime === null || !hasQuestBookPanels(widgets)) return;
+  installQuestBookPanels({ product, scope: quests, bag: stayContext(page.context, stay, instance, product).bag }, widgets);
 }
