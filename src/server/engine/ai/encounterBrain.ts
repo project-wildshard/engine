@@ -218,6 +218,15 @@ export class EncounterBrainLane {
     if (values.length !== this.values.length || !values.every(Number.isFinite)) throw new Error('Incompatible encounter brain memory');
     this.values = [...values];
   }
+  /** HA18 (0.114): one memory column by its slot's field name (a sim-read slot's source or cell), undefined when none. */
+  column(field: string): { readonly get: () => number; readonly set: (value: number) => void } | undefined {
+    const at = this.brain.memory.findIndex(slot => slot.field === field);
+    if (at === -1) return undefined;
+    return {
+      get: () => this.values[at] ?? Number.NaN,
+      set: value => { if (!Number.isFinite(value)) throw new Error(`Encounter brain memory ${field} takes only finite values`); this.values[at] = value; },
+    };
+  }
   /** One call: the entry's signal over the frame plus the memory fields. */
   call(entry: number, frame: Readonly<Record<string, number>>): readonly BrainVerb[] | null {
     const signal = ENTRY_NAME.get(entry);
@@ -237,6 +246,29 @@ export class EncounterBrainLane {
     this.brain.memory.forEach((slot, i) => { const next = out[slot.field]; if (next !== undefined) this.values[i] = next; });
     return verbs;
   }
+}
+
+/**
+ * HA18 (0.114) G9: a brain's memory as a sim-read slot (`lendSimReadSlot`): a source `group/field` reads the memory slot
+ * `group.field`, a cell is the memory slot of its own name, written back for the brain's next call (H18).
+ */
+export function brainSlot(lane: EncounterBrainLane): { readonly source: (name: string) => number; readonly cell: (name: string) => { value: number } } {
+  const column = (field: string): NonNullable<ReturnType<EncounterBrainLane['column']>> => {
+    const found = lane.column(field);
+    if (found === undefined) throw new Error(`Encounter brain slot reads no memory ${field}`);
+    return found;
+  };
+  return {
+    source: name => {
+      const at = name.lastIndexOf('/');
+      if (at <= 0) throw new Error(`Encounter brain slot source ${name} names no field`);
+      return column(`${name.slice(0, at)}.${name.slice(at + 1)}`).get();
+    },
+    cell: name => {
+      const found = column(name);
+      return { get value() { return found.get(); }, set value(value: number) { found.set(value); } };
+    },
+  };
 }
 
 /** What a brain fight reads of its encounter row: the brain, its driven hazards and the arena's ground height. */
