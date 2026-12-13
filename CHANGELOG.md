@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.146 (2026-12-13)
+
+- Release v0.1.146: 33 green commits since v0.1.145.
+- A chained copy keeps the raw's receipt
+- Runtime homes draw quest book panels
+- Two suites read format 0.113
+- DeletedHost is a plain test
+
 ## v0.1.145 (2026-12-12)
 
 - Release v0.1.145: 62 green commits since v0.1.144.
