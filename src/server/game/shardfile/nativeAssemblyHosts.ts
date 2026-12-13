@@ -217,9 +217,9 @@ export const DELETED_HOSTS = {
   'quest.body-scripts': 'deleted (HOST-AUDIT HA19): shard-bound body scripts stand from `sim/bodies` and `sim/scripts` alone',
   'riding.mounted': 'deleted (HOST-AUDIT HA17): a species row\'s `mount` rides, the declared mount',
 } as const;
-type DeletedFeature = Extract<NativeAssemblyFeature, { host: keyof typeof DELETED_HOSTS }>;
-/** Whether a feature names a deleted host (the guard narrows nothing once the format drops the literal). */
-export function deletedHost(row: NativeAssemblyFeature): row is DeletedFeature { return Object.hasOwn(DELETED_HOSTS, row.host); }
+/** Whether a feature names a deleted host. A plain test, not a type guard: format 0.113 dropped both literals, so a
+ *  guard would narrow to `never`. */
+export function deletedHost(row: NativeAssemblyFeature): boolean { return Object.hasOwn(DELETED_HOSTS, row.host); }
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
