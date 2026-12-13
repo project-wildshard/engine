@@ -6,7 +6,7 @@ import { openArenaBrainOf } from '../src/server/game/boss/openArenaBrain';
 import { readArenaScriptData } from '../src/shared/game/boss/openArenaFight';
 import { admittedResidents } from './fixtures/engine-lift/residents';
 import { ProjectedState, ReturnProgram } from '../src/shared/game/population/returnProgram';
-import { titanLawPoints } from './helpers/titanLawBrain';
+import { titanLawBrain, titanLawPoints } from './helpers/titanLawBrain';
 import { productWaypoints } from '../src/shared/game/shardfile/waypoints';
 
 // HOST-AUDIT HA18 step 2 (lane titan-11): the open arena stands the Storm Titan's brain from the product's own rows, as
@@ -27,6 +27,8 @@ test.skipIf(!TITAN_BUILDS)('HA18 titan product: the open arena stands the brain 
   expect(row?.reward).toBeDefined();
   const data = await readArenaScriptData(product, { fight: FIGHT, geometry: GEOMETRY });
   expect(data.programs.attack).toBeUndefined();
+  // the row Nalati writes is the engine's reference row (the law the room compare proved), memory and pose order alike
+  expect(row?.brain).toEqual(titanLawBrain(data, GEOMETRY, 'nalati.titan.projection'));
   const live = await open('nalati-titan');
   try {
     expect(openArenaOf(live.host)).toBeUndefined();

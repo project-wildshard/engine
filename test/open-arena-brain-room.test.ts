@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { heldArmsOf } from '../src/server/game/weapons/nativeHeld';
 import type { NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { leadPlayer } from '../src/shared/engine/sim/leadPlayer';
-import { snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
+import { decodeSimSnapshot, serializeSimSnapshot, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
+import { SaveStore } from '../src/shared/engine/saves/store';
+import { openCellWorld } from '../src/server/host/standalone/cellWorld';
 import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { mountedPlayerOf } from '../src/server/game/riding/native';
 import { openArenaOf } from '../src/server/game/boss/openArenaNative';
@@ -27,7 +30,9 @@ import { titanLawBrain, titanLawPoints, titanLawReference } from './helpers/tita
 // the reward; every tick's boss, players, mounts, riders, `ai` stream, fire cells, whirls, toasts, feeds, records and the
 // published encounter row must stand the same, alone and with a second player in the ring.
 // HA18 step 2 (titan-11): Nalati plan/titan's builds, `king,titan` on (`nalati-titan`, the brain its own row) and off
-const { input, open } = admittedResidents(['nalati-grasslands', 'nalati-titan', 'nalati-titan-off']);
+// builds (scratch, as the King's were); no pin carries them yet, so their legs skip without them (lane f114)
+const TITAN_BUILDS = ['nalati-titan', 'nalati-titan-off'].every(slug => existsSync(`out/${slug}/shard.json`));
+const { input, open } = admittedResidents(['nalati-grasslands', ...TITAN_BUILDS ? ['nalati-titan', 'nalati-titan-off'] : []]);
 const ROW = 'nalati.titan', GEOMETRY = 'combat/titan-geometry.json', BOT = 'bot:2';
 /** HA18 (lane titan-9): the law as Nalati writes it (`titanBrainModule`), lent in its own scope over the room's ground. */
 let asModule: Awaited<ReturnType<typeof titanBrainModule>> | undefined;
@@ -283,7 +288,7 @@ test('HA18 titan room: the AS program saved mid-fight and opened again plays on 
 // HA18 step 2 (lane titan-11): the brain as the product ships it. Nalati's `king,titan` build stands the Titan's brain
 // from its own `storm-titan` row (its module titan's, its points the row's, its fight naming no attack program); the off
 // build runs the old fight. Tick for tick to the win and the reward, alone and with a second player, and saved mid-fight.
-test('HA18 titan room: the product\'s brain stands the old fight tick for tick, alone and with a second player, to the reward', async () => {
+test.skipIf(!TITAN_BUILDS)('HA18 titan room: the product\'s brain stands the old fight tick for tick, alone and with a second player, to the reward', async () => {
   const product = input('nalati-titan-off').product;
   if (product === undefined) throw new Error('No product');
   const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
@@ -301,7 +306,7 @@ test('HA18 titan room: the product\'s brain stands the old fight tick for tick, 
   }
 }, 900_000);
 
-test('HA18 titan room: the product\'s brain saved mid-fight and opened again plays on as the unbroken one', async () => {
+test.skipIf(!TITAN_BUILDS)('HA18 titan room: the product\'s brain saved mid-fight and opened again plays on as the unbroken one', async () => {
   const product = input('nalati-titan-off').product;
   if (product === undefined) throw new Error('No product');
   const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
@@ -312,5 +317,46 @@ test('HA18 titan room: the product\'s brain saved mid-fight and opened again pla
   for (const tick of [1500, at]) {
     const oldAgain = await resumed(false, data, tick, 6000, false, 'nalati-titan-off'), lawAgain = await resumed(true, data, tick, 6000, false, 'nalati-titan');
     compare(unworded(a), unworded(lawAgain)); compare(oldAgain, lawAgain);
+  }
+}, 900_000);
+
+/** A world on `slug` opened as a server opens one whose save it refused (HOST-AUDIT HA29): fresh, its progress carried;
+ *  what its arena stands as: the boss, the Titan's record, the reward standing. */
+async function carried(slug: string, refused: SimHost): Promise<{ readonly record: unknown[]; readonly brain: boolean; readonly dispose: () => void }> {
+  const saved = decodeSimSnapshot(serializeSimSnapshot(snapshotSimHostBytes(refused))), build = input(slug);
+  if (build.product === undefined) throw new Error('No product');
+  const cell = await openCellWorld({ instance: build.shard.identity.slug }, { shard: build.shard, assets: build.assets, rapier: build.rapier, product: build.product }, undefined,
+    { saves: new SaveStore({ local: null, session: null }), lone: true, wholeSolids: true }, saved);
+  expect(cell.adopt(saved)).toBe(true);
+  // the record a refused save carries is its flags (the records' own field is the save's continuation, not carried)
+  const host = cell.host, brain = openArenaBrainOf(host), old = openArenaOf(host), flags = [...host.flags.all].filter(flag => /titan/u.test(flag)).sort();
+  const record = brain !== undefined ? [brain.encounter.boss.state, flags, brain.rewardPoint() === null]
+    : old !== undefined ? [old.boss.state, flags, old.rewardPrompt() === null] : undefined;
+  if (record === undefined) throw new Error('No arena');
+  return { record, brain: brain !== undefined, dispose: () => { cell.dispose(); } };
+}
+
+// HA18 step 3 (lane titan-11): saves across the switch, as the King's (W4 king-full-7). A room save holds the old
+// fight's continuation on one build and the brain's on the other, so the exact restore is refused (its registrations differ); a server then
+// opens the world fresh with the save's progress (HA29, `carryRefusedNativeProgress`), and the other build stands the
+// arena as the save's own build does: the Titan beaten and paid, no reward standing.
+test.skipIf(!TITAN_BUILDS)('HA18 titan room: across the switch a save is refused by name, and its record carries as on its own build (HA29), both ways', async () => {
+  const product = input('nalati-titan-off').product;
+  if (product === undefined) throw new Error('No product');
+  const data = await readArenaScriptData(product, { fight: 'combat/titan-fight.json', geometry: GEOMETRY });
+  for (const [from, to] of [[false, true], [true, false]] as const) {
+    const slug = (on: boolean): string => on ? 'nalati-titan' : 'nalati-titan-off';
+    const before = await side(from, data, undefined, false, false, false, slug(from)), opened: { dispose: () => void }[] = [];
+    try {
+      const out: string[] = [], held = { blade: false };
+      pilot(before, 6000, out, held); toTheReward(before, out, 6000, held);
+      expect(out.at(-1), 'beaten and paid before the switch').toMatch(/"rewardTaken":true/);
+      await expect(open(slug(to), snapshotSimHostBytes(before.live.host))).rejects.toThrow(/Snapshot instance registrations do not match/u);
+      const own = await carried(slug(from), before.live.host); opened.push(own);
+      const other = await carried(slug(to), before.live.host); opened.push(other);
+      expect(own.record[1], 'the beaten record carries').toEqual(expect.arrayContaining([expect.stringMatching(/storm-titan/u)]));
+      expect(other.record).toEqual(own.record);
+      expect([own.brain, other.brain], 'each run by its build\'s own fight').toEqual([from, to]);
+    } finally { before.live.dispose(); for (const side of opened) side.dispose(); }
   }
 }, 900_000);

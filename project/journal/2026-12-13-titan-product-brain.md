@@ -19,3 +19,18 @@ The old fight still needs it and says so.
 Failing first: the product test stood the old fight and died on the
 missing attack program. The products are scratch builds under
 `out/nalati-titan` and `out/nalati-titan-off`.
+
+Later the same day. The room compare on the products found the
+Titan's castL and heartOpen swapped in the intro. That came from
+Nalati building the brain row from the fight rows as written, while
+the engine reads them as canonical JSON (Nalati 5cd4412 fixes it).
+The product test now checks that the row equals the engine's reference
+row. The compare is green tick for tick, alone and with a second
+player, to the reward, and saved at 1500 and in the riders' phase.
+
+Saves across the switch, as for the King: either way, the exact
+restore is refused (the Titan's step registrations differ). Opened
+fresh with the save's progress (HA29), the other build's arena stands
+as the save's own build does. The King's room tests take
+`WS_KING_ON`/`WS_KING_OFF`, and they pass on the Titan's builds. So
+the King's door, now answered by the pasture module, holds.
