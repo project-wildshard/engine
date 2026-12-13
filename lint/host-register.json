@@ -77,10 +77,10 @@
     {"key":"src/server/game/population/shelter.ts","from":{"source":"host-bar","line":82,"selector":"game/server/population/shelter"},"reason":"deleted by HOST-AUDIT HA9 (Wave 3, lane w3-deletes): no production head ships actors/shelter.json; a camp's shelter is the rain shelter now"}
   ],
   "counts": {
-    "products.single-shard-server-hosts": 15,
+    "products.single-shard-server-hosts": 14,
     "products.single-shard-page-features": 28,
     "products.single-shard-sections": 15,
-    "products.single-shard-file-families": 65
+    "products.single-shard-file-families": 64
   },
   "rows": [
     {"key":"@wildshard/format/src/format/audio.ts#AudioEntryEnvironmentSchema","verdict":"game","decision":"G571","users":["brasscap-mesa","driftwood-isle","far-reach","glowfen","mirror-salt","mossgate","nalati-grasslands","nine-dragon-stack","open-plot-alien-plain","open-plot-clockwork-canyon","open-plot-coral-drift","open-plot-desert-ruin","open-plot-ember-forge","open-plot-fossil-badlands","open-plot-frostline-peaks","open-plot-jungle-ziggurat","open-plot-lantern-bayou","open-plot-mosslight-ruins","open-plot-night-market","open-plot-patchwork-fairground","open-plot-saltwind-lighthouse","open-plot-sky-harbor","open-plot-sky-race","open-plot-starfall-observatory","open-plot-thin-ice","pine-hollow","sunscar-dunes"],"from":[{"source":"host-bar","line":231,"selector":"format/audio#AudioEntryEnvironmentSchema"}],"note":"HA4: generic, in no SILLY-LIST row; was pending: G571 day-one host (test 1 waived), not yet approved one by one (G595)"},
