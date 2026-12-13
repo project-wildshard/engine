@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import * as v from 'valibot';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { Floor } from '@wildshard/format/encounterBrain';
 import { parseBossProfile } from '@wildshard/format/bossProfiles';
 import type { SimHost } from '@wildshard/engine/sim';
@@ -10,56 +10,54 @@ import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { installPortableMath } from '../src/shared/engine/core/portableMath';
 import { serializeSimSnapshot, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
 import { shardRows } from '../src/shared/engine/sim/shardRows';
-import { arenaEntryBrain, arenaEntryOf, type ArenaEntryBrain, type ArenaEntryFight, type ArenaEntryRow } from '../src/server/game/boss/arenaRoomEntry';
+import { arenaEntryBrain, arenaEntryOf, type ArenaEntryFight, type ArenaEntryRow } from '../src/server/game/boss/arenaRoomEntry';
 import type { PhasedBossRow } from '../src/server/game/boss/bossPhase';
 import { ArenaFightPageSchema, ArenaRoomSchema } from '../src/shared/game/boss/arenaRoomRows';
-import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { createNativeHeadlessResident, type NativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { builtFolder } from '../src/test/game/builtFolder';
 import { phasedLawBrain } from './helpers/phasedLawBrain';
-import { folded, goldenKingModule } from './helpers/goldenKingModule';
+import { folded } from './helpers/goldenKingModule';
 
-// HOST-AUDIT HA18 step 5c: the King's room on Nalati's built product, a room's world as a server stands it, run by the
-// room's own fight and by the brain encounter (his law as Nalati's AssemblyScript module, the room's sand as the brain's
-// floor). Nalati ships no brain row yet (behind its `king` switch), so the product's row lookup (`arenaEntryBrain`) is
-// the one thing faked: it hands the room entry the brain the switch will ship. The two worlds take the same players and
-// blows and must stand the same every step: the boss, the King and his adds, every player, the `ai` stream and the
-// room's wire, through the intro, the phases and deaths, and on through a save taken mid-fight and restored into a fresh
-// world, both ways. Servers step on portable Math, as the module does.
-const lookup = vi.hoisted(() => ({ brain: undefined as ArenaEntryBrain | undefined }));
-vi.mock('../src/server/game/boss/arenaRoomEntry', async importOriginal => ({ ...await importOriginal<object>(), arenaEntryBrain: () => lookup.brain }));
+// HOST-AUDIT HA18 step 5c: the King's room on Nalati's built products, a room's world as a server stands it, run by the
+// room's own fight (the build with `king` off) and by the brain encounter (`king` on: his law folded into Nalati's
+// admission module, the `golden-king` encounter row with his brain, floor and driven hazards, found by the room entry
+// itself). The two worlds take the same players and blows and must stand the same every step: the boss, the King and
+// his adds, every player, the `ai` stream and the room's wire, through the intro, the phases and deaths, and on through
+// a save taken mid-fight and restored into a fresh world, both ways. Servers step on portable Math, as the module does.
+// The products are a Nalati scratch build on sdk 0.10.11 with the 0.113 and Read.present patches, under
+// `out/nalati-king-off` and `out/nalati-king` (lane king-full-6); main's pin carries neither until the switch ships.
 installPortableMath();
 const KING_ORIGIN = { x: -40, y: 140, z: -95 };
 let rapier: Rapier;
 beforeAll(async () => { rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm')); });
 
-const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
-if (descriptor === undefined) throw new Error('Missing output');
-const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
-const row = hosts.find(entry => entry.host === 'boss.arena') as unknown as ArenaEntryRow & { readonly file: string };
-const input: unknown = await product.json(row.file);
+interface Built { readonly product: Awaited<ReturnType<typeof loadHeadlessFolder>>; readonly assets: Map<string, Uint8Array>; readonly row: ArenaEntryRow & { readonly file: string }; readonly input: unknown }
+async function built(name: string): Promise<Built> {
+  const directory = builtFolder(name), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
+  if (descriptor === undefined) throw new Error('Missing output');
+  const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+  const { hosts } = v.parse(v.object({ hosts: v.array(v.looseObject({ host: v.string() })) }), product.section('server/boss'));
+  const row = hosts.find(entry => entry.host === 'boss.arena') as unknown as ArenaEntryRow & { readonly file: string };
+  return { product, assets, row, input: await product.json(row.file) };
+}
+const off = await built('nalati-king-off'), on = await built('nalati-king'), { row, input } = on;
 const entry = v.parse(v.object({ room: v.unknown(), encounter: v.object({ page: v.unknown() }) }), input);
 const room = v.parse(ArenaRoomSchema, entry.room), page = v.parse(ArenaFightPageSchema, entry.encounter.page), profile = parseBossProfile(page.profile);
 if (profile.pattern !== 'arena') throw new Error('The King is an arena fight');
-const law0 = phasedLawBrain(profile.fight as PhasedBossRow), law = { ...law0, brain: folded(law0.brain) }, kingModule = await goldenKingModule(law.brain, room.origin);
-// the module's bytes ride the product's own asset map, as a product's return-scripts module would
-assets.set(kingModule.hash, Uint8Array.from(kingModule.binary));
+// the engine's reference: his law's brain row, folded onto admission's frame, and the room's sand as its floor
+const law0 = phasedLawBrain(profile.fight as PhasedBossRow), law = { ...law0, brain: folded(law0.brain) };
 const { cover, pedestal } = room;
 const FLOOR: Floor = { at: [room.origin.x, room.origin.y, room.origin.z], half: room.halfWidth, cells: room.sandCells, material: 'sand', publish: 15, raised: [
   { shape: 'box', at: [cover.x, cover.z], half: [cover.wid / 2 + 0.65, cover.len / 2 + 0.6], height: cover.plinthH },
   { shape: 'box', at: [pedestal.x, pedestal.z], half: [0.8, 0.7], height: 0.18 },
   ...room.beams.map(beam => ({ shape: 'log' as const, from: [beam.a.x, beam.a.z] as [number, number], to: [beam.b.x, beam.b.z] as [number, number], radius: beam.r, sink: 0.02 })),
 ] };
-const BRAIN: ArenaEntryBrain = { brain: law.brain, hazards: law.hazards, floor: FLOOR, program: (host: SimHost): ReturnProgram => {
-  ReturnProgram.lendModules(host.scope, assets, [kingModule.moduleRow]); return ReturnProgram.native(host, kingModule.row);
-} };
 
 interface World { readonly live: NativeHeadlessResident; readonly fight: ArenaEntryFight }
 async function world(brain: boolean, saved?: SimHost): Promise<World> {
-  lookup.brain = brain ? BRAIN : undefined;
+  const { product, assets } = brain ? on : off;
   const live = await createNativeHeadlessResident({ shard: product.shardfile, assets, rapier, product }, saved === undefined ? undefined : serializeSimSnapshot(snapshotSimHostBytes(saved)), { room: true });
   const fight = arenaEntryOf(live.host); if (fight === undefined) throw new Error('No room fight');
   return { live, fight };
@@ -133,14 +131,10 @@ test('HA18: a room saved mid-fight plays on the same, its own way and the brain\
   } finally { for (const side of [...pair, ...resumed]) side.live.dispose(); }
 }, 600_000);
 
-test('HA18: a room\'s brain is its definition\'s encounter row and the module its brain names', async () => {
-  const { arenaEntryBrain: real } = await vi.importActual<{ arenaEntryBrain: typeof arenaEntryBrain }>('../src/server/game/boss/arenaRoomEntry');
-  const kingRow = { id: 'golden-king', brain: law.brain, floor: FLOOR, hazards: law.hazards };
-  const shipped = (encounters: readonly object[], modules: readonly object[]): Parameters<typeof arenaEntryBrain>[0] =>
-    ({ shardfile: { ...product.shardfile, encounters }, has: () => true, section: () => modules }) as unknown as Parameters<typeof arenaEntryBrain>[0];
-  expect(real(shipped([], [kingModule.moduleRow]), input), 'no row: the room runs its own fight').toBeUndefined();
-  const found = real(shipped([kingRow], [{ ...kingModule.moduleRow, id: law.brain.program }]), input);
-  expect(found?.brain).toBe(law.brain);
-  expect(found?.floor).toBe(FLOOR);
-  expect(() => real(shipped([kingRow], [{ ...kingModule.moduleRow, id: 'nalati.other.projection' }]), input)).toThrow(/names no project module/u);
+test('HA18: Nalati\'s room brain is the engine\'s reference law, on admission\'s module', () => {
+  const found = arenaEntryBrain(on.product, input);
+  expect(found?.brain, 'the brain row Nalati writes').toEqual(law.brain);
+  expect(found?.hazards).toEqual(law.hazards);
+  expect(found?.floor).toEqual(FLOOR);
+  expect(arenaEntryBrain(off.product, off.input), 'king off: the room runs its own fight').toBeUndefined();
 });

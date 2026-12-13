@@ -121,3 +121,13 @@ sdk release, frozen here with WS_SHARDDEV at that clone. The pins are
 the folded module now (admission's names from Nalati's built product,
 `admission-frame.json`); both compares and the room-entry test stay
 tick-equal on it, and the old unfolded pins are gone.
+
+## Real builds, and the shared module's two declarations (king-full-6)
+
+`arena-entry-brain` now reads Nalati scratch builds with `king` off and on
+instead of faking the row lookup. Nalati's brain row is the reference law's,
+hazards and floor alike. The fight itself stops at install: admission's program
+and the King's brain run one module, and `ReturnProgram.owned` keeps one
+instance per module, refusing a second declaration of it. The two declare the
+same names (admission's plus the brain's) but not the same aliases, id or
+params. Next: one instance per module, its declaration compared on the frame.
