@@ -8,7 +8,9 @@ import { parseBossProfile } from '@wildshard/format/bossProfiles';
 import type { SimHost } from '@wildshard/engine/sim';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
 import { installPortableMath } from '../src/shared/engine/core/portableMath';
-import { serializeSimSnapshot, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
+import { decodeSimSnapshot, serializeSimSnapshot, snapshotSimHostBytes } from '../src/shared/engine/sim/snapshot';
+import { SaveStore } from '../src/shared/engine/saves/store';
+import { openCellWorld } from '../src/server/host/standalone/cellWorld';
 import { shardRows } from '../src/shared/engine/sim/shardRows';
 import { arenaEntryBrain, arenaEntryOf, type ArenaEntryFight, type ArenaEntryRow } from '../src/server/game/boss/arenaRoomEntry';
 import type { PhasedBossRow } from '../src/server/game/boss/bossPhase';
@@ -138,3 +140,42 @@ test('HA18: Nalati\'s room brain is the engine\'s reference law, on admission\'s
   expect(found?.floor).toEqual(FLOOR);
   expect(arenaEntryBrain(off.product, off.input), 'king off: the room runs its own fight').toBeUndefined();
 });
+
+/** Play one world alone, with the blows, until its fight is won. */
+function win(side: World, from: number): number {
+  let tick = from;
+  for (; tick < from + 9000 && side.fight.boss.state !== 'victory'; tick++) { blows(side, tick); side.live.step([]); }
+  return tick;
+}
+/** A world on `build` opened as a server opens one whose save it refused (HOST-AUDIT HA29): fresh, its progress carried. */
+async function carried(build: Built, refused: SimHost): Promise<{ readonly fight: ArenaEntryFight; readonly host: SimHost; readonly dispose: () => void }> {
+  const saved = decodeSimSnapshot(serializeSimSnapshot(snapshotSimHostBytes(refused)));
+  const cell = await openCellWorld({ instance: build.product.shardfile.identity.slug }, { shard: build.product.shardfile, assets: build.assets, rapier, product: build.product }, undefined,
+    { saves: new SaveStore({ local: null, session: null }), lone: true, wholeSolids: true }, saved);
+  expect(cell.adopt(saved)).toBe(true);
+  const fight = arenaEntryOf(cell.host); if (fight === undefined) throw new Error('No room fight');
+  return { fight, host: cell.host, dispose: () => { cell.dispose(); } };
+}
+
+test('HA18: across the switch a room\'s save is refused by name, and its record carries as on its own build (HA29), both ways', async () => {
+  const opened: { dispose: () => void }[] = [];
+  /** What a carried room stands as: its boss, the beaten record, whether a King stands. */
+  const record = ({ fight, host }: Awaited<ReturnType<typeof carried>>): unknown[] => [fight.boss.state, fight.boss.phase, fight.boss.attempts,
+    host.flags.has(`boss.${row.id}.defeated`), host.flags.has(`boss.${row.id}.paid`), fight.fight.body() === null];
+  try {
+    for (const [from, to] of [[false, true], [true, false]] as const) {
+      const before = await world(from); opened.push({ dispose: () => { before.live.dispose(); } });
+      // one player, as a world refused at boot holds none but those who come back
+      const lead = [...before.live.host.players.values()][0]; if (lead === undefined) throw new Error('No lead');
+      lead.resetPose({ x: KING_ORIGIN.x, y: KING_ORIGIN.y + 0.2, z: KING_ORIGIN.z + 2 }, 0); win(before, 0);
+      expect(before.fight.boss.state, 'beaten before the switch').toBe('victory');
+      // the exact restore: the King's step was the room's own law on one side and the brain on the other
+      await expect(world(to, before.live.host)).rejects.toThrow(from ? /Invalid key/u : /not this brain encounter's continuation/u);
+      // opened fresh with its progress, the other build stands the room as the save's own build would
+      const own = await carried(from ? on : off, before.live.host), other = await carried(to ? on : off, before.live.host); opened.push(own, other);
+      expect(record(own)[3], 'the beaten record carries').toBe(true);
+      expect(record(other)).toEqual(record(own));
+      expect('lane' in other.fight.fight, 'run by its build\'s own fight').toBe(to);
+    }
+  } finally { for (const side of opened) side.dispose(); }
+}, 600_000);

@@ -192,7 +192,11 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     },
     restore: value => {
       if (typeof value !== 'string') throw new Error(`Invalid ${step} continuation`);
-      const saved = v.parse(Saved, JSON.parse(value));
+      // a save the fight this encounter replaced wrote (a world saved before its shard switched) is refused by name: the
+      // server opens the world fresh and carries its progress (HOST-AUDIT HA29)
+      const parsed = v.safeParse(Saved, JSON.parse(value));
+      if (!parsed.success) throw new Error(`${step}: not this brain encounter's continuation`, { cause: new v.ValiError(parsed.issues) });
+      const saved = parsed.output;
       if ((saved.doors === undefined) !== (ports.doors === undefined)) throw new Error(`Incompatible ${step} doors continuation`);
       if (saved.poses !== undefined && ports.poses === undefined) throw new Error(`${step} continuation lost its contact pose owner`);
       boss.restore(saved.boss); think = saved.think; sealWanted = saved.sealed;
