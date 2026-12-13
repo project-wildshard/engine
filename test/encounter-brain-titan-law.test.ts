@@ -17,6 +17,7 @@ import { openArenaNativeViews } from '../src/server/game/boss/headlessArenaViews
 import { outputDescriptor } from '../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { builtFolder } from '../src/test/game/builtFolder';
+import { titanBrainModule } from './helpers/titanBrainModule';
 import { packTitan, titanLawBrain, titanLawReference, titanLawState, titanTieView, unpackTitan, TITAN_TELLS } from './helpers/titanLawBrain';
 import { brainFight, type BrainFight, type EncounterPorts } from '../src/server/engine/ai/encounterBrain';
 import type { BossScript, BossState } from '../src/shared/engine/ai/BossBrain';
@@ -92,6 +93,13 @@ interface Side {
 const WIND = { dirX: 0.94, dirZ: 0.33, speed: 6 };
 const engagedIn = (state: BossState): boolean => state === 'intro' || state === 'fight' || state === 'beat';
 const BRAIN = titanLawBrain(DATA, arenaRow.geometry);
+/** HA18 (lane titan-9): the law as Nalati writes it, the AssemblyScript module (`titanBrainModule`), in the reference's place. */
+const AS_LAW = await titanBrainModule(DATA, BRAIN);
+// one loan a scope: the product's modules and the law's together
+const AS_ASSETS = new Map([...assets, ...AS_LAW.assets]), AS_MODULES = [
+  // a loan holds eight modules: the two the fight's programs run (attack, wind), then the law's
+  ...(modules as readonly { readonly module: string }[]).filter(row => [DATA.programs.attack, DATA.programs.wind].some(p => (p.script as { module?: string }).module === row.module)),
+  AS_LAW.moduleRow] as unknown as typeof modules;
 /** The lines the host's own pieces toast (the field's and the movers' contacts). */
 const HOST_LINES: Readonly<Record<string, string>> = { fire: DATA.lines.burning, whirl: DATA.lines.whirl };
 
@@ -187,7 +195,7 @@ function oldSide(seed: number, opts: { readonly breakContact?: boolean } = {}): 
 
 type CloudBodyPort = ReturnType<ReturnType<typeof openArenaNativeViews>['body']>;
 
-function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {}): Side {
+function brainSide(seed: number, opts: { readonly breakContact?: boolean; readonly as?: boolean; readonly breakGround?: boolean } = {}): Side {
   const k = fakes(seed, opts.breakContact === true), { log, stream, player, riders, mount, boss, weather } = k, clock = { now: 0 };
   let scope = new Scope('titan-brain');
   const host = (): SimHost => ({ scope, groundHeightAt: ground }) as unknown as SimHost;
@@ -197,7 +205,7 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
   const column = (field: string): number => live().lane.column(field)?.get() ?? Number.NaN;
   const poseKeys = Object.keys(DATA.pose), step = DATA.script.fight.retainEvents.step;
   const build = (saved?: { field: CellFieldSnapshot; movers: ArenaWhirlsSnapshot }): { field: CellField; movers: ArenaWhirls; body: CloudBodyPort; pose: Record<string, number> } => {
-    ReturnProgram.lendModules(scope, assets, modules);
+    if (opts.as === true) ReturnProgram.lendModules(scope, AS_ASSETS, AS_MODULES); else ReturnProgram.lendModules(scope, assets, modules);
     const author = ReturnProgram.page(DATA.programs.attack, scope), wind = ReturnProgram.page(DATA.programs.wind, scope);
     const views = openArenaNativeViews(fakeHost, DATA), arena = views.arena(), pose: Record<string, number> = { ...DATA.pose }, body = views.body(pose);
     const field = new CellField(DATA.field, wind, stream);
@@ -240,7 +248,10 @@ function brainSide(seed: number, opts: { readonly breakContact?: boolean } = {})
       arm: (on, first) => { if (on) { if (first) k.arming.disarm(); k.arming.arm(); } else k.arming.disarm(); },
       state: () => boss.state, contact: k.contact,
     };
-    holder.fight = brainFight({ brain: BRAIN, hazards: [], ground: 0 }, titanLawReference(DATA, BRAIN, { author, ground }), stream, ports);
+    // the law's ground queries are its host's to answer; `breakGround` answers them half a metre off
+    const lawHost = opts.breakGround === true ? ({ scope, groundHeightAt: (x: number, z: number) => ground(x, z) + 0.5 }) as unknown as SimHost : fakeHost;
+    const law = opts.as === true ? ReturnProgram.native(lawHost, AS_LAW.row) : titanLawReference(DATA, BRAIN, { author, ground });
+    holder.fight = brainFight({ brain: BRAIN, hazards: [], ground: 0 }, law, stream, ports);
     return { field, movers, body, pose };
   };
   let parts = build();
@@ -451,3 +462,38 @@ test('HA18 titan: a deliberate break of the threshold on the brain side turns it
   const b = threshold(broken);
   expect(law.findIndex((line, i) => line !== b[i])).toBeGreaterThan(0);
 }, 120_000);
+
+// HA18 (lane titan-9): the AS program against the TS reference, as the reference was held against the old fight: line
+// for line, saved in phase II and III, the wipe and the threshold pilots, and deliberate breaks turning red.
+const asSide = (seed: number, opts: { readonly breakContact?: boolean; readonly breakGround?: boolean } = {}): Side => brainSide(seed, { ...opts, as: true });
+
+test('HA18 titan: the AS program plays the old fight line for line, saved and restored in phase II and III alike', () => {
+  const unbroken = play(side(11), {}), brain = play(asSide(11), {});
+  expect(brain.length).toBeGreaterThan(7000);
+  compare(unbroken, brain);
+  compare(unbroken, play(asSide(11), { saveAt: 5500 }));
+  compare(unbroken, play(asSide(11), { saveAt: 6700 }));
+}, 600_000);
+
+test('HA18 titan: the AS program plays the wipe pilot alike', () => {
+  compare(play(side(11), { wipe: true, seconds: 200 }), play(asSide(11), { wipe: true, seconds: 200 }));
+}, 600_000);
+
+test('HA18 titan: the AS program plays the threshold alike, saved and restored', () => {
+  const law = threshold(side(11));
+  compare(law, threshold(asSide(11)));
+  compare(law, threshold(asSide(11), { saveAt: 200 }));
+  compare(law, threshold(asSide(11), { saveAt: 340 }));
+}, 600_000);
+
+test('HA18 titan: deliberate breaks on the AS side turn the compares red', () => {
+  const a = play(side(11), {}), b = play(asSide(11, { breakContact: true }), {});
+  expect(a.findIndex((line, i) => line !== b[i])).toBeGreaterThan(0);
+  // the ground the law asks under the spear's point and a charging rider is the host's answer, not a guess
+  const g = play(asSide(11, { breakGround: true }), {});
+  expect(a.findIndex((line, i) => line !== g[i])).toBeGreaterThan(0);
+  const law = threshold(side(11)), broken = asSide(11), tie = broken.tie;
+  Object.assign(broken, { tie: (standing: boolean) => { tie(!standing); } });
+  const t = threshold(broken);
+  expect(law.findIndex((line, i) => line !== t[i])).toBeGreaterThan(0);
+}, 600_000);

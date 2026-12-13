@@ -156,5 +156,5 @@ export async function titanBrainModule(data: ArenaScriptData, brain: Brain) {
     ioBytes: candidate.artifact.ioBytes, compilerRevision: SCRIPT_V2_REVISIONS.compiler, admissionRevision: SCRIPT_V2_REVISIONS.admission } as const;
   const lend = (scope: Scope): void => { ReturnProgram.lendModules(scope, assets, [moduleRow]); };
   const row = brainProgramRow(brain, moduleRow);
-  return { lend, row, hash, sources: args[2], program: (host: SimHost): ReturnProgram => { lend(host.scope); return ReturnProgram.native(host, row); } };
+  return { lend, row, hash, assets, moduleRow, sources: args[2], program: (host: SimHost): ReturnProgram => { lend(host.scope); return ReturnProgram.native(host, row); } };
 }

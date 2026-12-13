@@ -78,7 +78,8 @@ const N_RESET:i32=4,N_PHASE:i32=5,N_VICTORY:i32=3;
 let entry:i32=0,phaseSignal:i32=0;
 function count():i32{
   if(entry==E.reset)return N_RESET;if(entry==E.begin||entry==E.phase)return N_PHASE;if(entry==E.victory)return N_VICTORY;
-  if(entry==E.update)return 3+R.SITES+R.LANDINGS+2;if(entry==E.think||entry==E.act)return 0;return 1;}
+  // update: the head, the couple, each rider, the dome, each chain, the tail, the boundary and its after
+  if(entry==E.update)return 6+R.SITES+R.LANDINGS;if(entry==E.think||entry==E.act)return 0;return 1;}
 function drawsAt(i:i32):bool{return entry==E.update&&(i==0||i==1||i==count()-1);}
 function run(i:i32):void{
   const arg=fo(F.arg);
