@@ -86,6 +86,8 @@ export interface BrainEncounterPorts<A extends BrainEncounterBody> {
   readonly feed?: (line: string) => void;
   /** The room's doors, stepped first in the body's step (before the seal), kept in the encounter's continuation. */
   readonly doors?: BrainEncounterDoors;
+  /** The body's contact pose, kept in the encounter's continuation (the host advances it). */
+  readonly poses?: { readonly snapshot: () => unknown; readonly restore: (saved: unknown) => void };
 }
 /** A room's doors as the encounter steps and saves them; the host owns their law. */
 export interface BrainEncounterDoors {
@@ -108,7 +110,7 @@ const finite = v.pipe(v.number(), v.finite());
 const BossState = v.strictObject({ state: v.picklist(['dormant', 'armed', 'intro', 'fight', 'beat', 'victory']), phase: finite, checkpoint: finite,
   attempts: finite, t: finite, skipT: finite, short: v.boolean(), saved: v.strictObject({ defeated: v.boolean(), rewardTaken: v.boolean(), kills: finite }) });
 const Saved = v.strictObject({ version: v.literal(1), boss: BossState, think: finite, sealed: v.boolean(), fight: v.unknown(), floor: v.unknown(), doors: v.exactOptional(v.unknown()),
-  engaged: v.exactOptional(finite), earners: v.exactOptional(v.array(v.string())) });
+  poses: v.exactOptional(v.unknown()), engaged: v.exactOptional(finite), earners: v.exactOptional(v.array(v.string())) });
 
 /** Install a brain encounter armed, waiting for a player inside. No body stands until the first reset. */
 export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHost, rows: BrainEncounterRows, ports: BrainEncounterPorts<A>): BrainEncounter<A> {
@@ -185,16 +187,18 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     snapshot: () => {
       const { engaged } = party, { earned } = bounty;
       return JSON.stringify({ version: 1, boss: boss.snapshot(), think, sealed: sealWanted, fight: fight.continuation(actor => actor.entityId), floor: floor.snapshot(),
-        ...(ports.doors === undefined ? {} : { doors: ports.doors.snapshot() }),
+        ...(ports.doors === undefined ? {} : { doors: ports.doors.snapshot() }), ...(ports.poses === undefined ? {} : { poses: ports.poses.snapshot() }),
         ...(engaged === 0 ? {} : { engaged }), ...(earned.length === 0 ? {} : { earners: earned }) });
     },
     restore: value => {
       if (typeof value !== 'string') throw new Error(`Invalid ${step} continuation`);
       const saved = v.parse(Saved, JSON.parse(value));
       if ((saved.doors === undefined) !== (ports.doors === undefined)) throw new Error(`Incompatible ${step} doors continuation`);
+      if (saved.poses !== undefined && ports.poses === undefined) throw new Error(`${step} continuation lost its contact pose owner`);
       boss.restore(saved.boss); think = saved.think; sealWanted = saved.sealed;
       if (saved.doors !== undefined) ports.doors?.restore(saved.doors);
       floor.restore(saved.floor); floor.republish(); fight.restore(saved.fight, ports.find);
+      if (saved.poses !== undefined) ports.poses?.restore(saved.poses);
       party.restoreEngaged(saved.engaged ?? 0); bounty.restore(saved.earners ?? []);
     },
   });

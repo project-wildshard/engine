@@ -51,5 +51,5 @@ export async function goldenKingModule(brain: Brain, origin: { readonly x: numbe
   const lend = (scope: Scope): void => { ReturnProgram.lendModules(scope, assets, [moduleRow]); };
   // the engine stands the program from the brain and the module row alone (format 0.113 brainFrame)
   const row = brainProgramRow(brain, moduleRow);
-  return { lend, row, moduleRow, program: (host: SimHost): ReturnProgram => { lend(host.scope); return ReturnProgram.native(host, row); } };
+  return { lend, row, moduleRow, hash, binary: built.binary, program: (host: SimHost): ReturnProgram => { lend(host.scope); return ReturnProgram.native(host, row); } };
 }

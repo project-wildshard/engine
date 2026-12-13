@@ -82,3 +82,27 @@ candidate from the frame alone, with generated aliases (`field0`, not
 `f0`: `f`/`c`/`s` are reserved by scriptIdentifier). Both compares
 now run the King's module through it and stay tick-equal; the format
 pnpm patch is refreshed to carry the new check.
+
+## The room entry runs the brain (step 5c, king-full-5)
+
+`installArenaEntry` now has two fights behind one face
+(`ArenaEntryFight`: boss, party, bounty, inside, locked, and the
+fight's script, body and adds). With `ports.brain` it runs
+`installBrainEncounter` with the room's own pieces: the page's strikes,
+damage tag, reward and respawn, the chamber test, the dromos as the
+waiting place, a per-player portal over the brain's floor
+(`floorRoomDoors`), `bossLedger(step)` and the standing looks. The body's
+contact pose rides the brain encounter's save now (a `poses` port), as
+it rode the room's.
+
+The product seam is `arenaEntryBrain(product, input)`: the
+`combat/encounters` row named as the room's definition, with `brain`
+and `floor`, plus the return-scripts module row its brain names; the
+`boss.arena` host passes it on. Nalati ships no such row yet, so
+`arena-entry-brain.test.ts` fakes only that lookup and runs two room
+worlds of the built product, room fight vs brain: tick-equal for 9000
+ticks to the victory, and a save taken in phase 2 restores into a fresh
+world both ways and plays on equal to the win (and equal to the world
+that never stopped). A first try installed the entry on a tape world
+by hand; a tape world has no native population, so the adds had no
+owner. Room worlds it is.
