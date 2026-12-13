@@ -112,7 +112,7 @@ const byCodeUnit = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
  * HA18 (0.113): a brain's program row, stood from the brain and its module row alone. The brain fixes the frame
  * (`brainFrame`: its fields, the entries, its channels and output room), a projection numbers each list in code-unit
  * order, and the module row names the bytes, so a product ships no program document. Feed it to
- * `ReturnProgram.native` once the module is lent.
+ * `ReturnProgram.framed` once the module is lent: it joins the instance another declaration of the module stands.
  */
 export function brainProgramRow(brain: Brain, row: BrainModuleRow): { readonly script: object; readonly bytes: ''; readonly v2: object } {
   const frame = brainFrame(brain), [fields = [], signals = [], channels = []] = [frame.fields, frame.signals, frame.channels].map(names => [...names].sort(byCodeUnit));

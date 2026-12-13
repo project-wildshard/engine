@@ -22,7 +22,8 @@ import { outputDescriptor } from '../shardfile/outputDescriptor';
 
 type RawReturnRow = ReturnModuleRow;
 interface ReturnOwnerBook {
-  readonly instances: Map<string,{declaration:string;program:ReturnProgram}>;
+  /** `open`: stood by a frame alone (`framed`), so the first full declaration of the same frame claims it. */
+  readonly instances: Map<string,{declaration:string;program:ReturnProgram;open?:true}>;
   readonly memories: Map<string,{declaration:string;memory:PreparedScriptMemory}>;
   readonly preflights: Map<string,string>;
   loan?: {readonly assets:ReadonlyMap<string,Uint8Array>;readonly rows:ReadonlyMap<string,RawReturnRow>};
@@ -88,6 +89,15 @@ function admitReturn(row: ReturnType<typeof readProgram>, owner?: Scope): void {
   // a witness-free program's script (sdk 0.9.19) names its v2 module; a 2.0 script that names another is refused
   if (row.script.abi === '2.0' && row.script.module !== `blobs/wasm/${row.v2.artifact.hash}.wasm`) throw new Error('A 2.0 return script must name its v2 module and carry no witness');
   if (owner?.disposed === true || owner?.disposing === true) throw new Error('Return owner disposed');
+}
+/** A declaration's frame: its module and v2 names, all a projection instance is made of. */
+const frameOf = (declaration: string): string => JSON.stringify((JSON.parse(declaration) as { readonly v2?: unknown }).v2);
+/** HA18: the declaration a scope holds for a module. An instance a frame alone stood is claimed by the first full
+ *  declaration of the same frame. */
+function heldDeclaration(book: ReturnOwnerBook, key: string, declaration: string): string | undefined {
+  const instance = book.instances.get(key);
+  if (instance?.open === true && frameOf(instance.declaration) === frameOf(declaration)) { instance.declaration = declaration; delete instance.open; }
+  return book.preflights.get(key) ?? instance?.declaration ?? book.memories.get(key)?.declaration;
 }
 function returnIdentity(row: ReturnType<typeof readProgram>) {
   const script = row.script;
@@ -157,32 +167,39 @@ export class ReturnProgram {
     if(v2.batch!==undefined)this.prepareBatch=requests=>this.guard(()=>projection.batch(requests));
     this.prepareWorld=(signal,observations,bindings,candidates,random)=>this.guard(()=>projection.prepare(signal,observations,random,candidates??[],bindings));
   }
-  private static owned(owner: Scope, input: unknown, floor: (x: number, z: number) => number): ReturnProgram {
+  /** `byFrame`: the caller's row is its frame alone (`framed`), so a declaration of the same frame is the same. */
+  private static owned(owner: Scope, input: unknown, floor: (x: number, z: number) => number, byFrame = false): ReturnProgram {
     if (owner.disposed || owner.disposing) throw new Error('Return owner disposed');
     const row = readProgram(input);
     const {key, declaration} = returnIdentity(row), book = ownerBook(owner), modules = book.instances;
+    const same = (held: string): boolean => held === declaration || byFrame && frameOf(held) === frameOf(declaration);
+    if (!byFrame) heldDeclaration(book, key, declaration);
     const checked = book.preflights.get(key);
-    if (checked !== undefined && checked !== declaration) throw new Error('Shared return declaration changed');
+    if (checked !== undefined && !same(checked)) throw new Error('Shared return declaration changed');
     const raw=rawModule(owner,row);
     const previous = modules.get(key);
     if (previous !== undefined) {
-      if (previous.declaration !== declaration) throw new Error('Shared return declaration changed');
+      if (!same(previous.declaration)) throw new Error('Shared return declaration changed');
+      if (byFrame) admitReturn(row, owner);
       return previous.program;
     }
     const prepared = book.memories.get(key);
-    if (prepared !== undefined && prepared.declaration !== declaration) throw new Error('Shared return declaration changed');
+    if (prepared !== undefined && !same(prepared.declaration)) throw new Error('Shared return declaration changed');
     book.memories.delete(key);
     // Admission already detached and checked this descriptor. Each new owner still
     // receives its own frozen snapshot; admitting that snapshot a second time
     // repeated the JSON/schema walks for every first pack and herd.
     const program = owner.run(() => new ReturnProgram(structuredClone(row), floor,owner,raw,prepared?.memory));
-    modules.set(key, { declaration, program });
+    // a frame alone leaves the module open to a full declaration of it, unless a preflight or memory already declared it
+    const held = checked ?? prepared?.declaration;
+    modules.set(key, byFrame ? held === undefined ? { declaration, program, open: true } : { declaration: held, program } : { declaration, program });
     return program;
   }
   /** Prepare only a declared consumer, in its actual scope. The original
    * cache consumes this fresh memory once when that consumer constructs. */
   static prepareMemory(input: unknown, owner: Scope): boolean {
     const row = readProgram(input), book = ownerBook(owner), {key, declaration} = returnIdentity(row);
+    heldDeclaration(book, key, declaration);
     const checked = book.preflights.get(key);
     if (checked !== undefined && checked !== declaration) throw new Error('Shared return declaration changed');
     admitReturn(row, owner);
@@ -201,7 +218,7 @@ export class ReturnProgram {
    * Temporary callers dispose their scope; no game/body phase or RNG is lent. */
   static preflight(input: unknown, owner: Scope): void {
     const row = readProgram(input), book = ownerBook(owner), {key, declaration} = returnIdentity(row);
-    const previous = book.preflights.get(key) ?? book.instances.get(key)?.declaration ?? book.memories.get(key)?.declaration;
+    const previous = heldDeclaration(book, key, declaration);
     if (previous !== undefined && previous !== declaration) throw new Error('Shared return declaration changed');
     const keys = new Set([...book.preflights.keys(), ...book.instances.keys(), ...book.memories.keys(), key]);
     if (keys.size > SCRIPT_LIMITS.instances) throw new Error('Return preflight exceeds the native instance limit');
@@ -268,6 +285,10 @@ export class ReturnProgram {
   static projectionBindings(input:unknown):{readonly script:Pick<DecisionScriptRow,'fields'|'signals'|'channels'>} { const row=readProgram(input);return {script:row.v2===undefined?row.script:{fields:Object.fromEntries(row.v2.fields.map(name=>[name,name])),signals:Object.fromEntries(row.v2.signals.map(name=>[name,name])),channels:Object.fromEntries(row.v2.channels.map(name=>[name,name]))}}; }
   /** Built-in terrain owners share one admitted instance per module and scope. */
   static native(host: SimHost, input: unknown): ReturnProgram { return ReturnProgram.owned(host.scope, input, (x, z) => host.groundHeightAt(x, z)); }
+  /** HA18: a program row stood from its frame alone (a brain's, `brainProgramRow`): it joins the module's one instance in
+   *  this scope when that instance's frame (module and v2 names) is the same, whatever its id, aliases or params, and
+   *  stands it when none is there; a different frame is refused. */
+  static framed(host: SimHost, input: unknown): ReturnProgram { return ReturnProgram.owned(host.scope, input, (x, z) => host.groundHeightAt(x, z), true); }
   static page(input: unknown, owner?: Scope): ReturnProgram { return owner === undefined ? new ReturnProgram(readProgram(input), terrainHeight) : ReturnProgram.owned(owner, input, terrainHeight); }
 
   private validateOwner():void {

@@ -96,7 +96,7 @@ export function arenaEntryBrain(product: Pick<ShardFolder, 'shardfile' | 'has' |
   const module = modules.find(row => row.id === brain.program);
   if (module?.abi !== 2 || module.lane !== 'project') throw new Error(`Room brain ${id} names no project module ${brain.program}`);
   const program = brainProgramRow(brain, module);
-  return { brain, floor, hazards: encounter?.hazards ?? [], program: host => ReturnProgram.native(host, program) };
+  return { brain, floor, hazards: encounter?.hazards ?? [], program: host => ReturnProgram.framed(host, program) };
 }
 
 /** The room's body comes from the admitted creature book. Older products carry a server body file. */
