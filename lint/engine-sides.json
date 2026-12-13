@@ -1450,6 +1450,7 @@
     "src/server/game/boss/native.ts": "server",
     "src/server/game/boss/nativeArenaSand.ts": "server",
     "src/server/game/boss/nativeArenaSeal.ts": "server",
+    "src/server/game/boss/openArenaBrain.ts": "server",
     "src/server/game/boss/openArenaNative.ts": "server",
     "src/server/game/boss/openArenaRoom.ts": "server",
     "src/server/game/boss/openArenaState.ts": "server",

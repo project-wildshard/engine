@@ -31,6 +31,7 @@ import { heldArmsOf, type HeldArrowTargets, type HeldCommand } from '../weapons/
 import { bindHeldArrowTarget, heldArrowTargets } from '../weapons/nativeHeldTargets';
 import { lendSimReadSlot, simReadsCover } from '../shardfile/simReads';
 import { ARENA_VIEW } from '@wildshard/format/arenaView';
+import { installOpenArenaBrain, openArenaBrainLoan } from './openArenaBrain';
 
 /** The original tape adapter uses the same registered encounter target. */
 export const openArenaArrows: HeldArrowTargets = heldArrowTargets;
@@ -70,19 +71,32 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
   return host => {
     let weather: Parameters<OpenArenaRuntime['observeWeather']>[0] | undefined;
     let advance: ((dt: number) => void) | undefined;
+    // the weather cover's read of the encounter (the old fight's boss, or the brain branch's)
+    let engagedNow: (() => boolean) | undefined;
     const damageShares = new Map<HuntBody, (scale: number, x: number, z: number) => number>();
+    let brainShare: ((actor: HuntBody, at: { readonly x: number; readonly z: number }) => number | undefined) | undefined;
     const install = (ports: OpenArenaPorts): void => {
       const actual=weather,mount=mountSeatOf(host),patrolOwner=patrolOf(host),[first]=host.players.values();
       const env=nativeGroupCollection(host,row.groups).environment;
       if(actual===undefined||mount===undefined||patrolOwner===undefined||env===undefined||first===undefined||owners.has(host))throw new Error('Open arena requires its actual world owners');
       const records=installRecords(host,ports.ledger),camera=ports.presentation.camera();
+      const weapons=():NonNullable<ReturnType<typeof heldArmsOf>>=>{const owner=heldArmsOf(host);
+        if(owner===undefined)throw new Error('Open arena requires its actual held equipment owner');return owner;};
+      // HA18 (titan-5): a lent brain stands the brain branch over the same world owners
+      const loan=openArenaBrainLoan(row.id);
+      if(loan!==undefined){
+        const room=new OpenArenaRoom(host,data,(player,position,yaw)=>{respawnNativeMounted(host,position,yaw,data.view.respawn,player.id);weapons().of(player).refill();});
+        const branch=installOpenArenaBrain(host,data,row,ports,{actual,patrol:patrolOwner,env,records,room,grants:row.grants},loan(data));
+        advance=branch.advance;engagedNow=branch.engaged;
+        damageShares.clear();brainShare=branch.eliteDamage;
+        host.scope.onDispose(()=>{advance=undefined;weather=undefined;engagedNow=undefined;brainShare=undefined;});
+        return;
+      }
       let locked=false,reward=false,bar=false,rewardPoint:Vector3|null=null;
       const toasts:string[]=[],feeds:string[]=[],support=new Map<number,HuntBody>();
       const toast=(line:string):void=>{toasts.push(line);if(toasts.length>256)toasts.shift();};
       const feed=(line:string):void=>{feeds.push(line);if(feeds.length>256)feeds.shift();};
       const prompt={position:new Vector3(data.arena.anchor.x,host.groundHeightAt(data.arena.anchor.x,data.arena.anchor.z)+data.view.promptLift,data.arena.anchor.z),radius:0,label:data.lines.tie};
-      const weapons=():NonNullable<ReturnType<typeof heldArmsOf>>=>{const owner=heldArmsOf(host);
-        if(owner===undefined)throw new Error('Open arena requires its actual held equipment owner');return owner;};
       const room=new OpenArenaRoom(host,data,(player,position,yaw)=>{respawnNativeMounted(host,position,yaw,data.view.respawn,player.id);weapons().of(player).refill();});
       const hit=room.contact;
       const rider=(body:HuntBody):ArenaSupportRider=>({body,share:law=>{if(law===null)damageShares.delete(body);else damageShares.set(body,law);},
@@ -189,7 +203,7 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
         }});
     };
     return {
-      eliteDamage: (actor, request) => damageShares.get(actor)?.(actor.scale, request.point.x, request.point.z) ?? 1,
+      eliteDamage: (actor, request) => (brainShare === undefined ? damageShares.get(actor)?.(actor.scale, request.point.x, request.point.z) : brainShare(actor, request.point)) ?? 1,
       advance: dt => {
         if (advance === undefined) throw new Error('Arena owner was not installed before patrol advance');
         advance(dt);
@@ -197,9 +211,9 @@ export async function prepareOpenArenaHost(product: Pick<ShardFolder, 'json' | '
       observeWeather: actual => { weather = actual; },
       cover: () => {
         host.onStep(`${row.id}.weather-cover`, () => {
-          const owner = owners.get(host);
-          if (owner === undefined || weather === undefined) throw new Error('Arena weather cover lost its entered owners');
-          applyWeatherCover(weather.storm.weather, weather.storm.inputs, host.events.ask('weather.indoors', 0) > 0, owner.boss.engaged);
+          const engaged = engagedNow ?? (owners.get(host) === undefined ? undefined : () => owners.get(host)?.boss.engaged === true);
+          if (engaged === undefined || weather === undefined) throw new Error('Arena weather cover lost its entered owners');
+          applyWeatherCover(weather.storm.weather, weather.storm.inputs, host.events.ask('weather.indoors', 0) > 0, engaged());
         });
       },
       install,

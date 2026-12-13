@@ -34,6 +34,8 @@ export const TITAN_TELLS = ['spear', 'fork', 'chain', 'lane'] as const;
 export const TITAN_STRIKES = ['spear', 'wind', 'chain', 'fire', 'whirl', 'wall'] as const;
 /** What a think step's boundary answer leaves for the update's last rounds (titan-5): its prompt's reach, its hold, and a
  *  word of its label (bits 0-1) and its disarm, wall, clear and held x and z bits. */
+/** The pose cells the view slot writes (format/arenaView `cells`), kept apart from the pose until the update takes them. */
+export const VIEW_CELLS = ['bend', 'raise', 'castL'] as const;
 export const BOUND_SLOTS = ['bound.radius', 'bound.x', 'bound.z', 'bound.word'] as const;
 const BOUND_DISARM = 4, BOUND_HURT = 8, BOUND_CLEAR = 16, BOUND_X = 32, BOUND_Z = 64;
 /** The tie prompt's labels by the boundary's `label` (0 on horseback, 1 on foot, 2 the wind quiet). */
@@ -74,6 +76,8 @@ export function titanLawBrain(data: ArenaScriptData, geometry: string, program =
     ...STEP_SLOTS.map(field => ({ field, initial: 0 })),
     // the boundary answer a think step decided, applied after the update's other rounds as the fight's host did (titan-5)
     ...BOUND_SLOTS.map(field => ({ field, initial: 0 })),
+    // the view slot's pose cells (its sim read eases them; the update takes them after the tell, as the fight did)
+    ...VIEW_CELLS.map(key => ({ field: `view.${key}`, initial: data.pose[key] })),
   ];
   const actors = support.actors;
   if (actors === undefined) throw new Error('The Titan names no rider rows');
@@ -536,6 +540,8 @@ class TitanCall {
     if (this.early) return;
     const d = this.data, f = this.f, m = this.m, t = f['arg'] ?? 0, dt = f['dt'] ?? 0, think = m['step.think'] ?? 0;
     if (think > 0) this.life.event('tell', { t, mode: this.clocks.value('mode'), spearT: this.clocks.value('t'), chainLeft: this.clocks.value(d.clocks.left), bend: this.s.pose['bend'] ?? 0, raise: this.s.pose['raise'] ?? 0 });
+    // the view slot's cells, taken into the pose here (the fight's frame slot)
+    for (const key of VIEW_CELLS) this.s.pose[key] = m[`view.${key}`] ?? this.s.pose[key] ?? 0;
     const live = Number(f['flag'] === 1 && this.lv('victoryT') < 0), gate = this.s.states.gate, inputs = d.whirls.gate.inputs;
     d.whirls.gate.slots.forEach((slot, i) => {
       gate.project({ [inputs.delta]: dt, [inputs.live]: live, [inputs.ease]: d.whirls.ease, [inputs.index]: i });

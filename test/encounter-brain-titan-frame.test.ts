@@ -22,6 +22,7 @@ test('HA18 titan: the brain row from the real rows fits the 0.114 frame', () => 
   expect(frame.fields.length).toBeLessThanOrEqual(256);
   expect(frame.channels.length).toBeLessThanOrEqual(256);
   // the counts, for the record (the design's 159 missed the accumulators; titan-3 added 6 slots an update carries across
-  // its rounds; titan-5 the boundary answer's 4, which took the 14th verb): 3 riders tracked, 13 verbs a call
-  expect({ memory: brain.memory.length, fields: frame.fields.length, channels: frame.channels.length }).toEqual({ memory: 175, fields: 248, channels: 253 });
+  // its rounds; titan-5 the boundary answer's 4, which took the 14th verb, and the view slot's 3 pose cells): 3 riders
+  // tracked, 13 verbs a call: the channels are full
+  expect({ memory: brain.memory.length, fields: frame.fields.length, channels: frame.channels.length }).toEqual({ memory: 178, fields: 251, channels: 256 });
 });

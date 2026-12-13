@@ -33,7 +33,7 @@ import { NativeFloor } from '../physics/nativeFloor';
 import { BossBounty } from './bossBounty';
 import { BossContenders } from './bossContenders';
 import { silentBossPresentation } from './phases';
-import { brainFight, type BrainFight, type BrainProgram, type EncounterBody, type EncounterPorts } from './encounterBrain';
+import { brainFight, type BrainFight, type BrainProgram, type EncounterBody, type EncounterPorts, type EncounterViews } from './encounterBrain';
 
 /** A body a brain encounter drives: a host's animal that strike rows and the reach test can read. */
 export type BrainEncounterBody = AnimalSim & EncounterBody & StrikeContext['actor'] & ReachActor;
@@ -64,6 +64,9 @@ export interface BrainEncounterRows {
   readonly damageTag: CombatTag;
   /** Where the fight counts a player inside; absent: over the floor's square, 3 m under to 8 m over it. */
   readonly inArena?: (p: Vector3) => boolean;
+  /** Where the room counts a contender in (its deaths, shares and returns); absent: `inArena`. An open arena's fight
+   *  reads its own threshold while its room counts the ring (titan-5). */
+  readonly within?: (p: Vector3) => boolean;
   readonly reward: readonly [number, number, number];
   readonly respawn: readonly [number, number, number];
   readonly yaw: number;
@@ -99,6 +102,10 @@ export interface BrainEncounterPorts<A extends BrainEncounterBody> {
   /** The host steps the encounter itself (`BrainEncounter.advance`, at its own point of its step) instead of the
    *  encounter's own steps; the continuation is the same. */
   readonly driven?: boolean;
+  /** The fight's views by name; absent, each of the brain's views is said as a fight view word under its own name. */
+  readonly views?: EncounterViews;
+  /** Whether a skip is held beyond the act routes' (an open arena's skip input, titan-5). */
+  readonly skipHeld?: () => boolean;
 }
 /** HA18 (0.114): the optional pieces of a brain's ports a host lends to its encounter. */
 export type BrainEncounterPieces<A extends BrainEncounterBody> = Pick<EncounterPorts<A>, 'mount' | 'weather' | 'posed' | 'field' | 'movers' | 'prompt' | 'hold' | 'record' | 'toast' | 'contact'>;
@@ -176,7 +183,7 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
       contacts.contact(strike, { actor, target: position, hit, ...options, canReach: () => canReach(actor, position, host.physics) });
     },
     rng: () => stream.next(), feed: line => { ports.feed?.(line); },
-    views: Object.fromEntries(brain.views.map(id => [id, (...args: number[]): void => { sayFightView(host, id, args); }])),
+    views: ports.views ?? Object.fromEntries(brain.views.map(id => [id, (...args: number[]): void => { sayFightView(host, id, args); }])),
     rewardPoint: () => new Vector3().fromArray(rows.reward),
     respawnPoint: () => ({ pos: new Vector3().fromArray(rows.respawn), yaw: rows.yaw }),
     ...ports.pieces, state: () => owner.boss?.state ?? 'dormant',
@@ -185,7 +192,8 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     ...(posed === undefined ? {} : { posed: { ...posed, show: on => { shown = on; posed.show(on); } } }),
   });
   const { script } = fight; owner.fight = fight;
-  const party = new BossContenders(host.players, point => script.inArena(point), (player, position, yaw) => {
+  const within = rows.within;
+  const party = new BossContenders(host.players, point => within === undefined ? script.inArena(point) : within(point), (player, position, yaw) => {
     const to = host.respawn.settle?.(player.id, position); if (to === undefined) player.position.copy(position); else player.position.set(to.x, to.y, to.z);
     player.yaw = yaw; ports.returned?.(player);
   }, { served: () => host.respawn.served, rearm: rows.rearm ?? true }, host.parked);
@@ -194,7 +202,7 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
   host.events.on('world.slept', ({ seconds }) => { party.slept(seconds); }, host.scope);
   const boss = new BossBrain(rows.definition, script, { events: host.events, player: party.player,
     lockInput: (on: boolean) => { if (actRoutes(host).introLocks === true) for (const player of host.players.values()) if (!on || script.inArena(player.position)) player.moveScale = on ? 0 : 1; },
-    skipHeld: () => actRoutes(host).skipHeld, respawn: party.respawn, faceToward: party.faceToward,
+    skipHeld: () => actRoutes(host).skipHeld || ports.skipHeld?.() === true, respawn: party.respawn, faceToward: party.faceToward,
     spawnReward: () => { ports.spawnReward?.(); }, persist: ports.persist }, silentBossPresentation(), ports.saved);
   owner.boss = boss;
   // a posed body is no creature in the damage book: the fight's own hurts echo from where it stands
