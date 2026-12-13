@@ -35,8 +35,9 @@ export function installDeclaredEncounters(sim: SimHost, rows: readonly PhaseEnco
   // HA18 (format 0.98): a `scripted` fight waits for its decision row's begin verb (`ENCOUNTER_BEGIN_VERB`); one no decision
   // row owns could never begin, so it is refused by name
   for (const row of rows) if (row.scripted === true && !decisionOwned.has(row.id)) throw new Error(`Encounter ${row.id} is scripted, and no decision row binds it to begin it`);
-  // each row keeps the retry place `postedEncounters` read from its post (the format no longer carries one)
-  const checked: PhaseEncounterSpec[] = v.parse(EncountersSchema, rows).map((row, at) => {
+  // each row keeps the retry place `postedEncounters` read from its post. The format no longer carries one (HA29, format
+  // 0.113 refuses the key), so the row is checked without it and the place is put back after
+  const checked: PhaseEncounterSpec[] = v.parse(EncountersSchema, rows.map(({ respawn: _place, ...row }) => row)).map((row, at) => {
     const spec = rows[at]; if (spec === undefined) throw new Error('Missing encounter row');
     return Object.assign(row, { respawn: spec.respawn });
   });
