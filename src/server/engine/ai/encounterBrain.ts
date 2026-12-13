@@ -12,7 +12,7 @@
  *   const fight = brainFight({ brain, hazards, ground }, program, host.rng.stream('ai'), ports);
  *   fight.script.reset(0);   fight.brain.think(body, context);
  */
-import { Vector3 } from 'three';
+import { Ray, Sphere, Vector3 } from 'three';
 import * as v from 'valibot';
 import { BRAIN_ENTRIES, BRAIN_VERBS, brainFrame, type Brain } from '@wildshard/format/encounterBrain';
 import type { Hazard } from '@wildshard/format/bossArena';
@@ -88,6 +88,26 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly mount?: EncounterMount;
   /** HA18 (0.114): the weather, lent to a brain with `weather` (its `storm` field, `bolt`, `sky`). */
   readonly weather?: EncounterWeather;
+  /** HA18 (0.114): the posed body, lent to a brain whose `body` is `posed` (no creature is spawned). */
+  readonly posed?: EncounterPosed;
+}
+/** HA18 (0.114): a body that is no creature (a cloud): shown or not, posed by channel name, and its weak point's world
+ *  centre (read after the body's channel programs ran this step). */
+export interface EncounterPosed {
+  readonly show: (on: boolean) => void;
+  readonly pose: (channel: string, value: number) => void;
+  readonly focus: (out: Vector3) => Vector3;
+}
+/** HA18 (0.114): an arrow's ray on a posed body's weak point: where it struck, how far, whether the heart was open. */
+export interface EncounterHeartHit { readonly point: Vector3; readonly distance: number; readonly open: boolean }
+/** HA18 (0.114): a posed body's weak point as the host's targets read it (every answer null without a posed body). */
+export interface EncounterHeart {
+  /** The nearest strike of a ray within `maxDist` on the weak point, null when it misses or the heart is no target. */
+  readonly target: (origin: Vector3, dir: Vector3, maxDist: number) => EncounterHeartHit | null;
+  /** The weak point to lock on to and the row's range, null when the heart is no target. */
+  readonly lock: () => { readonly position: Vector3; readonly range: number } | null;
+  /** An arrow's damage at a point: the brain's `hit` entry; true when it left the body dead. */
+  readonly strike: (amount: number, point: Vector3) => boolean;
 }
 /** HA18 (0.114): the target's seat: whether it rides, the throw out of the saddle, the mount's steadiness moved. */
 export interface EncounterMount {
@@ -209,6 +229,8 @@ export interface BrainFightContinuation {
   readonly version: 1; readonly memory: readonly number[]; readonly king: string | null;
   readonly adds: readonly { readonly id: string; readonly handle: number }[];
   readonly hazards: readonly DrivenState[]; readonly shield: boolean; readonly hidden: boolean;
+  /** HA18 (0.114): a posed body's health and heart (its pose is the host's, saved with its body) */
+  readonly posed?: { readonly hp: number; readonly heart: number };
 }
 const finite = v.pipe(v.number(), v.finite());
 const count = v.pipe(finite, v.integer(), v.minValue(0));
@@ -216,13 +238,15 @@ const identity = v.pipe(v.string(), v.minLength(1), v.maxLength(512));
 const ContinuationSchema = v.strictObject({ version: v.literal(1), memory: v.array(finite), king: v.nullable(identity),
   adds: v.array(v.strictObject({ id: identity, handle: count })),
   hazards: v.array(v.strictObject({ latched: v.boolean(), cooldown: finite })),
-  shield: v.boolean(), hidden: v.boolean() });
+  shield: v.boolean(), hidden: v.boolean(), posed: v.optional(v.strictObject({ hp: finite, heart: v.picklist([-1, 0, 1]) })) });
 
 /** A brain fight: the engine's `BossScript`, the body's brain, its bodies and its continuation. */
 export interface BrainFight<A extends EncounterBody> {
   readonly script: BossScript;
   readonly brain: EncounterBodyBrain<A>;
   readonly lane: EncounterBrainLane;
+  /** HA18 (0.114): the posed body's weak point (answers null without one). */
+  readonly heart: EncounterHeart;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
@@ -244,6 +268,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   const { mount, weather } = ports;
   if (brain.mount === true && mount === undefined) throw new Error('Encounter brain names a mount it was not lent');
   if (brain.weather !== undefined && weather === undefined) throw new Error('Encounter brain names a weather it was not lent');
+  // a posed body: no creature; its health and heart are the brain's (`hp`, `heart`: 1 open, 0 shut, -1 no target)
+  const shape = brain.body, posed = ports.posed;
+  if (shape !== undefined && posed === undefined) throw new Error('Encounter brain names a posed body it was not lent');
+  const cloud = shape === undefined || posed === undefined ? null : { shape, port: posed, hp: shape.hp, heart: -1 };
   const seat = (): EncounterMount => { if (brain.mount !== true || mount === undefined) throw new Error('Encounter brain wrote a mount verb without its mount'); return mount; };
   const sky = (): EncounterWeather => { if (brain.weather === undefined || weather === undefined) throw new Error('Encounter brain wrote a weather verb without its weather'); return weather; };
   // the body's brain, set once it is built below; the body verb binds it
@@ -267,6 +295,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         alive: k.alive ? 1 : 0, hidden: k.hidden ? 1 : 0, attackPhase: k.attackPhase, scale: k.scale, headX: _h.x, headY: _h.y, headZ: _h.z,
         floorBody: floorAt(k.position.x, k.position.z) });
       brain.marks.forEach((field, i) => { frame[`mark.${i}`] = k.mem[field] ?? 0; });
+    }
+    if (cloud !== null) {
+      cloud.port.focus(_h);
+      Object.assign(frame, { present: 1, hp: cloud.hp, maxHp: cloud.shape.hp, alive: cloud.hp > 0 ? 1 : 0, headX: _h.x, headY: _h.y, headZ: _h.z });
     }
     if (hit !== undefined) Object.assign(frame, { hitX: hit.x, hitY: hit.y, hitZ: hit.z });
     if (brain.mount === true && mount !== undefined) frame['mounted'] = mount.mounted() ? 1 : 0;
@@ -333,7 +365,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.mark: { const field = brain.marks[a]; if (k !== null && field !== undefined) k.mem[field] = b; break; }
         case V.yaw: if (k !== null) k.yaw = a; break;
         case V.place: k?.place(a, b, c); break;
-        case V.hp: if (k !== null) k.hp = a; break;
+        case V.hp: if (cloud !== null) cloud.hp = a; else if (k !== null) k.hp = a; break;
         case V.look: if (k !== null) { if (b === 1) k.lookTarget.copy(ports.player.position); k.lookWeight = a; } break;
         case V.view: {
           // [index, count, three numbers]; a view past three numbers takes the rest from the `more` verb after it
@@ -368,7 +400,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.seal: ports.arena.seal(a === 1); break;
         case V.wound: if (k !== null) { k.headWorld(_h); k.applyDamage(a, _h, _down); } break;
         case V.multiplier: multiplier = a; break;
-        case V.hidden: if (k !== null) k.hidden = a === 1; break;
+        case V.hidden: if (cloud !== null) cloud.port.show(a !== 1); else if (k !== null) k.hidden = a === 1; break;
         case V.again: again = a; break;
         case V.focus: _focus.set(a, b, c); focus = true; break;
         case V.shield: shield = a === 1; break;
@@ -379,6 +411,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.steed: seat().steed(a); break;
         case V.bolt: sky().bolt(a, b); break;
         case V.sky: sky().sky(); break;
+        case V.pose: { const channel = cloud?.shape.pose[a]; if (cloud === null || channel === undefined) throw new Error(`Encounter brain posed no channel ${a}`); cloud.port.pose(channel, b); break; }
+        case V.heart: if (cloud === null) throw new Error('Encounter brain opened a heart without a posed body'); cloud.heart = a === 1 ? 1 : a < 0 ? -1 : 0; break;
         default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
       }
     }
@@ -406,10 +440,27 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   };
   bound.brain = brainOf;
 
+  const ray = new Ray(), sphere = new Sphere(), struck = new Vector3(), lockAt = new Vector3();
+  const heart: EncounterHeart = {
+    target: (origin, dir, maxDist) => {
+      if (cloud === null || cloud.heart < 0) return null;
+      sphere.set(cloud.port.focus(sphere.center), cloud.heart === 1 ? cloud.shape.open : cloud.shape.closed);
+      if (ray.set(origin, dir).intersectSphere(sphere, struck) === null) return null;
+      const distance = struck.distanceTo(origin);
+      return distance > maxDist ? null : { point: struck.clone(), distance, open: cloud.heart === 1 };
+    },
+    lock: () => cloud === null || cloud.heart < 0 ? null : { position: cloud.port.focus(lockAt), range: cloud.shape.lock },
+    strike: (amount, point) => {
+      if (cloud === null) throw new Error('Encounter heart struck without a posed body');
+      run(BRAIN_ENTRIES.hit, amount, 0, 0, point);
+      return cloud.hp <= 0;
+    },
+  };
+
   const script: BossScript = {
-    get hpFrac() { return king ? Math.max(0, king.hp / king.maxHp) : 0; },
+    get hpFrac() { return cloud !== null ? Math.max(0, cloud.hp / cloud.shape.hp) : king ? Math.max(0, king.hp / king.maxHp) : 0; },
     get shielded() { return shield; },
-    get dead() { return king !== null && !king.alive; },
+    get dead() { return cloud !== null ? cloud.hp <= 0 : king !== null && !king.alive; },
     inArena: p => ports.arena.inArena(p),
     seal: on => { ports.arena.seal(on); },
     clampHp: frac => { run(BRAIN_ENTRIES.clamp, frac, 0, 0); },
@@ -430,10 +481,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   };
 
   return {
-    script, brain: brainOf, lane, body: () => king, adds: () => adds.map(row => row.a),
+    script, brain: brainOf, lane, heart, body: () => king, adds: () => adds.map(row => row.a),
     continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
       adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
-      shield, hidden: king?.hidden ?? false }),
+      shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }) }),
     restore: (input, find) => {
       const saved = v.parse(ContinuationSchema, input);
       if (saved.hazards.length !== state.length || saved.adds.some(add => add.handle >= ADD_SLOTS)) throw new Error('Incompatible encounter brain continuation');
@@ -448,6 +499,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       king = restored;
       adds = saved.adds.map(add => { const a = bodies.get(add.id); if (a === undefined) throw new Error('Missing encounter brain add'); return { a, handle: add.handle }; });
       shield = saved.shield;
+      if ((saved.posed === undefined) !== (cloud === null)) throw new Error('Incompatible encounter brain continuation');
+      if (cloud !== null && saved.posed !== undefined) { cloud.hp = saved.posed.hp; cloud.heart = saved.posed.heart; }
       saved.hazards.forEach((live, i) => { const own = state[i]; if (own !== undefined) Object.assign(own, live); });
     },
   };
