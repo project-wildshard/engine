@@ -1230,7 +1230,6 @@
     "src/client/game/shardfile/tileEntry.ts": "client",
     "src/client/game/shardfile/touchViews.ts": "client",
     "src/client/game/shardfile/water.ts": "client",
-    "src/client/game/shardfile/weatherFields.ts": "client",
     "src/client/game/shardfile/wholeGeometryPieces.ts": "client",
     "src/client/game/shardfile/wholeLibrary.ts": "client",
     "src/client/game/shardfile/wholeRefinementCover.ts": "client",

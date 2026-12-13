@@ -329,14 +329,6 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     play: { rank: 80, install: loadFeature(async () => (await import('./clientQuestPage')).finishClientQuestPage) },
     pageHomes: loadFeature<PageHomesRow>(async () => (await import('./clientPopulation')).installClientPopulation) },
   'boss.telegraph': { phase: 'play', rank: 75, lifetime: 'entered', sections: ['sim/runtime-plan', 'actors/strikes'], install: loadFeature(async () => (await import('./clientBossTelegraph')).installClientBossTelegraph) },
-  'weather.fields': { phase: 'play', rank: 40, lifetime: 'entered', sections: [],
-    install: loadFeature(async () => {
-      const { installWeatherFields } = await import('./weatherFields');
-      return (ctx, row) => {
-        if (row.kind !== 'weather.fields') throw new Error('Invalid weather feature');
-        installWeatherFields(ctx, row.rows, row.quest);
-      };
-    }) },
   'audio.cues': { phase: 'world', rank: 48, lifetime: 'entered', sections: ['world/scenes'],
     install: loadFeature(async () => {
       const { installClientCues } = await import('./clientCues');
@@ -380,12 +372,17 @@ export interface PageHomesRow {
   readonly holds?: { readonly system: string; readonly rows: readonly { readonly home: number; readonly field: string; readonly until: string }[] };
   readonly groups: Readonly<Record<string, readonly string[]>>;
 }
-/** FORMAT-PRUNE FP43: the retired format kind for a page's population; a plan that still names it is refused. */
-const RETIRED_HOMES = 'population.homes';
-/** An admitted format row: every kind but the retired one (the page population is the plan's `pageHomes`). FORMAT-PRUNE
+/** Retired format kinds, each refused by name in a plan that still names it. FORMAT-PRUNE FP43: a page's population.
+ *  HOST-AUDIT HA9: the eased weather fields (a `world/weather` row's climate channel writes the field; no live head names
+ *  the kind since Dunes r19 and Glowfen r16), refused here so the engine reads format 0.112 and the format delete alike. */
+const RETIRED_KINDS = {
+  'population.homes': "retired (FORMAT-PRUNE FP43): the engine stands a quest page's population from its declared files",
+  'weather.fields': "deleted (HOST-AUDIT HA9): a world/weather row's climate channel writes the field",
+} as const;
+/** An admitted format row: every kind but the retired ones (the page population is the plan's `pageHomes`). FORMAT-PRUNE
  *  FP20: the species-program family's kinds are deleted from the format, so its parser refuses them. */
-export type AdmittedFeatureRow = Exclude<ClientFeatureRow, { kind: typeof RETIRED_HOMES }>;
-function admittedRow(row: ClientFeatureRow): row is AdmittedFeatureRow { return (row.kind as string) !== RETIRED_HOMES; }
+export type AdmittedFeatureRow = Exclude<ClientFeatureRow, { kind: keyof typeof RETIRED_KINDS }>;
+function admittedRow(row: ClientFeatureRow): row is AdmittedFeatureRow { return !Object.hasOwn(RETIRED_KINDS, row.kind); }
 export interface AdmittedClientPlan { readonly features: readonly AdmittedFeatureRow[]; readonly pageHomes?: PageHomesRow }
 /** The page population's place among the play rows (after the boss it may keep, before the held boss) and its sections. */
 const PAGE_HOMES_STEP = { phase: 'play', rank: 60, lifetime: 'entered', sections: ['sim/runtime-plan', 'sim/scripts'] } as const;
@@ -404,7 +401,7 @@ export const HOMES_SYSTEM = 'engine.population.homes';
 export function pageHomes(features: readonly ClientFeatureRow[]): AdmittedClientPlan {
   const rows: AdmittedFeatureRow[] = [];
   for (const row of features) {
-    if (!admittedRow(row)) throw new Error(`client/plan names ${RETIRED_HOMES}, retired (FORMAT-PRUNE FP43): the engine stands a quest page's population from its declared files`);
+    if (!admittedRow(row)) throw new Error(`client/plan names ${row.kind}, ${RETIRED_KINDS[row.kind as keyof typeof RETIRED_KINDS]}`);
     rows.push(row);
   }
   return features.some(row => row.kind === 'quest.page') ? { features: rows, pageHomes: { kind: PAGE_HOMES, system: HOMES_SYSTEM, groups: {} } } : { features: rows };
@@ -501,7 +498,6 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       }
     }
     if(plan.features.some(row=>row.kind==='world.dressing')){const rows=product.section('world/scenes').dressing;if(rows===undefined||!product.hasFile(rows.phone)||!product.hasFile(rows.desktop))throw new Error('Dressing requires both declared tier files');}
-    if (plan.features.some(row => row.kind === 'weather.fields' && !product.shardfile.quests.quests.some(quest => quest.id === row.quest))) throw new Error('Weather fields require their declared quest');
     for(const row of plan.features)if(row.kind==='bag.finds'&&(!product.hasFile(row.file)||!product.shardfile.quests.quests.some(quest=>quest.id===row.quest)))throw new Error('Finds require their admitted file and quest');
     for (const row of plan.features) {
       if (row.kind === 'quest.chapter-view' && (!product.hasFile(row.chapterView) || !product.hasFile(row.story))) throw new Error('Chapter view requires its admitted content and story files');

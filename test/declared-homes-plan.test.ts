@@ -22,6 +22,13 @@ test('a plan naming the retired population.homes row is refused', () => {
   expect(() => pageHomes([retired])).toThrow('retired (FORMAT-PRUNE FP43)');
 });
 
+test('a plan naming the deleted weather.fields row is refused by name (HOST-AUDIT HA9)', () => {
+  // Dunes r16 named it; Dunes r19 and Glowfen r16 write the field from a world/weather climate channel, and no live head names it
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an older pin's row, which the format delete no longer types
+  const deleted = { kind: 'weather.fields', rows: { version: 1, fields: [] }, quest: 'q' } as unknown as ClientFeatureRow;
+  expect(() => pageHomes([deleted])).toThrow('client/plan names weather.fields, deleted (HOST-AUDIT HA9)');
+});
+
 test('a plan naming a species-program feature is refused (FORMAT-PRUNE FP20)', () => {
   // A page's species are its declared rows and looks; the format deletes these kinds, so its parser refuses them
   for (const kind of ['species.program', 'population.hull-book', 'population.product-creatures'])

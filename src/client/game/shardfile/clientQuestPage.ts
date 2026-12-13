@@ -15,7 +15,6 @@ import { sceneMotion } from './sceneMotion';
 import { bindDeclaredPage } from '../quest/declaredPage';
 import { clientSceneHandles } from './clientSceneHandles';
 import { clientPopulationActor } from './clientPopulation';
-import { settleWeatherFields } from './weatherFields';
 
 /** The compiled quest.page feature installs the original saved quest and NPC.
  * Its entered flag book is also the motion and weather presentation authority. */
@@ -98,8 +97,8 @@ export function finishClientQuestPage(ctx: ShardContext, input: unknown): void {
     if ('action' in step) { if (!host.page?.actions.some(action => action.id === step.action)) throw new Error('Unknown capture action'); return () => { page.run(step.action); }; }
     if ('mover' in step) { native.atEnd(step.mover); return () => undefined; } // the server's mover: a capture only names it
     if ('finish' in step) return quest.finished;
-    if (!ctx.product.section('client/plan').features.some(feature => feature.kind === 'weather.fields')) throw new Error('Capture requires its admitted weather fields');
-    return () => { settleWeatherFields(source.identity.slug, quest.flags.all); };
+    // HOST-AUDIT HA9: a weather capture settled the eased fields, deleted with them; a climate channel needs no settling
+    throw new Error('Capture names weather fields, deleted (HOST-AUDIT HA9)');
   })]));
   book.capture = name => { for (const action of captures.get(name) ?? []) action(); };
 }
