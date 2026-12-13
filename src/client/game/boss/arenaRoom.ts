@@ -135,10 +135,11 @@ export class ArenaRoomEncounter {
       this.page=source.page;this.room=null;this.rows=null;this.openWorld=source.world;this.openRows=source.rows;
       for(const [name,row]of Object.entries(source.rows.contacts))this.contacts.set(name,strikeFromData(row));
       // the fight's numbers live in openArenaFight.ts (the Node simulation fights the same); the page lends it its world and
-      // looks, the world's parts read when the fight uses them (the weather owner publishes after the arena is built)
+      // looks, the world's parts read when the fight uses them (the weather owner publishes after the arena is built). It
+      // follows the server's fight (G8): it asks the program for no law, so a brain's fight draws the same
       const world=source.world,rows=source.rows,scene=world.game.scene,page=source.page;
       const projection=this.projection=new OpenArenaFight({scope:world.game.levelScope,get weather(){return world.weather;},get tieSpot(){return world.tieSpot;},ai:page.ai,
-        fog:()=>world.game.scene.fog,get camera(){return world.game.camera;},wild:pageAir,phone:page.phone},this,rows,page.openViews(scene,rows));
+        fog:()=>world.game.scene.fog,get camera(){return world.game.camera;},wild:pageAir,phone:page.phone,follows:true},this,rows,page.openViews(scene,rows));
       this.spareLight=page.openLight(source.world.game.scene,source.rows.view.light.colour,new Vector3(source.rows.arena.body.x,source.rows.view.light.y,source.rows.arena.body.z));
       const spot=projection.cairnSpot();this.prompt={position:new Vector3(spot.x,spot.y+source.rows.view.promptLift,spot.z),radius:0,label:source.rows.lines.tie,onInteract:()=>undefined};
     }

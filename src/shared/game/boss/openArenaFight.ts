@@ -75,6 +75,9 @@ export interface OpenArenaFightWorld {
   /** CI12: the ground's height and the steppe wind the fight reads (absent: the page's terrainHeight and steppe wind) */
   readonly ground?: (x: number, z: number) => number;
   readonly wind?: { readonly dirX: number; readonly dirZ: number; readonly speed: number };
+  /** G8: a page that follows a server's fight (`hear`, `followFrame`) and decides nothing: its law's names are not
+   *  asked of the program, so a fight a brain runs (the projections gone from the module) still draws (titan-7) */
+  readonly follows?: true;
 }
 /** CI12: a support rider's body as the fight reads and writes it (a page Animal, or a native host's hunt body). */
 export interface ArenaSupportBody { readonly position: THREE.Vector3; alive: boolean; maxHp: number; hp: number; readonly mem: Record<string, number> }
@@ -200,25 +203,30 @@ export class OpenArenaFight<D extends ArenaDraw = THREE.InstancedMesh> implement
     if(data.programs.attack===undefined)throw new Error('Missing encounter command program');
     const clocks=this.data.clocks;
     const state=clocks.frame.initial,outputs=clocks.frame.outputs,channels=data.programs.attack.v2?.channels,retain=Object.entries(clocks.frame.retain),slots=clocks.landings.flatMap(row=>[row.on,row.t,row.x,row.z]);
-    if(clocks.frame.parameters[clocks.count]!==clocks.landings.length||new Set(slots).size!==slots.length||outputs===undefined
+    const decides=ctx.follows!==true;
+    if(decides&&(clocks.frame.parameters[clocks.count]!==clocks.landings.length||new Set(slots).size!==slots.length||outputs===undefined
       ||[clocks.left,...slots,...retain.map(([,slot])=>slot)].some(key=>!Object.hasOwn(state,key))
       ||new Set(retain.map(([,slot])=>slot)).size!==Object.keys(state).length
       ||[...retain.map(([channel])=>channel),'strike','stuck','hurt','spread',clocks.spear,...clocks.landings.flatMap(row=>[row.strike,row.hurt])].some(key=>!outputs.includes(key))
       ||channels!==undefined&&outputs.some(key=>!channels.includes(key))
-      ||Object.keys(clocks.clear).length!==slots.length||slots.some(key=>!Object.hasOwn(clocks.clear,key)||!Object.is(clocks.clear[key],state[key])))throw new Error('Invalid encounter clock bank');
+      ||Object.keys(clocks.clear).length!==slots.length||slots.some(key=>!Object.hasOwn(clocks.clear,key)||!Object.is(clocks.clear[key],state[key]))))throw new Error('Invalid encounter clock bank');
     const actors=data.support.actors;
     if(actors===undefined||Object.entries(data.support.commit).some(([slot,value])=>!Object.hasOwn(data.support.member,slot)||!Number.isFinite(value)))throw new Error('Invalid support actor binding');
     this.memberOutputs=['show','alpha','hurt',...Object.values(actors.memory)];
-    const bindings=ReturnProgram.projectionBindings(data.programs.attack);
-    ProjectedState.preflight(data.script.fight,bindings);
-    ProjectedState.preflight(clocks.frame,bindings);ProjectedState.preflight({...data.support,signal:'couple',outputs:['index','hp','mask','broke']},bindings);
-    ProjectedState.preflight({initial:{...data.support.member,theta:0},parameters:data.support.parameters,signals:data.support.signals,signal:'member',outputsEvents:{member:this.memberOutputs,damage:['alpha']}},bindings);
-    views.whirlsPreflight(data.whirls,bindings);
+    // the law's names in the attack program: a follower asks none (its rows are still checked as rows)
+    if(decides){
+      const bindings=ReturnProgram.projectionBindings(data.programs.attack);
+      ProjectedState.preflight(data.script.fight,bindings);
+      ProjectedState.preflight(clocks.frame,bindings);ProjectedState.preflight({...data.support,signal:'couple',outputs:['index','hp','mask','broke']},bindings);
+      ProjectedState.preflight({initial:{...data.support.member,theta:0},parameters:data.support.parameters,signals:data.support.signals,signal:'member',outputsEvents:{member:this.memberOutputs,damage:['alpha']}},bindings);
+      views.whirlsPreflight(data.whirls,bindings);
+      if(Object.values(data.commands).some(signal=>!Object.values(bindings.script.signals).includes(signal)))throw new Error('Missing encounter command program');
+    }
     const windBindings=ReturnProgram.projectionBindings(data.programs.wind);
     for(const law of data.whirls.laws)ProjectedState.preflight(law,windBindings);
     if(data.field.contact!==undefined)ProjectedState.preflight(data.field.contact.law,windBindings);
     if(Object.entries(data.field.channels).some(([kind,channel])=>!Object.values(kind==='state'?windBindings.script.fields:windBindings.script.channels).includes(channel))||Object.values(data.field.signals).some(signal=>!Object.values(windBindings.script.signals).includes(signal)))throw new Error('Missing cell field program binding');
-    if(data.programs.attack.v2===undefined||Object.values(data.commands).some(signal=>!Object.values(bindings.script.signals).includes(signal)))throw new Error('Missing encounter command program');
+    if(data.programs.attack.v2===undefined)throw new Error('Missing encounter command program');
     this.author=ReturnProgram.page(this.data.programs.attack,ctx.scope);
     this.clocks=new ProjectedState(clocks.frame,this.author);
     const windLaw = ReturnProgram.page(this.data.programs.wind, ctx.scope);

@@ -3,7 +3,7 @@
  * install stands `installBrainEncounter` (driven from the patrol's advance, as the old fight's `run` was) over the same
  * world owners the old fight used: the patrol's riders as the brain's adds, the posed cloud from the presentation's
  * views, the fire field over the wind program, the whirlwinds' wander laws, the storm, the mount and the room's
- * contacts. The brain decides; this file only lends what is not law. Until Nalati ships its encounter row the brain is
+ * contacts. The brain decides; this file only lends what is not law. Until the shard ships its encounter row the brain is
  * lent by `lendOpenArenaBrain` (the room compare lends the reference law).
  */
 import * as v from 'valibot';
