@@ -2,7 +2,7 @@
   "version": 1,
   "channel": "staging",
   "api": "https://api.wildshard.io",
-  "catalogueHash": "389817116930cc60587a8525e80264c4a9bb2624f469b2e6c8c312010c385dec",
+  "catalogueHash": "a3dea81e91ca7f9ffcdf8a0b04aa82771a187b47d16bb12b661b1e8dece8fd58",
   "releaseHash": "db0fc9e84c68f9896b00c99a93cccdac9aefc349c1749d6a19aae2e2b24557fa",
   "catalogue": {
     "version": 0,
@@ -623,9 +623,9 @@
       {
         "slug": "driftwood-isle",
         "name": "Driftwood Isle",
-        "uploadNumber": 24,
-        "shardVersion": "0.0.23",
-        "hash": "3a2219b164b46d83c4257a7a8211e36c2c5a1afe1918df396f2172492b612908"
+        "uploadNumber": 26,
+        "shardVersion": "0.0.25",
+        "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d"
       },
       {
         "slug": "far-reach",
@@ -815,10 +815,10 @@
     },
     {
       "slug": "driftwood-isle",
-      "uploadNumber": 24,
-      "shardVersion": "0.0.23",
-      "hash": "3a2219b164b46d83c4257a7a8211e36c2c5a1afe1918df396f2172492b612908",
-      "bytes": 98680832
+      "uploadNumber": 26,
+      "shardVersion": "0.0.25",
+      "hash": "30aff1e30221fc88d9ee2046e9ad3b99c3707b5d7bd6c64ab49ef7ef3da8805d",
+      "bytes": 98680320
     },
     {
       "slug": "far-reach",
