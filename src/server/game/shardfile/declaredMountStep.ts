@@ -9,10 +9,10 @@ import type { AssemblyRun } from './nativeAssemblyHosts';
 
 type Step<C extends NativeAssemblyContext> = (run: AssemblyRun<C>) => void;
 
-/** HOST-AUDIT HA17: a native world whose plan names no `riding.mounted` host while a species row declares a mount rides the
- *  declared mount, where that host stood. */
+/** HOST-AUDIT HA17: a native world with a roster whose species row declares a mount rides the declared mount (the
+ *  `riding.mounted` host it replaced is deleted). */
 export function standsDeclaredMount(shard: Pick<Shardfile, 'rows'>, hosts: readonly string[]): boolean {
-  return hosts.includes('riding.roster') && !hosts.includes('riding.mounted') && shard.rows.species.some(row => row.mount !== undefined);
+  return hosts.includes('riding.roster') && shard.rows.species.some(row => row.mount !== undefined);
 }
 /** HA17: the declared mount's step in a native world. Its seats are the ones the laws beside a ride read (taming, held arms,
  *  senses, weather, the population); anyone may ride the roster's saddled bodies (the boot rows' `mountable`), and a bond's

@@ -243,8 +243,9 @@ const HOST_STAGES: readonly (readonly string[])[] = [
   ['collision', 'collision.pieces'],
   // the world's state: the day clock, then the water (reads the ground); spawns and fights below read both
   ['day.keyed-sky', 'day.toon', 'day.declared', 'water.sea', 'water.field'],
-  // the population: the roster first, then what reads its bodies (trample, environment, groups, elites, the hunt, the mount)
-  ['riding.roster', 'riding.trample', 'riding.environment', 'riding.groups', 'riding.elites', 'riding.hunt', 'riding.mounted'],
+  // the population: the roster first, then what reads its bodies (trample, environment, groups, elites, the hunt); the
+  // declared mount stands after them (HOST-AUDIT HA17)
+  ['riding.roster', 'riding.trample', 'riding.environment', 'riding.groups', 'riding.elites', 'riding.hunt'],
   // fights: read the population's bodies; taming reads a fight's outcome, elites ready reads every elite above
   ['boss.ground', 'boss.arena', 'riding.taming', 'riding.elites-ready'],
   // held arms read the weather and the bodies; the patrol and the open arena read the arms' hits
@@ -323,7 +324,7 @@ function keptPlanFile(raw: NativeAssemblyPlan): NativeAssemblyPlan {
 /** Put cooked taming at the same installation point as its explicit predecessor. Its pose program is the looks row of
  *  the taming rows' first kind, the species tamed before any upgrade (FORMAT-PRUNE FP42: the engine names no kind). */
 async function withSectionTaming(product: ShardFolder, features: readonly NativeAssemblyFeature[]): Promise<readonly NativeAssemblyFeature[]> {
-  const mounted = features.some(row => row.host === 'riding.mounted') || standsDeclaredMount(product.shardfile, features.map(row => row.host));
+  const mounted = standsDeclaredMount(product.shardfile, features.map(row => row.host));
   if (!product.hasFile(TAMING_FILE) || !mounted ||
     features.some(row => row.host === 'riding.taming')) return features;
   const { kinds } = await product.json(TAMING_FILE) as { kinds?: unknown };
@@ -362,28 +363,28 @@ function bodyScriptSections(product: ShardFolder): ReadonlyMap<string, unknown> 
   for (const name of ['sim/scripts', 'sim/bodies'] as const) if (product.has(name)) sections.set(name, product.section(name));
   return sections;
 }
-/** HOST-AUDIT D steps: refuse a world that names a deleted host (`DELETED_HOSTS`), by name, before anything is read. */
-function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): readonly NativeAssemblyFeature[] {
-  const row = features.find(deletedHost);
-  if (row !== undefined) throw new Error(`A native world names ${row.host as string}, ${DELETED_HOSTS[row.host as keyof typeof DELETED_HOSTS]}`);
-  return features;
-}
 /** True when this product ships a native-assembly plan. */
 /** FORMAT-PRUNE FP21: a native world's own settings, the section that replaces the plan file (format `server-world.ts`). */
 const WORLD_SECTION = 'server/world';
 export function hasNativeAssembly(product: ShardFolder): boolean {
   return product.hasFile(NATIVE_ASSEMBLY_FILE) || (product as unknown as AnySectionProduct).has(WORLD_SECTION);
 }
+/** HOST-AUDIT D steps: refuse a world that names a deleted host (`DELETED_HOSTS`), by name, before anything is read. */
+function refuseDeletedHosts(features: readonly NativeAssemblyFeature[]): void {
+  const row = features.find(deletedHost);
+  if (row !== undefined) { const host = (row as { readonly host: string }).host; throw new Error(`A native world names ${host}, ${DELETED_HOSTS[host as keyof typeof DELETED_HOSTS]}`); }
+}
 /** FORMAT-PRUNE FP21: the world a product writes: its `server/world` section with the hosts its family sections stand, or a
  * kept original's plan file as stored (`keptPlanFile`), never both. */
 async function writtenWorld(product: ShardFolder): Promise<NativeAssemblyPlan> {
   const any = product as unknown as AnySectionProduct, file = product.hasFile(NATIVE_ASSEMBLY_FILE);
   if (file && (any.has(WORLD_SECTION) || HOST_SECTIONS.some(row => any.has(row.name)))) throw new Error(`A native world ships ${NATIVE_ASSEMBLY_FILE} or the server sections, not both (FORMAT-PRUNE FP21)`);
-  if (file) return keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE)))));
+  if (file) { const kept = keptPlanFile(parseNativeAssembly(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(NATIVE_ASSEMBLY_FILE))))); refuseDeletedHosts(kept.features); return kept; }
   const { version, ...world } = any.section(WORLD_SECTION) as { readonly version?: unknown } & Readonly<Record<string, unknown>>;
   if (version !== 1) throw new Error(`${WORLD_SECTION} needs version 1`);
-  const plan = parseWrittenPlan({ kind: 'native-assembly', ...world, features: [] });
-  return { ...plan, features: withHostSections(productFamilies(product), plan) };
+  const plan = parseWrittenPlan({ kind: 'native-assembly', ...world, features: [] }), features = withHostSections(productFamilies(product), plan);
+  refuseDeletedHosts(features);
+  return { ...plan, features };
 }
 /** The hosts a native world stands before its population and taming steps: a kept plan file's as stored, else each family
  *  section's, in install order (FORMAT-PRUNE FP16, FP21; what a test reads where a product ships no plan file). */
@@ -407,16 +408,18 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const declaredRoster = declaredBootSpawns(plan.features.some(row => row.host === 'riding.roster') ? boot : null, campedShard(shard));
   const meadow = plan.field === undefined && plan.features.some(row => row.host === 'riding.roster') && product.hasFile(MEADOW_FILE);
   const prepared: AssemblyPrepared<C> = { ...ground, ...await prepareField(product, plan, ground.grid, bake, meadow), product, assets, ports, plan, bake, nav, boot, declaredRoster };
-  const features = refuseDeletedHosts(await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features))))));
+  const features = await withSectionArms(product, await withSectionTaming(product, withSectionWeather(product, withProgramWeather(shard, await withSectionPopulation(product, plan.features)))));
+  refuseDeletedHosts(features);
   const steps = await Promise.all(features.map(feature => prepareAssemblyFeature(feature, prepared)));
   // HOST-AUDIT HA19: shard-bound body scripts stand where `quest.body-scripts` stood, before the quest composition
   if (standsBodyScripts(bodyScriptSections(product))) {
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank(BODY_SCRIPTS_PLACE)) after = at; });
     steps.splice(after + 1, 0, run => { installBodyScripts(run.host, run.context, preparation); });
   }
-  // HOST-AUDIT HA17: the declared mount stands where `riding.mounted` would, after the hosts whose bodies it rides
+  // HOST-AUDIT HA17: the declared mount stands after the population's hosts, whose bodies it rides (where the deleted
+  // `riding.mounted` host stood)
   if (standsDeclaredMount(shard, features.map(row => row.host))) {
-    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order < rank('riding.mounted')) after = at; });
+    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
     steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
   }
   // HOST-AUDIT HA9: a plain weather row whose climate runs the shard's program stands here, after the plan's hosts (a

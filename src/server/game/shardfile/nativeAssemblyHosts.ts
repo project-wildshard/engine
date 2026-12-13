@@ -14,7 +14,6 @@ import { parseAchievementCounterData } from '@wildshard/format/achievementCounte
 import { parseChapterDirector } from '@wildshard/format/chapterDirector';
 import { parseBarterEconomy } from '@wildshard/format/lootEconomy';
 import type { NativeAssemblyFeature, NativeEliteConditions } from '@wildshard/format/nativeAssembly';
-import type { NativeRidingRows } from '@wildshard/format/nativeRiding';
 import type { Shardfile } from '@wildshard/format/shardSchema';
 import type { RuntimeEncounter } from './runtimeCreatures';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
@@ -57,8 +56,6 @@ import { declaredQuestBodies } from '../quest/declaredQuestBodies';
 import { installNativeChapterDirector } from '../quest/nativeChapter';
 import { installNativeQuestComposition, readNativeQuestSpots, type NativeQuestCompositionInput } from '../quest/nativeComposition';
 import { readNativeQuestSecret } from '../quest/nativeSecret';
-import { installMountedPlayer } from '../riding/native';
-import { mountSpeeds } from './declaredRiding';
 import { installNativeBootRoster, installNativePopulationHunt, type NativePopulationBootRows } from '../riding/nativePopulation';
 import { installNativeTaming, type NativeTamingRows } from '../riding/nativeTaming';
 import { prepareNativeStealth, retireNativeStealth } from '../stealth/nativeStealth';
@@ -218,6 +215,7 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
  *  first and refuses the name at load; the format deletes the literal at the pin that follows. */
 export const DELETED_HOSTS = {
   'quest.body-scripts': 'deleted (HOST-AUDIT HA19): shard-bound body scripts stand from `sim/bodies` and `sim/scripts` alone',
+  'riding.mounted': 'deleted (HOST-AUDIT HA17): a species row\'s `mount` rides, the declared mount',
 } as const;
 type DeletedFeature = Extract<NativeAssemblyFeature, { host: keyof typeof DELETED_HOSTS }>;
 /** Whether a feature names a deleted host (the guard narrows nothing once the format drops the literal). */
@@ -225,7 +223,7 @@ export function deletedHost(row: NativeAssemblyFeature): row is DeletedFeature {
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
-  if (deletedHost(row)) throw new Error(`A native world names ${row.host as string}, ${DELETED_HOSTS[row.host as keyof typeof DELETED_HOSTS]}`);
+  if (deletedHost(row)) { const host = (row as { readonly host: string }).host; throw new Error(`A native world names ${host}, ${DELETED_HOSTS[host as keyof typeof DELETED_HOSTS]}`); }
   switch (row.host) {
     case 'riding.roster': return run => {
       const field = fieldOf(at); run.bindings = nativeEliteBindings();
@@ -239,19 +237,6 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       const config = await readAssemblyInput<Parameters<typeof installNativePopulationHunt>[1]['config']>(product, row.config);
       return run => { const roster = need(run.roster, 'Native hunt needs its roster'); run.creatures = installNativePopulationHunt(run.host, { boot: bootOf(at), elites: need(run.bindings, 'Native hunt needs its bindings'), bodies: roster.bodies, herds: roster.herds, nav, stream: roster.stream, wildStream: roster.wildStream,
         bake: bake as Parameters<typeof installNativePopulationHunt>[1]['bake'], spawnY: shard.spawn.y, config, field: fieldOf(at), ...(at.ports.pastureCues === undefined ? {} : { pastureCues: at.ports.pastureCues }), ...(run.context.snapshot === undefined ? {} : { snapshot: run.context.snapshot }) }); };
-    }
-    case 'riding.mounted': {
-      const profile = await readAssemblyInput<Pick<NativeRidingRows, 'adopted'> & Partial<Pick<NativeRidingRows, 'speeds' | 'mountable'>>>(product, row.profile);
-      const { world } = at;
-      const mounts = shard.rows.species.filter(species => species.kind === profile.adopted.kind && species.mount !== undefined);
-      if (profile.speeds === undefined && mounts.length > 1) throw new Error('Native riding has multiple mount rows for the adopted kind');
-      const gaits = mounts[0]?.mount?.gaits ?? shard.modes?.ride?.find(mode => mode.id === 'ride')?.gaits;
-      const speeds = profile.speeds ?? (gaits === undefined ? undefined : mountSpeeds(gaits));
-      return run => {
-        const boot = bootOf(at), camp = need(profile.mountable ?? boot.mountable, 'Native riding needs its camp mounts');
-        const mountable = [...camp, ...need(run.creatures, 'Riding needs its creatures').bondedHorseIds()];
-        installMountedPlayer(run.host, { ...profile, speeds, world, mountable, program: boot.riding.riding }, need(at.pond, 'Riding needs its pond'), at.wet);
-      };
     }
     case 'boss.arena': {
       const input = await readAssemblyInput<unknown>(product, { file: row.file }), spec = await prepareArenaBody(product, row.body);
