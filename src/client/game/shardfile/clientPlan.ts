@@ -374,7 +374,7 @@ export interface PageHomesRow {
 }
 /** Retired format kinds, each refused by name in a plan that still names it. FORMAT-PRUNE FP43: a page's population.
  *  HOST-AUDIT HA9: the eased weather fields (a `world/weather` row's climate channel writes the field; no live head names
- *  the kind since Dunes r19 and Glowfen r16), refused here so the engine reads format 0.112 and the format delete alike. */
+ *  the kind), refused here so the engine reads format 0.112 and the format delete alike. */
 const RETIRED_KINDS = {
   'population.homes': "retired (FORMAT-PRUNE FP43): the engine stands a quest page's population from its declared files",
   'weather.fields': "deleted (HOST-AUDIT HA9): a world/weather row's climate channel writes the field",
