@@ -17,6 +17,7 @@ import { outputDescriptor } from '../../src/shared/game/shardfile/outputDescript
 import { serverInputFiles } from '../../src/shared/game/shardfile/serverSkinRigs';
 import { builtFolder } from '../../src/test/game/builtFolder';
 import { groundLawBrain, groundLawReference, type GroundLawRows } from './groundLawBrain';
+import { kingLane, kingLawModule } from './kingLawModule';
 
 // HOST-AUDIT HA18 (lane pine-boss-2): Pine's Antler King, the old ground host (`boss.ground`: `installGroundBoss` over
 // `phasedBossRoaming.ts`) against the ground brain (`installGroundBrain` over `groundLawReference`, the law Pine's
@@ -130,4 +131,27 @@ export async function play(opts: { readonly saveAt?: number; readonly ticks?: nu
 
 export function compare(a: readonly string[], b: readonly string[]): void {
   for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) expect({ step: i, line: b[i]?.slice(0, 6000) }).toEqual({ step: i, line: a[i]?.slice(0, 6000) });
+}
+
+/** The ask the King's fight makes, taken from one world built with the reference lent. */
+async function kingAsk(): Promise<Parameters<Parameters<typeof lendGroundBrain>[1]>[0]> {
+  let asked: Parameters<Parameters<typeof lendGroundBrain>[1]>[0] | undefined;
+  const back = lendGroundBrain(FIGHT, ask => { asked = ask; return { brain: groundLawBrain(lawRows(ask, null)), program: host => groundLawReference(lawRows(ask, host)) }; });
+  try { (await world()).dispose(); } finally { back(); }
+  if (asked === undefined) throw new Error('The King asked for no brain');
+  return asked;
+}
+function lawRows(ask: Parameters<Parameters<typeof lendGroundBrain>[1]>[0], host: SimHost | null): GroundLawRows {
+  const lane = (id: string) => { const row = ask.strikes.find(strike => strike.id === id); if (row === undefined) throw new Error(`No lane ${id}`); return strikeFromData(row); };
+  return { row: ask.row, weak: ask.binding.weakPoint.radius, seed: ask.seed, lanes: { boss: lane(ask.row.lanes.boss), add: lane(ask.row.lanes.add) },
+    ground: (x, z) => { if (host === null) throw new Error('No ground before the host'); return host.groundHeightAt(x, z); } };
+}
+
+/** HA18 (pine-boss-2): the King's AssemblyScript law (`kingLaw.as`, as Pine ships it) lent in the reference's place;
+ *  `breakLane` builds it over a lane half again as fast (a deliberate break). Returns the call that takes it back. */
+export async function lendKingLaw(opts: { readonly breakLane?: boolean } = {}): Promise<() => void> {
+  const ask = await kingAsk(), rows = lawRows(ask, null), brain = groundLawBrain(rows, 'pine.king.law');
+  const boss = kingLane(rows.lanes.boss), add = kingLane(rows.lanes.add);
+  const law = await kingLawModule({ row: ask.row, weak: rows.weak, lanes: { boss: opts.breakLane === true ? { ...boss, speed: boss.speed * 1.5 } : boss, add } }, brain, assets);
+  return lendGroundBrain(FIGHT, () => ({ brain, program: law.program }));
 }

@@ -49,3 +49,13 @@ view wants its own height (`add.h.y`, a frame field for presence brains
 only, so the Titan's frame stands); a retired body must leave a
 presence brain's encounter; the memory's `present` hid the frame's
 (renamed `here`); the installer declares the roaming standing looks.
+
+## pine-boss-2: the King's law in AssemblyScript
+
+`kingLaw.as` is the law Pine will ship: the reference program written out in
+AssemblyScript, with every number in a generated `kingLawRows.as` so the
+hand-written half holds none. It passed the old fight line for line on its
+first full run, saved in phase II and III too, and a faster lane in the rows
+turns the compare red, so the module is what runs. Two traps on the way: AS
+reads `4|8` as an i64 where an f64 argument is wanted, and a scope lends one
+asset map, so the module's bytes join the world's map instead of their own.
