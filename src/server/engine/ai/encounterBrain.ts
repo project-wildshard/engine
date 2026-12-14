@@ -440,6 +440,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
     // HA18 (0.114): a brain that tracks its first `track` add slots reads each one's ground position (the riders' law)
     if (brain.track !== undefined) for (const row of adds) if (row.handle < brain.track) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
+    // HA18 (0.115): a brain with presence reads its tracked adds' heights too (a thrall's view says where it stands)
+    if (brain.track !== undefined && brain.presence === true) for (const row of adds) if (row.handle < brain.track) frame[`add.${row.handle}.y`] = row.a.position.y;
     return frame;
   };
 
@@ -536,7 +538,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.line: { const line = brain.lines[a]; if (line !== undefined) ports.feed(line); break; }
         case V.add: adds.push({ a: ports.spawnAdd(a, b, c, d), handle: freeSlot() }); break;
         case V.retire: {
-          if (a < 0) { if (k !== null) ports.body.retire(k); break; }
+          // HA18 (0.115): a brain with presence that retires its body is left with none (its law stands it again)
+          if (a < 0) { if (k !== null) { ports.body.retire(k); if (brain.presence === true && k === king) king = null; } break; }
           const slot = adds.findIndex(row => row.handle === a), add = adds[slot];
           if (add !== undefined) { if (b !== 1) ports.body.retire(add.a); adds.splice(slot, 1); }
           break;

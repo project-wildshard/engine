@@ -23,13 +23,12 @@ import { canReach } from '@wildshard/engine/ai/reach';
 import { strikeFromData, type StrikeData } from '@wildshard/engine/ai/strikeRows';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { actRoutes } from '@wildshard/engine/sim/actRoutes';
-import { sayFightView } from '@wildshard/engine/sim/shardRows';
+import { declareStandingLooks, sayFightView } from '@wildshard/engine/sim/shardRows';
 import { itemPickupFloor, ITEM_PICKUP_HOVER } from '@wildshard/engine/world/interact/pickup';
 import { pickPrompt } from '@wildshard/engine/world/interact/prompts';
 import type { CombatTag } from '@wildshard/engine/combat/pipeline';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { installBrainEncounter, type BrainEncounter, type BrainEncounterBody } from '@wildshard/engine/ai/brainEncounter';
-import type { BrainProgram } from '@wildshard/engine/ai/encounterBrain';
 import { bossFlagRecord, type BossRowFlagNames } from '../../../shared/game/boss/bossRecord';
 import { grantNativeInventory } from '../../../shared/game/inventoryLaw';
 import { bindSpeciesBody, type BorrowedSpeciesControl, type SpeciesDecisionAuthority } from '../ai/brain';
@@ -37,6 +36,12 @@ import { borrowedDecisionControl } from '../shardfile/borrowedDecisions';
 import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
 import { claimDeclaredFight, lendDeclaredBodies } from '../shardfile/declaredHerds';
 import { bossLedger } from '../shardfile/bossRow';
+import type { NativeBossBinding, RoamingEncounterRow } from '@wildshard/format/bossEncounter';
+import { brainProgramRow, type BrainProgram } from '@wildshard/engine/ai/encounterBrain';
+import { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
+import { ROAMING_STANDING, ROAMING_VIEW } from '../../../shared/game/shardfile/wirePrompts';
+import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
 
 /** A body a ground brain drives: a declared spawn's animal, with its ribs when its pose roster publishes them. */
 export type GroundBrainBody = BrainEncounterBody & AnimalSim & { readonly ribsWorld?: (out: Vector3) => Vector3 };
@@ -47,7 +52,8 @@ export interface GroundSpawn { readonly id: string; readonly group?: string | un
 export interface GroundBrainRows {
   /** The fight's step (its spawn group's name); the publish row, the ledger and the reward claim hang off it. */
   readonly step: string;
-  readonly definition: BossDefinition;
+  /** The encounter's definition; its reward is the trophy the fight pays. */
+  readonly definition: Omit<BossDefinition, 'reward'>;
   readonly brain: Brain;
   readonly program: BrainProgram;
   /** The brain's strike rows, by its `strikes` index. */
@@ -189,7 +195,8 @@ export function installGroundBrain(host: SimHost, rows: GroundBrainRows, ports: 
     spawnAdd: (spot, x, z, yaw) => {
       const kind = rows.adds.kinds[spot % rows.adds.kinds.length], free = lent.adds.find(add => add.kind === kind && !add.alive);
       if (free === undefined) throw new Error(`Ground brain ${step} has no free declared ${String(kind)} thrall`);
-      lent.stand(free, x, z, yaw); free.herd = rows.herd; free.state = rows.adds.state as GroundBrainBody['state']; free.scripted = true; return free;
+      // a thrall leaves its herd for the fight (the ground host's `combat/ctx.ts` own)
+      lent.stand(free, x, z, yaw); free.herd = -1; free.state = rows.adds.state as GroundBrainBody['state']; free.scripted = true; return free;
     },
     retire: actor => { lent.leave(actor); },
     find: id => { const actor = host.entities.get(id); return actor !== undefined && lent.owns(id) ? actor as GroundBrainBody : null; },
@@ -254,4 +261,60 @@ export function installGroundBrain(host: SimHost, rows: GroundBrainRows, ports: 
   };
   bookBossReward(host, step, { take: takeReward });
   return { encounter, locked: encounter.locked, rewardPoint: () => reward === null ? null : { ...reward }, takeReward };
+}
+
+/** HA18 (0.115): what runs a ground fight's law: its brain row and the program the brain names, stood on the fight's host. */
+export interface GroundBrainLoan { readonly brain: Brain; readonly program: (host: SimHost) => BrainProgram }
+/** What a loan is asked from: the fight's roaming row, its binding and the strike rows its brain names resolve from. */
+export interface GroundBrainAsk { readonly row: RoamingEncounterRow; readonly binding: NativeBossBinding; readonly strikes: readonly StrikeData[]; readonly seed: number }
+const loans = new Map<string, (ask: GroundBrainAsk) => GroundBrainLoan>();
+/** Lend a ground fight (its step) a brain for every install until the returned call takes it back (a test's seam). */
+export function lendGroundBrain(step: string, loan: (ask: GroundBrainAsk) => GroundBrainLoan): () => void {
+  if (loans.has(step)) throw new Error(`Ground fight ${step} already has a brain lent`);
+  loans.set(step, loan);
+  return () => { loans.delete(step); };
+}
+
+/**
+ * HA18 (0.115): the ground fight's brain, when the product has one: the `combat/encounters` row whose body is the fight's
+ * declared boss (a spawn in its group) and carries a `brain`, and the `actors/return-scripts` module row the brain names.
+ * Else the brain a test lent the fight's step; else none, and the ground host runs its own law.
+ */
+export function groundBrainLoan(product: Pick<ShardFolder, 'shardfile' | 'has' | 'section'>, row: RoamingEncounterRow, declared: readonly GroundSpawn[]): ((ask: GroundBrainAsk) => GroundBrainLoan) | undefined {
+  const group = new Set(declared.filter(spawn => spawn.group === row.steps.fight).map(spawn => spawn.id));
+  const encounter = product.shardfile.encounters.find(entry => entry.brain !== undefined && group.has(entry.entity)), brain = encounter?.brain;
+  if (encounter === undefined || brain === undefined) return loans.get(row.steps.fight);
+  const modules = product.has('actors/return-scripts') ? serverReturnRows(product.section('actors/return-scripts')) : [];
+  const module = modules.find(entry => entry.id === brain.program);
+  if (module?.abi !== 2 || module.lane !== 'project') throw new Error(`Ground brain ${encounter.id} names no project module ${brain.program}`);
+  const program = brainProgramRow(brain, module);
+  return () => ({ brain, program: host => ReturnProgram.framed(host, program) });
+}
+
+const installed = new WeakMap<SimHost, Map<string, GroundBrain>>();
+/** The ground brain installed for a fight's step, as tests and the quest's reward read it. */
+export function groundBrainOf(host: SimHost, step: string): GroundBrain | undefined { return installed.get(host)?.get(step); }
+
+/**
+ * HA18 (0.115): a `boss.ground` row's fight run by its brain. The roaming row keeps the world's half (the fight's place,
+ * its arena's entry, its bodies' kinds, the reward, the respawn, the record); the brain keeps the law.
+ */
+export function installGroundBrainRow(host: SimHost, row: RoamingEncounterRow, binding: NativeBossBinding, program: SpeciesProgramData,
+  loan: (ask: GroundBrainAsk) => GroundBrainLoan, ports: Omit<GroundBrainPorts, 'species'>): GroundBrain {
+  const steps = row.steps, step = steps.fight;
+  if (steps.presence !== `${step}.presence` || steps.reward !== `${step}.reward` || steps.dormant !== `${step}.dormant`)
+    throw new Error(`Ground brain ${step} names its steps after its fight's`);
+  declareStandingLooks(host, ROAMING_STANDING);
+  const { brain, program: stand } = loan({ row, binding, strikes: program.strikes, seed: host.level.seed });
+  const strikes = brain.strikes.map(id => { const strike = program.strikes.find(entry => entry.id === id); if (strike === undefined) throw new Error(`Ground brain ${step} names no strike ${id}`); return strike; });
+  const fight = row.profile.fight, { origin, points } = fight;
+  const ground = installGroundBrain(host, {
+    step, definition: row.definition, brain, program: stand(host), strikes, origin, entry: fight.arena.entry, kind: row.kind,
+    adds: { kinds: fight.adds.kinds, variant: row.adds.variant, state: row.adds.state }, herd: fight.reset.herd,
+    reward: { x: origin.x, z: origin.z + points.rewardZ, above: points.rewardY, hover: row.reward.hover, radius: row.reward.radius, inventory: binding.reward.inventory, grants: binding.reward.grants },
+    respawn: { x: origin.x, z: origin.z + points.respawnZ, yaw: points.respawnYaw }, record: row.record, damageTag: `boss.${row.kind}`, struck: ROAMING_VIEW.struck,
+  }, { ...ports, species: program });
+  const book = installed.get(host) ?? new Map<string, GroundBrain>();
+  book.set(step, ground); installed.set(host, book); host.scope.onDispose(() => { book.delete(step); });
+  return ground;
 }

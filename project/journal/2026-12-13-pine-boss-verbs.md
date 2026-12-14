@@ -26,3 +26,26 @@ step cut into six `again` rounds), the twin Pine's AS module would
 copy. Both typecheck; neither is wired or compared yet. The next lane
 writes the compare (old law vs this, fake ports, to the win and a
 mid-fight save) before trusting a line of it.
+
+## pine-boss-2: the compare passes, tick for tick (lane pine-boss-2)
+
+The compare runs on Pine's built product, not fakes: the old ground
+host (`installGroundBoss`) against the ground brain (`installGroundBrain`
+over `groundLawReference`), lent through a seam in the `boss.ground`
+case (`lendGroundBrain`; a product whose King's encounter row carries a
+`brain` takes the same path with its own module). One pilot stands the
+player in the clearing at night, walks a ring, stands still by the
+centre, stands on a lantern, goes to the soft wall, strikes ribs and
+hide by turns, and walks out after the win. Every tick's line is the
+encounter, every fight view said, the King's and thralls' bodies and
+the player. Equal to the win and out, and equal after a save in phase
+II and in phase III. The old host's own restore says its room again
+(its view latches were never saved); the brain's latches are memory.
+
+What the compare found: a summon's second thrall took the first one's
+lane (the frame does not know an add stood this call); the soft wall's
+clamp moved the player after the law had read them; a thrall's leaving
+view wants its own height (`add.h.y`, a frame field for presence brains
+only, so the Titan's frame stands); a retired body must leave a
+presence brain's encounter; the memory's `present` hid the frame's
+(renamed `here`); the installer declares the roaming standing looks.

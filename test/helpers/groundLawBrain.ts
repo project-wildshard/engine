@@ -30,7 +30,7 @@ const VIEWS = [ROAMING_VIEW.light, ROAMING_VIEW.roar, ROAMING_VIEW.burst, ROAMIN
   ROAMING_VIEW.tellOff, ROAMING_VIEW.lane, ROAMING_VIEW.room, ROAMING_VIEW.rig] as const;
 const view = (name: (typeof VIEWS)[number]): number => VIEWS.indexOf(name);
 const LANE_FIELDS = ['phase', 'elapsed', 'hit', 'x0', 'z0', 'x1', 'z1', 'yaw', 'length', 'tell'] as const;
-const CORE = ['present', 'sealed', 'sealK', 'darkK', 'glow', 'invuln', 'lockHp', 'won', 'phase', 'mode', 'modeT', 'strikeCd', 'burstCd', 'summonCd', 'chain',
+const CORE = ['here', 'sealed', 'sealK', 'darkK', 'glow', 'invuln', 'lockHp', 'won', 'phase', 'mode', 'modeT', 'strikeCd', 'burstCd', 'summonCd', 'chain',
   'open', 'light', 'telling', 'tellTime', 'sealWas', 'darkWas', 'rib.x', 'rib.y', 'rib.z', 'rng.call', 'rng.charge', 'adds.n'] as const;
 /** The runner's states: idle, windup, active, recover, cooldown. */
 const IDLE = 0, WINDUP = 1, ACTIVE = 2, RECOVER = 3, COOLDOWN = 4;
@@ -102,7 +102,7 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
   return { prepare: (signal, observations) => {
     const c = new Call(observations, names), f = c.frame, m = (name: string): number => f[`mark.${mark(name)}`] ?? 0;
     const has = f['present'] === 1 && (f['alive'] !== undefined);
-    const body = f['present'] === 1;
+    let body = f['present'] === 1;
     const setMark = (name: string, value: number): void => { c.verb(V.mark, mark(name), value); };
     const action = (move: string): void => { setMark(row.actionField, row.actions[move] ?? 0); };
     const modeName = (): string => D.modes[c.get('mode')] ?? N.idle;
@@ -183,7 +183,7 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
     };
     const addList = (): { handle: number; lane: number; mode: number }[] => Array.from({ length: addsN() }, (_, k) => addRow(k));
     const addAlive = (h: number): boolean => f[`add.${h}.alive`] === 1;
-    const addAt = (h: number): { x: number; z: number } => ({ x: f[`add.${h}.x`] ?? 0, z: f[`add.${h}.z`] ?? 0 });
+    const addAt = (h: number): { x: number; y: number; z: number } => ({ x: f[`add.${h}.x`] ?? 0, y: f[`add.${h}.y`] ?? 0, z: f[`add.${h}.z`] ?? 0 });
     const aliveAdds = (): number => addList().filter(r => addAlive(r.handle)).length;
     const clearAdds = (): void => { for (const r of addList()) { laneCancel(r.lane); c.verb(V.retire, r.handle); } setAdds([]); };
     // ── the hazards ──
@@ -207,12 +207,12 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
     const glowTo = (value: number): void => { c.set('glow', value); };
     /** setPresent(true): stand a missing or fallen body, or show the parked one */
     const presentOn = (): void => {
-      c.set('present', 1);
+      c.set('here', 1);
       if (!body || f['alive'] !== 1) c.verb(V.body, F.origin.x, F.origin.z); else c.verb(V.hidden, 0);
     };
     const presentOff = (): void => {
-      c.set('present', 0);
-      if (body) { if (f['alive'] === 1) c.verb(V.hidden, 1); else c.verb(V.retire, -1); }
+      c.set('here', 0);
+      if (body) { if (f['alive'] === 1) c.verb(V.hidden, 1); else { c.verb(V.retire, -1); body = false; } }
       clearAdds(); hideTells(); placeHazards(false, null);
       c.set('sealed', 0); c.set('mode', modeOf(N.idle));
       lightOff();
@@ -224,8 +224,8 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
     switch (signal) {
       case 'presence': {
         const d = Math.hypot(player.x - F.origin.x, player.z - F.origin.z), state = f['boss'] ?? 0, available = (f['night'] ?? 0) > 0.5;
-        if (state === 0) { if (available && d < row.presence.enter) { if (c.get('present') !== 1) presentOn(); c.verb(V.arm, 1, 0); } }
-        else if ((state === 1 || state === 5) && (d > row.presence.leave || !available)) { c.verb(V.arm, 0, 0); if (c.get('present') === 1) presentOff(); }
+        if (state === 0) { if (available && d < row.presence.enter) { if (c.get('here') !== 1) presentOn(); c.verb(V.arm, 1, 0); } }
+        else if ((state === 1 || state === 5) && (d > row.presence.leave || !available)) { c.verb(V.arm, 0, 0); if (c.get('here') === 1) presentOff(); }
         break;
       }
       case 'seal': c.set('sealed', t === 1 ? 1 : 0); break;
@@ -247,7 +247,7 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
         const phase = t;
         if (stage === 0) {
           c.set('phase', phase); c.set('won', 0);
-          if (c.get('present') !== 1) presentOn();
+          if (c.get('here') !== 1) presentOn();
           else if (!body || f['alive'] !== 1) c.verb(V.body, F.origin.x, F.origin.z);
           again(1);
         } else if (stage === 1) {
@@ -301,7 +301,7 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
         if (stage === 0) {
           c.set('won', 1); c.set('mode', modeOf(N.dead));
           hideTells(); laneCancel(0);
-          for (const r of addList()) { if (addAlive(r.handle)) { const at = addAt(r.handle); c.view(view(ROAMING_VIEW.add), [0, at.x, rows.ground(at.x, at.z), at.z]); c.verb(V.retire, r.handle); } else c.verb(V.retire, r.handle, 1); laneCancel(r.lane); }
+          for (const r of addList()) { if (addAlive(r.handle)) { const at = addAt(r.handle); c.view(view(ROAMING_VIEW.add), [0, at.x, at.y, at.z]); c.verb(V.retire, r.handle); } else c.verb(V.retire, r.handle, 1); laneCancel(r.lane); }
           setAdds([]);
           again(1);
         } else { placeHazards(false, null); glowTo(F.victoryGlow); lightOff(); }
@@ -330,7 +330,7 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
           const width = laneSpec(j).shape.kind === 'lane' ? (laneSpec(j).shape as { width: number }).width : 0;
           c.view(view(ROAMING_VIEW.lane), [j, state, c.get(lane(j, 'elapsed')), c.get(lane(j, 'tell')), c.get(lane(j, 'x0')), c.get(lane(j, 'z0')), c.get(lane(j, 'x1')), c.get(lane(j, 'z1')), width, t]);
         }
-        if (c.get('present') === 1 && body) c.view(view(ROAMING_VIEW.rig), [c.get('glow'), c.get('open'), c.get('phase') < F.hazards.fromPhase ? 1 : 0]);
+        if (c.get('here') === 1 && body) c.view(view(ROAMING_VIEW.rig), [c.get('glow'), c.get('open'), c.get('phase') < F.hazards.fromPhase ? 1 : 0]);
         again(1);
         return;
       }
@@ -378,7 +378,8 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
       const dx = player.x - F.origin.x, dz = player.z - F.origin.z, d = Math.hypot(dx, dz), A = F.arena;
       const push = d <= A.wall ? 0 : A.shoveBase + A.shoveGain * Math.min(1, (d - A.wall) / A.shoveSpan);
       if (push > 0 && d > A.epsilon) c.verb(V.player, 1, F.origin.x + dx / d * (d + A.shoveDistance), F.origin.z + dz / d * (d + A.shoveDistance), push);
-      if (d > A.fog - A.wallPad) c.verb(V.player, 2, F.origin.x + dx / d * (A.fog - A.clampPad), F.origin.z + dz / d * (A.fog - A.clampPad));
+      // the clamp moves the target now: the rest of this call reads it where it was put
+      if (d > A.fog - A.wallPad) { player.x = F.origin.x + dx / d * (A.fog - A.clampPad); player.z = F.origin.z + dz / d * (A.fog - A.clampPad); c.verb(V.player, 2, player.x, player.z); }
     }
     /** fight(), up to the waves: the guest's mode and request, the look, the opening */
     function fightA(): void {
@@ -434,16 +435,18 @@ export function groundLawReference(rows: GroundLawRows): BrainProgram {
       setMark(D.rings, ringsOn); setMark(D.adds, aliveAdds()); setMark(D.lane, laneBusy(0) ? 1 : 0);
     }
     function callAdds(n: number): void {
+      // an add stood this call is alive, though the frame (read before the call) does not know it yet
+      const born = new Set<number>(), alive = (h: number): boolean => born.has(h) || addAlive(h);
       for (let i = 0; i < n; i++) {
         const list = addList();
-        let free = -1; for (let j = 1; j <= ADD_LANES; j++) if (!list.some(r => r.lane === j && addAlive(r.handle))) { free = j; break; }
+        let free = -1; for (let j = 1; j <= ADD_LANES; j++) if (!list.some(r => r.lane === j && alive(r.handle))) { free = j; break; }
         if (free < 0) break;
         const ang = draw('rng.call') * Math.PI * 2, x = F.origin.x + Math.sin(ang) * F.adds.radius, z = F.origin.z + Math.cos(ang) * F.adds.radius;
         // the lane's fallen add is forgotten first, so the new one takes the lowest handle
         const kept = list.filter(r => { if (r.lane !== free) return true; c.verb(V.retire, r.handle, 1); return false; });
         let handle = 0; while (kept.some(r => r.handle === handle)) handle++;
         c.verb(V.add, i, x, z, headingTo(x, z, player.x, player.z));
-        setAdds([...kept, { handle, lane: free, mode: 0 }]);
+        setAdds([...kept, { handle, lane: free, mode: 0 }]); born.add(handle);
         c.view(view(ROAMING_VIEW.add), [1, x, rows.ground(x, z), z]);
       }
     }

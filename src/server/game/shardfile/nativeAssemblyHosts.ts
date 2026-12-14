@@ -24,6 +24,7 @@ import { toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import { parseWeatherProgram } from '@wildshard/format/weatherProgram';
 import { parse } from 'valibot';
 import { installGroundBoss } from '../boss/native';
+import { groundBrainLoan, installGroundBrainRow } from '../boss/groundBrain';
 import { EliteCore, memoryElitePersistence, type EliteCoreRule, type EliteCoreScript } from '../../../shared/game/eliteSystem';
 import { installNativeHeldAmmunition } from '../loadout/nativeAmmunition';
 import { prepareHeldArms } from '../weapons/nativeHeld';
@@ -66,7 +67,7 @@ import { tagOf } from '@wildshard/engine/physics/surface';
 import { installTrampleTrail } from '../../../shared/game/systems/looks/trampleField';
 import { installWeatherContinuation, type NativeWeatherWorld } from '../weather/continuation';
 import { nativeWeatherBundle, type WeatherReactions } from '../weather/reactions';
-import { nativeDecisionAuthority } from './borrowedDecisions';
+import { nativeDecisionAuthority, nativeDecisions } from './borrowedDecisions';
 import { installNativeGroupRows } from './groupRuntime';
 import { need, readAssemblyInput, type AssemblyPrepared, type NativeAssemblyContext } from './nativeAssemblyInput';
 import { installCombatMotion } from './nativeRuntimeLoans';
@@ -85,7 +86,7 @@ function uncollidedPieces(product: ShardFolder): ReadonlySet<string> {
 /** What one install's hosts hand each other, in the plan's order. A later host reads what an earlier one left. */
 export interface AssemblyRun<C extends NativeAssemblyContext> {
   readonly host: SimHost; readonly context: C; input: { readonly ledger: { readonly fact: (name: string, actorId: string) => void } } | null;
-  day: DayCycleClock | null; boss?: ReturnType<typeof installGroundBoss>; quest?: ReturnType<typeof installNativeQuestComposition>;
+  day: DayCycleClock | null; boss?: Pick<ReturnType<typeof installGroundBoss>, 'locked'>; quest?: ReturnType<typeof installNativeQuestComposition>;
   ammunition?: ReturnType<typeof installNativeHeldAmmunition>; elites?: ReturnType<typeof installNativeEliteFeature>;
   bindings?: NativeEliteBindings; roster?: ReturnType<typeof installNativeBootRoster>;
   weather?: { readonly wind: Wind; readonly storm: WeatherReactions }; finishPatrol?: () => void; arena?: OpenArenaRuntime;
@@ -367,7 +368,13 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       const program = declaredBossProgram(shard.rows, parseRoamingEncounter(encounter, encounter.profile).kind, parse(NativeBossBindingSchema, row.binding),
         product.has('actors/strikes') ? product.section('actors/strikes') : []);
       // HOST-AUDIT HA15: a camp's bodies are its spawn group, so a fight finds camp bodies as it finds rows
-      return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), campedShard(shard).creatures.spawns); };
+      // HA18 (0.115): a fight whose King's encounter row carries a brain runs it (the brain keeps the law); else its own
+      const declared = campedShard(shard).creatures.spawns, roaming = parseRoamingEncounter(encounter, encounter.profile), brain = groundBrainLoan(product, roaming, declared);
+      if (brain !== undefined) return run => {
+        const binding = parse(NativeBossBindingSchema, row.binding), grantItem = at.ports.grantItem(run.context);
+        run.boss = installGroundBrainRow(run.host, roaming, binding, program, brain, { declared, decisions: nativeDecisions(run.host), grantItem });
+      };
+      return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), declared); };
     }
     case 'population.environment': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installPopulationEnvironment(run.host, need(at.grid, 'Population environment needs its grid'), input); }; }
     case 'population.roster': {

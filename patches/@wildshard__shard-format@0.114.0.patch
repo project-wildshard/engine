@@ -1,5 +1,5 @@
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd27f5ea79e 100644
+index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368dde01521 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
 @@ -118,6 +118,8 @@ type Brain = {
@@ -34,7 +34,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd2
  })
  
  /**
-@@ -337,9 +343,21 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+@@ -337,9 +343,26 @@ function pieceFields(brain: Readonly<Brain>): string[] {
        `add.${String(slot)}.x`,
        `add.${String(slot)}.z`,
      ]),
@@ -44,19 +44,24 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd2
  
 +/**
 + * HA18 (0.115): a brain with `presence` reads the encounter's state (one `boss` field with a prompt's) and the day
-+ * clock's night (0 day to 1 deep night), after every 0.114 piece's fields, so a brain without it keeps its frame.
++ * clock's night (0 day to 1 deep night), after every 0.114 piece's fields, so a brain without it keeps its frame. Its
++ * tracked adds' heights follow (`add.h.y`): a ground fight says where a thrall stands as it leaves.
 + */
 +function presenceFields(brain: Readonly<Brain>): string[] {
 +  if (brain.presence !== true) {
 +    return []
 +  }
-+  return [...(brain.prompt === undefined ? ['boss'] : []), 'night']
++  const heights = Array.from(
++    { length: brain.track ?? NONE },
++    (_unused: unknown, slot: number): string => `add.${String(slot)}.y`,
++  )
++  return [...(brain.prompt === undefined ? ['boss'] : []), 'night', ...heights]
 +}
 +
  /** A brain's whole field list: its memory, the call's fields, its marks and the add slots. */
  function brainFields(brain: Readonly<Brain>): string[] {
    const adds: string[] = []
-@@ -357,11 +375,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
+@@ -357,11 +380,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
    ]
  }
  
@@ -78,7 +83,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd2
    )
  }
  
-@@ -453,6 +478,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -453,6 +483,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
          labels: pipe(array(label), minLength(ONE), maxLength(MAX_PROMPTS)),
        }),
      ),
@@ -91,7 +96,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd2
    }),
    check(
      (row: Brain): boolean =>
-@@ -544,8 +575,12 @@ const BRAIN_VERBS: Readonly<{
+@@ -544,8 +580,12 @@ const BRAIN_VERBS: Readonly<{
    heart: 47
    strike: 48
    arm: 49
@@ -105,7 +110,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd2
    steer: 1,
    // [seconds]
    attack: 2,
-@@ -646,8 +681,23 @@ const BRAIN_VERBS: Readonly<{
+@@ -646,8 +686,23 @@ const BRAIN_VERBS: Readonly<{
    // the saddle when it lands (`mount`)]
    strike: 48,
    // [on, disarm first]: the encounter armed (on 1; disarmed first when the second is 1) or disarmed (0): a brain with a

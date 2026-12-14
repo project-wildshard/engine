@@ -25,6 +25,7 @@ import { pickPrompt } from '@wildshard/engine/world/interact/prompts';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
+import { takeBookedBossReward } from './groundBrain';
 import { claimDeclaredFight, lendDeclaredBodies } from '../shardfile/declaredHerds';
 
 /** The actual native body remains owned by its installed population service; its limb pose roster publishes the ribs
@@ -202,7 +203,8 @@ const REACH_EYE = 1.68;
 const rewards = new WeakMap<SimHost, Map<string, { take: (eye: { x: number; y: number; z: number }) => boolean }>>();
 /** Resolve a concrete encounter reward by its declared step identity. */
 export function takeNativeBossReward(host: SimHost, id: string, eye: { x: number; y: number; z: number }): boolean {
-  const reward = rewards.get(host)?.get(id); if (reward === undefined) throw new Error('Missing native boss reward'); return reward.take(eye);
+  // HA18 (0.115): a fight run by its brain books its reward with the ground brain
+  const reward = rewards.get(host)?.get(id); if (reward === undefined) return takeBookedBossReward(host, id, eye); return reward.take(eye);
 }
 
 const finite = v.pipe(v.number(), v.finite());
