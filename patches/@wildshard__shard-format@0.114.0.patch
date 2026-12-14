@@ -1,0 +1,132 @@
+diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
+index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c2345da4c10cb2f8a77ca7dda6fdecd27f5ea79e 100644
+--- a/src/format/encounter-brain.ts
++++ b/src/format/encounter-brain.ts
+@@ -118,6 +118,8 @@ type Brain = {
+   field?: BrainRows
+   movers?: BrainRows & { count: number }
+   prompt?: { labels: string[] }
++  presence?: true
++  decision?: true
+ }
+ /**
+  * HA18 (0.114): a posed body, for a fight whose body is no creature (the Titan's cloud): a `models/cloud-specimen.json`
+@@ -253,6 +255,7 @@ const BRAIN_ENTRIES: Readonly<{
+   clamp: 11
+   tie: 12
+   seal: 13
++  presence: 14
+ }> = Object.freeze({
+   reset: 1,
+   intro: 2,
+@@ -270,9 +273,12 @@ const BRAIN_ENTRIES: Readonly<{
+   // HA18 (0.114): the brain's prompt was pressed (a brain with a `prompt` only; `arg` the presser's seat, 1 mounted;
+   // `flag` 1 while the encounter's reward stands untaken)
+   tie: 12,
+-  // HA18 (0.114): the arena sealed (`arg` 1) or opened (0), after the host's own seal (a brain with a `prompt` only:
+-  // the prompt and the seal are the encounter's threshold)
++  // HA18 (0.114): the arena sealed (`arg` 1) or opened (0), after the host's own seal (a brain with a `prompt`: the
++  // prompt and the seal are the encounter's threshold; HA18 0.115, or with `presence`: the seal is its law's)
+   seal: 13,
++  // HA18 (0.115): every fixed step, before the encounter's own (a brain with `presence` only): the brain arms or
++  // disarms its encounter (`arm`) by where the target stands and the night (`boss`, `night`)
++  presence: 14,
+ })
+ 
+ /**
+@@ -337,9 +343,21 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+       `add.${String(slot)}.x`,
+       `add.${String(slot)}.z`,
+     ]),
++    ...presenceFields(brain),
+   ]
+ }
+ 
++/**
++ * HA18 (0.115): a brain with `presence` reads the encounter's state (one `boss` field with a prompt's) and the day
++ * clock's night (0 day to 1 deep night), after every 0.114 piece's fields, so a brain without it keeps its frame.
++ */
++function presenceFields(brain: Readonly<Brain>): string[] {
++  if (brain.presence !== true) {
++    return []
++  }
++  return [...(brain.prompt === undefined ? ['boss'] : []), 'night']
++}
++
+ /** A brain's whole field list: its memory, the call's fields, its marks and the add slots. */
+ function brainFields(brain: Readonly<Brain>): string[] {
+   const adds: string[] = []
+@@ -357,11 +375,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
+   ]
+ }
+ 
+-/** The entries a brain answers: `tie` and `seal` only with a prompt (the encounter's threshold). */
++/** The entries a brain answers: `tie` only with a prompt (the encounter's threshold), `seal` with a prompt or
++ *  `presence` (a ground fight's seal is its law's), `presence` only with `presence`. */
+ function brainEntries(brain: Readonly<Brain>): string[] {
++  const prompted = brain.prompt !== undefined
++  const present = brain.presence === true
++  const answers: Readonly<Record<string, boolean>> = {
++    tie: prompted,
++    seal: prompted || present,
++    presence: present,
++  }
+   return Object.keys(BRAIN_ENTRIES).filter(
+-    (entry: string): boolean =>
+-      (entry !== 'tie' && entry !== 'seal') || brain.prompt !== undefined,
++    (entry: string): boolean => answers[entry] ?? true,
+   )
+ }
+ 
+@@ -453,6 +478,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+         labels: pipe(array(label), minLength(ONE), maxLength(MAX_PROMPTS)),
+       }),
+     ),
++    // HA18 (0.115): the brain arms and disarms its encounter itself, every fixed step (its `presence` entry): an
++    // open-ground fight that stands when the target comes near, at night (Pine's Antler King)
++    presence: exactOptional(literal(true)),
++    // HA18 (0.115): the body's own decision row is the fight's to drive (its `decide` verb): told it fights, its
++    // phase, restarted; its continuation rides the encounter's
++    decision: exactOptional(literal(true)),
+   }),
+   check(
+     (row: Brain): boolean =>
+@@ -544,8 +575,12 @@ const BRAIN_VERBS: Readonly<{
+   heart: 47
+   strike: 48
+   arm: 49
++  who: 50
++  touch: 51
++  player: 52
++  decide: 53
+ }> = Object.freeze({
+-  // [yaw, speed, turn]
++  // [yaw, speed, turn, 1 to keep the body's own yaw (HA18 0.115: a skid)]
+   steer: 1,
+   // [seconds]
+   attack: 2,
+@@ -646,8 +681,23 @@ const BRAIN_VERBS: Readonly<{
+   // the saddle when it lands (`mount`)]
+   strike: 48,
+   // [on, disarm first]: the encounter armed (on 1; disarmed first when the second is 1) or disarmed (0): a brain with a
+-  // `prompt` is armed by its press, as its `tie` entry and its boundary decide (the encounter answers it itself)
++  // `prompt` is armed by its press, as its `tie` entry and its boundary decide (the encounter answers it itself); a
++  // brain with `presence` arms by its `presence` entry
+   arm: 49,
++  // HA18 (0.115), the ground law's pieces. [0 the body, or an add's handle + 1]: the body verbs after it (steer, attack,
++  // cancel, look, yaw, position, mark) move that body, until the next `who` or the call's end
++  who: 50,
++  // [strike index or -1, the body (0) or an add's handle + 1, a memory slot's index + 1 or 0, damage or -1, flags]:
++  // the strike row by index lands on the target from that body if its shape, cover and reach let it, and the body
++  // deals the damage (-1: the row's own) as its own blow; whether it landed is written to the memory slot. Strike -1
++  // is a bare blow, no contact asked. Flags: 1 through walls, 2 the target's footing asked (a jump dodges), 4 ask
++  // only (no blow), 8 from the point a `more` carries. A `more` after it carries the shape's numbers: a ring's
++  // radius; a lane's ends [x0, z0, x1, z1]; with flag 8 the point [x, y, z]
++  touch: 51,
++  // [1 knocked toward x, z at speed; 2 its x and z set]: the target
++  player: 52,
++  // [0 restart, 1 fighting (value 1 or 0), 2 its phase; value]: the body's decision row (`decision`)
++  decide: 53,
+ })
+ 
+ /**

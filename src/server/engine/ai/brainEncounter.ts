@@ -111,7 +111,8 @@ export interface BrainEncounterPorts<A extends BrainEncounterBody> {
   readonly skipHeld?: () => boolean;
 }
 /** HA18 (0.114): the optional pieces of a brain's ports a host lends to its encounter. */
-export type BrainEncounterPieces<A extends BrainEncounterBody> = Pick<EncounterPorts<A>, 'mount' | 'weather' | 'posed' | 'field' | 'movers' | 'prompt' | 'hold' | 'record' | 'toast' | 'contact'>;
+export type BrainEncounterPieces<A extends BrainEncounterBody> = Pick<EncounterPorts<A>, 'mount' | 'weather' | 'posed' | 'field' | 'movers' | 'prompt' | 'hold' | 'record' | 'toast' | 'contact'
+  | 'night' | 'focus' | 'touches' | 'shove' | 'decision'>;
 /** A room's doors as the encounter steps and saves them; the host owns their law. */
 export interface BrainEncounterDoors {
   readonly advance: (dt: number) => void;
@@ -161,7 +162,7 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
     const contender = rows.foe === 'contender' ? host.players.get(party.player.id) : undefined;
     return contender ?? party.nearest(body === null ? centre : body.position);
   };
-  const fight: BrainFight<A> = brainFight<A>({ brain, hazards: rows.hazards, ground: at[1] }, rows.program, stream, {
+  const fight: BrainFight<A> = brainFight<A>({ brain, hazards: rows.hazards, ground: at[1], strikeShapes: rows.strikes.cuts.map(row => row.shape.kind) }, rows.program, stream, {
     arena: { floorAt: (x, z) => floor?.floor.floorAt(x, z), pile: (x, z, r, dh, cap) => { floor?.floor.pile(x, z, r, dh, cap); },
       clear: () => { floor?.floor.clear(); }, drain: (dt, rate) => { floor?.floor.drain(dt, rate); }, inArena, seal: on => { sealWanted = on; seal(); } },
     body: { spawn: (x, z) => ports.spawnBody(x, z), retire: actor => { ports.retire(actor); },
@@ -220,9 +221,11 @@ export function installBrainEncounter<A extends BrainEncounterBody>(host: SimHos
   }, host.scope);
   host.events.answer('death.checkpoint', value => party.died(boss) || value === true, host.scope);
   host.events.on('player.died', ({ actor }) => { if (host.players.size > 1) party.fell(actor.id, boss); }, host.scope);
-  // a brain with a prompt is armed by its press (its `tie` entry), not by standing
-  const prompted = brain.prompt !== undefined;
-  if (!prompted) boss.arm();
+  // a brain with a prompt is armed by its press (its `tie` entry), not by standing; HA18 (0.115) a brain with presence
+  // arms itself, each fixed step before the encounter's (its `presence` entry)
+  const prompted = brain.prompt !== undefined, present = brain.presence === true;
+  if (!prompted && !present) boss.arm();
+  if (present) host.onStep(`${step}.presence`, dt => { fight.presence(dt); });
   const bossStep = (dt: number): void => {
     const body = fight.body(); if (body !== null) host.focusOn(body.position);
     party.observe(boss, dt);

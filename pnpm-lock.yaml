@@ -10,6 +10,11 @@ overrides:
 
 packageExtensionsChecksum: sha256-4P1RJ7hiMsYRXNZzR/7SRp0cgnOnjqO4CXUbDAZm8KE=
 
+patchedDependencies:
+  '@wildshard/shard-format@0.114.0':
+    hash: eea6ab0fd952a682bb3e251ff7307322e09deb03dadb186977487676d11adfb0
+    path: patches/@wildshard__shard-format@0.114.0.patch
+
 importers:
 
   .:
@@ -34,7 +39,7 @@ importers:
         version: 1.8.0(valibot@1.5.0(typescript@6.0.3))
       '@wildshard/format':
         specifier: npm:@wildshard/shard-format@0.114.0
-        version: '@wildshard/shard-format@0.114.0(typescript@6.0.3)'
+        version: '@wildshard/shard-format@0.114.0(patch_hash=eea6ab0fd952a682bb3e251ff7307322e09deb03dadb186977487676d11adfb0)(typescript@6.0.3)'
       '@wildshard/wire':
         specifier: 1.6.0
         version: 1.6.0(typescript@6.0.3)
@@ -2043,7 +2048,7 @@ snapshots:
 
   '@vitest/spy@5.0.1': {}
 
-  '@wildshard/shard-format@0.114.0(typescript@6.0.3)':
+  '@wildshard/shard-format@0.114.0(patch_hash=eea6ab0fd952a682bb3e251ff7307322e09deb03dadb186977487676d11adfb0)(typescript@6.0.3)':
     dependencies:
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@6.0.3))
       meshoptimizer: 1.2.0

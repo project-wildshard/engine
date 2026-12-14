@@ -110,6 +110,38 @@ export interface EncounterPorts<A extends EncounterBody> {
   /** HA18 (0.114): the encounter armed (disarmed first when `first`) or disarmed (a brain with a `prompt`: its press
    *  arms it, its boundary disarms it). */
   readonly arm?: (on: boolean, first: boolean) => void;
+  /** HA18 (0.115): the day clock's night (0 day to 1 deep night), a brain with `presence` reads it. */
+  readonly night?: () => number;
+  /** HA18 (0.115): the point the frame's head fields read (a body's weak point, its ribs); absent, the body's head. */
+  readonly focus?: (a: A, out: Vector3) => Vector3;
+  /** HA18 (0.115): a strike row's contact from a body, and a bare blow from one (a brain's `touch` verb). */
+  readonly touches?: EncounterTouches<A>;
+  /** HA18 (0.115): the target knocked toward a point at a speed, or its x and z set (a brain's `player` verb). */
+  readonly shove?: { readonly knock: (x: number, z: number, speed: number) => void; readonly clamp: (x: number, z: number) => void };
+  /** HA18 (0.115): the body's own decision row, driven by the fight (a brain with `decision`). */
+  readonly decision?: EncounterDecision<A>;
+}
+/** HA18 (0.115): how a strike row's contact is asked: a ring's radius, the target's footing, a point, a lane's ends. */
+export interface EncounterTouch {
+  readonly ringRadius?: number;
+  /** the target's footing is asked: a jump dodges a strike row that says so (the host reads whether it stands) */
+  readonly footing?: true;
+  readonly origin?: { readonly x: number; readonly y: number; readonly z: number };
+  readonly lane?: readonly [number, number, number, number];
+}
+/** HA18 (0.115): a strike row (the brain's `strikes` by index) landing on the target from a body (true when it lands;
+ *  `hit` deals it), and a bare blow from a body, as that body's own (its creature tags). */
+export interface EncounterTouches<A extends EncounterBody> {
+  readonly touch: (strike: number, from: A, touch: EncounterTouch, hit: (damage: number) => void) => boolean;
+  readonly blow: (from: A, damage: number, throughWalls: boolean) => void;
+}
+/** HA18 (0.115): the body's own decision row as its fight drives it. */
+export interface EncounterDecision<A extends EncounterBody> {
+  readonly restart: (a: A) => void;
+  readonly fighting: (a: A, on: boolean) => void;
+  readonly phase: (a: A, phase: number) => void;
+  readonly snapshot: (a: A) => string;
+  readonly restore: (a: A, saved: string | undefined) => void;
 }
 /** HA18 (0.114): the encounter's states as the `boss` field numbers them. */
 export const BRAIN_BOSS_STATES: readonly BossState[] = ['dormant', 'armed', 'intro', 'fight', 'beat', 'victory'];
@@ -165,7 +197,7 @@ export interface EncounterWeather {
 
 const MIN_PUSH = 0.1;
 /** The most `again` rounds one entry takes, so a module that never stops asking is refused. */
-const MAX_ROUNDS = 8;
+const MAX_ROUNDS = 16;
 const VERB_ARGS = 5;
 /** Add slots the frame carries (`add.h.alive`, `add.h.hidden`). */
 const ADD_SLOTS = 16;
@@ -240,6 +272,11 @@ export class EncounterBrainLane {
       set: value => { if (!Number.isFinite(value)) throw new Error(`Encounter brain memory ${field} takes only finite values`); this.values[at] = value; },
     };
   }
+  /** HA18 (0.115): one memory column written by index (a `touch` verb's answer, kept for the next call). */
+  write(slot: number, value: number): void {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= this.values.length || !Number.isFinite(value)) throw new Error(`Encounter brain wrote no memory slot ${slot}`);
+    this.values[slot] = value;
+  }
   /** One call: the entry's signal over the frame plus the memory fields. */
   call(entry: number, frame: Readonly<Record<string, number>>): readonly BrainVerb[] | null {
     const signal = ENTRY_NAME.get(entry);
@@ -290,6 +327,8 @@ export interface BrainFightRows {
   readonly hazards: readonly Hazard[];
   /** the height a point off the floor stands at (the arena's own) */
   readonly ground: number;
+  /** HA18 (0.115): each of the brain's strikes' shape kind, so a `touch`'s `more` reads as a ring's radius or a lane's ends */
+  readonly strikeShapes?: readonly string[];
 }
 
 /** A driven hazard's live contact state: its once latch and its cooldown. */
@@ -304,6 +343,8 @@ export interface BrainFightContinuation {
   readonly hazards: readonly DrivenState[]; readonly shield: boolean; readonly hidden: boolean;
   /** HA18 (0.114): a posed body's health and heart (its pose is the host's, saved with its body) */
   readonly posed?: { readonly hp: number; readonly heart: number };
+  /** HA18 (0.115): the body's decision row's own continuation (a brain with `decision`) */
+  readonly decision?: string;
 }
 const finite = v.pipe(v.number(), v.finite());
 const count = v.pipe(finite, v.integer(), v.minValue(0));
@@ -311,7 +352,7 @@ const identity = v.pipe(v.string(), v.minLength(1), v.maxLength(512));
 const ContinuationSchema = v.strictObject({ version: v.literal(1), memory: v.array(finite), king: v.nullable(identity),
   adds: v.array(v.strictObject({ id: identity, handle: count })),
   hazards: v.array(v.strictObject({ latched: v.boolean(), cooldown: finite })),
-  shield: v.boolean(), hidden: v.boolean(), posed: v.optional(v.strictObject({ hp: finite, heart: v.picklist([-1, 0, 1]) })) });
+  shield: v.boolean(), hidden: v.boolean(), posed: v.optional(v.strictObject({ hp: finite, heart: v.picklist([-1, 0, 1]) })), decision: v.optional(v.string()) });
 
 /** A brain fight: the engine's `BossScript`, the body's brain, its bodies and its continuation. */
 export interface BrainFight<A extends EncounterBody> {
@@ -326,6 +367,8 @@ export interface BrainFight<A extends EncounterBody> {
   /** HA18 (0.114): the prompt was pressed (`seat` the presser's, 1 mounted; `standing` the encounter's reward stands
    *  untaken): the brain's `tie` entry, its `flag` 1 when standing. */
   readonly tie: (seat: number, standing?: boolean) => void;
+  /** HA18 (0.115): the brain's `presence` entry, each fixed step before the encounter's (a brain with `presence`). */
+  readonly presence: (dt: number) => void;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
@@ -379,7 +422,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     const frame: Record<string, number> = { arg, flag, dt, stage, present: k === null ? 0 : 1, playerX: pl.x, playerY: pl.y, playerZ: pl.z,
       floorPlayer: floorAt(pl.x, pl.z), addsAlive: adds.filter(row => row.a.alive).length };
     if (k !== null) {
-      k.headWorld(_h);
+      if (ports.focus === undefined) k.headWorld(_h); else ports.focus(k, _h);
       Object.assign(frame, { bodyX: k.position.x, bodyY: k.position.y, bodyZ: k.position.z, bodyYaw: k.yaw, hp: k.hp, maxHp: k.maxHp,
         alive: k.alive ? 1 : 0, hidden: k.hidden ? 1 : 0, attackPhase: k.attackPhase, scale: k.scale, headX: _h.x, headY: _h.y, headZ: _h.z,
         floorBody: floorAt(k.position.x, k.position.z) });
@@ -392,7 +435,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     if (hit !== undefined) Object.assign(frame, { hitX: hit.x, hitY: hit.y, hitZ: hit.z });
     if (brain.mount === true && mount !== undefined) frame['mounted'] = mount.mounted() ? 1 : 0;
     if (brain.weather !== undefined && weather !== undefined) { frame['storm'] = weather.storm() ? 1 : 0; frame['flash'] = weather.flash(); }
-    if (brain.prompt !== undefined) frame['boss'] = BRAIN_BOSS_STATES.indexOf(lent(true, ports.state, 'state')());
+    if (brain.prompt !== undefined || brain.presence === true) frame['boss'] = BRAIN_BOSS_STATES.indexOf(lent(true, ports.state, 'state')());
+    if (brain.presence === true) frame['night'] = lent(true, ports.night, 'night')();
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
     // HA18 (0.114): a brain that tracks its first `track` add slots reads each one's ground position (the riders' law)
     if (brain.track !== undefined) for (const row of adds) if (row.handle < brain.track) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
@@ -424,6 +468,24 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     }
   };
 
+  /** HA18 (0.115): a strike row's contact from the body or an add (a lane's ends, a ring's radius or a point from the
+   *  `more` after it), dealt as that body's own blow; or a bare blow (strike -1). Whether it landed goes to a memory slot. */
+  const touch = (strike: number, who: number, slot: number, damage: number, flags: number, more: readonly number[] | undefined): void => {
+    const port = lent(true, ports.touches, 'touch');
+    const from = who === 0 ? king : adds.find(row => row.handle === who - 1)?.a ?? null;
+    if (from === null) { if (slot > 0) lane.write(slot - 1, 0); return; }
+    const through = (flags & 1) !== 0;
+    if (strike < 0) { port.blow(from, damage, through); if (slot > 0) lane.write(slot - 1, 1); return; }
+    const kind = rows.strikeShapes?.[strike];
+    const [m0 = 0, m1 = 0, m2 = 0, m3 = 0] = more ?? [];
+    const asked: EncounterTouch = {
+      ...((flags & 2) !== 0 ? { footing: true as const } : {}),
+      ...((flags & 8) !== 0 ? { origin: { x: m0, y: m1, z: m2 } } : kind === 'ring' ? { ringRadius: m0 } : kind === 'lane' ? { lane: [m0, m1, m2, m3] as const } : {}),
+    };
+    const landed = port.touch(strike, from, asked, row => { if ((flags & 4) === 0) port.blow(from, damage < 0 ? row : damage, through); });
+    if (slot > 0) lane.write(slot - 1, landed ? 1 : 0);
+  };
+
   /** The lowest add slot no live add holds: the brain counts the same way. */
   const freeSlot = (): number => {
     for (let slot = 0; slot < ADD_SLOTS; slot++) if (!adds.some(row => row.handle === slot)) return slot;
@@ -446,12 +508,15 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   const apply = (verbs: readonly BrainVerb[], dt: number): { multiplier: number | undefined; again: number | undefined; focus: boolean } => {
     let multiplier: number | undefined, again: number | undefined, focus = false;
     const V = BRAIN_VERBS;
+    // HA18 (0.115): the body the body verbs move (`who`): the fight's own until a `who` names an add, for this call
+    let chosen: A | null | undefined;
     for (let at = 0; at < verbs.length; at++) {
       const entry = verbs[at];
       if (entry === undefined) break;
-      const { verb, args } = entry, [a, b, c, d, e] = args, k = king;
+      const { verb, args } = entry, [a, b, c, d, e] = args, k = chosen === undefined ? king : chosen;
       switch (verb) {
-        case V.steer: k?.setMotion(a, b, c); break;
+        // [yaw, speed, turn, 1 to keep the body's own yaw]
+        case V.steer: k?.setMotion(d === 1 ? k.yaw : a, b, c); break;
         case V.attack: k?.startAttack(a); break;
         case V.cancel: k?.cancelAttack(); break;
         case V.mark: { const field = brain.marks[a]; if (k !== null && field !== undefined) k.mem[field] = b; break; }
@@ -460,10 +525,11 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.hp: if (cloud !== null) cloud.hp = a; else if (k !== null) k.hp = a; break;
         case V.look: if (k !== null) { if (b === 1) k.lookTarget.copy(ports.player.position); k.lookWeight = a; } break;
         case V.view: {
-          // [index, count, three numbers]; a view past three numbers takes the rest from the `more` verb after it
-          const more = verbs[at + 1]?.verb === V.more ? verbs[at + 1] : undefined;
-          if (more !== undefined) at++;
-          view(a, b, more === undefined ? [c, d, e] : [c, d, e, ...more.args]);
+          // [index, count, three numbers]; a view past three numbers takes the rest from the `more` verbs after it, five a
+          // verb (HA18 0.115: as many as it needs, a ground fight's lane and hazard views say ten)
+          const numbers = [c, d, e];
+          while (verbs[at + 1]?.verb === V.more) { at++; numbers.push(...verbs[at]?.args ?? []); }
+          view(a, b, numbers);
           break;
         }
         case V.more: throw new Error('Encounter brain wrote more numbers after no view');
@@ -519,7 +585,36 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
           lent(true, ports.prompt, 'prompt')(a, label);
           break;
         }
-        case V.arm: lent(brain.prompt !== undefined, ports.arm, 'arm')(a === 1, b === 1); break;
+        case V.arm: lent(brain.prompt !== undefined || brain.presence === true, ports.arm, 'arm')(a === 1, b === 1); break;
+        // HA18 (0.115): [0 the body, or an add's handle + 1]
+        case V.who: {
+          if (a === 0) { chosen = undefined; break; }
+          const add = adds.find(row => row.handle === a - 1);
+          if (add === undefined) throw new Error(`Encounter brain chose no add ${a - 1}`);
+          chosen = add.a;
+          break;
+        }
+        // HA18 (0.115): [strike or -1, the body (0) or an add's handle + 1, memory slot + 1 or 0, damage or -1, flags]
+        case V.touch: {
+          const more = verbs[at + 1]?.verb === V.more ? verbs[at + 1] : undefined;
+          if (more !== undefined) at++;
+          touch(a, b, c, d, e, more?.args);
+          break;
+        }
+        // HA18 (0.115): [1 knocked toward x, z at speed; 2 its x and z set]
+        case V.player: {
+          const shove = lent(true, ports.shove, 'player');
+          if (a === 1) shove.knock(b, c, d); else if (a === 2) shove.clamp(b, c); else throw new Error(`Encounter brain moved its target by ${a}`);
+          break;
+        }
+        // HA18 (0.115): [0 restart, 1 fighting, 2 its phase; value]
+        case V.decide: {
+          const decision = lent(brain.decision === true, ports.decision, 'decide');
+          if (king === null) break;
+          if (a === 0) decision.restart(king); else if (a === 1) decision.fighting(king, b === 1); else if (a === 2) decision.phase(king, b);
+          else throw new Error(`Encounter brain decided ${a}`);
+          break;
+        }
         case V.hold: lent(true, ports.hold, 'hold')(a, b); break;
         case V.record: lent(true, ports.record, 'record')(); break;
         case V.toast: { const line = brain.lines[a]; if (line === undefined) throw new Error(`Encounter brain toasted no line ${a}`); lent(true, ports.toast, 'toast')(line); break; }
@@ -590,7 +685,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     get dead() { return cloud !== null ? cloud.hp <= 0 : king !== null && !king.alive; },
     inArena: p => ports.arena.inArena(p),
     // HA18 (0.114): a brain with a threshold (`prompt`) hears its arena sealed after the host sealed it
-    seal: on => { ports.arena.seal(on); if (brain.prompt !== undefined) run(BRAIN_ENTRIES.seal, on ? 1 : 0, 0, 0); },
+    // HA18 (0.115): and a ground fight's (`presence`): its seal is its law's (the wall, the fog, the dark)
+    seal: on => { ports.arena.seal(on); if (brain.prompt !== undefined || brain.presence === true) run(BRAIN_ENTRIES.seal, on ? 1 : 0, 0, 0); },
     clampHp: frac => { run(BRAIN_ENTRIES.clamp, frac, 0, 0); },
     setInvulnerable: on => { run(BRAIN_ENTRIES.guard, on ? 1 : 0, 0, 0); },
     rewardPoint: () => ports.rewardPoint(),
@@ -599,7 +695,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     intro: (t, short) => {
       const out = run(BRAIN_ENTRIES.intro, t, short ? 1 : 0, 0);
       if (out.focus) return _focus;
-      if (king !== null) return king.headWorld(_focus);
+      if (king !== null) return ports.focus === undefined ? king.headWorld(_focus) : ports.focus(king, _focus);
       return _focus;
     },
     begin: phase => { run(BRAIN_ENTRIES.begin, phase, 0, 0); },
@@ -614,6 +710,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       if (brain.prompt === undefined) throw new Error('Encounter brain has no prompt to press');
       run(BRAIN_ENTRIES.tie, presser, standing ? 1 : 0, 0);
     },
+    presence: dt => {
+      if (brain.presence !== true) throw new Error('Encounter brain has no presence to step');
+      run(BRAIN_ENTRIES.presence, 0, 0, dt);
+    },
     addShare: (add, scale, point) => {
       const row = adds.find(entry => entry.a === add);
       if (row === undefined) throw new Error('Encounter brain weighed a body not one of its adds');
@@ -621,7 +721,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     }, adds: () => adds.map(row => row.a),
     continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
       adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
-      shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }) }),
+      shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }),
+      ...(brain.decision === true && king !== null && ports.decision !== undefined ? { decision: ports.decision.snapshot(king) } : {}) }),
     restore: (input, find) => {
       const saved = v.parse(ContinuationSchema, input);
       if (saved.hazards.length !== state.length || saved.adds.some(add => add.handle >= ADD_SLOTS)) throw new Error('Incompatible encounter brain continuation');
@@ -632,7 +733,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       lane.adopt(saved.memory);
       // Actor memory, hp, attacks and physics were restored by their owner: no reset, no draw, no view.
       const restored = saved.king === null ? null : bodies.get(saved.king) ?? null;
-      if (restored !== null) { ports.body.bind(restored, brainOf); restored.hidden = saved.hidden; }
+      if (restored !== null) { ports.body.bind(restored, brainOf); restored.hidden = saved.hidden; if (brain.decision === true) lent(true, ports.decision, 'decide').restore(restored, saved.decision); }
       king = restored;
       adds = saved.adds.map(add => { const a = bodies.get(add.id); if (a === undefined) throw new Error('Missing encounter brain add'); return { a, handle: add.handle }; });
       shield = saved.shield;
