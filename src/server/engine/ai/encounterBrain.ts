@@ -348,7 +348,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   if (brain.mount === true && mount === undefined) throw new Error('Encounter brain names a mount it was not lent');
   if (brain.weather !== undefined && weather === undefined) throw new Error('Encounter brain names a weather it was not lent');
   // a posed body: no creature; its health and heart are the brain's (`hp`, `heart`: 1 open, 0 shut, -1 no target)
-  const shape = brain.body, posed = ports.posed;
+  const shape = brain.body?.kind === 'posed' ? brain.body : undefined, posed = ports.posed;
   if (shape !== undefined && posed === undefined) throw new Error('Encounter brain names a posed body it was not lent');
   const cloud = shape === undefined || posed === undefined ? null : { shape, port: posed, hp: shape.hp, heart: -1 };
   if (brain.field !== undefined && ports.field === undefined) throw new Error('Encounter brain names a field it was not lent');

@@ -250,7 +250,7 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
   /** The cloud posed from the brain's memory as its update ended (shown, or fading after the win), as the fight's was. */
   const poseBody = (): void => {
     if (column('look.visible') !== 1 && column('life.victoryT') < 0) return;
-    for (const key of brain.body?.pose ?? []) pose[key] = column(`pose.${key}`);
+    for (const key of brain.body?.kind === 'posed' ? brain.body.pose : []) pose[key] = column(`pose.${key}`);
     body.update(host.clock.now, camera);
   };
   if (ports.grantItem !== undefined) for (const name of [row.id, id]) actRoutes(host).interactions.set(`${name}.reward`, { actorId: row.input.use, value: TAKE });
