@@ -835,7 +835,10 @@ export function bindShardfileSim(host: SimHost, source: Shardfile, assets: Reado
     const arenaPages = scenePages(ports.sections?.get('world/pages'));
     const encounterStrikes = new Map(shard.rows.strikes.map(row => [row.id, row]));
     const encounterPorts = ports.encounters ?? (() => ({ saved: { defeated: false, rewardTaken: false, kills: 0 }, persist: () => undefined, reward: () => undefined }));
-    const encounters = installDeclaredEncounters(host, postedEncounters(shard, ports.sections), id => ({ ...encounterPorts(id), fight: { strike: strike => encounterStrikes.get(strike),
+    // ship-146: a row on a native runtime boss this world does not stand is his room's (`boss.arena` stands and fights him
+    // there); every other row still needs its actor here
+    const roomBosses = new Set((shard.runtime?.spawns?.bosses ?? []).map(boss => boss.id).filter(id => !host.entities.has(id)));
+    const encounters = installDeclaredEncounters(host, postedEncounters(shard, ports.sections).filter(row => !roomBosses.has(row.entity)), id => ({ ...encounterPorts(id), fight: { strike: strike => encounterStrikes.get(strike),
       inTags: (tags, x, y, z) => questTags.tagsAt(x, y, z).some(tag => tags.includes(tag)), inPage: (page, x, y, z) => arenaPages.pageAt(x, y, z)?.id === page,
       point: place => { const pose = questTags.point(place)?.pose; return pose === undefined ? undefined : [pose.x, pose.y, pose.z] as const; },
       mover: name => movers?.data.some(row => row.id === name) === true ? movers.pose(name) : undefined } }), ports.hud, decisionEncounters); later.encounters = encounters;

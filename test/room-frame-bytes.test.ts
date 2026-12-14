@@ -107,5 +107,7 @@ const EXPECTED = '1924d915c93e014a5a3d7d38e74251801fae5e39b3729207415184cf002836
  *  so the saved cadence clocks differ; the wire and bodies above hold (old: 1f43baf3). Re-taken for WASM-HOST H18: a
  *  resident installs its product's sim reads, whose `sim-read.*` states the digest now hashes; without them it is the old
  *  digest, so the wire and bodies hold (old: b91cff29). Re-taken for HA28's wire 1.6 as above (old: a8e4fa25). Re-taken for the Nalati r19 pin as
- *  above: its seats ride the declared mount and hide on `actors/senses`, so the saved owners are r19's (old: 7a736c68). */
-const EXPECTED_ROOM = '2ee91a86f7a12cd905bb4ab37cf9ce01495a0023ec5b341e944720ca5b138724';
+ *  above: its seats ride the declared mount and hide on `actors/senses`, so the saved owners are r19's (old: 7a736c68). Re-taken for
+ *  the Nalati r24 pin (0.0.23, `panels` and `king` on): a room's `boss.arena` entry now carries the King's brain row, and
+ *  the old `bag.finds` host is gone; the plain world's digest above holds (old: 2ee91a86). */
+const EXPECTED_ROOM = 'a475b8c7280067f303e22a59fede694c5ba059f67a46096a725a2244ca158767';
