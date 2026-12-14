@@ -26,7 +26,6 @@ const NIGHT_PHASES = ['dawn', 'day', 'golden', 'dusk', 'night'];
 const registry = (values: readonly string[]): Map<string, number> => new Map([...values].sort().map((name, index) => [name, index + 1] as const));
 const num = (n: number): string => Object.is(n, -0) ? '-0.0' : Number.isInteger(n) ? `${String(n)}.0` : String(n);
 const f64s = (xs: readonly number[]): string => `memory.data<f64>([${xs.map(num).join(',')}])`;
-const ident = (name: string): string => name.replace(/\.(\w)/g, (_m, c: string) => c.toUpperCase()).replace(/[^A-Za-z0-9_]/g, '_');
 
 /** The law's own source and the weather projections it calls, their binding swapped for the in-module frame. */
 export function timedSources(): Map<string, string> {
