@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.147 (2026-12-13)
+
+- Release v0.1.147: 39 green commits since v0.1.146.
+- A room's King is not the world's
+- Titan quarantine admits at its commit
+- The arena stands its own brain
+- A brain row asks the ground
+
 ## v0.1.146 (2026-12-13)
 
 - Release v0.1.146: 33 green commits since v0.1.145.
