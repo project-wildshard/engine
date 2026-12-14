@@ -1,8 +1,15 @@
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946f326a2bd 100644
+index 98d1392d1919c46e4770599ec2ebf6e212fa8585..00cebb2f7e86263de84cd5204d8449b79d40e082 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
-@@ -118,6 +118,8 @@ type Brain = {
+@@ -112,12 +112,15 @@ type Brain = {
+   shares?: BrainShares
+   body?: BrainBody
+   track?: number
++  slots?: number
+   mount?: true
+   ground?: true
+   weather?: BrainWeather
    field?: BrainRows
    movers?: BrainRows & { count: number }
    prompt?: { labels: string[] }
@@ -11,7 +18,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
  }
  /**
   * HA18 (0.114): a posed body, for a fight whose body is no creature (the Titan's cloud): a `models/cloud-specimen.json`
-@@ -160,7 +162,9 @@ const between = (least: number, most: number): GenericSchema<number> =>
+@@ -160,7 +163,9 @@ const between = (least: number, most: number): GenericSchema<number> =>
    pipe(number(), finite(), minValue(least), maxValue(most))
  const count = (least: number, most: number): GenericSchema<number> =>
    pipe(number(), integer(), minValue(least), maxValue(most))
@@ -22,7 +29,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
  const coord = between(-CELL_HALF, CELL_HALF)
  const flat: GenericSchema<[number, number]> = tuple([coord, coord])
  const ref = pipe(string(), minLength(ONE), maxLength(MAX_ID))
-@@ -253,6 +257,7 @@ const BRAIN_ENTRIES: Readonly<{
+@@ -253,6 +258,7 @@ const BRAIN_ENTRIES: Readonly<{
    clamp: 11
    tie: 12
    seal: 13
@@ -30,7 +37,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
  }> = Object.freeze({
    reset: 1,
    intro: 2,
-@@ -270,9 +275,12 @@ const BRAIN_ENTRIES: Readonly<{
+@@ -270,9 +276,12 @@ const BRAIN_ENTRIES: Readonly<{
    // HA18 (0.114): the brain's prompt was pressed (a brain with a `prompt` only; `arg` the presser's seat, 1 mounted;
    // `flag` 1 while the encounter's reward stands untaken)
    tie: 12,
@@ -45,7 +52,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
  })
  
  /**
-@@ -337,9 +345,26 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+@@ -337,13 +346,35 @@ function pieceFields(brain: Readonly<Brain>): string[] {
        `add.${String(slot)}.x`,
        `add.${String(slot)}.z`,
      ]),
@@ -69,10 +76,20 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
 +  return [...(brain.prompt === undefined ? ['boss'] : []), 'night', ...heights]
 +}
 +
++/** The add slots a brain's frame carries: its `slots`, else all 16. */
++function addSlots(brain: Readonly<Brain>): number {
++  return brain.slots ?? MAX_ADDS
++}
++
  /** A brain's whole field list: its memory, the call's fields, its marks and the add slots. */
  function brainFields(brain: Readonly<Brain>): string[] {
    const adds: string[] = []
-@@ -357,11 +382,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
+-  for (let slot = NONE; slot < MAX_ADDS; slot += ONE) {
++  for (let slot = NONE; slot < addSlots(brain); slot += ONE) {
+     adds.push(`add.${String(slot)}.alive`, `add.${String(slot)}.hidden`)
+   }
+   return [
+@@ -357,11 +388,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
    ]
  }
  
@@ -94,7 +111,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
    )
  }
  
-@@ -416,7 +448,7 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -416,7 +454,7 @@ const BrainSchema: GenericSchema<Brain> = pipe(
      // The most verbs one call writes (each takes six channels: `verb.i` and `verb.i.1` to `verb.i.5`)
      verbs: count(ONE, MAX_VERBS),
      memory: pipe(
@@ -103,7 +120,17 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
        minLength(ONE),
        maxLength(MAX_MEMORY),
      ),
-@@ -453,6 +485,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -435,6 +473,9 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+     // HA18 (0.114): the first `track` add slots' x and z ride the frame (`add.h.x`, `add.h.z`): a count, not all 16, since
+     // the frame is tight (the Titan's 165 memory slots leave room for his 3 riders' positions only)
+     track: exactOptional(count(ONE, MAX_ADDS)),
++    // HA18 (0.115): the add slots the frame carries (`add.h.alive`, `add.h.hidden`), all 16 unsaid: a brain that
++    // shares a module (Pine's Antler King, three thralls at most) keeps its frame to the adds it calls
++    slots: exactOptional(count(ONE, MAX_ADDS)),
+     // HA18 (0.114): the target's seat (`mounted`) and the `dismount` and `steed` verbs
+     mount: exactOptional(literal(true)),
+     // HA18 (0.114): the brain asks the host the ground's height under a point (the Titan: under the spear's point and
+@@ -453,6 +494,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
          labels: pipe(array(label), minLength(ONE), maxLength(MAX_PROMPTS)),
        }),
      ),
@@ -116,7 +143,19 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
    }),
    check(
      (row: Brain): boolean =>
-@@ -544,8 +582,12 @@ const BRAIN_VERBS: Readonly<{
+@@ -460,6 +507,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+         .size === row.memory.length,
+     'each memory field once',
+   ),
++  check(
++    (row: Brain): boolean =>
++      row.track === undefined || row.track <= (row.slots ?? MAX_ADDS),
++    "a brain tracks no more adds than its frame's slots",
++  ),
+   check(
+     (row: Brain): boolean =>
+       joined(brainFields(row), row.shares?.fields).length <= MAX_NAMES &&
+@@ -544,8 +596,12 @@ const BRAIN_VERBS: Readonly<{
    heart: 47
    strike: 48
    arm: 49
@@ -130,7 +169,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
    steer: 1,
    // [seconds]
    attack: 2,
-@@ -646,8 +688,23 @@ const BRAIN_VERBS: Readonly<{
+@@ -646,8 +702,23 @@ const BRAIN_VERBS: Readonly<{
    // the saddle when it lands (`mount`)]
    strike: 48,
    // [on, disarm first]: the encounter armed (on 1; disarmed first when the second is 1) or disarmed (0): a brain with a
@@ -155,3 +194,11 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946
  })
  
  /**
+@@ -755,6 +826,7 @@ function brainStrikeErrors(
+ }
+ 
+ export {
++  addSlots,
+   BRAIN_ENTRIES,
+   brainEntries,
+   BRAIN_FIELDS,

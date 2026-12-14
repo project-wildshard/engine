@@ -199,7 +199,7 @@ const MIN_PUSH = 0.1;
 /** The most `again` rounds one entry takes, so a module that never stops asking is refused. */
 const MAX_ROUNDS = 16;
 const VERB_ARGS = 5;
-/** Add slots the frame carries (`add.h.alive`, `add.h.hidden`). */
+/** Add slots a frame carries (`add.h.alive`, `add.h.hidden`) when its brain says no `slots` (HA18 0.115). */
 const ADD_SLOTS = 16;
 
 /** One verb as written: its id and its five arguments. */
@@ -381,6 +381,7 @@ export interface BrainFight<A extends EncounterBody> {
  */
 export function brainFight<A extends EncounterBody>(rows: BrainFightRows, program: BrainProgram, random: Rng, ports: EncounterPorts<A>): BrainFight<A> {
   const { brain, ground } = rows;
+  const slots = brain.slots ?? ADD_SLOTS;
   const driven = rows.hazards.filter(row => row.drive === 'brain');
   const state: DrivenState[] = driven.map(() => ({ latched: false, cooldown: 0 }));
   let king: A | null = null, adds: BrainAdd<A>[] = [], shield = false;
@@ -490,7 +491,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
 
   /** The lowest add slot no live add holds: the brain counts the same way. */
   const freeSlot = (): number => {
-    for (let slot = 0; slot < ADD_SLOTS; slot++) if (!adds.some(row => row.handle === slot)) return slot;
+    for (let slot = 0; slot < slots; slot++) if (!adds.some(row => row.handle === slot)) return slot;
     throw new Error('Encounter brain stood more adds than its slots');
   };
 
@@ -728,7 +729,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       ...(brain.decision === true && king !== null && ports.decision !== undefined ? { decision: ports.decision.snapshot(king) } : {}) }),
     restore: (input, find) => {
       const saved = v.parse(ContinuationSchema, input);
-      if (saved.hazards.length !== state.length || saved.adds.some(add => add.handle >= ADD_SLOTS)) throw new Error('Incompatible encounter brain continuation');
+      if (saved.hazards.length !== state.length || saved.adds.some(add => add.handle >= slots)) throw new Error('Incompatible encounter brain continuation');
       const ids = [...(saved.king === null ? [] : [saved.king]), ...saved.adds.map(add => add.id)];
       if (new Set(ids).size !== ids.length) throw new Error('Duplicate encounter brain body');
       const bodies = new Map(ids.map(id => { const body = find(id); if (body === null) throw new Error('Missing encounter brain body'); return [id, body] as const; }));

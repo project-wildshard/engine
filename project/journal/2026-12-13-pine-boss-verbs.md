@@ -66,3 +66,13 @@ on build's on his own encounter row's brain and module. Pine's build
 was also the first to parse his brain row through the schema, and the
 memory bound (1e6) refused his stream states; the format branch lifts a
 slot's initial to any 32-bit state, and the patch here follows it.
+
+## pine-boss-2: the King shares Pine's life module
+
+Pine's boss-on build was refused: ten sim modules, and a level runs
+nine (`SCRIPT_LIMITS.instances`, a real budget, as king-full-5 found for
+Nalati). So the King's law folds into Pine's life module by `shares`.
+The joined frame was over 256 fields and channels, so two cuts, both
+proven by the compares: a brain says its add `slots` (format 0.115;
+the King's are his law's three), and the King's verbs go 24 to 20 (18
+at most in the compares). The AS law's pins are refrozen.

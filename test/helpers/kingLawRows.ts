@@ -34,7 +34,7 @@ export interface KingLawInputs {
 }
 
 const ARGS = 'abcde';
-const ident = (name: string): string => name.replace(/\.(\w)/g, (_m, c: string) => c.toUpperCase()).replace(/[^A-Za-z0-9_]/g, '_');
+const ident = (name: string): string => name.replaceAll(/\.(\w)/g, (_m, c: string) => c.toUpperCase()).replaceAll(/[^A-Za-z0-9_]/g, '_');
 
 /** The brain's frame names by the aliases its module's binding carries: memory `m<i>`, marks `mark<i>`, verb channels
  *  `v<i>` and `v<i>a`..`v<i>e`, the rest camel-cased (`add.0.alive` is `add0Alive`). */
@@ -57,10 +57,10 @@ export function kingLawRowsSource(inputs: KingLawInputs, brain: Brain): string {
   const i32s = (xs: readonly (number | string)[]): string => `memory.data<i32>([${xs.map(String).join(',')}])`;
   const at = new Map(brain.memory.map((slot, i) => [slot.field, i] as const));
   const slot = (field: string): number => { const i = at.get(field); if (i === undefined) throw new Error(`The King's memory has no ${field}`); return i; };
-  const mark = (name: string): number => { const i = brain.marks.indexOf(name); if (i < 0) throw new Error(`The King has no mark ${name}`); return i; };
-  const mode = (name: string): number => { const i = D.modes.indexOf(name); if (i < 0) throw new Error(`The King has no mode ${name}`); return i; };
+  const mark = (name: string): number => { const i = brain.marks.indexOf(name); if (i === -1) throw new Error(`The King has no mark ${name}`); return i; };
+  const mode = (name: string): number => { const i = D.modes.indexOf(name); if (i === -1) throw new Error(`The King has no mode ${name}`); return i; };
   const action = (move: string): number => row.actions[move] ?? 0;
-  const strike = (id: string): number => { const i = brain.strikes.indexOf(id); if (i < 0) throw new Error(`The King has no strike ${id}`); return i; };
+  const strike = (id: string): number => { const i = brain.strikes.indexOf(id); if (i === -1) throw new Error(`The King has no strike ${id}`); return i; };
   const rings = Math.max(...F.phases.map(phase => phase.rings)), adds = row.lanes.count, track = brain.track ?? 0;
   if (track !== adds) throw new Error('The King tracks one add a lane');
   const lines: string[] = ['// HA18 (pine-boss-2, generated from the rows): the Antler King\'s numbers and his brain\'s slots.',
@@ -68,7 +68,7 @@ export function kingLawRowsSource(inputs: KingLawInputs, brain: Brain): string {
   const out = (entries: Readonly<Record<string, string>>): void => { lines.push(`export const ${Object.entries(entries).map(([k, v]) => `${k}=${v}`).join(',')};`); };
   // the memory: every slot by name, its frame field and channel, its initial value
   lines.push(`export const MEMORY:i32=${String(brain.memory.length)},VERBS:i32=${String(brain.verbs)},MARKS:i32=${String(brain.marks.length)},ADDS:i32=${String(adds)},RINGS:i32=${String(rings)},HAZARDS:i32=${String(F.hazards.count)};`);
-  lines.push(`export const ${brain.memory.map((s, i) => `M_${s.field.replace(/[^A-Za-z0-9]/g, '_')}:i32=${String(i)}`).join(',')};`);
+  lines.push(`export const ${brain.memory.map((s, i) => `M_${s.field.replaceAll(/[^A-Za-z0-9]/g, '_')}:i32=${String(i)}`).join(',')};`);
   lines.push(`export const MEM_F:usize=${i32s(brain.memory.map((_s, i) => `F.m${String(i)}`))},MEM_C:usize=${i32s(brain.memory.map((_s, i) => `C.m${String(i)}`))};`);
   lines.push(`export const MARK_F:usize=${i32s(brain.marks.map((_m, i) => `F.mark${String(i)}`))};`);
   lines.push(`export const VERB_C:usize=${i32s(Array.from({ length: brain.verbs }, (_v, i) => [`C.v${String(i)}`, ...[...ARGS].map(a => `C.v${String(i)}${a}`)]).flat())};`);
@@ -123,5 +123,5 @@ export function kingLawRowsSource(inputs: KingLawInputs, brain: Brain): string {
   const lane = (key: keyof KingLane): string => f64s([inputs.lanes.boss, inputs.lanes.add].map(l => Number(l[key])));
   out({ L_LEAD: lane('lead'), L_LENGTH: lane('length'), L_WIDTH: lane('width'), L_OVER: lane('overshoot'), L_SPEED: lane('speed'), L_DELAY: lane('delay'),
     L_SKID: lane('skid'), L_ACTIVE: lane('active'), L_COOL: lane('cooldown'), L_COOLS: lane('cools') });
-  return lines.join('\n') + '\n';
+  return `${lines.join('\n')}\n`;
 }

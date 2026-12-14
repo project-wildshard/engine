@@ -36,7 +36,9 @@ const CORE = ['here', 'sealed', 'sealK', 'darkK', 'glow', 'invuln', 'lockHp', 'w
 const IDLE = 0, WINDUP = 1, ACTIVE = 2, RECOVER = 3, COOLDOWN = 4;
 /** The strikes the law lands, by the brain's `strikes` index. */
 const SWEEP = 0, ROOTS = 1, LANTERN = 2, LANE_BOSS = 3, LANE_ADD = 4;
-const MAX_VERBS = 24;
+/** The most verbs one call writes: 18 at most in the compares (lane pine-boss-2); 20 leaves room and keeps the King's
+ *  frame inside Pine's life module's (his module shares it, `shares`), whose channels 24 verbs overflow. */
+const MAX_VERBS = 20;
 
 /** The decision fields' marks, then the action field. */
 function marksOf(row: RoamingEncounterRow): string[] {
@@ -59,7 +61,8 @@ export function groundLawBrain(rows: GroundLawRows, program = 'ground-law'): Bra
   ];
   return { program, think: 1, verbs: MAX_VERBS, memory, marks: marksOf(row), views: [...VIEWS], lines: [],
     strikes: [`${row.strikePrefix}${fight.strike.id}`, `${row.strikePrefix}${fight.rings.strike}`, `${row.strikePrefix}${fight.hazards.strike}`, row.lanes.boss, row.lanes.add],
-    track: row.lanes.count, ground: true, presence: true, decision: true };
+    // his add slots are his law's add list's (`add.k.*`): a thrall leaves the list as it falls
+    track: row.lanes.count, slots: row.lanes.count, ground: true, presence: true, decision: true };
 }
 
 type Frame = Readonly<Record<string, number>>;

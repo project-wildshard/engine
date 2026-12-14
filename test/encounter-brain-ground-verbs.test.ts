@@ -30,7 +30,7 @@ function body(id:string,log:string[]):Body{
     startAttack:s=>{log.push(`${id} attack ${s}`);},cancelAttack:()=>{log.push(`${id} cancel`);},setMotion:(y,s,t)=>{log.push(`${id} steer ${y} ${s} ${t}`);},
     place:()=>undefined,headWorld:out=>out.set(0,2,0),applyDamage:()=>true};
 }
-function fight(program:BrainProgram,state:{boss:'dormant'|'armed'}={boss:'dormant'}){
+function fight(program:BrainProgram,state:{boss:'dormant'|'armed'}={boss:'dormant'},brain:Brain=BRAIN){
   const log:string[]=[],king=body('king',log),thrall=body('thrall',log),player=new Vector3(3,0,4);
   thrall.position.set(7,0,-2);
   const ports:EncounterPorts<Body>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:on=>{log.push(`seal ${on}`);}},
@@ -45,7 +45,7 @@ function fight(program:BrainProgram,state:{boss:'dormant'|'armed'}={boss:'dorman
     shove:{knock:(x,z,speed)=>{log.push(`knock ${x} ${z} ${speed}`);},clamp:(x,z)=>{log.push(`clamp ${x} ${z}`);}},
     decision:{restart:a=>{log.push(`restart ${a.id}`);},fighting:(a,on)=>{log.push(`fighting ${a.id} ${on}`);},phase:(a,p)=>{log.push(`phase ${a.id} ${p}`);},
       snapshot:a=>`saved ${a.id}`,restore:(a,saved)=>{log.push(`restored ${a.id} ${saved}`);}}};
-  const encounter=brainFight({brain:BRAIN,hazards:[],ground:0,strikeShapes:['arc','ring','lane']},program,new Rng(1),ports);
+  const encounter=brainFight({brain,hazards:[],ground:0,strikeShapes:['arc','ring','lane']},program,new Rng(1),ports);
   return {log,king,thrall,encounter,player};
 }
 
@@ -112,4 +112,15 @@ test('HA18 (0.115): the frame reads the focus point the host names, and the pres
   const frame=program.frames.at(-1)?.frame;
   expect([frame?.['headX'],frame?.['headY'],frame?.['headZ']]).toEqual([1,1.5,2]);
   expect(BRAIN_ENTRIES.presence).toBe(14);
+});
+
+test('HA18 (0.115): a brain with `slots` frames only those adds, and stands no more',()=>{
+  // Pine's Antler King (lane pine-boss-2) shares Pine's life module: his frame carries his three thralls' slots and one more
+  const brain:Brain={...BRAIN,slots:2},two=verbs([V.add,0,1,0,0],[V.add,0,2,0,0]),three=verbs([V.add,0,1,0,0],[V.add,0,2,0,0],[V.add,0,3,0,0]);
+  expect(brainFrame(brain).fields.filter(name=>name.endsWith('.alive'))).toEqual(['add.0.alive','add.1.alive']);
+  fight(stub({reset:()=>two}),{boss:'armed'},brain).encounter.script.reset(0);
+  expect(()=>{ fight(stub({reset:()=>three}),{boss:'armed'},brain).encounter.script.reset(0); }).toThrow('Encounter brain stood more adds than its slots');
+  expect(()=>{ fight(stub({reset:()=>three}),{boss:'armed'}).encounter.script.reset(0); }).not.toThrow();
+  expect(()=>{ fight(stub({}),{boss:'armed'},brain).encounter.restore({version:1,memory:[-1,0],king:null,adds:[{id:'thrall',handle:2}],hazards:[],shield:false,hidden:false},()=>null); })
+    .toThrow('Incompatible encounter brain continuation');
 });
