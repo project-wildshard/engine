@@ -29,11 +29,17 @@ import { kingLane, kingLawModule } from './kingLawModule';
 export const FIGHT = 'pine.king';
 const CLEARING = { x: 150, z: -30 };
 
-const directory = builtFolder('pine-hollow'), product = await loadHeadlessFolder(directory), shard = product.shardfile;
-const descriptor = outputDescriptor(shard);
-if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
-const assets = new Map(serverInputFiles(descriptor.index.files, shard)
-  .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+/** A built Pine product: its folder, its shard file and the asset bytes a server reads. */
+export interface PineProduct { readonly product: Awaited<ReturnType<typeof loadHeadlessFolder>>; readonly shard: Awaited<ReturnType<typeof loadHeadlessFolder>>['shardfile']; readonly assets: Map<string, Uint8Array> }
+/** Load a built Pine product folder (CI's built product by default). */
+export async function pineProduct(directory = builtFolder('pine-hollow')): Promise<PineProduct> {
+  const product = await loadHeadlessFolder(directory), shard = product.shardfile, descriptor = outputDescriptor(shard);
+  if (descriptor === undefined) throw new Error('Missing admitted pine-hollow output');
+  const assets = new Map(serverInputFiles(descriptor.index.files, shard)
+    .map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
+  return { product, shard, assets };
+}
+const PINE = await pineProduct(), { shard, assets } = PINE;
 const rapier: Rapier = await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
 /** The King's group: his body and his thralls, by id. */
 export const GROUP = shard.creatures.spawns.filter(row => row.group === FIGHT).map(row => row.id).sort();
@@ -51,8 +57,8 @@ export function lendReference(opts: { readonly breakLane?: boolean } = {}): () =
 }
 
 /** A world of Pine's product, fresh or restored from a save. */
-export function world(snapshot?: string): Promise<NativeHeadlessResident> {
-  return createNativeHeadlessResident({ shard, assets, rapier, product }, snapshot);
+export function world(snapshot?: string, pine: PineProduct = PINE): Promise<NativeHeadlessResident> {
+  return createNativeHeadlessResident({ shard: pine.shard, assets: pine.assets, rapier, product: pine.product }, snapshot);
 }
 
 /** The encounter as either side owns it: its state, phase, attempts and body. */
@@ -80,8 +86,8 @@ function bodyLine(host: SimHost, id: string): string {
 interface Pilot { tick: number; won: number; out: number; lantern: [number, number] | null }
 
 /** One side's run: its lines, a save at `saveAt` (the world saved and a fresh one restored from it). */
-export async function play(opts: { readonly saveAt?: number; readonly ticks?: number } = {}): Promise<string[]> {
-  let live = await world();
+export async function play(opts: { readonly saveAt?: number; readonly ticks?: number; readonly product?: PineProduct } = {}): Promise<string[]> {
+  let live = await world(undefined, opts.product);
   const lines: string[] = [], pilot: Pilot = { tick: 0, won: -1, out: -1, lantern: null }, end = opts.ticks ?? 9000;
   try {
     const clock = live.host.dayClock; if (clock === undefined) throw new Error('No day');
@@ -120,7 +126,7 @@ export async function play(opts: { readonly saveAt?: number; readonly ticks?: nu
       lines.push(`${tick} ${after.split(' hp')[0] ?? ''} || ${words} || ${GROUP.map(id => bodyLine(host, id)).join(' | ')} || p${[player.position.x, player.position.y, player.position.z].map(num).join(',')} hp${player.health.attributes.health}`);
       if (opts.saveAt === tick) {
         const saved = serializeSimSnapshot(snapshotSimHostBytes(host));
-        live.dispose(); live = await world(saved);
+        live.dispose(); live = await world(saved, opts.product);
         shardRows(live.host).calls.splice(0);
       }
       if (pilot.out >= 0 && tick - pilot.out > 600) break;

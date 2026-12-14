@@ -1,5 +1,5 @@
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368dde01521 100644
+index 98d1392d1919c46e4770599ec2ebf6e212fa8585..bc1d83871830395da73bbf9ffe9da946f326a2bd 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
 @@ -118,6 +118,8 @@ type Brain = {
@@ -11,7 +11,18 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
  }
  /**
   * HA18 (0.114): a posed body, for a fight whose body is no creature (the Titan's cloud): a `models/cloud-specimen.json`
-@@ -253,6 +255,7 @@ const BRAIN_ENTRIES: Readonly<{
+@@ -160,7 +162,9 @@ const between = (least: number, most: number): GenericSchema<number> =>
+   pipe(number(), finite(), minValue(least), maxValue(most))
+ const count = (least: number, most: number): GenericSchema<number> =>
+   pipe(number(), integer(), minValue(least), maxValue(most))
+-const value = between(-BOUND, BOUND)
++// HA18 (0.115): a memory slot may start a seeded stream (mulberry32): any unsigned 32-bit state
++const MAX_STATE = 4_294_967_295
++const initial = between(-BOUND, MAX_STATE)
+ const coord = between(-CELL_HALF, CELL_HALF)
+ const flat: GenericSchema<[number, number]> = tuple([coord, coord])
+ const ref = pipe(string(), minLength(ONE), maxLength(MAX_ID))
+@@ -253,6 +257,7 @@ const BRAIN_ENTRIES: Readonly<{
    clamp: 11
    tie: 12
    seal: 13
@@ -19,7 +30,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
  }> = Object.freeze({
    reset: 1,
    intro: 2,
-@@ -270,9 +273,12 @@ const BRAIN_ENTRIES: Readonly<{
+@@ -270,9 +275,12 @@ const BRAIN_ENTRIES: Readonly<{
    // HA18 (0.114): the brain's prompt was pressed (a brain with a `prompt` only; `arg` the presser's seat, 1 mounted;
    // `flag` 1 while the encounter's reward stands untaken)
    tie: 12,
@@ -34,7 +45,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
  })
  
  /**
-@@ -337,9 +343,26 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+@@ -337,9 +345,26 @@ function pieceFields(brain: Readonly<Brain>): string[] {
        `add.${String(slot)}.x`,
        `add.${String(slot)}.z`,
      ]),
@@ -61,7 +72,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
  /** A brain's whole field list: its memory, the call's fields, its marks and the add slots. */
  function brainFields(brain: Readonly<Brain>): string[] {
    const adds: string[] = []
-@@ -357,11 +380,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
+@@ -357,11 +382,18 @@ function brainFields(brain: Readonly<Brain>): string[] {
    ]
  }
  
@@ -83,7 +94,16 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
    )
  }
  
-@@ -453,6 +483,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -416,7 +448,7 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+     // The most verbs one call writes (each takes six channels: `verb.i` and `verb.i.1` to `verb.i.5`)
+     verbs: count(ONE, MAX_VERBS),
+     memory: pipe(
+-      array(strictObject({ field: name, initial: value })),
++      array(strictObject({ field: name, initial })),
+       minLength(ONE),
+       maxLength(MAX_MEMORY),
+     ),
+@@ -453,6 +485,12 @@ const BrainSchema: GenericSchema<Brain> = pipe(
          labels: pipe(array(label), minLength(ONE), maxLength(MAX_PROMPTS)),
        }),
      ),
@@ -96,7 +116,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
    }),
    check(
      (row: Brain): boolean =>
-@@ -544,8 +580,12 @@ const BRAIN_VERBS: Readonly<{
+@@ -544,8 +582,12 @@ const BRAIN_VERBS: Readonly<{
    heart: 47
    strike: 48
    arm: 49
@@ -110,7 +130,7 @@ index 98d1392d1919c46e4770599ec2ebf6e212fa8585..c184807240eb2612e9efb374c45f2368
    steer: 1,
    // [seconds]
    attack: 2,
-@@ -646,8 +686,23 @@ const BRAIN_VERBS: Readonly<{
+@@ -646,8 +688,23 @@ const BRAIN_VERBS: Readonly<{
    // the saddle when it lands (`mount`)]
    strike: 48,
    // [on, disarm first]: the encounter armed (on 1; disarmed first when the second is 1) or disarmed (0): a brain with a

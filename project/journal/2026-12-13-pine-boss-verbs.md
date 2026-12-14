@@ -59,3 +59,10 @@ first full run, saved in phase II and III too, and a faster lane in the rows
 turns the compare red, so the module is what runs. Two traps on the way: AS
 reads `4|8` as an i64 where an f64 argument is wanted, and a scope lends one
 asset map, so the module's bytes join the world's map instead of their own.
+
+The harness now takes any built Pine product, so the brief's Pine
+off-vs-on compare runs here: the off build's King on the old host, the
+on build's on his own encounter row's brain and module. Pine's build
+was also the first to parse his brain row through the schema, and the
+memory bound (1e6) refused his stream states; the format branch lifts a
+slot's initial to any 32-bit state, and the patch here follows it.
