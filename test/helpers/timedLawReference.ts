@@ -14,7 +14,7 @@ import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 /** Rider and line slots the law keeps (a line is three; a new one can stand while the last one's riders still fade). */
 export const TIMED_RIDERS = 6;
 export const TIMED_LINES = 3;
-const RIDER = ['on', 'seq', 'group', 'slot', 'dead', 'dying', 'fade', 'fadeTarget', 'quiet', 'fireT', 'steer', 'tx', 'tz', 'v', 'turn', 'fx'] as const;
+const RIDER = ['on', 'seq', 'group', 'slot', 'variant', 'dead', 'dying', 'fade', 'fadeTarget', 'quiet', 'fireT', 'steer', 'tx', 'tz', 'v', 'turn', 'fx'] as const;
 const LINE = ['on', 'seq', 'dir', 'mode', 's', 't', 'theta'] as const;
 const CYCLE = ['respawn', 'phase', 'kills', 'elapsed'] as const;
 const MOTION = ['x', 'z', 'vx', 'vz', 'first'] as const;
@@ -24,6 +24,8 @@ const VERBS_PER_ROUND = 20;
 const NIGHT_PHASES = ['dawn', 'day', 'golden', 'dusk', 'night'] as const;
 const FX_RETIRE = 1, FX_SHOOT = 2;
 
+/** The cycle's memory: `kills` by its plain name (the host reads the night's kills there), the rest under `c.`. */
+export const cycleKey = (name: (typeof CYCLE)[number]): string => name === 'kills' ? 'kills' : `c.${name}`;
 export const riderKey = (k: number, name: (typeof RIDER)[number]): string => `r${k}.${name}`;
 export const lineKey = (g: number, name: (typeof LINE)[number]): string => `g${g}.${name}`;
 
@@ -32,7 +34,7 @@ export function timedBrain(patrol: EncounterPatrolRows, motion: EncounterSchedul
   const actors = patrol.actors;
   if (actors === undefined) throw new Error('A timed brain needs its rider rows');
   const memory = [
-    ...CYCLE.map(name => ({ field: `c.${name}`, initial: name === 'respawn' || name === 'phase' ? -1 : 0 })),
+    ...CYCLE.map(name => ({ field: cycleKey(name), initial: name === 'respawn' || name === 'phase' ? -1 : 0 })),
     ...MOTION.map(name => ({ field: `m.${name}`, initial: motion.initial[name] ?? 0 })),
     { field: 'hold', initial: 0 },
     ...Array.from({ length: TIMED_LINES }, (_, g) => LINE.map(name => ({ field: lineKey(g, name), initial: 0 }))).flat(),
@@ -68,6 +70,10 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
         verbs.push([V.aim, out['dx'] ?? 0, out['dy'] ?? 0, out['dz'] ?? 0]);
         return { values: emit(mem, verbs), accept: () => undefined };
       }
+      if (signal === 'ask') {
+        ask(get, set, random, verbs);
+        return { values: emit(mem, verbs), accept: () => undefined };
+      }
       if (signal !== 'presence') return { values: {}, accept: () => undefined };
       const stage = get('stage');
       if (stage === 0) step(get, set, random);
@@ -100,14 +106,14 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
     const living = (): number => riders(get).filter(k => get(riderKey(k, 'dead')) !== 1).length;
     const ax = (k: number): number => get(`add.${k}.x`), az = (k: number): number => get(`add.${k}.z`);
     // the cycle's step: at most one each 100 ms (ProjectedState.step)
-    const elapsed = get('c.elapsed') + dt;
+    const elapsed = get(cycleKey('elapsed')) + dt;
     let stepDt = 0, values: Readonly<Record<string, number>> = {};
-    if (elapsed + 1e-9 < 0.1) set('c.elapsed', elapsed);
+    if (elapsed + 1e-9 < 0.1) set(cycleKey('elapsed'), elapsed);
     else {
-      const cycle = { respawn: get('c.respawn'), phase: get('c.phase'), kills: get('c.kills') };
+      const cycle = { respawn: get(cycleKey('respawn')), phase: get(cycleKey('phase')), kills: get('kills') };
       values = program.project(signals.cycle, { ...cycle, ...tick, living: living(), dt: elapsed }, random);
-      for (const name of ['respawn', 'phase', 'kills'] as const) { const value = values[name]; if (value !== undefined) set(`c.${name}`, value); }
-      set('c.elapsed', 0); stepDt = elapsed;
+      for (const name of ['respawn', 'phase', 'kills'] as const) { const value = values[name]; if (value !== undefined) set(cycleKey(name), value); }
+      set(cycleKey('elapsed'), 0); stepDt = elapsed;
     }
     if (stepDt > 0) {
       if (values['dissolve'] === 1) for (const k of riders(get)) setLaw(k, program.project(signals.dissolve, law(k)));
@@ -137,8 +143,8 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
       }
       const gone = (g: number): boolean => riders(get).filter(k => get(riderKey(k, 'group')) === g).every(k => get(riderKey(k, 'dead')) === 1 || get(`add.${k}.hidden`) === 1);
       const empty = lines(get).some(gone) ? 1 : 0;
-      const after = program.project(signals.empty, { respawn: get('c.respawn'), phase: get('c.phase'), kills: get('c.kills'), ...tick, living: living(), killed, empty });
-      for (const name of ['respawn', 'phase', 'kills'] as const) { const value = after[name]; if (value !== undefined) set(`c.${name}`, value); }
+      const after = program.project(signals.empty, { respawn: get(cycleKey('respawn')), phase: get(cycleKey('phase')), kills: get('kills'), ...tick, living: living(), killed, empty });
+      for (const name of ['respawn', 'phase', 'kills'] as const) { const value = after[name]; if (value !== undefined) set(cycleKey(name), value); }
       for (const g of [...lines(get)].reverse()) if (gone(g)) set(lineKey(g, 'on'), 0);
       const m = program.project(motion.signal, { ...motion.parameters, x: get('m.x'), z: get('m.z'), vx: get('m.vx'), vz: get('m.vz'), first: get('m.first'), dt: stepDt, px, pz });
       for (const name of MOTION) { const value = m[name]; if (value !== undefined) set(`m.${name}`, value); }
@@ -149,7 +155,8 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
   }
 
   /** A new line: its start, its slots' places, each rider stood with its first retry (the old `spawnLine`). */
-  function line(get: (key: string) => number, set: (key: string, value: number) => void, random: Rng | undefined, px: number, pz: number): void {
+  function line(get: (key: string) => number, set: (key: string, value: number) => void, random: Rng | undefined, px: number, pz: number,
+    size = count, captain = false): number[] {
     const free = Array.from({ length: TIMED_LINES }, (_, g) => g).find(g => get(lineKey(g, 'on')) === 0
       && !Array.from({ length: TIMED_RIDERS }, (_, k) => k).some(k => get(riderKey(k, 'on')) === 1 && get(riderKey(k, 'group')) === g));
     if (free === undefined) throw new Error('Timed law ran out of lines');
@@ -159,15 +166,46 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
     set(lineKey(free, 'on'), 1);
     set(lineKey(free, 'seq'), Math.max(0, ...Array.from({ length: TIMED_LINES }, (_, g) => get(lineKey(g, 'seq')))) + 1);
     let seq = Math.max(0, ...Array.from({ length: TIMED_RIDERS }, (_, k) => get(riderKey(k, 'seq'))));
-    for (let slot = 0; slot < count; slot++) {
+    const stood: number[] = [];
+    for (let slot = 0; slot < size; slot++) {
       const k = Array.from({ length: TIMED_RIDERS }, (_, at) => at).find(at => get(riderKey(at, 'on')) === 0 && get(riderKey(at, 'fx')) !== FX_RETIRE);
       if (k === undefined) throw new Error('Timed law ran out of rider slots');
       const retry = program.project(signals.retry, { first: 1 }, random);
-      const values: Record<string, number> = { ...patrol.member, quiet: 0, ...retry, on: 1, seq: ++seq, group: free, slot, steer: 0, tx: 0, tz: 0, v: 0, turn: 0, fx: 0 };
+      const values: Record<string, number> = { ...patrol.member, quiet: 0, ...retry, on: 1, seq: ++seq, group: free, slot, steer: 0, tx: 0, tz: 0, v: 0, turn: 0, fx: 0,
+        variant: slot === 0 && captain ? 1 : 0 };
       for (const name of RIDER) set(riderKey(k, name), values[name] ?? 0);
       // stood this step: said by an `add`, flagged by `steer` -1 until then
       set(riderKey(k, 'steer'), -1);
+      stood.push(k);
     }
+    return stood;
+  }
+
+  /** The host's asks (other fights borrow riders): one rider alone, a line, or a rider dissolved. */
+  function ask(get: (key: string) => number, set: (key: string, value: number) => void, random: Rng | undefined, verbs: number[][]): void {
+    const kind = get('arg'), flag = get('flag');
+    // an ask comes between steps: the last step's retired riders are gone, their slots free
+    for (let k = 0; k < TIMED_RIDERS; k++) if (get(riderKey(k, 'fx')) === FX_RETIRE) set(riderKey(k, 'fx'), 0);
+    if (kind === 1) {
+      const k = Array.from({ length: TIMED_RIDERS }, (_, at) => at).find(at => get(riderKey(at, 'on')) === 0);
+      if (k === undefined) throw new Error('Timed law ran out of rider slots');
+      const quiet = (flag & 8) !== 0 ? 1 : 0, variant = flag & 7;
+      const retry = program.project(signals.retry, { first: 1 }, random);
+      const seq = Math.max(0, ...Array.from({ length: TIMED_RIDERS }, (_, at) => get(riderKey(at, 'seq')))) + 1;
+      const values: Record<string, number> = { ...patrol.member, quiet, ...retry, on: 1, seq, group: -1, slot: 0, steer: 0, tx: 0, tz: 0, v: 0, turn: 0, fx: 0, variant };
+      for (const name of RIDER) set(riderKey(k, name), values[name] ?? 0);
+      verbs.push([V.add, variant, get('hitX'), get('hitZ'), get('hitY'), quiet]);
+    } else if (kind === 2) {
+      const stood = line(get, set, random, get('playerX'), get('playerZ'), flag > 0 ? flag : count, get('hitY') === 1);
+      for (const k of stood) {
+        const g = get(riderKey(k, 'group')), place = program.project(signals.slot, { ...params, ...Object.fromEntries((['dir', 'mode', 's', 't', 'theta'] as const).map(name => [name, get(lineKey(g, name))])), slot: get(riderKey(k, 'slot')) });
+        verbs.push([V.add, get(riderKey(k, 'variant')), place['x'] ?? 0, place['z'] ?? 0, place['yaw'] ?? 0]);
+        set(riderKey(k, 'steer'), 0);
+      }
+    } else if (kind === 3) {
+      if (get(riderKey(flag, 'on')) === 1) setLaw(flag, program.project(signals.dissolve, Object.fromEntries(RIDER_LAW.map(name => [name, get(riderKey(flag, name))]))));
+    } else throw new Error(`Timed law was asked ${kind}`);
+    function setLaw(k: number, out: Readonly<Record<string, number>>): void { for (const name of RIDER_LAW) { const value = out[name]; if (value !== undefined) set(riderKey(k, name), value); } }
   }
 
   /** The step's verbs, in the old host's order: every rider's memory, the new line's riders, then the effects in reverse. */
@@ -183,7 +221,7 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
     }
     for (const k of fresh) {
       const g = get(riderKey(k, 'group')), place = program.project(signals.slot, { ...params, ...Object.fromEntries((['dir', 'mode', 's', 't', 'theta'] as const).map(name => [name, get(lineKey(g, name))])), slot: get(riderKey(k, 'slot')) });
-      out.push([V.add, 0, place['x'] ?? 0, place['z'] ?? 0, place['yaw'] ?? 0]);
+      out.push([V.add, get(riderKey(k, 'variant')), place['x'] ?? 0, place['z'] ?? 0, place['yaw'] ?? 0]);
     }
     for (const k of [...order, ...fresh].reverse()) {
       const fx = get(riderKey(k, 'fx'));

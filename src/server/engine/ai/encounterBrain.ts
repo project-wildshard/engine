@@ -69,8 +69,8 @@ export interface EncounterPorts<A extends EncounterBody> {
     /** Shown and footed at the reset (its floor height). */
     readonly ready: (a: A, floorY: number) => void;
   };
-  /** Spawn the add for spot `i` at a world point and yaw. */
-  readonly spawnAdd: (i: number, x: number, z: number, yaw: number) => A;
+  /** Spawn the add for spot `i` at a world point and yaw (HA18 0.115: `quiet`, a roster brain's borrowed rider). */
+  readonly spawnAdd: (i: number, x: number, z: number, yaw: number, quiet?: boolean) => A;
   readonly player: { readonly position: Vector3; readonly dash: (x: number, z: number, seconds: number) => void };
   /** The target takes `damage` (through walls for hazards). */
   readonly hurt: (damage: number, throughWalls?: boolean) => void;
@@ -388,6 +388,11 @@ export interface BrainFight<A extends EncounterBody> {
   readonly presence: (dt: number) => void;
   readonly body: () => A | null;
   readonly adds: () => readonly A[];
+  /** HA18 (0.115): ask a roster brain (one with `variants`) for adds (1 one, 2 a line) or to dissolve one (3); returns
+   *  the adds it stood in answer. */
+  readonly ask: (kind: number, flag: number, at?: { readonly x: number; readonly y: number; readonly z: number }) => readonly A[];
+  /** HA18 (0.115): an add's handle (-1: not one of its adds). */
+  readonly addHandle: (add: A) => number;
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
   readonly restore: (saved: unknown, find: (id: string) => A | null) => void;
 }
@@ -538,7 +543,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     if (add === undefined) throw new Error(`Encounter brain ${what} from no add ${handle}`);
     return add.a;
   };
-  const _seat = new Vector3(), _aim = new Vector3(), _from = new Vector3();
+  const _seat = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _asked = new Vector3();
   let aimed: Vector3 | null = null;
   // the call loop, bound below once it is built (an arrow's `shot` entry is called while its `loose` verb applies)
   const calls = {} as { run: (entry: number, arg: number, flag: number, dt: number, hit?: Vector3) => { multiplier: number | undefined; focus: boolean } };
@@ -586,7 +591,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.add: {
           // HA18 (0.115): a brain with `variants` names its add's variant by index (the host stands that variant)
           if (brain.variants !== undefined && (!Number.isInteger(a) || a < 0 || a >= brain.variants.length)) throw new Error(`Encounter brain stood no variant ${a}`);
-          adds.push({ a: ports.spawnAdd(a, b, c, d), handle: freeSlot() });
+          adds.push({ a: ports.spawnAdd(a, b, c, d, e === 1), handle: freeSlot() });
           break;
         }
         case V.retire: {
@@ -783,6 +788,13 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       if (row === undefined) throw new Error('Encounter brain weighed a body not one of its adds');
       return run(BRAIN_ENTRIES.hit, scale, row.handle + 1, 0, point).multiplier ?? 1;
     }, adds: () => adds.map(row => row.a),
+    ask: (kind, flag, at) => {
+      if (brain.variants === undefined) throw new Error('Encounter brain has no roster to ask');
+      const before = new Set(adds.map(row => row.a));
+      run(BRAIN_ENTRIES.ask, kind, flag, 0, _asked.set(at?.x ?? 0, at?.y ?? 0, at?.z ?? 0));
+      return adds.filter(row => !before.has(row.a)).map(row => row.a);
+    },
+    addHandle: add => adds.find(row => row.a === add)?.handle ?? -1,
     continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
       adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
       shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }),

@@ -23,3 +23,15 @@ law, steering memory, roster, kills and each said line are equal. The
 brain saved and stood again at steps 300, 700 and 1500 plays on alike.
 A millimetre on one aim, or a steering column left unwritten, turns it
 red.
+
+## Later: the borrowers ask the brain (format 7d77d337)
+
+The old law lends its roster to other fights: the Titan's brain stands
+its quiet storm riders through it, and Qara Batyr his line. The brain
+now answers `ask` (16): `BrainFight.ask` calls it and returns the adds
+it stood; `addHandle` maps a body to its handle (dissolve asks by
+handle); the `add` verb's fifth number stands a quiet add, passed to
+`spawnAdd`. The reference answers all three asks, and the compare runs
+a borrowed quiet rider (later dissolved) and a captain's line of two
+beside the patrol's own: 9 riders, saves at 270, 700, 1500 and 2300.
+The reference's kills slot is now plainly `kills`: the host reads it.

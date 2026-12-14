@@ -49,7 +49,13 @@ function oldSide(seed: number) {
     }
   };
   const riders = () => law.riders.map(r => ({ id: r.a.entityId, variant: r.a.variant, hidden: r.a.hidden, law: { ...r.law.state }, mem: { ...r.a.mem }, slot: r.slot }));
-  return { player, bodies, said, step, riders, kills: () => law.killsTonight };
+  // what other fights borrow: a quiet rider alone (the Titan's), a line (a captain's), a rider dissolved
+  const borrow = {
+    rider: (x: number, z: number, yaw: number): void => { law.spawnRider({ x, z, yaw, variant: patrol.actors.variant, quiet: true }); },
+    line: (count: number): void => { law.spawnLine({ count, captain: true }); },
+    dissolve: (id: string): void => { const a = bodies.find(b => b.entityId === id); if (a !== undefined) law.dissolve(a); },
+  };
+  return { player, bodies, said, step, riders, borrow, kills: () => law.killsTonight };
 }
 
 /** The brain side: the same law as a bodiless brain, its riders adds, its arrows and tear the host's ports. */
@@ -95,7 +101,12 @@ function brainSide(seed: number, wrap: (program: BrainProgram) => BrainProgram =
     fight = brainFight({ brain, hazards: [], ground: 2 }, program, random, ports);
     fight.restore(saved, id => bodies.find(b => b.entityId === id) ?? null);
   };
-  return { player, bodies, said, step, riders, save, kills: () => fight.lane.column('c.kills')?.get() };
+  const borrow = {
+    rider: (x: number, z: number, yaw: number): void => { fight.ask(1, 8, { x, y: yaw, z }); },
+    line: (count: number): void => { fight.ask(2, count, { x: 0, y: 1, z: 0 }); },
+    dissolve: (id: string): void => { const a = bodies.find(b => b.entityId === id); if (a !== undefined) fight.ask(3, fight.addHandle(a)); },
+  };
+  return { player, bodies, said, step, riders, save, borrow, kills: () => fight.lane.column('kills')?.get() };
 }
 
 function run(saveAt?: number, wrap?: (program: BrainProgram) => BrainProgram) {
@@ -110,6 +121,11 @@ function run(saveAt?: number, wrap?: (program: BrainProgram) => BrainProgram) {
   };
   for (let i = 0; i < 240; i++) frame(0, 1);
   expect(old.riders().length).toBeGreaterThan(0);
+  // a borrowed quiet rider rides with them a while, then is dissolved
+  old.borrow.rider(-40, 10, 0.5); brain.borrow.rider(-40, 10, 0.5);
+  for (let i = 0; i < 60; i++) frame(0, 1);
+  const quiet = old.bodies.at(-1)?.entityId ?? '';
+  old.borrow.dissolve(quiet); brain.borrow.dissolve(quiet);
   // a rider falls in both worlds; then the player rides in among them, the cycle held; then dawn dissolves the line
   const victim = old.bodies[0], twin = brain.bodies[0];
   if (victim === undefined || twin === undefined) throw new Error('Missing rider');
@@ -121,8 +137,10 @@ function run(saveAt?: number, wrap?: (program: BrainProgram) => BrainProgram) {
   old.player.position.set(near.position.x - 20, 20, near.position.z); brain.player.position.copy(old.player.position);
   for (let i = 0; i < 360; i++) frame(1, 1);
   for (let i = 0; i < 720; i++) frame(0, 0);
-  // the next night stands a new line
-  for (let i = 0; i < 600; i++) frame(0, 1);
+  // the next night stands a new line, and a captain's line of two rides beside it
+  for (let i = 0; i < 300; i++) frame(0, 1);
+  old.borrow.line(2); brain.borrow.line(2);
+  for (let i = 0; i < 300; i++) frame(0, 1);
   return { old, brain };
 }
 
@@ -136,7 +154,7 @@ test('HA18 timed: the patrol as a brain plays the old law step for step, shots a
 }, 120_000);
 
 test('HA18 timed: saved mid-patrol and stood again, the brain plays on alike', () => {
-  run(300); run(700); run(1500);
+  run(270); run(700); run(1500); run(2300);
 }, 120_000);
 
 test('HA18 timed: a deliberate break in the brain turns the compare red', () => {

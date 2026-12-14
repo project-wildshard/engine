@@ -34,7 +34,7 @@ function fight(program:BrainProgram,brain:Brain=BRAIN){
   const log:string[]=[],stood:Body[]=[],player=new Vector3(3,0,4);
   const ports:EncounterPorts<Body>={arena:{floorAt:()=>0,pile:()=>undefined,clear:()=>undefined,drain:()=>undefined,inArena:()=>true,seal:()=>undefined},
     body:{spawn:()=>{throw new Error('a bodiless brain stands no body');},retire:()=>undefined,bind:()=>undefined,ready:()=>undefined},
-    spawnAdd:(spot,x,z,yaw)=>{const a=body(`${brain.variants?.[spot]??'spot'}${stood.length}`,log);a.position.set(x,1,z);a.yaw=yaw;stood.push(a);log.push(`stand ${a.id}`);return a;},
+    spawnAdd:(spot,x,z,yaw,quiet)=>{const a=body(`${brain.variants?.[spot]??'spot'}${stood.length}`,log);a.position.set(x,1,z);a.yaw=yaw;stood.push(a);log.push(`stand ${a.id}${quiet===true?' quiet':''}`);return a;},
     player:{position:player,dash:()=>undefined},hurt:()=>undefined,cut:()=>false,hazard:()=>undefined,rng:()=>0,feed:()=>undefined,
     views:{shot:(...n)=>{log.push(`shot ${n.join(',')}`);},tear:(...n)=>{log.push(`tear ${n.join(',')}`);}},
     rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),
@@ -97,4 +97,23 @@ test('HA18 (0.115): `lift` stands the body `who` names at its height; a stray ai
   // a bodiless brain's lift with no add chosen has nothing to move
   const bare=stub({reset:()=>verbs([V.lift,3])});
   expect(()=>{ fight(bare).encounter.script.reset(0); }).toThrow('Encounter brain lifted no body');
+});
+
+test('HA18 (0.115): the host asks a roster brain for adds; it answers with its own `add`s, a quiet one marked',()=>{
+  const program=stub({ask:frame=>frame['arg']===1?verbs([V.add,frame['flag']??0,frame['hitX']??0,frame['hitZ']??0,frame['hitY']??0,1])
+    :frame['arg']===2?verbs([V.add,1,1,1,0],[V.add,0,2,2,0]):{}});
+  const {log,encounter}=fight(program);
+  const one=encounter.ask(1,1,{x:4,y:0.5,z:6});
+  expect(one.map(a=>(a as Body).id)).toEqual(['captain0']);
+  expect(log).toEqual(['stand captain0 quiet']);
+  expect(program.frames[0]?.frame['hitY']).toBe(0.5);
+  const line=encounter.ask(2,0);
+  expect(line.map(a=>(a as Body).id)).toEqual(['captain1','rider2']);
+  expect(encounter.addHandle(line[1] as Body)).toBe(2);
+  expect(encounter.ask(3,2)).toEqual([]);
+  expect(program.frames.at(-1)?.frame['flag']).toBe(2);
+  expect(BRAIN_ENTRIES.ask).toBe(16);
+  const plain:Brain={...BRAIN};
+  delete (plain as {variants?:unknown}).variants;
+  expect(()=>fight(stub({}),plain).encounter.ask(1,0)).toThrow('Encounter brain has no roster to ask');
 });

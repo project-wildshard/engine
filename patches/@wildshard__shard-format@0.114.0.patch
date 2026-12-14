@@ -1,5 +1,5 @@
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index 98d1392d..b7155677 100644
+index 98d1392d..f4b6fd3b 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
 @@ -55,6 +55,7 @@ const MAX_MEMORY = 192
@@ -62,16 +62,17 @@ index 98d1392d..b7155677 100644
  const coord = between(-CELL_HALF, CELL_HALF)
  const flat: GenericSchema<[number, number]> = tuple([coord, coord])
  const ref = pipe(string(), minLength(ONE), maxLength(MAX_ID))
-@@ -253,6 +274,8 @@ const BRAIN_ENTRIES: Readonly<{
+@@ -253,6 +274,9 @@ const BRAIN_ENTRIES: Readonly<{
    clamp: 11
    tie: 12
    seal: 13
 +  presence: 14
 +  shot: 15
++  ask: 16
  }> = Object.freeze({
    reset: 1,
    intro: 2,
-@@ -270,9 +293,15 @@ const BRAIN_ENTRIES: Readonly<{
+@@ -270,9 +294,20 @@ const BRAIN_ENTRIES: Readonly<{
    // HA18 (0.114): the brain's prompt was pressed (a brain with a `prompt` only; `arg` the presser's seat, 1 mounted;
    // `flag` 1 while the encounter's reward stands untaken)
    tie: 12,
@@ -86,10 +87,15 @@ index 98d1392d..b7155677 100644
 +  // HA18 (0.115): an add's arrow is about to fly (a brain with `arrows` only; its `loose` verb asked): `arg` the add's
 +  // handle, `hitX`, `hitY`, `hitZ` its seat; the brain answers one `aim` verb (no answer: no arrow)
 +  shot: 15,
++  // HA18 (0.115): the host asks a roster brain (one with `variants`) for adds another fight borrows (the Titan's storm
++  // riders, a captain's line): `arg` 1 one add at `hitX`, `hitZ` facing `hitY`, of variant `flag` (+ 8: quiet, its
++  // law's own mark); 2 a line of `flag` adds (0: the brain's own count), led by a leader when `hitY` is 1; 3 the add
++  // of handle `flag` dissolved. The brain stands them by its own law (`add`, its memory), so its roster stays whole
++  ask: 16,
  })
  
  /**
-@@ -322,6 +351,34 @@ function memoryNames(brain: Readonly<Brain>): string[] {
+@@ -322,6 +357,34 @@ function memoryNames(brain: Readonly<Brain>): string[] {
    )
  }
  
@@ -124,7 +130,7 @@ index 98d1392d..b7155677 100644
  /** HA18 (0.114): the fields a brain's pieces add, after the add slots, so a brain without them keeps its frame. */
  function pieceFields(brain: Readonly<Brain>): string[] {
    const tracked = Array.from(
-@@ -337,13 +394,20 @@ function pieceFields(brain: Readonly<Brain>): string[] {
+@@ -337,13 +400,20 @@ function pieceFields(brain: Readonly<Brain>): string[] {
        `add.${String(slot)}.x`,
        `add.${String(slot)}.z`,
      ]),
@@ -146,13 +152,14 @@ index 98d1392d..b7155677 100644
      adds.push(`add.${String(slot)}.alive`, `add.${String(slot)}.hidden`)
    }
    return [
-@@ -357,11 +421,19 @@ function brainFields(brain: Readonly<Brain>): string[] {
+@@ -357,11 +427,21 @@ function brainFields(brain: Readonly<Brain>): string[] {
    ]
  }
  
 -/** The entries a brain answers: `tie` and `seal` only with a prompt (the encounter's threshold). */
 +/** The entries a brain answers: `tie` only with a prompt (the encounter's threshold), `seal` with a prompt or
-+ *  `presence` (a ground fight's seal is its law's), `presence` only with `presence`, `shot` only with `arrows`. */
++ *  `presence` (a ground fight's seal is its law's), `presence` only with `presence`, `shot` only with `arrows`, `ask`
++ *  only with `variants` (a roster brain). */
  function brainEntries(brain: Readonly<Brain>): string[] {
 +  const prompted = brain.prompt !== undefined
 +  const present = brain.presence === true
@@ -161,6 +168,7 @@ index 98d1392d..b7155677 100644
 +    seal: prompted || present,
 +    presence: present,
 +    shot: brain.arrows !== undefined,
++    ask: brain.variants !== undefined,
 +  }
    return Object.keys(BRAIN_ENTRIES).filter(
 -    (entry: string): boolean =>
@@ -169,7 +177,7 @@ index 98d1392d..b7155677 100644
    )
  }
  
-@@ -397,15 +469,18 @@ const SharesSchema: GenericSchema<BrainShares> = strictObject({
+@@ -397,15 +477,18 @@ const SharesSchema: GenericSchema<BrainShares> = strictObject({
  })
  
  const RowsSchema = { rows: ref, program: ref }
@@ -197,7 +205,7 @@ index 98d1392d..b7155677 100644
  
  const BrainSchema: GenericSchema<Brain> = pipe(
    strictObject({
-@@ -416,7 +491,7 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -416,7 +499,7 @@ const BrainSchema: GenericSchema<Brain> = pipe(
      // The most verbs one call writes (each takes six channels: `verb.i` and `verb.i.1` to `verb.i.5`)
      verbs: count(ONE, MAX_VERBS),
      memory: pipe(
@@ -206,7 +214,7 @@ index 98d1392d..b7155677 100644
        minLength(ONE),
        maxLength(MAX_MEMORY),
      ),
-@@ -435,6 +510,9 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -435,6 +518,9 @@ const BrainSchema: GenericSchema<Brain> = pipe(
      // HA18 (0.114): the first `track` add slots' x and z ride the frame (`add.h.x`, `add.h.z`): a count, not all 16, since
      // the frame is tight (the Titan's 165 memory slots leave room for his 3 riders' positions only)
      track: exactOptional(count(ONE, MAX_ADDS)),
@@ -216,7 +224,7 @@ index 98d1392d..b7155677 100644
      // HA18 (0.114): the target's seat (`mounted`) and the `dismount` and `steed` verbs
      mount: exactOptional(literal(true)),
      // HA18 (0.114): the brain asks the host the ground's height under a point (the Titan: under the spear's point and
-@@ -453,6 +531,21 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -453,6 +539,21 @@ const BrainSchema: GenericSchema<Brain> = pipe(
          labels: pipe(array(label), minLength(ONE), maxLength(MAX_PROMPTS)),
        }),
      ),
@@ -238,7 +246,7 @@ index 98d1392d..b7155677 100644
    }),
    check(
      (row: Brain): boolean =>
-@@ -460,6 +553,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -460,6 +561,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
          .size === row.memory.length,
      'each memory field once',
    ),
@@ -250,7 +258,7 @@ index 98d1392d..b7155677 100644
    check(
      (row: Brain): boolean =>
        joined(brainFields(row), row.shares?.fields).length <= MAX_NAMES &&
-@@ -544,8 +642,16 @@ const BRAIN_VERBS: Readonly<{
+@@ -544,8 +650,16 @@ const BRAIN_VERBS: Readonly<{
    heart: 47
    strike: 48
    arm: 49
@@ -268,7 +276,17 @@ index 98d1392d..b7155677 100644
    steer: 1,
    // [seconds]
    attack: 2,
-@@ -646,8 +752,32 @@ const BRAIN_VERBS: Readonly<{
+@@ -565,7 +679,8 @@ const BRAIN_VERBS: Readonly<{
+   view: 9,
+   // [line index]
+   line: 10,
+-  // [add spot, x, z, yaw]: its handle is the count of adds stood before it
++  // [add spot, x, z, yaw]: its handle is the count of adds stood before it (HA18 0.115: with `slots`, the lowest free
++  // one); a fifth number 1 stands it quiet (a roster brain's borrowed rider: the host draws it as its rows' quiet one)
+   add: 11,
+   // [add handle, or -1 for the body; 1 to forget a hidden add without retiring it]
+   retire: 12,
+@@ -646,8 +761,32 @@ const BRAIN_VERBS: Readonly<{
    // the saddle when it lands (`mount`)]
    strike: 48,
    // [on, disarm first]: the encounter armed (on 1; disarmed first when the second is 1) or disarmed (0): a brain with a
@@ -302,7 +320,7 @@ index 98d1392d..b7155677 100644
  })
  
  /**
-@@ -755,6 +885,7 @@ function brainStrikeErrors(
+@@ -755,6 +894,7 @@ function brainStrikeErrors(
  }
  
  export {
@@ -310,7 +328,7 @@ index 98d1392d..b7155677 100644
    BRAIN_ENTRIES,
    brainEntries,
    BRAIN_FIELDS,
-@@ -768,7 +899,9 @@ export {
+@@ -768,7 +908,9 @@ export {
  }
  export type {
    Brain,
