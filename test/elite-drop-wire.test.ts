@@ -5,7 +5,7 @@ import { actRoutes } from '../src/shared/engine/sim/actRoutes';
 import { eliteNetView } from '../src/shared/engine/sim/encounterRows';
 import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier, type Rapier } from '../src/shared/engine/physics/rapier';
-import { EliteCore, memoryElitePersistence, type EliteCoreEntry, type EliteCoreScript } from '../src/shared/game/eliteSystem';
+import { EliteCore, memoryElitePersistence, type EliteCoreEntry, type EliteCoreScript } from '../src/shared/game/elites/eliteSystem';
 import { eliteDrops } from '../src/server/game/quest/eliteDrops';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 

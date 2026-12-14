@@ -4,7 +4,7 @@
 import * as v from 'valibot';
 import { Vector3 } from 'three';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
-import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';
+import type { NativeEliteBindings } from '../elites/eliteRoster';
 import { landedBy } from '@wildshard/engine/combat/damageBook';
 import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';

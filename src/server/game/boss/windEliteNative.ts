@@ -4,7 +4,7 @@
 import * as v from 'valibot';
 import { Vector3 } from 'three';
 import { DiverBrain, readWindDiverSpec } from '@wildshard/engine/ai/diver';
-import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';
+import type { NativeEliteBindings } from '../elites/eliteRoster';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { canReach } from '@wildshard/engine/ai/reach';
@@ -15,7 +15,7 @@ import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterR
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { ELITE_MOMENTS, eliteMomentWord, eliteWindWord, sayFightView } from '@wildshard/engine/sim/shardRows';
 import { EliteFeatureSchema } from '@wildshard/format/eliteFeature';
-import type { EliteCore, EliteCoreRecord, EliteCoreScript } from '../../../shared/game/eliteSystem';
+import type { EliteCore, EliteCoreRecord, EliteCoreScript } from '../../../shared/game/elites/eliteSystem';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import type { EncounterIntake } from '../population/encounterIntake';
 import { readEncounterIntake } from '../population/encounterBook';

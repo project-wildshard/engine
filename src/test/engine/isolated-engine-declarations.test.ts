@@ -12,7 +12,7 @@ import {consumerDiagnostics} from './declarationConsumer';
 
 describe('isolated-engine-boot-trace-declarations',()=>{
 for(const name of ["client/boot/bootTrace"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -62,7 +62,7 @@ test('page aliases capture each original function once in order',()=>{
 
 describe('isolated-engine-constant-declarations',()=>{
 for(const name of ["shared/app/resources", "client/app/runtime", "client/blocks", "shared/core/fixedStep", "client/core/crossroads", "server/script/queries", "shared/script/state", "shared/script/host", "shared/script/effects", "client/saves/slots", "client/render/desktopReference", "client/practice/dummyMetadata", "shared/sim/snapshotPhysics", "client/ui/authoredDebugRows"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -85,8 +85,8 @@ test('engine constants retain borrowed owner and literal contracts',()=>{
 });
 
 describe('isolated-engine-lifetime-field-declarations',()=>{
-for(const name of ["client/ui/perfLap","client/ui/Feedback","client/ui/layers","client/ui/loadProgress","client/player/WaterLine","client/practice/TrainingArena","client/practice/playground/hud","shared/boot/timeline","client/app/ui","shared/ai/GroupBrain","client/ai/view/eliteEntry","shared/combat/Firearm","server/combat/contactWeapon","client/combat/view/Bow","client/combat/view/SweptMelee","client/combat/view/projectile"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+for(const name of ["client/ui/perfLap","client/ui/Feedback","client/ui/layers","client/ui/loadProgress","client/player/WaterLine","client/practice/TrainingArena","client/practice/playground/hud","shared/boot/timeline","client/app/ui","shared/ai/GroupBrain","client/game/elites/eliteEntry","shared/combat/Firearm","server/combat/contactWeapon","client/combat/view/Bow","client/combat/view/SweptMelee","client/combat/view/projectile"])test(`${name} emits isolated declarations`,()=>{
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -110,7 +110,7 @@ test('shared fields retain readonly owners and unknown blackboards',()=>{
 
 describe('isolated-engine-motion-default-declarations',()=>{
 for(const name of ["shared/ai/ambientForager","client/audio/SetScore","client/audio/ambience","client/combat/view/slashTrail","client/core/assets","client/core/ktx2","shared/physics/navmesh","shared/physics/terrain","client/player/Hands","client/player/Player","client/practice/DummyMotion","client/quest/view/ui","client/render/allocationBytes","client/render/viewmodelFeel"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -135,7 +135,7 @@ test('audio and motion defaults retain mutable values and omitted arguments',()=
 
 describe('isolated-engine-music-wire-declarations',()=>{
 for(const name of ["shared/player/swim","client/audio/Music","shared/script/groupStepV2","client/ui/icons"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -160,7 +160,7 @@ test('music, swimming and wire consumers retain their original signatures',()=>{
 
 describe('isolated-engine-native-constant-declarations',()=>{
 for(const name of ["client/ui/debugOptions","shared/world/interact/types","client/world/interact/kit","client/world/HorizonMatte","shared/physics/bodies","client/world/blenderArea","shared/world/interact/barrel"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -185,7 +185,7 @@ test('native constants retain literals and ownership',()=>{
 
 describe('isolated-engine-native-save-declarations',()=>{
 for(const name of ["shared/ai/diver","client/models/nativeGeometry","shared/quest/dialogueClock","shared/sim/moverLifecycle","shared/world/weather","shared/world/weatherContinuation"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -209,7 +209,7 @@ test('native save contracts retain closed fields and typed records',()=>{
 
 describe('isolated-engine-object-field-declarations',()=>{
 for(const name of ["client/entities/farHerd","client/explore/FreeCam","client/explore/fatLines","client/fx/LightPool","shared/physics/ropeChain","client/physics/ropeDeck","client/player/WeaponPickup","client/player/heldHandParts","client/world/Boundary","client/world/Grass","client/world/Terrain","client/world/backdropLayer","client/world/pond","client/world/skyRig","client/render/calibrationGpu","shared/physics/mover","client/quest/view"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -233,7 +233,7 @@ test('object fields retain their borrowed types and mutability',()=>{
 
 describe('isolated-engine-owner-default-declarations',()=>{
 for(const name of ["client/app/sceneOwnership","client/boot/lastEnd","client/core/deflate","client/physics/navmeshLoad","client/render/precompile","server/script/inputInboxV2","client/world/geometryKit","client/ui/ownership","client/audio/AmbienceBeds","client/audio/Audio","client/audio/Stems","client/core/worldDepth","client/input/InputService","client/render/graph/glslMaterial"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -256,15 +256,15 @@ test('owner defaults retain DOM, promise and unshared output laws',()=>{
 });
 
 describe('isolated-engine-pack-cable-declarations',()=>{
-for(const name of ["server/ai/eliteRoster","shared/ai/stalker","shared/sim/cableTraversal"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+for(const name of ["server/game/elites/eliteRoster","shared/ai/stalker","shared/sim/cableTraversal"])test(`${name} emits isolated declarations`,()=>{
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
 
 test('elite, pack and cable saves retain complete scalar and tuple laws',()=>{
  const consumer=resolve('src/test/engine/t4-isolated-engine-pack-cable-declarations-consumer.ts');
- let source="import type {NativeEliteProjection,NativeEliteRosterRows} from '../../server/engine/ai/eliteRoster';\nimport type {HowlerSpec,PouncerSpec} from '../../shared/engine/ai/stalker';\nimport type {CableLayout,ZiplineDriver} from '../../shared/engine/sim/cableTraversal';\nimport type {Vector3} from 'three';\ndeclare const projection:NativeEliteProjection; const saved=projection.snapshot();\nexport const from:[number,number,number]=saved.laneFrom; export const elapsed:number=saved.elapsed;\ndeclare const rows:NativeEliteRosterRows; export const version:number=rows.version;\ndeclare const howler:HowlerSpec; export const speed:number=howler.speeds.hunt;\ndeclare const pouncer:PouncerSpec; export const field:string=pouncer.fields.leap;\ndeclare const layout:CableLayout; export const point:Vector3=layout.a; point.set(0,1,0);\ndeclare const driver:ZiplineDriver; const riding=driver.snapshot(); export const velocity:number=riding.v;\n";
+ let source="import type {NativeEliteProjection,NativeEliteRosterRows} from '../../server/game/elites/eliteRoster';\nimport type {HowlerSpec,PouncerSpec} from '../../shared/engine/ai/stalker';\nimport type {CableLayout,ZiplineDriver} from '../../shared/engine/sim/cableTraversal';\nimport type {Vector3} from 'three';\ndeclare const projection:NativeEliteProjection; const saved=projection.snapshot();\nexport const from:[number,number,number]=saved.laneFrom; export const elapsed:number=saved.elapsed;\ndeclare const rows:NativeEliteRosterRows; export const version:number=rows.version;\ndeclare const howler:HowlerSpec; export const speed:number=howler.speeds.hunt;\ndeclare const pouncer:PouncerSpec; export const field:string=pouncer.fields.leap;\ndeclare const layout:CableLayout; export const point:Vector3=layout.a; point.set(0,1,0);\ndeclare const driver:ZiplineDriver; const riding=driver.snapshot(); export const velocity:number=riding.v;\n";
  const options:ts.CompilerOptions={strict:true,exactOptionalPropertyTypes:true,noUncheckedIndexedAccess:true,
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,
   types:[],skipLibCheck:true,noEmit:true};
@@ -281,7 +281,7 @@ test('elite, pack and cable saves retain complete scalar and tuple laws',()=>{
 
 describe('isolated-engine-parameter-declarations',()=>{
 for(const name of ["shared/ai/ambientFlight","shared/ai/director","client/audio/declaredBank","client/audio/synth","client/audio/util","client/boot/bytes","client/boot/prefetch","client/boot/titleArrival","client/core/KeepAlive","shared/core/workSlice","client/explore/setView","client/explore/viewPoint","client/fx/groundFx","client/models/interact","client/telemetry/health","shared/world/dayCycle"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -304,15 +304,15 @@ test('default parameters retain omission and typed input laws',()=>{
 });
 
 describe('isolated-engine-saved-declarations',()=>{
-for(const name of ["server/ai/eliteKernels","server/ai/grazer","server/ai/moves","server/ai/platform","server/ai/scriptBrain","client/audio/credits","client/boot/stuck","shared/combat/projectileContact","shared/core/frameCost","shared/core/memoryAttribution","client/core/tier","client/models/trainingDummy","client/models/weld","shared/physics/CharacterMotor","client/player/TouchControls","client/player/viewmodelTextures"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+for(const name of ["server/game/elites/eliteKernels","server/ai/grazer","server/ai/moves","server/ai/platform","server/ai/scriptBrain","client/audio/credits","client/boot/stuck","shared/combat/projectileContact","shared/core/frameCost","shared/core/memoryAttribution","client/core/tier","client/models/trainingDummy","client/models/weld","shared/physics/CharacterMotor","client/player/TouchControls","client/player/viewmodelTextures"])test(`${name} emits isolated declarations`,()=>{
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
 
 test('engine constants retain borrowed owner and literal contracts',()=>{
  const consumer=resolve('src/test/engine/t4-engine-constant-consumer.ts');
- let source="import {BRAIN_FIELD} from '../../server/engine/ai/scriptBrain';\nimport {PLAYER_BODY} from '../../shared/engine/physics/CharacterMotor';\nimport {sstep} from '../../client/engine/player/viewmodelTextures';\nimport type {NativeEliteKernelRow} from '../../server/engine/ai/eliteKernels';\nimport type {ActorMoveRunner} from '../../server/engine/ai/moves';\nimport type {StoppedProjectileSaved} from '../../shared/engine/combat/projectileContact';\nexport const speed:2=BRAIN_FIELD.speed;\nexport const weight:80=PLAYER_BODY.weight;\nexport const easing:(a:number,b:number,value:number)=>number=sstep;\nexport const move:ReturnType<ActorMoveRunner['snapshot']>={version:1,contract:'move',elapsed:0,angle:0,complete:false};\nexport const stopped:StoppedProjectileSaved={version:1,frame:0,stuck:[]};\ndeclare const elite:NativeEliteKernelRow;\nexport const pattern:'pouncer'|'howler'=elite.profile.pattern;\nexport const moveRecord:Record<string,unknown>=move;\nexport const stoppedRecord:Record<string,unknown>=stopped;\nexport const eliteRecord:Record<string,unknown>=elite;\nexport const stoppedValues=Object.values(stopped);\ntype StoppedAny=0 extends (1 & typeof stoppedValues[number])?true:false;\nexport const typedStopped:StoppedAny=false;\n";
+ let source="import {BRAIN_FIELD} from '../../server/engine/ai/scriptBrain';\nimport {PLAYER_BODY} from '../../shared/engine/physics/CharacterMotor';\nimport {sstep} from '../../client/engine/player/viewmodelTextures';\nimport type {NativeEliteKernelRow} from '../../server/game/elites/eliteKernels';\nimport type {ActorMoveRunner} from '../../server/engine/ai/moves';\nimport type {StoppedProjectileSaved} from '../../shared/engine/combat/projectileContact';\nexport const speed:2=BRAIN_FIELD.speed;\nexport const weight:80=PLAYER_BODY.weight;\nexport const easing:(a:number,b:number,value:number)=>number=sstep;\nexport const move:ReturnType<ActorMoveRunner['snapshot']>={version:1,contract:'move',elapsed:0,angle:0,complete:false};\nexport const stopped:StoppedProjectileSaved={version:1,frame:0,stuck:[]};\ndeclare const elite:NativeEliteKernelRow;\nexport const pattern:'pouncer'|'howler'=elite.profile.pattern;\nexport const moveRecord:Record<string,unknown>=move;\nexport const stoppedRecord:Record<string,unknown>=stopped;\nexport const eliteRecord:Record<string,unknown>=elite;\nexport const stoppedValues=Object.values(stopped);\ntype StoppedAny=0 extends (1 & typeof stoppedValues[number])?true:false;\nexport const typedStopped:StoppedAny=false;\n";
  const options:ts.CompilerOptions={strict:true,exactOptionalPropertyTypes:true,noUncheckedIndexedAccess:true,
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,
   types:[],skipLibCheck:true,noEmit:true};
@@ -329,7 +329,7 @@ test('engine constants retain borrowed owner and literal contracts',()=>{
 
 describe('isolated-engine-shared-value-declarations',()=>{
 for(const name of ["shared/ai/huntPattern","shared/boot/steps","client/combat/view/ranged","client/entities/species/loft","shared/entities/species/rigs","client/models/hoverboard","client/models/place","client/models/swimHands","client/render/programRetention","shared/saves/runtime","client/script/client","shared/sim/dayClock","shared/sim/snapshot","client/ui/haptics","client/ui/hudSlots","client/ui/review"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -353,7 +353,7 @@ test('shared values retain model, phase and literal contracts',()=>{
 
 describe('isolated-engine-simulation-owner-declarations',()=>{
 for(const name of ["client/app/app","client/core/Game","shared/entities/AnimalSim","shared/entities/animalPose","server/sim","client/world/interact/Interactables"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -378,7 +378,7 @@ test('simulation resources retain mutable storage and readonly owners',()=>{
 
 describe('isolated-engine-ui-owner-declarations',()=>{
 for(const name of ["client/ui/BossBar","client/ui/Combat","client/ui/DeathFade","client/ui/EliteBar","client/ui/HUD","client/ui/HurtArc","client/ui/Loading","client/ui/LockOn","client/ui/Map","client/ui/Menu","client/ui/Minimap","client/ui/Perf","client/ui/SpeedLines","client/ui/ToastStack","client/ui/WeaponStrip","client/ui/WindupWarn","client/ui/perfHud"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });
@@ -402,7 +402,7 @@ test('UI scope owners retain readonly lifetime contracts',()=>{
 
 describe('isolated-engine-world-uniform-declarations',()=>{
 for(const name of ["server/ai/hunt","shared/core/config","shared/world/BakedTerrain","client/world/wind","shared/world/waves","shared/physics/groups","client/player/LockOnTarget","client/ui/saveStrings","client/world/Atmosphere","client/world/Horizon","client/world/TreeFactory","client/world/painterly","client/world/skyBackdrop","shared/world/worldWind","client/world/trees/Forest","client/audio/gen"])test(`${name} emits isolated declarations`,()=>{
- const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\//u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
+ const emitted=ts.transpileDeclaration(readFileSync(`src/${name.replace(/^(client|shared|server|cook)\/(?!game\/)/u, '$1/engine/')}.ts`,'utf8'),{fileName:`${name}.ts`,reportDiagnostics:true,compilerOptions:{isolatedDeclarations:true,strict:true,exactOptionalPropertyTypes:true}});
  expect(emitted.diagnostics).toEqual([]);
  expect(emitted.outputText.length).toBeLessThan(100_000);
 });

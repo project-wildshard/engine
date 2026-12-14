@@ -9,7 +9,7 @@ import type { HerdBrain } from '../../src/server/engine/ai/herd';
 import type { FlockBrain, FlockThreat } from '../../src/shared/engine/ai/flock';
 import { canReach } from '../../src/shared/engine/ai/reach';
 import { createNativeSpeciesContext } from '../../src/server/game/ai/brain';
-import type { NativeEliteBindings } from '../../src/server/engine/ai/eliteRoster';
+import type { NativeEliteBindings } from '../../src/server/game/elites/eliteRoster';
 import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import type { AnimalSim } from '../../src/shared/engine/entities/AnimalSim';
 import type { HuntBody } from '../../src/server/engine/ai/hunt';

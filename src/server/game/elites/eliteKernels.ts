@@ -2,17 +2,17 @@ import * as v from 'valibot';
 import { Vector3 } from 'three';
 import { isJsonData } from '@wildshard/format/json';
 import { HandleIdSchema } from '@wildshard/format/sceneRefs';
-import { Scope } from '../../../shared/engine/app/scope';
-import type { SimHost } from '../sim';
-import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
-import type { TerrainField } from '../../../shared/engine/level/data';
-import type { V2EnvironmentColumns } from '../../../shared/engine/script/observationColumnsV2';
-import { StalkerBrain, readPouncerSpec, readHowlerSpec, type PouncerContext, type PouncerLedge } from '../../../shared/engine/ai/stalker';
-import type { PackBrain } from './pack';
-import { StrikeRunner, type StrikeSpec } from '../../../shared/engine/ai/strikes';
-import { canReach } from '../../../shared/engine/ai/reach';
-import { nearestOnGround } from '../../../shared/engine/sim/nearPlayer';
-import { ELITE_MOMENTS, eliteGroundWord, eliteMomentWord, sayFightView } from '../../../shared/engine/sim/shardRows';
+import { Scope } from '@wildshard/engine/app/scope';
+import type { SimHost } from '@wildshard/engine/sim';
+import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
+import type { TerrainField } from '@wildshard/engine/level/data';
+import type { V2EnvironmentColumns } from '@wildshard/engine/script/observationColumnsV2';
+import { StalkerBrain, readPouncerSpec, readHowlerSpec, type PouncerContext, type PouncerLedge } from '@wildshard/engine/ai/stalker';
+import type { PackBrain } from '@wildshard/engine/ai/pack';
+import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
+import { canReach } from '@wildshard/engine/ai/reach';
+import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
+import { ELITE_MOMENTS, eliteGroundWord, eliteMomentWord, sayFightView } from '@wildshard/engine/sim/shardRows';
 
 const finite = v.pipe(v.number(), v.finite()), handle = HandleIdSchema;
 const rowSchema: v.GenericSchema<NativeEliteKernelPayloadInput, NativeEliteKernelPayload> = v.strictObject({

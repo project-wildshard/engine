@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
-import type { Animal } from '../../../client/engine/entities/AnimalView';
-import type { ThinkCtx } from './species/registry';
-import type { Scope } from '../app/scope';
+import type { Animal } from '@wildshard/engine/entities/AnimalView';
+import type { ThinkCtx } from '@wildshard/engine/entities/species/registry';
+import type { Scope } from '@wildshard/engine/app/scope';
 
 interface Binding<T> { readonly scope: Scope | null; readonly value: T }
 type Think = (a: Animal, c: ThinkCtx) => void;

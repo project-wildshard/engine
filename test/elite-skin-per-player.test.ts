@@ -6,7 +6,7 @@ import { eliteNetView } from '../src/shared/engine/sim/encounterRows';
 import { questBooks } from '../src/shared/engine/quest/players';
 import { createSimHost } from '../src/server/engine/sim';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
-import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../src/shared/game/eliteSystem';
+import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../src/shared/game/elites/eliteSystem';
 import { eliteDrops, eliteSkinFlag } from '../src/server/game/quest/eliteDrops';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 

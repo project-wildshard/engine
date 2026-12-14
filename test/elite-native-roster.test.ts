@@ -1,13 +1,13 @@
 import { liveAdmissionNative as admissionNative } from './fixtures/livePlains';
 import { expect, expectTypeOf, test, vi } from 'vitest';
-import { NativeEliteRoster, NativeEliteProjection, type NativeEliteRosterRows, type NativeEliteScript } from '../src/server/engine/ai/eliteRoster';
-import { NativeEliteLifecycle } from '../src/server/engine/ai/eliteLifecycle';
+import { NativeEliteRoster, NativeEliteProjection, type NativeEliteRosterRows, type NativeEliteScript } from '../src/server/game/elites/eliteRoster';
+import { NativeEliteLifecycle } from '../src/server/game/elites/eliteLifecycle';
 import type { SimHost } from '../src/server/engine/sim';
 import { eliteBindings, type EliteEncounterRow, type EliteEncounterSpec } from './fixtures/nativeEliteEncounters';
 
 import { nativeKernelOwners } from './fixtures/nativeEliteKernelOwners';
 import { nativeEliteCore } from './fixtures/nativeEliteCore';
-import type { EliteCoreDef } from '../src/shared/game/eliteSystem';
+import type { EliteCoreDef } from '../src/shared/game/elites/eliteSystem';
 
 test('canonical roster declarations retain the original readonly public definition and wire', () => {
   expectTypeOf<NativeEliteRosterRows['rows'][number]['def']>().toEqualTypeOf<EliteCoreDef>();

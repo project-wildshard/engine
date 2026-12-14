@@ -1,5 +1,5 @@
-import { NativeEliteController } from '@wildshard/engine/ai/view/eliteController';
-import { BorrowedElite, type DeclaredEliteEntry, type EliteEntryLoans } from '@wildshard/engine/ai/view/eliteEntry';
+import { NativeEliteController } from './elites/eliteController';
+import { BorrowedElite, type DeclaredEliteEntry, type EliteEntryLoans } from './elites/eliteEntry';
 import { ObservationColumnsV2, type V2EnvironmentColumns } from '@wildshard/engine/script/observationColumnsV2';
 import { parseEliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
 import type { ReturnProgram } from '../../shared/game/population/returnProgram';
@@ -31,7 +31,7 @@ import type { Animal } from '@wildshard/engine/entities/AnimalView';
 import type { Renderer } from '@wildshard/engine/render/renderer';
 import type { EliteBar } from '@wildshard/engine/ui/EliteBar';
 import type { Interactable } from '@wildshard/engine/world/interact/types';
-import { EliteCore, type EliteCoreEntry, type EliteCoreRule, type EliteCoreScript } from '../../shared/game/eliteSystem';
+import { EliteCore, type EliteCoreEntry, type EliteCoreRule, type EliteCoreScript } from '../../shared/game/elites/eliteSystem';
 import { EliteView, GroundTell, type EliteEnteredOwners, type EliteViewEntered } from './eliteView';
 
 /**

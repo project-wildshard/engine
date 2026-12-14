@@ -11,7 +11,7 @@ import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { AnimalRigContext } from '@wildshard/engine/entities/animalRig';
-import { EliteReadiness } from '@wildshard/engine/ai/eliteScript';
+import { EliteReadiness } from '../../../shared/game/elites/eliteScript';
 import { ProjectileLaw } from '@wildshard/engine/combat/projectileLaw';
 import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';

@@ -1,6 +1,6 @@
 /**
- * HOST-AUDIT HA18 (format 0.115, lane pine-boss): a fight on open ground run by its brain, the generic piece Pine's
- * Antler King leaves the engine's `boss.ground` host for. The encounter is `installBrainEncounter`'s; the zone's module
+ * HOST-AUDIT HA18 (format 0.115): a fight on open ground run by its brain, the generic piece a ground boss leaves the
+ * engine's `boss.ground` host for. The encounter is `installBrainEncounter`'s; the zone's module
  * keeps the law (modes, rings, falling hazards, lane charges, the adds' approach and charge, the opening, the weak point,
  * its seeded streams), and this lends it the world's half: the fight's declared bodies (its spawn group: the boss of
  * its kind, the thralls by spot), the body's own decision row (bound as it stands, driven by `decide`), strike-row

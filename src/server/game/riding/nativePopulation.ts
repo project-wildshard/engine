@@ -26,7 +26,7 @@ import { installWildRefill } from './wildRefill';
 import { createNativeHunt } from '../ai/brain';
 import type { NativeBakedActor, NativePhysicsBake } from '../population/nativeBake';
 import { NativePopulationField } from '../population/environment';
-import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';
+import type { NativeEliteBindings } from '../elites/eliteRoster';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { NativeManager, NativePopulationDriver, NativeWildlifeFrame, type NativeWildlifeRows } from '../population/nativeManager';
 

@@ -7,7 +7,7 @@ import { parseWeatherProgram } from '@wildshard/format/weatherProgram';
 import { zlibSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
-import { nativeEliteBindings as eliteBindings } from '../src/server/engine/ai/eliteRoster';
+import { nativeEliteBindings as eliteBindings } from '../src/server/game/elites/eliteRoster';
 import { createSimHost } from '../src/server/engine/sim';
 import { NativePopulationField } from '../src/server/game/population/environment';
 import { NativeWildEnvironment } from '../src/server/game/population/nativeManager';

@@ -1,7 +1,7 @@
 import { liveAdmissionPage as admissionPage } from './fixtures/livePlains';
 import {expect,test} from 'vitest';
 import {Scope} from '../src/shared/engine/app/scope';
-import {NativeEliteProjection,type NativeEliteFrame} from '../src/server/engine/ai/eliteRoster';
+import {NativeEliteProjection,type NativeEliteFrame} from '../src/server/game/elites/eliteRoster';
 
 const rows={bondedState:'bonded',signal:'argymaqTick',states:{flaunt:1,rush:2,yield:3}};
 const frame:NativeEliteFrame={state:'flaunt',phase2:false,engaged:true,bonded:false,same:true,health:1,at:[1,2,3],player:[4,5,6]};

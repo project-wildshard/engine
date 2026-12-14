@@ -12,7 +12,7 @@ import { DirectedSpeciesSchema } from '@wildshard/format/speciesLooks';
 import { ANIMAL_STATES } from '@wildshard/engine/entities/animalStates';
 import type { AnimalState } from '@wildshard/engine/entities/AnimalSim';
 import type { SpeciesDef } from '@wildshard/engine/entities/species/registry';
-import { eliteDamageMul } from '@wildshard/engine/entities/eliteBrain';
+import { eliteDamageMul } from '../../../shared/game/elites/eliteBrain';
 import type { ReturnProgram } from '../../../shared/game/population/returnProgram';
 
 interface Point { readonly x: number; readonly z: number }

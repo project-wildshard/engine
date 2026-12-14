@@ -1,10 +1,10 @@
 import * as v from 'valibot';
 import { isJsonData } from '@wildshard/format/json';
 import { HandleIdSchema } from '@wildshard/format/sceneRefs';
-import type { SimHost } from '../sim';
-import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
-import type { PackBrain } from './pack';
-import type { StalkerBrain } from '../../../shared/engine/ai/stalker';
+import type { SimHost } from '@wildshard/engine/sim';
+import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
+import type { PackBrain } from '@wildshard/engine/ai/pack';
+import type { StalkerBrain } from '@wildshard/engine/ai/stalker';
 import { NativeEliteKernels, type NativeEliteKernelState, type NativeEliteKernelLoans } from './eliteKernels';
 
 const finite = v.pipe(v.number(), v.finite());

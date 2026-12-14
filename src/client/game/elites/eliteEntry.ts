@@ -3,23 +3,23 @@ import { parseEliteEntryRows, ELITE_BODY_COLUMNS, ELITE_CONDITION_COLUMNS, type 
 import { EliteFeatureSchema, parseEliteOutputActions, parseExternalElite, type EliteFeatureRows, type EliteOutputAction, type ExternalEliteData } from '@wildshard/format/eliteFeature';
 import { isJsonData } from '@wildshard/format/json';
 import { HandleIdSchema } from '@wildshard/format/sceneRefs';
-import { Scope } from '../../../../shared/engine/app/scope';
-import { resourceScope } from '../../../../shared/engine/app/resources';
-import { readPouncerSpec, readHowlerSpec } from '../../../../shared/engine/ai/stalker';
-import { readWindDiverSpec } from '../../../../shared/engine/ai/diver';
-import { ObservationColumnsV2, type V2ColumnOwners } from '../../../../shared/engine/script/observationColumnsV2';
+import { Scope } from '@wildshard/engine/app/scope';
+import { resourceScope } from '@wildshard/engine/app/resources';
+import { readPouncerSpec, readHowlerSpec } from '@wildshard/engine/ai/stalker';
+import { readWindDiverSpec } from '@wildshard/engine/ai/diver';
+import { ObservationColumnsV2, type V2ColumnOwners } from '@wildshard/engine/script/observationColumnsV2';
 import { NativeEliteController, type NativeEliteEffect, type NativeEliteRow, type NativeEliteServices } from './eliteController';
-import { EncounterRegistry } from '../../../../shared/engine/ai/encounters';
-import type { Animal } from '../../entities/AnimalView';
-import type { RowBodiesView } from '../../entities/RowBodies';
+import { EncounterRegistry } from '@wildshard/engine/ai/encounters';
+import type { Animal } from '@wildshard/engine/entities/AnimalView';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
 import { Color, MeshLambertMaterial, Object3D, Vector3 } from 'three';
-import { GroundTell } from '../../fx/groundTell';
-import { setEliteDamage } from '../../../../shared/engine/entities/eliteBrain';
-import { pinBrain } from '../../../../shared/engine/ai/pinning';
-import { EliteReadiness, eliteDamageScale, eliteScriptFrame, type EliteScriptFight } from '../../../../shared/engine/ai/eliteScript';
-import type { HerdBrain } from '../../../../server/engine/ai/herd';
-import type { Game } from '../../core/Game';
-import type { Player } from '../../player/Player';
+import { GroundTell } from '@wildshard/engine/fx/groundTell';
+import { setEliteDamage } from '../../../shared/game/elites/eliteBrain';
+import { pinBrain } from '@wildshard/engine/ai/pinning';
+import { EliteReadiness, eliteDamageScale, eliteScriptFrame, type EliteScriptFight } from '../../../shared/game/elites/eliteScript';
+import type { HerdBrain } from '@wildshard/engine/ai/herd';
+import type { Game } from '@wildshard/engine/core/Game';
+import type { Player } from '@wildshard/engine/player/Player';
 
 type Definition = EliteFeatureRows['fights'][number]['def'];
 function freezeJson<T>(value: T): T {

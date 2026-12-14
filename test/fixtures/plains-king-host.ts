@@ -4,7 +4,7 @@ import {easeViewToward,type BossPresentation} from '../../src/shared/engine/ai/B
 import {StrikeRunner} from '../../src/shared/engine/ai/strikes';
 import {strikeFromData} from '../../src/shared/engine/ai/strikeRows';
 import {canReach} from '../../src/shared/engine/ai/reach';
-import type {NativeEliteBindings} from '../../src/server/engine/ai/eliteRoster';
+import type {NativeEliteBindings} from '../../src/server/game/elites/eliteRoster';
 import type {AnimalSim} from '../../src/shared/engine/entities/AnimalSim';
 import type {SimHost} from '../../src/server/engine/sim';
 import {onSimHostRestored} from '../../src/shared/engine/sim/snapshot';

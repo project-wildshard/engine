@@ -1,6 +1,6 @@
 import type {SimHost} from '../../src/server/engine/sim';
 import type {HuntBody} from '../../src/server/engine/ai/hunt';
-import type {NativeEliteBindings} from '../../src/server/engine/ai/eliteRoster';
+import type {NativeEliteBindings} from '../../src/server/game/elites/eliteRoster';
 import {prepareSlots,slotsOf,type SlotHeld} from '../../src/server/game/boss/slotsNative';
 import type {SlotEncounterLaw,SlotTell} from '../../src/shared/game/boss/slotLaw';
 import {prepareNalatiTitan} from './plains-titan-native';

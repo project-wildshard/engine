@@ -3,7 +3,7 @@
 import type { Object3D, Vector3 } from 'three';
 import type { StealthController } from '../../../client/game/stealth/controller';
 import type { TimedEncounters } from '../../../client/game/boss/timedEncounters';
-import type { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';
+import type { DeclaredEliteEntry } from '../../../client/game/elites/eliteEntry';
 import type { EliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
 import type { EliteDeclaredEntryOwners } from '../../../client/game/Elite';
 import type { ArenaRoomEncounter } from '../../../client/game/boss/arenaRoom';

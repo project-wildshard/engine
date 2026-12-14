@@ -11,7 +11,7 @@ import {commitQuestEffects} from '../../src/shared/game/quest/effects';
 import {nativeTamingOf} from '../../src/server/game/riding/nativeTaming';
 import {nalatiTitanOf} from './plains-titan-native';
 import {prepareNalatiBalbals} from './plains-balbal-native';
-import type {NativeEliteBindings} from '../../src/server/engine/ai/eliteRoster';
+import type {NativeEliteBindings} from '../../src/server/game/elites/eliteRoster';
 import {readNalatiKingData} from './nalati-king-data';
 import {installNativeKing} from './plains-king-host';
 import {chapterWire,chapterRead} from './headless/chapterHandoff';

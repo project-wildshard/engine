@@ -1,20 +1,20 @@
 import type { EliteFeatureRows } from '@wildshard/format/eliteFeature';
-import { pinBrain } from '../../../../shared/engine/ai/pinning';
-import type { Scope } from '../../../../shared/engine/app/scope';
-import { terrainHeight } from '../../../../shared/engine/world/terrainHeight';
-import { StalkerBrain, type PouncerSpec, type HowlerSpec, type PouncerLedge, type HowlerPack } from '../../../../shared/engine/ai/stalker';
-import { DiverBrain, type WindDiverSpec } from '../../../../shared/engine/ai/diver';
-import type { EliteBar } from '../../ui/EliteBar';
+import { pinBrain } from '@wildshard/engine/ai/pinning';
+import type { Scope } from '@wildshard/engine/app/scope';
+import { terrainHeight } from '@wildshard/engine/world/terrainHeight';
+import { StalkerBrain, type PouncerSpec, type HowlerSpec, type PouncerLedge, type HowlerPack } from '@wildshard/engine/ai/stalker';
+import { DiverBrain, type WindDiverSpec } from '@wildshard/engine/ai/diver';
+import type { EliteBar } from '@wildshard/engine/ui/EliteBar';
 import * as THREE from 'three';
-import type { Game } from '../../core/Game';
-import type { RowBodiesView } from '../../entities/RowBodies';
-import type { Animal } from '../../entities/AnimalView';
-import type { Player } from '../../player/Player';
-import { app } from '../../app/runtime';
-import { resourceScope } from '../../../../shared/engine/app/resources';
-import { GroundTell } from '../../fx/groundTell';
-import { fxMaterial, FX } from '../../fx/groundFx';
-import { setEliteBrain, setEliteAct, setEliteDamage } from '../../../../shared/engine/entities/eliteBrain';
+import type { Game } from '@wildshard/engine/core/Game';
+import type { RowBodiesView } from '@wildshard/engine/entities/RowBodies';
+import type { Animal } from '@wildshard/engine/entities/AnimalView';
+import type { Player } from '@wildshard/engine/player/Player';
+import { app } from '@wildshard/engine/app/runtime';
+import { resourceScope } from '@wildshard/engine/app/resources';
+import { GroundTell } from '@wildshard/engine/fx/groundTell';
+import { fxMaterial, FX } from '@wildshard/engine/fx/groundFx';
+import { setEliteBrain, setEliteAct, setEliteDamage } from '../../../shared/game/elites/eliteBrain';
 
 type EliteDefinition = EliteFeatureRows['fights'][number]['def'];
 

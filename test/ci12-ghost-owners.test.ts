@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import * as v from 'valibot';
 import type { Scope } from '../src/shared/engine/app/scope';
 import { RngService } from '../src/shared/engine/core/rng';
-import { EliteReadiness, type EliteProjection } from '../src/shared/engine/ai/eliteScript';
+import { EliteReadiness, type EliteProjection } from '../src/shared/game/elites/eliteScript';
 import { EncounterPatrolSchema } from '@wildshard/format/encounterRows';
 import { bindFlatTerrain } from '@wildshard/engine/test/terrain';
 import { PatrolLaw } from '../src/shared/game/boss/patrolLaw';

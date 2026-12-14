@@ -17,7 +17,7 @@ import type { EliteEnteredPresentation } from '@wildshard/format/eliteFeature';
 import type { EliteHost, EliteScript } from './Elite';
 import type { EncounterReward } from '@wildshard/engine/sim/encounterRows';
 import { ITEM_PICKUP_HOVER } from '@wildshard/engine/world/interact/pickup';
-import type { EliteCoreEntry, EliteCoreHooks, EliteCoreRecord } from '../../shared/game/eliteSystem';
+import type { EliteCoreEntry, EliteCoreHooks, EliteCoreRecord } from '../../shared/game/elites/eliteSystem';
 
 /** Concrete entered owners; no author callbacks or service-name resolution. */
 export interface EliteEnteredOwners {

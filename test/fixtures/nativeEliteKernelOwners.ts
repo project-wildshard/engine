@@ -6,7 +6,7 @@ import type { PlayerSim } from '@wildshard/engine/sim/playerSim';
 import type { SimHost } from '../../src/server/engine/sim';
 import { RngService } from '../../src/shared/engine/core/rng';
 import { StrikeRunner } from '../../src/shared/engine/ai/strikes';
-import type { NativeEliteKernelLoans, NativeEliteKernelRow } from '../../src/server/engine/ai/eliteKernels';
+import type { NativeEliteKernelLoans, NativeEliteKernelRow } from '../../src/server/game/elites/eliteKernels';
 import type { AnimalSim } from '../../src/shared/engine/entities/AnimalSim';
 import { legacyDouble } from '@wildshard/engine/test/FakeGame';
 import { CreatureStrikeSchema } from '@wildshard/format/creatures';

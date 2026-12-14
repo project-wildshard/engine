@@ -1,5 +1,5 @@
 import { liveAdmissionNative as admissionNative } from './livePlains';
-import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../../src/shared/game/eliteSystem';
+import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../../src/shared/game/elites/eliteSystem';
 import type { AnimalSim } from '../../src/shared/engine/entities/AnimalSim';
 import type { SimHost } from '../../src/server/engine/sim';
 

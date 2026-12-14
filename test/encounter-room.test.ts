@@ -12,10 +12,10 @@ import { createSimHost, type SimCommand, type SimHost } from '../src/server/engi
 import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { directLoopback } from '../src/test/engine/netLoopback';
-import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../src/shared/game/eliteSystem';
+import { EliteCore, memoryElitePersistence, type EliteCoreScript } from '../src/shared/game/elites/eliteSystem';
 import { SIM_CREATURE_RECIPE } from '../src/test/game/creatureRecipe';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
-import { NativeEliteKernels } from '../src/server/engine/ai/eliteKernels';
+import { NativeEliteKernels } from '../src/server/game/elites/eliteKernels';
 import { nativeKernelOwners } from './fixtures/nativeEliteKernelOwners';
 import { StalkerBrain } from '../src/shared/engine/ai/stalker';
 import * as reach from '../src/shared/engine/ai/reach';

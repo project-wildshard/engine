@@ -1,6 +1,6 @@
 /** Finite construction of the existing elite owner over original entered loans. */
 import * as v from 'valibot';
-import { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';
+import { DeclaredEliteEntry } from '../elites/eliteEntry';
 import { parseEliteEntryPageRows } from '@wildshard/format/eliteEntryRows';
 import { parseClientPlan } from '@wildshard/format/clientPlan';
 import type { ShardContext } from '../shard/context';

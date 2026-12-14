@@ -3,7 +3,7 @@
  *  a world saved before he rode here restores with him unspawned. Only a room installs him; a page's own host keeps its own. */
 import * as v from 'valibot';
 import { Vector3 } from 'three';
-import { eliteDamageScale, eliteScriptFrame } from '@wildshard/engine/ai/eliteScript';
+import { eliteDamageScale, eliteScriptFrame } from '../../../shared/game/elites/eliteScript';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { pinBrain } from '@wildshard/engine/ai/pinning';
@@ -16,7 +16,7 @@ import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { eliteCueWord, eliteLaneWord, sayFightView } from '@wildshard/engine/sim/shardRows';
 import { parseExternalElite } from '@wildshard/format/eliteFeature';
 import { SpeciesActorsFileSchema } from '@wildshard/format/speciesBookRows';
-import type { EliteCore, EliteCoreRecord, EliteCoreScript } from '../../../shared/game/eliteSystem';
+import type { EliteCore, EliteCoreRecord, EliteCoreScript } from '../../../shared/game/elites/eliteSystem';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { SpawnScript, readSpawnScript } from '../population/spawnScript';

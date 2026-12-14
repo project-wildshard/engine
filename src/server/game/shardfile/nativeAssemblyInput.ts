@@ -6,7 +6,7 @@ import type { bakedSamplers } from '@wildshard/engine/world/BakedTerrain';
 import type { readNavmesh } from '@wildshard/engine/physics/navmesh';
 import type { Rapier } from '@wildshard/engine/physics/rapier';
 import type { SimHost } from '@wildshard/engine/sim';
-import type { NativeEliteBindings } from '@wildshard/engine/ai/eliteRoster';
+import type { NativeEliteBindings } from '../elites/eliteRoster';
 import type { SimSnapshot } from '@wildshard/engine/sim/snapshot';
 import type { Wind } from '@wildshard/engine/world/worldWind';
 import type { BakedGrid } from '@wildshard/format/bakedTerrainBytes';

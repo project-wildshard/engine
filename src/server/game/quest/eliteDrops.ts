@@ -3,7 +3,7 @@ import { questBooks } from '@wildshard/engine/quest/players';
 import type { SimHost } from '@wildshard/engine/sim';
 import { itemPickupFloor, ITEM_PICKUP_HOVER } from '@wildshard/engine/world/interact/pickup';
 import { pickPrompt } from '@wildshard/engine/world/interact/prompts';
-import type { EliteCore, EliteCoreActor, EliteCoreHooks, EliteCoreScript } from '../../../shared/game/eliteSystem';
+import type { EliteCore, EliteCoreActor, EliteCoreHooks, EliteCoreScript } from '../../../shared/game/elites/eliteSystem';
 
 /** The eye a press reaches from, over a player's feet. */
 const REACH_EYE = 1.68;

@@ -3,7 +3,7 @@ import {Scope} from '../src/shared/engine/app/scope';
 import type {SystemSpec} from '../src/client/engine/app/systems';
 import {Events} from '../src/shared/engine/events/events';
 import {practiceRoom} from '../src/client/engine/core/practiceRoom';
-import type {DeclaredEliteEntry} from '../src/client/engine/ai/view/eliteEntry';
+import type {DeclaredEliteEntry} from '../src/client/game/elites/eliteEntry';
 import type {Animal} from '../src/client/engine/entities/AnimalView';
 import type {ArenaRoomEncounter} from '../src/client/game/boss/arenaRoom';
 import type {TimedEncounters} from '../src/client/game/boss/timedEncounters';

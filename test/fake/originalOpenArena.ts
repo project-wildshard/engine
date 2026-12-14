@@ -30,7 +30,7 @@ import type { ShardFolder } from '../../src/shared/game/shardfile/shardFolder';
 import { installBossEncounter, type Boss } from '../../src/client/game/Boss';
 import { ProjectedState, ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import { wildEnv } from '../fixtures/pageWildEnvironment';
-import { setEliteDamage } from '@wildshard/engine/entities/eliteBrain';
+import { setEliteDamage } from '../../src/shared/game/elites/eliteBrain';
 import { CellField } from '../../src/shared/game/systems/cellField';
 import { ArenaFireView, ArenaWhirlsView } from './originalArenaFire';
 import { ArenaSceneView, CloudBody, type PatrolEncounterView } from '../../src/client/game/boss/encounterView';

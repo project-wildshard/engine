@@ -4,7 +4,7 @@ import {Vector3} from 'three';
 import type {HuntBody} from '../../src/server/engine/ai/hunt';
 import type {SimHost} from '../../src/server/engine/sim';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
-import {eliteScriptFrame,eliteDamageScale} from '../../src/shared/engine/ai/eliteScript';
+import {eliteScriptFrame,eliteDamageScale} from '../../src/shared/game/elites/eliteScript';
 import {pinBrain} from '../../src/shared/engine/ai/pinning';
 import {parseExternalElite} from '@wildshard/format/eliteFeature';
 import {ReturnProgram} from '../../src/shared/game/population/returnProgram';
@@ -19,7 +19,7 @@ import {canReach} from '../../src/shared/engine/ai/reach';
 import {nativeGroupCollection} from '../../src/server/game/shardfile/groupRuntime';
 import {parseEliteEntryPageRows} from '@wildshard/format/eliteEntryRows';
 import {SpeciesActorsFileSchema} from '@wildshard/format/speciesBookRows';
-import type {EliteCoreScript} from '../../src/shared/game/eliteSystem';
+import type {EliteCoreScript} from '../../src/shared/game/elites/eliteSystem';
 import {nativePopulationOf} from '../../src/server/game/riding/nativePopulation';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 

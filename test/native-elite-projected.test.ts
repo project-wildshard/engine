@@ -5,7 +5,7 @@ import { Scope } from '../src/shared/engine/app/scope';
 import type { SimHost } from '../src/server/engine/sim';
 import type { AnimalSim } from '../src/shared/engine/entities/AnimalSim';
 import { HerdBrain, type HerdPorts } from '../src/server/engine/ai/herd';
-import { nativeEliteBindings as eliteBindings, NativeEliteRoster, type NativeEliteBond } from '../src/server/engine/ai/eliteRoster';
+import { nativeEliteBindings as eliteBindings, NativeEliteRoster, type NativeEliteBond } from '../src/server/game/elites/eliteRoster';
 
 import { installEliteEncounters as originalInstall, type EliteEncounterPorts as OriginalPorts } from './fixtures/originalEliteEncounters';
 import { nativeKernelOwners } from './fixtures/nativeEliteKernelOwners';

@@ -5,7 +5,7 @@ import { updateWind } from '@wildshard/engine/world/wind';
 import { wind } from '@wildshard/engine/world/worldWind';
 import { practiceRoom } from '@wildshard/engine/core/practiceRoom';
 import { clientWildlife } from '../../../shared/game/population/wildlifeOwner';
-import type { DeclaredEliteEntry } from '@wildshard/engine/ai/view/eliteEntry';
+import type { DeclaredEliteEntry } from '../elites/eliteEntry';
 import type { ArenaRoomEncounter } from '../boss/arenaRoom';
 import type { ShardContext } from '../shard/context';
 import { followToonLook } from '../looks/toonLook';

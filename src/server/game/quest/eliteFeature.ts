@@ -9,7 +9,7 @@ import { parseEliteFeature, type EliteFeatureRows } from '@wildshard/format/elit
 import type { SimHost, SimValue } from '@wildshard/engine/sim';
 import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
-import { EliteCore, memoryElitePersistence } from '../../../shared/game/eliteSystem';
+import { EliteCore, memoryElitePersistence } from '../../../shared/game/elites/eliteSystem';
 import { eliteDrops } from './eliteDrops';
 import { EliteDecisions } from '../../../shared/game/quest/eliteDecisions';
 import { SpawnScript, readSpawnScript } from '../population/spawnScript';

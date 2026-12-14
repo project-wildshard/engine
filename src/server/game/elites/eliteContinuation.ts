@@ -1,11 +1,11 @@
 import * as v from 'valibot';
 import { isJsonData } from '@wildshard/format/json';
 import { EliteContinuationRowsSchema, EliteCoreContinuationSchema, EliteMemberContinuationSchema, type EliteCoreContinuation } from '@wildshard/format/eliteContinuation';
-import type { SimHost, SimValue } from '../sim';
-import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
-import { GrazerBrain } from './grazer';
-import { StalkerBrain } from '../../../shared/engine/ai/stalker';
-import type { PackBrain } from './pack';
+import type { SimHost, SimValue } from '@wildshard/engine/sim';
+import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
+import { GrazerBrain } from '@wildshard/engine/ai/grazer';
+import { StalkerBrain } from '@wildshard/engine/ai/stalker';
+import type { PackBrain } from '@wildshard/engine/ai/pack';
 import type { NativeEliteLifecycle } from './eliteLifecycle';
 import { NativeEliteKernels, type NativeEliteKernelLoans } from './eliteKernels';
 

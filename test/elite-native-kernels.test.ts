@@ -7,7 +7,7 @@ import { restoreSimHost } from '../src/server/engine/sim/restore';
 import { loadRapier } from '../src/shared/engine/physics/rapier';
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 import { expect, test, vi } from 'vitest';
-import { NativeEliteKernels } from '../src/server/engine/ai/eliteKernels';
+import { NativeEliteKernels } from '../src/server/game/elites/eliteKernels';
 import { StalkerBrain, readHowlerSpec } from '../src/shared/engine/ai/stalker';
 import * as reach from '../src/shared/engine/ai/reach';
 import { nativeKernelOwners } from './fixtures/nativeEliteKernelOwners';

@@ -239,7 +239,7 @@ test('orchard native manager drives the admitted roster at ten Hz across body fr
   const { Rng } = await import('@wildshard/format/seededRng');
   const { NativeManager, NativePopulationDriver } = await import('@wildshard/engine/game/population/nativeManager');
   const { createNativeCreatureRoster } = await import('@wildshard/engine/game/shardfile/homeKeeper');
-  const { nativeEliteBindings: eliteBindings } = await import('@wildshard/engine/ai/eliteRoster');
+  const { nativeEliteBindings: eliteBindings } = await import('../src/server/game/elites/eliteRoster');
   const rapier = await loadRapier(Uint8Array.from(readFileSync('public/assets/physics/rapier.wasm')));
   const host = createSimHost({ ...SIM_LEVEL, entities: [], quests: [] }, { rapier }), random = new Rng(71);
   const sample = SIM_LEVEL.entities[0]; if (sample === undefined) throw new Error('Missing orchard actor');
@@ -343,7 +343,7 @@ test('orchard fixture installs the complete native population through data rows'
   const { NativeGroupCollection } = await import('@wildshard/engine/game/shardfile/groupRuntime');
   const { NativeWildEnvironment } = await import('@wildshard/engine/game/population/nativeManager');
   const { installNativePopulation, nativePopulationOf } = await import('@wildshard/engine/game/riding/nativePopulation');
-  const { nativeEliteBindings: eliteBindings } = await import('@wildshard/engine/ai/eliteRoster');
+  const { nativeEliteBindings: eliteBindings } = await import('../src/server/game/elites/eliteRoster');
   const { GrassField } = await import('@wildshard/format/grassField');
   const { TrampleField } = await import('@wildshard/engine/game/systems/looks/trampleField');
   const { ForagerPopulation } = await import('@wildshard/engine/ai/ambientForager');

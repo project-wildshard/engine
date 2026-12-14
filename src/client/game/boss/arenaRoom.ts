@@ -34,7 +34,7 @@ import { bindRuntimeBoss } from '../../../shared/game/shardfile/runtimeRows';
 import type { BossScript } from '@wildshard/engine/ai/BossBrain';
 import { ArenaFightPageSchema, ArenaRoomPortalSchema, type BoundedArenaFight } from '../../../shared/game/boss/arenaRoomRows';
 import type { ArenaRoomPortal, ArenaRoomPortalWorld, BossArenaRoom } from './arenaRoomView';
-import { setEliteDamage } from '@wildshard/engine/entities/eliteBrain';
+import { setEliteDamage } from '../../../shared/game/elites/eliteBrain';
 import type { PatrolEncounterView } from './encounterView';
 import type { Scope } from '@wildshard/engine/app/scope';
 import type { ArcWeaponPower } from '../weapons/arcPower';

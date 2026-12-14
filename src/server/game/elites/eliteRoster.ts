@@ -2,16 +2,16 @@ import * as v from 'valibot';
 import { isJsonData } from '@wildshard/format/json';
 import { HandleIdSchema } from '@wildshard/format/sceneRefs';
 import { EliteContinuationRowsSchema, EliteCoreContinuationSchema } from '@wildshard/format/eliteContinuation';
-import type { Scope } from '../../../shared/engine/app/scope';
-import type { AnimalSim } from '../../../shared/engine/entities/AnimalSim';
-import type { SimHost } from '../sim';
+import type { Scope } from '@wildshard/engine/app/scope';
+import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
+import type { SimHost } from '@wildshard/engine/sim';
 import { NativeEliteKernels, type NativeEliteKernelLoans } from './eliteKernels';
 import { NativeEliteLifecycle, type NativeElitePopulation } from './eliteLifecycle';
-import { GrazerBrain } from './grazer';
+import { GrazerBrain } from '@wildshard/engine/ai/grazer';
 import { NativeEliteContinuation, type EliteContinuationCore, type EliteContinuationGroups, type EliteContinuationMember } from './eliteContinuation';
-import { nearestOnGround } from '../../../shared/engine/sim/nearPlayer';
-import { eliteNetView, publishEncounter } from '../../../shared/engine/sim/encounterRows';
-import { eliteLaneWord, sayFightView } from '../../../shared/engine/sim/shardRows';
+import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
+import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterRows';
+import { eliteLaneWord, sayFightView } from '@wildshard/engine/sim/shardRows';
 
 const finite = v.pipe(v.number(), v.finite());
 const projectionRows = v.strictObject({ signal: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
