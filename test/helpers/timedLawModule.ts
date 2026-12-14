@@ -108,7 +108,8 @@ export function timedRowsSource(patrol: EncounterPatrolRows, motion: EncounterSc
   // a rider stood: the rows' member, then any of its names a retry wrote
   lines.push(`export const MEMBER_I:usize=${f64s(rider.names.map(n => patrol.member[n] ?? 0))};`);
   lines.push(`export const RIDER_CH:usize=memory.data<i32>([${rider.names.map(n => sub.channels.includes(n) ? `Channel.${n}` : '0').join(',')}]);`);
-  lines.push(`export const ${line.names.filter(n => n !== 'on' && n !== 'seq').map(n => `GROUP_${n}:f64=${num(patrol.group[n] ?? 0)}`).join(',')};`);
+  // a line stood: the rows' group (the names the host never reads ride its word), then any of its names the start wrote
+  lines.push(`export const ${['dir', 'mode', 's', 't', 'theta'].map(n => `GROUP_${n}:f64=${num(patrol.group[n] ?? 0)}`).join(',')};`);
   const params = (values: Readonly<Record<string, number>>): string => Object.entries(values).filter(([k]) => sub.fields.includes(k)).map(([k, v]) => `fr(0,Field.${k},${num(v)});`).join('');
   lines.push(`export function in_params():void{${params(patrol.parameters)}}`);
   lines.push(`export function in_motion():void{${params(motion.parameters)}}`);

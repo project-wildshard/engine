@@ -20,9 +20,43 @@ const CYCLE = ['respawn', 'phase', 'kills', 'elapsed'] as const;
 const MOTION = ['x', 'z', 'vx', 'vz', 'first'] as const;
 /** The rider law's own state, as the old law's ProjectedState held it. */
 export const RIDER_LAW = ['dead', 'dying', 'fade', 'fadeTarget', 'quiet', 'fireT'] as const;
-const VERBS_PER_ROUND = 20;
+/** HA18 (lane nal-fights-2): ten verbs a call (`again` carries the rest), so the brain folds into Nalati's weather module. */
+const VERBS_PER_ROUND = 10;
 const NIGHT_PHASES = ['dawn', 'day', 'golden', 'dusk', 'night'] as const;
 const FX_RETIRE = 1, FX_SHOOT = 2;
+
+/**
+ * HA18 (lane nal-fights-2): the columns the host never reads ride one word a rider and one a line, so the brain folds
+ * into the weather module's frame. Each packed name is `mul` × its code, the code below `size`; a signed name's -1 is
+ * the top code. A rider's word carries on, quiet, fx, group, slot, variant, steer and seq; a line's on, mode, dir and
+ * seq. `kills`, `r<k>.dead` and `r<k>.dying` (the host's) stay columns of their own.
+ */
+export interface Packed { readonly mul: number; readonly size: number; readonly signed?: true }
+export const RIDER_PACKED: Readonly<Record<string, Packed>> = { on: { mul: 1, size: 2 }, quiet: { mul: 2, size: 2 }, fx: { mul: 4, size: 4 },
+  group: { mul: 16, size: 4, signed: true }, slot: { mul: 64, size: 8 }, variant: { mul: 512, size: 8 }, steer: { mul: 4096, size: 4, signed: true },
+  seq: { mul: 16384, size: Infinity } };
+export const LINE_PACKED: Readonly<Record<string, Packed>> = { on: { mul: 1, size: 2 }, mode: { mul: 2, size: 2 }, dir: { mul: 4, size: 4, signed: true },
+  seq: { mul: 16, size: Infinity } };
+const RIDER_MEMORY = ['w', ...RIDER.filter(name => !(name in RIDER_PACKED))];
+const LINE_MEMORY = ['w', ...LINE.filter(name => !(name in LINE_PACKED))];
+/** A packed name's value out of its word. */
+export function unpack(word: number, at: Packed): number {
+  const code = at.size === Infinity ? Math.floor(word / at.mul) : Math.floor(word / at.mul) % at.size;
+  return at.signed === true && code === at.size - 1 ? -1 : code;
+}
+/** The word with a packed name's value in it (a whole number within its code). */
+export function pack(word: number, at: Packed, value: number): number {
+  const code = at.signed === true && value === -1 ? at.size - 1 : value;
+  if (!Number.isInteger(code) || code < 0 || code >= at.size || (at.signed === true && code === at.size - 1 && value !== -1)) throw new Error(`Timed law packs no ${value}`);
+  return word + (code - (at.size === Infinity ? Math.floor(word / at.mul) : Math.floor(word / at.mul) % at.size)) * at.mul;
+}
+/** A memory key's packed place: its word's key and the name's code, or none for a column of its own. */
+function packedAt(key: string): { readonly word: string; readonly at: Packed } | undefined {
+  const m = /^([rg])(\d+)\.(\w+)$/u.exec(key);
+  if (m === null) return undefined;
+  const at = (m[1] === 'r' ? RIDER_PACKED : LINE_PACKED)[m[3] ?? ''];
+  return at === undefined ? undefined : { word: `${m[1] ?? ''}${m[2] ?? ''}.w`, at };
+}
 
 /** The cycle's memory: `kills` by its plain name (the host reads the night's kills there), the rest under `c.`. */
 export const cycleKey = (name: (typeof CYCLE)[number]): string => name === 'kills' ? 'kills' : `c.${name}`;
@@ -37,8 +71,8 @@ export function timedBrain(patrol: EncounterPatrolRows, motion: EncounterSchedul
     ...CYCLE.map(name => ({ field: cycleKey(name), initial: name === 'respawn' || name === 'phase' ? -1 : 0 })),
     ...MOTION.map(name => ({ field: `m.${name}`, initial: motion.initial[name] ?? 0 })),
     { field: 'hold', initial: 0 },
-    ...Array.from({ length: TIMED_LINES }, (_, g) => LINE.map(name => ({ field: lineKey(g, name), initial: 0 }))).flat(),
-    ...Array.from({ length: TIMED_RIDERS }, (_, k) => RIDER.map(name => ({ field: riderKey(k, name), initial: 0 }))).flat(),
+    ...Array.from({ length: TIMED_LINES }, (_, g) => LINE_MEMORY.map(name => ({ field: `g${g}.${name}`, initial: 0 }))).flat(),
+    ...Array.from({ length: TIMED_RIDERS }, (_, k) => RIDER_MEMORY.map(name => ({ field: `r${k}.${name}`, initial: 0 }))).flat(),
   ];
   return { program: 'nalati.patrol', think: 0.1, verbs: VERBS_PER_ROUND, memory, marks: [actors.player.x, actors.player.z, ...Object.keys(actors.steering)],
     views: ['shot', 'tear'], lines: [], strikes: [], presence: true, day: true, body: { kind: 'none' }, variants: [actors.variant, actors.leader],
@@ -61,8 +95,13 @@ export function timedReference(patrol: EncounterPatrolRows, motion: EncounterSch
   return {
     prepare: (signal, observations, random) => {
       const mem = new Map<string, number>();
-      const get = (key: string): number => mem.get(key) ?? observations[key] ?? 0;
-      const set = (key: string, value: number): void => { if (!Number.isFinite(value)) throw new Error(`Timed law wrote ${key} ${value}`); mem.set(key, value); };
+      const column = (key: string): number => mem.get(key) ?? observations[key] ?? 0;
+      const get = (key: string): number => { const packed = packedAt(key); return packed === undefined ? column(key) : unpack(column(packed.word), packed.at); };
+      const set = (key: string, value: number): void => {
+        if (!Number.isFinite(value)) throw new Error(`Timed law wrote ${key} ${value}`);
+        const packed = packedAt(key);
+        if (packed === undefined) mem.set(key, value); else mem.set(packed.word, pack(column(packed.word), packed.at, value));
+      };
       const verbs: number[][] = [];
       if (signal === 'shot') {
         const out = program.project(options.aim, { x: get('hitX'), y: get('hitY'), z: get('hitZ'), px: get('playerX'), py: get('playerY'), pz: get('playerZ'),
@@ -239,4 +278,10 @@ function emit(mem: ReadonlyMap<string, number>, verbs: readonly (readonly number
   const out: Record<string, number> = Object.fromEntries(mem);
   verbs.forEach(([verb = 0, ...args], i) => { out[`verb.${i}`] = verb; args.forEach((value, k) => { out[`verb.${i}.${k + 1}`] = value; }); });
   return out;
+}
+
+/** A rider's value by name from a brain's memory columns (`column`: a column by key), a packed name out of its word. */
+export function riderValue(column: (key: string) => number | undefined, k: number, name: string): number | undefined {
+  const at = RIDER_PACKED[name], word = column(`r${k}.w`);
+  return at === undefined ? column(`r${k}.${name}`) : word === undefined ? undefined : unpack(word, at);
 }

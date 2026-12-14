@@ -2,7 +2,8 @@ import {expect,test} from 'vitest';
 import {Vector3} from 'three';
 import {Rng} from '@wildshard/format/seededRng';
 import {BRAIN_ENTRIES,BRAIN_VERBS,brainFrame,type Brain} from '@wildshard/format/encounterBrain';
-import {brainFight,type BrainProgram,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
+import {parseReturnProjectionV2,returnProjectionV2Layout} from '@wildshard/format/returnProjectionV2';
+import {brainFight,brainProgramRow,type BrainProgram,type EncounterBody,type EncounterPorts} from '../src/server/engine/ai/encounterBrain';
 
 // HOST-AUDIT HA18 (format 0.115, lane nal-fights): the verbs a timed fight's and an elite's law need (a night patrol of
 // riders off the engine's patrol host, a wind elite off its wind host). A brain with no body of its own stands only adds,
@@ -116,4 +117,15 @@ test('HA18 (0.115): the host asks a roster brain for adds; it answers with its o
   const plain:Brain={...BRAIN};
   delete (plain as {variants?:unknown}).variants;
   expect(()=>fight(stub({}),plain).encounter.ask(1,0)).toThrow('Encounter brain has no roster to ask');
+});
+
+test('HA18 timed (lane nal-fights-2): a brain folded into a batched module stands on the module\'s I/O, batch and all', () => {
+  // Nalati's weather module answers 16 batched requests a call; the night patrol's brain shares it, so the program row
+  // the host stands from the brain's frame must lay its I/O out as the module's own row does
+  const batch = { requests: 16, rows: 4096 };
+  const brain: Brain = { ...BRAIN, ground: true, shares: { fields: ['storm'], channels: ['flash'], signals: ['tick'], outputCapacity: 60, batch } };
+  const frame = brainFrame(brain), pages = 4;
+  const { bytes } = returnProjectionV2Layout(frame.fields.length, pages, frame.outputCapacity, undefined, frame.queries, batch);
+  const row = brainProgramRow(brain, { id: 'nalati.weather.projection', module: `blobs/wasm/${'b'.repeat(64)}.wasm`, pages, ioBytes: bytes, compilerRevision: 1, admissionRevision: 1 });
+  expect(parseReturnProjectionV2(row.v2).batch).toEqual(batch);
 });

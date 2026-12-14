@@ -40,3 +40,14 @@ test('HA18 timed: a deliberate break in the AS law turns the compare red', () =>
   } });
   expect(() => run(undefined, late, law)).toThrow(/riders at/u);
 }, 300_000);
+
+// HA18 (lane nal-fights-2): Nalati folds the law into its weather module, whose batch leaves an output room of 102
+// (format 0.115: memory, a verb and `again`); the same law in that room spends more `again` rounds and plays alike
+const ROOM = await timedLawModule(patrol, night.motion, { ...BRAIN, shares: { fields: [], channels: [], signals: [], outputCapacity: 102 } },
+  { phases: ['night'], aim: 'aim' });
+const roomLaw = (): BrainProgram => ROOM.program({ scope: new Scope('timed-as-room'), groundHeightAt: () => 0 } as unknown as SimHost);
+
+test('HA18 timed: the AS law in the weather fold\'s output room (102) plays the old law alike, saved mid-patrol too', () => {
+  expect(ROOM.row.v2).toMatchObject({ outputCapacity: 102 });
+  run(undefined, undefined, roomLaw); run(700, undefined, roomLaw); run(1500, undefined, roomLaw);
+}, 300_000);

@@ -8,7 +8,7 @@ import { ReturnProgram } from '../../src/shared/game/population/returnProgram';
 import { brainFight, type BrainFight, type BrainProgram, type EncounterBody, type EncounterPorts } from '../../src/server/engine/ai/encounterBrain';
 import { liveNight as nightInput } from '../fixtures/livePlains';
 import { withWeatherWitness } from '../fixtures/weatherInlineWitness';
-import { RIDER_LAW, TIMED_RIDERS, riderKey, timedBrain, timedReference } from './timedLawReference';
+import { RIDER_LAW, TIMED_RIDERS, riderValue, timedBrain, timedReference } from './timedLawReference';
 
 // HOST-AUDIT HA18 (lane nal-fights): the two sides the night patrol's compares play (test/encounter-brain-timed-law.test.ts,
 // the TS reference; test/encounter-brain-timed-law-as.test.ts, the AS law): the old law (PatrolLaw and the host's ordered
@@ -88,14 +88,14 @@ function brainSide(seed: number, wrap: (program: BrainProgram) => BrainProgram =
     fight.presence(dt);
   };
   const riders = () => {
-    const on = [...Array(TIMED_RIDERS).keys()].filter(k => fight.lane.column(riderKey(k, 'on'))?.get() === 1)
-      .sort((x, y) => (fight.lane.column(riderKey(x, 'seq'))?.get() ?? 0) - (fight.lane.column(riderKey(y, 'seq'))?.get() ?? 0));
+    const value = (k: number, name: string): number | undefined => riderValue(key => fight.lane.column(key)?.get(), k, name);
+    const on = [...Array(TIMED_RIDERS).keys()].filter(k => value(k, 'on') === 1).sort((x, y) => (value(x, 'seq') ?? 0) - (value(y, 'seq') ?? 0));
     const adds = fight.adds();
     expect(adds.length).toBe(on.length);
     return on.map((k, i) => {
       const a = adds[i]; if (a === undefined) throw new Error('add');
-      return { id: a.entityId, variant: a.variant, hidden: a.hidden, law: Object.fromEntries(RIDER_LAW.map(name => [name, fight.lane.column(riderKey(k, name))?.get()])),
-        mem: { ...a.mem }, slot: fight.lane.column(riderKey(k, 'slot'))?.get() };
+      return { id: a.entityId, variant: a.variant, hidden: a.hidden, law: Object.fromEntries(RIDER_LAW.map(name => [name, value(k, name)])),
+        mem: { ...a.mem }, slot: value(k, 'slot') };
     });
   };
   /** Save the brain (its memory and its adds by id) and stand it again from the save, over the same bodies and stream. */
