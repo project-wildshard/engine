@@ -120,6 +120,20 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly shove?: { readonly knock: (x: number, z: number, speed: number) => void; readonly clamp: (x: number, z: number) => void };
   /** HA18 (0.115): the body's own decision row, driven by the fight (a brain with `decision`). */
   readonly decision?: EncounterDecision<A>;
+  /** HA18 (0.115): the day clock's phase, its index in the format's day phases (a brain with `day`). */
+  readonly dayPhase?: () => number;
+  /** HA18 (0.115): the wind at the fight (a brain with `wind`). */
+  readonly wind?: () => { readonly x: number; readonly z: number };
+  /** HA18 (0.115): the arrows the brain's adds loose (a brain with `arrows`): an add's seat, and an arrow flown. */
+  readonly arrows?: EncounterArrows<A>;
+  /** HA18 (0.115): a body stood at a height, its ground follow off (a flyer's; a brain's `lift` verb). */
+  readonly lift?: (a: A, height: number) => void;
+}
+/** HA18 (0.115): where an add looses from (its seat, as the arrows' rows place it), and an arrow flown from there
+ *  along the brain's aim, its contact the host's (the rows' strike, damage and cover). */
+export interface EncounterArrows<A extends EncounterBody> {
+  readonly seat: (a: A, out: Vector3) => Vector3;
+  readonly loose: (a: A, from: Vector3, direction: Vector3) => void;
 }
 /** HA18 (0.115): how a strike row's contact is asked: a ring's radius, the target's footing, a point, a lane's ends. */
 export interface EncounterTouch {
@@ -392,7 +406,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   if (brain.mount === true && mount === undefined) throw new Error('Encounter brain names a mount it was not lent');
   if (brain.weather !== undefined && weather === undefined) throw new Error('Encounter brain names a weather it was not lent');
   // a posed body: no creature; its health and heart are the brain's (`hp`, `heart`: 1 open, 0 shut, -1 no target)
-  const shape = brain.body?.kind === 'posed' ? brain.body : undefined, posed = ports.posed;
+  // HA18 (0.115): a brain with no body (`none`) stands only adds; its body verbs move an add `who` names
+  const shape = brain.body?.kind === 'posed' ? brain.body : undefined, posed = ports.posed, bodiless = brain.body?.kind === 'none';
   if (shape !== undefined && posed === undefined) throw new Error('Encounter brain names a posed body it was not lent');
   const cloud = shape === undefined || posed === undefined ? null : { shape, port: posed, hp: shape.hp, heart: -1 };
   if (brain.field !== undefined && ports.field === undefined) throw new Error('Encounter brain names a field it was not lent');
@@ -438,6 +453,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     if (brain.weather !== undefined && weather !== undefined) { frame['storm'] = weather.storm() ? 1 : 0; frame['flash'] = weather.flash(); }
     if (brain.prompt !== undefined || brain.presence === true) frame['boss'] = BRAIN_BOSS_STATES.indexOf(lent(true, ports.state, 'state')());
     if (brain.presence === true) frame['night'] = lent(true, ports.night, 'night')();
+    if (brain.day === true) frame['dayPhase'] = lent(true, ports.dayPhase, 'day')();
+    if (brain.wind === true) { const wind = lent(true, ports.wind, 'wind')(); frame['windX'] = wind.x; frame['windZ'] = wind.z; }
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
     // HA18 (0.114): a brain that tracks its first `track` add slots reads each one's ground position (the riders' law)
     if (brain.track !== undefined) for (const row of adds) if (row.handle < brain.track) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
@@ -497,6 +514,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
 
   /** The body verb: a missing or fallen body is retired and stood again at x, z; the body is bound to the brain. */
   const stand = (x: number, z: number): void => {
+    if (bodiless) throw new Error('Encounter brain stood a body it has none of');
     let k = king;
     if (k === null || !k.alive) {
       if (k !== null) ports.body.retire(k);
@@ -505,6 +523,31 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       king = k;
     }
     ports.body.bind(k, bound.brain);
+  };
+
+  /** HA18 (0.115): the arrows' port, refused when the brain names no arrows or the host lent none. */
+  const arrowsPort = (): EncounterArrows<A> => {
+    if (brain.arrows === undefined || ports.arrows === undefined) throw new Error('Encounter brain wrote a loose verb without its arrows');
+    return ports.arrows;
+  };
+  const addOf = (handle: number, what: string): A => {
+    const add = adds.find(row => row.handle === handle);
+    if (add === undefined) throw new Error(`Encounter brain ${what} from no add ${handle}`);
+    return add.a;
+  };
+  const _seat = new Vector3(), _aim = new Vector3(), _from = new Vector3();
+  let aimed: Vector3 | null = null;
+  // the call loop, bound below once it is built (an arrow's `shot` entry is called while its `loose` verb applies)
+  const calls = {} as { run: (entry: number, arg: number, flag: number, dt: number, hit?: Vector3) => { multiplier: number | undefined; focus: boolean } };
+  /** HA18 (0.115): an add's arrow: the `shot` entry over its seat answers the aim (none: no arrow), the host flies it. */
+  const loose = (handle: number): void => {
+    const port = arrowsPort(), a = addOf(handle, 'loosed');
+    const from = _from.copy(port.seat(a, _seat));
+    aimed = null;
+    calls.run(BRAIN_ENTRIES.shot, handle, 0, 0, from);
+    const aim = aimed as Vector3 | null;
+    aimed = null;
+    if (aim !== null) port.loose(a, from, aim);
   };
 
   /** Apply one call's verbs in order; returns the hit's multiplier, the intro's focus and whether it asked again. */
@@ -537,7 +580,12 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         }
         case V.more: throw new Error('Encounter brain wrote more numbers after no view');
         case V.line: { const line = brain.lines[a]; if (line !== undefined) ports.feed(line); break; }
-        case V.add: adds.push({ a: ports.spawnAdd(a, b, c, d), handle: freeSlot() }); break;
+        case V.add: {
+          // HA18 (0.115): a brain with `variants` names its add's variant by index (the host stands that variant)
+          if (brain.variants !== undefined && (!Number.isInteger(a) || a < 0 || a >= brain.variants.length)) throw new Error(`Encounter brain stood no variant ${a}`);
+          adds.push({ a: ports.spawnAdd(a, b, c, d), handle: freeSlot() });
+          break;
+        }
         case V.retire: {
           // HA18 (0.115): a brain with presence that retires its body is left with none (its law stands it again)
           if (a < 0) { if (k !== null) { ports.body.retire(k); if (brain.presence === true && k === king) king = null; } break; }
@@ -639,6 +687,13 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
           break;
         }
         case V.heart: if (cloud === null) throw new Error('Encounter brain opened a heart without a posed body'); cloud.heart = a === 1 ? 1 : a < 0 ? -1 : 0; break;
+        // HA18 (0.115): [add handle]: its arrow, aimed by the `shot` entry from its seat, flown by the host
+        case V.loose: loose(a); break;
+        case V.aim: aimed = _aim.set(a, b, c); break;
+        // HA18 (0.115): [view index, add handle]: the view said at that add's seat
+        case V.seatView: { const add = arrowsPort().seat(addOf(b, 'seated'), _seat); view(a, 3, [add.x, add.y, add.z]); break; }
+        // HA18 (0.115): [height]: the body `who` names stands there
+        case V.lift: { if (k === null) throw new Error('Encounter brain lifted no body'); lent(true, ports.lift, 'lift')(k, a); break; }
         default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
       }
     }
@@ -658,6 +713,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     }
     throw new Error('Encounter brain asked again past its rounds');
   };
+
+  calls.run = run;
 
   const brainOf: EncounterBodyBrain<A> = {
     think: (_a, c) => { run(BRAIN_ENTRIES.think, 0, 0, c.dt); },
