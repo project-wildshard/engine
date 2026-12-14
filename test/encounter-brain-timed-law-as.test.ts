@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest';
+import type { SimHost } from '@wildshard/engine/sim';
+import { Scope } from '../src/shared/engine/app/scope';
+import type { BrainProgram } from '../src/server/engine/ai/encounterBrain';
+import { timedLawModule } from './helpers/timedLawModule';
+import { BRAIN, night, patrol, run } from './helpers/timedLawSides';
+
+// HOST-AUDIT HA18 (lane nal-fights): the night patrol's law as Nalati writes it (behaviour/timedBrain.as over its
+// weather projections, test/helpers/timedLawModule.ts) against the old law, as the TS reference is held against it
+// (test/encounter-brain-timed-law.test.ts): line for line through the same night, saved mid-patrol, and broken red.
+const AS = await timedLawModule(patrol, night.motion, BRAIN, { phases: ['night'], aim: 'aim' });
+const law = (): BrainProgram => AS.program({ scope: new Scope('timed-as'), groundHeightAt: () => 0 } as unknown as SimHost);
+
+test('HA18 timed: the AS law plays the old law step for step, shots and tears alike', () => {
+  const { old, brain } = run(undefined, undefined, law);
+  const count = (kind: string): number => old.said.filter(line => line.startsWith(kind)).length;
+  expect(count('shot')).toBeGreaterThan(0);
+  expect(count('retire')).toBeGreaterThan(0);
+  expect(count('tear')).toBeGreaterThan(0);
+  expect(brain.bodies.length).toBe(old.bodies.length);
+  expect(old.bodies.length).toBeGreaterThan(3);
+  console.info(`timed AS compare: ${count('shot')} shots, ${count('tear')} tears, ${count('retire')} retired, ${old.bodies.length} riders`);
+}, 300_000);
+
+test('HA18 timed: the AS law saved mid-patrol and stood again plays on alike', () => {
+  run(270, undefined, law); run(700, undefined, law); run(1500, undefined, law); run(2100, undefined, law);
+}, 300_000);
+
+test('HA18 timed: a deliberate break in the AS law turns the compare red', () => {
+  // the shot entry's aim nudged by a millimetre
+  const nudged = (program: BrainProgram): BrainProgram => ({ prepare: (signal, observations, random) => {
+    const out = program.prepare(signal, observations, random);
+    return signal === 'shot' ? { ...out, values: { ...out.values, 'verb.0.1': (out.values['verb.0.1'] ?? 0) + 1e-3 } } : out;
+  } });
+  expect(() => run(undefined, nudged, law)).toThrow(/said at/u);
+  // a rider's steering late by one step: its memory written before its line moved
+  const late = (program: BrainProgram): BrainProgram => ({ prepare: (signal, observations, random) => {
+    const out = program.prepare(signal, observations, random);
+    return signal === 'presence' ? { ...out, values: Object.fromEntries(Object.entries(out.values).filter(([key]) => !/^r\d\.tx$/u.test(key))) } : out;
+  } });
+  expect(() => run(undefined, late, law)).toThrow(/riders at/u);
+}, 300_000);
