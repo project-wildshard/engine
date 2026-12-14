@@ -76,3 +76,15 @@ The joined frame was over 256 fields and channels, so two cuts, both
 proven by the compares: a brain says its add `slots` (format 0.115;
 the King's are his law's three), and the King's verbs go 24 to 20 (18
 at most in the compares). The AS law's pins are refrozen.
+## pine-boss-2: the `boss.ground` delete, written ahead (not applied)
+
+On `plan/pine-boss-delete`, for Rule 11 after Pine's boss-on upload and
+pin. It removes `installGroundBoss`, the roaming fight
+(`roaming.ts`, `phasedBossRoaming.ts`, `continuation.ts`) and the roaming
+pattern of `bossPhase.ts`; `boss.ground` then throws by name when the
+King's encounter row has no brain. The observation the proofs read
+(`nativeGroundBossObservation`) stays, now read off the brain's memory,
+and a lent brain wins over the product's, so the reference still plays
+the product's module. Census on 2026-12-13: 31 served heads, and only
+Pine r35 (`sections/server/boss.json`) carries `boss.ground`; Driftwood
+r26, on every stage, carries none.

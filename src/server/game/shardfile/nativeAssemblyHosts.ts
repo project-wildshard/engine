@@ -24,8 +24,8 @@ import { TOON_DAY_PRESET } from '@wildshard/format/toonLook';
 import { toonSkyDay } from '../../../shared/game/looks/daySkyInput';
 import { parseWeatherProgram } from '@wildshard/format/weatherProgram';
 import { parse } from 'valibot';
-import { installGroundBoss } from '../boss/native';
 import { groundBrainLoan, installGroundBrainRow } from '../boss/groundBrain';
+import { bookGroundBossModes } from '../boss/native';
 import { EliteCore, memoryElitePersistence, type EliteCoreRule, type EliteCoreScript } from '../../../shared/game/elites/eliteSystem';
 import { installNativeHeldAmmunition } from '../loadout/nativeAmmunition';
 import { prepareHeldArms } from '../weapons/nativeHeld';
@@ -87,7 +87,7 @@ function uncollidedPieces(product: ShardFolder): ReadonlySet<string> {
 /** What one install's hosts hand each other, in the plan's order. A later host reads what an earlier one left. */
 export interface AssemblyRun<C extends NativeAssemblyContext> {
   readonly host: SimHost; readonly context: C; input: { readonly ledger: { readonly fact: (name: string, actorId: string) => void } } | null;
-  day: DayCycleClock | null; boss?: Pick<ReturnType<typeof installGroundBoss>, 'locked'>; quest?: ReturnType<typeof installNativeQuestComposition>;
+  day: DayCycleClock | null; boss?: Pick<ReturnType<typeof installGroundBrainRow>, 'locked'>; quest?: ReturnType<typeof installNativeQuestComposition>;
   ammunition?: ReturnType<typeof installNativeHeldAmmunition>; elites?: ReturnType<typeof installNativeEliteFeature>;
   bindings?: NativeEliteBindings; roster?: ReturnType<typeof installNativeBootRoster>;
   weather?: { readonly wind: Wind; readonly storm: WeatherReactions }; finishPatrol?: () => void; arena?: OpenArenaRuntime;
@@ -371,13 +371,14 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       const program = declaredBossProgram(shard.rows, parseRoamingEncounter(encounter, encounter.profile).kind, parse(NativeBossBindingSchema, row.binding),
         product.has('actors/strikes') ? product.section('actors/strikes') : []);
       // HOST-AUDIT HA15: a camp's bodies are its spawn group, so a fight finds camp bodies as it finds rows
-      // HA18 (0.115): a fight whose King's encounter row carries a brain runs it (the brain keeps the law); else its own
+      // HA18 (0.115): the fight's King's encounter row carries its brain, which keeps the law (the old ground host is gone)
       const declared = campedShard(shard).creatures.spawns, roaming = parseRoamingEncounter(encounter, encounter.profile), brain = groundBrainLoan(product, roaming, declared);
-      if (brain !== undefined) return run => {
+      if (brain === undefined) throw new Error(`Ground fight ${roaming.steps.fight} has no brain: its King's encounter row names none (format 0.115)`);
+      return run => {
         const binding = parse(NativeBossBindingSchema, row.binding), grantItem = at.ports.grantItem(run.context);
         run.boss = installGroundBrainRow(run.host, roaming, binding, program, brain, { declared, decisions: nativeDecisions(run.host), grantItem });
+        bookGroundBossModes(run.host, roaming.steps.fight, roaming.profile.fight.decision.modes);
       };
-      return run => { run.boss = installGroundBoss(run.host, encounter, encounter.profile, program, row.binding, at.ports.grantItem(run.context), declared); };
     }
     case 'population.environment': { if (declaresCamps(shard)) return () => undefined; const input = await readAssemblyInput(product, row.rows); return run => { installPopulationEnvironment(run.host, need(at.grid, 'Population environment needs its grid'), input); }; }
     case 'population.roster': {

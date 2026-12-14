@@ -142,6 +142,8 @@ export function takeBookedBossReward(host: SimHost, step: string, eye: { x: numb
 /** What an installed ground brain answers. */
 export interface GroundBrain {
   readonly encounter: BrainEncounter<GroundBrainBody>;
+  /** its brain row (the memory's names, by slot) */
+  readonly brain: Brain;
   readonly locked: () => boolean;
   readonly rewardPoint: () => { x: number; y: number; z: number } | null;
   readonly takeReward: (eye: { x: number; y: number; z: number }) => boolean;
@@ -260,7 +262,7 @@ export function installGroundBrain(host: SimHost, rows: GroundBrainRows, ports: 
     reward = null; saved.rewardTaken = true; record.persist(saved); return true;
   };
   bookBossReward(host, step, { take: takeReward });
-  return { encounter, locked: encounter.locked, rewardPoint: () => reward === null ? null : { ...reward }, takeReward };
+  return { encounter, brain: rows.brain, locked: encounter.locked, rewardPoint: () => reward === null ? null : { ...reward }, takeReward };
 }
 
 /** HA18 (0.115): what runs a ground fight's law: its brain row and the program the brain names, stood on the fight's host. */
@@ -276,14 +278,16 @@ export function lendGroundBrain(step: string, loan: (ask: GroundBrainAsk) => Gro
 }
 
 /**
- * HA18 (0.115): the ground fight's brain, when the product has one: the `combat/encounters` row whose body is the fight's
- * declared boss (a spawn in its group) and carries a `brain`, and the `actors/return-scripts` module row the brain names.
- * Else the brain a test lent the fight's step; else none, and the ground host runs its own law.
+ * HA18 (0.115): the ground fight's brain: a brain a test lent the fight's step first (the reference law, played against
+ * the product's own module); else the product's: the `combat/encounters` row whose body is the fight's declared boss (a
+ * spawn in its group) and carries a `brain`, and the `actors/return-scripts` module row the brain names; else none.
  */
 export function groundBrainLoan(product: Pick<ShardFolder, 'shardfile' | 'has' | 'section'>, row: RoamingEncounterRow, declared: readonly GroundSpawn[]): ((ask: GroundBrainAsk) => GroundBrainLoan) | undefined {
+  const lent = loans.get(row.steps.fight);
+  if (lent !== undefined) return lent;
   const group = new Set(declared.filter(spawn => spawn.group === row.steps.fight).map(spawn => spawn.id));
   const encounter = product.shardfile.encounters.find(entry => entry.brain !== undefined && group.has(entry.entity)), brain = encounter?.brain;
-  if (encounter === undefined || brain === undefined) return loans.get(row.steps.fight);
+  if (encounter === undefined || brain === undefined) return undefined;
   const modules = product.has('actors/return-scripts') ? serverReturnRows(product.section('actors/return-scripts')) : [];
   const module = modules.find(entry => entry.id === brain.program);
   if (module?.abi !== 2 || module.lane !== 'project') throw new Error(`Ground brain ${encounter.id} names no project module ${brain.program}`);
