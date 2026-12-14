@@ -129,10 +129,13 @@ export interface EncounterPorts<A extends EncounterBody> {
   /** HA18 (0.115): a body stood at a height, its ground follow off (a flyer's; a brain's `lift` verb). */
   readonly lift?: (a: A, height: number) => void;
 }
-/** HA18 (0.115): where an add looses from (its seat, as the arrows' rows place it), and an arrow flown from there
- *  along the brain's aim, its contact the host's (the rows' strike, damage and cover). */
+/** HA18 (0.115): an add's seat, where its arrow leaves (the seat lifted, as the arrows' rows place it), and an arrow flown
+ *  from there along the brain's aim, its contact the host's (the rows' strike, damage and cover). */
 export interface EncounterArrows<A extends EncounterBody> {
+  /** the add's seat (a view said there, the tear) */
   readonly seat: (a: A, out: Vector3) => Vector3;
+  /** where its arrow leaves: the seat, lifted as the arrows' rows say */
+  readonly from: (a: A, out: Vector3) => Vector3;
   readonly loose: (a: A, from: Vector3, direction: Vector3) => void;
 }
 /** HA18 (0.115): how a strike row's contact is asked: a ring's radius, the target's footing, a point, a lane's ends. */
@@ -542,7 +545,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
   /** HA18 (0.115): an add's arrow: the `shot` entry over its seat answers the aim (none: no arrow), the host flies it. */
   const loose = (handle: number): void => {
     const port = arrowsPort(), a = addOf(handle, 'loosed');
-    const from = _from.copy(port.seat(a, _seat));
+    const from = port.from(a, _from);
     aimed = null;
     calls.run(BRAIN_ENTRIES.shot, handle, 0, 0, from);
     const aim = aimed as Vector3 | null;

@@ -39,7 +39,7 @@ function fight(program:BrainProgram,brain:Brain=BRAIN){
     views:{shot:(...n)=>{log.push(`shot ${n.join(',')}`);},tear:(...n)=>{log.push(`tear ${n.join(',')}`);}},
     rewardPoint:()=>new Vector3(),respawnPoint:()=>({pos:new Vector3(),yaw:0}),
     state:()=>'dormant',arm:(on)=>{log.push(`arm ${on}`);},night:()=>1,dayPhase:()=>4,wind:()=>({x:2,z:-1}),
-    arrows:{seat:(a,out)=>out.set(a.position.x,a.position.y+1.5,a.position.z),
+    arrows:{seat:(a,out)=>out.set(a.position.x,a.position.y+1.5,a.position.z),from:(a,out)=>out.set(a.position.x,a.position.y+1.5,a.position.z),
       loose:(a,from,dir)=>{log.push(`loose ${a.id} ${from.toArray().join(',')} ${dir.toArray().join(',')}`);}},
     lift:(a,height)=>{log.push(`lift ${a.id} ${height}`);}};
   const encounter=brainFight({brain,hazards:[],ground:0},program,new Rng(1),ports);
