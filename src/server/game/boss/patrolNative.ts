@@ -23,7 +23,11 @@ import { pinBrain } from '@wildshard/engine/ai/pinning';
 import { sayFightView } from '@wildshard/engine/sim/shardRows';
 import { nearestJointHit, type JointPorts } from '../../../shared/game/boss/jointTargets';
 import { PatrolLaw } from '../../../shared/game/boss/patrolLaw';
+import { DAY_PHASES } from '@wildshard/format/population';
+import type { Brain } from '@wildshard/format/encounterBrain';
+import { brainFight, brainProgramRow, type BrainFight, type BrainProgram, type EncounterPorts } from '@wildshard/engine/ai/encounterBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
 import { NativeCreaturePose, type NativeCreaturePoseRecipe } from '../../../shared/game/animation/creaturePoses';
 import { numericCreaturePoseFromBook } from '../../../shared/game/animation/channelPrograms';
 import { poseRidingEnvelopes } from '../../../shared/game/riding/presentation';
@@ -51,12 +55,36 @@ const Saved=v.strictObject({law:v.strictObject({cycle:projection,motion:projecti
   poses:v.pipe(v.array(v.tuple([v.string(),v.string()])),v.maxLength(64)),shooter:v.nullable(ContactSource),shots:natural,hits:natural,
   flying:v.pipe(v.array(v.strictObject({active:v.boolean(),age:finite,glanced:v.boolean(),pos:vector,vel:vector,origin:vector,scale:finite})),v.maxLength(1024)),stopped:v.unknown()});
 
+const need=<T>(value:T|null|undefined,message:string):T=>{if(value===null||value===undefined)throw new Error(message);return value;};
+/** HA18 (0.115): a patrol run by its brain saves the brain (its memory, its adds by id) and the riders it stood quiet. */
+const SavedBrain=v.strictObject({brain:v.unknown(),quiet:v.pipe(v.array(v.string()),v.maxLength(64)),
+  readiness:Saved.entries.readiness,poses:Saved.entries.poses,shooter:Saved.entries.shooter,shots:natural,hits:natural,flying:Saved.entries.flying,stopped:v.unknown()});
+
 const Bones=v.pipe(v.array(v.object({name:v.string(),parent:v.nullable(v.string()),pos:v.tuple([finite,finite,finite])})),v.maxLength(32));
+
+/** HA18 (0.115): the night patrol's law as a brain (a bodiless roster brain, its riders adds by variant). */
+export interface TimedBrainLoan { readonly brain: Brain; readonly program: (host: SimHost, projections: ReturnProgram) => BrainProgram }
+const brainLoans=new Map<string,()=>TimedBrainLoan>();
+/** HA18 (0.115): lend a patrol step its brain (a test's, until the shard's own rows carry one); returns the unlend. */
+export function lendTimedBrain(step:string,loan:()=>TimedBrainLoan):()=>void{
+  if(brainLoans.has(step))throw new Error(`Patrol ${step} already has a lent brain`);
+  brainLoans.set(step,loan);return ()=>{brainLoans.delete(step);};
+}
+/** What the patrol's borrowers (a captain, the Titan's storm riders) and its own targets read of its law. */
+export interface PatrolOwnerLaw {
+  readonly riders:readonly {readonly a:HuntBody;readonly view:NativeCreaturePose;readonly law:{readonly state:Readonly<Record<string,number>>}}[];
+  readonly killsTonight:number;
+  readonly spawnRider:(at:{readonly x:number;readonly z:number;readonly yaw:number;readonly variant?:string;readonly quiet?:boolean})=>HuntBody|null;
+  readonly spawnLine:(at?:{readonly count?:number;readonly captain?:boolean})=>HuntBody[];
+  readonly dissolve:(actor:HuntBody)=>void;
+}
 
 /** The patrol's assembly row, with its readiness rows read. */
 export interface PatrolRow { readonly step: string; readonly rows: string; readonly actors: string; readonly looks: string; readonly herds: string; readonly external: readonly unknown[] }
 export interface NativePatrol {
-  readonly law:PatrolLaw<HuntBody,NativeCreaturePose>;
+  readonly law:PatrolOwnerLaw;
+  /** HA18 (0.115): the patrol's brain, when its law runs as one */
+  readonly brain?:BrainFight<HuntBody>;
   readonly readiness:EliteReadiness;
   readonly shots:()=>number;
   readonly hits:()=>number;
@@ -134,7 +162,7 @@ export async function readPatrolPoses(product:Pick<ShardFolder,'json'>,files:Pic
 }
 
 /** Read the patrol's rows now. `begin` registers its place in the tick; what it returns finishes the install, over the world's bodies. */
-export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:PatrolRow):Promise<{readonly begin:(host:SimHost,loans:PatrolLoans)=>()=>void}>{
+export async function preparePatrol(product:Pick<ShardFolder,'json'>&Partial<Pick<ShardFolder,'shardfile'|'has'|'section'>>,files:PatrolRow):Promise<{readonly begin:(host:SimHost,loans:PatrolLoans)=>()=>void}>{
   const [poseRows,rows,actors]=await Promise.all([
     readPatrolPoses(product,files),
     product.json<unknown>(files.rows).then(value=>v.parse(TimedEncountersSchema,value)),
@@ -145,6 +173,7 @@ export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:Patro
   const directed=metadata.directed,programRows=actors.species.lookBook.program;
   const external=files.external.map(parseExternalElite).find(elite=>elite.mode==='script'&&elite.spawn.variant===declared.leader);
   if(external===undefined)throw new Error('Patrol requires its actual script-elite readiness owner');
+  const own=productTimedBrain(product,files.rows);
   return {begin:(host,loans)=>{
     const [first]=host.players.values();if(first===undefined)throw new Error('Simulation host has no player');
     // The page advances timed encounters before native population movement.
@@ -184,10 +213,16 @@ export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:Patro
     // Each line deals with whoever is nearest it; a lone player is every answer.
     let anchor=():Vector3=>first.position;
     const line={get position(){return host.nearestPlayer(anchor()).position;}};
-    const law=new PatrolLaw<HuntBody,NativeCreaturePose>(rows.patrol,rows.motion,brain,{player:line,random:host.rng.stream('ai'),aimRandom:()=>host.rng.stream('ai'),present});
+    const retireRider=(body:HuntBody):void=>{population.retireElite(body);poses.delete(body.entityId);scopes.get(body.entityId)?.dispose();scopes.delete(body.entityId);};
+    // HA18 (0.115): a patrol lent a brain runs it in place of the old law (its riders adds, its law the brain's)
+    // a lent brain (a test's) wins over the product's own
+    const lent=(brainLoans.get(files.step)??own)?.();
+    const old=lent===undefined?new PatrolLaw<HuntBody,NativeCreaturePose>(rows.patrol,rows.motion,brain,{player:line,random:host.rng.stream('ai'),aimRandom:()=>host.rng.stream('ai'),present}):null;
+    old?.attachActors({factory:{model:(kind,variant)=>{population.validateSpawn(kind,variant);return kind;}},spawn:population.spawnElite,retire:retireRider});
+    const quiet=new Set<string>(),fired={loose:(_body:HuntBody,_from:Vector3,_direction:Vector3):void=>{throw new Error('Patrol loosed before its arrows');}};
+    const timed=lent===undefined?null:timedBrainLaw(host,lent,{rows,projections:brain,line,first,present,retire:retireRider,poses,quiet,loose:(body,from,direction)=>{fired.loose(body,from,direction);}});
+    const law:PatrolOwnerLaw=old??need(timed,'Patrol has no law').law;
     anchor=()=>law.riders[0]?.a.position??first.position;
-    law.attachActors({factory:{model:(kind,variant)=>{population.validateSpawn(kind,variant);return kind;}},
-      spawn:population.spawnElite,retire:body=>{population.retireElite(body);poses.delete(body.entityId);scopes.get(body.entityId)?.dispose();scopes.delete(body.entityId);}});
     const seat=new Vector3(),aim=new Vector3(),direction=new Vector3(),contact=new StrikeRunner(),strike=strikeFromData(rows.contact.strike);
     const hits:{from:PatrolContactSource|null;point:Vector3;dir:Vector3}[]=[];
     let shooter:PatrolContactSource|null=null,shots=0,totalHits=0;
@@ -203,6 +238,10 @@ export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:Patro
       playerHit:(point,dir)=>{hits.push({from:shooter,point:point.clone(),dir:dir.clone()});},targetHit:()=>{throw new Error('Patrol arrow cannot select an animal target');},hit:()=>undefined,
     });
     if(arrowKind.hitsAnimals)throw new Error('Patrol requires its original player-only arrow contacts');
+    fired.loose=(body,from,toward)=>{
+      shooter=body;arrows.launch(from,toward,{damageScale:1});shots++;
+      sayFightView(host,PATROL_SHOT,[from.x,from.y,from.z,toward.x,toward.y,toward.z]);
+    };
     host.onStep(`${files.step}-poses`,()=>{
       for(const [id,pose] of poses){
         const body=population.bodies.find(row=>row.entityId===id),dt=host.bodyDt(id);
@@ -214,20 +253,23 @@ export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:Patro
     },undefined,'afterBodies');
     advance=dt=>{
       hits.length=0;
-      const effects=law.step(dt,{hold:0,night:Number(rows.phases.patrol.includes(clock.dayPhase))});
+      if(timed!==null){timed.fight.presence(dt);readiness.observe(external,decisions,dt,law.killsTonight);}
+      else{
+      const effects=need(old,'Patrol has no law').step(dt,{hold:0,night:Number(rows.phases.patrol.includes(clock.dayPhase))});
       readiness.observe(external,decisions,dt,law.killsTonight);
       for(let i=law.riders.length-1;i>=0;i--){
-        const rider=law.riders[i];if(rider===undefined)throw new Error('Patrol roster changed during ordered effects');
+        const rider=need(old,'Patrol has no law').riders[i];if(rider===undefined)throw new Error('Patrol roster changed during ordered effects');
         const effect=effects.get(rider),body=rider.a;
-        if(effect?.['retire']===1){law.retire(i);continue;}
+        if(effect?.['retire']===1){need(old,'Patrol has no law').retire(i);continue;}
         if((rider.law.state[rows.ride.states.dying]??0)>0){rider.view.jointPoint(rows.ride.figure.bone,rows.ride.seat,seat);sayFightView(host,PATROL_TEAR,[seat.x,seat.y,seat.z]);}
         if(rider.law.state[rows.ride.states.dead]===1||body.hidden)continue;
         if(effect?.['shoot']===1){
           rider.view.jointPoint(rows.ride.figure.bone,rows.ride.seat,seat);seat.y+=rows.ride.lift.loose*body.scale;
-          const out=law.aim(rows.ride.aim,seat);shooter=body;
+          const out=need(old,'Patrol has no law').aim(rows.ride.aim,seat);shooter=body;
           arrows.launch(seat,aim.set(out['dx']??0,out['dy']??0,out['dz']??0),{damageScale:1});shots++;
           sayFightView(host,PATROL_SHOT,[seat.x,seat.y,seat.z,aim.x,aim.y,aim.z]);
         }
+      }
       }
       // PatrolEncounterView leaves Projectiles.wind and onRecover unbound.
       // Keep null wind and real recovery/FIFO draws without an ammo grant.
@@ -239,17 +281,22 @@ export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:Patro
         host.combat.hit({source:'env',sourceTags:rows.contact.tags,target:struck.health,amount:rows.ride.damage,point:actor.position,dir:direction.set(0,0,0),cause:{kind:actor.kind,label:actor.label}});totalHits++;
       }
     };
-    host.onStep(files.step,()=>undefined,{snapshot:()=>JSON.stringify({law:law.snapshot(),readiness:readiness.snapshot(),poses:[...poses].map(([id,pose])=>[id,pose.snapshot()]),shooter:shooter===null?null:{id:shooter.entityId,kind:shooter.kind,label:shooter.label,at:shooter.position.toArray(),
+    host.onStep(files.step,()=>undefined,{snapshot:()=>JSON.stringify({...(timed===null?{law:need(old,'Patrol has no law').snapshot()}:{brain:timed.fight.continuation(body=>body.entityId),quiet:[...quiet]}),readiness:readiness.snapshot(),poses:[...poses].map(([id,pose])=>[id,pose.snapshot()]),shooter:shooter===null?null:{id:shooter.entityId,kind:shooter.kind,label:shooter.label,at:shooter.position.toArray(),
         head:shooter.headWorld(sourceHead).toArray(),yaw:shooter.yaw,scale:shooter.scale,bodyY:shooter.dims.bodyY,bodyRadius:shooter.dims.bodyRadius},shots,hits:totalHits,
       flying:arrows.pool.slots.map(slot=>({active:slot.active,age:slot.age,glanced:slot.glanced,pos:slot.pos.toArray(),vel:slot.vel.toArray(),origin:slot.origin.toArray(),scale:slot.scale})),
       stopped:arrows.stopped.snapshot(body=>{const id=population.bodies.find(row=>row===body)?.entityId;if(id===undefined)throw new Error('Patrol projectile lost its admitted body');return id;})}),restore:value=>{
       if(typeof value!=='string')throw new Error('Patrol continuation must retain its original string envelope');
-      const parsed:unknown=JSON.parse(value),saved=v.parse(Saved,parsed);
-      if(saved.flying.length!==arrows.pool.slots.length||saved.poses.length!==saved.law.riders.length||new Set(saved.poses.map(([id])=>id)).size!==saved.poses.length)throw new Error('Patrol continuation has a different contact roster');
+      const parsed:unknown=JSON.parse(value),saved=timed===null?v.parse(Saved,parsed):{...v.parse(SavedBrain,parsed),law:null};
+      if(saved.flying.length!==arrows.pool.slots.length||(saved.law!==null&&saved.poses.length!==saved.law.riders.length)||new Set(saved.poses.map(([id])=>id)).size!==saved.poses.length)throw new Error('Patrol continuation has a different contact roster');
       const body=(id:string):HuntBody=>{const actor=population.bodies.find(row=>row.entityId===id);if(actor===undefined)throw new Error('Patrol continuation lost its original body');return actor;};
       for(const scope of scopes.values())scope.dispose();scopes.clear();poses.clear();
       readiness.restore(saved.readiness);
-      restoringViews=true;try{law.restore(saved.law,body);}finally{restoringViews=false;}
+      restoringViews=true;
+      try{
+        if(saved.law!==null)need(old,'Patrol has no law').restore(saved.law,body);
+        else{const kept=v.parse(SavedBrain,parsed),fight=need(timed,'Patrol has no brain').fight;quiet.clear();for(const id of kept.quiet)quiet.add(id);
+          fight.restore(kept.brain,id=>population.bodies.find(row=>row.entityId===id)??null);for(const a of fight.adds())present(a,quiet.has(a.entityId));}
+      }finally{restoringViews=false;}
       for(const [id,wire]of saved.poses){const pose=poses.get(id);if(pose===undefined)throw new Error('Patrol continuation lost its original pose');pose.restore(wire);}
       saved.flying.forEach((row,index)=>{const slot=arrows.pool.slots[index];if(slot===undefined)throw new Error('Missing patrol flight slot');Object.assign(slot,{active:row.active,age:row.age,glanced:row.glanced,scale:row.scale,hitScale:undefined});slot.pos.fromArray(row.pos);slot.vel.fromArray(row.vel);slot.origin.fromArray(row.origin);});
       arrows.stopped.restore(saved.stopped,body);
@@ -278,7 +325,67 @@ export async function preparePatrol(product:Pick<ShardFolder,'json'>,files:Patro
       rider.view.jointPoint(rows.ride.figure.bone,point.at,out);
     };
     bindHeldContacts(host,(_host,from,dir,distance,hit)=>target(from,dir,distance,hit));
-    owners.set(host,{law,readiness,shots:()=>shots,hits:()=>totalHits,target,aimPoint});host.scope.onDispose(()=>{owners.delete(host);poses.clear();scopes.clear();});
+    owners.set(host,{law,...(timed===null?{}:{brain:timed.fight}),readiness,shots:()=>shots,hits:()=>totalHits,target,aimPoint});host.scope.onDispose(()=>{owners.delete(host);poses.clear();scopes.clear();});
     };
   }};
+}
+
+/** HA18 (0.115): the patrol's law as its brain: the ports over the host's own pieces (riders from the population, drawn
+ *  by `present`, the tear said at a seat, an arrow flown as the old law's), and what its borrowers read of it. A roster
+ *  brain keeps the night's kills in its memory slot `kills`, and each rider's law states in `r<handle>.<state>`. */
+function timedBrainLaw(host:SimHost,loan:TimedBrainLoan,pieces:{
+  readonly rows:v.InferOutput<typeof TimedEncountersSchema>;readonly projections:ReturnProgram;readonly line:{readonly position:Vector3};readonly first:{readonly position:Vector3};
+  readonly present:(body:HuntBody,quiet:boolean)=>NativeCreaturePose;readonly retire:(body:HuntBody)=>void;
+  readonly poses:ReadonlyMap<string,NativeCreaturePose>;readonly quiet:Set<string>;
+  readonly loose:(body:HuntBody,from:Vector3,direction:Vector3)=>void;
+}):{readonly fight:BrainFight<HuntBody>;readonly law:PatrolOwnerLaw}{
+  const {brain}=loan,{rows,poses}=pieces,actors=rows.patrol.actors,population=nativePopulationOf(host),clock=host.dayClock;
+  if(actors===undefined||population===undefined||clock===undefined)throw new Error('A patrol brain needs its riders, population and day clock');
+  const variants=brain.variants;
+  if(variants===undefined||brain.body?.kind!=='none'||brain.arrows===undefined)throw new Error('A patrol brain is a bodiless roster brain with arrows');
+  const view=(body:HuntBody):NativeCreaturePose=>{const pose=poses.get(body.entityId);if(pose===undefined)throw new Error('Patrol brain rider has no pose');return pose;};
+  const noop=():void=>undefined;
+  const ports:EncounterPorts<HuntBody>={
+    arena:{floorAt:(x,z)=>host.groundHeightAt(x,z),pile:noop,clear:noop,drain:noop,inArena:()=>true,seal:noop},
+    body:{spawn:()=>{throw new Error('The night patrol stands no body of its own');},retire:pieces.retire,bind:noop,ready:noop},
+    spawnAdd:(variant,x,z,yaw,quiet)=>{
+      const name=variants[variant];if(name===undefined)throw new Error(`Patrol brain stood no variant ${variant}`);
+      const body=population.spawnElite(actors.kind,x,z,yaw,name);body.herd=actors.herd;
+      if(quiet===true)pieces.quiet.add(body.entityId);
+      pieces.present(body,quiet===true);return body;
+    },
+    player:{get position(){return pieces.line.position;},dash:()=>{throw new Error('The night patrol moves no player');}},
+    hurt:()=>{throw new Error('The night patrol hurts by its arrows');},cut:()=>false,hazard:noop,rng:()=>host.rng.stream('ai').next(),feed:noop,
+    views:{shot:noop,tear:(x=0,y=0,z=0)=>{sayFightView(host,PATROL_TEAR,[x,y,z]);}},
+    rewardPoint:()=>pieces.first.position.clone(),respawnPoint:()=>({pos:pieces.first.position.clone(),yaw:0}),
+    state:()=>'dormant',arm:noop,night:()=>Number(rows.phases.patrol.includes(clock.dayPhase)),dayPhase:()=>DAY_PHASES.indexOf(clock.dayPhase),
+    arrows:{seat:(body,out)=>view(body).jointPoint(rows.ride.figure.bone,rows.ride.seat,out),
+      from:(body,out)=>{view(body).jointPoint(rows.ride.figure.bone,rows.ride.seat,out);out.y+=rows.ride.lift.loose*body.scale;return out;},
+      loose:pieces.loose},
+  };
+  // the patrol's own decisions draw the 'ai' stream, as the old law's did
+  const fight=brainFight({brain,hazards:[],ground:0},loan.program(host,pieces.projections),host.rng.stream('ai'),ports);
+  const column=(name:string):number=>fight.lane.column(name)?.get()??0;
+  const {dead,dying}=rows.ride.states;
+  const variantOf=(name:string|undefined):number=>{const at=variants.indexOf(name??actors.variant);if(at===-1)throw new Error(`Patrol brain has no variant ${String(name)}`);return at;};
+  const law:PatrolOwnerLaw={
+    get riders(){return fight.adds().map(a=>{const h=fight.addHandle(a);return {a,view:view(a),law:{state:{[dead]:column(`r${h}.${dead}`),[dying]:column(`r${h}.${dying}`)}}};});},
+    get killsTonight(){return column('kills');},
+    spawnRider:at=>fight.ask(1,variantOf(at.variant)|(at.quiet===true?8:0),{x:at.x,y:at.yaw,z:at.z})[0]??null,
+    spawnLine:(at={})=>[...fight.ask(2,at.count??0,{x:0,y:at.captain===true?1:0,z:0})],
+    dissolve:actor=>{const h=fight.addHandle(actor);if(h>=0)fight.ask(3,h);},
+  };
+  return {fight,law};
+}
+
+/** HA18 (0.115): the product's own patrol brain: the bodiless roster brain whose arrows read this patrol's rows, its law
+ *  the project module it names (a fold into an existing module rides its `shares`). None: the old law runs. */
+function productTimedBrain(product:Partial<Pick<ShardFolder,'shardfile'|'has'|'section'>>,rows:string):(()=>TimedBrainLoan)|undefined{
+  const encounter=product.shardfile?.encounters.find(entry=>entry.brain?.body?.kind==='none'&&entry.brain.arrows?.rows===rows),brain=encounter?.brain;
+  if(encounter===undefined||brain===undefined)return undefined;
+  const modules=product.has?.('actors/return-scripts')===true&&product.section!==undefined?serverReturnRows(product.section('actors/return-scripts')):[];
+  const module=modules.find(entry=>entry.id===brain.program);
+  if(module?.abi!==2||module.lane!=='project')throw new Error(`Patrol brain ${encounter.id} names no project module ${brain.program}`);
+  const program=brainProgramRow(brain,module);
+  return ()=>({brain,program:host=>ReturnProgram.framed(host,program)});
 }
