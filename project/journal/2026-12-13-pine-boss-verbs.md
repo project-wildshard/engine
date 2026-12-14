@@ -14,3 +14,15 @@ many `more`s as it needs, a focus point for the head fields. Rounds go
 from 8 to 16: a ground law's step says more than one call can carry.
 
 On plan/pine-boss only: it lands with the format release.
+
+## WIP: the ground installer and the reference law (untested)
+
+`src/server/game/boss/groundBrain.ts` is the world's half for a ground
+brain (declared bodies, the decision row bound and driven, touch and
+blow, shove and clamp, the orb, the record, the struck view, the
+dormant step). `test/helpers/groundLawBrain.ts` is the roaming law
+written as a brain program (memory only, two Mulberry32 streams, the
+step cut into six `again` rounds), the twin Pine's AS module would
+copy. Both typecheck; neither is wired or compared yet. The next lane
+writes the compare (old law vs this, fake ports, to the win and a
+mid-fight save) before trusting a line of it.

@@ -1445,6 +1445,7 @@
     "src/server/game/boss/headlessArenaPose.ts": "server",
     "src/server/game/boss/headlessArenaViews.ts": "server",
     "src/server/game/boss/headlessCloudBody.ts": "server",
+    "src/server/game/boss/groundBrain.ts": "server",
     "src/server/game/boss/native.ts": "server",
     "src/server/game/boss/nativeArenaSeal.ts": "server",
     "src/server/game/boss/openArenaBrain.ts": "server",
