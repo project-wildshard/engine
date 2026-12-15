@@ -46,3 +46,10 @@ module the two share their verb channels.
 
 `path` and `offset` change every law's generated `V_` line, so the King,
 Titan, timed and ground AS guests froze again (same laws, new sources).
+
+With Nalati plan/elites-2 built off and on (both elite laws folded into
+the mounts module), test/encounter-brain-pouncer-product.test.ts plays the
+on build against the off build: the pounce, swipe and leash plays, saves
+mid-tell, and the off build's own save stood in the on build, all equal.
+The wind's product test still passes on the same builds (its brain now
+declares the ground query, as the shared module's layout needs).
