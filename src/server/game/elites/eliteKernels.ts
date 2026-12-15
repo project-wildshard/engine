@@ -13,7 +13,7 @@ import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { canReach } from '@wildshard/engine/ai/reach';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { ELITE_MOMENTS, eliteGroundWord, eliteMomentWord, sayFightView } from '@wildshard/engine/sim/shardRows';
-import { eliteBrainLoan, pouncerBrainController, type EliteBrainController, type EliteBrainLoan } from './eliteBrain';
+import { eliteBrainLoan, howlerBrainController, pouncerBrainController, type EliteBrainController, type EliteBrainLoan } from './eliteBrain';
 
 const finite = v.pipe(v.number(), v.finite()), handle = HandleIdSchema;
 const rowSchema: v.GenericSchema<NativeEliteKernelPayloadInput, NativeEliteKernelPayload> = v.strictObject({
@@ -100,10 +100,12 @@ export class NativeEliteKernels {
     const row = this.rows.find(candidate => candidate.id === id); if (row === undefined) throw new Error('Missing elite kernel row');
     const loan = eliteBrainLoan(id, this.loans.eliteBrains);
     if (loan !== undefined) {
-      if (row.profile.pattern !== 'pouncer') throw new Error(`Elite ${id} has no brain host for its ${row.profile.pattern} law`);
-      const brained = pouncerBrainController({ host: this.host, id, lair: row.lair, loan, state, contacts: this.contacts, strikes: this.strikes,
-        heightAt: (x, z) => { this.validate(); return this.terrain.heightAt(x, z); }, signature: name => { this.validate(); this.lifecycle.signature(name); },
-        brains: this.brains, live: () => { if (this.scope.disposed || this.scope.disposing) return false; this.validate(); return true; } });
+      const pieces = { host: this.host, id, lair: row.lair, loan, state, contacts: this.contacts, strikes: this.strikes,
+        heightAt: (x: number, z: number) => { this.validate(); return this.terrain.heightAt(x, z); }, signature: (name: string) => { this.validate(); this.lifecycle.signature(name); },
+        brains: this.brains, live: () => { if (this.scope.disposed || this.scope.disposing) return false; this.validate(); return true; } };
+      // HA18 (lane elites-3): a howler (Kokbori) reads the environment her kernel read
+      const brained = row.profile.pattern === 'pouncer' ? pouncerBrainController(pieces)
+        : howlerBrainController({ ...pieces, environment: () => { this.validate(); return this.environment; } });
       this.created.set(brained, { id, state }); this.braced.add(brained); return brained;
     }
     return this.create(id, state);

@@ -1,26 +1,41 @@
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index fe1764af..026eb55a 100644
+index fe1764af..7fb9279d 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
-@@ -131,6 +131,7 @@ type Brain = {
+@@ -131,6 +131,8 @@ type Brain = {
    decision?: true
    day?: true
    wind?: true
 +  elite?: true
++  howler?: true
    arrows?: BrainArrows
    variants?: string[]
  }
-@@ -564,6 +565,9 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -391,6 +393,11 @@ function clockFields(brain: Readonly<Brain>): string[] {
+   return [
+     ...(brain.day === true ? ['dayPhase'] : []),
+     ...(brain.wind === true ? ['windX', 'windZ'] : []),
++    // HA18 (0.116): a howler's (Nalati's Kokbori): the target's look, its crouch, the grass where it stands, the
++    // body's last hit's time (-1: never)
++    ...(brain.howler === true
++      ? ['lookX', 'lookZ', 'crouched', 'grass', 'struck']
++      : []),
+   ]
+ }
+ 
+@@ -564,6 +571,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
      day: exactOptional(literal(true)),
      // HA18 (0.115): the wind (`windX`, `windZ`): a wind elite's stoop drifts on it
      wind: exactOptional(literal(true)),
 +    // HA18 (0.116): its body is the elite roster's (a lair's pouncer, Nalati's Aqbars), stood at its lair and adopted,
 +    // so its encounter names no declared actor; no field
 +    elite: exactOptional(literal(true)),
++    // HA18 (0.116): a howler elite (Nalati's Kokbori) reads its target's look, crouch and grass, and its last hit
++    howler: exactOptional(literal(true)),
      // HA18 (0.115): arrows its adds loose (`loose`, the `shot` entry, `aim`), flown by the host from its rows
      arrows: exactOptional(strictObject({ rows: ref })),
      // HA18 (0.115): the spawn variants its `add` verb stands, by spot (a patrol's rider and its captain); unsaid, an
-@@ -675,6 +679,8 @@ const BRAIN_VERBS: Readonly<{
+@@ -675,6 +687,8 @@ const BRAIN_VERBS: Readonly<{
    aim: 55
    seatView: 56
    lift: 57
@@ -29,7 +44,7 @@ index fe1764af..026eb55a 100644
  }> = Object.freeze({
    // [yaw, speed, turn, 1 to keep the body's own yaw (HA18 0.115: a skid)]
    steer: 1,
-@@ -684,7 +690,7 @@ const BRAIN_VERBS: Readonly<{
+@@ -684,7 +698,7 @@ const BRAIN_VERBS: Readonly<{
    cancel: 3,
    // [mark index, value]
    mark: 4,
@@ -38,7 +53,7 @@ index fe1764af..026eb55a 100644
    yaw: 5,
    // [x, z, yaw]
    place: 6,
-@@ -804,6 +810,12 @@ const BRAIN_VERBS: Readonly<{
+@@ -804,6 +818,12 @@ const BRAIN_VERBS: Readonly<{
    seatView: 56,
    // [height]: the body `who` names stands at that height (a flyer's), its ground follow off
    lift: 57,

@@ -15,6 +15,8 @@ import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { StrikeRunner, StrikeSpec } from '@wildshard/engine/ai/strikes';
 import type { PouncerContext } from '@wildshard/engine/ai/stalker';
 import type { HuntBody } from '@wildshard/engine/ai/hunt';
+import type { PackBrain } from '@wildshard/engine/ai/pack';
+import type { V2EnvironmentColumns } from '@wildshard/engine/script/observationColumnsV2';
 import { canReach } from '@wildshard/engine/ai/reach';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { ELITE_MOMENTS, eliteGroundWord, eliteMomentWord, sayFightView } from '@wildshard/engine/sim/shardRows';
@@ -78,7 +80,7 @@ export interface EliteBrainController {
 /** What the roster's kernels lend a brain-run member. */
 export interface EliteBrainPieces {
   readonly host: SimHost; readonly id: string; readonly lair: { readonly x: number; readonly z: number };
-  readonly loan: EliteBrainLoan; readonly state: { readonly animal: AnimalSim | null; readonly phase2: boolean };
+  readonly loan: EliteBrainLoan; readonly state: { readonly animal: AnimalSim | null; readonly phase2: boolean; readonly pack?: PackBrain<AnimalSim> | null };
   readonly contacts: StrikeRunner; readonly strikes: readonly StrikeSpec[];
   readonly heightAt: (x: number, z: number) => number;
   readonly signature: (id: string) => void;
@@ -86,11 +88,59 @@ export interface EliteBrainPieces {
   readonly live: () => boolean;
 }
 
+/** A roster law's own parts: its name, its views, its old kernel's continuation as memory columns, its own views' host
+ *  effects and (a howler's) its frame. */
+interface RosterLaw {
+  readonly name: string; readonly views: readonly string[];
+  readonly old: v.GenericSchema; readonly memory: (old: never) => Readonly<Record<string, number>>;
+  readonly own: (moment: (name: typeof ELITE_MOMENTS[number], at?: { readonly x: number; readonly y: number; readonly z: number }) => void) => Record<string, (...numbers: number[]) => void>;
+  readonly howler?: EncounterPorts<HuntBody>['howler'];
+}
+
 /** HA18 (lane elites-2): a pouncer (Aqbars) run by its brain over the body its roster stands. */
 export function pouncerBrainController(pieces: EliteBrainPieces): EliteBrainController {
-  const { host, id, lair, loan: { brain }, state, contacts, brains, live } = pieces;
-  if (brain.elite !== true || brain.body !== undefined || !POUNCER_VIEWS.every(name => brain.views.includes(name))) throw new Error('A pouncer brain is an elite one over a creature body, with its views');
-  const strikes = brain.strikes.map(name => { const row = pieces.strikes.find(strike => strike.id === name); if (row === undefined) throw new Error(`Pouncer brain names no strike ${name}`); return row; });
+  return rosterBrainController(pieces, { name: 'pouncer', views: POUNCER_VIEWS, old: OldPouncer,
+    memory: (old: v.InferOutput<typeof OldPouncer>) => ({ st: POUNCER_STATES.indexOf(old.st), stT: old.stT, cd: old.cd, hit: old.hitDone,
+      fx: old.from[0], fy: old.from[1], fz: old.from[2], tx: old.to[0], ty: old.to[1], tz: old.to[2], goal: old.goal === null ? 0 : 1, p2: 0 }),
+    own: moment => ({ opened: () => { moment('opened'); }, growl: (x = 0, y = 0, z = 0) => { moment('growl', { x, y, z }); } }) });
+}
+
+/** The views a howler's brain names: the howl's rings and their hide, the moments, the signature, and the host's own
+ *  effects on the pack she leads (its regroup, scare and encircle) and on her body (a broken howl's stagger). */
+export const HOWLER_VIEWS = ['ring', 'hide', 'regrouped', 'interrupted', 'closed', 'howl', 'signature', 'regroup', 'scare', 'encircle', 'stagger'] as const;
+/** The howler's states, as her old continuation names them (a memory column holds the index). */
+export const HOWLER_STATES = ['den', 'hold', 'howl', 'hunt', 'home'] as const;
+/** The howler's memory (`k.<name>`): her state and clocks, the last hit before her howl (-1: none), her bite, her phase. */
+export const HOWLER_MEMORY = ['st', 'howlT', 'stT', 'howlHit', 'cd', 'bit', 'p2'] as const;
+const OldHowler = v.strictObject({ st: v.picklist(HOWLER_STATES), howlT: finite, stT: finite, howlHit: v.union([finite, v.literal(-Infinity)]), cd: finite, bit: v.boolean() });
+
+/** HA18 (lane elites-3): a howler (Kokbori) run by her brain over the body her roster stands; the pack she leads is the
+ *  roster's, her effects on it are views. */
+export function howlerBrainController(pieces: EliteBrainPieces & { readonly environment: () => V2EnvironmentColumns }): EliteBrainController {
+  const { state } = pieces, back = new Vector3();
+  return rosterBrainController(pieces, { name: 'howler', views: HOWLER_VIEWS, old: OldHowler,
+    memory: (old: v.InferOutput<typeof OldHowler>) => ({ st: HOWLER_STATES.indexOf(old.st), howlT: old.howlT, stT: old.stT,
+      howlHit: old.howlHit === -Infinity ? -1 : old.howlHit, cd: old.cd, bit: old.bit ? 1 : 0, p2: 0 }),
+    own: moment => ({
+      regrouped: () => { moment('regrouped'); }, interrupted: () => { moment('interrupted'); }, closed: () => { moment('closed'); },
+      howl: (x = 0, y = 0, z = 0) => { moment('howl', { x, y, z }); },
+      regroup: (x = 0, z = 0) => { const pack = state.pack; if (pack !== null && pack !== undefined) { pack.homeX = x; pack.homeZ = z; pack.phase = 'regroup'; } },
+      scare: (x = 0, z = 0, amount = 0) => { state.pack?.scare(x, z, amount); },
+      encircle: () => { const pack = state.pack; if (pack !== null && pack !== undefined) { pack.awareness = 1; pack.phase = 'encircle'; } },
+      stagger: (amount = 0) => { const a = state.animal; if (a !== null) { back.set(Math.sin(a.yaw), 0, Math.cos(a.yaw)).negate(); a.stagger(back, amount); } },
+    }),
+    howler: body => {
+      const env = pieces.environment(), at = nearestOnGround(pieces.host.players, body.position.x, body.position.z).position;
+      return { lookX: env.playerFwdX, lookZ: env.playerFwdZ, crouched: env.playerCrouched, grass: env.grassHeightAt(at.x, at.z),
+        struck: (body as unknown as AnimalSim).lastHitT === -Infinity ? -1 : (body as unknown as AnimalSim).lastHitT };
+    } });
+}
+
+/** An elite of the roster run by its brain (HA18): every roster law's one host. */
+function rosterBrainController(pieces: EliteBrainPieces, law: RosterLaw): EliteBrainController {
+  const { host, id, lair, loan: { brain }, state, contacts, brains, live } = pieces, kind = law.name;
+  if (brain.elite !== true || brain.body !== undefined || !law.views.every(name => brain.views.includes(name))) throw new Error(`A ${kind} brain is an elite one over a creature body, with its views`);
+  const strikes = brain.strikes.map(name => { const row = pieces.strikes.find(strike => strike.id === name); if (row === undefined) throw new Error(`${kind} brain names no strike ${name}`); return row; });
   const ground = eliteGroundWord(id), word = eliteMomentWord(id), tags = [`elite.${id}`, 'feel.blow', 'cover.checked'] as `${string}.${string}`[];
   const foe = () => { const at = state.animal?.position ?? lair; return nearestOnGround(host.players, at.x, at.z); };
   let telling = false, thinking: PouncerContext<AnimalSim> | null = null;
@@ -117,18 +167,18 @@ export function pouncerBrainController(pieces: EliteBrainPieces): EliteBrainCont
       spawn: () => { throw new Error('An elite\'s roster stands its body'); },
       retire: () => { throw new Error('An elite\'s roster retires its body'); }, bind: actor => { bindBrain(actor); }, ready: noop,
     },
-    spawnAdd: () => { throw new Error('A pouncer stands no adds'); },
+    spawnAdd: () => { throw new Error(`A ${kind} stands no adds`); },
     player: { get position() { return thinking?.player ?? foe().position; }, dash: (x, z, seconds) => { foe().dashAt(x, z, seconds); } },
-    hurt: () => { throw new Error('A pouncer hurts by its strikes'); }, cut: () => false, hazard: noop, rng: () => host.rng.stream('ai').next(), feed: noop,
+    hurt: () => { throw new Error(`A ${kind} hurts by its strikes`); }, cut: () => false, hazard: noop, rng: () => host.rng.stream('ai').next(), feed: noop,
     views: {
-      ring: (...numbers) => { telling = true; sayFightView(host, ground, numbers); }, hide,
-      opened: () => { moment('opened'); }, growl: (x = 0, y = 0, z = 0) => { moment('growl', { x, y, z }); }, signature: () => { pieces.signature(id); },
+      ring: (...numbers) => { telling = true; sayFightView(host, ground, numbers); }, hide, signature: () => { pieces.signature(id); }, ...law.own(moment),
     },
+    ...(law.howler === undefined ? {} : { howler: law.howler }),
     rewardPoint: () => new Vector3(lair.x, 0, lair.z), respawnPoint: () => ({ pos: new Vector3(lair.x, 0, lair.z), yaw: 0 }),
-    path: (a, x, z, every) => { const context = thinking; if (context === null) throw new Error('A pouncer paths only as it thinks'); return context.pathYaw(a, x, z, every); },
+    path: (a, x, z, every) => { const context = thinking; if (context === null) throw new Error(`A ${kind} paths only as it thinks`); return context.pathYaw(a, x, z, every); },
     touches: {
       touch: (index, from, _asked, landed) => {
-        const strike = strikes[index]; if (strike === undefined) throw new Error(`Pouncer brain touched no strike ${index}`);
+        const strike = strikes[index]; if (strike === undefined) throw new Error(`${kind} brain touched no strike ${index}`);
         physics = host.physics; striking = from; struck = nearestOnGround(host.players, from.position.x, from.position.z);
         hit.target = struck.health; hit.point = from.position; hit.cause.kind = from.kind; hit.cause.label = from.label;
         return contacts.contact(strike, { actor: from, target: struck.position, canReach: reach, hit: () => { landed(strike.damage); } });
@@ -139,19 +189,18 @@ export function pouncerBrainController(pieces: EliteBrainPieces): EliteBrainCont
   // its decisions draw nothing; the stream is lent as every brain's is
   const fight = brainFight({ brain, hazards: [], ground: 0 }, pieces.loan.program(host), host.rng.stream('ai'), ports);
   held.fight = fight;
-  const p2 = fight.lane.column('p.p2');
-  if (p2 === undefined) throw new Error('A pouncer brain keeps its phase');
-  const memoryOf = (old: v.InferOutput<typeof OldPouncer>): number[] => {
-    const columns: Readonly<Record<string, number>> = { st: POUNCER_STATES.indexOf(old.st), stT: old.stT, cd: old.cd, hit: old.hitDone,
-      fx: old.from[0], fy: old.from[1], fz: old.from[2], tx: old.to[0], ty: old.to[1], tz: old.to[2], goal: old.goal === null ? 0 : 1, p2: 0 };
+  const prefix = brain.memory[0]?.field.split('.')[0] ?? '', p2 = fight.lane.column(`${prefix}.p2`);
+  if (p2 === undefined) throw new Error(`A ${kind} brain keeps its phase`);
+  const memoryOf = (old: unknown): number[] => {
+    const columns = law.memory(old as never);
     return brain.memory.map(slot => {
-      const value = slot.field.startsWith('p.') ? columns[slot.field.slice(2)] : undefined;
-      if (value === undefined) throw new Error(`Pouncer brain memory ${slot.field} has no old column`);
+      const value = slot.field.startsWith(`${prefix}.`) ? columns[slot.field.slice(prefix.length + 1)] : undefined;
+      if (value === undefined) throw new Error(`${kind} brain memory ${slot.field} has no old column`);
       return value;
     });
   };
   return {
-    spawned: actor => { if (actor === undefined) throw new Error('A pouncer stands on its body'); fight.release(); fight.adopt(hunted(actor)); fight.script.begin(0); },
+    spawned: actor => { if (actor === undefined) throw new Error(`A ${kind} stands on its body`); fight.release(); fight.adopt(hunted(actor)); fight.script.begin(0); },
     disposeTell: hide,
     // the leash (the roster's reset): its body as the roster holds it, none once retired
     reset: a => { if (a === null) fight.release(); else if (fight.body() !== a) fight.adopt(hunted(a)); p2.set(0); fight.script.reset(0); },
@@ -161,7 +210,7 @@ export function pouncerBrainController(pieces: EliteBrainPieces): EliteBrainCont
     snapshot: () => ({ brain: { ...fight.continuation(actor => actor.entityId), king: null } as unknown as SimValue }),
     prepareRestore: value => {
       // a room saved before the switch carries the old kernel's columns: they are the brain's memory
-      const continuation: unknown = v.is(OldPouncer, value)
+      const continuation: unknown = v.is(law.old, value)
         ? { version: 1, memory: memoryOf(value), king: null, adds: [], hazards: [], shield: false, hidden: false } satisfies BrainFightContinuation
         : v.parse(Saved, value).brain;
       return () => { fight.restore(continuation, () => null); };

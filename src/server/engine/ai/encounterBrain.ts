@@ -128,6 +128,9 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly dayPhase?: () => number;
   /** HA18 (0.115): the wind at the fight (a brain with `wind`). */
   readonly wind?: () => { readonly x: number; readonly z: number };
+  /** HA18 (0.116, lane elites-3): a howler's frame (`howler`): its target's look, crouch and the grass it stands in, and
+   *  the body's last hit's time (-1: never) */
+  readonly howler?: (body: A) => { readonly lookX: number; readonly lookZ: number; readonly crouched: boolean; readonly grass: number; readonly struck: number };
   /** HA18 (0.115): the arrows the brain's adds loose (a brain with `arrows`): an add's seat, and an arrow flown. */
   readonly arrows?: EncounterArrows<A>;
   /** HA18 (0.115): a body stood at a height, its ground follow off (a flyer's; a brain's `lift` verb). */
@@ -480,6 +483,10 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     if (brain.presence === true) frame['night'] = lent(true, ports.night, 'night')();
     if (brain.day === true) frame['dayPhase'] = lent(true, ports.dayPhase, 'day')();
     if (brain.wind === true) { const wind = lent(true, ports.wind, 'wind')(); frame['windX'] = wind.x; frame['windZ'] = wind.z; }
+    if (brain.howler === true && k !== null) {
+      const seen = lent(true, ports.howler, 'howler')(k);
+      Object.assign(frame, { lookX: seen.lookX, lookZ: seen.lookZ, crouched: seen.crouched ? 1 : 0, grass: seen.grass, struck: seen.struck });
+    }
     for (const row of adds) { frame[`add.${row.handle}.alive`] = row.a.alive ? 1 : 0; frame[`add.${row.handle}.hidden`] = row.a.hidden ? 1 : 0; }
     // HA18 (0.114): a brain that tracks its first `track` add slots reads each one's ground position (the riders' law)
     if (brain.track !== undefined) for (const row of adds) if (row.handle < brain.track) { frame[`add.${row.handle}.x`] = row.a.position.x; frame[`add.${row.handle}.z`] = row.a.position.z; }
