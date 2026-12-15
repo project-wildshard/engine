@@ -51,7 +51,7 @@ import { parseNativePopulationRows } from '@wildshard/format/populationRoster';
 import { NativeBossBindingSchema, parseRoamingEncounter } from '@wildshard/format/bossEncounter';
 import { installNativeSpawnScript, readSpawnScript } from '../population/spawnScript';
 import { ownContractCatalogue } from '../../../shared/game/quest/contracts';
-import { tableDeaths, tableInteractions, tableLeadWalk, tableReadings, tableStepRules } from '../../../shared/game/quest/tableRuntime';
+import { tableDeaths, tableInteractions, tableLeadWalk, tableReadings, tableStepRules, tableStepDecision } from '../../../shared/game/quest/tableRuntime';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { installNativeEliteFeature, readEliteFeature } from '../quest/eliteFeature';
 import { eliteDrops } from '../quest/eliteDrops';
@@ -190,7 +190,9 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
   const table = row.table === undefined ? need(content, 'Native quest needs a table').table : questTableRead(row.table)
     ? tableInteractions(await read(row.table)) as NativeQuestCompositionInput['table'] : await read<NativeQuestCompositionInput['table']>(row.table);
   // HOST-AUDIT HA19 (0.117): the runtime parts, each its quest table row where the row reads one
-  const steps = row.steps === undefined ? content?.steps : tableStepRules(await read(row.steps));
+  const stepRows = row.steps === undefined ? undefined : await read(row.steps), steps = stepRows === undefined ? content?.steps : tableStepRules(stepRows);
+  // HOST-AUDIT HA19 (lane quest-wasm, 0.118): a step rules row with the zone's decision asks the zone's program
+  const stepDecision = stepRows === undefined ? undefined : tableStepDecision(stepRows);
   const deaths = row.deaths === undefined ? content?.deaths : tableDeaths(await read(row.deaths));
   const readings = row.readings === undefined ? content?.readings : tableReadings(await read(row.readings));
   const lead = row.lead === undefined ? content?.lead : tableLeadWalk(await read(row.lead));
@@ -204,7 +206,7 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
   const trades = row.barter === true ? parseBarterEconomy(need(shard.rows.loot[0], 'Missing barter row').economy).exchange : undefined;
   const secret = content === undefined && row.steps === undefined ? undefined : await readNativeQuestSecret(product);
   return run => { registerInstalled(run.host, 'questComposition'); run.quest = installNativeQuestComposition(run.host, { source: shard, table, rows, spots: row.readSpots === true ? readNativeQuestSpots(spots) : spots, counters: native,
-    ...(steps === undefined ? {} : { steps }), ...(deaths === undefined ? {} : { deaths }), ...(readings === undefined ? {} : { readings }), ...(lead === undefined ? {} : { lead }),
+    ...(steps === undefined ? {} : { steps }), ...(stepDecision === undefined ? {} : { stepDecision }), ...(deaths === undefined ? {} : { deaths }), ...(readings === undefined ? {} : { readings }), ...(lead === undefined ? {} : { lead }),
     ...(contracts === undefined ? {} : { contracts: ownContractCatalogue(contracts, run.host.scope) }), ...(trades === undefined ? {} : { trades }), ...(director === undefined ? {} : { director }),
     ...(props === undefined ? {} : { props }), ...(secret === undefined ? {} : { secret }), ...(row.restoring === true ? { restoring: run.context.restoring } : {}) }); };
 }

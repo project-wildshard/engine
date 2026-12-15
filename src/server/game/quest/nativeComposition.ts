@@ -27,6 +27,7 @@ import { ContractBoard, CONTRACT_ACTION } from '../../../shared/game/quest/contr
 import { contractKill } from '../../../shared/game/quest/contracts';
 import { Exchange } from '../../../shared/game/loot/exchange';
 import { QuestStepRunner } from '../../../shared/game/quest/steps';
+import { QuestStepDecision, type QuestStepDecisionRows, type QuestSteps } from '../../../shared/game/quest/stepDecision';
 import { commitQuestEffects, commitSeatEffects } from '../../../shared/game/quest/effects';
 import { questBenchPose } from '../../../shared/game/quest/storyLaw';
 import { installNativeChapterDirector } from './nativeChapter';
@@ -124,6 +125,8 @@ export interface NativeQuestCompositionInput {
   readonly source: Shardfile; readonly table: InteractTable; readonly spots: NativeQuestPlaces;
   readonly props?: unknown; readonly restoring?: boolean;
   readonly steps?: unknown; readonly deaths?: unknown;
+  /** quest-wasm (0.118): the step rules' zone decision; when given, the zone's program decides each step (stepDecision.ts). */
+  readonly stepDecision?: QuestStepDecisionRows;
   readonly readings?: QuestReadingRows<NpcDialogueRow>; readonly contracts?: ContractCatalogue; readonly trades?: unknown;
   readonly lead?: { readonly program: unknown; readonly path: readonly (readonly [number, number])[] };
   /** SS5: the page's quest-view secret (one zone's hollow log), asked here for each player. */
@@ -143,7 +146,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   readonly ownsFinish: (skin: string) => boolean; readonly ownsBoardFinish: () => boolean; readonly takePickup: () => boolean;
 } {
   if (!isJsonData({ rows: ports.rows, table: ports.table, spots: ports.spots, counters: ports.counters, props: ports.props ?? null,
-    steps: ports.steps ?? null, deaths: ports.deaths ?? null, readings: ports.readings ?? null, contracts: ports.contracts ?? null, trades: ports.trades ?? null, lead: ports.lead ?? null, secret: ports.secret ?? null }))
+    steps: ports.steps ?? null, stepDecision: ports.stepDecision ?? null, deaths: ports.deaths ?? null, readings: ports.readings ?? null, contracts: ports.contracts ?? null, trades: ports.trades ?? null, lead: ports.lead ?? null, secret: ports.secret ?? null }))
     throw new Error('Native quest composition requires JSON rows');
   const rows = parseNativeQuestComposition(ports.rows), spots = ports.spots, flags = host.flags;
   const need = <T>(value: T | undefined, name: string): T => { if (value === undefined) throw new Error(`Missing native quest ${name}`); return value; };
@@ -262,7 +265,8 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
       grant: (kind: string, n: number) => { need(quiver ?? undefined, 'ammunition').add(kind, n); } }]]));
   const trader = traderFor(pack, skin => skin === rows.trade?.finish && state.rewardOwned || finishes.has(skin), skin => { finishes.add(skin); }, ammunition, launcher?.kind === 'bolt' ? launcher.item : null);
   const initialTrader = trader?.snapshot();
-  const steps = rows.effects === undefined ? null : new QuestStepRunner(ports.steps);
+  const steps: QuestSteps | null = rows.effects === undefined ? null
+    : ports.stepDecision === undefined ? new QuestStepRunner(ports.steps) : new QuestStepDecision(ReturnProgram.native(host, ports.stepDecision.program), ports.stepDecision);
   if (steps !== null) books.claim(steps.writes);
   const readingRoster = (book: Flags, completed: (kind: string) => void) => rows.reading === undefined ? null : createReadingRoster(need(ports.readings, 'readings'), spots.people ?? [],
     (npc, head, radius) => new NpcReading(npc, book, head, radius, need(rows.reading, 'reading').delay), completed);

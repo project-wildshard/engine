@@ -4,7 +4,7 @@
 // the document's own table schema admits them, so the table names none.
 import * as v from 'valibot';
 import { QuestRuntimeTableSchema, QuestTableDeathsSchema, QuestTableInteractionsSchema, QuestTableLeadSchema, QuestTableReadingsSchema,
-  QuestTableStepRulesSchema, type QuestRuntimeDocumentRows, type QuestTableLead } from '@wildshard/format/questRuntime';
+  QuestTableStepRulesSchema, type QuestRuntimeDocumentRows, type QuestTableLead, type QuestTableStepRules } from '@wildshard/format/questRuntime';
 
 type TableRows = { readonly quests?: Readonly<Record<string, readonly unknown[] | undefined>> } | undefined;
 
@@ -17,6 +17,8 @@ function tableRow(section: unknown, part: string): unknown {
 
 /** The table's step rules (what a talk or a follow does), as the document's `steps`. */
 export function tableStepRules(row: unknown): QuestRuntimeDocumentRows['steps'] { return v.parse(QuestTableStepRulesSchema, row).rules; }
+/** quest-wasm (0.118): the step rules' zone decision, when the row carries one (the steps' generic host, stepDecision.ts). */
+export function tableStepDecision(row: unknown): QuestTableStepRules['decision'] { return v.parse(QuestTableStepRulesSchema, row).decision; }
 /** The table's death rows, as the document's `deaths`. */
 export function tableDeaths(row: unknown): QuestRuntimeDocumentRows['deaths'] { return v.parse(QuestTableDeathsSchema, row).rows; }
 /** The table's readings, as the document's `readings`. */
