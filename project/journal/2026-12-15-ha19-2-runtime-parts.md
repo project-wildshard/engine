@@ -17,3 +17,8 @@ row, and `tableRuntime.ts` spells each back as the part the document held.
 
 The unit test holds the spelling; the product test compares a table build
 against a document build where both are named (WS_QUESTS_ON/OFF).
+
+The patch is refreshed to v0.116.0..c8779097: the server quest section
+holds its own copy of the composition row, which learns the four reads.
+On Pine (quests on, scratch toolchain) the product tests read every part
+key for key, and the walk tape is identical off and on, replay exact.
