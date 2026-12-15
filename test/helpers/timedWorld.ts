@@ -52,18 +52,22 @@ function observe(resident: NativeHeadlessResident) {
 /** The room's night, both worlds tick for tick (4,200 ticks: two kills, a save mid-line, the dawn); its story. `lent`:
  *  the brain lent to the pinned product; or none, with `folders` naming an off build (old law) and an on build (its own
  *  brain, folded into its weather module: lane nal-fights-2). */
-export async function timedWorld(lent: LentProgram | undefined, folders: { readonly old?: string; readonly brain?: string } = {}): Promise<{ riders: number; savedAt: number; shots: number; kills: number }> {
-  const old = await nalati(undefined, undefined, folders.old), brain = await nalati(lent, undefined, folders.brain);
+/** `part` (J295, lane f114): one world pair per file, each under CI's 60 s a file: `unbroken` the old law against the
+ *  brain, no save; `saved` the brain against its world saved mid-line and stood again, no old law; `all` (the default)
+ *  the three worlds at once. */
+export async function timedWorld(lent: LentProgram | undefined, folders: { readonly old?: string; readonly brain?: string } = {},
+  part: 'all' | 'unbroken' | 'saved' = 'all'): Promise<{ riders: number; savedAt: number; shots: number; kills: number }> {
+  const withOld = part !== 'saved', withSave = part !== 'unbroken';
+  // the old world first, as ever; without it the brain's own world stands in its place for the reads below
+  const first = withOld ? await nalati(undefined, undefined, folders.old) : undefined, brain = await nalati(lent, undefined, folders.brain), old = first ?? brain;
   let restored: NativeHeadlessResident | undefined;
   try {
     // the old world runs the old law, the other its brain (lent, or the on build's own)
-    expect(patrolOf(old.host)?.brain, 'old world').toBeUndefined();
+    if (withOld) expect(patrolOf(old.host)?.brain, 'old world').toBeUndefined();
     expect(patrolOf(brain.host)?.brain, 'brain world').toBeDefined();
-    expect(patrolOf(brain.host)?.brain).toBeDefined();
-    expect(patrolOf(old.host)?.brain).toBeUndefined();
-    for (const { host } of [old, brain]) { host.addPlayer('bot:1'); void host.dayClock?.set('night'); }
+    for (const { host } of withOld ? [old, brain] : [brain]) { host.addPlayer('bot:1'); void host.dayClock?.set('night'); }
     let riders = 0, savedAt = -1;
-    const worlds = (): NativeHeadlessResident[] => [old, brain, ...(restored === undefined ? [] : [restored])];
+    const worlds = (): NativeHeadlessResident[] => [...withOld ? [old] : [], brain, ...(restored === undefined ? [] : [restored])];
     /** The same blow in every world: the player's on the first live rider (a kill, the night's count). */
     const strike = (): void => {
       for (const { host } of worlds()) {
@@ -76,7 +80,8 @@ export async function timedWorld(lent: LentProgram | undefined, folders: { reado
       // two riders fall to the player, then the dawn dissolves the rest: the encounter to its end
       if (tick === 1200 || tick === 1500) strike();
       if (tick === 2400) for (const { host } of worlds()) void host.dayClock?.set('dawn');
-      old.step([]); brain.step([]);
+      if (withOld) old.step([]);
+      brain.step([]);
       const a = observe(old), b = observe(brain);
       // the old law's view of a rider's states is all of them; the brain's host reads the two it draws by
       expect({ ...b, riders: b.riders.map(r => ({ ...r, law: undefined })) }, `tick ${tick}`).toEqual({ ...a, riders: a.riders.map(r => ({ ...r, law: undefined })) });
@@ -84,16 +89,16 @@ export async function timedWorld(lent: LentProgram | undefined, folders: { reado
       riders = Math.max(riders, a.riders.length);
       // the restored world steps from the tick after its save, beside the brain's own
       if (restored !== undefined) { restored.step([]); expect(observe(restored), `restored ${tick}`).toEqual(b); }
-      if (savedAt < 0 && a.riders.length > 0 && tick > 600) {
+      if (withSave && savedAt < 0 && a.riders.length > 0 && tick > 600) {
         savedAt = tick;
         restored = await nalati(lent, serializeSimSnapshot(snapshotSimHostBytes(brain.host)), folders.brain);
         expect(observe(restored), 'restored as saved').toEqual(b);
       }
     }
     expect(riders).toBeGreaterThan(0);
-    expect(savedAt).toBeGreaterThan(0);
+    if (withSave) expect(savedAt).toBeGreaterThan(0);
     expect(observe(old).kills).toBe(2);
     expect(observe(old).riders).toEqual([]);
     return { riders, savedAt, shots: observe(old).shots, kills: observe(old).kills };
-  } finally { restored?.dispose(); brain.dispose(); old.dispose(); }
+  } finally { restored?.dispose(); brain.dispose(); if (withOld) old.dispose(); }
 }

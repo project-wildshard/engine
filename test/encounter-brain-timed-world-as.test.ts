@@ -13,13 +13,14 @@ import { productRows, timedWorld } from './helpers/timedWorld';
 const rows = await productRows(), brain = timedBrain(rows.patrol, rows.motion, 'combat/timed-encounters.json');
 const AS = await timedLawModule(rows.patrol, rows.motion, brain, { phases: rows.phases.patrol, aim: rows.ride.aim });
 
-test('HA18 timed: the room patrol run by its AS law plays the old law tick for tick, saved and stood again mid-line', async () => {
+// J295 (lane f114): with its save the run was 69 s on CI, over the 60 s a file; the saved half is its own file (-saved).
+test('HA18 timed: the room patrol run by its AS law plays the old law tick for tick, from the first rider to the dawn', async () => {
   // the law's module is lent to a scope of its own under the host's (the host's scope holds the product's loan)
   const story = await timedWorld(() => host => {
     const scope = host.scope.child('timed-law');
     AS.lend(scope);
     return ReturnProgram.native({ scope, groundHeightAt: (x: number, z: number) => host.groundHeightAt(x, z) } as unknown as SimHost, AS.row);
-  });
+  }, {}, 'unbroken');
   expect(story.kills).toBe(2);
   console.info(JSON.stringify({ story: 'nal-fights timed world AS', ...story }));
 }, 600_000);
