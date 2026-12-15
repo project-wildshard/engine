@@ -50,7 +50,9 @@ function fallAndReturn(s: Side): string {
   const horse = mount.mountables[0]; player.resetPose(horse.position, horse.yaw); mount.mount(horse.entityId);
   mount.teleport(s.cairn.x, s.cairn.z, 0);
   actRoutes(host).climate?.({ op: 'force', name: 'storm', at: .1 });
-  for (let tick = 0; tick < 4000 && s.state() === 'dormant'; tick++) step(live);
+  // J295 (lane f114): the storm's start; he stays dormant until the tie (this waited 4,000 ticks a side for a change
+  // that never came: 69 s on CI)
+  step(live, 300);
   press(live, `${ROW}.tie`);
   for (let tick = 0; tick < 240 && s.state() !== 'fight'; tick++) live.step([{ kind: 'script', actorId: 'nalati.titan.skip', value: 1 }]);
   expect(s.state()).toBe('fight');
