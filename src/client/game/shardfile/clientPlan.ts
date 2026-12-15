@@ -4,6 +4,7 @@ import { budgetTierLimits } from '@wildshard/format/budget-tiers';
 import { jsonDataNodes } from '@wildshard/format/json';
 import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
 import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
+import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
 import { checkClientPlanModules } from './clientModules';
 import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
 import { prepareClientReturnModules } from './clientReturnModules';
@@ -206,8 +207,8 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
     if (row.kind !== 'quest.spawns') throw new Error('Invalid quest spawns feature');
     const { installDeclaredQuestSpawns } = await import('../quest/chapterDirector');
     const { publishEntryOwner } = await import('../../../shared/game/shardfile/entryOwners');
-    v.parse(QuestRuntimeFileSchema,row.source);
-    publishEntryOwner(ctx.scope, 'quest-spawns', row.id, await installDeclaredQuestSpawns(ctx, { ...row, source: row.source }));
+    if (row.source !== undefined) v.parse(QuestRuntimeFileSchema,row.source);
+    publishEntryOwner(ctx.scope, 'quest-spawns', row.id, await installDeclaredQuestSpawns(ctx, row));
   } },
   'held.claims.prepare': { phase: 'kit', phaseFor: row => row.kind === 'held.claims.prepare' && row.source !== undefined ? 'world-bindings' : 'kit', rank: -30, lifetime: 'entered', sections: ['held/arms'], install: async (ctx, row) => {
     if (row.kind !== 'held.claims.prepare') throw new Error('Invalid claims preparation feature');
@@ -509,8 +510,10 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       }
       if (row.kind === 'quest.reference' && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.reference === row.id)) throw new Error('Quest reference requires its declared composition');
       if (row.kind === 'quest.spawns') {
-        v.parse(QuestRuntimeFileSchema,row.source);
-        if (!product.hasFile(row.source)) throw new Error('Quest spawns require their admitted runtime file');
+        // HOST-AUDIT HA19 (0.117): a spawn row names the quest table's row (`spawn`) or the runtime file, never both
+        if ((row.source === undefined) === (row.spawn === undefined)) throw new Error('Quest spawns name one of a table spawn and a runtime file');
+        if (row.spawn !== undefined) tableQuestSpawn(product.section('quests/quests'), row.spawn);
+        else if (row.source !== undefined && !product.hasFile(v.parse(QuestRuntimeFileSchema,row.source))) throw new Error('Quest spawns require their admitted runtime file');
         if (!plan.features.some(owner => owner.kind === 'quest.composition' && owner.id === row.quest && owner.equipment?.animals === row.animals && owner.equipment.sounds === row.sounds)) throw new Error('Quest spawns require their declared composition owners');
       }
       // HOST-AUDIT HA20: a senses shard keeps `stealth.entry` (night, riding, a shot's landing) with no `player/stealth`

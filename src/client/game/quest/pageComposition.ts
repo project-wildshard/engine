@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { tableContracts } from '../../../shared/game/quest/tableContracts';
 import { installQuestGuides } from './questGuides';
 import { placeGuideRows, placeGuideSource } from './placeGuides';
 import { installCompendiumAchievements } from './compendiumAchievements';
@@ -240,9 +241,12 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   const chapter = entry.chapter({ ...placements, ...(rows.chapter.completion ? { completion: true } : {}),
     ...(rows.chapter.remaining === undefined ? {} : { remainingLabel: rows.chapter.remaining }), ...(rows.chapter.program === undefined ? {} : { program: rows.chapter.program }) });
   ui.retainRoot(chapter.objective.root, () => { chapter.objective.hide(false); });
-  if (rows.board !== undefined && rows.files.contracts !== undefined) {
-    const { panel: name, ...board } = rows.board;
-    facets.board = entry.board({ ...board, contracts: await ctx.product.json<ContractCatalogue>(rows.files.contracts), panel: page.panel(name) });
+  // HOST-AUDIT HA19 (0.117): `board.table` reads the catalogue from the quest table's `contracts`
+  const contractsFile = rows.files.contracts;
+  if (rows.board !== undefined && (contractsFile !== undefined || rows.board.table === true)) {
+    const { panel: name, table, ...board } = rows.board;
+    const contracts = table === true ? tableContracts(ctx.product.section('quests/quests')) : await ctx.product.json<ContractCatalogue>(contractsFile ?? '');
+    facets.board = entry.board({ ...board, contracts, panel: page.panel(name) });
   }
   const talks = await entry.talks(rows.talks);
   if (talks.people.length === 0) throw new Error('Quest requires its declared speaker');

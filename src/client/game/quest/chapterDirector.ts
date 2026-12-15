@@ -14,6 +14,7 @@ import type { DeclaredSoundBank } from '@wildshard/engine/audio/declaredBank';
 import { QuestRewardController } from '../../../shared/game/quest/questBridge';
 import { parseQuestSpawnPage, parseQuestLeadPage, QuestLeadPageSchema, type QuestSpawnPageRows, type QuestLeadPageRows } from '@wildshard/format/questSteps';
 import * as v from 'valibot';
+import { tableQuestSpawn, type TableQuestSpawnPage } from '../../../shared/game/quest/tableSpawns';
 import { boundQuestState } from '../../../shared/game/quest/boundState';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 import type { Animal } from '@wildshard/engine/entities/AnimalView';
@@ -79,20 +80,21 @@ export async function readChapterDirector(ctx: ShardContext, file: string): Prom
 
 /** Finite declared entry capability; ids name concrete owners in this entry. */
 export interface QuestSpawnCapability {
-  readonly id: string; readonly source: string;
+  /** HOST-AUDIT HA19 (0.117): `spawn` names the quest table's spawn row in place of the runtime file `source` */
+  readonly id: string; readonly source?: string; readonly spawn?: string;
   readonly quest: string; readonly animals: string; readonly sounds: string;
 }
 /** Client-only publications over the original AS spawn owner. Views borrow
  * these values at their existing update phase; no new save or clock is added. */
 export interface QuestSpawnResult {
-  readonly puffs: QuestSpawnPageRows['puffs']; readonly count: number;
+  readonly puffs: QuestSpawnPageRows['puffs'] | undefined; readonly count: number;
   force: () => void; update: (dt: number, player: Vector3) => void;
   takePuffs: () => readonly { readonly x: number; readonly y: number; readonly z: number }[];
 }
 
 /** A server's spawns on this page: its cues as it says them, and what a finished script shows as its flag rises. A save's flag is no news.
  *  HOST-AUDIT HA19 (Wave 2): its puff cues are also the page's moments `quest.spawns.<id>`, for a shard's view module. */
-function wiredQuestSpawns(ctx: ShardContext, owner: string, rows: QuestSpawnPageRows, flags: Flags, bank: DeclaredSoundBank): QuestSpawnResult {
+function wiredQuestSpawns(ctx: ShardContext, owner: string, rows: TableQuestSpawnPage, flags: Flags, bank: DeclaredSoundBank): QuestSpawnResult {
   let puffs: { readonly x: number; readonly y: number; readonly z: number }[] = [];
   const word = spawnCueWord(rows.script), complete = new Map(rows.complete.map(row => [row.flag, row.effects]));
   const moments = new PageMoments(); lendPageMoments(ctx.scope, `quest.spawns.${owner}`, moments);
@@ -111,17 +113,23 @@ function wiredQuestSpawns(ctx: ShardContext, owner: string, rows: QuestSpawnPage
   return { puffs: rows.puffs, count: 0, force: () => undefined, takePuffs: () => { const out = puffs; puffs = []; return out; }, update: () => undefined };
 }
 
+/** A runtime-file spawn row's file (a table row names `spawn` instead). */
+function runtimeSource(capability: QuestSpawnCapability): string {
+  if (capability.source === undefined) throw new Error('Quest spawns name neither a table spawn nor a runtime file');
+  return capability.source;
+}
+
 /** Construct only after the entry has published its quest, animal and sound
  * loans. The complete named runtime contributes .spawns; there is no selector. */
 export async function installDeclaredQuestSpawns(ctx: ShardContext, capability: QuestSpawnCapability): Promise<QuestSpawnResult> {
   const quest = entryOwner(ctx.scope, 'quest', capability.quest), animals = entryOwner(ctx.scope, 'animals', capability.animals);
   const bank = entryOwner(ctx.scope, 'sounds', capability.sounds);
   const product = ctx.product;
-  const runtime = v.parse(QuestRuntimeDocumentSchema, await product.json<unknown>(capability.source));
+  const rows = capability.spawn !== undefined ? tableQuestSpawn(product.section('quests/quests'), capability.spawn)
+    : parseQuestSpawnPage(v.parse(QuestRuntimeDocumentSchema, await product.json<unknown>(runtimeSource(capability))).spawns);
   if (ctx.scope.disposed || ctx.scope.disposing || ctx.product !== product) throw new Error('Quest left during runtime admission');
   if (entryOwner(ctx.scope, 'quest', capability.quest) !== quest || entryOwner(ctx.scope, 'animals', capability.animals) !== animals
     || entryOwner(ctx.scope, 'sounds', capability.sounds) !== bank) throw new Error('Quest spawn loan changed during runtime admission');
-  const rows = parseQuestSpawnPage(runtime.spawns);
   if (boundQuestState(ctx.scope, rows.quest).flags !== quest.flags) throw new Error('Quest spawn loan differs from its bound quest');
   // The server directs these spawns, and they arrive as rows.
   return wiredQuestSpawns(ctx, capability.id, rows, quest.flags, bank);

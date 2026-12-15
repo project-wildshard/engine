@@ -44,7 +44,7 @@ interface Owners {
   readonly spine: NonNullable<QuestPageComposition['spine']>; readonly facets: QuestPageComposition['facets'];
   readonly journal: () => ReturnType<typeof rangedPage>['compendium'];
   readonly lead: ReturnType<typeof installChapterLead>; readonly spawns: QuestSpawnResult;
-  readonly leadPuffs: DomePuffs; readonly spawnPuffs: DomePuffs; readonly hollow: { at: THREE.Vector3 | null };
+  readonly leadPuffs: DomePuffs; readonly spawnPuffs: DomePuffs | null; readonly hollow: { at: THREE.Vector3 | null };
   readonly still: WaterSurface; readonly trickle: THREE.Mesh;
 }
 const _v = new THREE.Vector3();
@@ -70,7 +70,8 @@ export class QuestPageViews {
       throw new Error('Quest page view loans changed during runtime admission');
     const lead = installChapterLead(ctx, content);
     const leadPuffs = ctx.scope.own(new DomePuffs(world.game.scene, new THREE.Color(...lead.puffs.color), lead.puffs.count));
-    const spawnPuffs = ctx.scope.own(new DomePuffs(world.game.scene, new THREE.Color(...spawns.puffs.color), spawns.puffs.count));
+    // HOST-AUDIT HA19 (0.117): a quest table spawn has no puff look (its puffs are the page's moments)
+    const spawnPuffs = spawns.puffs === undefined ? null : ctx.scope.own(new DomePuffs(world.game.scene, new THREE.Color(...spawns.puffs.color), spawns.puffs.count));
     const hollow: Owners['hollow'] = { at: null };
     // the secret's scene settles later: a page that left meanwhile keeps no projection point
     void floor.cabins.resources.place(rows.secret.scene).then(() => { if (!left()) hollow.at = new THREE.Vector3().fromArray(rows.secret.mid); return hollow; });
@@ -106,9 +107,10 @@ export class QuestPageViews {
     still.setLowered(flags.has(rows.pool.flag)); still.update(dt); this.publish();
     floor.cabins.life.wheelSpeed = flags.has(rows.wheel.flag) ? rows.wheel.speed : 0;
     if (!perfLap.active) { // E350 F-J1: the PERF LAP's teleports call no lead and no spawns, and project no secret
-      lead.update(dt, t); spawns.update(dt, player); leadPuffs.update(dt, t); spawnPuffs.update(dt, t);
+      lead.update(dt, t); spawns.update(dt, player); leadPuffs.update(dt, t); spawnPuffs?.update(dt, t);
       for (const puff of lead.takePuffs()) leadPuffs.burst(_v.set(puff.x, puff.y + lead.puffs.height, puff.z), ...lead.puffs[puff.kind]);
-      for (const puff of spawns.takePuffs()) spawnPuffs.burst(_v.set(puff.x, puff.y + spawns.puffs.height, puff.z), ...spawns.puffs.burst);
+      const look = spawns.puffs;
+      for (const puff of spawns.takePuffs()) if (spawnPuffs !== null && look !== undefined) spawnPuffs.burst(_v.set(puff.x, puff.y + look.height, puff.z), ...look.burst);
     }
     if (t - this.slowT <= 0.5) return;
     this.slowT = t;

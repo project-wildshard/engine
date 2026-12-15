@@ -193,6 +193,8 @@ function inverse(registry: ReadonlyMap<string, number> | undefined): ReadonlyMap
 function readName(name: string): name is ScriptReadName { return Object.hasOwn(SCRIPT_READS, name); }
 function listName(name: string): name is ScriptListName { return Object.hasOwn(SCRIPT_LISTS, name); }
 
+/** HOST-AUDIT HA19: the quest table's rows that are never executable state, so never in the decision contract. */
+const PAGE_ROWS: ReadonlySet<string> = new Set(['placeGuides', 'spots', 'spawns', 'contracts']);
 /** One renderer-free v1 decision owner over the existing simulation, move and strike mechanics.
  * Only verified platform section payloads reach this installer. No shard callbacks or author module imports.
  */
@@ -287,9 +289,10 @@ export class ShardDecisions {
     if (moveErrors.length > 0) throw new Error(moveErrors.join('; '));
     // Display and admission provenance never change the executable continuation.
     // HOST-AUDIT HA19: nor a quest table's place guides, each page's own pointer toward a place (never a server's state),
-    // nor its spots (0.116), where a composition's things stand
+    // nor its spots (0.116), where a composition's things stand, nor its spawns and contract board (0.117), the page's
+    // hearing of a spawn script and the board's catalogue, which named files held until then
     const { achievements: _achievements, ...questRows } = source.quests;
-    const quests = Object.fromEntries(Object.entries(questRows).filter(([key]) => key !== 'placeGuides' && key !== 'spots'));
+    const quests = Object.fromEntries(Object.entries(questRows).filter(([key]) => !PAGE_ROWS.has(key)));
     this.contract = JSON.stringify({ rows: this.rows.map(decisionScriptContract), moves: this.moves, ...(this.spots.size === 0 ? {} : { spots: [...this.spots] }), actors: [...this.names], state: source.state,
       ...(this.spawnGroups.size === 0 ? {} : { spawnGroups: [...this.spawnGroups] }),
       ...(sim.borrowedActors === undefined ? {} : { borrowed: [...sim.borrowedActors].sort() }),
