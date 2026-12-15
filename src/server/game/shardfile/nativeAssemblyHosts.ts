@@ -26,6 +26,7 @@ import { parseWeatherProgram } from '@wildshard/format/weatherProgram';
 import { parse } from 'valibot';
 import { groundBrainLoan, installGroundBrainRow } from '../boss/groundBrain';
 import { bookGroundBossModes } from '../boss/native';
+import { questSpotPlaces } from '../quest/questSpots';
 import { EliteCore, memoryElitePersistence, type EliteCoreRule, type EliteCoreScript } from '../../../shared/game/elites/eliteSystem';
 import { installNativeHeldAmmunition } from '../loadout/nativeAmmunition';
 import { prepareHeldArms } from '../weapons/nativeHeld';
@@ -176,7 +177,9 @@ function bindLoadout<C extends NativeAssemblyContext>(run: AssemblyRun<C>, polic
 async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<NativeAssemblyFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product } = at, shard = product.shardfile, read = <T>(input: Parameters<typeof readAssemblyInput>[1]): Promise<T> => readAssemblyInput<T>(product, input);
   const counters = parseAchievementCounterData(await read(row.counters)), content = row.document === undefined ? undefined : parse(QuestRuntimeDocumentSchema, await read(row.document));
-  const spots = await read<NativeQuestCompositionInput['spots']>(row.spots), contracts = row.contracts === undefined ? undefined : await read<NonNullable<NativeQuestCompositionInput['contracts']>>(row.contracts);
+  // HOST-AUDIT HA19 (0.116): `placed` spots are the quest table's rows at their `world/tags` points
+  const spots = row.placed === true ? questSpotPlaces(await read<Parameters<typeof questSpotPlaces>[0]>(row.spots), await read({ section: 'world/tags' }))
+    : await read<NativeQuestCompositionInput['spots']>(row.spots), contracts = row.contracts === undefined ? undefined : await read<NonNullable<NativeQuestCompositionInput['contracts']>>(row.contracts);
   const table = row.table === undefined ? need(content, 'Native quest needs a table').table : await read<NativeQuestCompositionInput['table']>(row.table);
   // HOST-AUDIT HA22: `director` is `true` (the default director) or the file it names
   const named: unknown = row.director, rows = parseNativeQuestComposition(await read(row.rows));
