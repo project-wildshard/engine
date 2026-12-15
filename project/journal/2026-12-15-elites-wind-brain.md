@@ -24,3 +24,19 @@ against the TS reference lent as its brain, 3,655 ticks: three tells, two
 groundings, a wing and a head hit, a 30-damage stoop, phase two, a leash and
 his fall, every body, row, stream and word equal; saved mid-tell and stood
 again, equal. Two breaks (a nanometre of height, a late cooldown) turn red.
+
+## The AS law (same day)
+
+`test/fixtures/encounter-brain/windBrain.as` is Nalati's `behaviour/windBrain.as`
+(the law as the module runs it), with one generated file, `windRows.as`: the
+brain's memory and verb slots by its frame's ids, the frame fields and entries
+it reads, and the rows' numbers (test/helpers/windLawModule.ts; Nalati's
+generator writes the same over its fold's names). Sin, cos, atan2 and hypot
+are the sim's portable math, copied as the King's law has them.
+
+Proof: test/encounter-brain-wind-world-as.test.ts, the same room story
+against the AS law compiled over r24's rows: tick-equal, saved mid-tell and
+stood again. A wrapped break (a yaw a nanoradian off) turns it red, and a hand
+mutation of the source (the wave's sin as cos, not kept) turned it red at
+tick 1, so the compare does run the AS. The guest pin is frozen from sharddev
+main (WS_FREEZE_GUESTS=1).
