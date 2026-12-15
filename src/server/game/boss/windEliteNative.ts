@@ -21,6 +21,10 @@ import type { EncounterIntake } from '../population/encounterIntake';
 import { readEncounterIntake } from '../population/encounterBook';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
+import { BRAIN_ENTRIES, type Brain } from '@wildshard/format/encounterBrain';
+import { brainFight, brainProgramRow, type BrainFight, type BrainProgram, type EncounterPorts } from '@wildshard/engine/ai/encounterBrain';
+import { ReturnProgram } from '../../../shared/game/population/returnProgram';
+import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
 
 const finite = v.pipe(v.number(), v.finite()), pair = v.tuple([finite, finite]);
 const Profile = v.object({ id: v.string(), value: v.object({ def: EliteFeatureSchema.entries.fights.pipe[0].item.entries.def, pattern: v.string(), kind: v.string(), yaw: finite, offset: pair, spec: v.unknown() }) });
@@ -28,6 +32,33 @@ const Plan = v.object({ features: v.array(v.looseObject({ kind: v.string() })) }
 const Construct = v.object({ rows: v.object({ profiles: v.array(Profile), strikes: v.array(v.object({ amount: finite, strike: v.unknown() })) }) });
 const Rock = v.object({ rock: v.object({ x: finite, z: finite, top: finite }) });
 const Saved = v.strictObject({ version: v.literal(1), body: v.nullable(v.string()), policy: v.unknown(), phase2: v.boolean(), pinned: v.boolean(), core: v.unknown() });
+/** HA18 (lane elites): a wind elite run by its brain saves the brain (its memory, its body by id) in place of the law. */
+const SavedBrain = v.strictObject({ version: v.literal(2), brain: v.unknown(), pinned: v.boolean(), core: v.unknown() });
+
+/** HA18 (lane elites): the wind elite's law as an in-step encounter brain (format 0.115 `wind`): a creature body the
+ *  host stands where its law says, its law the module, its program row stood on a host. */
+export interface WindBrainLoan { readonly brain: Brain; readonly program: (host: SimHost) => BrainProgram }
+const windLoans = new Map<string, () => WindBrainLoan>();
+/** HA18 (lane elites): lend the wind elite `id` its brain (a test's, until the shard's own rows carry one); the unlend. */
+export function lendWindBrain(id: string, loan: () => WindBrainLoan): () => void {
+  if (windLoans.has(id)) throw new Error(`Wind elite ${id} already has a lent brain`);
+  windLoans.set(id, loan);
+  return () => { windLoans.delete(id); };
+}
+/** HA18 (lane elites): the views a wind brain names, and the numbers each says. */
+export const WIND_VIEWS = ['wind', 'hide', 'cry', 'grounded', 'signature'] as const;
+/** HA18 (lane elites): the product's own wind brain for elite `id`: the encounter whose brain reads the wind and names
+ *  that elite, its law the project module it names (a fold into an existing module rides its `shares`). None: the old
+ *  law flies. */
+function productWindBrain(product: Partial<Pick<ShardFolder, 'shardfile' | 'has' | 'section'>>, id: string): (() => WindBrainLoan) | undefined {
+  const encounter = product.shardfile?.encounters.find(entry => entry.brain?.wind === true && entry.entity === id), brain = encounter?.brain;
+  if (encounter === undefined || brain === undefined) return undefined;
+  const modules = product.has?.('actors/return-scripts') === true && product.section !== undefined ? serverReturnRows(product.section('actors/return-scripts')) : [];
+  const module = modules.find(entry => entry.id === brain.program);
+  if (module?.abi !== 2 || module.lane !== 'project') throw new Error(`Wind brain ${encounter.id} names no project module ${brain.program}`);
+  const program = brainProgramRow(brain, module);
+  return () => ({ brain, program: host => ReturnProgram.framed(host, program) });
+}
 /** How its stoop throws a player: the world's own elites' knockdown row. */
 export interface WindKnock { readonly speed: number; readonly min: number; readonly max: number; readonly seconds: number }
 export interface NativeWindElite {
@@ -37,6 +68,16 @@ export interface NativeWindElite {
 }
 type Core = EliteCore<EliteCoreScript<AnimalSim>>;
 
+/** HA18 (lane elites): the wind elite's numbers as its plan carries them (a test builds its brain from the same). */
+export interface WindPlanRows {
+  readonly kind: string; readonly id: string; readonly lair: { readonly x: number; readonly z: number }; readonly offset: readonly [number, number];
+  readonly spec: unknown; readonly rock: { readonly x: number; readonly z: number; readonly top: number };
+}
+/** HA18 (lane elites): the wind elite's rows from the page's own plan, or null. */
+export function windPlanRows(product: Pick<ShardFolder, 'section' | 'has'>): WindPlanRows | null {
+  const rows = planRows(product);
+  return rows === null ? null : { kind: rows.profile.kind, id: rows.profile.def.id, lair: rows.profile.def.lair, offset: rows.profile.offset, spec: rows.profile.spec, rock: rows.rock };
+}
 function planRows(product: Pick<ShardFolder, 'section' | 'has'>) {
   if (!hasServerPlan(product)) return null;
   const { features } = v.parse(Plan, serverPlan(product));
@@ -53,16 +94,19 @@ export async function readWindIntake(product: Pick<ShardFolder, 'section' | 'has
 }
 
 /** Read its rows now; nothing here touches a host. No wind row in the plan: nothing flies. */
-export function prepareWindElite(product: Pick<ShardFolder, 'section' | 'has'>, knock: WindKnock):
+export function prepareWindElite(product: Pick<ShardFolder, 'section' | 'has'> & Partial<Pick<ShardFolder, 'shardfile'>>, knock: WindKnock):
   ((host: SimHost, bindings: NativeEliteBindings, makeCore: () => Core, step: string, wind: () => { readonly x: number; readonly z: number }) => NativeWindElite) | null {
   const rows = planRows(product);
   if (rows === null) return null;
   const { profile, rock } = rows, spec = readWindDiverSpec(profile.spec), { def } = profile, id = def.id, row = rows.strikes.find(candidate => candidate.amount === spec.stoop.damage);
   if (row === undefined) throw new Error('Missing wind elite contact');
-  const strike = strikeFromData(row.strike as Parameters<typeof strikeFromData>[0]), { fields } = spec;
+  const strike = strikeFromData(row.strike as Parameters<typeof strikeFromData>[0]), { fields } = spec, own = productWindBrain(product, id);
   return (host, bindings, makeCore, step, wind) => {
     const population = nativePopulationOf(host);
     if (population === undefined) throw new Error('A wind elite needs its population');
+    // HA18 (lane elites): a wind elite lent a brain flies by it in place of the old law (a lent brain, a test's, wins)
+    const lent = (windLoans.get(id) ?? own)?.();
+    if (lent !== undefined) return windBrainElite(host, { bindings, makeCore, step, wind, profile, strike, lent });
     const core = makeCore(), contact = new StrikeRunner(), { brains, pinned } = bindings, head = new Vector3(), direction = new Vector3(), word = eliteMomentWord(id), said = eliteWindWord(id);
     let body: HuntBody | null = null, phase2 = false, time = 0, telling = false, seen: { height: number; snap: number } | null = null;
     const foeOf = (at: { readonly x: number; readonly z: number }) => nearestOnGround(host.players, at.x, at.z);
@@ -143,4 +187,118 @@ export function prepareWindElite(product: Pick<ShardFolder, 'section' | 'has'>, 
       core.update(dt, host.clock.now);
     } };
   };
+}
+
+type WindProfile = NonNullable<ReturnType<typeof planRows>>['profile'];
+/**
+ * HA18 (lane elites): the wind elite flown by its brain. The host keeps the lair (EliteCore: its rules, records, leash
+ * and phase two), the body (stood where the law says, bound, lifted to the height its law marks, retired), the stoop's
+ * contact (the strike row's, by `touch`), the throw (`dash`), the tell's line (`wind`, `hide`) and the moments (`cry`,
+ * `grounded`, `signature`); the module keeps the law: the orbit on the wind, the tell, the stoop, the ground and the
+ * climb, its clocks in its memory. EliteCore's calls are its entries: `begin` stands it, `reset` the leash, `phase` 2
+ * phase two, `update` its tick (`arg` the clock, `flag` 1 engaged + 2 leashing), `think` the look, `hit` the weak point.
+ */
+function windBrainElite(host: SimHost, pieces: {
+  readonly bindings: NativeEliteBindings; readonly makeCore: () => Core; readonly step: string; readonly wind: () => { readonly x: number; readonly z: number };
+  readonly profile: WindProfile; readonly strike: ReturnType<typeof strikeFromData>; readonly lent: WindBrainLoan;
+}): NativeWindElite {
+  const population = nativePopulationOf(host);
+  if (population === undefined) throw new Error('A wind elite needs its population');
+  const { profile, strike, lent, bindings: { brains, pinned } } = pieces, { brain } = lent;
+  if (brain.wind !== true || brain.body !== undefined || !WIND_VIEWS.every(name => brain.views.includes(name))) throw new Error('A wind brain reads the wind over a creature body, with its views');
+  const { fields } = readWindDiverSpec(profile.spec), { def } = profile, id = def.id;
+  const core = pieces.makeCore(), contact = new StrikeRunner(), direction = new Vector3(), word = eliteMomentWord(id), said = eliteWindWord(id);
+  let body: HuntBody | null = null, telling = false, seen: { height: number; snap: number } | null = null, thinking: Vector3 | null = null;
+  const foeOf = (at: { readonly x: number; readonly z: number }) => nearestOnGround(host.players, at.x, at.z);
+  const moment = (name: typeof ELITE_MOMENTS[number], at?: { readonly x: number; readonly y: number; readonly z: number }): void => { sayFightView(host, word, [ELITE_MOMENTS.indexOf(name), at?.x ?? 0, at?.y ?? 0, at?.z ?? 0]); };
+  const hide = (): void => { if (telling) sayFightView(host, said, []); telling = false; };
+  const tags = [`elite.${id}`, 'feel.blow', 'cover.checked'] as const;
+  const noop = (): void => undefined;
+  // the fight, bound below; the body's brain forwards to it (its think's player is the one the population hands it)
+  const held = {} as { fight: BrainFight<HuntBody> };
+  const bind = (actor: HuntBody): void => {
+    body = actor; seen = null; actor.driven = true; // its law owns the body: no motor, no ground follow pulling it back under its height
+    brains.set(actor, { think: (brainBody, context) => { thinking = context.player; try { held.fight.brain.think(brainBody as HuntBody, context); } finally { thinking = null; } }, act: () => undefined });
+    actor.combatActor().damageMul = request => held.fight.brain.damageMul(actor, request.point);
+  };
+  const release = (actor: HuntBody): void => { pinned.delete(actor); brains.delete(actor); body = null; seen = null; held.fight.release(); };
+  /** The height the page's `creatureViews.as` gives this law, kept here: a body's height is what an arrow hits, and a row carries it to every page. */
+  const lift = (actor: HuntBody, dt: number): void => {
+    const ground = host.groundHeightAt(actor.position.x, actor.position.z);
+    if (!actor.alive) { actor.driven = false; actor.yOffset = 0; actor.position.y = ground; return; }
+    const altitude = actor.mem[fields.altitude] ?? ground + 20, snap = actor.mem[fields.smoothed] ?? 0;
+    seen ??= { height: altitude, snap };
+    if (snap !== seen.snap) seen = { height: snap, snap };
+    seen.height += (altitude - seen.height) * Math.min(1, dt * 6);
+    actor.position.y = seen.height;
+  };
+  const lair = def.lair, home = (): Vector3 => new Vector3(lair.x, host.groundHeightAt(lair.x, lair.z), lair.z);
+  const ports: EncounterPorts<HuntBody> = {
+    arena: { floorAt: (x, z) => host.groundHeightAt(x, z), pile: noop, clear: noop, drain: noop, inArena: () => true, seal: noop },
+    body: {
+      spawn: (x, z) => { const actor = population.spawnElite(profile.kind, x, z, profile.yaw, id); actor.herd = -1; return actor; },
+      retire: actor => { release(actor); population.retireElite(actor); }, bind, ready: noop,
+    },
+    spawnAdd: () => { throw new Error('A wind elite stands no adds'); },
+    player: { get position() { return thinking ?? foeOf(body?.position ?? lair).position; }, dash: (x, z, seconds) => { foeOf(body?.position ?? lair).dashAt(x, z, seconds); } },
+    hurt: () => { throw new Error('A wind elite hurts by its strike'); }, cut: () => false, hazard: noop, rng: () => host.rng.stream('ai').next(), feed: noop,
+    views: {
+      wind: (...numbers) => { telling = true; sayFightView(host, said, numbers); }, hide,
+      cry: (x = 0, y = 0, z = 0) => { moment('cry', { x, y, z }); }, grounded: () => { moment('grounded'); }, signature: () => { core.signature(id); },
+    },
+    rewardPoint: home, respawnPoint: () => ({ pos: home(), yaw: 0 }), wind: pieces.wind,
+    touches: {
+      touch: (_strike, from, _asked, hit) => {
+        const struck = foeOf(from.position);
+        return contact.contact(strike, { actor: from, target: struck.position, canReach: () => canReach(from, struck.position, host.physics), hit: () => { hit(strike.damage); } });
+      },
+      blow: (from, damage) => {
+        host.combat.hit({ source: 'env', sourceTags: tags, target: foeOf(from.position).health, amount: damage, point: from.position, dir: direction.set(0, 0, 0), cause: { kind: from.kind, label: from.label } });
+      },
+    },
+  };
+  // its decisions draw the 'ai' stream, as the old law's did
+  const fight = brainFight({ brain, hazards: [], ground: 0 }, lent.program(host), host.rng.stream('ai'), ports);
+  held.fight = fight;
+  const script: EliteCoreScript<AnimalSim> = {
+    def, get animal() { return body; },
+    spawn: () => {
+      if (body?.alive === true) throw new Error('A wind elite cannot respawn a live owner');
+      fight.script.begin(0);
+      if (body === null) throw new Error('A wind brain stood no body');
+      lift(body, 0);
+    },
+    despawn: () => { hide(); if (body !== null) { const actor = body; release(actor); population.retireElite(actor); } },
+    reset: () => { fight.script.reset(0); },
+    enterPhase2: () => { fight.script.enterPhase(2); }, trophy: () => undefined,
+    tick: (dt, at, engaged, leashing) => {
+      if (body === null) return;
+      if (engaged) pinned.add(body); else pinned.delete(body);
+      fight.call(BRAIN_ENTRIES.update, at, (engaged ? 1 : 0) + (leashing ? 2 : 0), dt); lift(body, dt);
+    },
+  };
+  const entry = core.add(script);
+  publishEncounter(host, id, () => eliteNetView({ ...entry, script }));
+  host.onStep(pieces.step, () => undefined, {
+    joined: true,
+    snapshot: () => JSON.stringify({ version: 2, brain: fight.continuation(actor => actor.entityId), pinned: body !== null && pinned.has(body), core: core.snapshot() }),
+    restore: value => {
+      if (typeof value !== 'string') throw new Error('Wind elite continuation is a string');
+      const saved = v.parse(SavedBrain, JSON.parse(value)), commit = core.prepareRestore(saved.core);
+      if (body !== null) release(body);
+      fight.restore(saved.brain, found => population.bodies.find(candidate => candidate.entityId === found) ?? null);
+      const actor = fight.body();
+      if (actor !== null) {
+        // The body already keeps the last smoothed height. Resume the
+        // easing there, with the snap marker consumed on that same tick.
+        seen = { height: actor.position.y, snap: actor.mem[fields.smoothed] ?? 0 };
+        if (saved.pinned) pinned.add(actor);
+      }
+      commit();
+    },
+  });
+  return { lair: { id, record: core.record(id) }, advance: dt => {
+    if (body !== null && !body.alive) { hide(); lift(body, dt); if (!population.bodies.includes(body)) release(body); }
+    core.update(dt, host.clock.now);
+  } };
 }

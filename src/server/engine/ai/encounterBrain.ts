@@ -23,6 +23,8 @@ import type { BossScript, BossState } from '../../../shared/engine/ai/BossBrain'
 export interface EncounterBody {
   readonly position: Vector3;
   yaw: number;
+  /** HA18 (lane elites): the heading the body turns toward (a `yaw` verb's second number 1 sets it with the yaw) */
+  desiredYaw?: number;
   hp: number;
   readonly maxHp: number;
   readonly alive: boolean;
@@ -397,6 +399,12 @@ export interface BrainFight<A extends EncounterBody> {
   readonly addHandle: (add: A) => number;
   readonly continuation: (identify: (body: A) => string) => BrainFightContinuation;
   readonly restore: (saved: unknown, find: (id: string) => A | null) => void;
+  /** HA18 (lane elites): call an entry with the numbers its host keeps (an elite's tick: its clock, and its fight and
+   *  leash as flag bits), applying its verbs as every entry's. */
+  readonly call: (entry: number, arg: number, flag: number, dt: number) => void;
+  /** HA18 (lane elites): the host took the body back (an elite out of the world); the fight has none until its law
+   *  stands one again (a `body` verb). */
+  readonly release: () => void;
 }
 
 /**
@@ -576,7 +584,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.attack: k?.startAttack(a); break;
         case V.cancel: k?.cancelAttack(); break;
         case V.mark: { const field = brain.marks[a]; if (k !== null && field !== undefined) k.mem[field] = b; break; }
-        case V.yaw: if (k !== null) k.yaw = a; break;
+        // [yaw, 1 to set the heading it turns toward too (HA18 lane elites: a flyer the law steers by hand)]
+        case V.yaw: if (k !== null) { k.yaw = a; if (b === 1) k.desiredYaw = a; } break;
         case V.place: k?.place(a, b, c); break;
         case V.hp: if (cloud !== null) cloud.hp = a; else if (k !== null) k.hp = a; break;
         case V.look: if (k !== null) { if (b === 1) k.lookTarget.copy(ports.player.position); k.lookWeight = a; } break;
@@ -797,6 +806,8 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
       return adds.filter(row => !before.has(row.a)).map(row => row.a);
     },
     addHandle: add => adds.find(row => row.a === add)?.handle ?? -1,
+    call: (entry, arg, flag, dt) => { run(entry, arg, flag, dt); },
+    release: () => { king = null; },
     continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
       adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
       shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }),
