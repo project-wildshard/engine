@@ -25,9 +25,9 @@ export async function productRows(): Promise<v.InferOutput<typeof TimedEncounter
 }
 /** The brain's program a world lends: its rows in, the loan's program out. */
 export type LentProgram = (rows: v.InferOutput<typeof TimedEncountersSchema>) => TimedBrainLoan['program'];
-async function nalati(lent: LentProgram | undefined, snapshot?: string): Promise<NativeHeadlessResident> {
+async function nalati(lent: LentProgram | undefined, snapshot?: string, folder?: string): Promise<NativeHeadlessResident> {
   rapier ??= await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
-  const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
+  const directory = folder ?? builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
   const rows = v.parse(TimedEncountersSchema, await product.json('combat/timed-encounters.json'));
@@ -49,11 +49,16 @@ function observe(resident: NativeHeadlessResident) {
     feet: leadPlayer(host).position.toArray(), health: leadPlayer(host).health.snapshot() };
 }
 
-/** The room's night, both worlds tick for tick (4,200 ticks: two kills, a save mid-line, the dawn); its story. */
-export async function timedWorld(lent: LentProgram): Promise<{ riders: number; savedAt: number; shots: number; kills: number }> {
-  const old = await nalati(undefined), brain = await nalati(lent);
+/** The room's night, both worlds tick for tick (4,200 ticks: two kills, a save mid-line, the dawn); its story. `lent`:
+ *  the brain lent to the pinned product; or none, with `folders` naming an off build (old law) and an on build (its own
+ *  brain, folded into its weather module: lane nal-fights-2). */
+export async function timedWorld(lent: LentProgram | undefined, folders: { readonly old?: string; readonly brain?: string } = {}): Promise<{ riders: number; savedAt: number; shots: number; kills: number }> {
+  const old = await nalati(undefined, undefined, folders.old), brain = await nalati(lent, undefined, folders.brain);
   let restored: NativeHeadlessResident | undefined;
   try {
+    // the old world runs the old law, the other its brain (lent, or the on build's own)
+    expect(patrolOf(old.host)?.brain, 'old world').toBeUndefined();
+    expect(patrolOf(brain.host)?.brain, 'brain world').toBeDefined();
     expect(patrolOf(brain.host)?.brain).toBeDefined();
     expect(patrolOf(old.host)?.brain).toBeUndefined();
     for (const { host } of [old, brain]) { host.addPlayer('bot:1'); void host.dayClock?.set('night'); }
@@ -81,7 +86,7 @@ export async function timedWorld(lent: LentProgram): Promise<{ riders: number; s
       if (restored !== undefined) { restored.step([]); expect(observe(restored), `restored ${tick}`).toEqual(b); }
       if (savedAt < 0 && a.riders.length > 0 && tick > 600) {
         savedAt = tick;
-        restored = await nalati(lent, serializeSimSnapshot(snapshotSimHostBytes(brain.host)));
+        restored = await nalati(lent, serializeSimSnapshot(snapshotSimHostBytes(brain.host)), folders.brain);
         expect(observe(restored), 'restored as saved').toEqual(b);
       }
     }

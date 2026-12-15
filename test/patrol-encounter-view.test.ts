@@ -12,6 +12,7 @@ import { bindFlatTerrain } from '@wildshard/engine/test/terrain';
 import { CueDirector } from '../src/client/game/audio/cueDirector';
 import { lendLooks } from '../src/client/game/shardfile/lentLooks';
 import { PatrolEncounterView } from '../src/client/game/boss/encounterView';
+import { PatrolLaw } from '../src/shared/game/boss/patrolLaw';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
 import { Rng } from '@wildshard/format/seededRng';
 import { liveNight as nightInput } from './fixtures/livePlains';
@@ -43,7 +44,7 @@ type Body = ReturnType<typeof body>;
 let restore = (): void => undefined;
 afterEach(() => { restore(); vi.restoreAllMocks(); });
 
-function orchard(input:EncounterPatrolRows=patrol) {
+function orchard(input:EncounterPatrolRows=patrol, page?:ReturnProgram) {
   restore = bindFlatTerrain({ heightAt: () => 2 });
   const scope = new Scope('orchard-watch'), scene = new Scene(), game = {} as Game;
   // the watch's looks lend one copy per rider material (each with its own fade)
@@ -55,7 +56,7 @@ function orchard(input:EncounterPatrolRows=patrol) {
   const heard: { id: string; at: number[] }[] = [];
   vi.spyOn(cues, 'cue').mockImplementation((id, at) => { heard.push({ id, at: at.toArray() }); });
   const figure = new BoxGeometry(0.4, 1, 0.4), bodies: Body[] = [];
-  const program=ReturnProgram.page(night.program);
+  const program=page??ReturnProgram.page(night.program);
   const watch = new PatrolEncounterView<Body>({ patrol:input, motion: night.motion, view }, program,
     { game, sky: {} as SkyRig, player, forest: {} as Forest, cues, figures: { scout: figure, warden: figure, hush: figure } });
   watch.attachActors({ factory: { model: () => undefined }, spawn: (_kind, x, z, yaw, variant) => { const b = body(String(bodies.length), x, z, yaw, variant); bodies.push(b); return b; }, retire: a => { a.hidden = true; } });
@@ -117,6 +118,28 @@ test('on the wire a page draws a gallop behind a body that is up, and tears only
   expect(heard.some(row => row.id === 'cue.orchard.tear')).toBe(false);
   watch.hearTear([1, 2, 3], { cue: (id, at) => { heard.push({ id, at: at.toArray() }); } });
   expect(heard.at(-1)).toEqual({ id: 'cue.orchard.tear', at: [1, 2, 3] });
+});
+
+test('HA18 (lane nal-fights-2): on the wire a page draws the server\'s riders, shots and tears and never makes the old PatrolLaw', () => {
+  // a night on the brain (Nalati `timed` on): the server's brain rides it, and the page only draws its rows. Attaching
+  // the roster, drawing rows, an arrow, a tear and a ray make no law.
+  const { watch, heard, bodies } = orchard(), up = body('row-up', 0, 0, 0, 'scout');
+  const laws = (): number => Object.values(watch).filter(value => value instanceof PatrolLaw).length;
+  const stream = vi.spyOn(app.rng, 'stream').mockReturnValue({ next: () => -1 } as ReturnType<typeof app.rng.stream>);
+  watch.showRows('orchard-watch', [{ ...up, rowDriven: true }], 0.05, { cue: (id, at) => { heard.push({ id, at: at.toArray() }); } });
+  expect(heard.map(row => row.id)).toEqual(['cue.orchard.form', 'cue.orchard.trail']);
+  expect(up.mesh.material).toHaveProperty('name', 'orchard-scout');
+  watch.hearShot([0, 1, 0, 0, 0, 10]); watch.flyRows(0.05);
+  expect(watch.arrows.inFlight).toBe(1);
+  watch.hearTear([1, 2, 3], { cue: (id, at) => { heard.push({ id, at: at.toArray() }); } });
+  expect(heard.at(-1)).toEqual({ id: 'cue.orchard.tear', at: [1, 2, 3] });
+  expect(watch.target(new Vector3(0, 1.5, -5), new Vector3(0, 0, 1), 50, null)).toBeNull();
+  expect(watch.riders).toEqual([]); expect(watch.killsTonight).toBe(0); expect(bodies).toEqual([]);
+  expect(laws()).toBe(0);
+  stream.mockRestore();
+  // a local caller still has the law: its first use makes it, on the roster attached before
+  expect(watch.spawnLine({ at: 0 })).toHaveLength(2);
+  expect(laws()).toBe(1); expect(bodies).toHaveLength(2);
 });
 
 test('view rows refuse a look without its figure', () => {

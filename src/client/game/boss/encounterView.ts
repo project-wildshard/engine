@@ -145,11 +145,20 @@ const seat = new THREE.Vector3(), back = new THREE.Vector3(), aimed = new THREE.
 
 /** One native patrol roster drawn; its numbers (cycle, lines, riders' laws, steering, aim) are PatrolLaw's. */
 export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
-  /** the patrol's law: the same one a Node simulation runs (CI12's Qara Batyr tape) */
-  readonly law: PatrolLaw<A, RiderView>;
-  get riders(): readonly Rider<A>[] { return this.law.riders; }
+  /** the patrol's law: the same one a Node simulation runs (CI12's Qara Batyr tape), made at its first use. On the wire
+   *  a server rides the night (on the old law or on its encounter brain, HA18) and the page only draws its rows: it never
+   *  makes one. */
+  get law(): PatrolLaw<A, RiderView> {
+    if (this.made === null) { this.made = this.makeLaw(); if (this.roster !== null) this.made.attachActors(this.roster); }
+    return this.made;
+  }
+  private made: PatrolLaw<A, RiderView> | null = null;
+  private readonly makeLaw: () => PatrolLaw<A, RiderView>;
+  private roster: PatrolActorRoster<A> | null = null;
+  get riders(): readonly Rider<A>[] { return this.made?.riders ?? []; }
   readonly arrows: Projectiles;
   private readonly rows: PatrolViewRows;
+  private readonly patrolRows: EncounterPatrolRows;
   private readonly hits: PatrolHit<A>[] = [];
   private readonly hit: TargetHit;
   // the drawn riders' joint spheres (jointTargets.ts): a rider's figure bone carries them
@@ -157,13 +166,13 @@ export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
     joint: (r, at, out) => out.set(...at).applyMatrix4(r.view.bone.matrixWorld) };
   private shooter: A | null = null;
   private readonly dressed = new WeakMap<A, RiderView>();
-  get killsTonight(): number { return this.law.killsTonight; }
+  get killsTonight(): number { return this.made?.killsTonight ?? 0; }
   private readonly ports: ProjectileWorld & { readonly cues: CueDirector; readonly figures: Readonly<Record<string, THREE.BufferGeometry>> };
   constructor(input: { readonly patrol: EncounterPatrolRows; readonly motion: EncounterScheduleRows; readonly view: PatrolViewRows }, program: ReturnProgram,
     ports: ProjectileWorld & { readonly cues: CueDirector; readonly figures: Readonly<Record<string, THREE.BufferGeometry>> }) {
     this.ports = ports;
-    this.rows = input.view;
-    this.law = new PatrolLaw<A, RiderView>(input.patrol, input.motion, program, { player: ports.player, random: app.rng.stream('ai'), aimRandom: () => app.rng.stream('ai'),
+    this.rows = input.view; this.patrolRows = input.patrol;
+    this.makeLaw = () => new PatrolLaw<A, RiderView>(input.patrol, input.motion, program, { player: ports.player, random: app.rng.stream('ai'), aimRandom: () => app.rng.stream('ai'),
       present: (a, quiet) => this.present(a, quiet) });
     for (const key of Object.keys(this.rows.looks)) if (ports.figures[key] === undefined) throw new Error(`Missing patrol figure: ${key}`);
     const { geometry, colour, renderOrder, ...kind } = this.rows.arrow;
@@ -175,7 +184,12 @@ export class PatrolEncounterView<A extends PatrolViewActor = Animal> {
     this.arrows.onImpact = (_surface, at) => { ports.cues.cue(this.rows.cues.impact, at, UP); };
     this.hit = { animal: { kind: '', position: new THREE.Vector3(), alive: false, applyDamage: () => false, damageFor: () => 0 }, point: new THREE.Vector3(), distance: 0, headshot: false };
   }
-  attachActors(roster: PatrolActorRoster<A>): void { this.law.attachActors(roster); }
+  /** The roster a law spawns on: a law made later attaches it then. Its model loads now, as the law's attach did. */
+  attachActors(roster: PatrolActorRoster<A>): void {
+    if (this.made !== null) { this.made.attachActors(roster); this.roster = roster; return; }
+    const rows = this.patrolRows.actors; if (rows === undefined) throw new Error('Missing patrol actor rows');
+    roster.factory.model(rows.kind, rows.variant); this.roster = roster;
+  }
   /** One actor at (x, z) facing `yaw`, outside any line (drive its steering memory); `quiet` takes the quiet look. */
   spawnRider(at: { readonly x: number; readonly z: number; readonly yaw: number; readonly variant?: string; readonly quiet?: boolean }): A | null { return this.law.spawnRider(at); }
   /** A line of `count` from `at` (m along the route; default the farthest from the player), its leader at its head. */

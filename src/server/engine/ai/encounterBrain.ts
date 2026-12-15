@@ -253,7 +253,7 @@ export function brainProgramRow(brain: Brain, row: BrainModuleRow): { readonly s
     bytes: '',
     v2: { artifact: { abi: 2, minor: 0, compilerRevision: row.compilerRevision, admissionRevision: row.admissionRevision, hash, lane: 'project', pages: row.pages,
       ioBytes: row.ioBytes }, fields, signals, channels, outputCapacity: frame.outputCapacity, ...(frame.queries === undefined ? {} : { queries: frame.queries }),
-      // HA18 (0.115, lane nal-fights-2): a brain folded into a batched module (a shard's weather) stands on its batch's I/O
+      // HA18 (0.115, lane nal-fights-2): a brain folded into a batched module stands on its batch's I/O
       ...(frame.batch === undefined ? {} : { batch: frame.batch }), bytes: '' },
   };
 }
