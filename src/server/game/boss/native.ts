@@ -1,4 +1,4 @@
-/** HOST-AUDIT HA18 (lane pine-boss-2): the native ground boss is its encounter brain (groundBrain.ts); the old
+/** HOST-AUDIT HA18 (the ground brain lane): the native ground boss is its encounter brain (groundBrain.ts); the old
  * `boss.ground` host (installGroundBoss over phasedBossRoaming's goals and core) is gone. What stays here is what the
  * quest book and the proofs read of an installed fight: its state and bodies, and its reward. */
 import type { SimHost } from '@wildshard/engine/sim';
