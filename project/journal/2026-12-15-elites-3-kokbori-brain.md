@@ -21,3 +21,8 @@ on the in-step brain, after Qyran and Aqbars.
 - The reference and the AS twin both went green on their first run. To show
   the compare can fail, two breaks turn it red: a steer one nanoradian off,
   and a bite's touch argument moved.
+
+The fold (Nalati 9b080fa, elites on) runs her law in the mounts module.
+encounter-brain-howler-product plays the on build against the off build
+tick for tick through all three plays, with both saves restored. Aqbars'
+and the wind's product tests still pass on the same two builds.
