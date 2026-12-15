@@ -40,3 +40,15 @@ stood again. A wrapped break (a yaw a nanoradian off) turns it red, and a hand
 mutation of the source (the wave's sin as cos, not kept) turned it red at
 tick 1, so the compare does run the AS. The guest pin is frozen from sharddev
 main (WS_FREEZE_GUESTS=1).
+
+## Nalati's fold (same day)
+
+Format plan/elites 02dfc567: a `wind` brain names no declared actor (his
+body is the elite roster's), and the yaw verb's doc line. The engine's
+format patch is now v0.114.0..02dfc567 (it was ..767fae05).
+
+Nalati plan/elites folds the law into the mounts module (163 fields and 94
+channels, output room 96; the joined frame fits). With `elites` on, its
+build is valid at 714 files. encounter-brain-wind-product.test.ts plays
+the on build against the off build tick for tick, saved mid-tell and stood
+again (WS_NALATI_ELITES_ON and _OFF name the builds; skipped without).

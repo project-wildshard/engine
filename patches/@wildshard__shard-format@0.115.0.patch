@@ -1,0 +1,37 @@
+diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
+index fe1764af..c06b771b 100644
+--- a/src/format/encounter-brain.ts
++++ b/src/format/encounter-brain.ts
+@@ -684,7 +684,7 @@ const BRAIN_VERBS: Readonly<{
+   cancel: 3,
+   // [mark index, value]
+   mark: 4,
+-  // [yaw]
++  // [yaw, 1 to turn the body's heading too (HA18 0.115, the wind elite: a flyer's steer reads its heading)]
+   yaw: 5,
+   // [x, z, yaw]
+   place: 6,
+diff --git a/src/format/encounters.ts b/src/format/encounters.ts
+index ad54ba10..4ea4f488 100644
+--- a/src/format/encounters.ts
++++ b/src/format/encounters.ts
+@@ -156,7 +156,8 @@ export const EncountersSchema: v.GenericSchema<
+  * with an in-step brain may instead name a runtime boss spawn (`runtime.spawns.bosses`), the body a room's own entry
+  * stands (Nalati's Golden King), since its brain, not a spawn's creature host, runs the fight. HA18 (0.114): a brain
+  * with a posed body (the Storm Titan's cloud) needs neither: the body is the brain's own. HA18 (0.115): nor does one
+- * with no body (Nalati's night patrol, whose riders are all adds).
++ * with no body (Nalati's night patrol, whose riders are all adds), nor a wind brain (Nalati's wind elite, Qyran: his
++ * body is the elite roster's, which stands it at his lair).
+  */
+ export function encounterRules(
+   rows: ShardEncounters,
+@@ -173,7 +174,8 @@ export function encounterRules(
+       row.brain !== undefined &&
+       ((refs.bossSpawns ?? []).includes(row.entity) ||
+         row.brain.body?.kind === 'posed' ||
+-        row.brain.body?.kind === 'none')
++        row.brain.body?.kind === 'none' ||
++        row.brain.wind === true)
+     if (!entities.includes(row.entity) && !brained)
+       errors.push('declared encounter actor')
+     if (
