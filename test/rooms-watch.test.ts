@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { DOWN_AFTER, ROOMS, SENTRY_OK, emptyState, readOutages, step, watchPlist } from '../src/scripts/rooms-watch.mjs';
+import { DOWN_AFTER, ROOMS, SENTRY_OK, emptyState, offline, readOutages, step, watchPlist } from '../src/scripts/rooms-watch.mjs';
 
 // FR-A15 part 3 (meta QA 11-25 row 31): both rooms hosts answered 521 from 10:11 UTC 11-25 and no agent heard of it.
 const [prod = '', staging = ''] = ROOMS, start = Date.parse('2026-11-25T10:11:00Z'), minute = 60_000;
@@ -78,4 +78,23 @@ test('the LaunchAgent runs one read every 60 s from the canonical checkout', () 
 // `?agent=` marker read both healthy hosts as 503. The rooms reads carry the marker in the user agent only.
 test('the rooms reads never add the ?agent= query', () => {
   for (const file of ['src/scripts/rooms-watch.mjs', 'src/scripts/page-release.mjs']) expect(readFileSync(file, 'utf8'), file).not.toContain('agentUrl(');
+});
+
+test('a read where neither rooms host nor Sentry answers is this Mac offline, not the box (12-14: 539 min while asleep)', () => {
+  const dark = {...reads(0, 0), sentry: 'no answer (TypeError)'};
+  expect(offline(dark)).toBe(true);
+  expect(offline({...reads(0, 0), sentry: 'HTTP 502'})).toBe(false);
+  expect(offline({...reads(0, 0), sentry: 'no token at ~/.config/wildshard/sentry-auth-token'})).toBe(false);
+  expect(offline({...reads(0), sentry: 'no answer (TimeoutError)'})).toBe(false);
+  let state = emptyState();
+  for (let read = 0; read < 540; read += 5) {
+    const next = step(state, dark, start + read * minute);
+    expect(next.lines).toEqual([]);
+    state = next.state;
+  }
+  expect(state).toEqual(emptyState());
+  const down = step(step(emptyState(), reads(521, 521), start).state, reads(521, 521), start + minute).state;
+  const asleep = step(down, dark, start + 2 * minute);
+  expect(asleep.state).toBe(down);
+  expect(step(asleep.state, reads(200, 200), start + 3 * minute).lines).toEqual([`rooms back ${prod} 200 after 3 min down`, `rooms back ${staging} 200 after 3 min down`]);
 });

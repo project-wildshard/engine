@@ -42,11 +42,21 @@ export const emptyState = () => ({fails: {}, downSince: {}, outages: []});
 const clock = (/** @type {number} */ at) => `${new Date(at).toISOString().slice(11, 16)} UTC`;
 
 /**
- * One poll: the next state and the lines to report. Pure, so the tests drive it.
+ * True when no rooms host and not Sentry answered at all: this Mac has no network (asleep with the lid shut, or the
+ * Wi-Fi gone), which says nothing about the box. On 12-14 the MacBook slept from 06:43 Cancún, and its dark-wake reads
+ * called both rooms down for 539 min while the box ticked at 60/s on one process the whole time.
+ * @param {WatchRead} read
+ */
+export const offline = read => read.rooms.length > 0 && read.rooms.every(({status}) => status === 0) && (read.sentry ?? '').startsWith('no answer');
+
+/**
+ * One poll: the next state and the lines to report. Pure, so the tests drive it. An offline read is skipped whole:
+ * no fails counted, no red, and no `back` that would count the Mac's sleep as rooms down time.
  * @param {WatchState} state @param {WatchRead} read @param {number} now
  * @returns {{state: WatchState, lines: string[]}}
  */
 export function step(state, read, now) {
+  if (offline(read)) return {state, lines: []};
   /** @type {WatchState} */
   const next = {fails: {...state.fails}, downSince: {...state.downSince}, outages: [...state.outages]};
   /** @type {string[]} */

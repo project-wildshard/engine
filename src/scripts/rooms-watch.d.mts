@@ -5,6 +5,7 @@ export const ROOMS: readonly string[];
 export const DOWN_AFTER: number;
 export const SENTRY_OK: string;
 export function emptyState(): WatchState;
+export function offline(read: WatchRead): boolean;
 export function step(state: WatchState, read: WatchRead, now: number): { state: WatchState; lines: string[] };
 export function readOutages(token: string | undefined, options?: { query?: string; period?: string; fetcher?: typeof fetch }): Promise<{ outages?: OutageIssue[]; sentry: string }>;
 export function watchPlist(root: string, home: string): string;
