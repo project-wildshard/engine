@@ -10,7 +10,7 @@ import { shardRows } from '../../src/shared/engine/sim/shardRows';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
-import { lendEliteBrain } from '../../src/server/game/elites/eliteBrain';
+import { lendEliteBrain, type EliteBrainLoan } from '../../src/server/game/elites/eliteBrain';
 import { HERD_VIEWS } from '../../src/server/game/elites/eliteHerdBrain';
 import { outputDescriptor } from '../../src/shared/game/shardfile/outputDescriptor';
 import { loadHeadlessFolder } from '../../src/server/host/headlessFolder';
@@ -26,13 +26,13 @@ import { herdBrain } from './herdLawReference';
 let rapier: Rapier | undefined;
 const ID = 'argymaq';
 /** The program a world lends argymaq's brain. */
-export type LentHerd = () => BrainProgram;
+export type LentHerd = EliteBrainLoan['program'];
 async function nalati(lent: LentHerd | undefined, snapshot?: string, folder?: string): Promise<NativeHeadlessResident> {
   rapier ??= await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
   const directory = folder ?? builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
-  const unlend = lent === undefined ? () => undefined : lendEliteBrain(ID, () => ({ brain: herdBrain('argymaq.law'), program: () => lent() }));
+  const unlend = lent === undefined ? () => undefined : lendEliteBrain(ID, () => ({ brain: herdBrain('argymaq.law'), program: lent }));
   try {
     return await createNativeHeadlessResident({ shard: product.shardfile, assets, rapier, product }, snapshot, { room: true });
   } finally { unlend(); }

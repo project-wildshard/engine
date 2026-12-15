@@ -33,7 +33,7 @@ export async function productHerdRows(product: ShardFolder, id = 'argymaq'): Pro
 /** The brain row: an elite over a borrowed body, no marks, three views, no strikes, its memory. */
 export function herdBrain(program: string): Brain {
   return { program, think: 0.1, verbs: HERD_VERBS, memory: HERD_MEMORY.map(name => ({ field: `g.${name}`, initial: 0 })),
-    marks: [], views: [...HERD_VIEWS], lines: [], strikes: [], elite: true };
+    marks: [], views: [...HERD_VIEWS], lines: [], strikes: [], elite: true, ground: true };
 }
 
 /** The reference program: the projection and its tick, line for line, as verbs. */
