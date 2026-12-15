@@ -16,6 +16,13 @@ test('HA18 wind: the room\'s wind elite flown by its brain plays the old law tic
   console.info(JSON.stringify({ story: 'elites wind world', ...story }));
 }, 300_000);
 
+test('HA18 wind: a room the old law saved mid-tell stands under the brain and plays on alike', async () => {
+  // a live room across the switch: its save is version 1 (DiverBrain's wind columns), the brain's memory takes them
+  const story = await windWorld(rows => () => windReference(rows), {}, true);
+  expect(story.savedAt).toBeGreaterThan(0);
+  expect(story.fell).toBe(true);
+}, 300_000);
+
 test('HA18 wind: a deliberate break in the brain turns the compare red', async () => {
   // his height marked a nanometre high as he soars
   const high = (program: BrainProgram): BrainProgram => ({ prepare: (signal, observations, random) => {

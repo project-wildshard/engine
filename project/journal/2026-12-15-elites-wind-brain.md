@@ -52,3 +52,20 @@ channels, output room 96; the joined frame fits). With `elites` on, its
 build is valid at 714 files. encounter-brain-wind-product.test.ts plays
 the on build against the off build tick for tick, saved mid-tell and stood
 again (WS_NALATI_ELITES_ON and _OFF name the builds; skipped without).
+
+## A room the old law saved (same day)
+
+The ride harness's `WS_ACROSS` (an off build's saves restored in the on
+build) refused at once: the old host saves version 1 (DiverBrain's wind
+columns), the brain host read only version 2. A live Nalati room switched
+to `elites` would have refused to stand. I reversed the earlier call (no
+migration, as the patrol had none): the brain host now takes a version-1
+save, its columns as the brain's memory (mode by the old picklist, the
+centre's x and z, the target, over, phase two), its body the brain's.
+New tests: the TS reference world and the product test each stand the old
+law's own save under the brain, mid-tell, and play on equal.
+
+Proven on Nalati plan/elites builds (off vs `elites` on), engine at this
+commit's parent plus the change: ha-port-compare 2,940 ticks identical;
+ha-ride-compare WS_FIGHT WS_ACROSS 13,736 identical, restores equal;
+WS_STALLION=argymaq WS_ACROSS 41,500 identical, restores equal.

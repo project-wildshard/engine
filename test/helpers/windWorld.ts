@@ -54,8 +54,9 @@ const unsaved = (seen: ReturnType<typeof observe>, said: boolean) => ({ ...seen,
   said: said ? seen.said : [] });
 
 /** The storm's fight in every world, tick for tick; its story. `lent`: the brain lent to the pinned product; or none,
- *  with `folders` naming an off build (old law) and an on build (its own brain). */
-export async function windWorld(lent: LentWind | undefined, folders: { readonly old?: string; readonly brain?: string } = {}) {
+ *  with `folders` naming an off build (old law) and an on build (its own brain). `across`: the save is the old law's, stood
+ *  under the brain. */
+export async function windWorld(lent: LentWind | undefined, folders: { readonly old?: string; readonly brain?: string } = {}, across = false) {
   const old = await nalati(undefined, undefined, folders.old), brain = await nalati(lent, undefined, folders.brain);
   let restored: NativeHeadlessResident | undefined, savedAt = -1, tick = 0;
   const story = { stoops: 0, struck: 0, grounded: 0, tells: 0, phase2: false, leashed: false, fell: false, ticks: 0, savedAt: -1 };
@@ -73,7 +74,8 @@ export async function windWorld(lent: LentWind | undefined, folders: { readonly 
       if (restored !== undefined) expect(unsaved(observe(restored), true), `restored ${String(tick)}`).toEqual(unsaved(b, true));
       if (save && restored === undefined) {
         savedAt = tick;
-        restored = await nalati(lent, serializeSimSnapshot(snapshotSimHostBytes(brain.host)), folders.brain);
+        // `across`: the old law's own save (a room saved before the switch) stands under the brain
+        restored = await nalati(lent, serializeSimSnapshot(snapshotSimHostBytes((across ? old : brain).host)), folders.brain);
         expect(unsaved(observe(restored), false), 'restored as saved').toEqual(unsaved(b, false));
       }
     };

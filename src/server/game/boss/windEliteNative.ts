@@ -22,7 +22,7 @@ import { readEncounterIntake } from '../population/encounterBook';
 import { nativePopulationOf } from '../riding/nativePopulation';
 import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
 import { BRAIN_ENTRIES, type Brain } from '@wildshard/format/encounterBrain';
-import { brainFight, brainProgramRow, type BrainFight, type BrainProgram, type EncounterPorts } from '@wildshard/engine/ai/encounterBrain';
+import { brainFight, brainProgramRow, type BrainFight, type BrainFightContinuation, type BrainProgram, type EncounterPorts } from '@wildshard/engine/ai/encounterBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { serverReturnRows } from '../shardfile/nativeRuntimeLoans';
 
@@ -34,6 +34,10 @@ const Rock = v.object({ rock: v.object({ x: finite, z: finite, top: finite }) })
 const Saved = v.strictObject({ version: v.literal(1), body: v.nullable(v.string()), policy: v.unknown(), phase2: v.boolean(), pinned: v.boolean(), core: v.unknown() });
 /** HA18 (lane elites): a wind elite run by its brain saves the brain (its memory, its body by id) in place of the law. */
 const SavedBrain = v.strictObject({ version: v.literal(2), brain: v.unknown(), pinned: v.boolean(), core: v.unknown() });
+/** HA18 (lane elites): the old law's wind columns (DiverBrain's wind save), which a version-1 room carries. */
+const WIND_MODES = ['soar', 'tell', 'stoop', 'ground', 'climb'] as const;
+const oldFinite = v.pipe(v.number(), v.finite()), oldTriple = v.tuple([oldFinite, oldFinite, oldFinite]);
+const OldWind = v.strictObject({ st: v.picklist(WIND_MODES), stT: oldFinite, stoopT: oldFinite, ang: oldFinite, centre: oldTriple, tgt: oldTriple, overYou: v.boolean() });
 
 /** HA18 (lane elites): the wind elite's law as an in-step encounter brain (format 0.115 `wind`): a creature body the
  *  host stands where its law says, its law the module, its program row stood on a host. */
@@ -213,6 +217,20 @@ function windBrainElite(host: SimHost, pieces: {
   const moment = (name: typeof ELITE_MOMENTS[number], at?: { readonly x: number; readonly y: number; readonly z: number }): void => { sayFightView(host, word, [ELITE_MOMENTS.indexOf(name), at?.x ?? 0, at?.y ?? 0, at?.z ?? 0]); };
   const hide = (): void => { if (telling) sayFightView(host, said, []); telling = false; };
   const tags = [`elite.${id}`, 'feel.blow', 'cover.checked'] as const;
+  // A room the old law saved (version 1: DiverBrain's wind columns, the host's phase) goes on under the brain: its columns
+  // are the brain's memory, its body the brain's (restored by its owner, as the brain's own continuation's is)
+  const fromOldLaw = (old: v.InferOutput<typeof Saved>): v.InferOutput<typeof SavedBrain> => {
+    const law = v.parse(OldWind, old.policy), was = old.body === null ? undefined : population.bodies.find(candidate => candidate.entityId === old.body);
+    const columns: Readonly<Record<string, number>> = { mode: WIND_MODES.indexOf(law.st), stT: law.stT, stoopT: law.stoopT, ang: law.ang, cx: law.centre[0],
+      cz: law.centre[2], tx: law.tgt[0], ty: law.tgt[1], tz: law.tgt[2], over: law.overYou ? 1 : 0, p2: old.phase2 ? 1 : 0 };
+    const memory = brain.memory.map(slot => {
+      const value = slot.field.startsWith('w.') ? columns[slot.field.slice(2)] : undefined;
+      if (value === undefined) throw new Error(`Wind brain memory ${slot.field} has no old column`);
+      return value;
+    });
+    const continuation: BrainFightContinuation = { version: 1, memory, king: old.body, adds: [], hazards: [], shield: false, hidden: was?.hidden ?? false };
+    return { version: 2, brain: continuation, pinned: old.pinned, core: old.core };
+  };
   const noop = (): void => undefined;
   // the fight, bound below; the body's brain forwards to it (its think's player is the one the population hands it)
   const held = {} as { fight: BrainFight<HuntBody> };
@@ -284,7 +302,7 @@ function windBrainElite(host: SimHost, pieces: {
     snapshot: () => JSON.stringify({ version: 2, brain: fight.continuation(actor => actor.entityId), pinned: body !== null && pinned.has(body), core: core.snapshot() }),
     restore: value => {
       if (typeof value !== 'string') throw new Error('Wind elite continuation is a string');
-      const saved = v.parse(SavedBrain, JSON.parse(value)), commit = core.prepareRestore(saved.core);
+      const raw: unknown = JSON.parse(value), saved = v.is(Saved, raw) ? fromOldLaw(raw) : v.parse(SavedBrain, raw), commit = core.prepareRestore(saved.core);
       if (body !== null) release(body);
       fight.restore(saved.brain, found => population.bodies.find(candidate => candidate.entityId === found) ?? null);
       const actor = fight.body();

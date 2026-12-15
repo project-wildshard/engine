@@ -19,3 +19,9 @@ test.skipIf(ON === undefined || OFF === undefined)('HA18 wind: the elites-on bui
   expect(story.fell).toBe(true);
   console.info(JSON.stringify({ story: 'elites wind product', ...story }));
 }, 900_000);
+
+test.skipIf(ON === undefined || OFF === undefined)('HA18 wind: a room the elites-off build saved mid-tell stands in the elites-on build', async () => {
+  const story = await windWorld(undefined, { old: OFF ?? '', brain: ON ?? '' }, true);
+  expect(story.savedAt).toBeGreaterThan(0);
+  expect(story.fell).toBe(true);
+}, 900_000);
