@@ -31,10 +31,16 @@ for (const slug of named) {
 }
 const zones = (named.length > 0 ? named : [...live.keys()]).map(slug => /** @type {{ slug: string, name: string, revision: number }} */ (live.get(slug)));
 
+/** The children still running, by label. @type {Map<string, import('node:child_process').ChildProcess>} */
+const running = new Map();
+/** Stop a child and everything it started (its own process group). @param {import('node:child_process').ChildProcess} child */
+const stop = child => { try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ } };
+for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) process.on(signal, () => { for (const child of running.values()) stop(child); process.exit(130); });
 /** One command to its end, its lines prefixed; `seen` hears each line. @param {string} label @param {string[]} command
  * @param {(line: string) => void} [seen] @returns {Promise<number>} */
 const run = (label, command, seen = () => undefined) => new Promise(done => {
-  const child = spawn(command[0] ?? '', command.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(command[0] ?? '', command.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  running.set(label, child); child.on('close', () => { running.delete(label); });
   const echo = (/** @type {Buffer} */ chunk) => { for (const line of chunk.toString().split('\n')) if (line !== '') { console.log(`  [${label}] ${line}`); seen(line); } };
   child.stdout.on('data', echo); child.stderr.on('data', echo);
   child.on('close', status => { done(status ?? 1); });
@@ -62,7 +68,9 @@ for (const zone of zones) {
     peerRun = run('peer', peer, line => { if (line.startsWith('ok   peer in ')) stands(); });
     if (await Promise.race([standing, peerRun.then(() => false)]) !== true) { rows.push({ slug: zone.slug, revision: zone.revision, phone: 1, peer: await peerRun, failed: ['peer never stood in the zone'] }); console.log(`FAIL ${zone.slug}: the peer never stood in the zone`); continue; }
   }
-  const [phoneCode, peerCode] = await Promise.all([run('phone', phone), peerRun]);
+  // A phone that failed never says its chat line, so the peer would wait out its --minutes: stop it now.
+  const phoneRun = run('phone', phone).then(code => { const left = running.get('peer'); if (code !== 0 && left !== undefined) stop(left); return code; });
+  const [phoneCode, peerCode] = await Promise.all([phoneRun, peerRun]);
   const failed = [report(join(dir, 'report-safari.json')), report(join(dir, 'report-peer.json'))]
     .flatMap(each => each?.steps.filter(step => !step.ok).map(step => `${step.item ?? 'peer'} ${step.step}`) ?? []);
   rows.push({ slug: zone.slug, revision: zone.revision, phone: phoneCode, peer: peerCode, failed });
