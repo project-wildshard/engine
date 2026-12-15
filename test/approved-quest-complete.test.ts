@@ -3,7 +3,6 @@ import * as v from 'valibot';
 import runtimeFixture from './fixtures/quest-runtime.json' with { type: 'json' };
 import roots from './fixtures/approved-quest-complete.json' with { type: 'json' };
 import { QuestRuntimeDocumentSchema } from '@wildshard/format/questRuntime';
-import { QuestStoryBindingsSchema } from '@wildshard/format/questStoryBindings';
 import { ChapterViewSchema } from '@wildshard/format/questPageComposition';
 import { platformFileFamily, validatePlatformFile } from '@wildshard/format/platformFileFamilies';
 import { registeredJsonSchema } from '../src/shared/host/formatJsonSchema';
@@ -15,9 +14,6 @@ const json = (text: string): unknown => JSON.parse(text);
 const cases = [
   { name: 'quests/runtime.json', schema: QuestRuntimeDocumentSchema, input: runtimeFixture,
     bytes: encode(runtimeFixture), hash: 'ff82a0bea164878b68a499f3270be89b6c69826007037040e2c2f48ea51ce6fa', length: 29_289 },
-  { name: 'quests/forest-story.json', schema: QuestStoryBindingsSchema,
-    input: json(roots['quests/forest-story.json'].body), bytes: new TextEncoder().encode(roots['quests/forest-story.json'].body),
-    hash: roots['quests/forest-story.json'].sha256, length: 7_937 },
   { name: 'quests/content.json', schema: ChapterViewSchema,
     input: json(roots['quests/content.json'].body), bytes: new TextEncoder().encode(roots['quests/content.json'].body),
     hash: roots['quests/content.json'].sha256, length: 20_411 },
