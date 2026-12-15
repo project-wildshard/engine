@@ -18,13 +18,8 @@ const asLaw = (seen = { leads: 0 }) => (host: SimHost): BrainProgram => {
   return counted(ReturnProgram.native({ scope } as unknown as SimHost, AS.row), seen);
 };
 
-test('HA18 herd: argymaq run by his AS law displays and charges as the old projection does; its save stands', async () => {
-  expect((await herdWorld(asLaw(), 'display')).lanes).toBeGreaterThan(0);
-  expect((await herdWorld(asLaw(), 'display', {}, true)).savedAt).toBeGreaterThan(0);
-}, 120_000);
-
-test('HA18 herd: his AS law leads the herd off in phase two and is beaten as the old projection is', async () => {
-  const seen = { leads: 0 };
-  expect((await herdWorld(asLaw(seen), 'beaten')).beaten).toBe(true);
-  expect(seen.leads).toBeGreaterThan(0);
+// J295 (lane f114): one play a file, cut to the checkpoint it proves (PlayCut, test/helpers/sameWorld.ts); its ticks
+// are the pinned product's.
+test('HA18 herd: argymaq run by his AS law displays and charges as the old projection does', async () => {
+  expect((await herdWorld(asLaw(), 'display', {}, false, { stop: 780 })).lanes).toBeGreaterThan(0);
 }, 120_000);

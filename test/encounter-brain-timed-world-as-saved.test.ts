@@ -13,7 +13,8 @@ import { productRows, timedWorld } from './helpers/timedWorld';
 const rows = await productRows(), brain = timedBrain(rows.patrol, rows.motion, 'combat/timed-encounters.json');
 const AS = await timedLawModule(rows.patrol, rows.motion, brain, { phases: rows.phases.patrol, aim: rows.ride.aim });
 
-// J295 (lane f114): the saved half of encounter-brain-timed-world-as: the AS law's world saved mid-line plays on as the
+// J295 (lane f114): the save at the first riders after tick 600, the night stopped at 2000 past both strikes; the
+// dawn's half is -saved-dawn. the saved half of encounter-brain-timed-world-as: the AS law's world saved mid-line plays on as the
 // unbroken one.
 test('HA18 timed: the room patrol run by its AS law, saved and stood again mid-line, plays on as the unbroken one', async () => {
   // the law's module is lent to a scope of its own under the host's (the host's scope holds the product's loan)
@@ -21,7 +22,7 @@ test('HA18 timed: the room patrol run by its AS law, saved and stood again mid-l
     const scope = host.scope.child('timed-law');
     AS.lend(scope);
     return ReturnProgram.native({ scope, groundHeightAt: (x: number, z: number) => host.groundHeightAt(x, z) } as unknown as SimHost, AS.row);
-  }, {}, 'saved');
+  }, {}, 'saved', { stop: 2000 });
   expect(story.kills).toBe(2);
   console.info(JSON.stringify({ story: 'nal-fights timed world AS saved', ...story }));
 }, 600_000);

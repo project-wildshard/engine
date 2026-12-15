@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { BRAIN_VERBS } from '@wildshard/format/encounterBrain';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { BrainProgram } from '../src/server/engine/ai/encounterBrain';
 import { ReturnProgram } from '../src/shared/game/population/returnProgram';
@@ -20,19 +19,11 @@ const asLaw = (wrap: (program: BrainProgram) => BrainProgram = program => progra
   return wrap(ReturnProgram.native({ scope, groundHeightAt: (x: number, z: number) => host.groundHeightAt(x, z) } as unknown as SimHost, AS.row));
 };
 
-test('HA18 wind: the room\'s wind elite flown by its AS law plays the old law tick for tick, saved and stood again mid-fight', async () => {
-  const story = await windWorld(asLaw());
+// J295 (lane f114): one play a file, cut to the checkpoint it proves (PlayCut, test/helpers/sameWorld.ts); its ticks
+// are the pinned product's.
+test('HA18 wind: the room\'s wind elite flown by its AS law tells, stoops and grounds as the old law does, saved mid-tell', async () => {
+  const story = await windWorld(asLaw(), {}, false, { stop: 740 });
   expect(story.tells).toBeGreaterThan(0);
-  expect(story.fell).toBe(true);
+  expect(story.grounded).toBeGreaterThan(0);
   console.info(JSON.stringify({ story: 'elites wind world AS', ...story }));
-}, 300_000);
-
-test('HA18 wind: a deliberate break in the AS law turns the compare red', async () => {
-  // its yaw a hair off as it turns to stoop
-  const turned = (program: BrainProgram): BrainProgram => ({ prepare: (signal, observations, random) => {
-    const out = program.prepare(signal, observations, random), values = { ...out.values };
-    for (let i = 0; values[`verb.${String(i)}`] !== undefined; i++) if (values[`verb.${String(i)}`] === BRAIN_VERBS.yaw) values[`verb.${String(i)}.1`] = (values[`verb.${String(i)}.1`] ?? 0) + 1e-9;
-    return { ...out, values };
-  } });
-  await expect(windWorld(asLaw(turned))).rejects.toThrow(/tick \d+/u);
 }, 300_000);

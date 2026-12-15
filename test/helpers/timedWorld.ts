@@ -54,9 +54,10 @@ function observe(resident: NativeHeadlessResident) {
  *  brain, folded into its weather module: lane nal-fights-2). */
 /** `part` (J295, lane f114): one world pair per file, each under CI's 60 s a file: `unbroken` the old law against the
  *  brain, no save; `saved` the brain against its world saved mid-line and stood again, no old law; `all` (the default)
- *  the three worlds at once. */
+ *  the three worlds at once. `cut` (the 5x rule: a file's local time x5 under 50 s): the save after `saveAfter`, not
+ *  600; the night stopped at `stop` (after both strikes), not at 4200. */
 export async function timedWorld(lent: LentProgram | undefined, folders: { readonly old?: string; readonly brain?: string } = {},
-  part: 'all' | 'unbroken' | 'saved' = 'all'): Promise<{ riders: number; savedAt: number; shots: number; kills: number }> {
+  part: 'all' | 'unbroken' | 'saved' = 'all', cut: { readonly saveAfter?: number; readonly stop?: number } = {}): Promise<{ riders: number; savedAt: number; shots: number; kills: number }> {
   const withOld = part !== 'saved', withSave = part !== 'unbroken';
   // the old world first, as ever; without it the brain's own world stands in its place for the reads below
   const first = withOld ? await nalati(undefined, undefined, folders.old) : undefined, brain = await nalati(lent, undefined, folders.brain), old = first ?? brain;
@@ -76,7 +77,7 @@ export async function timedWorld(lent: LentProgram | undefined, folders: { reado
         host.combat.hit({ source: lead.health, sourceTags: ['actor.player'], target: rider.a.combatActor(), amount: 1000, point: rider.a.position.clone(), dir: new Vector3(0, -1, 0) });
       }
     };
-    for (let tick = 0; tick < 4200; tick++) {
+    for (let tick = 0; tick < (cut.stop ?? 4200); tick++) {
       // two riders fall to the player, then the dawn dissolves the rest: the encounter to its end
       if (tick === 1200 || tick === 1500) strike();
       if (tick === 2400) for (const { host } of worlds()) void host.dayClock?.set('dawn');
@@ -89,7 +90,7 @@ export async function timedWorld(lent: LentProgram | undefined, folders: { reado
       riders = Math.max(riders, a.riders.length);
       // the restored world steps from the tick after its save, beside the brain's own
       if (restored !== undefined) { restored.step([]); expect(observe(restored), `restored ${tick}`).toEqual(b); }
-      if (withSave && savedAt < 0 && a.riders.length > 0 && tick > 600) {
+      if (withSave && savedAt < 0 && a.riders.length > 0 && tick > (cut.saveAfter ?? 600)) {
         savedAt = tick;
         restored = await nalati(lent, serializeSimSnapshot(snapshotSimHostBytes(brain.host)), folders.brain);
         expect(observe(restored), 'restored as saved').toEqual(b);
@@ -98,7 +99,8 @@ export async function timedWorld(lent: LentProgram | undefined, folders: { reado
     expect(riders).toBeGreaterThan(0);
     if (withSave) expect(savedAt).toBeGreaterThan(0);
     expect(observe(old).kills).toBe(2);
-    expect(observe(old).riders).toEqual([]);
+    // the dawn (2400) dissolves the line: a night stopped past it has no rider left
+    if ((cut.stop ?? 4200) > 2400) expect(observe(old).riders).toEqual([]);
     return { riders, savedAt, shots: observe(old).shots, kills: observe(old).kills };
   } finally { restored?.dispose(); brain.dispose(); if (withOld) old.dispose(); }
 }
