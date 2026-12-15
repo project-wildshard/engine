@@ -503,7 +503,9 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     for (const row of plan.features) {
       if (row.kind === 'quest.chapter-view' && (!product.hasFile(row.chapterView) || !product.hasFile(row.story))) throw new Error('Chapter view requires its admitted content and story files');
       if (row.kind === 'quest.continuation' && !product.hasFile(row.file)) throw new Error('Quest continuation requires its admitted data file');
-      if ((row.kind === 'quest.world' || row.kind === 'quest.composition' || row.kind === 'held.ranged-page') && !product.hasFile(row.file)) throw new Error('Entry preparation requires its admitted data file');
+      if ((row.kind === 'quest.world' || row.kind === 'held.ranged-page') && !product.hasFile(row.file)) throw new Error('Entry preparation requires its admitted data file');
+      // HOST-AUDIT HA19 (0.117): a composition names its file or the quest table's `pages` row
+      if (row.kind === 'quest.composition' && (row.file === undefined ? row.table === undefined || !product.has('quests/quests') : row.table !== undefined || !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
       if (row.kind === 'quest.composition') {
         if (row.figures !== undefined && [row.figures.file, 'people/catalogue.json', 'models/world-scenes.json'].some(file => !product.hasFile(file))) throw new Error('Quest figures require their admitted data and catalogues');
         if (row.reference !== undefined && !plan.features.some(feature => feature.kind === 'quest.reference' && feature.id === row.reference)) throw new Error('Quest composition requires its declared reference');

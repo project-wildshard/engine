@@ -65,7 +65,7 @@ test('all three immutable reads start before the first pending discovery resolve
 });
 
 test('absent optional inputs perform no read and remain null', async () => {
-  const f = fixture(), reads = startQuestPageReads(f.product, { services: files.services, stall: files.stall });
+  const f = fixture(), reads = startQuestPageReads(f.product, { services: 'services.json', stall: 'stall.json' });
   expect(f.order).toEqual(['stall.json']);
   f.stall.resolve(new TextEncoder().encode('null'));
   expect(await reads.discovery()).toBeNull();
@@ -93,4 +93,11 @@ test.each([new Uint8Array([255]), new TextEncoder().encode('{broken')])('stall p
   f.discovery.resolve(encode({ ready: true }));
   await expect(reads.discovery()).resolves.toEqual({ ready: true });
   await expect(reads.stall()).rejects.toBeInstanceOf(Error);
+});
+
+test('HA19 0.117: a page with no stall file reads its quest table stall, unread until asked', async () => {
+  const f = fixture(), stall = { name: 'Stall', reopen: true }, reads = startQuestPageReads(f.product, { services: 'services.json' }, () => stall);
+  expect(f.order).toEqual([]);
+  expect(await reads.stall()).toBe(stall);
+  expect(f.file).not.toHaveBeenCalled();
 });

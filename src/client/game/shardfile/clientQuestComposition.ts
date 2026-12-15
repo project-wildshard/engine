@@ -1,4 +1,5 @@
 /** Finite entry preparation over the existing equipment and quest owners. */
+import { questCompositionRows } from '../../../shared/game/quest/tablePageParts';
 import type { ClientFeatureRow } from '@wildshard/format/clientPlan';
 import type { QuestPageRows } from '@wildshard/format/questPageComposition';
 import type { RangedPageRows } from '@wildshard/format/rangedPage';
@@ -43,7 +44,8 @@ export async function installEntryQuestComposition(ctx: ShardContext, row: Extra
     if (draws !== null && figureRow !== undefined && entryOwner(ctx.scope, 'fixed-draws', figureRow.draws) !== draws) throw new Error('Quest draw owner changed during admission');
   };
   check();
-  const rows = await ctx.product.json<QuestPageRows>(row.file); check();
+  // HOST-AUDIT HA19 (0.117): the page rows are the plan row's file or the quest table's `pages` row it names
+  const rows = await questCompositionRows(ctx.product, row) as QuestPageRows; check();
   if (rows.id !== row.id) throw new Error('Quest composition identity differs from its entry row');
   const equipment = equipmentRow === undefined ? null : (() => {
     const animals = ctx.game.runtime?.play?.animals;

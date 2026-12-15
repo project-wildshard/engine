@@ -28,13 +28,14 @@ import { lendPageMoments, PageMoments } from '../shardfile/pageMoments';
  * flags, inventory, clock, objective, equipment and completion. Cues are values
  * for an existing view owner to consume, never reflected calls into shard code.
  */
-export async function readChapterDirector(ctx: ShardContext, file: string): Promise<{
+export async function readChapterDirector(ctx: ShardContext, file: string | { readonly rows: unknown }): Promise<{
   readonly caption: RewardCaption; readonly rewardAt: Vector3 | null;
   readonly rewardPose: ChapterDirectorRows['reward'];
   update: (dt: number) => void; request: (id: string) => void;
   run: (id: string) => void; takeCues: () => string[];
 }> {
-  const rows = parseChapterDirector(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await ctx.product.file(file))));
+  // HOST-AUDIT HA19 (0.117): `rows` is the quest table's director row, the file's rows
+  const rows = parseChapterDirector(typeof file === 'string' ? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await ctx.product.file(file))) : file.rows);
   const director = await readDirectorDocument(ctx.product, ctx.scope, namedDirectorFile((rows as { readonly director?: unknown }).director));
   if (ctx.scope.disposed) throw new Error('Chapter left during director admission');
   const chapter = boundQuestChapter(ctx.scope, rows.quest), flags = chapter.quest.flags;

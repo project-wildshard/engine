@@ -18,6 +18,7 @@ import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { commitSeatEffects } from '../../../shared/game/quest/effects';
 import { questObservation } from '../../../shared/game/quest/questObservation';
 import type { QuestStepEffect } from '../../../shared/game/quest/steps';
+import { productPagePart, questCompositionRows } from '../../../shared/game/quest/tablePageParts';
 import { hasServerPlan, serverPlan } from '../shardfile/serverPlan';
 
 /** The page's own story file (`pageComposition.ts`). */
@@ -44,8 +45,11 @@ export async function readNativeQuestSecret(product: ShardFolder): Promise<Nativ
   const rows = v.parse(ViewRows, await product.json<unknown>(views.file)), secret = rows.secret;
   if (secret === undefined) return undefined;
   const page = features.find(row => row.kind === 'quest.composition' && row.id === rows.quest);
-  if (page?.kind !== 'quest.composition' || !product.hasFile(STORY)) throw new Error('Quest secret needs its quest composition and story');
-  const [composition, story] = await Promise.all([product.json<QuestPageRows>(page.file), product.json<unknown>(STORY)]);
+  if (page?.kind !== 'quest.composition') throw new Error('Quest secret needs its quest composition and story');
+  // HOST-AUDIT HA19 (0.117): the composition and its story are files or the quest table rows they name
+  const composition = await questCompositionRows(product, page) as QuestPageRows, storyRow = composition.table?.story;
+  if (storyRow === undefined && !product.hasFile(STORY)) throw new Error('Quest secret needs its quest composition and story');
+  const story = storyRow === undefined ? await product.json<unknown>(STORY) : productPagePart(product, 'stories', storyRow);
   const decision = parseQuestStory(story).chapters?.decision, program = composition.chapter.program ?? decision?.program;
   if (decision === undefined || program === undefined) throw new Error('Quest secret needs its chapter decision and program');
   return { program, signal: secret.projection, at: secret.mid, floorY: secret.floorY, decision };

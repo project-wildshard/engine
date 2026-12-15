@@ -49,9 +49,10 @@ export function commitSeatEffects(effects: readonly QuestStepEffect[], flags: Fl
 }
 
 /** Client-only named actions borrow existing services; parsing creates no state, listener or save owner. */
-export async function readQuestServiceActions(ctx: Pick<ShardContext, 'scope' | 'game' | 'product'>, quest: string, file: string): Promise<{ readonly run: (id: string) => void }> {
+export async function readQuestServiceActions(ctx: Pick<ShardContext, 'scope' | 'game' | 'product'>, quest: string, file: string | { readonly rows: unknown }): Promise<{ readonly run: (id: string) => void }> {
   if (!ctx.product.shardfile.quests.quests.some(row => row.id === quest)) throw new Error('Quest service actions require a declared quest');
-  const rows = await ctx.product.json<ReturnType<typeof parseQuestServiceActions>>(file);
+  // HOST-AUDIT HA19 (0.117): `rows` is the quest table's service actions row, the file's rows
+  const rows = typeof file === 'string' ? await ctx.product.json<ReturnType<typeof parseQuestServiceActions>>(file) : file.rows as ReturnType<typeof parseQuestServiceActions>;
   if (ctx.scope.disposed) throw new Error('Quest left while admitting service actions');
   const actions = new Map(rows.actions.map(row => [row.id, row.effects]));
   return { run: id => {

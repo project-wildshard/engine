@@ -127,10 +127,12 @@ export interface QuestEntry extends ReturnType<typeof createQuestPlacements> {
  * binds progression. Both stages take data and preserve the original owners. */
 export async function prepareQuestEntry(ctx: ShardContext, input: unknown): Promise<QuestEntry> {
   if (!isJsonData(input)) throw new Error('Quest entry requires plain JSON rows');
-  const rows = v.parse(v.strictObject({ story: entryId, services: entryId, placement: entryPlacement }), input);
+  // HOST-AUDIT HA19 (0.117): the story and services are a file or the quest table row's rows
+  const tableRows = v.strictObject({ rows: v.unknown() });
+  const rows = v.parse(v.strictObject({ story: v.union([entryId, tableRows]), services: v.union([entryId, tableRows]), placement: entryPlacement }), input);
   const world = ctx.game.runtime?.world;
   if (world === undefined || world === null) throw new Error('Quest entry requires its entered world');
-  const story = parseQuestStory(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await ctx.product.file(rows.story))));
+  const story = parseQuestStory(typeof rows.story === 'string' ? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await ctx.product.file(rows.story))) : rows.story.rows);
   if (ctx.scope.disposed) throw new Error('Quest entry left during story admission');
   const policy = rows.placement;
   const placement = createQuestPlacements({ terrain: terrainHeight, registry: world.registry,

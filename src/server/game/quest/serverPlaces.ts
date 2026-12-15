@@ -13,10 +13,13 @@ const File = v.object({ places: v.optional(v.array(Row)) });
  * Every authored discovery. Scene-relative places have no server position, but remain valid names.
  * Only those authored names may use the page's distance assertion.
  */
-export async function serverDiscoveries(product: Pick<ShardFolder, 'hasFile' | 'json'>): Promise<readonly { readonly id: string; readonly area: PlaceArea | null }[]> {
+export async function serverDiscoveries(product: Pick<ShardFolder, 'hasFile' | 'json'> & Partial<Pick<ShardFolder, 'has' | 'section'>>): Promise<readonly { readonly id: string; readonly area: PlaceArea | null }[]> {
+  // HOST-AUDIT HA19 (0.117): a page composition in the quest table's `pages` row stands first, where its file stood
+  const table = product.has?.('quests/quests') === true ? (product.section?.('quests/quests') as { quests?: { pages?: { rows: unknown }[] } } | undefined)?.quests?.pages?.[0]?.rows : undefined;
   for (const name of PLACE_FILES) {
-    if (!product.hasFile(name)) continue;
-    const { places } = v.parse(File, await product.json<unknown>(name));
+    const page = name === PLACE_FILES[0] && !product.hasFile(name) ? table : undefined;
+    if (page === undefined && !product.hasFile(name)) continue;
+    const { places } = v.parse(File, page ?? await product.json<unknown>(name));
     if (places === undefined) continue;
     return places.map(({ id, label, r, x, z, at }) => {
       const area = x !== undefined && z !== undefined ? { x, z } : at?.poi === 'world' ? { x: at.x, z: at.z } : null;
@@ -27,6 +30,6 @@ export async function serverDiscoveries(product: Pick<ShardFolder, 'hasFile' | '
 }
 
 /** Positioned discoveries used for respawn; scene-relative discoveries remain in the admission allowlist. */
-export async function serverPlaces(product: Pick<ShardFolder, 'hasFile' | 'json'>): Promise<readonly PlaceArea[]> {
+export async function serverPlaces(product: Pick<ShardFolder, 'hasFile' | 'json'> & Partial<Pick<ShardFolder, 'has' | 'section'>>): Promise<readonly PlaceArea[]> {
   return (await serverDiscoveries(product)).flatMap(row => row.area === null ? [] : [row.area]);
 }

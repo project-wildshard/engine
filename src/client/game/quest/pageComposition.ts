@@ -59,6 +59,7 @@ import { installPageMap, installPageMover, pageCollectionCalls } from './pageFac
 import { installPageDoor } from './pageDoors';
 import { installQuestFigures } from './figures';
 import { startQuestPageReads } from '../../../shared/game/quest/pageReads';
+import { pagePartOrFile, productPagePart } from '../../../shared/game/quest/tablePageParts';
 
 /** The page borrows the actual native boss and its baked reward pose. */
 interface PageFinale { readonly actor: Animal | null; readonly rewardAt: THREE.Vector3; readonly rewardPose: { yaw: number; pitch: number; phase: number } }
@@ -93,10 +94,12 @@ async function preparePage(ctx: ShardContext, rows: QuestPageRows, lent: Readonl
   const ironDrop = rows.held === undefined ? null : HeldClaims.current(ctx.manifest.slug).claim(rows.held);
   // Independent immutable inputs share the same admitted reader, while their
   // values and refusals are consumed at the original publication boundaries.
-  const files = startQuestPageReads(ctx.product, rows.files);
+  // HOST-AUDIT HA19 (0.117): `table` names the quest table rows read in place of the stall, services and story files
+  const files = startQuestPageReads(ctx.product, rows.files, rows.table?.stall === undefined ? undefined : (stall => () => productPagePart(ctx.product, 'stalls', stall))(rows.table.stall));
   const content = await files.discovery();
   const traderStall = await files.stall();
-  const entry = await prepareQuestEntry(ctx, { story: 'quests/story.json', services: rows.files.services,
+  const tableRow = (member: 'serviceActions' | 'stories', id: string | undefined): { rows: unknown } | undefined => id === undefined ? undefined : { rows: productPagePart(ctx.product, member, id) };
+  const entry = await prepareQuestEntry(ctx, { story: tableRow('stories', rows.table?.story) ?? 'quests/story.json', services: tableRow('serviceActions', rows.table?.services) ?? rows.files.services,
     placement: { ...(rows.world === undefined ? {} : { world: rows.world }), ...(rows.frames === undefined ? {} : { frames: rows.frames }), ...rows.placement } });
   const { story, flags, services, floorAt, place, setAnchor, anchors } = entry;
 
@@ -128,10 +131,10 @@ async function preparePage(ctx: ShardContext, rows: QuestPageRows, lent: Readonl
   const interactions = ctx.product.shardfile.questHost?.interactions;
   const pages = new Map<string, QuestPageInteractions>(), actions = new Map<string, QuestPageInteractions>();
   for (const row of rows.pages.filter(wanted => wanted.requires.every(owner => owners.has(owner)))) {
-    const data = parseQuestPageInteractions(await ctx.product.json(row.file));
+    const data = parseQuestPageInteractions(await pagePartOrFile(ctx.product, 'pageInteractions', row.file, row.row)), key = row.file ?? `quests/quests#${row.row ?? ''}`;
     const bound = bindQuestPageInteractions(data, { flags, timer: ui, toast: text => { h.hud.toast(text); }, owners, ...(interactions === undefined ? {} : { interactions }),
       ...(row.prompts.length === 0 ? {} : { promptIds: row.prompts, interactables: shell.interactables }) });
-    pages.set(row.file, bound); for (const declared of data.actions) actions.set(declared.id, bound);
+    pages.set(key, bound); for (const declared of data.actions) actions.set(declared.id, bound);
   }
   const action = (id: string): ((e: InteractEvent) => void) => {
     const bound = actions.get(id); if (bound === undefined) throw new Error(`Unknown quest page action ${id}`);
@@ -279,7 +282,7 @@ export async function installQuestPageComposition(ctx: ShardContext, input: Ques
   }
   const mover = rows.mover === undefined ? null : installPageMover(ctx, rows.mover, { scenes, flags, sfx: kit.sfx, enter: enterPageMovers });
   facets.motion = mover?.motion ?? null;
-  const director = facets.director = rows.files.director === undefined ? null : await readChapterDirector(ctx, rows.files.director);
+  const director = facets.director = rows.table?.director !== undefined ? await readChapterDirector(ctx, { rows: productPagePart(ctx.product, 'directors', rows.table.director) }) : rows.files.director === undefined ? null : await readChapterDirector(ctx, rows.files.director);
   if (director !== null) { ui.retainRoot(director.caption.root, () => { director.caption.show(false); }); scope.onDispose(() => { director.caption.root.remove(); }); }
   // HOST-AUDIT HA19: the page's own director runs the finale, and its cues have no listener here (the fight's `ui` boss
   // panel says its moments), so each frame's are let go
