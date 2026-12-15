@@ -939,6 +939,7 @@
     "./game/boss/openArenaFight": "./src/shared/game/boss/openArenaFight.ts",
     "./game/boss/openArenaRoom": "./src/server/game/boss/openArenaRoom.ts",
     "./game/boss/headlessArenaViews": "./src/server/game/boss/headlessArenaViews.ts",
+    "./game/boss/openArenaBrain": "./src/server/game/boss/openArenaBrain.ts",
     "./game/boss/openArenaNative": "./src/server/game/boss/openArenaNative.ts",
     "./game/boss/arenaWhirls": "./src/shared/game/boss/arenaWhirls.ts",
     "./game/ambient/crowdDraw": "./src/client/game/ambient/crowdDraw.ts",
