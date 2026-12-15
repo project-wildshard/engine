@@ -19,6 +19,7 @@ import type { ShardContext } from '../shard/context';
 import type { QuestPageComposition } from './pageComposition';
 import { entryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { installChapterLead, type QuestSpawnResult } from './chapterDirector';
+import { tableLead } from '../../../shared/game/quest/tableRuntime';
 import { forestPage, type ForestPage } from '../shardfile/forestPage';
 import { rangedPage } from '../loadout/rangedPage';
 import { setLiveWaterLevel } from '@wildshard/engine/world/water/declared';
@@ -30,7 +31,9 @@ import { lentLook, setLentParam } from '../shardfile/lentLooks';
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128)), n = v.pipe(v.number(), v.finite());
 export const QuestPageViewsSchema: v.GenericSchema<BoundedQuestPageViewsInput, BoundedQuestPageViews> = v.looseObject({
-  page: id, ranged: id, quest: id, spawns: id, content: QuestRuntimeFileSchema,
+  page: id, ranged: id, quest: id, spawns: id,
+  // HOST-AUDIT HA19 (0.117): `lead` reads the chapter lead's look from the quest table's `leads` in place of the runtime file
+  content: v.optional(QuestRuntimeFileSchema), lead: v.optional(v.literal(true)),
   wheel: v.looseObject({ flag: id, speed: n }),
   secret: v.looseObject({ scene: id, projection: id, floorY: n, mid: v.tuple([n, n, n]) }),
   journal: v.strictObject({ event: id }),
@@ -63,7 +66,9 @@ export class QuestPageViews {
     const spawns = entryOwner(ctx.scope, 'quest-spawns', rows.spawns), product = ctx.product;
     const left = (): boolean => ctx.scope.disposed || ctx.scope.disposing || ctx.product !== product
       || ctx.game.runtime !== shell || shell.world !== world;
-    const content = v.parse(QuestRuntimeDocumentSchema, await product.json<unknown>(rows.content));
+    const content = rows.lead === true ? { leadPage: tableLead(product.section('quests/quests')).page }
+      : rows.content === undefined ? null : v.parse(QuestRuntimeDocumentSchema, await product.json<unknown>(rows.content));
+    if (content === null) throw new Error('Quest page views name neither the table lead nor a runtime file');
     if (left()) throw new Error('Quest page views left during runtime admission');
     if (entryOwner(ctx.scope, 'quest', rows.quest) !== quest || entryOwner(ctx.scope, 'quest-spawns', rows.spawns) !== spawns
       || forestPage(ctx.scope, rows.page) !== floor || rangedPage(ctx.scope, rows.ranged) !== equipment)
@@ -128,7 +133,8 @@ type BoundedQuestPageViews = {
     ranged: string;
     quest: string;
     spawns: string;
-    content: v.InferOutput<typeof QuestRuntimeFileSchema>;
+    content?: v.InferOutput<typeof QuestRuntimeFileSchema> | undefined;
+    lead?: true | undefined;
     wheel: {
         flag: string;
         speed: number;

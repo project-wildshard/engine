@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { tableContracts } from '../../../shared/game/quest/tableContracts';
+import { tableKit } from '../../../shared/game/quest/tableRuntime';
 import { installQuestGuides } from './questGuides';
 import { placeGuideRows, placeGuideSource } from './placeGuides';
 import { installCompendiumAchievements } from './compendiumAchievements';
@@ -103,7 +104,8 @@ async function preparePage(ctx: ShardContext, rows: QuestPageRows, lent: Readonl
   const runtime = rows.kit?.file === undefined ? null : v.parse(QuestRuntimeDocumentSchema, await product.json<unknown>(rows.kit.file));
   if (scope.disposed || scope.disposing || ctx.product !== product || ctx.game.runtime !== shell || shell.world !== world)
     throw new Error('Quest page left during runtime admission');
-  const table: InteractTable | undefined = runtime === null ? assembly?.interact : runtime.table;
+  // HOST-AUDIT HA19 (0.117): a kit with `table` places the quest table's interactables
+  const table: InteractTable | undefined = rows.kit?.table === true ? tableKit(ctx.product.section('quests/quests')) : runtime === null ? assembly?.interact : runtime.table;
   if (table === undefined) throw new Error('Quest page requires its interaction table');
   const kit = await entry.interact({ table, ...(assembly === null ? {} : { placements: assembly.interactSpots }),
     ...(rows.kit?.platforms === undefined ? {} : { platforms: rows.kit.platforms }), ...(rows.kit?.registryReach === undefined ? {} : { registryReach: rows.kit.registryReach }) },

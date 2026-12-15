@@ -2079,6 +2079,7 @@
     "src/shared/game/population/wildlifeOwner.ts": "shared",
     "src/shared/game/quest/boundState.ts": "shared",
     "src/shared/game/quest/tableContracts.ts": "shared",
+    "src/shared/game/quest/tableRuntime.ts": "shared",
     "src/shared/game/quest/tableSpawns.ts": "shared",
     "src/shared/game/quest/carriedRound.ts": "shared",
     "src/shared/game/quest/chapterBindings.ts": "shared",

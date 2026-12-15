@@ -51,6 +51,7 @@ import { parseNativePopulationRows } from '@wildshard/format/populationRoster';
 import { NativeBossBindingSchema, parseRoamingEncounter } from '@wildshard/format/bossEncounter';
 import { installNativeSpawnScript, readSpawnScript } from '../population/spawnScript';
 import { ownContractCatalogue } from '../../../shared/game/quest/contracts';
+import { tableDeaths, tableInteractions, tableLeadWalk, tableReadings, tableStepRules } from '../../../shared/game/quest/tableRuntime';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { installNativeEliteFeature, readEliteFeature } from '../quest/eliteFeature';
 import { eliteDrops } from '../quest/eliteDrops';
@@ -174,13 +175,25 @@ function bindLoadout<C extends NativeAssemblyContext>(run: AssemblyRun<C>, polic
     } } });
 }
 
+/** A composition read of the quest table section (HA19), not a zone file or another section. */
+function questTableRead(input: unknown): boolean {
+  return typeof input === 'object' && input !== null && (input as { readonly section?: unknown }).section === 'quests/quests';
+}
+
 async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<NativeAssemblyFeature, { host: 'quest.composition' }>, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product } = at, shard = product.shardfile, read = <T>(input: Parameters<typeof readAssemblyInput>[1]): Promise<T> => readAssemblyInput<T>(product, input);
   const counters = parseAchievementCounterData(await read(row.counters)), content = row.document === undefined ? undefined : parse(QuestRuntimeDocumentSchema, await read(row.document));
   // HOST-AUDIT HA19 (0.116): `placed` spots are the quest table's rows at their `world/tags` points
   const spots = row.placed === true ? questSpotPlaces(await read<Parameters<typeof questSpotPlaces>[0]>(row.spots), await read({ section: 'world/tags' }))
     : await read<NativeQuestCompositionInput['spots']>(row.spots), contracts = row.contracts === undefined ? undefined : await read<NonNullable<NativeQuestCompositionInput['contracts']>>(row.contracts);
-  const table = row.table === undefined ? need(content, 'Native quest needs a table').table : await read<NativeQuestCompositionInput['table']>(row.table);
+  // HOST-AUDIT HA19 (0.117): a read of the quest table is its `interactions` row, admitted by the kit's words
+  const table = row.table === undefined ? need(content, 'Native quest needs a table').table : questTableRead(row.table)
+    ? tableInteractions(await read(row.table)) as NativeQuestCompositionInput['table'] : await read<NativeQuestCompositionInput['table']>(row.table);
+  // HOST-AUDIT HA19 (0.117): the runtime parts, each its quest table row where the row reads one
+  const steps = row.steps === undefined ? content?.steps : tableStepRules(await read(row.steps));
+  const deaths = row.deaths === undefined ? content?.deaths : tableDeaths(await read(row.deaths));
+  const readings = row.readings === undefined ? content?.readings : tableReadings(await read(row.readings));
+  const lead = row.lead === undefined ? content?.lead : tableLeadWalk(await read(row.lead));
   // HOST-AUDIT HA22: `director` is `true` (the default director) or the file it names
   const named: unknown = row.director, rows = parseNativeQuestComposition(await read(row.rows));
   const director = named === true || typeof named === 'string' ? await readDirectorDocument(product, undefined, namedDirectorFile(named)) : undefined;
@@ -189,9 +202,9 @@ async function prepareQuest<C extends NativeAssemblyContext>(row: Extract<Native
     flags: feats.map(feat => counters.flags.find(flag => flag.id === feat.id) ?? { id: feat.id, method: 'count', value: { constant: 0 } }) });
   const props = row.props === undefined ? undefined : await read<unknown>(row.props);
   const trades = row.barter === true ? parseBarterEconomy(need(shard.rows.loot[0], 'Missing barter row').economy).exchange : undefined;
-  const secret = content === undefined ? undefined : await readNativeQuestSecret(product);
+  const secret = content === undefined && row.steps === undefined ? undefined : await readNativeQuestSecret(product);
   return run => { registerInstalled(run.host, 'questComposition'); run.quest = installNativeQuestComposition(run.host, { source: shard, table, rows, spots: row.readSpots === true ? readNativeQuestSpots(spots) : spots, counters: native,
-    ...(content === undefined ? {} : { steps: content.steps, deaths: content.deaths, readings: content.readings, lead: content.lead }),
+    ...(steps === undefined ? {} : { steps }), ...(deaths === undefined ? {} : { deaths }), ...(readings === undefined ? {} : { readings }), ...(lead === undefined ? {} : { lead }),
     ...(contracts === undefined ? {} : { contracts: ownContractCatalogue(contracts, run.host.scope) }), ...(trades === undefined ? {} : { trades }), ...(director === undefined ? {} : { director }),
     ...(props === undefined ? {} : { props }), ...(secret === undefined ? {} : { secret }), ...(row.restoring === true ? { restoring: run.context.restoring } : {}) }); };
 }
