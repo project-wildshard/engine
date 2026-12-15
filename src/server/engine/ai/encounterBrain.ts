@@ -25,6 +25,8 @@ export interface EncounterBody {
   yaw: number;
   /** HA18 (lane elites): the heading the body turns toward (a `yaw` verb's second number 1 sets it with the yaw) */
   desiredYaw?: number;
+  /** HA18 (lane elites-2): its height over its ground (an `offset` verb: a pouncer's leap, the ledge it stands on) */
+  yOffset?: number;
   hp: number;
   readonly maxHp: number;
   readonly alive: boolean;
@@ -130,6 +132,9 @@ export interface EncounterPorts<A extends EncounterBody> {
   readonly arrows?: EncounterArrows<A>;
   /** HA18 (0.115): a body stood at a height, its ground follow off (a flyer's; a brain's `lift` verb). */
   readonly lift?: (a: A, height: number) => void;
+  /** HA18 (0.116, lane elites-2): the heading along the host's own path to x, z (its navigation, planned again once the
+   *  goal moves or `every` seconds pass), for a brain's `path` verb. */
+  readonly path?: (a: A, x: number, z: number, every: number) => number;
 }
 /** HA18 (0.115): an add's seat, where its arrow leaves (the seat lifted, as the arrows' rows place it), and an arrow flown
  *  from there along the brain's aim, its contact the host's (the rows' strike, damage and cover). */
@@ -405,6 +410,8 @@ export interface BrainFight<A extends EncounterBody> {
   /** HA18 (lane elites): the host took the body back (an elite out of the world); the fight has none until its law
    *  stands one again (a `body` verb). */
   readonly release: () => void;
+  /** HA18 (lane elites-2): the host stood the body itself (an elite roster's lair) and hands it to the fight, bound. */
+  readonly adopt: (body: A) => void;
 }
 
 /**
@@ -713,6 +720,9 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
         case V.seatView: { const add = arrowsPort().seat(addOf(b, 'seated'), _seat); view(a, 3, [add.x, add.y, add.z]); break; }
         // HA18 (0.115): [height]: the body `who` names stands there
         case V.lift: { if (k === null) throw new Error('Encounter brain lifted no body'); lent(true, ports.lift, 'lift')(k, a); break; }
+        // HA18 (0.116, lane elites-2): a pouncer's steering by the host's path, and its height over its ground
+        case V.path: if (k !== null) k.setMotion(lent(true, ports.path, 'path')(k, a, b, c), d, e); break;
+        case V.offset: if (k !== null) { const was = k.yOffset ?? 0; k.yOffset = b < 0 ? a : was + (a - was) * b; } break;
         default: throw new Error(`Encounter brain wrote an unknown verb ${verb}`);
       }
     }
@@ -808,6 +818,7 @@ export function brainFight<A extends EncounterBody>(rows: BrainFightRows, progra
     addHandle: add => adds.find(row => row.a === add)?.handle ?? -1,
     call: (entry, arg, flag, dt) => { run(entry, arg, flag, dt); },
     release: () => { king = null; },
+    adopt: body => { if (bodiless || cloud !== null) throw new Error('Encounter brain adopted a body it has none of'); king = body; ports.body.bind(body, brainOf); },
     continuation: identify => ({ version: 1, memory: lane.memory(), king: king === null ? null : identify(king),
       adds: adds.map(row => ({ id: identify(row.a), handle: row.handle })), hazards: state.map(live => ({ ...live })),
       shield, hidden: king?.hidden ?? false, ...(cloud === null ? {} : { posed: { hp: cloud.hp, heart: cloud.heart } }),

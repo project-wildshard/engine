@@ -4,8 +4,7 @@ import { HandleIdSchema } from '@wildshard/format/sceneRefs';
 import type { SimHost } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { PackBrain } from '@wildshard/engine/ai/pack';
-import type { StalkerBrain } from '@wildshard/engine/ai/stalker';
-import { NativeEliteKernels, type NativeEliteKernelState, type NativeEliteKernelLoans } from './eliteKernels';
+import { NativeEliteKernels, type NativeEliteController, type NativeEliteKernelState, type NativeEliteKernelLoans } from './eliteKernels';
 
 const finite = v.pipe(v.number(), v.finite());
 const rowsSchema = v.pipe(v.array(v.object({
@@ -53,7 +52,7 @@ export class NativeEliteLifecycle {
     this.host = loans.host; this.scope = loans.host.scope; this.kernels = loans.kernels; this.bindings = loans.bindings;
     this.pinned = loans.bindings.pinned; this.brains = loans.bindings.brains;
     this.bindingMethods = [method(this.pinned, 'add'), method(this.pinned, 'delete'), method(this.brains, 'delete')];
-    this.kernelMethods = [method(this.kernels, 'create'), method(this.kernels, 'bind'), method(this.kernels, 'enterPhase2'), method(this.kernels, 'validateController')];
+    this.kernelMethods = [method(this.kernels, 'member'), method(this.kernels, 'bind'), method(this.kernels, 'enterPhase2'), method(this.kernels, 'validateController')];
     if (!(this.kernels instanceof NativeEliteKernels) || !(this.pinned instanceof Set) || !(this.brains instanceof Map)
       || new Set(this.rows.map(row => row.def.id)).size !== this.rows.length
       || this.rows.length !== this.kernels.declaredRows.length || this.rows.some(row => !this.kernels.declaredRows.some(kernel => kernel.id === row.def.id && kernel.lair.x === row.def.lair.x && kernel.lair.z === row.def.lair.z)
@@ -73,15 +72,15 @@ export class NativeEliteLifecycle {
     if (this.scope.disposed || this.scope.disposing || this.host.scope !== this.scope || this.loans.host !== this.host || this.loans.kernels !== this.kernels
       || this.loans.bindings !== this.bindings || this.bindings.pinned !== this.pinned || this.bindings.brains !== this.brains
       || [method(this.pinned, 'add'), method(this.pinned, 'delete'), method(this.brains, 'delete')].some((callable, i) => callable !== this.bindingMethods[i])
-      || [method(this.kernels, 'create'), method(this.kernels, 'bind'), method(this.kernels, 'enterPhase2'), method(this.kernels, 'validateController')].some((callable, i) => callable !== this.kernelMethods[i])
+      || [method(this.kernels, 'member'), method(this.kernels, 'bind'), method(this.kernels, 'enterPhase2'), method(this.kernels, 'validateController')].some((callable, i) => callable !== this.kernelMethods[i])
       || (this.population !== undefined && (this.population.host !== this.host || this.population.bodies !== this.bodies || methods(this.population).some((callable, i) => callable !== this.populationMethods[i])))) throw new Error('Retired or replaced elite lifecycle owner');
   }
-  create<D extends { readonly id: string; readonly lair: { readonly x: number; readonly z: number } }>(def: D, state: State): { readonly controller: StalkerBrain<AnimalSim>; readonly script: LifecycleScript<D> } {
+  create<D extends { readonly id: string; readonly lair: { readonly x: number; readonly z: number } }>(def: D, state: State): { readonly controller: NativeEliteController; readonly script: LifecycleScript<D> } {
     this.validate();
     if (!isJsonData(def)) throw new Error('Elite lifecycle definition requires plain JSON');
     const row = this.rows.find(candidate => candidate.def.id === def.id);
     if (row === undefined || this.created.has(def.id) || row.def.lair.x !== def.lair.x || row.def.lair.z !== def.lair.z) throw new Error('Foreign or duplicate elite lifecycle member');
-    const controller = this.kernels.create(def.id, state), lair = def.lair;
+    const controller = this.kernels.member(def.id, state), lair = def.lair;
     this.created.add(def.id);
     const controllerMethods = [method(controller, 'spawned'), method(controller, 'disposeTell'), method(controller, 'reset'), method(controller, 'advance')];
     const check = (): void => {

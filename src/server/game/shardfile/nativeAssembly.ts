@@ -391,6 +391,12 @@ async function writtenWorld(product: ShardFolder): Promise<NativeAssemblyPlan> {
 export async function standingHosts(product: ShardFolder): Promise<readonly NativeAssemblyFeature[]> {
   return (await writtenWorld(product)).features;
 }
+/** HA18 (lane elites-2): the bake's rows a native world reads (its ledges, its spawns), none without a bake: what a test
+ *  builds a law's rows from. */
+export async function bakeRows(product: ShardFolder): Promise<Readonly<Record<string, unknown>>> {
+  const row = (await writtenWorld(product)).bake;
+  return row === undefined ? {} : readAssemblyInput<Record<string, unknown>>(product, row.rows);
+}
 /**
  * Build one native world from a product's `server/native-assembly.json` (P1-E3.1b). Every read happens here, so a bad
  * plan refuses before a host exists; `install` is synchronous, in the plan's order, and restores like a typed plan.

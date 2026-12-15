@@ -13,6 +13,7 @@ import { StrikeRunner, type StrikeSpec } from '@wildshard/engine/ai/strikes';
 import { canReach } from '@wildshard/engine/ai/reach';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { ELITE_MOMENTS, eliteGroundWord, eliteMomentWord, sayFightView } from '@wildshard/engine/sim/shardRows';
+import { eliteBrainLoan, pouncerBrainController, type EliteBrainController, type EliteBrainLoan } from './eliteBrain';
 
 const finite = v.pipe(v.number(), v.finite()), handle = HandleIdSchema;
 const rowSchema: v.GenericSchema<NativeEliteKernelPayloadInput, NativeEliteKernelPayload> = v.strictObject({
@@ -34,7 +35,11 @@ export interface NativeEliteKernelLoans {
   readonly terrain: Pick<TerrainField, 'heightAt'>; readonly environment: V2EnvironmentColumns;
   readonly ledges: readonly PouncerLedge[];
   readonly brains: Map<AnimalSim, { readonly think: (body: AnimalSim, context: PouncerContext<AnimalSim>) => void; readonly act: (body: AnimalSim) => void }>;
+  /** HA18 (lane elites-2): the product's own elite brains, by elite id (a lent one, a test's, wins). */
+  readonly eliteBrains?: (id: string) => (() => EliteBrainLoan) | undefined;
 }
+/** A roster member's controller: the native kernel, or (HA18, lane elites-2) its law run by an in-step brain. */
+export type NativeEliteController = StalkerBrain<AnimalSim> | EliteBrainController;
 const silent = (): void => undefined;
 function method<O extends object>(owner: O, key: keyof O): unknown { return owner[key]; }
 function freezeRows<T>(value: T): T {
@@ -53,7 +58,8 @@ export class NativeEliteKernels {
   private readonly methods: readonly unknown[];
   private readonly loans: NativeEliteKernelLoans;
   private readonly head = new Vector3(); private readonly direction = new Vector3(); private readonly knocked = { x: 0, z: 0 };
-  private readonly created = new WeakMap<StalkerBrain<AnimalSim>, { readonly id: string; readonly state: NativeEliteKernelState }>();
+  private readonly created = new WeakMap<object, { readonly id: string; readonly state: NativeEliteKernelState }>();
+  private readonly braced = new WeakSet();
   constructor(input: unknown, loans: NativeEliteKernelLoans) {
     this.loans = loans;
     if (!isJsonData(input)) throw new Error('Elite kernels require plain JSON rows');
@@ -86,6 +92,23 @@ export class NativeEliteKernels {
       || [method(this.contacts, 'contact'), method(this.terrain, 'heightAt'), method(this.environment, 'grassHeightAt'), method(this.lifecycle, 'signature'), method(this.combat, 'hit'), method(this.rng, 'stream'), method(this.brains, 'set')]
         .some((callable, i) => callable !== this.methods[i])) throw new Error('Retired or replaced elite kernel owner');
   }
+  /** Whether the controller is one this owner made (a native kernel or a brain). */
+  owns(controller: object): boolean { return this.created.has(controller); }
+  /** HA18 (lane elites-2): a member's controller, its brain when its product (or a test) names one, else its kernel. */
+  member(id: string, state: NativeEliteKernelState): NativeEliteController {
+    this.validate();
+    const row = this.rows.find(candidate => candidate.id === id); if (row === undefined) throw new Error('Missing elite kernel row');
+    const loan = eliteBrainLoan(id, this.loans.eliteBrains);
+    if (loan !== undefined) {
+      if (row.profile.pattern !== 'pouncer') throw new Error(`Elite ${id} has no brain host for its ${row.profile.pattern} law`);
+      const brained = pouncerBrainController({ host: this.host, id, lair: row.lair, loan, state, contacts: this.contacts, strikes: this.strikes,
+        heightAt: (x, z) => { this.validate(); return this.terrain.heightAt(x, z); }, signature: name => { this.validate(); this.lifecycle.signature(name); },
+        brains: this.brains, live: () => { if (this.scope.disposed || this.scope.disposing) return false; this.validate(); return true; } });
+      this.created.set(brained, { id, state }); this.braced.add(brained); return brained;
+    }
+    return this.create(id, state);
+  }
+  /** The member's native kernel. */
   create(id: string, state: NativeEliteKernelState): StalkerBrain<AnimalSim> {
     this.validate();
     const row = this.rows.find(candidate => candidate.id === id); if (row === undefined) throw new Error('Missing elite kernel row');
@@ -135,19 +158,22 @@ export class NativeEliteKernels {
     this.created.set(controller, { id, state }); return controller;
   }
   /** Preserve the selected kernel's original phase transition at the core slot. */
-  enterPhase2(id: string, controller: StalkerBrain<AnimalSim>, state: NativeEliteKernelState): void {
+  enterPhase2(id: string, controller: NativeEliteController, state: NativeEliteKernelState): void {
     this.validate(); const entry = this.created.get(controller), row = this.rows.find(candidate => candidate.id === id);
     if (entry?.id !== id || entry.state !== state || row === undefined) throw new Error('Foreign elite phase binding');
-    if (row.profile.pattern === 'howler') controller.enterPhase2(state.animal);
+    if (this.brained(controller)) controller.phase();
+    else if (row.profile.pattern === 'howler') controller.enterPhase2(state.animal);
   }
   /** Pure original-controller admission for a surrounding whole-bank restore. */
-  validateController(id: string, controller: StalkerBrain<AnimalSim>, state: NativeEliteKernelState): void {
+  private brained(controller: NativeEliteController): controller is EliteBrainController { return this.braced.has(controller); }
+  validateController(id: string, controller: NativeEliteController, state: NativeEliteKernelState): void {
     this.validate(); const entry = this.created.get(controller);
     if (entry?.id !== id || entry.state !== state) throw new Error('Foreign elite kernel binding');
   }
-  bind(id: string, controller: StalkerBrain<AnimalSim>, state: NativeEliteKernelState, actor: AnimalSim): void {
+  bind(id: string, controller: NativeEliteController, state: NativeEliteKernelState, actor: AnimalSim): void {
     this.validateController(id, controller, state); const row = this.rows.find(candidate => candidate.id === id);
     if (row === undefined || state.animal !== actor || this.host.entities.get(actor.entityId) !== actor) throw new Error('Foreign elite kernel binding');
+    if (this.brained(controller)) { controller.bind(actor); return; }
     this.brains.set(actor, {
       think: (body, context) => { if (this.scope.disposed || this.scope.disposing) return; this.validate(); if (body !== actor) throw new Error('Foreign elite body'); if (row.profile.pattern === 'pouncer') controller.decidePouncer(body, context); else controller.decideHowler(body, context); },
       act: body => { if (this.scope.disposed || this.scope.disposing) return; this.validate(); if (body !== actor) throw new Error('Foreign elite body'); controller.act(body); },

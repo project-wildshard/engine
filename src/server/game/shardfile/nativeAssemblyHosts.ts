@@ -5,6 +5,7 @@ import { prepareWindElite, type NativeWindElite } from '../boss/windEliteNative'
 import { strikeFromData } from '@wildshard/engine/ai/strikeRows';
 import { StrikeRunner } from '@wildshard/engine/ai/strikes';
 import { NativeEliteRoster, nativeEliteBindings, type NativeEliteBindings } from '../elites/eliteRoster';
+import { productEliteBrains } from '../elites/eliteBrain';
 import type { NativeEliteKernelLoans } from '../elites/eliteKernels';
 import type { SimHost } from '@wildshard/engine/sim';
 import { DayCycle, type DayCycleClock } from '@wildshard/engine/world/dayCycle';
@@ -208,7 +209,9 @@ async function prepareRidingElites<C extends NativeAssemblyContext>(row: Extract
     const { host } = run, clock = dayOf(run), env = need(run.wild, 'Native elites need their environment'), boot = bootOf(at);
     const core = nativeEliteCore(host, row.conditions, ReturnProgram.native(host, boot.admission), clock, env);
     const elites = new NativeEliteRoster(rows, { host, core, bindings: need(run.bindings, 'Native elites need their bindings'), groups: need(run.groups, 'Native elites need their groups'),
-      kernel: { contacts: new StrikeRunner(), strikes, terrain: need(at.samplers, 'Native elites need terrain samplers'), environment: env, ledges: at.bake['ledges'] as NativeEliteKernelLoans['ledges'] } });
+      kernel: { contacts: new StrikeRunner(), strikes, terrain: need(at.samplers, 'Native elites need terrain samplers'), environment: env, ledges: at.bake['ledges'] as NativeEliteKernelLoans['ledges'],
+        // HA18 (lane elites-2): an elite its product names a brain for runs by it
+        eliteBrains: productEliteBrains(at.product) } });
     elites.bindProjected(row.projected, ReturnProgram.native(host, boot.admission), core); elites.install(); run.nativeElites = elites; run.eliteCore = core;
   };
 }

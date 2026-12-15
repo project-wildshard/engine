@@ -4,13 +4,13 @@ import { EliteContinuationRowsSchema, EliteCoreContinuationSchema, EliteMemberCo
 import type { SimHost, SimValue } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import { GrazerBrain } from '@wildshard/engine/ai/grazer';
-import { StalkerBrain } from '@wildshard/engine/ai/stalker';
 import type { PackBrain } from '@wildshard/engine/ai/pack';
 import type { NativeEliteLifecycle } from './eliteLifecycle';
-import { NativeEliteKernels, type NativeEliteKernelLoans } from './eliteKernels';
+import { NativeEliteKernels, type NativeEliteController, type NativeEliteKernelLoans } from './eliteKernels';
 
 function method<O extends object>(owner: O, key: keyof O): unknown { return owner[key]; }
-function nativeController(controller: EliteContinuationMember['controller']): controller is StalkerBrain<AnimalSim> { return controller instanceof StalkerBrain; }
+/** A member the native kernels made (a kernel, or HA18 lane elites-2: its brain), not a borrowed owner's. */
+function nativeController(kernels: NativeEliteKernels | null, controller: EliteContinuationMember['controller']): controller is NativeEliteController { return kernels?.owns(controller) === true; }
 
 /** Existing controller state, prepared on the same controller without reconstruction. */
 export interface EliteContinuationMember {
@@ -107,7 +107,7 @@ export class NativeEliteContinuation {
       const packRow = row.pack;
       if (packRow !== undefined && (pack === undefined || (actor === null) !== (pack === null) || (pack !== null && (pack.members.length !== packRow.variants.length
         || leader === null || pack.members.some((body, n) => body.kind !== packRow.kind || body.entityId !== `${packRow.idPrefix}${String(Number(leader.entityId.slice(packRow.idPrefix.length)) + n + 1)}`))))) throw new Error('Incompatible encounter pack binding');
-      if (nativeController(member.controller)) { if (this.kernels === null) throw new Error('Missing native elite kernels'); this.kernels.validateController(row.def.id, member.controller, member); }
+      if (nativeController(this.kernels, member.controller)) { if (this.kernels === null) throw new Error('Missing native elite kernels'); this.kernels.validateController(row.def.id, member.controller, member); }
       const view = typeof index === 'number' ? packViews?.[index] : undefined;
       const packOwner = view?.owner, packActors = view?.actors, packIds = view?.ids, packKinds = view?.kinds;
       if (packActors?.some(body => entities.get(body.entityId) !== body)) throw new Error('Foreign elite group member');
@@ -132,7 +132,7 @@ export class NativeEliteContinuation {
         if (actor !== null) {
           if (this.core.entries[i]?.state === 'engaged') this.pinned.add(actor); else this.pinned.delete(actor);
           const controller = member.controller, row = rows[i];
-          if (nativeController(controller)) { if (this.kernels === null || row === undefined) throw new Error('Missing native elite kernels'); this.kernels.bind(row.def.id, controller, member, actor); }
+          if (nativeController(this.kernels, controller)) { if (this.kernels === null || row === undefined) throw new Error('Missing native elite kernels'); this.kernels.bind(row.def.id, controller, member, actor); }
         }
       });
     };

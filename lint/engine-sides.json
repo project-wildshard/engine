@@ -1372,6 +1372,7 @@
     "src/server/engine/ai/challengeGrazer.ts": "server",
     "src/server/engine/ai/CreatureBrain.ts": "server",
     "src/server/game/elites/eliteContinuation.ts": "server",
+    "src/server/game/elites/eliteBrain.ts": "server",
     "src/server/game/elites/eliteKernels.ts": "server",
     "src/server/game/elites/eliteLifecycle.ts": "server",
     "src/server/game/elites/eliteRoster.ts": "server",
