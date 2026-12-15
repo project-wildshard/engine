@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
+import { safeParse } from 'valibot';
 import { parseQuestSpawnPage } from '@wildshard/format/questSteps';
+import { QuestDataSchema } from '@wildshard/format/quests';
 import { loadHeadlessFolder } from '../src/server/host/headlessFolder';
 import { tableQuestSpawn } from '../src/shared/game/quest/tableSpawns';
 import { tableContracts } from '../src/shared/game/quest/tableContracts';
@@ -17,6 +19,7 @@ test.skipIf(ON === undefined || OFF === undefined)('HA19 spawns and contracts: t
   const on = await loadHeadlessFolder(ON ?? ''), off = await loadHeadlessFolder(OFF ?? '');
   const json = async (folder: typeof on, file: string): Promise<Record<string, unknown>> => JSON.parse(new TextDecoder().decode(await folder.file(file))) as Record<string, unknown>;
   expect(on.hasFile('quests/contracts.json'), 'the table build ships no contracts file').toBe(false);
+  expect(safeParse(QuestDataSchema, (on.section('quests/quests') as { quests: unknown }).quests).issues).toBeUndefined();
   const spawnRow = (on.section('client/plan') as { features: Feature[] }).features.find(row => row.kind === 'quest.spawns');
   expect(spawnRow?.source).toBeUndefined();
   const { puffs: _puffs, ...heard } = parseQuestSpawnPage((await json(off, 'quests/runtime.json'))['spawns']);
