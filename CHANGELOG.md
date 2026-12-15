@@ -13,6 +13,14 @@ it into main while other lanes continue landing.
 `src/scripts/changelog.mjs` checks the format; the pre-push hook and CI refuse a push whose `package.json` version has no
 valid section, and a `vX.Y.Z` tag whose commit has none.
 
+## v0.1.148 (2026-12-15)
+
+- Release v0.1.148: 23 green commits since v0.1.147.
+- The patrol brain shrinks to fold
+- Drop the timed helper unused ident
+- The night patrol's host runs a brain
+- A roster brain answers the host's asks
+
 ## v0.1.147 (2026-12-13)
 
 - Release v0.1.147: 39 green commits since v0.1.146.
