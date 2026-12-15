@@ -1,5 +1,5 @@
 /**
- * HOST-AUDIT HA18 (lane elites-4): a borrowed herd elite (Nalati's argymaq, the stallion of a herd the native groups
+ * HOST-AUDIT HA18 (lane elites-4): a borrowed herd elite (the stallion of a herd the native groups
  * keep) run by an in-step encounter brain (format 0.116 `elite`) in place of its projection (NativeEliteProjection over
  * the admission program's tick). The group keeps the body, its states and its flight; the roster keeps the lair, the
  * bond and the adoption; this host keeps the lane's page view and hands the law's effects back to the roster. The law
