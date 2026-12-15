@@ -15,7 +15,13 @@
       "owner": "f114",
       "addedAt": "2026-12-13T23:08:57.000Z",
       "deadline": "2026-12-15T22:08:49.000Z",
-      "reason": "HOST-AUDIT HA18 (lane f114): the Titan's old-vs-brain room compares run minutes a test (5/5 green alone locally, 455 s for the three Titan files at load 15) and stuck hosted shard 25 past its wall on main bca918251 (run 49174043835). The old fight's delete (titan-11 b61080a39, step 7) drops the compares and leaves the brain-only fight; J200 deadline"
+      "reason": "HOST-AUDIT HA18 (lane f114): the Titan's old-vs-brain room compares run minutes a test (5/5 green alone locally, 455 s for the three Titan files at load 15) and stuck hosted shard 25 past its wall on main bca918251 (run 49174043835). The old fight's delete (titan-11 b61080a39, step 7) drops the compares and leaves the brain-only fight; J200 deadline",
+      "extension": {
+        "reason": "J295 (lane f114): the entry lapsed at 22:08 and the file went back to the blocking shards, where its three old-vs-brain Titan compares (minutes a file) never finish: it stuck shard 5 on 8c3498b36 (run 49662118192), shard 24 on 76f56fd73 (run 49665219053) and shard 30 on its re-run (49671009896), each the one planned file missing at the 300 s wall. Main was red ~3 h. The Titan delete (W4 step 5) drops the compares inside this window.",
+        "decidedBy": "f114",
+        "grantedAt": "2026-12-15T23:37:16.000Z",
+        "deadline": "2026-12-17T22:00:00.000Z"
+      }
     }
   ]
 }

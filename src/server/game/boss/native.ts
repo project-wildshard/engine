@@ -23,8 +23,10 @@ interface NativeGroundBossObservation {
 /** The ground fight on its step, as its brain runs it. */
 export function nativeGroundBossObservation(host: SimHost, id: string): NativeGroundBossObservation | undefined {
   const brain = groundBrainOf(host, id); if (brain === undefined) return undefined;
-  const { boss, fight } = brain.encounter, saved = fight.continuation(body => body.entityId);
-  const names = brain.brain.memory.map(slot => slot.field), mem = (name: string): number => saved.memory[names.indexOf(name)] ?? 0;
+  // J295 (lane f114): the memory columns and adds as they stand, not `fight.continuation()`: that also serialises the
+  // body's decision row, which a read never needs (the King proof read it twice a tick: 6.5 s of its 19)
+  const { boss, fight } = brain.encounter, memory = fight.lane.memory();
+  const names = brain.brain.memory.map(slot => slot.field), mem = (name: string): number => memory[names.indexOf(name)] ?? 0;
   // a thrall's mode is its list row's (`add.<k>.handle` names it): 1 charging, else approaching
   const addMode = (handle: number): string => {
     for (let k = 0; k < mem('adds.n'); k++) if (mem(`add.${String(k)}.handle`) === handle) return mem(`add.${String(k)}.mode`) === 1 ? 'charge' : 'approach';
@@ -34,7 +36,7 @@ export function nativeGroundBossObservation(host: SimHost, id: string): NativeGr
   for (let i = 0; names.includes(`ring.${String(i)}.r`); i++) rings.push({ r: mem(`ring.${String(i)}.r`), on: mem(`ring.${String(i)}.on`) === 1, delay: mem(`ring.${String(i)}.delay`) });
   return { boss: { state: boss.state, phase: boss.phase, attempts: boss.attempts },
     fight: { body: fight.body()?.entityId ?? null, mode: modes.get(host)?.get(id)?.[mem('mode')] ?? String(mem('mode')), open: mem('open'), rings,
-      adds: saved.adds.map(add => ({ a: add.id, mode: addMode(add.handle) })) } };
+      adds: fight.adds().map(add => ({ a: add.entityId, mode: addMode(fight.addHandle(add)) })) } };
 }
 /** Resolve a ground fight's reward by its declared step: its brain booked it. */
 export function takeNativeBossReward(host: SimHost, id: string, eye: { x: number; y: number; z: number }): boolean {
