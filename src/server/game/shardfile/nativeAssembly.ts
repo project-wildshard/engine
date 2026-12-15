@@ -388,6 +388,12 @@ async function writtenWorld(product: ShardFolder): Promise<NativeAssemblyPlan> {
 }
 /** The hosts a native world stands before its population and taming steps: a kept plan file's as stored, else each family
  *  section's, in install order (FORMAT-PRUNE FP16, FP21; what a test reads where a product ships no plan file). */
+/** HA18 (lane elites-3): the elite roster's rows (riding.elites' input), where the world stands one: the wind host's
+ *  rows ride there. */
+function eliteRosterInput(product: ShardFolder, plan: Awaited<ReturnType<typeof writtenWorld>>): Promise<unknown> {
+  const elites = plan.features.find(row => row.host === 'riding.elites');
+  return elites?.host === 'riding.elites' ? readAssemblyInput(product, elites.rows) : Promise.resolve(undefined);
+}
 export async function standingHosts(product: ShardFolder): Promise<readonly NativeAssemblyFeature[]> {
   return (await writtenWorld(product)).features;
 }
@@ -405,7 +411,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   const preparation = { product: input, assets }, lendReturns = await prepareReturns(preparation);
   const plan = await writtenWorld(input);
   const patrol = ports.room === true ? plan.features.find(row => row.host === 'encounter.patrol') : undefined;
-  const product = patrol === undefined ? input : await withEncounters(input, mergedIntake(await readPatrolIntake(input, patrol), await readSlotIntake(input, patrol), await readWindIntake(input, patrol.actors)));
+  const product = patrol === undefined ? input : await withEncounters(input, mergedIntake(await readPatrolIntake(input, patrol), await readSlotIntake(input, patrol), await readWindIntake(input, patrol.actors, await eliteRosterInput(input, plan))));
   const shard = product.shardfile, bake = await prepareBake(product, plan.bake), ground = await prepareGround(product, assets, plan, bake);
   const navigation = plan.navigation === 'shard' ? assets.get(need(shard.navigation, 'Missing navigation').file) : await product.file(plan.navigation.file);
   const nav = readNavmesh(navigation, 'Native assembly requires its navigation', () => 0);

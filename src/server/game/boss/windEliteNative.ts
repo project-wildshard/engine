@@ -31,6 +31,11 @@ const Profile = v.object({ id: v.string(), value: v.object({ def: EliteFeatureSc
 const Plan = v.object({ features: v.array(v.looseObject({ kind: v.string() })) });
 const Construct = v.object({ rows: v.object({ profiles: v.array(Profile), strikes: v.array(v.object({ amount: finite, strike: v.unknown() })) }) });
 const Rock = v.object({ rock: v.object({ x: finite, z: finite, top: finite }) });
+/** HA18 (lane elites-3): the wind host's rows in game/elites (riding.elites' `wind`): its profile (lair, spec, offset),
+ *  its strike rows and its rock, the plan's `elite.construct` and `elite.entry` rows it read before. */
+const GameRows = v.object({ wind: v.object({ profile: Profile.entries.value, strikes: Construct.entries.rows.entries.strikes, rock: Rock.entries.rock }) });
+/** The elite roster's rows (riding.elites' input), where the product carries them. */
+export type WindEliteInput = unknown;
 const Saved = v.strictObject({ version: v.literal(1), body: v.nullable(v.string()), policy: v.unknown(), phase2: v.boolean(), pinned: v.boolean(), core: v.unknown() });
 /** HA18 (lane elites): a wind elite run by its brain saves the brain (its memory, its body by id) in place of the law. */
 const SavedBrain = v.strictObject({ version: v.literal(2), brain: v.unknown(), pinned: v.boolean(), core: v.unknown() });
@@ -78,11 +83,13 @@ export interface WindPlanRows {
   readonly spec: unknown; readonly rock: { readonly x: number; readonly z: number; readonly top: number };
 }
 /** HA18 (lane elites): the wind elite's rows from the page's own plan, or null. */
-export function windPlanRows(product: Pick<ShardFolder, 'section' | 'has'>): WindPlanRows | null {
-  const rows = planRows(product);
+export function windPlanRows(product: Pick<ShardFolder, 'section' | 'has'>, elites?: WindEliteInput): WindPlanRows | null {
+  const rows = planRows(product, elites);
   return rows === null ? null : { kind: rows.profile.kind, id: rows.profile.def.id, lair: rows.profile.def.lair, offset: rows.profile.offset, spec: rows.profile.spec, rock: rows.rock };
 }
-function planRows(product: Pick<ShardFolder, 'section' | 'has'>) {
+function planRows(product: Pick<ShardFolder, 'section' | 'has'>, elites?: WindEliteInput) {
+  // HA18 (lane elites-3): game/elites' rows win; a product without them reads its plan's
+  if (v.is(GameRows, elites)) { const { profile, strikes, rock } = v.parse(GameRows, elites).wind; return { profile, strikes, rock }; }
   if (!hasServerPlan(product)) return null;
   const { features } = v.parse(Plan, serverPlan(product));
   const rows = features.find(row => row.kind === 'elite.construct'), rock = features.find(row => row.kind === 'elite.entry');
@@ -91,16 +98,16 @@ function planRows(product: Pick<ShardFolder, 'section' | 'has'>) {
   return profile === undefined ? null : { profile, strikes, rock: v.parse(Rock, rock).rock };
 }
 /** The body a world lends it, if it flies at all. It's a grounded body lifted by its law, and a motor would stand at its spawn and stop a player. */
-export async function readWindIntake(product: Pick<ShardFolder, 'section' | 'has' | 'json'>, actors: string): Promise<EncounterIntake> {
-  const rows = planRows(product);
+export async function readWindIntake(product: Pick<ShardFolder, 'section' | 'has' | 'json'>, actors: string, elites?: WindEliteInput): Promise<EncounterIntake> {
+  const rows = planRows(product, elites);
   if (rows === null) return { species: [], recipes: [] };
   return { ...await readEncounterIntake(product, [rows.profile.kind], actors), motorless: [rows.profile.kind] };
 }
 
 /** Read its rows now; nothing here touches a host. No wind row in the plan: nothing flies. */
-export function prepareWindElite(product: Pick<ShardFolder, 'section' | 'has'> & Partial<Pick<ShardFolder, 'shardfile'>>, knock: WindKnock):
+export function prepareWindElite(product: Pick<ShardFolder, 'section' | 'has'> & Partial<Pick<ShardFolder, 'shardfile'>>, knock: WindKnock, elites?: WindEliteInput):
   ((host: SimHost, bindings: NativeEliteBindings, makeCore: () => Core, step: string, wind: () => { readonly x: number; readonly z: number }) => NativeWindElite) | null {
-  const rows = planRows(product);
+  const rows = planRows(product, elites);
   if (rows === null) return null;
   const { profile, rock } = rows, spec = readWindDiverSpec(profile.spec), { def } = profile, id = def.id, row = rows.strikes.find(candidate => candidate.amount === spec.stoop.damage);
   if (row === undefined) throw new Error('Missing wind elite contact');

@@ -264,8 +264,8 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
       if (at.ports.room !== true) return () => undefined;
       const external = await readAssemblyInput<readonly unknown[]>(product, row.external), patrol = await preparePatrol(product, { ...row, external }), slots = await prepareSlots(product, row);
       const elites = at.plan.features.find((feature): feature is Extract<NativeAssemblyFeature, { host: 'riding.elites' }> => feature.host === 'riding.elites');
-      const kernels = elites === undefined ? [] : (await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: CaptainKnock }[] }>(product, elites.rows)).kernels;
-      const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row.actors, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown);
+      const roster = elites === undefined ? undefined : await readAssemblyInput<{ readonly kernels: readonly { readonly knockdown: CaptainKnock }[] }>(product, elites.rows), kernels = roster?.kernels ?? [];
+      const [kernel] = kernels, ride = elites === undefined || kernel === undefined ? null : await prepareCaptain(product, external, row.actors, kernel.knockdown), fly = kernel === undefined ? null : prepareWindElite(product, kernel.knockdown, roster);
       return run => {
         let captain: NativeCaptain | null = null, windElite: NativeWindElite | null = null;
         const finish = patrol.begin(run.host, { eliteDamage: (_host, actor, request) => captain?.scale(actor, request.point) ?? run.arena?.eliteDamage(actor, request) ?? 1, beforePatrol: (host, dt) => { slots?.advance(host, dt); captain?.advance(dt); windElite?.advance(dt); }, afterPatrol: (_host, dt) => { run.arena?.advance(dt); } });

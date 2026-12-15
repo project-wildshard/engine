@@ -68,7 +68,9 @@ const definition: v.GenericSchema<BoundedEliteDefinitionInput, BoundedEliteDefin
   awareR: finite, engageR: finite, leashR: finite, rule: v.picklist(['always', 'dusk', 'night', 'storm']), respawnMin: finite, drop: v.optional(v.object({ skin: v.nullable(v.string()) })) });
 const rowSchema = v.object({ ...EliteContinuationRowsSchema.entries.rows.item.entries, def: definition });
 const rowsSchema: v.GenericSchema<BoundedEliteRosterInput, BoundedEliteRoster> = v.strictObject({ step: HandleIdSchema, version: finite, wire: EliteContinuationRowsSchema.entries.wire,
-  rows: v.pipe(v.array(rowSchema), v.minLength(1), v.maxLength(64)), roles: v.array(v.picklist(['native', 'borrowed'])), kernels: v.unknown(), projections: v.exactOptional(v.record(HandleIdSchema, projectionRows)) });
+  rows: v.pipe(v.array(rowSchema), v.minLength(1), v.maxLength(64)), roles: v.array(v.picklist(['native', 'borrowed'])), kernels: v.unknown(), projections: v.exactOptional(v.record(HandleIdSchema, projectionRows)),
+  // HA18 (lane elites-3): the wind host's rows (its profile, strikes and rock), which it reads; no roster member
+  wind: v.exactOptional(v.unknown()) });
 type Definition = v.InferOutput<typeof definition>;
 type ReadonlyRows<T> = T extends object ? { readonly [K in keyof T]: ReadonlyRows<T[K]> } : T;
 /** Canonical admitted native roster declaration; reused by compiled lenders. */
