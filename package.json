@@ -1209,8 +1209,6 @@
     "./game/quest/killSteps": "./src/server/game/quest/killSteps.ts",
     "./game/quest/nativeEntry": "./src/server/game/quest/nativeEntry.ts",
     "./game/boss/native": "./src/server/game/boss/native.ts",
-    "./game/boss/roaming": "./src/server/game/boss/roaming.ts",
-    "./game/boss/continuation": "./src/server/game/boss/continuation.ts",
     "./game/loadout/nativeAmmunition": "./src/server/game/loadout/nativeAmmunition.ts",
     "./game/quest/steps": "./src/shared/game/quest/steps.ts",
     "./game/quest/chapter": "./src/client/game/quest/chapter.ts",
