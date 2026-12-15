@@ -13,3 +13,9 @@ units, neither a code break:
   users gain `pine-hollow`. Fed with `host-ruler.mjs --products out/*
   --feed` after `pnpm pins`, the same way the Pine r35 and Nalati r24
   pins were fed.
+
+The next run (2bf2593d7) went red on the same budget for
+`encounter-brain-titan-law-wipe.test.ts` (70 s: the wipe pilot and the
+deliberate break). The break is now its own file (`-break`).
+`encounter-brain-timed-world.test.ts` (nal-fights, one helper call)
+read amber at 73 s; it is one test and is left to its lane.
