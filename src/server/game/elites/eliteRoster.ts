@@ -12,6 +12,9 @@ import { NativeEliteContinuation, type EliteContinuationCore, type EliteContinua
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterRows';
 import { eliteLaneWord, sayFightView } from '@wildshard/engine/sim/shardRows';
+import type { HuntBody } from '@wildshard/engine/ai/hunt';
+import { eliteBrainLoan } from './eliteBrain';
+import { herdBrainProjection } from './eliteHerdBrain';
 
 const finite = v.pipe(v.number(), v.finite());
 const projectionRows = v.strictObject({ signal: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
@@ -44,7 +47,7 @@ export class NativeEliteProjection {
   private live(): void {
     if (this.scope.disposed || this.scope.disposing || typeof this.project !== 'function' || this.program.project !== this.project) throw new Error('Retired or replaced elite projection');
   }
-  advance(dt: number, frame: NativeEliteFrame): Readonly<{ signature: boolean; lead: boolean; adopt: boolean }> {
+  advance(dt: number, frame: NativeEliteFrame, _body?: unknown): Readonly<{ signature: boolean; lead: boolean; adopt: boolean }> {
     this.live(); const state = this.state, effects = this.effects; effects.signature = false; effects.lead = false; effects.adopt = false;
     state.elapsed += dt; if (state.elapsed + 1e-9 < .1) return effects;
     const result = this.program.project(this.rows.signal, { dt: state.elapsed, state: this.rows.states[frame.state] ?? 0, previousState: this.rows.states[state.lastState] ?? 0,
@@ -200,7 +203,9 @@ export class NativeEliteRoster {
     const binding = row?.continuation?.borrowed, group = binding === undefined ? undefined : this.guards?.[binding.group];
     if (row === undefined || binding === undefined || profile === undefined || !(group instanceof GrazerBrain) || core !== this.core || typeof core.won !== 'function'
       || index !== this.borrowedIndex || typeof group.leadAway !== 'function') throw new Error('Missing projected elite owners');
-    const controller = new NativeEliteProjection(profile, program, this.scope);
+    // HA18 (lane elites-4): a herd elite its product names a brain for runs by it (a lent one, a test's, wins)
+    const loan = eliteBrainLoan(row.def.id, this.kernelOwner?.eliteBrains);
+    const controller = loan === undefined ? new NativeEliteProjection(profile, program, this.scope) : herdBrainProjection(this.host, loan, profile.states);
     const member: NativeEliteMember = { row, controller, animal: null, phase2: false, pack: null, adopted: false, detached: false };
     this.projected.push({ group, lead: method(group, 'leadAway'), readers: readers(group, ['leaderState','leader']), program, project: method(program, 'project'), core, won: method(core, 'won') });
     const live = (): void => { this.validate(); if (this.guards?.[binding.group] !== group) throw new Error('Replaced projected elite group'); };
@@ -217,7 +222,7 @@ export class NativeEliteRoster {
         // Capture the original bond facade before signature/lead can reenter its owner.
         const phase = bond.phase, adopted = bond.companion, at = animal.position, player = nearestOnGround(this.host.players, at.x, at.z).position;
         const effects = controller.advance(dt, { state: group.leaderState, phase2: member.phase2, engaged, bonded: phase === profile.bondedState,
-          same: group.leader === animal, health: animal.hp / animal.maxHp, at: [at.x, at.y, at.z], player: [player.x, player.y, player.z] });
+          same: group.leader === animal, health: animal.hp / animal.maxHp, at: [at.x, at.y, at.z], player: [player.x, player.y, player.z] }, animal as unknown as HuntBody);
         const lane = controller.lane();
         if (lane !== null) { telling = true; sayFightView(this.host, eliteLaneWord(row.def.id), [...lane, this.clock.now]); } else if (telling) { telling = false; sayFightView(this.host, eliteLaneWord(row.def.id), []); }
         if (effects.signature) { live(); core.signature(row.def.id); } if (effects.lead) { live(); group.leadAway(player.x, player.z); }
