@@ -32,7 +32,7 @@ export class OpenArenaRoom {
   private readonly host: SimHost;
   private readonly data: ArenaScriptData;
   constructor(host: SimHost, data: ArenaScriptData, place: (player: PlayerSim, position: Vector3, yaw: number) => void) {
-    this.host = host; this.data = data;
+    this.host = host; this.data = data; this.place = place;
     const { center } = data.arena, radius = data.place.arenaRadius; this.centre = new Vector3(center.x, 0, center.z); this.tag = `boss.${data.record.kind}`;
     for (const [name, row] of Object.entries(data.contacts)) this.rows.set(name, strikeFromData(row));
     const inside = (point: { readonly x: number; readonly z: number }): boolean => (point.x - center.x) ** 2 + (point.z - center.z) ** 2 < radius ** 2;
@@ -42,6 +42,8 @@ export class OpenArenaRoom {
     host.events.on('world.slept', ({ seconds }) => { this.party.slept(seconds); }, host.scope);
   }
   private readonly inside: (point: { readonly x: number; readonly z: number }) => boolean;
+  /** How a fallen contender stands again (mounted, the quiver full): a brain's party calls it on its own respawn. */
+  readonly place: (player: PlayerSim, position: Vector3, yaw: number) => void;
   /** The heart has fallen: name who earned it. Alone there is no one to name. */
   readonly heartFell = (): void => {
     if (this.host.players.size > 1) this.bounty.award([...this.host.players.values()].filter(player => this.inside(player.position)).map(player => player.id));

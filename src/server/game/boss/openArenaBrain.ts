@@ -162,6 +162,8 @@ export function installOpenArenaBrain(host: SimHost, data: ArenaScriptData, row:
     retire: actor => { patrol.law.dissolve(actor); },
     find: entity => patrol.law.riders.find(entry => entry.a.entityId === entity)?.a ?? null,
     seal: () => undefined,
+    // a fallen rider stands again as the old fight stood him: on his horse at the post, the quiver full (the room's placing)
+    returned: player => { room.place(player, player.position.clone(), player.yaw); },
     saved: current,
     persist: saved => { if (!saved.defeated) { reward = false; rewardPoint = null; } records.bosses.write({ ...records.bosses.read(), [id]: saved }); },
     ledger: bossLedger(id),
