@@ -35,6 +35,9 @@ async function nalati(lent: (() => HuntTrampleLaw) | undefined, snapshot?: strin
 }
 const stand = (host: SimHost, x: number, z: number): void => { const player = leadPlayer(host), at = new Vector3(x, host.groundHeightAt(x, z) + .1, z); player.position.copy(at); player.motor.resetAt(at); };
 const save = (host: SimHost): string => serializeSimSnapshot(snapshotSimHostBytes(host));
+/** A world's save as compared: a `mounts` on build's trail is the page's (`grass.trail`, ha17), the off build's the host
+ *  row's (`nalati.trample`, the same state). */
+const seen = (host: SimHost): string => save(host).replaceAll('{"id":"nalati.trample"', '{"id":"grass.trail"');
 /** Every hunt body's memory, as its save writes it. */
 function memories(host: SimHost): unknown[] {
   const population = nativePopulationOf(host);
@@ -71,7 +74,7 @@ export async function huntWorld(lent: (() => HuntTrampleLaw) | undefined,
       const a = observe(old);
       expectSame(observe(law), a, `tick ${String(tick)}`);
       story.aware = Math.max(story.aware, a.memories.filter(row => Array.isArray(row) && typeof row[1] === 'object' && row[1] !== null && (row[1] as { awareness?: number }).awareness !== 0).length);
-      if (tick % 120 === 0) expect(save(law.host), `save at ${String(tick)}`).toBe(save(old.host));
+      if (tick % 120 === 0) expect(seen(law.host), `save at ${String(tick)}`).toBe(seen(old.host));
       if (stoodWorld !== undefined) {
         expectSame({ ...observe(stoodWorld), said: [] }, { ...a, said: [] }, `stood ${String(tick)}`);
         if (tick - savedAt >= stood) { stoodWorld.dispose(); stoodWorld = undefined; }
@@ -79,7 +82,7 @@ export async function huntWorld(lent: (() => HuntTrampleLaw) | undefined,
       if (tick === savedAt) {
         const source = across ? old : law;
         stoodWorld = await nalati(lent, save(source.host), folders.law);
-        expect(save(stoodWorld.host), 'stood as saved').toBe(save(source.host));
+        expect(seen(stoodWorld.host), 'stood as saved').toBe(seen(source.host));
       }
     }
     story.ticks = ticks;

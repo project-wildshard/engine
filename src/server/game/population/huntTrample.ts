@@ -21,7 +21,8 @@ export interface HuntTrampleLaw { readonly trample: (words: Float64Array, count:
 
 /** HOST-AUDIT HA17 (lane ha17-8): the trample brain's names. The zone's module (its pasture) runs the group step, so
  *  its row declares no batch: one call carries the header as its observations and at most 8 bodies as candidates, and
- *  answers at most its output capacity (32 by default), each channel once. So a call asks 8 bodies and each slot has its
+ *  answers at most its output capacity (32 by default), each channel once. So a call carries 8 slots (spare ones empty
+ *  frames, which the module reads as no body) and each slot has its
  *  own 4 channels (radius, strength, push x, z), written only for a body that presses (radius absent: none). A body of
  *  no trampling kind carries no radius field (frames are finite). */
 const SLOTS = 8;
@@ -62,8 +63,11 @@ export function brainHuntTrampleLaw(program: HuntTrampleProgram): HuntTrampleLaw
           [F.body.scale]: word(at + I.scale), [F.body.x]: word(at + I.x), [F.body.z]: word(at + I.z), [F.body.yaw]: word(at + I.yaw),
           [F.body.playerX]: word(at + I.playerX), [F.body.playerZ]: word(at + I.playerZ) });
       }
+      const bodies = candidates.length;
+      // the last call's spare slots go as empty frames: a module reads all 8 and finds no body there
+      while (candidates.length < SLOTS) candidates.push({});
       const values = program.project(HUNT_TRAMPLE_BRAIN.signal, observations, undefined, candidates);
-      candidates.forEach((_, slot) => {
+      candidates.slice(0, bodies).forEach((_, slot) => {
         const at = head + (start + slot) * stride, [radius = '', strength = '', x = '', z = ''] = channels[slot] ?? [];
         if (values[radius] === undefined) { words[at + O.push] = 0; return; }
         const need = (channel: string): number => {
