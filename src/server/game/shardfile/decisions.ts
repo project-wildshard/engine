@@ -23,7 +23,7 @@ import { DecisionHost, simDecisionRow, type DecisionWorld, type DecisionContext,
 import { ActorMoveRunner } from '@wildshard/engine/ai/moves';
 import { canReach } from '@wildshard/engine/ai/reach';
 import type { PhaseEncounter } from '@wildshard/engine/ai/phases';
-import { sameSavedContract, savedEncountersContract } from '@wildshard/engine/sim/encounterSaveContract';
+import { sameSavedContract, savedQuestFoldContract } from '@wildshard/engine/sim/encounterSaveContract';
 import type { SimHost, SimStrike, SimValue, SimStateAdapter, SimTickCommand } from '@wildshard/engine/sim';
 import type { AnimalSim } from '@wildshard/engine/entities/AnimalSim';
 import type { StrikeRunner, StrikeSpec, StrikePhase } from '@wildshard/engine/ai/strikes';
@@ -874,12 +874,19 @@ export class ShardDecisions {
     }
     return rows.length === 0 ? {} : { abilities: rows };
   }
+  /** HOST-AUDIT HA19 (`questWasm`): the signal and observation names the quest table's step decisions fold into a module. */
+  private foldedNames(): ReadonlySet<string> {
+    const names = new Set<string>();
+    for (const { decision } of this.source.quests.stepRules ?? []) if (decision !== undefined) for (const name of [...Object.keys(decision.signals), ...Object.keys(decision.observations)]) names.add(name);
+    return names;
+  }
   /** View-only channel programs may change without invalidating a retained body's logical save.
    * Registry identities and every mechanical declaration remain exact. Guests with channel/signal
    * capabilities, and owners with actual mover authority, retain the complete original contract. */
   private matchesContract(saved: string): boolean {
-    // HOST-AUDIT HA18, HA29: an encounter's `flags` and `respawn` are no part of a decision save (encounterSaveContract.ts)
-    if (sameSavedContract(saved, this.contract, savedEncountersContract)) return true;
+    // HOST-AUDIT HA18, HA29: an encounter's `flags` and `respawn` are no part of a decision save (encounterSaveContract.ts);
+    // HA19 (`questWasm`): nor the quest table's servers row, nor the names a step decision folds into a brain's module
+    if (sameSavedContract(saved, this.contract, savedQuestFoldContract(this.foldedNames()))) return true;
     if (this.sim.borrowedActors === undefined || this.movers !== undefined || this.rows.some(row =>
       Object.keys(row.channels).length > 0 || Object.keys(row.signals).length > 0
       || row.commands.some(command => command === 'channel' || command === 'signal')

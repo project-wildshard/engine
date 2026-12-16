@@ -57,3 +57,31 @@ export function savedEncountersContract(contract: unknown): unknown {
   return { ...record, ...(Array.isArray(encounters) ? { encounters: encounters.filter(row => !eliteRow(row)).map(savedEncounterRow) } : {}),
     ...(Array.isArray(movers) ? { movers: movers.filter(row => !doorRow(row)).map(savedMoverRow) } : {}) };
 }
+
+// HOST-AUDIT HA19 (`questWasm`, lane zone-fix): a zone that folds its quest chain into a module it already ships (the
+// quest table's step rules row carries the `decision`) adds the chain's signal and observation names to that module's
+// `shares`, and serves its quest from the table's `servers` row in place of its `server/quest` section. Neither is a
+// decision save's state: the chain's progress is the player's flags, the folded names number nothing a save holds (the
+// brain's memory is by name), and the servers row is the quest server's, whose own save checks it as the section was
+// never checked here. So a save checks each encounter brain's shares without the names the current step decisions
+// declare, and its quests without the servers row: a live room saved before the fold restores after it.
+
+/** A brain row's shares without the step decisions' names. */
+function withoutFoldedShares(row: unknown, names: ReadonlySet<string>): unknown {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return row;
+  const { brain } = row as { readonly brain?: unknown };
+  if (brain === null || typeof brain !== 'object' || !('shares' in brain) || brain.shares === null || typeof brain.shares !== 'object') return row;
+  const shares = Object.fromEntries(Object.entries(brain.shares).map(([kind, list]) => [kind, Array.isArray(list) ? list.filter(name => typeof name !== 'string' || !names.has(name)) : list]));
+  return { ...row, brain: { ...brain, shares } };
+}
+/** The save check of a decision contract whose shard's step decisions declare `names` (none: the encounters' own check). */
+export function savedQuestFoldContract(names: ReadonlySet<string>): (contract: unknown) => unknown {
+  return contract => {
+    const read = savedEncountersContract(contract);
+    if (read === null || typeof read !== 'object' || Array.isArray(read)) return read;
+    const { encounters, quests, ...rest } = read as Record<string, unknown>;
+    const { servers: _servers, ...kept } = quests !== null && typeof quests === 'object' && !Array.isArray(quests) ? quests as Record<string, unknown> : {};
+    return { ...rest, ...(encounters === undefined ? {} : { encounters: Array.isArray(encounters) && names.size > 0 ? encounters.map(row => withoutFoldedShares(row, names)) : encounters }),
+      ...(quests === undefined ? {} : { quests: quests !== null && typeof quests === 'object' && !Array.isArray(quests) ? kept : quests }) };
+  };
+}
