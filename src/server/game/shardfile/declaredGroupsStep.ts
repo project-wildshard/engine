@@ -1,6 +1,6 @@
 // HOST-AUDIT HA17 (lane ha17-6): a native world's group runner, named by the plan. The `riding.groups` host read one file,
 // the native group rows (packs and herds, the raid delay, bounds, contacts), and stood them. Every law in those rows
-// already runs as its guest in the zone's module group step (Nalati's pasture), its words in the call's bank, so the row
+// already runs as its guest in the zone's module group step (its pasture module), its words in the call's bank, so the row
 // added only its place. With the plan's `groups` (format 0.118) the same rows stand where the host stood: after the
 // environment they sense through, before the elites and the hunt that read them (groupRuntime.ts, unchanged).
 

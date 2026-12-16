@@ -1,4 +1,5 @@
 import type { DamageRequest } from '@wildshard/engine/combat/pipeline';
+import { HUNT_TRAMPLE, standingHuntTrampleLaw, type HuntTrampleLaw } from './huntTrample';
 import type { DirectedLaw } from './directedLaw';
 import type { NativeGroupCollection } from '../shardfile/groupRuntime';
 import * as v from 'valibot';
@@ -305,6 +306,9 @@ export interface NativeWildlifeRows {
  * owners. Placement and response decisions stay in their admitted guest. */
 export class NativeWildlifeFrame {
   private reportedFrame = false;
+  /** HOST-AUDIT HA17 (lane ha17-7): the trample law a brain answers (huntTrample.ts); null, the frame's own loop. */
+  private readonly trampleLaw: HuntTrampleLaw | null = standingHuntTrampleLaw();
+  private readonly trampleWords = new Float64Array(HUNT_TRAMPLE.head + HUNT_TRAMPLE.bodies * HUNT_TRAMPLE.stride);
   private readonly state: WildlifeFrameState = { init: false, x: 0, z: 0, v: 0, at: 0 };
   /** Every other player's gait, by id. It saves beside the first's only with company, so a lone save keeps its bytes. */
   private readonly company = new Map<string, WildlifeFrameState>();
@@ -341,7 +345,8 @@ export class NativeWildlifeFrame {
     for (const body of host.players.values()) { this.pace(first ? this.state : this.gaitOf(body.id), body.position); first = false; }
     this.wolves.length = 0; for (const wolf of this.wildWolves) if (wolf.alive) this.wolves.push(wolf);
     const row = this.rows.trample;
-    for (const actor of this.bodies) {
+    if (this.trampleLaw !== null) this.lawTrample(this.trampleLaw);
+    else for (const actor of this.bodies) {
       const radius = row.kinds[actor.kind];
       if (radius === undefined || !actor.alive || actor.speed < row.minSpeed) continue;
       const player = host.nearestPlayer(actor.position).position;
@@ -359,6 +364,22 @@ export class NativeWildlifeFrame {
     });
     if (alarm !== null) this.relations.alert(alarm.x, alarm.z);
     this.relations.ripple();
+  }
+  /** HOST-AUDIT HA17 (lane ha17-7): every body's trample through one law call (huntTrample.ts), pushed in body order. */
+  private lawTrample(law: HuntTrampleLaw): void {
+    const row = this.rows.trample, words = this.trampleWords, { header: H, in: I, out: O, head, stride } = HUNT_TRAMPLE;
+    words[H.minSpeed] = row.minSpeed; words[H.range] = row.range; words[H.fullSpeed] = row.fullSpeed;
+    this.bodies.forEach((actor, index) => {
+      const at = head + index * stride, player = this.host.nearestPlayer(actor.position).position;
+      words[at + I.radius] = row.kinds[actor.kind] ?? Number.NaN; words[at + I.alive] = actor.alive ? 1 : 0; words[at + I.speed] = actor.speed;
+      words[at + I.scale] = actor.scale; words[at + I.x] = actor.position.x; words[at + I.z] = actor.position.z; words[at + I.yaw] = actor.yaw;
+      words[at + I.playerX] = player.x; words[at + I.playerZ] = player.z;
+    });
+    law.trample(words, this.bodies.length);
+    this.bodies.forEach((actor, index) => {
+      const at = head + index * stride, word = (offset: number): number => words[at + offset] ?? Number.NaN;
+      if (word(O.push) === 1) this.trample.push(actor.position.x, actor.position.z, word(O.radius), word(O.strength), word(O.vx), word(O.vz));
+    });
   }
   /** How `player` moves: the host's first player keeps the frame's own `state`, the rest a row of `company`. */
   private gaitOf(player: string): WildlifeFrameState {
