@@ -12,12 +12,16 @@ import { rowEliteScript, type Elites } from '../Elite';
 import { DomePuffs } from '@wildshard/engine/fx/groundFx';
 import { wirePage } from '../shardfile/wirePage';
 import { ELITE_TELL } from '../../../shared/game/shardfile/wirePrompts';
-import { parseEliteFeature, type EliteFeatureRows } from '@wildshard/format/eliteFeature';
+import { eliteFeatureOf, parseEliteFeature, type EliteFeatureRows } from '@wildshard/format/eliteFeature';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 
-/** An elite feature's rows, as a page reads them. The programme catalogue they name is the server's to check. */
-export async function readPageEliteRows(product: ShardFolder, name: string): Promise<EliteFeatureRows> {
+/** An elite feature's rows, as a page reads them: the shard's elites row and its encounters' pieces (format 0.119), else
+ *  the page's elites file. The programme catalogue they name is the server's to check. */
+export async function readPageEliteRows(product: ShardFolder, name: string | undefined): Promise<EliteFeatureRows> {
+  const home = eliteFeatureOf(product.shardfile);
+  if (home !== undefined) return parseEliteFeature(home);
+  if (name === undefined) throw new Error('An elite page needs the shard\'s elites row or an elites file');
   return parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name))));
 }
 

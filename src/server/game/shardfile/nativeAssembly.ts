@@ -1,4 +1,5 @@
 import { bakedSamplers, parseBakedTerrain } from '@wildshard/engine/world/BakedTerrain';
+import { eliteFeatureOf } from '@wildshard/format/eliteFeature';
 import { clamp } from '@wildshard/format/noise';
 import { readNavmesh } from '@wildshard/engine/physics/navmesh';
 import { createSimHost, type SimHost, type SimLevel } from '@wildshard/engine/sim';
@@ -216,11 +217,12 @@ export async function withSectionPopulation(product: ShardFolder, features: read
   const family: NativeAssemblyFeature[] = [];
   if (product.hasFile(POPULATION_FILES.environment)) family.push({ host: 'population.environment', rows: { file: POPULATION_FILES.environment } });
   if (roster) family.push({ host: 'population.roster', rows: { file: POPULATION_FILES.roster } });
-  const elites = product.hasFile(POPULATION_FILES.elites);
+  // HOST-AUDIT HA18, HA15 (format 0.119): the elites stand from the shard's elites row, else their file
+  const home = eliteFeatureOf(product.shardfile), elites = home !== undefined || product.hasFile(POPULATION_FILES.elites);
   const owned = new Set<string>();
   if (elites) {
     family.push({ host: 'population.elites', file: POPULATION_FILES.elites });
-    const rows = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(POPULATION_FILES.elites))) as { fights?: { program?: { step?: unknown } }[] };
+    const rows = (home ?? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await product.file(POPULATION_FILES.elites)))) as { fights?: { program?: { step?: unknown } }[] };
     for (const fight of rows.fights ?? []) if (typeof fight.program?.step === 'string') owned.add(fight.program.step);
   }
   const scripts = product.has('actors/spawn-scripts') ? product.section('actors/spawn-scripts') as readonly { readonly step: string }[] : [];

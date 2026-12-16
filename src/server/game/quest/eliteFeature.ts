@@ -5,7 +5,7 @@ import { actRoutes } from '@wildshard/engine/sim/actRoutes';
 import { EliteCoreContinuationSchema } from '@wildshard/format/eliteContinuation';
 import { Vector3 } from 'three';
 import * as v from 'valibot';
-import { parseEliteFeature, type EliteFeatureRows } from '@wildshard/format/eliteFeature';
+import { eliteFeatureOf, parseEliteFeature, type EliteFeatureRows } from '@wildshard/format/eliteFeature';
 import type { SimHost, SimValue } from '@wildshard/engine/sim';
 import { ABSENT_Y } from '../shardfile/declaredSpawnWhen';
 import type { DayCycleClock } from '@wildshard/engine/world/dayCycle';
@@ -26,13 +26,21 @@ const stream = v.strictObject({ version: v.literal(1), state: uint, initial: uin
 const savedScript = v.strictObject({ id: v.string(), program: v.string(), spawn: stream, phase2: v.boolean() });
 const root = v.strictObject({ t: v.pipe(finite, v.minValue(0)), x: finite, y: finite, z: finite });
 
+/** HOST-AUDIT HA18, HA15 (format 0.119): a product's elite rows from their home, the shard's `elites`
+ *  row and its encounters' whole `elite` pieces, else from its `actors/elites` file. */
+export async function productEliteRows(product: ShardFolder, name: string | undefined): Promise<unknown> {
+  const home = eliteFeatureOf(product.shardfile);
+  if (home !== undefined) return home;
+  if (name === undefined) throw new Error('Elite rows need the shard\'s elites row or an elites file');
+  return JSON.parse(new TextDecoder().decode(await product.file(name))) as unknown;
+}
 /** Read admitted JSON and exact Wasm bytes using the same owned-script catalogue as population directors. */
 export async function readEliteFeature(product: ShardFolder, name: string): Promise<EliteFeatureRows> {
-  const rows = parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name)))), brains = productEliteBrains(product);
+  const rows = parseEliteFeature(await productEliteRows(product, name)), brains = productEliteBrains(product);
   const fights = await Promise.all(rows.fights.map(async fight => {
     // HOST-AUDIT HA18 (spawn-script elites): a fight the product's own brain runs ships no guest module, and may
     // ship no spawn-script row either: admission refuses a row whose module is no declared Wasm, and
-    // the fight's own program rows (bodies, moves, strikes, cues) ride its actors/elites row
+    // the fight's own program rows (bodies, moves, strikes, cues) ride its elite rows (its encounter's piece, 0.119)
     const brainRun = brains(fight.def.id)?.().brain.views.includes('strike') === true;
     if (brainRun && !spawnScriptSteps(product).has(fight.program.step)) return { ...fight, program: { ...fight.program, bytes: '' } };
     const program = await readSpawnScript(product, fight.program.step, undefined, brainRun);
