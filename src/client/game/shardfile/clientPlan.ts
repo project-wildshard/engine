@@ -32,6 +32,7 @@ import type { ShardContext } from '../shard/context';
 import { FolderError, type ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { clientSceneHandles, publishClientSceneHandles } from './clientSceneHandles';
 import { installEnteredRuntimeService, retainsRuntimeServices } from '../shard/retainedHooks';
+import { questFigureList } from './questFigureFiles';
 
 export type ClientPhase = 'world' | 'world-bindings' | 'kit' | 'prepare-play' | 'play';
 /** ONE-FORMAT OF29e8: the kind of the engine's own page population row (`PageHomesRow`). */
@@ -507,7 +508,7 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
       // HOST-AUDIT HA19 (0.117): a composition names its file or the quest table's `pages` row
       if (row.kind === 'quest.composition' && (row.file === undefined ? row.table === undefined || !product.has('quests/quests') : row.table !== undefined || !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
       if (row.kind === 'quest.composition') {
-        if (row.figures !== undefined && [row.figures.file, 'people/catalogue.json', 'models/world-scenes.json'].some(file => !product.hasFile(file))) throw new Error('Quest figures require their admitted data and catalogues');
+        if (row.figures !== undefined && questFigureList(row.figures).some(file => !product.hasFile(file))) throw new Error('Quest figures require their admitted data and catalogues');
         if (row.reference !== undefined && !plan.features.some(feature => feature.kind === 'quest.reference' && feature.id === row.reference)) throw new Error('Quest composition requires its declared reference');
       }
       if (row.kind === 'quest.reference' && !plan.features.some(feature => feature.kind === 'quest.composition' && feature.reference === row.id)) throw new Error('Quest reference requires its declared composition');

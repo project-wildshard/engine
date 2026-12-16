@@ -15,6 +15,7 @@ import type { ShardContext } from '../shard/context';
 import { entryOwner, publishEntryOwner } from '../../../shared/game/shardfile/entryOwners';
 import { residentWorldScope } from './runtimePagePresentation';
 import { installWorldScenes } from './worldScenes';
+import { questFigureFiles } from './questFigureFiles';
 
 const ended = (ctx: ShardContext): boolean => ctx.scope.disposed || ctx.scope.disposing;
 
@@ -53,9 +54,10 @@ export async function installEntryQuestComposition(ctx: ShardContext, row: Extra
     return { ids: equipmentRow, animals, page: rangedPage(ctx.scope, equipmentRow.ranged) };
   })();
   const figures = figureRow === undefined ? null : await (async () => {
-    const input = figureRow.file === row.file ? rows : await ctx.product.json(figureRow.file); check();
-    const catalogue = await FolderFigureCatalogue.fromFolder(ctx.product, 'people/catalogue.json', residentWorldScope(ctx)); check();
-    const modelRows = await ctx.product.json('models/world-scenes.json'); check();
+    const files = questFigureFiles(figureRow);
+    const input = files.figures === row.file ? rows : await ctx.product.json(files.figures); check();
+    const catalogue = await FolderFigureCatalogue.fromFolder(ctx.product, files.catalogue, residentWorldScope(ctx)); check();
+    const modelRows = await ctx.product.json(files.models); check();
     return { input: parseQuestFiguresDocument(input), catalogue, models: defineWorldSceneCatalogue(modelRows) };
   })();
   const placement = await prepareQuestPageComposition(ctx, rows); check();
