@@ -33,8 +33,8 @@ importers:
         specifier: 1.8.0
         version: 1.8.0(valibot@1.5.0(typescript@6.0.3))
       '@wildshard/format':
-        specifier: npm:@wildshard/shard-format@0.119.1
-        version: '@wildshard/shard-format@0.119.1(typescript@6.0.3)'
+        specifier: npm:@wildshard/shard-format@0.120.0
+        version: '@wildshard/shard-format@0.120.0(typescript@6.0.3)'
       '@wildshard/wire':
         specifier: 1.6.0
         version: 1.6.0(typescript@6.0.3)
@@ -792,8 +792,8 @@ packages:
   '@vitest/spy@5.0.1':
     resolution: {integrity: sha512-rbto/mF/SGERxEgYOek7Xm6B9b+y+mVoo+f4b2LymYO8zM1b7uB5nHuhVMTP2hxdzgxvGiZYGxGIaMvL5y180Q==}
 
-  '@wildshard/shard-format@0.119.1':
-    resolution: {integrity: sha512-JqZ1l1i3RIeNq+8uw2AKoUBSyT8xxKVgPw+9G+7SArcDOyeCBbibRuWiPhfMNgCtMh7ToRI7lKrAnoWxd7zelQ==}
+  '@wildshard/shard-format@0.120.0':
+    resolution: {integrity: sha512-a5KVCOadZIN3wnrY50JqugUdk3n32h9gxbt1+V03uEe/XhZC7h2kguBgc+YsUzDxnCwgUle/WhKPaoQzo2anYA==}
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
 
@@ -2043,7 +2043,7 @@ snapshots:
 
   '@vitest/spy@5.0.1': {}
 
-  '@wildshard/shard-format@0.119.1(typescript@6.0.3)':
+  '@wildshard/shard-format@0.120.0(typescript@6.0.3)':
     dependencies:
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@6.0.3))
       meshoptimizer: 1.2.0
