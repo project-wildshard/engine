@@ -77,7 +77,8 @@ test('HA15/HA17: r24 without its roster row plays its own world tick for tick, s
     }
     expect(old.host.entities.size).toBeGreaterThan(20);
   } finally { stood?.dispose(); plan.dispose(); old.dispose(); }
-}, 30_000);
+  // lane f114: about 6 s here, but over 30 s on a loaded CI shard (afb2c5165, tests (7)); 50 s stays under the 60 s file cap
+}, 50_000);
 
 test('HA15: a patrol row naming no species book needs its kinds on their rows', async () => {
   await expect(nalati({ patrol: true })).rejects.toThrow('names no species book');
