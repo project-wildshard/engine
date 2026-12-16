@@ -92,7 +92,7 @@ export function scriptEliteBrain(loan: ScriptEliteBrainLoan, rows: SpawnScriptRo
     for (const row of brain.memory) { const value = call.slots[slotOf(row.field)]; memory[row.field] = typeof value === 'boolean' ? Number(value) : value ?? row.initial; }
     const field = (id: number): number => read(READ.field, self, id), maybe = (id: number): number => id === 0 ? 0 : field(id);
     // the guest asks for its target first (the read observes it), as every elite guest does
-    const P = read(READ.nearestPlayer, self, 0), draws = { next: () => read(READ.random, 0, 0), ground: call.ground } as unknown as Rng;
+    const P = read(READ.nearestPlayer, self, 0), draws = { next: () => read(READ.random, 0, 0), ground: call.ground, guest: call.stream } as unknown as Rng;
     const frame = (arg: number, dt: number): Record<string, number> => {
       const x = read(READ.x, self, 0), z = read(READ.z, self, 0), px = read(READ.x, P, 0), pz = read(READ.z, P, 0);
       const S = SCRIPT_FRAME;

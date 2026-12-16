@@ -15,6 +15,7 @@ import { EliteDecisions } from '../../../shared/game/quest/eliteDecisions';
 import { SpawnScript, readSpawnScript } from '../population/spawnScript';
 import { parseSpawnScript } from '@wildshard/format/spawnScripts';
 import { scriptEliteBrain, scriptEliteBrainLoan } from '../elites/scriptEliteBrain';
+import type { EliteBrainLoan } from '../elites/eliteBrain';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterRows';
@@ -40,7 +41,7 @@ export async function readEliteFeature(product: ShardFolder, name: string): Prom
 const features = new WeakMap<SimHost, { readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[] }>();
 /** Native named encounters take only the real simulation/clock authorities and rows. Fight decisions run in admitted script guests. */
 export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, input: unknown, declared: readonly { readonly id: string; readonly group?: string | undefined; readonly variant?: string }[] = [],
-  boot: { readonly restoring?: boolean; readonly camps?: boolean } = {}): {
+  boot: { readonly restoring?: boolean; readonly camps?: boolean; readonly brains?: (id: string) => (() => EliteBrainLoan) | undefined } = {}): {
   readonly core: EliteCore<EliteDecisions>; readonly scripts: readonly EliteDecisions[]; readonly initialize: () => void;
 } {
   const rows = parseEliteFeature(input);
@@ -56,7 +57,9 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
     const lent = group === undefined ? [] : declared.filter(spawn => spawn.group === group).map(spawn => spawn.id);
     const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent);
     // HOST-AUDIT HA18 (spawn-script elites): a fight with a brain fights by it in its guest's place
-    const brain = scriptEliteBrainLoan(row.def.id);
+    // (a test's lent law, else the product's own: an elite brain whose entity is the fight and whose module is its law)
+    const own = boot.brains?.(row.def.id)?.(), brain = scriptEliteBrainLoan(row.def.id)
+      ?? (own?.brain.views.includes('strike') === true ? { brain: own.brain, program: own.program(host) } : undefined);
     if (brain !== undefined) program.lendBrain(scriptEliteBrain(brain, parseSpawnScript(row.program)));
     // HOST-AUDIT HA15: in a shard of camps a fight's main stands from the start; its other bodies (a camp's rivals) wait
     // out of the world until the program stands them, as the roster made them only then

@@ -12,6 +12,10 @@ import { ScriptModuleV2, prepareScriptMemory, type PreparedScriptMemory } from '
 import { prepareV2Observations } from '@wildshard/engine/script/observationsV2';
 import {readV2WorldActions,type V2WorldAction,type V2ActionBinding} from '@wildshard/format/scriptActionsV2';
 import type { Scope } from '@wildshard/engine/app/scope';
+/** HOST-AUDIT HA18 (spawn-script elites): a spawn-script guest's own stream (DecisionHost's counter mix), lent to a brain
+ *  module in its guest's place as the projection's rng bank, algorithm 2: its seed words, counter, binding and instance.
+ *  The module's counter goes back to the guest (format 0.118's `script.bank: 'guest'`). */
+export interface GuestStream { readonly guest: { readonly state: () => readonly [number, number, number, number, number]; readonly adopt: (counter: number) => void } }
 
 /** A miss's key: the query kind and its seven inputs. */
 const KEY = RETURN_PROJECTION_V2_QUERIES.key;
@@ -134,7 +138,7 @@ export class ReturnProjectionV2 {
   }
   /** Capture once. No RNG is changed until the caller has validated its retained
    * state as well as every channel. Traps and rejected candidates consume none. */
-  prepare(signal: string,observations: Readonly<Record<string,number>>,random?: Rng,candidates: readonly Readonly<Record<string,number>>[] = [],bindings:ReadonlyMap<number,V2ActionBinding>=this.emptyBindings): PreparedProjectionV2 {
+  prepare(signal: string,observations: Readonly<Record<string,number>>,random?: Rng | GuestStream,candidates: readonly Readonly<Record<string,number>>[] = [],bindings:ReadonlyMap<number,V2ActionBinding>=this.emptyBindings): PreparedProjectionV2 {
     this.live();
     if (this.busy) throw new Error('Reentrant return projection');
     const signalId = this.row.signals.indexOf(signal)+1;
@@ -142,10 +146,13 @@ export class ReturnProjectionV2 {
     const frames = [observations,...candidates];
     for(let index=0;index<frames.length;index++)frames[index]=snapshotFrame(frames[index]);
     this.live();
-    const before = random?.snapshot(), layout = this.layout;
+    // HA18 (spawn-script elites): a guest's own stream is lent as its counter (algorithm 2), not a Mulberry32 state
+    const guest = random !== undefined && 'guest' in random ? random.guest : undefined, mulberry = guest === undefined ? random as Rng | undefined : undefined;
+    const before = mulberry?.snapshot(), layout = this.layout;
     this.live();
     // An empty bank carries no continuation and never leaves this instance.
-    const rng = before === undefined ? (this.emptyRng ??= prepareV2Rng(layout,[])) : prepareV2Rng(layout,[{ binding: 1,stream: 1,algorithm: 1,
+    const rng = guest !== undefined ? prepareV2Rng(layout,[{ binding: 1,stream: 1,algorithm: 2,state: [...guest.state(),0] }])
+      : before === undefined ? (this.emptyRng ??= prepareV2Rng(layout,[])) : prepareV2Rng(layout,[{ binding: 1,stream: 1,algorithm: 1,
       state: [before.state,before.initial,Number(before.scrambledFork),0,0,0] }]);
     const shape = this.observationShape(candidates.length), input = shape.input;
     const counts = rng.count === 0 ? shape.counts[0] : shape.counts[1];
@@ -209,10 +216,11 @@ export class ReturnProjectionV2 {
       return { values: Object.freeze(answer.values),actions:answer.actions,accept: () => {
         this.live();
         if (accepted) throw new Error('Return projection already accepted');
-        if (before !== undefined && random !== undefined) {
-          const current = random.snapshot();this.live();
+        if (guest !== undefined) { if (answer.next === undefined) throw new Error('Changed projection RNG owner'); guest.adopt(answer.next.state[2]); }
+        if (before !== undefined && mulberry !== undefined) {
+          const current = mulberry.snapshot();this.live();
           if (!sameRng(before,current) || answer.next === undefined) throw new Error('Changed projection RNG owner');
-          random.restore({ ...before,state: answer.next.state[0] });
+          mulberry.restore({ ...before,state: answer.next.state[0] });
         }
         accepted = true;
       } };
@@ -342,7 +350,7 @@ export class ReturnProjectionV2 {
     this.busy=true;
     try{return this.groups.prepare(input);}finally{this.busy=false;}
   }
-  project(signal: string,observations: Readonly<Record<string,number>>,random?: Rng,candidates: readonly Readonly<Record<string,number>>[] = []): Readonly<Record<string,number>> {
+  project(signal: string,observations: Readonly<Record<string,number>>,random?: Rng | GuestStream,candidates: readonly Readonly<Record<string,number>>[] = []): Readonly<Record<string,number>> {
     const result = this.prepare(signal,observations,random,candidates);result.accept();return result.values;
   }
 }

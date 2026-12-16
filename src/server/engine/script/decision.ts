@@ -59,6 +59,9 @@ export interface DecisionBrainCall {
   readonly self: number; readonly read: (op: number, a: number, b: number) => number;
   /** the ground's height at x, z (the guest's `groundHeight` list) */
   readonly ground: (x: number, z: number) => number;
+  /** the guest's own stream as a v2 continuation (algorithm 2: seed words, counter, binding, instance), and taking back
+   *  the counter a module advanced it to (a module draws it in-module; `read` op 12 draws it here) */
+  readonly stream: { readonly state: () => readonly [number, number, number, number, number]; readonly adopt: (counter: number) => void };
 }
 /** Complete logical continuation; restoring it must not enter Wasm, including ws_init. */
 export interface DecisionSnapshot {
@@ -420,7 +423,8 @@ export class DecisionHost {
       const out = brain.decide({ events, dt: (this.tick - (row.lastCall ?? 0)) / 60, slots: this.named(row, row.values), self: row.binding.self,
         read: (op, a, b) => this.read(op, a, b), ground: (x, z) => {
           const list = this.listViews[0]; check(list !== undefined && this.options.world.list(3, x, z, list, row.context) === 1, 'ground list'); return list[0] ?? Number.NaN;
-        } });
+        }, stream: { state: () => [this.options.seed[0], this.options.seed[1], row.nextRng, row.binding.id, row.binding.instance],
+          adopt: counter => { check(integer(counter, row.nextRng, Number.MAX_SAFE_INTEGER - 1), 'RNG counter'); row.nextRng = counter; } } });
       for (let i = 0; i < row.values.length; i++) {
         const slot = row.script.state[i]; check(slot !== undefined, 'missing slot');
         const value = out.slots[slot.name]; row.next[i] = slotNumber(slot, typeof value === 'boolean' ? Number(value) : value ?? Number.NaN);
