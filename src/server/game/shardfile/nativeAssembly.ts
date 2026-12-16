@@ -12,6 +12,8 @@ import { createNativeBakeReader, installNativeCollision, nativeBakeGround, type 
 import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/format/populationEnvironment';
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
+import { brainEnvironmentLaw } from '../population/environmentBrain';
+import { brainHuntTrampleLaw } from '../population/huntTrample';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
 import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
@@ -463,7 +465,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // stood: after the last host ranked at or before it (the elites), before the declared mount (spliced above, at the same
   // place, so this one goes first) and the groups, spliced below before the elites
   if (plan.hunt !== undefined && features.some(row => row.host === 'riding.hunt')) throw new Error('A native world names its hunt twice, as riding.hunt and as its plan\'s hunt');
-  const hunt = await prepareDeclaredHunt(prepared);
+  const hunt = await prepareDeclaredHunt(prepared, brainHuntTrampleLaw);
   if (hunt !== null) {
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
     steps.splice(after + 1, 0, hunt);
@@ -479,7 +481,7 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   // HOST-AUDIT HA17 (lane ha17-5): a plan with no `riding.environment` row stands its environment brain where the
   // host stood: after the roster (the trail, spliced next, goes before it), before the weather and the groups
   if (!features.some(row => row.host === 'riding.environment')) {
-    const environment = await prepareDeclaredEnvironment(prepared);
+    const environment = await prepareDeclaredEnvironment(prepared, brainEnvironmentLaw);
     if (environment !== null) {
       let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.environment')) after = at; });
       steps.splice(after + 1, 0, environment);

@@ -19,3 +19,10 @@ Fix for ha21 (reported as ha20): `adventureRecords` held the saved
 record loader's import() outside CLIENT_FEATURES, so the host ruler
 refused clientPlan.ts. The loader is now an argument written in the
 table; same loader, same rows.
+
+Fix for ha17-5 and ha17-8: host-ruler-server-roots found
+`brainEnvironmentLaw` and `brainHuntTrampleLaw` imported by
+nativeAssemblyHosts.ts but reached by no case (only the plan-top
+`prepareDeclaredEnvironment` and `prepareDeclaredHunt`, which no
+host id owns). nativeAssembly.ts, which always runs those steps, now
+imports the two laws and passes them in, so they are shared roots.

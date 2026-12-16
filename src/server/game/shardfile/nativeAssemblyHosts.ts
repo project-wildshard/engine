@@ -45,8 +45,8 @@ import { installHostPortalRide, type PortalRideRows } from '../../../shared/game
 import { installPopulationEnvironment } from '../population/environment';
 import { installNativeCollision } from '../population/nativeBake';
 import { NativeWildEnvironment } from '../population/nativeManager';
-import { brainHuntTrampleLaw, type HuntTrampleLaw } from '../population/huntTrample';
-import { brainEnvironmentLaw, rowEnvironmentLaw, standingEnvironmentLaw, type EnvironmentLaw } from '../population/environmentBrain';
+import type { brainHuntTrampleLaw, HuntTrampleLaw } from '../population/huntTrample';
+import { rowEnvironmentLaw, standingEnvironmentLaw, type brainEnvironmentLaw, type EnvironmentLaw } from '../population/environmentBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installPopulationRoster } from '../population/roster';
 import { declaredBossProgram, declaredRosterPopulation } from '../population/declaredNative';
@@ -252,12 +252,13 @@ function standEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<
   return run => { const { grass } = fieldOf(at); run.wild = new NativeWildEnvironment(grass.field, grass.trample, standingEnvironmentLaw(() => law(run)), ReturnProgram.native(run.host, bootOf(at).admission)); };
 }
 /** HOST-AUDIT HA17 (lane ha17-5): a native world whose plan names no `riding.environment` row stands its environment from
- *  the plan's brain (format 0.118 `environment`, a program row the zone's module answers), where the host stood. */
-export async function prepareDeclaredEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Promise<Step<C> | null> {
+ *  the plan's brain (format 0.118 `environment`, a program row the zone's module answers), where the host stood.
+ *  The brain's law comes from nativeAssembly.ts, which always loads it: a plan-top step is shared, no host's root. */
+export async function prepareDeclaredEnvironment<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, brain: typeof brainEnvironmentLaw): Promise<Step<C> | null> {
   const declared = at.plan.environment;
   if (declared === undefined) return null;
   const program: unknown = await readAssemblyInput(at.product, declared);
-  return standEnvironment(at, run => brainEnvironmentLaw(ReturnProgram.native(run.host, program)));
+  return standEnvironment(at, run => brain(ReturnProgram.native(run.host, program)));
 }
 /** HOST-AUDIT HA17 (lane ha17-6): the native groups stand from their rows over the world's grid and environment, by the
  *  `riding.groups` row or the plan's runner (declaredGroupsStep.ts). */
@@ -281,12 +282,13 @@ function standHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, con
     ...(trample === undefined ? {} : { trample: () => trample(run) }) }); };
 }
 /** HOST-AUDIT HA17 (lane ha17-8): a native world whose plan names no `riding.hunt` row stands its hunt from the plan's
- *  `hunt` (format 0.118): the config the row read, and the program row whose module answers the trample (huntTrample.ts). */
-export async function prepareDeclaredHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Promise<Step<C> | null> {
+ *  `hunt` (format 0.118): the config the row read, and the program row whose module answers the trample (huntTrample.ts).
+ *  The trample law comes from nativeAssembly.ts, as the environment brain's does. */
+export async function prepareDeclaredHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, brain: typeof brainHuntTrampleLaw): Promise<Step<C> | null> {
   const declared = at.plan.hunt;
   if (declared === undefined) return null;
   const config = await readAssemblyInput<HuntConfig>(at.product, declared.config), program: unknown = await readAssemblyInput(at.product, declared.trample);
-  return standHunt(at, config, run => brainHuntTrampleLaw(ReturnProgram.native(run.host, program)));
+  return standHunt(at, config, run => brain(ReturnProgram.native(run.host, program)));
 }
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
