@@ -69,10 +69,10 @@ function inlineProgram(input: unknown, assets: ReadonlyMap<string, Uint8Array>) 
 }
 // HOST-AUDIT HA15 (Pine r39, `creatures` on): Pine ships no roster file (its camps stand its creatures), so no roster
 // population is read here any more. HA18 (`elites` on): its elite rows are the shard's elites home (the encounters'
-// `elite` pieces), read as the engine reads them (productEliteRows), not `actors/elites.json`.
+// `elite` pieces), read as the engine reads them (productEliteRows); `actors/elites.json` is deleted.
 import { parseEliteFeature } from '@wildshard/format/eliteFeature';
 import { productEliteRows } from '../../../src/server/game/quest/eliteFeature';
-const eliteRows = parseEliteFeature(await productEliteRows(pinePin.product, undefined));
+const eliteRows = parseEliteFeature(productEliteRows(pinePin.product));
 export const pineElites = { ...eliteRows, fights: eliteRows.fights.map(fight => ({ ...fight, program: parseSpawnScript(fight.program) })) };
 export const pineNight = parseSpawnScript(v.parse(v.array(v.looseObject({ step: v.string() })), pinePin.product.section('actors/spawn-scripts')).find(row => row.step === 'pine.night'));
 import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescriptor';

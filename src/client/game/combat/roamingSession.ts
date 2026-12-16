@@ -66,7 +66,7 @@ export async function installRoamingCombat(context: ShardContext, input: unknown
     ownSkin: id => { if (HeldFinishes.current(source.identity.slug).has(id)) ctx.ownSkin(id); },
     canSee: (from, to) => context.app.physics === null || lineOfSight(context.app.physics, from, to, .6),
   }, eliteUi, source.identity.slug, persistence.elites));
-  const eliteRows = await readPageEliteRows(context.product, rows.elites);
+  const eliteRows = readPageEliteRows(context.product);
   const eliteFeature = context.scope.run(() => installEliteFeaturePage(game, animals, player, elites, parked, eliteRows, play.hud));
   elites.bindEnteredPresentation({ scope: context.scope, interactables: runtime.interactables, hud: play.hud, audio, music }, rows.elitePresentation);
   const fight = await installRoamingBossProjection(context, rows.projection);

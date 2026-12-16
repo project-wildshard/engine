@@ -60,7 +60,7 @@ export async function installRangedPage(ctx: ShardContext, input: unknown): Prom
   if (slots === undefined) throw new Error('Ranged page requires its ranged loadout');
   const rifle = weapons.get(slots.firearm.slot), bow = weapons.get(slots.bow.slot), launcher = weapons.get(slots.launcher.slot);
   if (!(rifle instanceof HeldFirearm) || !(bow instanceof Bow) || !(launcher instanceof HeldLauncher)) throw new Error('Ranged page requires declared weapon families');
-  const elites = await readPageEliteRows(ctx.product, rows.elites);
+  const elites = readPageEliteRows(ctx.product);
   const random = (id: string): (() => number) => { const stream = eliteStream(elites, ctx.product.shardfile.identity.seed, 'pickup', id); return () => stream.next(); };
   runtime.hooks.wearFinish = id => {
     if (!HeldFinishes.current(ctx.manifest.slug).has(id)) return;

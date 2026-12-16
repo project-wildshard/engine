@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import * as v from 'valibot';
 import { eliteFeatureOf, parseEliteFeature } from '@wildshard/format/eliteFeature';
-import { productEliteRows } from '../src/server/game/quest/eliteFeature';
 import { createNativeHeadlessResident } from '../src/server/host/headlessRuntime';
 import { readAssemblyInput } from '../src/server/game/shardfile/nativeAssemblyInput';
 import { standingHosts } from '../src/server/game/shardfile/nativeAssembly';
@@ -18,17 +17,13 @@ function folderOf(slug: typeof slugs[number]): ShardFolder {
   return product;
 }
 const external = v.array(v.object({ def: v.object({ id: v.string() }) }));
-/** ONE-FORMAT OF29e1/e3: no plan names a `population.*` host any more; the engine stands `population.elites` from this
- *  declared file (engine `nativeAssembly.ts` POPULATION_FILES), so the test reads the same file. */
-const ELITES_FILE = 'actors/elites.json';
-/** HOST-AUDIT HA18 (Pine r39, `elites` on): the rows' home is the shard's elites row with its encounters' `elite` pieces,
- *  read first (engine `productEliteRows`); the file only when the shard has no such row. */
-const hasEliteRows = (product: ShardFolder): boolean => eliteFeatureOf(product.shardfile) !== undefined || product.hasFile(ELITES_FILE);
 
 /** The product names the encounters; the public room wire must have an owner for each. */
 async function namedElites(product: ShardFolder): Promise<string[]> {
   const ids = new Set<string>();
-  if (hasEliteRows(product)) for (const fight of parseEliteFeature(await productEliteRows(product, ELITES_FILE)).fights) ids.add(fight.def.id);
+  // HA15 (format 0.119): the engine stands `population.elites` from the shard's elites row and its encounters' pieces
+  const home = eliteFeatureOf(product.shardfile);
+  if (home !== undefined) for (const fight of parseEliteFeature(home).fights) ids.add(fight.def.id);
   for (const feature of await standingHosts(product)) { // FP16b/c/f: a planless pin's hosts stand from its sections
     if (feature.host === 'riding.elites') {
       const rows = await readAssemblyInput<unknown>(product, feature.rows);
@@ -60,11 +55,9 @@ test('removing the Pine elite rows leaves its declared lairs unowned on the real
   const preparation = input('pine-hollow'), product = folderOf('pine-hollow');
   const expected = await namedElites(product);
   expect(expected.length).toBeGreaterThan(0);
-  // In-memory fault on the admitted product only (the engine stands population.elites from the elites row, else this
-  // file): both gone; no pin changes.
-  const { elites: _elites, ...bare } = product.shardfile;
-  const damaged: ShardFolder = { ...product, shardfile: bare, hasFile: name => name !== ELITES_FILE && product.hasFile(name) };
-  expect(hasEliteRows(damaged)).toBe(false);
+  // In-memory fault on the admitted product only (the engine stands population.elites from the shard's elites row); no pin changes.
+  const { elites: _elites, ...shardfile } = product.shardfile;
+  const damaged: ShardFolder = { ...product, shardfile: shardfile as ShardFolder['shardfile'] };
   const live = await createNativeHeadlessResident({ ...preparation, product: damaged }, undefined, { room: true });
   try {
     step(live);

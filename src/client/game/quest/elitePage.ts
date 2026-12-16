@@ -16,13 +16,12 @@ import { eliteFeatureOf, parseEliteFeature, type EliteFeatureRows } from '@wilds
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 
 
-/** An elite feature's rows, as a page reads them: the shard's elites row and its encounters' pieces (format 0.119), else
- *  the page's elites file. The programme catalogue they name is the server's to check. */
-export async function readPageEliteRows(product: ShardFolder, name: string | undefined): Promise<EliteFeatureRows> {
+/** An elite feature's rows, as a page reads them: the shard's elites row and its encounters' pieces (format 0.119). The
+ *  programme catalogue they name is the server's to check. */
+export function readPageEliteRows(product: ShardFolder): EliteFeatureRows {
   const home = eliteFeatureOf(product.shardfile);
-  if (home !== undefined) return parseEliteFeature(home);
-  if (name === undefined) throw new Error('An elite page needs the shard\'s elites row or an elites file');
-  return parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name))));
+  if (home === undefined) throw new Error('An elite page needs the shard\'s elites row');
+  return parseEliteFeature(home);
 }
 
 /** Client-only presentation over the same v1 owner as native encounters. Every authority is an existing concrete service;
