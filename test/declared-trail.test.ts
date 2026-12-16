@@ -20,8 +20,8 @@ beforeEach(() => bindFlatTerrain({ heightAt: () => 0, waterLevel: () => -100,
 
 /** A shard's painted grass rows (a native world's), as its page reads them (playerRadius 0.55, trail 30 m/s, strength 1). */
 const grassRows = (): unknown => paintedGrass;
-function product(files: Readonly<Record<string, unknown>>): ShardFolder {
-  return { hasFile: (name: string) => Object.hasOwn(files, name),
+function product(files: Readonly<Record<string, unknown>>, look?: unknown): ShardFolder {
+  return { ...(look === undefined ? {} : { shardfile: { look } }), hasFile: (name: string) => Object.hasOwn(files, name),
     file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files[name]))) } as unknown as ShardFolder;
 }
 
@@ -36,6 +36,14 @@ test('HA17: the trail reads the page\'s own rows, and a page with no painted gra
     .resolves.toEqual({ radius: 0.55, strength: 1, speedLimit: 30 });
   await expect(declaredTrail(product({ 'look/post.json': {} }))).resolves.toBeNull();
   await expect(declaredTrail(product({}))).resolves.toBeNull();
+});
+
+test('HA7 (ha7-4): the trail reads look.painted\'s rows when the look carries them, before look/post.json', async () => {
+  const trail = { radius: 0.55, strength: 1, speedLimit: 30 };
+  await expect(declaredTrail(product({}, { painted: { grass: { rows: grassRows() } } }))).resolves.toEqual(trail);
+  await expect(declaredTrail(product({ 'look/post.json': {} }, { painted: { grass: { rows: grassRows() } } }))).resolves.toEqual(trail);
+  await expect(declaredTrail(product({ 'look/post.json': { painted: { grass: { rows: grassRows() } } } }, { families: [] })))
+    .resolves.toEqual(trail);
 });
 
 test('HA17: the declared trail flattens as the host did, and a save under the host\'s id restores into it', async () => {

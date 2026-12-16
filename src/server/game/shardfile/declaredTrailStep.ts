@@ -19,12 +19,16 @@ export interface DeclaredTrail { readonly radius: number; readonly strength: num
 export function standsDeclaredTrail(hosts: readonly string[]): boolean {
   return hosts.includes('riding.roster') && !hosts.includes('riding.trample');
 }
-/** The page's trail rows: the painted grass `view`'s `playerRadius` and `trail` in look/post.json, the numbers the page's
- *  own grass tramples by. A page with no painted grass declares none. */
-export async function declaredTrail(product: Pick<ShardFolder, 'hasFile' | 'file'>): Promise<DeclaredTrail | null> {
-  if (!product.hasFile(POST_LOOK_FILE)) return null;
-  const post: unknown = JSON.parse(new TextDecoder('utf-8').decode(await product.file(POST_LOOK_FILE)));
-  const rows = (post as { readonly painted?: { readonly grass?: { readonly rows?: unknown } } }).painted?.grass?.rows;
+/** A painted world's grass rows, read structurally (`look.painted` and look/post.json's `painted` are the same row). */
+type PaintedGrass = { readonly painted?: { readonly grass?: { readonly rows?: unknown } } } | undefined;
+/** The page's trail rows: the painted grass `view`'s `playerRadius` and `trail`, the numbers the page's own grass
+ *  tramples by: `look/look`'s `look.painted` (HA7 lane ha7-4, format 0.118) when the look carries it, else
+ *  look/post.json's `painted`. A page with no painted grass declares none. */
+export async function declaredTrail(product: Pick<ShardFolder, 'hasFile' | 'file'> & { readonly shardfile?: { readonly look?: unknown } }): Promise<DeclaredTrail | null> {
+  const look = product.shardfile?.look as PaintedGrass;
+  const post: unknown = look?.painted !== undefined ? look : !product.hasFile(POST_LOOK_FILE) ? undefined
+    : JSON.parse(new TextDecoder('utf-8').decode(await product.file(POST_LOOK_FILE)));
+  const rows = (post as PaintedGrass)?.painted?.grass?.rows;
   if (rows === undefined) return null;
   const { view } = v.parse(GrassPresentationSchema, rows);
   return { radius: view.playerRadius, strength: view.trail.strength, speedLimit: view.trail.speedLimit };
