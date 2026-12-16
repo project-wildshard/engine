@@ -1503,6 +1503,7 @@
     "test/fixtures/native-browser-drain.mjs",
     "test/fixtures/native-process-inventory.mjs",
     "test/fixtures/native-process-inventory.c",
+    "patches",
     "index.html"
   ],
   "binDependenciesInstaller": "pnpm",
