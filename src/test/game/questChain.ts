@@ -105,7 +105,8 @@ export interface ChainRecord { readonly leg: ChainLeg; readonly tick: number; re
 export interface ChainDrive { readonly legs: readonly ChainLeg[]; readonly records: ChainRecord[]; readonly complete: boolean }
 /** A leg that never raised its flag: where and why. */
 export class ChainLegStuck extends Error {
-  constructor(readonly leg: ChainLeg, readonly tick: number, why: string) { super(`Quest chain stuck at ${leg.step}/${leg.kind} ${leg.target} (${leg.flag}) on tick ${String(tick)}: ${why}`); }
+  readonly leg: ChainLeg; readonly tick: number;
+  constructor(leg: ChainLeg, tick: number, why: string) { super(`Quest chain stuck at ${leg.step}/${leg.kind} ${leg.target} (${leg.flag}) on tick ${String(tick)}: ${why}`); this.leg = leg; this.tick = tick; }
 }
 
 const EYE = 1.68, NIGHT = 0.95;
