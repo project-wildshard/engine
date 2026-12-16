@@ -1,0 +1,12 @@
+# HOST-AUDIT integrate-3: the 0.118 lanes after integrate-2
+
+Lane integrate-3. Main moved (f114 landed int-0117 rebased, the Titan
+page fix and v0.1.150), so `plan/int-0118` is rebased onto
+origin/main (clean). The one format patch moves twice so each reader
+commit typechecks: to format `plan/ha21` f17be734 (ha20 and ha21 on
+the old int head) before their readers, then to format
+`plan/int-0118` b1dc40ce (ha13, ha13-2, ha13-3, ha17-8, ha11-pine,
+ha7-5 too) before the rest. Each lane's own patch and lockfile edit is dropped
+(keep-ours driver while picking). The lock's patch hash is the
+patch's sha256. 0.119 (pine-elites-5, ha15-3) stacks on a new
+`plan/int-0119`. Record: meta W4-integrate.md, "integrate-3".

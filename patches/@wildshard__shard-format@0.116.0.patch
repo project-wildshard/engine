@@ -23,10 +23,18 @@ index 299a7b63..8493bbbc 100644
      "./heldView": "./src/format/heldView.ts",
      "./heldWeaponDocuments": "./src/format/heldWeaponDocuments.ts",
 diff --git a/src/format/clientPlan.ts b/src/format/clientPlan.ts
-index af345df8..3e139186 100644
+index af345df8..3d5f7fa8 100644
 --- a/src/format/clientPlan.ts
 +++ b/src/format/clientPlan.ts
-@@ -21,6 +21,12 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
+@@ -9,6 +9,7 @@ import { WaterSurfaceSchema } from './water.ts';
+ import { ClientCuesSchema } from './clientCues.ts';
+ import { ClientTrailsSchema } from './clientTrails.ts';
+ import * as v from 'valibot';
++import { AdventurePersistenceSchema, type AdventurePersistenceRows } from './namedJsonContracts.ts';
+ import { DeclaredCombatTargetsSchema } from './targets.ts';
+ import { WorldUpdatesSchema } from './worldUpdates.ts';
+ import { WorldAssemblySchema } from './worldAssembly.ts';
+@@ -21,6 +22,12 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
  const finite=v.pipe(v.number(),v.finite()),rgb=v.tuple([finite,finite,finite]);
  const label=v.pipe(v.string(),v.minLength(1),v.maxLength(512));
  const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128), v.regex(/^[a-zA-Z][a-zA-Z0-9.-]*$/u));
@@ -39,16 +47,44 @@ index af345df8..3e139186 100644
  /** A page-mode texture cap (game/shard/pagePolicy pageModeCap): inputs through `through` are held to `max`. */
  const PageCapSchema = v.strictObject({ through: v.pipe(finite, v.minValue(0)), max: v.pipe(finite, v.minValue(0)) });
  const attribute = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[_a-zA-Z][_a-zA-Z0-9]*$/u));
-@@ -44,6 +50,8 @@ export const RuntimeBoundsSchema: v.GenericSchema<RuntimeBounds> = v.pipe(v.stri
+@@ -44,6 +51,12 @@ export const RuntimeBoundsSchema: v.GenericSchema<RuntimeBounds> = v.pipe(v.stri
    outer: v.strictObject({ maxAbsXZ: v.pipe(finite, v.minValue(0)), floor: finite }),
  }), v.check(row => row.x[0] < row.x[1] && row.z[0] < row.z[1], 'ordered play bounds'));
  /** Client-only declarations select compiled platform features, never modules, owners or property paths. */
 +const pageInterior = v.strictObject({ file: label, cap: v.strictObject({ shard: v.nullable(PageCapSchema), grid: v.nullable(PageCapSchema) }),
 +  spots: v.exactOptional(v.strictObject({ ranged: label, zone: id, fade: finite, max: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(256)) })) })
++/** HOST-AUDIT HA20: a play entry's timed owners and its shot landing's exclusion radius. */
++const AT_FEET = 0, PLAY_ANIMALS = 16
++const PlayAnimalsSchema = v.pipe(v.array(id), v.maxLength(PLAY_ANIMALS))
++const PlayLandingSchema = v.strictObject({ exclusion: v.pipe(finite, v.minValue(AT_FEET)) })
  export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeatureRow> = v.variant('kind', [
    v.strictObject({ kind: v.literal('strings.register') }),
    v.strictObject({ kind: v.literal('content.catalogue'), quests: v.boolean(), finishes: v.boolean(),
-@@ -105,25 +113,27 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+@@ -53,6 +66,10 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+     compendiums: v.pipe(v.array(id), v.maxLength(64)),
+     encounters: v.pipe(v.array(v.strictObject({ id, displayName: label, showHeadBar: v.boolean() })), v.maxLength(64)) }),
+   v.strictObject({ kind: v.literal('state.adventure'), file: label, id: v.exactOptional(id), progress: v.exactOptional(v.literal(true)) }),
++  // HOST-AUDIT HA21 (0.118): the generic successor of `state.adventure`. The saved-record policy (which `state/state`
++  // fields hold the fight records, names, cosmetics, bond and feat counts, and their flag projections) sits in the row,
++  // not in a fixed file; the records stay in the same fields, so a save does not move.
++  v.strictObject({ kind: v.literal('state.records'), id: v.exactOptional(id), progress: v.exactOptional(v.literal(true)), records: AdventurePersistenceSchema }),
+   v.strictObject({ kind: v.literal('world.meadow'), file: label }),
+   v.strictObject({ kind: v.literal('world.ambient-life'), file: label,
+     flocks: v.pipe(v.array(v.strictObject({ id, owner: id })), v.maxLength(64),
+@@ -90,6 +107,12 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+   v.strictObject({ kind: v.literal('stealth.entry'), owner: id, claims: id, riding: id, night: id, bow: id, melee: id,
+     impactExclusion: v.pipe(finite, v.minValue(0)), debugRiding: v.exactOptional(id),
+     frame: v.strictObject({ id, after: v.pipe(v.array(id), v.maxLength(16)), before: v.pipe(v.array(id), v.maxLength(16)) }) }),
++  // HOST-AUDIT HA20 (0.118): the play's entry, after native animals and equipment exist: the timed owners in `animals`
++  // take the play's animals, the ride `ride` names is entered with the `claims` kit (exposed as `debug`), a fired shot
++  // tells the wild air its time, and a shot landing past `landing.exclusion` metres from the shooter disturbs the herd
++  // and the ride. The generic successor of `stealth.entry`, whose stealth the senses carry (`actors/senses`).
++  v.strictObject({ kind: v.literal('play.entry'), claims: id, ride: id, animals: PlayAnimalsSchema, landing: PlayLandingSchema,
++    debug: v.exactOptional(id) }),
+   v.strictObject({ kind: v.literal('elite.construct'), owner: id, rows: EliteEntryPageRowsSchema, admission: label, fight: id, models: id, program: id, weather: id, night: id,
+     ledges: v.strictObject({part: id, anchor: id}) }),
+   v.strictObject({ kind: v.literal('timed.encounters'), owner: id, file: label, draws: id, species: id, guest: id, weather: id,
+@@ -105,25 +128,27 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
    v.strictObject({kind:v.literal('look.painterly'),shadeTint:rgb,rimColor:rgb,wind:v.strictObject({x:finite,z:finite,strength:finite})}),
    v.strictObject({ kind: v.literal('audio.scene') }),
    // G571: a shard's declared forest page (and its cave at the page-mode texture cap), its weather and its ambient life
@@ -85,7 +121,7 @@ index af345df8..3e139186 100644
    v.strictObject({kind:v.literal('world.water'),rows:v.pipe(v.array(v.union([v.strictObject({id,surface:WaterSurfaceSchema,geometry:v.pipe(v.string(),v.minLength(1),v.maxLength(256))}),v.strictObject({id,surface:WaterSurfaceSchema,draw:WaterDrawSchema})])),v.minLength(1),v.maxLength(8),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length))}),
    v.strictObject({ kind: v.literal('world.scenes') }),
    v.strictObject({ kind: v.literal('world.baked'), rows: v.pipe(v.array(BakedTilesSchema), v.minLength(1), v.maxLength(4), v.check(rows => new Set(rows.map(row => row.id)).size === rows.length, 'unique baked tile ids')) }),
-@@ -138,6 +148,8 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+@@ -138,6 +163,8 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
        v.strictObject({kind:v.literal('timed-riders'),owner:id}),v.strictObject({kind:v.literal('world-weather'),owner:id}),
        v.strictObject({kind:v.literal('arena-room'),owner:id}),
      ])) }),v.check(row=>row.objects===undefined||row.source===undefined,'Debug exposure requires one concrete source')),
@@ -94,7 +130,26 @@ index af345df8..3e139186 100644
  ]);
  /** Rows are unordered. Phase, rank and lifetime belong exclusively to the compiled registry. */
  export const ClientPlanSchema: v.GenericSchema<unknown, ClientPlan> = v.pipe(v.unknown(), v.check(isJsonData, 'Client plan requires plain JSON'), v.strictObject({ version: v.literal(1), features: v.pipe(v.array(ClientFeatureSchema), v.maxLength(64)) }),
-@@ -176,19 +188,20 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+@@ -148,7 +175,7 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+   finishes: boolean; economy?: v.InferInput<typeof CatalogueEconomySchema>; weapons: (string)[]; ammunition:
+   (string)[]; effects: ('starter' | 'finishes')[]; compendiums: (string)[]; encounters: ({ id: string;
+   displayName: string; showHeadBar: boolean; })[]; } | { kind: 'state.adventure'; file: string; id?: string;
+-  progress?: true; } | { kind: 'world.meadow'; file: string; } | { kind: 'world.ambient-life'; file: string;
++  progress?: true; } | { kind: 'state.records'; id?: string; progress?: true; records: AdventurePersistenceRows; } | { kind: 'world.meadow'; file: string; } | { kind: 'world.ambient-life'; file: string;
+   flocks: ({ id: string; owner: string; })[]; } | { kind: 'world.updates'; rows: v.InferInput<typeof
+   WorldUpdatesSchema>; } | v.InferInput<typeof DeclaredCombatTargetsSchema> | { kind: 'world.assembly'; native?:
+   { groups: string; }; library?: string; catalogue?: string; farStandIn?: true; entered?: { root: string; blocks: (string)[]; };
+@@ -164,7 +191,8 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+   undefined; x: number; z: number; r: number; mode?: 'centre' | 'bounds'; })[]; } | { kind: 'riding.session';
+   file: string; owner?: string; } | { kind: 'stealth.entry'; owner: string; claims: string; riding: string;
+   night: string; bow: string; melee: string; impactExclusion: number; debugRiding?: string; frame: { id: string;
+-  after: (string)[]; before: (string)[]; }; } | { kind: 'elite.construct'; owner: string; rows: v.InferInput<typeof EliteEntryPageRowsSchema>;
++  after: (string)[]; before: (string)[]; }; } | { kind: 'play.entry'; claims: string; ride: string; animals: (string)[]; landing: { exclusion: number; };
++  debug?: string; } | { kind: 'elite.construct'; owner: string; rows: v.InferInput<typeof EliteEntryPageRowsSchema>;
+   admission: string; fight: string; models: string; program: string; weather: string; night: string; ledges: {
+   part: string; anchor: string; }; } | { kind: 'timed.encounters'; owner: string; file: string; draws: string;
+   species: string; guest: string; weather: string; sites?: string; figures: { rider: string; captain: string;
+@@ -176,19 +204,20 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
    number, number]; rimColor: [number, number, number]; wind: { x: number; z: number; strength: number; }; } | {
    kind: 'audio.scene'; } | { kind: 'world.forest-page'; file: string; cave?: { file: string; cap: { shard: ({
    through: number; max: number; }) | null; grid: ({ through: number; max: number; }) | null; }; spots?: {
@@ -122,7 +177,26 @@ index af345df8..3e139186 100644
    id: string; surface: v.InferInput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferInput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferInput<typeof BakedSourceSchema>;
    desktop: v.InferInput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number; floor?:
-@@ -236,19 +249,20 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+@@ -208,7 +237,7 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+   finishes: boolean; economy?: v.InferOutput<typeof CatalogueEconomySchema>; weapons: (string)[]; ammunition:
+   (string)[]; effects: ('starter' | 'finishes')[]; compendiums: (string)[]; encounters: ({ id: string;
+   displayName: string; showHeadBar: boolean; })[]; } | { kind: 'state.adventure'; file: string; id?: string;
+-  progress?: true; } | { kind: 'world.meadow'; file: string; } | { kind: 'world.ambient-life'; file: string;
++  progress?: true; } | { kind: 'state.records'; id?: string; progress?: true; records: AdventurePersistenceRows; } | { kind: 'world.meadow'; file: string; } | { kind: 'world.ambient-life'; file: string;
+   flocks: ({ id: string; owner: string; })[]; } | { kind: 'world.updates'; rows: v.InferOutput<typeof
+   WorldUpdatesSchema>; } | v.InferOutput<typeof DeclaredCombatTargetsSchema> | { kind: 'world.assembly';
+   native?: { groups: string; }; library?: string; catalogue?: string; farStandIn?: true; entered?: { root: string; blocks:
+@@ -224,7 +253,8 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+   number; z: number; r: number; mode?: 'centre' | 'bounds'; })[]; } | { kind: 'riding.session'; file: string;
+   owner?: string; } | { kind: 'stealth.entry'; owner: string; claims: string; riding: string; night: string;
+   bow: string; melee: string; impactExclusion: number; debugRiding?: string; frame: { id: string; after:
+-  (string)[]; before: (string)[]; }; } | { kind: 'elite.construct'; owner: string; rows: v.InferOutput<typeof EliteEntryPageRowsSchema>; admission:
++  (string)[]; before: (string)[]; }; } | { kind: 'play.entry'; claims: string; ride: string; animals: (string)[]; landing: { exclusion: number; };
++  debug?: string; } | { kind: 'elite.construct'; owner: string; rows: v.InferOutput<typeof EliteEntryPageRowsSchema>; admission:
+   string; fight: string; models: string; program: string; weather: string; night: string; ledges: { part:
+   string; anchor: string; }; } | { kind: 'timed.encounters'; owner: string; file: string; draws: string;
+   species: string; guest: string; weather: string; sites?: string; figures: { rider: string; captain: string;
+@@ -236,19 +266,20 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
    number, number]; rimColor: [number, number, number]; wind: { x: number; z: number; strength: number; }; } | {
    kind: 'audio.scene'; } | { kind: 'world.forest-page'; file: string; cave?: { file: string; cap: { shard: ({
    through: number; max: number; }) | null; grid: ({ through: number; max: number; }) | null; }; spots?: {
@@ -735,10 +809,26 @@ index 28a5d35a..bea570d8 100644
          id?: string;
          name?: string;
 diff --git a/src/format/feature-sides.ts b/src/format/feature-sides.ts
-index 1764f783..4c902879 100644
+index 1764f783..0783c516 100644
 --- a/src/format/feature-sides.ts
 +++ b/src/format/feature-sides.ts
-@@ -81,6 +81,7 @@ const CLIENT_FEATURE_SIDES: Readonly<Record<ClientFeatureKind, SideEntry>> =
+@@ -55,6 +55,7 @@ const CLIENT_FEATURE_SIDES: Readonly<Record<ClientFeatureKind, SideEntry>> =
+     'page.life': VIEW,
+     'player.enter': both('fallFloor'),
+     'population.wildlife': VIEW,
++    'play.entry': VIEW,
+     'portal.ride': both('portalRide'),
+     'practice.course': VIEW,
+     'quest.chapter-view': VIEW,
+@@ -67,6 +68,7 @@ const CLIENT_FEATURE_SIDES: Readonly<Record<ClientFeatureKind, SideEntry>> =
+     'quest.world': both('places'),
+     'riding.session': VIEW,
+     'state.adventure': both('saves'),
++    'state.records': both('saves'),
+     'stealth.entry': both('stealth'),
+     'strings.register': VIEW,
+     'taming.entry': VIEW,
+@@ -81,6 +83,7 @@ const CLIENT_FEATURE_SIDES: Readonly<Record<ClientFeatureKind, SideEntry>> =
      'world.bind-sets': VIEW,
      'world.dressing': COLLISION,
      'world.forest-page': COLLISION,
@@ -2800,6 +2890,26 @@ index 908069c9..ab77f5d7 100644
  }) | ({
      file: string;
  });
+diff --git a/src/format/primitive-table.ts b/src/format/primitive-table.ts
+index da0644bc..d3dc703c 100644
+--- a/src/format/primitive-table.ts
++++ b/src/format/primitive-table.ts
+@@ -43,6 +43,7 @@ const TABLE: readonly Primitive[] = [
+       'player.enter',
+       'bag.finds',
+       'state.adventure',
++      'state.records',
+     ],
+   },
+   {
+@@ -125,6 +126,7 @@ const TABLE: readonly Primitive[] = [
+       'riding.taming',
+       'riding.session',
+       'taming.entry',
++      'play.entry',
+     ],
+   },
+   {
 diff --git a/src/format/quest-page-parts.ts b/src/format/quest-page-parts.ts
 new file mode 100644
 index 00000000..23c69929
