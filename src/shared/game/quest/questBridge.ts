@@ -9,7 +9,7 @@ import type { NpcDef } from "@wildshard/engine/quest/core";
 import type { SimHost } from "@wildshard/engine/sim";
 import { DeclaredQuests } from "./declared";
 import { questBooks } from '@wildshard/engine/quest/players';
-import { playerInteractionRules, bindHeadlessPrompts, createHeadlessPromptPicker, type HeadlessPrompt, type PromptRegistration, eyeReaches, installInteractionRows, InteractionRules, type InteractionRowsData, type InteractionSpot } from "./interactionRows";
+import { playerInteractionRules, bindHeadlessPrompts, createHeadlessPromptPicker, type HeadlessPrompt, type PromptRegistration, eyeReaches, installInteractionRows, lendInteractionRowSpots, InteractionRules, type InteractionRowsData, type InteractionSpot } from "./interactionRows";
 import type { InteractTable } from "@wildshard/format/interactTable";
 import { bindInteractionState, type Flags } from "@wildshard/engine/world/interact/flags";
 import type { QuestData } from "@wildshard/format/quests";
@@ -213,6 +213,7 @@ export function installQuestGraph(host: SimHost, rows: QuestGraphRows, ports: Qu
   const groundAt = (x: number, z: number): number => host.groundHeightAt(x, z);
   const spots = Object.fromEntries([...rows.npcs.map(npc => [npc.spot, npcSpot(npc, groundAt)] as const),
     ...ports.spots.interact.map(s => [s.id, s] as const), ...ports.spots.crack.map(s => [`crack.${s.id}`, s] as const)]);
+  lendInteractionRowSpots(host, rows.interactions, spots); // HA19 quest-chain: where a driver stands for each row
   const done = (row: string): void => { const action = actions.get(row); if (action !== undefined) summon?.(action.summon); };
   const picker = createHeadlessPromptPicker(host), prompts = ports.prompts ?? (ports.promptRegistrations === undefined ? undefined : bindHeadlessPrompts(ports.promptRegistrations, id => {
     const entry = rows.interactions.rows.find(row => row.at === id && row.crack === undefined), spot = spots[id];

@@ -22,7 +22,7 @@ import { nativeHeldAmmunition, NativeAmmunitionSavedSchema } from '../loadout/na
 import { nativeInventorySchema, type NativeInventory } from '../../../shared/game/inventoryLaw';
 import { cableModes } from '@wildshard/engine/player/modes';
 import { NpcReading } from '@wildshard/engine/quest/dialogueClock';
-import { bindHeadlessPrompts, parsePromptRegistrations, type PromptRegistration, type HeadlessPrompt } from '../../../shared/game/quest/interactionRows';
+import { bindHeadlessPrompts, interactionRowSpots, parsePromptRegistrations, type PromptRegistration, type HeadlessPrompt } from '../../../shared/game/quest/interactionRows';
 import { ContractBoard, CONTRACT_ACTION } from '../../../shared/game/quest/contractBoard';
 import { contractKill } from '../../../shared/game/quest/contracts';
 import { Exchange } from '../../../shared/game/loot/exchange';
@@ -50,6 +50,20 @@ export function nativeQuestPromptRoster(host: SimHost, id: string): readonly Hea
   const roster = promptLoans.get(host)?.get(id);
   if (host.scope.disposed || roster === undefined) throw new Error('Missing native quest prompt roster');
   return roster;
+}
+/** A quest's interaction spot as its graph reads it: an interaction row's, a person's `talk.<kind>`, the cable's, the pickup's. */
+export interface NativeQuestSpot { readonly id: string; readonly x: number; readonly y: number; readonly z: number; readonly radius: number }
+const spotLoans = new WeakMap<SimHost, readonly NativeQuestSpot[]>();
+/** A quest's server lead (a follow step's guide): its target, its bends, and the bend it waits at now. */
+export interface NativeQuestLead { readonly target: string; readonly path: readonly (readonly [number, number])[]; readonly bend: number }
+const leadLoans = new WeakMap<SimHost, NativeQuestLead>();
+/** HA19 quest-chain: the host's server lead, so a driver stands where the guide waits. */
+export function nativeQuestLead(host: SimHost): NativeQuestLead | undefined { return leadLoans.get(host); }
+/** HA19 quest-chain: where each of a host's quest prompts stands, read off the live world, so a driver needs no file of spots. */
+export function nativeQuestSpots(host: SimHost): readonly NativeQuestSpot[] {
+  const prompts = nativeQuestPrompts(host).flatMap(row => typeof row.id === 'string' ? [{ id: row.id, x: row.position.x, y: row.position.y, z: row.position.z, radius: row.radius }] : []);
+  const rows = [...interactionRowSpots(host)].map(([id, spot]) => ({ id, x: spot.x, y: spot.y, z: spot.z, radius: spot.radius }));
+  return [...spotLoans.get(host) ?? [], ...prompts, ...rows];
 }
 /** Every quest's prompts on a host: what a room reads a seller from (E7.7). */
 export function nativeQuestPrompts(host: SimHost): readonly HeadlessPrompt[] { return [...promptLoans.get(host)?.values() ?? []].flat(); }
@@ -313,6 +327,7 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
   }
 
   const lead = rows.lead === undefined ? null : prepareNativeQuestLead(host, { ...need(ports.lead, 'lead program'), ...rows.lead });
+  if (lead !== null && rows.lead !== undefined) { const { path } = need(ports.lead, 'lead program'), target = rows.lead.target; leadLoans.set(host, { target, path, get bend() { return lead.state.i; } }); host.scope.onDispose(() => { leadLoans.delete(host); }); }
   const secret = ports.secret === undefined ? null : installNativeQuestSecret(host, ports.secret, books);
 
   function commandOwners(): NonNullable<Parameters<typeof entry.install>[0]> {
@@ -372,15 +387,17 @@ export function installNativeQuestComposition(host: SimHost, ports: NativeQuestC
       if (rule?.spot.prompt === undefined || rule.spot.prompt === null) return undefined;
       return { act: policy.rowBase + i, get position() { return promptOf(rule) ?? rule.spot; }, get radius() { return rule.promptRadius(); } };
     });
+    const interactSpots = () => [
+      ...rules.flatMap(rule => rule.spot.prompt === null || rule.spot.prompt === undefined ? [] : [{ id: rule.d.id, ...rule.spot.prompt, get radius() { return rule.promptRadius(); } }]),
+      ...(spots.people ?? []).map(person => ({ id: `talk.${person.kind}`, x: person.prompt.x, y: person.prompt.y, z: person.prompt.z, radius: person.prompt.radius })),
+      ...Object.entries(spots.signals ?? {}).map(([id, prompt]) => ({ id: `signal.${id}`, x: prompt.x, y: prompt.y, z: prompt.z, radius: prompt.radius })),
+      { id: 'quest.cable', ...spots.cable.prompt }, ...(spots.pickup === undefined ? [] : [{ id: 'quest.pickup', ...spots.pickup }]),
+    ];
+    const lent = <T extends NativeQuestSpot>(interact: readonly T[]): readonly T[] => { spotLoans.set(host, interact); host.scope.onDispose(() => { spotLoans.delete(host); }); return interact; };
     const prompts = rows.prompts === undefined ? undefined : rosterOver(rules, books.lead.player);
     promptRoster = prompts; seatRoster = rosterOver;
     return { mechanics: { cables }, observations, actions, ...(prompts === undefined ? {} : { prompts, rosterOf: player => seatOf(player).roster ?? prompts, directorActions: new Map() }),
-      ...(prompts === undefined ? { spots: { crack: [], interact: [
-        ...rules.flatMap(rule => rule.spot.prompt === null || rule.spot.prompt === undefined ? [] : [{ id: rule.d.id, ...rule.spot.prompt, get radius() { return rule.promptRadius(); } }]),
-        ...(spots.people ?? []).map(person => ({ id: `talk.${person.kind}`, x: person.prompt.x, y: person.prompt.y, z: person.prompt.z, radius: person.prompt.radius })),
-        ...Object.entries(spots.signals ?? {}).map(([id, prompt]) => ({ id: `signal.${id}`, x: prompt.x, y: prompt.y, z: prompt.z, radius: prompt.radius })),
-        { id: 'quest.cable', ...spots.cable.prompt }, ...(spots.pickup === undefined ? [] : [{ id: 'quest.pickup', ...spots.pickup }]),
-      ] } } : {}) };
+      ...(prompts === undefined ? { spots: { crack: [], interact: lent(interactSpots()) } } : {}) };
   }
 
   seats.set(books.lead.player, { rules: indexed, transitions, dialogue, talked: leadTalked, roster: promptRoster, gear: { body: traveller, board, trader, reward, ammunition, state, get skins() { return finishes; }, claim: useBoard, seen: flags, pack,

@@ -142,6 +142,15 @@ export function playerInteractionRules(host: Pick<SimHost, 'flags' | 'quests' | 
  * the host supplies its page prompt roster, only the selected visible nearest prompt may answer a command.
  * The marks are the step's exact continuation; crack selection stays with the item's own lash.
  */
+const rowSpots = new WeakMap<SimHost, Map<string, InteractionSpot>>();
+/** HA19 quest-chain: each installed interaction row's spot by row id, as the rows judge reach, for a driver that stands there. */
+export function interactionRowSpots(host: SimHost): ReadonlyMap<string, InteractionSpot> { return rowSpots.get(host) ?? new Map<string, InteractionSpot>(); }
+/** Lend a quest's rows' spots (by row id) to `interactionRowSpots`, whoever drives the rows. */
+export function lendInteractionRowSpots(host: SimHost, rows: InteractionRowsData, spots: Readonly<Record<string, InteractionSpot>>): void {
+  const lent = rowSpots.get(host) ?? new Map<string, InteractionSpot>();
+  for (const entry of rows.rows) { const spot = spots[entry.at]; if (spot !== undefined) lent.set(entry.id, spot); }
+  rowSpots.set(host, lent); host.scope.onDispose(() => { rowSpots.delete(host); });
+}
 export function installInteractionRows(host: SimHost, rules: InteractionRules, ports: InteractionRowPorts): void {
   const byAct = new Map(rules.data.rows.map(entry => {
     const spot = ports.spots[entry.at];

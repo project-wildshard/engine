@@ -8,6 +8,12 @@ import { TALKED_ACT } from '@wildshard/engine/net/acts';
 /** How far past a talk's own prompt a finished reading still counts: walking off closes it, a beat late (the chapters' slack). */
 const TALK_SLACK = 2;
 
+/** A speaker a page's finished talk is judged against: where it stands, how far a reading still counts, and its lines. */
+export interface QuestSpeaker { readonly kind: string; readonly at: SpokenPerson['prompt']; readonly reach: number; readonly npc: NpcDialogueRow }
+const speakerLoans = new WeakMap<SimHost, readonly QuestSpeaker[]>();
+/** HA19 quest-chain: a host's speakers, as `acceptSpokenFlags` judges them, so a driver talks as a page would. */
+export function questSpeakers(host: SimHost): readonly QuestSpeaker[] { return speakerLoans.get(host) ?? []; }
+
 /** A quest host's speaker, where its prompt stands. */
 export interface SpokenPerson { readonly kind: string; readonly prompt: { readonly x: number; readonly z: number; readonly radius: number } }
 
@@ -21,8 +27,9 @@ export interface SpokenPerson { readonly kind: string; readonly prompt: { readon
 export function acceptSpokenFlags(host: SimHost, speakers: Readonly<Record<string, NpcDialogueRow>>, people: readonly SpokenPerson[]): void {
   const talks = people.flatMap(person => {
     const npc = speakers[person.kind];
-    return npc === undefined ? [] : [{ npc, at: person.prompt, reach: person.prompt.radius + TALK_SLACK }];
+    return npc === undefined ? [] : [{ kind: person.kind, npc, at: person.prompt, reach: person.prompt.radius + TALK_SLACK }];
   });
+  speakerLoans.set(host, talks); host.scope.onDispose(() => { speakerLoans.delete(host); });
   const offered = new Set(talks.flatMap(({ npc }) => npc.dialogue.flatMap(line => line.sets ?? [])));
   if (offered.size === 0) return;
   const books = questBooks(host), routes = actRoutes(host), before = routes.story;
