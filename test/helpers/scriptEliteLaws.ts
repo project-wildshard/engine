@@ -38,7 +38,8 @@ export interface LawRows {
 /** The brain row: an elite over a declared body, the guest's slots as memory, its strikes, the strike view and cues. */
 export function lawBrain(rows: LawRows, program: string): Brain {
   return { program, think: 0.1, verbs: rows.verbs, memory: rows.slots.map(slot => ({ field: `${rows.prefix}.${slot.name}`, initial: slot.initial })),
-    marks: [], views: [...SCRIPT_ELITE_VIEWS, ...rows.cues, ...rows.acts ?? []], lines: [], strikes: [...rows.strikes], elite: true, slots: 1 };
+    marks: [], views: [...SCRIPT_ELITE_VIEWS, ...rows.cues, ...rows.acts ?? []], lines: [], strikes: [...rows.strikes], elite: true, slots: 1,
+    ground: true, script: { bank: 'guest' } };
 }
 
 /** A law as a brain program: `entries` answers `begin`, `act` and `update`. */
@@ -144,7 +145,7 @@ export const IRONHIDE_ROWS: LawRows = { prefix: 'ih', verbs: 10,
   slots: [{ name: 'mode', initial: 0 }, { name: 'modeT', initial: 0 }, { name: 'wx', initial: 0 }, { name: 'wz', initial: 0 }, { name: 'wanderT', initial: 0 }, { name: 'again', initial: 0 }],
   strikes: ['again', 'charge', 'chargePhase2'], cues: ['squeal', 'grunt', 'signature'] };
 
-/** Old Ironhide (`behaviour/elites/ironhide.as`), line for line: his strike clock is `hitX`, his seed `hitY`. */
+/** Old Ironhide (`behaviour/elites/ironhide.as`), line for line: his strike clock and seed are `script.*`. */
 export function ironhideLaw(p: LairParams): BrainProgram {
   const mode = (c: LawCall, value: number): void => { c.m['mode'] = value; c.m['modeT'] = 0; };
   const n = (c: LawCall, name: string): number => c.m[name] ?? 0;
@@ -166,14 +167,14 @@ export function ironhideLaw(p: LairParams): BrainProgram {
       const p2 = (flag & PHASE2) !== 0;
       c.look(1);
       if (n(c, 'mode') === 3) {
-        if (f('attackPhase') === 2 && f('hitX') < dt * 1.5) c.cue('squeal');
+        if (f('attackPhase') === 2 && f(SCRIPT_FRAME.strikeTime) < dt * 1.5) c.cue('squeal');
         if (f('attackPhase') === 0) {
           if (n(c, 'again') !== 0) { c.m['again'] = 0; c.strike('again'); return; }
           mode(c, 2);
         }
         return;
       }
-      const side = Math.sin(f('hitY') * 31) > 0 ? 1 : -1;
+      const side = Math.sin(f(SCRIPT_FRAME.seed) * 31) > 0 ? 1 : -1;
       const bend = Math.max(-1, Math.min(1, (d - 13) / 8)) * 0.9 * side;
       c.steer(yaw + side * Math.PI / 2 - bend, 4.2, 2.8);
       if (n(c, 'mode') === 0 || n(c, 'mode') === 1) mode(c, 2);
@@ -209,8 +210,8 @@ export const GHOST_ROWS: LawRows = { prefix: 'gs', verbs: 10,
 /** The ghost's numbers beyond its lair: the world's bound and its leash. */
 export interface GhostParams extends LairParams { readonly bound: number; readonly leashRadius: number }
 
-/** The Ghost Stag (`behaviour/elites/ghost.as`), line for line: his seed is `hitY`, his last hit `hitZ`, the target's
- *  yaw `headY`. */
+/** The Ghost Stag (`behaviour/elites/ghost.as`), line for line: his seed, last hit and the target's yaw are
+ *  `script.*`. */
 export function ghostLaw(p: GhostParams): BrainProgram {
   const mode = (c: LawCall, value: number): void => { c.m['mode'] = value; c.m['modeT'] = 0; };
   const n = (c: LawCall, name: string): number => c.m[name] ?? 0;
@@ -220,7 +221,7 @@ export function ghostLaw(p: GhostParams): BrainProgram {
   };
   const appear = (c: LawCall, x: number, z: number): void => { c.place(x, z); c.hidden(0); c.cue('reappear'); mode(c, 3); };
   const comeback = (c: LawCall): void => {
-    const px = c.f['playerX'] ?? 0, pz = c.f['playerZ'] ?? 0, yaw = c.f['headY'] ?? 0;
+    const px = c.f['playerX'] ?? 0, pz = c.f['playerZ'] ?? 0, yaw = c.f[SCRIPT_FRAME.targetYaw] ?? 0;
     for (let i = 0; i < 8; i++) {
       const side = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI][i] ?? 0;
       const r = 14 + c.random() * 4, x = px + Math.sin(yaw + side) * r, z = pz + Math.cos(yaw + side) * r;
@@ -246,15 +247,15 @@ export function ghostLaw(p: GhostParams): BrainProgram {
         c.steer(heading(x, z, p.lairX, p.lairZ), home > 3 ? 4 : 0, 2.5); c.look(0); return;
       }
       if ((flag & ENGAGED) === 0) { wander(c, p, x, z, d); return; }
-      const p2 = (flag & PHASE2) !== 0, hit = f('hitZ') > n(c, 'lastHit');
-      c.m['cd'] = n(c, 'cd') - dt; if (hit) c.m['lastHit'] = f('hitZ');
+      const p2 = (flag & PHASE2) !== 0, hit = f(SCRIPT_FRAME.lastHit) > n(c, 'lastHit');
+      c.m['cd'] = n(c, 'cd') - dt; if (hit) c.m['lastHit'] = f(SCRIPT_FRAME.lastHit);
       if (n(c, 'mode') === 2) { c.m['fadeT'] = n(c, 'fadeT') - dt; if (n(c, 'fadeT') <= 0) comeback(c); return; }
       if (n(c, 'cd') <= 0 && (hit || d < 12)) { vanish(c); return; }
       if (p2 && n(c, 'mode') === 4) { c.m['autoT'] = n(c, 'autoT') - dt; if (n(c, 'autoT') <= 0 && n(c, 'cd') <= 0) { c.m['autoT'] = 3.5 + c.random() * 1.5; vanish(c); return; } }
       if (n(c, 'mode') === 3) { c.steer(yaw, 0, 4); c.look(1); if (n(c, 'modeT') > (p2 ? 1.1 : 1.6) || hit) mode(c, 4); return; }
       if (n(c, 'mode') !== 4) mode(c, 4);
       c.steer(fleeHeading(x, z, px, pz, p.lairX, p.lairZ, p.leashRadius * 0.55), 7, 3.2); c.look(0);
-      if (n(c, 'modeT') > 2.6 + (f('hitY') % 1) * 1.4) mode(c, 3);
+      if (n(c, 'modeT') > 2.6 + (f(SCRIPT_FRAME.seed) % 1) * 1.4) mode(c, 3);
     },
   });
 }

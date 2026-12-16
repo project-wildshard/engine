@@ -58,7 +58,7 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
     const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent);
     // HOST-AUDIT HA18 (spawn-script elites): a fight with a brain fights by it in its guest's place
     // (a test's lent law, else the product's own: an elite brain whose entity is the fight and whose module is its law)
-    const own = boot.brains?.(row.def.id)?.(), brain = scriptEliteBrainLoan(row.def.id)
+    const own = boot.brains?.(row.def.id)?.(), brain = scriptEliteBrainLoan(row.def.id, host)
       ?? (own?.brain.views.includes('strike') === true ? { brain: own.brain, program: own.program(host) } : undefined);
     if (brain !== undefined) program.lendBrain(scriptEliteBrain(brain, parseSpawnScript(row.program)));
     // HOST-AUDIT HA15: in a shard of camps a fight's main stands from the start; its other bodies (a camp's rivals) wait

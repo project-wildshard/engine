@@ -8,6 +8,8 @@ import { nativeEliteFeatureOf } from '../../src/server/game/quest/eliteFeature';
 import { lendScriptEliteBrain } from '../../src/server/game/elites/scriptEliteBrain';
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import type { HeadlessCommand } from '../../src/shared/host/tickProtocol';
+import type { SimHost } from '@wildshard/engine/sim';
+import type { Brain } from '@wildshard/format/encounterBrain';
 import { uncampedCreatures, zoneProduct, zoneRoom } from '../fixtures/campPort';
 import { lawBrain, type LawRows } from './scriptEliteLaws';
 
@@ -20,14 +22,16 @@ import { lawBrain, type LawRows } from './scriptEliteLaws';
 type Product = Awaited<ReturnType<typeof zoneProduct>>;
 let pinned: Product | undefined;
 const pine = async (): Promise<Product> => { pinned ??= await zoneProduct('pine-hollow'); return pinned; };
+/** Every Pine elite's guest's numbers, from the pinned product. */
+export async function pineEliteParams(): Promise<(id: string) => Readonly<Record<string, number>>> { const product = await pine(); return id => paramsOf(product, id); }
 
 /** A room of the pin, its elite `id` fighting by `law` when one is given, stood from `snapshot` when one is given. */
-async function room(id: string, law: { readonly rows: LawRows; readonly program: (params: Readonly<Record<string, number>>) => BrainProgram } | undefined,
+async function room(id: string, law: EliteLaw | undefined,
   snapshot?: string): Promise<NativeHeadlessResident> {
   const product = await pine();
   if (law === undefined && snapshot === undefined) return zoneRoom(product);
   const params = paramsOf(product, id);
-  const unlend = law === undefined ? () => undefined : lendScriptEliteBrain(id, () => ({ brain: lawBrain(law.rows, `pine.elites.${id}`), program: law.program(params) }));
+  const unlend = law === undefined ? () => undefined : lendScriptEliteBrain(id, host => ({ brain: law.brain?.(id) ?? lawBrain(law.rows, `pine.elites.${id}`), program: law.program(params, host) }));
   try {
     if (snapshot === undefined) return await zoneRoom(product);
     rapier ??= await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
@@ -35,6 +39,10 @@ async function room(id: string, law: { readonly rows: LawRows; readonly program:
   } finally { unlend(); }
 }
 let rapier: Rapier | undefined;
+/** A law lent to an elite: its rows, its program on the fight's host, and its brain row when it is not the rows' own (the
+ *  AS fold's, which shares one module). */
+export interface EliteLaw { readonly rows: LawRows; readonly program: (params: Readonly<Record<string, number>>, host: SimHost) => BrainProgram;
+  readonly brain?: (id: string) => Brain }
 /** The elite's guest's numbers, as its spawn-script row carries them. */
 export function paramsOf(product: Product, id: string): Readonly<Record<string, number>> {
   const rows = product.product.section('actors/spawn-scripts') as readonly { readonly step: string; readonly script: { readonly params: Readonly<Record<string, number>> } }[];
@@ -79,7 +87,7 @@ export interface ElitePlay { readonly id: string; readonly offset: number; reado
 
 /** The play in the guest's room and the brain's, tick for tick; each save (the guest's, then the brain's) stood under the
  *  brain and played `stood` ticks beside its source. */
-export async function playBoth(play: ElitePlay, law: { readonly rows: LawRows; readonly program: (params: Readonly<Record<string, number>>) => BrainProgram }): Promise<void> {
+export async function playBoth(play: ElitePlay, law: EliteLaw): Promise<void> {
   const product = await pine();
   const bodies = uncampedCreatures(product.product.shardfile).spawns.filter(row => row.group === `pine.elite.${play.id}`).map(row => row.id), [body] = bodies;
   if (body === undefined) throw new Error(`No body for ${play.id}`);

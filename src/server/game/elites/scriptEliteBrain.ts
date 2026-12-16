@@ -1,11 +1,11 @@
 /**
  * HOST-AUDIT HA18 (spawn-script elites): an elite whose fight was an admitted spawn-script guest (a camp shard's
- * `actors/elites` fights) run by an in-step encounter brain (format 0.116 `elite`) in the guest's place. The fight's
+ * `actors/elites` fights) run by an in-step encounter brain (format 0.116 `elite`, 0.118 `script`) in the guest's place. The fight's
  * SpawnScript keeps the body, its move runners, the strike runner, the cues and the save; EliteCore keeps the lair,
  * rule, leash, phase two and record; the module keeps the law. The guest's calls are the brain's entries: `begin` its
  * start, `act` a forced move (`arg` the signal), `update` its tick (`dt` the seconds since its last call; `flag` 1
  * engaged, 2 leashing, 4 phase two). The frame is the guest's own reads; the reads format 0.116 has no name for ride
- * fields these brains never answer (`SCRIPT_FRAME`, format 0.118's `script` piece names them). One law may answer
+ * format 0.118's `script` piece names (`SCRIPT_FRAME`, `script.*`). One law may answer
  * several bindings (the Imperial Bull's main and two rivals): the caller is `script.self`. Its draws are the guest's
  * own stream (each binding's), in program order. Its memory is the guest's state slots by name
  * (`<prefix>.<slot>`), so an old save's slots are its memory. Its verbs come back as the guest's commands, in order:
@@ -20,31 +20,30 @@ import { BRAIN_VERBS, type BRAIN_ENTRIES, type Brain } from '@wildshard/format/e
 import type { ScriptCommand } from '@wildshard/format/scriptAbiIds';
 import type { SpawnScriptRows } from '@wildshard/format/spawnScripts';
 import type { BrainProgram } from '@wildshard/engine/ai/encounterBrain';
+import type { SimHost } from '@wildshard/engine/sim';
 import type { Rng } from '@wildshard/format/seededRng';
 import type { DecisionBrain, DecisionBrainCall } from '@wildshard/engine/script/decision';
 
 /** A spawn-script elite's brain: its row and its program (a test's reference, or the module the product names). */
 export interface ScriptEliteBrainLoan { readonly brain: Brain; readonly program: BrainProgram }
-const loans = new Map<string, () => ScriptEliteBrainLoan>();
-/** Lend the elite `id` its brain (a test's, until the shard's own rows carry one); the unlend. */
-export function lendScriptEliteBrain(id: string, loan: () => ScriptEliteBrainLoan): () => void {
+const loans = new Map<string, (host: SimHost) => ScriptEliteBrainLoan>();
+/** Lend the elite `id` its brain (a test's law, stood on the fight's host); the unlend. */
+export function lendScriptEliteBrain(id: string, loan: (host: SimHost) => ScriptEliteBrainLoan): () => void {
   if (loans.has(id)) throw new Error(`Elite ${id} already has a lent brain`);
   loans.set(id, loan);
   return () => { loans.delete(id); };
 }
 /** The brain the elite `id` fights by, if one is lent. */
-export function scriptEliteBrainLoan(id: string): ScriptEliteBrainLoan | undefined { return loans.get(id)?.(); }
+export function scriptEliteBrainLoan(id: string, host: SimHost): ScriptEliteBrainLoan | undefined { return loans.get(id)?.(host); }
 
 /** The view every spawn-script elite's brain names: a strike at the target (its other views are its cues and acts). */
 export const SCRIPT_ELITE_VIEWS = ['strike'] as const;
 /** The guest's acts beyond strikes and cues a brain may name as views (the Imperial Bull's). */
 export const SCRIPT_ELITE_ACTS = ['rise', 'release', 'rally', 'height'] as const;
-/**
- * The guest's reads format 0.116's frame has no name for, and the frame field each rides on these calls (fields a
- * spawn-script elite's brain never answers). Format 0.118's `script` piece names them (`script.<key>`).
- */
-export const SCRIPT_FRAME = { strikeTime: 'hitX', seed: 'hitY', lastHit: 'hitZ', targetYaw: 'headY', self: 'headX', target: 'headZ', distance: 'maxHp',
-  clock: 'scale', call: 'bodyY', callYaw: 'playerY', dusk: 'floorBody', night: 'floorPlayer' } as const;
+/** The guest's reads the frame had no names for: format 0.118's `script` piece names them (`script.<key>`). */
+export const SCRIPT_FRAME = { strikeTime: 'script.strikeTime', seed: 'script.seed', lastHit: 'script.lastHit', targetYaw: 'script.targetYaw', self: 'script.self',
+  target: 'script.target', distance: 'script.distance', clock: 'script.clock', call: 'script.call', callYaw: 'script.callYaw', dusk: 'script.dusk',
+  night: 'script.night' } as const;
 /** The guest's reads the frame carries (format `scriptAbiIds` read ops). */
 const READ = { x: 1, z: 3, yaw: 4, hpShare: 5, alive: 6, field: 7, distance: 8, nearestPlayer: 9, random: 12, strikeState: 16, spawnGroupAlive: 18 } as const;
 const OP = { move: 1, strike: 2, stop: 3, field: 4, spawn: 5, cue: 12, channel: 13 } as const;
@@ -65,6 +64,7 @@ function catalogue(rows: SpawnScriptRows): { readonly field: (id: string) => num
 export function scriptEliteBrain(loan: ScriptEliteBrainLoan, rows: SpawnScriptRows): DecisionBrain {
   const { brain, program } = loan, ids = catalogue(rows), V = BRAIN_VERBS;
   if (brain.elite !== true || !SCRIPT_ELITE_VIEWS.every(name => brain.views.includes(name))) throw new Error('A spawn-script elite\'s brain is an elite one with its views');
+  if (brain.script?.bank !== 'guest') throw new Error('A spawn-script elite\'s brain reads its guest and draws its stream (`script.bank` guest)');
   const prefix = brain.memory[0]?.field.split('.')[0] ?? '';
   const slotOf = (field: string): string => field.slice(prefix.length + 1);
   for (const slot of rows.script.state) if (!brain.memory.some(row => slotOf(row.field) === slot.name)) throw new Error(`A spawn-script elite's brain keeps no memory for its slot ${slot.name}`);

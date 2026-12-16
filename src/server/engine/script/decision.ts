@@ -130,6 +130,12 @@ function externalCommands(input: unknown): input is readonly DecisionExternalCom
 }
 function name(value: string): boolean { return /^[a-zA-Z_][a-zA-Z0-9_.-]*$/u.test(value) && !['__proto__', 'constructor', 'prototype'].includes(value); }
 function mix(input: number): number { let value = Math.imul(input ^ (input >>> 16), 0x7feb352d); value = Math.imul(value ^ (value >>> 15), 0x846ca68b); return (value ^ (value >>> 16)) >>> 0; }
+/** A guest's draw (read op 12): its seed words, binding, instance and counter, mixed (the v2 RNG's algorithm 2, which a
+ *  module in the guest's place draws in-module from the lent bank, HA18). */
+export function guestDraw(seed: readonly [number, number], binding: number, instance: number, counter: number): number {
+  return mix(mix(seed[0] ^ binding) ^ mix(seed[1] ^ instance) ^ mix(Math.floor(binding / 4294967296)) ^ mix(Math.floor(instance / 4294967296))
+    ^ mix(counter % 4294967296) ^ mix(Math.floor(counter / 4294967296))) / 4294967296;
+}
 function slotNumber(slot: DecisionStateSlot, value: number | boolean): number {
   const number = typeof value === 'boolean' ? Number(value) : value;
   check((slot.type === 'bool' || typeof value === 'number') && Number.isFinite(number) && (slot.type !== 'bool' || number === 0 || number === 1)
@@ -538,10 +544,7 @@ export class DecisionHost {
     if (op === 11) { this.id(row, 'timers', a); result = Math.max(0, ((row.timers[row.timerIds.indexOf(a)] ?? 0) - this.tick) / 60); }
     else if (op === 12) {
       check(integer(row.nextRng, 0, Number.MAX_SAFE_INTEGER - 1), 'RNG counter');
-      const seed = this.options.seed;
-      result = mix(mix(seed[0] ^ row.binding.id) ^ mix(seed[1] ^ row.binding.instance)
-        ^ mix(Math.floor(row.binding.id / 4294967296)) ^ mix(Math.floor(row.binding.instance / 4294967296))
-        ^ mix(row.nextRng % 4294967296) ^ mix(Math.floor(row.nextRng / 4294967296))) / 4294967296;
+      result = guestDraw(this.options.seed, row.binding.id, row.binding.instance, row.nextRng);
       row.nextRng++;
     } else result = this.options.world.read(op, a, b, row.context);
     check(Number.isFinite(result), 'nonfinite read');
