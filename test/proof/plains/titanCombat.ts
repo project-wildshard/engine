@@ -16,7 +16,7 @@ import {readArenaScriptData} from '../../../src/shared/game/boss/openArenaFight'
 import type {SimHost} from '../../../src/server/engine/sim';
 import type {ShardFolder} from '../../../src/shared/game/shardfile/shardFolder';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
-import {parseHeldSlots} from '@wildshard/format/heldArms';
+import {readHeldSlots} from '../../../src/shared/game/shardfile/armsSlots';
 import {nalatiPatrolOf} from '../../fixtures/plains-patrol-native';
 import { leadPlayer } from '@wildshard/engine/sim/leadPlayer';
 
@@ -117,7 +117,7 @@ export async function titanBowPilot(product:ShardFolder,host:SimHost,step:(comma
 
 export async function titanRidersPilot(product:ShardFolder,host:SimHost,step:(commands:readonly HeadlessCommand[])=>Promise<void>):Promise<void>{
  const titan=nalatiTitanOf(host),mount=mountedPlayerOf(host),patrol=nalatiPatrolOf(host);assert.ok(titan);assert.ok(mount);assert.ok(patrol);
- const slots=parseHeldSlots(await product.json('held/slots.json')),blade=slots.slots.find(row=>row.kind==='blade');assert.ok(blade);
+ const slots=await readHeldSlots(product,'held/slots.json'),blade=slots.slots.find(row=>row.kind==='blade');assert.ok(blade);
  const equipment=host.adapters.get('nalati.weapons'),encounter=host.adapters.get('nalati.titan');assert.ok(equipment);assert.ok(encounter);
  const weapon=()=>v.parse(v.object({slot:v.string(),blade:v.object({contacts:v.number()})}),snapshotValue(equipment));
  const support=()=>v.parse(v.object({support:v.array(v.tuple([v.number(),v.string()]))}),snapshotValue(encounter)).support;

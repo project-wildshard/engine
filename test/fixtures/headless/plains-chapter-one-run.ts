@@ -15,7 +15,7 @@ import {kingEntryInputs,kingPhaseInputs,kingHomeInputs,kingCheckpointSettleInput
 import {loadRapier} from '../../../src/shared/engine/physics/rapier';
 import { outputDescriptor } from '../../../src/shared/game/shardfile/outputDescriptor';
 import {parseCarriedQuest} from '@wildshard/format/questSteps';
-import {parseHeldSlots} from '@wildshard/format/heldArms';
+import {readHeldSlots} from '../../../src/shared/game/shardfile/armsSlots';
 import {HeldBowFileSchema} from '@wildshard/format/weaponProfiles';
 import {heldBowBase} from '../../../src/shared/game/weapons/heldBowBase';
 import {decodeSimSnapshot,decodeSimSnapshotBytes,snapshotSimHostBytes,serializeSimSnapshot,type SimSnapshotBytes} from '../../../src/shared/engine/sim/snapshot';
@@ -130,7 +130,7 @@ try{
   let bondTicks=0;
   if(stage==='bond'){assert.ok(inherited?.bondStart!==undefined);bondTicks=host.state.tick-inherited.bondStart;}
   const carvingInputs=async():Promise<Generator<readonly HeadlessCommand[]>>=>{
-    const slots=parseHeldSlots(await product.json('held/slots.json')),slot=slots.slots.find(row=>row.kind==='bow');assert.ok(slot);
+    const slots=await readHeldSlots(product,'held/slots.json'),slot=slots.slots.find(row=>row.kind==='bow');assert.ok(slot);
     const definition=v.parse(HeldBowFileSchema,await product.json(slot.file));
     return chapterCarvingInputs(host,slots,heldBowBase({bow:definition.bow,base:definition.base}));
   };
@@ -138,7 +138,7 @@ try{
     const king=nativeKingOf(host);assert.ok(king);const rows=await readNalatiKingData(product);
     if(stage==='king-entry')return kingEntryInputs(host,king.observe,rows);
     if(stage==='king-home')return kingHomeInputs(host,king.observe,rows);
-    return kingPhaseInputs(host,king.observe,rows,parseHeldSlots(await product.json('held/slots.json')),stage==='king-phase-one'?1:stage==='king-phase-two'?2:'victory');
+    return kingPhaseInputs(host,king.observe,rows,await readHeldSlots(product,'held/slots.json'),stage==='king-phase-one'?1:stage==='king-phase-two'?2:'victory');
   };
   const inputs=stage==='plains'?chapterCampInputs(host,product.shardfile.spawn):stage==='approach'?chapterApproachInputs(host):stage==='bond'?chapterBondInputs(host,bondTicks)
     :stage==='goat'?chapterGoatInputs(host,parseCarriedQuest(await product.json('quests/carried.json'))):stage==='return'?chapterReturnInputs(host):stage==='home'?chapterHomeInputs(host,true)

@@ -7,7 +7,7 @@ import {enterPracticeLoan,exitPracticeLoan,practiceViewDistance} from '../../src
 import {ARENA_LINEUP} from '../../src/client/engine/practice/lineup';
 import {fovForAspect} from '../../src/shared/engine/combat/blocks/melee';
 import {practiceRoomState} from '../../src/shared/engine/core/practiceRoomState';
-import {parseHeldSlots} from '@wildshard/format/heldArms';
+import {readHeldSlots} from '../../src/shared/game/shardfile/armsSlots';
 import {ItemCatalogue} from '../../src/shared/game/loadout/itemCatalogue';
 import type {PrepareHeadlessRuntime} from '../../src/server/host/headlessRuntime';
 import {prepareFolderPlan as prepareNalati} from '../../src/test/game/headlessNative';
@@ -32,7 +32,7 @@ const Saved=v.strictObject({version:v.literal(1),frames:v.pipe(v.array(Frame),v.
  * spawn goes through the shared entry kernel; no input supplies a pose, slot
  * grant or ammo. Room/dummy collision and firearm shots are not implemented. */
 export const prepareHeadlessRuntime:PrepareHeadlessRuntime=async preparation=>{
-  const base=await prepareNalati(preparation),slots=parseHeldSlots(await preparation.product.json('held/slots.json'));
+  const base=await prepareNalati(preparation),slots=await readHeldSlots(preparation.product,'held/slots.json');
   const catalogue=new ItemCatalogue(preparation.shard.items),rows=new Map(slots.slots.filter(row=>row.kind!=='tool').map(row=>[row.id,catalogue.equipment(row.item)]));
   const primary=rows.get(slots.equipment.primary),rifle=slots.equipment.rifle===undefined?undefined:rows.get(slots.equipment.rifle);
   if(primary===undefined||rifle===undefined)throw new Error('Practice proof requires the admitted primary and rifle');

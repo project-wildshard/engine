@@ -6,7 +6,7 @@ import {Vector3} from 'three';
 import * as v from 'valibot';
 import {decodeSimSnapshot,snapshotSimHost,serializeSimSnapshot} from '../../../src/shared/engine/sim/snapshot';
 import {canonicalSimDigest} from '../../../src/test/engine/simState';
-import {parseHeldSlots} from '@wildshard/format/heldArms';
+import {readHeldSlots} from '../../../src/shared/game/shardfile/armsSlots';
 import {PolearmRowsSchema} from '@wildshard/format/heldMelee';
 import type {HeadlessCommand,HeadlessEffect,HeadlessTapePartReport} from '../../../src/shared/host/tickProtocol';
 import {beginFolderSession} from './folderSession';
@@ -21,7 +21,7 @@ const {resident,product,mount,pack,ridden,riddenHealth,move,reins}=await earnNal
 let replay:Awaited<ReturnType<Awaited<ReturnType<typeof beginFolderSession>>['ready']>>|undefined;
 let stopReplay:(()=>Promise<void>)|undefined;
 try{
-  const host=resident.host,slots=parseHeldSlots(await product.json('held/slots.json'));
+  const host=resident.host,slots=await readHeldSlots(product,'held/slots.json');
   const slot=slots.slots.find(row=>row.kind==='polearm');assert.ok(slot);assert.equal(slot.kind,'polearm');
   if(slot.kind!=='polearm')throw new Error('Missing actual mounted spear');
   const spear=v.parse(PolearmRowsSchema,await product.json(slot.file));

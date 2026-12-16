@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as v from 'valibot';
 import {Vector3} from 'three';
 import {ThrownWeaponProfileSchema} from '@wildshard/format/weaponProfiles';
-import {parseHeldSlots} from '@wildshard/format/heldArms';
+import {readHeldSlots} from '../../../src/shared/game/shardfile/armsSlots';
 import {nativeGroupCollection} from '../../../src/server/game/shardfile/groupRuntime';
 import {runNativeHeadlessTape} from '../../../src/shared/host/headlessTape';
 import type {HeadlessCommand} from '../../../src/shared/host/tickProtocol';
@@ -19,7 +19,7 @@ const {resident,product,population,checkpoint,checkpointTick}=await earnNalatiPa
 ]);
 let replay:Awaited<ReturnType<Awaited<ReturnType<typeof beginFolderSession>>['ready']>>|undefined;
 try{
-  const slots=parseHeldSlots(await product.json('held/slots.json')),slot=slots.slots.find(row=>row.kind==='polearm');assert.ok(slot);
+  const slots=await readHeldSlots(product,'held/slots.json'),slot=slots.slots.find(row=>row.kind==='polearm');assert.ok(slot);
   const item=product.shardfile.items.rows.find(row=>row.id===slot.item);assert.ok(item?.kind==='weapon');
   const thrown=v.parse(ThrownWeaponProfileSchema,item.profile);
   const frames:HeadlessCommand[][]=[];

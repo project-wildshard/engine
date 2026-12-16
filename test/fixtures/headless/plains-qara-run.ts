@@ -13,7 +13,7 @@ import {loadRapier} from '../../../src/shared/engine/physics/rapier';
 import {canonicalSimDigest} from '../../../src/test/engine/simState';
 import {decodeSimSnapshot,snapshotSimHost,serializeSimSnapshot} from '../../../src/shared/engine/sim/snapshot';
 import {HeldBowFileSchema} from '@wildshard/format/weaponProfiles';
-import {parseHeldSlots} from '@wildshard/format/heldArms';
+import {readHeldSlots} from '../../../src/shared/game/shardfile/armsSlots';
 import {heldBowBase} from '../../../src/shared/game/weapons/heldBowBase';
 import {bowLaunchSpeed} from '../../../src/shared/game/weapons/bowLaw';
 import {runNativeHeadlessTape,type HeadlessTapeObservation} from '../../../src/shared/host/headlessTape';
@@ -193,7 +193,7 @@ try{
   const captain=qara.captain();assert.ok(captain);
   assert.equal(weaponState().bolts,0,'the preceding real fight exhausted the quiver');
   if(captain.alive){
-    const slots=parseHeldSlots(await product.json('held/slots.json')),blade=slots.slots.find(row=>row.kind==='blade');assert.ok(blade);
+    const slots=await readHeldSlots(product,'held/slots.json'),blade=slots.slots.find(row=>row.kind==='blade');assert.ok(blade);
     for(let swaps=0;swaps<slots.registration.length&&weaponState().slot!==blade.id;swaps++)
       await step([...idle,{kind:'script',actorId:'nalati.weapon.swap',value:1}]);
     assert.equal(weaponState().slot,blade.id,'empty arrows require a real weapon swap, not an ammo grant');
