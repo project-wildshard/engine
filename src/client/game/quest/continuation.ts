@@ -1,6 +1,6 @@
 /** Client-only entered continuation. Native inventory, flags, geometry and
  * saves keep their original owners; no content factory crosses this host. */
-import { pagePartOrFile } from '../../../shared/game/quest/tablePageParts';
+import { pagePartOrFile, questCompositionRows } from '../../../shared/game/quest/tablePageParts';
 import * as v from 'valibot';
 import { QuestContinuationSchema, parseQuestContinuationDocument } from '@wildshard/format/questContinuation';
 import { CollectionDisplaysSchema } from '@wildshard/format/collectionDisplay';
@@ -47,8 +47,9 @@ export async function installQuestContinuation(ctx: ShardContext, input: unknown
 
 /** Finite entry dispatch. The admitted file owns quest and collection ids; no
  * repeated ids or callables are supplied by the client-plan row. */
-export async function installQuestContinuationFile(ctx:ShardContext,file:string):Promise<void> {
-  const input=await ctx.product.json(file);
+// HOST-AUDIT HA19 (lane dw-quests, 0.118): the plan row's page file, or the quest table's `pages` row it names
+export async function installQuestContinuationFile(ctx:ShardContext,entry:{readonly file?:string;readonly table?:string}):Promise<void> {
+  const input=await questCompositionRows(ctx.product,entry);
   if(ended(ctx))throw new Error('Quest continuation owner ended during read');
   const row=parseQuestContinuationDocument(input);
   requireClientPlaceSetsBound(ctx);

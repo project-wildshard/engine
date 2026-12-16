@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { pagePartOrFile, tablePagePart } from '../src/shared/game/quest/tablePageParts';
+import { pageEntryAdmitted, pagePartOrFile, tablePagePart } from '../src/shared/game/quest/tablePageParts';
 import { startQuestPageReads } from '../src/shared/game/quest/pageReads';
 import { tableInteractionsRead } from '../src/shared/game/quest/tableRuntime';
 import { serverDiscoveries } from '../src/server/game/quest/serverPlaces';
@@ -47,4 +47,14 @@ test('dw-quests page sources: only a read of the table\'s interactions row is th
   expect(tableInteractionsRead({ section: 'quests/quests', path: ['quests', 'interactions', '0'] })).toBe(true);
   expect(tableInteractionsRead({ section: 'quests/quests', path: ['quests', 'interactionSources', '0', 'source', 'constants', 'interact'] })).toBe(false);
   expect(tableInteractionsRead({ file: 'quests/interaction-source.json', path: ['constants', 'interact'] })).toBe(false);
+});
+
+test('dw-quests page sources: an entry row is admitted by its file or by the quest table it names', () => {
+  const files = product({ 'quests/page-composition.json': {} });
+  expect(pageEntryAdmitted(files, { file: 'quests/page-composition.json' })).toBe(true);
+  expect(pageEntryAdmitted(files, { file: 'quests/other.json' })).toBe(false);
+  expect(pageEntryAdmitted(files, { table: 'isle.page' })).toBe(true);
+  expect(pageEntryAdmitted({ ...files, has: () => false }, { table: 'isle.page' })).toBe(false);
+  expect(pageEntryAdmitted(files, {})).toBe(false);
+  expect(pageEntryAdmitted(files, { file: 'quests/page-composition.json', table: 'isle.page' })).toBe(false);
 });

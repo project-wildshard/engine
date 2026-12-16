@@ -26,8 +26,8 @@ test('continuation admission requires the named file before its compiled host ca
 
 test('the finite continuation delegates its exact file before ordinary declared play rows', async () => {
   const f = fixture(), order: string[] = [];
-  const install = vi.spyOn(continuation, 'installQuestContinuationFile').mockImplementation((ctx, file) => {
-    expect(ctx).toBe(f.ctx); expect(file).toBe('continuation.json'); order.push('continuation'); return Promise.resolve();
+  const install = vi.spyOn(continuation, 'installQuestContinuationFile').mockImplementation((ctx, entry) => {
+    expect(ctx).toBe(f.ctx); expect(entry).toEqual({ kind: 'quest.continuation', file: 'continuation.json' }); order.push('continuation'); return Promise.resolve();
   });
   const tail = vi.spyOn(CLIENT_FEATURES['debug.expose'], 'install').mockImplementation(() => { order.push('tail'); });
   try {

@@ -54,8 +54,9 @@ export async function installEntryQuestComposition(ctx: ShardContext, row: Extra
     return { ids: equipmentRow, animals, page: rangedPage(ctx.scope, equipmentRow.ranged) };
   })();
   const figures = figureRow === undefined ? null : await (async () => {
+    // HOST-AUDIT HA19 (lane dw-quests, 0.118): figures with no file read the composition's own page rows
     const files = questFigureFiles(figureRow);
-    const input = files.figures === row.file ? rows : await ctx.product.json(files.figures); check();
+    const input = files.figures === undefined || files.figures === row.file ? rows : await ctx.product.json(files.figures); check();
     const catalogue = await FolderFigureCatalogue.fromFolder(ctx.product, files.catalogue, residentWorldScope(ctx)); check();
     const modelRows = await ctx.product.json(files.models); check();
     return { input: parseQuestFiguresDocument(input), catalogue, models: defineWorldSceneCatalogue(modelRows) };

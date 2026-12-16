@@ -6,7 +6,7 @@ import { runtimeTierLimits } from '../../../shared/game/shardfile/runtimeTier';
 import { QuestRuntimeFileSchema } from '@wildshard/format/questRuntime';
 import { tableQuestSpawn } from '../../../shared/game/quest/tableSpawns';
 // HOST-AUDIT HA19 (lane quest-page, 0.118): a quest table page row with its entry installs with no plan row
-import { withTablePages } from '../../../shared/game/quest/tablePageParts';
+import { pageEntryAdmitted, withTablePages } from '../../../shared/game/quest/tablePageParts';
 import { checkClientPlanModules } from './clientModules';
 import { entryOwner as declaredOwner } from '../../../shared/game/shardfile/entryOwners';
 import { prepareClientReturnModules } from './clientReturnModules';
@@ -189,12 +189,12 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
   'quest.continuation': { phase: 'play', rank: 0, lifetime: 'entered', sections: [], install: async (ctx, row) => {
     if (row.kind !== 'quest.continuation') throw new Error('Invalid quest continuation feature');
     const { installQuestContinuationFile } = await import('../quest/continuation');
-    await installQuestContinuationFile(ctx, row.file);
+    await installQuestContinuationFile(ctx, row);
   } },
   'quest.world': { phase: 'prepare-play', rank: 15, lifetime: 'entered', sections: [], install: async (ctx, row) => {
     if (row.kind !== 'quest.world') throw new Error('Invalid quest world feature');
     const { prepareQuestWorldEntry } = await import('./questWorld');
-    await prepareQuestWorldEntry(ctx, row.file, row.ambient);
+    await prepareQuestWorldEntry(ctx, row, row.ambient);
   } },
   'quest.reference': { phase: 'world', rank: 55, lifetime: 'entered', sections: [], install: async (ctx, row) => {
     if (row.kind !== 'quest.reference') throw new Error('Invalid quest reference feature');
@@ -515,8 +515,9 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     for(const row of plan.features)if(row.kind==='bag.finds'&&(!product.hasFile(row.file)||!product.shardfile.quests.quests.some(quest=>quest.id===row.quest)))throw new Error('Finds require their admitted file and quest');
     for (const row of plan.features) {
       if (row.kind === 'quest.chapter-view' && (!product.hasFile(row.chapterView) || !product.hasFile(row.story))) throw new Error('Chapter view requires its admitted content and story files');
-      if (row.kind === 'quest.continuation' && !product.hasFile(row.file)) throw new Error('Quest continuation requires its admitted data file');
-      if ((row.kind === 'quest.world' || row.kind === 'held.ranged-page') && !product.hasFile(row.file)) throw new Error('Entry preparation requires its admitted data file');
+      // HOST-AUDIT HA19 (lane dw-quests, 0.118): a page entry names its file or the quest table's `pages` row
+      if (row.kind === 'quest.continuation' && !pageEntryAdmitted(product, row)) throw new Error('Quest continuation requires its admitted data file');
+      if ((row.kind === 'quest.world' && !pageEntryAdmitted(product, row)) || (row.kind === 'held.ranged-page' && !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
       // HOST-AUDIT HA19 (0.117): a composition names its file or the quest table's `pages` row
       if (row.kind === 'quest.composition' && (row.file === undefined ? row.table === undefined || !product.has('quests/quests') : row.table !== undefined || !product.hasFile(row.file))) throw new Error('Entry preparation requires its admitted data file');
       if (row.kind === 'quest.composition') {

@@ -1,19 +1,30 @@
 diff --git a/src/format/clientPlan.ts b/src/format/clientPlan.ts
-index af345df8..274e4657 100644
+index af345df8..678da394 100644
 --- a/src/format/clientPlan.ts
 +++ b/src/format/clientPlan.ts
-@@ -21,6 +21,8 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
+@@ -21,6 +21,12 @@ import { ClientHeldMeleeSchema, ClientQuestPageSchema, ClientPlayerEnterSchema,
  const finite=v.pipe(v.number(),v.finite()),rgb=v.tuple([finite,finite,finite]);
  const label=v.pipe(v.string(),v.minLength(1),v.maxLength(512));
  const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128), v.regex(/^[a-zA-Z][a-zA-Z0-9.-]*$/u));
++// HOST-AUDIT HA19 (lane dw-quests, 0.118): a page's entry row names its composition `file` or `pages` row (`table`), once
++const pageFile = v.exactOptional(label), pageRow = v.exactOptional(id);
++const questContinuationRow = v.pipe(v.strictObject({ kind: v.literal('quest.continuation'), file: pageFile, table: pageRow }), v.check((row): boolean => (row.file === undefined) !== (row.table === undefined), 'a page entry names its file or its table row'));
++const questWorldRow = v.pipe(v.strictObject({ kind: v.literal('quest.world'), file: pageFile, table: pageRow, ambient: v.exactOptional(id) }), v.check((row): boolean => (row.file === undefined) !== (row.table === undefined), 'a page entry names its file or its table row'));
 +// HOST-AUDIT HA22 (HA11, HA13): a quest composition's figure rows, and the catalogue and model rows it reads them by
-+const questFigureFiles=v.strictObject({ file: label, draws: id, catalogue: v.exactOptional(label), models: v.exactOptional(label) });
++const questFigureFiles=v.strictObject({ file: pageFile, draws: id, catalogue: v.exactOptional(label), models: v.exactOptional(label) });
  /** A page-mode texture cap (game/shard/pagePolicy pageModeCap): inputs through `through` are held to `max`. */
  const PageCapSchema = v.strictObject({ through: v.pipe(finite, v.minValue(0)), max: v.pipe(finite, v.minValue(0)) });
  const attribute = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[_a-zA-Z][_a-zA-Z0-9]*$/u));
-@@ -120,10 +122,13 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+@@ -115,15 +121,19 @@ export const ClientFeatureSchema: v.GenericSchema<ClientFeatureInput, ClientFeat
+   v.strictObject({ kind: v.literal('taming.entry'), riding: id, publish: id, object: v.exactOptional(id) }),
+   v.strictObject({ kind: v.literal('elite.entry'), owner: id, adventure: id, body: id, rock: v.strictObject({ x: finite, z: finite, top: finite }), taming: v.exactOptional(id) }),
+   v.strictObject({ kind: v.literal('quest.chapter-view'), chapterView: label, story: label, arena: id, fight: id, taming: v.exactOptional(id) }),
+-  v.strictObject({ kind: v.literal('quest.continuation'), file: label }),
++  questContinuationRow,
+   v.strictObject({ kind: v.literal('quest.views'), file: label }),
    v.strictObject({ kind: v.literal('view.program'), id, rows: ViewProgramSchema, module: label }),
-   v.strictObject({ kind: v.literal('quest.world'), file: label, ambient: v.exactOptional(id) }),
+-  v.strictObject({ kind: v.literal('quest.world'), file: label, ambient: v.exactOptional(id) }),
++  questWorldRow,
    v.strictObject({ kind: v.literal('quest.reference'), id }),
 -  v.strictObject({ kind: v.literal('quest.composition'), id, file: label,
 +  // HOST-AUDIT HA19 (0.117): `table` names the quest table's `pages` row in place of the page composition `file`
@@ -22,34 +33,45 @@ index af345df8..274e4657 100644
 -    figures: v.exactOptional(v.strictObject({ file: label, draws: id })), reference: v.exactOptional(id) }),
 -  v.strictObject({ kind: v.literal('quest.spawns'), id, source: QuestRuntimeFileSchema, quest: id, animals: id, sounds: id }),
 +    // HOST-AUDIT HA22 (HA11, HA13): the row names its figure catalogue and model rows; absent, the old fixed names
++    // HOST-AUDIT HA19 (lane dw-quests, 0.118): figures with no `file` read the composition's own page rows
 +    figures: v.exactOptional(questFigureFiles), reference: v.exactOptional(id) }),
 +  // HOST-AUDIT HA19 (0.117): `spawn` names the quest table's spawn row in place of the runtime file's `spawns`
 +  v.strictObject({ kind: v.literal('quest.spawns'), id, source: v.exactOptional(QuestRuntimeFileSchema), spawn: v.exactOptional(id), quest: id, animals: id, sounds: id }),
    v.strictObject({kind:v.literal('world.water'),rows:v.pipe(v.array(v.union([v.strictObject({id,surface:WaterSurfaceSchema,geometry:v.pipe(v.string(),v.minLength(1),v.maxLength(256))}),v.strictObject({id,surface:WaterSurfaceSchema,draw:WaterDrawSchema})])),v.minLength(1),v.maxLength(8),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length))}),
    v.strictObject({ kind: v.literal('world.scenes') }),
    v.strictObject({ kind: v.literal('world.baked'), rows: v.pipe(v.array(BakedTilesSchema), v.minLength(1), v.maxLength(4), v.check(rows => new Set(rows.map(row => row.id)).size === rows.length, 'unique baked tile ids')) }),
-@@ -186,9 +191,9 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
-   string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
+@@ -183,12 +193,12 @@ export type ClientFeatureInput = { kind: 'strings.register'; } | { kind: 'conten
+   'held-finishes'; } | { kind: 'taming.entry'; riding: string; publish: string; object?: string; } | { kind:
+   'elite.entry'; owner: string; adventure: string; body: string; rock: { x: number; z: number; top: number; };
+   taming?: string; } | { kind: 'quest.chapter-view'; chapterView: string; story: string; arena: string; fight:
+-  string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
++  string; taming?: string; } | { kind: 'quest.continuation'; file?: string; table?: string; } | { kind: 'quest.views'; file:
    string; } | { kind: 'view.program'; id: string; rows: v.InferInput<typeof ViewProgramSchema>; module: string;
-   } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
+-  } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
 -  kind: 'quest.composition'; id: string; file: string; equipment?: { ranged: string; animals: string; sounds:
 -  string; }; figures?: { file: string; draws: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
 -  string; source: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
++  } | { kind: 'quest.world'; file?: string; table?: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
 +  kind: 'quest.composition'; id: string; file?: string; table?: string; equipment?: { ranged: string; animals: string; sounds:
-+  string; }; figures?: { file: string; draws: string; catalogue?: string; models?: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
++  string; }; figures?: { file?: string; draws: string; catalogue?: string; models?: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
 +  string; source?: string; spawn?: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
    id: string; surface: v.InferInput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferInput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferInput<typeof BakedSourceSchema>;
    desktop: v.InferInput<typeof BakedSourceSchema>; }; attributes: Record<string, string>; level: number; floor?:
-@@ -246,9 +251,9 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
-   string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
+@@ -243,12 +253,12 @@ export type ClientFeatureRow = { kind: 'strings.register'; } | { kind: 'content.
+   'held-finishes'; } | { kind: 'taming.entry'; riding: string; publish: string; object?: string; } | { kind:
+   'elite.entry'; owner: string; adventure: string; body: string; rock: { x: number; z: number; top: number; };
+   taming?: string; } | { kind: 'quest.chapter-view'; chapterView: string; story: string; arena: string; fight:
+-  string; taming?: string; } | { kind: 'quest.continuation'; file: string; } | { kind: 'quest.views'; file:
++  string; taming?: string; } | { kind: 'quest.continuation'; file?: string; table?: string; } | { kind: 'quest.views'; file:
    string; } | { kind: 'view.program'; id: string; rows: v.InferOutput<typeof ViewProgramSchema>; module: string;
-   } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
+-  } | { kind: 'quest.world'; file: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
 -  kind: 'quest.composition'; id: string; file: string; equipment?: { ranged: string; animals: string; sounds:
 -  string; }; figures?: { file: string; draws: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
 -  string; source: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
++  } | { kind: 'quest.world'; file?: string; table?: string; ambient?: string; } | { kind: 'quest.reference'; id: string; } | {
 +  kind: 'quest.composition'; id: string; file?: string; table?: string; equipment?: { ranged: string; animals: string; sounds:
-+  string; }; figures?: { file: string; draws: string; catalogue?: string; models?: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
++  string; }; figures?: { file?: string; draws: string; catalogue?: string; models?: string; }; reference?: string; } | { kind: 'quest.spawns'; id:
 +  string; source?: string; spawn?: string; quest: string; animals: string; sounds: string; } | { kind: 'world.water'; rows: ({
    id: string; surface: v.InferOutput<typeof WaterSurfaceSchema>; geometry: string; } | { id: string; surface:
    v.InferOutput<typeof WaterSurfaceSchema>; draw: { grid: { phone: v.InferOutput<typeof BakedSourceSchema>;
@@ -89,6 +111,35 @@ index 0c85d3f1..f9e972be 100644
      readSpots: flag, nativeFeats: flag, barter: flag, restoring: flag,
      // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
      placed: flag,
+diff --git a/src/format/nativeQuestComposition.ts b/src/format/nativeQuestComposition.ts
+index 92436786..bd3f5f7a 100644
+--- a/src/format/nativeQuestComposition.ts
++++ b/src/format/nativeQuestComposition.ts
+@@ -13,7 +13,7 @@ const transitions = v.strictObject({ ids: v.pipe(v.array(v.string()), v.maxLengt
+ });
+ /** One renderer-free composition frame over the existing native owners. Facets
+  * select mechanics; phase and save order retain the caller's admitted wire. */
+-export const NativeQuestCompositionSchema: v.GenericSchema<NativeQuestCompositionRowsInput, NativeQuestCompositionRows> = v.strictObject({
++const CompositionObject = v.strictObject({
+   step: key, cable: key, eye: n, counts: v.picklist(['all', 'declared']), phases: v.pipe(v.array(phase), v.minLength(1)),
+   saved: v.strictObject({ names: v.record(key, key), snapshot: v.array(saved), restore: v.array(saved), optional: v.array(saved) }),
+   bounds: v.exactOptional(v.strictObject({ rows: v.pipe(integer, v.minValue(1), v.maxValue(64)), items: v.exactOptional(v.pipe(integer, v.maxValue(64))), ordered: v.exactOptional(v.boolean()) })),
+@@ -36,6 +36,15 @@ export const NativeQuestCompositionSchema: v.GenericSchema<NativeQuestCompositio
+   chapter: v.exactOptional(ChapterDirectorSchema),
+   lead: v.exactOptional(v.strictObject({ step: key, target: key })),
+ });
++/** HOST-AUDIT HA19 (lane quest-wasm-3, 0.118): the parts the quest table's `servers` row holds as the owners' rows. */
++const OWNER_PARTS = ['reading', 'board', 'trade', 'lead', 'chapter'] as const;
++type OwnerPart = (typeof OWNER_PARTS)[number];
++/** The composition, and (HOST-AUDIT HA19, lane quest-wasm-3, 0.118) its frame: the host's own wiring (its step, cable,
++ *  eye, counts, phases, saved envelope, transitions, effects and facets) without the owners' rows. The quest table's
++ *  `servers` row holds the frame, so no zone ships a composition rows file. */
++export const NativeQuestCompositionSchema: v.GenericSchema<NativeQuestCompositionRowsInput, NativeQuestCompositionRows> = CompositionObject,
++  NativeQuestFrameSchema: v.GenericSchema<Omit<NativeQuestCompositionRowsInput, OwnerPart>, Omit<NativeQuestCompositionRows, OwnerPart>> =
++    v.omit(CompositionObject, OWNER_PARTS);
+ /** Closed rows over actual native mechanics, with no authored executable ports. */
+ 
+ /** Admit role/phase identities and dependencies before allocating any owner. */
 diff --git a/src/format/outputFields.ts b/src/format/outputFields.ts
 index afb3cf8a..f92cf676 100644
 --- a/src/format/outputFields.ts
@@ -321,116 +372,690 @@ index 41633a9b..472939b7 100644
      source: '@wildshard/format/weaponProfiles#HeldBowFileSchema', reader: 'src/game/loadout/claims.ts' },
 diff --git a/src/format/quest-page-parts.ts b/src/format/quest-page-parts.ts
 new file mode 100644
-index 00000000..a80b38ff
+index 00000000..c27a68b6
 --- /dev/null
 +++ b/src/format/quest-page-parts.ts
-@@ -0,0 +1,32 @@
-+import * as v from 'valibot';
-+import { ChapterDirectorSchema } from './chapterDirector.ts';
-+import { QuestTraderSchema } from './namedJsonContracts.ts';
-+import { QuestPageInteractionsSchema } from './questInteractions.ts';
-+import { QuestPageCompositionSchema } from './questPageComposition.ts';
-+import { QuestServiceActionsSchema } from './questSteps.ts';
-+import { QuestStorySchema } from './questStory.ts';
+@@ -0,0 +1,171 @@
++// oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/max-nested-calls -- valibot's output rows have mutable types and nothing here writes them; a valibot schema nests its pipes
++import {
++  array,
++  check,
++  exactOptional,
++  maxLength,
++  minLength,
++  pipe,
++  strictObject,
++  string,
++} from 'valibot'
++
++import { ChapterDirectorSchema } from './chapterDirector.ts'
++import { QuestTraderSchema } from './namedJsonContracts.ts'
++import { QuestPageInteractionsSchema } from './questInteractions.ts'
++import { QuestInteractionSourceSchema } from './questInteractionSource.ts'
++import { QuestPageCompositionSchema } from './questPageComposition.ts'
++import { QuestHintRowsSchema, QuestServiceActionsSchema } from './questSteps.ts'
++import { AdventureContentSchema, QuestStorySchema } from './questStory.ts'
++
++import type { GenericSchema } from 'valibot'
++
++const ONE = 1
++const MAX_SMALL = 16
++const MAX_ID = 128
++const MAX_TEXT = 256
 +
 +/** HOST-AUDIT HA19 (lane ha19-3, 0.117): a quest page's named files as quest table rows, one per file, each under an id
 + *  and holding exactly what the file held, admitted by the file's own schema. The rows' words (owners, actions, flags,
 + *  a stall's goods) are the zone's data; the table names none of them. In a module of their own, as the runtime parts are
 + *  (`quest-runtime-parts.ts`), so the quest table names them without a cycle. */
-+const id = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
++const id = pipe(string(), minLength(ONE), maxLength(MAX_ID))
 +
 +/** A stall's catalogue, the trader and the shop read it (the stall file's rows). */
-+export interface QuestTableStall { id: string; stall: unknown }
-+export const QuestTableStallSchema: v.GenericSchema<unknown, QuestTableStall> = v.strictObject({ id, stall: QuestTraderSchema });
++interface QuestTableStall {
++  id: string
++  stall: unknown
++}
++const QuestTableStallSchema: GenericSchema<unknown, QuestTableStall> =
++  strictObject({ id, stall: QuestTraderSchema })
 +/** A page's service actions, what each named service does (the services file's rows). */
-+export interface QuestTableServices { id: string; actions: unknown }
-+export const QuestTableServicesSchema: v.GenericSchema<unknown, QuestTableServices> = v.strictObject({ id, actions: QuestServiceActionsSchema });
++interface QuestTableServices {
++  id: string
++  actions: unknown
++}
++const QuestTableServicesSchema: GenericSchema<unknown, QuestTableServices> =
++  strictObject({ id, actions: QuestServiceActionsSchema })
 +/** A chapter's director, its caption, reward and timeline (the chapter director file's rows). */
-+export interface QuestTableDirector { id: string; director: unknown }
-+export const QuestTableDirectorSchema: v.GenericSchema<unknown, QuestTableDirector> = v.strictObject({ id, director: ChapterDirectorSchema });
++interface QuestTableDirector {
++  id: string
++  director: unknown
++}
++const QuestTableDirectorSchema: GenericSchema<unknown, QuestTableDirector> =
++  strictObject({ id, director: ChapterDirectorSchema })
 +/** A page's story, its quest and its chapters (the story file's rows). */
-+export interface QuestTableStory { id: string; story: unknown }
-+export const QuestTableStorySchema: v.GenericSchema<unknown, QuestTableStory> = v.strictObject({ id, story: QuestStorySchema });
++interface QuestTableStory {
++  id: string
++  story: unknown
++}
++const QuestTableStorySchema: GenericSchema<unknown, QuestTableStory> =
++  strictObject({ id, story: QuestStorySchema })
 +/** A page interaction program, its actions, bindings and prompts over the page's lent owners (a page file's rows). */
-+export interface QuestTablePageInteractions { id: string; page: unknown }
-+export const QuestTablePageInteractionsSchema: v.GenericSchema<unknown, QuestTablePageInteractions> = v.strictObject({ id, page: QuestPageInteractionsSchema });
-+/** A quest page's composition rows (the page composition file's rows), which a `quest.composition` plan row names. */
-+export interface QuestTablePage { id: string; rows: unknown }
-+export const QuestTablePageSchema: v.GenericSchema<unknown, QuestTablePage> = v.strictObject({ id, rows: QuestPageCompositionSchema });
++interface QuestTablePageInteractions {
++  id: string
++  page: unknown
++}
++const QuestTablePageInteractionsSchema: GenericSchema<
++  unknown,
++  QuestTablePageInteractions
++> = strictObject({ id, page: QuestPageInteractionsSchema })
++/** HOST-AUDIT HA19 (lane quest-page, 0.118): what a page row's entry borrows and lends, so no plan row names the page or
++ *  its spawns: the equipment owners it lends (ranged, animals, sounds), its placed figures, the places reference it
++ *  publishes to, and the table spawns it draws on its animals and sounds, each under the owner id its moments carry. */
++interface QuestTablePageEntry {
++  equipment?: { ranged: string; animals: string; sounds: string }
++  figures?: { file: string; draws: string }
++  reference?: string
++  spawns?: { id: string; spawn: string }[]
++}
++const label = pipe(string(), minLength(ONE), maxLength(MAX_TEXT))
++const QuestTablePageEntrySchema: GenericSchema<unknown, QuestTablePageEntry> =
++  pipe(
++    strictObject({
++      equipment: exactOptional(
++        strictObject({ ranged: id, animals: id, sounds: id }),
++      ),
++      figures: exactOptional(strictObject({ file: label, draws: id })),
++      reference: exactOptional(id),
++      spawns: exactOptional(
++        pipe(
++          array(strictObject({ id, spawn: id })),
++          minLength(ONE),
++          maxLength(MAX_SMALL),
++          check(
++            (rows): boolean =>
++              new Set(rows.map((row): string => row.id)).size === rows.length,
++            'unique page spawn owners',
++          ),
++        ),
++      ),
++    }),
++    check(
++      (entry): boolean =>
++        entry.spawns === undefined || entry.equipment !== undefined,
++      'page spawns draw on its equipment',
++    ),
++  )
++/** A quest page's composition rows (the page composition file's rows), which a `quest.composition` plan row names, or
++ *  which install by themselves when the row carries its `entry` (0.118). */
++interface QuestTablePage {
++  id: string
++  rows: unknown
++  entry?: QuestTablePageEntry
++}
++const QuestTablePageSchema: GenericSchema<unknown, QuestTablePage> =
++  strictObject({
++    id,
++    rows: QuestPageCompositionSchema,
++    entry: exactOptional(QuestTablePageEntrySchema),
++  })
++
++// HOST-AUDIT HA19 (lane dw-quests, 0.118): the rest of a quest page's named files, one row each in the file's own schema
++/** A page's interaction source, the interactables and their prompt spots (the assembly file's rows); the server
++ *  composition reads its interactables by section path. */
++interface QuestTableInteractionSource {
++  id: string
++  source: unknown
++}
++const QuestTableInteractionSourceSchema: GenericSchema<
++  unknown,
++  QuestTableInteractionSource
++> = strictObject({ id, source: QuestInteractionSourceSchema })
++/** A page's discovery list, its places and counted finds (the discovery file's rows). */
++interface QuestTableDiscovery {
++  id: string
++  discovery: unknown
++}
++const QuestTableDiscoverySchema: GenericSchema<unknown, QuestTableDiscovery> =
++  strictObject({ id, discovery: AdventureContentSchema })
++/** A page's first hints, what it scans for and says (the hints file's rows). */
++interface QuestTableHints {
++  id: string
++  hints: unknown
++}
++const QuestTableHintsSchema: GenericSchema<unknown, QuestTableHints> =
++  strictObject({ id, hints: QuestHintRowsSchema })
++
++export {
++  QuestTableStallSchema,
++  QuestTableServicesSchema,
++  QuestTableDirectorSchema,
++  QuestTableStorySchema,
++  QuestTablePageInteractionsSchema,
++  QuestTablePageEntrySchema,
++  QuestTablePageSchema,
++  QuestTableInteractionSourceSchema,
++  QuestTableDiscoverySchema,
++  QuestTableHintsSchema,
++}
++export type {
++  QuestTableStall,
++  QuestTableServices,
++  QuestTableDirector,
++  QuestTableStory,
++  QuestTablePageInteractions,
++  QuestTablePageEntry,
++  QuestTablePage,
++  QuestTableInteractionSource,
++  QuestTableDiscovery,
++  QuestTableHints,
++}
 diff --git a/src/format/quest-runtime-parts.ts b/src/format/quest-runtime-parts.ts
 new file mode 100644
-index 00000000..a2f7d821
+index 00000000..85f8e004
 --- /dev/null
 +++ b/src/format/quest-runtime-parts.ts
-@@ -0,0 +1,68 @@
-+import * as v from 'valibot';
-+import { ReturnProgramWireDocumentSchema, type ReturnProgramDocumentInput } from './returnProgramDocument.ts';
-+import { QuestStepRowsSchema, QuestLeadPageSchema } from './questSteps.ts';
-+import { NpcDialogueRowSchema } from './npcs.ts';
+@@ -0,0 +1,503 @@
++// oxlint-disable typescript/prefer-readonly-parameter-types, eslint/max-lines, unicorn/max-nested-calls, eslint/id-length -- valibot's output rows have mutable types and nothing here writes them; the runtime parts read as one; a valibot schema nests its pipes; x, y, z, w and h are the wire's own keys
++import {
++  array,
++  boolean,
++  check,
++  exactOptional,
++  finite,
++  integer,
++  literal,
++  maxEntries,
++  maxLength,
++  maxValue,
++  minLength,
++  minValue,
++  number,
++  picklist,
++  pipe,
++  record,
++  regex,
++  strictObject,
++  string,
++  tuple,
++  variant,
++} from 'valibot'
++
++import { NativeQuestFrameSchema } from './nativeQuestComposition.ts'
++import { NpcDialogueRowSchema } from './npcs.ts'
++import {
++  QuestStepRowsSchema,
++  QuestLeadPageSchema,
++  QuestEffectSchema,
++} from './questSteps.ts'
++import { ReturnProgramWireDocumentSchema } from './returnProgramDocument.ts'
++
++import type { QuestEffect } from './questSteps.ts'
++import type { ReturnProgramDocumentInput } from './returnProgramDocument.ts'
++import type { GenericSchema, InferOutput } from 'valibot'
++
++const NONE = 0
++const ONE = 1
++const MAX_FEW = 8
++const MAX_SMALL = 16
++const MAX_SHORT = 32
++const MAX_LIST = 64
++const MAX_ID = 128
++const MAX_TEXT = 256
++const MAX_LONG = 2048
 +
 +/** HOST-AUDIT HA19 (0.117): the runtime document's executable parts, in a module of their own so the quest table can
 + *  name them without the runtime document (which reads `quests.ts`, which reads the table). */
-+const finite=v.pipe(v.number(),v.finite());
-+export interface QuestLeadRows {path:[number,number][];near:number;first:number;trot:number;gone:number;past:number;nightAbove:number}
-+/** Authored lead path and phase gates, measured by the original AS guest. */
-+export const QuestLeadRowsSchema:v.GenericSchema<QuestLeadRows,QuestLeadRows>=v.strictObject({
-+  path:v.pipe(v.array(v.tuple([finite,finite])),v.minLength(1),v.maxLength(128)),
-+  near:v.pipe(finite,v.minValue(0)),first:v.pipe(finite,v.minValue(0)),trot:v.pipe(finite,v.minValue(0)),
-+  gone:v.pipe(finite,v.minValue(0)),past:v.pipe(finite,v.minValue(0)),nightAbove:v.pipe(finite,v.minValue(0),v.maxValue(1)),
-+});
-+export interface QuestDeathRow {
-+  when?:{kind?:string;variant?:string;label?:string}[];
-+  effects:({kind:'flag';flag:string}|{kind:'kill'}|{kind:'event';event:string}|{kind:'call';name:string}|{kind:'toast';text:string})[];
++const finiteValue = pipe(number(), finite())
++interface QuestLeadRows {
++  path: [number, number][]
++  near: number
++  first: number
++  trot: number
++  gone: number
++  past: number
++  nightAbove: number
 +}
-+const deathName=v.pipe(v.string(),v.regex(/^[a-z][a-z0-9.:-]{0,127}$/u)),deathValue=v.pipe(v.string(),v.minLength(1),v.maxLength(256));
-+const deathMatch=v.pipe(v.strictObject({kind:v.exactOptional(deathValue),variant:v.exactOptional(deathValue),label:v.exactOptional(deathValue)}),
-+  v.check(row=>row.kind!==undefined||row.variant!==undefined||row.label!==undefined));
++/** Authored lead path and phase gates, measured by the original AS guest. */
++const QuestLeadRowsSchema: GenericSchema<QuestLeadRows, QuestLeadRows> =
++  strictObject({
++    path: pipe(
++      array(tuple([finiteValue, finiteValue])),
++      minLength(ONE),
++      maxLength(MAX_ID),
++    ),
++    near: pipe(finiteValue, minValue(NONE)),
++    first: pipe(finiteValue, minValue(NONE)),
++    trot: pipe(finiteValue, minValue(NONE)),
++    gone: pipe(finiteValue, minValue(NONE)),
++    past: pipe(finiteValue, minValue(NONE)),
++    nightAbove: pipe(finiteValue, minValue(NONE), maxValue(ONE)),
++  })
++interface QuestDeathRow {
++  when?: { kind?: string; variant?: string; label?: string }[]
++  effects: (
++    | { kind: 'flag'; flag: string }
++    | { kind: 'kill' }
++    | { kind: 'event'; event: string }
++    | { kind: 'call'; name: string }
++    | { kind: 'toast'; text: string }
++  )[]
++}
++const deathName = pipe(string(), regex(/^[a-z][a-z0-9.:-]{0,127}$/u)),
++  deathValue = pipe(string(), minLength(ONE), maxLength(MAX_TEXT))
++const deathMatch = pipe(
++  strictObject({
++    kind: exactOptional(deathValue),
++    variant: exactOptional(deathValue),
++    label: exactOptional(deathValue),
++  }),
++  check(
++    (row): boolean =>
++      row.kind !== undefined ||
++      row.variant !== undefined ||
++      row.label !== undefined,
++  ),
++)
 +/** Exact ordered consequences; native owner callbacks and listener phases stay
 + * with bindQuestDeathEffects rather than entering this data contract. */
-+export const QuestDeathEffectsSchema:v.GenericSchema<unknown,QuestDeathRow[]>=v.pipe(v.array(v.strictObject({
-+  when:v.exactOptional(v.pipe(v.array(deathMatch),v.minLength(1),v.maxLength(16))),
-+  effects:v.pipe(v.array(v.variant('kind',[
-+    v.strictObject({kind:v.literal('flag'),flag:deathName}),v.strictObject({kind:v.literal('kill')}),
-+    v.strictObject({kind:v.literal('event'),event:deathName}),v.strictObject({kind:v.literal('call'),name:deathName}),
-+    v.strictObject({kind:v.literal('toast'),text:v.pipe(v.string(),v.minLength(1),v.maxLength(2048))}),
-+  ])),v.minLength(1),v.maxLength(32)),
-+})),v.maxLength(128));
++const QuestDeathEffectsSchema: GenericSchema<unknown, QuestDeathRow[]> = pipe(
++  array(
++    strictObject({
++      when: exactOptional(
++        pipe(array(deathMatch), minLength(ONE), maxLength(MAX_SMALL)),
++      ),
++      effects: pipe(
++        array(
++          variant('kind', [
++            strictObject({ kind: literal('flag'), flag: deathName }),
++            strictObject({ kind: literal('kill') }),
++            strictObject({ kind: literal('event'), event: deathName }),
++            strictObject({ kind: literal('call'), name: deathName }),
++            strictObject({
++              kind: literal('toast'),
++              text: pipe(string(), minLength(ONE), maxLength(MAX_LONG)),
++            }),
++          ]),
++        ),
++        minLength(ONE),
++        maxLength(MAX_SHORT),
++      ),
++    }),
++  ),
++  maxLength(MAX_ID),
++)
 +
-+const id=v.pipe(v.string(),v.minLength(1),v.maxLength(128)),text=v.pipe(v.string(),v.maxLength(2048)),names=v.pipe(v.array(text),v.maxLength(64));
-+const nonnegative=v.pipe(finite,v.minValue(0)),condition=v.strictObject({all:v.exactOptional(names),any:v.exactOptional(names),none:v.exactOptional(names)});
-+interface Condition {all?:string[];any?:string[];none?:string[]}
++const id = pipe(string(), minLength(ONE), maxLength(MAX_ID))
++const text = pipe(string(), maxLength(MAX_LONG))
++const names = pipe(array(text), maxLength(MAX_LIST))
++const nonnegative = pipe(finiteValue, minValue(NONE))
++const condition = strictObject({
++  all: exactOptional(names),
++  any: exactOptional(names),
++  none: exactOptional(names),
++})
++interface Condition {
++  all?: string[]
++  any?: string[]
++  none?: string[]
++}
 +
 +/** HA19 (0.117): a quest's step rules, what a talk, a follow or a kill does (`questSteps.ts`'s rows, under an id). */
-+export interface QuestTableStepRules {id:string;rules:v.InferOutput<typeof QuestStepRowsSchema>}
-+export const QuestTableStepRulesSchema:v.GenericSchema<unknown,QuestTableStepRules>=v.strictObject({id,rules:QuestStepRowsSchema});
++interface QuestTableStepRules {
++  id: string
++  rules: InferOutput<typeof QuestStepRowsSchema>
++  decision?: QuestStepDecision
++}
++/** HA19 quest-wasm (0.118): the zone's step decision. The engine asks the zone's compiled program, on the signal its
++ *  `signals` row names for a finished talk, follow or kill, with the flags its `observations` read; each of that
++ *  signal's `actions` channels the program answers non-zero commits its effects, in the row's order. The program
++ *  decides the conditions; the rows hold the rewards. Actions are keyed by signal, so signals may share a channel (a
++ *  zone's frame may have no channel to spare). It covers every signal step of `rules` (each with a target) only. */
++interface QuestStepDecision {
++  program: ReturnProgramDocumentInput
++  signals: Record<string, { kind: QuestStepSignalKind; target: string }>
++  observations: Record<string, { source: { flag: string }; on?: string }>
++  actions: Record<string, Record<string, QuestEffect[]>>
++}
++const QUEST_STEP_SIGNAL_KINDS = [
++  'talk',
++  'kill',
++  'collect',
++  'lead',
++  'follow',
++  'interact',
++] as const
++type QuestStepSignalKind = (typeof QUEST_STEP_SIGNAL_KINDS)[number]
++const declared = (
++  program: ReturnProgramDocumentInput,
++  kind: 'signals' | 'fields' | 'channels',
++): Set<string> => {
++  const table: unknown = Reflect.get(program.script, kind)
++  if (typeof table !== 'object' || table === null) {
++    return new Set()
++  }
++  return new Set(
++    Object.values(table).filter(
++      (name: unknown): name is string => typeof name === 'string',
++    ),
++  )
++}
++const QuestStepDecisionSchema: GenericSchema<unknown, QuestStepDecision> = pipe(
++  strictObject({
++    program: ReturnProgramWireDocumentSchema,
++    signals: pipe(
++      record(
++        id,
++        strictObject({
++          kind: picklist(QUEST_STEP_SIGNAL_KINDS),
++          target: id,
++        }),
++      ),
++      maxEntries(MAX_LIST),
++    ),
++    observations: pipe(
++      record(
++        id,
++        strictObject({
++          source: strictObject({ flag: id }),
++          on: exactOptional(id),
++        }),
++      ),
++      maxEntries(MAX_LIST),
++    ),
++    actions: pipe(
++      record(
++        id,
++        pipe(
++          record(
++            id,
++            pipe(
++              array(QuestEffectSchema),
++              minLength(ONE),
++              maxLength(MAX_SHORT),
++            ),
++          ),
++          maxEntries(MAX_FEW),
++        ),
++      ),
++      maxEntries(MAX_LIST),
++    ),
++  }),
++  check(
++    (row): boolean =>
++      Object.values(row.observations).every(
++        (entry): boolean =>
++          entry.on === undefined || Object.hasOwn(row.signals, entry.on),
++      ),
++    'A step observation names a decision signal',
++  ),
++  check(
++    (row): boolean =>
++      Object.keys(row.actions).every((signal): boolean =>
++        Object.hasOwn(row.signals, signal),
++      ),
++    'Step actions are keyed by a decision signal',
++  ),
++  check(
++    (row): boolean =>
++      new Set(
++        Object.values(row.signals).map(
++          (entry): string => `${entry.kind} ${entry.target}`,
++        ),
++      ).size === Object.keys(row.signals).length,
++    'One decision signal a step signal',
++  ),
++  check((row): boolean => {
++    const channels = declared(row.program, 'channels'),
++      fields = declared(row.program, 'fields'),
++      signals = declared(row.program, 'signals')
++    return (
++      Object.keys(row.signals).every((name): boolean => signals.has(name)) &&
++      Object.keys(row.observations).every((name): boolean =>
++        fields.has(name),
++      ) &&
++      Object.values(row.actions).every((actions): boolean =>
++        Object.keys(actions).every((name): boolean => channels.has(name)),
++      )
++    )
++  }, 'A step decision names only what its program declares'),
++)
++const stepSignal = (
++  row: QuestTableStepRules['rules']['steps'][number],
++): string | undefined =>
++  (QUEST_STEP_SIGNAL_KINDS as readonly string[]).includes(row.kind) &&
++  'target' in row
++    ? `${row.kind} ${row.target}`
++    : undefined
++const QuestTableStepRulesSchema: GenericSchema<unknown, QuestTableStepRules> =
++  pipe(
++    strictObject({
++      id,
++      rules: QuestStepRowsSchema,
++      decision: exactOptional(QuestStepDecisionSchema),
++    }),
++    check((row): boolean => {
++      if (row.decision === undefined) {
++        return true
++      }
++      const asked = new Set(
++          Object.values(row.decision.signals).map(
++            (entry): string => `${entry.kind} ${entry.target}`,
++          ),
++        ),
++        steps = row.rules.steps.map(stepSignal)
++      return (
++        row.rules.guards.length === NONE &&
++        steps.every((step): boolean => step !== undefined && asked.has(step)) &&
++        [...asked].every((step): boolean => steps.includes(step))
++      )
++    }, 'A step decision covers every signal step of its rules, each with a target, and no other step'),
++  )
 +/** HA19 (0.117): what a body's death does, in order (kill goals, events, calls), under an id. */
-+export interface QuestTableDeaths {id:string;rows:QuestDeathRow[]}
-+export const QuestTableDeathsSchema:v.GenericSchema<unknown,QuestTableDeaths>=v.strictObject({id,rows:QuestDeathEffectsSchema});
++interface QuestTableDeaths {
++  id: string
++  rows: QuestDeathRow[]
++}
++const QuestTableDeathsSchema: GenericSchema<unknown, QuestTableDeaths> =
++  strictObject({ id, rows: QuestDeathEffectsSchema })
 +/** HA19 (0.117): who speaks which reading (npc dialogue rows by speaker), and how a reading continues. */
-+export interface QuestTableReadings {id:string;speakers:Record<string,v.InferOutput<typeof NpcDialogueRowSchema>>;continuation:{bare:string;wrapped:string[]}}
-+export const QuestTableReadingsSchema:v.GenericSchema<unknown,QuestTableReadings>=v.strictObject({id,
-+  speakers:v.record(text,NpcDialogueRowSchema),continuation:v.strictObject({bare:text,wrapped:names})});
++interface QuestTableReadings {
++  id: string
++  speakers: Record<string, InferOutput<typeof NpcDialogueRowSchema>>
++  continuation: { bare: string; wrapped: string[] }
++}
++const QuestTableReadingsSchema: GenericSchema<unknown, QuestTableReadings> =
++  strictObject({
++    id,
++    speakers: record(text, NpcDialogueRowSchema),
++    continuation: strictObject({ bare: text, wrapped: names }),
++  })
 +/** HA19 (0.117): a chapter's lead, its server walk (path, phase gates, the program that walks it) and its page look. */
-+export interface QuestTableLead {id:string;walk:QuestLeadRows & {program:ReturnProgramDocumentInput};page:v.InferOutput<typeof QuestLeadPageSchema>}
-+export const QuestTableLeadSchema:v.GenericSchema<unknown,QuestTableLead>=v.strictObject({id,
-+  walk:v.strictObject({path:v.pipe(v.array(v.tuple([finite,finite])),v.minLength(1),v.maxLength(128)),
-+    near:nonnegative,first:nonnegative,trot:nonnegative,gone:nonnegative,past:nonnegative,nightAbove:v.pipe(finite,v.minValue(0),v.maxValue(1)),program:ReturnProgramWireDocumentSchema}),
-+  page:QuestLeadPageSchema});
++interface QuestTableLead {
++  id: string
++  walk: QuestLeadRows & { program: ReturnProgramDocumentInput }
++  page: InferOutput<typeof QuestLeadPageSchema>
++}
++const QuestTableLeadSchema: GenericSchema<unknown, QuestTableLead> =
++  strictObject({
++    id,
++    walk: strictObject({
++      path: pipe(
++        array(tuple([finiteValue, finiteValue])),
++        minLength(ONE),
++        maxLength(MAX_ID),
++      ),
++      near: nonnegative,
++      first: nonnegative,
++      trot: nonnegative,
++      gone: nonnegative,
++      past: nonnegative,
++      nightAbove: pipe(finiteValue, minValue(NONE), maxValue(ONE)),
++      program: ReturnProgramWireDocumentSchema,
++    }),
++    page: QuestLeadPageSchema,
++  })
 +/** HA19 (0.117): one placed interactable. Its `kind` and `look` are words of the interactables kit the engine reads them
 + *  with (`interact-table.ts`), so the table names no kind of its own; the kit refuses one it does not know. */
-+export interface QuestTableInteraction {
-+  id:string;kind:string;at:{poi:'world';x:number;y:number;z:number;yaw:number};requires?:Condition;lockedLabel?:string;showWhen?:Condition;
-+  sets?:string[];toast?:string;label?:string;look?:string;color?:string;item?:string;touch?:boolean;latch?:boolean;w?:number;h?:number;opensWhen?:Condition;
++interface QuestTableInteraction {
++  id: string
++  kind: string
++  at: { poi: 'world'; x: number; y: number; z: number; yaw: number }
++  requires?: Condition
++  lockedLabel?: string
++  showWhen?: Condition
++  sets?: string[]
++  toast?: string
++  label?: string
++  look?: string
++  color?: string
++  item?: string
++  touch?: boolean
++  latch?: boolean
++  w?: number
++  h?: number
++  opensWhen?: Condition
 +}
-+const word=v.pipe(v.string(),v.regex(/^[a-z][a-z0-9-]{0,63}$/u));
-+const interaction=v.strictObject({id:text,kind:word,at:v.strictObject({poi:v.literal('world'),x:finite,y:finite,z:finite,yaw:finite}),
-+  requires:v.exactOptional(condition),lockedLabel:v.exactOptional(text),showWhen:v.exactOptional(condition),sets:v.exactOptional(names),toast:v.exactOptional(text),
-+  label:v.exactOptional(text),look:v.exactOptional(word),color:v.exactOptional(text),item:v.exactOptional(text),touch:v.exactOptional(v.boolean()),
-+  latch:v.exactOptional(v.boolean()),w:v.exactOptional(nonnegative),h:v.exactOptional(nonnegative),opensWhen:v.exactOptional(condition)});
++const word = pipe(string(), regex(/^[a-z][a-z0-9-]{0,63}$/u))
++const interaction = strictObject({
++  id: text,
++  kind: word,
++  at: strictObject({
++    poi: literal('world'),
++    x: finiteValue,
++    y: finiteValue,
++    z: finiteValue,
++    yaw: finiteValue,
++  }),
++  requires: exactOptional(condition),
++  lockedLabel: exactOptional(text),
++  showWhen: exactOptional(condition),
++  sets: exactOptional(names),
++  toast: exactOptional(text),
++  label: exactOptional(text),
++  look: exactOptional(word),
++  color: exactOptional(text),
++  item: exactOptional(text),
++  touch: exactOptional(boolean()),
++  latch: exactOptional(boolean()),
++  w: exactOptional(nonnegative),
++  h: exactOptional(nonnegative),
++  opensWhen: exactOptional(condition),
++})
 +/** HA19 (0.117): the interactables a quest composition places, and the flags they read that nothing in them raises. */
-+export interface QuestTableInteractions {id:string;external:string[];rows:QuestTableInteraction[]}
-+export const QuestTableInteractionsSchema:v.GenericSchema<unknown,QuestTableInteractions>=v.strictObject({id,external:names,
-+  rows:v.pipe(v.array(interaction),v.maxLength(256),v.check(rows=>new Set(rows.map(row=>row.id)).size===rows.length,'each interactable id once'))});
++interface QuestTableInteractions {
++  id: string
++  external: string[]
++  rows: QuestTableInteraction[]
++}
++const QuestTableInteractionsSchema: GenericSchema<
++  unknown,
++  QuestTableInteractions
++> = strictObject({
++  id,
++  external: names,
++  rows: pipe(
++    array(interaction),
++    maxLength(MAX_TEXT),
++    check(
++      (rows): boolean =>
++        new Set(rows.map((row): string => row.id)).size === rows.length,
++      'each interactable id once',
++    ),
++  ),
++})
++/** HA19 (lane quest-wasm-2, 0.118): the server owners' own rows, each optional, so no zone ships a composition rows file
++ *  for them: how a reading paces (its primary speaker, the beat between lines), the board's finish (the skin its claims
++ *  earn, how many, and the skins it lists), the trader's counter (its pack, the finish it sells, who keeps it) and the
++ *  lead's follow (the chapter step it walks in and the follow target it raises). `director` runs the page's chapter
++ *  director (the table's `directors` row) on the server, kept to its output events' flag and phase effects. A trader
++ *  needs its board. */
++interface QuestTableServer {
++  id: string
++  reading?: { primary: string; delay: number }
++  board?: { finish: string; claims: number; ids: string[] }
++  trade?: { pack: string; finish: string; speaker: string }
++  lead?: { step: string; target: string }
++  director?: true
++  frame?: InferOutput<typeof NativeQuestFrameSchema>
++  secret?: QuestServerSecret
++}
++/** HA19 (lane quest-wasm-3, 0.118): a chapter signal asked near a declared place for every player: the table's `stories`
++ *  row whose chapter decision answers it, the signal, the place (`at`) and its floor, and the program that decides it
++ *  (else the decision's own). */
++interface QuestServerSecret {
++  story: string
++  signal: string
++  at: [number, number, number]
++  floorY: number
++  program?: ReturnProgramDocumentInput
++}
++const word128 = pipe(string(), regex(/^[a-z][a-z0-9.:_-]{0,127}$/u))
++const serverSecret = strictObject({
++  story: id,
++  signal: id,
++  at: tuple([finiteValue, finiteValue, finiteValue]),
++  floorY: finiteValue,
++  program: exactOptional(ReturnProgramWireDocumentSchema),
++})
++const QuestTableServerSchema: GenericSchema<unknown, QuestTableServer> = pipe(
++  strictObject({
++    id,
++    reading: exactOptional(
++      strictObject({ primary: word128, delay: nonnegative }),
++    ),
++    board: exactOptional(
++      pipe(
++        strictObject({
++          finish: word128,
++          claims: pipe(finiteValue, integer(), minValue(NONE)),
++          ids: pipe(array(word128), maxLength(MAX_LIST)),
++        }),
++        check(
++          (board): boolean =>
++            new Set(board.ids).size === board.ids.length &&
++            board.ids.includes(board.finish),
++          'A board lists its finish, each skin once',
++        ),
++      ),
++    ),
++    trade: exactOptional(
++      strictObject({ pack: word128, finish: word128, speaker: word128 }),
++    ),
++    lead: exactOptional(strictObject({ step: word128, target: word128 })),
++    director: exactOptional(literal(true)),
++    frame: exactOptional(NativeQuestFrameSchema),
++    secret: exactOptional(serverSecret),
++  }),
++  check(
++    (row): boolean => row.trade === undefined || row.board !== undefined,
++    'A server trader needs its board',
++  ),
++)
++
++export {
++  QuestLeadRowsSchema,
++  QuestDeathEffectsSchema,
++  QUEST_STEP_SIGNAL_KINDS,
++  QuestStepDecisionSchema,
++  QuestTableStepRulesSchema,
++  QuestTableDeathsSchema,
++  QuestTableReadingsSchema,
++  QuestTableLeadSchema,
++  QuestTableInteractionsSchema,
++  QuestTableServerSchema,
++}
++export type {
++  QuestLeadRows,
++  QuestDeathRow,
++  QuestTableStepRules,
++  QuestStepDecision,
++  QuestStepSignalKind,
++  QuestTableDeaths,
++  QuestTableReadings,
++  QuestTableLead,
++  QuestTableInteraction,
++  QuestTableInteractions,
++  QuestTableServer,
++  QuestServerSecret,
++}
 diff --git a/src/format/quest-server.ts b/src/format/quest-server.ts
 index 7d1577fa..38bce1ad 100644
 --- a/src/format/quest-server.ts
@@ -448,10 +1073,10 @@ index 7d1577fa..38bce1ad 100644
      readSpots: flag,
      // HOST-AUDIT HA19 (0.116): `spots` reads the quest table's `spots`, each at its `world/tags` point
 diff --git a/src/format/quest-table.ts b/src/format/quest-table.ts
-index 7a4a9df6..282c48b7 100644
+index 7a4a9df6..94c80de9 100644
 --- a/src/format/quest-table.ts
 +++ b/src/format/quest-table.ts
-@@ -30,6 +30,20 @@
+@@ -30,6 +30,24 @@
   * - **spots**: where a quest composition's things stand (HA19, 0.116): each a `world/tags` point by id, in a role the
   *   composition reads (an interactable row of a kind, a person, the board, a signal, the cable's ends), so no zone
   *   ships a spots file of its own.
@@ -465,14 +1090,18 @@ index 7a4a9df6..282c48b7 100644
 + *   0.117), one row each, in the engine's own words (`quest-runtime-parts.ts`): what a talk or a follow does, what a
 + *   death does, who reads which reading, a chapter's lead (its walk and its look), and the interactables placed. An
 + *   interactable's kind and look are the interactables kit's words, never the table's, so no zone ships a runtime file.
++ * - **servers**: the server owners' own rows (HA19, 0.118), one row (`quest-runtime-parts.ts`): a reading's pace, the
++ *   board's finish, the trader's counter and the lead's follow, so no zone ships them in a composition rows file.
 + * - **stalls**, **serviceActions**, **directors**, **stories**, **pageInteractions**, **pages**: a quest page's named
 + *   files (HA19, 0.117), one row each in the file's own words (`quest-page-parts.ts`): a stall's catalogue, the page's
 + *   service actions, a chapter's director, the story, the page interaction programs and the page composition itself.
 + *   A page row names them by id (`table`, a page's `row`, a plan row's `table`), so no zone ships a quest page file.
++ * - **interactionSources**, **discoveries**, **hintSets**: the rest of a page's named files (HA19, 0.118), the same way:
++ *   its interaction source (interactables and prompt spots), its discovery list and its first hints.
   *
   * What a quest does (a photo, a scan, a sabotage, a fallback) is the zone's WASM on a quest-bound decision row, which
   * raises the flags these rows read. Plain data and checks.
-@@ -41,6 +55,7 @@ import {
+@@ -41,6 +59,7 @@ import {
    exactOptional,
    finite,
    integer,
@@ -480,7 +1109,7 @@ index 7a4a9df6..282c48b7 100644
    maxLength,
    maxValue,
    minLength,
-@@ -52,12 +67,45 @@ import {
+@@ -52,12 +71,53 @@ import {
    strictObject,
    string,
    tuple,
@@ -489,44 +1118,52 @@ index 7a4a9df6..282c48b7 100644
  
 +import { ContractCatalogueSchema } from './contracts.ts'
  import { PlaceIdSchema } from './place-tags.ts'
-+import {
-+  QuestTableDeathsSchema,
-+  QuestTableInteractionsSchema,
-+  QuestTableLeadSchema,
-+  QuestTableReadingsSchema,
-+  QuestTableStepRulesSchema,
-+} from './quest-runtime-parts.ts'
+ import { SPAWN_CONDITION_PARTS, conditionCoherent } from './population.ts'
 +import {
 +  QuestTableDirectorSchema,
++  QuestTableDiscoverySchema,
++  QuestTableHintsSchema,
++  QuestTableInteractionSourceSchema,
 +  QuestTablePageSchema,
 +  QuestTablePageInteractionsSchema,
 +  QuestTableServicesSchema,
 +  QuestTableStallSchema,
 +  QuestTableStorySchema,
 +} from './quest-page-parts.ts'
- import { SPAWN_CONDITION_PARTS, conditionCoherent } from './population.ts'
++import {
++  QuestTableDeathsSchema,
++  QuestTableInteractionsSchema,
++  QuestTableServerSchema,
++  QuestTableLeadSchema,
++  QuestTableReadingsSchema,
++  QuestTableStepRulesSchema,
++} from './quest-runtime-parts.ts'
  
 +import type { ContractCatalogue } from './contracts.ts'
  import type { SpawnConditionParts } from './population.ts'
 +import type {
-+  QuestTableDeaths,
-+  QuestTableInteractions,
-+  QuestTableLead,
-+  QuestTableReadings,
-+  QuestTableStepRules,
-+} from './quest-runtime-parts.ts'
-+import type {
 +  QuestTableDirector,
++  QuestTableDiscovery,
++  QuestTableHints,
++  QuestTableInteractionSource,
 +  QuestTablePage,
 +  QuestTablePageInteractions,
 +  QuestTableServices,
 +  QuestTableStall,
 +  QuestTableStory,
 +} from './quest-page-parts.ts'
++import type {
++  QuestTableDeaths,
++  QuestTableInteractions,
++  QuestTableServer,
++  QuestTableLead,
++  QuestTableReadings,
++  QuestTableStepRules,
++} from './quest-runtime-parts.ts'
  import type { ExactOptionalSchema, GenericSchema } from 'valibot'
  
  const SENSES = ['noticed', 'seen', 'lost'] as const
-@@ -236,6 +284,24 @@ type QuestSpot = {
+@@ -236,6 +296,24 @@ type QuestSpot = {
    prompt?: string
    label?: string
  }
@@ -551,7 +1188,7 @@ index 7a4a9df6..282c48b7 100644
  /** HA19: the lists the table gains. */
  type QuestTable = {
    events?: string[]
-@@ -246,6 +312,19 @@ type QuestTable = {
+@@ -246,6 +324,23 @@ type QuestTable = {
    guides?: Guide[]
    placeGuides?: PlaceGuide[]
    spots?: QuestSpot[]
@@ -562,16 +1199,20 @@ index 7a4a9df6..282c48b7 100644
 +  readings?: QuestTableReadings[]
 +  leads?: QuestTableLead[]
 +  interactions?: QuestTableInteractions[]
++  servers?: QuestTableServer[]
 +  stalls?: QuestTableStall[]
 +  serviceActions?: QuestTableServices[]
 +  directors?: QuestTableDirector[]
 +  stories?: QuestTableStory[]
 +  pageInteractions?: QuestTablePageInteractions[]
 +  pages?: QuestTablePage[]
++  interactionSources?: QuestTableInteractionSource[]
++  discoveries?: QuestTableDiscovery[]
++  hintSets?: QuestTableHints[]
  }
  
  type Optional<Value> = ExactOptionalSchema<GenericSchema<Value>, undefined>
-@@ -278,6 +357,14 @@ const MAX_PAUSE = 600
+@@ -278,6 +373,14 @@ const MAX_PAUSE = 600
  const MAX_SPEED = 80
  const MAX_TURN = 50
  const MAX_SPOTS = 512
@@ -586,7 +1227,7 @@ index 7a4a9df6..282c48b7 100644
  /** HA19 (0.116): the roles a quest composition reads its spots in. */
  const SPOT_ROLES = [
    'row',
-@@ -667,6 +754,56 @@ const QuestSpotSchema: GenericSchema<QuestSpot> = strictObject({
+@@ -667,7 +770,64 @@ const QuestSpotSchema: GenericSchema<QuestSpot> = strictObject({
    label: exactOptional(text),
  })
  
@@ -641,9 +1282,17 @@ index 7a4a9df6..282c48b7 100644
 +})
 +
  /** HA19: the table's lists, spread into `quests/quests`; a happening's conditions use `quests.ts`'s condition. */
++/** HA19 (0.117): a part's rows. Its row schema reads unknown input; the table names its rows as both. */
++const partRows = <Row extends { id: string }>(
++  row: GenericSchema<unknown, Row>,
++  most: number,
++): GenericSchema<Row[]> =>
++  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a parsed row is its own input; the part reads unknown
++  rowsOf(row as GenericSchema<Row>, most)
  function questTableEntries(
    condition: GenericSchema<QuestCondition>,
-@@ -682,6 +819,45 @@ function questTableEntries(
+ ): QuestTableEntries {
+@@ -682,6 +842,29 @@ function questTableEntries(
      spots: exactOptional(
        pipe(array(QuestSpotSchema), minLength(ONE), maxLength(MAX_SPOTS)),
      ),
@@ -651,45 +1300,29 @@ index 7a4a9df6..282c48b7 100644
 +    contracts: exactOptional(
 +      rowsOf(ContractCatalogueSchema as GenericSchema<ContractCatalogue>, ONE),
 +    ),
-+    stepRules: exactOptional(
-+      rowsOf(QuestTableStepRulesSchema as GenericSchema<QuestTableStepRules>, ONE),
-+    ),
-+    deaths: exactOptional(
-+      rowsOf(QuestTableDeathsSchema as GenericSchema<QuestTableDeaths>, ONE),
-+    ),
-+    readings: exactOptional(
-+      rowsOf(QuestTableReadingsSchema as GenericSchema<QuestTableReadings>, ONE),
-+    ),
-+    leads: exactOptional(
-+      rowsOf(QuestTableLeadSchema as GenericSchema<QuestTableLead>, ONE),
-+    ),
-+    interactions: exactOptional(
-+      rowsOf(
-+        QuestTableInteractionsSchema as GenericSchema<QuestTableInteractions>,
-+        ONE,
-+      ),
-+    ),    stalls: exactOptional(
-+      rowsOf(QuestTableStallSchema as GenericSchema<QuestTableStall>, ONE),
-+    ),
-+    serviceActions: exactOptional(
-+      rowsOf(QuestTableServicesSchema as GenericSchema<QuestTableServices>, ONE),
-+    ),
-+    directors: exactOptional(
-+      rowsOf(QuestTableDirectorSchema as GenericSchema<QuestTableDirector>, ONE),
-+    ),
-+    stories: exactOptional(
-+      rowsOf(QuestTableStorySchema as GenericSchema<QuestTableStory>, ONE),
-+    ),
++    stepRules: exactOptional(partRows(QuestTableStepRulesSchema, ONE)),
++    deaths: exactOptional(partRows(QuestTableDeathsSchema, ONE)),
++    readings: exactOptional(partRows(QuestTableReadingsSchema, ONE)),
++    leads: exactOptional(partRows(QuestTableLeadSchema, ONE)),
++    interactions: exactOptional(partRows(QuestTableInteractionsSchema, ONE)),
++    servers: exactOptional(partRows(QuestTableServerSchema, ONE)),
++    stalls: exactOptional(partRows(QuestTableStallSchema, ONE)),
++    serviceActions: exactOptional(partRows(QuestTableServicesSchema, ONE)),
++    directors: exactOptional(partRows(QuestTableDirectorSchema, ONE)),
++    stories: exactOptional(partRows(QuestTableStorySchema, ONE)),
 +    pageInteractions: exactOptional(
-+      rowsOf(QuestTablePageInteractionsSchema as GenericSchema<QuestTablePageInteractions>, MAX_PAGES),
++      partRows(QuestTablePageInteractionsSchema, MAX_PAGES),
 +    ),
-+    pages: exactOptional(
-+      rowsOf(QuestTablePageSchema as GenericSchema<QuestTablePage>, ONE),
++    pages: exactOptional(partRows(QuestTablePageSchema, ONE)),
++    interactionSources: exactOptional(
++      partRows(QuestTableInteractionSourceSchema, ONE),
 +    ),
++    discoveries: exactOptional(partRows(QuestTableDiscoverySchema, ONE)),
++    hintSets: exactOptional(partRows(QuestTableHintsSchema, ONE)),
    }
  }
  
-@@ -1416,6 +1592,7 @@ export type {
+@@ -1416,6 +1599,7 @@ export type {
    GuideMoment,
    Happening,
    QuestCondition,
@@ -698,10 +1331,19 @@ index 7a4a9df6..282c48b7 100644
    QuestTable,
    QuestTableContext,
 diff --git a/src/format/questContinuation.ts b/src/format/questContinuation.ts
-index 4e069025..94a58e01 100644
+index 4e069025..5abece11 100644
 --- a/src/format/questContinuation.ts
 +++ b/src/format/questContinuation.ts
-@@ -7,7 +7,8 @@ const id = v.pipe(v.string(), v.minLength(1), v.maxLength(256));
+@@ -3,13 +3,19 @@ import { isJsonData } from './json.ts';
+ import { LootBagSchema } from './lootBag.ts';
+ 
+ const id = v.pipe(v.string(), v.minLength(1), v.maxLength(256));
++const lootBefore = v.pipe(v.array(id), v.maxLength(64)), optionalId = v.exactOptional(id);
++/** HOST-AUDIT HA19 (0.118): the shop's stall by file (`shop`) or by the quest table's `stalls` row (`stall`), once. */
++const shopOnce = (row: Readonly<{ shop?: string; stall?: string }>): boolean => (row.shop === undefined) !== (row.stall === undefined);
++const lootRow = v.strictObject({ bag: v.exactOptional(LootBagSchema), id, shop: optionalId, stall: optionalId, minimap: v.boolean(), before: lootBefore });
++const loot = v.pipe(lootRow, v.check<v.InferOutput<typeof lootRow>, string>(shopOnce, 'a continuation names its shop by file or by table stall row, once'));
+ /** Client-only continuation over entered quest and collection owners. Every
   * model, economy and scheduling choice is an admitted data identity. */
  export const QuestContinuationSchema: v.GenericSchema<QuestContinuationRowsInput, QuestContinuationRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Quest continuation requires JSON rows'), v.strictObject({
    quest: id, collection: id,
@@ -709,9 +1351,12 @@ index 4e069025..94a58e01 100644
 +  // HOST-AUDIT HA11 (lane dw-books): the displays' section, its one-zone name or the generic `models/displays`
 +  collections: v.picklist(['collections/displays', 'models/displays']),
    cosmetics: v.strictObject({ file: id, models: v.pipe(v.record(id, id), v.maxEntries(32)) }),
-   loot: v.strictObject({ bag: v.exactOptional(LootBagSchema), id, shop: id, minimap: v.boolean(), before: v.pipe(v.array(id), v.maxLength(64)) }),
+-  loot: v.strictObject({ bag: v.exactOptional(LootBagSchema), id, shop: id, minimap: v.boolean(), before: v.pipe(v.array(id), v.maxLength(64)) }),
++  loot,
  }));
-@@ -26,7 +27,7 @@ export type QuestContinuationRowsInput = unknown;
+ 
+ /** Read standalone rows or the fixed resource field of an admitted quest page.
+@@ -26,7 +32,7 @@ export type QuestContinuationRowsInput = unknown;
  interface QuestContinuationRowsFields {
      quest: string;
      collection: string;
@@ -720,6 +1365,16 @@ index 4e069025..94a58e01 100644
      cosmetics: {
          file: string;
          models: Record<string, string>;
+@@ -34,7 +40,8 @@ interface QuestContinuationRowsFields {
+     loot: {
+         bag?: v.InferOutput<typeof LootBagSchema>;
+         id: string;
+-        shop: string;
++        shop?: string;
++        stall?: string;
+         minimap: boolean;
+         before: (string)[];
+     };
 diff --git a/src/format/questFigures.ts b/src/format/questFigures.ts
 index 5c11b1ce..5b802690 100644
 --- a/src/format/questFigures.ts
@@ -744,7 +1399,7 @@ index 5c11b1ce..5b802690 100644
          model: {
              defaults: Record<never, never>;
 diff --git a/src/format/questPageComposition.ts b/src/format/questPageComposition.ts
-index 087658d6..15c58563 100644
+index 087658d6..a9493680 100644
 --- a/src/format/questPageComposition.ts
 +++ b/src/format/questPageComposition.ts
 @@ -1,4 +1,3 @@
@@ -752,7 +1407,7 @@ index 087658d6..15c58563 100644
  import * as v from 'valibot';
  import { FigureGroupSchema } from './figures.ts';
  import { isJsonData } from './json.ts';
-@@ -17,7 +16,11 @@ const n = v.pipe(v.number(), v.finite()), id = v.pipe(v.string(), v.minLength(1)
+@@ -17,9 +16,23 @@ const n = v.pipe(v.number(), v.finite()), id = v.pipe(v.string(), v.minLength(1)
  const frame = v.strictObject({ x: n, z: n, rot: n });
  const place = v.strictObject({ poi: id, x: n, z: n,
    y: v.exactOptional(n), dy: v.exactOptional(n), yaw: v.exactOptional(n), anchor: v.exactOptional(id) });
@@ -764,25 +1419,37 @@ index 087658d6..15c58563 100644
 +const tableRead = v.exactOptional(v.literal(true));
  /** Entered quest composition names resources and ordered effects, never functions.
   * Every facet past the shared entry, kit, talks, trader, cable and places is optional. */
++const optionalId = v.exactOptional(id);
++/** HOST-AUDIT HA19 (0.117): the quest table rows a page reads in place of its files, each by row id. HA19 (lane dw-quests,
++ *  0.118): and the interaction source, the discovery list, the hints and the trader's page program (`interactionSources`,
++ *  `discoveries`, `hintSets`, `pageInteractions`), each in place of its file. */
++const pageTable = v.exactOptional(v.strictObject({ stall: optionalId, services: optionalId, director: optionalId, story: optionalId,
++  assembly: optionalId, discovery: optionalId, hints: optionalId, trader: optionalId }));
++/** HA19 (0.117): a page interaction names its file or its quest table row, never both. */
++const pageInteraction = v.pipe(v.strictObject({ file: v.exactOptional(id), row: v.exactOptional(id), prompts: v.optional(ids, []), requires: v.optional(ids, []) }),
++  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- valibot's output type, only read
++  v.check((page): boolean => (page.file === undefined) !== (page.row === undefined), 'a page names its file or its table row'));
  export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v.unknown(), v.check(isJsonData, 'Quest page composition requires JSON rows'), v.strictObject({
-@@ -27,10 +30,14 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+   id, debug: id,
+   /** Optional entry resources share this admitted document without new file names. */
+@@ -27,10 +40,14 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
    /** a registered page world (its POI anchors and guide flock), and the frames its placements resolve in */
    world: v.exactOptional(id), frames: v.exactOptional(v.pipe(v.record(id, frame), v.maxEntries(4096))),
    placement: v.exactOptional(v.strictObject({ platforms: v.exactOptional(v.boolean()), registryReach: v.exactOptional(v.pipe(n, v.minValue(Number.MIN_VALUE))) })),
 -  files: v.strictObject({ services: id, stall: id, discovery: v.exactOptional(id), assembly: v.exactOptional(id), encounter: v.exactOptional(id),
 +  // HOST-AUDIT HA19 (0.117): `table` names the quest table rows a page reads in place of its files (`quest-page-parts.ts`):
 +  // the stall, the service actions, the chapter director and the story, each by row id; a page names each one way
-+  table: v.exactOptional(v.strictObject({ stall: v.exactOptional(id), services: v.exactOptional(id), director: v.exactOptional(id), story: v.exactOptional(id) })),
-+  files: v.strictObject({ services: v.exactOptional(id), stall: v.exactOptional(id), discovery: v.exactOptional(id), assembly: v.exactOptional(id), encounter: v.exactOptional(id),
++  table: pageTable,
++  files: v.strictObject({ services: optionalId, stall: optionalId, discovery: v.exactOptional(id), assembly: v.exactOptional(id), encounter: v.exactOptional(id),
      hints: v.exactOptional(id), returns: v.exactOptional(id), contracts: v.exactOptional(id), director: v.exactOptional(id), trader: v.exactOptional(id) }),
    /** The interaction table: assembly constants, or a complete named runtime document. */
 -  kit: v.exactOptional(v.strictObject({ file: v.exactOptional(runtimeFile), platforms: v.exactOptional(v.boolean()),
 +  // HOST-AUDIT HA19 (0.117): `table` places the quest table's `interactions` row in place of the runtime file's table
-+  kit: v.exactOptional(v.strictObject({ file: v.exactOptional(runtimeFile), table: v.exactOptional(v.literal(true)), platforms: v.exactOptional(v.boolean()),
++  kit: v.exactOptional(v.strictObject({ file: v.exactOptional(runtimeFile), table: tableRead, platforms: v.exactOptional(v.boolean()),
      registryReach: v.exactOptional(v.pipe(n, v.minValue(Number.MIN_VALUE))) })),
    events: v.unknown(), services: v.array(id),
    deaths: v.unknown(), deathOrder: n, deathMoves: v.array(v.strictObject({ effect: id, target: id })), deathKill: v.exactOptional(n),
-@@ -42,7 +49,8 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+@@ -42,7 +59,8 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
    trader: v.exactOptional(v.strictObject({ figure: id, counter: id, offer: id, label: id, radius: n })),
    /** the stall's shop panel, held with the board as one modal pair */
    shop: v.optional(v.boolean(), false),
@@ -792,46 +1459,54 @@ index 087658d6..15c58563 100644
    /** lent page owners: `floor` the entered forest page, `sound` the ranged page's shot bank, and placed scene objects */
    forest: v.exactOptional(id), ranged: v.exactOptional(id),
    placed: v.optional(v.pipe(v.array(v.strictObject({ owner: id, scene: id })), v.maxLength(16)), []),
-@@ -50,7 +58,9 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+@@ -50,7 +68,8 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
    mover: v.exactOptional(QuestPageMoverSchema), collections: v.exactOptional(QuestPageCollectionsSchema), map: v.exactOptional(QuestPageMapSchema),
    /** admitted page interaction files: `prompts` it creates and registers, over the page's borrowed owners; a page whose
     * `requires` owner is absent (an unbuilt door) is not bound */
 -  pages: v.optional(v.pipe(v.array(v.strictObject({ file: id, prompts: v.optional(ids, []), requires: v.optional(ids, []) })), v.maxLength(16)), []),
 +  // HOST-AUDIT HA19 (0.117): a page's `row` names the quest table's `pageInteractions` row in place of its `file`
-+  pages: v.optional(v.pipe(v.array(v.pipe(v.strictObject({ file: v.exactOptional(id), row: v.exactOptional(id), prompts: v.optional(ids, []), requires: v.optional(ids, []) }),
-+    v.check(page => (page.file === undefined) !== (page.row === undefined), 'a page names its file or its table row'))), v.maxLength(16)), []),
++  pages: v.optional(v.pipe(v.array(pageInteraction), v.maxLength(16)), []),
    /** named prompt points, lent to the pages as owner `points`: the floor under (x, z) plus `height` */
    points: v.optional(v.pipe(v.array(v.strictObject({ id, x: n, z: n, height: n })), v.maxLength(128)), []),
    /** the entry cable rows; `a`/`b`/`anchor` name scene points, `publish` the anchor they set */
-@@ -67,8 +77,9 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
+@@ -67,8 +86,15 @@ export const QuestPageSchema: v.GenericSchema<unknown, QuestPageRows> = v.pipe(v
    guideHeight: v.exactOptional(n), placeInterval: n,
    systems: v.strictObject({ kit: id, kitAfter: v.optional(ids, []), talks: id, cable: id, places: id, before: ids,
      speakerPose: v.exactOptional(id), traderPose: v.exactOptional(id), trader: v.exactOptional(id), guide: v.exactOptional(id), sway: v.exactOptional(id) }),
 -}));
 -export interface QuestPageRows { id: string; debug: string; entryResources?: { world: v.InferOutput<typeof QuestWorldSchema>; figures: v.InferOutput<typeof QuestFiguresSchema>; continuation: v.InferOutput<typeof QuestContinuationSchema>; }; world?: string; frames?: Record<string, { x: number; z: number; rot: number; }>; placement?: { platforms?: boolean; registryReach?: number; }; files: { services: string; stall: string; discovery?: string; assembly?: string; encounter?: string; hints?: string; returns?: string; contracts?: string; director?: string; trader?: string; }; kit?: { file?: string; platforms?: boolean; registryReach?: number; }; events: unknown; services: (string)[]; deaths: unknown; deathOrder: number; deathMoves: ({ effect: string; target: string; })[]; deathKill?: number; talks: v.InferOutput<typeof QuestPageTalksSchema>; held?: string; quietPlaces: (string)[]; peopleLod: boolean; chapter: { publishFlags?: boolean; placements: boolean; completion: boolean; remaining?: string; program?: unknown; }; speaker?: { figure: string; feet: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; fire: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; }; trader?: { figure: string; counter: string; offer: string; label: string; radius: number; }; shop: boolean; board?: { panel: string; } & Omit<v.InferOutput<typeof ContractBoardPageSchema>, 'contracts' | 'panel'>; forest?: string; ranged?: string; placed: ({ owner: string; scene: string; })[]; door?: v.InferOutput<typeof QuestPageDoorSchema>; mover?: v.InferOutput<typeof QuestPageMoverSchema>; collections?: v.InferOutput<typeof QuestPageCollectionsSchema>; map?: v.InferOutput<typeof QuestPageMapSchema>; pages: ({ file: string; prompts: (string)[]; requires: (string)[]; })[]; points: ({ id: string; x: number; z: number; height: number; })[]; cable: { view: unknown; drawDistance?: number; ends?: { a: string; b: string; anchor: string; publish: string; }; }; places?: ({ id: string; label: string; x: number; z: number; r: number; quiet: boolean; })[]; jumps: Record<string, { x: number; z: number; flags: (string)[]; look: { x: number; z: number; }; height?: { x: number; z: number; up: number; }; phase?: number; }>; browser?: string; boss?: { pool: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; reward: string; }; sway?: { piece: string; height: number; ease: number; threshold: number; rate: number; speed: number; rollHz: number; roll: number; dipHz: number; dip: number; }; guideHeight?: number; placeInterval: number; systems: { kit: string; kitAfter: (string)[]; talks: string; cable: string; places: string; before: (string)[]; speakerPose?: string; traderPose?: string; trader?: string; guide?: string; sway?: string; }; }
-+}), v.check(rows => (rows.files.stall === undefined) !== (rows.table?.stall === undefined) && (rows.files.services === undefined) !== (rows.table?.services === undefined)
-+  && !(rows.files.director !== undefined && rows.table?.director !== undefined), 'a page names its stall and services once, by file or table row, and its director at most once'));
-+export interface QuestPageRows { id: string; debug: string; entryResources?: { world: v.InferOutput<typeof QuestWorldSchema>; figures: v.InferOutput<typeof QuestFiguresSchema>; continuation: v.InferOutput<typeof QuestContinuationSchema>; }; world?: string; frames?: Record<string, { x: number; z: number; rot: number; }>; placement?: { platforms?: boolean; registryReach?: number; }; table?: { stall?: string; services?: string; director?: string; story?: string; }; files: { services?: string; stall?: string; discovery?: string; assembly?: string; encounter?: string; hints?: string; returns?: string; contracts?: string; director?: string; trader?: string; }; kit?: { file?: string; table?: true; platforms?: boolean; registryReach?: number; }; events: unknown; services: (string)[]; deaths: unknown; deathOrder: number; deathMoves: ({ effect: string; target: string; })[]; deathKill?: number; talks: v.InferOutput<typeof QuestPageTalksSchema>; held?: string; quietPlaces: (string)[]; peopleLod: boolean; chapter: { publishFlags?: boolean; placements: boolean; completion: boolean; remaining?: string; program?: unknown; }; speaker?: { figure: string; feet: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; fire: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; }; trader?: { figure: string; counter: string; offer: string; label: string; radius: number; }; shop: boolean; board?: { panel: string; table?: true; } & Omit<v.InferOutput<typeof ContractBoardPageSchema>, 'contracts' | 'panel'>; forest?: string; ranged?: string; placed: ({ owner: string; scene: string; })[]; door?: v.InferOutput<typeof QuestPageDoorSchema>; mover?: v.InferOutput<typeof QuestPageMoverSchema>; collections?: v.InferOutput<typeof QuestPageCollectionsSchema>; map?: v.InferOutput<typeof QuestPageMapSchema>; pages: ({ file?: string; row?: string; prompts: (string)[]; requires: (string)[]; })[]; points: ({ id: string; x: number; z: number; height: number; })[]; cable: { view: unknown; drawDistance?: number; ends?: { a: string; b: string; anchor: string; publish: string; }; }; places?: ({ id: string; label: string; x: number; z: number; r: number; quiet: boolean; })[]; jumps: Record<string, { x: number; z: number; flags: (string)[]; look: { x: number; z: number; }; height?: { x: number; z: number; up: number; }; phase?: number; }>; browser?: string; boss?: { pool: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; reward: string; }; sway?: { piece: string; height: number; ease: number; threshold: number; rate: number; speed: number; rollHz: number; roll: number; dipHz: number; dip: number; }; guideHeight?: number; placeInterval: number; systems: { kit: string; kitAfter: (string)[]; talks: string; cable: string; places: string; before: (string)[]; speakerPose?: string; traderPose?: string; trader?: string; guide?: string; sway?: string; }; }
++}),
++// HA19 (0.117): the stall and services by file or table row, once each; the director at most once
++// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- valibot's output type, only read
++v.check((rows): boolean => (rows.files.stall === undefined) !== (rows.table?.stall === undefined)
++  && (rows.files.services === undefined) !== (rows.table?.services === undefined) && !(rows.files.director !== undefined && rows.table?.director !== undefined)
++  && !(rows.files.assembly !== undefined && rows.table?.assembly !== undefined) && !(rows.files.discovery !== undefined && rows.table?.discovery !== undefined)
++  && !(rows.files.hints !== undefined && rows.table?.hints !== undefined) && !(rows.files.trader !== undefined && rows.table?.trader !== undefined),
++'a page names its stall and services once, by file or table row, and each other part at most once'));
++export interface QuestPageRows { id: string; debug: string; entryResources?: { world: v.InferOutput<typeof QuestWorldSchema>; figures: v.InferOutput<typeof QuestFiguresSchema>; continuation: v.InferOutput<typeof QuestContinuationSchema>; }; world?: string; frames?: Record<string, { x: number; z: number; rot: number; }>; placement?: { platforms?: boolean; registryReach?: number; }; table?: { stall?: string; services?: string; director?: string; story?: string; assembly?: string; discovery?: string; hints?: string; trader?: string; }; files: { services?: string; stall?: string; discovery?: string; assembly?: string; encounter?: string; hints?: string; returns?: string; contracts?: string; director?: string; trader?: string; }; kit?: { file?: string; table?: true; platforms?: boolean; registryReach?: number; }; events: unknown; services: (string)[]; deaths: unknown; deathOrder: number; deathMoves: ({ effect: string; target: string; })[]; deathKill?: number; talks: v.InferOutput<typeof QuestPageTalksSchema>; held?: string; quietPlaces: (string)[]; peopleLod: boolean; chapter: { publishFlags?: boolean; placements: boolean; completion: boolean; remaining?: string; program?: unknown; }; speaker?: { figure: string; feet: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; fire: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; }; trader?: { figure: string; counter: string; offer: string; label: string; radius: number; }; shop: boolean; board?: { panel: string; table?: true; } & Omit<v.InferOutput<typeof ContractBoardPageSchema>, 'contracts' | 'panel'>; forest?: string; ranged?: string; placed: ({ owner: string; scene: string; })[]; door?: v.InferOutput<typeof QuestPageDoorSchema>; mover?: v.InferOutput<typeof QuestPageMoverSchema>; collections?: v.InferOutput<typeof QuestPageCollectionsSchema>; map?: v.InferOutput<typeof QuestPageMapSchema>; pages: ({ file?: string; row?: string; prompts: (string)[]; requires: (string)[]; })[]; points: ({ id: string; x: number; z: number; height: number; })[]; cable: { view: unknown; drawDistance?: number; ends?: { a: string; b: string; anchor: string; publish: string; }; }; places?: ({ id: string; label: string; x: number; z: number; r: number; quiet: boolean; })[]; jumps: Record<string, { x: number; z: number; flags: (string)[]; look: { x: number; z: number; }; height?: { x: number; z: number; up: number; }; phase?: number; }>; browser?: string; boss?: { pool: { poi: string; x: number; z: number; y?: number; dy?: number; yaw?: number; anchor?: string; }; reward: string; }; sway?: { piece: string; height: number; ease: number; threshold: number; rate: number; speed: number; rollHz: number; roll: number; dipHz: number; dip: number; }; guideHeight?: number; placeInterval: number; systems: { kit: string; kitAfter: (string)[]; talks: string; cable: string; places: string; before: (string)[]; speakerPose?: string; traderPose?: string; trader?: string; guide?: string; sway?: string; }; }
  /** The admitted schema both shards' composition files are published under. */
  export const QuestPageCompositionSchema: v.GenericSchema<unknown, QuestPageRows> = QuestPageSchema;
  
 diff --git a/src/format/questRuntime.ts b/src/format/questRuntime.ts
-index 86623cad..513d54a5 100644
+index 86623cad..93a0bef7 100644
 --- a/src/format/questRuntime.ts
 +++ b/src/format/questRuntime.ts
-@@ -5,6 +5,11 @@ import { QuestStepRowsSchema, QuestSpawnPageSchema, QuestLeadPageSchema } from '
+@@ -5,8 +5,14 @@ import { QuestStepRowsSchema, QuestSpawnPageSchema, QuestLeadPageSchema } from '
  import { NpcDialogueRowSchema } from './npcs.ts';
  import { ContractOfferSchema, type ContractCatalogue } from './contracts.ts';
  import { QuestPresentationChapterSchema } from './quests.ts';
-+import { QuestDeathEffectsSchema, QuestLeadRowsSchema, type QuestDeathRow, type QuestLeadRows } from './quest-runtime-parts.ts';
-+export { QuestDeathEffectsSchema, QuestLeadRowsSchema, type QuestDeathRow, type QuestLeadRows };
-+// HA19 (0.117): the table rows of these parts, for readers of the package's named modules
-+export { QuestTableDeathsSchema, QuestTableInteractionsSchema, QuestTableLeadSchema, QuestTableReadingsSchema, QuestTableStepRulesSchema } from './quest-runtime-parts.ts';
-+export type { QuestTableDeaths, QuestTableInteraction, QuestTableInteractions, QuestTableLead, QuestTableReadings, QuestTableStepRules } from './quest-runtime-parts.ts';
++import { QuestDeathEffectsSchema } from './quest-runtime-parts.ts';
++import type { QuestDeathRow, QuestLeadRows } from './quest-runtime-parts.ts';
  import type { QuestPresentationChapterRows } from './quest-chapter-rows.ts';
  
++// HA19 (0.117): the runtime parts and their table rows, for readers of the package's named modules
++export { QuestDeathEffectsSchema, QuestLeadRowsSchema, QuestTableDeathsSchema, QuestTableInteractionsSchema, QuestTableLeadSchema, QuestTableReadingsSchema, QuestTableServerSchema, QuestTableStepRulesSchema } from './quest-runtime-parts.ts';
++export type { QuestDeathRow, QuestLeadRows, QuestTableDeaths, QuestTableInteraction, QuestTableInteractions, QuestTableLead, QuestTableReadings, QuestTableServer, QuestTableStepRules } from './quest-runtime-parts.ts';
++
  const finite=v.pipe(v.number(),v.finite()),text=v.pipe(v.string(),v.maxLength(2048));
-@@ -30,13 +35,7 @@ export const QuestRuntimeTableSchema:v.GenericSchema<unknown,QuestRuntimeTableRo
+ /** The complete quest runtime has one admitted named-file address. */
+ export const QuestRuntimeFileSchema: v.LiteralSchema<'quests/runtime.json', undefined> = v.literal('quests/runtime.json');
+@@ -30,13 +36,7 @@ export const QuestRuntimeTableSchema:v.GenericSchema<unknown,QuestRuntimeTableRo
    v.strictObject({...base,kind:v.literal('bench'),label:text}),
  ])),v.maxLength(256))});
  
@@ -846,7 +1521,7 @@ index 86623cad..513d54a5 100644
  
  type InteractEvent='open'|'locked'|'take'|'lever'|'door'|'press'|'release'|'light'|'sit'|'use'|'found'|'barrel-reset';
  type InteractKind='chest'|'key'|'door'|'lever'|'plate'|'barrel'|'pickup'|'beacon'|'bench'|'altar';
-@@ -60,23 +59,7 @@ export const QuestKitEventsSchema:v.GenericSchema<unknown,QuestKitEventRow[]>=v.
+@@ -60,23 +60,7 @@ export const QuestKitEventsSchema:v.GenericSchema<unknown,QuestKitEventRow[]>=v.
    ])),v.maxLength(32)),
  })),v.maxLength(64));
  

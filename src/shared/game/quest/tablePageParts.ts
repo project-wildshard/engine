@@ -41,7 +41,7 @@ export async function questCompositionRows(product: Pick<ShardFolder, 'section' 
 /** HOST-AUDIT HA19 (lane quest-page, format 0.118): a page row's entry, what its plan rows held. */
 interface PageEntry {
   readonly equipment?: { readonly ranged: string; readonly animals: string; readonly sounds: string };
-  readonly figures?: { readonly file: string; readonly draws: string }; readonly reference?: string;
+  readonly figures?: { readonly file?: string; readonly draws: string }; readonly reference?: string;
   readonly spawns?: readonly { readonly id: string; readonly spawn: string }[];
 }
 interface PageRow { readonly id: string; readonly entry?: PageEntry }
@@ -66,4 +66,11 @@ export function withTablePages(features: readonly ClientFeatureRow[], section: u
     }
   }
   return [...features, ...rows];
+}
+
+/** HOST-AUDIT HA19 (lane dw-quests, 0.118): an entry row that reads a page (`quest.continuation`, `quest.world`) names its
+ *  file or the quest table's `pages` row, one of the two; it is admitted when that file or the table is shipped. */
+export function pageEntryAdmitted(product: Pick<ShardFolder, 'has' | 'hasFile'>, row: { readonly file?: string; readonly table?: string }): boolean {
+  if ((row.file === undefined) === (row.table === undefined)) return false;
+  return row.file === undefined ? product.has('quests/quests') : product.hasFile(row.file);
 }

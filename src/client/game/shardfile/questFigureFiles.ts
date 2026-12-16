@@ -6,14 +6,15 @@
 
 /** A quest composition's `figures` row, as any format since 0.110 writes it. */
 interface QuestFigureRow {
-  readonly file: string;
+  readonly file?: string;
   readonly catalogue?: string;
   readonly models?: string;
 }
 
 /** The figure rows, figure catalogue and model rows file a composition's figures read. */
 export interface QuestFigureFiles {
-  readonly figures: string;
+  /** HOST-AUDIT HA19 (lane dw-quests, 0.118): none when the figures read the composition's own page rows. */
+  readonly figures: string | undefined;
   readonly catalogue: string;
   readonly models: string;
 }
@@ -26,5 +27,5 @@ export function questFigureFiles(row: QuestFigureRow): QuestFigureFiles {
 /** The three files as a list, for an admission check that each is in the product. */
 export function questFigureList(row: QuestFigureRow): readonly string[] {
   const files = questFigureFiles(row);
-  return [files.figures, files.catalogue, files.models];
+  return files.figures === undefined ? [files.catalogue, files.models] : [files.figures, files.catalogue, files.models];
 }
