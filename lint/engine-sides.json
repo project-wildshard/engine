@@ -2116,6 +2116,7 @@
     "src/shared/game/quest/persistence.ts": "shared",
     "src/shared/game/quest/questObservation.ts": "shared",
     "src/shared/game/quest/stepDecision.ts": "shared",
+    "src/shared/game/quest/talkSteps.ts": "shared",
     "src/shared/game/quest/steps.ts": "shared",
     "src/shared/game/quest/storyLaw.ts": "shared",
     "src/shared/game/riding/bindingTypes.ts": "shared",

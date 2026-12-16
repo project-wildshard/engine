@@ -31,7 +31,7 @@ import { bindStoryAchievements, bindStoryChapters, presentChapterStory, presentQ
 import { questPageWorld } from '../../../shared/game/quest/pageResources';
 import { questBenchPose } from '../../../shared/game/quest/storyLaw';
 import type { QuestPageTalksRows } from '@wildshard/format/npcs';
-import { QuestStepRunner } from '../../../shared/game/quest/steps';
+import { questTalkSteps } from '../../../shared/game/quest/talkSteps';
 import { chapterDecide } from '../../../shared/game/quest/chapterDecision';
 import { openQuestTrader, installQuestTrader, parseQuestTrader, type QuestTrader } from './trader';
 import { wirePage } from '../shardfile/wirePage';
@@ -192,7 +192,9 @@ export async function prepareQuestEntry(ctx: ShardContext, input: unknown): Prom
       if (talksInstalled) throw new Error('Quest talks already installed');
       talksInstalled = true;
       const { figures, immediate } = await questTalkFigures(ctx, talkRows, world, runtime, play, requireLive);
-      const steps = Object.values(talkRows.calls).some(call => call.kind === 'talk') ? new QuestStepRunner(talkRows.steps) : null;
+      // HOST-AUDIT HA19 (lane quest-wasm-3): talks that name the quest table's step rules row ask its decision (talkSteps.ts)
+      const steps = Object.values(talkRows.calls).some(call => call.kind === 'talk')
+        ? questTalkSteps(talkRows.steps, ctx.product.shardfile.quests, program => ReturnProgram.page(program, ctx.scope)) : null;
       const calls = new Map(Object.entries(talkRows.calls).map(([id, row]) => [id, () => {
         if (row.kind === 'trader') { openQuestTrader(ctx.scope, row.trader); return; }
         if (steps === null) throw new Error('Quest talk lacks its admitted step runner');
