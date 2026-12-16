@@ -39,6 +39,7 @@ import { colliderTileKeys, type TileContent } from './tileContent';
 import { tiledMesh } from './tiledMesh';
 import { bakedPlacementPoses } from '../../../shared/game/shardfile/bakedPlacementPoses';
 import { readContent } from '@wildshard/engine/boot/contentRead';
+import { declaredBakedRows } from './sceneBakedRow';
 import { mergeView } from './groundMerge';
 import { NO_VIEW_MERGE } from '../grid/staticViewMerge';
 
@@ -363,11 +364,12 @@ export async function installClientBakedTiles(ctx: ShardContext, feature: Client
   if (feature.kind !== 'world.baked') throw new Error('Invalid baked tiles feature');
   await enterBakedTiles(ctx, feature.rows, resident);
 }
-/** A native runtime's world build: its product's declared `world.baked` rows, drawn now if no plan phase drew them yet,
+/** A native runtime's world build: its product's declared baked rows (the plan's or its scene's), drawn now if no plan phase drew them yet,
  *  by row id for the view code that dresses them further. */
 export function residentBakedTiles(ctx: ShardContext, resident: Scope): Promise<ReadonlyMap<string, BakedTiles>> {
   const plan = ctx.product.has('client/plan') ? ctx.product.section('client/plan') : { version: 1, features: [] };
-  const rows = plan.features.flatMap(feature => feature.kind === 'world.baked' ? feature.rows : []);
+  // HOST-AUDIT HA13 (lane ha13-3): the plan's rows or `world/scenes`' declared `bakedTiles`
+  const rows = declaredBakedRows(plan, ctx.product);
   if (rows.length === 0) return Promise.reject(new Error('No declared baked tiles'));
   return enterBakedTiles(ctx, rows, resident);
 }
