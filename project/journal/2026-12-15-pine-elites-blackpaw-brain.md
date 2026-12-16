@@ -22,3 +22,13 @@ Blackpaw's TS reference plays his guest tick for tick in a room of the pin
 (slots, staged commands, his body, the lead, the blows), with the guest's
 save and the brain's both stood under the brain. A burst a nanometre off goes
 red. The file runs in about 5 s.
+
+## Ironhide
+
+Ironhide draws (his wander, his second charge). The host's own read op 12
+is the guest's stream: the same mix over seed, binding, instance and the
+counter, advancing `nextRng` as the guest's draws do. So the brain draws
+through the guest's read, in program order, and the count stages as the
+guest's did. His strike clock, seed and last hit ride the frame's hit point
+(nothing else uses it on these calls); 0.118 can name them. His fight and
+his wander play his guest tick for tick, saves too.

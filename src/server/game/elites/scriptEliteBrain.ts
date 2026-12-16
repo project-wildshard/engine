@@ -4,7 +4,9 @@
  * SpawnScript keeps the body, its move runners, the strike runner, the cues and the save; EliteCore keeps the lair,
  * rule, leash, phase two and record; the module keeps the law. The guest's calls are the brain's entries: `begin` its
  * start, `act` a forced move (`arg` the signal), `update` its tick (`dt` the seconds since its last call; `flag` 1
- * engaged, 2 leashing, 4 phase two). The frame is the guest's own reads. Its memory is the guest's state slots by name
+ * engaged, 2 leashing, 4 phase two). The frame is the guest's own reads; on these calls the hit point carries the guest's
+ * strike clock (`hitX`), its body's seed (`hitY`) and last hit (`hitZ`), and `headY` the target's yaw (format 0.118 can
+ * name them). Its draws are the guest's own stream, in program order. Its memory is the guest's state slots by name
  * (`<prefix>.<slot>`), so an old save's slots are its memory. Its verbs come back as the guest's commands, in order:
  * - `steer` [yaw, speed, turn]: the steer move's three fields and the move;
  * - `place` [x, z]: the relocate move's two fields and the move, facing the target;
@@ -15,6 +17,7 @@ import { BRAIN_VERBS, type BRAIN_ENTRIES, type Brain } from '@wildshard/format/e
 import type { ScriptCommand } from '@wildshard/format/scriptAbiIds';
 import type { SpawnScriptRows } from '@wildshard/format/spawnScripts';
 import type { BrainProgram } from '@wildshard/engine/ai/encounterBrain';
+import type { Rng } from '@wildshard/format/seededRng';
 import type { DecisionBrain, DecisionBrainCall } from '@wildshard/engine/script/decision';
 
 /** A spawn-script elite's brain: its row and its program (a test's reference, or the module the product names). */
@@ -32,7 +35,7 @@ export function scriptEliteBrainLoan(id: string): ScriptEliteBrainLoan | undefin
 /** The view every spawn-script elite's brain names: a strike at the target (its other views are its cues). */
 export const SCRIPT_ELITE_VIEWS = ['strike'] as const;
 /** The guest's reads the frame carries (format `scriptAbiIds` read ops). */
-const READ = { x: 1, z: 3, yaw: 4, hpShare: 5, alive: 6, field: 7, nearestPlayer: 9, strikeState: 16, spawnGroupAlive: 18 } as const;
+const READ = { x: 1, z: 3, yaw: 4, hpShare: 5, alive: 6, field: 7, nearestPlayer: 9, random: 12, strikeState: 16, spawnGroupAlive: 18 } as const;
 const OP = { move: 1, strike: 2, stop: 3, field: 4, cue: 12 } as const;
 const ENTRY = { start: 1, tick: 2, signal: 13 } as const;
 
@@ -55,7 +58,8 @@ export function scriptEliteBrain(loan: ScriptEliteBrainLoan, rows: SpawnScriptRo
   const slotOf = (field: string): string => field.slice(prefix.length + 1);
   for (const slot of rows.script.state) if (!brain.memory.some(row => slotOf(row.field) === slot.name)) throw new Error(`A spawn-script elite's brain keeps no memory for its slot ${slot.name}`);
   const F = { heading: ids.field('heading'), speed: ids.field('speed'), turn: ids.field('turn'), x: ids.field('x'), z: ids.field('z'), hidden: ids.field('hidden'),
-    lookHeight: ids.field('lookHeight'), lookWeight: ids.field('lookWeight'), engaged: ids.field('engaged'), leashing: ids.field('leashing'), phase2: ids.field('phase2') };
+    lookHeight: ids.field('lookHeight'), lookWeight: ids.field('lookWeight'), engaged: ids.field('engaged'), leashing: ids.field('leashing'), phase2: ids.field('phase2'),
+    strikeTime: ids.field('strikeTime'), seed: ids.field('seed'), lastHit: ids.field('lastHit') };
   const M = { steer: ids.move('steer'), relocate: ids.move('relocate') };
   const strikes = brain.strikes.map(name => ids.strike(name)), strike = brain.views.indexOf('strike');
   const cues = brain.views.map(name => name === 'strike' ? 0 : ids.cue(name));
@@ -65,16 +69,16 @@ export function scriptEliteBrain(loan: ScriptEliteBrainLoan, rows: SpawnScriptRo
     for (const row of brain.memory) { const value = call.slots[slotOf(row.field)]; memory[row.field] = typeof value === 'boolean' ? Number(value) : value ?? row.initial; }
     const field = (id: number): number => read(READ.field, self, id);
     // the guest asks for its target first (the read observes it), as every elite guest does
-    const P = read(READ.nearestPlayer, self, 0);
+    const P = read(READ.nearestPlayer, self, 0), draws = { next: () => read(READ.random, 0, 0), ground: call.ground } as unknown as Rng;
     const frame = (arg: number, dt: number): Record<string, number> => {
       const x = read(READ.x, self, 0), z = read(READ.z, self, 0), px = read(READ.x, P, 0), pz = read(READ.z, P, 0);
       return { ...memory, arg, flag: (field(F.engaged) > 0 ? 1 : 0) + (field(F.leashing) > 0 ? 2 : 0) + (field(F.phase2) > 0 ? 4 : 0), dt, stage: 0,
         present: 1, bodyX: x, bodyY: 0, bodyZ: z, bodyYaw: read(READ.yaw, self, 0), hp: read(READ.hpShare, self, 0), maxHp: 1, alive: read(READ.alive, self, 0),
-        hidden: field(F.hidden), attackPhase: read(READ.strikeState, self, 0), scale: 1, headX: 0, headY: 0, headZ: 0, playerX: px, playerY: 0, playerZ: pz,
-        floorBody: 0, floorPlayer: 0, hitX: 0, hitY: 0, hitZ: 0, addsAlive: read(READ.spawnGroupAlive, rows.spawns.length + 1, 0) };
+        hidden: field(F.hidden), attackPhase: read(READ.strikeState, self, 0), scale: 1, headX: 0, headY: read(READ.yaw, P, 0), headZ: 0, playerX: px, playerY: 0, playerZ: pz,
+        floorBody: 0, floorPlayer: 0, hitX: field(F.strikeTime), hitY: field(F.seed), hitZ: field(F.lastHit), addsAlive: read(READ.spawnGroupAlive, rows.spawns.length + 1, 0) };
     };
     const run = (entry: keyof typeof BRAIN_ENTRIES, arg: number, dt: number): void => {
-      const { values, accept } = program.prepare(entry, frame(arg, dt));
+      const { values, accept } = program.prepare(entry, frame(arg, dt), draws);
       accept();
       for (const row of brain.memory) { const value = values[row.field]; if (value !== undefined) memory[row.field] = value; }
       for (let i = 0; i < brain.verbs; i++) {

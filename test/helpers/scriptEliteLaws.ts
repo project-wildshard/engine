@@ -20,6 +20,10 @@ export interface LawCall {
   readonly stop: () => void;
   readonly strike: (name: string) => void;
   readonly cue: (name: string) => void;
+  /** the guest's next draw (its own stream, in program order) */
+  readonly random: () => number;
+  /** the ground's height at x, z (the guest's `groundHeight`) */
+  readonly ground: (x: number, z: number) => number;
 }
 /** A law's rows: its memory prefix and slots (the guest's state, with their defaults), its strikes and cues. */
 export interface LawRows {
@@ -36,7 +40,9 @@ export function lawBrain(rows: LawRows, program: string): Brain {
 /** A law as a brain program: `entries` answers `begin`, `act` and `update`. */
 export function lawProgram(rows: LawRows, entries: Readonly<Record<'begin' | 'act' | 'update', (call: LawCall) => void>>): BrainProgram {
   const V = BRAIN_VERBS, views = [...SCRIPT_ELITE_VIEWS, ...rows.cues] as string[];
-  return { prepare: (signal, o) => {
+  return { prepare: (signal, o, draws) => {
+    const lent = draws as unknown as { readonly next: () => number; readonly ground: (x: number, z: number) => number } | undefined;
+    if (lent === undefined) throw new Error('A Pine elite law draws from its guest\'s stream');
     const m: Record<string, number> = Object.fromEntries(rows.slots.map(slot => [slot.name, o[`${rows.prefix}.${slot.name}`] ?? slot.initial]));
     const verbs: (readonly number[])[] = [];
     const say = (...numbers: number[]): void => { if (verbs.length >= rows.verbs) throw new Error(`Law past its ${String(rows.verbs)} verbs`); verbs.push(numbers); };
@@ -44,7 +50,8 @@ export function lawProgram(rows: LawRows, entries: Readonly<Record<'begin' | 'ac
       steer: (yaw, speed, turn) => { say(V.steer, yaw, speed, turn); }, place: (x, z) => { say(V.place, x, z); },
       hidden: on => { say(V.hidden, on); }, look: weight => { say(V.look, weight); }, stop: () => { say(V.cancel); },
       strike: name => { const at = rows.strikes.indexOf(name); if (at < 0) throw new Error(`No strike ${name}`); say(V.view, 0, 1, at); },
-      cue: name => { const at = views.indexOf(name); if (at < 1) throw new Error(`No cue ${name}`); say(V.view, at, 0); } };
+      cue: name => { const at = views.indexOf(name); if (at < 1) throw new Error(`No cue ${name}`); say(V.view, at, 0); },
+      random: () => lent.next(), ground: (x, z) => lent.ground(x, z) };
     const entry = entries[signal as 'begin' | 'act' | 'update'];
     if (entry === undefined) throw new Error(`Law answers no ${signal}`);
     entry(call);
@@ -108,6 +115,68 @@ export function blackpawLaw(p: BlackpawParams): BrainProgram {
       if (n(c, 'roarCd') <= 0 && d < 12) roar(c, p2);
       else if (d < 3.6) { c.strike('swipe'); mode(c, 5); }
       else if (d > 7 && d < 22 && n(c, 'modeT') > 2.2) { c.strike(p2 ? 'chargePhase2' : 'charge'); mode(c, 4); }
+    },
+  });
+}
+
+/** The lair a wandering elite keeps to, and how it sees. */
+export interface LairParams { readonly lairX: number; readonly lairZ: number; readonly lairRadius: number; readonly awareRadius: number }
+/** The wander every elite but Blackpaw shares (common to their guests): a new point in the lair every 7 to 15 s. */
+function wander(c: LawCall, p: LairParams, x: number, z: number, d: number): void {
+  const n = (name: string): number => c.m[name] ?? 0;
+  c.m['wanderT'] = n('wanderT') - (c.f['dt'] ?? 0);
+  if (n('wanderT') <= 0) {
+    c.m['wanderT'] = 7 + c.random() * 8;
+    const angle = c.random() * Math.PI * 2, r = c.random() * p.lairRadius * 0.6;
+    c.m['wx'] = p.lairX + Math.cos(angle) * r; c.m['wz'] = p.lairZ + Math.sin(angle) * r;
+  }
+  c.steer(heading(x, z, n('wx'), n('wz')), distance(x, z, n('wx'), n('wz')) > 1.5 && n('wanderT') < 5 ? 1.1 : 0, 1.5);
+  c.look(d < p.awareRadius ? 0.8 : 0);
+}
+
+/** Old Ironhide's slots and rows. */
+export const IRONHIDE_ROWS: LawRows = { prefix: 'ih', verbs: 10,
+  slots: [{ name: 'mode', initial: 0 }, { name: 'modeT', initial: 0 }, { name: 'wx', initial: 0 }, { name: 'wz', initial: 0 }, { name: 'wanderT', initial: 0 }, { name: 'again', initial: 0 }],
+  strikes: ['again', 'charge', 'chargePhase2'], cues: ['squeal', 'grunt', 'signature'] };
+
+/** Old Ironhide (`behaviour/elites/ironhide.as`), line for line: his strike clock is `hitX`, his seed `hitY`. */
+export function ironhideLaw(p: LairParams): BrainProgram {
+  const mode = (c: LawCall, value: number): void => { c.m['mode'] = value; c.m['modeT'] = 0; };
+  const n = (c: LawCall, name: string): number => c.m[name] ?? 0;
+  return lawProgram(IRONHIDE_ROWS, {
+    begin: c => { mode(c, 0); c.m['wanderT'] = 0; c.m['again'] = 0; },
+    act: c => { if (c.f['arg'] === 1) { c.strike('charge'); mode(c, 3); } },
+    update: c => {
+      const f = (name: string): number => c.f[name] ?? 0, flag = f('flag'), dt = f('dt');
+      if (f('alive') === 0) return;
+      c.m['modeT'] = n(c, 'modeT') + dt;
+      const x = f('bodyX'), z = f('bodyZ'), px = f('playerX'), pz = f('playerZ');
+      const d = distance(x, z, px, pz), yaw = heading(x, z, px, pz);
+      if ((flag & LEASHING) !== 0) {
+        c.stop(); c.m['again'] = 0; mode(c, 1);
+        const home = distance(x, z, p.lairX, p.lairZ);
+        c.steer(heading(x, z, p.lairX, p.lairZ), home > 3 ? 4 : 0, 2.5); c.look(0); return;
+      }
+      if ((flag & ENGAGED) === 0) { wander(c, p, x, z, d); return; }
+      const p2 = (flag & PHASE2) !== 0;
+      c.look(1);
+      if (n(c, 'mode') === 3) {
+        if (f('attackPhase') === 2 && f('hitX') < dt * 1.5) c.cue('squeal');
+        if (f('attackPhase') === 0) {
+          if (n(c, 'again') !== 0) { c.m['again'] = 0; c.strike('again'); return; }
+          mode(c, 2);
+        }
+        return;
+      }
+      const side = Math.sin(f('hitY') * 31) > 0 ? 1 : -1;
+      const bend = Math.max(-1, Math.min(1, (d - 13) / 8)) * 0.9 * side;
+      c.steer(yaw + side * Math.PI / 2 - bend, 4.2, 2.8);
+      if (n(c, 'mode') === 0 || n(c, 'mode') === 1) mode(c, 2);
+      if (n(c, 'modeT') > (p2 ? 1.4 : 2.6) && d < 30) {
+        c.strike(p2 ? 'chargePhase2' : 'charge');
+        c.m['again'] = p2 && c.random() < 0.55 ? 1 : 0;
+        c.cue('grunt'); c.cue('signature'); mode(c, 3);
+      }
     },
   });
 }

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { loadScaledMs } from './fixtures/loadBudget';
-import { BLACKPAW_ROWS, blackpawLaw, type BlackpawParams } from './helpers/pineEliteLaws';
-import { playBoth } from './helpers/pineEliteWorld';
+import { BLACKPAW_ROWS, blackpawLaw, type BlackpawParams } from './helpers/scriptEliteLaws';
+import { playBoth } from './helpers/scriptEliteWorld';
 
 // HOST-AUDIT HA18 (lane pine-elites): Old Blackpaw's law as an in-step encounter brain (the TS reference) plays his
 // guest tick for tick in a room of the pinned Pine Hollow: the lead stands at his den, he bursts out, roars, charges and

@@ -57,6 +57,8 @@ export interface DecisionBrain {
 export interface DecisionBrainCall {
   readonly events: readonly (readonly number[])[]; readonly dt: number; readonly slots: Readonly<Record<string, number | boolean>>;
   readonly self: number; readonly read: (op: number, a: number, b: number) => number;
+  /** the ground's height at x, z (the guest's `groundHeight` list) */
+  readonly ground: (x: number, z: number) => number;
 }
 /** Complete logical continuation; restoring it must not enter Wasm, including ws_init. */
 export interface DecisionSnapshot {
@@ -416,7 +418,9 @@ export class DecisionHost {
         events.push(event);
       }
       const out = brain.decide({ events, dt: (this.tick - (row.lastCall ?? 0)) / 60, slots: this.named(row, row.values), self: row.binding.self,
-        read: (op, a, b) => this.read(op, a, b) });
+        read: (op, a, b) => this.read(op, a, b), ground: (x, z) => {
+          const list = this.listViews[0]; check(list !== undefined && this.options.world.list(3, x, z, list, row.context) === 1, 'ground list'); return list[0] ?? Number.NaN;
+        } });
       for (let i = 0; i < row.values.length; i++) {
         const slot = row.script.state[i]; check(slot !== undefined, 'missing slot');
         const value = out.slots[slot.name]; row.next[i] = slotNumber(slot, typeof value === 'boolean' ? Number(value) : value ?? Number.NaN);

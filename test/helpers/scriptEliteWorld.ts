@@ -9,7 +9,7 @@ import { lendScriptEliteBrain } from '../../src/server/game/elites/scriptEliteBr
 import type { BrainProgram } from '../../src/server/engine/ai/encounterBrain';
 import type { HeadlessCommand } from '../../src/shared/host/tickProtocol';
 import { uncampedCreatures, zoneProduct, zoneRoom } from '../fixtures/campPort';
-import { lawBrain, type LawRows } from './pineEliteLaws';
+import { lawBrain, type LawRows } from './scriptEliteLaws';
 
 /**
  * HOST-AUDIT HA18 (lane pine-elites): one of Pine Hollow's elite fights played in two rooms of the pinned product, its
