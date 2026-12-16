@@ -1,0 +1,4799 @@
+{
+  "offSection": {
+    "version": 1,
+    "hosts": [
+      {
+        "host": "quest.chapter",
+        "id": "driftwood.finale",
+        "rows": {
+          "file": "quests/chapter-director.json"
+        },
+        "reward": "driftwood.reward"
+      },
+      {
+        "host": "quest.kill-steps",
+        "rows": {
+          "file": "server/kill-steps.json"
+        },
+        "counters": {
+          "file": "quests/achievements.json"
+        }
+      },
+      {
+        "host": "quest.composition",
+        "table": {
+          "file": "quests/interaction-source.json",
+          "path": [
+            "constants",
+            "interact"
+          ]
+        },
+        "rows": {
+          "file": "server/quest-policy.json"
+        },
+        "spots": {
+          "file": "server/quest-spots.json"
+        },
+        "readSpots": true,
+        "counters": {
+          "file": "quests/achievements.json"
+        },
+        "nativeFeats": true,
+        "props": {
+          "file": "server/quest-props.json"
+        },
+        "restoring": true
+      }
+    ]
+  },
+  "section": {
+    "version": 1,
+    "hosts": [
+      {
+        "host": "quest.chapter",
+        "id": "driftwood.finale",
+        "rows": {
+          "section": "quests/quests",
+          "path": [
+            "quests",
+            "directors",
+            "0",
+            "director"
+          ]
+        },
+        "reward": "driftwood.reward"
+      },
+      {
+        "host": "quest.kill-steps",
+        "rows": {
+          "file": "server/kill-steps.json"
+        },
+        "counters": {
+          "file": "quests/achievements.json"
+        }
+      },
+      {
+        "host": "quest.composition",
+        "table": {
+          "section": "quests/quests",
+          "path": [
+            "quests",
+            "interactionSources",
+            "0",
+            "source",
+            "constants",
+            "interact"
+          ]
+        },
+        "rows": {
+          "file": "server/quest-policy.json"
+        },
+        "spots": {
+          "file": "server/quest-spots.json"
+        },
+        "readSpots": true,
+        "counters": {
+          "file": "quests/achievements.json"
+        },
+        "nativeFeats": true,
+        "props": {
+          "file": "server/quest-props.json"
+        },
+        "restoring": true
+      }
+    ]
+  },
+  "files": {
+    "server/kill-steps.json": {
+      "step": "driftwood.kills",
+      "prefix": "driftwood.",
+      "runner": {
+        "version": 1,
+        "guards": [],
+        "steps": [
+          {
+            "id": "hold-key",
+            "kind": "kill",
+            "target": "sailor",
+            "effects": [
+              {
+                "kind": "flag",
+                "flag": "dead:sailor"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "server/quest-policy.json": {
+      "step": "driftwood.quest",
+      "cable": "driftwood.zipline",
+      "eye": 0,
+      "counts": "declared",
+      "phases": [
+        "props",
+        "transitions",
+        "cable",
+        "director",
+        "reward"
+      ],
+      "saved": {
+        "names": {},
+        "snapshot": [
+          "key",
+          "finale",
+          "iron",
+          "pack",
+          "zipline",
+          "reward",
+          "counts",
+          "barrel"
+        ],
+        "restore": [
+          "zipline",
+          "reward",
+          "pack",
+          "finale",
+          "key",
+          "iron",
+          "counts",
+          "barrel"
+        ],
+        "optional": []
+      },
+      "bounds": {
+        "rows": 64,
+        "items": 64,
+        "ordered": true
+      },
+      "transitions": {
+        "ids": [
+          "castaway-chest",
+          "beacon",
+          "shard-lookout",
+          "hold-key",
+          "hold-pump",
+          "hold-winch",
+          "strongbox",
+          "tide-barrel",
+          "tide-plate-a",
+          "tide-plate-b",
+          "sluice",
+          "shard-cave",
+          "altar",
+          "reef-treasure",
+          "vista-bench",
+          "glass-1",
+          "glass-2",
+          "glass-3",
+          "glass-4",
+          "glass-5",
+          "glass-6",
+          "glass-7",
+          "glass-8",
+          "glass-9",
+          "glass-10",
+          "glass-11",
+          "glass-12",
+          "glass-13",
+          "glass-14",
+          "glass-15"
+        ],
+        "rowLimit": 64,
+        "flagLimit": 64,
+        "touch": "graph",
+        "pickup": {
+          "radius": 1.1,
+          "height": 2.2
+        },
+        "plate": {
+          "inset": 0.1,
+          "depth": 0.1
+        }
+      },
+      "props": {
+        "barrel": {
+          "kind": "barrel",
+          "id": "tide-barrel"
+        },
+        "drop": {
+          "kind": "sailor",
+          "id": "hold-key"
+        },
+        "promptHeight": 1
+      },
+      "acquisition": {
+        "population": "driftwood.island",
+        "equipment": "item.driftwood-isle.swords",
+        "kind": "sailor",
+        "slot": 1,
+        "id": "iron-sword",
+        "observation": "sword-free",
+        "guardRadius": 1.4,
+        "radius": 2.6,
+        "action": 1
+      },
+      "reward": {
+        "director": "driftwood.finale",
+        "channels": "driftwood.reward",
+        "field": "started",
+        "complete": "seen:complete",
+        "seen": "seen:reward"
+      },
+      "prompts": {
+        "talk": {
+          "id": "castaway.talk",
+          "action": 0,
+          "radius": 3.2
+        },
+        "cable": {
+          "id": "zipline",
+          "action": 2
+        },
+        "rowBase": 100
+      }
+    },
+    "server/quest-spots.json": {
+      "version": 1,
+      "profile": "authored rows",
+      "notice": "DO NOT EDIT: regenerate with generators/spots.ts (driftwood-spots).",
+      "rows": [
+        {
+          "id": "castaway-chest",
+          "kind": "chest",
+          "x": -21.1,
+          "y": 18.89067820892334,
+          "z": -61.85,
+          "yaw": 3.141592653589793,
+          "prompt": {
+            "x": -21.1,
+            "y": 19.49067820892334,
+            "z": -61.85
+          }
+        },
+        {
+          "id": "beacon",
+          "kind": "beacon",
+          "x": 95.87647041921136,
+          "y": 40.50939334716797,
+          "z": 94.35193574104477,
+          "yaw": 3.741592653589793,
+          "prompt": {
+            "x": 95.87647041921136,
+            "y": 41.10939334716797,
+            "z": 94.35193574104477
+          }
+        },
+        {
+          "id": "shard-lookout",
+          "kind": "pickup",
+          "x": 93.64806425895523,
+          "y": 40.50939334716797,
+          "z": 95.87647041921136,
+          "yaw": 3.741592653589793,
+          "prompt": {
+            "x": 93.64806425895523,
+            "y": 41.10939334716797,
+            "z": 95.87647041921136
+          }
+        },
+        {
+          "id": "hold-key",
+          "kind": "key",
+          "x": 153.4881996655059,
+          "y": 0.6399082415738144,
+          "z": -0.20264865255444975,
+          "yaw": 2.7,
+          "prompt": {
+            "x": 153.4881996655059,
+            "y": 1.6399082415738144,
+            "z": -0.20264865255444975
+          }
+        },
+        {
+          "id": "hold-pump",
+          "kind": "lever",
+          "x": 155.6240503608702,
+          "y": 0.47507290755262577,
+          "z": -0.626073155101524,
+          "yaw": 4.270796326794897,
+          "prompt": {
+            "x": 155.6240503608702,
+            "y": 1.0750729075526257,
+            "z": -0.626073155101524
+          }
+        },
+        {
+          "id": "hold-winch",
+          "kind": "lever",
+          "x": 152.96104020247256,
+          "y": 0.46507707369849005,
+          "z": -2.105896448463443,
+          "yaw": 1.1292036732051036,
+          "prompt": {
+            "x": 152.96104020247256,
+            "y": 1.06507707369849,
+            "z": -2.105896448463443
+          }
+        },
+        {
+          "id": "strongbox",
+          "kind": "chest",
+          "x": 154.94214823835352,
+          "y": 0.42259477981841354,
+          "z": -2.1083874070119553,
+          "yaw": 5.841592653589793,
+          "prompt": {
+            "x": 154.94214823835352,
+            "y": 1.0225947798184136,
+            "z": -2.1083874070119553
+          }
+        },
+        {
+          "id": "tide-barrel",
+          "kind": "barrel",
+          "x": 147.5,
+          "y": 0.37333187504112697,
+          "z": 3.5,
+          "yaw": 0
+        },
+        {
+          "id": "tide-plate-a",
+          "kind": "plate",
+          "x": 139.1,
+          "y": 0.5713995403120506,
+          "z": 9.9,
+          "yaw": 0
+        },
+        {
+          "id": "tide-plate-b",
+          "kind": "plate",
+          "x": 144.9,
+          "y": 0.5323423032479291,
+          "z": 9.9,
+          "yaw": 0
+        },
+        {
+          "id": "sluice",
+          "kind": "door",
+          "x": 142,
+          "y": 0.3999999999999999,
+          "z": 19.95,
+          "yaw": 3.141592653589793,
+          "prompt": {
+            "x": 142,
+            "y": 1.5,
+            "z": 19.95
+          },
+          "collider": {
+            "x": 142,
+            "z": 19.95,
+            "hw": 1.1500000000000001,
+            "hd": 0.16,
+            "rot": -3.141592653589793,
+            "yTop": 2.6,
+            "yBottom": -0.10000000000000009
+          }
+        },
+        {
+          "id": "shard-cave",
+          "kind": "pickup",
+          "x": 142,
+          "y": 1.4000000000000001,
+          "z": 22.4,
+          "yaw": 3.141592653589793,
+          "prompt": {
+            "x": 142,
+            "y": 2,
+            "z": 22.4
+          }
+        },
+        {
+          "id": "altar",
+          "kind": "altar",
+          "x": -98.97421101488796,
+          "y": 10.198139917755125,
+          "z": 109.33169549765364,
+          "yaw": 2.51,
+          "prompt": {
+            "x": -98.97421101488796,
+            "y": 10.798139917755124,
+            "z": 109.33169549765364
+          }
+        },
+        {
+          "id": "reef-treasure",
+          "kind": "chest",
+          "x": 232,
+          "y": -3.0182528908729553,
+          "z": 48,
+          "yaw": 0,
+          "prompt": {
+            "x": 232,
+            "y": -2.4182528908729553,
+            "z": 48
+          }
+        },
+        {
+          "id": "vista-bench",
+          "kind": "bench",
+          "x": -46,
+          "y": 17.214965095520025,
+          "z": -100,
+          "yaw": 2.8,
+          "prompt": {
+            "x": -46,
+            "y": 17.814965095520026,
+            "z": -100
+          }
+        },
+        {
+          "id": "glass-1",
+          "kind": "pickup",
+          "x": -20,
+          "y": 0.9385587892532343,
+          "z": -146,
+          "yaw": 0
+        },
+        {
+          "id": "glass-2",
+          "kind": "pickup",
+          "x": -30,
+          "y": 7.878799407958986,
+          "z": -126,
+          "yaw": 0
+        },
+        {
+          "id": "glass-3",
+          "kind": "pickup",
+          "x": -27,
+          "y": 17.5558745639801,
+          "z": -92,
+          "yaw": 0
+        },
+        {
+          "id": "glass-4",
+          "kind": "pickup",
+          "x": -9,
+          "y": 18.143314289855958,
+          "z": -49,
+          "yaw": 0
+        },
+        {
+          "id": "glass-5",
+          "kind": "pickup",
+          "x": 15,
+          "y": 5.1701945104599,
+          "z": -14,
+          "yaw": 0
+        },
+        {
+          "id": "glass-6",
+          "kind": "pickup",
+          "x": 58,
+          "y": 4.906667913818362,
+          "z": 2,
+          "yaw": 0
+        },
+        {
+          "id": "glass-7",
+          "kind": "pickup",
+          "x": 100,
+          "y": 2.5740399289131153,
+          "z": 1,
+          "yaw": 0
+        },
+        {
+          "id": "glass-8",
+          "kind": "pickup",
+          "x": 41,
+          "y": 17.125444179534913,
+          "z": 40,
+          "yaw": 0
+        },
+        {
+          "id": "glass-9",
+          "kind": "pickup",
+          "x": 67,
+          "y": 32.51863891563417,
+          "z": 63,
+          "yaw": 0
+        },
+        {
+          "id": "glass-10",
+          "kind": "pickup",
+          "x": -52,
+          "y": 17.952534568786625,
+          "z": -31,
+          "yaw": 0
+        },
+        {
+          "id": "glass-11",
+          "kind": "pickup",
+          "x": -73,
+          "y": 5.231077538585664,
+          "z": 24,
+          "yaw": 0
+        },
+        {
+          "id": "glass-12",
+          "kind": "pickup",
+          "x": -89,
+          "y": 4.95170790719986,
+          "z": 71,
+          "yaw": 0
+        },
+        {
+          "id": "glass-13",
+          "kind": "pickup",
+          "x": -138,
+          "y": 3.035851954460144,
+          "z": -40,
+          "yaw": 0
+        },
+        {
+          "id": "glass-14",
+          "kind": "pickup",
+          "x": 28,
+          "y": 9.759488828277588,
+          "z": 146,
+          "yaw": 0
+        },
+        {
+          "id": "glass-15",
+          "kind": "pickup",
+          "x": 118,
+          "y": 1.2739207187652577,
+          "z": -34,
+          "yaw": 0
+        }
+      ],
+      "talk": {
+        "label": "Talk to Wendell",
+        "x": -19.6,
+        "y": 19.509208331390383,
+        "z": -72.2,
+        "radius": 3.2
+      },
+      "sword": {
+        "label": "The drowned sailor guards the rack",
+        "x": 153.1839206293478,
+        "y": 2.2099750031248138,
+        "z": 3.412613252486499,
+        "radius": 1.4
+      },
+      "reward": {
+        "x": -96.21572111113656,
+        "y": 9.568160017513259,
+        "z": 105.52632596242425,
+        "yaw": 2.5132741228718345,
+        "pitch": 0.6632251157578453,
+        "phase": 0.745
+      },
+      "zipline": {
+        "top": {
+          "x": 116.80870125700497,
+          "y": 33.55979897744159,
+          "z": 56.6249609037573
+        },
+        "bottom": {
+          "x": 132,
+          "y": 0.8549076442718511,
+          "z": 12
+        },
+        "sag": 1.6,
+        "prompt": {
+          "x": 116.74424917158824,
+          "y": 35.05979897744159,
+          "z": 56.81429111446186,
+          "radius": 2.4
+        }
+      },
+      "promptRegistrations": [
+        {
+          "id": "iron-sword",
+          "position": {
+            "x": 153.1839206293478,
+            "y": 2.2099750031248138,
+            "z": 3.412613252486499
+          },
+          "radius": 1.4,
+          "sight": {
+            "slack": 0.5
+          },
+          "weak": true
+        },
+        {
+          "id": "castaway-chest",
+          "position": {
+            "x": -21.1,
+            "y": 19.49067820892334,
+            "z": -61.85
+          },
+          "radius": 2.5,
+          "sight": {
+            "slack": 0.66,
+            "body": "piece.interact-castaway-chest"
+          }
+        },
+        {
+          "id": "beacon",
+          "position": {
+            "x": 95.87647041921136,
+            "y": 41.10939334716797,
+            "z": 94.35193574104477
+          },
+          "radius": 2.9,
+          "sight": {
+            "slack": 0.7,
+            "body": "piece.interact-beacon"
+          }
+        },
+        {
+          "id": "shard-lookout",
+          "position": {
+            "x": 93.64806425895523,
+            "y": 41.10939334716797,
+            "z": 95.87647041921136
+          },
+          "radius": 0,
+          "sight": {
+            "slack": 0.3
+          }
+        },
+        {
+          "id": "hold-key",
+          "position": {
+            "x": 153.4881996655059,
+            "y": 1.6399082415738144,
+            "z": -0.20264865255444975
+          },
+          "radius": 0,
+          "sight": {
+            "slack": 0.3
+          }
+        },
+        {
+          "id": "hold-pump",
+          "position": {
+            "x": 155.6240503608702,
+            "y": 1.0750729075526257,
+            "z": -0.626073155101524
+          },
+          "radius": 2.5,
+          "sight": {
+            "slack": 0.45,
+            "body": "piece.interact-hold-pump"
+          }
+        },
+        {
+          "id": "hold-winch",
+          "position": {
+            "x": 152.96104020247256,
+            "y": 1.06507707369849,
+            "z": -2.105896448463443
+          },
+          "radius": 2.5,
+          "sight": {
+            "slack": 0.45,
+            "body": "piece.interact-hold-winch"
+          }
+        },
+        {
+          "id": "strongbox",
+          "position": {
+            "x": 154.94214823835352,
+            "y": 1.0225947798184136,
+            "z": -2.1083874070119553
+          },
+          "radius": 0,
+          "sight": {
+            "slack": 0.51,
+            "body": "piece.interact-strongbox"
+          }
+        },
+        {
+          "id": "sluice",
+          "position": {
+            "x": 142,
+            "y": 1.5,
+            "z": 19.95
+          },
+          "radius": 0,
+          "sight": {
+            "slack": 1.35,
+            "body": "piece.interact-sluice"
+          }
+        },
+        {
+          "id": "shard-cave",
+          "position": {
+            "x": 142,
+            "y": 2,
+            "z": 22.4
+          },
+          "radius": 2.5,
+          "sight": {
+            "slack": 0.3
+          }
+        },
+        {
+          "id": "altar",
+          "position": {
+            "x": -98.97421101488796,
+            "y": 10.798139917755124,
+            "z": 109.33169549765364
+          },
+          "radius": 2.8,
+          "sight": {
+            "slack": 0.9,
+            "body": "piece.interact-altar"
+          }
+        },
+        {
+          "id": "reef-treasure",
+          "position": {
+            "x": 232,
+            "y": -2.4182528908729553,
+            "z": 48
+          },
+          "radius": 1.6,
+          "sight": {
+            "slack": 0.6000000000000001,
+            "body": "piece.interact-reef-treasure"
+          }
+        },
+        {
+          "id": "vista-bench",
+          "position": {
+            "x": -46,
+            "y": 17.814965095520026,
+            "z": -100
+          },
+          "radius": 3,
+          "sight": {
+            "slack": 0.8
+          }
+        },
+        {
+          "id": "castaway.talk",
+          "position": {
+            "x": -19.6,
+            "y": 19.509208331390383,
+            "z": -72.2
+          },
+          "radius": 3.2,
+          "sight": {
+            "slack": 0.5
+          }
+        },
+        {
+          "id": null,
+          "position": {
+            "x": -24.389091476652016,
+            "y": 19.54887815791819,
+            "z": -73.4674068675917
+          },
+          "radius": 2.8,
+          "sight": {
+            "slack": 0.5
+          }
+        },
+        {
+          "id": "zipline",
+          "position": {
+            "x": 116.74424917158824,
+            "y": 35.05979897744159,
+            "z": 56.81429111446186
+          },
+          "radius": 2.4,
+          "sight": {
+            "slack": 0.5
+          }
+        }
+      ]
+    },
+    "server/quest-props.json": {
+      "drops": [
+        {
+          "id": "hold-key",
+          "kind": "sailor"
+        }
+      ],
+      "floors": [
+        {
+          "x": 146.36761561674825,
+          "z": -8.893030854454596,
+          "step": 0.5,
+          "width": 33,
+          "height": 33,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.6695129599846563,
+            2.7505664580681346,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.6544514173198124,
+            2.735504915403291,
+            2.81655841348677,
+            2.8976119115702477,
+            2.9786654096537264,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.720443372738447,
+            2.801496870821926,
+            2.882550368905404,
+            2.9636038669888825,
+            3.0446573650723607,
+            3.1257108631558395,
+            3.206764361239318,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.7053818300736032,
+            2.786435328157082,
+            2.8674888262405607,
+            2.9485423243240385,
+            3.0295958224075172,
+            3.110649320490996,
+            3.1917028185744742,
+            3.272756316657953,
+            3.353809814741431,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.6903202874087597,
+            2.771373785492238,
+            2.8524272835757167,
+            2.9334807816591946,
+            3.0145342797426733,
+            3.095587777826152,
+            3.1766412759096303,
+            3.257694773993109,
+            3.3387482720765878,
+            3.4198017701600656,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.7563122428273936,
+            2.8373657409108723,
+            2.918419238994351,
+            2.9994727370778294,
+            3.080526235161308,
+            3.1615797332447864,
+            3.242633231328265,
+            3.3236867294117434,
+            3.404740227495222,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2.74125070016255,
+            2.8223041982460284,
+            2.903357696329507,
+            2.984411194412986,
+            3.065464692496464,
+            3.146518190579943,
+            3.2275716886634216,
+            3.3086251867468994,
+            3.389678684830378,
+            3.4707321829138564,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.39815006632734345,
+            0.3874566566612266,
+            2.969349651748142,
+            3.05040314983162,
+            3.131456647915099,
+            3.2125101459985776,
+            3.2935636440820555,
+            3.374617142165534,
+            3.455670640249013,
+            3.536724138332491,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.4314641332340937,
+            0.4207707235679767,
+            0.4100773139018598,
+            0.3993839042357428,
+            0.3886904945696259,
+            3.1974486033337337,
+            3.2785021014172124,
+            3.3595555995006903,
+            3.440609097584169,
+            3.5216625956676477,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.45408479047472694,
+            0.44339138080861007,
+            0.4326979711424931,
+            0.4220045614763761,
+            0.4113111518102591,
+            0.40061774214414214,
+            0.38992433247802527,
+            3.425547554919325,
+            3.506601053002804,
+            3.587654551086282,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.48739885738147715,
+            0.47670544771536016,
+            0.4660120380492433,
+            0.45531862838312626,
+            0.44462521871700933,
+            0.43393180905089235,
+            0.42323839938477537,
+            0.4125449897186585,
+            0.4018515800525415,
+            null,
+            3.6536465065049164,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.5100195146221104,
+            0.4993261049559935,
+            0.4886326952898765,
+            0.47793928562375954,
+            0.4672458759576426,
+            0.4565524662915256,
+            0.4458590566254087,
+            0.4351656469592917,
+            0.42447223729317474,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.5433335815288606,
+            0.5326401718627436,
+            0.5219467621966267,
+            0.5112533525305097,
+            0.5005599428643929,
+            0.48986653319827583,
+            0.47917312353215885,
+            0.4684797138660419,
+            0.45778630419992494,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.5659542387694938,
+            0.5552608291033769,
+            0.54456741943726,
+            0.533874009771143,
+            0.5231806001050261,
+            0.5124871904389091,
+            0.5017937807727921,
+            0.4911003711066752,
+            0.48040696144055817,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.5992683056762441,
+            0.5885748960101271,
+            0.5778814863440102,
+            0.5671880766778932,
+            0.5564946670117763,
+            0.5458012573456593,
+            0.5351078476795423,
+            0.5244144380134255,
+            0.5137210283473084,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.6218889629168773,
+            0.6111955532507605,
+            0.6005021435846434,
+            0.5898087339185264,
+            0.5791153242524095,
+            0.5684219145862925,
+            0.5577285049201757,
+            0.5470350952540587,
+            0.5363416855879416,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.3305524399081585,
+            0.4001167994945858,
+            0.46968115908101327,
+            null,
+            null,
+            0.6552030298236275,
+            0.6445096201575106,
+            0.6338162104913937,
+            0.6231228008252767,
+            0.6124293911591597,
+            0.6017359814930427,
+            0.5910425718269258,
+            0.5803491621608089,
+            0.5696557524946919,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.3911131621246456,
+            0.46067752171107307,
+            0.5302418812975005,
+            0.5998062408839278,
+            0.6693706004703551,
+            0.6778236870642608,
+            0.6671302773981439,
+            0.6564368677320269,
+            0.6457434580659099,
+            0.635050048399793,
+            0.624356638733676,
+            0.6136632290675591,
+            0.6029698194014421,
+            0.5922764097353251,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.45167388434113287,
+            0.5212382439275602,
+            0.5908026035139876,
+            0.660366963100415,
+            0.711137753971011,
+            0.700444344304894,
+            0.6897509346387771,
+            0.6790575249726601,
+            0.6683641153065433,
+            0.6576707056404262,
+            0.6469772959743092,
+            0.6362838863081923,
+            0.6255904766420753,
+            0.6148970669759585,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.6513633257304747,
+            0.7209276853169022,
+            0.7337584112116442,
+            0.7230650015455273,
+            0.7123715918794103,
+            0.7016781822132934,
+            0.6909847725471765,
+            0.6802913628810595,
+            0.6695979532149425,
+            0.6589045435488255,
+            0.6482111338827086,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.7670724781183945,
+            0.7563790684522774,
+            0.7456856587861606,
+            0.7349922491200436,
+            0.7242988394539267,
+            0.7136054297878097,
+            0.7029120201216927,
+            0.6922186104555758,
+            0.6815252007894588,
+            0.6708317911233418,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.7896931353590277,
+            0.7789997256929109,
+            0.7683063160267938,
+            0.7576129063606768,
+            0.7469194966945599,
+            0.7362260870284429,
+            0.7345791938480868,
+            0.714839267696209,
+            0.704145858030092,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.823007202265778,
+            0.812313792599661,
+            0.8016203829335441,
+            0.7909269732674271,
+            0.78023356360131,
+            0.7695401539351931,
+            0.7588467442690762,
+            1.1924938453932317,
+            0.9760249378367523,
+            0.7267665152707253,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.8456278595064112,
+            0.8349344498402943,
+            0.8242410401741773,
+            0.8135476305080603,
+            0.8028542208419434,
+            0.7921608111758264,
+            0.7814674015097094,
+            1.6504084969383759,
+            1.4339395893818963,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            3.0463820751843294,
+            3.127435573267807,
+            0.8575551070809275,
+            0.8468616974148105,
+            0.8361682877486936,
+            0.8254748780825767,
+            0.8147814684164596,
+            2.3247920560399997,
+            2.10832314848352,
+            0.7827012394181088,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            3.1123740306029637,
+            3.193427528686442,
+            3.2744810267699203,
+            3.355534524853398,
+            0.8587889449893269,
+            0.8480955353232099,
+            0.8374021256570929,
+            2.7827067075851435,
+            2.5662378000286643,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            3.178365986021598,
+            3.2594194841050763,
+            3.3404729821885546,
+            3.421526480272033,
+            3.502579978355511,
+            3.5836334764389894,
+            3.4570902666867678,
+            3.2406213591302873,
+            0.8386359635654922,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            3.244357941440233,
+            3.325411439523711,
+            3.406464937607189,
+            3.487518435690667,
+            3.568571933774146,
+            3.649625431857624,
+            3.730678929941102,
+            3.8117324280245803,
+            3.8927859261080586,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            3.310349896858867,
+            3.391403394942346,
+            3.4724568930258237,
+            3.553510391109302,
+            3.6345638891927803,
+            3.7156173872762586,
+            3.796670885359737,
+            3.877724383443215,
+            3.958777881526693,
+            4.039831379610171,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "bodies": [
+        {
+          "owner": "tide-barrel",
+          "body": "barrel"
+        }
+      ],
+      "gates": [
+        {
+          "flag": "open:sluice",
+          "box": {
+            "x": 142,
+            "z": 19.95,
+            "hw": 1.1500000000000001,
+            "hd": 0.16,
+            "yTop": 2.6,
+            "yBottom": -0.10000000000000009
+          }
+        }
+      ]
+    }
+  },
+  "quests": {
+    "servers": [
+      {
+        "id": "driftwood",
+        "frame": {
+          "step": "driftwood.quest",
+          "cable": "driftwood.zipline",
+          "eye": 0,
+          "counts": "declared",
+          "phases": [
+            "props",
+            "transitions",
+            "cable",
+            "director",
+            "reward"
+          ],
+          "saved": {
+            "names": {},
+            "snapshot": [
+              "key",
+              "finale",
+              "iron",
+              "pack",
+              "zipline",
+              "reward",
+              "counts",
+              "barrel"
+            ],
+            "restore": [
+              "zipline",
+              "reward",
+              "pack",
+              "finale",
+              "key",
+              "iron",
+              "counts",
+              "barrel"
+            ],
+            "optional": []
+          },
+          "bounds": {
+            "rows": 64,
+            "items": 64,
+            "ordered": true
+          },
+          "transitions": {
+            "ids": [
+              "castaway-chest",
+              "beacon",
+              "shard-lookout",
+              "hold-key",
+              "hold-pump",
+              "hold-winch",
+              "strongbox",
+              "tide-barrel",
+              "tide-plate-a",
+              "tide-plate-b",
+              "sluice",
+              "shard-cave",
+              "altar",
+              "reef-treasure",
+              "vista-bench",
+              "glass-1",
+              "glass-2",
+              "glass-3",
+              "glass-4",
+              "glass-5",
+              "glass-6",
+              "glass-7",
+              "glass-8",
+              "glass-9",
+              "glass-10",
+              "glass-11",
+              "glass-12",
+              "glass-13",
+              "glass-14",
+              "glass-15"
+            ],
+            "rowLimit": 64,
+            "flagLimit": 64,
+            "touch": "graph",
+            "pickup": {
+              "radius": 1.1,
+              "height": 2.2
+            },
+            "plate": {
+              "inset": 0.1,
+              "depth": 0.1
+            }
+          },
+          "props": {
+            "barrel": {
+              "kind": "barrel",
+              "id": "tide-barrel"
+            },
+            "drop": {
+              "kind": "sailor",
+              "id": "hold-key"
+            },
+            "promptHeight": 1
+          },
+          "acquisition": {
+            "population": "driftwood.island",
+            "equipment": "item.driftwood-isle.swords",
+            "kind": "sailor",
+            "slot": 1,
+            "id": "iron-sword",
+            "observation": "sword-free",
+            "guardRadius": 1.4,
+            "radius": 2.6,
+            "action": 1
+          },
+          "reward": {
+            "director": "driftwood.finale",
+            "channels": "driftwood.reward",
+            "field": "started",
+            "complete": "seen:complete",
+            "seen": "seen:reward"
+          },
+          "prompts": {
+            "talk": {
+              "id": "castaway.talk",
+              "action": 0,
+              "radius": 3.2
+            },
+            "cable": {
+              "id": "zipline",
+              "action": 2
+            },
+            "rowBase": 100
+          }
+        },
+        "spots": {
+          "version": 1,
+          "profile": "authored rows",
+          "notice": "DO NOT EDIT: regenerate with generators/spots.ts (driftwood-spots).",
+          "rows": [
+            {
+              "id": "castaway-chest",
+              "kind": "chest",
+              "x": -21.1,
+              "y": 18.89067820892334,
+              "z": -61.85,
+              "yaw": 3.141592653589793,
+              "prompt": {
+                "x": -21.1,
+                "y": 19.49067820892334,
+                "z": -61.85
+              }
+            },
+            {
+              "id": "beacon",
+              "kind": "beacon",
+              "x": 95.87647041921136,
+              "y": 40.50939334716797,
+              "z": 94.35193574104477,
+              "yaw": 3.741592653589793,
+              "prompt": {
+                "x": 95.87647041921136,
+                "y": 41.10939334716797,
+                "z": 94.35193574104477
+              }
+            },
+            {
+              "id": "shard-lookout",
+              "kind": "pickup",
+              "x": 93.64806425895523,
+              "y": 40.50939334716797,
+              "z": 95.87647041921136,
+              "yaw": 3.741592653589793,
+              "prompt": {
+                "x": 93.64806425895523,
+                "y": 41.10939334716797,
+                "z": 95.87647041921136
+              }
+            },
+            {
+              "id": "hold-key",
+              "kind": "key",
+              "x": 153.4881996655059,
+              "y": 0.6399082415738144,
+              "z": -0.20264865255444975,
+              "yaw": 2.7,
+              "prompt": {
+                "x": 153.4881996655059,
+                "y": 1.6399082415738144,
+                "z": -0.20264865255444975
+              }
+            },
+            {
+              "id": "hold-pump",
+              "kind": "lever",
+              "x": 155.6240503608702,
+              "y": 0.47507290755262577,
+              "z": -0.626073155101524,
+              "yaw": 4.270796326794897,
+              "prompt": {
+                "x": 155.6240503608702,
+                "y": 1.0750729075526257,
+                "z": -0.626073155101524
+              }
+            },
+            {
+              "id": "hold-winch",
+              "kind": "lever",
+              "x": 152.96104020247256,
+              "y": 0.46507707369849005,
+              "z": -2.105896448463443,
+              "yaw": 1.1292036732051036,
+              "prompt": {
+                "x": 152.96104020247256,
+                "y": 1.06507707369849,
+                "z": -2.105896448463443
+              }
+            },
+            {
+              "id": "strongbox",
+              "kind": "chest",
+              "x": 154.94214823835352,
+              "y": 0.42259477981841354,
+              "z": -2.1083874070119553,
+              "yaw": 5.841592653589793,
+              "prompt": {
+                "x": 154.94214823835352,
+                "y": 1.0225947798184136,
+                "z": -2.1083874070119553
+              }
+            },
+            {
+              "id": "tide-barrel",
+              "kind": "barrel",
+              "x": 147.5,
+              "y": 0.37333187504112697,
+              "z": 3.5,
+              "yaw": 0
+            },
+            {
+              "id": "tide-plate-a",
+              "kind": "plate",
+              "x": 139.1,
+              "y": 0.5713995403120506,
+              "z": 9.9,
+              "yaw": 0
+            },
+            {
+              "id": "tide-plate-b",
+              "kind": "plate",
+              "x": 144.9,
+              "y": 0.5323423032479291,
+              "z": 9.9,
+              "yaw": 0
+            },
+            {
+              "id": "sluice",
+              "kind": "door",
+              "x": 142,
+              "y": 0.3999999999999999,
+              "z": 19.95,
+              "yaw": 3.141592653589793,
+              "prompt": {
+                "x": 142,
+                "y": 1.5,
+                "z": 19.95
+              },
+              "collider": {
+                "x": 142,
+                "z": 19.95,
+                "hw": 1.1500000000000001,
+                "hd": 0.16,
+                "rot": -3.141592653589793,
+                "yTop": 2.6,
+                "yBottom": -0.10000000000000009
+              }
+            },
+            {
+              "id": "shard-cave",
+              "kind": "pickup",
+              "x": 142,
+              "y": 1.4000000000000001,
+              "z": 22.4,
+              "yaw": 3.141592653589793,
+              "prompt": {
+                "x": 142,
+                "y": 2,
+                "z": 22.4
+              }
+            },
+            {
+              "id": "altar",
+              "kind": "altar",
+              "x": -98.97421101488796,
+              "y": 10.198139917755125,
+              "z": 109.33169549765364,
+              "yaw": 2.51,
+              "prompt": {
+                "x": -98.97421101488796,
+                "y": 10.798139917755124,
+                "z": 109.33169549765364
+              }
+            },
+            {
+              "id": "reef-treasure",
+              "kind": "chest",
+              "x": 232,
+              "y": -3.0182528908729553,
+              "z": 48,
+              "yaw": 0,
+              "prompt": {
+                "x": 232,
+                "y": -2.4182528908729553,
+                "z": 48
+              }
+            },
+            {
+              "id": "vista-bench",
+              "kind": "bench",
+              "x": -46,
+              "y": 17.214965095520025,
+              "z": -100,
+              "yaw": 2.8,
+              "prompt": {
+                "x": -46,
+                "y": 17.814965095520026,
+                "z": -100
+              }
+            },
+            {
+              "id": "glass-1",
+              "kind": "pickup",
+              "x": -20,
+              "y": 0.9385587892532343,
+              "z": -146,
+              "yaw": 0
+            },
+            {
+              "id": "glass-2",
+              "kind": "pickup",
+              "x": -30,
+              "y": 7.878799407958986,
+              "z": -126,
+              "yaw": 0
+            },
+            {
+              "id": "glass-3",
+              "kind": "pickup",
+              "x": -27,
+              "y": 17.5558745639801,
+              "z": -92,
+              "yaw": 0
+            },
+            {
+              "id": "glass-4",
+              "kind": "pickup",
+              "x": -9,
+              "y": 18.143314289855958,
+              "z": -49,
+              "yaw": 0
+            },
+            {
+              "id": "glass-5",
+              "kind": "pickup",
+              "x": 15,
+              "y": 5.1701945104599,
+              "z": -14,
+              "yaw": 0
+            },
+            {
+              "id": "glass-6",
+              "kind": "pickup",
+              "x": 58,
+              "y": 4.906667913818362,
+              "z": 2,
+              "yaw": 0
+            },
+            {
+              "id": "glass-7",
+              "kind": "pickup",
+              "x": 100,
+              "y": 2.5740399289131153,
+              "z": 1,
+              "yaw": 0
+            },
+            {
+              "id": "glass-8",
+              "kind": "pickup",
+              "x": 41,
+              "y": 17.125444179534913,
+              "z": 40,
+              "yaw": 0
+            },
+            {
+              "id": "glass-9",
+              "kind": "pickup",
+              "x": 67,
+              "y": 32.51863891563417,
+              "z": 63,
+              "yaw": 0
+            },
+            {
+              "id": "glass-10",
+              "kind": "pickup",
+              "x": -52,
+              "y": 17.952534568786625,
+              "z": -31,
+              "yaw": 0
+            },
+            {
+              "id": "glass-11",
+              "kind": "pickup",
+              "x": -73,
+              "y": 5.231077538585664,
+              "z": 24,
+              "yaw": 0
+            },
+            {
+              "id": "glass-12",
+              "kind": "pickup",
+              "x": -89,
+              "y": 4.95170790719986,
+              "z": 71,
+              "yaw": 0
+            },
+            {
+              "id": "glass-13",
+              "kind": "pickup",
+              "x": -138,
+              "y": 3.035851954460144,
+              "z": -40,
+              "yaw": 0
+            },
+            {
+              "id": "glass-14",
+              "kind": "pickup",
+              "x": 28,
+              "y": 9.759488828277588,
+              "z": 146,
+              "yaw": 0
+            },
+            {
+              "id": "glass-15",
+              "kind": "pickup",
+              "x": 118,
+              "y": 1.2739207187652577,
+              "z": -34,
+              "yaw": 0
+            }
+          ],
+          "talk": {
+            "label": "Talk to Wendell",
+            "x": -19.6,
+            "y": 19.509208331390383,
+            "z": -72.2,
+            "radius": 3.2
+          },
+          "sword": {
+            "label": "The drowned sailor guards the rack",
+            "x": 153.1839206293478,
+            "y": 2.2099750031248138,
+            "z": 3.412613252486499,
+            "radius": 1.4
+          },
+          "reward": {
+            "x": -96.21572111113656,
+            "y": 9.568160017513259,
+            "z": 105.52632596242425,
+            "yaw": 2.5132741228718345,
+            "pitch": 0.6632251157578453,
+            "phase": 0.745
+          },
+          "zipline": {
+            "top": {
+              "x": 116.80870125700497,
+              "y": 33.55979897744159,
+              "z": 56.6249609037573
+            },
+            "bottom": {
+              "x": 132,
+              "y": 0.8549076442718511,
+              "z": 12
+            },
+            "sag": 1.6,
+            "prompt": {
+              "x": 116.74424917158824,
+              "y": 35.05979897744159,
+              "z": 56.81429111446186,
+              "radius": 2.4
+            }
+          },
+          "promptRegistrations": [
+            {
+              "id": "iron-sword",
+              "position": {
+                "x": 153.1839206293478,
+                "y": 2.2099750031248138,
+                "z": 3.412613252486499
+              },
+              "radius": 1.4,
+              "sight": {
+                "slack": 0.5
+              },
+              "weak": true
+            },
+            {
+              "id": "castaway-chest",
+              "position": {
+                "x": -21.1,
+                "y": 19.49067820892334,
+                "z": -61.85
+              },
+              "radius": 2.5,
+              "sight": {
+                "slack": 0.66,
+                "body": "piece.interact-castaway-chest"
+              }
+            },
+            {
+              "id": "beacon",
+              "position": {
+                "x": 95.87647041921136,
+                "y": 41.10939334716797,
+                "z": 94.35193574104477
+              },
+              "radius": 2.9,
+              "sight": {
+                "slack": 0.7,
+                "body": "piece.interact-beacon"
+              }
+            },
+            {
+              "id": "shard-lookout",
+              "position": {
+                "x": 93.64806425895523,
+                "y": 41.10939334716797,
+                "z": 95.87647041921136
+              },
+              "radius": 0,
+              "sight": {
+                "slack": 0.3
+              }
+            },
+            {
+              "id": "hold-key",
+              "position": {
+                "x": 153.4881996655059,
+                "y": 1.6399082415738144,
+                "z": -0.20264865255444975
+              },
+              "radius": 0,
+              "sight": {
+                "slack": 0.3
+              }
+            },
+            {
+              "id": "hold-pump",
+              "position": {
+                "x": 155.6240503608702,
+                "y": 1.0750729075526257,
+                "z": -0.626073155101524
+              },
+              "radius": 2.5,
+              "sight": {
+                "slack": 0.45,
+                "body": "piece.interact-hold-pump"
+              }
+            },
+            {
+              "id": "hold-winch",
+              "position": {
+                "x": 152.96104020247256,
+                "y": 1.06507707369849,
+                "z": -2.105896448463443
+              },
+              "radius": 2.5,
+              "sight": {
+                "slack": 0.45,
+                "body": "piece.interact-hold-winch"
+              }
+            },
+            {
+              "id": "strongbox",
+              "position": {
+                "x": 154.94214823835352,
+                "y": 1.0225947798184136,
+                "z": -2.1083874070119553
+              },
+              "radius": 0,
+              "sight": {
+                "slack": 0.51,
+                "body": "piece.interact-strongbox"
+              }
+            },
+            {
+              "id": "sluice",
+              "position": {
+                "x": 142,
+                "y": 1.5,
+                "z": 19.95
+              },
+              "radius": 0,
+              "sight": {
+                "slack": 1.35,
+                "body": "piece.interact-sluice"
+              }
+            },
+            {
+              "id": "shard-cave",
+              "position": {
+                "x": 142,
+                "y": 2,
+                "z": 22.4
+              },
+              "radius": 2.5,
+              "sight": {
+                "slack": 0.3
+              }
+            },
+            {
+              "id": "altar",
+              "position": {
+                "x": -98.97421101488796,
+                "y": 10.798139917755124,
+                "z": 109.33169549765364
+              },
+              "radius": 2.8,
+              "sight": {
+                "slack": 0.9,
+                "body": "piece.interact-altar"
+              }
+            },
+            {
+              "id": "reef-treasure",
+              "position": {
+                "x": 232,
+                "y": -2.4182528908729553,
+                "z": 48
+              },
+              "radius": 1.6,
+              "sight": {
+                "slack": 0.6000000000000001,
+                "body": "piece.interact-reef-treasure"
+              }
+            },
+            {
+              "id": "vista-bench",
+              "position": {
+                "x": -46,
+                "y": 17.814965095520026,
+                "z": -100
+              },
+              "radius": 3,
+              "sight": {
+                "slack": 0.8
+              }
+            },
+            {
+              "id": "castaway.talk",
+              "position": {
+                "x": -19.6,
+                "y": 19.509208331390383,
+                "z": -72.2
+              },
+              "radius": 3.2,
+              "sight": {
+                "slack": 0.5
+              }
+            },
+            {
+              "id": null,
+              "position": {
+                "x": -24.389091476652016,
+                "y": 19.54887815791819,
+                "z": -73.4674068675917
+              },
+              "radius": 2.8,
+              "sight": {
+                "slack": 0.5
+              }
+            },
+            {
+              "id": "zipline",
+              "position": {
+                "x": 116.74424917158824,
+                "y": 35.05979897744159,
+                "z": 56.81429111446186
+              },
+              "radius": 2.4,
+              "sight": {
+                "slack": 0.5
+              }
+            }
+          ]
+        },
+        "props": {
+          "drops": [
+            {
+              "id": "hold-key",
+              "kind": "sailor"
+            }
+          ],
+          "floors": [
+            {
+              "x": 146.36761561674825,
+              "z": -8.893030854454596,
+              "step": 0.5,
+              "width": 33,
+              "height": 33,
+              "values": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.6695129599846563,
+                2.7505664580681346,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.6544514173198124,
+                2.735504915403291,
+                2.81655841348677,
+                2.8976119115702477,
+                2.9786654096537264,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.720443372738447,
+                2.801496870821926,
+                2.882550368905404,
+                2.9636038669888825,
+                3.0446573650723607,
+                3.1257108631558395,
+                3.206764361239318,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.7053818300736032,
+                2.786435328157082,
+                2.8674888262405607,
+                2.9485423243240385,
+                3.0295958224075172,
+                3.110649320490996,
+                3.1917028185744742,
+                3.272756316657953,
+                3.353809814741431,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.6903202874087597,
+                2.771373785492238,
+                2.8524272835757167,
+                2.9334807816591946,
+                3.0145342797426733,
+                3.095587777826152,
+                3.1766412759096303,
+                3.257694773993109,
+                3.3387482720765878,
+                3.4198017701600656,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.7563122428273936,
+                2.8373657409108723,
+                2.918419238994351,
+                2.9994727370778294,
+                3.080526235161308,
+                3.1615797332447864,
+                3.242633231328265,
+                3.3236867294117434,
+                3.404740227495222,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                2.74125070016255,
+                2.8223041982460284,
+                2.903357696329507,
+                2.984411194412986,
+                3.065464692496464,
+                3.146518190579943,
+                3.2275716886634216,
+                3.3086251867468994,
+                3.389678684830378,
+                3.4707321829138564,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.39815006632734345,
+                0.3874566566612266,
+                2.969349651748142,
+                3.05040314983162,
+                3.131456647915099,
+                3.2125101459985776,
+                3.2935636440820555,
+                3.374617142165534,
+                3.455670640249013,
+                3.536724138332491,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.4314641332340937,
+                0.4207707235679767,
+                0.4100773139018598,
+                0.3993839042357428,
+                0.3886904945696259,
+                3.1974486033337337,
+                3.2785021014172124,
+                3.3595555995006903,
+                3.440609097584169,
+                3.5216625956676477,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.45408479047472694,
+                0.44339138080861007,
+                0.4326979711424931,
+                0.4220045614763761,
+                0.4113111518102591,
+                0.40061774214414214,
+                0.38992433247802527,
+                3.425547554919325,
+                3.506601053002804,
+                3.587654551086282,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.48739885738147715,
+                0.47670544771536016,
+                0.4660120380492433,
+                0.45531862838312626,
+                0.44462521871700933,
+                0.43393180905089235,
+                0.42323839938477537,
+                0.4125449897186585,
+                0.4018515800525415,
+                null,
+                3.6536465065049164,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.5100195146221104,
+                0.4993261049559935,
+                0.4886326952898765,
+                0.47793928562375954,
+                0.4672458759576426,
+                0.4565524662915256,
+                0.4458590566254087,
+                0.4351656469592917,
+                0.42447223729317474,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.5433335815288606,
+                0.5326401718627436,
+                0.5219467621966267,
+                0.5112533525305097,
+                0.5005599428643929,
+                0.48986653319827583,
+                0.47917312353215885,
+                0.4684797138660419,
+                0.45778630419992494,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.5659542387694938,
+                0.5552608291033769,
+                0.54456741943726,
+                0.533874009771143,
+                0.5231806001050261,
+                0.5124871904389091,
+                0.5017937807727921,
+                0.4911003711066752,
+                0.48040696144055817,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.5992683056762441,
+                0.5885748960101271,
+                0.5778814863440102,
+                0.5671880766778932,
+                0.5564946670117763,
+                0.5458012573456593,
+                0.5351078476795423,
+                0.5244144380134255,
+                0.5137210283473084,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.6218889629168773,
+                0.6111955532507605,
+                0.6005021435846434,
+                0.5898087339185264,
+                0.5791153242524095,
+                0.5684219145862925,
+                0.5577285049201757,
+                0.5470350952540587,
+                0.5363416855879416,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.3305524399081585,
+                0.4001167994945858,
+                0.46968115908101327,
+                null,
+                null,
+                0.6552030298236275,
+                0.6445096201575106,
+                0.6338162104913937,
+                0.6231228008252767,
+                0.6124293911591597,
+                0.6017359814930427,
+                0.5910425718269258,
+                0.5803491621608089,
+                0.5696557524946919,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.3911131621246456,
+                0.46067752171107307,
+                0.5302418812975005,
+                0.5998062408839278,
+                0.6693706004703551,
+                0.6778236870642608,
+                0.6671302773981439,
+                0.6564368677320269,
+                0.6457434580659099,
+                0.635050048399793,
+                0.624356638733676,
+                0.6136632290675591,
+                0.6029698194014421,
+                0.5922764097353251,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.45167388434113287,
+                0.5212382439275602,
+                0.5908026035139876,
+                0.660366963100415,
+                0.711137753971011,
+                0.700444344304894,
+                0.6897509346387771,
+                0.6790575249726601,
+                0.6683641153065433,
+                0.6576707056404262,
+                0.6469772959743092,
+                0.6362838863081923,
+                0.6255904766420753,
+                0.6148970669759585,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.6513633257304747,
+                0.7209276853169022,
+                0.7337584112116442,
+                0.7230650015455273,
+                0.7123715918794103,
+                0.7016781822132934,
+                0.6909847725471765,
+                0.6802913628810595,
+                0.6695979532149425,
+                0.6589045435488255,
+                0.6482111338827086,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.7670724781183945,
+                0.7563790684522774,
+                0.7456856587861606,
+                0.7349922491200436,
+                0.7242988394539267,
+                0.7136054297878097,
+                0.7029120201216927,
+                0.6922186104555758,
+                0.6815252007894588,
+                0.6708317911233418,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.7896931353590277,
+                0.7789997256929109,
+                0.7683063160267938,
+                0.7576129063606768,
+                0.7469194966945599,
+                0.7362260870284429,
+                0.7345791938480868,
+                0.714839267696209,
+                0.704145858030092,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.823007202265778,
+                0.812313792599661,
+                0.8016203829335441,
+                0.7909269732674271,
+                0.78023356360131,
+                0.7695401539351931,
+                0.7588467442690762,
+                1.1924938453932317,
+                0.9760249378367523,
+                0.7267665152707253,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0.8456278595064112,
+                0.8349344498402943,
+                0.8242410401741773,
+                0.8135476305080603,
+                0.8028542208419434,
+                0.7921608111758264,
+                0.7814674015097094,
+                1.6504084969383759,
+                1.4339395893818963,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                3.0463820751843294,
+                3.127435573267807,
+                0.8575551070809275,
+                0.8468616974148105,
+                0.8361682877486936,
+                0.8254748780825767,
+                0.8147814684164596,
+                2.3247920560399997,
+                2.10832314848352,
+                0.7827012394181088,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                3.1123740306029637,
+                3.193427528686442,
+                3.2744810267699203,
+                3.355534524853398,
+                0.8587889449893269,
+                0.8480955353232099,
+                0.8374021256570929,
+                2.7827067075851435,
+                2.5662378000286643,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                3.178365986021598,
+                3.2594194841050763,
+                3.3404729821885546,
+                3.421526480272033,
+                3.502579978355511,
+                3.5836334764389894,
+                3.4570902666867678,
+                3.2406213591302873,
+                0.8386359635654922,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                3.244357941440233,
+                3.325411439523711,
+                3.406464937607189,
+                3.487518435690667,
+                3.568571933774146,
+                3.649625431857624,
+                3.730678929941102,
+                3.8117324280245803,
+                3.8927859261080586,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                3.310349896858867,
+                3.391403394942346,
+                3.4724568930258237,
+                3.553510391109302,
+                3.6345638891927803,
+                3.7156173872762586,
+                3.796670885359737,
+                3.877724383443215,
+                3.958777881526693,
+                4.039831379610171,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            }
+          ],
+          "bodies": [
+            {
+              "owner": "tide-barrel",
+              "body": "barrel"
+            }
+          ],
+          "gates": [
+            {
+              "flag": "open:sluice",
+              "box": {
+                "x": 142,
+                "z": 19.95,
+                "hw": 1.1500000000000001,
+                "hd": 0.16,
+                "yTop": 2.6,
+                "yBottom": -0.10000000000000009
+              }
+            }
+          ]
+        },
+        "kills": {
+          "step": "driftwood.kills",
+          "prefix": "driftwood.",
+          "runner": {
+            "version": 1,
+            "guards": [],
+            "steps": [
+              {
+                "id": "hold-key",
+                "kind": "kill",
+                "target": "sailor",
+                "effects": [
+                  {
+                    "kind": "flag",
+                    "flag": "dead:sailor"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "nativeFeats": true,
+        "restoring": true
+      }
+    ],
+    "directors": [
+      {
+        "id": "driftwood",
+        "director": {
+          "version": 1,
+          "quest": "sealed-ring",
+          "caption": {
+            "kicker": "The Sealed Ring · opened",
+            "title": "Driftwood Isle",
+            "subtitle": "The planet in the ring, at golden hour"
+          },
+          "observations": {
+            "altar": {
+              "flag": "used:altar"
+            },
+            "dead": {
+              "flag": "dead:captain"
+            },
+            "seen": {
+              "flag": "seen:reward"
+            },
+            "player-x": {
+              "read": "player-x"
+            },
+            "player-z": {
+              "read": "player-z"
+            },
+            "reward-x": {
+              "read": "reward-x"
+            },
+            "reward-z": {
+              "read": "reward-z"
+            }
+          },
+          "actions": {
+            "captain.restore": [
+              {
+                "kind": "cue",
+                "id": "captain.restore"
+              }
+            ],
+            "captain.wake": [
+              {
+                "kind": "cue",
+                "id": "captain.wake"
+              }
+            ],
+            "captain.dead": [
+              {
+                "kind": "cue",
+                "id": "captain.dead"
+              }
+            ],
+            "reward.start": [
+              {
+                "kind": "reward",
+                "state": "started"
+              }
+            ],
+            "reward.finish": [
+              {
+                "kind": "reward",
+                "state": "completed"
+              },
+              {
+                "kind": "flag",
+                "flag": "seen:reward"
+              }
+            ]
+          },
+          "source": "optional",
+          "initialDt": 0,
+          "changes": [
+            "used:altar",
+            "dead:captain"
+          ],
+          "requests": [],
+          "reward": {
+            "x": -96.21572111113656,
+            "y": 9.568160017513259,
+            "z": 105.52632596242425,
+            "yaw": 2.5132741228718345,
+            "pitch": 0.6632251157578453,
+            "phase": 0.745
+          }
+        }
+      }
+    ],
+    "interactionSources": [
+      {
+        "id": "driftwood",
+        "source": {
+          "constants": {
+            "interact": {
+              "external": [
+                "talked:castaway",
+                "dead:sailor",
+                "quest:shrine-open",
+                "dead:captain"
+              ],
+              "rows": [
+                {
+                  "kind": "chest",
+                  "id": "castaway-chest",
+                  "look": "chest",
+                  "at": {
+                    "poi": "hut",
+                    "anchor": "hut.hutChest",
+                    "x": -2.2,
+                    "z": 1.6,
+                    "yaw": 0
+                  },
+                  "requires": {
+                    "all": [
+                      "talked:castaway"
+                    ]
+                  },
+                  "lockedLabel": "The castaway's sea chest — ask him first",
+                  "contents": [
+                    {
+                      "flag": "has:flint",
+                      "label": "flint & steel"
+                    },
+                    {
+                      "item": "doubloon",
+                      "n": 2
+                    }
+                  ],
+                  "toast": "The castaway's sea chest"
+                },
+                {
+                  "kind": "beacon",
+                  "id": "beacon",
+                  "label": "Light the beacon",
+                  "at": {
+                    "poi": "lookout",
+                    "anchor": "lookout.beacon",
+                    "x": 0.9,
+                    "z": 0.9
+                  },
+                  "requires": {
+                    "all": [
+                      "has:flint"
+                    ]
+                  },
+                  "lockedLabel": "A beacon of dry driftwood — you need something to light it",
+                  "toast": "The beacon roars up — every ship for miles can see it"
+                },
+                {
+                  "kind": "pickup",
+                  "id": "shard-lookout",
+                  "look": "shard",
+                  "label": "the glyph shard",
+                  "at": {
+                    "poi": "lookout",
+                    "anchor": "lookout.shard",
+                    "x": -0.9,
+                    "z": 0.6
+                  },
+                  "showWhen": {
+                    "all": [
+                      "lit:beacon"
+                    ]
+                  },
+                  "sets": [
+                    "shard:lookout"
+                  ],
+                  "toast": "Glyph shard — the Lookout"
+                },
+                {
+                  "kind": "key",
+                  "id": "hold-key",
+                  "key": "hold",
+                  "label": "the hold key",
+                  "at": {
+                    "poi": "wreck",
+                    "x": 0.5,
+                    "z": 2.2,
+                    "dy": 0.1
+                  },
+                  "showWhen": {
+                    "all": [
+                      "dead:sailor"
+                    ]
+                  },
+                  "toast": "The drowned sailor's hold key"
+                },
+                {
+                  "kind": "lever",
+                  "id": "hold-pump",
+                  "label": "Work the bilge pump",
+                  "latch": true,
+                  "at": {
+                    "poi": "wreck",
+                    "anchor": "wreck.leverA",
+                    "x": -1.3,
+                    "z": 3,
+                    "yaw": 1.5707963267948966
+                  },
+                  "requires": {
+                    "all": [
+                      "key:hold"
+                    ]
+                  },
+                  "lockedLabel": "The bilge pump is padlocked — the drowned sailor has the key",
+                  "toast": "The pump coughs; the bilge water drains"
+                },
+                {
+                  "kind": "lever",
+                  "id": "hold-winch",
+                  "label": "Work the cargo winch",
+                  "latch": true,
+                  "at": {
+                    "poi": "wreck",
+                    "anchor": "wreck.leverB",
+                    "x": 1.2,
+                    "z": 3.4,
+                    "yaw": -1.5707963267948966
+                  },
+                  "requires": {
+                    "all": [
+                      "lever:hold-pump"
+                    ]
+                  },
+                  "lockedLabel": "The winch is jammed — the hold is still flooded",
+                  "sets": [
+                    "winch:up"
+                  ],
+                  "toast": "The winch hauls a strongbox out of the bilge"
+                },
+                {
+                  "kind": "chest",
+                  "id": "strongbox",
+                  "look": "strongbox",
+                  "at": {
+                    "poi": "wreck",
+                    "anchor": "wreck.strongbox",
+                    "x": 0.1,
+                    "z": 4.9,
+                    "yaw": 3.141592653589793
+                  },
+                  "showWhen": {
+                    "all": [
+                      "winch:up"
+                    ]
+                  },
+                  "contents": [
+                    {
+                      "flag": "shard:wreck",
+                      "label": "the glyph shard — the Wreck"
+                    },
+                    {
+                      "item": "doubloon",
+                      "n": 3
+                    }
+                  ],
+                  "toast": "The captain's strongbox"
+                },
+                {
+                  "kind": "barrel",
+                  "id": "tide-barrel",
+                  "leash": 36,
+                  "at": {
+                    "poi": "world",
+                    "anchor": "cave.barrelStart",
+                    "x": 139,
+                    "z": 2
+                  }
+                },
+                {
+                  "kind": "plate",
+                  "id": "tide-plate-a",
+                  "size": 1.3,
+                  "by": "any",
+                  "at": {
+                    "poi": "cave",
+                    "anchor": "cave.plateA",
+                    "x": -1.8,
+                    "z": -12
+                  }
+                },
+                {
+                  "kind": "plate",
+                  "id": "tide-plate-b",
+                  "size": 1.3,
+                  "by": "any",
+                  "at": {
+                    "poi": "cave",
+                    "anchor": "cave.plateB",
+                    "x": 2.8,
+                    "z": -12
+                  }
+                },
+                {
+                  "kind": "door",
+                  "id": "sluice",
+                  "look": "sluice",
+                  "w": 2.2,
+                  "h": 2.2,
+                  "latch": true,
+                  "at": {
+                    "poi": "cave",
+                    "anchor": "cave.gate",
+                    "x": 0,
+                    "z": -2.3
+                  },
+                  "opensWhen": {
+                    "all": [
+                      "plate:tide-plate-a",
+                      "plate:tide-plate-b"
+                    ]
+                  },
+                  "toast": "The tide gate lifts — the cave drains"
+                },
+                {
+                  "kind": "pickup",
+                  "id": "shard-cave",
+                  "look": "shard",
+                  "label": "the glyph shard",
+                  "at": {
+                    "poi": "cave",
+                    "anchor": "cave.alcove",
+                    "x": 0,
+                    "z": -1.2,
+                    "dy": 0.1
+                  },
+                  "requires": {
+                    "all": [
+                      "open:sluice"
+                    ]
+                  },
+                  "lockedLabel": "Behind the tide gate",
+                  "sets": [
+                    "shard:cave"
+                  ],
+                  "toast": "Glyph shard — the Sea Cave"
+                },
+                {
+                  "kind": "altar",
+                  "id": "altar",
+                  "label": "Set the glyph shards",
+                  "fills": [
+                    "shard:lookout",
+                    "shard:wreck",
+                    "shard:cave"
+                  ],
+                  "socketLook": "shard",
+                  "at": {
+                    "poi": "shrine",
+                    "anchor": "shrine.altar",
+                    "x": 0,
+                    "z": 2.4
+                  },
+                  "requires": {
+                    "all": [
+                      "shard:lookout",
+                      "shard:wreck",
+                      "shard:cave"
+                    ]
+                  },
+                  "lockedLabel": "Three empty sockets — the glyph shards are out on the island",
+                  "sets": [
+                    "quest:shrine-set"
+                  ],
+                  "toast": "The shards lock into place — the ring wakes"
+                },
+                {
+                  "kind": "chest",
+                  "id": "reef-treasure",
+                  "look": "treasure",
+                  "reach": 1.6,
+                  "at": {
+                    "poi": "world",
+                    "x": 232,
+                    "z": 48
+                  },
+                  "contents": [
+                    {
+                      "item": "doubloon",
+                      "n": 8
+                    },
+                    {
+                      "flag": "found:reef-treasure",
+                      "label": "a pearl necklace"
+                    }
+                  ],
+                  "toast": "Sunken treasure!"
+                },
+                {
+                  "kind": "bench",
+                  "id": "vista-bench",
+                  "label": "Sit and take in the view",
+                  "at": {
+                    "poi": "world",
+                    "x": -46,
+                    "z": -100,
+                    "yaw": 2.8
+                  },
+                  "toast": ""
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-1",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#7df0d0",
+                  "at": {
+                    "poi": "world",
+                    "x": -20,
+                    "z": -146
+                  },
+                  "sets": [
+                    "glass:1"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-2",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#8fd8ff",
+                  "at": {
+                    "poi": "world",
+                    "x": -30,
+                    "z": -126
+                  },
+                  "sets": [
+                    "glass:2"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-3",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#b7f59a",
+                  "at": {
+                    "poi": "world",
+                    "x": -27,
+                    "z": -92
+                  },
+                  "sets": [
+                    "glass:3"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-4",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#9fb8ff",
+                  "at": {
+                    "poi": "world",
+                    "x": -9,
+                    "z": -49
+                  },
+                  "sets": [
+                    "glass:4"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-5",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#f0f7a0",
+                  "at": {
+                    "poi": "world",
+                    "x": 15,
+                    "z": -14
+                  },
+                  "sets": [
+                    "glass:5"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-6",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#7df0d0",
+                  "at": {
+                    "poi": "world",
+                    "x": 58,
+                    "z": 2
+                  },
+                  "sets": [
+                    "glass:6"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-7",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#8fd8ff",
+                  "at": {
+                    "poi": "world",
+                    "x": 100,
+                    "z": 1
+                  },
+                  "sets": [
+                    "glass:7"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-8",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#b7f59a",
+                  "at": {
+                    "poi": "world",
+                    "x": 41,
+                    "z": 40
+                  },
+                  "sets": [
+                    "glass:8"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-9",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#9fb8ff",
+                  "at": {
+                    "poi": "world",
+                    "x": 67,
+                    "z": 63
+                  },
+                  "sets": [
+                    "glass:9"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-10",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#f0f7a0",
+                  "at": {
+                    "poi": "world",
+                    "x": -52,
+                    "z": -31
+                  },
+                  "sets": [
+                    "glass:10"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-11",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#7df0d0",
+                  "at": {
+                    "poi": "world",
+                    "x": -73,
+                    "z": 24
+                  },
+                  "sets": [
+                    "glass:11"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-12",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#8fd8ff",
+                  "at": {
+                    "poi": "world",
+                    "x": -89,
+                    "z": 71
+                  },
+                  "sets": [
+                    "glass:12"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-13",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#b7f59a",
+                  "at": {
+                    "poi": "world",
+                    "x": -138,
+                    "z": -40
+                  },
+                  "sets": [
+                    "glass:13"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-14",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#9fb8ff",
+                  "at": {
+                    "poi": "world",
+                    "x": 28,
+                    "z": 146
+                  },
+                  "sets": [
+                    "glass:14"
+                  ]
+                },
+                {
+                  "kind": "pickup",
+                  "id": "glass-15",
+                  "look": "seaglass",
+                  "label": "Sea glass",
+                  "touch": true,
+                  "color": "#f0f7a0",
+                  "at": {
+                    "poi": "world",
+                    "x": 118,
+                    "z": -34
+                  },
+                  "sets": [
+                    "glass:15"
+                  ]
+                }
+              ]
+            },
+            "interactSpots": [
+              {
+                "id": "castaway-chest",
+                "kind": "chest",
+                "x": -21.1,
+                "y": 18.89067820892334,
+                "z": -61.85,
+                "yaw": 3.141592653589793,
+                "prompt": {
+                  "x": -21.1,
+                  "y": 19.49067820892334,
+                  "z": -61.85
+                }
+              },
+              {
+                "id": "beacon",
+                "kind": "beacon",
+                "x": 95.87647041921136,
+                "y": 40.50939334716797,
+                "z": 94.35193574104477,
+                "yaw": 3.741592653589793,
+                "prompt": {
+                  "x": 95.87647041921136,
+                  "y": 41.10939334716797,
+                  "z": 94.35193574104477
+                }
+              },
+              {
+                "id": "shard-lookout",
+                "kind": "pickup",
+                "x": 93.64806425895523,
+                "y": 40.50939334716797,
+                "z": 95.87647041921136,
+                "yaw": 3.741592653589793,
+                "prompt": {
+                  "x": 93.64806425895523,
+                  "y": 41.10939334716797,
+                  "z": 95.87647041921136
+                }
+              },
+              {
+                "id": "hold-key",
+                "kind": "key",
+                "x": 153.4881996655059,
+                "y": 0.6399082415738144,
+                "z": -0.20264865255444975,
+                "yaw": 2.7,
+                "prompt": {
+                  "x": 153.4881996655059,
+                  "y": 1.6399082415738144,
+                  "z": -0.20264865255444975
+                }
+              },
+              {
+                "id": "hold-pump",
+                "kind": "lever",
+                "x": 155.6240503608702,
+                "y": 0.47507290755262577,
+                "z": -0.626073155101524,
+                "yaw": 4.270796326794897,
+                "prompt": {
+                  "x": 155.6240503608702,
+                  "y": 1.0750729075526257,
+                  "z": -0.626073155101524
+                }
+              },
+              {
+                "id": "hold-winch",
+                "kind": "lever",
+                "x": 152.96104020247256,
+                "y": 0.46507707369849005,
+                "z": -2.105896448463443,
+                "yaw": 1.1292036732051036,
+                "prompt": {
+                  "x": 152.96104020247256,
+                  "y": 1.06507707369849,
+                  "z": -2.105896448463443
+                }
+              },
+              {
+                "id": "strongbox",
+                "kind": "chest",
+                "x": 154.94214823835352,
+                "y": 0.42259477981841354,
+                "z": -2.1083874070119553,
+                "yaw": 5.841592653589793,
+                "prompt": {
+                  "x": 154.94214823835352,
+                  "y": 1.0225947798184136,
+                  "z": -2.1083874070119553
+                }
+              },
+              {
+                "id": "tide-barrel",
+                "kind": "barrel",
+                "x": 147.5,
+                "y": 0.37333187504112697,
+                "z": 3.5,
+                "yaw": 0
+              },
+              {
+                "id": "tide-plate-a",
+                "kind": "plate",
+                "x": 139.1,
+                "y": 0.5713995403120506,
+                "z": 9.9,
+                "yaw": 0
+              },
+              {
+                "id": "tide-plate-b",
+                "kind": "plate",
+                "x": 144.9,
+                "y": 0.5323423032479291,
+                "z": 9.9,
+                "yaw": 0
+              },
+              {
+                "id": "sluice",
+                "kind": "door",
+                "x": 142,
+                "y": 0.3999999999999999,
+                "z": 19.95,
+                "yaw": 3.141592653589793,
+                "prompt": {
+                  "x": 142,
+                  "y": 1.5,
+                  "z": 19.95
+                },
+                "collider": {
+                  "x": 142,
+                  "z": 19.95,
+                  "hw": 1.1500000000000001,
+                  "hd": 0.16,
+                  "rot": -3.141592653589793,
+                  "yTop": 2.6,
+                  "yBottom": -0.10000000000000009
+                }
+              },
+              {
+                "id": "shard-cave",
+                "kind": "pickup",
+                "x": 142,
+                "y": 1.4000000000000001,
+                "z": 22.4,
+                "yaw": 3.141592653589793,
+                "prompt": {
+                  "x": 142,
+                  "y": 2,
+                  "z": 22.4
+                }
+              },
+              {
+                "id": "altar",
+                "kind": "altar",
+                "x": -98.97421101488796,
+                "y": 10.198139917755125,
+                "z": 109.33169549765364,
+                "yaw": 2.51,
+                "prompt": {
+                  "x": -98.97421101488796,
+                  "y": 10.798139917755124,
+                  "z": 109.33169549765364
+                }
+              },
+              {
+                "id": "reef-treasure",
+                "kind": "chest",
+                "x": 232,
+                "y": -3.0182528908729553,
+                "z": 48,
+                "yaw": 0,
+                "prompt": {
+                  "x": 232,
+                  "y": -2.4182528908729553,
+                  "z": 48
+                }
+              },
+              {
+                "id": "vista-bench",
+                "kind": "bench",
+                "x": -46,
+                "y": 17.214965095520025,
+                "z": -100,
+                "yaw": 2.8,
+                "prompt": {
+                  "x": -46,
+                  "y": 17.814965095520026,
+                  "z": -100
+                }
+              },
+              {
+                "id": "glass-1",
+                "kind": "pickup",
+                "x": -20,
+                "y": 0.9385587892532343,
+                "z": -146,
+                "yaw": 0
+              },
+              {
+                "id": "glass-2",
+                "kind": "pickup",
+                "x": -30,
+                "y": 7.878799407958986,
+                "z": -126,
+                "yaw": 0
+              },
+              {
+                "id": "glass-3",
+                "kind": "pickup",
+                "x": -27,
+                "y": 17.5558745639801,
+                "z": -92,
+                "yaw": 0
+              },
+              {
+                "id": "glass-4",
+                "kind": "pickup",
+                "x": -9,
+                "y": 18.143314289855958,
+                "z": -49,
+                "yaw": 0
+              },
+              {
+                "id": "glass-5",
+                "kind": "pickup",
+                "x": 15,
+                "y": 5.1701945104599,
+                "z": -14,
+                "yaw": 0
+              },
+              {
+                "id": "glass-6",
+                "kind": "pickup",
+                "x": 58,
+                "y": 4.906667913818362,
+                "z": 2,
+                "yaw": 0
+              },
+              {
+                "id": "glass-7",
+                "kind": "pickup",
+                "x": 100,
+                "y": 2.5740399289131153,
+                "z": 1,
+                "yaw": 0
+              },
+              {
+                "id": "glass-8",
+                "kind": "pickup",
+                "x": 41,
+                "y": 17.125444179534913,
+                "z": 40,
+                "yaw": 0
+              },
+              {
+                "id": "glass-9",
+                "kind": "pickup",
+                "x": 67,
+                "y": 32.51863891563417,
+                "z": 63,
+                "yaw": 0
+              },
+              {
+                "id": "glass-10",
+                "kind": "pickup",
+                "x": -52,
+                "y": 17.952534568786625,
+                "z": -31,
+                "yaw": 0
+              },
+              {
+                "id": "glass-11",
+                "kind": "pickup",
+                "x": -73,
+                "y": 5.231077538585664,
+                "z": 24,
+                "yaw": 0
+              },
+              {
+                "id": "glass-12",
+                "kind": "pickup",
+                "x": -89,
+                "y": 4.95170790719986,
+                "z": 71,
+                "yaw": 0
+              },
+              {
+                "id": "glass-13",
+                "kind": "pickup",
+                "x": -138,
+                "y": 3.035851954460144,
+                "z": -40,
+                "yaw": 0
+              },
+              {
+                "id": "glass-14",
+                "kind": "pickup",
+                "x": 28,
+                "y": 9.759488828277588,
+                "z": 146,
+                "yaw": 0
+              },
+              {
+                "id": "glass-15",
+                "kind": "pickup",
+                "x": 118,
+                "y": 1.2739207187652577,
+                "z": -34,
+                "yaw": 0
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "pages": [
+      {
+        "id": "driftwood.adventure",
+        "entry": {
+          "reference": "driftwood.quest-reference",
+          "figures": {
+            "draws": "driftwood.fixed-draws"
+          }
+        }
+      }
+    ]
+  },
+  "plan": {
+    "off": [
+      {
+        "kind": "quest.continuation",
+        "file": "quests/page-composition.json"
+      },
+      {
+        "kind": "quest.world",
+        "file": "quests/page-composition.json",
+        "ambient": "driftwood.gulls"
+      },
+      {
+        "kind": "quest.reference",
+        "id": "driftwood.quest-reference"
+      },
+      {
+        "kind": "quest.composition",
+        "id": "driftwood.adventure",
+        "file": "quests/page-composition.json",
+        "reference": "driftwood.quest-reference",
+        "figures": {
+          "file": "quests/page-composition.json",
+          "draws": "driftwood.fixed-draws"
+        }
+      }
+    ],
+    "on": [
+      {
+        "kind": "quest.continuation",
+        "table": "driftwood.adventure"
+      },
+      {
+        "kind": "quest.world",
+        "ambient": "driftwood.gulls",
+        "table": "driftwood.adventure"
+      },
+      {
+        "kind": "quest.reference",
+        "id": "driftwood.quest-reference"
+      }
+    ]
+  }
+}

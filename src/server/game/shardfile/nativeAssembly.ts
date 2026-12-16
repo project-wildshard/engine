@@ -45,7 +45,7 @@ import { declaredDay } from '../../../shared/game/shard/declaredRows';
 import { admitRuntimeCreatures, declaredSpawnEntities, installRuntimeCreatures, type keeperOwnership } from './runtimeCreatures';
 import { climateProgramFile, hostWaterClock, installDeclaredClimate } from './declaredClimate';
 import { standsBodyScripts } from '../quest/nativeBodyScripts';
-import { tableQuestHost } from '../../../shared/game/quest/tableServer';
+import { tableQuestHosts } from '../../../shared/game/quest/tableServer';
 
 /** One prepared native world: identical to a typed runtime plan, built from data alone. */
 export interface NativeAssemblyRuntime<C extends NativeAssemblyContext> {
@@ -285,10 +285,11 @@ function productFamilies(product: ShardFolder): FamilyRows {
   const families = new Map(HOST_SECTIONS.filter(row => any.has(row.name)).map(({ name, owns }) => [name, sectionHostRows(name, owns, any.section(name))]));
   // HOST-AUDIT HA19 (lane quest-wasm-3, format 0.118): a quest table whose `servers` row carries the composition's frame
   // stands the quest family's host itself; a `server/quest` section beside it would stand it twice
-  const quest = any.has(QUEST_TABLE) ? tableQuestHost(any.section(QUEST_TABLE)) : undefined;
+  // (lane dw-quests-2: with the reward chapter and the kill steps the row carries, in the section's order)
+  const quest = any.has(QUEST_TABLE) ? tableQuestHosts(any.section(QUEST_TABLE)) : undefined;
   if (quest !== undefined) {
     if (families.has(QUEST_SECTION)) throw new Error(`${QUEST_SECTION} and the quest table's server frame both stand the quest family`);
-    families.set(QUEST_SECTION, sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: [quest] }));
+    families.set(QUEST_SECTION, sectionHostRows(QUEST_SECTION, host => host.startsWith('quest.'), { version: 1, hosts: quest }));
   }
   return families;
 }

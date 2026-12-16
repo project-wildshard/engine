@@ -75,10 +75,37 @@ const tableAt = (...path: string[]): { readonly section: string; readonly path: 
  * section plays as before.
  */
 export function tableQuestHost(section: unknown): Record<string, unknown> | undefined {
+  return tableQuestHosts(section)?.find(row => row['host'] === 'quest.composition');
+}
+
+/** The interaction source's interactables, which a composition reads when the table has no `interactions` row. */
+const SOURCE_INTERACT = ['interactionSources', '0', 'source', 'constants', 'interact'] as const;
+const serverAt = (part: string): ReturnType<typeof tableAt> => tableAt('servers', '0', part);
+/** What a frame's reward names: its director, and the channels its chapter rewards on. */
+interface FrameReward { readonly director: string; readonly channels: unknown }
+
+/**
+ * HOST-AUDIT HA19 (lane dw-quests-2, format 0.118): the quest family's host rows from the quest table alone, in the order
+ * a `server/quest` section stood them: the reward director's chapter, when the frame names a reward and the table has a
+ * director row; the kill steps, when the `servers` row carries them (counted on the registered counters file); and the
+ * composition (`tableQuestHost`). The composition reads the row's own spot table (`readSpots`) where the table has no
+ * placed `spots`, the row's props, the interaction source's interactables where the table has no `interactions` row,
+ * and the row's `nativeFeats` and `restoring` switches. Undefined without a frame.
+ */
+export function tableQuestHosts(section: unknown): readonly Record<string, unknown>[] | undefined {
   const parts = tableServer(section);
   if (parts?.frame === undefined) return undefined;
   const quests = (section as TableRows)?.quests ?? {}, has = (key: string): boolean => (quests[key]?.length ?? 0) > 0;
-  return { host: 'quest.composition', rows: tableAt('servers', '0', 'frame'), ...has('spots') ? { spots: tableAt('spots'), placed: true } : {},
-    counters: { file: COUNTERS }, ...Object.fromEntries(TABLE_READS.filter(([, key]) => has(key)).map(([field, key]) => [field, tableAt(key, '0')])),
+  if (has('spots') && parts.spots !== undefined) throw new Error('Quest table declares both placed spots and its server row\'s spot table');
+  const reward = (parts.frame as { readonly reward?: FrameReward }).reward;
+  const chapter = reward === undefined || !has('directors') ? [] : [{ host: 'quest.chapter', id: reward.director, rows: tableAt('directors', '0', 'director'), reward: reward.channels }];
+  const kills = parts.kills === undefined ? [] : [{ host: 'quest.kill-steps', rows: serverAt('kills'), counters: { file: COUNTERS } }];
+  const spots = has('spots') ? { spots: tableAt('spots'), placed: true } : parts.spots === undefined ? {} : { spots: serverAt('spots'), readSpots: true };
+  const source = !has('interactions') && has('interactionSources') ? { table: tableAt(...SOURCE_INTERACT) } : {};
+  const composition = { host: 'quest.composition', rows: serverAt('frame'), ...spots, counters: { file: COUNTERS },
+    ...Object.fromEntries(TABLE_READS.filter(([, key]) => has(key)).map(([field, key]) => [field, tableAt(key, '0')])), ...source,
+    ...parts.props === undefined ? {} : { props: serverAt('props') }, ...parts.nativeFeats === true ? { nativeFeats: true } : {},
+    ...parts.restoring === true ? { restoring: true } : {},
     ...parts.trade === undefined ? {} : { barter: true }, ...parts.director === true ? { director: true } : {} };
+  return [...chapter, ...kills, composition];
 }
