@@ -1205,6 +1205,7 @@
     "src/client/game/shardfile/sceneDraws.ts": "client",
     "src/client/game/shardfile/sceneDressing.ts": "client",
     "src/client/game/shardfile/sceneDressingRow.ts": "client",
+    "src/client/game/shardfile/setBindRow.ts": "client",
     "src/client/game/shardfile/sceneHandles.ts": "client",
     "src/client/game/shardfile/sceneInputs.ts": "client",
     "src/client/game/shardfile/sceneInstances.ts": "client",
