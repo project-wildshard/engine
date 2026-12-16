@@ -124,6 +124,18 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
       const { enterClientForestPage } = await import('./clientForestPage');
       await enterClientForestPage(ctx, row);
     } } },
+  // HOST-AUDIT HA12 (ha12-3): the generic page row; the same installers, where the forest-page row ran
+  'world.scene-page': { phase: 'world', rank: 30, lifetime: 'entered', sections: [],
+    install: async (ctx, row) => {
+      if (row.kind !== 'world.scene-page') throw new Error('Invalid scene page feature');
+      const { installClientForestPage } = await import('./clientForestPage');
+      await installClientForestPage(ctx, row);
+    },
+    play: { rank: 35, install: async (ctx, row) => {
+      if (row.kind !== 'world.scene-page') throw new Error('Invalid scene page feature');
+      const { enterClientForestPage } = await import('./clientForestPage');
+      await enterClientForestPage(ctx, row);
+    } } },
   'weather.forest': { phase: 'play', rank: 40, lifetime: 'entered', sections: [],
     install: async (ctx, row) => {
       if (row.kind !== 'weather.forest') throw new Error('Invalid forest weather feature');
@@ -293,7 +305,7 @@ export const CLIENT_FEATURES: Readonly<Record<AdmittedFeatureRow['kind'], Client
         // LD4 / CO6: a scene's tiled parts (T3) draw nothing until a tile driver attaches their tiles. The world.assembly and
         // forest-page hosts drive their own scenes; a plan with neither left these hidden: its trees, decorative
         // isles and islet bodies drew no instances. Drive them here as those hosts do (spawn ring first, then the player).
-        if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.forest-page')) return;
+        if (ctx.product.section('client/plan').features.some(row => row.kind === 'world.assembly' || row.kind === 'world.forest-page' || row.kind === 'world.scene-page')) return;
         const source = ctx.product.shardfile, world = ctx.game.runtime?.world;
         if (value.tiled().length === 0) return;
         if (world === undefined || world === null) throw new Error('Tiled world scenes require a world');
@@ -508,9 +520,10 @@ export function admitClientPlan(input: unknown, product: ShardFolder): AdmittedC
     for (const row of plan.features) if (row.kind === 'held.ranged-page' && !product.hasFile(row.file)) throw new Error('Ranged page requires its admitted data file');
     // G571: a forest page, its cave, weather and life name admitted files; a cave's spots and the life name a declared ranged page
     for (const row of plan.features) {
-      if ((row.kind === 'world.forest-page' || row.kind === 'weather.forest' || row.kind === 'page.life') && !product.hasFile(row.file)) throw new Error('Forest page features require their admitted data files');
-      if (row.kind === 'world.forest-page' && row.cave !== undefined && !product.hasFile(row.cave.file)) throw new Error('Forest page cave requires its admitted data file');
-      const ranged = row.kind === 'page.life' ? row.ranged : row.kind === 'world.forest-page' ? row.cave?.spots?.ranged : undefined;
+      if ((row.kind === 'world.forest-page' || row.kind === 'world.scene-page' || row.kind === 'weather.forest' || row.kind === 'page.life') && !product.hasFile(row.file)) throw new Error('Forest page features require their admitted data files');
+      const shell = row.kind === 'world.forest-page' ? row.cave : row.kind === 'world.scene-page' ? row.interior : undefined;
+      if (shell !== undefined && !product.hasFile(shell.file)) throw new Error('Forest page cave requires its admitted data file');
+      const ranged = row.kind === 'page.life' ? row.ranged : shell?.spots?.ranged;
       if (ranged !== undefined && !plan.features.some(feature => feature.kind === 'held.ranged-page')) throw new Error('Forest page ambience requires a ranged page');
     }
     for (const row of plan.features) if ((row.kind === 'state.adventure' || row.kind === 'world.meadow') && !product.hasFile(row.file)) throw new Error('World services require their admitted data files');

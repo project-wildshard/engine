@@ -44,7 +44,12 @@ import { preloadWaterRipples } from '@wildshard/engine/world/water/ripples';
 import { runtimeLookMaterials } from './runtimeFolder';
 import { timeClientPreparation } from './preparationTiming';
 
-type ForestPageRow = Extract<ClientFeatureRow, { kind: 'world.forest-page' }>;
+// HOST-AUDIT HA12 (ha12-3): the generic `world.scene-page` row names the same page and calls its cave its `interior`
+/** The generic page row (format 0.118's `world.scene-page`). */
+export type ScenePageRow = Extract<ClientFeatureRow, { kind: 'world.scene-page' }>;
+type ForestPageRow = Extract<ClientFeatureRow, { kind: 'world.forest-page' }> | ScenePageRow;
+/** The page's interior (a cave shell), by either row's word for it. */
+const interiorOf = (row: ForestPageRow): ScenePageRow['interior'] => row.kind === 'world.scene-page' ? row.interior : row.cave;
 type PageLifeRow = Extract<ClientFeatureRow, { kind: 'page.life' }>;
 
 /** The platform owners the installers drive (tests pass fakes in; E422: no module mocks). */
@@ -78,9 +83,10 @@ export async function installClientForestPage(ctx: ShardContext, row: ForestPage
   const id = page.rows.id;
   ports.publishEntryOwner(ctx.scope, 'forest', id, page);
   let cave: CaveInterior | null = null;
-  if (row.cave !== undefined) {
-    const rows = await ctx.product.json(row.cave.file); if (ended(ctx)) return;
-    const loaded = await ports.loadCave(rows, pageModeCap(row.cave.cap, TIER_CONFIG.maxTexture)); if (ended(ctx)) return;
+  const shell = interiorOf(row);
+  if (shell !== undefined) {
+    const rows = await ctx.product.json(shell.file); if (ended(ctx)) return;
+    const loaded = await ports.loadCave(rows, pageModeCap(shell.cap, TIER_CONFIG.maxTexture)); if (ended(ctx)) return;
     const fx = new Group(); fx.name = `${id}:cave-fx`; loaded.buildFx(); fx.add(...loaded.fx);
     world.registry.add({ id: `${id}:cave-fx`, name: 'Cave lights', category: 'props', file: 'src/client/game/shardfile/caveInterior.ts', object: fx });
     await macrotask(); if (ended(ctx)) return;
@@ -102,7 +108,7 @@ export async function installClientForestPage(ctx: ShardContext, row: ForestPage
 
 /** Play stage: the cave's ambience spots on the ranged page (before the weather and life build, as they always were). */
 export async function enterClientForestPage(ctx: ShardContext, row: ForestPageRow, ports: ForestPagePorts = FOREST_PAGE_PORTS): Promise<void> {
-  const spots = row.cave?.spots; if (spots === undefined || ended(ctx)) return;
+  const spots = interiorOf(row)?.spots; if (spots === undefined || ended(ctx)) return;
   const input = await ctx.product.json<ForestPageRows>(row.file); if (ended(ctx)) return;
   const cave = ports.entryOwner(ctx.scope, 'cave', input.id), ambience = ports.rangedPage(ctx.scope, spots.ranged).ambience, rows = cave.spots();
   for (let i = 0; i < Math.min(rows.length, spots.max); i++) { const spot = rows[i]; if (spot !== undefined) ambience.addSpot({ zone: spots.zone, ...spot, fade: spots.fade }); }
