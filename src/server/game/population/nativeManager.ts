@@ -307,7 +307,7 @@ export interface NativeWildlifeRows {
 export class NativeWildlifeFrame {
   private reportedFrame = false;
   /** HOST-AUDIT HA17 (lane ha17-7): the trample law a brain answers (huntTrample.ts); null, the frame's own loop. */
-  private readonly trampleLaw: HuntTrampleLaw | null = standingHuntTrampleLaw();
+  private readonly trampleLaw: HuntTrampleLaw | null;
   private readonly trampleWords = new Float64Array(HUNT_TRAMPLE.head + HUNT_TRAMPLE.bodies * HUNT_TRAMPLE.stride);
   private readonly state: WildlifeFrameState = { init: false, x: 0, z: 0, v: 0, at: 0 };
   /** Every other player's gait, by id. It saves beside the first's only with company, so a lone save keeps its bytes. */
@@ -326,7 +326,8 @@ export class NativeWildlifeFrame {
   constructor(host: SimHost, author: ReturnProgram, bodies: readonly HuntBody[],
     wildWolves: readonly HuntBody[], wolves: HuntBody[],
     packs: readonly PackBrain<AnimalSim>[], herds: readonly HerdBrain<AnimalSim>[], flocks: readonly FlockBrain[],
-    foragers: ForagerPopulation, trample: TrampleField, rows: NativeWildlifeRows) {
+    foragers: ForagerPopulation, trample: TrampleField, rows: NativeWildlifeRows, trampleLaw?: () => HuntTrampleLaw) {
+    this.trampleLaw = standingHuntTrampleLaw(trampleLaw);
     this.host = host; this.author = author; this.bodies = bodies; this.wildWolves = wildWolves; this.wolves = wolves; this.flocks = flocks; this.foragers = foragers; this.trample = trample; this.rows = rows;
     if (!(foragers instanceof ForagerPopulation) || !(trample instanceof TrampleField) || bodies.length > 64 || flocks.length > 4) throw new Error('Invalid native wildlife owners');
     this.relations = new PopulationRelations(author, { packs, herds, crowds: flocks }, { alert: rows.alert, range: rows.range, packRadius: rows.packRadius,

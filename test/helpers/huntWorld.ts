@@ -23,9 +23,9 @@ import { expectSame } from './sameWorld';
 // compared each tick (a stood world's words aside), the whole save every 120. Mid-walk the law's world is saved and stood
 // again, or the host's own save (`across`); it plays on alike for `stood` ticks. J295: one stood world a play.
 let rapier: Rapier | undefined;
-async function nalati(lent: (() => HuntTrampleLaw) | undefined, snapshot?: string): Promise<NativeHeadlessResident> {
+async function nalati(lent: (() => HuntTrampleLaw) | undefined, snapshot?: string, folder?: string): Promise<NativeHeadlessResident> {
   rapier ??= await loadRapier(readFileSync('public/assets/physics/rapier.wasm'));
-  const directory = builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
+  const directory = folder ?? builtFolder('nalati-grasslands'), product = await loadHeadlessFolder(directory), descriptor = outputDescriptor(product.shardfile);
   if (descriptor === undefined) throw new Error('Missing output');
   const assets = new Map(descriptor.index.files.map(file => [file.commons === true ? `commons:${file.hash}` : file.hash, Uint8Array.from(readFileSync(`${directory}/${file.path}`))]));
   const unlend = lent === undefined ? () => undefined : lendHuntTrampleLaw(lent);
@@ -47,10 +47,13 @@ function observe({ host }: NativeHeadlessResident) {
     health: player.health.snapshot(), said: shardRows(host).calls.splice(0).map(call => [call.name, [...call.args]]), memories: memories(host) };
 }
 
-/** The walk in both worlds (and a stood one), tick for tick; its story. */
-export async function huntWorld(lent: () => HuntTrampleLaw,
-  { ticks = 160, savedAt = 80, stood = 80, across = false }: { readonly ticks?: number; readonly savedAt?: number; readonly stood?: number; readonly across?: boolean } = {}) {
-  const old = await nalati(undefined), law = await nalati(lent);
+/** The walk in both worlds (and a stood one), tick for tick; its story. HA17 (lane ha17-8): `folders` names local builds
+ *  (the old world's and the law's, `mounts` off and on) and what the old world is lent; with no `lent` the law's world
+ *  stands its own trample (the plan's brain). */
+export async function huntWorld(lent: (() => HuntTrampleLaw) | undefined,
+  { ticks = 160, savedAt = 80, stood = 80, across = false }: { readonly ticks?: number; readonly savedAt?: number; readonly stood?: number; readonly across?: boolean } = {},
+  folders: { readonly old?: string; readonly law?: string; readonly oldLent?: () => HuntTrampleLaw } = {}) {
+  const old = await nalati(folders.oldLent, undefined, folders.old), law = await nalati(lent, undefined, folders.law);
   let stoodWorld: NativeHeadlessResident | undefined;
   const story = { ticks: 0, aware: 0 };
   try {
@@ -75,7 +78,7 @@ export async function huntWorld(lent: () => HuntTrampleLaw,
       }
       if (tick === savedAt) {
         const source = across ? old : law;
-        stoodWorld = await nalati(lent, save(source.host));
+        stoodWorld = await nalati(lent, save(source.host), folders.law);
         expect(save(stoodWorld.host), 'stood as saved').toBe(save(source.host));
       }
     }

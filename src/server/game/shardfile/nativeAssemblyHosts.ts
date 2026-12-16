@@ -44,6 +44,7 @@ import { installHostPortalRide, type PortalRideRows } from '../../../shared/game
 import { installPopulationEnvironment } from '../population/environment';
 import { installNativeCollision } from '../population/nativeBake';
 import { NativeWildEnvironment } from '../population/nativeManager';
+import { brainHuntTrampleLaw, type HuntTrampleLaw } from '../population/huntTrample';
 import { brainEnvironmentLaw, rowEnvironmentLaw, standingEnvironmentLaw, type EnvironmentLaw } from '../population/environmentBrain';
 import { ReturnProgram } from '../../../shared/game/population/returnProgram';
 import { installPopulationRoster } from '../population/roster';
@@ -269,6 +270,23 @@ export async function prepareDeclaredGroups<C extends NativeAssemblyContext>(at:
   if (read === undefined) return null;
   return standGroups(at, law(await readAssemblyInput(at.product, read)));
 }
+type HuntConfig = Parameters<typeof installNativePopulationHunt>[1]['config'];
+/** HOST-AUDIT HA17 (lane ha17-8): the hunt stands over the roster's bodies from its config, its bodies' trample by the
+ *  law given (the plan's brain), else the frame's own loop (the `riding.hunt` host's). */
+function standHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>, config: HuntConfig, trample?: (run: AssemblyRun<C>) => HuntTrampleLaw): Step<C> {
+  const shard = at.product.shardfile;
+  return run => { const roster = need(run.roster, 'Native hunt needs its roster'); run.creatures = installNativePopulationHunt(run.host, { boot: bootOf(at), elites: need(run.bindings, 'Native hunt needs its bindings'), bodies: roster.bodies, herds: roster.herds, nav: at.nav, stream: roster.stream, wildStream: roster.wildStream,
+    bake: (at.bake as unknown) as Parameters<typeof installNativePopulationHunt>[1]['bake'], spawnY: shard.spawn.y, config, field: fieldOf(at), ...(at.ports.pastureCues === undefined ? {} : { pastureCues: at.ports.pastureCues }), ...(run.context.snapshot === undefined ? {} : { snapshot: run.context.snapshot }),
+    ...(trample === undefined ? {} : { trample: () => trample(run) }) }); };
+}
+/** HOST-AUDIT HA17 (lane ha17-8): a native world whose plan names no `riding.hunt` row stands its hunt from the plan's
+ *  `hunt` (format 0.118): the config the row read, and the program row whose module answers the trample (huntTrample.ts). */
+export async function prepareDeclaredHunt<C extends NativeAssemblyContext>(at: AssemblyPrepared<C>): Promise<Step<C> | null> {
+  const declared = at.plan.hunt;
+  if (declared === undefined) return null;
+  const config = await readAssemblyInput<HuntConfig>(at.product, declared.config), program: unknown = await readAssemblyInput(at.product, declared.trample);
+  return standHunt(at, config, run => brainHuntTrampleLaw(ReturnProgram.native(run.host, program)));
+}
 /** Read one feature's rows now, and return the synchronous step that installs its host. */
 export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(row: NativeAssemblyFeature, at: AssemblyPrepared<C>): Promise<Step<C>> {
   const { product, assets, plan, nav } = at, shard = product.shardfile, bake: unknown = at.bake;
@@ -282,11 +300,7 @@ export async function prepareAssemblyFeature<C extends NativeAssemblyContext>(ro
     case 'riding.environment': return standEnvironment(at, () => rowEnvironmentLaw({ wind: row.wind, flatten: row.flatten }));
     case 'riding.groups': return standGroups(at, await readAssemblyInput(product, row.rows));
     case 'riding.elites': return prepareRidingElites(row, at);
-    case 'riding.hunt': {
-      const config = await readAssemblyInput<Parameters<typeof installNativePopulationHunt>[1]['config']>(product, row.config);
-      return run => { const roster = need(run.roster, 'Native hunt needs its roster'); run.creatures = installNativePopulationHunt(run.host, { boot: bootOf(at), elites: need(run.bindings, 'Native hunt needs its bindings'), bodies: roster.bodies, herds: roster.herds, nav, stream: roster.stream, wildStream: roster.wildStream,
-        bake: bake as Parameters<typeof installNativePopulationHunt>[1]['bake'], spawnY: shard.spawn.y, config, field: fieldOf(at), ...(at.ports.pastureCues === undefined ? {} : { pastureCues: at.ports.pastureCues }), ...(run.context.snapshot === undefined ? {} : { snapshot: run.context.snapshot }) }); };
-    }
+    case 'riding.hunt': return standHunt(at, await readAssemblyInput(product, row.config));
     case 'boss.arena': {
       const input = await readAssemblyInput<unknown>(product, { file: row.file }), spec = await prepareArenaBody(product, row.body);
       const poses = at.ports.room === true ? await readEncounterPoses(product, [row.body.kind]) : undefined, brain = arenaEntryBrain(product, input);

@@ -1,3 +1,4 @@
+import type { HuntTrampleLaw } from '../population/huntTrample';
 import { NativePastureRaid } from './pastureController';
 import type { PastureCues } from '../../../shared/game/riding/pastureCues';
 import * as v from 'valibot';
@@ -192,6 +193,9 @@ export interface NativePopulationBindings {
   bake: { actors: readonly { spec: AnimalSimSpec }[]; marmots: unknown }; spawnY: number; elites: NativeEliteBindings; snapshot?: Readonly<Omit<SimSnapshot, 'physics'>>;
   /** CI12: the raid's presentation cues (the page's PagePastureRaid rows), read by a native tape; absent, none are kept */
   pastureCues?: PastureCues;
+  /** HOST-AUDIT HA17 (lane ha17-8): the bodies' trample law (the plan's `hunt` brain, huntTrample.ts); absent, the frame's
+   *  own loop (the `riding.hunt` host's) */
+  trample?: () => HuntTrampleLaw;
 }
 /** The feature's concrete native owners and ordinary actor-id actions. */
 export interface NativePopulation {
@@ -270,7 +274,7 @@ export function installNativePopulation(host: SimHost, hunt: StalkerBrain<HuntBo
   marmots.restore(ports.bake.marmots);
   const preyRows = groups.bindFlocks(flocks, cfg.preyPrefix);
   if (dogIndex !== dogs.length) throw new Error('native population roster has a sheepdog with no flock');
-  const frame = new NativeWildlifeFrame(host, author, bodies, wildWolves, wolves, groups.packs, groups.herds, flocks, marmots, env.trampleField, cfg.frame);
+  const frame = new NativeWildlifeFrame(host, author, bodies, wildWolves, wolves, groups.packs, groups.herds, flocks, marmots, env.trampleField, cfg.frame, ports.trample);
   const wildScare = frame.scare.bind(frame);
   env.bind(host, frame);
 

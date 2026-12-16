@@ -13,7 +13,7 @@ import { PopulationFieldSchema, type PopulationFieldRows } from '@wildshard/form
 import { parse } from 'valibot';
 import { NativePopulationField } from '../population/environment';
 import { need, readAssemblyInput, type AssemblyGround, type AssemblyPrepared, type NativeAssemblyContext, type NativeAssemblyPorts } from './nativeAssemblyInput';
-import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
+import { DELETED_HOSTS, deletedHost, HELD_HOSTS, prepareAssemblyFeature, prepareDeclaredEnvironment, prepareDeclaredGroups, prepareDeclaredHunt, prepareSectionMelee, prepareSectionRanged, SPRINT_SPEED, type AssemblyRun } from './nativeAssemblyHosts';
 import { prepareDeclaredMount, standsDeclaredMount } from './declaredMountStep';
 import { declaredTrail, prepareDeclaredTrail, standsDeclaredTrail } from './declaredTrailStep';
 import { lentGroupRunner } from './declaredGroupsStep';
@@ -456,6 +456,15 @@ export async function prepareNativeAssembly<C extends NativeAssemblyContext>(inp
   if (standsDeclaredMount(shard, features.map(row => row.host))) {
     let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
     steps.splice(after + 1, 0, prepareDeclaredMount(prepared));
+  }
+  // HOST-AUDIT HA17 (lane ha17-8): a plan with no `riding.hunt` row stands its hunt from the plan's `hunt` where the host
+  // stood: after the last host ranked at or before it (the elites), before the declared mount (spliced above, at the same
+  // place, so this one goes first) and the groups, spliced below before the elites
+  if (plan.hunt !== undefined && features.some(row => row.host === 'riding.hunt')) throw new Error('A native world names its hunt twice, as riding.hunt and as its plan\'s hunt');
+  const hunt = await prepareDeclaredHunt(prepared);
+  if (hunt !== null) {
+    let after = -1; features.forEach((row, at) => { const order = HOST_ORDER.indexOf(row.host); if (order !== -1 && order <= rank('riding.hunt')) after = at; });
+    steps.splice(after + 1, 0, hunt);
   }
   // HOST-AUDIT HA17 (lane ha17-6): a plan with no `riding.groups` row stands its group runner where the host stood: before
   // the first host ranked after it (the elites, the hunt), so after the roster and the weather; the environment and the
