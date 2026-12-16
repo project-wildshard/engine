@@ -4,8 +4,7 @@
 // (the installed scene dressing, where a `dressing` source row's handle was). No row names either.
 import {expect,test,vi} from 'vitest';
 import {Scope} from '@wildshard/engine/app/scope';
-import {parseClientPlan} from '@wildshard/format/clientPlan';
-import {dressingInstaller,installClientPhase,pageHomes} from './clientPlan';
+import {dressingInstaller,exposeHarnessObjects} from './clientPlan';
 import type {ShardContext} from '../shard/context';
 import {legacyDouble} from '@wildshard/engine/test/FakeGame';
 
@@ -16,13 +15,12 @@ function context(scope:Scope,expose:ShardContext['debug']['expose'],objects:Reco
    shardfile:legacyDouble<ShardContext['product']['shardfile']>({runtime:null,budgets:legacyDouble<ShardContext['product']['shardfile']['budgets']>({})})})});
 }
 
-test('the play phase exposes the runtime objects as harness.objects, with no debug row',async()=>{
+test('the shard file client exposes the runtime objects as harness.objects, with no debug row',()=>{
  const scope=new Scope('harness-objects'),expose=vi.fn<ShardContext['debug']['expose']>(),ride={mount:{interactables:[]}};
- const plan=pageHomes(parseClientPlan({version:1,features:[]}).features);
+ const ctx=context(scope,expose,{});
  try{
-  await installClientPhase(context(scope,expose,{ride}),plan,'play',scope,'entered');
-  const call=expose.mock.calls.find(row=>row[0]==='harness.objects');
-  expect(call?.[1]).toMatchObject({ride});
+  exposeHarnessObjects(ctx,legacyDouble<NonNullable<ShardContext['game']['runtime']>>({objects:{ride}}));
+  expect(expose).toHaveBeenCalledWith('harness.objects',{ride});
  }finally{scope.dispose();}
 });
 

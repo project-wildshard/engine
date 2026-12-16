@@ -28,7 +28,7 @@ import type { FollowedMovers } from '../movers/followedMovers';
 import { installDataPageMovers } from './dataPageMovers';
 import { vehicleSoundPort } from '../vehicles/vehicleSounds';
 import { installDataPageBodies } from './touchViews';
-import { admitClientPlan, installClientPhase, type AdmittedClientPlan, type ClientPhase } from './clientPlan';
+import { admitClientPlan, exposeHarnessObjects, installClientPhase, type AdmittedClientPlan, type ClientPhase } from './clientPlan';
 import { materialTextureRefs } from '@wildshard/format/materials';
 import { hasDeclaredClientPage } from '@wildshard/format/runtimeBinds';
 import { bindSceneSourceLooks } from './sceneSources';
@@ -311,6 +311,7 @@ export class ShardfileClient {
     if (this.mode === 'empty') return;
     const runtime = ctx.game.runtime, world = runtime?.world;
     if (runtime === undefined || world === null || world === undefined) throw new Error('Shardfile requires the normal world stage');
+    exposeHarnessObjects(ctx, runtime);
     ctx.scope.onDispose(this.assets.pin());
     // D227 (G872, wildshard-new): once play starts the session's admitted file bytes go, as H6 does for the grid's runtime
     // product (finish.ts): a Pine page still held 33.2 MB here at 30 s of play. The cache pins above stay; a later read
