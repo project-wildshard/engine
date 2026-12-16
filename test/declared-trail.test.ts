@@ -12,14 +12,14 @@ import { snapshotSimHost } from '../src/shared/engine/sim/snapshot';
 import { installTrampleTrail, TrampleField } from '../src/shared/game/systems/looks/trampleField';
 import { declaredTrail, GRASS_TRAIL_STEP, installDeclaredTrail, standsDeclaredTrail } from '../src/server/game/shardfile/declaredTrailStep';
 import type { ShardFolder } from '../src/shared/game/shardfile/shardFolder';
-import nalatiGrass from './fixtures/declared-trail/nalati-grass-rows.json' with { type: 'json' };
+import paintedGrass from './fixtures/declared-trail/painted-grass-rows.json' with { type: 'json' };
 import { SIM_LEVEL } from './fixtures/sim-level/level';
 
 beforeEach(() => bindFlatTerrain({ heightAt: () => 0, waterLevel: () => -100,
   normalAt: () => [0, 1, 0], cabinMask: () => 0, pondMask: () => 0, streamAt: () => null }));
 
-/** Nalati's painted grass rows, as its page reads them (playerRadius 0.55, trail 30 m/s, strength 1). */
-const grassRows = (): unknown => nalatiGrass;
+/** A shard's painted grass rows (a native world's), as its page reads them (playerRadius 0.55, trail 30 m/s, strength 1). */
+const grassRows = (): unknown => paintedGrass;
 function product(files: Readonly<Record<string, unknown>>): ShardFolder {
   return { hasFile: (name: string) => Object.hasOwn(files, name),
     file: (name: string) => Promise.resolve(new TextEncoder().encode(JSON.stringify(files[name]))) } as unknown as ShardFolder;
