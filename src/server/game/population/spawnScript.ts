@@ -137,7 +137,8 @@ export class SpawnScript {
   private readonly v2Owners: SpawnV2Owners | undefined;
   private readonly effectOwners: SpawnEffectOwners | undefined;
   private readonly nativeHost: SimHost | undefined;
-  private constructor(input: unknown, bodies: SpawnBodyOwner, v2Owners?: SpawnV2Owners,effectOwners?: SpawnEffectOwners,queryLoans?: SpawnQueryLoansV2,nativeHost?: SimHost,rawModule?: Uint8Array) {
+  private constructor(input: unknown, bodies: SpawnBodyOwner, v2Owners?: SpawnV2Owners,effectOwners?: SpawnEffectOwners,queryLoans?: SpawnQueryLoansV2,nativeHost?: SimHost,rawModule?: Uint8Array,
+    brain?: DecisionBrain) {
     this.bodies = bodies; this.v2Owners = v2Owners; this.effectOwners = effectOwners; this.nativeHost = nativeHost;
     const rows = parseSpawnScript(input); this.rows = rows;
     this.observedFields = new Set(rows.fields.filter(row => row.source === 'observed').map(row => row.id));
@@ -155,7 +156,9 @@ export class SpawnScript {
     const bytes = lentModule ?? Uint8Array.from(atob(rows.bytes), byte => byte.codePointAt(0) ?? 0);
     if (lentModule !== undefined && (rows.bytes !== '' || !(bytes instanceof Uint8Array) || rows.script.module !== `blobs/wasm/${sha256(bytes)}.wasm`)) throw new Error('Invalid raw spawn module');
     // WASM-HOST H26: a v2 program's '1.0' descriptor names its rows only; its v2 artifact is the module admitted below.
-    if (rows.v2 === undefined) admitScriptContract(bytes, decisionContract(rows.script));
+    // HOST-AUDIT HA18 (spawn-script elites): a fight whose law is a brain runs no guest, so it admits no module
+    if (brain !== undefined && (rows.v2 !== undefined || lentModule !== undefined)) throw new Error('A brain-run spawn script runs no guest module');
+    if (rows.v2 === undefined && brain === undefined) admitScriptContract(bytes, decisionContract(rows.script));
     const { v2: selected,...originalRows } = rows;
     this.contract = JSON.stringify({ ...originalRows, script: decisionScriptContract(rows.script), bytes: undefined });
     this.v2Contract = selected === undefined ? undefined : JSON.stringify({ ...selected,bytes: undefined });
@@ -187,7 +190,8 @@ export class SpawnScript {
       if (queryLoans.worlds.size !== bindings.length || [...queryLoans.worlds.keys()].some(id => !bindings.some(binding => binding.id === id))) throw new Error('Invalid query world binding identities');
       this.queryWorlds = new Map([...queryLoans.worlds].map(([id,loan]) => [id,{ physics: loan.physics,navmesh: loan.navmesh,bodies: loan.bodies,sees: [...loan.sees],as: loan.as,...(loan.rosters === undefined ? {} : { rosters: loan.rosters }) }]));
     }
-    this.host = new DecisionHost({ scripts, bindings, modules: new Map([[rows.script.module, bytes]]), seed: [rows.seed >>> 0, 0],
+    this.host = new DecisionHost({ scripts, bindings, modules: brain === undefined ? new Map([[rows.script.module, bytes]]) : new Map(), seed: [rows.seed >>> 0, 0],
+      ...(brain === undefined ? {} : { brain }),
       world, ...(selected === undefined ? {} : { externalDivisor: selected.divisor, externalPhase: scriptOrdinalV2(rows.step) % selected.divisor }),limits: { fuelPerCall: 2000000, fuelPerTick: 8000000 } });
     this.v2Bindings = bindings.map(binding => ({ binding: { ...binding,self: selected?.self === undefined ? binding.self : value(rows.slots.find(slot => slot.id === selected.self), 'v2 self').handle },script: value(scripts.find(script => script.id === binding.script), 'v2 declaration') }));
     if (selected !== undefined) {
@@ -206,7 +210,8 @@ export class SpawnScript {
    * group. Such a body is the script's boot body before any of the roster's; retiring it takes it out of the world (absent,
    * as a `when` row is: no brain, blow or death), and spawning its kind and variant stands it again at the site, whole, on its
    * own id and rank. The roster never spawns or retires a lent body. */
-  static native(host: SimHost, input: unknown,v2Owners?: SpawnV2Owners,worldActions?: readonly V2WorldActionLoan[],queries?: SpawnQueryLoansV2,declared: readonly string[] = []): SpawnScript {
+  static native(host: SimHost, input: unknown,v2Owners?: SpawnV2Owners,worldActions?: readonly V2WorldActionLoan[],queries?: SpawnQueryLoansV2,declared: readonly string[] = [],
+    brain?: DecisionBrain): SpawnScript {
     if (queries !== undefined && [...queries.worlds.values()].some(world => world.physics !== host.physics)) throw new Error('Foreign native query world');
     // HOST-AUDIT HA15: a shard that declares camps stands no roster; its script runs on the declared bodies it borrows alone
     const rows = parseSpawnScript(input), roster = populationRosterOf(host, rows.roster);
@@ -249,7 +254,7 @@ export class SpawnScript {
       // a lent identity is that body's alone: the roster's own lair body of its kind and variant is never the script's
       boot: () => [...lent.filter(body => body.alive && body.hidden !== true), ...(roster?.bodies() ?? []).filter(row => row.scripted
         && !lent.some(body => body.kind === row.actor.kind && body.variant === row.actor.variant)).map(row => row.actor)],
-      reach: (body, target) => canReach(body, target, host.physics) },v2Owners,worldActions === undefined ? undefined : { world: worldActions },queries,host);
+      reach: (body, target) => canReach(body, target, host.physics) },v2Owners,worldActions === undefined ? undefined : { world: worldActions },queries,host,undefined,brain);
   }
   /** Borrow the installed mounted-world population explicitly. This is not a
    * fallback for a missing roster: the admitted id and every recipe must match
@@ -651,12 +656,6 @@ export class SpawnScript {
   private sourceField(handle: number, source: SpawnScriptRows['fields'][number]['source']): number {
     const id = this.sourceFields.get(source); return id === undefined ? 0 : this.field(handle, id);
   }
-  /** HOST-AUDIT HA18 (spawn-script elites): lend a spawn group's fight its brain, answering its guest's calls (DecisionHost)
-   *  for every body of the group (one law, each body its own binding: the Imperial Bull's main and rivals). */
-  lendBrain(brain: DecisionBrain): void {
-    if (this.v2 !== undefined || !('spawnGroup' in this.rows.script.binding) || this.bindings.size === 0) throw new Error('A brain stands in for a spawn group\'s guest');
-    for (const binding of this.bindings.values()) this.host.lendBrain(binding, brain);
-  }
   private enqueue(actor: number, event: Parameters<DecisionHost['enqueue']>[1]): void {
     const binding = value(this.bindings.get('spawnGroup' in this.rows.script.binding ? actor : 0), 'binding actor');
     if (this.v2 === undefined) this.host.enqueue(binding,event);
@@ -940,9 +939,11 @@ export function installNativeSpawnScript(host: SimHost, day: Pick<DayCycleClock,
 }
 
 /** Resolve a spawn-owned catalogue row and its exact admitted module bytes before installing the synchronous owner. */
-export async function readSpawnScript(product: ShardFolder, step: string, rawModules?: Map<string,Uint8Array>): Promise<SpawnScriptRows> {
+export async function readSpawnScript(product: ShardFolder, step: string, rawModules?: Map<string,Uint8Array>, brainRun = false): Promise<SpawnScriptRows> {
   const rows = v.parse(SpawnScriptsSchema, product.section('actors/spawn-scripts'));
   const row = value(rows.find(item => item.step === step), 'catalogue step');
+  // HOST-AUDIT HA18 (spawn-script elites): a fight whose law is the product's brain ships no guest module
+  if (brainRun && row.v2 === undefined) return { ...row, bytes: '' };
   const descriptor = value(outputDescriptor(product.shardfile), 'admitted product');
   const file = value(descriptor.index.files.find(item => item.kind === 'wasm' && item.path === row.script.module), 'catalogue module');
   const bytes = await product.file(value(file.name, 'named catalogue module'));

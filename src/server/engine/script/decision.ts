@@ -95,6 +95,9 @@ export interface DecisionHostOptions {
   /** WASM-HOST H21: the v2 runner's stagger, `ordinal % externalDivisor`: its calls and tick events fall on
    * ticks where `(tick - externalPhase) % divisor == 0`, so modules of one divisor spread over its ticks. */
   externalPhase?: number;
+  /** HA18 (spawn-script elites): every binding answered by this brain from the start, in its guest's place: no module
+   *  stands (a fight whose law is a brain ships no guest). */
+  brain?: DecisionBrain;
 }
 type Command = [number, number, number, number, number];
 type Slots = Record<string, number | boolean>;
@@ -252,8 +255,8 @@ export class DecisionHost {
       // WASM-HOST H13: ABI 1 was deleted. Under an external runner the v2 candidate runs; this host keeps the row's
       // scheduler, state and validation and instantiates nothing.
       check(script.abi === '2.0' || options.externalDivisor !== undefined, 'ABI 1 decision rows were deleted; port the row to abi 2.0');
-      let module = options.externalDivisor !== undefined && script.abi !== '2.0' ? null : this.modules.get(script.module) ?? null;
-      if (module === null && script.abi === '2.0') {
+      let module = options.brain !== undefined || (options.externalDivisor !== undefined && script.abi !== '2.0') ? null : this.modules.get(script.module) ?? null;
+      if (module === null && script.abi === '2.0' && options.brain === undefined) {
         check(this.modules.size < 8, 'module count');
         const bytes = options.modules.get(script.module); check(bytes !== undefined, 'module bytes missing');
         // WASM-HOST H13: an abi '2.0' row runs its v2 module through DecisionModuleV2; the rest of this host is unchanged.
@@ -277,6 +280,7 @@ export class DecisionHost {
         pool: Array.from({ length: 32 }, () => [0, 0, 0, 0, 0]), commands: [], external: null, staged: null,
         rng: 0, nextRng: 0, lastCall: null, nextLastCall: 0, failures: 0, disabled: false, seats: [], edges: [],
         metric: { binding: binding.id, calls: 0, fuel: 0, maxFuel: 0, commands: 0, refusals: 0, carried: 0, disabled: false },
+        ...(options.brain === undefined ? {} : { brain: options.brain }),
       };
       this.rows.push(row); this.bindings.set(binding.id, row);
     }
@@ -403,11 +407,6 @@ export class DecisionHost {
   private observe(row: BindingState, handle: number, player = false, owned = false): void {
     check(integer(handle), 'actor handle'); if (handle === 0) return;
     row.observed.add(handle); if (player) row.players.add(handle); if (owned) row.owners.add(handle);
-  }
-  /** HA18 (spawn-script elites): the binding's guest answered by a lent brain from now on. */
-  lendBrain(binding: number, brain: DecisionBrain): void {
-    const row = this.rows.find(entry => entry.binding.id === binding); check(row !== undefined && row.brain === undefined, 'brain binding');
-    row.brain = brain;
   }
   /** The guest's call, answered by its lent brain: the same events, reads, slots, command checks and staging. */
   private callBrain(row: BindingState, brain: DecisionBrain): void {

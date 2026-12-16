@@ -15,7 +15,7 @@ import { EliteDecisions } from '../../../shared/game/quest/eliteDecisions';
 import { SpawnScript, readSpawnScript } from '../population/spawnScript';
 import { parseSpawnScript } from '@wildshard/format/spawnScripts';
 import { scriptEliteBrain, scriptEliteBrainLoan } from '../elites/scriptEliteBrain';
-import type { EliteBrainLoan } from '../elites/eliteBrain';
+import { productEliteBrains, type EliteBrainLoan } from '../elites/eliteBrain';
 import type { ShardFolder } from '../../../shared/game/shardfile/shardFolder';
 import { nearestOnGround } from '@wildshard/engine/sim/nearPlayer';
 import { eliteNetView, publishEncounter } from '@wildshard/engine/sim/encounterRows';
@@ -28,9 +28,10 @@ const root = v.strictObject({ t: v.pipe(finite, v.minValue(0)), x: finite, y: fi
 
 /** Read admitted JSON and exact Wasm bytes using the same owned-script catalogue as population directors. */
 export async function readEliteFeature(product: ShardFolder, name: string): Promise<EliteFeatureRows> {
-  const rows = parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name))));
+  const rows = parseEliteFeature(JSON.parse(new TextDecoder().decode(await product.file(name)))), brains = productEliteBrains(product);
   const fights = await Promise.all(rows.fights.map(async fight => {
-    const program = await readSpawnScript(product, fight.program.step);
+    // HOST-AUDIT HA18 (spawn-script elites): a fight the product's own brain runs ships no guest module
+    const program = await readSpawnScript(product, fight.program.step, undefined, brains(fight.def.id)?.().brain.views.includes('strike') === true);
     if (JSON.stringify({ ...program, bytes: '' }) !== JSON.stringify({ ...fight.program, bytes: '' })) throw new Error('Elite program catalogue mismatch');
     return { ...fight, program };
   }));
@@ -55,12 +56,13 @@ export function installNativeEliteFeature(host: SimHost, day: DayCycleClock, inp
   const scripts = rows.fights.map(row => {
     const binding = row.program.script.binding, group = 'spawnGroup' in binding ? binding.spawnGroup : undefined;
     const lent = group === undefined ? [] : declared.filter(spawn => spawn.group === group).map(spawn => spawn.id);
-    const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent);
-    // HOST-AUDIT HA18 (spawn-script elites): a fight with a brain fights by it in its guest's place
-    // (a test's lent law, else the product's own: an elite brain whose entity is the fight and whose module is its law)
+    // HOST-AUDIT HA18 (spawn-script elites): a fight with a brain fights by it in its guest's place from the start, and no
+    // guest module stands (a test's lent law, else the product's own: an elite brain whose entity is the fight and whose
+    // module is its law)
     const own = boot.brains?.(row.def.id)?.(), brain = scriptEliteBrainLoan(row.def.id, host)
       ?? (own?.brain.views.includes('strike') === true ? { brain: own.brain, program: own.program(host) } : undefined);
-    if (brain !== undefined) program.lendBrain(scriptEliteBrain(brain, parseSpawnScript(row.program)));
+    const program = SpawnScript.native(host, row.program, undefined, undefined, undefined, lent,
+      brain === undefined ? undefined : scriptEliteBrain(brain, parseSpawnScript(row.program)));
     // HOST-AUDIT HA15: in a shard of camps a fight's main stands from the start; its other bodies (a camp's rivals) wait
     // out of the world until the program stands them, as the roster made them only then
     if (boot.camps === true && boot.restoring !== true && group !== undefined)
