@@ -430,17 +430,17 @@ index d65b2b8f..2b9f0cc0 100644
  export const EliteEnteredPresentationSchema: v.GenericSchema<EliteEnteredPresentationInput, EliteEnteredPresentation> = v.record(id, v.strictObject({
    prompt: text, toast: text, hum: v.boolean(),
 diff --git a/src/format/encounter-brain.ts b/src/format/encounter-brain.ts
-index 7fb9279d..8e7c2b14 100644
+index 7fb9279d..967f8798 100644
 --- a/src/format/encounter-brain.ts
 +++ b/src/format/encounter-brain.ts
-@@ -46,6 +46,7 @@ import { returnProjectionV2Layout } from './returnProjectionV2.ts'
+@@ -42,6 +42,7 @@ import {
+   union,
+ } from 'valibot'
+ 
++import { EncounterEliteSchema, type EncounterElite } from './eliteFeature.ts'
+ import { returnProjectionV2Layout } from './returnProjectionV2.ts'
  
  import type { ReturnProjectionV2Batch } from './returnProjectionV2.ts'
- import type { ExactOptionalSchema, GenericSchema } from 'valibot'
-+import { EncounterEliteSchema, type EncounterElite } from './eliteFeature.ts'
- 
- const NONE = 0
- const ONE = 1
 @@ -133,6 +134,7 @@ type Brain = {
    wind?: true
    elite?: true
@@ -500,17 +500,19 @@ index 7fb9279d..8e7c2b14 100644
    ]
  }
  
-@@ -576,6 +606,9 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -576,6 +606,11 @@ const BrainSchema: GenericSchema<Brain> = pipe(
      elite: exactOptional(literal(true)),
      // HA18 (0.116): a howler elite (Nalati's Kokbori) reads its target's look, crouch and grass, and its last hit
      howler: exactOptional(literal(true)),
 +    // HA18 (0.118): a brain in a spawn-script guest's place (Pine's elites) reads the guest's reads (`script.*`), and
 +    // with `bank: 'guest'` draws the guest's own stream
-+    script: exactOptional(strictObject({ bank: exactOptional(literal('guest')) })),
++    script: exactOptional(
++      strictObject({ bank: exactOptional(literal('guest')) }),
++    ),
      // HA18 (0.115): arrows its adds loose (`loose`, the `shot` entry, `aim`), flown by the host from its rows
      arrows: exactOptional(strictObject({ rows: ref })),
      // HA18 (0.115): the spawn variants its `add` verb stands, by spot (a patrol's rider and its captain); unsaid, an
-@@ -622,6 +655,8 @@ const BrainSchema: GenericSchema<Brain> = pipe(
+@@ -622,6 +657,8 @@ const BrainSchema: GenericSchema<Brain> = pipe(
  const BRAIN_FIGHT_ENTRIES: BrainFightEntries = {
    brain: exactOptional(BrainSchema),
    floor: exactOptional(FloorSchema),
@@ -519,7 +521,7 @@ index 7fb9279d..8e7c2b14 100644
  }
  
  /**
-@@ -920,13 +955,17 @@ function brainProgramErrors(
+@@ -920,13 +957,21 @@ function brainProgramErrors(
      : [`${where} brain program is compiled to its brain's frame`]
  }
  
@@ -535,11 +537,15 @@ index 7fb9279d..8e7c2b14 100644
    strikes: ReadonlySet<string> | undefined,
  ): string[] {
 -  if (brain === undefined || strikes === undefined) {
-+  if (brain === undefined || strikes === undefined || brain.script !== undefined) {
++  if (
++    brain === undefined ||
++    strikes === undefined ||
++    brain.script !== undefined
++  ) {
      return []
    }
    return brain.strikes
-@@ -946,6 +985,7 @@ export {
+@@ -946,6 +991,7 @@ export {
    brainFrame,
    brainProgramErrors,
    brainStrikeErrors,
@@ -547,7 +553,7 @@ index 7fb9279d..8e7c2b14 100644
  }
  export type {
    Brain,
-@@ -955,6 +995,7 @@ export type {
+@@ -955,6 +1001,7 @@ export type {
    BrainFight,
    BrainProgram,
    BrainRows,

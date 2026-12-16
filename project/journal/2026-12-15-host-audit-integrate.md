@@ -12,3 +12,8 @@ delete commits. When main pins 0.118.0, drop the patch and its
 
 - dw-books' two SECTION_HOSTS rows (`models/baked-blocks`,
   `models/displays`) go in with the 0.117 patch, as its checklist asks.
+- The patch moved twice more inside conflict commits: to the quest
+  rows through 0898cb48 at dw-quests-2's ac124723d, and to all of
+  format `plan/int-0118` at ha17-3's 1d933f07c (with ha14-3's package
+  exports). The last move takes the format's own fixes (oxfmt on
+  encounter-brain.ts).
