@@ -1,7 +1,7 @@
 import { ENVIRONMENT_BRAIN, type EnvironmentProgram } from '../../src/server/game/population/environmentBrain';
 
 // HOST-AUDIT HA17 (lane ha17-5): the environment brain's TS reference law, what Nalati's AS twin
-// (behaviour/grassEnvironment.as, folded into its pasture module) answers. Its numbers are Nalati's `riding.environment`
+// (behaviour/grassEnvironment.as, folded into its admission module) answers. Its numbers are Nalati's `riding.environment`
 // row: the wind (-0.8, 0.6) at half strength, and a full trample flattens 85% of the grass.
 export const NALATI_ENVIRONMENT = { wind: { x: -0.8, z: 0.6, strength: 0.5 }, flatten: 0.85 } as const;
 

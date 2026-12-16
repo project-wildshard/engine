@@ -18,7 +18,7 @@ import { builtFolder } from '../../src/test/game/builtFolder';
 import { expectSame } from './sameWorld';
 
 // HOST-AUDIT HA17 (lane ha17-5): Nalati's environment in a room, from its product, run by the `riding.environment`
-// host's row and by its brain (a lent reference, or the on build's own AS law in its pasture module), tick for tick.
+// host's row and by its brain (a lent reference, or the on build's own AS law in its admission module), tick for tick.
 // The player walks into a herd from downwind and back out through the grass it trampled, so the herd hears, smells and
 // sees them over trampled and standing grass. Every body, the streams, the player and every word said are compared
 // each tick (a stood world's words aside: a restore says its rows again), the whole save every 120. Mid-walk the brain's world is saved and stood again, or the old world's
